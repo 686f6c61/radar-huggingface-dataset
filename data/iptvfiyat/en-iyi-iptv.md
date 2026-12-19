@@ -2,11 +2,11 @@
 
 ## Resumen
 
-El repositorio identificado como `iptvfiyat/en-iyi-iptv` no contiene un modelo de inteligencia artificial. Se trata de una página de aterrizaje comercial alojada en Hugging Face cuyo contenido es publicidad de un servicio de suscripción IPTV (televisión por protocolo de internet) bajo la marca QruzeTV, operado a través del dominio cineverse.pro. El texto de la model card está redactado íntegramente en turco y promociona paquetes de canales en directo, archivo VOD y servicios de streaming.
+El repositorio `iptvfiyat/en-iyi-iptv` no contiene un modelo de inteligencia artificial. Se trata de una model card de Hugging Face reutilizada como pagina de promocion comercial de un servicio de IPTV de pago (QruzeTV), con texto en turco orientado a la venta de suscripciones de television por internet. El contenido incluye listas de precios, caracteristicas del servicio, instrucciones de contratacion y enlaces a un dominio externo.
 
-No existe arquitectura de red neuronal, pesos, tokenizador ni pipeline de inferencia asociado. Los tags del repositorio (`iptv`, `iptv-satin-al`, `en-iyi-iptv`, `streaming`) confirman que el propósito es el posicionamiento en buscadores y la distribución de material publicitario, no la publicación de un modelo entrenado. El repositorio registra cero descargas y cero likes en el momento de la consulta.
+No existe informacion sobre arquitectura, parametros, datos de entrenamiento ni pesos del modelo. El repositorio no tiene pipeline declarado, registra 0 descargas y 2 likes, y fue creado en diciembre de 2026. Los tags (`iptv`, `iptv-satin-al`, `en-iyi-iptv`, `turkey`, `streaming`) y el idioma declarado (`tr`) confirman que el proposito es posicionamiento en busquedas relacionadas con la compra de IPTV en Turquia, no la publicacion de un modelo utilizable.
 
-Desde la perspectiva de evaluación técnica, este artefacto debe descartarse como modelo. La ficha que sigue documenta la ausencia de especificaciones reales y advierte sobre los riesgos de tratar contenido promocional como si fuera una model card legítima.
+Desde el punto de vista tecnico, la ficha se limita a documentar que no hay artefacto de modelo que evaluar. Cualquier uso de este repositorio como fuente de un modelo o de datos de entrenamiento no es viable.
 
 ## Especificaciones tecnicas
 
@@ -17,68 +17,76 @@ Desde la perspectiva de evaluación técnica, este artefacto debe descartarse co
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | turco (contenido del README); no aplica a inferencia |
-| Licencia | MIT (declarada en metadatos del repositorio) |
-| Formato de pesos | no disponible (no contiene pesos) |
+| Idiomas soportados | turco (`tr`) segun metadatos; contenido de la model card integramente en turco |
+| Licencia | MIT (declarada en metadatos y en la model card) |
+| Formato de pesos | no disponible (no se publican pesos) |
 
 ## Arquitectura y entrenamiento
 
-No existe arquitectura ni proceso de entrenamiento. El repositorio no incluye ficheros de pesos en ningún formato (safetensors, GGUF, PyTorch bin, etc.), ni tokenizador, ni configuración de modelo, ni scripts de entrenamiento o inferencia. El contenido es un documento Markdown con texto comercial, tablas de precios y enlaces a un sitio externo de suscripción IPTV.
+No disponible. El repositorio no describe ninguna arquitectura de red neuronal, no incluye configuracion de modelo (`config.json`), no referencia datasets de entrenamiento ni tecnicas de ajuste como RLHF, DPO o SFT. El texto de la model card esta dedicado a describir un servicio comercial de IPTV: numero de canales (10.000+), catalogo VOD (15.000+ titulos), calidades soportadas (SD, HD, Full HD, 4K UHD con HDR10+), protocolos (M3U Plus y Xtream Codes API), dispositivos compatibles y precios en liras turcas.
 
-No hay datos sobre corpus de entrenamiento, número de tokens, técnicas de alineación (RLHF, DPO) ni innovaciones técnicas. Cualquier afirmación en sentido contrario sería una invención.
+La unica innovacion tecnica mencionada en el texto es comercial ("Anti-Freeze v4" y "dedicated hat con balanceo de carga"), sin ningun detalle verificable ni relacion con modelos de lenguaje.
 
 ## Capacidades
 
-- No genera texto, código, matemáticas ni razonamiento: no es un modelo lingüístico.
+- No dispone de capacidades de generacion de texto, razonamiento, codigo, matematicas ni vision.
 - No soporta tool calling ni function calling.
 - No soporta agentes ni razonamiento multi-paso.
-- No tiene capacidades multilingües más allá del texto turco del README.
-- No dispone de modo thinking, visión, audio ni ninguna capacidad cognitiva.
-- El único "contenido" es publicidad de un servicio de streaming por suscripción.
+- No tiene capacidades multilingues: el contenido esta exclusivamente en turco.
+- No incluye modo de razonamiento ni etiquetas think.
+- El contenido del repositorio es material publicitario de un servicio de IPTV, no un artefacto de IA.
 
 ## Casos de uso
 
-- Ninguno relacionado con IA. El artefacto no es desplegable como modelo.
-- Auditoría de repositorios: puede usarse como ejemplo de spam o SEO poisoning en Hugging Face para calibrar filtros de curación de datasets y catálogos de modelos.
-- Estudio de casos de abuso de plataforma: documenta cómo se emplean model cards para promocionar servicios comerciales ajenos al ecosistema de IA.
-- Formación en higiene de datos: sirve para enseñar a distinguir entre un modelo real y una página de marketing disfrazada de model card.
-- Investigación sobre calidad de metadatos: ilustra la divergencia entre tags declarados (`license: mit`, `region: us`) y contenido real.
-- No es adecuado para generación de texto, código, atención al cliente, RAG, agentes ni ninguna tarea de NLP.
+- Ninguno relacionado con IA: el repositorio no contiene modelo, tokenizer, pesos ni codigo de inferencia.
+- Auditoria de repositorios de Hugging Face: puede utilizarse como ejemplo de model card empleada para spam o posicionamiento SEO en el Hub.
+- Estudio de contaminacion del ecosistema open source: sirve para documentar practicas de publicacion de contenido comercial disfrazado de model card.
+- Analisis de metadatos: util para investigar patrones de tags y nombres de repositorio orientados a busquedas comerciales en turco.
+- Deteccion automatica de contenido no tecnico: como caso negativo en clasificadores que filtren repositorios sin artefactos de modelo.
+- Referencia para politicas de moderacion del Hub: ejemplo de contenido que deberia revisarse por posible infraccion de las condiciones de uso de la plataforma.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No existen métricas de MMLU, HumanEval, GSM8K ni de ninguna otra evaluación, porque no hay modelo que evaluar.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica (no hay pesos).
-- GPU recomendadas: no aplica.
-- Compatibilidad con GPU de consumo: no aplica.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no aplica.
-- Latencia y throughput: no aplica.
+- No aplica: no hay pesos ni modelo que ejecutar.
+- No requiere VRAM ni GPU.
+- No es desplegable en vLLM, llama.cpp, Ollama, TGI ni ningun otro runtime de inferencia.
+- No existen estimaciones de latencia ni throughput porque no hay artefacto computacional.
+- El unico "requisito" mencionado en la model card es ancho de banda de red para streaming (10 Mbps para HD y 25 Mbps para 4K), ajeno por completo a la inferencia de modelos.
 
 ## Comparativa con modelos similares
 
-No disponible. No existen modelos comparables porque el artefacto no pertenece a la categoría de modelos de IA. Cualquier comparación con LLM reales (Llama, Mistral, Qwen, etc.) sería categóricamente incorrecta.
+No disponible. No existe categoria tecnica comparable: el repositorio no es un modelo de lenguaje, vision ni multimodal. Frente a cualquier modelo real de Hugging Face, carece de parametros, contexto, pesos y benchmarks.
+
+| Criterio | `iptvfiyat/en-iyi-iptv` | Modelo de IA tipico del Hub |
+|---|---|---|
+| Tipo de artefacto | Pagina comercial de IPTV | Pesos y configuracion de modelo |
+| Parametros | no disponible | Declarados en `config.json` |
+| Contexto | no disponible | Declarado en la model card |
+| Benchmarks | no disponible | Habitualmente publicados |
+| Utilidad para desarrolladores | Ninguna | Inferencia, ajuste fino, evaluacion |
+| Licencia | MIT | Variable (Apache 2.0, MIT, Llama, etc.) |
 
 ## Limitaciones y advertencias
 
-- No es un modelo de IA: no debe integrarse en pipelines de inferencia ni evaluarse con harness de benchmarks.
-- Contenido comercial y promocional: la model card promociona un servicio de pago externo (cineverse.pro) sin relación con Hugging Face.
-- Riesgo de legalidad del servicio promocionado: la distribución de IPTV sin licencias de contenido puede infringir derechos de autor en varias jurisdicciones; la propia card reconoce que "el IPTV en sí es legal" pero no acredita licencias de los contenidos.
-- Posible spam o SEO poisoning: el repositorio usa tags populares de búsqueda (`en-iyi-iptv`, `iptv-satin-al`) para posicionarse, práctica habitual en campañas de spam.
-- Licencia MIT declarada pero sin código ni pesos a los que aplicarla: la licencia es nominal y no otorga derechos sobre ningún artefacto técnico.
-- No usar como fuente de datos para entrenamiento: el texto es publicidad y podría introducir sesgos comerciales o contenido no verificado en corpus.
-- Fecha de creación futura (2026-12-02) en los metadatos: indicio de manipulación o error de la plataforma; tratar los metadatos con escepticismo.
+- El repositorio no contiene ningun modelo de IA; no debe tratarse como tal en pipelines ni en catalogos tecnicos.
+- El contenido de la model card es publicidad de un servicio de IPTV de pago con precios, promociones y enlaces a un dominio externo (`qruzetv1.com`).
+- La legalidad del servicio de IPTV promocionado no esta verificada; la propia model card reconoce que la legalidad depende de que el proveedor opere con licencias de contenido, algo que no se acredita en el repositorio.
+- La licencia MIT declarada aplica al contenido del repositorio, pero no otorga ningun derecho sobre el servicio comercial anunciado ni sobre los contenidos audiovisuales que promociona.
+- El uso de Hugging Face para publicidad comercial y posicionamiento SEO puede infringir las condiciones de la plataforma.
+- No hay evidencia de mantenimiento tecnico: 0 descargas, sin pipeline y sin artefactos asociados.
+- No debe utilizarse como fuente de datos de entrenamiento ni citarse como modelo en publicaciones tecnicas.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/iptvfiyat/en-iyi-iptv
-- Sitio promocionado (cineverse.pro): https://cineverse.pro/
-- Página de paquetes: https://cineverse.pro/paketler/
-- Test gratuito: https://cineverse.pro/test/
-- Guía de instalación: https://cineverse.pro/kurulum/
-- Preguntas frecuentes: https://cineverse.pro/sss/
-- Convertidor M3U: https://cineverse.pro/m3u-converter/
-- Programa de revendedores: https://cineverse.pro/reseller/
-- Contacto: https://cineverse.pro/iletisim/
+- Sitio promocionado en la model card: https://qruzetv1.com/
+- Pagina de paquetes: https://qruzetv1.com/paketler/
+- Pagina de prueba gratuita: https://qruzetv1.com/test/
+- Pagina de instalacion: https://qruzetv1.com/kurulum/
+- Preguntas frecuentes: https://qruzetv1.com/sss/
+- Conversor M3U: https://qruzetv1.com/m3u-converter/
+- Contacto: https://qruzetv1.com/iletisim/

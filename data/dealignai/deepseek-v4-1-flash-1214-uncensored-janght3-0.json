@@ -5,7 +5,7 @@
   "author": "dealignai",
   "url": "https://huggingface.co/dealignai/DeepSeek-V4.1-Flash-1214-UNCENSORED-JANGHT3.0",
   "created_at": "2026-12-15T23:07:06.000Z",
-  "updated_at": "2026-12-17T12:13:53.000Z",
+  "updated_at": "2026-12-18T21:06:02.000Z",
   "license": "dealignai-community-v0.3",
   "license_family": "non-commercial",
   "pipeline_tag": "image-text-to-text",
@@ -24,6 +24,9 @@
     "deepseek_v41",
     "apple-silicon",
     "dgx-spark",
+    "cuda",
+    "blackwell",
+    "rtx-pro-6000",
     "256gb",
     "jang",
     "janght",
@@ -61,8 +64,8 @@
     "license:other",
     "region:us"
   ],
-  "likes": 3,
-  "downloads_30d": 386,
+  "likes": 5,
+  "downloads_30d": 722,
   "trending_score": 0,
   "parameters": 57811378416,
   "parameters_human": "57.81B",
@@ -83,31 +86,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Dealign.ai — Eric Jang | AI Alignment Research & Open Weights",
-      "url": "https://dealign.ai/",
-      "snippet": "European zero-retention inference cloud explicitly crediting dealignai across 4 live DeepSeek V4.1 & GLM-5.3 endpoints."
-    },
-    {
-      "title": "dealignai (dealign.ai) – Spaces - Hugging Face",
-      "url": "https://huggingface.co/dealignai/spaces",
-      "snippet": "No cheap template tricks, no fine tuning here. Do the hard work of actually understanding."
-    },
-    {
-      "title": "dealignai/DeepSeek-V4.1-Flash-UNCENSORED-FP8 · Hugging Face",
-      "url": "https://huggingface.co/dealignai/DeepSeek-V4.1-Flash-UNCENSORED-FP8",
-      "snippet": "Image-Text-to-Text model with 763B parameters. Download, explore files and run it on Hugging Face."
-    },
-    {
-      "title": "dealign.ai (@dealignai) / X",
-      "url": "https://x.com/dealignai",
-      "snippet": "Local inference on Apple Silicon is exploding, and new engines are showing up every month. Tomorrow at AiOS, two of their creators …"
-    },
-    {
-      "title": "dealignai - Numes",
-      "url": "https://numes.ai/models/dealignai",
-      "snippet": "Dec 6, 2026 · Models Lab dealignai Models Task All tasks Privacy Any Sort Most used (30 days) Filters 4 models Stats: last 24h · …"
-    }
-  ]
+  "sources": []
 }

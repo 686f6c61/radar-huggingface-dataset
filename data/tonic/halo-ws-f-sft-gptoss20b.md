@@ -2,48 +2,45 @@
 
 ## Resumen
 
-Halo-ws-f-sft-gptoss20b es un adaptador LoRA de ajuste fino supervisado (SFT) construido sobre el modelo base openai/gpt-oss-20b. Lo publica el usuario Tonic en Hugging Face como artefacto de la White Circle Halo Competition, en la pista `ft-hf` con fecha de corte el 10 de diciembre de 2026. El nombre interno lo identifica como "F weight-bit-writer", un adaptador entrenado en espacio de pesos para una tarea concreta del certamen.
+`Tonic/halo-ws-f-sft-gptoss20b` es un adaptador LoRA (PEFT) entrenado mediante fine-tuning supervisado (SFT) sobre el modelo base `openai/gpt-oss-20b`. Lo publica el usuario Tonic como contribución a la White Circle Halo Competition (track `ft-hf`, fecha límite 10 de diciembre de 2026), con el equipo liderado por @Josephrp. El adaptador se entrenó con el framework Halo (`scripts/training/sft.py`) sobre 36 000 filas verificadas del dataset `Tonic/halo-ws-data-ws4/train.jsonl`.
 
-El adaptador se entreno con el script `scripts/training/sft.py` del proyecto Halo, con rango LoRA r=64, tasa de aprendizaje 1e-4, una epoca sobre 36000 filas verificadas del conjunto `Tonic/halo-ws-data-ws4/train.jsonl`, y con el modelo base cuantizado en 4 bits NF4. El entrenamiento se realizo en una RTX 4090 dentro de la plataforma Daytona, segun la model card.
-
-Su relevancia es acotada: no es un modelo de proposito general, sino un adaptador experimental de competicion que hereda las capacidades del modelo base gpt-oss-20b de OpenAI. El repositorio pesa 0,4 GB y no registra descargas ni interacciones en el momento de la consulta.
+El adaptador usa rango LoRA r=64, tasa de aprendizaje 1e-4 y 1,0 época sobre el modelo base cuantizado en 4 bits NF4, y se entrenó en una RTX 4090 en la plataforma Daytona. Su relevancia es acotada: se trata de un artefacto de competición con 0 descargas y 1 like en el momento de la consulta, no de un modelo de propósito general listo para producción. El tamaño del repositorio (0,8 GB) corresponde al de los pesos del adaptador, no al del modelo base completo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre transformer (modelo base openai/gpt-oss-20b) |
-| Parametros totales | No disponible (el adaptador LoRA no declara recuento; el base gpt-oss-20b tiene 20 mil millones) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible (heredada del modelo base, no declarada en la model card) |
-| Tipos de cuantizacion | Base entrenado en 4 bits NF4; el adaptador se distribuye en safetensors |
-| Idiomas soportados | No disponible |
+| Arquitectura | LoRA (PEFT) sobre el transformer `openai/gpt-oss-20b` |
+| Parametros totales | No disponible para el adaptador; el modelo base `gpt-oss-20b` tiene aproximadamente 20 000 millones de parametros |
+| Parametros activos | No disponible (el modelo base gpt-oss-20b es MoE, pero no se detalla el reparto en la informacion proporcionada) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Base entrenado en 4-bit NF4; el adaptador se distribuye en safetensors (precision del adaptador no especificada) |
+| Idiomas soportados | No disponibles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador PEFT de tipo LoRA con rango 64, entrenado mediante SFT sobre el modelo openai/gpt-oss-20b. La model card indica que el modelo base se mantuvo cuantizado en 4 bits NF4 durante el entrenamiento, lo que reduce el consumo de memoria y permite ejecutar el ajuste en una unica RTX 4090. El conjunto de entrenamiento consta de 36000 filas verificadas del fichero `Tonic/halo-ws-data-ws4/train.jsonl`, con una sola epoca y tasa de aprendizaje 1e-4.
+El artefacto es un adaptador LoRA de rango 64 acoplado al modelo base `openai/gpt-oss-20b`. El entrenamiento se realizó con el script `scripts/training/sft.py` del framework Halo, con tasa de aprendizaje 1e-4, 1,0 época y el modelo base cargado en cuantización 4-bit NF4. El conjunto de entrenamiento son 36 000 filas verificadas de `Tonic/halo-ws-data-ws4/train.jsonl`. No se especifica en la información disponible si hubo RLHF, DPO u otras fases posteriores al SFT, ni la composición detallada del dataset.
 
-No se especifican en la informacion disponible la composicion del dataset, el numero de tokens de entrenamiento, ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se detalla ninguna innovacion arquitectonica propia: el adaptador modifica los pesos del base en el espacio de pesos ("weight-space") segun la etiqueta del repositorio, pero no se documenta el mecanismo concreto ni que capas se adaptan.
+La etiqueta `weight-space` sugiere que el adaptador se enmarca en una línea de trabajo de edición o entrenamiento en el espacio de pesos, aunque la model card no detalla técnicas adicionales como decodificación especulativa, atención lineal o modos de razonamiento. El entrenamiento se ejecutó en una única RTX 4090 en Daytona, lo que es coherente con el uso de cuantización NF4 para reducir el consumo de VRAM.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento heredados del modelo base gpt-oss-20b.
-- Ajuste especifico para la tarea "F weight-bit-writer" definida en la competicion Halo, cuyo alcance no se detalla en la informacion disponible.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada (depende del base, no confirmado para el adaptador).
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponibles; la model card no declara idiomas.
-- Modo thinking, vision o audio: no disponible en la informacion proporcionada.
+- Generación de texto y razonamiento heredados del modelo base `openai/gpt-oss-20b` (no se documentan capacidades específicas del adaptador).
+- Fine-tuning supervisado sobre 36 000 filas verificadas, orientado presumiblemente a la tarea del dataset `halo-ws-data-ws4` (composición no detallada).
+- Soporte de tool calling, agentes y multi-step reasoning: no disponible en la información proporcionada para este adaptador.
+- Capacidades multilingües: no disponibles.
+- Capacidades especiales (modo de razonamiento, visión, audio): no disponibles.
 
 ## Casos de uso
 
-- Evaluacion de adaptadores en competiciones de ajuste fino: sirve como referencia reproducible para comparar estrategias LoRA (r=64, lr 1e-4, una epoca) sobre gpt-oss-20b en la pista `ft-hf` de la White Circle Halo Competition.
-- Investigacion sobre entrenamiento en 4 bits NF4: el adaptador documenta un flujo completo de SFT con base cuantizado en una RTX 4090, util para replicar recetas de bajo coste.
-- Experimentos de "weight-space" adapters: permite estudiar como un adaptador de espacio de pesos se comporta frente a LoRA convencional sobre el mismo base y dataset.
-- Generacion de texto asistida por un modelo de 20 mil millones de parametros: al cargar el adaptador sobre gpt-oss-20b se obtiene un modelo capaz de redactar y resumir, aunque sin garantias de calidad especificas del adaptador.
-- Reproduccion de pipelines de SFT: el script `scripts/training/sft.py` y el dataset `Tonic/halo-ws-data-ws4` permiten reconstruir el entrenamiento y auditar los 36000 ejemplos verificados.
-- Base para ajustes posteriores: al ser un adaptador PEFT ligero (0,4 GB), se puede combinar o continuar entrenando con otros datasets sin reentrenar el modelo completo.
+- Evaluación comparativa en competición: el adaptador está pensado para la White Circle Halo Competition (track `ft-hf`), por lo que su uso principal es medir el efecto del SFT con Halo sobre `gpt-oss-20b` frente a otros participantes.
+- Reproducción de experimentos de SFT con LoRA: sirve como referencia reproducible (r=64, lr 1e-4, 1 época, NF4) para investigadores que quieran replicar el pipeline `scripts/training/sft.py` de Halo.
+- Estudio de edición en el espacio de pesos: la etiqueta `weight-space` lo hace útil para analizar cómo un adaptador de bajo rango modifica el comportamiento de un modelo MoE de 20B.
+- Punto de partida para fine-tuning adicional: al ser un adaptador PEFT de 0,8 GB, puede cargarse sobre el modelo base y combinarse con otros adaptadores o continuar el entrenamiento con datos propios.
+- Docencia y experimentación con PEFT: su tamaño reducido permite demostrar el flujo completo de carga de un adaptador LoRA sobre un modelo base cuantizado en 4-bit NF4 en una GPU de consumo.
+- Auditoría de datasets de competición: permite inspeccionar el efecto de `Tonic/halo-ws-data-ws4/train.jsonl` sobre el modelo base comparando respuestas antes y después de aplicar el adaptador.
 
 ## Benchmarks y rendimiento
 
@@ -51,38 +48,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible para el adaptador; el modelo base gpt-oss-20b en 4 bits NF4 requiere del orden de 10-12 GB, y en precision completa supera los 40 GB (estimacion general, no confirmada en la model card).
-- GPU recomendadas: la model card solo confirma entrenamiento en una RTX 4090; para inferencia se puede usar cualquier GPU con VRAM suficiente para el base cuantizado.
-- Cabe en GPU de consumo: si, previsiblemente en RTX 4090 y tarjetas con 16 GB o mas al usar el base en 4 bits; no confirmado por el autor.
-- Opciones de despliegue: PEFT sobre transformers; compatibilidad con vLLM, llama.cpp, Ollama o TGI no esta documentada en la informacion disponible.
+- VRAM del adaptador: 0,8 GB en disco; en memoria, el adaptador LoRA r=64 sobre un modelo de 20B ocupa del orden de cientos de MB adicionales sobre el modelo base.
+- VRAM del modelo base: no disponible en la información proporcionada; el entrenamiento se realizó con cuantización 4-bit NF4 en una RTX 4090 (24 GB), lo que indica que el pipeline cabe en una GPU de consumo de gama alta en ese modo.
+- GPU recomendadas: RTX 4090 (usada en el entrenamiento); para inferencia en precisión completa se requerirían GPUs de datacenter (A100/H100), aunque no se documenta.
+- Despliegue: al ser un adaptador PEFT, requiere cargar `openai/gpt-oss-20b` y aplicar el adaptador; no se documentan opciones de despliegue (vLLM, llama.cpp, Ollama, TGI) en la información disponible.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Tonic/halo-ws-f-sft-gptoss20b | Adaptador LoRA sobre 20B | No disponible | Apache 2.0 | Hugging Face, 0 descargas |
-| openai/gpt-oss-20b (base) | 20B | No disponible en esta ficha | Apache 2.0 | Hugging Face |
-| Otros adaptadores de la Halo Competition | No disponible | No disponible | No disponible | No disponible |
+| Tonic/halo-ws-f-sft-gptoss20b | Adaptador LoRA sobre gpt-oss-20b (~20B) | No disponible | Apache 2.0 | Hugging Face, 0 descargas |
+| openai/gpt-oss-20b (base) | ~20B (MoE) | No disponible | No disponible en la informacion proporcionada | Hugging Face |
+| Otros adaptadores de la White Circle Halo Competition | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos de rendimiento para establecer una comparacion cuantitativa con alternativas.
+No se dispone de datos de rendimiento comparativos entre este adaptador y alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Artefacto de competicion: el adaptador se creo para la White Circle Halo Competition y no se ha validado para uso en produccion.
-- Sin descargas ni likes: no hay evidencia de uso comunitario ni de validacion externa.
-- Sin benchmarks publicados: no se puede afirmar nada sobre su calidad frente al modelo base.
-- Sesgos: no documentados; hereda los del modelo base gpt-oss-20b.
-- Riesgo de alucinacion: no evaluado para este adaptador.
-- Idiomas: no declarados; se desconoce si el ajuste degrada el multilingüismo del base.
-- Licencia Apache 2.0: permite uso comercial, pero el adaptador depende de las condiciones del modelo base openai/gpt-oss-20b, que deben verificarse por separado.
-- Entrenamiento en 4 bits NF4: puede introducir perdida de precision respecto a un ajuste en punto flotante completo.
-- Fecha de creacion futura (2026-12-11): conviene verificar la integridad y procedencia del repositorio antes de usarlo.
+- Artefacto de competición: 0 descargas y 1 like en el momento de la consulta; no hay evidencia de validación en producción.
+- No se documentan benchmarks, evaluación de sesgos ni análisis de alucinación.
+- No se especifican idiomas soportados ni longitud de contexto; no asumir capacidades multilingües.
+- El adaptador requiere el modelo base `openai/gpt-oss-20b`; su licencia Apache 2.0 no exime de verificar la licencia y condiciones del modelo base.
+- El entrenamiento se hizo con el base en 4-bit NF4; el comportamiento en precisión completa puede diferir y no está documentado.
+- La composición del dataset de entrenamiento (`halo-ws-data-ws4`) no se detalla, por lo que no se puede evaluar el riesgo de sobreajuste a la tarea de la competición.
+- No se documentan opciones de cuantización del adaptador ni compatibilidad con motores de inferencia concretos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Tonic/halo-ws-f-sft-gptoss20b
 - Modelo base: https://huggingface.co/openai/gpt-oss-20b
 - Dataset de entrenamiento: https://huggingface.co/datasets/Tonic/halo-ws-data-ws4
-- Paper, blog o repositorio del proyecto Halo: no disponibles en la informacion proporcionada.
-- Resultados de la busqueda web: ninguno relevante (los resultados corresponden a Tonic App, agua tonica y recetas de gin tonic, sin relacion con el modelo).
+- Resultados de búsqueda web no relacionados con el modelo (Tonic App, Eau tonique, ToNIC, Etonic): no relevantes para esta ficha.

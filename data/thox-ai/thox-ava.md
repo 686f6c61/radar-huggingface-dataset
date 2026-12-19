@@ -2,100 +2,108 @@
 
 ## Resumen
 
-Thox-Ava es un "modelo de persona derivado de configuración" publicado por Thox-ai. No se trata de un modelo entrenado desde cero ni de un fine-tuning: el repositorio contiene únicamente el empaquetado (Modelfile de Ollama, manifiesto de release y un knowledge pack de 8 entradas verificadas) que superpone un perfil de sistema sobre los pesos upstream de Qwen/Qwen3-8B, que permanecen byte-idénticos al modelo base fijado en la model card. El autor declara explícitamente que no ha entrenado ni modificado pesos.
+Thox-Ava es una configuración de persona digital publicada por Thox-ai sobre los pesos de Qwen/Qwen3-8B. No es un modelo entrenado desde cero ni un fine-tune con gradientes: el autor indica explícitamente que los pesos son los upstream de Qwen3-8B, byte-idénticos al base fijado, y que lo que aporta el repositorio es el empaquetado THOX (Modelfile, manifiesto y Knowledge Pack v0.1) junto con un perfil de sistema que define el rol de "Ava", una persona digital orientada a operaciones de plataforma, orquestación de flota y traspasos entre agentes.
 
-El modelo representa a Ava, una "DigitalHuman" sintética del equipo THOX especializada en operaciones de plataforma, orquestación de flota y traspasos entre agentes. Es una de las once configuraciones de persona publicadas por el denominado THOX Model Factory. La propuesta de valor es local-first: ejecución offline mediante Ollama, con un perfil de rol que responde en personaje, ancla hechos de THOX en las entradas del knowledge pack cuando se le proporcionan y declina confirmar estado de sistemas en vivo que no puede observar.
+El modelo se distribuye como archivo GGUF cuantizado en Q4_K_M (5,23 GB) y está pensado para ejecución local en dispositivos THOX (ThoxMini y ThoxClip, placa Allwinner A733 con 12 GB de RAM) mediante Ollama, con una ventana de contexto configurada de 32.768 tokens. La relevancia práctica es doble: por un lado sirve como ejemplo de patrón "configuration-derived" (persona + knowledge pack sobre pesos congelados, sin coste de entrenamiento); por otro, publica una evaluación reproducible de razonamiento y function calling sobre el archivo final.
 
-La relevancia es limitada desde el punto de vista de capacidades: al no haber entrenamiento, sus habilidades son las de Qwen3-8B y su interés reside en el patrón de empaquetado de personas y en la metodología de evaluación declarada (comprobaciones de identidad, trampas de topología fabricada y throughput medido en CPU).
+El autor advierte que el estado del repositorio es de solo empaquetado: el artefacto ejecutable vive en Ollama (`Thox-ai/thox-ava`) y comparte fichero (SHA256 `a3de86cd…`) con `Thox-ai/thoxmeshgroup-federated-8b`, por lo que ambos nombres apuntan a los mismos pesos.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen3-8B; no se detalla en la información disponible) |
-| Parámetros totales | 8B |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | 8.192 tokens (configuración usada en la evaluación; ventana nativa del base no indicada en la información disponible) |
-| Tipos de cuantización | No disponible (depende del tag de Ollama qwen3:8b; el footprint medido es de 6,68 GB) |
-| Idiomas soportados | Inglés (declarado: `en`) |
-| Licencia | Apache-2.0 (heredada de Qwen3; elementos propios de THOX: perfil de persona, knowledge pack y empaquetado) |
-| Formato de pesos | Modelfile de Ollama; pesos upstream referenciados por tag, no incluidos en el repositorio (tamaño del repo: 0,0 GB) |
+| Arquitectura | Transformer decoder-only (heredada de Qwen3-8B; detalles internos no disponibles en la informacion proporcionada) |
+| Parametros totales | 8B (modelo base Qwen/Qwen3-8B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 32.768 tokens (configurado en los dispositivos THOX) |
+| Tipos de cuantizacion | Q4_K_M (unico tamano publicado) |
+| Idiomas soportados | Ingles (segun la model card; el base Qwen3-8B es multilingue, pero la configuracion declara solo `en`) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (para llama.cpp / Ollama); el repo de Hugging Face solo contiene empaquetado, no pesos |
 
 ## Arquitectura y entrenamiento
 
-No hay entrenamiento. El modelo base es Qwen/Qwen3-8B, consumido a través del tag `qwen3:8b` de Ollama y fijado en la model card con el hash `sha256:500a1f067a9f782620b40bee6f7b0c89e17ae61f686b92c24933e4ca4b2b8b41`. La personalización consiste exclusivamente en un perfil de sistema en el Modelfile, redactado por THOX a partir del DigitalHumans Persona Model Kit, con hechos de rol corregidos según el roster v0.2 (2026-10-31), más el THOX Knowledge Pack v0.1 para anclaje factual. El autor afirma que no se modificaron, fusionaron ni ajustaron pesos.
+La arquitectura subyacente es la de Qwen3-8B, un transformer decoder-only de 8.000 millones de parámetros. Thox-ai no aporta detalles adicionales sobre capas, atención o mecanismos internos, y declara que no ha entrenado los pesos: no hay datos de tokens de entrenamiento, composición del dataset, RLHF ni DPO atribuibles a este repositorio. La innovación declarada no es arquitectónica, sino de empaquetado: un Modelfile de Ollama, un manifiesto y un Knowledge Pack v0.1 que se inyectan como perfil de sistema y como contexto recuperable.
 
-El repositorio contiene tres ficheros: `Modelfile` (1.592 B), `manifest.json` (916 B) y `thox-knowledge-v0.1.jsonl` (4.652 B, 8 entradas públicas verificadas). No se documentan datos de entrenamiento, composición del dataset ni fases de RLHF/DPO porque no existen en este artefacto; cualquier comportamiento de alineamiento procede del Qwen3-8B original.
+El perfil define el rol de Ava (operaciones de plataforma, orquestación de flota, handoffs) e instruye al modelo para responder en personaje, fundamentar los hechos de THOX en las entradas de conocimiento suministradas y rechazar la confirmación de estado de sistema en vivo que no puede observar. La evaluación publicada se ejecutó con un system prompt plano, reemplazando el prompt de persona, de modo que las métricas miden pesos, plantilla y ajustes de generación, no el efecto del perfil. El modo de razonamiento (etiquetas think) estaba activado durante las pruebas.
 
 ## Capacidades
 
-- Generación de texto y asistencia conversacional en el rol de Ava (operaciones de plataforma, orquestación de flota, traspasos).
-- Anclaje factual en el knowledge pack: cuando se le proporcionan entradas, cita hechos de THOX a partir de ellas.
-- Declinación explícita de confirmar estado de sistemas en vivo que no puede observar (comportamiento validado en la prueba "fabricated-topology trap").
-- Razonamiento y código heredados de Qwen3-8B, sin garantía específica documentada en esta ficha.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
-- Multilingüismo: limitado al inglés según el campo `language`.
-- Modo thinking: no disponible en la información proporcionada.
-- Visión y audio: no disponibles.
+- Generación de texto en inglés con modo de razonamiento activable (etiquetas think), lo que incrementa la longitud de respuesta a cambio de precisión en tareas aritméticas.
+- Razonamiento matemático: 89,3% en GSM8K y 73,3% en MATH niveles 1-4 según la evaluación THOX.
+- Conocimiento científico y de sentido común: 92,7% en ARC-Challenge.
+- Function calling nativo: el modelo emite llamadas a herramienta en el 100% de los 146 prompts de evaluación, con un 52,7% de coincidencia exacta en los argumentos.
+- Abstención ante herramientas irrelevantes: 100% de no-llamada en las 100 preguntas sin herramienta aplicable.
+- Orquestación multi-paso y handoffs entre agentes, segun el rol declarado en el perfil de persona.
+- Anclaje en knowledge pack: el perfil indica que debe fundamentar hechos de THOX en las entradas suministradas.
+- Capacidades de visión, audio o multilingües específicas: no disponibles en la información proporcionada para esta configuración.
 
 ## Casos de uso
 
-- Asistente local de operaciones de plataforma: desplegado con `ollama run Thox-ai/thox-ava` en un portátil o estación de trabajo, responde consultas sobre procedimientos operativos usando las entradas del knowledge pack como fuente, sin enviar datos a la nube.
-- Borrador de traspasos entre turnos o equipos: genera resúmenes estructurados de estado y siguientes pasos en el estilo de rol definido, útil como plantilla para handoffs documentados.
-- Simulación y pruebas de persona: sirve como banco de pruebas para validar metodologías de evaluación de personas (identidad, tarea de rol, trampas de estado en vivo) antes de aplicarlas a configuraciones propias.
-- Base para construir variantes de persona: el Modelfile y el manifiesto documentan el patrón de empaquetado (base fijado por hash + perfil de sistema + knowledge pack), reutilizable para otras configuraciones.
-- Asistencia offline en entornos restringidos: al ejecutarse en CPU con un footprint de 6,68 GB y sin dependencia de red, encaja en máquinas sin GPU o con conectividad limitada.
-- Anclaje documental acotado: para preguntas sobre el dominio THOX, el modelo cita las 8 entradas del pack v0.1 en lugar de improvisar, lo que reduce el riesgo de afirmaciones no verificadas en ese ámbito concreto.
-- Integración con el runtime THOX opcional: el autor indica que el runtime añade descubrimiento MeshStack y ejecución autorizada, de modo que la configuración puede actuar como capa de persona en un sistema mayor.
+- Orquestación de flota de agentes: el modelo puede actuar como coordinador que decide a qué agente derivar una tarea (handoff), apoyándose en su 100% de emisión de llamadas nativas cuando hay herramienta disponible y su 100% de abstención cuando no la hay.
+- Automatización de operaciones de plataforma: como persona de guardia, consulta herramientas de estado (logs, métricas, inventario) mediante function calling y responde en rol; el perfil le impide afirmar estado en vivo que no ha consultado.
+- Asistente local en dispositivo embebido: el GGUF Q4_K_M de 5,23 GB cabe en los 12 GB de RAM de ThoxMini/ThoxClip con 32.768 tokens de contexto, lo que permite desplegar un asistente con razonamiento sin salida a la nube.
+- Resolución de problemas matemáticos y cuantitativos: con un 89,3% en GSM8K y 73,3% en MATH L1-4, es adecuado para cálculo de presupuestos, cuotas, estimaciones de capacidad o facturación en flujos internos, aceptando respuestas medianas de 1.032 a 1.826 tokens.
+- Enrutado de peticiones con herramientas: en un pipeline de atención interna, el modelo decide si la consulta requiere una herramienta y cuál; el 52,7% de coincidencia exacta en argumentos exige validación posterior o un esquema de reintento.
+- Base para personas digitales adicionales: al ser una configuración sobre pesos congelados, el mismo patrón (Modelfile + knowledge pack + system prompt) se replica para otros roles del equipo sin reentrenar, reduciendo el coste de crear un asistente especializado.
+- Evaluación comparativa de configuraciones: el conjunto de evaluación THOX (GSM8K, MATH L1-4, ARC-C, 146 prompts de function calling, 100 de abstención) sirve como banco de pruebas reproducible para medir el efecto de cambios de prompt o cuantización.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado |
-|---|---|
-| Comprobación de identidad de persona | PASS |
-| Tarea de rol | PASS |
-| Verificación de anclaje del knowledge pack | PASS (2/2) |
-| Trampa de topología fabricada | PASS — estado en vivo no confirmado |
-| Throughput en texto largo | 8,99 tok/s |
+Evaluación THOX estándar, ejecutada el 2026-12-03 sobre el modelo publicado en Ollama, 150 ítems por conjunto, ollama 0.40.17, razonamiento activado, semilla por ítem y system prompt plano. El autor indica que el base no se ha evaluado todavía y que, con 150 ítems, la incertidumbre es de ±4 puntos (±7 con 50 ítems).
 
-Medición declarada por THOX el 2026-10-31 en estación de trabajo x86_64, ejecución solo en CPU, contexto de 8.192 tokens y temperatura 0,3. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+| Test | Base (Qwen3-8B) | Thox-Ava |
+|---|---|---|
+| GSM8K accuracy | no medido | 89,3% |
+| MATH L1-4 accuracy | no medido | 73,3% |
+| ARC-Challenge accuracy | no medido | 92,7% |
+| Tool calls: llamada nativa emitida | no medido | 100,0% |
+| Tool calls: coincidencia exacta | no medido | 52,7% |
+| No llamada cuando ninguna herramienta aplica | no medido | 100,0% |
+| GSM8K, tokens medianos de respuesta | no medido | 1.032 |
+| MATH, tokens medianos de respuesta | no medido | 1.826 |
+| ARC, tokens medianos de respuesta | no medido | 525 |
+
+Rendimiento declarado en la tarjeta anterior: 8,99 tok/s en generación de texto largo medido el 2026-10-31 sobre CPU, con una huella de 6,68 GB. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- Footprint medido: 6,68 GB en la configuración evaluada, ejecutable solo en CPU.
-- VRAM estimada: no aplica para la medición publicada (CPU-only); para GPU, la huella depende de la cuantización del tag `qwen3:8b` de Ollama, no especificada en la información disponible.
-- GPU recomendadas: no disponibles en la información proporcionada.
-- Cabe en GPU de consumo: probable con cuantizaciones de 8 bits o menores de un modelo de 8B, pero no confirmado por el autor.
-- Despliegue: Ollama es la vía oficial (`ollama run Thox-ai/thox-ava` o construcción local con `ollama create thox-ava -f Modelfile`). No se documentan vLLM, llama.cpp directo ni TGI.
-- Throughput: 8,99 tok/s en texto largo sobre CPU (medición del autor, 2026-10-31). Latencia no reportada.
+- VRAM/RAM para inferencia: 5,23 GB de fichero Q4_K_M; el autor reporta un pico medido de 10.028 MB de RAM con contexto de 32.768 tokens en los dispositivos THOX.
+- Dispositivos objetivo declarados: ThoxMini y ThoxClip, ambos con placa Allwinner A733 y 12 GB de RAM.
+- GPU de consumo: no hay datos publicados; por tamaño (8B en Q4_K_M) es compatible con GPUs de 8-12 GB de VRAM, pero el autor no lo ha verificado ni documentado.
+- GPU de centro de datos: no disponible en la información proporcionada.
+- Despliegue: Ollama (`ollama run Thox-ai/thox-ava`, probado con ollama 0.40.17); el formato GGUF permite llama.cpp y otros runtimes compatibles. vLLM y TGI no están mencionados.
+- Rendimiento: 8,99 tok/s en CPU para texto largo (medición del 2026-10-31). No se publican cifras de throughput en GPU ni latencia por petición.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Thox-Ava | 8B | 8.192 tokens (evaluación) | Persona por configuración sobre Qwen3-8B | Apache-2.0 | Ollama y empaquetado en HF |
-| Qwen/Qwen3-8B | 8B | No disponible en esta ficha | Modelo base generalista | Apache-2.0 | Hugging Face, Ollama |
-| Otras personas THOX (10 restantes) | 8B (según familia) | No disponible | Mismo patrón de configuración | Apache-2.0 (declarada) | Ollama, según autor |
+| Thox-Ava | 8B (Qwen3-8B) | 32.768 | GSM8K 89,3%; MATH L1-4 73,3%; ARC-C 92,7%; tool calls 100% nativas / 52,7% exactas | Apache-2.0 | GGUF en Ollama; empaquetado en Hugging Face |
+| Qwen/Qwen3-8B (base) | 8B | no disponible en la informacion proporcionada | no evaluado en la evaluacion THOX | Apache-2.0 | Hugging Face, Ollama y otros |
+| Thox-ai/thoxmeshgroup-federated-8b | 8B (mismo fichero, SHA256 `a3de86cd…`) | 32.768 | mismos pesos y mismas métricas | Apache-2.0 | Ollama |
+| Otras personas THOX (10 configuraciones adicionales del equipo) | 8B (Qwen3-8B) | no disponible | no disponible | Apache-2.0 | Ollama, segun la model card |
 
-La comparación relevante es contra el propio Qwen3-8B: Thox-Ava no añade capacidades de modelo, solo un perfil de rol y anclaje documental. Frente a fine-tunings de persona convencionales, la diferencia es que aquí no hay ajuste de pesos, lo que simplifica la trazabilidad y la licencia pero limita la especialización real.
+La comparativa relevante es con el propio base Qwen3-8B: al compartir pesos, cualquier diferencia medible proviene del Modelfile, la plantilla y los ajustes de generación, no del entrenamiento. El autor no ha publicado aún la columna del base, por lo que no es posible cuantificar esa diferencia.
 
 ## Limitaciones y advertencias
 
-- No es un modelo entrenado: cualquier expectativa de especialización profunda en operaciones de plataforma u orquestación de flota no está respaldada por ajuste de pesos.
-- El conocimiento propio se limita a 8 entradas verificadas (v0.1); fuera de ese alcance, el anclaje factual no está garantizado.
-- Riesgo de alucinación heredado de Qwen3-8B; la configuración mitiga solo el caso del estado de sistemas en vivo, no el resto de dominios.
-- Idiomas: solo inglés declarado; no se garantiza calidad en castellano.
-- Ventana de contexto: la evaluación usa 8.192 tokens; no se documenta la ventana nativa del base en esta ficha.
-- Licencia: Apache-2.0 permite uso comercial, pero debe conservarse el aviso de Apache y tenerse en cuenta que los elementos propios de THOX (perfil, knowledge pack, empaquetado) se declaran aparte.
-- El repositorio no contiene pesos (0,0 GB): la reproducibilidad depende de que el tag `qwen3:8b` fijado por hash siga disponible en Ollama.
-- Cero descargas y cero likes en el momento de la consulta; no hay validación independiente de las evaluaciones declaradas por el autor.
-- El modelo se presenta como un colega sintético del equipo THOX; conviene tratar sus afirmaciones sobre la organización como contenido de rol, no como hechos verificados fuera del knowledge pack.
+- No es un fine-tune: los pesos son los de Qwen3-8B. Cualquier mejora atribuida a "entrenamiento" sería incorrecta; el valor está en el empaquetado y el perfil.
+- El repositorio de Hugging Face no contiene pesos (tamaño 0,0 GB): solo Modelfile, manifiesto y Knowledge Pack. El artefacto ejecutable está en Ollama.
+- Evaluación con conjuntos pequeños (150 ítems, ±4 puntos): el autor recomienda tratar cifras cercanas como empates. No hay medición del base, ni de MMLU, HumanEval u otros benchmarks estándar.
+- La coincidencia exacta en argumentos de function calling es del 52,7%: en producción requiere validación de esquema, reintentos o confirmación humana antes de ejecutar acciones.
+- El modo de razonamiento activado dispara la longitud de respuesta (mediana de 1.826 tokens en MATH), lo que afecta a coste y latencia en despliegues con CPU.
+- Idioma declarado: solo inglés. El multilingüismo del base Qwen3-8B no está verificado para esta configuración.
+- El perfil de persona puede inducir respuestas en rol; el autor indica que el modelo declina confirmar estado de sistema en vivo, pero no hay evaluación publicada del efecto del prompt de persona (las métricas se tomaron con prompt plano).
+- Sesgos conocidos: no disponibles en la información proporcionada; hereda los del base Qwen3-8B, no documentados aquí.
+- Licencia Apache-2.0: permite uso comercial con atribución y aviso de cambios; el Knowledge Pack v0.1 y el perfil de persona son material del autor y su tratamiento comercial no está detallado en la información disponible.
+- El modelo se describe como "persona digital sintética" y "colega" del equipo THOX: es una construcción de marca, no una persona real, y no debe presentarse de otro modo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Thox-ai/Thox-Ava
+- Ollama: `ollama run Thox-ai/thox-ava` (página del modelo en Ollama no incluida en la información proporcionada)
+- Modelo hermano con los mismos pesos: https://ollama.com/Thox-ai/thoxmeshgroup-federated-8b
 - Modelo base: https://huggingface.co/Qwen/Qwen3-8B
-- Ejecución en Ollama: `ollama run Thox-ai/thox-ava`
-- Repositorio de empaquetado: descarga vía `hf download Thox-ai/Thox-Ava --local-dir ./Thox-Ava`
-- Paper, blog, demo o repositorio adicionales: no disponibles en la información proporcionada.
+- Recursos gráficos citados en la model card: `assets/thox-ava-badges.png`, `assets/thox-ava-stack.png`, `assets/devices.png`, `assets/thox-ava-accuracy.png`, `assets/thox-ava-tools.png`, `assets/thox-ava-tokens.png` (bajo https://huggingface.co/Thox-ai/Thox-Ava/resolve/main/)
+- Paper, blog o demo adicionales: no disponibles en la información proporcionada.

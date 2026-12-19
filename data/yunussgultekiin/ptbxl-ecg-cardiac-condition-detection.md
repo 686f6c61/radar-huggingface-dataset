@@ -2,80 +2,93 @@
 
 ## Resumen
 
-PTB-XL ECG Cardiac Condition Detection es un proyecto de investigación de código abierto desarrollado por el usuario yunussgultekiin que aborda la detección multi-etiqueta de cinco superclases diagnósticas cardíacas (NORM, MI, STTC, CD, HYP) a partir de electrocardiogramas de 12 derivaciones de 10 segundos de duración. El modelo se entrena sobre el dataset público PTB-XL 1.0.3 de PhysioNet, que contiene 21.799 registros de 18.869 pacientes, y utiliza las señales remuestreadas a 100 Hz (12 × 1000 muestras por registro) junto con metadatos del paciente como edad y sexo.
+`ptbxl-ecg-cardiac-condition-detection` es un proyecto de investigación publicado por el usuario yunussgultekiin en Hugging Face que compara diez arquitecturas de deep learning para la detección multi-etiqueta de condiciones cardíacas a partir de electrocardiogramas (ECG) de 12 derivaciones del dataset PTB-XL. El objetivo es predecir cinco superclases diagnósticas (NORM, MI, STTC, CD y HYP) a partir de una señal de 10 segundos junto con la edad y el sexo del paciente.
 
-El proyecto no se limita a un único modelo: compara diez arquitecturas de deep learning bajo un protocolo de entrenamiento determinista y completamente trazado, selecciona la mejor (una CNN 1D) y después estudia cinco métodos de aumento de datos sobre ella, incorporando una etapa final de IA explicable. En total se ejecutan 15 pipelines completos de entrenamiento, cada uno con validación cruzada de cinco folds, selección de umbral out-of-fold, entrenamiento del modelo final, evaluación en test, intervalos de confianza y registro del modelo en MLflow.
+El proyecto no es un único modelo, sino un protocolo experimental reproducible que entrena y evalúa diez backbones de cinco familias distintas bajo un mismo esquema determinista, con validación cruzada de cinco folds, selección de umbral out-of-fold y registro en MLflow. El mejor resultado reportado es el de `cnn1d__crop`, con un AUROC macro de test de 0,9412 (IC 0,9371–0,9456). Además, incluye un estudio de cinco métodos de aumento de datos y una comparativa de técnicas de IA explicable (saliency, Integrated Gradients y Grad-CAM).
 
-La relevancia del proyecto radica en su enfoque metodológico: protocolo compartido, determinismo, trazabilidad con MLflow y análisis de explicabilidad, lo que lo convierte en una referencia útil para investigadores que trabajan en clasificación de señales biomédicas. El autor declara explícitamente que se trata de un proyecto de investigación y que no es un dispositivo médico ni ha sido validado clínicamente.
+Es relevante porque aborda dos problemas habituales en la literatura de ECG: la fuga de pacientes entre particiones (aquí se garantiza cero grupos con fuga mediante estratificación iterativa a nivel de paciente sobre 20 objetivos) y la falta de comparativas justas entre arquitecturas bajo un protocolo común. El autor lo marca explícitamente como uso exclusivamente investigador y no como dispositivo médico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN 1D (seleccionada entre 10 arquitecturas comparadas; el resto de arquitecturas concretas no disponible) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica; entrada fija de 12 × 1000 muestras (10 s a 100 Hz) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo sobre señales, no texto) |
+| Arquitectura | No disponible (se comparan diez backbones de cinco familias; el mejor es `cnn1d__crop`) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No aplica (entrada: señal ECG de 12 × 1000 muestras a 100 Hz, 10 segundos) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No aplica (modelo sobre señales, no texto) |
 | Licencia | MIT |
-| Formato de pesos | no disponible (librería PyTorch; tamaño del repo 0,4 GB) |
+| Formato de pesos | PyTorch (librería `pytorch`; tamaño del repo 0,4 GB) |
 
 ## Arquitectura y entrenamiento
 
-El proyecto compara diez arquitecturas de deep learning que representan distintas formas de modelar una señal de ECG, todas bajo un protocolo común de entrenamiento determinista. La arquitectura finalmente seleccionada para la fase de aumento de datos es una CNN 1D, elegida tras la comparación de las diez alternativas. La entrada del modelo es una señal de 12 derivaciones con 1.000 muestras por derivación (100 Hz, 10 segundos), complementada con la edad y el sexo del paciente como metadatos. La salida es multi-etiqueta sobre las cinco superclases diagnósticas (NORM, MI, STTC, CD, HYP), ya que un mismo ECG puede portar varios diagnósticos simultáneos.
+El proyecto entrena diez arquitecturas pertenecientes a cinco familias de modelos bajo un protocolo compartido, determinista y totalmente trazado con MLflow. Cada pipeline pasa por cinco folds, selección de umbral out-of-fold, entrenamiento del modelo final, evaluación en test, intervalos de confianza y registro del modelo. La arquitectura seleccionada para el estudio de aumento de datos es `cnn1d`, sobre la que se comparan cinco métodos de aumento con tests bootstrap emparejados a nivel de paciente.
 
-El entrenamiento se realiza sobre el dataset PTB-XL 1.0.3 (licencia CC BY 4.0), con 21.799 registros y un etiquetado jerárquico de 44 enunciados diagnósticos SCP-ECG agrupados en 23 subclases y 5 superclases, donde cada enunciado lleva asociada una probabilidad de verosimilitud entre 0 y 100. El protocolo incluye normalización calculada a partir de los datos de entrenamiento de cada partición, validación cruzada de cinco folds, selección de umbral out-of-fold, entrenamiento del modelo final, evaluación en test con intervalos de confianza y registro del modelo en MLflow. No se especifica en la información disponible el número de tokens ni la composición detallada del dataset de entrenamiento más allá de la descripción del PTB-XL.
+Los datos provienen de PTB-XL v1.0.3 (21.799 registros, 18.869 pacientes, licencia CC BY 4.0). Tras aplicar criterios de exclusión (sin superclase diagnóstica, menores de 18 años y un problema de integridad por derivación plana) la cohorte final queda en 21.254 registros de 18.499 pacientes. Se usan señales de 100 Hz (12 × 1000 muestras por registro) en milivoltios como `float32`, sin filtrar. El split es 20% test y cinco folds de desarrollo del 16%, con estratificación iterativa sobre 20 objetivos (5 superclases, 9 grupos de dispositivo, incertidumbre de etiqueta, 4 grupos de edad y sexo) y cero grupos de pacientes con fuga. Se compararon 20 semillas candidatas para elegir el split. La distribución de superclases es: NORM 44,3%, MI 25,7%, STTC 24,6%, CD 22,9% y HYP 12,4%. El 30,2% de los registros tiene al menos una etiqueta incierta (likelihood < 100) y el 74,3% fue validado por humanos.
 
 ## Capacidades
 
-- Clasificación multi-etiqueta de cinco superclases diagnósticas cardíacas a partir de ECG de 12 derivaciones: NORM (normal), MI (infarto de miocardio), STTC (cambios ST/T), CD (trastorno de conducción) e HYP (hipertrofia).
-- Procesamiento de señales de series temporales biomédicas con entrada fija de 12 × 1000 muestras a 100 Hz.
-- Integración de metadatos del paciente (edad y sexo) junto con la señal para la predicción.
-- Aumento de datos: el proyecto estudia cinco métodos de aumento de datos sobre la arquitectura CNN 1D seleccionada.
-- IA explicable: etapa final de análisis de explicabilidad de las predicciones.
-- Trazabilidad de experimentos mediante MLflow, con registro de modelos y seguimiento de métricas.
-- Determinismo y reproducibilidad completos en los 15 pipelines de entrenamiento.
-- No dispone de capacidades de generación de texto, tool calling, agentes, visión, audio ni razonamiento multi-paso: es un modelo discriminativo de clasificación de señales.
+- Clasificación multi-etiqueta de cinco superclases diagnósticas (NORM, MI, STTC, CD, HYP) a partir de ECG de 12 derivaciones.
+- Procesamiento de señales temporales de 10 segundos a 100 Hz (12 × 1000 muestras) en formato `float32` en milivoltios.
+- Integración de metadatos del paciente (edad y sexo) junto con la señal.
+- Evaluación con umbrales seleccionados out-of-fold y métricas AUROC y F1.
+- Estudio de aumento de datos con cinco métodos comparados sobre `cnn1d`.
+- IA explicable: saliency, Integrated Gradients y Grad-CAM, con comprobación de aleatorización de pesos y test de borrado.
+- Trazabilidad experimental mediante MLflow.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües (no es un modelo de lenguaje).
 
 ## Casos de uso
 
-- Investigación en clasificación automática de ECG: el modelo sirve como referencia reproducible para comparar arquitecturas de deep learning sobre el benchmark PTB-XL, gracias al protocolo determinista y a los 15 pipelines completos documentados.
-- Detección de infarto de miocardio (MI) en señales de 12 derivaciones: la salida multi-etiqueta permite marcar registros con sospecha de infarto como paso previo a revisión clínica en entornos de investigación.
-- Identificación de trastornos de conducción (CD) e hipertrofia (HYP): el modelo puede emplearse para estudiar la separabilidad de estas superclases en señales de 100 Hz y analizar qué derivaciones contribuyen más a cada predicción mediante las técnicas de IA explicable incluidas.
-- Estudio de cambios ST/T (STTC): útil en investigación para analizar patrones de repolarización y su relación con las etiquetas SCP-ECG del dataset.
-- Evaluación de métodos de aumento de datos en señales biomédicas: los cinco métodos de aumento implementados y comparados sobre la CNN 1D sirven como base metodológica para otros proyectos de series temporales médicas.
-- Reproducción de experimentos con MLflow: el registro de modelos y el seguimiento de métricas permiten auditar y replicar resultados en entornos de investigación, incluyendo la selección de umbrales out-of-fold.
-- Prototipado de pipelines de clasificación de señales con validación cruzada de cinco folds: el repositorio puede reutilizarse como plantilla para otros datasets de series temporales con etiquetado multi-etiqueta.
+- Investigación comparativa de arquitecturas en ECG: el proyecto permite reproducir y comparar diez backbones bajo un protocolo idéntico, útil para grupos académicos que quieran evaluar nuevas propuestas frente a una línea base rigurosa.
+- Detección de infarto de miocardio (MI) en cribado retrospectivo: el modelo puede aplicarse sobre registros de 12 derivaciones de 10 segundos para señalar posibles infartos, con la advertencia de que no está validado clínicamente.
+- Clasificación de alteraciones ST/T (STTC) y trastornos de conducción (CD) en estudios poblacionales: útil para análisis de cohortes retrospectivas sobre PTB-XL o datasets con formato compatible.
+- Análisis de hipertrofia (HYP) en investigación epidemiológica: la baja prevalencia (12,4%) hace relevante el uso de umbrales ajustados y métricas por clase.
+- Estudio de aumento de datos en señales biomédicas: el código y los resultados del estudio de cinco métodos de aumento sirven como referencia metodológica para otros proyectos de series temporales médicas.
+- Auditoría de IA explicable en modelos médicos: las técnicas de saliency, Integrated Gradients y Grad-CAM con test de borrado permiten verificar que el modelo atiende a regiones fisiológicamente relevantes.
+- Control de calidad de datasets: el pipeline de preparación (detección de derivaciones planas, búsqueda de casi-duplicados, estratificación sin fuga de pacientes) es reutilizable para construir splits reproducibles en otros datasets de ECG.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card menciona que el proyecto declara métricas ROC-AUC y F1 en sus metadatos y que compara diez arquitecturas, pero no se incluyen los valores numéricos de los resultados en la información proporcionada.
+| Modelo | Metrica | Valor |
+|---|---|---|
+| `cnn1d__crop` | AUROC macro en test | 0,9412 (IC 0,9371–0,9456) |
+
+El autor indica que `cnn1d__crop` obtiene el mayor AUROC macro de test de los 15 runs (diez arquitecturas más cinco métodos de aumento). No se han publicado en la información disponible resultados desglosados por clase ni comparativas numéricas con modelos externos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El modelo es una CNN 1D sobre señales de 12 × 1000 muestras, por lo que la huella de memoria es reducida, pero no se especifican cifras.
-- GPU recomendadas: no disponible. Dado el tamaño del repositorio (0,4 GB) y la naturaleza del modelo (CNN 1D sobre series temporales), es probable que quepa en GPU de consumo, pero esta afirmación no está confirmada en la información disponible.
-- Compatibilidad con GPU de consumo: no confirmada en la información disponible.
-- Opciones de despliegue: la librería es PyTorch; no se documentan opciones de despliegue como vLLM, llama.cpp, Ollama o TGI (no aplicables a este tipo de modelo).
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible. El tamaño del repositorio es de 0,4 GB, lo que sugiere que el conjunto de pesos es pequeño y probablemente cabe en GPUs de consumo, pero no se especifican requisitos concretos.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no confirmada en la información proporcionada.
+- Opciones de despliegue: PyTorch (librería declarada); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye datos de rendimiento de otros modelos comparables ni referencias numéricas que permitan establecer una comparación cuantitativa con alternativas de la misma categoría.
+No se han publicado en la información disponible comparativas con modelos externos. El proyecto sí compara internamente diez arquitecturas de cinco familias y cinco métodos de aumento, pero los nombres concretos de las arquitecturas y sus resultados individuales no se detallan en la model card.
+
+| Aspecto | Este proyecto | Alternativas |
+|---|---|---|
+| Parametros | No disponible | No disponible |
+| Contexto / entrada | ECG 12×1000 a 100 Hz | No disponible |
+| Rendimiento | AUROC macro 0,9412 (mejor run) | No disponible |
+| Licencia | MIT | No disponible |
+| Disponibilidad | Hugging Face (repo 0,4 GB) | No disponible |
 
 ## Limitaciones y advertencias
 
-- Uso exclusivamente de investigación: el autor declara explícitamente que el proyecto no es un dispositivo médico, no ha sido validado clínicamente y no debe usarse para diagnóstico médico ni para decisiones de tratamiento.
-- Riesgo de alucinación y falsos positivos/negativos: al ser un clasificador multi-etiqueta sobre datos clínicos, puede producir predicciones erróneas; no se documentan análisis de calibración ni tasas de error en la información disponible.
-- Sesgos conocidos: no documentados en la información disponible. El dataset PTB-XL puede presentar sesgos demográficos y de centro hospitalario que no se detallan.
-- Limitaciones de contexto e idioma: la entrada está fija a señales de 10 segundos a 100 Hz (12 × 1000 muestras); no procesa señales de mayor duración ni otras frecuencias de muestreo sin remuestreo previo. No aplica soporte multilingüe.
-- Restricciones de licencia: el modelo se distribuye bajo licencia MIT, que permite uso comercial, pero el dataset PTB-XL subyacente está bajo CC BY 4.0 y el uso clínico real está desaconsejado por el propio autor.
-- Caveat para producción: el proyecto no incluye el dataset completo en el repositorio (solo los JSON generados en `data/processed/`), por lo que es necesario descargar PTB-XL 1.0.3 desde PhysioNet y colocarlo en `data/raw/` para reproducir los entrenamientos.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación por parte de la comunidad.
+- Uso exclusivamente investigador: el autor declara explícitamente que no es un dispositivo médico, no ha sido validado clínicamente y no debe usarse para diagnóstico ni decisiones de tratamiento.
+- Sesgos potenciales: la cohorte procede de un único dataset (PTB-XL) con distribución demográfica concreta (edad mediana 62, rango 18–90; 11.045 registros masculinos y 10.209 femeninos), lo que limita la generalización a otras poblaciones y equipos.
+- Calidad de etiquetas: el 30,2% de los registros tiene al menos una etiqueta incierta (likelihood < 100) y solo el 74,3% fue validado por humanos; 37 registros combinan NORM con MI, STTC o HYP.
+- Ruido en señal: hay notas de calidad en el 15,0% (ruido estático), 7,4% (deriva de línea base), 8,8% (latidos extra), 2,7% (ruido en ráfaga), 0,1% (problemas de electrodo) y 0,1% (marcapasos).
+- Riesgo de alucinación: no aplica en el sentido de modelos de lenguaje, pero sí existe riesgo de falsos positivos y falsos negativos en la clasificación; no se reportan métricas por clase ni matrices de confusión en la información disponible.
+- Restricciones de licencia: MIT para el código y los pesos; el dataset PTB-XL tiene licencia CC BY 4.0, que debe respetarse al redistribuir datos derivados.
+- Caveat de producción: el proyecto está orientado a reproducción experimental (MLflow, folds, umbrales out-of-fold); no se documentan procesos de empaquetado, versionado de inferencia ni monitorización para despliegue real.
+- Idiomas: no aplica; el modelo opera sobre señales, no sobre texto.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/yunussgultekiin/ptbxl-ecg-cardiac-condition-detection
+- Hugging Face: https://huggingface.co/yunussgultekiin/ptbxl-ecg-cardiac-condition-detection
 - Dataset PTB-XL en PhysioNet: https://physionet.org/content/ptb-xl/1.0.3/
-- DOI del dataset PTB-XL: https://doi.org/10.13026/kfzx-aw45
+- DOI del dataset: https://doi.org/10.13026/kfzx-aw45

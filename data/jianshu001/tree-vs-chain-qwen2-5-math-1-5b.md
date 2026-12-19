@@ -2,95 +2,118 @@
 
 ## Resumen
 
-El repositorio `Jianshu001/tree-vs-chain-qwen2.5-math-1.5b` contiene checkpoints emparejados de experimentos de aprendizaje por refuerzo (RL) que parten del modelo base `Qwen/Qwen2.5-Math-1.5B-Instruct`. La unica variable que diferencia cada par es el metodo de generacion de rollouts durante el entrenamiento: generacion en arbol (EPTree, TreeRL) frente a generacion en cadena (rollouts independientes). El autor publica los pesos resultantes para permitir la reproducibilidad de los experimentos, no como un modelo listo para produccion.
+`Jianshu001/tree-vs-chain-qwen2.5-math-1.5b` es un repositorio experimental publicado por el usuario Jianshu001 que agrupa checkpoints emparejados de Qwen2.5-Math-1.5B-Instruct obtenidos mediante aprendizaje por refuerzo, diferenciandose unicamente en como se generan los rollouts de entrenamiento: de forma arbolada (EPTree, TreeRL) o en cadena (rollouts independientes). El modelo subyacente es un transformer decoder-only de 1.500 millones de parametros desarrollado originalmente por Qwen (Alibaba) y especializado en razonamiento matematico.
 
-El interes del artefacto es metodologico: sirve para estudiar si entrenar con rollouts estructurados en arbol produce diferencias medibles frente a entrenar con cadenas independientes cuando se evalua con decodificacion greedy o con voto mayoritario, y si existe un desajuste entre el regimen de entrenamiento (arbol) y el de despliegue (greedy plano). Los resultados publicados en la model card son mixtos y el propio autor los describe como candidatos a ilustrar ese desajuste, no como evidencia confirmada.
+El objetivo del repositorio no es ofrecer un modelo de produccion, sino servir como evidencia reproducible para estudiar si el entrenamiento con busqueda en arbol mejora la resolucion de problemas matematicos frente al entrenamiento en cadena. Incluye varios checkpoints por semilla (44, 45 y 46) y paso de actualizacion (de 10 a 50), con evaluaciones en MATH500 y OlympiadBench (473 preguntas). El autor concluye explicitamente que las diferencias observadas no son estadisticamente significativas y que el efecto medio es proximo a cero.
 
-Se trata de un modelo denso de 1.500 millones de parametros derivado de la familia Qwen2.5-Math, con licencia Apache 2.0, publicado en formato safetensors y compatible con la libreria Transformers. El repositorio ocupa 12,4 GB e incluye cuatro subcarpetas de checkpoints (dos pares semilla/actualizacion).
+Es relevante ahora porque documenta un fenomeno metodologico interesante en RL para razonamiento: inversiones de ranking entre checkpoints de una misma ejecucion, donde el checkpoint posterior rinde peor con decodificacion greedy pero mejor con votacion arbolada. El repositorio ocupa 27,8 GB y contiene multiples subcarpetas de checkpoints, no un unico modelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso (heredada de Qwen2.5-Math-1.5B-Instruct) |
-| Parametros totales | 1.500 millones (1,5B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | No disponible; pesos publicados en safetensors (se puede cuantizar externamente a GGUF/AWQ/GPTQ, no verificado por el autor) |
-| Idiomas soportados | No disponible; el modelo base esta orientado a matematicas y probablemente multilingue, pero no se documenta |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (compatible con Transformers) |
+| Arquitectura | Transformer decoder-only (base: Qwen2.5-Math-1.5B-Instruct) |
+| Parametros totales | 1.500 millones (1.5B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; compatible con cuantizacion estandar via transformers/llama.cpp) |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors |
+| Tamano del repositorio | 27,8 GB (multiples checkpoints) |
+| Modelo base | Qwen/Qwen2.5-Math-1.5B-Instruct |
+| Pipeline | reinforcement-learning |
+| Libreria | transformers |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen2.5-Math-1.5B-Instruct: un transformer decoder-only denso de 1.500 millones de parametros especializado en razonamiento matematico. Sobre ese checkpoint se aplican dos variantes de RL que solo difieren en la generacion de rollouts: EPTree/TreeRL, que expande un arbol de razonamiento y recompensa nodos intermedios, y la variante en cadena, con rollouts independientes convencionales. El resto de hiperparametros, codigo y ajustes de evaluacion son identicos entre pares, segun declara el autor.
+La arquitectura corresponde a la del modelo base Qwen2.5-Math-1.5B-Instruct: un transformer decoder-only de 1.5B parametros con atencion causal estandar y tokenizador de Qwen. El repositorio no introduce cambios arquitectonicos; su interes esta en el procedimiento de entrenamiento por refuerzo.
 
-Se publican dos pares seleccionados de un total de 19 pares semilla/actualizacion: `seed44/tree_step40` frente a `seed44/chain_step40`, y `seed45/tree_step50` frente a `seed45/chain_step50`. La seleccion de estos dos pares se hizo tras evaluar los 19, y el autor advierte que la diferencia media en greedy sobre el conjunto completo es de -0,12 puntos porcentuales, por lo que los pares elegidos no son representativos. No se documentan en la informacion disponible el volumen de tokens de entrenamiento, la composicion del dataset de RL ni detalles de RLHF/DPO adicionales.
+Los checkpoints se obtienen partiendo de `Qwen/Qwen2.5-Math-1.5B-Instruct` y aplicando RL con dos esquemas de generacion de rollouts: "tree" (EPTree/TreeRL, con exploracion en arbol) y "chain" (rollouts independientes). Se reportan tres semillas (44, 45, 46) y varios pasos de actualizacion. El autor indica que estos dos pares (seed 44 update 40 y seed 45 update 50) fueron seleccionados entre 19 pares semilla/actualizacion tras evaluacion, y que la diferencia media greedy entre checkpoints tree y chain es de -0,12 puntos porcentuales, es decir, practicamente nula. No se detallan en la model card el numero de tokens de entrenamiento, la composicion del dataset de RL ni si hubo DPO u otras tecnicas adicionales.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento matematico paso a paso, heredados del modelo base Qwen2.5-Math-1.5B-Instruct.
-- Resolucion de problemas de matematicas competitivas (el conjunto de evaluacion usado es MATH500).
-- Generacion de cadenas de razonamiento largas, con soporte para voto mayoritario sobre multiples muestras.
-- Soporte de decodificacion greedy y de muestreo multiple (necesario para el voto mayoritario EPTree-30).
-- Capacidad de servir como checkpoint de investigacion para comparar regimenes de entrenamiento (arbol frente a cadena).
-- Soporte de tool calling, agentes, vision o audio: no disponible en la informacion proporcionada (el modelo base es de texto y matematicas).
-- Capacidades multilingues: no documentadas; el modelo base Qwen2.5 tiene cobertura multilingue, pero no se detalla para estos checkpoints.
+- Generacion de texto y razonamiento matematico especializado (heredado de Qwen2.5-Math-1.5B-Instruct).
+- Resolucion de problemas de matematicas de competicion (MATH500, OlympiadBench).
+- Soporte de decodificacion greedy y votacion por mayoria con arbol (EPTree-30).
+- Capacidad de comparar experimentalmente checkpoints tree vs chain bajo el mismo prompt.
+- Soporte de carga mediante `transformers` con `subfolder` para seleccionar checkpoint.
+- Capacidades multilingues: no disponibles en la informacion proporcionada (el base Qwen2.5 soporta varios idiomas, pero no se documenta aqui).
+- Tool calling, function calling, agentes, vision o audio: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Investigacion en RL para razonamiento: comparar directamente dos checkpoints entrenados con el mismo presupuesto y distinto regimen de rollouts para aislar el efecto del arbol frente a la cadena en el rendimiento final.
-- Reproduccion de experimentos academicos: el par `seed44/tree_step40` y `seed44/chain_step40` permite replicar la tabla de MATH500 publicada sin reentrenar, usando el codigo del repositorio del autor.
-- Estudio del desajuste entrenamiento/despliegue: evaluar si un modelo entrenado con rollouts en arbol pierde rendimiento cuando se despliega con decodificacion greedy plana, que es el escenario habitual en produccion.
-- Analisis de sensibilidad a la semilla: los pares en semillas 44 y 45 permiten medir la varianza entre semillas frente a la varianza entre metodos.
-- Generacion de cadenas de razonamiento matematico para conjuntos de datos sinteticos: usar el modelo con muestreo multiple y voto mayoritario para producir soluciones verificables a problemas de MATH.
-- Docencia y divulgacion: ilustrar como pequenas decisiones de diseno en la generacion de rollouts (arbol frente a cadena) afectan de forma marginal al rendimiento final, con numeros concretos sobre 500 preguntas.
-- Baseline para metodos de busqueda en inferencia: comparar el checkpoint entrenado en arbol con tecnicas de busqueda en tiempo de inferencia (EPTree-30) sobre el mismo modelo.
+- Investigacion en RL para razonamiento: el repositorio permite reproducir y auditar la comparacion entre entrenamiento arbolado y en cadena sobre un modelo de 1.5B, con codigo y configuracion en el repositorio GitHub asociado.
+- Estudio de inversiones de ranking: analizar por que un checkpoint posterior puede empeorar en greedy pero mejorar en votacion arbolada, util para disenar criterios de seleccion de checkpoints en pipelines de RL.
+- Evaluacion de metodos de agregacion de respuestas: comparar decodificacion greedy frente a votacion por mayoria (EPTree-30) sobre MATH500 y OlympiadBench usando los checkpoints publicados.
+- Benchmarking de tecnicas de busqueda en arbol: usar los checkpoints tree-trained como linea base para nuevos metodos de MCTS o TreeRL en matematicas.
+- Docencia y formacion: material reproducible para explicar diferencias entre rollouts en cadena y en arbol en cursos de RL aplicado a LLM.
+- Analisis de significancia estadistica: el repositorio incluye pruebas como McNemar para evaluar si las diferencias entre checkpoints son reales, util como caso practico de metodologia experimental.
+- Seleccion de checkpoints en produccion: entender el riesgo de elegir un checkpoint solo por su rendimiento greedy cuando el despliegue usara votacion o muestreo.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre 500 preguntas de MATH500 (aciertos sobre 500; formato greedy / voto mayoritario EPTree-30):
+Resultados reportados por el autor en MATH500 (aciertos sobre 500 preguntas, greedy / votacion EPTree-30):
 
-| Par | Entrenado en arbol | Entrenado en cadena | Diferencia |
+| Par | Tree-trained | Chain-trained | Diferencia |
 |---|---|---|---|
-| Semilla 44, actualizacion 40 | 352 / 389 | 360 / 379 | -8 / +10 |
-| Semilla 45, actualizacion 50 | 351 / 386 | 357 / 377 | -6 / +9 |
+| seed 44, update 40 | 352 / 389 | 360 / 379 | -8 / +10 |
+| seed 45, update 50 | 351 / 386 | 357 / 377 | -6 / +9 |
 
-El autor indica que, sobre los 19 pares evaluados, la diferencia media en greedy es de -0,12 puntos porcentuales. No se han publicado otros benchmarks (MMLU, GSM8K, HumanEval) en la informacion disponible.
+Evaluacion en OlympiadBench (473 preguntas, fuera de la seleccion):
+
+| Par | Tree-trained | Chain-trained | Diferencia | Resultado held-out |
+|---|---|---|---|---|
+| seed 45, update 50 | 179 / 212 | 182 / 206 | -3 / +6 | pasa |
+| seed 44, update 40 | 175 / 205 | 180 / 209 | -5 / -4 | falla |
+
+Inversiones de ranking dentro de una misma ejecucion (greedy / voto arbol, posterior menos anterior):
+
+| Ejecucion | Updates | MATH500 | olympiad473 |
+|---|---|---|---|
+| seed 44, tree-trained | 20 -> 40 | -7 / +11 | -10 / +8 |
+| seed 45, tree-trained | 20 -> 50 | -7 / +12 | -3 / +10 |
+| seed 45, tree-trained | 30 -> 50 | -3 / +11 | -6 / +14 |
+| seed 45, tree-trained | base -> 50 | -5 / +10 | -5 / +13 |
+| seed 46, chain-trained | 10 -> 30 | -5 / +8 | -3 / +5 |
+
+El autor senala que ninguna diferencia greedy es estadisticamente significativa y que, de 14 candidatos, 5 pasaron la regla predefinida, cuando por azar se esperarian 2-3; la mayor diferencia individual (seed 44 olympiad greedy -10) tiene McNemar p = 0,04. No se reportan MMLU, HumanEval ni GSM8K en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precision completa (fp16/bf16): en torno a 3 GB solo para pesos, mas memoria para el contexto y el cache KV; con contexto largo puede superar los 6-8 GB.
-- Cuantizacion a 8 bits: aproximadamente 1,5-2 GB de pesos; a 4 bits: en torno a 1 GB, aunque la cuantizacion no esta documentada por el autor y debe validarse.
-- GPU recomendadas: cualquier GPU consumer con 8 GB o mas (RTX 3060, 4060, 4070, 4080, 4090) es suficiente para inferencia en fp16 con contexto moderado; para evaluacion por lotes o contexto largo, A100 o H100 aportan mayor throughput.
-- Cabe en GPU consumer: si, en la mayoria de tarjetas con 8 GB o mas.
-- Opciones de despliegue: Transformers (soporte nativo via `subfolder`), vLLM y TGI para serving; llama.cpp/Ollama requeririan conversion a GGUF no incluida en el repositorio.
+- VRAM estimada para inferencia en fp16/bf16: aproximadamente 3 GB de pesos mas overhead de activaciones y cache KV; en la practica unos 4-6 GB.
+- VRAM estimada en cuantizacion 8 bits: aproximadamente 2 GB; en 4 bits: aproximadamente 1-1,5 GB.
+- GPU recomendadas: cualquier GPU consumer moderna con 8 GB o mas (RTX 3060, RTX 4060, RTX 4070, RTX 4090) es suficiente para un checkpoint individual; para cargar varios checkpoints simultaneamente o entrenar se recomienda A100/H100.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU con 8 GB o mas en cuantizacion; en fp16 con 6 GB o mas.
+- Opciones de despliegue: `transformers` (metodo documentado en la model card con `subfolder`), vLLM, TGI, llama.cpp/Ollama tras conversion a GGUF. No se documenta compatibilidad explicita con estas herramientas en la model card.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
+- Nota: el repositorio completo ocupa 27,8 GB por contener multiples checkpoints; para inferencia solo se descarga la subcarpeta deseada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| tree-vs-chain-qwen2.5-math-1.5b (este) | 1,5B | no disponible | RL con rollouts en arbol frente a cadena sobre Qwen2.5-Math | Apache 2.0 | Hugging Face, 0 descargas |
-| Qwen2.5-Math-1.5B-Instruct | 1,5B | no disponible en esta ficha | Modelo base matematico con instrucciones | Apache 2.0 | Hugging Face, ampliamente usado |
-| DeepSeek-R1-Distill-Qwen-1.5B | 1,5B | no disponible en esta ficha | Destilacion de razonamiento de R1 sobre Qwen2.5 | MIT | Hugging Face, muy popular |
-| Qwen2.5-Math-7B-Instruct | 7B | no disponible en esta ficha | Version mayor del mismo modelo base | Apache 2.0 | Hugging Face |
+| Jianshu001/tree-vs-chain-qwen2.5-math-1.5b | 1.5B | no disponible | RL tree vs chain para matematicas | apache-2.0 | Hugging Face (0 descargas) |
+| Qwen/Qwen2.5-Math-1.5B-Instruct | 1.5B | no disponible | Instruct matematico base | apache-2.0 | Hugging Face (oficial) |
+| Qwen/Qwen2.5-Math-7B-Instruct | 7B | no disponible | Instruct matematico de mayor tamano | apache-2.0 | Hugging Face (oficial) |
+| DeepSeek-R1-Distill-Qwen-1.5B | 1.5B | no disponible | Destilado de razonamiento | MIT (segun el modelo original) | Hugging Face |
 
-La comparativa de rendimiento directo no es posible porque solo se publican resultados de MATH500 para este artefacto y no se aportan cifras de los modelos alternativos en la informacion disponible.
+La comparativa mas directa es con el modelo base Qwen2.5-Math-1.5B-Instruct, del que parten todos los checkpoints. Frente a el, los checkpoints tree/chain muestran diferencias pequenas y no significativas en MATH500 (alrededor de 350-360 aciertos sobre 500 en greedy). El repositorio no supera al base de forma clara; su valor es metodologico.
 
 ## Limitaciones y advertencias
 
-- El autor advierte explicitamente que los dos pares publicados fueron seleccionados entre 19 y que la diferencia media en greedy es de -0,12 puntos porcentuales; no deben interpretarse como evidencia de superioridad de un metodo sobre otro.
-- La evaluacion sobre preguntas no usadas para la seleccion de pares estaba en curso en el momento de publicar la model card.
-- El repositorio tiene 0 descargas y 0 likes, sin validacion externa conocida.
-- No se documentan sesgos, riesgos de alucinacion ni limitaciones de idioma para estos checkpoints concretos; hereda los del modelo base Qwen2.5-Math-1.5B-Instruct.
-- El modelo esta especializado en matematicas; su uso como asistente general no esta validado.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el rendimiento en produccion.
-- El tamano del repositorio (12,4 GB) incluye cuatro checkpoints completos; descargar solo una subcarpeta requiere usar el parametro `subfolder` de Transformers.
-- No se han publicado resultados de benchmarks fuera de MATH500 en la informacion disponible.
+- El propio autor advierte que las diferencias entre tree y chain no son estadisticamente significativas y que el efecto medio greedy es de -0,12 pp.
+- Los dos pares destacados se seleccionaron entre 19 tras evaluacion, lo que introduce sesgo de seleccion; solo uno de los dos paso la evaluacion held-out.
+- El repositorio contiene checkpoints experimentales de investigacion, no un modelo pulido para produccion.
+- Riesgo de alucinacion en problemas matematicos: no se documentan tasas de error ni filtros.
+- No se documentan sesgos conocidos ni composicion del dataset de RL.
+- No se documenta la longitud de contexto efectiva ni el soporte multilingue en esta ficha.
+- Licencia apache-2.0: permite uso comercial, pero conviene verificar la licencia del modelo base Qwen2.5-Math-1.5B-Instruct y de los datos de entrenamiento.
+- El tamano del repositorio (27,8 GB) puede complicar la descarga si no se usa `subfolder`.
+- No hay descargas ni likes registrados; el modelo no ha sido validado por la comunidad.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Jianshu001/tree-vs-chain-qwen2.5-math-1.5b
-- Codigo, ajustes de entrenamiento y evaluacion: https://github.com/Jianshu-She/MCTS_icml
+- Hugging Face: https://huggingface.co/Jianshu001/tree-vs-chain-qwen2.5-math-1.5b
+- Repositorio GitHub con codigo, configuracion y evaluacion: https://github.com/Jianshu-She/MCTS_icml
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-Math-1.5B-Instruct

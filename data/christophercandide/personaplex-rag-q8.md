@@ -2,77 +2,78 @@
 
 ## Resumen
 
-PersonaPlex q8 (RAG build) es una exportación cuantizada a 8 bits del modelo de voz PersonaPlex, publicada por el usuario ChristopherCandide en Hugging Face. Según la model card, se trata de una build privada empleada por el bot de voz HIVE Planner, con pesos en formato safetensors dentro de la ruta `q8-export-2026-11-23/model.q8.safetensors` y un tamaño de repositorio de 8,7 GB. La model card indica que el modelo base está licenciado por NVIDIA bajo sus propios términos y que el autor de la subida afirma tener permiso para compartir esta versión cuantizada.
+PersonaPlex q8 (RAG build) es una exportación cuantizada a 8 bits del modelo de voz PersonaPlex, publicada por el usuario ChristopherCandide bajo el identificador `ChristopherCandide/personaplex-rag-q8`. Según la model card, se trata de un modelo de habla (speech) con una implementación de RAG añadida, empleado por el bot de voz HIVE Planner. El repositorio ocupa 8,7 GB y contiene un único fichero de pesos en formato safetensors (`q8-export-2026-11-23/model.q8.safetensors`).
 
-La información pública disponible es muy escasa: no se especifican arquitectura, número de parámetros, longitud de contexto, idiomas soportados ni resultados de benchmarks. La etiqueta `speech` y la descripción como "modelo de voz" sugieren un sistema orientado a procesamiento de habla (posiblemente reconocimiento o síntesis), pero no hay datos que permitan confirmar la tarea exacta, el pipeline ni las capacidades reales. El sufijo "RAG" en el nombre apunta a una integración con recuperación aumentada, aunque la model card no detalla cómo se implementa.
+La relevancia de esta ficha es limitada: no se publican detalles sobre arquitectura, número de parámetros, longitud de contexto, idiomas ni resultados de benchmarks. La información disponible se reduce a la etiqueta de cuantización Q8, la referencia a que el modelo base pertenece a NVIDIA y la existencia de un repositorio de código asociado en GitHub. Cualquier evaluación rigurosa debería remitirse al modelo base de NVIDIA y al código del repositorio del autor.
 
-Por su relevancia práctica, esta ficha debe interpretarse como una referencia de disponibilidad más que como una evaluación técnica: el modelo es de descarga pública pero con licencia "other" y procedencia declarada como privada, lo que limita su uso en producción sin una revisión legal previa. Cualquier dato no confirmado se marca explícitamente como no disponible.
+El modelo se distribuye con licencia `other`, y el autor declara que el titular original (NVIDIA) le ha confirmado que puede compartir esta versión cuantizada.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | q8 (8 bits) según el nombre y la model card |
-| Idiomas soportados | no disponible |
-| Licencia | other (modelo base licenciado por NVIDIA bajo sus propios términos) |
+| Arquitectura | No disponible |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q8 (8 bits) |
+| Idiomas soportados | No disponible |
+| Licencia | other (modelo base de NVIDIA bajo sus propios terminos) |
 | Formato de pesos | safetensors (`q8-export-2026-11-23/model.q8.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo base ni sobre el proceso de entrenamiento. La model card únicamente identifica el artefacto como una exportación cuantizada a q8 del modelo de voz PersonaPlex, sin detallar si se trata de un transformer, un modelo híbrido o una arquitectura específica para habla. Tampoco se indica el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de alineación como RLHF o DPO.
+No se ha publicado información sobre la arquitectura del modelo en la model card. La etiqueta `speech` indica que se trata de un modelo orientado a procesamiento o generación de habla, y la referencia a PersonaPlex sugiere que deriva del modelo homónimo de NVIDIA, pero no se especifica si es un transformer, un modelo híbrido o de otro tipo.
 
-La única innovación técnica documentada es la cuantización a 8 bits del checkpoint original, que reduce el espacio en disco y presumiblemente los requisitos de memoria en inferencia, aunque no se aportan métricas de degradación de calidad respecto al modelo base. El repositorio ocupa 8,7 GB, un dato coherente con una exportación q8 de un modelo de tamaño medio, pero insuficiente para inferir el número de parámetros con precisión.
+Tampoco se documentan datos de entrenamiento, número de tokens, composición del dataset, ni si hubo fases de RLHF o DPO. La única innovación técnica mencionada es la inclusión de una implementación de RAG (retrieval-augmented generation) sobre el modelo cuantizado, sin detallar cómo se integra el mecanismo de recuperación ni qué componente del pipeline de voz lo consume.
 
 ## Capacidades
 
-- Procesamiento de habla: la etiqueta `speech` y la descripción como "modelo de voz" indican capacidades relacionadas con audio, pero no se especifica si cubre reconocimiento automático del habla, síntesis, diarización u otra tarea.
-- Integración con RAG: el sufijo "RAG build" sugiere un uso dentro de un pipeline de recuperación aumentada, aunque no se documenta el mecanismo.
-- Uso en bot de voz: la model card menciona su empleo por el bot HIVE Planner, lo que implica algún tipo de interacción conversacional por voz.
-- Tool calling / function calling: no disponible.
+- Procesamiento o generación de habla, según la etiqueta `speech` de la model card.
+- Integración con un pipeline de RAG, según la descripción del autor.
+- Uso previsto en un bot de voz (HIVE Planner), según la model card.
+- Soporte de tool calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
 - Capacidades multilingües: no disponible.
 - Modo thinking, visión o audio adicional: no disponible.
 
 ## Casos de uso
 
-- Integración en asistentes de voz: el modelo podría emplearse como componente de un bot conversacional por voz similar al HIVE Planner, siempre que se validen previamente sus capacidades reales de reconocimiento y generación de habla.
-- Prototipado de pipelines RAG con entrada de voz: dado el sufijo "RAG build", podría servir para experimentar con recuperación aumentada aplicada a consultas habladas, aunque la falta de documentación exige una evaluación empírica antes de usarlo.
-- Investigación sobre cuantización q8 en modelos de habla: el artefacto permite comparar la calidad del checkpoint cuantizado frente al modelo base de NVIDIA, si se dispone de acceso a este último.
-- Evaluación de licencias en proyectos internos: útil como caso de estudio para equipos que necesiten revisar la trazabilidad legal de pesos derivados de modelos con licencia "other".
-- Pruebas de despliegue en entornos con memoria limitada: el formato q8 y el tamaño de 8,7 GB permiten experimentar con inferencia en hardware de gama media, sujeto a que la arquitectura subyacente lo permita.
-- Reproducción de entornos de voz para demos: podría utilizarse en demostraciones internas del bot HIVE Planner o de sistemas similares, sin garantías de soporte ni mantenimiento.
+- Bot de voz con recuperación aumentada: el modelo se emplea en el HIVE Planner para responder consultas habladas apoyándose en un pipeline de RAG; es el caso de uso declarado por el autor.
+- Asistentes telefónicos o de atención al cliente: al ser un modelo de habla cuantizado a Q8, podría integrarse en flujos de voz interactivos, aunque no se documentan métricas de latencia ni calidad.
+- Transcripción o generación de voz en aplicaciones de accesibilidad: el formato safetensors y la cuantización Q8 facilitan el despliegue en entornos con memoria limitada, si bien falta información sobre el tokenizador y el pipeline exacto.
+- Prototipado de agentes conversacionales con memoria externa: la implementación de RAG incluida permite conectar el modelo a una base de conocimiento, aunque el código debe consultarse en el repositorio del autor.
+- Investigación sobre cuantización de modelos de habla: el repositorio sirve como referencia de una exportación Q8 de un modelo de voz, útil para comparar tamaño y fidelidad frente al modelo base.
+- Integración en pipelines de CI/CD para pruebas de voz: el repositorio de código asociado incluye scripts de migración (`personaplex-migrate/` y `scripts/personaplex_q8_*`) que podrían reutilizarse en automatizaciones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El tamaño del repositorio (8,7 GB) sugiere que los pesos q8 ocupan aproximadamente esa cifra, por lo que se necesitaría al menos esa cantidad de memoria más el espacio para activaciones y buffers, pero no se confirma.
-- GPU recomendadas: no disponible. Sin conocer la arquitectura ni el número de parámetros, no es posible recomendar modelos concretos como A100, H100 o RTX 4090.
-- Compatibilidad con GPU de consumo: no confirmada. Un checkpoint de 8,7 GB podría caber en GPUs con 12-16 GB de VRAM si la arquitectura es compatible, pero es una estimación no verificada.
-- Opciones de despliegue: no disponible. No se documenta soporte para vLLM, llama.cpp, Ollama, TGI ni otros motores; el formato safetensors requiere un runtime compatible con la arquitectura del modelo base.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible; el repositorio ocupa 8,7 GB, lo que da una cota inferior aproximada del espacio en disco necesario, pero no de la VRAM en tiempo de ejecución.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible; con 8,7 GB de pesos, cabría en GPUs con al menos 12-16 GB de VRAM si el runtime lo permite, pero no hay confirmación.
+- Opciones de despliegue: no disponible; el autor referencia scripts propios en GitHub, sin mencionar vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no identifica el modelo base de NVIDIA con suficiente precisión ni ofrece datos de arquitectura, parámetros o rendimiento que permitan una comparación rigurosa con alternativas de la misma categoría.
+No disponible. La model card no identifica el modelo base exacto de NVIDIA ni ofrece métricas que permitan comparar con alternativas de la misma categoría (modelos de habla cuantizados).
 
 ## Limitaciones y advertencias
 
-- Licencia "other" con modelo base de NVIDIA: el uso comercial requiere revisar los términos del modelo original y confirmar la validez de la autorización declarada por el uploader.
-- Procedencia privada: la model card indica que el repositorio es privado y que la exportación se usó en un bot concreto, lo que reduce la trazabilidad y el soporte.
-- Falta de documentación técnica: no hay datos sobre arquitectura, parámetros, contexto ni idiomas, lo que impide evaluar su idoneidad para producción.
-- Riesgo de alucinación y sesgos: no evaluable sin información sobre el entrenamiento y sin benchmarks publicados.
-- Posible degradación por cuantización: la exportación q8 puede introducir pérdida de calidad respecto al modelo base, pero no se aportan métricas.
-- Sin mantenimiento conocido: cero descargas y cero likes en el momento de la consulta, sin garantías de actualizaciones o corrección de errores.
-- Restricciones de idioma: no se especifican los idiomas soportados, por lo que no se puede asumir cobertura del castellano.
+- Ausencia total de documentación técnica: no hay arquitectura, parámetros, contexto ni idiomas declarados, lo que impide evaluar su idoneidad para producción.
+- Licencia `other`: el modelo base pertenece a NVIDIA y se rige por sus propios términos; el autor afirma tener permiso para redistribuir la versión cuantizada, pero el usuario final debe verificar las condiciones de uso comercial directamente con la licencia de NVIDIA.
+- Riesgo de alucinación: no evaluado; al tratarse de un modelo de habla con RAG, la calidad de las respuestas depende del pipeline de recuperación, que no está documentado en la model card.
+- Sesgos conocidos: no disponibles.
+- Limitaciones de contexto o idioma: no disponibles.
+- Repositorio con 0 descargas y 0 likes: no hay evidencia de uso comunitario ni de validación externa.
+- Dependencia de código externo: la funcionalidad RAG y los scripts de despliegue residen en un repositorio de GitHub del autor, no en el repositorio de Hugging Face, lo que añade un punto de fallo y requiere revisión del código.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ChristopherCandide/personaplex-rag-q8
-- Repositorio de código y scripts: https://github.com/TheChrisHatfield/HIVE_CODE_PLANNER (rutas `code-improvements/personaplex-migrate/` y `scripts/personaplex_q8_*`)
+- Repositorio de código: https://github.com/TheChrisHatfield/HIVE_CODE_PLANNER
+- Ruta de scripts de migración: `code-improvements/personaplex-migrate/` y `scripts/personaplex_q8_*` (dentro del repositorio anterior)

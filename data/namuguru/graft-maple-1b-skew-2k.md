@@ -2,89 +2,83 @@
 
 ## Resumen
 
-`graft-maple-1b-skew-2k` es un artefacto de investigación publicado por el usuario namuguru en Hugging Face, etiquetado como crosscoder y sparse-autoencoder (SAE) orientado a interpretabilidad y dinámica de entrenamiento. No se trata de un modelo de lenguaje generativo, sino de un componente auxiliar que, por su nombre y etiquetas, parece asociado a un modelo base de aproximadamente 1.000 millones de parámetros (el sufijo "1b") y a un régimen de entrenamiento con sesgo ("skew") sobre una ventana de 2.000 pasos o muestras ("2k"). El repositorio ocupa 2,3 GB y está sujeto a acceso restringido (gated).
+`namuguru/graft-maple-1b-skew-2k` es un artefacto publicado en Hugging Face por el usuario `namuguru` que, por sus etiquetas (`crosscoder`, `sparse-autoencoder`, `interpretability`, `training-dynamics`), corresponde a un crosscoder o autoencoder disperso entrenado sobre las activaciones de un modelo base de aproximadamente 1.000 millones de parámetros (el sufijo `1b` del identificador). No es, por tanto, un modelo generativo de lenguaje, sino una herramienta de interpretabilidad mecanicista pensada para descomponer representaciones internas y estudiar dinámicas de entrenamiento. El repositorio ocupa 2,3 GB y está asociado al conjunto de datos `namuguru/canopy-crosscoder`.
 
-La relevancia de este tipo de artefactos radica en el estudio de las representaciones internas de los transformers mediante diccionarios dispersos y crosscoders, técnicas que permiten descomponer activaciones en características interpretables y comparar representaciones entre capas o entre modelos. Sin embargo, la información pública disponible es mínima: no hay model card descriptiva, no se especifican idiomas, pipeline ni resultados de evaluación, y el autor no ha publicado métricas.
-
-Esta ficha se limita, por tanto, a documentar lo que consta en los metadatos del repositorio. Cualquier dato no confirmado se marca explícitamente como "no disponible". No debe interpretarse este artefacto como un modelo listo para despliegue en producción, sino como un objeto de estudio para investigadores en interpretabilidad mecanicista.
+La relevancia de este tipo de artefactos radica en que permiten auditar qué características aprenden las redes neuronales y cómo evolucionan durante el entrenamiento, un área activa de investigación en seguridad y alineamiento de IA. El sufijo `skew-2k` sugiere una configuración experimental concreta (posiblemente 2.000 características o pasos con alguna forma de sesgo o asimetría en el entrenamiento), pero la información pública disponible no detalla su significado exacto. El acceso está restringido (gated) y requiere aceptar condiciones en Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Crosscoder / sparse autoencoder (según etiquetas del repo); arquitectura del modelo base asociado no disponible |
-| Parametros totales | No disponible (el sufijo "1b" sugiere un modelo base de ~1.000 M, sin confirmar) |
-| Parametros activos | No aplica (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
-| Licencia | other (licencia no estándar; requiere revisión del texto en el repo) |
-| Formato de pesos | No disponible (repo de 2,3 GB; formato concreto no especificado) |
-| Acceso | Restringido (gated): requiere aceptar condiciones en Hugging Face |
-| Dataset asociado | namuguru/canopy-crosscoder |
-| Descargas / likes | 0 / 0 |
+| Arquitectura | Crosscoder / sparse autoencoder (según etiquetas del repositorio) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no consta que sea MoE) |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | other (requiere aceptar condiciones en Hugging Face) |
+| Formato de pesos | no disponible (repo de 2,3 GB; probablemente safetensors o binarios de PyTorch, sin confirmar) |
 
 ## Arquitectura y entrenamiento
 
-Las etiquetas del repositorio indican "crosscoder" y "sparse-autoencoder", lo que sitúa el artefacto en la familia de técnicas de interpretabilidad mecanicista. Un crosscoder es una variante de SAE que entrena un diccionario compartido sobre activaciones de múltiples capas o múltiples modelos, de modo que las características aprendidas capturen direcciones comunes y específicas. El sufijo "skew-2k" sugiere un experimento con distribución sesgada de datos o de activaciones sobre una ventana de 2.000 unidades (pasos, muestras o tokens), pero el autor no documenta esta interpretación.
+Según las etiquetas del repositorio, el artefacto es un **crosscoder**, una variante de autoencoder disperso (SAE) que se entrena de forma conjunta sobre las activaciones de dos o más modelos o checkpoints para identificar características compartidas y específicas entre ellos. Este diseño se utiliza habitualmente para comparar representaciones entre modelos de distinta escala o entre distintas fases de entrenamiento, lo que encaja con la etiqueta `training-dynamics`.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset `namuguru/canopy-crosscoder`, el uso de RLHF/DPO ( improbable en un SAE) ni innovaciones técnicas concretas. Tampoco se especifica el modelo base sobre el que se extraen las activaciones, aunque el nombre apunta a un transformer de ~1B de parámetros. Cualquier afirmación adicional sobre el proceso de entrenamiento sería especulativa.
+No se dispone de información pública sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO (irrelevante en un SAE) ni innovaciones técnicas concretas más allá de lo que sugieren las etiquetas. El dataset asociado, `namuguru/canopy-crosscoder`, probablemente contiene las activaciones o los datos de entrenamiento del crosscoder, pero no se han publicado detalles en la información disponible. El sufijo `skew-2k` podría referirse a una configuración con 2.000 características latentes y algún tipo de sesgo (skew) en la distribución de activaciones, aunque esto es una inferencia no confirmada.
 
 ## Capacidades
 
-- Extracción de características interpretables: el artefacto está diseñado para descomponer activaciones en un diccionario disperso, no para generar texto.
-- Análisis de dinámica de entrenamiento: la etiqueta "training-dynamics" sugiere su uso para estudiar cómo evolucionan las representaciones a lo largo del entrenamiento.
-- Comparación entre capas o modelos: la naturaleza de crosscoder permite alinear características entre distintos puntos de la red.
-- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso.
-- No se documentan capacidades multilingües.
-- No se documentan modos especiales (thinking, visión, audio).
+- Descomposición de activaciones internas de un modelo base de ~1B parámetros en características interpretables (features).
+- Análisis comparativo de representaciones entre checkpoints o modelos (crosscoder).
+- Estudio de dinámicas de entrenamiento mediante el seguimiento de características a lo largo del entrenamiento.
+- Extracción de características dispersas para experimentos de interpretabilidad mecanicista.
+- No es un modelo generativo: no produce texto, código ni respuestas.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües en el sentido habitual.
+- No dispone de modo de pensamiento (thinking mode), visión ni audio.
 
 ## Casos de uso
 
-- Investigación en interpretabilidad mecanicista: usar el crosscoder para identificar características monossemánticas en las activaciones de un modelo de ~1B y publicar análisis reproducibles.
-- Estudio de dinámica de entrenamiento: comparar diccionarios extraídos en distintos checkpoints (el sufijo "2k" sugiere una ventana concreta) para trazar la formación de circuitos.
-- Auditoría de sesgos representacionales: analizar qué características se activan de forma desproporcionada ante ciertos estímulos, aprovechando la etiqueta "skew".
-- Comparación entre modelos: alinear características entre dos modelos de tamaño similar mediante un crosscoder compartido y detectar divergencias.
-- Docencia y formación: usar el artefacto como ejemplo práctico de SAE y crosscoder en cursos de interpretabilidad.
-- Reproducción de experimentos: servir de base para replicar el pipeline del dataset `canopy-crosscoder` y validar metodologías de sparse coding.
-- No se recomienda su uso en producción, atención al cliente, generación de código ni ninguna tarea generativa, dado que no es un modelo de lenguaje.
+- **Auditoría de representaciones internas**: cargar el crosscoder junto con las activaciones del modelo base de ~1B parámetros para identificar qué características se activan ante entradas concretas, útil en investigación de seguridad y alineamiento.
+- **Comparación entre checkpoints**: entrenar o aplicar el crosscoder sobre dos checkpoints del mismo modelo para aislar qué características aparecen o desaparecen durante el entrenamiento, permitiendo estudiar dinámicas de aprendizaje.
+- **Investigación de características compartidas entre modelos**: usar el crosscoder para separar características comunes y específicas entre dos modelos de escala similar, un experimento habitual en interpretabilidad comparativa.
+- **Detección de sesgos y conceptos**: analizar qué características latentes responden a conceptos sensibles (género, etnia, toxicidad) para documentar sesgos antes de desplegar el modelo base en producción.
+- **Reproducción de experimentos de interpretabilidad**: servir como punto de partida reproducible para investigadores que quieran replicar análisis de SAEs o crosscoders sobre modelos de ~1B parámetros.
+- **Evaluación de la calidad de un SAE**: medir métricas como la dispersión, la reconstrucción o la interpretabilidad automática de las características extraídas, comparando con otros SAEs publicados.
+- **Docencia y formación**: uso en cursos o talleres de interpretabilidad mecanicista para ilustrar cómo se entrena y analiza un crosscoder.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. Al tratarse de un artefacto de interpretabilidad y no de un modelo de lenguaje, las métricas relevantes serían propias de SAEs (p. ej. fracción de varianza explicada, número medio de características activas por token, puntuaciones de interpretabilidad automática), pero no constan datos al respecto.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. El tamaño del repo (2,3 GB) sugiere pesos en precisión media (probablemente fp16/bf16) para un diccionario de tamaño moderado, pero no se confirma.
-- GPU recomendadas: no disponible. Para inspección y análisis de un SAE de este tamaño, una GPU consumer con 8-16 GB (RTX 3060/4070) podría ser suficiente, pero es una estimación no verificada.
-- Cabe en GPU consumer: probablemente sí, dado el tamaño del repo, pero sin confirmación del autor.
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI; al no ser un modelo generativo, estas herramientas no aplican directamente. El análisis requeriría scripts propios en PyTorch.
-- Latencia y throughput: no disponibles.
+- **VRAM estimada para inferencia**: no disponible con precisión. El repositorio ocupa 2,3 GB, por lo que el artefacto en sí cabe holgadamente en GPUs de consumo; sin embargo, aplicar el crosscoder requiere cargar también las activaciones del modelo base de ~1B parámetros, lo que añade varios GB adicionales según la cuantización.
+- **GPU recomendadas**: para el crosscoder en solitario, cualquier GPU con ≥4 GB de VRAM (RTX 3060, RTX 4060, etc.). Para el análisis conjunto con el modelo base, se recomienda ≥16 GB (RTX 4080, RTX 4090, A10, L4) o ≥24 GB (RTX 3090, RTX 4090, A5000) si se trabaja con precisión completa.
+- **Cabe en GPU de consumo**: sí, el crosscoder por sí solo; el pipeline completo depende del modelo base y de la cuantización elegida.
+- **Opciones de despliegue**: no es un modelo servible con vLLM, llama.cpp, Ollama ni TGI. El uso típico es mediante scripts de PyTorch o librerías de interpretabilidad (p. ej. TransformerLens, SAELens, nnsight) cargando los pesos directamente.
+- **Latencia y throughput**: no disponible; no aplica en el sentido de inferencia de texto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| graft-maple-1b-skew-2k | Crosscoder / SAE | No disponible (~1B base sugerido) | No disponible | other | Gated |
-| SAELens (suite de SAEs) | SAE | Variable según modelo base | No aplica | MIT/Apache según artefacto | Pública |
-| Gemma Scope | SAE (JumpReLU) | Múltiples (2B, 9B, 27B) | No aplica | Gemma Terms | Pública |
-| Crosscoder de Anthropic (paper) | Crosscoder | No aplica | No aplica | Investigación | No publicada como pesos |
+No se dispone de información suficiente para establecer una comparativa rigurosa con otros crosscoders o SAEs publicados (p. ej. los de Anthropic, OpenAI o Google DeepMind), ya que no constan parámetros, métricas ni configuración de entrenamiento de este artefacto. Se indica "no disponible".
 
-La comparación es orientativa: no se dispone de métricas del artefacto de namuguru para contrastar con SAEs públicos como Gemma Scope o los disponibles en SAELens.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| namuguru/graft-maple-1b-skew-2k | no disponible | no aplica | no disponible | other (gated) | Hugging Face, acceso restringido |
+| Alternativas de crosscoder/SAE | no disponible | no aplica | no disponible | variable | variable |
 
 ## Limitaciones y advertencias
 
-- Ausencia de model card: no hay documentación sobre entrenamiento, datos, hiperparámetros ni evaluación; la reproducibilidad es muy limitada.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que puede impedir su uso en pipelines automatizados.
-- Licencia "other": es imprescindible leer el texto completo de la licencia antes de cualquier uso, incluido el académico; no se garantiza permiso de uso comercial.
-- No es un modelo generativo: no debe emplearse para tareas de texto, código o razonamiento; su uso es exclusivamente analítico.
-- Riesgo de interpretación errónea: los SAE y crosscoders pueden producir características espurias o no monossemánticas; sin evaluación publicada, no hay garantía de calidad.
-- Idiomas no especificados: se desconoce qué distribución lingüística cubre el diccionario.
-- Sesgos: la etiqueta "skew" sugiere un sesgo deliberado en el régimen de entrenamiento; no se documenta su naturaleza ni su impacto.
-- Sin soporte comunitario: 0 descargas y 0 likes indican ausencia de validación externa.
+- **Naturaleza del artefacto**: no es un modelo de lenguaje; no debe esperarse generación de texto ni capacidades conversacionales.
+- **Acceso restringido**: el repositorio es gated y requiere aceptar condiciones en Hugging Face, lo que puede limitar la reproducibilidad y el uso comercial.
+- **Licencia "other"**: no se especifican los términos exactos; es imprescindible revisar el archivo de licencia antes de cualquier uso, especialmente comercial.
+- **Documentación insuficiente**: no hay model card detallada, ni parámetros, ni métricas de calidad del crosscoder, lo que dificulta evaluar su fidelidad como herramienta de interpretabilidad.
+- **Dependencia del modelo base**: la utilidad del crosscoder está ligada al modelo de ~1B parámetros sobre el que se entrenó; no es directamente transferible a otros modelos sin reentrenamiento.
+- **Riesgo de interpretaciones erróneas**: las características extraídas por SAEs y crosscoders pueden ser polisémicas o poco fiables; cualquier conclusión sobre el comportamiento del modelo base debe validarse con experimentos adicionales.
+- **Sin datos de sesgo**: no se han publicado análisis de sesgos ni de robustez del artefacto.
+- **Idiomas**: no disponible; el artefacto no procesa texto de forma directa.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/namuguru/graft-maple-1b-skew-2k
+- Hugging Face: https://huggingface.co/namuguru/graft-maple-1b-skew-2k
 - Dataset asociado: https://huggingface.co/datasets/namuguru/canopy-crosscoder
-- No se han encontrado papers, blogs, repositorios de código ni demos adicionales en la información proporcionada.
+- Perfil del autor: https://huggingface.co/namuguru

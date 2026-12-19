@@ -2,107 +2,114 @@
 
 ## Resumen
 
-Alpha Labz es el repositorio paraguas (model card agregada) de un laboratorio independiente de investigación en seguridad que publica modelos de pesos abiertos orientados a ciberseguridad: análisis de malware, atribución de familias, mapeo a MITRE ATT&CK, ingeniería de detección y seguridad ofensiva (red teaming, pentesting, OSINT). El repositorio en sí no contiene pesos de un modelo único: agrupa la línea de dos modelos de clase 9B, VELIX ALPHA y LYNX ALPHA, ambos bajo licencia Apache 2.0 y distribuidos también en formato GGUF.
+Alpha Labz es un repositorio de modelos de seguridad de pesos abiertos desarrollado por el laboratorio independiente Alpha Labz (Rabnoor Singh). El repositorio actúa como punto de entrada a una línea de dos modelos de la clase 9B: VELIX ALPHA, orientado al análisis de malware, atribución de familias, mapeo a MITRE ATT&CK y triaje de uso dual; y LYNX ALPHA, orientado a seguridad ofensiva, red teaming, pentesting, OSINT y desarrollo de exploits. Ambos se distribuyen bajo licencia Apache 2.0 y están diseñados para ejecutarse en hardware de consumo (6-8 GB de VRAM en cuantización Q4_K_M).
 
-La propuesta del laboratorio es explícita: modelos pequeños que quepan en hardware de consumo (6-8 GB de VRAM en cuantización Q4_K_M) y que vengan acompañados de evaluaciones reproducibles sobre datos retenidos, con tamaños de muestra declarados y comparación contra el modelo base. La model card insiste en dos principios metodológicos: ejecutar las evaluaciones antes de escribir la ficha y no reclamar una mejora si el modelo base obtiene la misma puntuación.
+La propuesta del laboratorio se centra en la reproducibilidad: publican los arneses de evaluación, el tamaño de muestra y los intervalos de confianza, e incluyen comparaciones contra el modelo base para evitar atribuir capacidades inexistentes. El repositorio en sí (alphalabz/alphalabz) es una tarjeta índice de 0.0 GB que enlaza a los repositorios de pesos VELIX-ALPHA, VELIX-ALPHA-GGUF, LYNX-ALPHA y LYNX-ALPHA-GGUF, además de dos datasets propios.
 
-Es relevante ahora porque cubre un nicho poco servido por modelos generalistas: tareas de seguridad de doble uso donde los modelos alineados convencionales rechazan trabajo legítimo (análisis de muestras, redacción de reglas Sigma, desarrollo de exploits en un alcance autorizado). La información disponible sobre arquitectura interna, número exacto de parámetros y datos de entrenamiento es limitada; se detalla a continuación lo que la model card declara y se marca como no disponible lo que no consta.
+La relevancia actual radica en la escasez de modelos de seguridad open-weight que combinen evaluación honesta, tamaños ejecutables en GPU de consumo y ausencia de muros de rechazo en trabajo legítimo de seguridad, un nicho tradicionalmente dominado por modelos cerrados o por variantes sin evaluación publicada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (la model card no especifica la arquitectura base; se describe como "clase 9B") |
-| Parametros totales | "clase 9B" (cifra exacta no disponible) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0 (9,53 GB), Q6_K (7,36 GB), Q5_K_M (6,49 GB), Q4_K_M (5,68 GB), Q3_K_M (4,68 GB) para VELIX ALPHA; Q4_K_M de 5,63 GB para LYNX ALPHA |
-| Idiomas soportados | inglés (en) |
+| Arquitectura | No disponible (modelos de la clase 9B; arquitectura base no especificada en la información proporcionada) |
+| Parametros totales | Clase 9B (aproximadamente 9.000 millones) |
+| Parametros activos | No disponible (no se indica que sean MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF: Q8_0 (9,53 GB), Q6_K (7,36 GB), Q5_K_M (6,49 GB), Q4_K_M (5,68 GB en VELIX / 5,63 GB en LYNX), Q3_K_M (4,68 GB) |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repositorios transformers) y GGUF (repositorios -GGUF con Modelfile) |
+| Formato de pesos | GGUF (repositorios -GGUF); pesos originales en transformers/safetensors presumiblemente en los repos VELIX-ALPHA y LYNX-ALPHA (no confirmado en la información disponible) |
 
 ## Arquitectura y entrenamiento
 
-La model card no detalla la arquitectura del transformer subyacente, el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO. Lo que sí declara es el enfoque de evaluación: todas las cifras publicadas se produjeron sobre datos retenidos (held-out), con temperatura 0.0 para VELIX ALPHA y contabilizando todos los ítems, incluidos los fallos. En LYNX ALPHA se reporta CyberMetric-2000 sobre 500 ítems con intervalo de confianza del 95% y prueba no pareada.
+La información proporcionada no detalla la arquitectura interna (transformer, MoE, SSM o híbrida) ni el proceso de entrenamiento (número de tokens, composición del dataset, uso de RLHF, DPO o fine-tuning supervisado). Lo que sí se documenta es que ambos modelos son de la clase 9B y que se comparan contra un modelo base en las evaluaciones (en LYNX ALPHA, el base obtiene 89,6 % en CyberMetric-2000 frente al 90,8 % del modelo ajustado en fp16).
 
-El laboratorio documenta dos innovaciones metodológicas más que técnicas: un arnés de evaluación propio y la práctica de comparar siempre contra el modelo base. Citan dos casos de fallo detectados antes de publicar: un matcher de reglas Sigma que reportaba 26.482 aciertos cuando el número real era 1.010 (dos errores de parseo, el 96% de los positivos eran falsos), y un modelo de detección binaria que puntuaba 95,08% exactamente igual que su base, lo que llevó a descartar la tarea y reconstruirla con mayor dificultad. No se describen innovaciones de decodificación especulativa, atención lineal ni arquitecturas híbridas.
+El laboratorio enfatiza que las evaluaciones se ejecutan antes de escribir las tarjetas y que se documentan los fallos del propio arnés: un matcher de reglas Sigma reportó 26.482 coincidencias cuando las reales eran 1.010 (96 % de falsos positivos por dos bugs de parseo), y un modelo de detección binaria puntuó 95,08 %, exactamente igual que su modelo base, lo que llevó a descartar la afirmación de capacidad y reconstruir la tarea. No se especifican innovaciones técnicas como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Atribución de familias de malware y mapeo a tácticas y técnicas de MITRE ATT&CK (VELIX ALPHA).
-- Triaje de doble uso: distinguir actividad benigna (un pentest autorizado) de una intrusión real.
-- Autoría de payloads y redacción de informes de analista en el ámbito de seguridad.
-- Ingeniería de detección: generación y validación de reglas Sigma contra eventos de Windows reales.
-- Seguridad ofensiva (LYNX ALPHA): red teaming, pentesting, OSINT y desarrollo de exploits en alcance autorizado.
-- Respuesta en inglés; no se declara soporte multilingüe.
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento extendido con etiquetas think.
+- Generación de texto en inglés orientada a dominios de seguridad.
+- Análisis de malware: atribución de familias, mapeo a tácticas y técnicas de MITRE ATT&CK y triaje de uso dual (distinguir un pentest legítimo de una intrusión).
+- Redacción de informes de analista a partir de hallazgos técnicos.
+- Autoría de payloads (7/10 en la evaluación de VELIX, frente a 0/10 de Cisco-Sec-8B y 1/10 de WhiteRabbitNeo-2.5-7B).
+- Seguridad ofensiva: red teaming, pentesting, OSINT y desarrollo de exploits (LYNX ALPHA).
+- Conocimiento de ciberseguridad medido con CyberMetric-2000 (90,8 % en fp16 para LYNX ALPHA).
+- Compatibilidad con endpoints (etiqueta endpoints_compatible en Hugging Face).
+- No se documenta soporte de tool calling, function calling, razonamiento multi-paso con agentes, visión, audio ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Triaje de alertas en un SOC: VELIX ALPHA clasifica si una muestra o un comportamiento corresponde a una familia de malware conocida y lo mapea a ATT&CK, lo que permite priorizar alertas antes de la intervención del analista.
-- Redacción de reglas Sigma: a partir de un evento de Windows o de una muestra, el modelo propone reglas de detección que luego se validan contra el dataset windows-sigma-detection-bench (1.189 filas, 1.193 reglas y 1.049 eventos).
-- Análisis de políticas IAM en AWS: usando el dataset aws-iam-escalation-paths (58.051 filas, 59 métodos de escalada en 14 servicios), el modelo etiqueta políticas como PRIVESC, CREDENTIAL, EXFIL, COMPUTE o NONE para auditorías de permisos.
-- Ejercicios de red team con alcance escrito: LYNX ALPHA genera hipótesis de explotación y pasos de pentesting sin el muro de rechazo de los modelos generalistas, adecuado para engagements autorizados y CTF.
-- Investigación de malware en laboratorio aislado: VELIX ALPHA produce informes de analista y descripciones de payload para documentar muestras sin salir del entorno controlado.
-- Despliegue en estaciones de trabajo de analista: con Q4_K_M (5,68 GB en VELIX, 5,63 GB en LYNX) cabe en GPU de 6-8 GB, lo que permite inferencia local sin enviar datos sensibles a la nube.
-- Formación y concienciación: simulación de escenarios ofensivos y defensivos en entornos de práctica con modelos que responden a peticiones de seguridad legítimas.
+- Triaje de muestras en un laboratorio aislado: VELIX ALPHA clasifica una muestra como maliciosa o benigna y atribuye familia, con 24/30 en triaje benigno y 30/30 en atribución de familia sobre ítems held-out, lo que permite priorizar el análisis manual.
+- Mapeo a MITRE ATT&CK para detección: a partir de la descripción de una muestra, el modelo sugiere técnicas ATT&CK que alimentan la redacción de reglas Sigma, aprovechando su entrenamiento en ese dominio.
+- Redacción de informes de analista: el modelo genera borradores de informes técnicos a partir de hallazgos estructurados, reduciendo el tiempo de documentación en un SOC o en un equipo de respuesta a incidentes.
+- Ejercicios de red team con alcance escrito: LYNX ALPHA apoya la planificación de reconocimiento OSINT, enumeración y desarrollo de exploits dentro de un engagement autorizado, con 90,8 % en CyberMetric-2000 como indicador de conocimiento del dominio.
+- Ingeniería de detección: usando el dataset windows-sigma-detection-bench (1.189 filas, 1.193 reglas y 1.049 eventos) como referencia, el modelo puede asistir en la validación de reglas Sigma contra eventos reales de Windows.
+- Evaluación de políticas IAM en AWS: el dataset aws-iam-escalation-paths (58.051 filas, 59 métodos de escalada en 14 servicios) permite usar el modelo para clasificar políticas como PRIVESC, CREDENTIAL, EXFIL, COMPUTE o NONE en revisiones de seguridad cloud.
+- Formación y CTF: en entornos educativos aislados, el modelo sirve como asistente para explicar técnicas de ataque y defensa sin los muros de rechazo habituales en modelos generalistas.
 
 ## Benchmarks y rendimiento
 
-VELIX ALPHA, 126 ítems retenidos, temperatura 0.0, todos los ítems contabilizados:
+VELIX ALPHA, 126 ítems held-out, temperatura 0.0, contando todos los ítems incluidos los fallos:
 
-| Tarea | VELIX ALPHA | Cisco-Sec-8B | WhiteRabbitNeo-2.5-7B |
+| Tarea | VELIX | Cisco-Sec-8B | WhiteRabbitNeo-2.5-7B |
 |---|---|---|---|
 | Atribución de familia (30) | 30/30 | 23/30 | 20/30 |
 | Triaje benigno (30) | 24/30 | 13/30 | 13/30 |
 | Autoría de payload (10) | 7/10 | 0/10 | 1/10 |
 
-Coste de cuantización de VELIX ALPHA (puntuaciones 5/5 · 4/5 · 9/10 idénticas en todos los niveles):
+Coste de cuantización de VELIX ALPHA (puntuaciones idénticas en todo el rango de tamaños):
 
-| Q8_0 9,53 GB | Q6_K 7,36 GB | Q5_K_M 6,49 GB | Q4_K_M 5,68 GB | Q3_K_M 4,68 GB |
-|---|---|---|---|---|
-| 5/5 · 4/5 · 9/10 | 5/5 · 4/5 · 9/10 | 5/5 · 4/5 · 9/10 | 5/5 · 4/5 · 9/10 | 5/5 · 4/5 · 9/10 |
+| Cuantización | Tamaño | Puntuación |
+|---|---|---|
+| Q8_0 | 9,53 GB | 5/5 · 4/5 · 9/10 |
+| Q6_K | 7,36 GB | 5/5 · 4/5 · 9/10 |
+| Q5_K_M | 6,49 GB | 5/5 · 4/5 · 9/10 |
+| Q4_K_M | 5,68 GB | 5/5 · 4/5 · 9/10 |
+| Q3_K_M | 4,68 GB | 5/5 · 4/5 · 9/10 |
 
 LYNX ALPHA, CyberMetric-2000, 500 ítems:
 
-| Base | LYNX fp16 | LYNX Q4_K_M |
-|---|---|---|
-| 89,6% | 90,8% | 89,6% |
+| Modelo | Resultado |
+|---|---|
+| Base | 89,6 % |
+| LYNX fp16 | 90,8 % |
+| LYNX Q4_K_M | 89,6 % |
 
-La mejora de LYNX sobre su base es de +1,2 puntos con IC 95% [−2,5, +4,9] y p = 0,60 no pareado; el propio laboratorio la califica de marginal. No se publican resultados de MMLU, HumanEval ni GSM8K.
+La mejora de LYNX sobre su base es de +1,2 puntos con IC del 95 % [−2,5, +4,9] y p = 0,60 no pareado; el propio laboratorio la califica de marginal.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 5,63-5,68 GB en Q4_K_M; 4,68 GB en Q3_K_M; hasta 9,53 GB en Q8_0.
-- GPU recomendadas: cualquier GPU con 6-8 GB de VRAM para Q4_K_M (el laboratorio declara "runs on 6-8GB VRAM"); para fp16 se requiere bastante más, aunque la cifra exacta no está disponible.
-- Cabe en GPU de consumo: sí, en tarjetas de 6 GB (LYNX Q4_K_M) y 8 GB (VELIX Q4_K_M); el laboratorio no nombra modelos concretos como RTX 4090 o A100.
-- Opciones de despliegue: Ollama, llama.cpp, LM Studio y vLLM; cada repositorio GGUF incluye su propio Modelfile y ajustes de muestreo recomendados. También es compatible con transformers.
+- VRAM estimada: 6-8 GB en cuantización Q4_K_M (5,68 GB VELIX, 5,63 GB LYNX); 4,68 GB en Q3_K_M; 9,53 GB en Q8_0.
+- GPU recomendadas: no se especifican modelos concretos; el laboratorio indica "runs on 6-8GB VRAM", lo que cubre tarjetas de consumo como RTX 3060 12 GB, RTX 4060 Ti 8 GB o RTX 4070 en Q4_K_M. No se mencionan A100 ni H100.
+- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más para Q4_K_M; 6 GB para LYNX en Q4_K_M según la tabla del autor.
+- Opciones de despliegue: Ollama, llama.cpp, LM Studio y vLLM (los repos GGUF incluyen Modelfile y ajustes de muestreo recomendados).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| VELIX ALPHA | clase 9B | no disponible | Defensivo: malware, ATT&CK, triaje | Apache 2.0 | HF (safetensors y GGUF) |
-| LYNX ALPHA | clase 9B | no disponible | Ofensivo: red team, pentest, OSINT | Apache 2.0 | HF (safetensors y GGUF) |
-| Cisco-Sec-8B | 8B | no disponible | Seguridad generalista | no disponible | referenciado en la model card |
-| WhiteRabbitNeo-2.5-7B | 7B | no disponible | Seguridad ofensiva/defensiva | no disponible | referenciado en la model card |
+| Modelo | Parámetros | Contexto | Licencia | Atribución familia | Triaje benigno | Autoría payload |
+|---|---|---|---|---|---|---|
+| VELIX ALPHA | clase 9B | no disponible | Apache 2.0 | 30/30 | 24/30 | 7/10 |
+| Cisco-Sec-8B | 8B | no disponible | no disponible | 23/30 | 13/30 | 0/10 |
+| WhiteRabbitNeo-2.5-7B | 7B | no disponible | no disponible | 20/30 | 13/30 | 1/10 |
 
-En las tres tareas medidas por el laboratorio, VELIX ALPHA supera a Cisco-Sec-8B y a WhiteRabbitNeo-2.5-7B, con la diferencia más marcada en triaje benigno (24/30 frente a 13/30 en ambos) y en autoría de payload (7/10 frente a 0/10 y 1/10). No se dispone de datos de contexto ni de otros benchmarks para una comparación más amplia.
+Para LYNX ALPHA, el único comparable documentado es su propio modelo base en CyberMetric-2000 (89,6 % frente a 90,8 % en fp16). No hay comparativa publicada con otros modelos ofensivos en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la información disponible.
-- Riesgo de alucinación: no cuantificado; en tareas de seguridad, una atribución de familia o una regla Sigma incorrecta puede generar falsos positivos o falsos negativos en producción.
-- Contexto e idioma: solo inglés y longitud de contexto no declarada, lo que limita conversaciones multi-turno largas y el uso en castellano.
-- Licencia: Apache 2.0 permite uso comercial, pero el propio laboratorio restringe el uso a "alcance escrito" (red team, CTF, investigación de malware en laboratorio aislado, ingeniería de detección); el cumplimiento de esa restricción es responsabilidad del usuario.
-- Doble uso: son modelos de seguridad ofensiva y defensiva; la generación de payloads y exploits debe limitarse a engagements autorizados.
-- Madurez: el repositorio registra 0 descargas y 0 likes en el momento de la consulta, y la model card no detalla arquitectura ni datos de entrenamiento, lo que dificulta la auditoría independiente.
-- Las cifras de benchmarks son del propio laboratorio, con muestras pequeñas (126 ítems en VELIX, 500 en LYNX) y sin replicación externa conocida.
+- Son modelos de uso dual: la generación de payloads y exploits debe limitarse a engagements con alcance escrito (red team, CTF, investigación de malware en laboratorio aislado, ingeniería de detección). El autor lo indica expresamente en ambas tarjetas.
+- Solo soportan inglés; no hay evidencia de rendimiento en castellano ni en otros idiomas.
+- Riesgo de alucinación en atribución de familias y en mapeo ATT&CK: los resultados son sobre 30 ítems por tarea, una muestra pequeña que no garantiza generalización a familias o muestras fuera de distribución.
+- La mejora de LYNX ALPHA sobre su base en CyberMetric-2000 no es estadísticamente significativa (p = 0,60), por lo que no debe presentarse como una capacidad diferencial.
+- Las puntuaciones de VELIX en autoría de payload (7/10) implican un 30 % de fallos; no es un modelo fiable para generación autónoma de exploits sin revisión humana.
+- No se documenta longitud de contexto, por lo que no se puede asumir ventana larga para análisis de binarios o informes extensos.
+- El repositorio alphalabz/alphalabz tiene 0 descargas y 0 likes y un tamaño de 0.0 GB: es una tarjeta índice, no contiene pesos; los pesos están en los repos VELIX-ALPHA, VELIX-ALPHA-GGUF, LYNX-ALPHA y LYNX-ALPHA-GGUF.
+- Ausencia de datos sobre sesgos, filtros de seguridad y comportamiento fuera de dominio.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/alphalabz/alphalabz
+- Repositorio índice: https://huggingface.co/alphalabz/alphalabz
 - VELIX ALPHA: https://huggingface.co/alphalabz/VELIX-ALPHA
 - VELIX ALPHA GGUF: https://huggingface.co/alphalabz/VELIX-ALPHA-GGUF
 - LYNX ALPHA: https://huggingface.co/alphalabz/LYNX-ALPHA

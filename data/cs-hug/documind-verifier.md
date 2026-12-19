@@ -2,96 +2,99 @@
 
 ## Resumen
 
-DocuMind claim verifier (M2) es un clasificador de texto en ingles desarrollado por el usuario cs-hug como componente del proyecto DocuMind, un asistente documental de codigo abierto. Su funcion es determinar si un pasaje de un documento respalda una afirmacion concreta, devolviendo una de tres etiquetas: `yes` (el pasaje respalda la afirmacion), `partial` (el nucleo esta presente pero falta un detalle) o `no` (el pasaje no respalda la afirmacion). Se trata, por tanto, de un verificador de evidencia de granularidad fina orientado a la deteccion de alucinaciones en sistemas RAG.
+DocuMind claim verifier (M2) es un modelo de clasificación de texto en inglés desarrollado por cs-hug como parte del proyecto DocuMind, un asistente documental de código abierto. Su tarea es determinar si un pasaje dado respalda una afirmación (claim), devolviendo una de tres etiquetas: `yes` (el pasaje respalda la afirmación), `partial` (el núcleo está presente pero falta un detalle) o `no` (el pasaje no respalda la afirmación).
 
-El modelo deriva de `cross-encoder/nli-deberta-v3-xsmall`, un cross-encoder de DeBERTa-v3 en su variante xsmall, afinado sobre 1054 pares (pasaje, afirmacion) y exportado a ONNX para ejecutarse en CPU sin PyTorch. Su relevancia practica reside en el patron de uso: DocuMind lo consulta primero y solo recurre a un LLM para las afirmaciones en las que el clasificador tiene baja confianza, lo que reduce coste y latencia en la verificacion de respuestas.
+El modelo se construye sobre el cross-encoder `cross-encoder/nli-deberta-v3-xsmall` (DeBERTa-v3 en configuración xsmall) y se distribuye en formato ONNX para ejecutarse en CPU con ONNX Runtime, sin necesidad de PyTorch. Está pensado como un filtro de primera línea: DocuMind acepta un `yes` con alta confianza y delega el resto de afirmaciones a un LLM verificador, de modo que el modelo por sí solo nunca rechaza una afirmación.
 
-El modelo es deliberadamente pequeno y especializado: no genera texto, no razona de forma abierta y solo trabaja con pasajes en ingles truncados a 384 tokens. Su publicacion es reciente (diciembre de 2026) y no registra descargas ni likes en el momento de redactar esta ficha.
+Su relevancia radica en su enfoque de eficiencia: permite verificar afirmaciones en aproximadamente 131 ms por claim en CPU, reduciendo el coste de llamadas a LLM en pipelines de verificación documental. El modelo se entrenó con 5.161 pares (pasaje, afirmación) y alcanza un 88,9 % de acuerdo con el verificador LLM en pasajes no vistos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cross-encoder basado en DeBERTa-v3 xsmall (text-classification) |
-| Parametros totales | no disponible (modelo base DeBERTa-v3-xsmall; el autor no publica el recuento) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | Pasaje truncado a 384 tokens; longitud maxima del modelo base no disponible |
-| Tipos de cuantizacion | no disponible (se distribuye en ONNX; el autor no detalla variantes) |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | Cross-encoder basado en DeBERTa-v3 xsmall (transformer) |
+| Parametros totales | No disponible (modelo base: cross-encoder/nli-deberta-v3-xsmall) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Pasaje truncado a 384 tokens |
+| Tipos de cuantizacion | No disponible (distribucion en ONNX) |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (`model.onnx`) + `tokenizer.json` + `verifier.json` (mapeo indice de salida a etiqueta) |
+| Formato de pesos | ONNX (`model.onnx`) + `tokenizer.json` + `verifier.json` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un cross-encoder: recibe el par (pasaje, afirmacion) de forma conjunta y produce una clasificacion de tres clases (`yes`, `partial`, `no`). Parte de `cross-encoder/nli-deberta-v3-xsmall`, una variante reducida de DeBERTa-v3 entrenada originalmente para inferencia de lenguaje natural. El autor lo ha afinado con los scripts de `training/m2_verifier/` del repositorio DocuMind, ejecutables en CPU gratuita o en GPU de Kaggle/Colab, y lo ha exportado a ONNX Runtime para inferencia en CPU sin dependencia de PyTorch.
+El modelo es un cross-encoder derivado de `cross-encoder/nli-deberta-v3-xsmall`, una variante pequeña de DeBERTa-v3 adaptada para clasificación de pares (pasaje, afirmación). La entrada es un par de textos donde el pasaje se trunca a 384 tokens, y la salida es una clasificación en tres clases (`yes`, `partial`, `no`) cuyo índice se mapea mediante el fichero `verifier.json`, que también define el umbral `yes_at` a partir del cual se confía en un `yes`.
 
-El conjunto de entrenamiento consta de 1054 pares (pasaje, afirmacion). Las afirmaciones, de fidelidad mixta, fueron generadas por un LLM sobre pasajes de documentos de dominio publico, y cada par fue etiquetado por el verificador LLM de DocuMind, comprobando la cita de evidencia contra el pasaje. La particion train/test se realiza por pasaje para evitar filtracion. Ademas, 72 pares de test fueron etiquetados manualmente. No se documenta el uso de RLHF ni DPO; el etiquetado es automatico con validacion manual parcial.
+El entrenamiento se realizó con 5.161 pares en total: 1.190 pares (pasaje, afirmación) escritos por un LLM sobre documentos de dominio público y etiquetados por el verificador LLM de DocuMind (comprobando la cita de evidencia contra el pasaje), más 3.971 pares compuestos por frases copiadas de los pasajes y las mismas frases con un elemento modificado. Los splits se hicieron por pasaje, manteniendo documentos completos fuera del conjunto de entrenamiento, y tanto el modelo base como el umbral de confianza se seleccionaron mediante validación cruzada con documentos completos excluidos. Los conjuntos de test solo se puntuaron, no se usaron para ajuste. El modelo se entrenó con scripts del repositorio `training/m2_verifier/` del proyecto DocuMind, ejecutables en CPU gratuita o en GPU de Kaggle/Colab.
 
 ## Capacidades
 
-- Clasificacion de soporte de evidencia: dado un pasaje y una afirmacion, devuelve `yes`, `partial` o `no`.
-- Deteccion de desajustes parciales: distingue entre respaldo completo y respaldo con un detalle ausente o incorrecto.
-- Verificacion de fidelidad en pipelines RAG: pensado para comprobar si las respuestas generadas estan respaldadas por el contexto recuperado.
-- Enrutamiento por confianza: el autor lo integra con un umbral de confianza (>= 0.96) para decidir que afirmaciones resuelve el clasificador y cuales se derivan al LLM.
-- Inferencia en CPU: via ONNX Runtime, sin necesidad de GPU ni de PyTorch.
-- No soporta tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido.
-- No es un modelo generativo: no produce texto libre.
+- Clasificación de pares (pasaje, afirmación) en tres etiquetas: `yes`, `partial`, `no`.
+- Verificación de afirmaciones a nivel de frase contra un pasaje de contexto.
+- Detección de frases copiadas y frases alteradas (un elemento cambiado) con un 97,3 % de acierto en documentos no vistos.
+- Ejecución en CPU mediante ONNX Runtime, sin dependencia de PyTorch.
+- Filtrado de alta confianza: un `yes` con confianza ≥ 0,995 tiene un 96,2 % de acierto, lo que permite aceptar afirmaciones sin llamada a LLM.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multimodales (visión, audio).
+- Capacidad multilingüe limitada al inglés.
 
 ## Casos de uso
 
-- Verificacion de respuestas en sistemas RAG: tras recuperar pasajes y generar una respuesta, el modelo comprueba cada afirmacion contra el pasaje fuente y marca las no respaldadas antes de mostrarla al usuario.
-- Filtrado previo a la llamada al LLM: con el umbral de confianza del autor, aproximadamente el 52% de las afirmaciones se resuelven sin invocar al LLM, lo que reduce coste y latencia en produccion.
-- Auditoria de resumenes automaticos: comprobar si cada frase de un resumen esta respaldada por el documento original, detectando afirmaciones anadidas o distorsionadas.
-- Control de calidad en atencion al cliente basada en documentacion: verificar que las respuestas del bot a preguntas sobre politicas o manuales se apoyan en el texto oficial.
-- Validacion de citas en asistentes legales o administrativos: comprobar que una afirmacion sobre un documento publico esta efectivamente contenida en el pasaje citado.
-- Etiquetado asistido de pares (pasaje, afirmacion): usar el modelo como preetiquetador en la construccion de datasets de fidelidad, derivando los casos de baja confianza a revision humana o a un LLM.
-- Moderacion de contenido factual en foros o documentacion interna: senalar afirmaciones que no encuentran respaldo en la fuente de referencia.
+- Verificación de afirmaciones en asistentes documentales: el modelo actúa como primera capa de filtrado en DocuMind; acepta un `yes` con confianza alta y delega el resto de claims al LLM verificador, reduciendo el número de llamadas a modelos generativos.
+- Reducción de coste en pipelines RAG: antes de invocar un LLM para comprobar si la respuesta generada está respaldada por los fragmentos recuperados, se pasa el par (fragmento, afirmación) por el verificador; el 58 % de las afirmaciones verdaderas se aceptan sin llamada a LLM.
+- Detección de citas alteradas en documentos: el modelo identifica con un 97,3 % de acierto frases copiadas de un pasaje y frases con un elemento modificado, útil para auditar resúmenes o extracciones automáticas.
+- Control de calidad en generación aumentada por recuperación (RAG): validar que las afirmaciones de una respuesta generada tienen respaldo textual en las fuentes recuperadas antes de mostrarla al usuario.
+- Moderación de contenido factual en foros o bases de conocimiento: comprobar afirmaciones de usuarios contra pasajes de referencia en inglés con latencia de 131 ms por claim en CPU.
+- Filtrado previo en sistemas de anotación humana: priorizar qué afirmaciones requieren revisión humana, enviando solo las de etiqueta `partial` o `no` y confianza baja.
+- Clasificación de pares en entornos sin GPU: al ejecutarse en ONNX Runtime sobre CPU, es adecuado para despliegues en servidores sin acelerador hardware.
 
 ## Benchmarks y rendimiento
 
 | Metrica | Resultado |
 |---|---|
-| Concordancia con el verificador LLM (pasajes reservados) | 83.0% |
-| Concordancia binaria (respaldado vs no respaldado) | 84.4% (kappa 0.67) |
-| Afirmaciones resueltas sin llamada al LLM (confianza >= 0.96) | 52%, con 94.0% de acierto |
-| Conjunto etiquetado a mano: LLM / modelo / modelo+LLM | 88.9% / 80.6% / 90.3% |
-| Velocidad por afirmacion en CPU | 135 ms |
+| Acuerdo con el verificador LLM en pasajes no vistos | 88,9 % (256 de 288; intervalo del 95 %: 85 % a 92 %) |
+| Acuerdo con una persona | 88,9 % (64 de 72; intervalo del 95 %: 80 % a 94 %); el verificador LLM: 88,9 % (64 de 72; intervalo del 95 %: 80 % a 94 %) |
+| Acierto de un `yes` con confianza ≥ 0,995 | 96,2 % (51 de 53; intervalo del 95 %: 87 % a 99 %) |
+| Afirmaciones verdaderas aceptadas sin llamada a LLM | 58,0 % (51 de 88; intervalo del 95 %: 48 % a 68 %) |
+| Frases copiadas y alteradas en documentos no vistos | 97,3 % (754 de 775; intervalo del 95 %: 96 % a 98 %) |
+| Velocidad por claim en CPU | 131 ms (el verificador LLM no se ha medido) |
 
-El autor indica explicitamente que el modelo queda por debajo del objetivo del proyecto (90% de concordancia con el verificador LLM por si solo, frente al 83.0% obtenido), y que por ello solo se confia en el por encima del umbral de confianza. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+El resultado de 88,9 % de acuerdo con el verificador LLM queda por debajo del objetivo del proyecto (90 %), por lo que DocuMind solo confía en un `yes` con alta confianza y envía el resto de afirmaciones al LLM.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: el modelo se distribuye en ONNX y esta disenado para ejecutarse en CPU sin PyTorch; el autor reporta 135 ms por afirmacion.
-- VRAM estimada: no disponible; al ejecutarse en CPU via ONNX Runtime no requiere GPU.
-- GPU recomendadas: no aplica para el flujo previsto; no se documentan requisitos de GPU.
-- Cabe en GPU de consumo: si, aunque el caso de uso declarado es CPU.
-- Opciones de despliegue: ONNX Runtime (flujo documentado); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 135 ms por afirmacion en CPU segun el autor; el verificador LLM de referencia no ha sido cronometrado.
+- VRAM estimada para inferencia: no disponible; el modelo está diseñado para ejecutarse en CPU con ONNX Runtime, por lo que no requiere VRAM dedicada.
+- GPU recomendadas: no aplica para el despliegue previsto (CPU); el entrenamiento se realizó en GPU de Kaggle/Colab.
+- Cabe en consumer GPU: sí, aunque el caso de uso principal es CPU.
+- Opciones de despliegue: ONNX Runtime en CPU (despliegue previsto); el modelo base `cross-encoder/nli-deberta-v3-xsmall` puede ejecutarse con frameworks estándar de transformers si se dispone de los pesos originales.
+- Latencia y throughput estimados: 131 ms por claim en CPU (dato del autor).
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DocuMind verifier (M2) | Cross-encoder DeBERTa-v3 xsmall | no disponible | 384 tokens de pasaje | Apache-2.0 | 83.0% de concordancia con verificador LLM; inferencia ONNX en CPU |
-| `cross-encoder/nli-deberta-v3-xsmall` (base) | Cross-encoder NLI | no disponible | no disponible | no disponible en la informacion | Modelo base sin el ajuste especifico de verificacion de evidencia |
-| Verificador LLM de DocuMind | LLM generativo | no disponible | no disponible | no disponible | Mayor precision en el conjunto manual (88.9%), pero con coste de llamada por afirmacion |
+| DocuMind claim verifier (M2) | No disponible (base DeBERTa-v3 xsmall) | 384 tokens (pasaje truncado) | 88,9 % acuerdo con verificador LLM; 97,3 % en frases copiadas/alteradas | Apache-2.0 | ONNX en Hugging Face |
+| cross-encoder/nli-deberta-v3-xsmall (modelo base) | No disponible | No disponible | No disponible | Apache-2.0 | Hugging Face |
+| Verificador LLM de DocuMind | No disponible | No disponible | 88,9 % acuerdo con persona (64 de 72) | No disponible | Integrado en el proyecto DocuMind |
 
-No se dispone de datos de otros verificadores de evidencia comparables en la informacion proporcionada.
+No se dispone de datos de benchmarks de modelos comparables adicionales en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo procesa pasajes en ingles; no hay soporte multilingue declarado.
-- El pasaje se trunca a 384 tokens, por lo que la evidencia situada mas alla de ese limite no se evalua.
-- Las afirmaciones largas con multiples hechos son mas dificiles de clasificar correctamente.
-- La etiqueta `partial` es la menos fiable, segun el propio autor; por eso los veredictos de baja confianza se derivan al LLM.
-- La concordancia del 83.0% con el verificador LLM queda por debajo del objetivo del proyecto (90%); no debe usarse como unico mecanismo de verificacion.
-- El etiquetado del conjunto de entrenamiento es automatico (generado por un LLM), con solo 72 pares de test revisados manualmente, lo que puede introducir sesgos del verificador de referencia.
-- Riesgo de alucinacion: el modelo no genera texto, pero puede clasificar erroneamente como respaldada una afirmacion no soportada, especialmente con evidencia parcial o ambigua.
-- Licencia Apache-2.0: permite uso comercial, pero no se documentan garantias ni soporte.
-- Modelo sin descargas ni validacion externa en el momento de la ficha; su madurez en produccion fuera del proyecto DocuMind no esta contrastada.
+- Solo procesa pasajes en inglés.
+- Verifica afirmaciones a nivel de frase; las frases largas con múltiples hechos son más difíciles de evaluar correctamente.
+- El error principal del modelo es una afirmación que intercambia quién hizo qué (confusión de roles o agentes).
+- La etiqueta `partial` es la menos fiable de las tres.
+- El acuerdo con el verificador LLM (88,9 %) está por debajo del objetivo del proyecto (90 %), por lo que no debe usarse como único verificador: DocuMind solo acepta `yes` con confianza ≥ 0,995 y delega el resto al LLM.
+- El modelo por sí solo nunca rechaza una afirmación en el flujo previsto.
+- El pasaje se trunca a 384 tokens, lo que puede perder información relevante en pasajes largos.
+- Licencia Apache-2.0: permite uso comercial con las obligaciones de atribución y aviso de cambios de dicha licencia.
+- No se han publicado datos sobre sesgos del modelo en la información disponible.
+- Riesgo de alucinación: no aplica directamente al ser un clasificador, pero puede producir falsos positivos en `yes` que, si se confía en ellos sin umbral, aceptarían afirmaciones no respaldadas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/cs-hug/documind-verifier
-- Repositorio DocuMind backend: https://github.com/cs-gitrp/documind-backend
+- Repositorio del proyecto DocuMind: https://github.com/cs-gitrp/documind-backend
 - Modelo base: https://huggingface.co/cross-encoder/nli-deberta-v3-xsmall
+- Scripts de entrenamiento: `training/m2_verifier/` en el repositorio de DocuMind
+- Código de integración: `services/verifier.py` en el repositorio de DocuMind

@@ -2,109 +2,115 @@
 
 ## Resumen
 
-Giga Embeddings 480M 0826 es un modelo de embeddings de texto bilingüe (ruso e inglés) desarrollado originalmente por ai-sage y distribuido en este repositorio por ai-babai como una conversión a ONNX Runtime con soporte para FastEmbed. Con 480 millones de parámetros, genera vectores densos de 1024 dimensiones diseñados para búsqueda semántica, recuperación de información y similitud entre frases. El modelo base es `ai-sage/Giga-Embeddings-instruct-480M-0826`, un encoder bidireccional derivado de la familia Qwen3 y entrenado con instrucciones para tareas de retrieval.
+Giga Embeddings 480M 0826 ONNX es una versión cuantizada y exportada a ONNX Runtime del modelo de embeddings ai-sage/Giga-Embeddings-instruct-480M-0826, publicada por el usuario ai-babai. Se trata de un encoder bidireccional de 480 millones de parámetros orientado a búsqueda semántica y recuperación de información en ruso e inglés, con vectores de 1.024 dimensiones y soporte de instrucciones en la consulta (formato instruct embedding). Su relevancia radica en ofrecer perfiles de inferencia que van de 1.936 MB en FP32 hasta 266 MB en la variante Lite con cuantización ternaria PTQ1_0, lo que permite desplegar recuperación semántica de calidad casi idéntica al modelo original en CPU y en GPU de gama baja.
 
-La relevancia de esta conversión concreta radica en su orientación a despliegue en CPU: ofrece dos perfiles (FP32 y Q8) que permiten elegir entre máxima fidelidad numérica y menor huella de disco y memoria, con una interfaz estandarizada vía ONNX Runtime y FastEmbed. El perfil Q8 reduce el peso del grafo a 0,92 GB frente a 1,94 GB del FP32, manteniendo la misma calidad de recuperación medida en los conjuntos de evaluación publicados.
+El paquete incluye grafos ONNX con pesos externos, scripts de ejemplo, integración con FastEmbed mediante su API de modelos personalizados y perfiles optimizados para distintos presupuestos de memoria. En la evaluación publicada sobre RuBQ (160 consultas × 4.096 documentos), el perfil Q4 + INT8 de 355 MB obtiene un nDCG@10 de 0,83228 frente a 0,83960 del FP32, una pérdida inferior al 1 % con una reducción de tamaño de más del 80 %.
 
-El modelo está pensado para pipelines de búsqueda semántica y RAG en entornos donde no hay GPU disponible, con soporte de instrucciones en las consultas y una ventana de hasta 8192 tokens. La licencia MIT declarada por el autor original facilita su uso comercial, y la integración con FastEmbed simplifica la incorporación a sistemas existentes sin necesidad de código de inferencia personalizado.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder bidireccional (familia Qwen3, `qwen3_bidirec`) |
-| Parámetros totales | 480 M |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | 8192 tokens |
-| Tipos de cuantización | FP32 (expansión desde BF16 original) y Q8 (pesos simétricos int8 en grupos de 32, con vocabulario, activaciones y salida en FP32) |
-| Idiomas soportados | ruso (ru), inglés (en) |
+| Arquitectura | Encoder transformer bidireccional (qwen3_bidirec), exportado a ONNX |
+| Parametros totales | 480M (según el nombre del modelo base) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible de forma explícita; los benchmarks truncan a 512 tokens |
+| Tipos de cuantizacion | FP32, Q8, Q4, Q4 + INT8, Lite (Q4 + PTQ1_0 ternario con 14.707 filas en INT8) |
+| Idiomas soportados | Ruso (ru) e inglés (en) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (`model.onnx` FP32 de 1,94 GB; `model_q8.onnx` + `model_q8.data` de 0,92 GB) |
-| Dimensión de embedding | 1024 |
-| Pooling | media sobre tokens válidos + normalización L2 |
-| Tamaño del repo | 2,9 GB |
-| Librería de inferencia | onnxruntime (integrado con FastEmbed) |
+| Formato de pesos | ONNX (grafo + pesos externos .data), tokenizer.json, config.json |
+| Dimension de embedding | 1.024 |
+| Pooling | Mean pooling con normalización |
+| Libreria | onnxruntime (también compatible con FastEmbed 0.9.1) |
+| Tamano del repo | 3,8 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder transformer bidireccional de 480 millones de parámetros, derivado de la arquitectura Qwen3 y adaptado para producir embeddings de frase mediante pooling de media sobre la última capa oculta y normalización L2. El grafo ONNX acepta `input_ids` y `attention_mask` de tipo int64 con dimensiones de batch y secuencia dinámicas, hasta 8192 tokens, y devuelve un `last_hidden_state` de forma `[batch, tokens, 1024]` en FP32. La conversión a ONNX preserva el comportamiento del checkpoint BF16 original, y el perfil Q8 emplea el operador `com.microsoft::MatMulNBits` de ONNX Runtime para las proyecciones de atención y MLP.
+El modelo base es un encoder bidireccional de la familia qwen3_bidirec con 480 millones de parámetros, diseñado para generar representaciones densas de frases y pasajes. La versión publicada por ai-babai no reentrena el modelo: aplica cuantización post-entrenamiento (PTQ) y exporta los grafos a ONNX Runtime para ejecución en CPU y CUDA. Los perfiles disponibles son FP32 (referencia), Q8 (cuantización de 8 bits), Q4 (4 bits con tabla de tokens original en FP32), Q4 + INT8 (4 bits con tabla de tokens en INT8) y Lite (capas Q4 más una tabla de tokens ternaria PTQ1_0, con 14.707 filas preservadas en INT8).
 
-El entrenamiento original, descrito en el paper de Giga-Embeddings (Kolodin et al., 2026), sigue un esquema de embeddings con instrucciones: se aplica un prefijo de tarea únicamente a las consultas, mientras que los documentos se pasan sin modificar. No se dispone en la información proporcionada del número exacto de tokens de entrenamiento, la composición del dataset ni los detalles de RLHF o DPO. La innovación técnica destacable en esta distribución es la cuantización Q8 por grupos de 32 con vocabulario y activaciones en FP32, que reduce el tamaño a menos de la mitad sin degradación medible en los benchmarks de recuperación publicados.
+El modelo sigue el paradigma de embeddings con instrucción: se antepone una instrucción de tarea a la consulta (`Instruct: {task}\nQuery: {question}`) mientras que los documentos se pasan sin modificar. El pooling es la media de los estados ocultos con normalización L2 posterior. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de ajuste con RLHF o DPO en la información proporcionada.
 
 ## Capacidades
 
-- Generación de embeddings de texto de 1024 dimensiones para similitud semántica y retrieval.
-- Búsqueda semántica bilingüe ruso-inglés con consultas y documentos en ambos idiomas.
-- Soporte de instrucciones en la consulta (`Instruct: {tarea}\nQuery: {pregunta}`) para adaptar el embedding a la tarea de recuperación.
-- Embeddings de pasajes sin instrucción, con pooling de media y normalización L2 integrados en el flujo de FastEmbed.
-- Procesamiento de secuencias largas de hasta 8192 tokens, adecuado para pasajes extensos.
-- Inferencia en CPU mediante ONNX Runtime, con proveedores de ejecución configurables.
-- Integración con FastEmbed 0.9.1 mediante la API de modelos personalizados.
-- No soporta tool calling, agentes, visión, audio ni modo de razonamiento explícito; es un encoder puro de embeddings.
+- Generación de embeddings densos de 1.024 dimensiones para búsqueda semántica y recuperación de información.
+- Soporte de instrucciones en la consulta para adaptar el comportamiento del encoder a la tarea de recuperación.
+- Bilingüe ruso-inglés, con especial énfasis en recuperación en ruso (etiqueta russian-text-embeddings).
+- Ejecución en CPU y CUDA mediante ONNX Runtime, con proveedores de ejecución intercambiables.
+- Integración con FastEmbed mediante la API de modelos personalizados (`TextEmbedding.add_custom_model`).
+- Cuantización ternaria (PTQ1_0) en la variante Lite, que requiere una build especial de ONNX Runtime.
+- Compatible con pipelines RAG y motores de búsqueda vectorial que consuman vectores normalizados.
+- No es un modelo generativo: no soporta tool calling, agentes ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Búsqueda semántica en corpus rusos: indexación de documentos con `passage_embed` y consulta con `query_embed` aplicando la instrucción de retrieval; el soporte nativo de ruso y la ventana de 8192 tokens permiten manejar artículos completos sin truncar agresivamente.
-- RAG sobre documentación interna: generación de embeddings para un almacén vectorial en entornos sin GPU, usando el perfil Q8 para reducir el consumo de disco y memoria en servidores CPU estándar.
-- Deduplicación y clustering de textos: cálculo de similitud coseno entre embeddings normalizados para agrupar noticias, tickets o reseñas duplicadas en ruso e inglés.
-- Motor de búsqueda para atención al cliente: recuperación de artículos de ayuda relevantes a partir de consultas de usuarios en ruso, con latencia p50 de 67 ms en FP32 sobre un Xeon Gold 6342 con ocho hilos.
-- Filtrado de candidatos en pipelines de moderación o clasificación: uso del encoder como extractor de características congeladas para un clasificador ligero posterior.
-- Evaluación de similitud entre frases en tareas de QA y paráfrasis, aprovechando la normalización L2 para comparaciones directas con producto escalar.
-- Despliegue en dispositivos de borde o contenedores ligeros: el perfil Q8 de 0,92 GB cabe en imágenes Docker modestas y funciona con `CPUExecutionProvider` sin dependencias de CUDA.
+- Búsqueda semántica en ruso sobre bases documentales: el perfil Q4 + INT8 de 355 MB permite indexar y consultar corpus en CPU con un nDCG@10 de 0,83228 en RuBQ, adecuado para entornos sin GPU.
+- RAG en producción con presupuesto de memoria reducido: la variante Lite de 266 MB cabe en contenedores pequeños y mantiene un nDCG@10 de 0,82062, útil cuando el almacenamiento vectorial y el encoder compiten por RAM.
+- Recuperación bilingüe ruso-inglés: al soportar ambos idiomas en el mismo espacio de embeddings, permite consultas en inglés contra documentos en ruso y viceversa.
+- Búsqueda de preguntas frecuentes y soporte al cliente: el formato de instrucción en la consulta permite especializar el encoder para recuperar respuestas de una base de conocimiento sin reentrenar.
+- Deduplicación y clustering de documentos: los vectores normalizados de 1.024 dimensiones permiten calcular similitud coseno directamente para agrupar noticias o tickets duplicados.
+- Filtrado de candidatos en pipelines de reranking: usar el encoder como primera etapa de recuperación y delegar el refinamiento a un reranker, aprovechando la latencia de 67 ms p50 en CPU para consultas de 41 tokens.
+- Búsqueda en dispositivos sin GPU: el perfil Q8 (923 MB) o Q4 + INT8 (355 MB) se ejecuta con ONNX Runtime en CPU con 8 hilos, con latencias medidas de 67 ms p50 y 83 ms p95 en FP32 sobre Intel Xeon Gold 6342.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre subconjuntos de test congelados, 64 consultas y 512 documentos por dataset, truncación a 512 tokens. nDCG@10 mide la recuperación ordenada frente a las etiquetas de relevancia. La latencia es extremo a extremo para una consulta de 41 tokens en Intel Xeon Gold 6342, ocho hilos de CPU, cuatro calentamientos y 20 mediciones.
+Recuperación en ruso sobre RuBQ (160 consultas × 4.096 documentos, CUDA):
+
+| Perfil | nDCG@10 | Recall@10 | Tamano (MB) | ΔVRAM (MiB) |
+|---|---:|---:|---:|---:|
+| FP32 | 0,83960 | 0,94323 | 1.936,1 | 2.406 |
+| Q8 | 0,83957 | 0,94323 | 923,4 | 1.382 |
+| Q4 | 0,83255 | 0,93750 | 747,2 | 1.382 |
+| Q4 + INT8 | 0,83228 | 0,93750 | 355,3 | 868 |
+| Lite · Q4 + PTQ1_0 | 0,82062 | 0,93698 | 266,2 | 870 |
+
+Recuperación con FastEmbed (subconjuntos congelados, 64 consultas y 512 documentos por dataset, truncado a 512 tokens):
 
 | Perfil | RuBQ nDCG@10 | SciFact nDCG@10 | CPU p50 / p95 (ms) |
 |---|---:|---:|---:|
-| BF16 (original) | 0,9763 | 0,8708 | no disponible |
-| FP32 (ONNX) | 0,9763 | 0,8733 | 67 / 83 |
-| Q8 (ONNX) | 0,9763 | 0,8740 | 229 / 253 |
+| BF16 (encoder original) | 0,9763 | 0,8708 | — |
+| FP32 | 0,9763 | 0,8733 | 67 / 83 |
+| Q8 | 0,9763 | 0,8740 | 229 / 253 |
 
-El perfil Q8 iguala la calidad de recuperación del FP32 en RuBQ y la supera marginalmente en SciFact, a costa de una latencia aproximadamente 3,4 veces mayor en CPU (229 ms frente a 67 ms en p50). No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible, lo cual es esperable al tratarse de un modelo de embeddings y no generativo.
+La latencia corresponde a una consulta de 41 tokens en Intel Xeon Gold 6342 con ocho hilos de CPU, cuatro calentamientos y 20 mediciones.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica en el flujo principal, ya que el modelo está diseñado para inferencia en CPU con ONNX Runtime.
-- Memoria RAM estimada: en torno a 2-3 GB para el perfil FP32 y 1-1,5 GB para Q8, incluyendo tokenizer y buffers de activación.
-- GPU recomendadas: no se documentan; el modelo puede ejecutarse con `CUDAExecutionProvider` de ONNX Runtime si se dispone de GPU, pero no hay datos de rendimiento publicados en GPU.
-- Cabe en cualquier CPU de consumo moderno; no requiere GPU dedicada. El perfil Q8 está pensado para equipos con disco y RAM limitados.
-- Opciones de despliegue: ONNX Runtime (directo o vía FastEmbed 0.9.1), con `CPUExecutionProvider` como configuración de referencia. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo generativo.
-- Latencia medida: 67 ms p50 / 83 ms p95 (FP32) y 229 ms p50 / 253 ms p95 (Q8) para una consulta de 41 tokens en Xeon Gold 6342 con ocho hilos. No se publican datos de throughput para lotes grandes.
+- VRAM estimada: 2.406 MiB para FP32, 1.382 MiB para Q8 y Q4, 868 MiB para Q4 + INT8 y 870 MiB para Lite (mediciones de ΔVRAM en CUDA).
+- GPU recomendadas: cualquier GPU con al menos 3 GB de VRAM para FP32; para los perfiles cuantizados basta con GPUs de gama media o baja. No se especifican modelos concretos en la información disponible.
+- Cabe en GPU de consumo: sí, los perfiles Q8, Q4, Q4 + INT8 y Lite caben en GPUs de consumo con 4 GB o más de VRAM; el FP32 requiere alrededor de 2,5 GB adicionales sobre el uso base del runtime.
+- Despliegue: ONNX Runtime (CPU y CUDA), FastEmbed 0.9.1 o superior, y cualquier servidor que consuma grafos ONNX. La variante Lite con PTQ1_0 requiere una build especial de ONNX Runtime.
+- Latencia: 67 ms p50 y 83 ms p95 en CPU para FP32 con consultas de 41 tokens; 229 ms p50 y 253 ms p95 para Q8. No se publican cifras de throughput ni latencias en CUDA.
+- Al cambiar de perfil es necesario reconstruir el índice, ya que los embeddings no son intercambiables entre cuantizaciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Dimensión | Idiomas | Licencia | Formato |
-|---|---|---:|---:|---|---|---|
-| Giga Embeddings 480M 0826 (este) | 480 M | 8192 | 1024 | ru, en | MIT | ONNX FP32/Q8 |
-| Giga Embeddings 3B 0826 (ONNX, mismo autor) | 3 B | no disponible en la información | no disponible | ru, en | MIT | ONNX |
-| Giga Embeddings 480M 0826 (GGUF, mismo autor) | 480 M | 8192 | 1024 | ru, en | MIT | GGUF |
-| Giga Embeddings instruct 480M 0826 (original ai-sage) | 480 M | 8192 | 1024 | ru, en | MIT | safetensors (BF16) |
+No se dispone de datos de benchmarks de modelos alternativos en la información proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable. Como referencia cualitativa, el propio paquete incluye el encoder original en BF16 (ai-sage/Giga-Embeddings-instruct-480M-0826) como línea base: en RuBQ con FastEmbed obtiene 0,9763 de nDCG@10, idéntico al perfil FP32 exportado, mientras que los perfiles cuantizados sacrifican entre un 0,8 % y un 2,3 % de nDCG@10 en la evaluación sobre 160 consultas a cambio de reducciones de tamaño de hasta el 86 %.
 
-No se dispone en la información proporcionada de datos de benchmarks de los modelos alternativos para una comparación cuantitativa de rendimiento. Las variantes del mismo autor (3B ONNX y 480M GGUF) comparten familia y licencia, pero difieren en tamaño y formato de despliegue.
+| Modelo | Parametros | Contexto | Licencia | Formato |
+|---|---|---|---|---|
+| Giga Embeddings 480M 0826 ONNX (este) | 480M | No disponible (truncado a 512 tokens en benchmarks) | MIT | ONNX |
+| Giga-Embeddings-instruct-480M-0826 (base) | 480M | No disponible | MIT | Safetensors (Transformers) |
+| Alternativas de la misma categoria | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Modelo especializado exclusivamente en embeddings: no genera texto, no soporta tool calling ni razonamiento multi-paso.
-- Cobertura lingüística limitada a ruso e inglés; el rendimiento en otros idiomas no está documentado y probablemente sea deficiente.
-- La instrucción debe aplicarse solo a las consultas; aplicarla también a los documentos altera los embeddings y degrada la recuperación.
-- Es necesario usar el mismo perfil (FP32 o Q8) al construir el índice y al consultarlo; mezclar perfiles puede introducir inconsistencias numéricas.
-- El perfil Q8 es notablemente más lento en CPU que FP32 (229 ms frente a 67 ms p50), por lo que conviene elegirlo por ahorro de disco o memoria, no por latencia.
-- Los benchmarks publicados se limitan a RuBQ y SciFact con subconjuntos congelados de 64 consultas y 512 documentos; no hay evaluación en MTEB completo ni en dominios especializados.
-- Riesgo de alucinación no aplica directamente al ser un encoder, pero los embeddings pueden recuperar pasajes semánticamente próximos pero factualmente irrelevantes si el corpus es ruidoso.
-- No se documentan sesgos específicos del modelo en la información disponible; al derivar de Qwen3 y entrenarse con datos web, es previsible que herede sesgos de ese corpus.
-- La licencia MIT la declara ai-sage para el modelo original en la revisión `2d0c1a92`; conviene revisar `LICENSE` y `THIRD_PARTY_NOTICES.md` del repositorio antes de un uso comercial.
+- El modelo está orientado a ruso e inglés; su rendimiento en otros idiomas no está documentado.
+- Los benchmarks publicados se limitan a RuBQ y SciFact; no hay evaluación en tareas fuera de recuperación (clasificación, clustering, STS).
+- La cuantización Q4 y Lite introduce pérdida de calidad medible: nDCG@10 baja de 0,83960 a 0,83228 (Q4 + INT8) y a 0,82062 (Lite).
+- La variante Lite con PTQ1_0 requiere una build especial de ONNX Runtime, lo que complica el despliegue estándar.
+- Los embeddings generados con perfiles distintos no son compatibles entre sí; mezclar perfiles al indexar y consultar produce resultados inválidos.
+- El grafo y los pesos externos deben mantenerse juntos; mover solo el archivo .onnx rompe la carga.
+- La instrucción debe aplicarse solo a las consultas, nunca a los documentos; aplicarla a ambos degrada la recuperación.
+- No se han publicado datos sobre sesgos, tasas de alucinación (no aplica a un encoder) ni comportamiento con textos muy largos más allá del truncado a 512 tokens usado en las evaluaciones.
+- La licencia MIT permite uso comercial, pero el repositorio incluye un archivo THIRD_PARTY_NOTICES.md que conviene revisar por dependencias de terceros.
+- El modelo tiene 86 descargas y 0 likes en el momento de la consulta; es una publicación reciente con validación comunitaria limitada.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ai-babai/giga-embeddings-0826-480m-onnx
-- Modelo base original: https://huggingface.co/ai-sage/Giga-Embeddings-instruct-480M-0826
-- Revisión del checkpoint original: https://huggingface.co/ai-sage/Giga-Embeddings-instruct-480M-0826/tree/2d0c1a92716eef0e5b6972df85b5883eb5b4f57a
-- Variante ONNX 3B del mismo autor: https://huggingface.co/ai-babai/giga-embeddings-0826-3b-onnx
-- Variante GGUF del mismo autor: https://huggingface.co/ai-babai/giga-embeddings-0826-480m-gguf
-- Paper de Giga-Embeddings (Kolodin et al., 2026): https://arxiv.org/abs/2608.23806
+- Modelo en Hugging Face: https://huggingface.co/ai-babai/giga-embeddings-0826-480m-onnx
+- Modelo base: https://huggingface.co/ai-sage/Giga-Embeddings-instruct-480M-0826
+- Guía CPU/CUDA del perfil Q4 + INT8: https://huggingface.co/ai-babai/giga-embeddings-0826-480m-onnx/blob/main/variants/q4-int8-emb/README.md
+- Guía del perfil Lite Q4 + PTQ1_0: https://huggingface.co/ai-babai/giga-embeddings-0826-480m-onnx/blob/main/variants/q4-ptq1_0-emb/README.md
+- Colección Russian RAG on ONNX: https://huggingface.co/collections/ai-babai/russian-rag-on-onnx-giga-embeddings-and-yuanbao-reranker-6b1d555f7c5d0864f8d27dc2
 - Dataset RuBQ retrieval: https://huggingface.co/datasets/ai-forever/rubq-retrieval
-- Dataset SciFact (MTEB): https://huggingface.co/datasets/mteb/scifact
-- Manifiesto del repositorio: https://huggingface.co/ai-babai/giga-embeddings-0826-480m-onnx/blob/main/manifest.json
-- Sumas SHA-256: https://huggingface.co/ai-babai/giga-embeddings-0826-480m-onnx/blob/main/SHA256SUMS
+- Dataset SciFact: https://huggingface.co/datasets/mteb/scifact
+- Paper referenciado (arxiv:2608.23806): https://arxiv.org/abs/2608.23806

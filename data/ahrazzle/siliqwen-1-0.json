@@ -5,7 +5,7 @@
   "author": "ahrazzle",
   "url": "https://huggingface.co/ahrazzle/SiliQwen-1.0",
   "created_at": "2026-11-27T18:20:46.000Z",
-  "updated_at": "2026-11-28T15:08:01.000Z",
+  "updated_at": "2026-12-18T13:47:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

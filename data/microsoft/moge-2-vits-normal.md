@@ -2,76 +2,85 @@
 
 ## Resumen
 
-MoGe-2 (vits-normal) es un modelo de estimación de profundidad (depth estimation) desarrollado por Microsoft, publicado en Hugging Face bajo licencia MIT. Se trata de un modelo derivado por ajuste fino (fine-tuning) del backbone de visión facebook/dinov2-small, y su tarea principal es predecir mapas de profundidad a partir de una imagen de entrada. El identificador del repositorio indica una variante "vits" (probablemente asociada a un tamaño pequeño de Vision Transformer) y un ajuste "normal", aunque la model card pública no detalla estas variantes.
+MoGe-2 (Microsoft MoGe 2) es un modelo de estimación de profundidad monocular desarrollado por Microsoft Research, distribuido en Hugging Face bajo el identificador `microsoft/moge-2-vits-normal`. Se trata de la variante "ViT-S normal" de la familia MoGe-2, construida sobre un backbone DINOv2-small (`facebook/dinov2-small`) afinado para la tarea de depth-estimation. El repositorio actúa como espejo de pesos preentrenados: el código fuente, la documentación y las instrucciones de uso residen en el repositorio oficial `microsoft/MoGe` en GitHub.
 
-La relevancia del modelo radica en su carácter abierto (licencia MIT, pesos descargables) y en su pipeline declarado de depth-estimation, lo que lo hace apto para integrarse en flujos de trabajo de visión por computador como reconstrucción 3D, robótica o generación de efectos de desenfoque. Al estar construido sobre DINOv2-small, hereda un backbone de visión preentrenado de forma autosupervisada, lo que suele facilitar una buena generalización con un coste computacional contenido.
-
-No obstante, la información pública disponible es muy limitada: la model card no incluye arquitectura detallada, número de parámetros, longitud de contexto (no aplica a un modelo de visión), datos de entrenamiento ni resultados de benchmarks. Esta ficha refleja únicamente lo verificable a partir de los metadatos y advierte explícitamente de los datos no disponibles.
+El modelo resuelve el problema de recuperar un mapa de profundidad denso a partir de una única imagen RGB, una tarea fundamental en reconstrucción 3D, realidad aumentada, robótica y generación de contenido. La relevancia de esta variante "normal" radica en su tamaño reducido (repo de 0,1 GB), lo que la hace apta para inferencia en GPU de gama media y para integración en pipelines donde el coste computacional es crítico. La arquitectura concreta, el número exacto de parámetros y la longitud de contexto no están documentados en la información disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (backbone facebook/dinov2-small; tarea de estimacion de profundidad) |
-| Parametros totales | No disponible (repo de 0.1 GB) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de vision; no disponible) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (modelo de vision, sin procesamiento de lenguaje) |
-| Licencia | MIT |
-| Formato de pesos | No disponible |
+| Arquitectura | no disponible (backbone DINOv2-small, tarea depth-estimation) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (modelo de visión, no lingüístico) |
+| Licencia | CC BY-NC-SA 4.0 (pesos); código MIT (DINOv2: Apache 2.0) |
+| Formato de pesos | no disponible (repo de 0,1 GB; presumiblemente safetensors/PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se presenta como un ajuste fino (finetune) de facebook/dinov2-small, un Vision Transformer (ViT) preentrenado de forma autosupervisada por Meta. Sobre ese backbone, Microsoft ha entrenado una cabeza de estimación de profundidad para producir mapas de profundidad densos a partir de imágenes. El sufijo "vits" sugiere una variante de tamaño pequeño del ViT, coherente con el tamaño del repositorio (0.1 GB), aunque no se confirma en la documentación.
+MoGe-2 se apoya en un backbone DINOv2-small (`facebook/dinov2-small`) afinado para estimación de profundidad monocular. DINOv2 es un transformer de visión auto-supervisado; la información disponible no detalla la cabeza de predicción ni si MoGe-2 emplea un decodificador específico, geometría de cámara o predicción de puntos 3D. Tampoco se especifica el número de tokens de entrenamiento ni si hubo etapas de RLHF/DPO (poco habituales en modelos de visión).
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO (no aplicable a esta tarea) ni innovaciones técnicas específicas como decodificación especulativa o atención lineal. La model card pública no aporta estos detalles.
+Los pesos se entrenaron sobre una mezcla de datasets públicos: Waymo Open Dataset, Argoverse 2, ARKitScenes, Taskonomy, Structured3D, 3D Ken Burns, Mid-Air, SYNTHIA, ScanNet++ y Synscapes. Varios de estos datasets tienen términos no comerciales o solo de investigación, lo que condiciona el uso de los pesos. La model card no documenta innovaciones técnicas concretas (decodificación especulativa, attention lineal, etc.) para esta variante.
 
 ## Capacidades
 
-- Estimación de profundidad monocular a partir de una imagen RGB de entrada (pipeline depth-estimation).
-- Generación de mapas de profundidad densos, útiles como base para reconstrucción 3D o segmentación guiada por geometría.
-- Aprovechamiento del backbone DINOv2-small, que aporta representaciones visuales robustas.
-- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso.
-- No se documentan capacidades multilingües (el modelo no procesa texto).
-- No se documentan capacidades especiales como modo thinking, visión multimodal, audio u otras.
+- Estimación de profundidad monocular densa a partir de una imagen RGB.
+- Pipeline declarado en Hugging Face: `depth-estimation`.
+- Base de visión DINOv2-small, adecuada para extracción de características visuales.
+- No se documentan capacidades de generación de texto, razonamiento, código ni matemáticas.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documentan capacidades multilingües (el modelo no es lingüístico).
+- No se documentan modos especiales (thinking mode, visión multi-imagen, audio).
 
 ## Casos de uso
 
-- Reconstrucción 3D y nubes de puntos: el modelo proporciona un mapa de profundidad por píxel que puede convertirse en una nube de puntos 3D combinándolo con la imagen RGB y los parámetros intrínsecos de la cámara; es adecuado por su salida densa y su coste contenido.
-- Robótica y navegación: estimar la distancia a obstáculos a partir de una única cámara RGB permite a robots móviles o drones evitar colisiones sin depender de sensores LiDAR.
-- Generación de efectos de desenfoque (bokeh) y postproceso fotográfico: el mapa de profundidad permite aplicar desenfoque selectivo por distancia, simulando profundidad de campo.
-- Realidad aumentada: ubicar objetos virtuales de forma coherente con la geometría de la escena estimando la profundidad de la imagen de la cámara.
-- Segmentación y edición guiada por profundidad: usar el mapa de profundidad como señal auxiliar para separar primer plano y fondo en tareas de edición o matting.
-- Análisis de escenas en visión por computador: como característica geométrica adicional en pipelines de detección, seguimiento o comprensión de escena.
-- Prototipado rápido en investigación: al ser un modelo de 0.1 GB con licencia MIT, es fácil de desplegar en entornos de experimentación con recursos limitados.
+- Reconstrucción 3D a partir de imágenes únicas: el modelo genera un mapa de profundidad denso que puede convertirse en nube de puntos para escenas de interior o exterior, aprovechando el entrenamiento en datasets como ARKitScenes y ScanNet++.
+- Realidad aumentada en móvil: la variante "normal" y su tamaño reducido (repo de 0,1 GB) permiten estimar profundidad en tiempo casi real en dispositivos con GPU integrada, facilitando la oclusión correcta de objetos virtuales.
+- Robótica y navegación: percepción de obstáculos y distancias relativas a partir de una cámara monocular, útil en drones o robots de bajo coste donde no hay sensor de profundidad dedicado.
+- Generación de contenido y efectos visuales: creación de mapas de profundidad para técnicas de parallax, 2.5D, desenfoque de fondo o conversión de imagen a vídeo con movimiento de cámara.
+- Etiquetado automático de datos: generación de pseudo-etiquetas de profundidad para preentrenar o aumentar otros modelos de visión, reduciendo la dependencia de sensores LiDAR.
+- Control de calidad en visión por computador: verificación de coherencia geométrica en pipelines de captura (por ejemplo, detección de imágenes inconsistentes o mal alineadas) mediante la comparación de mapas de profundidad.
+- Investigación académica en percepción monocular: uso como baseline o componente de comparación en estudios de depth-estimation, dado que el código es MIT y los pesos son accesibles para fines no comerciales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; por el tamaño del repositorio (0.1 GB) y el backbone DINOv2-small, se espera un consumo moderado, apto para GPU de gama media, aunque no se confirma.
-- GPU recomendadas: no disponible; por tamaño, probablemente ejecutable en GPU consumer (p. ej. RTX 3060 o superiores), sin confirmación oficial.
-- ¿Cabe en GPU consumer? No confirmado, pero el tamaño del checkpoint sugiere que sí.
-- Opciones de despliegue: no documentadas en la model card; al ser un modelo de visión con pesos estándar, podría integrarse en frameworks como PyTorch, ONNX o similares, sin confirmación.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; el tamaño del repo (0,1 GB) sugiere que los pesos caben holgadamente en GPU de gama media, pero no se confirma el pico de memoria en inferencia.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU consumer: no confirmada explícitamente; por el tamaño del repo (0,1 GB) es plausible que quepa en GPUs consumer como RTX 3060 o superiores, pero no hay dato oficial.
+- Opciones de despliegue: no disponible (el código de referencia está en `microsoft/MoGe`; no se documenta integración con vLLM, llama.cpp, Ollama o TGI, que además no son aplicables a un modelo de visión de este tipo).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables ni datos de rendimiento que permitan una comparación rigurosa.
+No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la información proporcionada. Como referencia estructural, el propio backbone `facebook/dinov2-small` es un modelo de visión comparable en tamaño, pero no es un modelo de depth-estimation. No se puede establecer una comparativa cuantitativa fiable con alternativas como Depth Anything o MiDaS sin datos en la fuente.
+
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| microsoft/moge-2-vits-normal | no disponible | no disponible | CC BY-NC-SA 4.0 | Hugging Face |
+| facebook/dinov2-small (backbone) | no disponible | no disponible | Apache 2.0 | Hugging Face |
+| Alternativas de depth-estimation | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Información pública muy escasa: la model card no detalla arquitectura, entrenamiento ni evaluación, lo que dificulta valorar su calidad frente a alternativas.
-- Riesgo de sesgos y errores en la estimación de profundidad en escenas con iluminación adversa, superficies reflectantes o texturas repetitivas, comportamiento habitual en modelos de profundidad monocular (no confirmado para este modelo).
-- No se documentan limitaciones de idioma (no aplica) ni de contexto (modelo de visión).
-- Licencia MIT: permite uso comercial y modificación, pero conviene revisar los términos del modelo base (facebook/dinov2-small) por si imponen condiciones adicionales.
-- Al ser un modelo recién publicado (fecha de creación 2026-12-11) con 0 descargas y 0 likes, no hay evidencia de uso en producción ni validación por la comunidad.
-- No se dispone de información sobre calibración de la profundidad (métrica vs. relativa), dato crítico para aplicaciones de medición.
+- Licencia de pesos CC BY-NC-SA 4.0: prohíbe el uso comercial, exige atribución y obliga a compartir bajo la misma licencia las obras derivadas.
+- Los datos de entrenamiento incluyen datasets con términos no comerciales o solo de investigación (Waymo Open Dataset, Argoverse 2, ScanNet++, entre otros); el usuario debe revisar y cumplir dichos términos, que no quedan anulados por la licencia de los pesos.
+- El código fuente es MIT, pero esa licencia no se aplica a los pesos; los módulos DINOv2 están sujetos a Apache 2.0.
+- La model card no documenta sesgos, tasas de alucinación ni límites de contexto o idioma; no hay información sobre robustez ante dominios no vistos.
+- Al ser un modelo de visión, no aplican consideraciones lingüísticas, pero sí las propias de depth-estimation (posibles artefactos en superficies reflectantes, texturas repetitivas o escenas fuera de distribución).
+- Para producción comercial, la combinación de licencia no comercial de los pesos y de los datasets upstream supone un caveat importante que debe evaluarse legalmente antes de desplegar.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/microsoft/moge-2-vits-normal
-- Modelo base: https://huggingface.co/facebook/dinov2-small
+- Repositorio oficial de código: https://github.com/microsoft/MoGe
+- Licencia del código: https://github.com/microsoft/MoGe/blob/main/LICENSE
+- Licencia CC BY-NC-SA 4.0: https://creativecommons.org/licenses/by-nc-sa/4.0/
+- Términos de Waymo Open Dataset: https://waymo.com/open/terms

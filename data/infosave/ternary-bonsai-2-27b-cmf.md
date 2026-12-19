@@ -2,105 +2,113 @@
 
 ## Resumen
 
-Ternary-Bonsai-2-27B-cmf es una conversión al formato CMF (Cortiq Model Format) del modelo Ternary Bonsai 2 27B, un transformer de 27.000 millones de parámetros cuantizado en ternario (2 bits) por Prism ML. La conversión la firma el usuario infosave y está pensada para ejecutarse con el runtime Cortiq 0.6.9 o superior, un motor de inferencia escrito en Rust con backends CUDA, Vulkan y Metal nativo. El modelo base es `prism-ml/Ternary-Bonsai-2-27B-mlx-2bit`, un pack MLX de 2 bits.
+Ternary Bonsai 2 27B CMF Q2TP es una conversión al formato CMF (Cortiq Model Format) del paquete MLX de 2 bits de Prism ML, un modelo de lenguaje de 27.000 millones de parámetros con pesos ternarios (Q2TP, cuantización de 2 bits por parámetro). La conversión la firma el usuario infosave y está pensada para ejecutarse con el runtime Cortiq (v0.6.9 o superior), un motor de inferencia escrito en Rust que soporta backends CUDA, Vulkan y Metal nativo.
 
-El problema que resuelve es el despliegue de un modelo de 27B en hardware de consumo: gracias a la cuantización ternaria y al empaquetado Q2TP, el artefacto completo ocupa 8,25 GB (7,68 GiB), lo que permite cargarlo en GPUs de 24 GB como la RTX 4090 o la RTX A5000, e incluso en un Apple M4 de 24 GiB. La ficha del autor reporta 33,8-33,9 tok/s en decodificación sobre una RTX A5000 vía CUDA y unos 42 tok/s sobre una RTX 4090 vía Vulkan.
+El modelo resuelve el problema de desplegar un LLM de 27B en hardware de consumo o en una única GPU de gama profesional: al comprimir los pesos a un ternario empaquetado de 2 bits, el artefacto completo ocupa 7,681 GiB, lo que permite cargarlo íntegramente en una RTX A5000 de 24 GB o en un Apple M4 con 24 GiB de memoria unificada. El perfil de contexto y la arquitectura subyacente no se detallan en la información disponible; el modelo base es `prism-ml/Ternary-Bonsai-2-27B-mlx-2bit` y la conversión conserva los tensores auxiliares y de normalización con sus precisiones declaradas.
 
-Es relevante ahora porque demuestra que un modelo de 27B puede correr íntegramente en tarjetas de consumo con velocidades usables, a costa de una pérdida de calidad que el propio autor documenta con métricas de NLL. La licencia Apache 2.0 y el soporte multilingüe inglés/ruso lo hacen atractivo para prototipado y despliegue local.
+Es relevante ahora porque demuestra que la cuantización ternaria con operadores afines y Hadamard firmado puede llevarse a producción en GPUs NVIDIA mediante Vulkan y CUDA, con tasas de decodificación medidas de 33,8–33,9 tok/s en una RTX A5000 y alrededor de 42 tok/s en una RTX 4090, aunque todavía por debajo de la referencia oficial de Prism en CUDA (unos 87 tok/s en la misma RTX 4090).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (detalles no disponibles); cuantización ternaria Q2TP con operadores affine y Hadamard con signo |
-| Parametros totales | 27B (según nombre del modelo) |
-| Parametros activos | no disponible |
+| Arquitectura | no disponible (modelo base: prism-ml/Ternary-Bonsai-2-27B-mlx-2bit; pesos ternarios empaquetados Q2TP con operadores afines y Hadamard firmado) |
+| Parametros totales | 27B (según el nombre del modelo; no se detalla el desglose) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Ternaria de 2 bits (Q2TP, Q2TP-affine); 402 matrices grandes empaquetadas |
+| Tipos de cuantizacion | Q2TP ternario de 2 bits empaquetado (dtype16 Q2TP en CMF, con escala afín ajustada); no es una conversión Q4TP |
 | Idiomas soportados | en, ru |
-| Licencia | Apache 2.0 |
-| Formato de pesos | CMF (Cortiq Model Format), fichero único `Ternary-Bonsai-2-27B-Q2TP-Affine.cmf` de 8.247.698.536 bytes |
+| Licencia | apache-2.0 |
+| Formato de pesos | CMF (`Ternary-Bonsai-2-27B-Q2TP-Affine.cmf`, 8.247.698.536 bytes / 7,681 GiB) |
+| Libreria | cortiq |
+| Pipeline | text-generation |
+| SHA-256 | `fb0f1a9cdb0434bc9ce50eb6473bc2ca4a71d6994ad61314bbd7e2f11c4e29e8` |
+| Runtime requerido | Cortiq v0.6.9 (CUDA requiere 0.8.96 o superior) |
+| Backends validados | CUDA en NVIDIA RTX A5000; Vulkan en NVIDIA RTX 4090; Metal nativo en Apple M4 |
+| Alcance | Generación de texto; la fusión imagen/texto no está soportada por este perfil |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo base más allá de que se trata de un transformer de 27B. Lo que sí está documentado es el proceso de cuantización: las 402 matrices grandes del modelo se almacenan con el dtype16 Q2TP del formato CMF, con operadores affine y Hadamard con signo explícitos. El operador affine preserva los signos y ceros ternarios, mientras que la escala ajustada del CMF introduce una pequeña aproximación. El autor advierte explícitamente de que no se trata de una conversión Q4TP, ni de un nuevo dtype Q2TP-T, ni de pesos idénticos byte a byte a los del modelo original.
+La información disponible no describe la arquitectura interna del modelo base (tipo de transformer, número de capas, atención, etc.) ni los datos de entrenamiento (tokens, composición del dataset, si hubo RLHF o DPO). Lo que sí se detalla es el esquema de cuantización: las 402 matrices grandes empaquetadas usan el dtype16 Q2TP de CMF con operadores afines y Hadamard firmado explícitos y obligatorios. El operador afín preserva los signos y ceros ternarios, y la escala ajustada de CMF introduce una pequeña aproximación en la escala. El autor advierte explícitamente de que esto no es una conversión Q4TP, ni un nuevo dtype Q2TP-T, ni una copia byte a byte de los pesos originales.
 
-Los tensores auxiliares y de normalización conservan sus precisiones declaradas. El runtime Cortiq 0.6.9 incorpora inferencia Vulkan residente y kernels Metal nativos para Q2, con una optimización ternaria en Metal que opera directamente sobre los pesos empaquetados de dos bits. No se dispone de información sobre el dataset de entrenamiento, el número de tokens, ni si hubo RLHF o DPO en el modelo base.
+En el plano de la ejecución, Cortiq 0.6.9 incorpora inferencia Vulkan residente y kernels Q2 nativos para Metal; la optimización ternaria en Metal opera directamente sobre los pesos empaquetados de dos bits. El prefill en Metal se hace por trozos (chunked prefill, `CMF_METAL_PREFILL_CHUNK=32`) y la generación usa el kernel ternario nativo. Los runtimes antiguos deben rechazar las características requeridas no soportadas: la versión 0.6.8 no admite este perfil de modelo.
 
 ## Capacidades
 
 - Generación de texto en inglés y ruso.
-- Modo "thinking" controlable mediante el flag `--no-think`; el modelo soporta razonamiento explícito opcional.
-- Salida estructurada: los ejemplos de la model card generan objetos JSON directamente.
-- Inferencia con decodificación greedy y semilla fija para reproducibilidad.
-- Ejecución íntegra en GPU con backends CUDA, Vulkan y Metal nativo.
-- No soporta fusión imagen/texto según la model card ("image/text fusion is not supported by this profile").
-- No se documenta soporte de tool calling, function calling ni agentes multi-paso.
+- Modo de razonamiento con etiquetas think, desactivable mediante el flag `--no-think`.
+- Decodificación greedy con semilla fija (`--greedy --seed 42`) para resultados reproducibles.
+- Salida estructurada: el ejemplo de la model card pide devolver únicamente un objeto JSON con claves concretas, lo que indica capacidad de seguir instrucciones de formato estricto.
+- Inferencia con prompts largos: se han medido lecturas de prompts de 4096 tokens a 777 tok/s en CUDA sobre RTX A5000.
+- Ejecución en GPU mediante CUDA, Vulkan o Metal nativo según plataforma.
+- No soporta fusión imagen/texto en este perfil.
+- No hay información disponible sobre tool calling, function calling, uso de agentes o capacidades multimodales adicionales.
 
 ## Casos de uso
 
-- Despliegue local en estaciones de trabajo con GPU de 24 GB: el fichero de 8,25 GB cabe en una RTX 4090 o RTX A5000, permitiendo servir un modelo de 27B sin infraestructura cloud.
-- Generación de JSON estructurado en pipelines: el modelo responde a instrucciones del tipo "devuelve solo un objeto JSON con city igual a Kazán y count igual a 3", útil para extracción de datos y validación de esquemas.
-- Procesamiento de documentos en ruso e inglés: el soporte bilingüe permite tareas de resumen, traducción y extracción sobre corpus mixtos sin cambiar de modelo.
-- Prototipado en Apple Silicon: con Metal nativo sobre un M4 de 24 GiB se obtienen 7,5-8,7 tok/s, suficiente para demos interactivas y pruebas de concepto en portátiles.
-- Evaluación de cuantización ternaria: el modelo sirve como banco de pruebas para medir la degradación de calidad (NLL) frente a la referencia CUDA oficial en corpus congelados.
-- Generación de código asistida en local: el corpus de validación del autor incluye código, y el modelo puede integrarse en editores o CLI sin enviar datos a terceros.
-- Inferencia por lotes de bajo coste: con 33,8 tok/s en A5000 vía CUDA, es viable procesar colas de generación moderadas en hardware propio.
+- Asistente de chat bilingüe inglés-ruso en local: el modelo cubre los dos idiomas declarados y puede ejecutarse íntegramente en una GPU de 24 GB, lo que permite desplegar un asistente conversacional sin depender de APIs externas.
+- Generación de JSON y salidas estructuradas en pipelines de datos: el ejemplo oficial pide devolver solo un objeto JSON con claves y valores concretos; con decodificación greedy y semilla fija se obtienen respuestas reproducibles aptas para integración en procesos automáticos.
+- Procesamiento de prompts largos en estación de trabajo: con 777 tok/s de lectura de prompt en CUDA sobre RTX A5000, es viable analizar documentos de varios miles de tokens antes de generar una respuesta corta.
+- Inferencia en Apple Silicon para desarrollo y prototipado: con Metal nativo en un M4 de 10 núcleos GPU y 24 GiB se obtienen 7,50–8,74 tok/s, suficiente para pruebas interactivas y validación de prompts sin GPU dedicada.
+- Evaluación de cuantización ternaria en investigación: el artefacto permite comparar el comportamiento de pesos Q2TP con operadores afines y Hadamard firmado frente al paquete MLX original de Prism, midiendo el impacto de la aproximación de escala.
+- Despliegue en entornos con restricciones de memoria: al ocupar 7,681 GiB el archivo de pesos, cabe en GPUs de 24 GB junto con el contexto y los buffers de ejecución, lo que facilita servir el modelo en una sola tarjeta.
+- Benchmarking de runtimes de inferencia: los datos medidos (33,8–33,9 tok/s en CUDA sobre A5000, 42 tok/s en Vulkan sobre RTX 4090) sirven como referencia para comparar implementaciones de kernels ternarios.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor sí publica métricas de ingeniería de throughput y de calidad:
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Sí hay mediciones de rendimiento de inferencia del autor:
 
-| Backend / hardware | Decodificación en caliente | Notas |
+| Backend / hardware | Decodificación en caliente | Interpretación |
 |---|---:|---|
-| CMF Vulkan residente, RTX 4090 24 GB | ~42 tok/s | Implementación CMF aceptada |
-| Referencia CUDA oficial de Prism, misma RTX 4090 | ~87 tok/s | CMF no alcanza la paridad con CUDA |
-| CMF Metal nativo, Apple M4 10 núcleos GPU / 24 GiB | 7,50-8,74 tok/s (media 7,94) | Tres muestras en caliente |
-| CMF Metal anterior, mismo host | ~5,23 tok/s | Baseline histórico no emparejado |
-| CMF CUDA, RTX A5000 24 GB | 33,8-33,9 tok/s | Lectura de prompt de 4096 tokens a 777 tok/s, primer token 5,3 s |
-| CMF Vulkan, RTX A5000 24 GB | 25,8 tok/s | Lectura de prompt a 122 tok/s, primer token 33,7 s |
+| CMF Vulkan residente, RTX 4090 24 GB | unos 42 tok/s | Implementación CMF aceptada |
+| Referencia oficial Prism CUDA, misma RTX 4090 | unos 87 tok/s | Referencia; CMF no ha alcanzado la paridad en CUDA |
+| CMF Metal nativo, Apple M4 10 núcleos GPU / 24 GiB | 7,50–8,74 tok/s, media 7,94 | Últimas tres muestras en caliente |
+| CMF Metal anterior, mismo equipo | unos 5,23 tok/s | Línea base histórica no emparejada; no es una ratio de mejora controlada |
 
-La prueba de throughput emparejada usó 1.122 IDs de prompt idénticos y 128 tokens de salida greedy, con un modelo residente, una ejecución en frío y tres en caliente. En calidad, sobre un corpus congelado mixto inglés/ruso/código de 1.122 token IDs y 1.024 objetivos de next-token, la ruta oficial Prism PQ2 CUDA obtiene una NLL media de 1,81; el dato correspondiente a la ruta CMF queda truncado en la información disponible.
+Mediciones adicionales en RTX A5000 (24 GB) con CUDA: decodificación a 33,8–33,9 tok/s, lectura de prompt de 4096 tokens a 777 tok/s y primer token en 5,3 s. Con Vulkan en la misma tarjeta: 25,8 tok/s de decodificación y 122 tok/s de lectura de prompt (33,7 s).
+
+La prueba de throughput emparejada usó 1.122 IDs de prompt idénticos y 128 tokens de salida greedy, con un modelo residente, una ejecución en frío y tres en caliente. El tiempo de decodificación cubre 127 intervalos de callback, separado del prefill y de la carga del modelo. La referencia upstream usa su propia frontera de medición interna, por lo que quedan pequeñas diferencias de frontera. El autor advierte de que son mediciones de ingeniería de las implementaciones aceptadas, no garantías universales de hardware.
 
 ## Requisitos de hardware
 
-- Tamaño del artefacto: 8,25 GB (7,68 GiB); el autor advierte de que no equivale al pico de VRAM/RAM, ya que activaciones, scratch de prefill y estado KV/recurrente requieren memoria adicional.
-- GPU validadas: NVIDIA RTX A5000 24 GB (CUDA y Vulkan), NVIDIA RTX 4090 24 GB (Vulkan), Apple M4 de 10 núcleos GPU con 24 GiB (Metal nativo).
-- Cabe en GPUs de consumo de 24 GB; no se documenta funcionamiento en tarjetas de 8, 12 o 16 GB.
-- Despliegue mediante Cortiq CLI 0.6.9 o superior: `cargo install cortiq-cli --version 0.6.9 --locked --features gpu`; para CUDA se requiere Cortiq 0.8.96 o superior con `--features cuda` y CUDA 12.x.
-- Linux necesita driver Vulkan funcional (verificar con `vulkaninfo --summary`); macOS requiere build para Apple Silicon.
-- Variables de entorno relevantes: `CMF_GPU`, `CMF_Q2TP_GPU`, `CMF_GPU_PROBE`, `CMF_GPU_WGPU_GRAPH`, `CMF_MTP`, `CMF_METAL_PREFILL_CHUNK`.
-- Throughput medido: 33,8-33,9 tok/s en A5000 CUDA, ~42 tok/s en 4090 Vulkan, 7,5-8,7 tok/s en M4 Metal.
-- No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI; el formato CMF es específico de Cortiq.
+- VRAM estimada: el archivo de pesos ocupa 7,681 GiB; con contexto y buffers de ejecución cabe holgadamente en GPUs de 24 GB, como confirman las pruebas en RTX A5000 y RTX 4090.
+- GPU recomendadas: NVIDIA RTX A5000 (CUDA, 33,8–33,9 tok/s), NVIDIA RTX 4090 (Vulkan, unos 42 tok/s), Apple M4 de 10 núcleos GPU con 24 GiB (Metal nativo, 7,50–8,74 tok/s).
+- Cabe en GPU de consumo: sí, en tarjetas de 24 GB como la RTX 4090; no hay datos para tarjetas de menor VRAM.
+- Opciones de despliegue: Cortiq v0.6.9 (Vulkan residente y Metal nativo) y Cortiq 0.8.96 o superior con backend CUDA. Instalación mediante `cargo install cortiq-cli --version 0.6.9 --locked --features gpu` o `--features cuda`. En Linux se requiere un driver Vulkan funcional (`vulkaninfo --summary`); en macOS, build para Apple Silicon.
+- Latencia y throughput: primer token en 5,3 s con prompt de 4096 tokens en RTX A5000 con CUDA; prefill a 777 tok/s (CUDA) y 122 tok/s (Vulkan) en la misma tarjeta; decodificación de 33,8–33,9 tok/s (CUDA), 25,8 tok/s (Vulkan en A5000), unos 42 tok/s (Vulkan en RTX 4090) y 7,50–8,74 tok/s (Metal en M4).
+- Variables de entorno relevantes: `CMF_GPU`, `CMF_Q2TP_GPU=1`, `CMF_GPU_PROBE=0`, `CMF_MTP=0`, `CMF_GPU_WGPU_GRAPH=1` (Vulkan), `CMF_METAL_PREFILL_CHUNK=32` (Metal).
+- Los kernels experimentales Q8/Q8×2 y de empaquetado alternativo no se recomiendan como configuración de runtime.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Runtime |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Ternary-Bonsai-2-27B-cmf | 27B | no disponible | Ternaria 2 bits (Q2TP) | Apache 2.0 | Cortiq (CUDA/Vulkan/Metal) |
-| prism-ml/Ternary-Bonsai-2-27B-mlx-2bit | 27B | no disponible | 2 bits MLX | no disponible en la informacion | MLX |
-| Referencia CUDA oficial de Prism (mismo modelo base) | 27B | no disponible | PQ2 | no disponible en la informacion | CUDA propietario de Prism |
+| infosave/Ternary-Bonsai-2-27B-cmf | 27B (ternario Q2TP) | no disponible | 33,8–33,9 tok/s en RTX A5000 (CUDA); 42 tok/s en RTX 4090 (Vulkan); 7,50–8,74 tok/s en M4 (Metal) | apache-2.0 | Hugging Face, formato CMF, runtime Cortiq |
+| prism-ml/Ternary-Bonsai-2-27B-mlx-2bit | 27B (2 bits MLX) | no disponible | referencia oficial CUDA: unos 87 tok/s en RTX 4090 | no disponible | Hugging Face, formato MLX |
+| Otros modelos de 27B en cuantización de 4 bits | 27B | no disponible | no disponible | no disponible | no disponible |
 
-La comparación relevante es contra el propio modelo base y su implementación de referencia: la versión CMF ofrece portabilidad a Vulkan y Metal a cambio de menor throughput (42 frente a 87 tok/s en RTX 4090) y una pequeña aproximación de escala en los pesos. No se dispone de datos de otros modelos de 27B cuantizados en ternario para comparar en la información proporcionada.
+La comparación directa disponible es con el paquete MLX original de Prism ML: mismo modelo base y mismo tamaño, pero la conversión CMF ofrece compatibilidad con CUDA, Vulkan y Metal mediante Cortiq, mientras que la referencia oficial de Prism en CUDA rinde aproximadamente el doble en la RTX 4090 (87 frente a 42 tok/s). No se dispone de datos de otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantización ternaria introduce aproximación de escala; el autor niega explícitamente la identidad byte a byte con los pesos upstream.
-- Solo se validaron los backends CUDA (A5000), Vulkan (4090) y Metal (M4); otros hardware no están garantizados.
-- El runtime 0.6.8 no soporta este perfil de modelo; se requiere 0.6.9 o superior, y CUDA exige 0.8.96 o superior.
-- El rendimiento medido son mediciones de ingeniería de implementaciones de desarrollo, no garantías universales de hardware.
-- En Apple M4 no se alcanzaron los 20 tok/s; el tiempo de prefill y el time-to-first-token son costes separados que afectan a conversaciones largas.
-- El tamaño del fichero no es el pico de memoria: activaciones, scratch de prefill y estado KV/recurrente añaden consumo.
-- No soporta fusión imagen/texto en este perfil.
-- Idiomas limitados a inglés y ruso; no se documenta cobertura de castellano.
-- Riesgo de alucinación inherente a los modelos de lenguaje, no cuantificado en la información disponible.
-- Los kernels experimentales Q8/Q8×2 y empaquetados alternativos no se recomiendan como configuración de runtime.
-- Licencia Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base upstream, no disponible en la información.
+- La conversión no es byte a byte idéntica a los pesos originales: la escala ajustada de CMF introduce una pequeña aproximación en la escala, según el propio autor.
+- No es una conversión Q4TP ni un nuevo dtype Q2TP-T; no debe tratarse como tal en documentación ni en pipelines.
+- La fusión imagen/texto no está soportada por este perfil; el alcance es solo generación de texto.
+- Solo se declaran los idiomas inglés y ruso; el rendimiento en otros idiomas no está documentado.
+- La versión 0.6.8 de Cortiq no soporta este perfil; se requiere 0.6.9 (o 0.8.96+ para CUDA). Los runtimes antiguos deben rechazar las características requeridas.
+- En CUDA, CMF no ha alcanzado la paridad con la referencia oficial de Prism (42 frente a 87 tok/s en RTX 4090 con Vulkan frente a CUDA); las cifras son mediciones de ingeniería, no garantías universales de hardware.
+- El rendimiento en Metal nativo (7,50–8,74 tok/s en M4) es bajo para uso interactivo intensivo; la comparación con la implementación Metal anterior (5,23 tok/s) es una línea base histórica no emparejada y no una ratio de mejora controlada.
+- No hay datos publicados de benchmarks de calidad, sesgos, riesgo de alucinación ni longitud de contexto en la información disponible.
+- La licencia apache-2.0 permite uso comercial, pero conviene verificar la licencia del modelo base de Prism ML, no disponible en esta ficha.
+- El ejemplo oficial de ejecución usa `--no-think`; el comportamiento del modo de razonamiento con etiquetas think no está documentado en detalle.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/infosave/Ternary-Bonsai-2-27B-cmf
 - Modelo base: https://huggingface.co/prism-ml/Ternary-Bonsai-2-27B-mlx-2bit
-- Revisión concreta del modelo base: https://huggingface.co/prism-ml/Ternary-Bonsai-2-27B-mlx-2bit/tree/3f926b415992eaa2ae9dd7b573706494d6bbf787
-- Releases de Cortiq v0.6.9: https://github.com/infosave2007/cmf/releases/tag/v0.6.9
+- Revisión concreta del modelo base citada en la model card: https://huggingface.co/prism-ml/Ternary-Bonsai-2-27B-mlx-2bit/tree/3f926b415992eaa2ae9dd7b573706494d6bbf787
 - Repositorio CMF: https://github.com/infosave2007/cmf
+- Release Cortiq v0.6.9: https://github.com/infosave2007/cmf/releases/tag/v0.6.9
+- Crates.io cortiq-core: https://crates.io/crates/cortiq-core
+- Documento de compilación desde fuentes: https://github.com/infosave2007/cmf/blob/main/source/SOURCE_BUILD.md (ruta relativa citada como `source/SOURCE_BUILD.md` en la model card)
+- Perfil de modelos del autor: https://huggingface.co/infosave

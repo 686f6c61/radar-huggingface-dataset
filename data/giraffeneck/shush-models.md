@@ -2,103 +2,121 @@
 
 ## Resumen
 
-Shush cleanup models es una colección de dos modelos pequenos publicados por el usuario giraffeneck bajo el identificador `giraffeneck/shush-models`. No son modelos de proposito general, sino ajustes finos especializados en una unica tarea: limpiar texto dictado. Reciben la salida cruda de un sistema de reconocimiento de voz y devuelven el texto que el hablante queria decir, eliminando muletillas, tartamudeos y arranques falsos, aplicando las autocorrecciones del hablante y arreglando puntuacion, mayusculas y formato sin reescribir las palabras originales.
+Shush es una familia de modelos pequeños especializados en la limpieza de texto dictado, desarrollada por giraffeneck para la aplicación local push-to-talk Shush. Toman la transcripción cruda de un sistema de reconocimiento de voz y devuelven el texto que el hablante realmente quería decir: eliminan muletillas, tartamudeos y falsos arranques, aplican las autocorrecciones del hablante y corrigen puntuación, mayúsculas y formato, preservando las palabras originales del hablante.
 
-El repositorio contiene dos variantes cuantizadas a Q4_K_M en formato GGUF para llama.cpp. La primera, `g3-gemma4-e2b-Q4_K_M.gguf` (3,42 GB), deriva de `google/gemma-4-E2B-it` y es la mas precisa; la segunda, `r3-qwen3-1.7b-Q4_K_M.gguf` (1,11 GB), deriva de `Qwen/Qwen3-1.7B` y es aproximadamente tres veces mas ligera y mas rapida, pensada para equipos sin GPU.
+El repositorio contiene tres variantes cuantizadas en GGUF (Q4_K_M) para llama.cpp: Hum 1.1 (3,42 GB, basada en Gemma 4 E2B), Trill 1.0 (1,11 GB, basada en Qwen3 1.7B) y Hum 1.0 (3,42 GB, versión anterior de Hum sin maquetación). Hum 1.1 es la más precisa y la que Shush usa por defecto, además de aplicar maquetación a dictados largos (párrafos, saludos, despedidas y listas). Trill 1.0 es más rápida y un tercio del tamaño, adecuada para ejecución sin GPU.
 
-La relevancia de esta publicacion es practica: demuestra un patron de despliegue de LLM en local para una tarea acotada de postprocesado de ASR, con latencias por debajo de 300 ms en GPU y un consumo de VRAM de 2,3 a 2,9 GB. Ambos modelos se distribuyen con licencia Apache 2.0, igual que sus modelos base.
+La relevancia de esta familia reside en su enfoque hiperespecializado: en lugar de ser asistentes conversacionales generales, están entrenados exclusivamente para la tarea de limpieza de dictado, con licencia Apache 2.0 y despliegue local en un PC convencional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (hereda la de cada modelo base: Gemma 4 E2B y Qwen3 1.7B) |
-| Parametros totales | 4.628.569.635 (suma de ambos modelos del repo, dato de safetensors) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (GGUF); pesos originales en safetensors tras el merge de LoRA |
-| Idiomas soportados | no disponible (la model card no declara lista de idiomas) |
+| Arquitectura | Transformer (fine-tune LoRA de Gemma 4 E2B y Qwen3 1.7B) |
+| Parametros totales | No disponible (no verificado; el recuento de parámetros del repo no permite inferir tamaño) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q4_K_M (GGUF) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); safetensors en el repositorio base |
+| Formato de pesos | GGUF (llama.cpp) |
+
+Tamaños de archivo por variante:
+
+| Variante | Archivo | Modelo base | Tamaño | SHA-256 |
+|---|---|---|---|---|
+| Hum 1.1 | `g4-gemma4-e2b-Q4_K_M.gguf` | google/gemma-4-E2B-it | 3,42 GB | `dbe528295ad9c667966e5f50d40cacd3b270354edb06f370da1ec86fb9215ad9` |
+| Trill 1.0 | `r3-qwen3-1.7b-Q4_K_M.gguf` | Qwen/Qwen3-1.7B | 1,11 GB | `dc50cabadd15917b7801069765ea608ef33ee92438d5aa3d170182e978b359a1` |
+| Hum 1.0 | `g3-gemma4-e2b-Q4_K_M.gguf` | google/gemma-4-E2B-it | 3,42 GB | `cd50d0dd7a6ec509c76a71752974d8b909c9b3c64dc3f1d8e291656823510a1d` |
 
 ## Arquitectura y entrenamiento
 
-Cada variante es un ajuste fino LoRA sobre su modelo base, con rango 64, alpha 128 y dropout 0,05 aplicado a todas las capas lineales. El entrenamiento duro 2 epocas con una tasa de aprendizaje de 2e-4; posteriormente el adaptador se fusiono en los pesos base, se convirtio a GGUF y se cuantizo a Q4_K_M con llama.cpp. No se menciona uso de RLHF ni DPO: el ajuste es supervisado sobre pares entrada-salida.
+Cada variante es un fine-tune LoRA de su modelo base, con rango 64, alpha 128 y dropout 0,05 en todas las capas lineales. El entrenamiento se realizó durante 2 épocas con una tasa de aprendizaje de 2e-4, tras lo cual el adaptador se fusionó en los pesos base, se convirtió a GGUF y se cuantizó a Q4_K_M con llama.cpp.
 
-Los datos de entrenamiento son sinteticos. Se generaron dictados guionizados que contenian muletillas, arranques falsos y autocorrecciones, se sintetizaron a voz, se degradaron y se transcribieron con modelos de reconocimiento de voz. Cada transcripcion se emparejo con el texto limpio que el hablante pretendia. g3 se entreno con 30.061 pares y r3 con 27.639. La innovacion tecnica no esta en la arquitectura, que es la del modelo base, sino en el pipeline de generacion de datos sinteticos y en el contrato de inferencia: un system prompt fijo, decodificacion greedy y la restriccion de que el turno de usuario siempre es dictado, nunca instrucciones.
+Los datos de entrenamiento son sintéticos: dictados guionizados con muletillas, falsos arranques y autocorrecciones se renderizaron a voz, se degradaron y se transcribieron con modelos de reconocimiento de voz. Cada transcripción se emparejó con el texto limpio que el hablante pretendía. Hum 1.1 se entrenó con 33.648 pares (6.142 con maquetación), Hum 1.0 con 30.061 y Trill 1.0 con 27.639.
+
+El formato de prompt esperado es un system prompt fijo que instruye al modelo a limpiar el dictado y devolver solo el texto limpio, con la transcripción cruda como turno de usuario y decodificación greedy. Hum usa la plantilla de chat de Gemma 4 embebida en su GGUF; Trill usa ChatML con el modo de razonamiento de Qwen3 desactivado (bloque think vacío al inicio del turno del asistente).
 
 ## Capacidades
 
-- Limpieza de texto dictado: eliminacion de muletillas, tartamudeos y arranques falsos.
-- Aplicacion de autocorrecciones del hablante ("quiero decir...", reformulaciones).
-- Correccion de puntuacion, mayusculas y formato.
-- Preservacion de las palabras propias del hablante, sin parafrasear.
-- Salida limitada al texto limpio, sin explicaciones ni texto adicional.
-- Inferencia local en CPU o GPU mediante llama.cpp.
-- No soporta tool calling ni function calling.
-- No soporta comportamiento de agente ni razonamiento multi-paso.
-- No es un asistente conversacional: trata cualquier turno de usuario como dictado.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Limpieza de texto dictado: eliminación de muletillas, tartamudeos y falsos arranques.
+- Aplicación de autocorrecciones del hablante ("digo...", "no, mejor...").
+- Corrección de puntuación, mayúsculas y formato.
+- Maquetación de dictados largos (solo Hum 1.1): saltos de párrafo al cambiar de tema, saludo y despedida en líneas propias, y listas habladas convertidas en listas con viñetas o numeradas.
+- Preservación de las palabras originales del hablante.
+- No es un asistente conversacional: trata todo turno de usuario como dictado.
+- No dispone de tool calling, agentes, visión ni audio.
+- Capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-- Dictado por pulsar para hablar en escritorio: integracion como etapa de postprocesado entre el motor ASR y el campo de texto de la aplicacion; el modelo devuelve el texto limpio en una sola pasada con decodificacion greedy, lo que encaja con la latencia objetivo de una app de dictado.
-- Procesado en local sin GPU: la variante r3 Q4_K_M (1,11 GB) procesa 40 palabras en 1,3 s de p95 solo con CPU, adecuada para portatiles sin acelerador grafico.
-- Postprocesado de transcripciones de reuniones: aplicar el modelo a cada intervencion de una transcripcion ASR para eliminar ruido verbal antes de generar actas o resumentes.
-- Preprocesado de corpus para entrenamiento: normalizar transcripciones crudas de voz a texto limpio y consistente antes de usarlas como datos de entrenamiento o evaluacion.
-- Accesibilidad: limpiar la salida de sistemas de reconocimiento de voz para usuarios con dificultades de habla o dictado entrecortado, mejorando la legibilidad del texto final.
-- Integracion en pipelines de subtitulado: limpiar segmentos transcritos automaticamente antes de publicarlos, corrigiendo puntuacion y formato sin alterar el contenido.
-- Prototipado de asistentes de voz: usar el modelo como componente de limpieza en un pipeline mayor de voz a texto a accion, donde la calidad del texto intermedio condiciona el resto del sistema.
+- Aplicaciones de dictado local: integración directa en herramientas push-to-talk como Shush, donde el modelo recibe la transcripción del ASR y devuelve texto listo para pegar en el editor o el campo de texto activo.
+- Redacción de correos y mensajes: Hum 1.1 aplica saludo y despedida en líneas propias y párrafos por cambio de tema, lo que produce correos estructurados a partir de un dictado continuo.
+- Notas de reunión y listas de tareas: la conversión de listas habladas en listas con viñetas o numeradas permite generar checklists y puntos de acción sin edición manual posterior.
+- Entrada de texto por voz en entornos sin GPU: Trill 1.0 (1,11 GB, 2,3 GB de VRAM pico y 1,3 s p95 en CPU para 40 palabras) es la opción para portátiles o equipos sin aceleración gráfica.
+- Transcripción de notas clínicas o de campo: la eliminación de falsos arranques y la aplicación de autocorrecciones reduce el trabajo de revisión sobre dictados técnicos con correcciones sobre la marcha.
+- Preprocesado de transcripciones en pipelines de ASR: el modelo puede colocarse como etapa de post-procesado entre el reconocimiento de voz y el almacenamiento o indexación, con decodificación greedy y un prompt fijo que simplifica la integración.
+- Accesibilidad: personas con dificultades motoras que dictan texto largo obtienen una salida limpia y formateada sin necesidad de editar manualmente.
 
 ## Benchmarks y rendimiento
 
-Los datos de evaluacion publicados se midieron dentro de la aplicacion Shush en un unico PC con Windows. No son benchmarks estandar (MMLU, HumanEval, GSM8K) y no se comparan con otros modelos de proposito general.
+Evaluación de maquetación sobre 247 transcripciones de 62 dictados de test (155 que requieren maquetación y 92 que deben permanecer sin cambios):
 
-| Metrica | g3 Q4_K_M | r3 Q4_K_M |
+| Métrica | Hum 1.1 | Hum 1.0 |
 |---|---|---|
-| Grabaciones de voz reales reservadas: frases en las que supero al otro modelo | 26 | 6 |
-| Conjunto de prueba de numeros: salidas erroneas de 181 | 20 | 13 |
-| VRAM maxima | 2,9 GB | 2,3 GB |
+| Maquetado según lo previsto | 78,5% | 44,1% |
+| Saludo en línea propia | 99,6% | 83,8% |
+| Despedida en líneas propias | 98,8% | 85,4% |
+| Listas | 94,7% | 83,0% |
+| Párrafos | 84,6% | 72,5% |
+| Dictados que deben quedar sin cambios, respetados | 84,8% | 100% |
+
+En los conjuntos de test de limpieza sin maquetación, Hum 1.1 obtiene una puntuación similar a Hum 1.0 e inventa menos texto.
+
+Comparativa Hum 1.0 frente a Trill 1.0:
+
+| Métrica | Hum 1.0 | Trill 1.0 |
+|---|---|---|
+| Grabaciones de voz reales reservadas: frases en que gana al otro modelo | 26 | 6 |
+| Conjunto de test de números: salidas incorrectas, de 181 | 20 | 13 |
+| VRAM pico | 2,9 GB | 2,3 GB |
 | Solo CPU, 40 palabras, p95 | 1,8 s | 1,3 s |
 | Solo CPU, 150 palabras, p50 / p95 | 3,4 s / 5,2 s | 2,5 s / 3,4 s |
-| GPU, peor caso sobre 1.705 dictados ordinarios | 286 ms | no disponible |
 
-En conjunto, g3 es aproximadamente 1,65 veces mas lento que r3. No se han publicado resultados de benchmarks estandar en la informacion disponible.
+En GPU, Hum 1.1 tarda unos 160 ms de mediana en un dictado de 40 palabras y menos de 600 ms en p95 para 150 palabras. Hum es aproximadamente 1,65 veces más lento que Trill. Las mediciones se realizaron dentro de Shush en un único PC con Windows.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 2,9 GB para g3 Q4_K_M y 2,3 GB para r3 Q4_K_M en el peor caso medido.
-- GPU recomendadas: no se especifican modelos concretos; la model card solo indica que g3 funciona mejor en GPU y que r3 es la opcion sin GPU.
-- Cabe en GPU de consumo: si, con 2,3-2,9 GB de VRAM maxima cualquier GPU con 4 GB o mas deberia ser suficiente; no se detallan modelos concretos.
-- Despliegue: llama.cpp (formato GGUF nativo); tambien compatible con endpoints, segun los tags del repositorio.
-- Latencia: en GPU, g3 tardo como maximo 286 ms por dictado en 1.705 casos; en CPU, r3 procesa 150 palabras en 2,5 s de mediana y 3,4 s de p95.
-- Throughput: no disponible.
+- VRAM pico medida: 2,9 GB (Hum 1.0) y 2,3 GB (Trill 1.0); Hum 1.1 no tiene cifra publicada, pero comparte tamaño de archivo con Hum 1.0 (3,42 GB).
+- GPU recomendadas: no disponible. El autor indica que Hum funciona mejor en GPU y que Trill es la opción para ejecución sin GPU.
+- Cabe en GPU de consumo: sí, con 3-4 GB de VRAM disponibles; Trill 1.0 cabe en configuraciones de 2,5 GB.
+- Opciones de despliegue: llama.cpp (formato GGUF nativo), cualquier runtime compatible con GGUF; la model card menciona endpoints compatibles.
+- Latencia en CPU: 1,3 s p95 (Trill, 40 palabras), 1,8 s p95 (Hum, 40 palabras), 3,4 s p50 / 5,2 s p95 (Hum, 150 palabras).
+- Latencia en GPU: ~160 ms de mediana (Hum 1.1, 40 palabras) y <600 ms p95 (150 palabras).
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks estandar ni de comparaciones con otros modelos de limpieza de dictado en la informacion proporcionada. La unica comparacion disponible es interna, entre las dos variantes del repositorio:
-
-| Modelo | Base | Tamano | VRAM maxima | Latencia CPU (150 palabras, p95) | Licencia |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| g3 Q4_K_M | google/gemma-4-E2B-it | 3,42 GB | 2,9 GB | 5,2 s | Apache 2.0 |
-| r3 Q4_K_M | Qwen/Qwen3-1.7B | 1,11 GB | 2,3 GB | 3,4 s | Apache 2.0 |
+| Shush Hum 1.1 (Gemma 4 E2B) | No disponible | No disponible | Limpieza de dictado + maquetación | Apache 2.0 | GGUF, 3,42 GB |
+| Shush Trill 1.0 (Qwen3 1.7B) | No disponible | No disponible | Limpieza de dictado | Apache 2.0 | GGUF, 1,11 GB |
+| Qwen/Qwen3-1.7B (base) | 1,7B (nominal) | No disponible | Propósito general | Apache 2.0 | Safetensors, GGUF |
+| google/gemma-4-E2B-it (base) | No disponible | No disponible | Propósito general | Apache 2.0 | Safetensors, GGUF |
 
-Comparativa con alternativas de la misma categoria: no disponible.
+No se dispone de datos de benchmarks frente a modelos de limpieza de dictado de terceros en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- g3 comete mas errores con numeros que r3 (20 salidas erroneas de 181 frente a 13).
-- Los dictados de mas de unas 400 palabras pueden truncarse; la aplicacion Shush lo detecta comparando longitud y solapamiento de palabras con la entrada y recurre a una limpieza basada en reglas cuando la desviacion es excesiva.
-- Ambos modelos estan entrenados solo para esta tarea y tratan todo turno de usuario como dictado, por lo que no funcionan como asistente conversacional.
-- No se declara lista de idiomas soportados, por lo que el comportamiento multilingue es desconocido.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; el diseno del prompt y la decodificacion greedy buscan minimizarlo, pero no hay evaluacion especifica.
-- Sesgos conocidos: no documentados en la model card.
-- Licencia Apache 2.0, que permite uso comercial; los modelos son versiones modificadas de Gemma 4 E2B y Qwen3 1.7B, por lo que conviene revisar tambien las condiciones de los modelos base.
-- La evaluacion se hizo en un unico PC con Windows, por lo que las cifras de latencia pueden no generalizarse a otros entornos.
+- Hum comete más errores con números que Trill (20 salidas incorrectas de 181 frente a 13).
+- Hum 1.1 a veces añade saltos de párrafo o viñetas a mensajes que no los necesitaban (84,8% de dictados sin cambios respetados, frente al 100% de Hum 1.0).
+- Los dictados muy largos (más de unas 400 palabras) pueden cortarse antes de tiempo; Shush lo mitiga comparando longitud y solapamiento de palabras con la entrada y recurriendo a su limpieza basada en reglas si divergen demasiado.
+- Los modelos están entrenados solo para esta tarea y tratan todo turno de usuario como dictado, por lo que no funcionan como asistentes conversacionales.
+- No hay información sobre sesgos, idiomas soportados ni longitud de contexto.
+- Licencia Apache 2.0, igual que los modelos base; son versiones modificadas de Gemma 4 E2B y Qwen3 1.7B (fine-tune, fusión y cuantización).
+- El recuento de parámetros del repositorio no está verificado y no debe usarse para inferir tamaño de pesos ni VRAM.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/giraffeneck/shush-models
-- Modelo base g3: https://huggingface.co/google/gemma-4-E2B-it
-- Modelo base r3: https://huggingface.co/Qwen/Qwen3-1.7B
-- Licencia: https://huggingface.co/giraffeneck/shush-models/blob/main/LICENSE
+- Repositorio Hugging Face: https://huggingface.co/giraffeneck/shush-models
+- Modelo base Gemma 4 E2B: https://huggingface.co/google/gemma-4-E2B-it
+- Modelo base Qwen3 1.7B: https://huggingface.co/Qwen/Qwen3-1.7B

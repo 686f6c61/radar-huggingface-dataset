@@ -5,7 +5,7 @@
   "author": "UGREENDEV",
   "url": "https://huggingface.co/UGREENDEV/RK182X-TTS-Qwen3-TTS-12Hz-0.6B-Base",
   "created_at": "2026-11-20T02:26:31.000Z",
-  "updated_at": "2026-11-20T02:26:51.000Z",
+  "updated_at": "2026-12-17T03:41:50.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-to-speech",
@@ -37,8 +37,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "UGREENDEV/TTS-Qwen3-TTS-12Hz-0.6B-Base-T20",
+  "renamed_at": "2026-12-19T06:10:15.789Z",
   "benchmarks": [],
   "sources": []
 }

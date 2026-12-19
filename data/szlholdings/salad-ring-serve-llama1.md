@@ -1,87 +1,79 @@
 # SZLHOLDINGS/salad-ring-serve-llama1
 
 ## Resumen
+`s SZLHOLDINGS/salad-ring-serve-llama1` es un adaptador PEFT (LoRA) publicado por SZLHOLDINGS sobre el modelo base `unsloth/Llama-3.2-1B-Instruct`. No es un modelo completo, sino un conjunto de pesos de ajuste fino que debe cargarse junto al modelo base para poder realizar inferencia de generacion de texto. El repositorio ocupa aproximadamente 0,7 GB y contiene 41 ficheros de pesos segun la auditoria del propio autor.
 
-salad-ring-serve-llama1 es un adaptador PEFT (LoRA) publicado por SZLHOLDINGS sobre el modelo base unsloth/Llama-3.2-1B-Instruct. Se trata de un artefacto de linaje interno del denominado "estate" de SZL Holdings, etiquetado por el propio autor como histórico y superado por su línea frontier actual. No es un modelo entrenado desde cero, sino un conjunto de pesos de adaptador que requiere cargar el modelo base Llama-3.2-1B-Instruct para funcionar.
+El modelo se presenta como un artefacto interno del "estate" de SZL Holdings, con estado historico y marcado como superseded por una linea "frontier" posterior. La model card indica que el adaptador fue verificado operativamente en CPU el 8 de diciembre de 2026, cargando el adaptador y el tokenizador desde este repositorio y ejecutando una generacion. No se documentan datos de entrenamiento, composicion del dataset, hiperparametros de LoRA ni resultados de evaluacion.
 
-El modelo hereda por tanto la arquitectura transformer decoder-only de Llama 3.2 1B, con aproximadamente 1.240 millones de parámetros en el modelo base y una ventana de contexto de 128.000 tokens según la especificación de Llama 3.2. El adaptador añade un tamaño de repositorio de 0,7 GB, coherente con pesos de adaptador en varios checkpoints (41 archivos de pesos según la auditoría del autor).
-
-Su relevancia práctica es limitada: registra cero descargas públicas, no incluye resultados de benchmarks y el autor lo marca explícitamente como superseded. Resulta útil principalmente como referencia de linaje, como ejemplo de flujo PEFT sobre Llama 3.2 1B o como artefacto reproducible para auditar el pipeline de SZL Holdings, no como modelo de producción.
+Su relevancia practica es limitada: al tratarse de un adaptador propietario sin benchmarks publicados, sin descripciones de capacidades y con cero descargas, no hay evidencia publica de que aporte mejoras medibles sobre el modelo base. Se incluye en esta ficha por rigor documental, pero no se recomienda su uso en produccion sin una evaluacion propia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Llama 3.2) con adaptador PEFT/LoRA |
-| Parametros totales | ~1.240 millones en el modelo base; adaptador de tamano no especificado (repo de 0,7 GB) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 128.000 tokens (heredada de Llama 3.2 1B Instruct) |
-| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; el quickstart usa bfloat16) |
-| Idiomas soportados | no disponible |
-| Licencia | llama3.2 |
-| Formato de pesos | safetensors (PEFT adapter, subcarpeta `final/`) |
+| Arquitectura | Transformer decoder-only (heredada de Llama 3.2 1B Instruct) con adaptador PEFT/LoRA |
+| Parametros totales | No disponible (adaptador LoRA; el modelo base tiene 1,24 mil millones) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la model card (el modelo base Llama 3.2 1B soporta 131 072 tokens) |
+| Tipos de cuantizacion | No disponible (pesos del adaptador en safetensors; el modelo base admite cuantizacion a 8 y 4 bits) |
+| Idiomas soportados | No disponible |
+| Licencia | llama3.2 (Llama 3.2 Community License) |
+| Formato de pesos | safetensors (adaptador PEFT, subcarpeta `final/`) |
 
 ## Arquitectura y entrenamiento
+El artefacto es un adaptador LoRA/PEFT que se aplica sobre `unsloth/Llama-3.2-1B-Instruct`, un transformer decoder-only de 1,24 mil millones de parametros con atencion por ventanas deslizantes y RoPE, preentrenado por Meta y ajustado por instrucciones por Unsloth. El adaptador modifica un subconjunto de matrices del modelo base mediante descomposicion de bajo rango, pero la model card no especifica rango, modulos objetivo, tasa de aprendizaje, numero de pasos ni volumen de datos de entrenamiento.
 
-El artefacto es un adaptador PEFT en formato LoRA sobre unsloth/Llama-3.2-1B-Instruct, un transformer decoder-only con atención por grupos (GQA), RoPE y normalización RMSNorm, propio de la familia Llama 3.2. El adaptador se distribuye en la subcarpeta `final/` junto con su tokenizer y se carga mediante PeftModel.from_pretrained sobre el modelo base en bfloat16.
-
-No se documentan en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si hubo RLHF, DPO o ajuste supervisado. La model card menciona una auditoría interna (lap105) y una verificación de carga y generación en CPU (lap108) con escaneo de secretos sin hallazgos, pero no aporta detalles del procedimiento de entrenamiento ni innovaciones técnicas. El autor clasifica el modelo como artefacto histórico superado.
+No se documenta el dataset utilizado, ni si hubo RLHF, DPO o ajuste supervisado, ni que tarea concreta persigue el ajuste. La unica evidencia operativa es una ejecucion de carga y generacion en CPU con la pregunta "What is the answer?", sin salida registrada ni evaluacion cualitativa. El autor indica que el adaptador esta "verified operational" pero no aporta metricas de calidad.
 
 ## Capacidades
-
-- Generación de texto autoregresiva, heredada del modelo base Llama-3.2-1B-Instruct.
-- Razonamiento básico y respuesta a instrucciones, condicionado por el ajuste del adaptador (no documentado).
-- Generación de código y matemáticas elementales, limitada por el tamaño de 1B del modelo base.
-- Soporte de tool calling y function calling: no documentado para este adaptador.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades multilingües: no disponibles en la información del repositorio.
-- Capacidades especiales (modo thinking, visión, audio): no disponibles; el modelo base Llama 3.2 1B es solo texto.
+- Generacion de texto autoregresiva heredada del modelo base Llama 3.2 1B Instruct.
+- Razonamiento basico y respuesta a instrucciones en el nivel del modelo base (1B parametros).
+- Generacion de codigo y matematicas sencillas, limitada por el tamano del modelo base.
+- Soporte multilingue segun el modelo base (8 idiomas oficiales de Llama 3.2), aunque la model card no lo confirma para el adaptador.
+- No se documenta soporte de tool calling, function calling ni modo de razonamiento explicito en el adaptador.
+- No se documentan capacidades de vision, audio ni agentes multi-paso.
+- No se documenta ningun comportamiento especifico inducido por el ajuste LoRA.
 
 ## Casos de uso
-
-- Reproducción de linaje interno: cargar el adaptador sobre el modelo base para verificar la trazabilidad del estate de SZL Holdings, tal como se describe en la verificación lap108.
-- Pruebas de integración PEFT: usar el adaptador como caso de prueba para validar pipelines de carga con transformers y peft en entornos CPU.
-- Fine-tuning incremental sobre Llama 3.2 1B: servir de punto de partida o referencia para experimentos de ajuste LoRA adicionales sobre el mismo modelo base.
-- Prototipado de bajo coste en local: al apoyarse en un modelo de 1B, permite experimentar en máquinas sin GPU dedicada, aunque el adaptador no documenta mejoras concretas.
-- Auditoría de seguridad de artefactos: el repositorio incluye evidencia de escaneo de secretos, útil como ejemplo de proceso de publicación controlada.
-- Evaluación comparativa de adaptadores: comparar su comportamiento frente al modelo base sin adaptador para medir el efecto del ajuste, dado que no hay benchmarks publicados.
+- Prototipado interno de SZL Holdings: el adaptador se uso para verificar el pipeline de carga PEFT sobre Llama 3.2 1B en CPU, como prueba de concepto de despliegue.
+- Experimentacion con adaptadores LoRA sobre modelos pequenos: util como ejemplo de estructura de repositorio PEFT (subcarpeta `final/`, tokenizador incluido) para desarrolladores que quieran replicar el formato.
+- Pruebas de integracion de `peft` con `transformers`: sirve para validar que un pipeline de carga de adaptadores funciona antes de aplicar adaptadores propios.
+- Evaluacion comparativa de adaptadores: puede usarse como linea base negativa o control en experimentos de ajuste fino, dado que no hay evidencia de mejora sobre el base.
+- Reproduccion de auditorias de gobernanza: el repositorio incluye trazabilidad (wave-logs, lap105, lap108) que puede servir como ejemplo de documentacion de procedencia.
+- No se recomienda para atencion al cliente, generacion de codigo en produccion, agentes ni ninguna aplicacion real sin evaluacion previa, porque no hay benchmarks ni descripcion funcional.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: el modelo base de 1B en bfloat16 requiere aproximadamente 2,5 GB de VRAM; en cuantización de 4 bits, en torno a 1 GB (estimación para el modelo base, no confirmada para el adaptador).
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para bfloat16; RTX 3060, RTX 4060, RTX 4090, A100 o H100 son suficientes.
-- Cabe en GPU de consumo: sí, en la mayoría de GPUs consumer modernas; también se verificó la ejecución en CPU según la model card.
-- Opciones de despliegue: transformers junto con peft (flujo documentado); vLLM, llama.cpp, Ollama o TGI requerirían fusionar el adaptador con el modelo base, lo que no está documentado.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el adaptador anade pocos MB sobre el modelo base. El modelo base Llama 3.2 1B en bfloat16 requiere aproximadamente 2,5 GB de VRAM; en cuantizacion 4 bits, alrededor de 1 GB.
+- GPU recomendadas: cualquier GPU consumer con 4 GB o mas de VRAM (RTX 3050, RTX 4060, RTX 4090) es suficiente para el modelo base en bfloat16 o cuantizado.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna con 4 GB o mas; tambien se verifico ejecucion en CPU.
+- Opciones de despliegue: `transformers` + `peft` (metodo documentado en la model card); el modelo base puede servirse con vLLM, llama.cpp, Ollama o TGI, pero el adaptador LoRA debe fusionarse o cargarse como adaptador dinamico segun el servidor.
+- Latencia y throughput estimados: no disponibles. La unica referencia es una ejecucion en CPU sin tiempos publicados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| salad-ring-serve-llama1 | ~1,24B (base) + adaptador | 128.000 | llama3.2 | Repositorio público, 0 descargas | Adaptador histórico, sin benchmarks |
-| unsloth/Llama-3.2-1B-Instruct | ~1,24B | 128.000 | llama3.2 | Ampliamente disponible | Modelo base sin adaptador |
-| meta-llama/Llama-3.2-1B-Instruct | ~1,24B | 128.000 | llama3.2 | Ampliamente disponible | Modelo original de Meta |
-| Llama-3.2-3B-Instruct | ~3,2B | 128.000 | llama3.2 | Ampliamente disponible | Mayor capacidad, más requisitos de VRAM |
+| SZLHOLDINGS/salad-ring-serve-llama1 | Adaptador sobre 1,24B | No disponible (base: 131 072) | Sin benchmarks | llama3.2 | Publico, 0 descargas |
+| unsloth/Llama-3.2-1B-Instruct | 1,24B | 131 072 | Benchmarks publicos de Llama 3.2 1B | llama3.2 | Publico, ampliamente usado |
+| meta-llama/Llama-3.2-1B-Instruct | 1,24B | 131 072 | Benchmarks publicos de Llama 3.2 1B | llama3.2 | Publico, oficial |
+| Qwen2.5-1.5B-Instruct | 1,54B | 32 768 | Benchmarks publicos superiores en codigo y matematicas | Apache 2.0 | Publico |
+
+El adaptador no aporta datos que permitan compararlo en rendimiento con alternativas; en la practica, el modelo base `unsloth/Llama-3.2-1B-Instruct` es la referencia directa y no hay evidencia de que el adaptador mejore sus resultados.
 
 ## Limitaciones y advertencias
-
-- El autor marca el modelo como histórico y superado por su línea frontier actual; no se recomienda para nuevos despliegues.
-- No hay benchmarks publicados, por lo que se desconoce si el adaptador mejora o degrada el comportamiento del modelo base.
-- Cero descargas públicas y ausencia de validación externa; la única verificación documentada es interna (lap108).
-- Riesgo de alucinación inherente a un modelo de 1B, especialmente en tareas de razonamiento complejo o matemáticas.
-- Idiomas soportados no documentados; el comportamiento multilingüe dependerá del modelo base.
-- La licencia llama3.2 impone condiciones de uso comercial y de atribución que deben revisarse antes de cualquier despliegue en producción.
-- No se documentan sesgos específicos del adaptador; los sesgos del modelo base Llama 3.2 siguen aplicando.
-- El adaptador requiere cargar el modelo base, lo que añade dependencia y complejidad frente a un modelo fusionado.
+- Sesgos conocidos: no documentados; hereda los sesgos del modelo base Llama 3.2 1B.
+- Riesgo de alucinacion: alto, como cualquier modelo de 1B parametros; el adaptador no documenta mitigaciones.
+- Limitaciones de contexto o idioma: la model card no especifica contexto ni idiomas para el adaptador; se asume el comportamiento del base (131 072 tokens, 8 idiomas), pero no esta verificado.
+- Restricciones de licencia: licencia Llama 3.2 Community License, que impone condiciones de uso comercial (incluida la clausula de 700 millones de usuarios mensuales y la obligacion de mostrar "Built with Llama"). El adaptador hereda estas restricciones.
+- Caveat importante para produccion: el autor marca el artefacto como "historical/superseded", con cero descargas y sin benchmarks. No hay evidencia de que el ajuste LoRA produzca un comportamiento deseable; cargarlo sin evaluacion previa puede degradar la calidad respecto al modelo base.
+- El repositorio contiene 41 ficheros de pesos y 118 ficheros en total, lo que sugiere artefactos auxiliares no documentados; conviene auditar el contenido antes de usarlo.
+- La model card mezcla lenguaje de gobernanza interna ("measured truth doctrine", "estate asset") con documentacion tecnica, lo que dificulta extraer especificaciones fiables.
 
 ## Enlaces
-
-- Repositorio Hugging Face: https://huggingface.co/SZLHOLDINGS/salad-ring-serve-llama1
+- Hugging Face: https://huggingface.co/SZLHOLDINGS/salad-ring-serve-llama1
 - Modelo base: https://huggingface.co/unsloth/Llama-3.2-1B-Instruct
-- Evidencia de auditoría citada: SZLHOLDINGS/wave-logs (lap105 y lap108), referenciada en la model card
-- Documentación de PEFT: https://huggingface.co/docs/peft
-- Documentación de Llama 3.2: https://huggingface.co/docs/transformers/model_doc/llama
+- Indice del estate: https://huggingface.co/datasets/SZLHOLDINGS/commander-bridge
+- Repositorio del autor: https://github.com/szl-holdings

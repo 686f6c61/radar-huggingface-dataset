@@ -2,101 +2,136 @@
 
 ## Resumen
 
-`owntoo-k7-101m` es un modelo neuronal de traduccion automatica bilingue ingles-aleman (en ambos sentidos) desarrollado por el autor independiente `owntoo`. Con 100,7 millones de parametros (85,3M en el backbone), ocupa aproximadamente 200 MB en BF16 y esta disenado para ejecutarse exclusivamente en CPU, sin necesidad de GPU. El modelo se entreno integramente en hardware de consumo local, sin clusters en la nube ni centros de datos, lo que lo convierte en un caso poco habitual dentro del ecosistema de modelos de traduccion.
+`owntoo-k7-101m` es un modelo neuronal de traduccion automatica bidireccional ingles-aleman (EN ↔ DE) desarrollado por el usuario owntoo. Con 100,7 millones de parametros (aproximadamente 200 MB en BF16), el modelo esta disenado para ejecutarse en CPU sin necesidad de GPU, lo que lo convierte en una opcion orientada a entornos con recursos limitados o despliegues offline.
 
-El modelo aborda el problema de la traduccion EN↔DE de alta calidad en entornos con recursos limitados: despliegues en dispositivos perifericos, servidores sin GPU, aplicaciones de escritorio o pipelines de bajo coste. Frente a alternativas multilingues mucho mayores como NLLB-200-1.3B o MADLAD-400-3B, el modelo compite en calidad segun las metricas reportadas por el autor, situandose en tercera posicion global en COMET, chrF++ y BLEU sobre un conjunto de evaluacion de 10.118 lineas provenientes de WMT22, WMT23, WMT24 y NTREX-128.
+El modelo fue entrenado exclusivamente en hardware de consumo local, sin clusters en la nube, utilizando aproximadamente 4,5 millones de pares de frases EN ↔ DE. Su relevancia radica en que, segun los datos publicados por el autor, compite en calidad con modelos mucho mas grandes como NLLB-200-1.3B o las variantes de Helsinki-NLP opus-mt, superandolos en metricas como COMET, chrF++ y BLEU sobre un conjunto de evaluacion de 10.118 lineas repartidas en siete test sets estandar (WMT24, WMT23, WMT22 y NTREX-128).
 
-Es relevante ahora porque demuestra que un modelo de 100M de parametros, entrenado con aproximadamente 4,5 millones de pares de frases y sin infraestructura cloud, puede alcanzar cotas de calidad cercanas a modelos entre 10 y 30 veces mayores en un par de idiomas concreto. La contrapartida principal es que los pesos no estan disponibles para descarga en el momento de redactar esta ficha: solo existe una demo publica en CPU.
+La arquitectura concreta no se detalla en la informacion disponible. El modelo se distribuye como un traductor compacto enfocado exclusivamente al par de idiomas ingles-aleman, con inferencia en CPU a velocidades de aproximadamente 0,28-0,53 segundos por frase en BF16 usando dos nucleos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer neuronal de traduccion (detalles no disponibles) |
-| Parametros totales | 100,7M (85,3M en el backbone) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 (~200 MB) y FP32 (~400 MB) documentados; otras cuantizaciones no disponibles |
+| Arquitectura | No disponible (modelo neuronal de traduccion; detalles no especificados) |
+| Parametros totales | 100,7M (85,3M en el backbone segun la comparativa publicada) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | BF16 (~200 MB), FP32 (~400 MB) |
 | Idiomas soportados | Ingles (en) y aleman (de), bidireccional |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (los pesos no estan publicados para descarga) |
+| Licencia | No disponible |
+| Formato de pesos | No disponible (los pesos no estan disponibles para descarga segun la model card) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible describe un modelo neuronal de traduccion compacto de 100,7M de parametros totales, con 85,3M en el backbone. La model card no detalla la arquitectura interna (numero de capas, dimension del modelo, tipo de atencion ni tokenizador), por lo que estos datos deben considerarse no disponibles. El modelo es bilingue y bidireccional: traduce tanto EN→DE como DE→EN con un unico artefacto.
+La model card no especifica la arquitectura interna del modelo (tipo de transformer, numero de capas, dimensiones de atencion, etc.). Se trata de un modelo neuronal de traduccion con 100,7M de parametros totales, de los cuales 85,3M corresponden al backbone segun los datos de la comparativa publicada. El entrenamiento se realizo exclusivamente en hardware de consumo local, sin uso de clusters en la nube ni centros de datos.
 
-El entrenamiento se realizo exclusivamente en hardware de consumo local, sin cluster ni centro de datos, sobre aproximadamente 4,5 millones de pares de frases EN↔DE. No se especifica la composicion exacta del dataset, el numero de tokens procesados ni si se aplicaron tecnicas de RLHF, DPO o ajuste fino supervisado adicional. Tampoco se documentan innovaciones tecnicas especificas como decodificacion especulativa o atencion lineal. La model card menciona dos modos de inferencia ("fast" y "quality"), lo que sugiere alguna forma de decodificacion configurable, pero sin detalles tecnicos publicados.
+El conjunto de entrenamiento consistio en aproximadamente 4,5 millones de pares de frases EN ↔ DE. No se proporciona informacion sobre la composicion del dataset, si hubo tecnicas de RLHF, DPO u otras estrategias de alineacion, ni sobre innovaciones tecnicas especificas como decodificacion especulativa o mecanismos de atencion lineal.
 
 ## Capacidades
 
-- Traduccion bidireccional EN↔DE de frases, con calidad evaluada sobre 10.118 lineas de referencia humana de WMT22, WMT23, WMT24 y NTREX-128.
-- Ejecucion en CPU sin GPU: el autor reporta 0,28-0,53 s por frase en BF16 (~49-93 tok/s) y 0,69-1,30 s en FP32 (~20-38 tok/s) usando 2 nucleos de un AMD Ryzen 7 9800X3D.
-- Dos modos de inferencia: "fast" y "quality", que intercambian velocidad por calidad de traduccion.
-- Modelo bilingue especializado: no soporta otros pares de idiomas.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo de pensamiento. Es un modelo de traduccion puro.
-- No se documentan capacidades multilingues mas alla de en y de.
+- Traduccion automatica bidireccional ingles-aleman (EN → DE y DE → EN).
+- Ejecucion en CPU sin necesidad de GPU, con velocidades de aproximadamente 0,28-0,53 segundos por frase en BF16 usando dos nucleos.
+- Modo rapido y modo calidad segun la model card (diferenciados en las mediciones de velocidad).
+- No se menciona soporte de tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multimodales.
+- No se mencionan capacidades multilingues mas alla del par ingles-aleman.
+- No se menciona modo de pensamiento (thinking) ni capacidades de vision o audio.
 
 ## Casos de uso
 
-- Traduccion offline en aplicaciones de escritorio: el modelo cabe en ~200 MB en BF16 y funciona solo con CPU, por lo que puede empaquetarse dentro de una aplicacion de escritorio o un plugin de navegador para traducir texto EN↔DE sin conexion ni dependencia de APIs externas.
-- Procesamiento por lotes en servidores sin GPU: en entornos donde no hay aceleradores disponibles, el modelo puede traducir volumenes moderados de documentacion tecnica o correspondencia con un throughput de decenas de tokens por segundo por nucleo.
-- Traduccion de documentacion tecnica EN→DE: con chrF++ de 58,65 en EN→DE y un 0,83% de outliers severos, es adecuado para manuales, notas de version y articulos donde se requiere consistencia terminologica y se puede revisar posteriormente.
-- Pre-traduccion en flujos de localizacion: usar el modelo como primera pasada automatica y reservar la revision humana para los segmentos marcados, reduciendo coste frente a soluciones cloud por volumen de caracteres.
-- Traduccion en dispositivos de borde o embebidos: al no requerir GPU y ocupar ~200 MB, puede desplegarse en mini-PC, Raspberry Pi de gama alta o contenedores ligeros para traduccion de correo, chat o interfaces de usuario.
-- Traduccion de correspondencia comercial DE↔EN: con COMET de 0,8413 en DE→EN, es apto para correos, facturas y documentacion administrativa en entornos de pymes que necesiten privacidad de datos y no quieran enviar texto a servicios externos.
-- Evaluacion y experimentacion academica: sirve como linea base compacta para estudiar el equilibrio entre tamano de modelo y calidad en traduccion bilingue, dado que el autor publica comparativas detalladas frente a MADLAD-400, NLLB-200 y opus-mt.
+- Traduccion de documentacion tecnica offline: el modelo puede traducir manuales, guias y documentacion entre ingles y aleman en entornos sin conexion a internet ni GPU, gracias a su tamano reducido (~200 MB en BF16) y su capacidad de ejecucion en CPU.
+- Localizacion de contenido web en servidores de bajos recursos: al requerir solo CPU y aproximadamente 200 MB de memoria, puede integrarse en servidores modestos o contenedores ligeros para traducir paginas o articulos de forma continua.
+- Traduccion en tiempo real de correos y mensajes: con latencias de 0,28-0,53 segundos por frase en BF16, es adecuado para traducir correos electronicos o mensajes de chat de forma interactiva en aplicaciones de escritorio.
+- Procesamiento por lotes de corpus bilingues: puede utilizarse para traducir grandes volumenes de frases en pipelines de procesamiento de datos, aprovechando su bajo consumo de recursos para ejecutar en paralelo en multiples nucleos.
+- Integracion en herramientas de escritorio y aplicaciones locales: su licencia no disponible y su naturaleza compacta permiten considerar su integracion en aplicaciones de escritorio que necesiten traduccion EN ↔ DE sin depender de servicios en la nube.
+- Traduccion de subtitulos y contenido audiovisual: para frases cortas y medianas, el modelo puede traducir subtitulos o transcripciones entre ingles y aleman en entornos de produccion con recursos limitados.
+- Evaluacion comparativa de modelos de traduccion: al publicar el autor resultados detallados en siete test sets estandar, el modelo sirve como referencia para investigaciones sobre eficiencia en traduccion automatica con modelos compactos.
 
 ## Benchmarks y rendimiento
 
-El autor evalua sobre 10.118 lineas oficiales de 7 conjuntos estandar (WMT22, WMT23, WMT24 y NTREX-128), con 5.588 lineas EN→DE y 4.530 lineas DE→EN, usando referencias humanas oficiales.
+Los datos publicados por el autor corresponden a una evaluacion sobre 10.118 lineas oficiales de benchmark en siete test sets estandar (WMT24, WMT23, WMT22 y NTREX-128), con 5.588 lineas para EN → DE y 4.530 lineas para DE → EN.
 
-| Metrica | owntoo-k7-101m | MADLAD-400-3B | facebook/wmt19 | NLLB-200-1.3B | opus-mt (2x74M) |
-|---|---:|---:|---:|---:|---:|
-| Outliers severos (COMET < 0.50, menor es mejor) | 84 (0,83%) | 45 (0,44%) | 52 (0,51%) | 102 (1,01%) | 285 (2,82%) |
-| Porcentaje COMET >= 0.80 | 73,2% | 80,3% | 78,4% | 74,5% | 64,9% |
-| COMET global (7 sets) | 0,8311 | 0,8475 | 0,8409 | 0,8265 | 0,7981 |
-| COMET EN→DE | 0,8234 | 0,8403 | 0,8313 | 0,8169 | 0,7694 |
-| COMET DE→EN | 0,8413 | 0,8572 | 0,8536 | 0,8394 | 0,8363 |
-| chrF++ global | 58,72 | 60,70 | 60,27 | 57,51 | 57,28 |
-| BLEU global | 34,15 | 36,68 | 36,36 | 33,62 | 32,25 |
+### COMET (wmt22-comet-da, mayor es mejor)
 
-El modelo se situa en tercera posicion global en las cuatro metricas, por detras de MADLAD-400-3B y facebook/wmt19 (ambos con 3 a 5 veces mas parametros) y por delante de NLLB-200-1.3B (13 veces mas grande) y de las variantes de Helsinki-NLP opus-mt. En velocidad, el autor reporta 49-93 tok/s en BF16 con 2 nucleos de CPU y 20-38 tok/s en FP32.
+| Rango | Modelo | Overall (7 sets) | EN → DE | DE → EN |
+|---:|---|---:|---:|---:|
+| 1 | MADLAD-400-3B | 0,8475 | 0,8403 | 0,8572 |
+| 2 | facebook/wmt19 | 0,8409 | 0,8313 | 0,8536 |
+| 3 | owntoo-k7-101m | 0,8311 | 0,8234 | 0,8413 |
+| 4 | NLLB-200-1.3B | 0,8265 | 0,8169 | 0,8394 |
+| 5 | opus-mt-tc-big-gmw | 0,8085 | 0,7895 | 0,8339 |
+| 6 | opus-mt-tc-big-ende | 0,8029 | 0,8029 | - |
+| 7 | Helsinki-NLP/opus-mt | 0,7981 | 0,7694 | 0,8363 |
+
+### chrF++ (mayor es mejor)
+
+| Rango | Modelo | Overall (7 sets) | EN → DE | DE → EN |
+|---:|---|---:|---:|---:|
+| 1 | MADLAD-400-3B | 60,70 | 60,56 | 60,88 |
+| 2 | facebook/wmt19 | 60,27 | 58,97 | 62,01 |
+| 3 | owntoo-k7-101m | 58,72 | 58,65 | 58,81 |
+| 4 | NLLB-200-1.3B | 57,51 | 56,81 | 58,43 |
+| 5 | Helsinki-NLP/opus-mt | 57,28 | 55,87 | 59,16 |
+| 6 | opus-mt-tc-big-ende | 55,80 | 55,80 | - |
+| 7 | opus-mt-tc-big-gmw | 55,41 | 54,72 | 56,33 |
+
+### BLEU (mayor es mejor)
+
+| Rango | Modelo | Overall (7 sets) | EN → DE | DE → EN |
+|---:|---|---:|---:|---:|
+| 1 | MADLAD-400-3B | 36,68 | 36,01 | 37,56 |
+| 2 | facebook/wmt19 | 36,36 | 33,88 | 39,67 |
+| 3 | owntoo-k7-101m | 34,15 | 33,63 | 34,84 |
+| 4 | NLLB-200-1.3B | 33,62 | 32,21 | 35,50 |
+| 5 | Helsinki-NLP/opus-mt | 32,25 | 30,08 | 35,14 |
+| 6 | opus-mt-tc-big-ende | 31,31 | 31,31 | - |
+| 7 | opus-mt-tc-big-gmw | 30,90 | 29,75 | no disponible |
+
+### Outliers severos (COMET < 0,50, menor es mejor)
+
+| Rango | Modelo | Total | Porcentaje | EN → DE | DE → EN | >= 0,80 |
+|---:|---|---:|---:|---:|---:|---:|
+| 1 | MADLAD-400-3B | 45 | 0,44% | 36 | 9 | 80,3% |
+| 2 | facebook/wmt19 | 52 | 0,51% | 41 | 11 | 78,4% |
+| 3 | owntoo-k7-101m | 84 | 0,83% | 70 | 14 | 73,2% |
+| 4 | NLLB-200-1.3B | 102 | 1,01% | 78 | 24 | 74,5% |
+| 5 | opus-mt-tc-big-gmw | 164 | 1,62% | 152 | 12 | 68,1% |
+| 6 | opus-mt-tc-big-ende | 153 | 2,74% | 153 | - | 66,4% |
+| 7 | Helsinki-NLP/opus-mt | 285 | 2,82% | 266 | 19 | 64,9% |
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el modelo esta disenado para CPU. En BF16 ocupa ~200 MB de memoria; en FP32, ~400 MB.
-- GPU recomendadas: no requiere GPU. Cualquier GPU con suficiente memoria podria ejecutarlo, pero no se documenta soporte ni rendimiento en aceleradores.
-- CPU: el autor mide con 2 nucleos de un AMD Ryzen 7 9800X3D; en vCPU cloud compartidas el rendimiento puede ser algo menor.
-- Cabe en cualquier consumer: si, en terminos de memoria; el cuello de botella es la velocidad de CPU, no la VRAM.
-- Opciones de despliegue: el autor ofrece una demo en un Space de Hugging Face con CPU. No se documenta compatibilidad con vLLM, llama.cpp, Ollama, TGI ni ONNX Runtime.
-- Latencia y throughput: 0,28-0,53 s por frase en BF16 (~49-93 tok/s) y 0,69-1,30 s en FP32 (~20-38 tok/s) para frases tipicas de 15-20 palabras en 2 nucleos de CPU.
+- VRAM estimada: no requiere GPU. En CPU, el modelo ocupa aproximadamente 200 MB en BF16 y 400 MB en FP32.
+- GPU recomendadas: no aplica; el modelo esta disenado para ejecutarse en CPU.
+- Cabe en cualquier CPU moderna: las mediciones del autor se realizaron en un AMD Ryzen 7 9800X3D usando dos nucleos, con velocidades de 0,28-0,53 segundos por frase en BF16 y 0,69-1,30 segundos en FP32.
+- Throughput estimado: aproximadamente 49-93 tokens por segundo en BF16 y 20-38 tokens por segundo en FP32, con dos nucleos de CPU.
+- Opciones de despliegue: no se especifican frameworks de despliegue (vLLM, llama.cpp, Ollama, TGI) en la informacion disponible. Existe una demo en vivo en un Space de CPU.
+- Nota importante: los pesos del modelo no estan disponibles para descarga segun la model card.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | Contexto | COMET global | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| owntoo-k7-101m | 100,7M | EN↔DE | no disponible | 0,8311 | no disponible | Solo demo (pesos no descargables) |
-| facebook/wmt19 | 2x271,9M | EN↔DE | no disponible | 0,8409 | no disponible en esta ficha | Pesos publicos en Hugging Face |
-| NLLB-200-1.3B | 1,37B | 200 idiomas | no disponible | 0,8265 | CC-BY-NC 4.0 (no comercial) | Pesos publicos en Hugging Face |
-| Helsinki-NLP/opus-mt | 2x74M | EN↔DE | no disponible | 0,7981 | no disponible en esta ficha | Pesos publicos en Hugging Face |
-
-La comparativa se limita a los datos reportados por el autor; no se dispone de evaluacion independiente del modelo ni de especificaciones de contexto para ninguno de los comparados en la informacion proporcionada.
+| Modelo | Parametros | Idiomas | Contexto | COMET (overall) | chrF++ (overall) | BLEU (overall) | Licencia | Disponibilidad de pesos |
+|---|---:|---|---|---:|---:|---:|---|---|
+| owntoo-k7-101m | 100,7M | EN ↔ DE | No disponible | 0,8311 | 58,72 | 34,15 | No disponible | No disponible |
+| NLLB-200-1.3B | 1,37B | 200 | No disponible | 0,8265 | 57,51 | 33,62 | No disponible | No disponible en esta ficha |
+| Helsinki-NLP/opus-mt | 2 × 74M | EN ↔ DE | No disponible | 0,7981 | 57,28 | 32,25 | No disponible | No disponible en esta ficha |
+| opus-mt-tc-big-gmw | ~230M | Germanic | No disponible | 0,8085 | 55,41 | 30,90 | No disponible | No disponible en esta ficha |
+| facebook/wmt19 | 2 × 271,9M | EN ↔ DE | No disponible | 0,8409 | 60,27 | 36,36 | No disponible | No disponible en esta ficha |
+| MADLAD-400-3B | 2,94B (2,42B backbone) | 400+ | No disponible | 0,8475 | 60,70 | 36,68 | No disponible | No disponible en esta ficha |
 
 ## Limitaciones y advertencias
 
-- Pesos no disponibles: en el momento de redactar esta ficha, el autor indica que los pesos del modelo no estan disponibles para descarga; solo existe una demo publica. Esto impide su uso en produccion o su auditoria.
-- Licencia no especificada: sin licencia publicada no se puede determinar si el uso comercial esta permitido, lo que es un bloqueo para cualquier despliegue empresarial.
-- Solo dos idiomas: no traduce otros pares ni sirve como modelo multilingue general; para un pipeline con varios idiomas habria que combinar varios modelos o recurrir a alternativas como NLLB.
-- Riesgo de alucinacion y errores de traduccion: el autor reporta un 0,83% de outliers severos (COMET < 0.50), es decir, aproximadamente 84 lineas de 10.118 con errores graves como mistraducciones, omisiones o fragmentos sin traducir. En produccion conviene revision humana o filtros automaticos.
-- Sesgos: no se documenta ninguna evaluacion de sesgos de genero, dialectales o culturales en la model card.
-- Longitud de contexto no documentada: se desconoce el maximo de tokens por segmento y como se comporta con documentos largos; el rendimiento reportado se basa en frases de 15-20 palabras.
-- Rendimiento medido en hardware concreto: las cifras de velocidad provienen de un AMD Ryzen 7 9800X3D con 2 nucleos; en otras CPU puede variar.
-- Sin soporte documentado de tool calling, agentes ni integracion con frameworks de inferencia estandar (vLLM, llama.cpp, TGI), lo que limita su adopcion en stacks existentes.
-- Evaluacion realizada por el propio autor: no se han publicado resultados de benchmarks independientes en la informacion disponible.
+- Los pesos del modelo no estan disponibles para descarga segun la model card; solo existe una demo en vivo en un Space de CPU.
+- La licencia no esta especificada, lo que impide determinar las condiciones de uso comercial.
+- El modelo solo soporta el par de idiomas ingles-aleman; no cubre otros idiomas.
+- La arquitectura interna, la longitud de contexto y el formato de pesos no se detallan en la informacion disponible.
+- Los benchmarks publicados han sido generados por el propio autor; no se dispone de evaluaciones independientes.
+- El modelo presenta un 0,83% de outliers severos (COMET < 0,50) en el conjunto de evaluacion, lo que indica que puede producir traducciones gravemente erroneas en una pequena fraccion de casos.
+- La tasa de traducciones de alta calidad (COMET >= 0,80) es del 73,2%, inferior a la de MADLAD-400-3B (80,3%) y facebook/wmt19 (78,4%).
+- No se dispone de informacion sobre sesgos conocidos, riesgo de alucinacion en traduccion ni limitaciones especificas de contexto.
+- El entrenamiento se realizo en hardware de consumo local con 4,5 millones de pares de frases, un volumen considerablemente menor que el de modelos como NLLB-200 o MADLAD-400, lo que puede afectar la cobertura en dominios especializados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/owntoo/owntoo-k7-101m
-- Demo en CPU (Space): https://huggingface.co/spaces/owntoo/owntoo-translator
-- README en aleman: README_DE.md (referenciado en la model card del repositorio)
-- No se han encontrado papers, blogs, repositorios ni articulos adicionales en la informacion proporcionada.
+- Demo en vivo (CPU Space): https://huggingface.co/spaces/devo111/owntoo-translator
+- README en aleman: https://huggingface.co/owntoo/owntoo-k7-101m/blob/main/README_DE.md

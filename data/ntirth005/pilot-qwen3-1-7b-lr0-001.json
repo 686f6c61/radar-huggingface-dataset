@@ -1,0 +1,77 @@
+{
+  "schema": 2,
+  "id": "ntirth005/pilot-qwen3-1.7b-lr0.001",
+  "slug": "ntirth005-pilot-qwen3-1-7b-lr0-001",
+  "author": "ntirth005",
+  "url": "https://huggingface.co/ntirth005/pilot-qwen3-1.7b-lr0.001",
+  "created_at": "2026-12-18T04:29:37.000Z",
+  "updated_at": "2026-12-18T05:08:06.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [
+    "hi"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "ner",
+    "hindi",
+    "lora",
+    "naamapadam",
+    "hi",
+    "base_model:Qwen/Qwen3-1.7B",
+    "base_model:adapter:Qwen/Qwen3-1.7B",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1478599410,
+  "storage_human": "1.5 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-1.7B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Qwen/Qwen3-1.7B · Hugging Face",
+      "url": "https://huggingface.co/Qwen/Qwen3-1.7B",
+      "snippet": "Text Generation model with 2B parameters. Download, explore files and run it on Hugging Face."
+    },
+    {
+      "title": "README.md · Qwen/Qwen3-1.7B at main - Hugging Face",
+      "url": "https://huggingface.co/Qwen/Qwen3-1.7B/blob/main/README.md",
+      "snippet": "We provide a hard switch to strictly disable the model's thinking behavior, aligning its functionality with the previous Qwen2.5-Instruct …Read more"
+    },
+    {
+      "title": "Qwen3-1.7B - Qualcomm AI Hub",
+      "url": "https://aihub.qualcomm.com/models/qwen3_1_7b",
+      "snippet": "Multilingual 1.7B parameter language model excelling in reasoning and code generation. Qwen3 is a multilingual large language …Read more"
+    },
+    {
+      "title": "Qwen3 1.7B API: Pricing, Benchmarks & Docs | Together AI",
+      "url": "https://www.together.ai/models/qwen3-1-7b",
+      "snippet": "1.7B-parameter lightweight conversational AI model optimized for resource-constrained chat applications and instruction following in …Read more"
+    },
+    {
+      "title": "Edge LLM Inference | Qwen3-1.7B on Hailo-10H | On-Device LLM",
+      "url": "https://hailo.ai/products/hailo-software/model-explorer/generative-ai/qwen3-1-7b-instruct/",
+      "snippet": "Deploy Qwen3-1.7B on Hailo-10H for fast, local LLM inference at the edge. Explore on-device text generation performance metrics …Read more"
+    }
+  ]
+}

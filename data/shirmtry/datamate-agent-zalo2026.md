@@ -2,88 +2,101 @@
 
 ## Resumen
 
-DataMate Agent es un adaptador QLoRA (PEFT) para el modelo base Qwen/Qwen2.5-Coder-7B-Instruct, desarrollado por el usuario SHIRMTRY en el contexto del Zalo AI Challenge 2026. El adaptador está especializado en tareas de text-to-SQL y comportamiento de agente conversacional, y se distribuye como pesos LoRA separados del modelo base, con un tamaño de repositorio de 0,3 GB.
+DataMate Agent Zalo2026 es un adaptador QLoRA (PEFT) sobre el modelo base Qwen/Qwen2.5-Coder-7B-Instruct, desarrollado por el usuario SHIRMTRY para el Zalo AI Challenge 2026. No es un modelo de pesos completos: el repositorio contiene únicamente los pesos del adaptador (unos 161 MB en safetensors) que se aplican sobre el modelo base de 7.000 millones de parámetros. Su propósito es actuar como agente text-to-SQL y de razonamiento multi-paso sobre esquemas de bases de datos, con capacidad de responder preguntas de negocio en vietnamita e inglés.
 
-El entrenamiento se realizó con QLoRA de 4 bits (NF4), LoRA con rango 16 y alpha 32 sobre todas las proyecciones lineales del transformer, durante 1 época y 127 pasos, con una longitud máxima de secuencia de 7168 tokens. El adaptador contiene 40.370.176 parámetros entrenables y se apoya en el modelo base de 7B parámetros, por lo que la inferencia requiere cargar primero Qwen2.5-Coder-7B-Instruct y aplicar el adaptador encima.
+El adaptador se entrenó con SFT estricto sobre un split solo de entrenamiento (1.022 registros de train y 118 de desarrollo), usando cuantización 4-bit NF4, LoRA con r=16, alpha=32 y dropout=0.05 sobre todas las proyecciones lineales, durante 1 época y 127 pasos con batch efectivo de 8 y longitud máxima de secuencia de 7.168 tokens. El entrenamiento se realizó en 2x Tesla T4 con una duración de 33.761 segundos (unas 9,4 horas) y una pérdida de evaluación de 0,03835.
 
-Su relevancia es acotada: se trata de un adaptador de competición, con 0 descargas y 0 likes en el momento de la consulta, orientado a un reto específico (Zalo AI Challenge 2026) y con licencia "other" sin términos comerciales explícitos. Es útil como referencia técnica de un pipeline completo de fine-tuning QLoRA reproducible (código fuente, Docker offline, checksums y kernel de entrenamiento incluidos), más que como modelo listo para producción general.
+Es relevante ahora porque ilustra un patrón habitual en competiciones y despliegues reales: adaptar un modelo de código de 7B con un presupuesto de cómputo muy reducido (2x T4) para una tarea vertical concreta (generación de consultas SQL y respuestas sobre datos de negocio), con un pipeline completo de evaluación, guardas anti-fuga de datos y despliegue offline en Docker.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2.5-Coder-7B-Instruct) con adaptador LoRA PEFT |
-| Parametros totales | 7B en el modelo base; 40.370.176 parámetros entrenables en el adaptador |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 7168 tokens (longitud máxima de entrenamiento; el modelo base soporta más) |
-| Tipos de cuantizacion | QLoRA 4-bit NF4 con doble cuantización para entrenamiento; inferencia en fp16 o 4-bit NF4 (BitsAndBytes) |
-| Idiomas soportados | vi (vietnamita), en (inglés) |
-| Licencia | other |
-| Formato de pesos | safetensors (adapter_model.safetensors), PEFT; incluye adapter.zip y SHA256SUMS.txt |
+| Arquitectura | Transformer decoder-only (Qwen2.5-Coder-7B-Instruct) con adaptador LoRA/QLoRA acoplado |
+| Parametros totales | 7B en el modelo base; adaptador LoRA de ~161,5 MB en safetensors |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 7.168 tokens durante el entrenamiento (max sequence length); contexto nativo del base Qwen2.5-Coder-7B-Instruct |
+| Tipos de cuantizacion | QLoRA 4-bit NF4 con double quant para entrenamiento e inferencia en T4; el base admite fp16/bf16 y cuantizaciones estándar de PEFT/bitsandbytes |
+| Idiomas soportados | Vietnamita (vi) e inglés (en) |
+| Licencia | other (licencia personalizada del autor; no especificada en detalle) |
+| Formato de pesos | safetensors (adapter_model.safetensors), PEFT adapter_config.json, adapter.zip, tokenizer files |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen/Qwen2.5-Coder-7B-Instruct (revisión `c03e6d358207e414f1eca0bb1891e29f1db0e242`), un transformer decoder-only de 7B parámetros orientado a código. El fine-tuning emplea QLoRA de 4 bits con cuantización NF4 y doble cuantización, LoRA con rango r=16, alpha=32, dropout=0.05 y adaptadores en todas las proyecciones lineales (q, k, v, o, gate, up, down). Se entrenó 1 época, 127 pasos, batch efectivo 8, learning rate 1.5e-4 con scheduler coseno y semilla 42. Las secuencias mayores de 7168 tokens se descartaron en lugar de truncarse.
+El modelo es un adaptador LoRA de rango 16 y alpha 32, con dropout 0,05, aplicado sobre todas las proyecciones lineales del transformer Qwen2.5-Coder-7B-Instruct (revisión `c03e6d358207e414f1eca0bb1891e29f1db0e242`). El entrenamiento se hizo en modalidad QLoRA con cuantización 4-bit NF4 y double quantization, lo que permite ajustar un modelo de 7B en 2x Tesla T4. Se entrenó durante 1 época (127 pasos, batch efectivo 8, learning rate 1,5e-4 con scheduler coseno, semilla 42) sobre 1.022 registros de entrenamiento y 118 de desarrollo, descartando las filas que superaban los 7.168 tokens de longitud.
 
-Los datos provienen del split estricto TRAIN-only `tnhuyinh/datamate-train-only-strict-20261212`: 1022 registros de entrenamiento y 118 de desarrollo (de 1078 registros fuente, se omitieron 56 de train y 9 de dev por superar los 7168 tokens). El entrenamiento se ejecutó en 2x Tesla T4 con paralelismo de modelo, LM head con checkpointing por chunks y precisión fp16, con un tiempo de entrenamiento de 33761 s (35555 s de tiempo total). Las métricas reportadas son train_loss 0.91796 y eval_loss 0.03835. El autor indica que la comprobación de fuga de datos (leakage guard) pasó correctamente, con 0 marcadores de test visibles.
+El dataset de entrenamiento es el split estricto solo-train `tnhuyinh/datamate-train-only-strict-20261212`, orientado a tareas de agente text-to-SQL y preguntas de negocio. El autor reporta una guarda anti-fuga de datos superada (0 marcadores de test, self-test pasado), lo que indica que el conjunto de entrenamiento no contiene ejemplos de los splits de evaluación. No se menciona en la información disponible el uso de RLHF, DPO ni otras técnicas de alineación posteriores al SFT.
 
 ## Capacidades
 
-- Generación de texto conversacional en vietnamita e inglés.
-- Text-to-SQL: generación de consultas SQL a partir de lenguaje natural, tarea principal del adaptador.
-- Comportamiento de agente: el adaptador está etiquetado como "agent" y entrenado para flujos de agente conversacional.
-- Razonamiento y generación de código heredados del modelo base Qwen2.5-Coder-7B-Instruct.
-- Soporte de tool calling / function calling: no documentado explícitamente en la model card; el modelo base Qwen2.5-Coder-Instruct lo soporta, pero el adaptador no lo declara.
-- Capacidades multilingües: limitadas a vietnamita e inglés según los metadatos.
-- Modo thinking, visión o audio: no disponibles.
+- Generación de texto y razonamiento multi-paso orientado a tareas de agente.
+- Generación de consultas SQL (text-to-SQL) a partir de preguntas en lenguaje natural sobre esquemas de bases de datos.
+- Respuesta a preguntas de negocio con salida estructurada: números, porcentajes, tablas y respuestas del tipo "unanswerable" cuando la pregunta no es respondible con los datos disponibles.
+- Capacidad de reintento: los programas fallidos se reintentan una vez y, si vuelven a fallar, se devuelve "unanswerable".
+- Soporte multilingüe limitado a vietnamita e inglés.
+- Integración con pipelines de evaluación y despliegue offline (Docker con `HF_HUB_OFFLINE=1` y `TRANSFORMERS_OFFLINE=1`).
+- No se documenta soporte explícito de tool calling, function calling, visión, audio ni modo de razonamiento extendido (etiquetas think) en la información disponible.
 
 ## Casos de uso
 
-- Generación de consultas SQL en asistentes de análisis de datos: el adaptador convierte preguntas en lenguaje natural (vietnamita o inglés) en consultas SQL, aprovechando el entrenamiento específico de text-to-SQL sobre el split DataMate.
-- Agente conversacional para consultas de bases de datos: el modelo puede mantener diálogos multi-turno y decidir qué consulta SQL ejecutar como paso intermedio, gracias a su etiquetado como agente y a la ventana de 7168 tokens.
-- Evaluación de pipelines de fine-tuning QLoRA: el repositorio incluye código fuente completo, kernel de entrenamiento, Dockerfile y checksums, lo que permite reproducir el entrenamiento en 2x T4 como referencia metodológica.
-- Despliegue offline en entornos sin red: el Docker incluido hornea el modelo base y el adaptador en la imagen y ejecuta con HF_HUB_OFFLINE=1, adecuado para entornos aislados con datos sensibles.
-- Prototipado de competiciones de IA: el adaptador sirve como punto de partida para el Zalo AI Challenge 2026 o retos similares de text-to-SQL.
-- Investigación sobre adaptadores de bajo rango: con 40,3M de parámetros entrenables sobre un modelo de 7B, es un caso de estudio de eficiencia de parámetros en tareas de código y SQL.
+- Asistente de análisis de negocio sobre bases de datos: el modelo recibe una pregunta en vietnamita o inglés y un esquema de base de datos, genera la consulta SQL correspondiente y devuelve la respuesta agregada (número, porcentaje o tabla). Es adecuado porque el adaptador se entrenó específicamente sobre el formato de preguntas y respuestas de negocio del challenge.
+- Generación automática de informes de KPIs: a partir de preguntas como "¿cuál fue el porcentaje de conversión del último trimestre?", el modelo produce la consulta y el resultado numérico, integrándose en un pipeline que alimenta dashboards.
+- Atención al cliente con consultas a datos internos: el agente puede responder preguntas de usuarios finales traduciéndolas a SQL sobre el esquema de negocio, con la ventaja de que el modelo base de código de 7B mantiene buen rendimiento en generación de código.
+- Evaluación y benchmarking de agentes text-to-SQL: el repositorio incluye kernels de evaluación en Kaggle (`smoke`, `tests`) y scripts de evaluación estratificada por negocio, útiles para reproducir resultados en `local_test`, `public_test`, `private_test` y `private_test_v2`.
+- Despliegue offline en entornos sin red: la imagen Docker `ghcr.io/shirmtry/datamate-agent-zalo2026/api:latest` permite ejecutar el agente con `--network none`, leyendo de `/data` y escribiendo en `/result/submission.jsonl`, lo que encaja en entornos con requisitos de aislamiento.
+- Prototipado rápido de agentes sobre esquemas nuevos: al ser un adaptador LoRA de 161 MB sobre un base de 7B, se puede reentrenar o ajustar con presupuesto de 2x T4 para adaptarlo a otros dominios de datos con coste muy bajo.
+- Integración en pipelines CI/CD de competiciones o validación de submissions: el repositorio incluye `predict.sh`, `Dockerfile`, `requirements.txt` y scripts de validación, lo que facilita automatizar la generación de `submission.jsonl`.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card solo reporta métricas de entrenamiento: train_loss 0.91796 y eval_loss 0.03835 sobre 118 registros de desarrollo. No hay datos de MMLU, HumanEval, GSM8K ni de exactitud en ejecución de SQL.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor reporta únicamente resultados de evaluación propia sobre muestras estratificadas por negocio:
+
+| Split | Resultado | Detalle |
+|---|---|---|
+| local_test | 6/6 exact match | 5 respuestas gold + 1 sintética no respondible; esquema limpio |
+| public_test (muestra) | 15/15 ok | 14 negocios + 1 sintética no respondible; 8 número, 1 porcentaje, 6 no respondible |
+| private_test (muestra) | 12/12 ok | 4 número, 1 tabla, 7 no respondible |
+| private_test_v2 (muestra) | 12/12 ok | 7 número, 1 porcentaje, 4 no respondible |
+| Leakage guard | PASSED | 0 marcadores de test, self-test pasado |
+
+Nota: el `public_test` completo tiene 1.000 preguntas y los splits privados 500 cada uno (~40-80 GPU-hours en total), por lo que el autor evaluó muestras estratificadas por negocio en lugar del conjunto completo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~14-16 GB en fp16 para el modelo base de 7B; ~5-6 GB en cuantización 4-bit NF4 con BitsAndBytes.
-- GPU recomendadas: Tesla T4 (16 GB) es la GPU usada en el entrenamiento y la validada para inferencia 4-bit; también cabe en RTX 4090 (24 GB) en fp16 y en A100/H100 sin problema.
-- Cabe en GPU consumer: sí, en 4-bit cabe en GPUs de 8 GB (RTX 3070/4060) con margen ajustado; en fp16 requiere 16 GB o más (RTX 4080/4090).
-- Opciones de despliegue: transformers + PEFT (uso documentado), BitsAndBytes para 4-bit, Docker offline incluido en el repositorio. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. El entrenamiento tardó 33761 s en 2x T4, pero no se reportan cifras de inferencia.
+- VRAM estimada para inferencia: el adaptador LoRA añade ~161 MB en safetensors; el modelo base Qwen2.5-Coder-7B-Instruct en fp16 requiere ~14-15 GB de VRAM, y en 4-bit NF4 (bitsandbytes) aproximadamente 4-5 GB.
+- GPU recomendadas: el autor validó el entrenamiento y la inferencia en 2x Tesla T4 (16 GB cada una). Para inferencia en fp16 se recomienda A100, H100 o RTX 4090; para 4-bit cabe en T4, RTX 3090/4090 y GPUs consumer con 8 GB o más.
+- Cabe en GPU consumer: sí, en cuantización 4-bit NF4 en GPUs con 8 GB o más de VRAM (por ejemplo RTX 3060 12 GB, RTX 3070, RTX 4060 Ti 16 GB, RTX 4090).
+- Opciones de despliegue: PEFT + transformers (uso documentado), bitsandbytes para 4-bit, Docker offline con `HF_HUB_OFFLINE=1`/`TRANSFORMERS_OFFLINE=1`, y en principio vLLM, llama.cpp u Ollama si se fusiona el adaptador con el base y se convierte a GGUF (no documentado explícitamente en la información disponible).
+- Latencia y throughput estimados: no disponible. El autor reporta `train_runtime` de 33.761 s y wall time de 35.555 s para 127 pasos en 2x T4, pero no hay cifras de latencia de inferencia.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DataMate Agent (este) | 7B base + 40,3M adaptador | 7168 tokens (entrenamiento) | Text-to-SQL, agente, vi/en | other | Hugging Face, 0 descargas |
-| Qwen2.5-Coder-7B-Instruct | 7B | 131072 tokens (modelo base) | Código general | Apache 2.0 (según el modelo base) | Hugging Face, ampliamente usado |
-| Adaptadores text-to-SQL sobre Qwen2.5-Coder | 7B base + adaptador | variable | Text-to-SQL | variable | no disponible |
+| DataMate Agent Zalo2026 (este) | 7B base + LoRA r=16 | 7.168 tokens de entrenamiento | Agente text-to-SQL sobre Qwen2.5-Coder-7B | other | Hugging Face (adaptador PEFT) |
+| Qwen2.5-Coder-7B-Instruct (base) | 7B | Contexto nativo del base | Generación de código general | Apache 2.0 (según el base) | Hugging Face |
+| Adaptadores LoRA text-to-SQL sobre bases 7B (genéricos) | 7B + LoRA | Variable | Text-to-SQL genérico | Variable | Hugging Face |
 
-El modelo base Qwen2.5-Coder-7B-Instruct es la alternativa directa: más contexto, licencia permisiva y soporte comunitario amplio, pero sin especialización en text-to-SQL ni en el dominio DataMate. No se dispone de datos de benchmarks para comparar el rendimiento del adaptador frente al modelo base en tareas SQL.
+La comparativa con alternativas concretas no está disponible en la información proporcionada; el único punto de referencia directo es el modelo base Qwen2.5-Coder-7B-Instruct, sobre el que este adaptador añade especialización en text-to-SQL y respuestas de negocio en vietnamita e inglés.
 
 ## Limitaciones y advertencias
 
-- Licencia "other": no se especifican términos de uso comercial; hay que consultar el repositorio antes de usarlo en producción.
-- Entrenado con solo 1022 registros y 127 pasos: riesgo alto de sobreajuste al dominio DataMate y baja generalización fuera de él.
-- Idiomas limitados a vietnamita e inglés; el rendimiento en castellano no está evaluado.
-- Ventana de entrenamiento de 7168 tokens: las entradas más largas se descartaron durante el entrenamiento, por lo que el comportamiento en contextos largos no está garantizado.
-- Riesgo de alucinación en consultas SQL: no hay benchmarks de exactitud de ejecución que lo cuantifiquen.
-- Repositorio con 0 descargas y 0 likes: sin validación externa de la comunidad.
-- El adaptador requiere cargar el modelo base Qwen2.5-Coder-7B-Instruct; no es un modelo autónomo.
-- Soporte de tool calling no documentado explícitamente para el adaptador.
+- Sesgos conocidos: no se documentan sesgos específicos en la información disponible; al estar entrenado sobre un dataset de negocio vietnamita, puede heredar sesgos del dominio y del modelo base.
+- Riesgo de alucinación: presente, como en cualquier LLM; el autor mitiga con una política de reintento único y fallback a "unanswerable" cuando el programa falla, pero no hay garantía de que las respuestas numéricas sean correctas sin validación.
+- Limitaciones de contexto e idioma: el entrenamiento se truncó a 7.168 tokens (las filas más largas se descartaron), y el soporte multilingüe se limita a vietnamita e inglés; no hay evidencia de buen rendimiento en castellano ni en otros idiomas.
+- Restricciones de licencia: la licencia es "other" y no se detallan sus términos en la información disponible; antes de uso comercial es necesario revisar el archivo de licencia del repositorio y la licencia del modelo base Qwen2.5-Coder-7B-Instruct.
+- Caveat para producción: el adaptador depende del modelo base en una revisión concreta (`c03e6d358207e414f1eca0bb1891e29f1db0e242`); usar otra revisión puede degradar el rendimiento. La evaluación se hizo sobre muestras estratificadas, no sobre los conjuntos completos, por lo que las cifras reportadas no equivalen a una evaluación exhaustiva.
+- El repositorio tiene 44 descargas y 0 likes, lo que indica un uso muy limitado y poca validación comunitaria.
+- El pipeline Docker está construido para un formato de entrada/salida concreto (`/data` y `/result/submission.jsonl`); adaptarlo a otros esquemas requiere modificar el código fuente.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/SHIRMTRY/datamate-agent-zalo2026
-- Adaptador zip: https://huggingface.co/SHIRMTRY/datamate-agent-zalo2026/resolve/main/adapter.zip
+- Repositorio Hugging Face: https://huggingface.co/SHIRMTRY/datamate-agent-zalo2026
+- Descarga del adaptador (zip): https://huggingface.co/SHIRMTRY/datamate-agent-zalo2026/resolve/main/adapter.zip
 - Configuración del adaptador: https://huggingface.co/SHIRMTRY/datamate-agent-zalo2026/resolve/main/adapter_config.json
-- Pesos del adaptador: https://huggingface.co/SHIRMTRY/datamate-agent-zalo2026/resolve/main/adapter_model.safetensors
+- Pesos del adaptador (safetensors): https://huggingface.co/SHIRMTRY/datamate-agent-zalo2026/resolve/main/adapter_model.safetensors
+- Space de documentación estática: https://huggingface.co/spaces/SHIRMTRY/DataMate-Agent-Zalo2026
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct
+- Repositorio de código fuente: https://github.com/shirmtry/DataMate-Agent-Zalo2026.git
+- Imagen Docker: ghcr.io/shirmtry/datamate-agent-zalo2026/api:latest
 - Dataset de entrenamiento: https://huggingface.co/datasets/tnhuyinh/datamate-train-only-strict-20261212

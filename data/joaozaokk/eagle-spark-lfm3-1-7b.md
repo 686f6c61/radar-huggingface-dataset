@@ -2,99 +2,119 @@
 
 ## Resumen
 
-EAGLE-Spark es un modelo borrador (drafter) para decodificación especulativa diseñado específicamente para acelerar la inferencia del modelo base LiquidAI/LFM3-1.7B sin modificar ninguno de sus pesos. Lo desarrolla Joao Zao (usuario JoaoZaokk) y se publica bajo licencia Apache 2.0. El artefacto no es un modelo generativo autónomo, sino un cabezal de 4 capas y 147,87 millones de parámetros que se acopla a las capas internas del modelo congelado para proponer tokens candidatos que el modelo grande verifica en paralelo.
+EagleSpark-LFM3-1.7B-R3 es un borrador (*drafter*) de decodificacion especulativa desarrollado por el usuario JoaoZaokk, disenado para acelerar la inferencia del modelo objetivo LiquidAI/LFM3-1.7B. No es un modelo generativo autonomo: se acopla a las capas congeladas [2, 14, 22, 23] del LFM3-1.7B y propone tokens candidatos que el modelo base verifica en paralelo, reduciendo el numero de pasos de decodificacion necesarios.
 
-La relevancia técnica reside en que demuestra que es posible obtener ganancias de velocidad significativas en arquitecturas híbridas (convolución, atención de ventana deslizante y atención completa) sin reentrenar ni alterar el modelo base. El sistema introduce dos innovaciones: invariancia posicional por anclaje-desplazamiento (anchor-offset), que permite extrapolar a contextos mucho más largos de los vistos en entrenamiento, y enrutamiento Markoviano Top-64 para el borrador. Según el autor, alcanza 298,07 tok/s en FP16 con paridad exacta respecto a la decodificación densa, sobre una única RTX 3090.
+El checkpoint ocupa 296,95 MB (284 MiB) y contiene 147.869.506 parametros: un backbone transformer COD de 4 capas al estilo P-EAGLE (113,45 M), una cabeza Markov secuencial con puerta (r = 256, top-64 en inferencia) y una cabeza de calibracion de confianza en FP32. Fue entrenado durante 45.056.000 tokens con el modelo base completamente congelado (0 % de mutacion de pesos), y reporta una aceptacion media greedy de tau = 5,0 en contexto estandar y de 5,4 en extrapolacion zero-shot a 64K y 128K.
 
-El modelo se distribuye como un repositorio de 0,3 GB con pesos del drafter, el informe técnico y el código del motor con CUDA Graphs. No incluye el modelo base, que debe obtenerse por separado.
+Su relevancia practica es acotada pero concreta: demuestra que un drafter de ~148 M puede duplicar o casi triplicar la longitud media de aceptacion frente a un borrador base sin cabeza Markov (tau = 4,57), manteniendo latencias de 2,9-3,2 ms por paso en una RTX 3090. Es un componente de investigacion, no un modelo listo para produccion, y depende estrictamente de la version concreta del LFM3-1.7B.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer drafter de 4 capas acoplado a capas tap [2, 14, 22, 23] de LFM3-1.7B; decodificación especulativa con Windowed-MTP (S=64 sink + W=4096 ventana local) |
-| Parametros totales | 147,87 M (solo el drafter) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Ventana local de 4096 tokens con sink de 64; extrapolación evaluada hasta offset de 128K |
-| Tipos de cuantizacion | No disponible (el autor reporta FP16 y BF16 nativos) |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer COD de 4 capas (P-EAGLE) + cabeza Markov secuencial con puerta + cabeza de calibracion FP32 |
+| Parametros totales | 147.869.506 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | Ventana deslizante W = 4096 con S = 64 sinks fijados; el modelo base soporta contexto largo (evaluado a 64K y 128K) |
+| Tipos de cuantizacion | no disponible (checkpoint en bf16 + cabeza de confianza en fp32) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | No disponible (repositorio de 0,3 GB; se menciona motor propio con CUDA Graphs) |
+| Formato de pesos | PyTorch `.pt` (diccionario con claves `step`, `tokens_seen`, `config`, `state_dict`, `meta`; 81 tensores en bf16 + fp32) |
 
 ## Arquitectura y entrenamiento
 
-El drafter es un Transformer de 4 capas que consume las activaciones de las capas 2, 14, 22 y 23 del LFM3-1.7B congelado. Emplea una variante de multi-token prediction con ventana (Windowed-MTP): un sink de 64 tokens más una ventana local de 4096 posiciones. La innovación clave es la invariancia posicional anchor-offset, que desacopla la posición absoluta del token del cálculo del drafter y permite extrapolar a offsets de 64K y 128K pese a haberse entrenado solo con contextos de 2K a 4K. El enrutamiento Markoviano Top-64 selecciona los candidatos del borrador.
+El drafter combina tres componentes. El primero es un backbone transformer COD de 4 capas con 113,45 M de parametros que consume los taps de las capas [2, 14, 22, 23] del LFM3-1.7B congelado (d_model = 2048, vocab_size = 128.000, partial_rotary_factor = 0,5, rope_theta = 1.000.000,0). Incorpora 64 sinks fijados, ventana deslizante de 4096 tokens e invarianza posicional por desplazamiento de ancla con delta uniforme en [64, 262144], lo que permite extrapolar a contextos mucho mayores que los vistos en entrenamiento. El segundo es una cabeza Markov secuencial con rango 256, recogida top-64 en inferencia y dropout del token previo de 0,20, que modela dependencias locales entre tokens consecutivos. El tercero es una cabeza de calibracion de confianza en FP32 que predice la probabilidad de aceptacion por slot.
 
-El entrenamiento se realizó exclusivamente sobre secuencias de 2K a 4K tokens, según el autor. No se especifica el volumen de tokens de entrenamiento ni la composición del dataset. Tampoco se detalla si hubo RLHF o DPO, algo esperable dado que el drafter se entrena por destilación de aceptación y no por preferencias. La integración con el modelo base no muta ningún peso (0% base weight mutation), lo que simplifica el despliegue y elimina el riesgo de degradar el modelo original.
+El entrenamiento cubrio 45.056.000 tokens (step = 5500) con los pesos del LFM3-1.7B totalmente congelados y una perdida auxiliar KL sobre el modelo base con peso w_base_aux = 0,6. No se detalla la composicion del dataset ni si hubo fases de RLHF o DPO. La evaluacion se realizo sobre `eval_heldout.bin` con tamano de bloque K = 8 (tau maximo teorico 9,0), comparando tres modos de cabeza: `eaglespark_topk64`, `eaglespark_dense` y `eaglespark_base` sin Markov.
 
 ## Capacidades
 
-- Aceleración de la decodificación del LFM3-1.7B mediante propuesta especulativa de tokens verificados por el modelo base.
-- Aceptación codiciosa (greedy) de τ = 5.000 en validación retenida, con E[τ] = 4.795 a temperatura 0,6 y 31,25% de rachas completas de 8/8.
-- Extrapolación zero-shot a contexto largo: τ = 5.400 con offset de 64K y τ = 5.417 con offset de 128K.
-- Mantenimiento de la calidad en tareas de tool calling (puntuación 8,15/9,0 en el escenario evaluado).
-- Invariancia de rollback del 100% (72/72) sobre cachés híbridas de convolución, atención de ventana deslizante y atención completa.
-- Compatibilidad con FP16 y BF16 nativos.
-- No es un modelo de propósito general: no genera texto de forma autónoma ni soporta tool calling por sí mismo; hereda las capacidades del LFM3-1.7B subyacente.
+- Decodificacion especulativa: propone hasta 8 tokens candidatos por paso (tau maximo 9,0) que el modelo base verifica.
+- Aceptacion greedy de tau = 5,0000 en contexto estandar con `eaglespark_topk64` y tau = 5,4000 en extrapolacion zero-shot a 64K.
+- Precision top-1 por posicion (k = 1..8): 77,08 %, 73,44 %, 71,35 %, 66,15 %, 59,90 %, 60,94 %, 55,73 % y 48,44 %.
+- Extrapolacion de contexto largo sin reentrenamiento: evaluado a 64K y 128K con tau = 5,4167.
+- Calibracion de confianza por slot: Brier de 0,1157 y 84,18 % de precision en decision binaria en contexto estandar; Brier de 0,1043 a 64K.
+- Buen rendimiento relativo en tareas de tool calling (tau = 6,7969 en contexto estandar, 8,1500 a 64K y 128K) y compactacion (tau = 5,1875).
+- Inferencia acelerada con top-64 gather: 1,282x mas rapido que el modo dense a prefijo 256 y 1,269x a prefijo 2048.
+- No dispone de generacion autonoma de texto, vision, audio, tool calling propio ni capacidades multilingues declaradas: hereda el comportamiento del modelo base al que acompana.
 
 ## Casos de uso
 
-- Servicio de inferencia de bajo coste para LFM3-1.7B: desplegar el drafter junto al modelo base para multiplicar el throughput en una sola GPU de consumo, sin reentrenar ni tocar los pesos originales.
-- Asistentes conversacionales con requisitos de latencia estrictos: la aceleración de 1,99× a 2,53× sobre decodificación densa reduce el tiempo hasta el primer token efectivo en diálogos multi-turno.
-- Pipelines de tool calling en producción: el rendimiento pico de 429,7 tok/s en escenarios de 8K con tool_call lo hace adecuado para agentes que emiten llamadas estructuradas a funciones.
-- Procesamiento de documentos largos: la extrapolación validada hasta 128K permite atender prompts extensos manteniendo la tasa de aceptación del borrador.
-- Inferencia en hardware consumer: cabe en una RTX 3090 junto con el modelo base, lo que habilita despliegues locales o en estaciones de trabajo sin clústeres.
-- Evaluación e investigación en decodificación especulativa: el repositorio incluye el informe técnico y el motor con CUDA Graphs, útil para reproducir y extender el método a otras arquitecturas híbridas.
-- Reducción de costes en entornos cloud con GPU: al mejorar el throughput por GPU, disminuye el coste por token servido en comparación con la decodificación densa estándar.
+- Aceleracion de servidores de inferencia con LFM3-1.7B: el drafter se integra en el bucle de decodificacion especulativa para reducir el numero de pasos del modelo base, con tau medio de 5,0 en contexto estandar y 5,4 en contextos de 64K-128K.
+- Procesamiento de documentos largos: la extrapolacion zero-shot a 128K con tau = 5,4167 permite servir resumenes, extraccion de entidades o QA sobre contexto extenso sin reentrenar el drafter.
+- Agentes con tool calling: el tau de 6,7969 en contexto estandar y 8,1500 a 64K-128K indica que las secuencias de llamadas a herramientas son especialmente predecibles, lo que acelera pipelines de agentes con multiples invocaciones.
+- Compactacion de contexto en pipelines de memoria: el tau de 5,1875 en tareas de compactacion hace viable comprimir historiales largos en tiempo real.
+- Investigacion en decodificacion especulativa: el repositorio incluye el modulo `models/` completo (eaglespark.py, common.py, dspark.py, peagle.py, losses.py) y los JSON de evaluacion, lo que permite reproducir y extender los experimentos.
+- Control de calidad en generacion: la cabeza de confianza en FP32 (84,18 % de precision binaria) puede usarse como filtro para descartar borradores con baja probabilidad de aceptacion antes de enviarlos al modelo base.
+- Despliegue en GPU de gama media: con 284 MiB de checkpoint y latencias de 2,9-3,2 ms por paso en RTX 3090, el drafter cabe holgadamente junto al modelo base en tarjetas de 24 GB.
 
 ## Benchmarks y rendimiento
 
-| Metrica | FP16 | BF16 |
-|---|---|---|
-| Throughput global (45 prompts × 96 tokens) | 298,07 tok/s | 291,74 tok/s |
-| Aceleración vs. CG Dense | 1,99× | 1,98× |
-| Aceleración vs. HF Dense | 2,53× | 2,77× |
-| Pico (8K, tool_call) | 429,7 tok/s | — |
-| Aceleración pico vs. CG Dense | 2,89× | — |
-| Aceleración pico vs. HF Dense | 3,66× (FP16) / 4,15× (BF16) | 4,15× |
-| Coincidencia exacta greedy | 43/45 (2 empates de bits FP16 a 0,0000) | — |
-| Invariancia de rollback | 72/72 (100%) | — |
+Resultados medidos en una unica RTX 3090 con el modelo base congelado (step = 5500, 45.056.000 tokens de entrenamiento, K = 8, tau maximo 9,0):
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible; las métricas reportadas son de aceptación y throughput del drafter.
+| Regimen de contexto | Modo de cabeza | tau greedy | Borrador aceptado | Top-1 k=1 | Racha 8/8 | E[tau] T=0,6 | tau Coding | tau Compaction | tau ToolCall |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Estandar (0) | eaglespark_topk64 | 5,0000 | 4,0000 | 77,08 % | 31,25 % | 4,7951 | 3,0156 | 5,1875 | 6,7969 |
+| Estandar (0) | eaglespark_dense | 5,0052 | 4,0052 | 77,08 % | 31,77 % | 4,8052 | 3,0156 | 5,2031 | 6,7969 |
+| Estandar (0) | eaglespark_base (sin Markov) | 4,5677 | 3,5677 | 77,08 % | 26,04 % | 4,5637 | 2,5938 | 4,6875 | 6,4219 |
+| Zero-shot 64K | eaglespark_topk64 | 5,4000 | 4,4000 | 75,00 % | 38,33 % | 5,1490 | 2,1000 | 5,9500 | 8,1500 |
+| Zero-shot 64K | eaglespark_dense | 5,4167 | 4,4167 | 75,00 % | 40,00 % | 5,3161 | 2,1000 | 6,0000 | 8,1500 |
+| Zero-shot 128K | eaglespark_topk64 | 5,4167 | 4,4167 | 75,00 % | 40,00 % | 5,0235 | 2,1000 | 6,0000 | 8,1500 |
+| Zero-shot 128K | eaglespark_dense | 5,4167 | 4,4167 | 75,00 % | 40,00 % | 5,2977 | 2,1000 | 6,0000 | 8,1500 |
+
+Latencia de borrador por lote (B = 1) y paridad de cache exacta:
+
+| Longitud de prefijo | eaglespark_topk64 (mediana / media / P95) | eaglespark_dense (mediana / P95) | base_only (mediana) | Aceleracion top-64 vs dense |
+|---|---:|---:|---:|---:|
+| P = 256 | 2,8804 ms / 2,9766 ms / 3,5564 ms | 3,6922 ms / 4,3028 ms | 2,4072 ms | 1,282x |
+| P = 2048 | 3,2369 ms / 3,3092 ms / 4,0079 ms | 4,1073 ms / 4,7411 ms | 2,7986 ms | 1,269x |
+
+Calibracion de la cabeza de confianza:
+
+| Split | Slots | Prob. predicha media | Tasa de aceptacion empirica | Brier | Precision binaria |
+|---|---:|---:|---:|---:|---:|
+| Estandar (offset = 0) | 1.536 | 0,6541 | 0,6413 | 0,1157 | 84,18 % |
+| Zero-shot 64K | 480 | 0,6427 | 0,6542 | 0,1043 | 84,17 % |
+| Zero-shot 128K | 480 | 0,6418 | 0,6521 | 0,1041 | 84,38 % |
+
+La puerta de falsacion frente a la ronda 2 (P-EAGLE con tau = 3,9219 y DSpark con tau = 3,4167) paso 7 de 7 comprobaciones, con una mejora de +1,0781 en tau greedy y +1,5938 en ToolCall tau. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el drafter ocupa aproximadamente 0,3 GB en FP16; debe sumarse la del LFM3-1.7B completo (del orden de 3,4 GB en FP16), por lo que el conjunto requiere alrededor de 4 GB de VRAM.
-- GPU recomendada por el autor: una única RTX 3090 para las mediciones reportadas.
-- Cabe en GPU de consumo: sí, en RTX 3090 y previsiblemente en GPUs con 8 GB o más de VRAM.
-- Opciones de despliegue: motor propio del autor con CUDA Graphs (github.com/JoaoZaokk/eagle-spark); no se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: 298,07 tok/s globales en FP16 y pico de 429,7 tok/s en escenarios de 8K con tool_call sobre RTX 3090.
+- VRAM estimada para el drafter: 284 MiB de checkpoint; en inferencia con bf16 y activaciones de ventana deslizante de 4096 tokens, el uso adicional es de unos pocos cientos de MB, muy inferior al del modelo base.
+- GPU recomendadas: el drafter se midio en una NVIDIA GeForce RTX 3090; funciona en cualquier GPU con soporte de bf16 y CUDA graphs (Ampere o superior, incluidas RTX 4090, A100 y H100).
+- Cabe en GPU de consumo: si, en RTX 3090, RTX 4090 y tarjetas con 24 GB o mas, siempre que se comparta memoria con el LFM3-1.7B objetivo.
+- Opciones de despliegue: el checkpoint se carga con PyTorch mediante el modulo `models/eaglespark.py` incluido en el repositorio; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 2,8804 ms de mediana por paso de borrador con prefijo de 256 y 3,2369 ms con prefijo de 2048 en RTX 3090; el throughput efectivo depende del motor de verificacion del modelo base, que no se detalla.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| EAGLE-Spark (LFM3-1.7B) | 147,87 M (drafter) | Ventana 4096 + sink 64; extrapolación a 128K | Decodificación especulativa EAGLE con anchor-offset | Apache 2.0 | Hugging Face |
-| EAGLE (original) | Depende del modelo base | Depende del modelo base | Decodificación especulativa con árboles de draft | Varía | Repositorios públicos |
-| Medusa | Cabezales adicionales sobre el base | Depende del modelo base | Múltiples cabezales de predicción | Varía | Repositorios públicos |
-| Lookahead decoding | No aplica (método) | Depende del modelo base | Decodificación paralela sin drafter entrenado | No aplica | Implementaciones públicas |
+| Modelo | Parametros | Contexto | tau greedy | Licencia | Disponibilidad |
+|---|---:|---|---:|---|---|
+| EagleSpark-LFM3-1.7B-R3 | 147,87 M | Ventana 4096 + sinks; evaluado a 128K | 5,0000 (estandar) / 5,4167 (128K) | Apache 2.0 | Hugging Face (JoaoZaokk) |
+| P-EAGLE ronda 2 | no disponible | no disponible | 3,9219 | no disponible | Referenciado en el informe del autor |
+| DSpark ronda 2 | no disponible | no disponible | 3,4167 | no disponible | Referenciado en el informe del autor |
+| eaglespark_base (sin cabeza Markov) | 147,87 M (misma base) | Ventana 4096 | 4,5677 | Apache 2.0 | Incluido en el mismo checkpoint |
 
-La comparación directa con EAGLE, Medusa o Lookahead no está disponible en la información proporcionada; los datos de rendimiento de esta ficha son específicos para el acoplamiento con LFM3-1.7B y no son trasladables a otros modelos base.
+No se dispone de comparativas con otros drafters publicos (EAGLE, Medusa, Lookahead) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo es un drafter, no un generador autónomo: sin el LFM3-1.7B congelado no produce salidas útiles.
-- Solo se ha validado con el modelo base LiquidAI/LFM3-1.7B; no hay evidencia de que funcione con otras arquitecturas.
-- El entrenamiento se limitó a contextos de 2K–4K; la extrapolación a 64K y 128K es zero-shot y podría degradarse en dominios distintos a los evaluados.
-- No se especifican los idiomas soportados ni la composición del dataset de entrenamiento, por lo que el comportamiento multilingüe es desconocido.
-- No hay datos publicados de benchmarks estándar de calidad (MMLU, HumanEval, GSM8K); las métricas reportadas miden aceptación y velocidad, no corrección de la salida.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que implica ausencia de validación independiente por la comunidad.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base LFM3-1.7B tiene sus propios términos que deben verificarse por separado.
-- El soporte de despliegue se limita al motor propio del autor; no hay integración documentada con frameworks estándar de serving.
+- Especificidad del modelo objetivo: el checkpoint se destilo para las capas [2, 14, 22, 23] de LiquidAI/LFM3-1.7B y no funciona con otras arquitecturas ni con versiones distintas del modelo base.
+- No es un modelo autonomo: no genera texto por si mismo; requiere el bucle de verificacion del LFM3-1.7B y su rendimiento depende del motor de decodificacion especulativa que lo integre.
+- Riesgo de alucinacion: al ser un borrador, los tokens propuestos pueden ser rechazados por el verificador; la cabeza de confianza tiene un 84,18 % de precision binaria, por lo que un 15,82 % de las decisiones son erroneas.
+- Rendimiento desigual por tarea: el tau cae a 3,0156 en codigo en contexto estandar y a 2,1000 en codigo a 64K-128K, muy por debajo de los valores de tool calling.
+- Idiomas no declarados: la model card no especifica cobertura linguistica; el comportamiento multilingue depende exclusivamente del LFM3-1.7B.
+- Estado de publicacion: 0 descargas y 0 likes en el momento de la consulta, sin pipeline declarado; es un artefacto de investigacion sin validacion externa.
+- Formato de pesos propietario en la practica: requiere cargar el modulo Python del repositorio (`models/eaglespark.py`), no hay versiones GGUF ni safetensors estandar.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base LiquidAI/LFM3-1.7B tiene sus propios terminos que deben verificarse por separado.
+- Dependencia de CUDA graphs y bf16: el rendimiento medido asume esas condiciones; en otros backends la latencia puede degradarse.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/JoaoZaokk/eagle-spark-lfm3-1.7b
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B
-- Código y motor CUDA Graphs: https://github.com/JoaoZaokk/eagle-spark
-- Informe técnico: tech_report_eagle_spark.pdf (incluido en el repositorio de Hugging Face)
+- Repositorio de codigo: https://github.com/JoaoZaokk/eagle-spark
+- Informe tecnico (DOI Zenodo): https://doi.org/10.5281/zenodo.25133584
+- PDF del informe: `tech_report_eagle_spark.pdf` (incluido en el repositorio de Hugging Face)
+- JSON de evaluacion: `reports/eval_report_r3_eaglespark.json` y `reports/r3_eaglespark_metrics.json` (incluidos en el repositorio de Hugging Face)

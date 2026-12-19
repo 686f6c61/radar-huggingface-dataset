@@ -2,54 +2,54 @@
 
 ## Resumen
 
-Tamarillo/ai-text-forensics-guard-tiny-en es un clasificador de texto en inglés para detección de texto generado por IA, desarrollado por Tamarillo y publicado bajo licencia Apache-2.0. Se construye sobre el backbone ModernBERT `jhu-clsp/ettin-encoder-32m` (32,0M de parámetros) y se distribuye como `ModernBertForSequenceClassification` estándar con dos etiquetas (`0: human`, `1: ai_generated`), sin necesidad de `trust_remote_code`.
+Tamarillo/ai-text-forensics-guard-tiny-en es un clasificador binario de texto en inglés desarrollado por Tamarillo, especializado en la detección forense de texto generado por IA. Se construye sobre el encoder ModernBERT de 32 millones de parámetros jhu-clsp/ettin-encoder-32m mediante destilación de dos profesores y se distribuye con licencia Apache-2.0. Su objetivo es ofrecer una alternativa rápida y ligera a los detectores de mayor tamaño, pensada para ejecutarse en CPU como sidecar o directamente en el navegador vía ONNX y transformers.js.
 
-El modelo está diseñado para despliegue en entornos con recursos limitados: sidecars de CPU (8,65 ms por 64 tokens en INT8) e inferencia 100 % en navegador mediante ONNX FP16 (61,3 MB) y transformers.js. Soporta documentos largos hasta 2.048 tokens de entrenamiento (8.192 tokens nativos de RoPE) y se ha optimizado explícitamente para reducir falsos positivos en escritura humana no nativa (ESL) y para resistir ataques de parafraseo con «humanizadores» de LLM.
+La arquitectura es un transformer encoder de la familia ModernBERT con cabeza de clasificación de secuencia (`ModernBertForSequenceClassification`), contexto nativo RoPE de 8.192 tokens y entrenamiento efectivo hasta 2.048 tokens. Con 32,0 millones de parámetros y exportaciones FP32 (122,4 MB), FP16 (61,3 MB) e INT8 (67,2 MB), el modelo prioriza latencia baja (8,65 ms en CPU a 64 tokens) y robustez frente a ataques de "humanización" por paráfrasis, con una tasa de falsos positivos reducida sobre escritura humana no nativa (ESL).
 
-Su relevancia actual radica en la combinación de tamaño reducido, latencia baja en CPU y métricas de detección fuera de distribución (OOD) competitivas con modelos mucho mayores: declara 0,9756 de ROC-AUC medio en la suite OOD-6, frente a 0,9751 del modelo `base-en` de 395,8M del mismo autor, con una velocidad 18 veces mayor en CPU.
+Es relevante ahora porque los detectores de texto IA suelen fallar en entornos OOD (modelos no vistos, dominios no vistos y ataques de paráfrasis) y penalizan desproporcionadamente a escritores no nativos. Este modelo declara un ROC-AUC medio de 0,9756 en la suite OOD-6 y un FPR@0,50 del 3,8 % sobre ensayos IELTS de hablantes ESL.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBertForSequenceClassification (classifier_pooling="mean") |
-| Parametros totales | 32.031.746 (32,0M) |
+| Arquitectura | ModernBertForSequenceClassification (encoder transformer, RoPE nativo 8.192 tokens) |
+| Parametros totales | 32.031.746 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 2.048 tokens de entrenamiento; 8.192 tokens nativos de RoPE |
-| Tipos de cuantizacion | FP32 (122,4 MB), FP16 (61,3 MB), INT8 (67,2 MB) |
+| Longitud de contexto | 2.048 tokens entrenados; 8.192 nativos RoPE |
+| Tipos de cuantizacion | FP32, FP16, INT8 (exportaciones ONNX) |
 | Idiomas soportados | en (inglés) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors, ONNX |
+| Formato de pesos | safetensors, ONNX (FP32, FP16, INT8) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder transformer ModernBERT de 32,0M de parámetros, inicializado desde `jhu-clsp/ettin-encoder-32m`, con cabeza de clasificación de secuencia y pooling por media. Emplea RoPE nativo con ventana de 8.192 tokens, aunque el entrenamiento se limita a 2.048 tokens. No requiere código remoto (`trust_remote_code`) y es compatible con `text-embeddings-inference` y `transformers.js`.
+El modelo parte del backbone jhu-clsp/ettin-encoder-32m, un encoder ModernBERT de 32 millones de parámetros. Sobre él se añade una cabeza de clasificación binaria con pooling medio (`classifier_pooling="mean"`), salida `0: human` y `1: ai_generated`, sin requerir `trust_remote_code`. El contexto nativo RoPE es de 8.192 tokens, aunque el entrenamiento se realizó hasta 2.048 tokens.
 
-El entrenamiento combina destilación de conocimiento «born-again» con dos profesores (50 % `base-en` v3 con SVD de *Effort* y 50 % `tiny-en` v2.1), destilación de características en la penúltima capa a 1.024 dimensiones (peso 0,30), KL emparejada sobre pares humanizados (peso 0,30) y BCE con ponderación de falsos positivos (`fp_weight=1.40`). Los datos provienen de `Tamarillo/ai-text-forensics-2026`, `liamdugan/raid`, `yaful/MAGE` y `ChristophSchuhmann/essays-with-instructions`. Los tres exports ONNX (FP32, FP16 e INT8) se verifican con una paridad del 100,0 % frente al modelo original en sondas cortas y de 2.048 tokens.
+El entrenamiento emplea una destilación "born-again" de dos profesores con pesos 0,50 para `base-en` v3 (con SVD de esfuerzo) y 0,50 para `tiny-en` v2.1, complementada con feature-KD de la penúltima capa a 1.024 dimensiones (peso 0,30), KL emparejada sobre textos humanizados (peso 0,30) y BCE con ponderación de falsos positivos (`fp_weight=1,40`) para reducir el FPR. Los datos proceden de los conjuntos Tamarillo/ai-text-forensics-2026, liamdugan/raid, yaful/MAGE y ChristophSchuhmann/essays-with-instructions.
 
 ## Capacidades
 
-- Clasificación binaria de texto: `0` humano, `1` generado por IA.
-- Detección de texto generado por LLM en inglés, incluido texto sometido a parafraseo con «humanizadores».
-- Robustez fuera de distribución frente a modelos generadores no vistos (Phi-4-mini, DeepSeek-R1-8B, GPT-4, Mistral Chat) y dominios no vistos (recetas, poesía).
-- Evaluación de documentos largos, con detección de segmentos de IA añadidos tras texto humano extenso más allá de 512/768 tokens.
-- Baja tasa de falsos positivos en escritura humana no nativa (IELTS/ESL).
-- Inferencia en navegador (WASM, ONNX FP16) y en CPU de baja latencia.
-- No dispone de tool calling, capacidades de agente, visión, audio ni modo de razonamiento: es exclusivamente un clasificador.
+- Clasificación binaria de texto en inglés: humano frente a generado por IA.
+- Detección robusta en escenarios fuera de distribución: modelos no vistos, dominios no vistos (recetas, poesía) y ataques de paráfrasis o "humanización".
+- Manejo de documentos largos de hasta 2.048 tokens entrenados (8.192 nativos).
+- Evaluación de escritura humana no nativa (ESL) con baja tasa de falsos positivos.
+- Exportaciones ONNX con paridad del 100 % entre FP32, FP16 e INT8, aptas para inferencia en navegador con transformers.js.
+- Integración directa con la librería transformers y con text-embeddings-inference; compatible con endpoints.
+- No dispone de tool calling, razonamiento multi-paso, visión, audio ni modo de pensamiento: es un clasificador puro.
 
 ## Casos de uso
 
-- Moderación de contenido en plataformas educativas: detectar ensayos o trabajos generados por IA antes de la revisión humana, con la ventaja de un FPR@0,50 del 3,8 % en redacciones IELTS de estudiantes no nativos, lo que reduce el riesgo de sancionar a autores humanos.
-- Verificación editorial y periodística: clasificar manuscritos o artículos recibidos para señalar posibles textos generados por IA, aprovechando la ventana de 2.048 tokens para analizar secciones largas sin trocear.
-- Sidecar de CPU en pipelines de ingesta documental: procesar lotes de documentos a 8,65 ms por 64 tokens en INT8, integrable en servicios backend sin GPU.
-- Filtrado de datasets de entrenamiento: eliminar muestras generadas por IA de corpus recopilados antes de entrenar modelos propios, usando el modelo como criba rápida en CPU.
-- Detección en cliente (navegador): formularios web o extensiones que evalúan texto localmente con ONNX FP16 (61,3 MB) sin enviar datos a un servidor, útil por privacidad y cumplimiento.
-- Monitorización de contenido generado en foros y redes: clasificar publicaciones en tiempo real para marcar cuentas o mensajes sospechosos de automatización, con la robustez OOD frente a modelos generadores no vistos.
-- Auditoría de seguridad de IA: analizar respuestas de LLM en pruebas de red teaming para verificar si un sistema está devolviendo texto humanizado o generado, gracias a la resistencia frente a ataques de parafraseo.
+- Moderación de contenido en plataformas: filtrar en tiempo real envíos sospechosos de texto generado por IA usando la exportación INT8 (8,65 ms en CPU a 64 tokens), lo que permite procesar miles de documentos por segundo por núcleo.
+- Detección en el navegador: integrar el ONNX FP16 (61,3 MB) vía transformers.js para analizar redacciones o formularios sin enviar datos al servidor, reduciendo exposición de privacidad.
+- Verificación académica: comprobar ensayos y trabajos con contexto de hasta 2.048 tokens, con especial cuidado en no penalizar a estudiantes ESL gracias al FPR@0,50 del 3,8 % declarado en IELTS.
+- Sidecar de bajo coste en pipelines editoriales: añadir una señal de riesgo de IA antes de publicar contenido, con latencia de milisegundos y sin GPU.
+- Investigación en forense de texto: usar el modelo como línea base ligera y reproducible sobre el dataset abierto Tamarillo/ai-text-forensics-2026 para comparar ataques de humanización.
+- Filtrado de datos sintéticos en curación de datasets: descartar muestras generadas por LLM antes de entrenar otros modelos, aprovechando su robustez en dominios no vistos.
+- Auditoría de reseñas y comentarios: detectar reseñas generadas automáticamente en e-commerce o foros, con la ventaja de ejecutarse en CPU y sin coste de GPU.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados, `verified: false`) sobre conjuntos estrictamente OOD con softmax sin calibrar (`T = 1.0`):
+Resultados declarados por el autor (no verificados) sobre la suite OOD-6 y evaluaciones de justicia y contexto largo:
 
 | Metrica | Valor |
 |---|---|
@@ -58,48 +58,47 @@ Resultados declarados por el autor (no verificados, `verified: false`) sobre con
 | OOD RAID Unseen Domains ROC-AUC | 0,8943 |
 | OOD RAID Unseen Domains TPR@5% FPR | 0,5467 |
 | OOD Long-Context Tail Stress ROC-AUC | 0,8662 |
-| OOD IELTS ESL Human FPR@0.50 (menor es mejor) | 0,0383 |
+| OOD IELTS ESL Human FPR@0,50 (menor es mejor) | 0,0383 |
 
-La suite OOD-6 incluye Humanizer-2026 (n=1.200), DeepSeek-R1-8B (n=1.554), RAID Unseen Models (n=970), RAID Unseen Domains (n=1.200), RAID Unseen Attacks (n=796) y ensayos externos dmitva (n=1.600). La evaluación de larga longitud usa n=400 y la de IELTS ESL n=1.200. El autor declara además 0,952 de Macro-F1 y 0,990 de TPR@5% en la tarea Humanized AI vs. ESL.
+La model card menciona además, en texto, mejoras frente a la versión anterior: RAID Unseen Domains de 0,868 a 0,894 AUC y de 0,413 a 0,547 TPR@5 %; dmitva External Essays de 0,962 a 0,980 AUC; y Long-Context Tail Stress de 0,858 a 0,866 AUC. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 1 GB en todas las cuantizaciones (122,4 MB FP32, 61,3 MB FP16, 67,2 MB INT8).
-- Cabe en cualquier GPU de consumo, incluida una RTX 4090, y también en CPU sin GPU.
-- Latencia declarada en CPU: 8,65 ms por 64 tokens en INT8; 8,95 ms en FP32. El modelo `base-en` de 395,8M tarda 159 ms en las mismas condiciones, 18 veces más.
-- Despliegue: transformers, ONNX Runtime, transformers.js (WASM en navegador), text-embeddings-inference, endpoints compatibles del Hub. No se mencionan vLLM, llama.cpp ni Ollama, que no aplican a un clasificador encoder de este tamaño.
-- Throughput: no disponible de forma explícita; puede estimarse a partir de la latencia por 64 tokens en CPU.
+- VRAM estimada para inferencia: inferior a 1 GB en cualquier cuantización (32 millones de parámetros; FP32 ~122 MB de pesos, FP16 ~61 MB, INT8 ~67 MB).
+- GPU recomendadas: no requiere GPU; funciona en CPU. En GPU, cualquier tarjeta consumer (RTX 3060, RTX 4090) es sobrada; en servidor, A100 o H100 no aportan ventaja significativa por el tamaño reducido.
+- Cabe en cualquier GPU consumer y también en CPU de portátil.
+- Opciones de despliegue: transformers, text-embeddings-inference, ONNX Runtime, transformers.js (navegador WASM); no se menciona soporte explícito de vLLM, llama.cpp ni Ollama (no aplica a un encoder de clasificación).
+- Latencia y throughput declarados: 8,65 ms en CPU a 64 tokens (INT8), 8,95 ms (FP32); el modelo `base-en` de 395,8 M tarda 159 ms en las mismas condiciones, lo que supone unas 18 veces más lento.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | OOD-6 ROC-AUC | FPR ESL@0.50 | Licencia |
+| Modelo | Parametros | Contexto | OOD-6 ROC-AUC | Licencia | Notas |
 |---|---|---|---|---|---|
-| Tamarillo tiny-en (v3) | 32,0M | 2.048 (8.192 RoPE) | 0,9756 | 3,8 % | Apache-2.0 |
-| Tamarillo base-en (v3) | 395,8M | no disponible | 0,9751 | no disponible | Apache-2.0 |
-| Tamarillo small-en | 149,6M | no disponible | no disponible | no disponible | Apache-2.0 |
-| desklib (referencia del autor) | no disponible | no disponible | no disponible | 49,5 % | no disponible |
-| fakespot (referencia del autor) | no disponible | no disponible | no disponible | 24,8 % | no disponible |
-
-El modelo `tiny-en` iguala o supera ligeramente al `base-en` de 395,8M en OOD-6 (0,9756 frente a 0,9751) con 12,4 veces menos parámetros y 18 veces menos latencia en CPU. Frente a los detectores de referencia citados por el autor, reduce el FPR en escritura ESL de forma notable (3,8 % frente a 49,5 % de desklib y 24,8 % de fakespot). No se han encontrado en la información disponible comparativas con otros detectores de texto IA de terceros.
+| Tamarillo/ai-text-forensics-guard-tiny-en (este) | 32,0 M | 2.048 entrenados / 8.192 nativos | 0,9756 | Apache-2.0 | 8,65 ms CPU @ 64 tok; ESL FPR@0,50 3,8 % |
+| Tamarillo/ai-text-forensics-guard-base-en v3 | 395,8 M | no disponible | 0,9751 | Apache-2.0 | 159 ms CPU @ 64 tok; Long-Context Tail AUC 0,924 |
+| Tamarillo/ai-text-forensics-guard-small-en | 149,6 M | no disponible | no disponible | Apache-2.0 | 52 ms CPU |
+| desklib (detector de texto IA) | no disponible | no disponible | no disponible | no disponible | ESL FPR@0,50 49,5 % según la model card |
+| fakespot (detector de texto IA) | no disponible | no disponible | no disponible | no disponible | ESL FPR@0,50 24,8 % según la model card |
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés; el rendimiento en otros idiomas no está evaluado.
-- Los resultados de benchmarks son declarados por el autor y no están verificados (`verified: false`); deben tratarse con cautela.
-- La detección de texto IA en dominios no vistos sigue siendo limitada: TPR@5% FPR de 0,5467 en RAID Unseen Domains y 0,63 en Long-Context Tail Stress, lejos del 0,89 medio de OOD-6.
-- Riesgo de falsos positivos en textos humanos no nativos, aunque reducido (3,8 % a umbral 0,50); en producción conviene calibrar el umbral según el coste de cada error.
-- Riesgo de evasión mediante parafraseo adversarial no cubierto por los conjuntos de evaluación; el propio autor documenta ataques de «humanizer».
-- Un clasificador binario no explica sus decisiones; no debe usarse como prueba concluyente en contextos disciplinarios o legales sin revisión humana.
-- Licencia Apache-2.0: permite uso comercial con atribución y sin restricciones copyleft, pero conviene revisar las obligaciones de aviso de cambios si se modifica el modelo.
-- La ventana de entrenamiento (2.048 tokens) es menor que la nativa (8.192); el comportamiento más allá de 2.048 tokens no está garantizado.
+- Solo soporta inglés; el rendimiento en otros idiomas no está evaluado ni es objetivo del modelo.
+- Es un clasificador binario: no explica por qué un texto se etiqueta como IA ni localiza fragmentos generados.
+- Riesgo de alucinación no aplica como tal, pero sí de falsos positivos y falsos negativos; el FPR@0,50 sobre IELTS ESL es del 3,8 %, no cero, y el TPR@5 % en dominios no vistos de RAID cae al 54,7 %.
+- Los benchmarks son declarados por el autor y figuran como no verificados en el model-index.
+- El contexto de entrenamiento es de 2.048 tokens; textos más largos requieren truncado o segmentación, aunque el RoPE nativo llegue a 8.192.
+- Licencia Apache-2.0: permite uso comercial con atribución y sin restricciones copyleft, pero conviene revisar las licencias de los datasets de entrenamiento (RAID, MAGE, essays-with-instructions) si se redistribuye el modelo en productos regulados.
+- No es un detector universal: su rendimiento puede degradarse frente a modelos generadores nuevos o ataques de humanización no representados en el entrenamiento.
+- No ofrece calibración de probabilidades más allá del softmax sin temperatura (T=1,0) usado en la evaluación; para umbrales de producción conviene recalibrar.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Tamarillo/ai-text-forensics-guard-tiny-en
 - Modelo base: https://huggingface.co/jhu-clsp/ettin-encoder-32m
-- Dataset de forense abierto: https://huggingface.co/datasets/Tamarillo/ai-text-forensics-2026
+- Dataset forense abierto: https://huggingface.co/datasets/Tamarillo/ai-text-forensics-2026
 - Demo en navegador: https://huggingface.co/spaces/Tamarillo/ai-text-forensics-guard-demo
-- Suite multimodal de forense: https://huggingface.co/spaces/Tamarillo/multimodal-forensics-suite
+- Suite multimodal forense: https://huggingface.co/spaces/Tamarillo/multimodal-forensics-suite
 - SDK y scripts: https://github.com/duoi-bt/tamarillo-guardrails
-- Modelo hermano small-en: https://huggingface.co/Tamarillo/ai-text-forensics-guard-small-en
-- Modelo hermano base-en: https://huggingface.co/Tamarillo/ai-text-forensics-guard-base-en
+- Dataset RAID: https://huggingface.co/datasets/liamdugan/raid
+- Dataset MAGE: https://huggingface.co/datasets/yaful/MAGE
+- Dataset essays-with-instructions: https://huggingface.co/datasets/ChristophSchuhmann/essays-with-instructions

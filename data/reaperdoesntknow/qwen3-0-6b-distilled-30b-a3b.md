@@ -2,52 +2,53 @@
 
 ## Resumen
 
-Qwen3-0.6B-Distilled-30B-A3B es un ajuste fino por destilación de conocimiento del modelo base Qwen/Qwen3-0.6B, desarrollado por el usuario reaperdoesntknow en colaboración con Convergent Intelligence LLC (Research Division). El objetivo del proyecto es transferir capacidad de razonamiento matemático y científico (STEM) desde un profesor mucho mayor, Qwen3-30B-A3B-Thinking-2507, hacia un estudiante de solo 0,6B parámetros, logrando una compresión de 50x en número de parámetros.
+Qwen3-0.6B-Distilled-30B-A3B es un modelo de lenguaje causal de 0,6B parámetros derivado de Qwen/Qwen3-0.6B mediante destilación de conocimiento desde el profesor Qwen3-30B-A3B-Thinking-2507 sobre un corpus de 6.122 muestras de razonamiento STEM con cadena de pensamiento (CoT). Lo desarrolla el usuario reaperdoesntknow (atribuido a Convergent Intelligence LLC, Research Division) y su objetivo es transferir la estructura de deliberación extendida de un modelo MoE de 30B a un estudiante de menos de 1B parámetros, con una ratio de compresión de 50x.
 
-El modelo se entrena sobre 6.122 muestras de cadena de pensamiento (CoT) procedentes de 12 dominios STEM (física, álgebra lineal, ecuaciones diferenciales, electromagnetismo, mecánica clásica y teórica, cálculo avanzado, biología molecular, fisiología e ingeniería), todas ellas publicadas por el usuario 0xZee en Hugging Face. La innovación principal es el uso de un profesor de tipo "thinking" (que genera trazas de razonamiento extendidas antes de responder) y una función de pérdida ponderada por pruebas que amplifica el peso de los tokens de derivación frente a los de formato de respuesta.
+La propuesta técnica se apoya en dos decisiones: usar como profesor la variante Thinking (que genera trazas de razonamiento más largas y con distribuciones softmax de mayor entropía) en lugar de la Instruct, y aplicar una pérdida ponderada por prueba (proof-weighted loss) que amplifica 2,5x la contribución de los tokens dentro de la región de derivación (`Proof:` a `Final Answer:`), con decaimiento lineal hasta 1,5x. El resultado es un modelo pequeño orientado a derivaciones matemáticas, físicas y de ingeniería estructuradas, pensado para inferencia en dispositivos de borde.
 
-Es relevante ahora porque demuestra que un modelo por debajo de 500 MB cuantizado puede producir derivaciones STEM estructuradas, lo que lo hace apto para inferencia en dispositivos edge, móviles o embebidos donde no caben modelos de mayor tamaño. El modelo está publicado con licencia Apache 2.0 y es compatible con la librería transformers y con text-generation-inference.
+Es relevante ahora porque ocupa el nicho de los razonadores compactos cuantizables por debajo de 500 MB, una categoría en crecimiento para pipelines multi-modelo y entornos con restricciones de memoria donde no es viable desplegar un modelo de 30B.
 
 ## Especificaciones técnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
 | Arquitectura | Qwen3 (causal LM, RoPE, GQA) |
-| Parámetros totales | 751.632.384 (aproximadamente 0,6B) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | 1024 tokens (longitud de entrenamiento) |
-| Tipos de cuantización | bf16 en el repositorio; no se documentan cuantizaciones GGUF o GPTQ oficiales |
+| Parametros totales | 751.632.384 (metadatos del Hub); 0,6B declarados en la model card |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 1024 tokens (contexto de entrenamiento) |
+| Tipos de cuantizacion | no disponible (pesos publicados en bf16) |
 | Idiomas soportados | inglés (en) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de Qwen3-0.6B: un transformer causal con codificación posicional rotatoria (RoPE) y atención con query grouping (GQA). El ajuste fino se realizó durante una sola época sobre 5.815 muestras de entrenamiento (el 95% de las 6.122 disponibles), reservando 307 muestras (5%) para evaluación. El lote efectivo fue de 8, con optimizador AdamW (weight decay 0,01), tasa de aprendizaje de 1,5e-5 con decaimiento coseno hasta 1e-6 y 30 pasos de warmup, clipping de gradiente de 1,0 y precisión bf16.
+El modelo es un transformer causal de la familia Qwen3 con embeddings rotatorios (RoPE) y atención con consultas agrupadas (GQA), inicializado desde Qwen/Qwen3-0.6B. El entrenamiento combina dos términos de pérdida: entropía cruzada ponderada por prueba (55 % del total) y divergencia KL de destilación de conocimiento (45 %) entre las softmax del estudiante y las del profesor Qwen3-30B-A3B-Thinking-2507 a temperatura T=2,0, escalada por T². La pérdida combinada es `L = 0.55 * CE_weighted + 0.45 * KD_kl`.
 
-La función de pérdida combina dos términos: una entropía cruzada ponderada por pruebas (55% del total) que aplica un peso de 2,5x a los tokens dentro de la región de derivación (entre las marcas "Proof:" y "Final Answer:"), decayendo linealmente hasta 1,5x a lo largo del entrenamiento; y una divergencia KL de destilación de conocimiento (45% del total) entre las distribuciones softmax del estudiante y del profesor a temperatura T=2,0, escalada por T². La pérdida total es `L = 0,55 * CE_weighted + 0,45 * KD_kl`. El profesor es Qwen3-30B-A3B-Thinking-2507, cuya variante "Thinking" produce trazas de razonamiento más extensas y distribuciones de mayor entropía que la variante Instruct, lo que según el autor transfiere al estudiante una estructura de deliberación más rica. El formato de entrenamiento impone una plantilla con las secciones "Problem:", "Proof:" y "Final Answer:".
+Los hiperparámetros declarados son: 1 época, 5.815 muestras de entrenamiento y 307 de evaluación (5 % reservado), batch efectivo de 8, AdamW con weight decay 0,01, learning rate de 1,5e-5 a 1e-6 con decaimiento coseno y 30 pasos de calentamiento, clipping de gradiente 1,0 y precisión bf16. El corpus proviene de 12 datasets de 0xZee con cadenas de pensamiento STEM: Física (2.254), Álgebra Lineal (667), Ecuaciones Diferenciales (636), Electromagnetismo (580), Matemáticas (576), Ingeniería (574), Mecánica Clásica (343), Mecánica Teórica (307), Cálculo Avanzado (268), Física Moderna (177), Fisiología (114) y Biología Molecular (71). El formato de entrenamiento impone una plantilla fija con las secciones `Problem:`, `Proof:` y `Final Answer:`.
+
+La model card menciona además un marco matemático denominado Discrepancy Calculus (DISC), con descomposición de la distribución del profesor en componentes suaves, de salto y de Cantor mediante la Mesh Fundamental Identity; el texto disponible está truncado y no detalla su uso operativo.
 
 ## Capacidades
 
-- Generación de texto en inglés con formato estructurado de derivación matemática y científica.
-- Razonamiento paso a paso (cadena de pensamiento) en dominios STEM: física, matemáticas, ingeniería, álgebra lineal, ecuaciones diferenciales, electromagnetismo, mecánica y biología.
-- Producción de derivaciones con secciones explícitas "Proof:" y "Final Answer:".
-- Razonamiento matemático y resolución de problemas de cálculo y álgebra.
-- Generación de texto conversacional básico en inglés.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso fuera de la cadena de pensamiento interna.
-- No se documenta soporte de visión, audio ni otras modalidades.
-- No se documenta un modo "thinking" explícito con etiquetas think; el razonamiento se emite dentro del texto de la sección "Proof:".
+- Generación de texto causal con soporte de modo thinking mediante etiquetas think, heredado del profesor.
+- Razonamiento STEM estructurado con derivaciones paso a paso en matemáticas, física, electromagnetismo, mecánica, álgebra lineal, ecuaciones diferenciales e ingeniería.
+- Producción de trazas de cadena de pensamiento en el formato `Proof:` / `Final Answer:`.
+- Generación de código no documentada explícitamente en la información disponible.
+- Soporte de tool calling y function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible como capacidad declarada; el modelo está entrenado para cadenas de razonamiento, no para orquestación de agentes.
+- Capacidades multilingües: solo inglés.
+- Capacidades especiales: destilación de un profesor MoE de 30B en un estudiante denso de 0,6B; cuantificable por debajo de 500 MB según el autor.
 
 ## Casos de uso
 
-- Tutoría educativa en dispositivos edge: el modelo puede generar derivaciones paso a paso de problemas de cálculo, álgebra o física en un móvil o una Raspberry Pi, gracias a que su tamaño cuantizado queda por debajo de 500 MB y su contexto de 1024 tokens es suficiente para enunciados y derivaciones cortas.
-- Borrador de pruebas matemáticas en pipelines de generación aumentada: puede actuar como primer eslabón que produce una derivación estructurada ("Proof:" + "Final Answer:") que después se valida con un verificador simbólico o un modelo mayor, aprovechando su bajo coste de inferencia.
-- Componente razonador en arquitecturas multi-modelo: en un pipeline donde un modelo grande planifica y un modelo pequeño ejecuta pasos intermedios, este modelo puede encargarse de subproblemas STEM acotados con latencia muy baja.
-- Inferencia en IoT y sistemas embebidos: su huella de memoria reducida permite desplegarlo en placas con poca VRAM o incluso en CPU, para tareas de asistencia técnica offline en entornos sin conectividad.
-- Generación de explicaciones técnicas para documentación: puede redactar derivaciones de fórmulas y procedimientos de ingeniería en inglés para guías internas, con la salvedad de que deben revisarse antes de publicarse.
-- Filtrado y clasificación de problemas STEM: puede usarse para reescribir o normalizar enunciados de problemas en el formato "Problem: / Proof: / Final Answer:" antes de pasarlos a un modelo mayor, reduciendo el coste del pipeline.
-- Prototipado rápido de asistentes de estudio: permite experimentar con destilación y formato CoT en un modelo pequeño antes de escalar a un profesor de mayor tamaño.
+- Tutoría educativa en dispositivos de borde: el modelo puede generar derivaciones paso a paso de problemas de cálculo, álgebra lineal o mecánica en un móvil o Raspberry Pi, gracias a que sus pesos bf16 ocupan aproximadamente 1,5 GB y las versiones cuantizadas por debajo de 500 MB.
+- Borrador de pruebas matemáticas en entornos docentes: acepta la plantilla `Problem:` / `Proof:` y produce cadenas de derivación con pasos intermedios, útil como primer borrador que el estudiante o el docente revisa.
+- Componente razonador en pipelines multi-modelo: se puede usar como primer eslabón que propone una derivación que un modelo mayor valida, aprovechando su baja latencia y su huella de memoria reducida.
+- Inferencia en IoT y sistemas embebidos: cabe en GPUs integradas o aceleradores de bajo consumo, donde un modelo de 7B o 30B no es viable.
+- Generación de explicaciones técnicas para documentación de ingeniería: dado un enunciado de problema de mecánica o electromagnetismo, produce una derivación estructurada reutilizable como base de una nota técnica.
+- Filtrado y clasificación de problemas STEM: puede evaluar si un enunciado pertenece a una disciplina concreta y emitir un esbozo de solución para triaje previo en un sistema de mayor escala.
+- Prototipado rápido de asistentes de física y matemáticas en entornos sin GPU dedicada, usando transformers con `device_map="auto"` en CPU o GPU de gama media.
 
 ## Benchmarks y rendimiento
 
@@ -55,35 +56,35 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: aproximadamente 1,5 GB de pesos más overhead de activaciones y KV cache; el tamaño del repositorio en el Hub es de 1,5 GB.
-- VRAM estimada en cuantización de 8 bits: alrededor de 0,8 GB; en 4 bits, alrededor de 0,4-0,5 GB (el autor afirma que el modelo cuantizado queda por debajo de 500 MB, aunque no se publican ficheros GGUF oficiales en el repositorio).
-- GPU recomendadas: cualquier GPU consumer con al menos 2 GB de VRAM en bf16 (por ejemplo, GTX 1650, RTX 3050, RTX 4060); en cuantización de 4 bits cabe en GPUs integradas y en CPU.
-- Cabe en GPU consumer: sí, en todas las GPU NVIDIA modernas con 2 GB o más de VRAM; también en Apple Silicon y en CPU con llama.cpp si se convierte a GGUF.
-- Opciones de despliegue: transformers (librería nativa), text-generation-inference (el repositorio está marcado como endpoints_compatible), y potencialmente llama.cpp u Ollama tras conversión a GGUF, aunque no se distribuyen ficheros GGUF oficiales.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia en bf16: aproximadamente 1,5 GB de pesos más overhead de activaciones y caché KV para 1024 tokens, en torno a 2 GB en total.
+- VRAM estimada en cuantización de 8 bits: aproximadamente 0,8-1 GB; en 4 bits, por debajo de 0,5 GB según la model card.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM para bf16 (RTX 3050, RTX 4060, T4); en cuantización 4 bits cabe en GPUs integradas y en CPU.
+- Cabe en GPU de consumo: sí, en todas las RTX actuales y en muchas integradas con cuantización.
+- Opciones de despliegue: transformers (soporte nativo, `device_map="auto"`), text-generation-inference (etiqueta `text-generation-inference` en el Hub), endpoints compatibles; llama.cpp, Ollama y vLLM no están documentados en la información disponible.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen3-0.6B-Distilled-30B-A3B (este modelo) | 0,6B | 1024 tokens (entrenamiento) | Destilación STEM CoT desde Qwen3-30B-A3B-Thinking | Apache 2.0 | Hugging Face, transformers |
-| Qwen/Qwen3-0.6B (base) | 0,6B | no disponible en la información | Modelo base generalista | Apache 2.0 | Hugging Face, transformers |
-| Qwen/Qwen3-30B-A3B-Thinking-2507 (profesor) | 30B totales (MoE) | no disponible en la información | Razonamiento extendido con modo thinking | Apache 2.0 | Hugging Face, transformers |
-| Otros modelos pequeños destilados en STEM | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Contexto | Licencia | Enfoque |
+|---|---|---|---|---|
+| Qwen3-0.6B-Distilled-30B-A3B | 0,6B | 1024 (entrenamiento) | Apache 2.0 | Destilación STEM con profesor Thinking de 30B |
+| Qwen/Qwen3-0.6B | 0,6B | no disponible en esta ficha | Apache 2.0 | Modelo base generalista |
+| Qwen/Qwen3-30B-A3B-Thinking-2507 | 30B totales (MoE) | no disponible en esta ficha | Apache 2.0 | Profesor; razonamiento extendido |
+| SmolLM2-360M / 1.7B | 360M / 1.7B | no disponible en esta ficha | Apache 2.0 | Modelos pequeños generalistas |
 
-La comparativa se limita al modelo base y al profesor porque no se han proporcionado datos de benchmarks ni de otros modelos destilados equivalentes en la información disponible.
+La comparación cuantitativa de rendimiento no está disponible porque el autor no publica benchmarks. Frente al modelo base Qwen3-0.6B, la diferencia es el ajuste fino con pérdida ponderada por prueba y destilación KL desde un profesor MoE; frente al profesor de 30B, la ventaja es una huella 50x menor a costa de capacidad de razonamiento.
 
 ## Limitaciones y advertencias
 
-- Capacidad muy limitada por el tamaño: con 0,6B parámetros el modelo falla en pruebas de más de aproximadamente 8 pasos de razonamiento, en problemas con múltiples variables y en dominios poco representados en el entrenamiento (biología molecular, fisiología).
-- Riesgo de alucinación en pasos intermedios: el autor advierte explícitamente de que el modelo puede generar pasos plausibles pero incorrectos; toda salida debe verificarse.
-- Contexto corto: la longitud de entrenamiento es de 1024 tokens, por lo que no es apto para razonamiento de contexto largo ni para conversaciones multi-turno extensas.
-- Idioma: solo inglés; no se documenta soporte multilingüe.
-- Sesgos: no se documentan sesgos específicos, pero al entrenarse sobre un corpus STEM en inglés puede heredar sesgos de ese dominio y de los datasets de 0xZee.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base Qwen3-0.6B y el profesor Qwen3-30B-A3B-Thinking-2507 también son Apache 2.0, por lo que no hay restricciones adicionales conocidas.
-- No apto para verificación formal de pruebas, análisis de seguridad crítica, consejo médico o legal.
-- No se distribuyen ficheros GGUF ni cuantizaciones oficiales; el uso en llama.cpp u Ollama requiere conversión propia.
-- La model card menciona un marco matemático ("Discrepancy Calculus") cuya descripción está truncada en la información disponible; no se puede evaluar su impacto práctico.
+- Capacidad limitada por el tamaño: 0,6B parámetros es una restricción dura; el autor advierte que el modelo fallará en pruebas de más de aproximadamente 8 pasos de razonamiento y en problemas multivariable complejos.
+- Riesgo de alucinación en pasos intermedios: puede generar derivaciones plausibles pero incorrectas; el autor recomienda verificación sistemática.
+- Contexto corto: 1024 tokens de entrenamiento, insuficiente para tareas de razonamiento de contexto largo.
+- Idiomas: solo inglés; no hay soporte declarado de castellano ni de otros idiomas.
+- Dominios subrepresentados: biología molecular y fisiología tienen muy pocas muestras (71 y 114), por lo que el rendimiento en esas áreas será peor.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base Qwen3-0.6B también es Apache 2.0, sin restricciones adicionales conocidas.
+- No apto para verificación formal de pruebas, análisis crítico de seguridad, consejo médico o legal.
+- La model card incluye una URL de ejemplo (`reaperdoesntknow/Qwen3-0.6B-STEM-Proof-Distilled-Thinking`) distinta del ID real del repositorio; conviene verificar el identificador correcto antes de cargar el modelo.
+- El modelo tiene 0 likes y 2.333 descargas en el momento de la consulta; no hay evidencia pública de validación por terceros.
 
 ## Enlaces
 
@@ -92,3 +93,4 @@ La comparativa se limita al modelo base y al profesor porque no se han proporcio
 - Profesor: https://huggingface.co/Qwen/Qwen3-30B-A3B-Thinking-2507
 - Autor de los datasets: https://huggingface.co/0xZee
 - Convergent Intelligence LLC: https://convergentintel.com
+- Paper, blog o demo adicionales: no disponible en la información proporcionada.

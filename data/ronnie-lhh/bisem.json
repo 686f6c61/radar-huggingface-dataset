@@ -43,31 +43,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Ronnie-lhh (Liang Huihong) · GitHub",
-      "url": "https://github.com/Ronnie-lhh/",
-      "snippet": "1 follower · 7 following Shenzhen, China Block or report Ronnie-lhh Block user Add an optional note: Block user helloflask helloflask Public Forked from greyli/helloflask"
-    },
-    {
-      "title": "Ronnie Liang warns against AI love scam using his identity",
-      "url": "https://www.philstar.com/entertainment/2025/07/12/2457284/ronnie-liang-warns-against-ai-love-scam-using-his-identity",
-      "snippet": "Ronnie Liang has posted on his social media screenshots of fake versus real videos to expose an AI-driven romance scam that used his identity."
-    },
-    {
-      "title": "I ran 9 frontier models through the same coding test. Sonnet 4.6 won ...",
-      "url": "https://ronnierocha.dev/blog/ai-model-arena-game-hub/",
-      "snippet": "I gave 9 frontier AI models the same coding prompt and compared the results. Claude Sonnet 4.6, GPT-5.4, Opus, Kimi, Gemini, and more battle it out building a multiplayer game hub. Full scores, source code, and live demos."
-    },
-    {
-      "title": "LLM Leaderboard 2026: Compare 300+ Top AI Models by Intelligence, Speed ...",
-      "url": "https://llm-stats.com/leaderboards/llm-leaderboard",
-      "snippet": "The LLM Leaderboard — independent ranking of GPT, Claude, Gemini, Llama, DeepSeek and 300+ AI models by intelligence, speed and price. Filter by provider, license, modality and context window; sort by every benchmark. Composite LLM Stats Score updated continuously from public benchmarks and live API metrics."
-    },
-    {
-      "title": "Ronnie - SeaArt AI Model",
-      "url": "https://www.seaart.ai/models/detail/d3vjddde878c73ahatf0",
-      "snippet": "Explore Ronnie model on SeaArt AI. Transform your idea into professional-quality AI-generated images and videos with our free, easy-to-use platform."
-    }
-  ]
+  "sources": []
 }

@@ -2,99 +2,99 @@
 
 ## Resumen
 
-El construction-progress-stage-classifier es un modelo de clasificación de imágenes desarrollado por Constructelligence que identifica la fase de obra de un edificio a partir de una única fotografía de la obra. Se trata de un fine-tuning de facebook/dinov2-base, un vision transformer de 86,6 millones de parámetros, adaptado para distinguir entre cinco etapas constructivas (movimiento de tierras, cimentación, estructura, envolvente y edificio terminado) más una clase residual "other" para escenas no relacionadas.
+Construction progress stage classifier es un modelo de clasificacion de imagenes desarrollado por Constructelligence, un proyecto especializado en IA abierta para el sector AEC (arquitectura, ingenieria y construccion). Se trata de un fine-tuning de facebook/dinov2-base, un vision transformer de 86,6 millones de parametros, que clasifica una fotografia de obra en una de seis categorias: preparacion del terreno, cimentacion, estructura, envolvente, edificio terminado u "other".
 
-El modelo resuelve un problema concreto del sector AEC (arquitectura, ingeniería y construcción): etiquetar y ordenar fotografías de obra por fase sin necesidad de cámaras 360°, drones ni modelos BIM. Con una foto convencional de móvil como entrada, devuelve una etiqueta de etapa, lo que permite construir líneas temporales de proyecto, detectar fotos mal archivadas y alimentar sistemas de seguimiento de avance.
+El modelo resuelve un problema concreto de monitorizacion de obra: etiquetar y ordenar fotografias de proyecto por fase constructiva sin necesidad de camaras 360 grados, drones ni modelos BIM. Basta una fotografia convencional, por ejemplo tomada con un movil, para obtener una etapa como salida. Esta disenado como bloque de construccion para sistemas de seguimiento de progreso, no como un tracker completo.
 
-Es relevante por su enfoque abierto y ligero: licencia Apache 2.0, pesos en safetensors y ONNX, y una copia cuantizada a 4 bits de 73 MB que puede ejecutarse íntegramente en el navegador mediante transformers.js, sin enviar datos a ningún servidor. Su contexto de uso es la clasificación de imagen individual, no el razonamiento multimodal ni la generación de texto.
+Su relevancia practica radica en que se distribuye en formatos ligeros (ONNX de 73 MB en cuantizacion de 4 bits y version completa en safetensors) y puede ejecutarse en el navegador con transformers.js sin enviar imagenes a ningun servidor, lo que facilita su integracion en flujos de inspeccion y documentacion de obra con requisitos de privacidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision transformer (DINOv2-base) con cabeza de clasificación |
+| Arquitectura | Vision transformer (DINOv2-base, fine-tuned) |
 | Parametros totales | 86.589.702 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de imagen, entrada 224x224) |
-| Tipos de cuantizacion | ONNX full precision y ONNX 4-bit (73 MB) |
-| Idiomas soportados | no disponible (sin procesamiento de lenguaje) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (entrada de imagen 224x224 px, tensor pixel_values [N, 3, 224, 224]) |
+| Tipos de cuantizacion | ONNX full precision y ONNX q4 (4 bits, 73 MB) |
+| Idiomas soportados | No disponible (modelo de vision, sin procesamiento de lenguaje) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors, ONNX (model.onnx, model_q4.onnx) |
+| Formato de pesos | Safetensors, ONNX (model.onnx y model_q4.onnx) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de facebook/dinov2-base, un vision transformer auto-supervisado, al que se le añade una cabeza de clasificación y se afina para la tarea de etapas constructivas. La entrada es un tensor pixel_values de forma [N, 3, 224, 224], con redimensionado del lado corto a 256 píxeles (bicúbico), recorte central a 224 y normalización con media y desviación típica de ImageNet.
+El modelo parte de facebook/dinov2-base, un vision transformer preentrenado con aprendizaje autosupervisado por Meta AI, y se ha sometido a un fine-tuning supervisado para clasificacion de imagenes en seis clases. La entrada se preprocesa con redimensionado del lado corto a 256 px (bicubico), recorte central a 224x224 y normalizacion con media y desviacion estandar de ImageNet.
 
-El entrenamiento utiliza fotografías de Wikimedia Commons procedentes de categorías de construcción, mapeadas a las etapas según el nombre de la categoría antes del entrenamiento. Se excluyen las fotografías en blanco y negro. La partición de test se realiza por categoría, de modo que las fotos de test provienen de categorías que el modelo nunca vio en entrenamiento, evitando que imágenes casi duplicadas de una misma obra queden repartidas entre train y test. No se documenta en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo RLHF o DPO (no aplicable a un clasificador de imagen).
+Los datos de entrenamiento proceden de fotografias de Wikimedia Commons de categorias relacionadas con construccion, mapeadas a etapas segun el nombre de la categoria. Se excluyeron las fotografias en blanco y negro. La evaluacion se realizo sobre categorias de Wikimedia Commons que el modelo nunca vio en entrenamiento, con particion por categoria para evitar que fotos casi duplicadas de una misma obra aparecieran en train y test. No se dispone de informacion sobre el numero exacto de imagenes de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de aumento de datos o ajuste fino con regularizacion especifica.
 
 ## Capacidades
 
-- Clasificación de imágenes de obra en cinco etapas: site_earthworks, foundation, structure, envelope y finished_building.
-- Clase adicional "other" para descartar escenas no relacionadas con una etapa constructiva (vehículos, herramientas, personas, escenas ajenas).
-- Funciona con una única fotografía convencional, sin necesidad de cámara 360°, dron ni modelo BIM.
-- Ejecución en navegador mediante transformers.js y ONNX 4-bit, con inferencia local sin envío de datos.
-- Ejecución en servidor con onnxruntime o con el pipeline de transformers.
-- No soporta tool calling, agentes, razonamiento multi-paso ni generación de texto: es un clasificador de imagen puro.
-- No dispone de capacidades multilingües ni de procesamiento de lenguaje.
+- Clasificacion de imagenes de obra en seis clases: site_earthworks, foundation, structure, envelope, finished_building y other.
+- Deteccion de fotografias que no corresponden a una etapa constructiva (vehiculos, herramientas, personas, escenas no relacionadas) mediante la clase "other".
+- Funcionamiento con fotografias convencionales de exterior, sin requerir camaras 360 grados, drones ni modelos BIM.
+- Ejecucion en navegador y en Node.js mediante transformers.js con el modelo ONNX cuantizado a 4 bits.
+- Ejecucion en servidor con onnxruntime o con la libreria transformers de Python.
+- Inferencia offline sin envio de datos a servicios externos.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues, al ser un modelo puramente de vision para clasificacion.
 
 ## Casos de uso
 
-- Etiquetado y ordenación de fotos de obra: procesar un archivo fotográfico de proyecto y asignar a cada imagen su etapa, facilitando la búsqueda y el archivo por fase.
-- Construcción de líneas temporales de proyecto: ordenar cronológicamente las fotos clasificadas para reconstruir la evolución visual de la obra sin trabajo manual.
-- Detección de fotos mal archivadas: identificar imágenes cuya etapa clasificada no coincide con la carpeta o fase en la que fueron registradas, como control de calidad documental.
-- Alimentación de sistemas de seguimiento de avance: usar la etiqueta de etapa como señal de entrada para paneles de progreso, sin que el modelo mida porcentaje completado por sí mismo.
-- Aplicaciones de campo sin conectividad: desplegar la copia ONNX 4-bit (73 MB) en el navegador o en dispositivos ligeros para clasificar fotos in situ sin enviar imágenes a servidores.
-- Preprocesado para pipelines de inspección: filtrar automáticamente fotos irrelevantes (clase "other") antes de pasarlas a otros modelos de visión, como el detector de seguridad del mismo autor.
-- Documentación de obra para clientes: generar informes visuales agrupados por etapa a partir de fotos tomadas con móvil.
+- Etiquetado y ordenacion de fotografias de obra: el modelo asigna una etapa a cada imagen, lo que permite clasificar automaticamente archivos de inspeccion y construir un archivo cronologico de proyecto sin revision manual.
+- Deteccion de fotografias mal archivadas: al comparar la etapa predicha con la fase en la que se subio la imagen, se pueden identificar fotos asignadas al periodo equivocado en un sistema de documentacion.
+- Linea temporal visual de un proyecto: procesando lotes de fotos por fecha, el modelo ayuda a reconstruir la secuencia de fases de una obra y a verificar que el avance documentado es coherente.
+- Control de calidad documental en inspecciones: integrado en una aplicacion movil que sube fotos de campo, el modelo puede etiquetar cada imagen al instante y evitar que se mezclen fases en los informes.
+- Clasificacion previa en pipelines de vision mayores: como primer filtro para separar imagenes de exterior de obra de otras imagenes antes de aplicar modelos mas costosos de deteccion de riesgos o de progreso.
+- Demo y validacion en navegador sin infraestructura: con el ONNX q4 de 73 MB y transformers.js, se puede desplegar una herramienta de clasificacion que funciona en el cliente y cumple requisitos de privacidad al no enviar imagenes a servidores.
+- Investigacion en monitorizacion de obra: como linea base reproducible con licencia Apache 2.0 para comparar metodos de clasificacion de etapas constructivas.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (no verificados):
+Resultados declarados por el autor del modelo (no verificados de forma independiente):
 
-| Prueba | Puntuación |
-|---|---|
-| Fotos held-out, macro-F1 sobre las 5 etapas | 0,734 |
-| Fotos held-out, macro-F1 sobre las 6 clases (incl. other) | 0,698 |
-| Copia ONNX 4-bit (73 MB) frente al modelo completo, 288 fotos | misma respuesta el 95 % de las veces, aproximadamente 0,01 inferior |
-
-El conjunto de test procede de categorías de Wikimedia Commons no vistas en entrenamiento, con partición por categoría. El autor advierte que las etiquetas provienen de nombres de categoría ruidosos, por lo que la puntuación debe interpretarse como un suelo más que como una cifra exacta.
+| Prueba | Metrica | Valor |
+|---|---|---|
+| Fotos held-out de Wikimedia Commons (categorias no vistas) | Macro-F1 sobre las 5 etapas | 0,734 |
+| Fotos held-out de Wikimedia Commons (categorias no vistas) | Macro-F1 sobre las 6 clases (incluida "other") | 0,698 |
+| ONNX q4 (73 MB) frente al modelo completo, 288 fotos | Coincidencia de respuesta | 95 % |
+| ONNX q4 frente al modelo completo, 288 fotos | Diferencia de rendimiento | Aproximadamente 0,01 inferior |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en precisión completa para el modelo de 86,6 millones de parámetros; la copia ONNX 4-bit ocupa 73 MB en disco.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; también funciona en CPU sin problema por el reducido tamaño del modelo.
-- Cabe en cualquier GPU consumer (RTX 3060, RTX 4090, etc.) e incluso en navegador con WebGPU/WebAssembly.
-- Opciones de despliegue: transformers (pipeline image-classification), onnxruntime en servidor, onnxruntime-web y transformers.js en navegador o Node.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: el modelo completo en safetensors ocupa aproximadamente 0,35 GB en fp32 (86,6 M de parametros); en fp16 alrededor de 0,17 GB. El ONNX q4 ocupa 73 MB.
+- GPU recomendadas: cualquier GPU consumer moderna sirve, dado el tamano reducido. Una RTX 3060, RTX 4060 o superior ejecuta la inferencia con holgura. En entornos de servidor, A100, H100 o L4 son sobredimensionadas para este modelo.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU con al menos 1-2 GB de VRAM libre, e incluso en CPU.
+- Opciones de despliegue: transformers (pipeline de image-classification), onnxruntime en servidor, onnxruntime-web o transformers.js en navegador y Node.js. No se mencionan integraciones especificas con vLLM, Ollama o TGI, que no aplican a un modelo de clasificacion de imagenes.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| construction-progress-stage-classifier | 86,6 M | Clasificación de etapa constructiva (6 clases) | Apache 2.0 | Hugging Face, ONNX, navegador |
-| facebook/dinov2-base (modelo base) | 86,6 M | Embeddings visuales genéricos | Apache 2.0 | Hugging Face |
-| construction-site-safety-hazards (mismo autor) | no disponible | Detección de riesgos de seguridad en obra | no disponible | Hugging Face |
+No se han identificado en la informacion proporcionada modelos comparables especificos de clasificacion de etapas constructivas. Como referencia estructural, el modelo se basa en facebook/dinov2-base (86,6 M de parametros, licencia Apache 2.0 en su version original), que es el backbone sobre el que se ha ajustado y que no realiza esta tarea de clasificacion de etapas por si mismo.
 
-No se dispone de datos de benchmarks de los modelos comparables en la información proporcionada para establecer una comparación cuantitativa de rendimiento.
+| Modelo | Parametros | Contexto / entrada | Tarea | Licencia |
+|---|---|---|---|---|
+| construction-progress-stage-classifier | 86,6 M | Imagen 224x224 | Clasificacion en 6 etapas de obra | Apache 2.0 |
+| facebook/dinov2-base | 86,6 M | Imagen 224x224 | Backbone de vision autosupervisado, sin cabeza de clasificacion de etapas | Apache 2.0 (segun el modelo base) |
+| Alternativas especificas de clasificacion de etapas | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Las etiquetas de entrenamiento provienen de nombres de categoría de Wikimedia Commons, que son ruidosos; la puntuación de test es un suelo, no una medida exacta.
-- Los errores suelen ser de una etapa de diferencia (por ejemplo, cimentación frente a estructura).
-- El modelo ve una foto a la vez: no compara visitas, no lee un cronograma ni mide porcentaje completado.
-- Entrenado mayoritariamente con fotos de exterior; el interiorismo (tabiquería, instalaciones MEP) no es una clase disponible.
-- No procesa lenguaje ni mantiene conversaciones; no debe usarse como modelo multimodal.
-- Riesgo de alucinación no aplicable en el sentido generativo, pero sí de clasificación errónea en escenas ambiguas o no representativas.
-- Licencia Apache 2.0: permite uso comercial, pero se recomienda revisar las licencias individuales de las fotos de Wikimedia Commons usadas en entrenamiento si se redistribuyen datos.
-- Para producción, conviene validar el modelo con fotos del dominio concreto del proyecto, dado el posible desajuste entre Commons y las obras reales.
+- Las etiquetas de entrenamiento provienen de nombres de categorias de Wikimedia Commons, que son ruidosas (por ejemplo, "Steel beams" mezcla vigas en estructura con vigas en un camion), por lo que la puntuacion de test debe interpretarse como un suelo mas que como una cifra exacta.
+- Los errores suelen ser de una etapa de diferencia (por ejemplo, cimentacion frente a estructura).
+- El modelo analiza una fotografia cada vez: no compara visitas, no lee un calendario de obra ni mide porcentaje de completado.
+- Entrenado principalmente con fotos de exterior; los interiores y el acondicionamiento (placas de yeso, instalaciones MEP) no forman parte de las clases.
+- Sesgos conocidos: no se documentan sesgos especificos mas alla del sesgo de las categorias de Wikimedia Commons, que pueden sobrerrepresentar ciertos tipos de obra o regiones.
+- Riesgo de alucinacion: al ser un clasificador, el riesgo se manifiesta como clasificaciones erroneas con alta confianza, especialmente en imagenes ambiguas o fuera de distribucion.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion y conservacion del aviso de licencia.
+- Caveat para produccion: el rendimiento en fotos reales de obra (moviles, condiciones de iluminacion variables) no esta cuantificado en la informacion disponible; conviene validar con un conjunto propio antes de desplegarlo en un flujo critico.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/constructelligence/construction-progress-stage-classifier
 - Demo en navegador: https://huggingface.co/spaces/constructelligence/construction-progress-stage-classifier
+- Documentacion de transformers.js: https://huggingface.co/docs/transformers.js
 - Modelo base: https://huggingface.co/facebook/dinov2-base
-- Detector de seguridad del mismo autor: https://huggingface.co/constructelligence/construction-site-safety-hazards
-- Dataset ConstructBench: https://huggingface.co/datasets/constructelligence/ConstructBench
-- Colección de modelos del autor: https://huggingface.co/collections/constructelligence/construction-ai-open-models-and-benchmark-6b19cf9dd68000bcfe66f1c7
-- Documentación de transformers.js: https://huggingface.co/docs/transformers.js
-- Sitio del autor: https://constructelligence.co/
+- Detector de seguridad de Constructelligence: https://huggingface.co/constructelligence/construction-site-safety-hazards
+- Keystone AEC 27B (GGUF): https://huggingface.co/constructelligence/Keystone-AEC-27B-GGUF
+- ConstructBench (dataset): https://huggingface.co/datasets/constructelligence/ConstructBench
+- Sitio web de Constructelligence: https://constructelligence.co/
+- Coleccion de modelos de Constructelligence: https://huggingface.co/collections/constructelligence/construction-ai-open-models-and-benchmark-6b19cf9dd68000bcfe66f1c7

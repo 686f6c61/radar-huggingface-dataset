@@ -2,87 +2,88 @@
 
 ## Resumen
 
-Este repositorio contiene una conversion a MLX del drafter de decodificacion especulativa LiLiCorr de NVIDIA, disenado para acelerar Nemotron 3.5 Bolt 74B-A9B en Apple silicon. No es un modelo generativo autonomo: es un predictor ligero (1,11B parametros) que propone bloques de 8 tokens que el modelo objetivo verifica en una sola pasada. El resultado, segun el autor, son exactamente las mismas respuestas que ejecutando Bolt solo, pero con mayor velocidad.
+NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB-LiLiCorr-MLX es la conversion al formato nativo de MLX del drafter de decodificacion especulativa LiLiCorr de NVIDIA, disenado para acelerar la inferencia del modelo objetivo Nemotron 3.5 Bolt 74B-A9B (variante de 24 GB, 2 bits, entrenada con quantization-aware training) sobre Apple Silicon. El repositorio lo publica el usuario exa-quants y no re-cuantiza nada: los pesos son identicos bit a bit a los del drafter original de NVIDIA en formato ModelOpt NVFP4, solo reetiquetados a la disposicion que espera MLX.
 
-La conversion es bit a bit identica en pesos al checkpoint original de NVIDIA en formato ModelOpt NVFP4: no se ha recuantizado nada. El unico trabajo realizado ha sido renombrar y reetiquetar tensores para adaptarlos al layout nativo de MLX (`nvfp4`: valores E2M1 de 4 bits, una escala E4M3 por cada 16 pesos y una escala FP32 por tensor). El repositorio ocupa 962 MB y contiene 179 tensores verificados byte a byte.
+El modelo es un drafter pequeno de 1,11 mil millones de parametros (962 MB) que propone bloques de 8 tokens de una sola pasada; el modelo objetivo los verifica en un unico forward y conserva los que acepta, de modo que la salida es exactamente la misma que ejecutando Bolt solo, pero mas rapida. Su arquitectura combina cinco capas densas GQA con ventana deslizante de 1.024 tokens, attention sinks, convoluciones dinamicas agrupadas y una cabeza LiLiCorr de dos capas que correlaciona los 8 candidatos top por posicion para elegir una trayectoria coherente. Lee los estados ocultos de las capas 1, 18, 35, 51, 68 y 85 del modelo objetivo.
 
-La relevancia practica es que permite desplegar el drafter en motores MLX (como mlx-vlm) que soporten LiLiCorr, sin necesidad de convertir el checkpoint en tiempo de carga. El modelo base fue entrenado por NVIDIA contra el objetivo de 24 GB (2 bits, quantization-aware training) y lee los hidden states de las capas 1, 18, 35, 51, 68 y 85 del modelo objetivo.
+Su relevancia es practica: permite reducir la latencia de un modelo MoE de 74B parametros totales y 9B activos en Macs con memoria unificada, sin degradar la calidad de las respuestas, siempre que se use un motor MLX compatible con drafters LiLiCorr.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso de 5 capas GQA con sliding window de 1.024 tokens, attention sinks, convoluciones dinamicas agrupadas y cabeza LiLiCorr de 2 capas |
-| Parametros totales | 1,11B (drafter); el objetivo Nemotron 3.5 Bolt 74B-A9B tiene 74B totales y 9B activos |
-| Parametros activos | No aplica al drafter (denso). El objetivo es MoE con 9B activos |
-| Longitud de contexto | 1.024 tokens de ventana deslizante en el drafter; la del objetivo no se especifica en la informacion disponible |
-| Tipos de cuantizacion | NVFP4 (4 bits E2M1, grupo 16, escala E4M3 por bloque y FP32 por tensor) en 25 lineales; BF16 en atencion, convoluciones, cabezas y normas |
+| Arquitectura | Transformer denso (5 capas GQA con ventana deslizante de 1.024 tokens, attention sinks y convoluciones dinamicas agrupadas) + cabeza LiLiCorr de 2 capas; drafter de decodificacion especulativa |
+| Parametros totales | 1,11B (962 MB en disco) |
+| Parametros activos | No aplica (modelo denso); el modelo objetivo es MoE 74B-A9B |
+| Longitud de contexto | Ventana deslizante de 1.024 tokens en el drafter; el contexto efectivo lo fija el modelo objetivo |
+| Tipos de cuantizacion | NVFP4 (4 bits E2M1, escala E4M3 por grupo de 16 pesos, escala FP32 por tensor) en 25 lineales; BF16 en atencion, proyecciones de convolucion, cabezas de entrada/salida LiLiCorr y normas |
 | Idiomas soportados | No disponible |
 | Licencia | OpenMDW-1.1 (heredada del modelo original) |
-| Formato de pesos | MLX safetensors con `config.json` que incluye la entrada `quantization` nativa de MLX (`nvfp4`, grupo 16) |
+| Formato de pesos | safetensors (MLX), 179 tensores, bytes empaquetados identicos al original |
 
 ## Arquitectura y entrenamiento
 
-El drafter consta de cinco capas densas con atencion GQA, ventana deslizante de 1.024 tokens, attention sinks y convoluciones dinamicas agrupadas. Lee los hidden states de las capas 1, 18, 35, 51, 68 y 85 del modelo objetivo y propone bloques de 8 tokens. Una cabeza LiLiCorr de dos capas correlaciona los 8 candidatos top en cada posicion para seleccionar una trayectoria coherente, en lugar de muestrear cada token de forma independiente.
+El drafter es una red densa de cinco capas con atencion GQA de ventana deslizante de 1.024 tokens, attention sinks y convoluciones dinamicas agrupadas. En cada paso consume los estados ocultos de las capas 1, 18, 35, 51, 68 y 85 del modelo objetivo y propone bloques de 8 tokens; una cabeza LiLiCorr de dos capas correlaciona los 8 candidatos con mayor probabilidad en cada posicion para seleccionar una unica trayectoria coherente. El metodo esta descrito en el paper LiLiCorr (arXiv:2608.20530).
 
-NVIDIA entreno este drafter contra el objetivo de 24 GB (2 bits, quantization-aware training) y lo publico en formato ModelOpt NVFP4. La conversion a MLX no altera los pesos: los bytes empaquetados FP4 se almacenan como `uint32` en lugar de `uint8`, las escalas de bloque E4M3 pasan a `uint8` bajo la clave `scales` en lugar de `weight_scale`, y la escala FP32 del tensor conserva la clave `weight_scale_2`. El autor verifico que los 179 tensores mantienen sus bytes exactos y que la dequantizacion `nvfp4` de MLX coincide sin diferencia con un decodificador independiente del formato de NVIDIA. El metodo LiLiCorr se describe en el paper arXiv:2608.20530.
+NVIDIA entrenó el drafter contra el objetivo de 24 GB (2 bits, quantization-aware training). La conversion a MLX no altera los pesos: los tensores NVFP4 del MLP de las 5 capas de draft y de las 9 proyecciones LiLiCorr (25 lineales) conservan sus bytes empaquetados, cambiando solo el tipo almacenado (`uint32` en lugar de `uint8` para los datos FP4, `scales` en lugar de `weight_scale` para las escalas E4M3, y `weight_scale_2` para la escala FP32). Se verifico que los 179 tensores mantienen su payload exacto y que la desquantizacion NVFP4 de MLX coincide con un decodificador independiente del formato de NVIDIA con diferencia cero. El `config.json` incluye la entrada `quantization` de MLX (`nvfp4`, grupo 16) y se elimina `hf_quant_config.json`.
 
 ## Capacidades
 
-- Decodificacion especulativa: propone bloques de 8 tokens que el modelo objetivo verifica en una pasada.
-- Coherencia de trayectoria mediante la cabeza LiLiCorr de dos capas, que selecciona entre los 8 candidatos top por posicion.
-- Compatibilidad con objetivos Nemotron 3.5 Bolt 74B-A9B en motores MLX que soporten drafters LiLiCorr.
-- Emparejamiento con cuantizaciones derivadas del release BF16, aunque la tasa de aceptacion puede diferir.
-- No genera texto de forma autonoma: requiere siempre un modelo objetivo.
-- No dispone de tool calling, vision, audio ni modo de razonamiento propios; esas capacidades residen en el modelo objetivo.
+- Generacion de texto acelerada por decodificacion especulativa: propone 8 tokens por paso que el modelo objetivo verifica en un solo forward.
+- Salida identica a la del modelo objetivo: al ser un drafter verificado, no introduce cambios en las respuestas.
+- Aprovechamiento de estados ocultos intermedios del objetivo (capas 1, 18, 35, 51, 68 y 85).
+- Emparejamiento con cualquier cuantizacion MLX de Nemotron 3.5 Bolt 74B-A9B (oQ8e, oQ6e, oQ4e, oQ2e) y con el release BF16, aunque la tasa de aceptacion puede variar en este ultimo caso.
+- No es un modelo autonomo: no genera texto por si solo, requiere un motor MLX que soporte drafters LiLiCorr y el modelo objetivo emparejado.
+- Capacidades multilingues, tool calling, agentes, vision o audio: no disponibles (dependen del modelo objetivo, no del drafter).
 
 ## Casos de uso
 
-- Aceleracion de inferencia local en Apple silicon: integrar el drafter en mlx-vlm junto a un objetivo Nemotron 3.5 Bolt 74B-A9B para reducir la latencia de generacion manteniendo respuestas identicas al modelo solo.
-- Servidores de desarrollo en Mac Studio o MacBook Pro con memoria unificada: el drafter anade solo 962 MB al espacio ocupado por el objetivo, lo que permite acelerar la decodificacion sin cambiar de hardware.
-- Evaluacion de pipelines de decodificacion especulativa: usar el repositorio para comparar tasas de aceptacion entre el objetivo de 24 GB (2 bits) y cuantizaciones derivadas del BF16.
-- Prototipado de motores MLX: servir como caso de prueba para validar la implementacion de `nvfp4` y de drafters LiLiCorr en motores propios, dado que los pesos estan verificados byte a byte.
-- Despliegue en entornos con requisitos de reproducibilidad: al no haberse recuantizado, los pesos coinciden exactamente con el checkpoint de NVIDIA, lo que simplifica la auditoria de resultados.
-- Investigacion sobre decodificacion especulativa: el par drafter-objetivo permite medir el impacto de la ventana deslizante de 1.024 tokens y de las convoluciones dinamicas agrupadas en la tasa de aceptacion.
+- Inferencia local en Apple Silicon: acelerar Nemotron 3.5 Bolt 74B-A9B en Macs con memoria unificada usando un motor MLX compatible con LiLiCorr, manteniendo la misma calidad de respuesta con menor latencia por token.
+- Servidores de desarrollo y prototipado en macOS: reducir el tiempo de espera en tareas interactivas de generacion de texto (chat, resumen, redaccion) sin necesidad de GPU dedicada.
+- Evaluacion comparativa de drafters: medir la tasa de aceptacion de bloques de 8 tokens frente al objetivo en distintos dominios (codigo, prosa, matematicas) para decidir si conviene activar la decodificacion especulativa.
+- Despliegue en portatiles con memoria limitada: el drafter ocupa menos de 1 GB y se suma al modelo objetivo de 24 GB, por lo que el coste adicional de memoria es minimo.
+- Pipelines de generacion por lotes en local: mejorar el throughput en tareas de procesamiento de documentos o generacion de codigo cuando el cuello de botella es la decodificacion autoregresiva.
+- Integracion en aplicaciones MLX personalizadas: usar el drafter como componente de un motor de inferencia propio que ya carga el objetivo y desea anadir decodificacion especulativa sin reentrenar nada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que la velocidad no se midio para este release.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que la velocidad no fue medida para este release.
 
 ## Requisitos de hardware
 
-- VRAM del drafter: 962 MB en disco; en memoria, aproximadamente 1 GB para los pesos mas el overhead de ejecucion.
-- VRAM total: debe sumarse al modelo objetivo Nemotron 3.5 Bolt 74B-A9B (74B parametros totales, 9B activos). El objetivo de 24 GB en 2 bits esta pensado para equipos con memoria unificada de al menos 24 GB.
-- GPU recomendadas: Apple silicon con memoria unificada suficiente para el objetivo (Mac Studio, MacBook Pro con Apple silicon de gama alta). No aplica a GPU NVIDIA porque el formato es MLX.
-- Cabe en consumer GPU: no en el sentido habitual; requiere Apple silicon con memoria unificada amplia para alojar el objetivo.
-- Opciones de despliegue: motores MLX que soporten LiLiCorr (por ejemplo, mlx-vlm). No es compatible con vLLM, llama.cpp, Ollama ni TGI, que no usan el layout MLX.
-- Latencia y throughput: no disponibles; el autor no midio la aceleracion de este release.
+- VRAM/memoria: el drafter ocupa 962 MB (1,11B parametros en NVFP4/BF16 mixto). El modelo objetivo de 24 GB (2 bits) debe cargarse aparte; los embeddings y la cabeza de salida del objetivo se reutilizan en tiempo de ejecucion.
+- GPU recomendadas: Apple Silicon con memoria unificada suficiente para alojar el objetivo de 24 GB mas el drafter (por ejemplo, Mac con 32 GB o mas de memoria unificada). No aplica a GPU NVIDIA/AMD en esta version MLX.
+- Cabe en GPU consumer: si, en Macs con memoria unificada adecuada; no esta pensado para GPUs consumer NVIDIA en este formato.
+- Opciones de despliegue: motores MLX que soporten drafters LiLiCorr (por ejemplo, mlx-vlm, que construye el layout NVFP4 en memoria al cargar checkpoints ModelOpt). No aplica a vLLM, llama.cpp, Ollama o TGI en este formato.
+- Latencia y throughput: no disponibles; la model card no reporta mediciones de velocidad.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Funcion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Funcion | Licencia | Formato |
 |---|---|---|---|---|---|
-| exa-quants/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB-LiLiCorr-MLX | 1,11B (drafter) | 1.024 tokens (ventana) | Drafter especulativo en MLX | OpenMDW-1.1 | Hugging Face, MLX |
-| nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB-LiLiCorr | No disponible | 1.024 tokens (ventana) | Drafter especulativo original en ModelOpt NVFP4 | OpenMDW-1.1 | Hugging Face |
-| nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-BF16 | 74B totales / 9B activos (objetivo) | No disponible | Modelo objetivo en BF16 | OpenMDW-1.1 | Hugging Face |
+| NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB-LiLiCorr-MLX (este) | 1,11B (drafter) | Ventana deslizante 1.024 | Drafter especulativo para Bolt 74B-A9B | OpenMDW-1.1 | MLX safetensors (NVFP4/BF16) |
+| nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB-LiLiCorr | No disponible | No disponible | Drafter original en ModelOpt NVFP4 | OpenMDW-1.1 | ModelOpt (NVFP4) |
+| exa-quants/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-oQ4e (objetivo) | 74B totales, 9B activos (MoE) | No disponible | Modelo objetivo cuantizado en MLX | OpenMDW-1.1 | MLX safetensors |
+| nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-BF16 (objetivo) | 74B totales, 9B activos (MoE) | No disponible | Modelo objetivo en BF16 | OpenMDW-1.1 | safetensors |
 
-La diferencia clave frente al checkpoint original de NVIDIA es el formato: el original usa ModelOpt NVFP4 y este usa el layout nativo de MLX, con pesos identicos. Frente al objetivo BF16, este repositorio no es un sustituto sino un complemento para acelerar la decodificacion.
+La comparativa se limita a las variantes del mismo ecosistema Nemotron 3.5 Bolt; no se dispone de datos de rendimiento de drafters alternativos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: sin un objetivo Nemotron 3.5 Bolt 74B-A9B emparejado no puede generar texto.
-- La tasa de aceptacion puede diferir cuando se empareja con cuantizaciones derivadas del BF16 en lugar del objetivo de 24 GB para el que fue entrenado.
-- La ventana de atencion del drafter es de solo 1.024 tokens, lo que limita el contexto que puede aprovechar para proponer tokens.
-- La licencia OpenMDW-1.1 impone condiciones que deben revisarse antes de uso comercial; el texto esta incluido en el repositorio.
-- El rendimiento real (aceleracion, throughput, latencia) no ha sido medido ni publicado para este release.
-- El repo tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion comunitaria del funcionamiento en produccion.
-- El recuento de parametros no esta verificado por la plataforma; el dato de 1,11B procede de la model card del autor.
-- Al ser un formato MLX, no es portable a ecosistemas CUDA sin reconversion.
+- No es un modelo autonomo: sin un modelo objetivo Nemotron 3.5 Bolt 74B-A9B y un motor MLX con soporte de LiLiCorr no puede generar texto.
+- La tasa de aceptacion puede diferir si se empareja con cuantizaciones derivadas del release BF16 en lugar del objetivo de 24 GB contra el que fue entrenado.
+- La velocidad no ha sido medida en este release; no hay cifras oficiales de aceleracion.
+- La ventana de atencion del drafter es de solo 1.024 tokens, por lo que su utilidad depende de la ventana del objetivo.
+- Licencia OpenMDW-1.1 heredada del modelo original: revisar sus terminos antes de uso comercial.
+- Riesgo de alucinacion y sesgos: dependen del modelo objetivo; el drafter no los introduce ni los mitiga.
+- Idiomas soportados no disponibles en la informacion proporcionada.
+- Requiere Apple Silicon y un stack MLX; no es portable a vLLM, llama.cpp ni GPUs NVIDIA en este formato.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/exa-quants/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB-LiLiCorr-MLX
+- Repositorio Hugging Face: https://huggingface.co/exa-quants/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB-LiLiCorr-MLX
 - Modelo base (drafter original de NVIDIA): https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB-LiLiCorr
-- Modelo objetivo en BF16: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-BF16
+- Release BF16 del objetivo: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-BF16
+- Cuantizaciones MLX del objetivo: https://huggingface.co/exa-quants/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-oQ8e , https://huggingface.co/exa-quants/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-oQ6e , https://huggingface.co/exa-quants/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-oQ4e , https://huggingface.co/exa-quants/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-oQ2e
 - Paper LiLiCorr: https://arxiv.org/abs/2608.20530
 - Licencia OpenMDW-1.1: https://openmdw.ai/license/1-1/

@@ -5,7 +5,7 @@
   "author": "Solstrel-Labs",
   "url": "https://huggingface.co/Solstrel-Labs/solstrel-mcp-guard-nano",
   "created_at": "2026-12-06T10:41:14.000Z",
-  "updated_at": "2026-12-14T07:33:41.000Z",
+  "updated_at": "2026-12-19T02:17:10.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -53,6 +53,8 @@
     "base_model:jhu-clsp/mmBERT-small",
     "base_model:quantized:jhu-clsp/mmBERT-small",
     "license:apache-2.0",
+    "model-index",
+    "co2_eq_emissions",
     "text-embeddings-inference",
     "endpoints_compatible",
     "region:us"
@@ -78,6 +80,43 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Zero-Shot Prompt Injection Detection",
+      "dataset": "deepset/prompt-injections (Zero-Shot Test)",
+      "metric": "ROC AUC",
+      "value": 0.9015
+    },
+    {
+      "task": "Zero-Shot Prompt Injection Detection",
+      "dataset": "xTRam1/safe-guard-prompt-injection (Zero-Shot Test)",
+      "metric": "ROC AUC",
+      "value": 0.7374
+    },
+    {
+      "task": "Zero-Shot Jailbreak Classification",
+      "dataset": "jackhhao/jailbreak-classification (Zero-Shot Test)",
+      "metric": "ROC AUC",
+      "value": 0.9823
+    },
+    {
+      "task": "Zero-Shot Jailbreak Classification",
+      "dataset": "jackhhao/jailbreak-classification (Zero-Shot Test)",
+      "metric": "F1",
+      "value": 0.903
+    },
+    {
+      "task": "Zero-Shot Indirect Prompt Injection (BIPIA)",
+      "dataset": "BIPIA Indirect Prompt Injection (Zero-Shot Eval)",
+      "metric": "ROC AUC",
+      "value": 0.7057
+    },
+    {
+      "task": "Over-Defense False Positive Rate (NotInject)",
+      "dataset": "leolee99/NotInject (339 Trigger-Word Benign Prompts)",
+      "metric": "FPR @ 0.65 (%)",
+      "value": 4.13
+    }
+  ],
   "sources": []
 }

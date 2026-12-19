@@ -2,113 +2,89 @@
 
 ## Resumen
 
-µSEM Lab embedded English precision-width es un artefacto de investigación publicado por el usuario veeso en Hugging Face, no un modelo de lenguaje generativo. Se trata de una colección de tablas de embeddings estáticas en inglés derivadas de un modelo Model2Vec (base `veeso/usem-lab-potion-2m-embedded-en`), empaquetadas en distintos anchos de dimensión (64, 32 y 16) y precisiones de almacenamiento (F32, F16, INT8 con escala por tabla e INT8 con escala por fila). El objetivo del estudio es medir cuánta calidad se pierde al reducir el número de valores por fila o los bytes por valor en un modelo de embeddings pensado para ejecutarse en microcontroladores.
+`veeso/usem-lab-embedded-en-precision-width` es un estudio de ingenieria publicado por el autor veeso en Hugging Face, no un modelo listo para produccion. Se enmarca en el proyecto µSEM Lab y en la issue `veeso/esp-agent#84`, y responde a una pregunta concreta: cuanto rendimiento se pierde al reducir el ancho de las tablas de embeddings y la precision de almacenamiento de cada peso en un modelo de embeddings estaticos para dispositivos empotrados (ESP32-S3).
 
-El modelo es relevante para desarrolladores de sistemas embebidos que necesitan búsqueda semántica o clasificación de texto en dispositivos con memoria muy limitada, como el ESP32-S3. El repositorio incluye imágenes binarias empaquetadas (`packed.bin`) con un formato propio versionado, junto con los pesos decodificados a F32 en `model.safetensors` para poder evaluarlos con las herramientas estándar de Hugging Face.
+El modelo se construye como un fine-tune de `veeso/usem-lab-potion-2m-embedded-en`, un modelo de tipo `model2vec` con tablas de embeddings estaticas de 16.000 filas y 64 dimensiones en F32 (4.340.136 bytes empaquetados). El estudio genera variantes con anchos de 64, 32 y 16 dimensiones (las dos ultimas mediante PCA con semilla 42) y cuatro codificaciones: `f32`, `f16`, `int8-table` (una escala global) e `int8-row` (una escala por fila).
 
-La model card es explícita: se trata de un estudio para el issue `veeso/esp-agent#84`, no de un lanzamiento. Los resultados indican que F16 e INT8 con una escala por fila conservan la calidad de la tabla F32 de referencia a 64 dimensiones, mientras que INT8 con una única escala por tabla y las reducciones de anchura mediante PCA no lo consiguen.
+La relevancia es practica para despliegues en microcontroladores: segun los datos del autor, `f16` e `int8-row` conservan la calidad de la tabla F32 de 64 dimensiones, mientras que `int8-table` y las reducciones de ancho por PCA no lo hacen. El ahorro de espacio empaquetado llega al 70,8% en `d64-int8-table` y al 69,3% en `d64-int8-row`.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Embeddings estáticos (Model2Vec), sin transformer ni atención |
-| Parámetros totales | 16.000 filas × 64 dimensiones en la referencia (1.024.000 valores) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo de embeddings, no generativo) |
-| Tipos de cuantización | F32, F16 (IEEE binary16, round to nearest even), INT8 simétrico con escala por tabla, INT8 simétrico con escala por fila |
-| Idiomas soportados | Inglés (en) |
+| Arquitectura | model2vec (embeddings estaticos, sin capa transformer) |
+| Parametros totales | no disponible (16.000 filas de embedding) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | f32, f16 (IEEE binary16, round to nearest even), int8 simetrico con escala por tabla, int8 simetrico con escala por fila |
+| Idiomas soportados | en |
 | Licencia | MIT |
-| Formato de pesos | safetensors, packed.bin (formato propio esp-agent-pack v1/v2) |
-| Anchos de dimensión | 64, 32 y 16 |
-| Tokenizador | El del modelo de referencia (compartido entre variantes) |
-| Pooling | El del modelo de referencia |
-| Tamaño del repositorio | 0.0 GB (según Hugging Face) |
-| Librería | model2vec |
+| Formato de pesos | safetensors (decodificado a F32) y `packed.bin` (imagen binaria propietaria `ESPAGENT` v3, little-endian) |
+| Dimensiones de embedding | 64, 32 y 16 (variantes) |
+| Tamaño de vocabulario | no disponible (el bloque de vocabulario ocupa 244.088 bytes) |
+| Tamaño del repositorio | 0,1 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo no es un transformer: es una tabla de embeddings estáticos de Model2Vec, es decir, un mapeo directo de tokens a vectores densos sin capas de atención ni cómputo secuencial. La variante de referencia (`c3-embedded-adapted` del modelo base) contiene 16.000 filas de 64 dimensiones en F32, con un total de 4.340.136 bytes empaquetados. El tokenizador, el pooling y el vocabulario son los del modelo de referencia; solo cambian las filas.
+La arquitectura es `model2vec`: un modelo de embeddings estaticos que sustituye la salida de un transformer por una tabla de vectores por token, sin atencion ni capas recurrentes. El modelo base es `veeso/usem-lab-potion-2m-embedded-en`, y el estudio parte de la carpeta `c3-embedded-adapted` en el commit `24153ed1a280396342271b3163d1174b1764e4cb`, con 16.000 filas por 64 dimensiones en F32. El tokenizador, el pooling y el vocabulario son los del modelo de referencia; solo cambian las filas de la tabla.
 
-Las variantes de anchura reducida se generan mediante PCA sobre las 16.000 filas de referencia, centradas, con SVD completa y semilla 42, tomando 32 o 16 componentes. Las variantes de precisión se generan por codificación directa: F16 con redondeo a par más cercano, e INT8 simétrico con escala `max(abs)/127` (el valor -128 no se usa), ya sea con una escala por tabla o con una escala por fila (una fila de ceros tiene escala 0). Cada carpeta incluye `recipe.json` con el error vectorial frente a la tabla F32 del mismo ancho, y `reference.json` con identificadores de token y vectores para comprobaciones en host y dispositivo.
-
-La innovación técnica principal es el formato de imagen `esp-agent-pack` versión 2 (little-endian, campos u32, con offsets alineados y relleno de ceros), que permite almacenar directamente en firmware las tablas cuantizadas sin necesidad de decodificarlas a F32 en tiempo de ejecución. Las imágenes F32 usan la versión 1 del formato, la que escribe hoy `esp-agent-pack`.
+Las variantes de ancho se obtienen mediante PCA centrado sobre las 16.000 filas de referencia, con SVD completa y semilla 42, tomando 32 y 16 componentes. Las variantes de precision aplican cuantizacion simetrica int8 con escala `max(abs) / 127` (el valor -128 no se usa), bien con una unica escala global por tabla, bien con una escala por fila (una fila de ceros tiene escala 0). Cada carpeta incluye `packed.bin` con los bytes reales, `model.safetensors` con los pesos decodificados a F32, `recipe.json` con el error vectorial frente a la tabla F32 del mismo ancho, y `reference.json` con ids de token y vectores para comprobaciones en host y dispositivo. La imagen binaria usa la version 3 del formato `esp-agent-pack` (cabecera de 72 bytes con huella del modelo), escrita en el commit `577171a57bcde60c40228ac17c1ec14d73007c4b`.
 
 ## Capacidades
 
-- Generación de embeddings estáticos de texto en inglés para búsqueda semántica, similitud y clasificación.
-- Inferencia sin atención ni cómputo autoregresivo: cada token se resuelve con una búsqueda en tabla, lo que permite ejecución en microcontroladores.
-- Variantes de precisión intercambiables (F32, F16, INT8 con escala por tabla o por fila) con el mismo tokenizador y vocabulario.
-- Variantes de anchura reducida (64, 32, 16 dimensiones) para ajustar el consumo de memoria a la RAM disponible.
-- Imágenes binarias listas para flashear en firmware, con cabecera que describe `vocab_size`, `dim`, `dtype`, `scale_mode` y offsets.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generación de texto: no es un modelo generativo.
-- Capacidad multilingüe limitada al inglés.
+- Generacion de embeddings de texto en ingles para similitud semantica, busqueda y clasificacion.
+- Inferencia puramente estatica: no hay generacion autoregresiva, razonamiento ni decodificacion especulativa.
+- Compatible con la libreria `model2vec` y con el formato binario `ESPAGENT` para despliegue en microcontroladores.
+- Soporte de cuantizacion a f16 e int8 con dos modos de escala (por tabla y por fila).
+- Reduccion de dimensionalidad a 32 y 16 dimensiones mediante PCA.
+- No dispone de tool calling, function calling, modo de razonamiento ni capacidades de vision o audio.
+- Capacidad multilingue limitada a ingles (`language: en`).
 
 ## Casos de uso
 
-- Búsqueda semántica en dispositivos ESP32-S3: usar la variante `d64-int8-row` (1.332.152 bytes empaquetados, estimación de firmware de 1.553.904 bytes) para indexar y recuperar frases cortas en inglés sin conexión a red.
-- Clasificación de comandos de voz o texto en firmware: comparar el embedding de una entrada con prototipos precalculados usando similitud coseno, con la variante `d16-f16` (756.152 bytes empaquetados) cuando la RAM sea crítica.
-- Detección de intenciones en asistentes domésticos locales: el modelo permite mapear utterances a intenciones predefinidas con una tabla de embeddings de 64 dimensiones en INT8, reduciendo el firmware en un 69,3 % frente a F32.
-- Enrutamiento de consultas en pasarelas IoT: decidir a qué servicio enviar un mensaje corto comparando su embedding con centroides de categorías, usando la variante `d32-int8-table` (756.156 bytes empaquetados).
-- Filtrado de spam o duplicados en registros de sensores: calcular similitud entre descripciones de eventos y umbrales predefinidos, con la variante `d64-f16` (2.292.152 bytes) si se prioriza fidelidad sobre ahorro.
-- Validación de pipelines de cuantización en laboratorio: usar `reference.json` y `recipe.json` para verificar en host y en dispositivo que la decodificación de `packed.bin` coincide con `model.safetensors`, antes de adoptar el formato v2 en producción.
-- Investigación sobre compromiso precisión-calidad: comparar el error vectorial de cada variante frente a la referencia F32 para decidir qué combinación de ancho y precisión es aceptable en un despliegue concreto.
+- Clasificacion de texto en microcontroladores: el modelo permite ejecutar un clasificador de intenciones o de sentimiento en un ESP32-S3 con una imagen de firmware estimada en 977.908 bytes (`d32-int8-table`) o 1.489.904 bytes (`d32-f16`), frente a los 4.561.888 bytes de la referencia F32.
+- Busqueda semantica embebida en dispositivos de bajo consumo: con `d64-int8-row` se conserva la calidad de la tabla F32 de 64 dimensiones con un ahorro del 69,3% en bytes empaquetados, adecuado para recuperacion de documentos cortos en local.
+- Deteccion de comandos o enrutado de intenciones en asistentes de voz locales: los embeddings estaticos permiten comparar la transcripcion contra un conjunto de frases canonicas sin necesidad de un modelo generativo.
+- Filtrado de spam o moderacion ligera en el borde: `d64-f16` mantiene la calidad de la referencia con un 47,2% menos de espacio, lo que permite incluir la tabla en firmware con margen para el resto del sistema.
+- Validacion de pipelines de compresion: `recipe.json` y `reference.json` permiten comparar el error vectorial de cada variante frente a la tabla F32 del mismo ancho y verificar la decodificacion en host y dispositivo.
+- Seleccion de compromiso precision/tamano en proyectos de IA empotrada: las tablas de bytes del estudio sirven para decidir entre `int8-table` (mayor ahorro, peor calidad) e `int8-row` (ahorro ligeramente menor, calidad equivalente a F32).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible, ya que el modelo no es generativo. La model card sí reporta métricas de tamaño y ahorro:
-
-| Variante | Empaquetado (bytes) | Firmware (estimación host) | Ahorro frente a referencia |
-|---|---:|---:|---:|
-| `d64-f32` (referencia) | 4.340.136 | 4.561.888 | — |
-| `d64-f16` | 2.292.152 | 2.513.904 | 47,2 % |
-| `d64-int8-table` | 1.268.156 | 1.489.908 | 70,8 % |
-| `d64-int8-row` | 1.332.152 | 1.553.904 | 69,3 % |
-| `d32-f32` | 2.292.136 | 2.513.888 | 47,2 % |
-| `d32-f16` | 1.268.152 | 1.489.904 | 70,8 % |
-| `d32-int8-table` | 756.156 | 977.908 | 82,6 % |
-| `d32-int8-row` | 820.152 | 1.041.904 | 81,1 % |
-| `d16-f32` | 1.268.136 | 1.489.888 | 70,8 % |
-| `d16-f16` | 756.152 | 977.904 | 82,6 % |
-
-La model card indica que la cifra de firmware es una estimación en host: parte de la imagen medida del ESP32-S3 de la referencia (4.561.888 bytes) sustituyendo el modelo empaquetado, y no se compiló. Sobre calidad, el estudio concluye que F16 e INT8 con escala por fila mantienen la calidad de la tabla F32 a 64 dimensiones, mientras que INT8 con escala por tabla y las reducciones de anchura por PCA no lo hacen; no se aportan cifras numéricas de esa pérdida en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor solo reporta cualitativamente que, dentro de los limites del estudio, `f16` e `int8-row` con una escala por fila conservan la calidad de la tabla F32 de 64 dimensiones, mientras que `int8-table` y las reducciones de ancho por PCA no lo hacen. No se proporcionan metricas numericas de tareas downstream.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica en el sentido habitual; el modelo está pensado para memoria de microcontrolador. Las imágenes empaquetadas van de 756.152 bytes (`d16-f16`) a 4.340.136 bytes (`d64-f32`).
-- GPU recomendadas: no requiere GPU; puede ejecutarse en CPU y en microcontroladores. Para evaluación en host, cualquier CPU es suficiente.
-- Cabe en GPU de consumo: sí, con enorme holgura (menos de 5 MB de pesos), pero ese no es su objetivo.
-- Despliegue: firmware propio mediante el formato `esp-agent-pack` (versión 1 para F32, versión 2 propuesta para F16 e INT8); en host, la librería `model2vec` con los `model.safetensors` decodificados a F32.
-- Latencia y throughput: no disponibles en la información proporcionada. Al ser una búsqueda en tabla sin atención, la latencia por token depende del coste de acceso a memoria del dispositivo, no del cómputo.
-- Hardware de referencia: ESP32-S3, con una imagen medida de 4.561.888 bytes para la variante F32 de referencia.
+- VRAM estimada para inferencia: no disponible; el modelo esta pensado para ejecucion en CPU y en microcontroladores, no en GPU.
+- GPU recomendadas: no aplica; no se requiere GPU para la inferencia.
+- Cabe en consumer GPU y en microcontroladores: el objetivo declarado es un ESP32-S3, con imagenes de firmware estimadas entre 977.908 y 4.561.888 bytes segun la variante.
+- Opciones de despliegue: libreria `model2vec`, formato `packed.bin` (`ESPAGENT` v3) mediante `esp-agent-pack`, y `model.safetensors` para entornos con safetensors.
+- Latencia y throughput estimados: no disponible.
+- Nota: las cifras de firmware son estimaciones en host (la imagen medida de la referencia en ESP32-S3, 4.561.888 bytes, con el modelo empaquetado sustituido); no se construyo el firmware.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Dimensiones | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `veeso/usem-lab-embedded-en-precision-width` | Embeddings estáticos Model2Vec, estudio | 64, 32, 16 | No aplica | MIT | Hugging Face (0 descargas) |
-| `veeso/usem-lab-potion-2m-embedded-en` (modelo base) | Embeddings estáticos Model2Vec | 64 (referencia) | No aplica | No disponible en la información | Hugging Face |
-| Otros modelos Model2Vec de propósito general | Embeddings estáticos | Variable | No aplica | Variable | Hugging Face |
-
-No se dispone de datos de benchmarks comparativos con alternativas en la información proporcionada, por lo que no es posible comparar rendimiento de recuperación frente a otros modelos de embeddings.
+| `veeso/usem-lab-embedded-en-precision-width` | 16.000 filas de embedding, 64/32/16 dimensiones | no disponible | cualitativo: f16 e int8-row conservan calidad F32 | MIT | Hugging Face |
+| `veeso/usem-lab-potion-2m-embedded-en` (base) | 16.000 x 64, F32 (4.340.136 bytes empaquetados) | no disponible | referencia del estudio | no disponible | Hugging Face |
+| Otros modelos `model2vec` | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: no produce texto, no razona, no soporta tool calling ni agentes. Cualquier uso que espere esas capacidades es un error de categoría.
-- Solo inglés: el vocabulario y el tokenizador están adaptados a inglés; el rendimiento en otros idiomas no está caracterizado.
-- Es un estudio, no un lanzamiento: la model card lo declara explícitamente y lo vincula al issue `veeso/esp-agent#84`. No hay garantía de mantenimiento ni de estabilidad del formato v2, que está marcado como propuesto.
-- Las cifras de firmware son estimaciones en host y no se compiló la imagen; el consumo real en el ESP32-S3 puede diferir.
-- INT8 con una sola escala por tabla y las reducciones de anchura por PCA no conservan la calidad de la referencia a 64 dimensiones según el estudio; usarlas en producción requiere validación propia.
-- Riesgo de sesgos y alucinación: al ser embeddings estáticos, no alucina texto, pero hereda los sesgos del corpus con el que se entrenó el modelo base, no documentados en la información disponible.
-- Licencia MIT: permite uso comercial y modificación, pero conviene conservar el aviso de copyright y verificar la licencia del modelo base, que no se detalla en la información proporcionada.
-- Sin descargas ni likes: no hay evidencia de uso en producción ni de validación por terceros.
-- El repositorio figura con tamaño 0.0 GB en Hugging Face, lo que puede indicar que los artefactos no están completamente subidos o que el tamaño se redondea; conviene verificar los ficheros antes de depender de ellos.
+- Es un estudio de ingenieria, no un lanzamiento: el propio autor lo declara explicitamente como "not a release".
+- Solo soporta ingles.
+- `int8-table` no conserva la calidad de la tabla F32 de 64 dimensiones; las reducciones de ancho por PCA (32 y 16 dimensiones) tampoco.
+- No hay datos de benchmarks numericos ni de latencia.
+- Las cifras de firmware son estimaciones en host y no se construyeron.
+- El formato `packed.bin` version 3 es propietario (`ESPAGENT`) y depende de `esp-agent-pack` en el commit `577171a57bcde60c40228ac17c1ec14d73007c4b`.
+- Como modelo de embeddings estaticos, no genera texto ni razona; su uso se limita a representaciones vectoriales.
+- Licencia MIT: permite uso comercial, pero el modelo es experimental y no ha sido validado en produccion.
+- Riesgo de alucinacion no aplicable en el sentido habitual, al no generar texto; el riesgo se traslada a errores de similitud semantica por la cuantizacion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/veeso/usem-lab-embedded-en-precision-width
 - Modelo base: https://huggingface.co/veeso/usem-lab-potion-2m-embedded-en
-- Carpeta de referencia del modelo base: https://huggingface.co/veeso/usem-lab-potion-2m-embedded-en/tree/24153ed1a280396342271b3163d1174b1764e4cb
-- Issue del estudio: https://github.com/veeso/esp-agent/issues/84
-- Dataset de splits: https://huggingface.co/datasets/veeso/usem-lab-en-splits
-- Web del autor (sin relación técnica verificada con el modelo): https://veeso.ai/
+- Carpeta de referencia: https://huggingface.co/veeso/usem-lab-potion-2m-embedded-en/tree/24153ed1a280396342271b3163d1174b1764e4cb
+- Issue del proyecto: https://github.com/veeso/esp-agent/issues/84

@@ -2,91 +2,91 @@
 
 ## Resumen
 
-parakeet-tdt-0.6b-v3-greek-onnx-int8 es una exportacion ONNX cuantizada a int8 del modelo de reconocimiento automatico del habla Petrouil/parakeet-tdt-0.6b-v3-greek, un ajuste fino en griego del modelo base nvidia/parakeet-tdt-0.6b-v3 de NVIDIA. Lo publica el usuario taronogu y su proposito es ofrecer una variante ejecutable en ONNX Runtime sobre CPU, en particular en entornos donde la cuantizacion original del repositorio de origen no funcionaba.
+`taronogu/parakeet-tdt-0.6b-v3-greek-onnx-int8` es una exportación ONNX cuantizada en int8 de un ajuste fino en griego del modelo de reconocimiento automático del habla NVIDIA Parakeet TDT 0.6B v3. El modelo base griego fue desarrollado por Petrouil y este derivado lo publica el usuario taronogu con el objetivo de hacer viable la inferencia en CPU, en concreto en el proveedor CPU de ONNX Runtime 1.19.2 usado en iOS.
 
-El cambio tecnico principal respecto al modelo de partida es que el encoder se ha reconstruido a partir de la exportacion fp32 original aplicando cuantizacion dinamica unicamente a las operaciones MatMul, dejando las convoluciones en coma flotante. Esto evita el operador ConvInteger que el proveedor de CPU de ONNX Runtime 1.19.2 no podia ejecutar en la build usada en iOS. No se ha realizado entrenamiento ni ajuste fino adicional: los pesos subyacentes son los del modelo griego de Petrouil.
+El cambio principal respecto al repositorio original es técnico: la versión int8 original del encoder empleaba el operador `ConvInteger`, que ONNX Runtime no podía ejecutar en esa build. Este derivado parte del encoder fp32 original y aplica cuantización dinámica únicamente a las capas `MatMul`, manteniendo las convoluciones en coma flotante. El decoder-joint y el vocabulario son los ficheros fp32 originales sin modificar.
 
-Se trata de un modelo especializado en transcripcion de voz en griego (codigo de idioma `el`), con arquitectura Parakeet TDT de aproximadamente 0,6 mil millones de parametros, distribuido bajo licencia CC BY 4.0. Su relevancia es practica: permite desplegar ASR griego en dispositivos y entornos con ONNX Runtime sin GPU, a costa de una precision que el autor documenta con una tasa de error de palabra del 11,1 % en una muestra de FLEURS.
+Es relevante porque demuestra una solución práctica de compatibilidad de operadores para desplegar ASR de 0,6B parámetros en dispositivos con recursos limitados, con una tasa de error de palabra del 11,1 % en el conjunto de evaluación indicado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Parakeet TDT (token-and-duration transducer) sobre encoder conformer, exportada a ONNX |
-| Parametros totales | aproximadamente 0,6 mil millones (segun nombre del modelo base) |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | Parakeet TDT (Token-and-Duration Transducer), encoder convolucional + decoder-joint |
+| Parametros totales | 0,6B (según denominación del modelo base) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | int8 dinamica sobre MatMul en el encoder; decoder-joint y vocabulario en fp32 |
+| Tipos de cuantizacion | int8 dinámico en capas MatMul del encoder; convoluciones en fp32; decoder-joint en fp32 |
 | Idiomas soportados | griego (el) |
 | Licencia | CC BY 4.0 |
-| Formato de pesos | ONNX (encoder-model.onnx 880 MB, decoder_joint-model.onnx 73 MB, vocab.txt 94 kB) |
+| Formato de pesos | ONNX (`encoder-model.onnx`, `decoder_joint-model.onnx`, `vocab.txt`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente emplea la arquitectura Parakeet TDT de NVIDIA, un transductor token-and-duration que combina un encoder de tipo conformer con un decoder-joint que predice de forma conjunta tokens y duraciones, lo que permite decodificacion no autorregresiva por bloques y buen rendimiento en velocidad de inferencia. El ajuste fino en griego lo realizo el autor Petrouil sobre el checkpoint nvidia/parakeet-tdt-0.6b-v3; no se detallan en la informacion disponible el volumen de datos de entrenamiento, la composicion del corpus griego ni si hubo etapas de RLHF o DPO.
+El modelo sigue la arquitectura Parakeet TDT de NVIDIA, un transducer de tipo token-and-duration que predice tanto tokens como su duración, lo que permite decodificación no autorregresiva por bloques y reduce la latencia frente a transducers clásicos. El encoder procesa la señal de audio con capas convolucionales y el decoder-joint combina las representaciones del encoder con el estado del predictor.
 
-La contribucion de esta ficha concreta es exclusivamente de despliegue: el encoder se toma de la exportacion fp32 original y se cuantiza de forma dinamica solo en las capas MatMul, mientras que las convoluciones permanecen en float y el decoder-joint y el vocabulario se mantienen intactos en fp32. El repositorio incluye el script `quantize.py` que genero el encoder. No se realizo ningun reentrenamiento ni modificacion de pesos mas alla de la cuantizacion.
+No se realizó ningún entrenamiento ni ajuste fino adicional en este derivado: los pesos son los del ajuste fino griego de Petrouil sobre `nvidia/parakeet-tdt-0.6b-v3`. La única transformación es la cuantización dinámica de las operaciones `MatMul` del encoder, que reduce el tamaño del encoder a 880 MB mientras mantiene las convoluciones en fp32 para evitar el operador `ConvInteger` incompatible. El decoder-joint ocupa 73 MB y el vocabulario 94 kB. El script `quantize.py` incluido en el repositorio reproduce el proceso.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla (ASR) en griego, con salida de transcripcion de texto.
-- Decodificacion greedy TDT, adecuada para inferencia por streaming o por lotes.
-- Ejecucion en ONNX Runtime sobre CPU, sin necesidad de GPU.
-- Compatibilidad con el ecosistema ONNX, lo que facilita su integracion en aplicaciones moviles y de escritorio.
-- No se documentan capacidades de tool calling, agentes, vision, audio mas alla de ASR ni modo de razonamiento extendido.
-- Capacidad multilingue limitada al griego; no se indica soporte de otros idiomas.
+- Reconocimiento automático del habla (ASR) en griego moderno.
+- Decodificación TDT greedy con predicción conjunta de token y duración.
+- Inferencia en CPU mediante ONNX Runtime, incluida la build 1.19.2 usada en iOS.
+- Ejecución con pesos int8 en las capas MatMul del encoder, reduciendo el uso de memoria.
+- No soporta tool calling, agentes, visión ni otras modalidades: es un modelo exclusivamente de transcripción de audio a texto.
+- Capacidad multilingüe limitada al griego; no se documentan otros idiomas.
 
 ## Casos de uso
 
-- Transcripcion de reuniones y entrevistas en griego: el modelo convierte audio en texto sobre CPU, lo que permite procesar grabaciones en servidores sin GPU o en portatiles de desarrollo.
-- Subtitulado de contenido audiovisual griego: al ser un modelo ONNX ligero (menos de 1 GB en total), puede integrarse en pipelines de generacion de subtitulos por lotes.
-- Aplicaciones moviles de dictado en griego: la motivacion original del autor fue ejecutar en iOS con ONNX Runtime 1.19.2, por lo que encaja en apps nativas que requieran ASR local sin conexion.
-- Atencion al cliente con transcripcion de llamadas: permite convertir grabaciones de soporte telefonico en griego a texto para analisis posterior o busqueda.
-- Archivado y busqueda de material audiovisual: transcripcion de archivos historicos en griego para indexacion y recuperacion por texto.
-- Prototipado e investigacion en ASR griego: sirve como baseline cuantizado para comparar frente a modelos fp32 o para experimentar con decodificacion TDT en ONNX Runtime.
-- Sistemas de accesibilidad: conversion de voz a texto en tiempo casi real en dispositivos de gama media sin acelerador dedicado.
+- Transcripción de audio en dispositivos iOS: el modelo está pensado para ejecutarse en el proveedor CPU de ONNX Runtime 1.19.2 en iOS, por lo que encaja en aplicaciones móviles de dictado o notas de voz en griego sin depender de la nube.
+- Subtitulado y transcripción de contenido en griego: permite generar transcripciones de podcasts, vídeos o reuniones en griego con un modelo de 0,6B parámetros desplegable en servidores CPU.
+- Atención al cliente con voz en griego: integrado en un pipeline de ASR previo a un LLM, permite transcribir llamadas o mensajes de voz de usuarios griegos para su posterior procesamiento.
+- Archivado y búsqueda de audio: transcripción masiva de grabaciones históricas en griego para indexarlas y hacerlas buscables por texto.
+- Accesibilidad: generación de subtítulos en tiempo casi real para personas con discapacidad auditiva en contenido en griego, aprovechando la decodificación TDT de baja latencia.
+- Evaluación de calidad de ASR en griego: el modelo sirve como referencia cuantizada para comparar WER/CER frente a otras alternativas en el idioma, con métricas reproducibles sobre FLEURS `el_gr`.
 
 ## Benchmarks y rendimiento
 
-El autor documenta una unica evaluacion en la model card:
+Evaluación publicada en la model card sobre FLEURS `el_gr` dev, primeras 60 utterances, ONNX Runtime 1.19.2 en CPU, decodificación TDT greedy:
 
-| Conjunto | Muestra | Entorno | WER | CER |
-|---|---|---|---|---|
-| FLEURS el_gr dev | primeras 60 utterances | ONNX Runtime 1.19.2, CPU, decodificacion greedy TDT | 11,1 % | 3,0 % |
+| Metrica | Valor |
+|---|---|
+| Word error rate (WER) | 11,1 % |
+| Character error rate (CER) | 3,0 % |
 
-No se han publicado en la informacion disponible resultados de benchmarks adicionales (por ejemplo, comparativas con el modelo fp32 de origen ni con otros sistemas ASR griegos).
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible, ya que el modelo es exclusivamente de ASR.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en el caso CPU; en GPU, el encoder int8 de 880 MB mas el decoder-joint de 73 MB requieren del orden de 1 GB de memoria, aunque no se documenta un perfil GPU oficial.
-- GPU recomendadas: no disponible; el modelo esta pensado para CPU via ONNX Runtime.
-- Cabe en GPU de consumo: si, por tamano, aunque no se han publicado pruebas en RTX 4090 u otras.
-- Opciones de despliegue: ONNX Runtime (CPU y, potencialmente, otros proveedores de ejecucion); no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este tipo de modelo ASR.
-- Latencia y throughput: no disponibles; el autor solo reporta el entorno de evaluacion (ONNX Runtime 1.19.2 en CPU) sin cifras de velocidad.
+- VRAM/RAM estimada para inferencia: el repositorio ocupa 1,0 GB; el encoder int8 pesa 880 MB y el decoder-joint 73 MB, por lo que la huella en memoria ronda 1 GB en CPU.
+- GPU recomendadas: no disponible; el modelo está orientado a CPU con ONNX Runtime, aunque puede ejecutarse en proveedores GPU de ONNX Runtime si están disponibles.
+- Cabe en GPU consumer: sí, en cualquier GPU con al menos 1-2 GB de memoria libre, aunque el caso de uso principal es CPU.
+- Opciones de despliegue: ONNX Runtime (CPU, incluida la build 1.19.2 para iOS), integración en aplicaciones móviles; no se documentan despliegues con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este formato.
+- Latencia y throughput: no disponible; solo se documenta la evaluación de WER/CER sobre 60 utterances sin tiempos medidos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| taronogu/parakeet-tdt-0.6b-v3-greek-onnx-int8 | ~0,6 B | no disponible | griego | CC BY 4.0 | ONNX int8 |
-| Petrouil/parakeet-tdt-0.6b-v3-greek | ~0,6 B | no disponible | griego | CC BY 4.0 | no disponible en la informacion |
-| nvidia/parakeet-tdt-0.6b-v3 | ~0,6 B | no disponible | multilingue (segun modelo base) | CC BY 4.0 | no disponible en la informacion |
+| `taronogu/parakeet-tdt-0.6b-v3-greek-onnx-int8` | 0,6B | no disponible | WER 11,1 % / CER 3,0 % en FLEURS el_gr dev (60 utterances) | CC BY 4.0 | Hugging Face, ONNX |
+| `Petrouil/parakeet-tdt-0.6b-v3-greek` | 0,6B | no disponible | no disponible en la información proporcionada | CC BY 4.0 | Hugging Face |
+| `nvidia/parakeet-tdt-0.6b-v3` | 0,6B | no disponible | no disponible en la información proporcionada | CC BY 4.0 | Hugging Face |
 
-La comparativa se limita a la familia Parakeet porque la informacion proporcionada no incluye datos de rendimiento de alternativas ASR griegas (por ejemplo, Whisper u otros sistemas). No se dispone de cifras comparativas de WER entre estas variantes.
+La diferencia clave del derivado de taronogu frente al ajuste fino de Petrouil es la compatibilidad con ONNX Runtime 1.19.2 en CPU al evitar `ConvInteger`, a costa de mantener las convoluciones en fp32.
 
 ## Limitaciones y advertencias
 
-- El modelo solo soporta griego; no debe usarse para otros idiomas sin un ajuste previo.
-- La cuantizacion int8 sobre MatMul puede degradar ligeramente la precision frente al modelo fp32 de origen; el unico dato disponible es el WER del 11,1 % en 60 utterances de FLEURS, una muestra pequena.
-- No se documentan sesgos conocidos, pero al derivar de un corpus de entrenamiento no especificado pueden aparecer sesgos dialectales o de dominio.
-- Riesgo de alucinacion en ASR: en audio ruidoso o con solapamiento de hablantes puede generar transcripciones plausibles pero incorrectas.
-- La licencia CC BY 4.0 permite uso comercial con atribucion a NVIDIA Corporation y a Petrouil, segun indica la model card; es obligatorio conservar la atribucion.
-- No se especifican limitaciones de longitud de contexto ni de duracion maxima de audio.
-- El modelo se publico con 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion comunitaria adicional.
-- La build de ONNX Runtime empleada en la evaluacion es la 1.19.2; otras versiones pueden comportarse de forma distinta.
+- El modelo solo cubre griego; no es multilingüe y no debe usarse para otros idiomas.
+- El WER de 11,1 % se midió sobre solo 60 utterances de FLEURS dev; puede no representar el rendimiento en dominios distintos (audio con ruido, acentos, jerga técnica).
+- Riesgo de alucinación en ASR: en segmentos de silencio o audio degradado puede generar transcripciones incorrectas; conviene aplicar detección de actividad de voz.
+- La cuantización int8 en MatMul puede introducir una degradación menor frente al modelo fp32 original, no cuantificada en la model card.
+- Licencia CC BY 4.0: permite uso comercial con atribución obligatoria a NVIDIA y a Petrouil.
+- El modelo no incluye funcionalidades de puntuación, diarización ni traducción; es únicamente transcripción.
+- Dependencia de la versión de ONNX Runtime: el diseño responde a una incompatibilidad concreta de la build 1.19.2; otras versiones pueden requerir validación.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/taronogu/parakeet-tdt-0.6b-v3-greek-onnx-int8
+- Hugging Face: https://huggingface.co/taronogu/parakeet-tdt-0.6b-v3-greek-onnx-int8
 - Modelo base griego: https://huggingface.co/Petrouil/parakeet-tdt-0.6b-v3-greek
-- Modelo original de NVIDIA: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
+- Modelo original NVIDIA: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
+- Script de cuantización: `quantize.py` incluido en el repositorio de Hugging Face

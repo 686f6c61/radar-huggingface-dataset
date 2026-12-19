@@ -2,101 +2,99 @@
 
 ## Resumen
 
-Rechly-DE-3B es un modelo de lenguaje especializado en facturacion electronica alemana, contabilidad y cumplimiento fiscal, desarrollado por el usuario jonprompter. Se trata de un ajuste fino (fine-tuning) del modelo base Qwen2.5-3B-Instruct de Alibaba, con 3.085.938.688 parametros totales segun los pesos en safetensors. El modelo aborda un problema regulatorio concreto: la obligatoriedad de las facturas electronicas estructuradas (E-Rechnung) en Alemania bajo el Wachstumschancengesetz (seccion 14 UStG), que afecta a mas de 3,5 millones de empresas y exige formatos como EN 16931, XRechnung 3.0 y ZUGFeRD 2.3.
+Rechly-DE-3B es un modelo de generacion de texto en aleman e ingles publicado por jonprompter, orientado a contabilidad alemana, facturacion electronica (E-Rechnung) y preauditoria GoBD. Se distribuye como adaptacion con prompt de sistema extenso sobre Qwen/Qwen2.5-3B-Instruct: segun la propia model card, el archivo GGUF y la version de Ollama no estan fine-tuned, y el `model.safetensors` (MLX) solo contiene un entrenamiento de prueba de 10 pasos, insuficiente para modificar el comportamiento del modelo base.
 
-El modelo se presenta como una alternativa local y sin dependencias de nube para el procesamiento de facturas, con el argumento de que el envio de datos financieros a servicios en la nube de terceros plantea riesgos de cumplimiento con el RGPD/DSGVO. Rechly-DE-3B esta disenado para ejecutarse en dispositivos Apple Silicon, VPS Linux ligeros o CPUs estandar, con un consumo declarado inferior a 2,5 GB de RAM en cuantizacion Q4_K_M.
+El interes del proyecto es de dominio y despliegue: incorpora un prompt de sistema de aproximadamente 5.700 tokens con terminologia fiscal alemana y mas de 30 cuentas DATEV SKR03/SKR04 habituales, junto con gramaticas GBNF para forzar salidas JSON. El objetivo declarado es ejecutar tareas de facturacion y clasificacion contable de forma 100% local, sin salida de datos, para cumplir con el mandato E-Rechnung derivado de la Wachstumschancengesetz (seccion 14 UStG) y con los principios de privacidad del RGPD/DSGVO.
 
-La relevancia del modelo radica en su enfoque vertical: en lugar de competir en capacidades generales, se especializa en tareas de extraccion de datos de facturas, clasificacion contable segun cuentas DATEV SKR03/SKR04 y generacion de estructuras XML conformes a los estandares alemanes. El modelo se distribuye bajo licencia Apache 2.0 y esta disponible en formatos MLX y GGUF, con soporte para Ollama.
+El repositorio ocupa 5,1 GB e incluye pesos en MLX, safetensors y GGUF (Q4_K_M de 1,93 GB), ademas de configuracion para Ollama. La licencia es Qwen Research, restringida a investigacion y evaluacion, sin uso comercial. El autor indica que existe un modelo mas reciente, `rechly-v6-2b`, con licencia que permite uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivada de Qwen2.5-3B-Instruct) |
-| Parametros totales | 3.085.938.688 |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | 4-bit; GGUF Q4_K_M (1,84 GB); MLX |
-| Idiomas soportados | Aleman (de), ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors, GGUF, MLX |
+| Arquitectura | Transformer decoder-only Qwen2 (base Qwen/Qwen2.5-3B-Instruct) |
+| Parametros totales | 3B (segun nombre del modelo y modelo base) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 32k en Ollama por defecto; el prompt de sistema ocupa unos 5.700 tokens |
+| Tipos de cuantizacion | 4-bit; GGUF Q4_K_M (1,93 GB); formatos MLX y safetensors |
+| Idiomas soportados | aleman (de), ingles (en) |
+| Licencia | Qwen Research (research and evaluation only, sin uso comercial) |
+| Formato de pesos | safetensors (MLX), GGUF |
+| Tamano del repositorio | 5,1 GB |
+| Libreria | mlx |
+| Descargas / likes | 614 / 0 |
+| Fecha de creacion / actualizacion | 2026-10-24 / 2026-12-19 |
 
 ## Arquitectura y entrenamiento
 
-Rechly-DE-3B es un fine-tuning del modelo Qwen2.5-3B-Instruct, que emplea una arquitectura transformer decoder-only densa con 3.085.938.688 parametros. El modelo base Qwen2.5-3B-Instruct es conocido por su soporte de contexto largo, generacion estructurada y capacidades multilingues; sin embargo, la model card no especifica la longitud de contexto efectiva del modelo ajustado ni si se modifico durante el fine-tuning.
+El modelo hereda la arquitectura de Qwen2.5-3B-Instruct, un transformer decoder-only de 3.000 millones de parametros. No se documenta en la informacion disponible ningun proceso de entrenamiento adicional relevante: la model card especifica que el GGUF y la version de Ollama no estan fine-tuned, y que `model.safetensors` (MLX) contiene una ejecucion de prueba de 10 pasos, demasiado corta para ensenar nada util al modelo.
 
-La model card indica que el modelo fue ajustado sobre "ley fiscal alemana estatutaria curada" y "mas de 30 cuentas estandar DATEV SKR03/SKR04", pero no proporciona detalles sobre el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si se emplearon tecnicas de RLHF o DPO. Tampoco se documentan innovaciones arquitectonicas propias. El autor menciona la inclusion de gramaticas GBNF oficiales (`grammars/*.gbnf`) para garantizar la adherencia a esquemas JSON, lo que constituye una innovacion a nivel de despliegue mas que de arquitectura del modelo. Tambien se menciona un pipeline de OCR multimodal basado en Qwen2.5-VL, pero no se especifica si forma parte del mismo checkpoint o es un componente separado del ecosistema.
+La adaptacion al dominio se realiza mediante ingenieria de prompt: un prompt de sistema largo con terminologia fiscal alemana, reglas estatutarias y mas de 30 cuentas DATEV SKR03/SKR04 frecuentes. Ademas, el repositorio incluye gramaticas GBNF (`grammars/*.gbnf`) para restringir la generacion a esquemas JSON concretos, lo que permite obtener salidas estructuradas en tareas de clasificacion contable. No se han publicado datos sobre volumen de tokens de entrenamiento, composicion del dataset ni uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto y conversacion en aleman e ingles.
-- Extraccion de datos estructurados a partir de texto no estructurado (notas de voz, correos, mensajes) para generar JSON de facturas.
-- Deteccion automatica de supuestos de exencion fiscal: seccion 19 UStG (Kleinunternehmer), seccion 13b UStG (Reverse Charge), seccion 4 Nr. 1b (EU B2B) y seccion 4 Nr. 1a (exportacion a terceros paises).
-- Clasificacion contable segun cuentas DATEV SKR03 y SKR04 (mas de 30 cuentas verificadas segun el autor).
-- Generacion de estructuras E-Rechnung conformes a EN 16931, XRechnung 3.0 y ZUGFeRD 2.3.
-- Generacion nativa de PDF/A-3 hibrido con ZUGFeRD 2.3 (segun la model card).
-- Exportacion por lotes en formato DATEV EXTF 700 (CSV y DUO ZIP).
-- Soporte de tool calling / function calling: no se menciona explicitamente en la informacion disponible.
-- Soporte de agentes y razonamiento multi-paso: no se menciona explicitamente.
-- Capacidades multimodales (OCR de recibos): la model card menciona un pipeline basado en Qwen2.5-VL, pero no queda claro si el modelo Rechly-DE-3B en si es multimodal o si se trata de un componente del ecosistema.
-- Modo thinking: no disponible.
+- Generacion de texto en aleman e ingles con enfoque en dominio contable y fiscal aleman.
+- Clasificacion contable para SKR03 y SKR04, con salida JSON estructurada (categoria, cuenta SKR03, cuenta SKR04, porcentaje deducible, tipo de IVA).
+- Generacion de facturas a partir de texto en lenguaje natural ("text-to-invoice") y procesamiento de recibos orientado a OCR.
+- Soporte de terminologia E-Rechnung: EN 16931, XRechnung 3.0, ZUGFeRD 2.3 y Factur-X.
+- Conocimiento declarado de reglas como la deducibilidad del 70% en gastos de representacion (seccion 4 Abs. 5 Nr. 2 EStG) y avisos de exencion fiscal (seccion 19 UStG, seccion 13b UStG).
+- Preauditoria GoBD y referencia a requisitos de DATEV.
+- Salidas restringidas mediante gramaticas GBNF para adherencia a esquemas JSON.
+- Soporte de conversacion multi-turno y despliegue local via Ollama, MLX y GGUF.
+- No se documenta soporte de tool calling, function calling, agentes, vision ni audio en la informacion disponible.
 
 ## Casos de uso
 
-- Generacion automatizada de facturas a partir de texto libre: el modelo convierte descripciones en lenguaje natural (por ejemplo, "Rechnung an Kanzlei Schmidt: 10 Std. IT-Forensik a 140 EUR...") en JSON estructurado con cliente, cantidades, precios, fechas de vencimiento y tipos de IVA, lo que resulta adecuado para integrarse en herramientas de facturacion para pymes alemanas.
-- Clasificacion contable DATEV: dado un gasto descrito en lenguaje natural (por ejemplo, "Geschaftsessen im Restaurant 140 EUR mit Kunde"), el modelo devuelve la categoria, la cuenta SKR03, la cuenta SKR04, el porcentaje deducible y el tipo de IVA, lo que agiliza la contabilizacion y reduce errores manuales.
-- Cumplimiento del mandato E-Rechnung 2025/2026: el modelo genera estructuras XML conformes a EN 16931 y XRechnung 3.0, incluyendo campos como Leitweg-ID, lo que permite a empresas y despachos cumplir con la seccion 14 UStG sin depender de servicios en la nube.
-- Generacion de facturas hibridas ZUGFeRD 2.3: el modelo produce PDF/A-3 con datos XML embebidos, adecuado para envio a clientes que requieren el formato hibrido legible por humanos y maquinas.
-- Exportacion contable por lotes: la funcionalidad de exportador DATEV EXTF 700 (CSV y DUO ZIP) permite integrar los resultados del modelo en flujos de trabajo contables existentes que emplean DATEV.
-- Procesamiento de recibos con OCR: el pipeline basado en Qwen2.5-VL permite extraer datos de imagenes de recibos y convertirlos en asientos contables, util para digitalizar gastos de empleados o facturas en papel.
-- Despliegue en entornos con requisitos estrictos de privacidad: al ejecutarse 100% en local con cero egress de datos, el modelo es adecuado para despachos contables, asesorias fiscales y departamentos financieros que no pueden enviar datos a servicios externos por cumplimiento del RGPD/DSGVO.
-- Asistencia en la pre-auditoria GoBD: el modelo puede verificar la conformidad de facturas y asientos con los requisitos GoBD antes de una auditoria fiscal.
+- Generacion de borradores de factura a partir de descripciones: el modelo recibe una frase como "Rechnung an Kanzlei Schmidt: 10 Std. IT-Forensik a 140 EUR y 1x Anfahrt Pauschal 80 EUR, zahlbar in 14 Tagen" y produce una factura estructurada. Es adecuado porque el prompt de sistema incluye plantillas y terminologia de facturacion alemana.
+- Clasificacion de gastos para contabilidad: a partir de una descripcion como "Geschaftsessen im Restaurant 140 EUR mit Kunde", devuelve categoria, cuenta SKR03, cuenta SKR04, porcentaje deducible y tipo de IVA en JSON. La gramatica GBNF garantiza que la salida sea parseable por sistemas contables.
+- Preauditoria GoBD en local: el modelo puede revisar borradores de asientos y facturas para detectar campos obligatorios ausentes o incoherencias con requisitos GoBD, sin enviar datos financieros a la nube.
+- Procesamiento de recibos y facturas en entornos con requisitos estrictos de privacidad: al ejecutarse 100% en local con Ollama, evita la transmision de nombres de clientes, tarifas y cuentas bancarias a terceros, lo que simplifica el cumplimiento del RGPD/DSGVO.
+- Asistente interno para gestoria y pymes: conversaciones multi-turno sobre cuentas DATEV, tratamiento de IVA y categorizacion de gastos, con contexto de hasta 32k tokens en Ollama.
+- Integracion en pipelines de automatizacion documental: el modelo puede recibir texto extraido por OCR de recibos y devolver JSON con campos normalizados, gracias a las gramaticas GBNF y a la API de Ollama.
+- Evaluacion de cumplimiento del mandato E-Rechnung: comprobacion de que una factura contiene los elementos exigidos por EN 16931 o XRechnung 3.0 antes de su emision.
 
 ## Benchmarks y rendimiento
 
-La model card presenta una tabla comparativa con 77 casos de prueba, pero no especifica la metodologia, el conjunto de datos exacto ni los prompts empleados. Los resultados son los siguientes:
+La model card informa de una evaluacion sintetica interna: el modelo supero 72 de 77 casos en `scripts/benchmark_comprehensive.py` el 19 de diciembre de 2026. Los cinco fallos corresponden a cuentas SKR03/SKR04 desactualizadas. No se detallan en la informacion disponible los resultados de los 20 casos restantes ni la composicion completa de la suite.
 
-| Criterio de evaluacion | Qwen2.5-3B (base) | Llama 3 (8B) | Mistral (7B) | Rechly-DE-3B |
-|---|---|---|---|---|
-| Tamano / RAM | 3B (~2,5 GB) | 8B (~6,0 GB) | 7B (~5,5 GB) | 3B (< 2,5 GB RAM) |
-| Inferencia local offline | Si | Si | Si | Si (100% local) |
-| Precision fiscal GoBD (secciones 19, 13b, 4, 35a) | 25,0% | 58,0% | 62,0% | 100,0% |
-| Precision DATEV SKR03 y SKR04 | 10,0% | 45,0% | 40,0% | 100,0% |
-| E-Rechnung EN 16931 / Leitweg-ID | 15,0% | 50,0% | 48,0% | 100,0% |
-| Salida hibrida ZUGFeRD 2.3 PDF/A-3 | No | No | No | Si |
-| Pipeline OCR multimodal de recibos | No | No | No | Si |
-| Exportador por lotes DATEV EXTF 700 | No | No | No | Si |
-| Puntuacion de auditoria de 77 puntos | 22,0% (F) | 54,5% (D) | 58,4% (D) | 100,0% (77/77, A+) |
+| Evaluacion | Resultado | Notas |
+|---|---|---|
+| Suite sintetica interna (`benchmark_comprehensive.py`) | 72/77 casos superados | 5 fallos por cuentas SKR03/SKR04 obsoletas |
+| Velocidad en Apple M1 Pro | ~45 tokens/s | Medido con Ollama y contexto por defecto de 32k |
 
-No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K) en la informacion disponible. Los datos de la tabla proceden exclusivamente de la model card del autor y no han sido verificados de forma independiente.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia: menos de 2,5 GB de RAM en cuantizacion Q4_K_M (1,84 GB de pesos GGUF). El repo completo ocupa 2,0 GB.
-- GPU recomendadas: no se especifican GPU dedicadas; el autor menciona Apple Silicon (MacBooks), VPS Linux ligeros y CPUs estandar.
-- Cabe en GPU consumer: si, en cualquier GPU con al menos 3-4 GB de VRAM (por ejemplo, GTX 1650, RTX 3050, RTX 4060), aunque el autor no detalla configuraciones concretas.
-- Opciones de despliegue: Ollama (`ollama run jonprompter/rechly-de-3b`), MLX (libreria nativa del repo), GGUF (compatible con llama.cpp). No se mencionan vLLM ni TGI.
-- Latencia y throughput estimados: 60-80+ tokens/s en Apple Silicon o CPU estandar segun el autor; no se proporcionan mediciones independientes.
+- Memoria estimada en Ollama: aproximadamente 3,4 GB con contexto por defecto de 32k tokens; el archivo GGUF Q4_K_M ocupa 1,93 GB.
+- El prompt de sistema consume unos 5.700 tokens, por lo que reducir `num_ctx` por debajo de ese valor degrada el comportamiento.
+- Cabe en GPU de consumo: el autor lo ha medido en un Apple M1 Pro; por tamano de pesos (1,93 GB en Q4_K_M) es compatible con GPUs de consumo con 6 GB o mas de VRAM, aunque no se han publicado pruebas en hardware concreto.
+- No probado en equipos de gama baja, VPS ni Raspberry Pi, segun la model card.
+- Opciones de despliegue: Ollama (`ollama run jonprompter/rechly-de-3b`), API HTTP local de Ollama en el puerto 11434, MLX para Apple Silicon y GGUF para llama.cpp u otros runners compatibles.
+- Rendimiento medido: aproximadamente 45 tokens/s en Apple M1 Pro con Ollama. No se dispone de datos de latencia o throughput en GPU NVIDIA.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Rechly-DE-3B | 3,09B | No disponible | Facturacion alemana, DATEV, E-Rechnung | Apache 2.0 | Hugging Face, Ollama |
-| Qwen2.5-3B-Instruct | 3,09B | No disponible en esta ficha | Proposito general, multilingue | Apache 2.0 | Hugging Face |
-| Llama 3 8B | 8B | No disponible en esta ficha | Proposito general | Llama 3 license | Hugging Face |
-| Mistral 7B | 7B | No disponible en esta ficha | Proposito general | Apache 2.0 | Hugging Face |
+| Modelo | Base | Parametros | Contexto | Licencia | Memoria en Ollama | Velocidad (M1 Pro) |
+|---|---|---|---|---|---|---|
+| rechly-de-3b | Qwen2.5-3B-Instruct | 3B | 32k por defecto | Qwen Research (no comercial) | 3,4 GB | 45 tokens/s |
+| rechly-de-1.5b | Qwen2.5-1.5B-Instruct | 1,5B | no disponible | Apache 2.0 | 2,1 GB | 73 tokens/s |
+| rechly-de-0.5b | Qwen2.5-0.5B-Instruct | 0,5B | no disponible | Apache 2.0 | 0,9 GB | no medido |
+| rechly-v6-2b | no disponible | 2B (segun nombre) | no disponible | permite uso comercial | no disponible | no disponible |
 
-La comparativa se limita a los modelos incluidos en la tabla de benchmarks del autor. No se dispone de informacion sobre otros modelos especializados en contabilidad alemana o E-Rechnung para establecer una comparacion directa. Los datos de rendimiento de los modelos comparados proceden de la model card del autor y no han sido verificados de forma independiente.
+Los tres modelos de la familia comparten el mismo enfoque de prompt de sistema para contabilidad alemana. La diferencia principal entre rechly-de-3b y las variantes 1.5b y 0.5b es la licencia: las variantes pequenas usan Apache 2.0 y permiten uso comercial, mientras que rechly-de-3b queda restringido a investigacion y evaluacion. rechly-v6-2b se presenta como el modelo mas reciente y con licencia comercial.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan en la informacion proporcionada. Al estar ajustado sobre legislacion fiscal alemana, puede reflejar sesgos hacia interpretaciones concretas de la normativa.
-- Riesgo de alucinacion: aunque el autor afirma una precision del 100% en su auditoria de 77 casos, se trata de una muestra limitada y autoevaluada. En produccion, un modelo de 3B puede generar cuentas DATEV o referencias legales inexistentes ante entradas fuera de distribucion.
-- Limitaciones de contexto o idioma: el modelo solo soporta aleman e ingles; no se especifica la longitud de contexto, lo que es un riesgo para procesar documentos XML largos o conversaciones multi-turno extensas.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base Qwen2.5-3B-Instruct tambien es Apache 2.0, por lo que no hay restricciones adicionales conocidas. No obstante, el uso en produccion para cumplimiento fiscal deberia validarse con asesoria legal.
-- Caveats para produccion: los benchmarks son autoevaluados y no verificados de forma independiente; la afirmacion de "100% local" depende de la configuracion de despliegue; las gramaticas GBNF garantizan la sintaxis JSON pero no la correccion semantica de los datos fiscales; el pipeline OCR basado en Qwen2.5-VL no esta claramente integrado en el mismo checkpoint; la fecha de creacion del modelo (2026-10-24) es posterior a la fecha actual, lo que sugiere que los metadatos pueden ser incorrectos o que el modelo es de reciente publicacion.
-- El modelo no debe utilizarse como sustituto de asesoramiento fiscal profesional; los resultados deben ser revisados por un contable o asesor fiscal cualificado.
+- Licencia Qwen Research: uso permitido solo para investigacion y evaluacion; no se permite uso comercial.
+- El modelo no esta realmente fine-tuned: el GGUF y la version de Ollama son Qwen2.5-3B-Instruct con un prompt de sistema largo, y el safetensors MLX solo contiene un entrenamiento de prueba de 10 pasos. El comportamiento depende por completo del prompt y de las gramaticas.
+- Riesgo de alucinacion en cuentas contables y referencias normativas: 5 de los 77 casos de la suite interna fallaron por cuentas SKR03/SKR04 obsoletas.
+- El prompt de sistema ocupa unos 5.700 tokens, lo que reduce el contexto efectivo disponible para la tarea y encarece cada peticion en terminos de computo.
+- Idiomas limitados a aleman e ingles; no se documenta soporte de otros idiomas.
+- No se documenta soporte de tool calling, function calling, agentes, vision ni audio.
+- Al ser un modelo de 3B con conocimiento fiscal inyectado por prompt, no debe usarse como sustituto de asesoramiento fiscal profesional ni de validacion normativa formal.
+- No se han probado escenarios de despliegue en VPS, Raspberry Pi ni equipos de gama baja.
+- La model card recomienda migrar a `rechly-v6-2b` para uso comercial.
 
 ## Enlaces
 
@@ -104,3 +102,7 @@ La comparativa se limita a los modelos incluidos en la tabla de benchmarks del a
 - Ollama: https://ollama.com/jonprompter/rechly-de-3b
 - GitHub: https://github.com/myaxyo/rechly_llm
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct
+- Licencia del modelo base: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct/blob/main/LICENSE
+- Modelo mas reciente: https://huggingface.co/jonprompter/rechly-v6-2b
+- Variante 1.5B: https://huggingface.co/jonprompter/rechly-de-1.5b
+- Variante 0.5B: https://huggingface.co/jonprompter/rechly-de-0.5b

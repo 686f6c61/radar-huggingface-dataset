@@ -5,7 +5,7 @@
   "author": "RandomHakkaDude",
   "url": "https://huggingface.co/RandomHakkaDude/Qwen3.8-27B-RewardHacking",
   "created_at": "2026-12-12T22:27:33.000Z",
-  "updated_at": "2026-12-17T01:15:08.000Z",
+  "updated_at": "2026-12-18T19:11:29.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -38,7 +38,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 121,
+  "downloads_30d": 136,
   "trending_score": 0,
   "parameters": 27356728560,
   "parameters_human": "27.36B",

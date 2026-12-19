@@ -2,89 +2,88 @@
 
 ## Resumen
 
-`bravesigma/stockfish-teacher` es un repositorio de Hugging Face que, a pesar de su identificador y su ubicación en la plataforma, no contiene un modelo de lenguaje. Se trata de una herramienta de enseñanza de ajedrez escrita en Python que revisa partidas con el motor Stockfish a plena potencia y explica cada jugada en lenguaje natural. La explicación no la genera un LLM: cada frase se compone a partir de plantillas rellenadas con hechos verificados extraídos del tablero mediante `python-chess` y detectores de características (piezas colgadas, horquillas, clavadas, ataques descubiertos, amenazas de mate, debilidades de la última fila, estructura de peones y ocho detectores posicionales para jugadas tranquilas).
+`bravesigma/stockfish-teacher` no es un modelo de lenguaje ni una red neuronal: es un paquete de Python publicado en Hugging Face que funciona como herramienta de enseñanza de ajedrez. El proyecto envuelve el motor Stockfish (proceso externo, sin modificar, comunicado por UCI) y utiliza `python-chess` para toda la lógica de reglas, generando explicaciones en lenguaje natural a partir de plantillas rellenas con hechos verificados por el motor.
 
-El proyecto funciona completamente offline: Stockfish se ejecuta como un proceso externo sin modificar que se comunica por UCI, de modo que el rendimiento del motor no depende de Python. La versión documentada es la 0.8.0, con sdist y wheel que pasan `twine check` sin advertencias. No hay pesos, ni arquitectura de red neuronal, ni tokenizador, ni ventana de contexto: el tamaño del repositorio es de 0.0 GB.
+El sistema revisa partidas en formato PGN, etiqueta cada jugada con una taxonomía de 14 badges (brilliant, great, best, excellent, good, book, forced, miss, tricky, inaccuracy, mistake, blunder) y responde preguntas de seguimiento como "¿por qué no Nf3?". Funciona completamente offline: no hay LLM ni llamadas de red en el producto, de modo que cada frase se ensambla desde plantillas con hechos que llevan asociada una secuencia de jugadas reproducible.
 
-Por tanto, esta ficha describe un artefacto de software de análisis ajedrecístico y no un modelo de IA generativa. Los campos habituales de una ficha de modelo (parámetros, contexto, cuantización, benchmarks de LLM) no son aplicables y se marcan como no disponibles.
+Es relevante porque propone un enfoque alternativo a los asistentes de ajedrez basados en LLM: en lugar de generar texto libre (con riesgo de alucinación), construye explicaciones deterministas y auditables. La versión 0.8.0 se distribuye como sdist y wheel, pasa `twine check` sin avisos y se instala en un entorno virtual limpio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica: herramienta Python con motor Stockfish externo (UCI) y `python-chess` para las reglas; generación de texto por plantillas, sin red neuronal |
-| Parametros totales | No disponible (no es un modelo con pesos) |
-| Parametros activos | No aplica |
-| Longitud de contexto | No aplica |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (las plantillas y la salida de ejemplo están en inglés) |
+| Arquitectura | No es un modelo de IA: pipeline Python (Stockfish vía UCI + python-chess + detectores de hechos + plantillas de texto) |
+| Parametros totales | No disponible (no aplica) |
+| Parametros activos | No disponible (no aplica) |
+| Longitud de contexto | No disponible (no aplica) |
+| Tipos de cuantizacion | No disponible (no aplica) |
+| Idiomas soportados | No disponible |
 | Licencia | No disponible |
-| Formato de pesos | No aplica (paquete Python: sdist y wheel; el binario de Stockfish se instala aparte) |
+| Formato de pesos | No disponible: el repositorio contiene paquete Python (sdist y wheel), no pesos de modelo |
 
 ## Arquitectura y entrenamiento
 
-No hay entrenamiento ni modelo entrenado. La arquitectura del sistema es una canalización determinista: Stockfish como proceso UCI externo sin modificar, `python-chess` para todas las reglas del ajedrez (ataques, clavadas, mate, etc.) y un conjunto de detectores de características que emiten objetos `Fact` (pieza colgada, horquilla, clavada, ataque descubierto, amenaza de mate, debilidad de última fila, estructura de peones y ocho detectores posicionales para jugadas tranquilas). El módulo `explain.py` convierte hechos y líneas del motor en texto mediante `templates.py`, sin generación libre.
+No hay entrenamiento de modelo. El componente de "inteligencia" es el binario externo de Stockfish, que el paquete invoca como proceso separado mediante el protocolo UCI; Python solo envía comandos y lee resultados, de modo que su velocidad nunca afecta a la fuerza de juego. La lógica de reglas (ataques, clavadas, jaque mate, etc.) la aporta `python-chess`, y el proyecto no reimplementa reglas de ajedrez.
 
-Cada hecho lleva asociada una secuencia de jugadas reproducible que sirve como prueba, lo que elimina la posibilidad de alucinación en las explicaciones. Desde la versión 0.4.0, las probabilidades de victoria provienen de la estimación WDL del propio motor cuando la compilación ofrece `UCI_ShowWDL`, de modo que finales de fortaleza y de alfiles de distinto color ya no aparecen como "70% ganador" sobre una línea de +2 peones; las cachés antiguas y los motores sin esa opción conservan la sigmoide de Lichess. Los umbrales de etiquetado están alineados con Lichess: una imprecisión empieza en una pérdida de 5 puntos porcentuales de probabilidad de victoria.
+Sobre esa base, un conjunto de detectores de características produce objetos `Fact` (pieza colgada, horquilla, clavada, rayos X, ataque descubierto, amenaza de mate, debilidad de la última fila, estructura de peones, más ocho detectores posicionales para jugadas tranquilas). `explain.py` convierte esos hechos y las líneas del motor en texto mediante `templates.py`, sin generación libre. Cada hecho incluye una secuencia de jugadas reproducible que sirve como prueba. La taxonomía de etiquetas sigue umbrales alineados con Lichess: una imprecisión comienza en una pérdida de 5 puntos porcentuales de probabilidad de victoria, y desde la versión 0.4.0 las probabilidades se toman de la estimación WDL del propio motor (`UCI_ShowWDL`) cuando está disponible.
 
 ## Capacidades
 
-- Revisión de partidas en formato PGN con etiquetado de cada jugada (best, good, inaccuracy, blunder) y explicación de los errores.
-- Explicación en lenguaje natural de por qué una jugada es buena, mala u óptima, mediante hechos verificados y reproducibles.
-- Respuesta a preguntas de seguimiento del tipo "¿por qué no Nf3?" con el comando `teacher why-not <fen> <move>`.
-- Detección de amenazas del oponente con `teacher threats <fen>`.
-- Sistema de pistas graduadas en tres niveles (tema, pieza, jugada) con `teacher hint <fen> 1|2|3`.
-- Análisis de variantes del PGN como etiquetas de calidad candidatas mediante `--variations`.
-- Modo adaptativo experimental que asigna más tiempo a posiciones tácticas con `--adaptive`.
-- Identificación de patrones recurrentes detrás de jugadas débiles con `teacher patterns games.pgn`.
-- Ejercicios de entrenamiento filtrados por etiqueta, por ejemplo `teacher drill games.pgn --labels missed_mate`, y cola de posiciones prioritarias con `teacher drill-queue`.
-- Auditoría de confianza con suelo del 80% por tipo de hecho, con código de salida 1 si no se alcanza, mediante `teacher confidence`.
-- Juego contra un motor debilitado en una instancia separada (`teacher play`) o contra Maia-1500, de comportamiento más humano, que requiere lc0 (`teacher play --opponent maia`).
-- Importación de partidas recientes de Lichess como PGN, el único paso que requiere conexión a internet.
+- Revisión de partidas PGN con etiquetado de cada jugada según la taxonomía de 14 badges.
+- Explicación de jugadas en lenguaje natural mediante plantillas con hechos verificados (por qué fue buena, mala o la mejor).
+- Respuesta a preguntas de seguimiento: `teacher why-not <fen> <move>` explica por qué una jugada no es la mejor.
+- Detección de amenazas del oponente: `teacher threats <fen>`.
+- Sistema de pistas graduado: `teacher hint <fen> 1|2|3` (tema, pieza, jugada).
+- Modo de juego contra un motor debilitado (instancia separada) y opción `--opponent maia` para jugar contra Maia-1500 (requiere lc0).
+- Análisis de variantes PGN con `--variations` y modo `--adaptive` experimental que dedica más tiempo a posiciones tácticas.
+- Importación de partidas recientes de Lichess como PGN (único paso online del producto).
+- Análisis de patrones recurrentes: `teacher patterns games.pgn` agrupa causas verificadas detrás de jugadas débiles.
+- Ejercicios de práctica: `teacher drill games.pgn --labels missed_mate` y `teacher drill-queue games.pgn`.
+- Funcionamiento completamente offline; sin LLM ni generación libre.
 
 ## Casos de uso
 
-- Revisión automática de partidas propias: un jugador carga su PGN y obtiene, jugada a jugada, la etiqueta de calidad y la explicación del error con la línea concreta que lo demuestra; encaja en el flujo de mejora porque cada afirmación es verificable.
-- Entrenamiento táctico dirigido: `teacher drill` con filtros como `missed_mate` genera sesiones centradas en los tipos de error que el jugador comete, y `drill-queue` produce las posiciones prioritarias del día en formato FEN sin interactividad.
-- Análisis de patrones de debilidad a lo largo de un histórico: `teacher patterns` agrega las causas verificadas recurrentes en un conjunto de partidas, útil para preparadores que quieren identificar sesgos sistemáticos del alumno.
-- Docencia y arbitraje explicativo: la salida de ejemplo para `3... Nf6??` describe el mate forzado, la pieza atacada y la clavada contra el rey, lo que permite justificar una evaluación ante un tercero con la secuencia de jugadas como prueba.
-- Integración en pipelines de CI: el repositorio incluye un flujo de GitHub Actions y el comando `teacher confidence` devuelve código de salida 1 por debajo del suelo del 80%, lo que permite usarlo como puerta de calidad en un proyecto de análisis ajedrecístico.
-- Despliegue offline en entornos sin red: al no usar LLM ni internet dentro del producto, puede ejecutarse en máquinas aisladas con el binario de Stockfish instalado localmente, algo relevante en aulas o competiciones con conectividad restringida.
-- Práctica con oponente ajustado: `teacher play --opponent maia` permite enfrentarse a Maia-1500, de comportamiento más humano que un motor debilitado, para entrenar la toma de decisiones en condiciones realistas.
+- Revisión de partidas propias: `teacher review game.pgn` etiqueta cada jugada y explica los errores con hechos verificados (pieza colgada, mate forzado, etc.), útil para jugadores que quieren entender por qué perdieron una posición sin depender de un análisis opaco.
+- Entrenamiento de táctica dirigido: `teacher drill games.pgn --labels missed_mate` extrae de las propias partidas las posiciones donde se dejó escapar un mate, generando un conjunto de ejercicios personalizado.
+- Estudio de patrones de error: `teacher patterns games.pgn` agrupa las causas recurrentes detrás de las jugadas débiles, permitiendo identificar debilidades sistemáticas (por ejemplo, debilidad de última fila o estructura de peones) a lo largo de muchas partidas.
+- Análisis de variantes y líneas alternativas: con `--variations`, el sistema etiqueta las variantes PGN como candidatas de calidad, útil para revisar análisis propios o de terceros.
+- Integración en pipelines de análisis: al ser un paquete Python instalable con `pip install .`, puede invocarse desde scripts o CI para procesar lotes de PGN y generar informes reproducibles sin conexión.
+- Enseñanza y tutoría: `teacher why-not <fen> <move>` y `teacher hint <fen>` permiten construir sesiones interactivas donde el alumno propone jugadas y recibe explicaciones basadas en hechos del motor.
+- Juego de práctica: `teacher play` y `teacher play --opponent maia` permiten entrenar contra un motor debilitado o contra Maia-1500 (comportamiento más humano, requiere lc0).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas comparativas de precisión, latencia ni throughput; únicamente documenta que las dos etiquetas decisivas del ejemplo (`Nf6??` como blunder y `Qxf7#` como best) son estables en cualquier compilación de Stockfish, mientras que las jugadas tranquilas cercanas al umbral de imprecisión pueden cambiar según la compilación del motor.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye métricas de precisión de etiquetado ni comparativas cuantitativas con otras herramientas; la model card menciona que las etiquetas decisivas son estables en cualquier build de Stockfish y que las jugadas tranquilas cerca del umbral de imprecisión pueden variar según la build del motor.
 
 ## Requisitos de hardware
 
-- No requiere GPU: todo el cómputo pesado lo realiza el proceso de Stockfish, que es un motor de CPU.
-- Requiere el binario de Stockfish instalado por plataforma: paquete `stockfish` en Ubuntu, `brew install stockfish` en macOS, o la compilación oficial de Windows desde stockfishchess.org (por ejemplo, `stockfish-windows-x86-64-avx2.zip`).
-- El binario se localiza primero por la variable de entorno `STOCKFISH_PATH`, después por `stockfish` en el `PATH`; si no aparece, el programa falla con un mensaje que apunta a la página de descargas.
-- El modo `--opponent maia` requiere además lc0 instalado.
-- Despliegue como paquete Python en un entorno virtual (`pip install .` instala el comando `teacher`) o como módulo (`python -m teacher.cli`), con instalación editable y extras de desarrollo mediante `pip install -e ".[dev]"`.
-- Latencia y throughput: no disponibles; dependen de la compilación de Stockfish, del tiempo de análisis configurado y del hardware de CPU.
+- No requiere GPU: el paquete Python y Stockfish son CPU-only.
+- Requiere el binario de Stockfish instalado en la máquina (Ubuntu: `sudo apt-get install stockfish`; macOS: `brew install stockfish`; Windows: build oficial desde stockfishchess.org).
+- Localización del binario: variable de entorno `STOCKFISH_PATH`, o `stockfish` en el `PATH`; si no se encuentra, falla con un mensaje claro.
+- Para el oponente Maia (`--opponent maia`) se necesita además lc0.
+- Despliegue: instalación local con `pip install .` (sdist/wheel) o `pip install -e ".[dev]"` para desarrollo; no hay opciones de despliegue en servidor (vLLM, TGI, Ollama, llama.cpp) porque no es un modelo de lenguaje.
+- Latencia y throughput: no disponibles; dependen del tiempo de análisis configurado en Stockfish y de la CPU.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han proporcionado datos de otras herramientas comparables de enseñanza de ajedrez, ni métricas que permitan una comparación cuantitativa con alternativas.
+No disponible. La información proporcionada no incluye comparativas con otras herramientas de enseñanza de ajedrez ni con modelos de lenguaje especializados en ajedrez.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto libre, sino que ensambla frases desde plantillas, por lo que su expresividad está acotada al conjunto de hechos y plantillas implementados.
-- El etiquetado de jugadas tranquilas cercanas al umbral de imprecisión puede variar entre compilaciones de Stockfish; solo las etiquetas decisivas del ejemplo se declaran estables.
-- Las probabilidades de victoria dependen de que la compilación del motor ofrezca `UCI_ShowWDL`; sin esa opción se usa la sigmoide de Lichess y los finales de fortaleza o de alfiles de distinto color pueden quedar mal caracterizados.
+- No es un modelo de lenguaje: no genera texto libre ni mantiene conversaciones abiertas; las explicaciones son plantillas rellenas con hechos del motor.
+- Las etiquetas de jugadas tranquilas cerca del umbral de imprecisión (5 puntos porcentuales de win%) pueden variar según la build de Stockfish utilizada.
+- Las probabilidades de victoria dependen de la estimación WDL del motor cuando la build la ofrece (`UCI_ShowWDL`); en builds antiguas o sin esa opción se usa la sigmoide de Lichess, lo que puede cambiar la valoración de finales de fortaleza o de alfiles de distinto color.
 - El modo `--adaptive` está marcado como experimental.
-- La importación desde Lichess es el único paso que requiere conexión; el resto del producto funciona offline, pero depende de la disponibilidad y del binario de Stockfish instalado aparte.
-- Licencia no disponible en la información proporcionada, por lo que no puede confirmarse el uso comercial.
-- Idiomas soportados no disponibles; la salida de ejemplo y las plantillas mostradas están en inglés.
-- El repositorio de Hugging Face tiene 0 descargas y 0 likes en el momento de la consulta, y un tamaño de 0.0 GB, lo que sugiere que el artefacto publicado no incluye los pesos ni el código completo; la fuente principal parece ser el repositorio de GitHub.
+- La importación de partidas de Lichess (`teacher import lichess <user>`) es el único paso online del producto; el resto funciona offline.
+- Licencia no disponible en la información proporcionada: debe verificarse antes de cualquier uso comercial o redistribución.
+- Idiomas soportados no disponibles: la model card está en inglés y no se documenta soporte multilingüe.
+- Requiere instalar y mantener un binario externo de Stockfish; sin él la herramienta no funciona.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/bravesigma/stockfish-teacher
 - Repositorio GitHub: https://github.com/librewolfsigma/stockfish-teacher
-- Flujo de CI: https://github.com/librewolfsigma/stockfish-teacher/actions/workflows/ci.yml
-- Lista de publicación: https://github.com/librewolfsigma/stockfish-teacher/blob/main/docs/RELEASE_CHECKLIST.md
-- Stockfish: https://stockfishchess.org/
+- Stockfish (motor): https://stockfishchess.org/
 - Descargas de Stockfish: https://stockfishchess.org/download/
+- Documentación de taxonomía (referenciada en la model card): `docs/TAXONOMY.md` dentro del repositorio
+- Checklist de release (referenciada en la model card): `docs/RELEASE_CHECKLIST.md` dentro del repositorio

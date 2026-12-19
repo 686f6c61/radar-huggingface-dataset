@@ -2,86 +2,93 @@
 
 ## Resumen
 
-`o-arya/jobpost-qwen3-lora` es un adaptador LoRA publicado en Hugging Face por el usuario o-arya, construido sobre el modelo base Qwen/Qwen3-1.7B. Se trata de un ajuste fino mediante PEFT (Parameter-Efficient Fine-Tuning) orientado a generación de texto y conversación, presumiblemente especializado en ofertas de empleo o contenido laboral segun sugiere el identificador "jobpost". El repositorio contiene únicamente los pesos del adaptador (0,1 GB), no el modelo completo, y requiere cargar el modelo base Qwen3-1.7B para su uso.
+`o-arya/jobpost-qwen3-lora` es un adaptador LoRA de bajo rango entrenado sobre el modelo base Qwen/Qwen3-1.7B, publicado por el usuario o-arya como parte de un ejercicio tecnico (Digital Darwin home assignment). Su proposito es convertir descripciones de empleo del mercado indio, incluyendo texto en Hinglish y salarios expresados en LPA (lakhs per annum), en JSON estructurado con seis campos definidos.
 
-El modelo base Qwen3-1.7B pertenece a la familia Qwen3 de Alibaba, una arquitectura transformer densa de 1.700 millones de parámetros con soporte para modo de razonamiento (etiquetas think) y capacidades multilingües. Sin embargo, la model card del adaptador es una plantilla sin rellenar: no documenta datos de entrenamiento, hiperparámetros, licencia, idiomas ni evaluación. Cualquier dato específico del adaptador debe considerarse no disponible.
+El adaptador no es un modelo autonomo: requiere cargar Qwen3-1.7B y aplicar el LoRA con PEFT. El repositorio ocupa 0,2 GB, lo que corresponde al peso del adaptador y no al modelo completo. El modelo base Qwen3-1.7B es un transformer denso de 1.700 millones de parametros con soporte de razonamiento y contexto largo (las especificaciones exactas de contexto y cuantizacion no se detallan en la informacion disponible).
 
-La relevancia de esta ficha es limitada: el adaptador tiene cero descargas y cero likes en el momento de la consulta, y su documentación es prácticamente inexistente. Resulta útil como ejemplo de ajuste LoRA ligero sobre Qwen3-1.7B, pero no como componente listo para producción sin una validación previa por parte del usuario.
+Su relevancia es acotada: se trata de un adaptador de nicho para una tarea concreta de extraccion estructurada, no de un modelo generalista. Resulta interesante como ejemplo de fine-tuning eficiente en hardware consumer (T4 en Google Colab, FP16) con un dataset pequeno (1.500 ejemplos de entrenamiento y 200 de validacion).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer denso Qwen3-1.7B |
-| Parametros totales | No disponible (adaptador LoRA; el modelo base tiene 1.700 millones) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible para el adaptador; el modelo base Qwen3-1.7B soporta contexto largo (consulta la ficha del modelo base) |
-| Tipos de cuantizacion | No disponible para el adaptador; el modelo base admite cuantizaciones GGUF/AWQ/GPTQ de la comunidad |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | safetensors (adaptador PEFT) |
+| Arquitectura | LoRA sobre transformer denso Qwen3-1.7B |
+| Parametros totales | 1.700 millones (modelo base); rango LoRA no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | no disponible (entrenado en FP16) |
+| Idiomas soportados | no disponible (tarea orientada a ingles, Hinglish e hindi romanizado) |
+| Licencia | no disponible |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador emplea la técnica LoRA (Low-Rank Adaptation) implementada mediante la librería PEFT 0.22.0, que congela los pesos del modelo base e inyecta matrices de bajo rango en determinadas capas. El repositorio solo contiene los pesos del adaptador en formato safetensors, por lo que la inferencia requiere descargar Qwen/Qwen3-1.7B y cargar el adaptador encima mediante `PeftModel`.
+El adaptador se construye sobre Qwen3-1.7B, un transformer denso de 1.700 millones de parametros. El ajuste se realiza mediante LoRA (Low-Rank Adaptation), una tecnica que congela los pesos del modelo base e inyecta matrices de bajo rango en las capas de atencion y proyeccion, reduciendo drasticamente el numero de parametros entrenables y el coste de memoria.
 
-No se dispone de información sobre el conjunto de datos de entrenamiento, el número de tokens, la composición del corpus, el rango de LoRA, el alpha, la tasa de aprendizaje ni si se aplicaron técnicas de alineación como RLHF o DPO. La model card es una plantilla estándar de Hugging Face sin rellenar, con todos los campos marcados como "[More Information Needed]". Tampoco se documenta si el ajuste preserva el modo de razonamiento del modelo base (etiquetas think) ni si se desactivó durante el entrenamiento.
+El entrenamiento se llevo a cabo con Hugging Face Transformers y PEFT sobre una GPU NVIDIA T4 en Google Colab, en precision FP16. El dataset consta de 1.500 ejemplos de entrenamiento y 200 de validacion, orientados a la normalizacion de ofertas de empleo del mercado indio. No se especifica si hubo RLHF, DPO, SFT adicional ni composicion detallada del dataset. La innovacion practica es la eficiencia: un adaptador de 0,2 GB entrenable en una T4 para una tarea de extraccion estructurada.
 
 ## Capacidades
 
-- Generación de texto y conversación: hereda las capacidades del modelo base Qwen3-1.7B, presumiblemente orientadas a la redacción de ofertas de empleo y contenido laboral segun el nombre del adaptador.
-- Razonamiento: el modelo base Qwen3 incorpora modo de razonamiento con etiquetas think; no se confirma que el adaptador lo conserve.
-- Multilingüismo: no documentado para el adaptador; el modelo base es multilingüe.
-- Tool calling / function calling: no documentado para el adaptador.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades especiales (visión, audio): no disponibles; el modelo base es solo texto.
+- Extraccion de informacion estructurada: convierte descripciones de empleo en JSON con seis campos: `role_category`, `work_mode`, `company`, `location`, `min_experience_years` y `salary_lpa_max`.
+- Normalizacion de salarios en LPA (lakhs per annum) a un campo numerico.
+- Manejo de texto en Hinglish (mezcla de hindi romanizado e ingles) y descripciones de empleo del mercado indio.
+- Generacion de JSON valido (100% de validez reportada en el conjunto de test).
+- Hereda del modelo base Qwen3-1.7B capacidades generales de generacion de texto y razonamiento, aunque el adaptador esta especializado en la tarea de normalizacion.
+- Soporte de tool calling, agentes y modo thinking: no disponible en la informacion proporcionada para este adaptador.
 
 ## Casos de uso
 
-- Generación de ofertas de empleo: el adaptador parece entrenado para redactar descripciones de puestos, requisitos y responsabilidades; se usaría cargando el modelo base y el adaptador para producir borradores de ofertas a partir de un título y unos requisitos.
-- Estandarización de descripciones de puestos: útil para homogeneizar el tono y la estructura de ofertas internas en un departamento de recursos humanos, siempre que se valide la calidad del ajuste.
-- Prototipado rápido de asistentes de reclutamiento: al ser un adaptador de 0,1 GB, permite experimentar con bajo coste de almacenamiento sobre una GPU consumer.
-- Filtrado y reescritura de currículos o textos laborales: el modelo puede reescribir fragmentos de texto relacionados con empleo, aunque sin evaluación publicada no hay garantía de calidad.
-- Investigación sobre PEFT: sirve como ejemplo reproducible de cómo se publica un adaptador LoRA sobre Qwen3-1.7B y cómo se carga con PEFT 0.22.0.
-- Base para un ajuste posterior: el adaptador puede servir como punto de partida para un fine-tuning adicional con datos propios del dominio de recursos humanos.
+- Normalizacion de ofertas de empleo en agregadores: el adaptador convierte descripciones de portales de empleo indios en JSON consistente, lo que permite indexar y filtrar por `role_category`, `work_mode` o `salary_lpa_max` sin postprocesado manual.
+- Enriquecimiento de bases de datos de reclutamiento: se aplica el adaptador en un pipeline batch para transformar descripciones no estructuradas en registros con campos numericos y categoricos comparables entre ofertas.
+- Extraccion de rangos salariales para analitica de mercado: el campo `salary_lpa_max` permite construir series de salarios por categoria y ubicacion a partir de texto en LPA y Hinglish.
+- Preprocesado para motores de busqueda de empleo: el JSON generado alimenta indices de busqueda con filtros facetados (modo de trabajo, experiencia minima, empresa).
+- Deduplicacion y clasificacion de ofertas: al normalizar `company`, `location` y `role_category`, se facilita la deteccion de ofertas duplicadas o mal categorizadas.
+- Integracion en pipelines de scraping: el adaptador se carga con PEFT sobre Qwen3-1.7B y se invoca tras cada scraping para convertir el texto crudo en registros listos para almacenar.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados reportados en la model card sobre un test set estandar de 200 ejemplos y un test dificil adicional de 30 ejemplos:
+
+| Metrica | Base (Qwen3-1.7B) | Fine-tuned (LoRA) |
+|---|---:|---:|
+| JSON valido | 100% | 100% |
+| Field F1 | 74,41 | 100 |
+| Exact Match | 7,5% | 100% |
+| Exact Match (test dificil, 30 ejemplos) | no disponible | 93,33% |
+
+No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el adaptador en sí ocupa unos 0,1 GB; el modelo base Qwen3-1.7B en bf16 requiere aproximadamente 3,5 GB de VRAM, y en cuantización de 4 bits alrededor de 1,5 GB.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090, A100 o H100 para despliegues con mayor concurrencia.
-- Cabe en GPU consumer: sí, en cualquier GPU con al menos 4 GB de VRAM para el modelo base en bf16, o 2 GB en cuantización de 4 bits.
-- Opciones de despliegue: transformers + PEFT (carga directa del adaptador), vLLM con soporte de LoRA, TGI con adaptadores, llama.cpp u Ollama si se fusiona el adaptador con el modelo base y se convierte a GGUF.
-- Latencia y throughput: no disponibles; dependen del hardware y del backend elegido.
+- VRAM estimada para inferencia: el modelo base Qwen3-1.7B en FP16 requiere aproximadamente 3,4 GB de VRAM solo para pesos, mas overhead de activaciones y KV cache; en cuantizacion de 4 bits (GGUF Q4) puede bajar a ~1,2-1,5 GB. El adaptador LoRA anade un coste minimo (~0,2 GB en disco).
+- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM para FP16; NVIDIA T4, RTX 3060/4060, RTX 4090, A100 o H100 son suficientes.
+- Cabe en GPU consumer: si, en RTX 3060 (12 GB), RTX 4060 Ti (16 GB), RTX 4090 (24 GB) y GPUs con 6-8 GB en cuantizacion.
+- Opciones de despliegue: Hugging Face Transformers + PEFT (metodo indicado por el autor); vLLM y TGI con soporte de adaptadores LoRA; llama.cpp/Ollama requieren convertir el adaptador a GGUF, lo que no se documenta en la informacion disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| o-arya/jobpost-qwen3-lora | Adaptador LoRA sobre 1.7B | No disponible | No disponible | Hugging Face (0 descargas) |
-| Qwen/Qwen3-1.7B (base) | 1.7B | Largo (consulta ficha oficial) | Apache 2.0 (segun Qwen) | Hugging Face, ampliamente usado |
-| Adaptadores LoRA de la comunidad sobre Qwen3 | Variable | Variable | Variable | Hugging Face |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| o-arya/jobpost-qwen3-lora | 1.700 M (base) + LoRA | no disponible | Extraccion JSON de ofertas de empleo (India, Hinglish) | no disponible | Hugging Face, 0 descargas |
+| Qwen/Qwen3-1.7B (base) | 1.700 M | no disponible en la informacion | Modelo generalista de texto y razonamiento | no disponible en la informacion | Hugging Face |
+| Alternativas de extraccion estructurada (p. ej. modelos 1-3B ajustados a JSON) | 1.000-3.000 M | variable | Extraccion de campos | variable | variable |
 
-La comparación con alternativas específicas del dominio de recursos humanos no está disponible, ya que no se han identificado adaptadores comparables documentados en la información proporcionada.
+No se dispone de datos de benchmarks comparativos frente a otras alternativas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Documentación inexistente: la model card es una plantilla sin rellenar, por lo que no se puede verificar qué datos se usaron, cómo se entrenó ni qué sesgos puede arrastrar.
-- Licencia no especificada: no se puede confirmar si el uso comercial está permitido; además, la licencia final depende de la del modelo base Qwen3-1.7B.
-- Riesgo de alucinación: inherente a los modelos de 1.7B parámetros; sin evaluación no hay evidencia de mitigación.
-- Idiomas no documentados: no se sabe si el adaptador conserva el multilingüismo del modelo base o si se degradó durante el ajuste.
-- Sin benchmarks: no hay métricas que permitan comparar su calidad con el modelo base sin ajustar.
-- Cero tracción: cero descargas y cero likes indican que no ha sido validado por la comunidad.
-- Requiere el modelo base: no es un modelo autónomo; hay que descargar Qwen/Qwen3-1.7B y cargar el adaptador con PEFT.
-- Fecha de creación futura (2026-12-11): conviene verificar la integridad y procedencia del repositorio antes de usarlo en producción.
+- El adaptador esta especializado en una unica tarea (normalizacion de ofertas de empleo indias); su uso fuera de ese dominio degrada la calidad y no debe asumirse como modelo generalista.
+- El dataset de entrenamiento es pequeno (1.500 ejemplos); el rendimiento en dominios, formatos o paises distintos al indio no esta validado.
+- El 93,33% de exact match en el test dificil (30 ejemplos) indica que persisten errores en casos atipicos, lo que exige validacion y posible postprocesado en produccion.
+- La licencia no esta declarada en la informacion disponible, lo que impide confirmar si el uso comercial esta permitido; conviene verificar la licencia del modelo base Qwen3-1.7B y del adaptador antes de desplegarlo.
+- Riesgo de alucinacion en campos extraidos: al ser un modelo generativo, puede inventar valores de `company` o `location` si el texto de entrada es ambiguo; se recomienda validar el JSON contra el texto fuente.
+- No se especifican sesgos conocidos ni limitaciones de idioma mas alla del enfoque en Hinglish e ingles.
+- El repositorio tiene 0 descargas y 0 likes, sin evidencia de uso en produccion ni mantenimiento continuado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/o-arya/jobpost-qwen3-lora
 - Modelo base: https://huggingface.co/Qwen/Qwen3-1.7B
-- Paper de LoRA: https://arxiv.org/abs/1910.09700
-- Librería PEFT: https://github.com/huggingface/peft
-- Calculadora de impacto medioambiental citada en la model card: https://mlco2.github.io/impact
+- Paper de LoRA (referencia tecnica): https://arxiv.org/abs/2106.09685
+- PEFT (libreria de adaptadores): https://github.com/huggingface/peft

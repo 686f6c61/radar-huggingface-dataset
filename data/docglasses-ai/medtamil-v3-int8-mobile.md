@@ -2,117 +2,109 @@
 
 ## Resumen
 
-MedTamil v3 int8 mobile es un paquete de cuatro modelos de traduccion automatica clinica ingles-tamil y tamil-ingles, exportados a ONNX con cuantizacion dinamica int8 para inferencia en CPU de telefonos y dispositivos de bajos recursos. Lo desarrolla Docglasses-AI y deriva de la familia IndicTrans2 de AI4Bharat (ai4bharat/indictrans2-en-indic-dist-200M y ai4bharat/indictrans2-indic-en-dist-200M), adaptada al dominio medico mediante ajuste fino. El problema que resuelve es la traduccion de material clinico entre ingles y tamil, incluyendo variantes coloquiales y romanizadas (Tanglish), sin necesidad de GPU.
+MedTamil v3 int8 mobile es un paquete de traduccion automatica clinica entre ingles y tamil, distribuido como exportaciones ONNX cuantizadas a int8 para inferencia en CPU de dispositivos moviles. Lo desarrolla Docglasses-AI y deriva de los modelos IndicTrans2 dist-200M de AI4Bharat (arquitectura transformer encoder-decoder de 200M de parametros), adaptados al dominio medico mediante ajuste fino y ampliados con cuatro registros de salida para el par ingles→tamil: formal, hablado, mixto (Tanglish con terminos medicos en alfabeto latino) y romanizado.
 
-Cada direccion de traduccion se ofrece en dos variantes: una "fast" con 3-4 capas de decodificador y una "quality" con 18 capas, lo que permite elegir entre latencia y calidad. El paquete completo ocupa 0.7 GB en el repositorio, con cada modelo int8 entre 115 MB y 228 MB. La licencia es MIT, lo que facilita su integracion en aplicaciones comerciales.
-
-La relevancia actual reside en que lleva traduccion medica de calidad a dispositivos moviles sin conectividad ni acelerador hardware, un escenario comun en entornos sanitarios con recursos limitados donde el tamil es la lengua de atencion.
+El paquete incluye cuatro variantes: `en2ta-fast` (18 capas de encoder, 3 de decoder, 115 MB en int8), `en2ta-quality` (18/18, 180 MB), `ta2en-fast` (18/4, 168 MB) y `ta2en-quality` (18/18, 228 MB). Su relevancia radica en que permite traduccion medica de calidad razonable (chrF++ 54,7–62,5 en el conjunto TICO-19) sin GPU, con un modelo de menos de 250 MB apto para onnxruntime-mobile en Android e iOS. La licencia es MIT y el repo ocupa 0,7 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (IndicTrans2), exportado a ONNX |
-| Parametros totales | 200M (modelo base IndicTrans2-dist-200M) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | fuentes truncadas a 250 piezas SentencePiece; salida maxima de 160 tokens; entrenado con frases de 30 palabras o menos |
-| Tipos de cuantizacion | int8 dinamica (pesos int8 por canal, activaciones uint8, LayerNorm y softmax en fp32); se mencionan fp32 y fp16 como referencias |
-| Idiomas soportados | en, ta (con registros formal, spoken, mixed/Tanglish y roman) |
+| Arquitectura | Transformer encoder-decoder (IndicTrans2 dist-200M) |
+| Parametros totales | 200M (modelo base IndicTrans2 dist-200M; el paquete contiene cuatro variantes) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible como ventana fija; entrada truncada a 250 piezas SentencePiece y salida a 160 tokens |
+| Tipos de cuantizacion | int8 dinamica (pesos int8 per-channel en MatMul, embeddings int8, activaciones uint8, LayerNorm y softmax en fp32) |
+| Idiomas soportados | Ingles (en) y tamil (ta), con registros formal, hablado, Tanglish mixto y Tanglish romanizado |
 | Licencia | MIT |
-| Formato de pesos | ONNX (encoder.int8.onnx, decoder.int8.onnx) con SentencePiece y JSON de vocabulario |
-
-Variantes incluidas:
-
-| Carpeta | Direccion | Capas enc/dec | Tamano int8 (fp32) |
-|---|---|---|---|
-| en2ta-fast | Ingles → tamil | 18 / 3 | 115 MB (455 MB) |
-| en2ta-quality | Ingles → tamil | 18 / 18 | 180 MB (707 MB) |
-| ta2en-fast | Tamil → ingles | 18 / 4 | 168 MB (663 MB) |
-| ta2en-quality | Tamil → ingles | 18 / 18 | 228 MB (899 MB) |
+| Formato de pesos | ONNX (encoder.int8.onnx, decoder.int8.onnx), SentencePiece (.SRC/.TGT), JSON de vocabulario y configuracion |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es IndicTrans2 en su variante distilled de 200M, un transformer encoder-decoder con atencion multi-cabeza estandar (8 cabezas, dimension 64 por cabeza segun las formas de los tensores cross_k/cross_v). La exportacion separa el encoder, que se ejecuta una vez por frase y produce las claves y valores de atencion cruzada, del decoder, que opera paso a paso con cache KV. El decoder arranca con el token 2, realimenta present_k/present_v y el token argmax hasta el token de fin de secuencia (2), con un limite de 2·len(src)+10 pasos.
+La arquitectura es un transformer encoder-decoder clasico de IndicTrans2 dist-200M, con 18 capas de encoder y entre 3 y 18 capas de decoder segun la variante. El modelo base se entreno originalmente sobre datos paralelos indicios y ahora se ha ajustado al dominio clinico (MedTamil v3). La cuantizacion se aplica con cuantizacion dinamica de onnxruntime: pesos int8 por canal en todas las MatMul, tablas de embeddings en int8 y activaciones en uint8, manteniendo LayerNorm y softmax en fp32.
 
-La cuantizacion es dinamica mediante onnxruntime: pesos int8 por canal en todas las MatMul, tablas de embedding int8 y activaciones uint8, manteniendo LayerNorm y softmax en fp32. Los identificadores de origen siguen el esquema [eng_Latn, <mode>, tam_Taml] + ids SentencePiece + [</s>]; las fuentes tamil-ingles no llevan etiqueta de modo. El modo roman aplica una penalizacion de −1e4 a los logits de piezas objetivo con caracteres del bloque Devanagari, ya que IndicTrans2 representa el tamil internamente en Devanagari. No se detalla en la informacion disponible el volumen de tokens de entrenamiento ni la composicion exacta del corpus clinico de ajuste fino.
+El flujo de inferencia separa encoder y decoder: el encoder se ejecuta una vez por frase y produce las claves y valores de atencion cruzada (`cross_k`, `cross_v`), mientras que el decoder ejecuta un paso greedy por token con cache KV (`past_k`/`past_v` → `present_k`/`present_v`). La identificacion de idioma y registro se hace mediante identificadores especiales en la fuente (`[eng_Latn, <mode>, tam_Taml]`), y el modo romanizado aplica una penalizacion de −1e4 a los logits de piezas objetivo con caracteres del bloque Devanagari. El tamil se representa internamente en Devanagari, por lo que el portado a movil requiere un desplazamiento fijo de bloque Unicode para unificar ambos alfabetos. No se dispone de datos sobre el numero de tokens de entrenamiento, composicion del dataset ni uso de RLHF/DPO.
 
 ## Capacidades
 
-- Traduccion ingles → tamil con cuatro registros seleccionables: formal (tamil escrito), spoken (tamil coloquial), mixed (Tanglish con terminos medicos en latin) y roman (Tanglish totalmente romanizado).
-- Traduccion tamil → ingles aceptando los cuatro registros como entrada.
-- Traduccion de terminologia clinica: el benchmark TICO-19 mide recuperacion de terminos del 47.7% al 97.6% segun variante y direccion.
-- Inferencia en CPU pura, sin GPU, mediante onnxruntime-mobile en Android e iOS.
-- Decodificacion greedy con cache KV, adecuada para ejecucion paso a paso en dispositivos.
-- No se menciona soporte de tool calling, agentes, vision ni audio en la informacion disponible.
+- Traduccion automatica ingles→tamil y tamil→ingles en dominio clinico y medico.
+- Cuatro registros de salida en ingles→tamil: formal (tamil escrito), hablado (tamil coloquial), mixto (Tanglish con terminos medicos en alfabeto latino) y romanizado (Tanglish completamente en alfabeto latino).
+- Aceptacion de los cuatro registros como entrada en tamil→ingles.
+- Inferencia en CPU sin GPU mediante onnxruntime y onnxruntime-mobile (Android/iOS).
+- Decodificacion greedy con cache KV y control de longitud (maximo 2·len(src)+10 pasos).
+- No dispone de tool calling, function calling, capacidades de agente, vision, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Aplicacion movil de traduccion de instrucciones de medicacion: el modelo en2ta-fast (115 MB) cabe en el almacenamiento de un telefono y traduce frases como pautas de dosificacion a tamil coloquial o romanizado, util para personal sanitario que atiende a pacientes tamilohablantes.
-- Traduccion de consentimientos informados: la variante en2ta-quality, con 18 capas de decodificador y mayor recuperacion de terminos (51.2% frente a 47.7%), es adecuada para documentos donde la precision terminologica importa mas que la latencia.
-- Triaje en entornos sin conectividad: al no requerir red ni GPU, el paquete permite traducir notas clinicas en centros rurales o ambulancias donde no hay cobertura.
-- Digitalizacion de historiales en Tanglish: la variante ta2en-quality acepta entradas romanizadas o mixtas y las convierte a ingles con chrF++ de 62.49 y BLEU de 37.95, facilitando la integracion en sistemas de historia clinica electronica.
-- Asistencia a la entrevista clinica: traduccion bidireccional en tiempo real de preguntas y respuestas sintomas, aprovechando que las variantes fast tienen 3-4 capas de decodificador y un coste por paso aproximadamente 5 veces menor.
-- Traduccion de material educativo para pacientes: folletos, prospectos e instrucciones de seguimiento pueden procesarse por lotes en servidor CPU con la variante quality, dado el ahorro de 2.1-2.4 veces frente a fp32.
-- Integracion en aplicaciones de terceros: la licencia MIT y el formato ONNX plano permiten portar el runtime a Kotlin o Swift, reutilizando el encoder y decoder sin dependencias propietarias.
+- Traduccion de prospectos e instrucciones de medicamentos en apps de salud para pacientes tamiles: el modelo convierte frases como "Take this tablet twice a day after food" a tamil hablado o Tanglish con un modelo de 115 MB ejecutable en el telefono.
+- Asistentes clinicos en zonas rurales de Tamil Nadu con conectividad limitada: la variante `en2ta-fast` permite traduccion local en CPU de frases cortas (hasta 30 palabras) sin depender de la nube.
+- Traduccion inversa de notas clinicas escritas en Tanglish o tamil romanizado a ingles: `ta2en-quality` obtiene chrF++ 62,49 y 97,6 % de recuperacion de terminos en TICO-19, adecuado para normalizar registros informales.
+- Comunicacion medico-paciente en consultas: el registro `spoken` produce tamil coloquial comprensible para el paciente, mientras que `formal` sirve para documentacion escrita.
+- Localizacion de material educativo sanitario: traduccion por lotes de folletos y guias con el registro `formal` en servidores CPU, con un coste de 10,8–164,7 ms por token segun variante.
+- Integracion en apps de triaje o formularios medicos: el pipeline ONNX (encoder una vez, decoder paso a paso) se puede portar a Kotlin/Swift y ejecutar en segundo plano en el dispositivo.
+- Traduccion de consentimientos informados con revision humana: util como primera pasada para profesionales que validan dosis, negaciones y lateralidad (el paquete no incluye el verificador de seguridad de los repos principales).
 
 ## Benchmarks y rendimiento
 
-Evaluacion sobre el conjunto de test TICO-19 (2.100 frases medicas traducidas por humanos):
+Resultados en el conjunto de test TICO-19 (2.100 frases medicas traducidas por humanos):
 
 | Modelo | chrF++ int8 (CPU) | chrF++ fp16 (GPU) | BLEU int8 | Recuperacion de terminos int8 |
 |---|---|---|---|---|
-| en2ta-fast | 54.71 | 54.74 | 17.00 | 47.7% |
-| en2ta-quality | 54.88 | 55.35 | 17.05 | 51.2% |
-| ta2en-fast | 59.19 | 59.34 | 33.61 | 91.1% |
-| ta2en-quality | 62.49 | 62.58 | 37.95 | 97.6% |
+| en2ta-fast | 54,71 | 54,74 | 17,00 | 47,7 % |
+| en2ta-quality | 54,88 | 55,35 | 17,05 | 51,2 % |
+| ta2en-fast | 59,19 | 59,34 | 33,61 | 91,1 % |
+| ta2en-quality | 62,49 | 62,58 | 37,95 | 97,6 % |
+| IndicTrans2-200M (referencia) | 54,66 (en→ta) / 62,42 (ta→en) | — | — | — |
 
-Referencia: IndicTrans2-200M obtiene 54.66 (en→ta) y 62.42 (ta→en) en el mismo conjunto. La perdida por cuantizacion int8 es de 0.03 a 0.47 chrF++; en las primeras 200 frases, int8 y fp32 difieren como maximo 0.35 chrF++ y entre el 48% y el 63% de las salidas son identicas palabra por palabra.
+La perdida por cuantizacion int8 es de 0,03 a 0,47 chrF++. En las primeras 200 frases, int8 y fp32 difieren como maximo en 0,35 chrF++, y entre el 48 % y el 63 % de las salidas int8 son identicas palabra por palabra a fp32.
 
-Velocidad en CPU x86, batch 1, 4 hilos, solo tiempo de modelo, 200 frases:
+Velocidad en CPU (batch 1, 4 hilos, CPU x86 de servidor, solo tiempo de modelo, 200 frases):
 
 | Modelo | fp32 ms/token | int8 ms/token | Aceleracion |
 |---|---|---|---|
-| en2ta-fast | 24.9 | 10.8 | 2.3x |
-| ta2en-fast | 29.5 | 13.5 | 2.2x |
-| en2ta-quality | 345.9 | 164.7 | 2.1x |
-| ta2en-quality | 73.0 | 29.9 | 2.4x |
+| en2ta-fast | 24,9 | 10,8 | 2,3× |
+| ta2en-fast | 29,5 | 13,5 | 2,2× |
+| en2ta-quality | 345,9 | 164,7 | 2,1× |
+| ta2en-quality | 73,0 | 29,9 | 2,4× |
 
-Las mediciones se tomaron con los 8 nucleos ocupados por otra tarea (carga media aproximada de 21), por lo que los tiempos absolutos son pesimistas; la latencia en telefono no se ha medido.
+Las mediciones se tomaron con carga alta en el servidor (load average ≈ 21); los ratios de aceleracion son fiables, pero los tiempos absolutos son pesimistas y ruidosos. La latencia en telefono no se ha medido.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; la inferencia es en CPU. El almacenamiento necesario va de 115 MB (en2ta-fast) a 228 MB (ta2en-quality).
-- GPU: no requerida. Se menciona fp16 en GPU solo como referencia comparativa de calidad.
-- Compatibilidad con GPU de consumo: irrelevante para este paquete, disenado para CPU movil.
-- Despliegue: onnxruntime (incluida la variante mobile para Android/iOS); el runtime de referencia en Python es onnx_mt. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia: en servidor x86 con 4 hilos, 10.8-29.9 ms por token en las variantes fast y 29.9-164.7 ms por token en las quality. En telefono, sin medir.
+- Almacenamiento: 115 MB (`en2ta-fast`), 180 MB (`en2ta-quality`), 168 MB (`ta2en-fast`) y 228 MB (`ta2en-quality`) en int8; el repo completo ocupa 0,7 GB.
+- VRAM: no requiere GPU; la inferencia es en CPU con onnxruntime.
+- GPU recomendadas: no aplica para esta distribucion int8; las versiones fp16 se evaluaron en GPU pero no se especifica el modelo.
+- Cabe en cualquier telefono Android/iOS moderno con onnxruntime-mobile; tambien en CPUs x86 de servidor para traduccion por lotes.
+- Opciones de despliegue: onnxruntime (Python de referencia con `runtime/onnx_mt.py`) y onnxruntime-mobile; no hay soporte directo de vLLM, llama.cpp, Ollama ni TGI por ser un modelo de traduccion ONNX, no un LLM.
+- Latencia y throughput: en CPU x86 de servidor, 10,8–164,7 ms por token en int8 segun variante; latencia en movil no medida.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | chrF++ en→ta / ta→en (TICO-19) | Licencia | Despliegue |
+| Modelo | Parametros | Contexto | chrF++ en→ta / ta→en (TICO-19) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MedTamil v3 int8 mobile (en2ta-quality / ta2en-quality) | 200M | fuentes hasta 250 piezas; salida 160 tokens | 54.88 / 62.49 | MIT | ONNX CPU movil |
-| IndicTrans2-200M (base) | 200M | mismo esquema IndicTrans2 | 54.66 / 62.42 | no disponible en la informacion | GPU/CPU, sin cuantizar |
-| MedTamil v3 fast (en2ta-fast / ta2en-fast) | 200M | igual | 54.71 / 59.19 | MIT | ONNX CPU movil |
+| MedTamil v3 int8 mobile (este) | 200M (base IndicTrans2 dist-200M) | Entrada 250 piezas, salida 160 tokens | 54,71–54,88 / 59,19–62,49 | MIT | Hugging Face, ONNX int8 |
+| IndicTrans2-200M (ai4bharat) | 200M | No disponible | 54,66 / 62,42 | MIT | Hugging Face, pesos PyTorch |
+| MedTamil v3 full-precision (`medtamil-v3-{en2ta,ta2en}-{fast,quality}`) | 200M | Igual que este | No disponible en esta ficha | MIT | Repos principales de Docglasses-AI |
+| IndicTrans2-1B (ai4bharat) | 1B | No disponible | No disponible | MIT | Hugging Face |
 
-La comparativa con otros sistemas de traduccion medica (por ejemplo, modelos genericos de traduccion de mayor tamano) no esta disponible en la informacion proporcionada.
+No se dispone de datos comparativos adicionales en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un dispositivo medico: se recomienda mantener supervision humana en dosificacion, consentimiento y diagnostico.
-- Ajustado con frases de 30 palabras o menos; las fuentes se truncan a 250 piezas y la salida a 160 tokens, lo que limita documentos largos.
-- El verificador de seguridad de los repositorios principales de MedTamil (deteccion de discrepancias de numeros, negaciones y lateralidad) no esta incluido en este paquete.
-- La latencia en telefono no se ha medido; las cifras de CPU proceden de un servidor x86 bajo carga alta.
-- La recuperacion de terminos en en→ta es moderada (47.7-51.2%), inferior a la de ta→en (91.1-97.6%), lo que exige revision en textos donde un termino mal traducido cambia el significado clinico.
-- La representacion interna del tamil en Devanagari obliga a portar la conversion Unicode y la detokenizacion al integrar en Kotlin o Swift; un error en ese paso degrada la salida.
-- Riesgo de alucinacion y sesgos: no se documentan evaluaciones especificas de sesgo en la informacion disponible.
-- La licencia MIT permite uso comercial, pero no se detallan restricciones adicionales sobre los datos de entrenamiento.
+- No es un dispositivo medico: se requiere supervision humana para dosis, consentimiento y diagnostico.
+- Ajustado con frases de 30 palabras o menos; las fuentes se truncan a 250 piezas y la salida a 160 tokens.
+- El verificador de seguridad de los repos principales (desajustes de numeros, negaciones y lateralidad) no esta incluido en este paquete.
+- La latencia real en telefono no se ha medido; los tiempos de CPU publicados son pesimistas por la carga del servidor.
+- El modo romanizado aplica una penalizacion heuristica de −1e4 sobre piezas con caracteres Devanagari; puede degradar la naturalidad en casos limite.
+- Riesgo de alucinacion en terminos medicos poco frecuentes y en frases largas; la recuperacion de terminos en en→ta es del 47,7–51,2 %.
+- Solo soporta ingles y tamil; no cubre otros idiomas indios.
+- El portado a movil exige reimplementar normalizacion de texto (IndicProcessor), unificacion de alfabetos tamil↔Devanagari y detokenizacion en Kotlin/Swift.
+- Licencia MIT: permite uso comercial, pero el modelo base IndicTrans2 debe verificarse en su propia licencia para condiciones adicionales.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Docglasses-AI/medtamil-v3-int8-mobile
-- Checkpoints de precision completa: Docglasses-AI/medtamil-v3-en2ta-fast, Docglasses-AI/medtamil-v3-en2ta-quality, Docglasses-AI/medtamil-v3-ta2en-fast, Docglasses-AI/medtamil-v3-ta2en-quality (y variantes -draft para decodificacion especulativa)
+- Hugging Face: https://huggingface.co/Docglasses-AI/medtamil-v3-int8-mobile
 - Modelo base: https://huggingface.co/ai4bharat/indictrans2-en-indic-dist-200M
 - Modelo base inverso: https://huggingface.co/ai4bharat/indictrans2-indic-en-dist-200M
-- Benchmark TICO-19: no se proporciona enlace en la informacion disponible
-- Paper de IndicTrans2: no se proporciona enlace en la informacion disponible
+- Repos de precision completa mencionados: `medtamil-v3-en2ta-fast`, `medtamil-v3-en2ta-quality`, `medtamil-v3-ta2en-fast`, `medtamil-v3-ta2en-quality` (en el perfil de Docglasses-AI en Hugging Face; URL no proporcionada)
+- No se han proporcionado enlaces a papers, blogs, repositorios de codigo ni demos adicionales.

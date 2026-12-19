@@ -2,90 +2,87 @@
 
 ## Resumen
 
-Gemma-4-E4B-it-parking-assist-a16w8-4 es un paquete de despliegue compilado que combina el modelo base google/gemma-4-E4B-it con el adaptador LoRA `parking_assist`, ambos empaquetados para la plataforma de inferencia en el borde SiMa.ai Modalix y su demo de cabina (Palette IVI). Lo publica el usuario simaai y esta pensado para ejecutarse sobre hardware Modalix de 32 GB con el runtime Neat/LLiMa/PyNeat 0.6.1. No se trata de un modelo entrenado desde cero, sino de una compilacion de pesos en precision mixta (activaciones BF16, pesos INT8 en prefill e INT4 en decodificacion) que conserva el codificador de vision nativo de Gemma 4 en BF16.
+Gemma-4-E4B-it-parking-assist-a16w8-4 es un paquete de despliegue compilado por simaai que combina el modelo base google/gemma-4-E4B-it con el adaptador LoRA `parking_assist`, orientado a asistencia de aparcamiento en el acelerador SiMa.ai Modalix y el backend Palette IVI. No es un modelo entrenado desde cero: es una compilación del checkpoint FP/BF16 original junto con el adaptador, preparada para ejecución en hardware de borde.
 
-El modelo resuelve un caso de uso muy concreto: asistencia de aparcamiento multimodal sobre imagenes de 288 × 864 pixeles, con un limite de 4096 tokens de contexto. La relevancia actual es que ejemplifica el flujo de trabajo de compilar un modelo grande de Gemma 4 para un acelerador de borde, algo poco habitual en el ecosistema open source, donde la mayoria de artefactos publicados son checkpoints de pesos en safetensors o GGUF para GPU de escritorio o servidor.
+La configuración de cuantización es mixta: el codificador de visión se mantiene en BF16 nativo de Gemma4, el modelo de lenguaje usa activaciones BF16 con pesos INT8 en prefill e INT4 en decode, y tanto los embeddings como la KV cache están cuantizados. La compilación se realizó con LLiMa 0.6.1 y Model SDK 3.0.0, no a partir de un modelo GPTQ pre-cuantizado.
 
-El repositorio ocupa 11,4 GB e incluye los directorios `devkit/`, `elf_files/` y `npy_files/`, que deben mantenerse juntos. La model card advierte que los recuentos de aparcamiento son sensibles al prompt y que el artefacto esta destinado a demostracion y evaluacion, no a produccion.
+Su relevancia es acotada pero concreta: demuestra un flujo completo de adaptación LoRA y compilación para un NPU específico (Modalix de 32 GB), con entrada de imagen fija de 288 × 864 píxeles y un máximo de 4.096 tokens. El repositorio ocupa 11,4 GB e incluye artefactos de compilación (`devkit/`, `elf_files/`, `npy_files/`) que deben mantenerse juntos para el despliegue.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (Gemma 4) con codificador de vision nativo; adaptador LoRA en capas de lenguaje |
-| Parametros totales | no disponible (modelo base Gemma-4-E4B-it; el sufijo E4B sugiere ~4B, dato no confirmado en la informacion) |
+| Arquitectura | Transformer multimodal (Gemma4) con adaptador LoRA; compilado para SiMa.ai Modalix |
+| Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | 4096 tokens (maximo de tokens configurado en la compilacion) |
-| Tipos de cuantizacion | Activaciones BF16; pesos INT8 en prefill e INT4 en decodificacion (a16w8-4); vision en BF16 |
+| Longitud de contexto | 4.096 tokens (maximo de tokens en la compilacion) |
+| Tipos de cuantizacion | Vision en BF16; lenguaje con activaciones BF16, pesos INT8 en prefill e INT4 en decode; embeddings y KV cache cuantizados (configuracion a16w8-4) |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible para el artefacto compilado; el modelo base Gemma 4 se cita como Apache 2.0 |
-| Formato de pesos | Artefactos compilados para Modalix (`elf_files/`, `npy_files/`, `devkit/`), no safetensors ni GGUF |
-| Entrada de imagen | 288 × 864 (alto × ancho) |
-| Runtime probado | Modalix 32 GB, Platform 3.0.0, Neat/LLiMa/PyNeat 0.6.1 |
-| Tamano del repo | 11,4 GB |
+| Licencia | no disponible para el paquete; el modelo base upstream se declara bajo Apache 2.0 |
+| Formato de pesos | Artefactos compilados para Modalix (`devkit/`, `elf_files/`, `npy_files/`), no safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es una compilacion del checkpoint base google/gemma-4-E4B-it, no un modelo reentrenado. La model card indica explicitamente que se compilo "desde pesos originales FP/BF16, no desde un checkpoint GPTQ previamente cuantizado", lo que preserva la precision mixta durante el proceso. El codificador de vision se mantiene en BF16 nativo, mientras que las capas de lenguaje usan activaciones BF16 con pesos INT8 en la fase de prefill e INT4 en la decodificacion. El adaptador `parking_assist` se aplica unicamente sobre las capas de lenguaje, no sobre el encoder visual.
+El paquete se apoya en google/gemma-4-E4B-it, un modelo multimodal de la familia Gemma 4 con codificador de visión nativo. Sobre ese base se aplica el adaptador LoRA `parking_assist`, que según la model card afecta únicamente a las capas de lenguaje. El adaptador se distribuye por separado en simaai/Gemma-4-E4B-it-parking-assist-LoRA, lo que permite recompilar el paquete con `compile.sh` a partir del checkpoint base y del adaptador fuente.
 
-No se proporcionan datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo RLHF o DPO en el modelo base. Tampoco se detalla el dataset usado para entrenar el adaptador LoRA `parking_assist`; la model card solo enlaza al repositorio del adaptador fuente. La innovacion tecnica destacable es el pipeline de compilacion para el acelerador Modalix mediante la receta `recipe/compile-local.sh`, que permite recompilar desde el checkpoint base y el adaptador fuente conservando la precision mixta, aunque sin aplicar la personalizacion de plantilla de chat de Palette IVI.
+La compilación se hizo con LLiMa 0.6.1 y Model SDK 3.0.0 desde el checkpoint FP/BF16 original, y el despliegue conserva la plantilla de chat generada por el compilador. No se documentan en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si hubo RLHF, DPO u otras etapas de alineamiento. Tampoco se detalla el método de cuantización más allá de la configuración a16w8-4 (activaciones de 16 bits, pesos de 8 bits en prefill y 4 bits en decode).
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multimodal sobre imagenes de entrada, orientada a la interpretacion de escenas de aparcamiento.
-- Procesamiento de vision con el encoder nativo de Gemma 4 a resolucion 288 × 864.
-- Aplicacion del adaptador `parking_assist` para tareas de asistencia de aparcamiento (recuento de plazas, interpretacion de la escena).
-- Soporte de conversacion multi-turno dentro del limite de 4096 tokens.
-- Integracion con el backend de Palette IVI y seleccion del adaptador `parking_assist` en tiempo de ejecucion.
-- No se documenta soporte de tool calling, function calling, agentes multi-paso ni modo thinking en la informacion disponible.
-- Capacidades multilingues: no disponibles.
+- Procesamiento de imagen y texto: acepta entradas visuales con resolución fija de 288 × 864 píxeles (alto × ancho) mediante el codificador de visión nativo de Gemma4.
+- Generación de texto condicionada por imagen, orientada al dominio de asistencia de aparcamiento (conteo de plazas y elementos del entorno).
+- Razonamiento multimodal de un solo turno o multiturno dentro de un límite de 4.096 tokens.
+- Adaptación específica de dominio mediante LoRA en las capas de lenguaje, sin modificar el codificador de visión.
+- Ejecución en hardware de borde SiMa.ai Modalix con cuantización mixta para reducir huella de memoria.
+- Soporte de tool calling, agentes, modo thinking, audio o capacidades multilingües: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Demostracion de asistencia de aparcamiento en cabina: el modelo procesa imagenes de 288 × 864 y responde consultas sobre plazas disponibles, integrado en la demo Palette IVI sobre hardware Modalix. Es adecuado porque el adaptador esta entrenado especificamente para esa tarea.
-- Evaluacion de compilacion de modelos Gemma 4 en aceleradores de borde: sirve como referencia para medir el rendimiento de un modelo multimodal compilado en Modalix de 32 GB con precision mixta INT8/INT4.
-- Pruebas de sensibilidad a prompts en tareas de conteo: la model card advierte que los recuentos son sensibles al prompt, por lo que el artefacto es util para estudiar la robustez de prompts en tareas de percepcion.
-- Prototipado de asistentes de vision en vehiculo: el paquete incluye los artefactos necesarios para desplegar un asistente visual en la cabina mediante Palette IVI y el backend documentado.
-- Recompilacion y ajuste del pipeline: mediante `recipe/compile-local.sh` se puede regenerar el artefacto desde el checkpoint base y el adaptador LoRA fuente, util para equipos que quieran adaptar la receta a otra configuracion.
-- Investigacion sobre cuantizacion mixta en el borde: el uso de INT8 en prefill e INT4 en decodificacion con vision en BF16 ofrece un caso concreto para estudiar el impacto de la cuantizacion en modelos multimodales pequenos.
+- Asistencia de aparcamiento en vehículo: el modelo recibe una imagen de la escena con resolución 288 × 864 y genera texto descriptivo o conteos de plazas, integrándose en el backend Palette IVI para mostrar la respuesta al conductor.
+- Demostración de IVI (in-vehicle infotainment): el paquete está pensado para el repositorio demo-palette-ivi de SiMa.ai, de modo que sirve como ejemplo funcional de un asistente visual embebido en el salpicadero.
+- Evaluación de cuantización a16w8-4 en NPU: permite medir en Modalix el impacto de INT8 en prefill e INT4 en decode sobre la calidad de las respuestas en una tarea perceptiva concreta.
+- Prototipado de adaptadores LoRA de dominio: el flujo `compile.sh` con checkpoint base y adaptador fuente sirve de plantilla para compilar otros adaptadores sobre Gemma 4 E4B para el mismo acelerador.
+- Validación de pipelines de visión en borde: con entrada fija de 288 × 864 y 4.096 tokens, es adecuado para pruebas de latencia y memoria en un dispositivo de 32 GB.
+- Investigación sobre sensibilidad a prompts en conteo visual: la propia model card advierte de que los conteos de aparcamiento dependen del prompt, lo que lo convierte en un caso de estudio de robustez en tareas de conteo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/acelerador: el artefacto esta compilado para SiMa.ai Modalix; la configuracion probada es Modalix de 32 GB.
-- GPU: no aplica; no se documenta ejecucion en GPU convencional (A100, H100, RTX 4090) porque los pesos estan en formato compilado para Modalix, no en safetensors ni GGUF.
-- Consumer GPU: no disponible; el artefacto no esta pensado para GPU de consumo.
-- Despliegue: runtime Neat/LLiMa/PyNeat 0.6.1 sobre Platform 3.0.0, con el backend de Palette IVI apuntando al directorio del modelo y el adaptador `parking_assist` seleccionado.
-- Latencia y throughput: no disponibles. La model card menciona que la reconstruccion estable de LLiMa 0.6.1 esta pendiente de subida y que los binarios alojados actualmente aun no se han reemplazado.
+- Runtime objetivo: SiMa.ai Modalix de 32 GB, Platform 3.0.0 y Neat/LLiMa/PyNeat 0.6.1.
+- VRAM o memoria: no se especifica un requisito de VRAM para GPU; el despliegue está pensado para el NPU Modalix. El repositorio ocupa 11,4 GB en disco.
+- GPU recomendadas: no disponible; el paquete no está orientado a GPU convencionales (A100, H100, RTX 4090) sino a Modalix.
+- Compatibilidad con GPU de consumo: no disponible; los artefactos son ELF y NPY compilados para Modalix, no pesos en safetensors o GGUF.
+- Opciones de despliegue: backend Palette IVI de SiMa.ai, apuntando la ruta del modelo al directorio descargado y seleccionando el adaptador `parking_assist`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Gemma-4-E4B-it-parking-assist-a16w8-4 | no disponible (base E4B) | 4096 tokens | Artefactos compilados Modalix | no disponible (base Apache 2.0) | Hugging Face, 0 descargas |
-| google/gemma-4-E4B-it (base) | no disponible (E4B) | no disponible | Pesos originales (safetensors presumiblemente) | Apache 2.0 segun la model card | Hugging Face |
-| simaai/Gemma-4-E4B-it-parking-assist-LoRA (adaptador fuente) | no disponible | no disponible | Adaptador LoRA | no disponible | Hugging Face |
+| simaai/Gemma-4-E4B-it-parking-assist-a16w8-4 | no disponible | 4.096 tokens | Paquete compilado para Modalix con LoRA de aparcamiento | no disponible (base Apache 2.0) | Hugging Face, 0 descargas |
+| google/gemma-4-E4B-it | no disponible | no disponible | Modelo base multimodal Gemma 4 | Apache 2.0 (según la model card) | Hugging Face |
+| simaai/Gemma-4-E4B-it-parking-assist-LoRA | no disponible | no disponible | Adaptador LoRA fuente para recompilación | no disponible | Hugging Face |
 
-No se dispone de informacion suficiente para comparar rendimiento con alternativas de la misma categoria; los datos de benchmarks no estan publicados.
+La comparación con alternativas de la misma categoría (asistentes visuales de aparcamiento en borde) no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los recuentos de aparcamiento son sensibles al prompt; la model card lo advierte explicitamente y lo orienta a demostracion y evaluacion, no a produccion.
-- El contexto maximo es de 4096 tokens, insuficiente para conversaciones largas o documentos extensos.
-- La licencia del artefacto compilado no esta declarada; solo se indica que el modelo base Gemma 4 es Apache 2.0, por lo que el uso comercial del paquete compilado requiere verificacion adicional.
-- El artefacto solo funciona en hardware SiMa.ai Modalix con el runtime Neat/LLiMa/PyNeat 0.6.1; no es portable a GPU convencional sin recompilacion.
-- La receta de recompilacion no aplica la personalizacion de plantilla de chat de Palette IVI, lo que puede alterar el comportamiento conversacional respecto al artefacto publicado.
-- Los binarios alojados actualmente no se han reemplazado por la reconstruccion estable de LLiMa 0.6.1, segun la propia model card.
-- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible.
-- Idiomas soportados: no disponibles.
+- Los conteos de aparcamiento son sensibles al prompt, según advierte el autor; el paquete está declarado como destinado a demostración y evaluación, no a producción crítica.
+- La licencia del paquete compilado no está declarada; solo se indica que el modelo base upstream de Google se distribuye bajo Apache 2.0. Antes de uso comercial hay que verificar los términos del paquete y del adaptador.
+- La resolución de imagen está fijada en 288 × 864 píxeles y el contexto en 4.096 tokens, lo que limita escenas de alta resolución y conversaciones largas.
+- Los artefactos son específicos de Modalix (`elf_files/`, `npy_files/`, `devkit/`); no son portables a GPU sin recompilación.
+- No hay información sobre sesgos, idiomas soportados ni tasas de alucinación.
+- El repositorio registra 0 descargas y 0 likes, por lo que no existe validación comunitaria publicada.
+- La cuantización INT4 en decode puede degradar la precisión en tareas de conteo fino; no se aportan métricas de calidad tras la cuantización.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/simaai/Gemma-4-E4B-it-parking-assist-a16w8-4
+- Repositorio Hugging Face: https://huggingface.co/simaai/Gemma-4-E4B-it-parking-assist-a16w8-4
 - Modelo base: https://huggingface.co/google/gemma-4-E4B-it
 - Adaptador LoRA fuente: https://huggingface.co/simaai/Gemma-4-E4B-it-parking-assist-LoRA
-- Repositorio Palette IVI: https://github.com/SiMa-ai/demo-palette-ivi
-- Guia de configuracion del backend: https://github.com/SiMa-ai/demo-palette-ivi/blob/main/backend/README.md
+- Demo Palette IVI: https://github.com/SiMa-ai/demo-palette-ivi
+- Guía de configuración del backend: https://github.com/SiMa-ai/demo-palette-ivi/blob/main/backend/README.md
+- Licencia del modelo base (Apache 2.0): licenses/Gemma4-Apache-2.0.txt (incluida en el repositorio)

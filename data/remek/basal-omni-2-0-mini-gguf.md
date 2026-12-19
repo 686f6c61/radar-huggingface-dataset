@@ -2,108 +2,102 @@
 
 ## Resumen
 
-basal-omni-2.0-mini-GGUF es la distribucion en formato GGUF del modelo basal-omni-2.0-mini, un modelo de decision tipada desarrollado por el autor Remek (usuario de Hugging Face) y construido sobre una base Gemma 4 E4B. No es un modelo conversacional generalista al uso: esta disenado para emitir decisiones estructuradas y calibradas (clasificacion, eleccion entre opciones, puntuaciones, invocacion de herramientas) leyendo el estado de la pregunta en dos direcciones antes de responder. Esta version GGUF contiene unicamente los pesos de texto; los codificadores de imagen y audio del modelo original no estan incluidos.
+basal-omni-2.0-mini-GGUF es la distribucion en formato GGUF del modelo basal-omni-2.0-mini, desarrollado por Remek y construido sobre la base de Gemma 4 E4B. Se trata de un modelo especializado en toma de decisiones tipadas (typed decisions): en lugar de generar texto libre, emite una decision estructurada con probabilidades calibradas sobre un conjunto de opciones, lo que lo hace adecuado para clasificacion, enrutamiento y sistemas de decision automatizados. Los ficheros GGUF contienen unicamente los pesos de texto; los codificadores de imagen y audio del modelo original no estan incluidos.
 
-El propio autor marca esta publicacion como experimental y no recomendada. La razon es tecnica: el modelo base lee el estado en dos sentidos, mientras que llama.cpp y Ollama procesan el contexto de izquierda a derecha, de modo que estos ficheros ejecutan los mismos pesos con una lectura mas debil y pierden precision de forma medible (por ejemplo, 0,869 frente a 0,961 en decisiones en polaco). La cuantizacion en si apenas degrada el resultado; la perdida proviene del modo de lectura unidireccional.
+El repositorio ofrece dos familias de ficheros: ficheros "edge" de lectura bidireccional pensados para el runtime nativo de basal (version 3.0.7 o superior), que funciona en CPU, Apple Silicon, GPU Vulkan y GPU NVIDIA de 6 a 8 GB; y puertos unidireccionales para llama.cpp y Ollama, marcados por el propio autor como experimentales y no recomendados. Con 7.463.013.674 parametros y licencia Apache 2.0, el modelo esta orientado a despliegues en el borde (edge) con requisitos de memoria reducidos.
 
-Con 7.463.013.674 parametros y un repositorio de 14,5 GB, el modelo esta pensado para despliegues en llama.cpp y Ollama con cuantizaciones Q8_0 y Q5_K_M. Su interes actual es acotado: sirve como referencia de como un modelo especializado en decisiones calibradas se comporta al portarse a runtimes de inferencia estandar, y como advertencia sobre la fidelidad de los ports GGUF en arquitecturas que dependen de lectura bidireccional.
+Su relevancia actual radica en que cubre un nicho poco habitual: modelos pequenos, calibrados y con salida estructurada para decisiones, ejecutables en hardware de consumo y con un gate de calidad verificado contra el modelo fp32 en 2.052 decisiones publicas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (base Gemma 4 E4B) |
+| Arquitectura | Transformer basado en Gemma 4 E4B (texto; codificadores de imagen y audio excluidos del GGUF) |
 | Parametros totales | 7.463.013.674 |
 | Parametros activos | no disponible |
-| Longitud de contexto | 131.072 tokens (valor usado en el ejemplo de llama-server con `-c 131072`) |
-| Tipos de cuantizacion | Q8_0, Q5_K_M |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K, F16 (combinaciones por capa segun fichero) |
 | Idiomas soportados | pl, en |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo se apoya en una arquitectura transformer derivada de Gemma 4 E4B. Su rasgo diferencial no es la arquitectura en si, sino el modo de inferencia: el modelo base lee el estado de la decision en dos direcciones (bidireccionalmente) antes de emitir la respuesta, lo que el autor denomina "lectura en dos sentidos". Esta lectura bidireccional es la que sostiene las cifras de precision publicadas en la model card del modelo principal. Los ficheros GGUF de este repositorio, al ejecutarse en llama.cpp u Ollama, solo pueden leer en un sentido, por lo que reproducen los mismos pesos con una capacidad de decision reducida.
+El modelo se construye sobre Gemma 4 E4B, un transformer con aproximadamente 7,46 mil millones de parametros. La distribucion GGUF solo incluye la parte de texto: los codificadores de imagen y audio del modelo base no forman parte de estos ficheros. Los ficheros edge emplean cuantizacion mixta por componente: en `-edge-Q8` la tabla de embeddings por capa va en Q6_K y las proyecciones de atencion (q, k, v, o) en F16; en `-edge-Q5` los embeddings de token y por capa van en Q6_K, la atencion de las capas 0-23 en F16 y la FFN de las capas 24-41 en Q5_K. Esto sugiere un modelo de 42 capas.
 
-No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron fases de RLHF o DPO. El modelo esta especializado en decisiones tipadas con calibracion: la model card menciona tipos de pregunta `choice`, `noul`, `score`, `multi`, `act` y `tool`, con soporte de hasta 255 opciones (20 en Ollama) y claves de opcion ocultas. La calibracion se materializa en un fichero `CALIBRATION.json` que, segun el autor, no se incluye en este repositorio porque fue ajustado sobre lecturas bidireccionales y no es valido para la lectura unidireccional.
+La innovacion principal no es arquitectonica sino de runtime y calibracion: el runtime nativo de basal lee los ficheros edge "de dos maneras" (two-way), con un forward pass por decision, y aplica el formato de prompt y la calibracion desde el repositorio principal. Los embeddings de token, la tabla de embeddings por capa y la cabeza de salida permanecen en memoria host mapeada desde el fichero, de modo que solo las filas necesarias para un prompt llegan a la GPU; por eso un fichero mas grande que la tarjeta grafica cabe en ella. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de decisiones tipadas: eleccion entre opciones (`choice`), preguntas sin opcion valida (`noul`), puntuaciones (`score`), seleccion multiple (`multi`), acciones (`act`) e invocacion de herramientas (`tool`).
-- Clasificacion calibrada con umbrales de confianza para automatizar decisiones y diferir las inciertas.
-- Lectura de probabilidades de los codigos de opcion para obtener una distribucion sobre alternativas.
-- Soporte de hasta 255 opciones por pregunta en llama.cpp (20 en Ollama) y claves de opcion ocultas.
-- Capacidades multilingues limitadas a polaco (pl) e ingles (en).
-- Procesamiento exclusivamente de texto en esta version GGUF: los codificadores de imagen y audio del modelo base no estan incluidos.
-- Integracion con llama.cpp y Ollama mediante el motor basal, que renderiza el prompt y lee las probabilidades de los codigos de opcion.
-- No se documentan en la informacion disponible capacidades de agente multi-paso, modo de razonamiento extendido ni function calling generico mas alla del tipo de pregunta `tool`.
+- Toma de decisiones tipadas con salida estructurada y probabilidades calibradas sobre opciones.
+- Clasificacion y enrutamiento de entradas hacia categorias predefinidas.
+- Generacion de texto conversacional en polaco e ingles.
+- Razonamiento de un solo paso por decision (un forward pass por decision en el runtime edge).
+- Soporte multilingue limitado a polaco (pl) e ingles (en).
+- Ejecucion en el borde: CPU x86_64/aarch64, Apple Silicon (Metal), GPU Vulkan y GPU NVIDIA (CUDA).
+- No incluye vision ni audio en los ficheros GGUF, pese a que el modelo base los contempla.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
 
 ## Casos de uso
 
-- Clasificacion automatizada de documentos en polaco: el modelo puede asignar categorias a documentos reales con una precision reportada de 0,950 en el conjunto PL-Real (lectura unidireccional), adecuado para triaje de tickets o correo.
-- Toma de decisiones con umbral de confianza: gracias a los umbrales de calibracion reajustados para esta version, en torno al 52% de las preguntas `noul` se deciden automaticamente con un error observado del 1,9-2,0%, lo que permite automatizar solo los casos claros y derivar el resto.
-- Enrutamiento de consultas en sistemas de atencion al cliente: usando el tipo `choice` para dirigir cada consulta al departamento o flujo correspondiente, con la ventaja de que el modelo devuelve una distribucion de probabilidad sobre las opciones.
-- Evaluacion de examenes y conocimiento en polaco: el conjunto PL general (conocimiento, examenes, lectura) alcanza 0,738 en lectura unidireccional, util para clasificar respuestas o preguntas de test.
-- Seleccion de herramientas en pipelines: el tipo `tool` permite elegir entre herramientas disponibles, aunque el autor advierte que los umbrales del 5% para `choice` no se mantuvieron y esas decisiones se difieren.
-- Despliegue local en hardware de consumo: al ser un GGUF de ~7,5 mil millones de parametros en Q5_K_M, puede ejecutarse en llama.cpp u Ollama en estaciones de trabajo sin GPU de datacenter, para prototipos de clasificacion en ingles y polaco.
-- Investigacion sobre fidelidad de ports GGUF: sirve como caso de estudio reproducible de como la lectura unidireccional degrada modelos disenados para inferencia bidireccional.
+- Enrutamiento de peticiones en un backend: el modelo emite una decision tipada con probabilidades sobre las opciones candidatas, lo que permite dirigir cada consulta al servicio o modelo adecuado con un umbral de confianza explicito.
+- Clasificacion de tickets o correos en produccion: con salida calibrada, se puede fijar un umbral (por ejemplo, liderazgo de 0,20 o mas) para aceptar automaticamente la categoria y escalar el resto a revision humana.
+- Filtrado y moderacion en el borde: al ejecutarse en GPU de 6-8 GB o en CPU, puede desplegarse cerca del usuario para decidir si una entrada requiere accion, sin enviar datos a la nube.
+- Automatizacion de decisiones en dispositivos con recursos limitados: los ficheros `-edge-Q5` (6,9 GB) y `-edge-Q8` (7,8 GB) caben en tarjetas NVIDIA de 6 y 8 GB respectivamente, lo que habilita inferencia local en estaciones de trabajo modestas.
+- Servicio de decisiones de baja latencia en servidor: en una H100 limitada a 6 GiB con 16 clientes, el runtime edge alcanza 63 decisiones/s frente a 32 decisiones/s del modo PyTorch con pesos de 8 bits, lo que lo hace apto para servicios de decision de alto rendimiento.
+- Evaluacion y calibracion de sistemas de decision: el modelo sirve como referencia calibrada para comparar politicas de enrutamiento o clasificacion, con un gate de calidad verificado en 2.052 decisiones publicas.
+- Procesamiento en portatiles Apple Silicon: con Metal, los ficheros edge Q8 y F16 se ejecutan en macOS 14 o superior, permitiendo prototipado local de sistemas de decision.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card, medidos con el motor basal 3.0.2 sobre un NVIDIA H100 en bf16, comparando lectura en dos sentidos (modelo principal) frente a un sentido (esta version):
+No se han publicado resultados de benchmarks clasicos (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor publica en cambio un gate de calidad sobre 2.052 decisiones publicas (44 ejemplos incluidos, 2.000 decisiones de test de LocalLLaMA/typed-decisions y 8 prompts largos o con muchas opciones):
 
-| Benchmark | Dos sentidos | Un sentido | Misma respuesta top |
+| Fichero | Backends verificados | Respuestas con liderazgo >= 0,20 mantenidas | Cambio medio de probabilidades (x modelo bf16) |
 |---|---|---|---|
-| PL decisions (7.081 items) | 0,961 | 0,869 | 88,3% |
-| PL general (3.079 items) | 0,753 | 0,738 | 84,6% |
-| PL-Real (300 documentos) | 0,970 | 0,950 | 96,7% |
-| EN corpus test (1.479 items) | 0,720 | 0,677 | 84,0% |
-| EN external panel (3.842 items) | 0,819 | 0,760 | 84,8% |
+| `-edge-Q8` | CUDA (H100, RTX 5080, RTX 3090), Vulkan (H100, Radeon 8060S), Metal (M4 Pro), CPU (Intel AMX, AMD Zen 5 AVX-512, AVX2) | 1.883 de 1.883 | 1,55-1,66 |
+| `-edge-Q5` | CUDA (H100, RTX 5080, RTX 3090), Vulkan (H100, Radeon 8060S), Metal (M4 Pro) | 1.883 de 1.883 | 1,71-1,90 |
+| `-edge-F16` | CPU (AVX2: 2.052 de 2.052; Intel AMX: 2.049; AMD Zen 5 AVX-512: 2.051), Metal (2.052), CUDA (2.050), Vulkan (Radeon 8060S: 2.051; H100: 2.052) | exacto frente a fp32 | 1,00 (referencia) |
 
-Resultados de los ficheros GGUF sobre las 8.560 decisiones retenidas, cada una leida una vez en el orden de opciones dado:
-
-| Lectura | Precision | Igual a dos sentidos (bf16) | Igual a un sentido (bf16) |
-|---|---|---|---|
-| Dos sentidos, motor basal, bf16 (repo principal) | 0,919 | – | 87,5% |
-| Un sentido, motor basal, bf16 | 0,833 | 87,5% | – |
-| Un sentido, Q8_0 (llama.cpp) | 0,833 | 87,5% | 99,2% |
-| Un sentido, Q5_K_M (llama.cpp) | 0,832 | 87,2% | 97,5% |
-| Un sentido, Q8_0 (Ollama) | 0,832 | 87,5% | 99,2% |
+La precision sobre las 2.045 decisiones con respuesta gold no cambia de forma significativa (el intervalo de confianza pareado al 95 % incluye 0). El modelo bf16 de referencia obtiene 2.048 coincidencias con fp32 en el conjunto de 2.052.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; con 7,46 mil millones de parametros, Q8_0 ocupa aproximadamente 8 GB y Q5_K_M en torno a 5-6 GB de pesos, mas overhead de contexto.
-- GPU de referencia en las mediciones: NVIDIA H100 (para el modelo base en bf16 con el motor basal).
-- GPU de consumo: el modelo cabe en GPUs consumer con 8-12 GB de VRAM (por ejemplo, RTX 3060 12 GB, RTX 4070, RTX 4090) usando Q5_K_M o Q8_0.
-- Opciones de despliegue: llama.cpp (`llama-server` con `-ngl 99` y gramatica `root ::= [A-Za-z]+`), Ollama, y el motor basal como capa delante de ambos; para el modelo completo, `basal-serve` con modos `fast`, `fast-nocompile` o `eager`.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: `-edge-Q5` ocupa 6,9 GB y esta pensado para tarjetas NVIDIA de 6 GB; `-edge-Q8` ocupa 7,8 GB para tarjetas de 8 GB; `-edge-F16` ocupa 14,9 GB para GPU de 11 GB o mas. Los embeddings y la cabeza de salida quedan en memoria host mapeada, por lo que el fichero puede superar el tamano de la VRAM.
+- GPU recomendadas: NVIDIA H100, RTX 5080, RTX 3090 verificadas en CUDA; Radeon 8060S en Vulkan; Apple Silicon M4 Pro en Metal; servidores Intel con AMX y AMD Zen 4/5 con AVX-512 BF16 en CPU.
+- Cabe en GPU de consumo: si, en tarjetas NVIDIA de 6 GB (`-edge-Q5`) y 8 GB (`-edge-Q8`), ademas de Apple Silicon y GPU Vulkan.
+- Opciones de despliegue: runtime nativo de basal (`basal-serve --mode edge`, basal 3.0.7 o superior, con `basal-engine[edge]` y `basal-edge-cuda` para NVIDIA); los puertos para llama.cpp y Ollama existen pero el autor los marca como experimentales y no recomendados.
+- Latencia y throughput: en una H100 limitada a 6 GiB con 16 clientes, 63 decisiones/s con runtime edge frente a 32 decisiones/s en PyTorch con pesos de 8 bits. En un portatil con CPU AVX2, mini tarda unos 2 s para un prompt de 256 tokens (el autor recomienda basal-omni-2.0-nano-GGUF en ese caso).
+- Plataformas soportadas: Linux x86_64 y aarch64 (glibc 2.28 o superior), macOS 14 o superior en Apple Silicon (Metal probado en macOS 15) y Windows x64.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| basal-omni-2.0-mini-GGUF | 7,46 B | 131.072 | apache-2.0 | Port GGUF experimental, lectura unidireccional, precision 0,833 |
-| basal-omni-2.0-mini (repo principal) | 7,46 B | 131.072 | apache-2.0 | Lectura bidireccional con motor basal, precision 0,919 |
-| basal-omni-2.0-mini-MLX | no disponible | no disponible | apache-2.0 | Version para Apple Silicon citada por el autor |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| basal-omni-2.0-mini-GGUF | 7,46 mil millones | no disponible | Decisiones tipadas calibradas sobre Gemma 4 E4B | Apache 2.0 | GGUF en Hugging Face; runtime basal |
+| basal-omni-2.0-nano-GGUF | no disponible | no disponible | Version reducida para portatiles y CPU AVX2 | no disponible | GGUF en Hugging Face |
+| basal-omni-2.0-mini (modelo base) | no disponible | no disponible | Modelo completo con codificadores de imagen y audio | no disponible | Hugging Face (PyTorch) |
+| Gemma 4 E4B | no disponible | no disponible | Modelo generalista multimodal | no disponible | no disponible en la informacion |
 
-No se dispone en la informacion proporcionada de comparaciones con modelos de decision de otros desarrolladores.
+No se dispone de datos de benchmarks comparativos frente a modelos de proposito general del mismo tamano, por lo que la comparativa se limita a variantes de la propia familia basal.
 
 ## Limitaciones y advertencias
 
-- El autor marca explicitamente esta version como experimental y no recomendada para uso en produccion; recomienda servir el repositorio principal con el motor basal.
-- La lectura unidireccional de llama.cpp y Ollama degrada la precision de forma medible (por ejemplo, 0,869 frente a 0,961 en decisiones en polaco).
-- El fichero `CALIBRATION.json` no esta incluido: los umbrales del 1% y del 5% para preguntas `choice` no se mantuvieron y esas decisiones se difieren; solo los umbrales del 5% para `noul` estan reajustados.
-- Solo procesa texto: los codificadores de imagen y audio del modelo base no estan presentes en los ficheros GGUF.
-- Idiomas limitados a polaco e ingles; no se documenta soporte de castellano.
-- Riesgo de alucinacion no cuantificado en la informacion disponible; al ser un modelo de clasificacion, el riesgo se traslada a decisiones mal clasificadas.
-- Sesgos conocidos: no documentados en la informacion disponible.
-- Licencia apache-2.0, que permite uso comercial, pero las advertencias del autor sobre la perdida de precision desaconsejan su uso en produccion sin validacion propia.
-- El limite de opciones es de 255 en llama.cpp y 20 en Ollama, lo que restringe escenarios con muchos candidatos.
+- Los ficheros GGUF no incluyen los codificadores de imagen ni de audio: el modelo no puede procesar imagenes ni audio en esta distribucion.
+- Los puertos para llama.cpp y Ollama (`Q8_0`, `Q5_K_M`) son experimentales y no recomendados por el autor; el formato de prompt, la lectura bidireccional y la calibracion solo se aplican correctamente con el runtime nativo de basal.
+- El fichero `-edge-Q5` no esta pensado para CPU; en CPU deben usarse `-edge-Q8` o `-edge-F16`.
+- No se debe pasar la carpeta del GGUF como `--model` a `basal-serve`: su `basal.json` describe el puerto unidireccional y el runtime debe apuntar al repositorio principal.
+- Idiomas limitados a polaco e ingles; el rendimiento en otros idiomas no esta documentado.
+- Riesgo de alucinacion y sesgos: no hay informacion publicada sobre sesgos conocidos ni sobre tasas de alucinacion en la informacion disponible.
+- La calibracion depende de los ficheros de calibracion del repositorio principal; usar los pesos GGUF sin ellos invalida las garantias de probabilidad.
+- Licencia Apache 2.0: permite uso comercial con atribucion y sin restricciones copyleft, pero conviene revisar las obligaciones de la licencia del modelo base Gemma 4 E4B, no detalladas en la informacion disponible.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/Remek/basal-omni-2.0-mini-GGUF
+- Hugging Face (este repositorio): https://huggingface.co/Remek/basal-omni-2.0-mini-GGUF
 - Modelo base: https://huggingface.co/Remek/basal-omni-2.0-mini
-- Version MLX: https://huggingface.co/Remek/basal-omni-2.0-mini-MLX
-- Motor de inferencia (GitHub): https://github.com/rkinas/basal
-- Sitio web del proyecto: https://basal.si5.pl/
+- Variante nano: https://huggingface.co/Remek/basal-omni-2.0-nano-GGUF
+- Repositorio GitHub del motor de inferencia: https://github.com/rkinas/basal
+- Guia de despliegue edge: https://github.com/rkinas/basal/blob/main/docs/EDGE.md
+- Sitio web: https://basal.si5.pl/
+- Dataset de evaluacion: https://huggingface.co/datasets/LocalLLaMA/typed-decisions

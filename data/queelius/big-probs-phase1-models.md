@@ -1,80 +1,106 @@
 # queelius/big-probs-phase1-models
 
 ## Resumen
-Big-Probs Phase 1 es un conjunto de checkpoints de investigación publicados por el autor independiente queelius bajo el paraguas del proyecto Big-Probs. No es un modelo de propósito general, sino un piloto experimental de escala micro (CPU) cuyo objetivo es validar una hipótesis metodológica: si el aprendizaje por refuerzo auto-supervisado sin profesor (Dr. GRPO combinado con DAPO Clip-Higher y recompensas de scoring propios con ancla congelada) y las interfaces de pensamiento latente continuas o híbridas permiten a Transformers decoder-only pequeños superar a controles con pause-token y a baselines con FLOPs equivalentes.
 
-El repositorio contiene siete brazos experimentales (B1 a B4, más RL-R1, RL-R3 e I2-Hybrid) con tamaños entre 984.192 y 2.853.312 parámetros, entrenados durante 80 pasos supervisados y 20 pasos de RL según el brazo. El resultado central publicado es negativo: el veredicto de falsación del Track 1 §5.5 es `FALSIFIED`, ya que ningún brazo de latent-CoT o RL superó simultáneamente al control de pause-token B3 (0,0 %) y al baseline B2 con FLOPs equivalentes (6,2 %).
+`queelius/big-probs-phase1-models` es un repositorio de checkpoints promocionados del programa de investigación `verification-stack` (anteriormente `big-probs`), mantenido por el autor `queelius`. No se trata de un modelo base nuevo, sino de una colección de checkpoints derivados de `Qwen/Qwen2.5-1.5B` obtenidos mediante técnicas de reinforcement learning, cada uno asociado a una "pista" (track) experimental distinta: RL on-policy con prefijo, GRPO con muestras nulas y RL diferido con CCMV.
 
-La relevancia es metodológica y de reproducibilidad, no de rendimiento: ofrece telemetría de entrenamiento, artefactos de evaluación y diagnósticos de fidelidad causal del pensamiento y calibración distribucional en un formato abierto (MIT, PyTorch). Es útil para investigadores que estudien RLVR, cadenas de pensamiento latentes y protocolos de falsación en modelos pequeños.
+El propósito del repositorio es archivar únicamente los checkpoints "campeones" promocionados tras ablaciones multi-semilla, mientras que el resto de experimentos permanece en un registro ligero en GitHub. Los tres tracks reportan métricas verificadas sobre GSM8K, MBPP y SVAMP, con ganancias notables respecto al modelo base o al SFT en algunos casos.
+
+El modelo subyacente es `Qwen2.5-1.5B`, un transformer de 1.5B parámetros con licencia MIT en este repositorio. El tamaño total del repo es de 3.2 GB, correspondiente al checkpoint completo en `bf16` del Track 1 (3.09 GB) más los LoRA de los Tracks 2 y 3 (36 MB cada uno).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (variantes con interfaz NTP, pause-token, latente continua e híbrida) |
-| Parametros totales | Entre 984.192 y 2.853.312 según brazo (B1: 984.192; B2: 2.853.312; B3: 984.704; B4: 1.000.704; RL-R1 y RL-R3: 984.192; I2-Hybrid: 1.033.600) |
+| Arquitectura | Transformer (derivado de Qwen2.5-1.5B) |
+| Parametros totales | 1.5B (modelo base Qwen2.5-1.5B) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (checkpoints PyTorch en coma flotante; no se documentan variantes GGUF ni cuantizadas) |
-| Idiomas soportados | Inglés (en) |
+| Longitud de contexto | No disponible en la informacion proporcionada (heredada de Qwen2.5-1.5B) |
+| Tipos de cuantizacion | No disponible (checkpoints en bf16 y LoRA r=16) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | PyTorch (checkpoints nativos; no se publican safetensors ni GGUF) |
+| Formato de pesos | safetensors (checkpoint completo bf16 y adaptadores LoRA) |
 
 ## Arquitectura y entrenamiento
-Los siete brazos comparten una base de Transformer decoder-only de escala micro. La variable experimental es la interfaz de pensamiento y el esquema de recompensa: B1 y B2 usan predicción de siguiente token (NTP) supervisada con presets `micro-small` y `micro-large`; B3 introduce un pause-token supervisado; B4 emplea un pensamiento latente continuo; I2-Hybrid combina interfaz híbrida latente con la recompensa `R3_brier` bajo un esquema `T2_self`; RL-R1 y RL-R3 usan interfaz discreta `I1_discrete` con recompensas `R1_exact` y `R3_brier` respectivamente.
 
-El entrenamiento combina una fase supervisada (80 pasos en B1-B4) con una fase de RL (20 pasos en I2-Hybrid, RL-R1 y RL-R3) usando Dr. GRPO con DAPO Clip-Higher, recompensas de scoring propios con ancla congelada y aprendizaje auto-supervisado sin profesor. La configuración de ejecución publicada es `seed=42`, `n_train=600`, `group_size=4`, `thought_len=6` y `n_ahead=4`. La innovación destacable no es de escala sino de protocolo: evaluación de fidelidad causal del pensamiento mediante swap y truncación emparejada en formato, calibración por regímenes (Regime 1 vs Regime 3 aleatorio) y comparación estricta contra controles con FLOPs equivalentes.
+Los checkpoints se basan en `Qwen/Qwen2.5-1.5B`, un transformer decoder-only de 1.5B parámetros. Sobre este modelo base se aplican tres pipelines de reinforcement learning distintos:
+
+- **Track 1 (On-Policy Prepended RL):** RL on-policy con prefijo, checkpoint completo en bf16 (3.09 GB). Reporta 51.0% en GSM8K, 86.7% en OOD SVAMP (+20.6 pp frente a SFT), 82.0% en Cloze, relL2=0.0464 y CKA=0.9991.
+- **Track 2 (Phi-4 Test + 4-Null GRPO):** GRPO con muestras de test y cuatro nulas, adaptador LoRA r=16 (36 MB). Reporta 42.0% en MBPP-100 greedy no visto, 38.25% en modo muestreado y 0.0% de "spec-echo AST docstring bloat".
+- **Track 3 (Capped CCMV Delayed RL):** RL diferido con CCMV acotado, LoRA r=16 (36 MB). Reporta 64.0% en GSM8K-100 EM (frente a 41.0% del base), ECE=0.135, r=+0.776 y w4=0.0052 (98.3% de decaimiento de bloat).
+
+El repositorio incluye etiquetas asociadas a `verification-stack`, `latent-cot`, `anti-goodhart`, `peer-prediction` y `ccmv`, lo que indica que las innovaciones técnicas giran en torno a mecanismos de verificación, cadenas de pensamiento latentes y mitigación de recompensas mal especificadas (anti-Goodhart). No se proporcionan detalles sobre el número de tokens de entrenamiento ni la composición exacta del dataset.
 
 ## Capacidades
-- Generación de texto autoregresiva a escala micro (los brazos NTP como B1 y B2).
-- Razonamiento multi-paso sobre tareas sintéticas de profundidad de saltos (`d=2`, `d=4`, con evaluación OOD en `d=6` y `d=8`).
-- Interfaz de pensamiento latente continua (B4) e híbrida (I2-Hybrid) como mecanismo experimental de cómputo interno.
-- Entrenamiento por refuerzo con recompensas verificables (RLVR) mediante Dr. GRPO y DAPO Clip-Higher.
-- Evaluación de calibración distribucional (ECE y Brier score en regímenes aleatorios y aleatorios negativos).
-- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni capacidades multilingües más allá del inglés.
+
+- Generación de texto y razonamiento matemático (GSM8K, SVAMP).
+- Generación de código (MBPP-100) con evaluación greedy y muestreada.
+- Cloze completion (82.0% en Track 1).
+- Entrenamiento con técnicas de RL on-policy, GRPO y RL diferido (CCMV).
+- Soporte de cadenas de pensamiento latentes (latent-cot) según las etiquetas del repo.
+- Mecanismos anti-Goodhart y peer-prediction según las etiquetas del repo.
+- Capacidades multilingües: limitadas al inglés según el campo `language: en`.
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades de agente multi-paso: no disponible en la información proporcionada.
+- Visión, audio u otras modalidades: no disponible.
 
 ## Casos de uso
-- Reproducción de experimentos de RLVR: los checkpoints y la telemetría permiten replicar el pipeline Dr. GRPO + DAPO Clip-Higher en CPU y verificar el veredicto de falsación publicado.
-- Investigación sobre cadenas de pensamiento latentes: B4 e I2-Hybrid sirven como base para estudiar si el cómputo latente continuo aporta ventaja frente a pause-tokens en tareas de profundidad controlada.
-- Estudio de fidelidad causal del razonamiento: los diagnósticos de swap y truncación emparejada en formato permiten analizar si el pensamiento interno es causalmente relevante para la respuesta.
-- Análisis de calibración en modelos pequeños: los datos de ECE y Brier por regímenes permiten estudiar sobreconfianza en escenarios aleatorios y aleatorios negativos.
-- Validación de pipelines de evaluación: útil como banco de pruebas barato (CPU, menos de 3 M de parámetros) para probar arneses de evaluación antes de escalar a modelos de 160M, 410M o 1.0B.
-- Docencia y formación: ejemplo didáctico completo de un experimento de falsación con controles FLOPs-matched, ablaciones y telemetría abierta.
+
+- **Investigación en RL para LLMs:** los tres tracks sirven como referencia reproducible para comparar algoritmos de RL (on-policy con prefijo, GRPO con nulas, RL diferido con CCMV) sobre un mismo modelo base de 1.5B, con métricas verificadas y semillas fijas (2047, 2031, 2046).
+- **Razonamiento matemático de dominio acotado:** el Track 3 alcanza 64.0% en GSM8K-100 EM frente al 41.0% del base, lo que lo hace adecuado para prototipos de resolución de problemas aritméticos de primaria/secundaria en entornos de investigación.
+- **Generación de código en benchmarks controlados:** el Track 2 reporta 42.0% en MBPP-100 greedy no visto, útil para evaluar pipelines de generación de código con adaptadores LoRA ligeros (36 MB) que se pueden superponer al modelo base sin duplicar pesos.
+- **Estudio de calibración y sobreconfianza:** el Track 3 reporta ECE=0.135 y correlación r=+0.776, relevante para investigaciones sobre calibración de modelos y detección de alucinaciones en tareas matemáticas.
+- **Análisis de "bloat" en cadenas de razonamiento:** las métricas w4=0.0052 y 98.3% de decaimiento de bloat, junto con el 0.0% de spec-echo AST docstring bloat del Track 2, permiten estudiar cómo el RL afecta a la verbosidad de las cadenas de pensamiento.
+- **Reproducibilidad de experimentos:** el repositorio acompaña un ledger con 55 ejecuciones completadas y 97 claims con SHA-256, lo que lo hace adecuado para auditorías y replicaciones de resultados de RL.
 
 ## Benchmarks y rendimiento
 
-| Brazo | Params | FLOPs/tok (vs B2) | Exact Acc | Hard-BPB | OOD pass@max_k | Reg3 ECE | Reg3 Brier |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| B1 | 984.192 | 0,34× | 3,1 % | 2,318 | 31,2 % | 0,005 | -0,994 |
-| B2 | 2.853.312 | 1,00× | 6,2 % | 2,266 | 31,2 % | 0,040 | -1,006 |
-| B3 | 984.704 | 1,71× | 0,0 % | 2,317 | 31,2 % | 0,032 | -1,003 |
-| B4 | 1.000.704 | 1,74× | 3,1 % | 2,272 | 18,8 % | 0,045 | -0,989 |
-| RL-R1 | 984.192 | 3,10× | 3,1 % | 2,326 | 31,2 % | 0,026 | -0,997 |
-| RL-R3 | 984.192 | 3,10× | 1,6 % | 2,309 | 25,0 % | 0,040 | -1,005 |
-| I2-Hybrid | 1.033.600 | 2,51× | 3,1 % | 2,271 | 37,5 % | 0,032 | -0,998 |
+| Track | Modelo base | Benchmark | Resultado | Referencia |
+|---|---|---|---|---|
+| Track 1 | Qwen2.5-1.5B | GSM8K | 51.0% | — |
+| Track 1 | Qwen2.5-1.5B | OOD SVAMP | 86.7% | +20.6 pp vs SFT |
+| Track 1 | Qwen2.5-1.5B | Cloze | 82.0% | — |
+| Track 1 | Qwen2.5-1.5B | relL2 / CKA | 0.0464 / 0.9991 | — |
+| Track 2 | Qwen2.5-1.5B | MBPP-100 greedy (unseen) | 42.0% | — |
+| Track 2 | Qwen2.5-1.5B | MBPP-100 sampled | 38.25% | — |
+| Track 2 | Qwen2.5-1.5B | Spec-echo AST docstring bloat | 0.0% | — |
+| Track 3 | Qwen2.5-1.5B | GSM8K-100 EM | 64.0% | 41.0% base |
+| Track 3 | Qwen2.5-1.5B | ECE / r / w4 | 0.135 / +0.776 / 0.0052 | 98.3% bloat decay |
 
-Precisión voraz por profundidad de saltos (ID `d=2` y `d=4`; OOD `d=6` y `d=8`): B1 alcanza 12,5 % en `d=2` y 0,0 % en el resto; B2 logra 6,2 % en `d=2`, 0,0 % en `d=4`, 6,2 % en `d=6` y 12,5 % en `d=8`; I2-Hybrid obtiene 0,0 % en `d=2` y `d=4`, 6,2 % en `d=6` y 6,2 % en `d=8`. El `pass@16` OOD máximo es 37,5 % para I2-Hybrid, frente a 31,2 % en B1, B2, B3 y RL-R1. El veredicto de falsación del Track 1 §5.5 es `FALSIFIED`: ningún brazo de latent-CoT o RL superó simultáneamente al control B3 (0,0 %) y al baseline B2 (6,2 %); el mejor candidato, I2-Hybrid, alcanzó 3,1 % con 2,51× los FLOPs de B2.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, etc.) en la información disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: inferior a 1 GB en coma flotante de 32 bits para todos los brazos (máximo 2,85 M de parámetros); no se publican estimaciones oficiales.
-- GPU recomendadas: no se especifican; el piloto está diseñado para ejecutarse en CPU (`micro-pilot-v1`).
-- Cabe en cualquier GPU consumer, incluida una RTX 3060 de 12 GB o inferior, y en CPU sin aceleración dedicada.
-- Opciones de despliegue: PyTorch nativo; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, ni se publican pesos en GGUF.
-- Latencia y throughput: no disponibles.
+
+- **VRAM estimada para inferencia:** el checkpoint completo en bf16 ocupa 3.09 GB, por lo que se necesitan aproximadamente 4-6 GB de VRAM para inferencia en bf16 con overhead de activaciones y KV cache. Los adaptadores LoRA (36 MB) se superponen al modelo base Qwen2.5-1.5B, que en bf16 ronda los 3 GB.
+- **GPU recomendadas:** cualquier GPU con al menos 6-8 GB de VRAM para bf16 (RTX 3060 12GB, RTX 4070, RTX 4090, A100, H100). Para cuantización a 4 bits, GPUs con 4 GB podrían ser suficientes, aunque no se proporcionan checkpoints cuantizados.
+- **Consumer GPU:** sí cabe en GPUs de consumo como RTX 3060, RTX 4060 Ti o superiores en bf16; en cuantización 4-bit cabría en GPUs de 4 GB.
+- **Opciones de despliegue:** al estar en formato safetensors y basarse en Qwen2.5-1.5B, es compatible con vLLM, TGI, llama.cpp (previa conversión a GGUF), Ollama (previa conversión) y transformers. No se proporcionan configuraciones de despliegue específicas en el repositorio.
+- **Latencia y throughput:** no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
-No disponible. Los brazos de Big-Probs Phase 1 son pilotos de investigación de escala micro (menos de 3 M de parámetros) sin equivalentes públicos directos en la información proporcionada; no se han publicado comparaciones con modelos de la misma categoría.
+
+| Modelo | Parametros | Contexto | GSM8K | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| queelius/big-probs-phase1-models (Track 3) | 1.5B (LoRA) | No disponible | 64.0% (GSM8K-100 EM) | MIT | Hugging Face |
+| Qwen/Qwen2.5-1.5B (base) | 1.5B | No disponible en esta ficha | 41.0% (GSM8K-100 EM según el repo) | Apache 2.0 (modelo base) | Hugging Face |
+| Otros modelos de 1.5B | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+La comparativa directa más relevante es contra el propio Qwen2.5-1.5B base, ya que los tres tracks son fine-tunes de RL sobre él. No se dispone de datos de benchmarks de otros modelos de tamaño similar en la información proporcionada.
 
 ## Limitaciones y advertencias
-- El resultado principal del piloto es una falsación: las hipótesis de latent-CoT y RL auto-supervisado no superan a los controles en esta escala.
-- Precisión exacta muy baja (entre 0,0 % y 6,2 % según brazo), insuficiente para cualquier uso práctico de generación o razonamiento.
-- Monotonicidad de profundidad no observada en ningún brazo; los diagnósticos de swap y truncación no muestran fidelidad causal consistente del pensamiento.
-- El alcance es explícitamente un piloto en CPU a escala micro, distinto de la Stage 1 con modelos de 160M, 410M y 1.0B en H100; los resultados no deben extrapolarse a esa escala.
-- Solo inglés; sin soporte documentado de tool calling, agentes, visión ni audio.
-- Licencia MIT, que permite uso comercial, pero el estado experimental y el rendimiento hacen inviable cualquier despliegue en producción.
-- Riesgo de alucinación no evaluado en la información disponible; los datos de calibración muestran sobreconfianza en varios brazos (por ejemplo, B2 con un gap de +0,0397 en el régimen aleatorio).
+
+- **Modelo de investigación:** el repositorio está orientado a investigación en RL y verificación, no a producción generalista. Las métricas reportadas son sobre benchmarks específicos (GSM8K-100, MBPP-100, SVAMP) y no garantizan rendimiento general.
+- **Idioma:** solo inglés según el campo `language: en`; no hay evidencia de capacidades multilingües.
+- **Contexto:** la longitud de contexto no se especifica en la información proporcionada; se hereda de Qwen2.5-1.5B, pero conviene verificarla antes de usos con contexto largo.
+- **Riesgo de alucinación:** no se reportan métricas de alucinación; el ECE=0.135 del Track 3 sugiere calibración imperfecta.
+- **Licencia:** MIT para el repositorio, pero el modelo base Qwen2.5-1.5B tiene su propia licencia (Apache 2.0); conviene revisar ambas para uso comercial.
+- **Checkpoints parciales:** los Tracks 2 y 3 son adaptadores LoRA r=16, no checkpoints completos; requieren cargar el modelo base Qwen2.5-1.5B para su uso.
+- **Reproducibilidad:** las métricas provienen de semillas concretas (2047, 2031, 2046); la varianza entre semillas no se detalla en la información proporcionada.
+- **Sin cuantizaciones oficiales:** no se ofrecen versiones GGUF, GPTQ o AWQ en el repositorio.
+- **Descargas y likes:** 0 descargas y 0 likes en el momento de la consulta, lo que indica un repositorio reciente y con poca validación comunitaria.
 
 ## Enlaces
-- Repositorio en Hugging Face: https://huggingface.co/queelius/big-probs-phase1-models
-- Código y metodología: https://github.com/queelius/big-probs
-- Datasets estratificados: https://huggingface.co/datasets/queelius/big-probs-phase1-data
+
+- Hugging Face: https://huggingface.co/queelius/big-probs-phase1-models
+- Repositorio GitHub del programa: https://github.com/queelius/verification-stack
+- Dataset de benchmarks: https://huggingface.co/datasets/queelius/verification-stack-data

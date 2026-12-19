@@ -2,55 +2,51 @@
 
 ## Resumen
 
-Soonlife-Qwen3.5-9B-v4 es un ajuste fino (fine-tuning) del modelo Qwen/Qwen3.5-9B desarrollado por el usuario wonchandev. Se trata de un modelo multimodal de tipo image-text-to-text, es decir, acepta imagenes y texto como entrada y genera texto como salida. El modelo se ha especializado mediante destilacion (distillation), tecnicas de RAG (retrieval-augmented generation) y tool-calling, con un enfasis claro en el idioma coreano (ko). Los pesos se distribuyen en formato safetensors con un total de 9.409.813.744 parametros.
+Soonlife-Qwen3.5-9B-v4 es un ajuste fino (fine-tune) del modelo Qwen/Qwen3.5-9B desarrollado por el usuario wonchandev. Se trata de un modelo multimodal de tipo image-text-to-text orientado a tareas de distilación, generación aumentada por recuperación (RAG) y tool-calling, con soporte conversacional y entrenado específicamente para el idioma coreano (ko).
 
-El modelo parte de la arquitectura Qwen3.5 y ha sido sometido a un proceso de fusion de adaptadores LoRA (lora-merged), lo que indica que el ajuste se realizo mediante LoRA y posteriormente se integraron los pesos en el modelo base. El repositorio ocupa 18,8 GB y esta publicado bajo licencia Apache 2.0, aunque el acceso esta restringido (gated) y requiere aceptar condiciones en Hugging Face.
+El modelo parte de la arquitectura Qwen3.5 de 9B parámetros (9.409.813.744 pesos según los metadatos del Hub) y ha sido adaptado mediante LoRA fusionado (lora-merged) sobre el modelo base, utilizando un dataset propio denominado wonchandev/Soonlife_dataset. Su relevancia radica en ser un ejemplo de especialización vertical de un modelo multimodal open source para un idioma y un conjunto de tareas concretos, publicado bajo licencia Apache 2.0.
 
-Por su orientacion a conversacion, RAG y tool-calling, el modelo esta pensado para asistentes conversacionales en coreano que necesiten consultar fuentes externas y ejecutar herramientas. No obstante, la informacion publica disponible es muy limitada: no hay datos de benchmarks, no se detalla la composicion del dataset de entrenamiento ni el numero de tokens utilizados, y el modelo no registra descargas ni interacciones en el momento de redactar esta ficha.
+El acceso al modelo está restringido (gated) en Hugging Face, por lo que es necesario aceptar las condiciones de uso antes de poder descargarlo. El repositorio ocupa 18,8 GB, consistente con pesos en safetensors de un modelo de ~9B parámetros.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text), basada en Qwen3.5 |
-| Parametros totales | 9.409.813.744 |
+| Arquitectura | Transformer multimodal (image-text-to-text), base Qwen3.5 |
+| Parametros totales | 9.409.813.744 (~9,4B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors sin cuantizar) |
-| Idiomas soportados | coreano (ko); el modelo base Qwen3.5 es multilingue, pero la ficha solo declara coreano |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; cuantizaciones GGUF/AWQ no indicadas) |
+| Idiomas soportados | coreano (ko) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
-| Tamano del repositorio | 18,8 GB |
-| Acceso | restringido (gated) |
-| Modelo base | Qwen/Qwen3.5-9B |
-| Metodo de ajuste | LoRA fusionado (lora-merged) + destilacion |
-| Dataset de ajuste | wonchandev/Soonlife_dataset |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de Qwen3.5-9B, un transformer multimodal capaz de procesar entradas de imagen y texto y generar texto. Sobre esa base, wonchandev ha aplicado un ajuste fino mediante LoRA, cuyos adaptadores se han fusionado posteriormente en los pesos del modelo (lora-merged), dando como resultado un checkpoint unico de 9.409.813.744 parametros en safetensors.
+El modelo hereda la arquitectura del modelo base Qwen/Qwen3.5-9B, un transformer multimodal capaz de procesar entradas de imagen y texto (pipeline image-text-to-text). Sobre esa base se ha aplicado un ajuste fino mediante LoRA que posteriormente se ha fusionado en los pesos finales (tag lora-merged), lo que permite distribuir el modelo como un checkpoint estándar de transformers sin necesidad de cargar adaptadores por separado.
 
-El entrenamiento se ha orientado explicitamente a tres capacidades: destilacion (distillation), generacion aumentada por recuperacion (RAG) y tool-calling. El dataset utilizado se identifica como wonchandev/Soonlife_dataset, pero no se han publicado detalles sobre su tamano, composicion, numero de tokens, proporciones por idioma ni sobre si se aplicaron tecnicas de RLHF o DPO. Tampoco se documentan innovaciones tecnicas adicionales mas alla de la fusion de LoRA y el enfoque multimodal heredado del modelo base.
+El entrenamiento se ha realizado con el dataset propio wonchandev/Soonlife_dataset, y las etiquetas del repositorio indican que el ajuste está orientado a distilación, RAG y tool-calling, además de uso conversacional. No se dispone de información pública sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO. Tampoco se detallan innovaciones técnicas específicas más allá de la fusión de LoRA y la especialización multimodal y multilingüe hacia el coreano.
 
 ## Capacidades
 
-- Generacion de texto conversacional en coreano, orientada a dialogos multi-turno.
-- Procesamiento de imagenes junto con texto (pipeline image-text-to-text), lo que permite responder preguntas sobre contenido visual.
-- Soporte de tool calling / function calling, segun los tags del repositorio.
-- Capacidades de RAG (retrieval-augmented generation), pensadas para integrar el modelo en pipelines que consultan fuentes externas.
-- Razonamiento multi-paso y uso como componente de agentes, derivado del soporte de herramientas y RAG.
-- Capacidades multimodales heredadas del modelo base Qwen3.5-9B.
-- No se documentan capacidades de audio ni un modo de razonamiento explicito (thinking mode) en la informacion disponible.
+- Generación de texto conversacional en coreano, con soporte multi-turno.
+- Procesamiento de entradas imagen-texto (image-text-to-text), permitiendo preguntas y respuestas sobre imágenes.
+- Tool calling / function calling, según las etiquetas del repositorio.
+- Soporte para flujos de RAG (generación aumentada por recuperación).
+- Capacidades de distilación, orientadas a transferir conocimiento del modelo base o de modelos mayores.
+- Razonamiento multi-paso y uso en agentes, implícito en el soporte de tool-calling y RAG.
+- Capacidades multilingües limitadas al coreano según el metadato de idiomas (ko).
+- Compatibilidad con endpoints (tag endpoints_compatible) para despliegue gestionado.
 
 ## Casos de uso
 
-- Asistente conversacional en coreano: el modelo puede gestionar dialogos multi-turno con usuarios coreanoparlantes, aprovechando su ajuste especifico en ese idioma y su naturaleza conversacional.
-- Atencion al cliente con base de conocimiento: integrado en un pipeline RAG, el modelo puede recuperar fragmentos de documentacion interna y responder consultas de soporte en coreano, reduciendo respuestas genericas.
-- Agente con acceso a herramientas: gracias al soporte de tool calling, puede invocar APIs (consultas a bases de datos, busquedas, calculos) dentro de flujos de agente multi-paso.
-- Analisis de documentos con imagenes: al aceptar entradas image-text-to-text, puede extraer informacion de capturas, formularios escaneados o graficos y responder preguntas sobre ellos en coreano.
-- Generacion de respuestas aumentadas en buscadores internos: el modelo puede redactar respuestas sintetizadas a partir de resultados de recuperacion, adecuado por su entrenamiento orientado a RAG.
-- Prototipado de asistentes multimodales: util para equipos que necesiten un modelo de 9B parametros con licencia Apache 2.0 para experimentar con interfaces que combinan imagen y texto.
-- Destilacion y ajuste posterior: al estar publicado con LoRA fusionado y licencia permisiva, puede servir como punto de partida para nuevos ajustes en dominios concretos en coreano.
+- Atención al cliente en coreano: el modelo puede gestionar conversaciones multi-turno en coreano gracias a su naturaleza conversacional y su ajuste específico al idioma, integrándose en sistemas de chat con memoria de sesión.
+- Asistentes con RAG sobre documentación coreana: al estar entrenado para RAG, puede combinarse con un recuperador vectorial para responder preguntas sobre bases de conocimiento internas en coreano.
+- Automatización de agentes con tool-calling: el soporte de function calling permite conectar el modelo a APIs externas (calendario, bases de datos, servicios web) para ejecutar acciones en flujos de trabajo automatizados.
+- Análisis de imágenes con descripción en coreano: el pipeline image-text-to-text permite generar descripciones, responder preguntas sobre capturas de pantalla o extraer información de documentos escaneados en coreano.
+- Distilación de conocimiento en pipelines de datos: la orientación a distilación permite usar el modelo para generar datos sintéticos o etiquetas en coreano a partir de ejemplos del modelo base.
+- Prototipado de asistentes multimodales en investigación: al ser un fine-tune abierto bajo Apache 2.0, sirve como base para experimentos de adaptación a dominios específicos en coreano con visión.
+- Clasificación y extracción de información de imágenes con salida textual: útil en tareas de moderación de contenido o extracción de campos de formularios fotografiados.
 
 ## Benchmarks y rendimiento
 
@@ -58,38 +54,33 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precision completa (fp16/bf16): aproximadamente 18-19 GB solo para los pesos, mas overhead de activaciones y cache KV; en la practica se recomienda al menos 24 GB.
-- VRAM estimada en cuantizacion de 8 bits: en torno a 10-11 GB para los pesos.
-- VRAM estimada en cuantizacion de 4 bits: en torno a 5-6 GB para los pesos, aunque el soporte de cuantizacion para esta arquitectura concreta no esta documentado.
-- GPU recomendadas: A100 40/80 GB, H100 para despliegues de produccion; RTX 4090 (24 GB) para inferencia en fp16 ajustada o cuantizada.
-- Cabe en GPU de consumo: si, en tarjetas con 24 GB o mas en fp16 con cuidado de la memoria, y en tarjetas de 8-12 GB si se aplica cuantizacion (sujeto a disponibilidad de soporte para la arquitectura).
-- Opciones de despliegue: transformers (libreria declarada), y potencialmente vLLM, TGI o llama.cpp si la arquitectura Qwen3.5 multimodal esta soportada por esas herramientas; no se confirma en la informacion disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; para un modelo de ~9,4B parámetros en safetensors a precisión completa (fp16/bf16) se requiere aproximadamente 18-19 GB de VRAM, y en cuantización de 8 bits alrededor de 10 GB, aunque estos valores son estimaciones generales y no datos publicados por el autor.
+- GPU recomendadas: no disponible; por tamaño, cabría en GPUs de 24 GB o superiores (RTX 4090, A10, L4) en cuantización, y en A100/H100 para precisión completa.
+- Cabe en consumer GPU: previsiblemente sí en RTX 4090 (24 GB) con cuantización; no confirmado por el autor.
+- Opciones de despliegue: transformers (librería indicada en el Hub), endpoints compatibles (tag endpoints_compatible); no se indica soporte explícito para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidad | Licencia | Acceso |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Soonlife-Qwen3.5-9B-v4 | 9,4 B | no disponible | imagen + texto | Apache 2.0 | gated |
-| Qwen/Qwen3.5-9B (base) | ~9 B | no disponible | imagen + texto | segun modelo base | publico (segun modelo base) |
-| Alternativas de ~9B multimodales | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Soonlife-Qwen3.5-9B-v4 | ~9,4B | no disponible | coreano | Apache 2.0 | Gated en HF |
+| Qwen/Qwen3.5-9B (base) | ~9B | no disponible | multilingüe (según base) | no disponible en esta ficha | Público en HF |
+| Otros fine-tunes coreanos de ~9B | no disponible | no disponible | coreano | variable | variable |
 
-La informacion disponible no permite comparar rendimiento con alternativas de la misma categoria, ya que no se han publicado benchmarks ni datos de evaluacion del modelo ajustado.
+No se dispone de datos de benchmarks ni de otros fine-tunes comparables en la información proporcionada, por lo que la comparativa se limita a los metadatos disponibles.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de descargar los pesos.
-- Idiomas: la ficha solo declara coreano; el rendimiento en castellano u otros idiomas no esta documentado y podria degradarse respecto al modelo base.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de calidad, lo que dificulta evaluar su idoneidad para produccion frente al modelo base.
-- Riesgo de alucinacion: como todo modelo generativo, puede producir respuestas plausibles pero incorrectas, especialmente en tareas RAG si la recuperacion es deficiente.
-- Sesgos: no se documentan analisis de sesgos; el ajuste sobre un dataset privado (Soonlife_dataset) puede introducir sesgos no evaluados.
-- Datos de entrenamiento opacos: se desconoce la composicion del dataset, lo que limita la trazabilidad y el cumplimiento normativo.
-- Contexto desconocido: no se especifica la longitud de contexto soportada, lo que afecta al diseno de pipelines RAG y de dialogos largos.
-- Soporte de cuantizacion incierto: al ser una arquitectura multimodal reciente, puede que herramientas como llama.cpp u Ollama no la soporten aun.
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen3.5-9B y del dataset utilizado.
+- Sesgos conocidos: no disponible; al ser un fine-tune sobre un dataset propio no documentado, no se conocen sesgos específicos.
+- Riesgo de alucinación: no cuantificado; como todo modelo generativo, existe riesgo de alucinación, especialmente en tareas RAG si el recuperador aporta contexto irrelevante.
+- Limitaciones de contexto o idioma: el metadato de idiomas solo declara coreano (ko), por lo que el rendimiento en otros idiomas no está garantizado. La longitud de contexto no está documentada.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el acceso al modelo está restringido (gated), por lo que es necesario aceptar las condiciones en Hugging Face antes de descargarlo.
+- Caveats para producción: el modelo tiene 0 descargas y 0 likes, lo que sugiere que no ha sido validado por la comunidad; no hay benchmarks publicados, ni documentación de entrenamiento, ni garantías de estabilidad. Se recomienda evaluar exhaustivamente antes de usarlo en producción.
+- El tamaño del repositorio (18,8 GB) implica requisitos de almacenamiento y ancho de banda considerables para su descarga.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/wonchandev/Soonlife-Qwen3.5-9B-v4
+- Hugging Face: https://huggingface.co/wonchandev/Soonlife-Qwen3.5-9B-v4
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Dataset de ajuste: https://huggingface.co/datasets/wonchandev/Soonlife_dataset
+- Dataset: https://huggingface.co/datasets/wonchandev/Soonlife_dataset (referenciado en las etiquetas del repositorio)

@@ -2,98 +2,94 @@
 
 ## Resumen
 
-nnUNet_verse2019 es un modelo de segmentación de vértebras en TC (tomografía computarizada) publicado por MIC-DKFZ (División de Imágenes Médicas del Centro Alemán de Investigación del Cáncer, DKFZ) bajo el identificador `MIC-DKFZ/nnUNet_verse2019`. Se trata de un modelo nnU-Net v2 entrenado sobre el dataset VerSe 2019 (MICCAI 2019), que resuelve la tarea de segmentación y etiquetado automático de vértebras cervicales, torácicas y lumbares (C1-L6) en series de TC multidetector.
+nnU-Net verse2019 es un modelo de segmentacion volumetrica de vertebras en tomografias computarizadas (TC) de columna, entrenado sobre el conjunto de datos del reto VerSe 2019 (MICCAI 2019). Lo publica el grupo MIC-DKFZ (Division de Fisica Medica Computacional del German Cancer Research Center, DKFZ) dentro del ecosistema nnU-Net, un framework de auto-configuracion para segmentacion de imagen biomedica. El modelo recibe una serie TC en formato NIfTI y devuelve una mascara con 25 etiquetas de vertebra (C1 a L6, incluida la variante anatomica L6).
 
-El modelo emplea la configuración `nnUNetTrainer__nnUNetResEncUNetLPlans__3d_fullres`, es decir, un U-Net residual 3D de tipo "full resolution" con planes de preprocesamiento de nnU-Net, entrenado con validación cruzada agrupada por paciente (fold_all) y test-time mirroring. No es un modelo de lenguaje: es un modelo de visión 3D especializado en imagen médica estructural, con una única modalidad de entrada (TC) y 25 clases de salida (fondo más 24 vértebras, incluyendo la variante anatómica L6).
-
-Su relevancia radica en que ofrece un pipeline reproducible y listo para usar vía `nnunetv2.hub`, con pesos y predicciones de validación cruzada publicados en el repositorio, lo que facilita su evaluación rigurosa y su uso en investigación clínica y pipelines de radiómica o planificación quirúrgica.
+Se trata de una red U-Net 3D (variante ResEnc L) con 102 millones de parametros, entrenada con parches de 160 x 224 x 192 voxeles a un espaciado isotropico de 1 mm. El repositorio ocupa 2,9 GB e incluye los pesos de tres variantes de entrenamiento, las predicciones de validacion cruzada de los 5 folds y los ficheros de particion. Su relevancia practica radica en que ofrece una linea base reproducible y con licencia abierta (CC-BY-SA-4.0) para una tarea clinica muy extendida: etiquetar y segmentar vertebras individuales en TC multidetector, lo que habilita tareas posteriores como la gradacion de fracturas o la planificacion quirurgica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | nnU-Net v2, U-Net residual 3D (`nnUNetResEncUNetLPlans`, `3d_fullres`) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de segmentación de imágenes 3D) |
-| Tipos de cuantizacion | no disponible (pesos en precisión nativa; no se documentan variantes GGUF/INT8) |
-| Idiomas soportados | no aplica (entrada de imagen médica, no texto) |
+| Arquitectura | U-Net 3D convolucional (nnU-Net; variante por defecto ResEnc L) |
+| Parametros totales | 102 M (variantes ResEnc L y ResEnc M); 31 M (variante nnUNetPlans) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo de segmentacion de imagen; entrada en parches de 160 x 224 x 192 voxeles) |
+| Tipos de cuantizacion | no disponible (pesos en precision de entrenamiento; no se documentan cuantizaciones) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | CC-BY-SA-4.0 |
-| Formato de pesos | checkpoints de nnU-Net v2 (repositorio de 2,9 GB); entrada/salida en `.nii.gz` |
+| Formato de pesos | pesos nnU-Net (repositorio de 2,9 GB con checkpoints y predicciones); entradas y salidas en `.nii.gz` |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la metodología nnU-Net v2: un U-Net 3D con bloques residuales en la configuración `ResEncUNetLPlans` a resolución completa (`3d_fullres`). nnU-Net se caracteriza por autoconfigurar el preprocesamiento (normalización, rejilla de parche, aumento de datos) y el entrenamiento a partir de las propiedades del dataset, sin ajuste manual de hiperparámetros. La inferencia aplicada incluye test-time mirroring y agregación de predicciones.
+El modelo sigue la arquitectura nnU-Net, una U-Net 3D completamente convolucional con conexiones de salto, normalizacion por instancia y activaciones LeakyReLU, cuyos hiperparametros (profundidad, numero de canales, tamano de parche, espaciado de reescalado) se derivan automaticamente de las propiedades del dataset. La variante por defecto es `nnUNetTrainer__nnUNetResEncUNetLPlans__3d_fullres`, una U-Net residual con bloques de encoder residuales (ResEnc L) de 102 M de parametros, parche de 160 x 224 x 192 voxeles y reescalado a 1 mm isotropico. Se ofrecen tambien ResEnc M (102 M, parche 112 x 160 x 128) y la U-Net estandar de nnU-Net (31 M, parche 112 x 160 x 128).
 
-El entrenamiento se realizó sobre las 80 series de `imagesTr` del dataset VerSe 2019 (estructura basada en sujetos, BIDS), con una partición de validación cruzada de 5 folds agrupada por paciente: todas las series de un mismo sujeto permanecen en el mismo fold. Las series de `imagesVal` (40) y `imagesTs` (40) no se usan para entrenar. El modelo final es `fold_all`, entrenado con todos los datos. No se documentan en la información disponible detalles sobre número de épocas, composición exacta de aumentos ni uso de RLHF/DPO (no aplica en segmentación).
+El entrenamiento usa 80 series de TC de `imagesTr` del conjunto VerSe 2019 en su estructura por sujeto (BIDS), con particion en 5 folds agrupada por paciente para evitar fuga de datos entre entrenamiento y validacion. Las etiquetas son las originales de VerSe (25 clases: fondo, C1-C7, T1-T12, L1-L6). No se documenta el numero de tokens ni el uso de RLHF o DPO, por tratarse de un modelo de vision. La innovacion tecnica destacable es el esquema de auto-configuracion de nnU-Net y el uso de mirroring en ejes 0, 1 y 2 como test-time augmentation opcional (`--tta`), que mejora ligeramente los resultados a costa de hasta 8 veces mas tiempo de inferencia.
 
 ## Capacidades
 
-- Segmentación 3D voxel a voxel de vértebras en TC, con etiquetado anatómico de C1 a L6 (24 clases más fondo).
-- Manejo de variantes anatómicas, incluida la vértebra L6.
-- Procesamiento de series de TC multidetector en formato NIfTI (`.nii.gz`), con una única modalidad de entrada (canal CT).
-- Inferencia mediante CLI (`nnUNetv2_hub predict verse2019`) y API Python (`nnunetv2.hub.load`).
-- Salida como array NumPy con los valores de etiqueta definidos en `dataset.json`.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente de visión médica 3D.
+- Segmentacion semantica 3D de vertebras individuales en TC de columna, con 25 etiquetas (fondo, C1-C7, T1-T12, L1-L6).
+- Identificacion de nivel vertebral, incluida la variante anatomica de sexta vertebra lumbar (L6).
+- Procesamiento de volumenes NIfTI (`.nii.gz`) con un unico canal de entrada (TC).
+- Escritura de la segmentacion en la geometria del volumen de entrada, tras reescalado interno a 1 mm isotropico.
+- Test-time augmentation opcional mediante mirroring en los ejes 0, 1 y 2.
+- No dispone de generacion de texto, razonamiento, codigo, tool calling, agentes ni capacidades multilingues.
 
 ## Casos de uso
 
-- Segmentación automática de vértebras en estudios de TC de columna: el modelo etiqueta cada vértebra de C1 a L6 en una sola pasada, lo que acelera la lectura radiológica y reduce la variabilidad entre observadores.
-- Radiómica y análisis cuantitativo: las máscaras por vértebra permiten extraer métricas de volumen, densidad ósea (HU) y forma por nivel vertebral para estudios de osteoporosis o fracturas.
-- Planificación quirúrgica y de radioterapia: la segmentación vertebral precisa sirve para definir volúmenes de tratamiento y referencias anatómicas en cirugía de columna.
-- Detección y gradación de fracturas vertebrales: al aislar cada vértebra, se facilita el análisis morfométrico (altura, deformación) y la clasificación de fracturas.
-- Investigación clínica multicéntrica: el pipeline nnU-Net reproducible y la licencia CC-BY-SA-4.0 permiten reutilizar el modelo en cohortes externas con TC de distintos fabricantes.
-- Docencia y validación de algoritmos: el repositorio incluye predicciones de validación cruzada y `summary.json` por fold, útil para comparar nuevos métodos de segmentación contra una línea base sólida.
-- Integración en pipelines de imagen médica: la API Python permite encadenar la segmentación con herramientas de registro, visualización o extracción de características en flujos automatizados.
+- Segmentacion automatica de vertebras en TC de columna: el modelo procesa la serie TC y devuelve una mascara etiquetada C1-L6, sustituyendo o acelerando el etiquetado manual en estudios radiologicos.
+- Gradacion de fracturas vertebrales: al aislar cada vertebra individualmente, la mascara sirve de entrada a clasificadores de fractura o a mediciones morfometricas (altura y deformidad vertebral).
+- Planificacion quirurgica y de instrumentacion: la identificacion precisa del nivel vertebral permite localizar la vertebra objetivo en intervenciones de columna y en planificacion de tornillos pediculares.
+- Analisis de variantes anatomicas: la clase L6 permite detectar y cuantificar la presencia de sexta vertebra lumbar, relevante en estudios epidemiologicos y de imagen.
+- Control de calidad y preprocesado en pipelines de imagen medica: la segmentacion sirve como paso previo para registro, cuantificacion de densidad osea o analisis de alineacion espinal.
+- Investigacion reproducible: el repositorio incluye las predicciones de validacion cruzada de los 5 folds y los ficheros de particion, lo que permite comparar metodos nuevos contra una linea base publica bajo la misma licencia.
+- Despliegue en entornos clinicos o de investigacion: la CLI `nnUNetv2_hub predict verse2019` y la API Python `nnunetv2.hub.load` facilitan la integracion en flujos existentes sin reentrenamiento.
 
 ## Benchmarks y rendimiento
 
-Resultados de validación cruzada publicados en la model card (CV Dice de nnU-Net, media por etiqueta):
+Los resultados publicados en la model card corresponden a Dice de validacion cruzada (CV Dice) de nnU-Net, calculado por etiqueta y promediado sobre los casos, con las predicciones de los 5 folds agrupadas. No es comparable con metricas de reto como el Dice por lesion.
 
 | Variante | CV Dice | fold_all |
 |---|---|---|
-| `nnUNetTrainer__nnUNetResEncUNetLPlans__3d_fullres` (por defecto) | 0,7652 | sí |
-| `nnUNetTrainer__nnUNetResEncUNetMPlans__3d_fullres` | 0,7368 | sí |
-| `nnUNetTrainer__nnUNetPlans__3d_fullres` | 0,7331 | sí |
+| `nnUNetTrainer__nnUNetResEncUNetLPlans__3d_fullres` (por defecto) | 0.7652 | si |
+| `nnUNetTrainer__nnUNetResEncUNetMPlans__3d_fullres` | 0.7368 | si |
+| `nnUNetTrainer__nnUNetPlans__3d_fullres` | 0.7331 | si |
 
-Nota: la CV Dice de nnU-Net no es comparable con métricas de reto como Dice por lesión; se computa por etiqueta y caso, promediando etiquetas pequeñas y raras con el mismo peso que las grandes.
+No se han publicado resultados de benchmarks adicionales (por ejemplo, metricas del reto VerSe 2019) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. Al ser un U-Net 3D `3d_fullres` sobre parches, el consumo depende del tamaño de parche configurado en los planes; se recomienda GPU con al menos 16-24 GB para operar con comodidad.
-- GPU recomendadas: A100, H100 o RTX 4090 para volúmenes grandes; GPUs consumer de gama alta (RTX 3090, 4080) pueden ser suficientes con parches moderados.
-- Cabe en GPU consumer: sí, previsiblemente en RTX 3090/4090 y similares, aunque el dato exacto no está documentado.
-- Opciones de despliegue: `nnunetv2.hub` (CLI y Python), pipeline estándar de nnU-Net v2; no se documentan exportaciones a ONNX, TensorRT, vLLM ni llama.cpp (no aplica).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la model card. Como referencia orientativa, una U-Net 3D con parches de 160 x 224 x 192 voxeles y 102 M de parametros suele requerir del orden de 8-16 GB de VRAM en inferencia con precisión completa, aunque el dato no esta confirmado por el autor.
+- GPU recomendadas: no disponible. Por el tamano de parche y el tipo de red, se espera que funcione en GPU de gama alta (A100, H100) y, con menor margen, en GPUs de consumo con suficiente VRAM (por ejemplo, RTX 4090); no hay datos oficiales que lo confirmen.
+- Cabe en GPU de consumo: no disponible de forma confirmada.
+- Opciones de despliegue: `nnUNetv2_hub` (CLI y API Python), con soporte de `--tta` para mirroring en ejes 0, 1 y 2; el repositorio incluye checkpoints y predicciones de validacion cruzada.
+- Latencia y throughput estimados: no disponibles. La model card solo indica que `--tta` puede ser hasta 8 veces mas lento que la inferencia sin mirroring.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Clases | Contexto/entrada | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| nnUNet_verse2019 (este) | nnU-Net v2 ResEnc 3D | 24 vértebras + fondo | TC 3D, `.nii.gz` | CC-BY-SA-4.0 | Hugging Face (`MIC-DKFZ/nnUNet_verse2019`) |
-| nnU-Net baseline (`nnUNetPlans`) | nnU-Net v2 estándar | mismas | TC 3D | CC-BY-SA-4.0 | Incluido como variante en el mismo repo |
-| TotalSegmentator | nnU-Net multiorgánico | múltiples órganos (incluye vértebras) | TC 3D | según versión | Disponible públicamente |
-| VerSe challenge baselines | diversos (U-Net, nnU-Net) | 24 vértebras + fondo | TC 3D | variable | Resultados publicados en el reto MICCAI 2019 |
+| nnU-Net verse2019 (este modelo, ResEnc L) | 102 M | Parche 160 x 224 x 192 voxeles, 1 mm isotropico | CV Dice 0.7652 | CC-BY-SA-4.0 | Hugging Face (MIC-DKFZ/nnUNet_verse2019) |
+| nnU-Net verse2019 (ResEnc M) | 102 M | Parche 112 x 160 x 128 voxeles, 1 mm isotropico | CV Dice 0.7368 | CC-BY-SA-4.0 | Incluido en el mismo repositorio |
+| nnU-Net verse2019 (nnUNetPlans) | 31 M | Parche 112 x 160 x 128 voxeles, 1 mm isotropico | CV Dice 0.7331 | CC-BY-SA-4.0 | Incluido en el mismo repositorio |
+| Otros modelos de segmentacion vertebral (p. ej. variantes de VerSe) | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos comparativos de rendimiento frente a TotalSegmentator u otros modelos en la información proporcionada.
+No se dispone de datos de modelos comparables externos en la informacion proporcionada; la comparativa se limita a las tres variantes incluidas en el propio repositorio.
 
 ## Limitaciones y advertencias
 
-- Modelo específico de TC: no acepta RM, ecografía ni otras modalidades; la entrada debe ser TC en NIfTI.
-- Entrenado solo con las 80 series de `imagesTr`; el rendimiento en cohortes externas con protocolos o fabricantes distintos puede degradarse.
-- La CV Dice de 0,7652 es una media por etiqueta que penaliza fuertemente etiquetas raras (p. ej., L6); no debe interpretarse como precisión clínica global.
-- Riesgo de errores en casos con anatomía atípica, artefactos metálicos, campos de visión parciales o fracturas severas; no se documentan análisis de sesgo por subgrupo.
-- No es un dispositivo médico: no está validado para uso clínico diagnóstico y requiere supervisión de un profesional.
-- Licencia CC-BY-SA-4.0: permite uso comercial con atribución y compartir-al-igual; las obras derivadas deben distribuirse bajo la misma licencia, lo que puede ser restrictivo en productos propietarios.
-- El dataset de entrenamiento también es CC-BY-SA-4.0; conviene revisar obligaciones de atribución en despliegues.
-- No hay información sobre calibración de incertidumbre ni sobre umbrales de confianza por voxel.
+- Sesgos conocidos: no se documentan sesgos especificos; el entrenamiento se limita a 80 series de TC de un unico centro (TUM Munich), lo que puede reducir la generalizacion a otros escaneres, protocolos o poblaciones.
+- Riesgo de alucinacion: no aplica en el sentido de modelos de lenguaje, pero si existe riesgo de falsos positivos o etiquetas erroneas en vertebras ausentes o con anatomias atipicas; el CV Dice por etiqueta penaliza estos casos.
+- Limitaciones de contexto o idioma: no aplica el concepto de contexto textual; la entrada debe ser una serie TC en `.nii.gz` con un unico canal. El modelo no procesa texto ni otros idiomas.
+- Restricciones de licencia: CC-BY-SA-4.0, que exige atribucion y compartir derivados bajo la misma licencia; conviene revisar las implicaciones para uso comercial y para productos derivados.
+- Caveats para produccion: el CV Dice de 0.7652 es una metrica interna de nnU-Net y no es comparable con metricas de reto como el Dice por lesion; el uso de `--tta` mejora ligeramente los resultados pero puede multiplicar por hasta 8 el tiempo de inferencia; el modelo no incluye deteccion de fracturas ni clasificacion, solo segmentacion.
+- El repositorio no documenta cuantizaciones ni requisitos de hardware oficiales, por lo que el despliegue en produccion requiere validacion propia de VRAM y latencia.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/MIC-DKFZ/nnUNet_verse2019
 - Dataset VerSe 2019 (OSF): https://osf.io/jtfa5/
-- Paper nnU-Net (Nature Methods, 2021): https://doi.org/10.1038/s41592-020-01008-z
-- Paper nnU-Net Revisited (MICCAI 2024): https://doi.org/10.1007/978-3-031-72120-5_18
-- Paper VerSe benchmark (Medical Image Analysis, 2021): https://doi.org/10.1016/j.media.2021.102166
-- Paper dataset vertebral con gradación de fracturas (Radiology AI, 2020): https://doi.org/10.1148/ryai.2020190138
-- Paper dataset vertebral con variaciones anatómicas (Scientific Data, 2021): https://doi.org/10.1038/s41597-021-01060-0
+- nnU-Net (Nature Methods, 2021): Isensee, F., Jaeger, P. F., Kohl, S. A., Petersen, J., & Maier-Hein, K. H. (2021). nnU-Net: a self-configuring method for deep learning-based biomedical image segmentation. Nature Methods, 18(2), 203-211.
+- VerSe 2019 (Radiology: Artificial Intelligence, 2020): https://doi.org/10.1148/ryai.2020190138
+- VerSe 2019 (Scientific Data, 2021): https://doi.org/10.1038/s41597-021-01060-0
+- VerSe benchmark (Medical Image Analysis, 2021): https://doi.org/10.1016/j.media.2021.102166
+- nnU-Net Revisited (MICCAI 2024): Isensee, F., Wald, T., Ulrich, C., Baumgartner, M., Roy, S., Maier-Hein, K., & Jaeger, P. F. (2024). nnU-Net Revisited: A Call for Rigorous Validation in 3D Medical Image Segmentation. MICCAI 2024.

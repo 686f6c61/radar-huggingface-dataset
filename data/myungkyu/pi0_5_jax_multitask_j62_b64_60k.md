@@ -2,52 +2,55 @@
 
 ## Resumen
 
-pi0_5_jax_multitask_j62_b64_60k es un modelo de visión-lenguaje-acción (VLA) para robótica, publicado por el usuario Myungkyu en Hugging Face. Se trata de un fine-tuning del checkpoint base `lerobot/pi05_base`, que a su vez corresponde a Pi0.5 de openpi (la implementación en JAX del modelo Pi de Physical Intelligence). El modelo está entrenado para control robótico multitarea: recibe dos vistas de cámara, el estado articular de 62 dimensiones y una instrucción en lenguaje natural, y produce objetivos de posición articular absoluta.
+`pi0_5_jax_multitask_j62_b64_60k` es un checkpoint de ajuste fino (fine-tuning) del modelo de visión-lenguaje-acción Pi0.5 de Physical Intelligence, implementado en JAX dentro del ecosistema openpi. Lo publica el usuario Myungkyu en Hugging Face y está orientado a control robótico multitarea: recibe dos vistas de cámara, el estado articular de 62 dimensiones y una instrucción textual, y predice secuencias de 50 pasos de posiciones articulares absolutas de 62 dimensiones.
 
-El modelo resuelve el problema de mapear instrucciones en lenguaje natural y observaciones visuales a acciones motoras de bajo nivel en un robot. Es relevante para quienes trabajan en manipulación robótica con aprendizaje por imitación y quieren partir de un checkpoint ya entrenado en JAX con un formato de acciones concreto (62 dimensiones, chunks de 50 pasos), en lugar de entrenar desde cero.
+El entrenamiento se realizó con un batch de optimizador de 64 durante 60.000 pasos sobre el checkpoint base `pi05_base` de openpi (pesos JAX en formato orbax), y el repositorio contiene únicamente los pesos EMA finales en `params/`, junto con las estadísticas de normalización en `assets/multitask_j62/norm_stats.json`. El repo ocupa 12,4 GB.
 
-El repositorio ocupa 12,4 GB e incluye los pesos finales en formato Orbax (no safetensors ni GGUF) junto con las estadísticas de normalización. No se dispone de información sobre licencia, idiomas soportados ni resultados de benchmarks.
+Su relevancia es acotada pero técnica: sirve como ejemplo reproducible de fine-tuning de un VLA en JAX para un espacio de acciones articular de 62 dimensiones, con pipeline `robotics` y sin descargas ni likes en el momento de la consulta. No es un modelo de propósito general: es un artefacto de investigación para una tarea robótica concreta.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | VLA (visión-lenguaje-acción) basada en Pi0.5 de openpi, implementación en JAX |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
+| Arquitectura | Vision-lenguaje-acción (VLA) Pi0.5, implementación JAX de openpi |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | no disponible (checkpoint en precisión de entrenamiento, formato orbax) |
+| Idiomas soportados | no disponible (las instrucciones son texto; no se especifican idiomas) |
 | Licencia | no disponible |
-| Formato de pesos | Orbax (directorio `params/`) |
-| Acciones | 62-d posición articular absoluta, chunks de 50 pasos |
-| Entradas | dos vistas de cámara, estado articular de 62-d, instrucción de texto |
-| Modelo base | lerobot/pi05_base |
+| Formato de pesos | orbax (JAX), en `params/`; estadísticas en `assets/multitask_j62/norm_stats.json` |
+| Modelo base | `pi05_base` de openpi (JAX); el campo `base_model` del Hub apunta a `lerobot/pi05_base`, que es la versión PyTorch y no el origen real del checkpoint |
+| Dimension de acciones | 62 (posiciones articulares absolutas), chunks de 50 pasos |
+| Entradas | dos vistas de cámara, estado articular de 62 dimensiones, instrucción textual |
+| Entrenamiento | batch de optimizador 64 x 60.000 pasos; solo pesos EMA finales |
+| Tamaño del repo | 12,4 GB |
+| Pipeline | robotics |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de Pi0.5 (openpi) en su implementación JAX. Se trata de un modelo VLA que combina un backbone de visión-lenguaje con un cabezal de generación de acciones; la model card no detalla la composición interna, el número de parámetros ni el mecanismo exacto de decodificación de acciones. La salida son objetivos de posición articular absoluta en 62 dimensiones, emitidos en chunks de 50 pasos.
+El modelo hereda la arquitectura Pi0.5 de Physical Intelligence en su implementación JAX de openpi, un modelo de visión-lenguaje-acción que combina percepción visual (dos cámaras), estado propioceptivo (vector de 62 dimensiones) y una instrucción en lenguaje natural para emitir acciones robóticas. La salida son chunks de 50 pasos de posiciones articulares absolutas de 62 dimensiones, lo que permite controlar un robot con ese grado de libertad articular sin reentrenar el cabezal de acciones.
 
-El fine-tuning se realizó con batch de optimizador de 64 durante 60.000 pasos, sobre el checkpoint `pi05_base` de openpi. El repositorio contiene únicamente los pesos finales con media móvil exponencial (EMA) en `params/` (formato Orbax); el estado del optimizador no se incluye. Las estadísticas de normalización están en `assets/multitask_j62/norm_stats.json`. No se especifican la composición del dataset de entrenamiento, el número de tokens, ni si se aplicaron técnicas de RLHF o DPO (no aplicables habitualmente en este tipo de modelos de control).
+El ajuste fino parte de `pi05_base` (pesos JAX publicados en `gs://openpi-assets/checkpoints/pi05_base`) y se ejecuta con batch de optimizador 64 durante 60.000 pasos. El repositorio solo incluye los pesos EMA finales en `params/` (orbax) y las estadísticas de normalización de la tarea multitarea `multitask_j62`; el estado del optimizador no se incluye, por lo que no es posible reanudar el entrenamiento desde este checkpoint. No se documentan detalles sobre el dataset de entrenamiento, número de tokens, composición ni uso de RLHF/DPO.
 
 ## Capacidades
 
-- Control robótico multitarea a partir de instrucciones en lenguaje natural.
-- Fusión de dos vistas de cámara con el estado articular del robot (62-d) como entrada.
-- Generación de secuencias de acciones en chunks de 50 pasos con objetivos de posición articular absoluta de 62 dimensiones.
-- Ejecución de tareas condicionadas por texto (la instrucción se pasa como entrada junto con las observaciones).
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni generación de texto libre.
-- Capacidades multilingües: no disponible.
+- Generación de acciones robóticas: predice chunks de 50 pasos de posiciones articulares absolutas de 62 dimensiones.
+- Percepción visual multimodal: consume dos vistas de cámara como entrada.
+- Condicionamiento por instrucción textual: acepta una instrucción en lenguaje natural para seleccionar la tarea.
+- Fusión de estado propioceptivo: integra el vector de estado articular de 62 dimensiones junto con las imágenes y el texto.
+- Control multitarea: el nombre del checkpoint (`multitask_j62`) indica entrenamiento sobre múltiples tareas dentro del mismo espacio de acciones.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión general fuera del pipeline robótico, audio ni modo de pensamiento.
 
 ## Casos de uso
 
-- Manipulación robótica multitarea con un robot de 62 articulaciones o con un espacio de acciones de esa dimensionalidad: el modelo recibe la instrucción y las cámaras y emite el chunk de 50 acciones, adecuado para control en bucle cerrado a frecuencia de control.
-- Investigación en aprendizaje por imitación: sirve como punto de partida para fine-tuning adicional sobre nuevos datasets, ya que se distribuyen los pesos EMA y las estadísticas de normalización necesarias para reanudar el entrenamiento en JAX.
-- Evaluación comparativa de políticas VLA: al derivar de `pi05_base`, permite medir la ganancia del fine-tuning multitarea frente al checkpoint base en las mismas tareas.
-- Despliegue en simulación o laboratorio con openpi: el formato Orbax y la estructura de assets encajan con el pipeline de openpi en JAX, lo que facilita la integración sin conversión de pesos.
-- Recolección de datos y ajuste de políticas en entornos con dos cámaras: el modelo consume explícitamente dos vistas, por lo que se adapta a configuraciones de robot con cámara de muñeca y cámara fija.
-- Prototipado de tareas de pick-and-place y ensamblaje guiadas por lenguaje: la condicionalidad por texto permite cambiar de tarea sin reentrenar, siempre que la instrucción esté dentro de la distribución del dataset de fine-tuning.
-- No se recomienda su uso fuera de robótica ni como modelo de lenguaje general.
+- Control de brazos robóticos de 62 grados de libertad articulares: el modelo emite directamente posiciones absolutas en chunks de 50 pasos, lo que simplifica la integración con controladores de bajo nivel que esperan consignas articulares.
+- Manipulación guiada por lenguaje en laboratorio: se puede instruir al robot con una frase en texto y dos cámaras para ejecutar tareas de pick-and-place o ensamblaje en entornos de investigación.
+- Investigación en VLA con JAX: sirve como referencia reproducible para estudiar fine-tuning de Pi0.5 en openpi sin salir del stack JAX/orbax.
+- Benchmarking de políticas multitarea: al incluir `norm_stats.json` y un espacio de acciones fijo, permite comparar políticas sobre el mismo conjunto de tareas `multitask_j62`.
+- Prototipado de pipelines de robótica en simulación: los chunks de 50 pasos facilitan el despliegue en simuladores que consumen trayectorias articulares a frecuencia fija.
+- Base para nuevos fine-tunings: los pesos EMA finales pueden servir de inicialización para tareas robóticas adicionales que compartan el espacio de 62 dimensiones.
+- Evaluación de robustez multimodal: al combinar dos cámaras, estado articular y texto, es útil para estudiar sensibilidad a cambios de punto de vista o instrucciones.
 
 ## Benchmarks y rendimiento
 
@@ -55,36 +58,37 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio pesa 12,4 GB, lo que da una cota inferior aproximada del espacio necesario para cargar los pesos, pero no se especifica el tamaño real del modelo ni el pico de memoria en ejecución.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: el modelo está en formato Orbax para JAX y está pensado para el stack de openpi; no se distribuyen pesos GGUF ni safetensors, por lo que no es directamente compatible con llama.cpp, Ollama, vLLM o TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible; el repo pesa 12,4 GB en orbax, por lo que se requiere al menos esa magnitud de memoria para cargar los pesos, más overhead de activaciones y de las dos cámaras.
+- GPU recomendadas: no disponible en la model card; por el tamaño del checkpoint, se necesita una GPU con al menos 16-24 GB de VRAM para carga básica y más para inferencia con batch.
+- Cabe en consumer GPU: no confirmado; probablemente en RTX 4090 (24 GB) en precisión reducida, pero no hay datos publicados.
+- Opciones de despliegue: openpi (JAX) es el stack natural; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no están orientados a VLA robóticos.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Notas |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| pi0_5_jax_multitask_j62_b64_60k | no disponible | no disponible | Orbax (JAX) | no disponible | Fine-tuning multitarea de `lerobot/pi05_base`, acciones 62-d, chunks de 50 |
-| lerobot/pi05_base | no disponible | no disponible | no disponible | no disponible | Checkpoint base del que deriva este modelo |
-| Otros modelos VLA (p. ej. OpenVLA, RT-2) | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la información proporcionada |
+| `Myungkyu/pi0_5_jax_multitask_j62_b64_60k` | VLA Pi0.5 fine-tuned (JAX) | no disponible | no disponible | no disponible | Hugging Face, 0 descargas |
+| `pi05_base` (openpi, JAX) | VLA Pi0.5 base | no disponible | no disponible | no disponible | `gs://openpi-assets/checkpoints/pi05_base` |
+| `lerobot/pi05_base` | VLA Pi0.5 base (PyTorch) | no disponible | no disponible | no disponible | Hugging Face (LeRobot) |
 
-No se dispone de información suficiente para una comparativa cuantitativa con alternativas de la misma categoría.
+La comparativa se limita a las variantes de Pi0.5 porque no se dispone de datos de parámetros, contexto ni licencia de este checkpoint ni de sus alternativas en la información proporcionada. La diferencia clave es el stack (JAX/orbax frente a PyTorch/LeRobot) y el ajuste fino multitarea sobre 62 dimensiones articulares.
 
 ## Limitaciones y advertencias
 
-- No se especifica la licencia, lo que impide determinar si el uso comercial está permitido; debe consultarse con el autor antes de cualquier despliegue en producción.
-- El modelo está especializado en un espacio de acciones concreto (62 dimensiones, posición articular absoluta, chunks de 50); no es reutilizable directamente en robots con otra dimensionalidad o tipo de acción sin reentrenamiento.
-- El rendimiento fuera de la distribución del dataset multitarea de fine-tuning es desconocido; no hay benchmarks publicados.
-- Solo se incluyen los pesos EMA finales; no se distribuye el estado del optimizador, lo que limita reanudar el entrenamiento exactamente donde se dejó.
-- Riesgo de sobreajuste a las dos vistas de cámara y a la configuración física usada en la recolección de datos.
-- No hay información sobre sesgos, cobertura de idiomas de las instrucciones ni robustez ante instrucciones fuera de distribución.
-- El formato Orbax y la dependencia de JAX/openpi limitan la portabilidad frente a pesos safetensors o GGUF.
-- No apto para generación de texto, razonamiento general ni tareas de NLP.
+- Licencia no disponible: no se puede asumir uso comercial sin consultar al autor y al proyecto openpi.
+- Sesgos conocidos: no documentados; al ser un modelo robótico entrenado para un espacio articular concreto, su comportamiento fuera de esa configuración no está garantizado.
+- Riesgo de alucinación: no aplica en el sentido textual, pero sí existe riesgo de predicciones de acción fuera de rango o inestables en estados no vistos.
+- Limitaciones de contexto o idioma: no se especifican idiomas ni longitud de contexto; las instrucciones textuales podrían estar sesgadas al inglés del dataset de entrenamiento.
+- Restricciones de producción: solo se publican pesos EMA finales sin estado del optimizador, lo que impide reanudar el entrenamiento; el checkpoint está atado a 62 dimensiones articulares y chunks de 50 pasos.
+- El campo `base_model` del Hub apunta a `lerobot/pi05_base` (PyTorch), pero el checkpoint se inicializó desde `pi05_base` de openpi en JAX; hay que tenerlo en cuenta al reproducir.
+- Sin descargas ni likes: no hay evidencia comunitaria de validación ni de resultados reproducidos.
+- Requiere el stack openpi/JAX; no hay conversión documentada a GGUF ni a formatos de inferencia estándar.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Myungkyu/pi0_5_jax_multitask_j62_b64_60k
-- Modelo base: https://huggingface.co/lerobot/pi05_base
-- Repositorio openpi (JAX): no disponible en la información proporcionada
+- Hugging Face: https://huggingface.co/Myungkyu/pi0_5_jax_multitask_j62_b64_60k
+- Modelo base (JAX, openpi): `gs://openpi-assets/checkpoints/pi05_base`
+- Modelo base en Hub (PyTorch, LeRobot): https://huggingface.co/lerobot/pi05_base
+- Proyecto openpi: no disponible en la información proporcionada
 - Paper de Pi0.5: no disponible en la información proporcionada

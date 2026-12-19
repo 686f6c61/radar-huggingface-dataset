@@ -59,7 +59,7 @@
     "transformers",
     "safetensors",
     "zonos3_mini",
-    "text-generation",
+    "text-to-audio",
     "text-to-speech",
     "tts",
     "speech-synthesis",
@@ -119,7 +119,7 @@
     "region:us"
   ],
   "likes": 7,
-  "downloads_30d": 992,
+  "downloads_30d": 994,
   "trending_score": 0,
   "parameters": 897459432,
   "parameters_human": "897.5M",

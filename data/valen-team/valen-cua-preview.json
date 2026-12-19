@@ -35,7 +35,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 49,
+  "downloads_30d": 53,
   "trending_score": 0,
   "parameters": 4547291949,
   "parameters_human": "4.55B",
@@ -55,5 +55,31 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Baskets artisanales en cuir & streetwear | Martin Valen",
+      "url": "https://martinvalen.com/fr/",
+      "snippet": "De notre studio aux rues du monde entier, Martin Valen incarne une mode contemporaine avec du caractère. Singulière mais facile à …Read more"
+    },
+    {
+      "title": "Valen - Aston Martin FR",
+      "url": "https://www.astonmartin.com/fr/models/valen",
+      "snippet": "Valen se définit par un design que l'on voit rarement sur les modèles à moteur avant-central d’Aston Martin. De la carrosserie …Read more"
+    },
+    {
+      "title": "VALEN - LinkedIn",
+      "url": "https://fr.linkedin.com/company/valentechnologies",
+      "snippet": "VALEN est une entreprise de conseil en ingénierie et services numériques spécialisée dans l’assistance technique et le recrutement …Read more"
+    },
+    {
+      "title": "Valen - Aston Martin",
+      "url": "https://www.astonmartin.com/en/models/valen",
+      "snippet": "Valen is defined by design cues you rarely see in Aston Martin front-mid engine models. From the full carbon fibre body exterior to …Read more"
+    },
+    {
+      "title": "GitHub - Valen-Team/Valen: Open multimodal decision models, 0.8B …",
+      "url": "https://github.com/Valen-Team/Valen",
+      "snippet": "Valen-Decision (万澜) brings visual perception to System One decision-making. Inspired by Jev, it evaluates text, images and video …Read more"
+    }
+  ]
 }

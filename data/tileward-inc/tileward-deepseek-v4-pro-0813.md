@@ -2,105 +2,106 @@
 
 ## Resumen
 
-Tileward-DeepSeek-V4-Pro-0813 es una versión comprimida del modelo DeepSeek-V4-Pro-0813 de DeepSeek, publicada por Tileward-Inc bajo licencia MIT. Tileward ha aplicado su esquema de compresión propietario TWX3 para reducir el peso en disco del modelo original de 892,7 GB a 675,2 GB, es decir, un 24 % menos (factor de compresión de 1,3x), manteniendo una precisión en MMLU (5-shot) de 89,6 frente a los 90,0 del original, una diferencia de medio punto. El modelo base ya se distribuía mayoritariamente en 4 bits, por lo que la compresión opera sobre pesos ya cuantizados.
+Tileward-DeepSeek-V4-Pro-0813 es una version cuantizada del modelo DeepSeek-V4-Pro-0813 de DeepSeek, publicada por Tileward-Inc. Se trata de una compresion propietaria denominada TWX3 que reduce el peso en disco un 24 % (factor 1,3x) respecto al modelo original: pasa de 892,7 GB a 675,2 GB. El modelo base ya se distribuye mayoritariamente en 4 bits, por lo que la ganancia se obtiene sobre pesos ya comprimidos.
 
-El modelo es relevante porque demuestra que es posible reducir sustancialmente el espacio en disco y la huella por tarjeta (de 108,9 GiB a 83,5 GiB cargado por GPU en un despliegue de ocho tarjetas) sin degradar capacidades clave como el uso de herramientas (1.200 de 1.200 llamadas correctas) o la recuperación de información en contextos de hasta 1.040.000 tokens (80 de 80 hechos ocultos encontrados). La tasa de alucinación medida sube ligeramente del 1,8 % al 1,9 %.
+La relevancia de esta ficha es limitada: el repositorio de Hugging Face no publica los pesos. La model card indica explicitamente que los pesos estan disponibles bajo peticion, mediante una reunion con un ingeniero de Tileward. El repositorio actua, por tanto, como punto de entrada comercial y no como distribucion abierta, pese a la licencia MIT declarada.
 
-No obstante, los pesos no están publicados en Hugging Face: el acceso es solo bajo petición mediante reunión con un ingeniero de Tileward, y la plataforma ofrece una API compatible con OpenAI. La información pública sobre arquitectura interna, número de parámetros y composición del dataset de entrenamiento no está disponible en la documentación proporcionada.
+Los datos disponibles se limitan a la model card: MMLU (5-shot) de 89,6 frente a 90,0 del original, y varias metricas comparativas ejecutadas en una sesion sobre ocho tarjetas graficas. No hay informacion sobre arquitectura, numero de parametros, longitud de contexto nominal ni idiomas soportados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base DeepSeek-V4-Pro; arquitectura interna no publicada en la informacion disponible) |
+| Arquitectura | no disponible (modelo base DeepSeek-V4-Pro-0813; arquitectura no detallada en la informacion proporcionada) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible como cifra oficial; se han validado recuperaciones de hechos hasta 1.040.000 tokens |
-| Tipos de cuantizacion | TWX3 (esquema propietario de Tileward, sobre pesos ya mayoritariamente en 4 bits) |
+| Longitud de contexto | no disponible (se menciona recuperacion de hechos ocultos hasta 1.040.000 tokens en la evaluacion del autor) |
+| Tipos de cuantizacion | TWX3 (formato propietario de Tileward); el modelo base se distribuye mayoritariamente en 4 bits |
 | Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | no disponible; los pesos no se publican en Hugging Face (acceso bajo peticion) |
+| Licencia | MIT (heredada del modelo base) |
+| Formato de pesos | no disponible (pesos no publicados en el repositorio) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base DeepSeek-V4-Pro-0813 (tipo de transformer, uso de MoE, atencion lineal u otras innovaciones). Lo que si se documenta es el proceso de compresion: Tileward aplica su esquema TWX3 sobre los pesos del modelo original, que ya se distribuian mayoritariamente en 4 bits, logrando un 24 % de reduccion en tamano (892,7 GB a 675,2 GB) con una perdida de 0,4 puntos en MMLU 5-shot. La compresion tambien reduce la memoria cargada por tarjeta en un despliegue de ocho GPU, de 108,9 GiB a 83,5 GiB, lo que permite almacenar mas tokens en la cache KV (de 5.707.924 a 6.942.711 tokens al 90 % de ocupacion por tarjeta).
+No se dispone de informacion sobre la arquitectura del modelo base DeepSeek-V4-Pro-0813 en la documentacion proporcionada: no se especifica si es un transformer denso, un MoE o una arquitectura hibrida, ni el numero de parametros totales o activos. Tampoco hay datos sobre el corpus de entrenamiento, el numero de tokens procesados ni si se aplicaron tecnicas de RLHF o DPO.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base. La concordancia de siguiente palabra con el original es del 87,6 %, lo que indica una fidelidad alta pero no total respecto al comportamiento del modelo sin comprimir.
+La innovacion tecnica documentada corresponde exclusivamente al proceso de compresion de Tileward, denominado TWX3. Segun la model card, el metodo reduce el tamano en disco un 24 % respecto al modelo publicado por DeepSeek, partiendo de pesos ya cuantizados mayoritariamente a 4 bits. El autor reporta una caida de 0,4 puntos en MMLU (5-shot) y una tasa de concordancia de siguiente palabra del 87,6 % respecto al original. No se detalla el algoritmo de cuantizacion, el esquema de escalas ni si se aplica calibracion.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento general, con una precision de 89,6 en MMLU (5-shot) segun el autor.
-- Uso de herramientas (tool calling / function calling): 1.200 de 1.200 llamadas correctas en la evaluacion del autor.
-- Recuperacion de informacion en contextos muy largos: 80 de 80 hechos ocultos encontrados hasta 1.040.000 tokens.
-- Redaccion de documentos con baja tasa de invencion de datos: 1,9 % de hechos inventados (frente al 1,8 % del original).
+- Generacion de texto: el pipeline declarado es text-generation.
+- Razonamiento y conocimiento general: MMLU (5-shot) de 89,6 segun el autor.
+- Tool calling: la model card reporta 1.200 de 1.200 llamadas a herramientas correctas en la comparativa con el original.
+- Recuperacion de informacion en contexto largo: el autor reporta 80 de 80 hechos ocultos recuperados hasta 1.040.000 tokens.
+- Generacion de documentos con control de alucinacion: tasa de hechos inventados del 1,9 % frente al 1,8 % del original.
 - Capacidades multilingues: no disponible.
-- Capacidades de vision, audio o modo thinking: no disponible en la informacion proporcionada.
-- API compatible con OpenAI en `https://api.tileward.com/v1` para integracion directa.
+- Vision, audio, modo de razonamiento explicito o etiquetas think: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto muy largo, ya que se ha validado la recuperacion de hechos hasta 1.040.000 tokens, lo que permite mantener historiales extensos y documentacion de referencia en la misma ventana.
-- Generacion de codigo en produccion: el soporte de tool calling con 1.200 de 1.200 llamadas correctas lo hace adecuado para pipelines de CI/CD que invocan funciones externas (ejecucion de tests, consulta de repositorios, despliegues).
-- Analisis de documentacion extensa: la baja tasa de invencion de hechos (1,9 %) y la recuperacion fiable en contextos millonarios permiten resumir contratos, informes o expedientes largos con trazabilidad.
-- Agentes multi-paso: la fiabilidad en llamadas a herramientas y la coherencia de siguiente palabra (87,6 % respecto al original) lo hacen util para flujos de agentes que encadenan acciones.
-- Despliegue en infraestructura limitada: la reduccion de 108,9 GiB a 83,5 GiB por tarjeta en ocho GPU permite ejecutar el modelo en clusters con menos memoria por nodo o liberar capacidad para cache KV adicional.
-- Servicio gestionado via API: para equipos que no quieren gestionar infraestructura, la API compatible con OpenAI con 25 dolares de credito inicial permite prototipar sin tarjeta de credito.
-- Investigacion y evaluacion comparativa: util para estudiar el impacto de la compresion de pesos en capacidades de razonamiento, tool calling y recuperacion en contexto largo.
+- Analisis de documentos extensos: el modelo recupera hechos dispersos en contextos de hasta 1.040.000 tokens segun la evaluacion del autor, lo que permite procesar libros completos, expedientes o repositorios documentales sin troceado agresivo.
+- Automatizacion de flujos con herramientas: con 1.200 de 1.200 llamadas correctas reportadas, es adecuado para agentes que invocan APIs y funciones encadenadas en varios pasos.
+- Generacion de informes tecnicos con control de alucinacion: la tasa de hechos inventados del 1,9 % lo hace viable para resumenes y fichas donde la fidelidad factual es critica.
+- Despliegue en infraestructura con memoria limitada: la reduccion de 892,7 GB a 675,2 GB y de 108,9 GiB a 83,5 GiB por tarjeta permite ejecutar el modelo en configuraciones de ocho GPU con menos memoria por dispositivo.
+- Servicio de chat de contexto largo: la cache ampliada (6.942.711 tokens al 90 % de cada tarjeta frente a 5.707.924 del original) favorece sesiones multi-turno prolongadas con muchos usuarios concurrentes.
+- Evaluacion comparativa de tecnicas de cuantizacion: util como referencia para investigadores que miden el impacto de la compresion sobre MMLU y sobre la concordancia de siguiente palabra.
+- Integracion en pipelines internos de generacion de codigo o texto: al mantener el 87,6 % de concordancia con el original, sirve como sustituto de bajo coste en tareas donde no se requiere paridad exacta.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor del modelo (no verificados de forma independiente):
+Datos declarados por el autor del modelo (no verificados):
 
-| Metrica | DeepSeek-V4-Pro | Tileward TWX3 |
+| Metrica | DeepSeek-V4-Pro (original) | Tileward TWX3 |
 |---|---|---|
-| MMLU (5-shot) | 90,0 | 89,6 |
+| MMLU (5-shot), accuracy | 90,0 | 89,6 |
 | Tamano en disco | 892,7 GB | 675,2 GB |
-| Memoria cargada por tarjeta (8 GPU) | 108,9 GiB | 83,5 GiB |
-| Tokens en cache KV (90 % por tarjeta) | 5.707.924 | 6.942.711 |
-| Hechos inventados al redactar documentos (menor es mejor) | 1,8 % | 1,9 % |
+| Hechos inventados al redactar un documento (menor es mejor) | 1,8 % | 1,9 % |
 | Llamadas a herramientas correctas (de 1.200) | 1.200 | 1.200 |
-| Hechos ocultos encontrados (de 80, hasta 1.040.000 tokens) | 80 | 80 |
+| Hechos ocultos recuperados hasta 1.040.000 tokens (de 80) | 80 | 80 |
 | Concordancia de siguiente palabra con el original | – | 87,6 % |
+| Memoria cargada por tarjeta | 108,9 GiB | 83,5 GiB |
+| Tokens en cache al 90 % de cada tarjeta | 5.707.924 | 6.942.711 |
 
-No se han publicado resultados de otros benchmarks (HumanEval, GSM8K, etc.) en la informacion disponible.
+No se han publicado resultados de benchmarks adicionales (HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el despliegue documentado ocupa 83,5 GiB por tarjeta en una configuracion de ocho GPU. No se dispone de estimaciones para configuraciones menores.
-- GPU recomendadas: el autor menciona un despliegue en ocho tarjetas sin especificar modelo; por la memoria por tarjeta (83,5 GiB) encajan GPU de 80 GB o superior, como A100 80 GB o H100 80 GB.
-- Cabe en GPU de consumo: no disponible; con 83,5 GiB por tarjeta en el despliegue de referencia, no cabe en GPU de consumo convencionales (24 GB o menos) sin una cuantizacion adicional no documentada.
-- Opciones de despliegue: API gestionada de Tileward compatible con OpenAI; no se documentan opciones de despliegue local (vLLM, llama.cpp, Ollama, TGI) ni se publican pesos para ello.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: 83,5 GiB por tarjeta en una configuracion de ocho GPU, segun la model card. El total en disco es de 675,2 GB.
+- GPU recomendadas: la evaluacion del autor se ejecuto en ocho tarjetas; no se especifica el modelo concreto. Por memoria por tarjeta (83,5 GiB), el despliegue requiere GPU de gama profesional o de centro de datos con al menos 80-96 GB de VRAM por dispositivo.
+- GPU de consumo: no cabe en tarjetas consumer (RTX 4090 con 24 GB) en la configuracion descrita.
+- Opciones de despliegue: no disponible. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, y los pesos no se publican.
+- Latencia y throughput: no disponible.
+- Cache: 6.942.711 tokens al 90 % de la memoria de cada tarjeta, frente a 5.707.924 del modelo original.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | MMLU (5-shot) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Tileward-DeepSeek-V4-Pro-0813 (TWX3) | no disponible | hasta 1.040.000 tokens validados | 89,6 | MIT | Bajo peticion / API |
-| DeepSeek-V4-Pro-0813 (original) | no disponible | no disponible | 90,0 | MIT | Pesos publicos en Hugging Face |
-| Otros modelos comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Tamano en disco | MMLU (5-shot) | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| DeepSeek-V4-Pro-0813 | 892,7 GB | 90,0 | MIT | Pesos publicados en Hugging Face |
+| Tileward-DeepSeek-V4-Pro-0813 (TWX3) | 675,2 GB | 89,6 | MIT | Bajo peticion, pesos no publicados |
+| Otros modelos comparables | no disponible | no disponible | no disponible | no disponible |
 
-La unica comparacion documentada es contra el modelo base sin comprimir. No se dispone de datos de otros modelos de la misma categoria en la informacion proporcionada.
+La unica alternativa documentada en la informacion proporcionada es el propio modelo base, que ofrece 0,4 puntos mas de MMLU a cambio de un 24 % mas de almacenamiento y 25,4 GiB adicionales de memoria por tarjeta.
 
 ## Limitaciones y advertencias
 
-- Los pesos no estan publicados en Hugging Face; el acceso requiere solicitar una reunion con un ingeniero de Tileward, lo que limita la reproducibilidad y la auditoria independiente.
-- Los resultados de MMLU y del resto de metricas estan declarados por el autor y marcados como no verificados (`verified: false`); no hay evaluacion independiente.
-- La tasa de alucinacion sube del 1,8 % al 1,9 % respecto al original, una degradacion pequena pero presente.
-- La concordancia de siguiente palabra con el original es del 87,6 %, por lo que el comportamiento no es identico al modelo sin comprimir en todas las entradas.
-- No se dispone de informacion sobre sesgos, idiomas soportados ni limitaciones de contexto oficiales.
-- La licencia MIT del modelo base se mantiene, pero conviene verificar las condiciones de uso comercial de la API y del acceso bajo peticion en los terminos de Tileward.
-- El esquema TWX3 es propietario; no se documenta su compatibilidad con herramientas de inferencia estandar, lo que puede dificultar la portabilidad.
-- La fecha de creacion del repositorio (2026-11-16) y la ausencia de descargas o likes sugieren un modelo muy reciente y sin validacion comunitaria.
+- Los pesos no estan publicados: el repositorio solo ofrece acceso bajo peticion mediante reunion con un ingeniero de Tileward. No es un modelo desplegable directamente desde Hugging Face.
+- La licencia MIT se hereda del modelo base, pero la disponibilidad efectiva de los pesos depende de un acuerdo comercial con Tileward.
+- La cuantizacion TWX3 es propietaria y no se documenta el algoritmo, lo que impide auditar el proceso o reproducirlo.
+- La concordancia de siguiente palabra con el original es del 87,6 %, lo que implica divergencias en la generacion respecto al modelo de referencia.
+- Los resultados de MMLU y del resto de metricas estan marcados como no verificados (verified: false) y proceden del propio autor.
+- La tasa de hechos inventados empeora ligeramente (1,9 % frente a 1,8 %), por lo que la compresion no es neutral en fidelidad factual.
+- No hay informacion sobre sesgos, idiomas soportados, comportamiento fuera del ingles ni evaluaciones de seguridad.
+- La fecha de creacion del repositorio (2026-11-16) y la ausencia de descargas y likes indican que no existe validacion independiente de la comunidad.
+- No se especifica la arquitectura ni el numero de parametros, lo que dificulta estimar requisitos de hardware fuera de la configuracion reportada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Tileward-Inc/Tileward-DeepSeek-V4-Pro-0813
+- Repositorio en Hugging Face: https://huggingface.co/Tileward-Inc/Tileward-DeepSeek-V4-Pro-0813
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro-0813
 - Licencia del modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro-0813/blob/main/LICENSE
-- Investigacion de Tileward sobre la compresion: https://tileward.com/research/a-smaller-deepseek-v4-pro/
-- Metodologia de evaluacion: https://tileward.com/evals/#compressed-model-dsv4-pro
-- Investigacion de Tileward: https://tileward.com/research/
-- Plataforma y API: https://app.tileward.com/?join=explore
 - Web de Tileward: https://tileward.com
-- Reserva de reunion con ingeniero: https://calendar.app.google/hg2DzFTxKJgwFWm19
+- Investigacion sobre la compresion: https://tileward.com/research/a-smaller-deepseek-v4-pro/
+- Biblioteca de modelos de Tileward: https://tileward.com/model-library/#model-deepseekv4protwx3
+- Otras investigaciones de Tileward: https://tileward.com/research/
+- Reserva de reunion con un ingeniero: https://calendar.app.google/hg2DzFTxKJgwFWm19

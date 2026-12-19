@@ -2,106 +2,103 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Q4-VOLTA es una cuantizacion GGUF en Q4_K_M de un merge de modelos derivados de Qwen4-35B-A3B, un modelo de arquitectura Mixture of Experts (MoE) con 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token. Lo publica el usuario biscet en Hugging Face y su proposito concreto es reducir las mezclas involuntarias de idioma (code-switching) entre ingles y ruso durante la generacion, manteniendo la calidad de redaccion en ingles y de generacion de codigo.
+Qwen4-35B-A3B-Q4-VOLTA es una cuantización GGUF en formato Q4_K_M publicada por el usuario biscet, obtenida mediante la fusión (merge) de tres checkpoints: Swift-Qwen4-35B-A3B-GGUF, la LoRA LangLeak-fix de Baguvics y la LoRA Russian-Fix de 0xHgageface. El modelo subyacente es Qwen4-35B-A3B, un transformer de arquitectura MoE (mixture of experts) con 35.000 millones de parámetros nominales y 3.000 millones activos por token, del que no se dispone de model card oficial en la información proporcionada.
 
-El modelo parte de Swift-Qwen4-35B-A3B-GGUF y le aplica dos adaptadores LoRA ya fusionados en los pesos: LangLeak v1 (orientado a corregir fugas de idioma) y Russian Fix (orientado a mejorar el ruso). El resultado es un unico artefacto GGUF de aproximadamente 37,8 GB en el repositorio, con licencia Apache 2.0 y soporte declarado para ingles y ruso. La model card reporta una evaluacion propia de 100 prompts donde la mezcla de idioma en ruso baja de 6/18 a 0/18 respecto al Swift Q4_K_M original.
+El objetivo declarado de esta variante es reducir los cambios no intencionados entre inglés y ruso durante la generación, preservando la calidad del inglés y del código. Por ejemplo, al explicar en ruso un traceback de Python en inglés, el modelo debe mantener la explicación en ruso y conservar los mensajes de error e identificadores originales. Es relevante para despliegues bilingües en entornos con recursos limitados, ya que el formato GGUF permite ejecutar el modelo con llama.cpp y runtimes derivados como ThunderLLM.
 
-Su relevancia practica es acotada pero clara: para despliegues en llama.cpp con requisitos bilingues ingles-ruso estrictos, ofrece una alternativa ya cuantizada y con los adaptadores fusionados, evitando tener que aplicar LoRA en tiempo de carga. No es un modelo nuevo desde cero, sino una receta de merge y cuantizacion reproducible sobre una base Qwen4 MoE.
+El repositorio ocupa 37,8 GB, tiene 768 descargas y 0 likes, y se distribuye bajo licencia Apache 2.0. El pipeline declarado es image-text-to-text, aunque la model card no detalla capacidades de visión más allá de esa etiqueta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture of Experts (MoE), segun tags `qwen4-moe` y `moe`; incluye `mtp` (multi-token prediction) |
-| Parametros totales | 56.376.690.560 (metadatos del Hub); la nomenclatura del modelo indica 35B-A3B |
-| Parametros activos | Aproximadamente 3B por token (segun la denominacion A3B) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q4_K_M (GGUF); el autor indica que el repo contiene la variante Q4 |
-| Idiomas soportados | Ingles (en) y ruso (ru) |
+| Arquitectura | Transformer MoE (mixture of experts), segun los tags qwen4-moe y moe |
+| Parametros totales | 56.376.690.560 (metadatos del Hub); denominacion comercial 35B |
+| Parametros activos | 3B (segun la denominacion A3B) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q4_K_M (unica publicada en este repo) |
+| Idiomas soportados | ingles (en) y ruso (ru) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (multishard; cargar el primer shard y mantener el segundo en la misma carpeta) |
-| Modalidad | Image-text-to-text (pipeline declarado), con tags de razonamiento y conversacional |
-| Tamano del repositorio | 37,8 GB |
-| Metodo de cuantizacion | imatrix (tag `imatrix`) |
-| Modelo base | ukisai/Swift-Qwen4-35B-A3B-GGUF, Baguvics/Qwen4-35B-A3B-langleak-fix-LoRA, 0xHgageface/Qwen4-35B-A3B-Russian-Fix-LoRA (merge) |
+| Formato de pesos | GGUF, dividido en shards (repo de 37,8 GB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es un transformer con capas de mezcla de expertos (MoE) de la familia Qwen4, con aproximadamente 35.000 millones de parametros totales y unos 3.000 millones activos por token, lo que reduce el coste de inferencia frente a un modelo denso del mismo tamano. Los tags del repositorio mencionan `mtp` (multi-token prediction), un mecanismo de prediccion de varios tokens por paso que puede acelerar la decodificacion. El pipeline declarado es image-text-to-text, aunque la model card no detalla el componente de vision ni su configuracion.
+El modelo base es Qwen4-35B-A3B, un transformer con arquitectura de mezcla de expertos (MoE) en el que solo una fracción de los parámetros se activa por token. Los tags del repositorio incluyen `mtp` (multi-token prediction) y `reasoning`, lo que sugiere soporte de predicción multi-token y modo de razonamiento, aunque la model card no aporta detalles técnicos sobre estos mecanismos ni sobre la longitud de contexto.
 
-No hay informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si la base Qwen4 empleo RLHF o DPO; esos datos corresponden al modelo original de Qwen y no se reproducen en esta ficha. Lo que si documenta el autor es el proceso de construccion: se parte de Swift-Qwen4-35B-A3B-GGUF, se le fusionan los adaptadores LangLeak v1 y Russian Fix, y el resultado se cuantiza a Q4_K_M con imatrix. La model card advierte explicitamente de que ambos LoRA ya estan aplicados, por lo que volver a cargarlos duplicaria su efecto. La innovacion principal, por tanto, no es arquitectonica sino de post-procesado de pesos: un merge orientado a suprimir el code-switching ingles-ruso.
+Q4-VOLTA no es un entrenamiento desde cero, sino una fusión de pesos: parte de Swift-Qwen4-35B-A3B-GGUF y le aplica dos LoRA ya integradas en el merge, LangLeak v1 (corrección de mezcla de idiomas) y Russian Fix (mejora del ruso). La model card advierte explícitamente de que ambas LoRA ya están fusionadas: volver a cargarlas aplicaría sus cambios dos veces. La cuantización Q4_K_M se generó con imatrix, según los tags del repositorio. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles y ruso, con control mejorado de la mezcla de idiomas.
-- Razonamiento y respuestas multi-paso (tags `reasoning`).
-- Generacion y explicacion de codigo, con preservacion de mensajes de error e identificadores originales al explicar trazas en otro idioma.
-- Capacidad multimodal declarada a traves del pipeline image-text-to-text (entrada de imagen y texto).
-- Soporte de conversacion multi-turno (tag `conversational`).
-- Capacidad multilingue limitada a ingles y ruso segun la model card.
-- No se documenta soporte de tool calling o function calling en la informacion disponible.
-- No se documenta modo thinking explicito, aunque los tags de razonamiento estan presentes.
+- Generación de texto conversacional en inglés y ruso, con control explícito de la mezcla de idiomas (objetivo principal de esta variante).
+- Razonamiento, según el tag `reasoning`; la model card no detalla si existe un modo de pensamiento con etiquetas think separadas.
+- Generación y explicación de código, con pruebas específicas en Python (14/14 en ruso y 19/20 en inglés según la tabla de la model card).
+- Preservación de mensajes de error e identificadores en inglés dentro de explicaciones en ruso.
+- Capacidad multimodal declarada por el pipeline `image-text-to-text`, sin detalles adicionales en la model card.
+- Predicción multi-token (`mtp`) según los tags, sin documentación técnica disponible.
+- Compatibilidad con llama.cpp y con el runtime ThunderLLM v2.1.0 del mismo autor.
+- Soporte de tool calling y agentes: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Atencion al cliente bilingue ingles-ruso: el modelo mantiene el idioma de la conversacion sin saltos involuntarios, algo critico cuando el cliente escribe en ruso y recibe respuestas tecnicas con terminos en ingles. La evaluacion del autor muestra 0/18 mezclas en ruso frente a 6/18 del Swift base.
-- Soporte tecnico con trazas de error: al explicar un traceback de Python en ruso, el modelo conserva los mensajes de error y los identificadores originales en ingles, tal como describe la model card. Util en equipos de desarrollo con documentacion en ingles y usuarios en ruso.
-- Generacion de codigo en pipelines de desarrollo: la evaluacion reporta 19/20 en pruebas de Python en ingles y 14/14 en ruso, lo que lo hace apto para asistencia de codigo en entornos bilingues.
-- Despliegue local en llama.cpp: al ser un GGUF Q4_K_M con adaptadores ya fusionados, se integra directamente en llama.cpp, Ollama o servidores compatibles sin necesidad de aplicar LoRA en tiempo de carga.
-- Procesamiento de documentos con imagenes: el pipeline image-text-to-text permite extraer y resumir texto de capturas o documentos escaneados en ingles o ruso.
-- Evaluacion de calidad de traduccion: util como generador de referencia en tareas de traduccion tecnica ingles-ruso, donde la fidelidad de identificadores y mensajes de error es un requisito.
-- Investigacion sobre mitigacion de code-switching: el merge y la evaluacion de 100 prompts sirven como punto de partida reproducible para estudiar tecnicas de fusion de LoRA contra fugas de idioma.
+- Atención al cliente bilingüe ruso-inglés: el modelo mantiene la conversación en el idioma del usuario sin derivar a otro idioma, gracias a la corrección de mezcla de idiomas verificada (0/18 casos de mezcla en ruso y 0/18 de cirílico en inglés en las pruebas del autor).
+- Explicación de errores de software en ruso: al analizar tracebacks de Python en inglés, el modelo explica en ruso y conserva los mensajes de error originales, un escenario que la model card cita como objetivo de diseño.
+- Asistente de programación en entornos con GPU de gama alta antigua: con 233,64 tokens/s medidos en una V100 de 32 GiB usando ThunderLLM v2.1.0, es adecuado para autocompletado y revisión de código interactiva en infraestructura existente.
+- Documentación técnica bilingüe: generación de guías y notas en ruso a partir de fuentes en inglés, manteniendo identificadores y fragmentos de código sin traducir.
+- Despliegue local con llama.cpp: el formato GGUF Q4_K_M permite ejecutar el modelo en estaciones de trabajo sin depender de servicios en la nube, útil para equipos con requisitos de privacidad.
+- Evaluación de calidad de cuantizaciones: el repositorio incluye benchmarks comparativos (Q4-VOLTA frente a Swift Q4_K_M y Swift con dos LoRA) que sirven como referencia para medir el impacto de la fusión de LoRA sobre la cuantización.
+- Procesamiento de imágenes con texto asociado: el pipeline image-text-to-text sugiere aplicaciones de descripción o pregunta-respuesta sobre imágenes, aunque no hay documentación que confirme el alcance real de esta capacidad.
 
 ## Benchmarks y rendimiento
 
-La model card publica una evaluacion propia de 100 prompts ejecutados una vez por configuracion, con 12 muestras de redaccion y seis explicaciones de codigo por idioma. No son benchmarks estandar (MMLU, HumanEval, GSM8K) y no se han publicado resultados de esos benchmarks en la informacion disponible.
+La model card incluye una tabla comparativa parcial de pruebas propias del autor (no benchmarks estándar como MMLU o HumanEval). Los datos disponibles:
 
-| Modelo | RU · mezcla (↓) | EN · cirilico (↓) | Python RU | Python EN | Hechos | Copia |
+| Modelo | RU · mezcla (↓) | EN · cirílico (↓) | RU código | EN código | Hechos | Copia |
 |---|---|---|---|---|---|---|
 | Q4-VOLTA | 0/18 | 0/18 | 14/14 | 19/20 | 20/20 | 8/8 |
 | Swift + 2 LoRA | 0/18 | 0/18 | 14/14 | 18/20 | 20/20 | 8/8 |
-| Swift Q4_K_M | 6/18 | 0/18 | 14/14 | 18/20 | 20/20 | 8/8 |
+| Swift Q4_K_M | no disponible (tabla truncada) | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La mejora principal de Q4-VOLTA frente al Swift Q4_K_M es la eliminacion de mezclas de idioma en ruso (6/18 a 0/18), con una mejora marginal en Python en ingles (18/20 a 19/20). Frente a Swift con los dos LoRA aplicados por separado, el resultado es equivalente en mezcla y ligeramente mejor en Python en ingles.
+Rendimiento de inferencia medido por el autor en una V100 de 32 GiB con ThunderLLM v2.1.0: 233,64 tokens/s con guía en ruso y 227,66 tokens/s con la plantilla original de Swift. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio ocupa 37,8 GB en Q4_K_M, por lo que se necesita al menos esa cantidad de memoria (VRAM o RAM) para cargar los pesos completos. Con offload parcial a RAM es posible ejecutarlo en equipos con menos VRAM, a costa de latencia.
-- GPU recomendadas: A100 80 GB, H100 80 GB o GPUs profesionales con 40-48 GB o mas para carga completa en VRAM. En consumer, una RTX 4090 (24 GB) no permite cargar todo el modelo en VRAM y requerira offload a RAM del sistema.
-- Cabe en consumer GPU: no de forma completa en GPUs de 24 GB o menos; si es viable con offload parcial usando llama.cpp y RAM suficiente (64 GB o mas recomendable).
-- Opciones de despliegue: llama.cpp (formato nativo GGUF), Ollama, y servidores compatibles con GGUF. vLLM y TGI no son opciones directas para este artefacto GGUF sin conversion previa a safetensors.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada. Al ser un MoE con aproximadamente 3B parametros activos, el throughput por token deberia ser favorable frente a un denso de 35B, pero no hay mediciones publicadas.
+- VRAM estimada: el repo pesa 37,8 GB en Q4_K_M, por lo que la inferencia completa requiere aproximadamente 38-40 GB de VRAM o memoria unificada; con offloading parcial a RAM puede ejecutarse en GPUs con menos memoria a costa de latencia.
+- GPU recomendadas: V100 de 32 GiB (medida por el autor, presumiblemente con offloading parcial), A100 40/80 GB, H100, RTX A6000 de 48 GB.
+- GPU de consumo: no cabe completo en RTX 4090 (24 GB) ni en tarjetas de 16 GB; sería necesario offloading a RAM del sistema.
+- Opciones de despliegue: llama.cpp (formato nativo GGUF) y ThunderLLM v2.1.0, runtime del mismo autor con optimizaciones específicas para este modelo. No hay información sobre soporte en vLLM, Ollama o TGI.
+- Latencia y throughput: 233,64 tokens/s en V100 de 32 GiB con ThunderLLM v2.1.0 y guía en ruso; 227,66 tokens/s con la plantilla original de Swift.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (evaluacion del autor) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Q4-VOLTA | 35B-A3B (56,4B en metadatos) | No disponible | RU mezcla 0/18; EN cirilico 0/18; Python 19/20 y 14/14 | Apache 2.0 | GGUF en Hugging Face |
-| Swift-Qwen4-35B-A3B-GGUF | 35B-A3B | No disponible | RU mezcla 6/18; EN cirilico 0/18; Python 18/20 y 14/14 | No disponible en la informacion | GGUF en Hugging Face |
-| Swift + LangLeak + Russian Fix (LoRA en carga) | 35B-A3B | No disponible | RU mezcla 0/18; EN cirilico 0/18; Python 18/20 y 14/14 | No disponible en la informacion | Requiere aplicar LoRA en tiempo de carga |
+| Q4-VOLTA (este) | 35B MoE, 3B activos | no disponible | 0/18 mezcla RU, 19/20 código EN (pruebas del autor) | Apache 2.0 | GGUF en Hugging Face |
+| Swift-Qwen4-35B-A3B-GGUF | 35B MoE, 3B activos | no disponible | 0/18 mezcla RU, 18/20 código EN (pruebas del autor) | no disponible | GGUF en Hugging Face |
+| Qwen4-35B-A3B (base oficial) | 35B MoE, 3B activos | no disponible | no disponible | Apache 2.0 (segun license_link) | Hugging Face |
 
-La comparativa se limita a las variantes de la misma familia presentes en la model card; no se dispone de datos de modelos externos comparables en la informacion proporcionada.
+La comparativa se limita a variantes del mismo modelo base, ya que la información proporcionada no incluye modelos de otras familias con los que contrastar.
 
 ## Limitaciones y advertencias
 
-- La evaluacion publicada es propia del autor, con 100 prompts y una sola pasada por configuracion; no sustituye a benchmarks estandar y tiene un tamano de muestra reducido.
-- El modelo solo declara soporte para ingles y ruso; el comportamiento en otros idiomas, incluido el espanol, no esta documentado.
-- Riesgo de alucinacion no cuantificado: no hay datos de evaluacion de veracidad mas alla de la prueba de "Hechos" (20/20) del autor.
-- Los adaptadores LangLeak v1 y Russian Fix ya estan fusionados; volver a aplicarlos duplica su efecto y puede degradar el modelo.
-- El repositorio es multishard: es obligatorio cargar el primer shard y mantener el segundo en la misma carpeta.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen4 puede tener terminos adicionales no detallados en la informacion disponible; conviene revisar la licencia del modelo original.
-- El pipeline declarado es image-text-to-text, pero no se documenta la arquitectura del componente de vision ni sus limitaciones.
-- No hay informacion sobre longitud de contexto, por lo que no se puede garantizar el rendimiento en conversaciones o documentos largos.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en produccion ni de validacion por terceros.
+- Cobertura lingüística limitada a inglés y ruso; no hay evidencia de rendimiento en castellano ni en otros idiomas.
+- Las pruebas de calidad son propias del autor, con conjuntos pequeños (18, 20 y 8 casos) y sin benchmarks estándar publicados; no son comparables con evaluaciones académicas.
+- Riesgo de alucinación no evaluado en la información disponible.
+- Las LoRA LangLeak v1 y Russian Fix ya están fusionadas: cargarlas de nuevo duplica sus efectos y puede degradar el modelo.
+- La cuantización Q4_K_M introduce pérdida de precisión respecto a los pesos originales; no hay datos sobre el impacto en tareas de razonamiento complejo.
+- El modelo requiere aproximadamente 38 GB de almacenamiento y VRAM; no es viable en GPUs de consumo sin offloading.
+- El pipeline declarado es image-text-to-text, pero no hay documentación sobre la calidad o el alcance de las capacidades de visión.
+- Licencia Apache 2.0: permite uso comercial, pero se recomienda verificar la licencia del modelo base Qwen4 en el enlace proporcionado.
+- La model card está parcialmente truncada en la información disponible; faltan secciones de descarga, inicio rápido y detalles de uso.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/biscet/Qwen4-35B-A3B-Q4-VOLTA
+- Hugging Face: https://huggingface.co/biscet/Qwen4-35B-A3B-Q4-VOLTA
+- Licencia del modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/main/LICENSE
+- ThunderLLM v2.1.0: https://github.com/biscet/ThunderLLM/releases/tag/v2.1.0
 - Perfil del autor: https://huggingface.co/biscet
 - SOURCES.md: https://huggingface.co/biscet/Qwen4-35B-A3B-Q4-VOLTA/blob/main/SOURCES.md
 - USAGE.md: https://huggingface.co/biscet/Qwen4-35B-A3B-Q4-VOLTA/blob/main/USAGE.md
-- Licencia: https://huggingface.co/biscet/Qwen4-35B-A3B-Q4-VOLTA/blob/main/LICENSE
-- Licencia del modelo base Qwen4: https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/main/LICENSE
-- Modelo base Swift-Qwen4-35B-A3B-GGUF: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-GGUF
-- LoRA LangLeak fix: https://huggingface.co/Baguvics/Qwen4-35B-A3B-langleak-fix-LoRA
-- LoRA Russian Fix: https://huggingface.co/0xHgageface/Qwen4-35B-A3B-Russian-Fix-LoRA
+- LICENSE: https://huggingface.co/biscet/Qwen4-35B-A3B-Q4-VOLTA/blob/main/LICENSE
+- Modelo base Swift: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-GGUF
+- LoRA LangLeak-fix: https://huggingface.co/Baguvics/Qwen4-35B-A3B-langleak-fix-LoRA
+- LoRA Russian-Fix: https://huggingface.co/0xHgageface/Qwen4-35B-A3B-Russian-Fix-LoRA

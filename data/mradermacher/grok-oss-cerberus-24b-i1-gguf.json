@@ -21,8 +21,6 @@
     "chat",
     "text-generation",
     "en",
-    "base_model:c4tdr0ut/Cerberus-24B",
-    "base_model:quantized:c4tdr0ut/Cerberus-24B",
     "license:other",
     "endpoints_compatible",
     "region:us",
@@ -30,7 +28,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 7582,
+  "downloads_30d": 6246,
   "trending_score": 0,
   "parameters": 23572403200,
   "parameters_human": "23.57B",

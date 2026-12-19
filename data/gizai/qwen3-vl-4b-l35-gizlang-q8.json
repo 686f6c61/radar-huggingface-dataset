@@ -61,8 +61,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "vok-sh/Qwen3-VL-4B-L35-Vok-Q8",
+  "renamed_at": "2026-12-19T08:55:15.828Z",
   "benchmarks": [],
   "sources": []
 }

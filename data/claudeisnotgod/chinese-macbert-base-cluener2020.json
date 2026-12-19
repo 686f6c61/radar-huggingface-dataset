@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 38,
+  "downloads_30d": 41,
   "trending_score": 0,
   "parameters": 101693205,
   "parameters_human": "101.7M",
@@ -56,19 +56,19 @@
       "task": "Named Entity Recognition",
       "dataset": "CLUENER2020 (validation)",
       "metric": "Entity-level F1 (seqeval)",
-      "value": 0.7677
+      "value": 0.7679
     },
     {
       "task": "Named Entity Recognition",
       "dataset": "CLUENER2020 (validation)",
       "metric": "Entity-level Precision",
-      "value": 0.7372
+      "value": 0.7373
     },
     {
       "task": "Named Entity Recognition",
       "dataset": "CLUENER2020 (validation)",
       "metric": "Entity-level Recall",
-      "value": 0.8008
+      "value": 0.8011
     }
   ],
   "sources": []

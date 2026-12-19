@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "cortex-ai-nova/NOVA-Spark-7-1560-lora",
+  "slug": "cortex-ai-nova-nova-spark-7-1560-lora",
+  "author": "cortex-ai-nova",
+  "url": "https://huggingface.co/cortex-ai-nova/NOVA-Spark-7-1560-lora",
+  "created_at": "2026-12-19T11:18:44.000Z",
+  "updated_at": "2026-12-19T11:19:02.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "text-generation-inference",
+    "unsloth",
+    "gemma4",
+    "trl",
+    "en",
+    "base_model:cortex-ai-nova/NOVA-Spark-7-998",
+    "base_model:finetune:cortex-ai-nova/NOVA-Spark-7-998",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 171772434,
+  "storage_human": "172 MB",
+  "context_length": null,
+  "base_model": "cortex-ai-nova/NOVA-Spark-7-998",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

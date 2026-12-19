@@ -2,103 +2,87 @@
 
 ## Resumen
 
-`graph-ann-learned-stopping` es una coleccion de modelos ligeros que deciden cuando detener una busqueda aproximada de vecinos mas cercanos (ANN) sobre grafos, como HNSW, Vamana o NSG. Lo desarrolla el usuario ar10067 como proyecto de curso para NYU CS-GY 6913, replicando y extendiendo el trabajo de Li et al. (SIGMOD 2020) sobre terminacion temprana adaptativa aprendida. En lugar de fijar un presupuesto de evaluaciones de distancia, el modelo lee 24 caracteristicas del estado de la busqueda en cada checkpoint (cada 128 evaluaciones) y predice cuantos vecinos verdaderos del top-100 se encontraran en las proximas 128 y 512 evaluaciones.
+`ar10067/graph-ann-learned-stopping` es un conjunto de modelos ligeros (MLP y LightGBM, con un transformer profesor) que predicen cuándo detener una búsqueda aproximada de vecinos más cercanos (ANN) sobre grafos, como HNSW, Vamana o NSG. En cada punto de control (cada 128 evaluaciones de distancia en la capa base) leen 24 características del estado de búsqueda y estiman cuántos vecinos verdaderos del top-k se encontrarán en las siguientes 128 y 512 evaluaciones. La búsqueda se detiene cuando la ganancia predicha cae por debajo de un umbral τ calibrado para alcanzar un recall objetivo.
 
-El componente principal es un MLP de 1.362 parametros (24 → 32 → 16 → 2) destilado de un transformer de 534.658 parametros, que a su vez se entrena sobre trazas instrumentadas de SIFT1M con k = 100. La relevancia practica es que reduce entre un 12 y un 14 por ciento las evaluaciones de distancia a recall 0,95 y entre un 21 y un 23 por ciento a recall 0,99 frente a un presupuesto fijo, con un coste de inferencia de aproximadamente 1 microsegundo por llamada en C++.
+Es un proyecto de curso de NYU CS-GY 6913 que replica y amplía Li et al. (SIGMOD 2020, *Improving Approximate Nearest Neighbor Search through Learned Adaptive Early Termination*), añadiendo destilación de transformer a MLP, transferencia entre tipos de grafo y tres conjuntos de datos adicionales (GIST1M, DBpedia-OpenAI-1M y Yandex Text-to-Image). Su relevancia radica en que el modelo recomendado (`mlp_distilled`) tiene solo 1.362 parámetros y ocupa unos 6 KB, con una implementación en C++ de ~1,2 µs por llamada, lo que permite integrar terminación temprana aprendida en un motor de búsqueda sin coste apreciable.
 
-No es un modelo de lenguaje: es un componente de sistema de recuperacion vectorial, pensado para integrarse en el bucle de busqueda de un motor ANN. La licencia MIT y el formato compacto (6 KB el MLP, 2 MB el transformer) facilitan su insercion en produccion sin dependencias pesadas.
+No es un modelo de lenguaje: no genera texto ni procesa lenguaje natural. Es un componente de decisión para sistemas de recuperación vectorial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MLP (24 → 32 → 16 → 2) destilado de un transformer pre-norm de 4 capas, d_model 128, 4 cabezas, FF 256 |
-| Parametros totales | 1.362 (MLP destilado); 534.658 (teacher transformer) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica; ventana de 8 checkpoints (8 × 128 evaluaciones) en el teacher |
-| Tipos de cuantizacion | no disponible; pesos en float32 y binario empaquetado para C++ |
-| Idiomas soportados | no aplica (modelo numerico, no linguistico) |
+| Arquitectura | MLP (24 → 32 → 16 → 2) destilado de un transformer; también LightGBM y baselines |
+| Parametros totales | 1.362 (MLP destilado); 534.658 (transformer profesor) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica; ventana de 8 puntos de control en el transformer profesor |
+| Tipos de cuantizacion | No disponible (pesos en float32; `mlp.bin` empaqueta pesos y normalización) |
+| Idiomas soportados | No aplica (modelo numérico, no lingüístico) |
 | Licencia | MIT |
-| Formato de pesos | `mlp.pt` (PyTorch), `mlp.bin` (binario empaquetado para C++), `teacher.pt`, modelos LightGBM en `.txt` |
-| Entradas | 24 caracteristicas crudas del estado de busqueda |
-| Salidas | 2 valores (ganancia predicha a 128 y 512 evaluaciones) |
-| Dataset | SIFT1M (1M vectores base, 128 dimensiones), k = 100 |
+| Formato de pesos | `mlp.pt`, `teacher.pt` (PyTorch), `mlp.bin` (binario para C++), `model*.txt` (LightGBM), `config.json`, `calib.json` |
 
 ## Arquitectura y entrenamiento
 
-El teacher es un transformer pre-norm de 4 capas que procesa los ultimos 8 checkpoints de la consulta (cada checkpoint equivale a 128 evaluaciones de distancia en la capa base), con d_model 128, 4 cabezas de atencion y FF de 256, sumando 534.658 parametros. El estudiante es un MLP de tres capas (24 → 32 → 16 → 2) con 1.362 parametros, destilado a partir de las predicciones out-of-fold a 5 pliegues del teacher. Tambien se incluyen variantes LightGBM (`lgbm_gain`, `darth_recall`, `li_budget`, `lgbm_retarget`) como baselines y para el estudio de transferencia entre grafos.
+El modelo recomendado, `mlp_distilled`, es un perceptrón multicapa de tres capas (24 → 32 → 16 → 2) con 1.362 parámetros, destilado a partir de un transformer profesor de 4 capas, `d_model` 128, 4 cabezas y FF 256 (534.658 parámetros) que opera sobre los últimos 8 puntos de control de la consulta. La entrada son 24 características crudas del estado de búsqueda: trabajo transcurrido (`ndis`, expansiones, tamaño de frontera, evaluaciones desde el último cambio del top-k, k), ratios de distancia al k-ésimo resultado actual, escalas absolutas, conteos de inserción y cambios del k-ésimo distancia, rotación de resultados y flags de historial ausente en los retardos 1, 2 y 4. El propio modelo aplica transformaciones `log1p`/`log` y z-normalización.
 
-Las 24 caracteristicas de entrada cubren trabajo transcurrido (`ndis`, expansiones, tamano de la frontera, evaluaciones desde el ultimo cambio del top-k, k), ratios de distancia al k-esimo resultado actual, escalas absolutas, conteos de insercion, y cambios de la k-esima distancia, rotacion de resultados y flags de historial faltante en los lags 1, 2 y 4. El modelo aplica transformaciones `log1p`/`log` y z-normalizacion internamente.
-
-El entrenamiento usa AdamW con lr 3e-3, batch 2048, 2 millones de checkpoints muestreados por epoca y early stopping con paciencia 5. Las trazas provienen de un recorrido best-first instrumentado compartido (beam 2048, tope de 8.192 evaluaciones) sobre tres grafos: HNSW (M = 16, efConstruction = 500), Vamana (DiskANN) y NSG. La etiqueta es la fraccion del top-100 verdadero encontrado en las proximas H ∈ {128, 512} evaluaciones, enmascarada cuando el tope de trabajo corta el horizonte. Los umbrales τ se congelan sobre un split de calibracion separado para alcanzar un recall objetivo.
+Se incluyen variantes de ablación: `mlp_sup` (entrenado directamente con etiquetas), `lgbm_gain` (LightGBM por horizonte), `darth_recall` (baseline estilo DARTH que predice el recall actual), `li_budget` y `lgbm_retarget` (baselines de Li et al.) y dos baselines no aprendidos (`baseline_fixed_budget`, `baseline_patience`). El entrenamiento usa trazas instrumentadas de SIFT1M (1M vectores de 128 dimensiones, L2, k = 100) generadas con HNSW, Vamana y NSG, con conjuntos de transferencia entre grafos. Para GIST1M (960-d), DBpedia-OpenAI-1M (1536-d, normalizado a unidad) y Yandex T2I (200-d, consultas de texto reducidas a 201-d vía MIPS→L2) solo hay conjunto `pooled`. Existe una variante `k100_nobeam` de GIST1M entrenada sin las dos características dependientes del haz (`frontier_size`, `r_frontier_min` anuladas) para comportarse igual con cualquier ancho de haz.
 
 ## Capacidades
 
-- Prediccion de ganancia de recall a dos horizontes (128 y 512 evaluaciones de distancia) a partir del estado de la busqueda.
-- Decision de parada temprana en busquedas ANN sobre grafos (HNSW, Vamana, NSG) con umbral calibrado a un recall objetivo (0,95 o 0,99).
-- Transferencia entre tipos de grafo: modelos entrenados en un grafo o par de grafos y evaluados en el grafo retenido.
-- Inferencia sin dependencias en C++ mediante cabecera `mlp_student.hpp` (unos 1,2 microsegundos por llamada en Xeon a 2,2 GHz, coincidencia con PyTorch hasta 5e-7).
-- Variantes LightGBM para comparacion y para el baseline estilo DARTH.
-- No soporta tool calling, agentes, vision, audio ni capacidades multilingues: es un componente numerico de sistema.
+- Predicción de ganancia futura de recall en dos horizontes (128 y 512 evaluaciones) a partir de 24 características del estado de búsqueda.
+- Decisión de parada temprana mediante umbral τ calibrado por conjunto de datos, k, grafo y recall objetivo (0,95 o 0,99).
+- Transferencia entre tipos de grafo (HNSW, Vamana, NSG) y entre conjuntos de datos (SIFT1M → GIST1M con recalibración de τ).
+- Inferencia en C++ sin dependencias (`cpp/mlp_student.hpp`), ~1,2 µs por llamada en un Xeon a 2,2 GHz, con coincidencia de 5e-7 frente a PyTorch.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo numérico de decisión.
 
 ## Casos de uso
 
-- Motor de busqueda vectorial en produccion: integrar el MLP en el bucle de HNSW para cortar la busqueda cuando la ganancia predicha cae por debajo de τ, reduciendo latencia y coste de distancia entre un 12 y un 23 por ciento segun el recall objetivo.
-- Servicio de recuperacion a gran escala con SLA de latencia: usar el modelo para adaptar dinamicamente el presupuesto de evaluaciones por consulta, en lugar de un `efSearch` fijo, manteniendo el recall dentro de ±0,001 del objetivo.
-- Despliegue en C++ de baja latencia: incluir `mlp_student.hpp` y `mlp.bin` en un motor ANN nativo, con coste de inferencia de aproximadamente 1 microsegundo y sin dependencias de PyTorch.
-- Sistemas RAG con recall ajustable: fijar el umbral a 0,95 o 0,99 segun la tolerancia del pipeline de recuperacion, ahorrando evaluaciones cuando la precision exigida es menor.
-- Investigacion en terminacion temprana aprendida: usar los baselines incluidos (`li_budget`, `darth_recall`, `baseline_fixed_budget`, `baseline_patience`) para reproducir y comparar politicas de parada sobre SIFT1M.
-- Estudio de transferencia entre indices: reutilizar los modelos entrenados en un grafo (por ejemplo, Vamana) para otro (NSG) y medir la degradacion de recall, util al cambiar de motor ANN sin reentrenar.
-- Prototipado rapido en Python: cargar el MLP con `modeling.load_mlp` y el JSON de calibracion para evaluar la politica en un cuaderno antes de portarla a produccion.
+- Motor de búsqueda vectorial en producción: integrar `mlp_distilled` en el bucle de búsqueda HNSW para detener la expansión cuando la ganancia esperada de recall cae por debajo de τ, reduciendo evaluaciones de distancia manteniendo el recall objetivo (0,95 o 0,99).
+- Recuperación aumentada (RAG) sobre bases de embeddings: usar la parada aprendida para acelerar la recuperación de pasajes en DBpedia-OpenAI-1M (1536-d, normalizado) sin degradar la calidad del top-k.
+- Búsqueda de imágenes por similitud: aplicar el modelo calibrado sobre GIST1M (960-d) o Yandex T2I (consultas de texto contra embeddings de imagen) para reducir latencia en servicios de búsqueda visual.
+- Sistemas con presupuesto de latencia estricto: sustituir el presupuesto fijo (`baseline_fixed_budget`) por la parada aprendida, que adapta el número de evaluaciones por consulta según la dificultad observada.
+- Evaluación y benchmarking de índices ANN: usar las trazas y los modelos como referencia para comparar políticas de terminación (fija, paciencia, DARTH, Li et al.) en términos de recall frente a evaluaciones.
+- Despliegue embebido o en el borde: el binario `mlp.bin` de ~6 KB y la cabecera C++ sin dependencias permiten incorporar la política de parada en motores nativos o dispositivos con recursos limitados.
+- Transferencia entre grafos: reutilizar los pesos entrenados en SIFT1M sobre un grafo distinto (Vamana, NSG) recalibrando solo τ con 5.000 consultas de calibración.
 
 ## Benchmarks y rendimiento
 
-Resultados en test (modelos `pooled`, media de evaluaciones de distancia en la capa base al recall objetivo):
-
-| Politica | HNSW 0,95 | Vamana 0,95 | NSG 0,95 | HNSW 0,99 | Vamana 0,99 | NSG 0,99 |
-|---|---|---|---|---|---|---|
-| Presupuesto fijo | 2431 | 2647 | 2413 | 4851 | 4843 | 4676 |
-| Paciencia | 2215 | 2391 | 2162 | 4032 | 4026 | 3775 |
-| Li et al. budget | 4443 | 2871 | 2675 | 5642 | 5656 | 5548 |
-| DARTH-style recall | 2231 | 2391 | 2180 | 3857 | 3951 | 3684 |
-| LightGBM gain | 2128 | 2302 | 2085 | 3752 | 3827 | 3590 |
-| Teacher (transformer) | 2136 | 2300 | 2087 | 3847 | 3817 | 3560 |
-| MLP destilado | 2128 | 2295 | 2081 | 3806 | 3804 | 3582 |
-
-El MLP destilado iguala al teacher de 535.000 parametros con 1.362 parametros y ahorra entre un 12 y un 14 por ciento de evaluaciones a recall 0,95 y entre un 21 y un 23 por ciento a 0,99 frente al presupuesto fijo. El recall en test queda dentro de ±0,001 del objetivo.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona métricas de recall y archivos de resultados (`results/week5_gist_xsift*/operating_points.csv`, `calib_*.json` con `cal_recall`, `cal_ndis`, `met_on_cal`), pero no incluye cifras concretas en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM: practicamente nula; el MLP ocupa unos 6 KB y el teacher unos 2 MB, por lo que cabe en cualquier GPU o incluso en CPU.
-- GPU recomendadas: no requiere GPU; la inferencia en CPU es de aproximadamente 1,2 microsegundos por llamada en un Xeon a 2,2 GHz.
-- Cabe en cualquier GPU de consumo e incluso en entornos embebidos; no hay requisito de memoria relevante.
-- Opciones de despliegue: cabecera C++ `mlp_student.hpp` con `mlp.bin`, PyTorch (`mlp.pt`) para prototipado, y modelos LightGBM en `.txt` para los baselines.
-- Latencia y throughput: alrededor de 1 microsegundo por decision en C++; el coste dominante sigue siendo la evaluacion de distancia del motor ANN, no el modelo.
+- VRAM para inferencia: despreciable. El MLP destilado ocupa ~6 KB y el transformer profesor ~2 MB; la memoria dominada por el índice ANN (no por el modelo).
+- GPU recomendadas: no se requiere GPU; la inferencia en CPU es suficiente (~1,2 µs por llamada en un Xeon a 2,2 GHz).
+- Cabe en cualquier GPU de consumo e incluso en CPU embebida; no hay requisitos de VRAM relevantes.
+- Opciones de despliegue: PyTorch (`modeling.py`, `load_mlp`, `stop_score`), C++ sin dependencias (`cpp/mlp_student.hpp` con `mlp.bin`), LightGBM para las variantes `lgbm_*`. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- Latencia y throughput: ~1,2 µs por llamada en C++ en un Xeon a 2,2 GHz; el coste total de la búsqueda depende del índice y del número de puntos de control evaluados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Enfoque | Recall objetivo | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MLP destilado (este) | 1.362 | Ganancia predicha a 2 horizontes | 0,95 / 0,99 calibrado | MIT | Hugging Face |
-| Teacher transformer (este) | 534.658 | Secuencia de 8 checkpoints | 0,95 / 0,99 calibrado | MIT | Hugging Face |
-| Li et al. budget | no disponible | LightGBM sobre features + vector de consulta | presupuesto a primer vecino | MIT (implementacion) | Incluido en el repo |
-| DARTH-style recall | no disponible | LightGBM prediciendo recall actual | recall actual | MIT (implementacion) | Incluido en el repo |
-| Presupuesto fijo / paciencia | 0 | Umbrales no aprendidos | fijo | MIT | Incluido en el repo |
+| `mlp_distilled` (este repo) | MLP destilado | 1.362 | No aplica | MIT | Hugging Face + C++ |
+| `teacher` (este repo) | Transformer | 534.658 | 8 checkpoints | MIT | Hugging Face |
+| `lgbm_gain` (este repo) | LightGBM | No disponible | No aplica | MIT | Hugging Face |
+| Li et al. (SIGMOD 2020) | LightGBM sobre características + vector de consulta | No disponible | No aplica | No disponible | Paper y código original |
+| DARTH-style (`darth_recall`) | LightGBM que predice recall actual | No disponible | No aplica | MIT | Hugging Face |
 
-No se dispone de comparacion con otros modelos publicos de terminacion temprana aprendida fuera de los baselines incluidos en el propio repositorio.
+No se dispone de datos de rendimiento comparativo en la información proporcionada; la comparación se limita a arquitectura, tamaño y licencia.
 
 ## Limitaciones y advertencias
 
-- Entrenado y evaluado solo sobre SIFT1M con k = 100 y un recorrido concreto (beam 2048, tope de 8.192 evaluaciones); el comportamiento en otros datasets, dimensiones o valores de k no esta validado.
-- Los umbrales τ estan congelados sobre un split de calibracion especifico; reutilizarlos en otra distribucion de consultas puede desviar el recall del objetivo.
-- El estudio de transferencia cubre solo tres grafos (HNSW, Vamana, NSG); no hay garantia de generalizacion a otros indices o parametros de construccion.
-- Riesgo de que la ganancia predicha sea optimista en regimenes de recall muy alto o con colas de distribucion no representadas en entrenamiento.
-- No es un modelo linguistico: no procesa texto ni soporta tool calling, agentes, vision o audio.
-- La licencia MIT permite uso comercial, pero el autor no ofrece garantias ni soporte; es un proyecto de curso.
-- El modelo card esta truncado en la seccion de limitaciones, por lo que pueden existir caveats adicionales no recogidos aqui.
+- Los umbrales τ son específicos del conjunto de datos, k y grafo; reutilizar un modelo en otro contexto exige recalibrar τ.
+- El modelo no es un LLM: no genera texto, no procesa lenguaje natural y no tiene capacidades de razonamiento simbólico.
+- Las características dependientes del haz (`frontier_size`, `r_frontier_min`) limitan la variante estándar a un ancho de haz concreto; para otros anchos debe usarse `k100_nobeam`.
+- El transformer profesor y el MLP se entrenaron con trazas de SIFT1M (k = 100); el rendimiento en otros conjuntos depende de la transferencia y de la recalibración.
+- Riesgo de degradación del recall si τ se calibra mal o si la distribución de consultas difiere de la de calibración.
+- Licencia MIT: permite uso comercial, pero no hay garantías ni soporte del autor.
+- Proyecto de curso académico con 0 descargas y 0 likes en el momento de la consulta; madurez y mantenimiento no garantizados.
+- No se han publicado benchmarks en la información disponible, por lo que no se pueden verificar afirmaciones de rendimiento frente a baselines.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ar10067/graph-ann-learned-stopping
-- Repositorio GitHub (codigo, cuadernos y resultados): https://github.com/arrxy/graph-ann
-- Paper de referencia: Li et al., "Improving Approximate Nearest Neighbor Search through Learned Adaptive Early Termination", SIGMOD 2020
+- Repositorio de código, notebooks y resultados: https://github.com/arrxy/graph-ann
+- Paper de referencia: Li et al., SIGMOD 2020, *Improving Approximate Nearest Neighbor Search through Learned Adaptive Early Termination*
+- Conjuntos de datos citados: SIFT1M, GIST1M, `KShivendu/dbpedia-entities-openai-1M`, Yandex Text-to-Image

@@ -5,7 +5,7 @@
   "author": "VisualInference",
   "url": "https://huggingface.co/VisualInference/Muse-Glimmer-1.5-30B-MLX-Balanced",
   "created_at": "2026-12-18T23:02:07.000Z",
-  "updated_at": "2026-12-18T23:06:06.000Z",
+  "updated_at": "2026-12-18T23:45:50.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -18,6 +18,7 @@
     "mlx-lm",
     "mlx-vlm",
     "mixed-precision",
+    "tool-calling",
     "image-text-to-text",
     "conversational",
     "base_model:meta-models/Muse-Glimmer-1.5-30B",
@@ -45,8 +46,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "VisualInference/Muse-Glimmer-1.5-30B-MLX-5.0bpw-Balanced",
+  "renamed_at": "2026-12-19T06:16:24.958Z",
   "benchmarks": [],
   "sources": []
 }

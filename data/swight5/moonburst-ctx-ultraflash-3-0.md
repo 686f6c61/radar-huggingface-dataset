@@ -2,87 +2,82 @@
 
 ## Resumen
 
-Moonburst-CTX-Ultraflash-3.0 es un adaptador DoRA (Weight-Decomposed Low-Rank Adaptation) de 82.053.641 parametros entrenados, publicado por el usuario Swight5 (firmado como Chuck Lee) bajo licencia Apache 2.0. No es un modelo autonomo: se trata de un adaptador que requiere un modelo padre cuantizado coincidente para funcionar, y ese identificador de modelo padre se omite deliberadamente del paquete. La tarea declarada es la localizacion visual: convertir una consulta visual en coordenadas de un punto sobre una imagen.
+Moonburst-CTX-Ultraflash-3.0 es un adaptador publicado en Hugging Face por el usuario Swight5 bajo el identificador `Swight5/Moonburst-CTX-Ultraflash-3.0`. La información disponible lo describe como un adaptador de tipo DoRA (DoRA: Weight-Decomposed Low-Rank Adaptation) con capacidades de visión, empaquetado en formato safetensors y distribuido con licencia Apache 2.0. El repositorio ocupa 0,3 GB y su acceso está restringido (gated), por lo que es necesario aceptar las condiciones en Hugging Face antes de poder descargarlo.
 
-El adaptador se aplica sobre 144 capas objetivo con rango 32 y afecta a un modelo combinado pre-fusion de 8.752.394.073 parametros unicos. El entrenamiento se completo en 60 pasos de optimizador con un pico de asignacion de 15,192 GB en Apple Silicon, dentro de un presupuesto de 18 GB. El repositorio ocupa 0,3 GB y contiene pesos en safetensors junto con el `adapter_config.json` que define objetivos y escala.
+No se dispone de información pública sobre el modelo base sobre el que se aplica el adaptador, la arquitectura subyacente, el número de parámetros, la longitud de contexto ni los idiomas soportados. El recuento de parámetros no está verificado y la model card no proporciona detalles sobre el entrenamiento, los datos utilizados ni los resultados de evaluación. El repositorio no registra descargas ni "likes" en el momento de la consulta, lo que indica que se trata de un artefacto reciente o de muy baja difusión.
 
-Su relevancia practica es limitada y muy especifica: sirve como pieza de evaluacion para pipelines de grounding visual que necesiten convertir preguntas en coordenadas, con advertencias explicitas del autor sobre respuestas invalidas y sobre la imposibilidad de ejecutar inferencia solo con la descarga del adaptador. No dispone de descargas ni interacciones en el momento de redactar esta ficha.
+La relevancia de esta ficha es limitada por la ausencia de documentación técnica: se trata de un adaptador DoRA con soporte de visión cuya utilidad práctica no puede evaluarse sin acceso al modelo base y a la model card completa. Se recomienda precaución antes de integrarlo en cualquier flujo de producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador DoRA (rango 32) sobre modelo padre cuantizado no identificado; 144 capas objetivo |
-| Parametros totales | 82.053.641 (adaptador); 8.752.394.073 en el modelo combinado pre-fusion |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | el adaptador requiere un padre cuantizado; el esquema concreto de cuantizacion no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (`model.safetensors`) + `adapter_config.json` |
+| Arquitectura | Adaptador DoRA sobre modelo base no especificado |
+| Parametros totales | No disponible (recuento sin verificar) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador DoRA de rango 32 aplicado sobre 144 capas de un modelo padre cuantizado. DoRA descompone los pesos en magnitud y direccion, lo que permite ajustes de bajo rango con mayor estabilidad que LoRA estandar en tareas de percepcion. El autor indica que el modelo combinado pre-fusion tiene 8.752.394.073 parametros unicos y que no se incluye ninguna cabeza auxiliar de reflejos, modelo de navegador ni motor de razonamiento separado.
+El único dato técnico explícito en las etiquetas del repositorio es que se trata de un adaptador DoRA (`dora`, `adapter`). DoRA es una variante de LoRA que descompone los pesos en magnitud y dirección para mejorar la estabilidad y el rendimiento del ajuste fino con bajo rango. Al ser un adaptador, no constituye un modelo completo: requiere cargarse sobre un modelo base compatible, que no se identifica en la información disponible.
 
-El entrenamiento consistio en 60 pasos de optimizador completos (60/60) con un pico de asignacion de 15,192 GB en Apple Silicon, dentro de un presupuesto de 18 GB. La coleccion de datos incluye PixMo, con selecciones especificas por tarea de COCO y FineGym; el archivo NOTICE recoge atribuciones y derechos de medios no resueltos. No se documentan tokens de entrenamiento, composicion exacta del dataset ni si hubo RLHF o DPO. La innovacion tecnica declarada es la conversion de consulta visual a ubicacion con rechazo de coordenadas malformadas antes de dibujar un marcador.
+La etiqueta `vision` sugiere que el adaptador está orientado a tareas multimodales o de visión, pero no se especifica el componente visual, el modelo base ni el procedimiento de entrenamiento. No hay información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF o DPO, ni sobre innovaciones técnicas como decodificación especulativa o atención lineal. Tampoco se documenta el pipeline de inferencia.
 
 ## Capacidades
 
-- Localizacion visual: convierte una consulta visual en coordenadas de un punto sobre la imagen (grounding puntual).
-- Validacion de salida: el autor indica que deben rechazarse las coordenadas malformadas antes de dibujar un marcador.
-- Integracion como adaptador: se aplica sobre un padre cuantizado mediante `adapter_config.json` con objetivos y escala definidos.
-- Sin capacidades adicionales declaradas: no incluye cabeza de reflejos, modelo de navegador ni motor de razonamiento separado.
-- Soporte de tool calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles.
-- Capacidades especiales (thinking mode, audio): no disponibles.
+- No se documentan capacidades específicas en la información disponible.
+- La etiqueta `vision` indica soporte o entrenamiento para tareas de visión, sin más detalle.
+- No se confirma soporte de tool calling, function calling ni agentes.
+- No se confirma razonamiento multi-paso ni modo de pensamiento.
+- No se confirman capacidades multilingües.
+- No se confirma generación de código, matemáticas ni otras tareas específicas.
 
 ## Casos de uso
 
-- Grounding visual en pipelines de anotacion: dado un par imagen-consulta, el adaptador devuelve coordenadas que pueden usarse para preetiquetar puntos de interes, con validacion previa de formato para descartar las 28 respuestas invalidas observadas en PointBench.
-- Evaluacion de sistemas de localizacion: util como componente de referencia en pruebas comparativas de grounding puntual, dado que el autor publica recuentos correctos, invalidos y latencia p95.
-- Prototipado en Apple Silicon: el entrenamiento cupo en 18 GB, lo que permite iterar sobre el adaptador en equipos de sobremesa con memoria unificada, siempre que se disponga del padre cuantizado.
-- Investigacion sobre adaptadores DoRA: sirve como ejemplo reproducible de ajuste de rango 32 sobre 144 capas en una tarea de percepcion concreta.
-- Filtrado previo en herramientas de marcado: el rechazo de coordenadas malformadas evita dibujar marcadores erroneos en interfaces de anotacion humanas.
-- Docencia y experimentacion: el paquete incluye instrucciones de descarga y verificacion con SHA256SUMS en macOS, lo que facilita su uso en entornos de aprendizaje controlados.
+No es posible detallar casos de uso concretos y realistas sin conocer el modelo base, la arquitectura y las capacidades efectivas del adaptador. Los escenarios que se enumeran a continuación son hipótesis condicionadas a que el adaptador funcione según lo que sugiere su etiqueta `vision`, y deben validarse antes de cualquier uso real:
+
+- Ajuste de un modelo multimodal para tareas de visión específicas: el adaptador DoRA podría aplicarse sobre un modelo base con encoder visual para especializarlo en un dominio concreto, siempre que se identifique y verifique el modelo base compatible.
+- Experimentación académica con técnicas DoRA: el repositorio puede servir como ejemplo de adaptador DoRA con componente visual para estudiar su comportamiento frente a LoRA estándar.
+- Prototipado de pipelines de visión: si el adaptador funciona correctamente, podría integrarse en prototipos de clasificación o descripción de imágenes, aunque no hay evidencia publicada de ello.
+- Evaluación comparativa de adaptadores: podría utilizarse como punto de comparación frente a otros adaptadores DoRA del mismo modelo base.
+- Investigación sobre eficiencia de ajuste fino: el tamaño de 0,3 GB permite estudiar el coste de almacenamiento y carga de adaptadores DoRA con componentes visuales.
+- Docencia y formación: como material de ejemplo para explicar el formato de adaptadores DoRA en safetensors y su distribución en Hugging Face.
+
+Ninguno de estos casos cuenta con validación empírica en la información disponible.
 
 ## Benchmarks y rendimiento
 
-| Tarea | Correctas / total | Invalidas | Latencia p95 (ms) |
-|---|---:|---:|---:|
-| PointBench | 689 / 982 | 28 | 6.885,7 |
-| Emergency | 60 / 120 | 0 | 1.384,7 |
-
-Las salidas invalidas permanecen en el denominador. El conjunto Emergency tiene etiquetas en conflicto y su 50% es solo diagnostico; el autor advierte explicitamente de que no debe usarse este adaptador para decisiones de seguridad. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; depende del padre cuantizado, cuyo identificador se omite.
-- Memoria de entrenamiento observada: pico de 15,192 GB en Apple Silicon, dentro de un presupuesto de 18 GB.
-- GPU recomendadas: no disponibles; el autor solo documenta entrenamiento en Apple Silicon.
-- Compatibilidad con GPU de consumo: no confirmada; el adaptador por si solo (0,3 GB) no ejecuta inferencia.
-- Opciones de despliegue: runtime DoRA que cargue el padre cuantizado y su procesador, aplicando `model.safetensors` con los objetivos y la escala de `adapter_config.json`. No se documentan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia observada: p95 de 6.885,7 ms en PointBench y 1.384,7 ms en Emergency.
-- Throughput: no disponible.
+- VRAM estimada para inferencia: no disponible. El tamaño del adaptador (0,3 GB) no permite inferir la VRAM necesaria, ya que depende del modelo base sobre el que se aplique.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: no disponibles. Al ser un adaptador en safetensors, su despliegue dependerá del framework que soporte el modelo base (por ejemplo, bibliotecas de adaptadores compatibles con DoRA), pero no se especifica ninguno.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (adaptadores de grounding visual sobre padres cuantizados) ni datos de rendimiento de alternativas.
+No disponible. No se identifican modelos comparables en la información proporcionada, ya que no se conoce el modelo base ni la tarea concreta del adaptador.
 
 ## Limitaciones y advertencias
 
-- El adaptador no es autonomo: requiere un modelo padre cuantizado cuyo identificador exacto se omite del paquete; una descarga limpia no permite ejecutar inferencia.
-- El autor desaconseja explicitamente su uso para decisiones de seguridad; el conjunto Emergency tiene etiquetas en conflicto y su 50% es solo diagnostico.
-- Se observaron 28 respuestas invalidas en PointBench; es obligatorio validar y rechazar coordenadas malformadas antes de dibujar marcadores.
-- El conjunto Emergency no es representativo: mezcla etiquetas conflictivas y no debe usarse para calibrar umbrales de produccion.
-- Riesgo de alucinacion de coordenadas no cuantificado mas alla de los recuentos publicados.
-- Derechos de medios no resueltos en la coleccion de datos (PixMo, COCO, FineGym); revisar NOTICE antes de un uso comercial.
-- La licencia Apache 2.0 cubre el adaptador, pero no necesariamente los datos de entrenamiento ni el modelo padre.
-- Sin informacion sobre idiomas, contexto, sesgos ni cuantizaciones soportadas.
-- Sin descargas ni interacciones registradas; no hay evidencia de validacion por terceros.
+- Acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face para descargar el repositorio.
+- Ausencia de model card detallada: no se documentan arquitectura, datos de entrenamiento, evaluación ni limitaciones conocidas.
+- Modelo base no identificado: el adaptador no puede utilizarse sin conocer y cargar el modelo base compatible.
+- Recuento de parámetros sin verificar: no debe inferirse el tamaño del modelo ni la VRAM a partir de los metadatos.
+- Sin descargas ni "likes" registrados: no hay evidencia de uso comunitario ni de validación por terceros.
+- Riesgo de alucinación y sesgos: no evaluables sin documentación ni benchmarks.
+- Licencia Apache 2.0: permite uso comercial, pero al ser un adaptador, las condiciones finales dependen también de la licencia del modelo base, que no se especifica.
+- Fecha de creación y actualización en 2026: el artefacto es muy reciente y puede cambiar sin aviso.
+- No se recomienda su uso en producción sin una validación exhaustiva previa.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Swight5/Moonburst-CTX-Ultraflash-3.0
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.
+- Repositorio en Hugging Face: https://huggingface.co/Swight5/Moonburst-CTX-Ultraflash-3.0
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.

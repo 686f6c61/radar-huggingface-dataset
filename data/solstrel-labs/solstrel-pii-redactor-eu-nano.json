@@ -5,7 +5,7 @@
   "author": "Solstrel-Labs",
   "url": "https://huggingface.co/Solstrel-Labs/solstrel-pii-redactor-eu-nano",
   "created_at": "2026-12-08T12:49:49.000Z",
-  "updated_at": "2026-12-13T09:13:04.000Z",
+  "updated_at": "2026-12-19T02:17:16.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "token-classification",
@@ -50,6 +50,7 @@
     "base_model:quantized:jhu-clsp/mmBERT-small",
     "license:apache-2.0",
     "model-index",
+    "co2_eq_emissions",
     "8-bit",
     "region:us"
   ],

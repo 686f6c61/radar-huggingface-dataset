@@ -5,7 +5,7 @@
   "author": "Stax124",
   "url": "https://huggingface.co/Stax124/anime-pose-detection",
   "created_at": "2026-12-04T21:41:47.000Z",
-  "updated_at": "2026-12-04T21:42:26.000Z",
+  "updated_at": "2026-12-17T21:04:26.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "keypoint-detection",
@@ -23,7 +23,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 12,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -44,11 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "model_ids.txt - Hugging Face",
-      "url": "https://huggingface.co/diffusers/tools/resolve/9478dd2770d592cf8bf007f27ac93177371c5587/model_ids.txt?download=true",
-      "snippet": "... anime-128 puffy310/DallData-DDPMModel mrm8488/ddpm-ema-anime-256 mrm8488 ... Model sd-dreambooth-library/arthur-leywin sd-dreambooth-library/yingdream ..."
-    }
-  ]
+  "sources": []
 }

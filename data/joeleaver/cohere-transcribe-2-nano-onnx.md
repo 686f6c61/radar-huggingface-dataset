@@ -2,100 +2,99 @@
 
 ## Resumen
 
-Cohere Transcribe 2 Nano ONNX int8 es una exportación cuantizada del modelo de reconocimiento automático del habla Cohere Transcribe 2.0 Nano, desarrollado originalmente por Cohere y Cohere Labs. La conversión la firma joeleaver, autor de la aplicación de dictado beardictate, que distribuye esta variante como opción de reconocimiento de voz "Nano" dentro de su aplicación. El modelo original es un sistema ASR de tipo encoder-decoder con atención cruzada, pensado para transcripción de audio en inglés con puntuación y formato verbo.
+`joeleaver/cohere-transcribe-2-nano-onnx` es una exportación a ONNX con cuantización int8 del modelo de reconocimiento automático del habla Cohere Transcribe 2 Nano, desarrollado originalmente por Cohere y Cohere Labs. La ficha corresponde a la variante publicada por el usuario joeleaver, que además mantiene la aplicación de dictado beardictate, cuyo flujo de trabajo descarga esta exportación cuando el usuario selecciona el modelo Nano como transcriptor.
 
-El interés de esta ficha no está en el modelo base, sino en el empaquetado: dos grafos ONNX (encoder y decoder) con pesos cuantizados a int8 mediante cuantización dinámica, lo que reduce el tamaño del repositorio a unos 0,5 GB y permite ejecutar la inferencia con ONNX Runtime sin depender de PyTorch. Esto lo hace adecuado para aplicaciones de escritorio, integraciones en Rust o C++ y despliegues con requisitos de huella de memoria ajustados.
+El modelo resuelve la transcripción de audio en inglés convirtiendo una señal de 16 kHz mono en una secuencia de tokens de texto, con soporte para puntuación y modo verbatim. Su relevancia radica en que ofrece una alternativa ligera y ejecutable en local mediante ONNX Runtime, con pesos cuantizados a int8 que reducen el tamaño del repositorio a 1,0 GB y permiten su despliegue en equipos de consumo sin GPU dedicada.
 
-La licencia Apache 2.0 se hereda del modelo original, lo que facilita el uso comercial. La contrapartida es que el export solo ha sido validado en inglés y no se han publicado métricas propias del autor más allá de una comparación con el modelo original en fp32 sobre LibriSpeech, que muestra una degradación mínima en ruido de fondo.
+La arquitectura es un modelo secuencia-a-secuencia de tipo transformer con un encoder que procesa características log-Mel y un decoder autorregresivo con caché de autoatención y atención cruzada, exportado en dos módulos ONNX independientes (`encoder.int8.onnx` y `decoder.int8.onnx`). La licencia Apache 2.0 del modelo original se mantiene en esta exportación.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder-decoder transformer con atención cruzada (exportado como dos grafos ONNX: `encoder.int8.onnx` y `decoder.int8.onnx`) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (ventana de audio dependiente del encoder; no especificada) |
-| Tipos de cuantización | int8 dinámica (QInt8, una escala por tensor, sobre pesos de MatMul) |
-| Idiomas soportados | inglés (único idioma verificado) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (opset 17), int8; vocabulario en `vocab.txt` (SentencePiece BPE con byte fallback) |
+| Arquitectura | Transformer encoder-decoder (seq2seq) para ASR |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | int8 (QUInt8, unsigned, una escala por tensor) |
+| Idiomas soportados | en (solo inglés verificado) |
+| Licencia | apache-2.0 |
+| Formato de pesos | ONNX (encoder.int8.onnx, decoder.int8.onnx, vocab.txt) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un sistema ASR encoder-decoder. El encoder procesa un frontend log-Mel a partir de audio de entrada `wav` con forma `[1, n]`, 16 kHz mono en float32, y produce las claves y valores de atención cruzada para cada capa del decoder con forma `[4, 1, 8, s, 128]` (4 capas, batch 1, 8 cabezas, longitud de secuencia `s`, dimensión de cabeza 128). El decoder ejecuta un paso autoregresivo con caché de autoatención: recibe `tokens` `[b, t]`, un `offset` escalar que indica la longitud de la caché menos uno, y los tensores `self_k`/`self_v` `[4, b, 4, p, 128]` junto con `cross_k`/`cross_v`; devuelve `logits` `[b, 16384]` para la última posición y la caché actualizada. El vocabulario de 16.384 tokens corresponde a SentencePiece BPE con byte fallback.
+El modelo base es Cohere Transcribe 2 Nano, un sistema de reconocimiento automático del habla con arquitectura encoder-decoder. El encoder incluye un frontend log-Mel y procesa la señal de audio de entrada (`wav` de forma `[1, n]`, 16 kHz mono, float32) hasta generar las claves y valores de atención cruzada (`cross_k`, `cross_v` con forma `[4, 1, 8, s, 128]`) para cada capa del decoder. El decoder ejecuta un paso autorregresivo con caché de autoatención (`self_k`, `self_v` con forma `[4, b, 4, p, 128]`), recibiendo tokens en formato int64 y un desplazamiento escalar que indica la longitud de la caché menos uno, y produce logits de tamaño `[b, 16384]` para la última posición junto con las nuevas claves y valores de autoatención.
 
-La exportación se realizó con `torch.onnx.export` (opset 17) reutilizando los pesos de transformers y reexpresando el modelo en dos módulos; las convoluciones pointwise del encoder se convierten en capas lineales para que la cuantización las cubra. Después se aplicó `onnxruntime.quantization.quantize_dynamic` sobre los pesos de MatMul con QInt8 y una escala por tensor. Los scripts de exportación están en el repositorio de beardictate (`scripts/nano-export/`). No se dispone de información sobre el dataset de entrenamiento original, el número de tokens ni si hubo RLHF o DPO.
+La exportación se realizó con `torch.onnx.export` en opset 17, reexpresando el modelo en dos módulos y reutilizando los pesos de transformers. Las convoluciones puntuales del encoder se convirtieron en capas lineales para que la cuantización las cubriera. Posteriormente se aplicó `onnxruntime.quantization.quantize_dynamic` sobre los pesos de MatMul con cuantización QUInt8 (sin signo) y una escala por tensor. La primera subida empleó pesos con signo (QInt8) y falló en un equipo Windows con AMD Ryzen 7 7800X3D, donde solo producía ". . . ."; el cambio a pesos sin signo alineó la exportación con los kernels de onnxruntime usados por los modelos int8 de sherpa-onnx.
 
-Un detalle de implementación relevante: la caché de autoatención arranca con una ranura ficticia (`p = 1`, ceros) porque ONNX Runtime rechaza tensores de longitud cero; la máscara siempre la oculta. Para transcribir inglés con puntuación se debe alimentar el prompt con los ids 13764, 7, 4, 5, 221 y 62 (`▁ <|startofcontext|> <|startoftranscript|> <|pnc|> <|verbatim|> <|en|>`) y decodificar hasta `<|endoftext|>` (id 3).
+El vocabulario (`vocab.txt`) contiene las piezas del tokenizador en formato `id<TAB>piece`, correspondiente a SentencePiece BPE con byte fallback. Para transcribir inglés con puntuación se debe alimentar el prompt `▁ <|startofcontext|> <|startoftranscript|> <|pnc|> <|verbatim|> <|en|>` (ids 13764, 7, 4, 5, 221, 62) y decodificar hasta `<|endoftext|>` (id 3). La caché de autoatención comienza con una ranura ficticia (`p = 1`, ceros) porque ONNX Runtime rechaza tensores de longitud cero, y la máscara siempre la oculta.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en inglés a partir de audio de 16 kHz mono.
-- Transcripción con puntuación y formato verbo, activable mediante el prompt de control correspondiente.
-- Decodificación greedy y beam search, según la implementación de referencia en Rust de beardictate.
+- Transcripción de voz a texto en inglés a partir de audio de 16 kHz mono en float32.
+- Soporte de puntuación mediante el prompt de control `<|pnc|>`.
+- Modo verbatim mediante el token de control `<|verbatim|>`.
+- Decodificación greedy y beam search (implementadas en el decoder Rust de ejemplo de beardictate).
+- Sesgo hacia palabras especiales o vocabulario personalizado (bias towards special words) en la decodificación.
 - Tokenizador SentencePiece BPE con byte fallback incluido en `vocab.txt`.
-- Soporte de sesgo hacia palabras especiales (bias towards special words) en la decodificación, útil para vocabulario técnico o nombres propios.
-- Ejecución mediante ONNX Runtime sin dependencia de PyTorch.
-- No se documentan capacidades de traducción, diarización de hablantes, tool calling ni razonamiento multi-paso.
+- No dispone de soporte multilingüe verificado: solo se ha comprobado inglés.
+- No se documentan capacidades de tool calling, agentes, visión ni audio más allá de la transcripción.
 
 ## Casos de uso
 
-- Aplicaciones de dictado de escritorio: es exactamente el escenario para el que se creó, ya que beardictate lo descarga cuando el usuario selecciona Nano como reconocedor. El tamaño de 0,5 GB y la ejecución con ONNX Runtime permiten distribuirlo en equipos sin GPU dedicada.
-- Transcripción local con requisitos de privacidad: al ejecutarse íntegramente en local mediante ONNX Runtime, el audio no sale del dispositivo, lo que encaja en entornos sanitarios, legales o corporativos con políticas estrictas de tratamiento de datos.
-- Integración en aplicaciones nativas en Rust o C++: el decoder de referencia en Rust (MIT) en `crates/bd-asr/src/nano/` sirve como ejemplo directo para incorporar el modelo a un binario sin runtime de Python.
-- Subtitulado y actas de reuniones en inglés: la salida con puntuación y formato verbo reduce el postprocesado necesario para generar texto legible en notas de reunión o subtítulos.
-- Procesamiento por lotes de audio de campo cercano y lejano: los resultados reportados en LibriSpeech (2,04 % de WER en audio far-field) sugieren un comportamiento razonable en grabaciones de sala, aunque sin garantías fuera del conjunto de evaluación.
-- Prototipado rápido de pipelines ASR: al ser un único repositorio de 0,5 GB con dos grafos ONNX y vocabulario, permite montar un servicio de transcripción mínimo con ONNX Runtime en contenedores ligeros.
-- Preprocesado de voz para asistentes o sistemas de notas: la decodificación por pasos con caché facilita la integración en bucles de streaming controlados por la aplicación.
+- Aplicaciones de dictado en escritorio: el modelo se integra en beardictate como transcriptor local cuando el usuario elige Nano, procesando audio de micrófono en tiempo real con un decoder en Rust que gestiona la caché de autoatención y el tokenizador.
+- Transcripción offline en equipos sin GPU: al estar cuantizado a int8 y exportado a ONNX, puede ejecutarse con ONNX Runtime en CPU, lo que permite transcribir grabaciones en portátiles o estaciones de trabajo convencionales.
+- Subtitulado y actas de reuniones en inglés: el modo con puntuación (`<|pnc|>`) y el modo verbatim permiten generar transcripciones legibles o fieles al habla original según el requisito del producto.
+- Procesamiento por lotes de archivos de audio: los dos módulos ONNX aceptan lotes (`b`) en el decoder, lo que facilita transcribir múltiples clips en pipelines automatizados.
+- Integración en aplicaciones de accesibilidad: el tamaño reducido (1,0 GB de repositorio) y la licencia Apache 2.0 permiten incorporar el transcriptor en herramientas de voz a texto de código abierto.
+- Reconocimiento con vocabulario especializado: el sesgo hacia palabras especiales del decoder de ejemplo permite mejorar la precisión en dominios con términos técnicos o nombres propios.
+- Evaluación comparativa de cuantización: los scripts de exportación en `scripts/nano-export/` sirven como referencia para reproducir el proceso de cuantización dinámica QUInt8 en otros modelos ASR.
 
 ## Benchmarks y rendimiento
 
-El autor reporta una comparación contra el modelo original en transformers (fp32) sobre LibriSpeech:
+Los datos disponibles comparan la exportación con el modelo original en transformers (fp32) sobre LibriSpeech:
 
-| Condición | WER ONNX int8 | WER original fp32 |
-|---|---|---|
-| Habla limpia | 1,49 % | 1,49 % |
-| Ruido de ventilador a +5 dB | 2,30 % | 2,18 % |
-| Audio far-field | 2,04 % | 2,04 % |
+| Condición | Exportación con signo (QInt8) | Original fp32 | Exportación sin signo (QUInt8) |
+|---|---|---|---|
+| Habla limpia (WER) | 1,49 % | 1,49 % | 0,24 % frente a 0,19 % (comparación greedy sobre 500 clips) |
+| Ruido de ventilador a +5 dB (WER) | 2,30 % | 2,18 % | 0,58 % frente a 0,53 % |
+| Audio de campo lejano (WER) | 2,04 % | 2,04 % | 0,23 % en ambos |
 
-No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la información disponible, ni métricas de latencia o throughput.
+La comparación de la exportación sin signo frente a la exportación con signo, decodificando de forma greedy sobre 500 clips, difiere como máximo en 2 palabras de aproximadamente 4.200. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; el repositorio completo ocupa 0,5 GB, por lo que la huella en memoria es del orden de cientos de MB en int8.
-- GPU recomendadas: no especificadas. Al ser ONNX Runtime, puede ejecutarse en CPU y, opcionalmente, en GPU con los execution providers correspondientes (CUDA, DirectML, CoreML).
-- Cabe en GPU de consumo: sí, con margen amplio, dado el tamaño del repositorio; también en CPU de portátil.
-- Opciones de despliegue: ONNX Runtime (Python, Rust, C++, C#), con los grafos `encoder.int8.onnx` y `decoder.int8.onnx`; requiere un bucle de decodificación propio. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 1,0 GB en disco con pesos int8, por lo que la huella en memoria es del orden de 1 GB o inferior en CPU.
+- GPU recomendadas: no disponible; el formato ONNX con ONNX Runtime permite ejecución en CPU y en GPU compatibles con los proveedores de ejecución de ONNX Runtime.
+- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU con al menos 1-2 GB de memoria libre, aunque no se documentan pruebas específicas.
+- Opciones de despliegue: ONNX Runtime (requerido), con un bucle de decodificación propio alrededor del decoder; el ejemplo de referencia es el decoder Rust de beardictate en `crates/bd-asr/src/nano/`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| joeleaver/cohere-transcribe-2-nano-onnx (esta ficha) | no disponible | no disponible | inglés | Apache 2.0 | ONNX int8 |
-| CohereLabs/cohere-transcribe-2.0-nano (modelo base) | no disponible | no disponible | inglés | Apache 2.0 | safetensors (transformers) |
-| Whisper (variantes pequeñas) | no disponible en la información proporcionada | no disponible | multilingüe | MIT | safetensors, GGUF, ONNX |
-| Otros ASR comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| joeleaver/cohere-transcribe-2-nano-onnx | no disponible | no disponible | WER 1,49 % en LibriSpeech limpio (con signo); 0,24 % sin signo frente a 0,19 % del original | apache-2.0 | Hugging Face, ONNX int8 |
+| CohereLabs/cohere-transcribe-2.0-nano | no disponible | no disponible | WER 1,49 % en LibriSpeech limpio (fp32) | apache-2.0 | Hugging Face, transformers |
+| Modelos int8 de sherpa-onnx | no disponible | no disponible | no disponible | no disponible | sherpa-onnx |
 
-La comparación cuantitativa con alternativas no está disponible en la información proporcionada; solo se conoce la comparación contra el propio modelo base en fp32 recogida en la sección de benchmarks.
+No se dispone de datos suficientes para comparar parámetros, contexto ni rendimiento con alternativas concretas más allá del modelo base y la referencia a los modelos int8 de sherpa-onnx mencionada en la model card.
 
 ## Limitaciones y advertencias
 
-- Solo se ha verificado el inglés; el comportamiento en otros idiomas no está validado y el prompt de control incluye un token de idioma fijo (`<|en|>`).
-- La cuantización int8 introduce una degradación medible en condiciones de ruido: 2,30 % frente a 2,18 % de WER con ruido de ventilador a +5 dB.
-- No es un transcriptor autónomo: los ficheros ONNX requieren un bucle de decodificación externo, gestión de caché y tokenizador; un uso incorrecto del `offset` o del prompt produce salidas degeneradas.
-- La caché arranca con una ranura ficticia por limitaciones de ONNX Runtime; implementaciones que no repliquen este comportamiento pueden fallar.
-- Riesgo de alucinación y de errores en nombres propios, siglas y vocabulario especializado, habitual en modelos ASR; el sesgo hacia palabras especiales mitiga parcialmente el problema pero no lo elimina.
-- No se documentan sesgos demográficos, acentos ni variedades dialectales evaluadas.
-- La licencia Apache 2.0 permite uso comercial, pero se hereda del modelo base; conviene revisar los términos del modelo original y del exportador antes de redistribuir.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria independiente.
-- No se especifican límites de duración de audio ni de longitud de secuencia del encoder.
+- Solo se ha verificado el idioma inglés; no hay garantía de funcionamiento en otros idiomas.
+- El prompt de decodificación debe seguir el formato exacto con los ids 13764, 7, 4, 5, 221 y 62 para obtener puntuación y modo verbatim; un prompt incorrecto degrada la salida.
+- Los archivos ONNX no son un transcriptor completo: requieren un bucle de decodificación externo que gestione la caché de autoatención, el tokenizador y la parada en `<|endoftext|>`.
+- La caché de autoatención necesita una ranura ficticia inicial (`p = 1`, ceros) por una limitación de ONNX Runtime con tensores de longitud cero; la máscara debe ocultarla siempre.
+- La primera revisión con pesos QInt8 falló en un equipo Windows con AMD Ryzen 7 7800X3D produciendo solo ". . . ."; se recomienda usar la revisión con pesos QUInt8 sin signo.
+- El rendimiento con ruido de ventilador a +5 dB empeora respecto al original (2,30 % frente a 2,18 % en la versión con signo).
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base y esta exportación no incluyen garantías de precisión en dominios específicos.
+- Riesgo de alucinación y sesgos: no se documentan evaluaciones específicas en la información disponible.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/joeleaver/cohere-transcribe-2-nano-onnx
+- Hugging Face: https://huggingface.co/joeleaver/cohere-transcribe-2-nano-onnx
 - Modelo base: https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano
-- Aplicación beardictate: https://github.com/joeleaver/beardictate
-- Código del decoder en Rust: `crates/bd-asr/src/nano/` en https://github.com/joeleaver/beardictate
-- Scripts de exportación: `scripts/nano-export/` en https://github.com/joeleaver/beardictate
+- Repositorio beardictate: https://github.com/joeleaver/beardictate
+- Decoder Rust de ejemplo: https://github.com/joeleaver/beardictate/tree/main/crates/bd-asr/src/nano/
+- Scripts de exportación: https://github.com/joeleaver/beardictate/tree/main/scripts/nano-export/

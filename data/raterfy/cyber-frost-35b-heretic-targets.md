@@ -2,48 +2,45 @@
 
 ## Resumen
 
-Cyber-Frost-35B Heretic: abliteration targets es un repositorio de tensores intermedios publicado por Raterfy, no un modelo utilizable de forma autonoma. Contiene los pesos modificados durante un proceso de abliteration (eliminacion de direcciones de rechazo en el espacio de activaciones) aplicado sobre el modelo base Blackfrost-AI/Cyber-Frost-35B, un modelo de aproximadamente 35.000 millones de parametros. El repositorio se distribuye bajo licencia Apache 2.0 y ocupa 22,2 GB en el Hub.
+Cyber-Frost-35B-Heretic-targets es un repositorio de tensores intermedios publicado por el usuario Raterfy como parte de un proceso de "abliteration" (eliminación selectiva de direcciones de rechazo en los pesos) sobre el modelo base Blackfrost-AI/Cyber-Frost-35B. No se trata de un modelo utilizable por sí mismo: el autor lo indica de forma explícita en la model card, y su función es servir de entrada al cuaderno de construcción del GGUF Raterfy/Cyber-Frost-35B-Heretic-GGUF, que lee los tensores modificados desde una revisión fijada con comprobaciones SHA-256 y los escribe sobre una copia del GGUF de origen.
 
-El proposito del repositorio es servir de fuente de datos para un notebook de construccion de GGUF: ese notebook lee los tensores cambiados desde una revision fijada con verificacion SHA-256 y los escribe en una copia del GGUF de origen, generando el modelo final Raterfy/Cyber-Frost-35B-Heretic-GGUF. Por tanto, el artefacto consumible es el GGUF derivado, mientras que este repositorio actua como capa intermedia de trazabilidad y reproducibilidad del proceso de abliteration.
+El repositorio contiene, en la carpeta `strict-v2/`, los tensores `targets_original` y `targets_final` (pesos de salida de atención, atención lineal y expertos compartidos, antes y después de la abliteración), `experts_changed` (proyecciones down de expertos enrutados), el informe y el log de Optuna, las respuestas generadas durante la búsqueda, los cuadernos de construcción y `hf_job_runner.py`. El tamaño del repositorio es de 18,0 GB.
 
-La relevancia es metodologica: documenta de forma explicita que tensores se modificaron (pesos de salida de atencion, atencion lineal y expertos compartidos, ademas de proyecciones down de expertos enrutados en la primera release) e incluye el informe de Optuna y los registros de la busqueda de hiperparametros. Esto permite auditar y reproducir el proceso, algo poco habitual en publicaciones de modelos abliterated.
+Su relevancia es acotada pero técnica: documenta de forma reproducible qué tensores concretos se modificaron y con qué hiperparámetros se buscaron las direcciones de abliteración, lo que permite auditar o reproducir el proceso sobre el modelo base. Los metadatos indican que el modelo base es un modelo de mezcla de expertos (MoE), dado que se mencionan "expertos compartidos" y "expertos enrutados", con 35B en el nombre, pero no se publican especificaciones detalladas del modelo resultante en esta ficha.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (derivada del modelo base Cyber-Frost-35B; presumiblemente transformer con mezcla de expertos, no confirmado) |
-| Parametros totales | no disponible (el nombre del modelo base indica 35B) |
+| Arquitectura | no disponible (el modelo base usa mezcla de expertos, segun la referencia a expertos compartidos y enrutados en la model card) |
+| Parametros totales | no disponible (el nombre del modelo indica 35B) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no aplica al repositorio de tensores; el GGUF derivado ofrece cuantizaciones GGUF (tipos concretos no disponibles) |
+| Tipos de cuantizacion | no disponible (el repositorio no contiene pesos cuantizados; el GGUF se publica en Raterfy/Cyber-Frost-35B-Heretic-GGUF) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | tensores intermedios (no safetensors ni GGUF utilizables de forma directa); el modelo final se distribuye en GGUF |
+| Formato de pesos | tensores intermedios sin formato de inferencia declarado; el GGUF derivado se distribuye en el repositorio Cyber-Frost-35B-Heretic-GGUF |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena un modelo desde cero: aplica abliteration sobre Blackfrost-AI/Cyber-Frost-35B. La model card menciona explicitamente pesos de salida de atencion, atencion lineal y expertos compartidos, ademas de proyecciones down de expertos enrutados, lo que sugiere una arquitectura hibrida con componentes de atencion lineal y capas de mezcla de expertos. No se detalla el numero de capas, dimensiones ocultas ni el reparto entre atencion completa y lineal.
+Este repositorio no contiene un modelo entrenado desde cero, sino artefactos de un proceso de abliteración aplicado sobre Blackfrost-AI/Cyber-Frost-35B. La model card indica que se modifican los pesos de salida de la atención, de la atención lineal y de los expertos compartidos, además de las proyecciones down de los expertos enrutados. La presencia de atención lineal y de expertos enrutados y compartidos confirma que el modelo base es un transformer híbrido con mezcla de expertos, aunque no se detallan el número de capas, la dimensión oculta ni el número de expertos.
 
-El proceso de abliteration se apoyo en una busqueda de hiperparametros con Optuna, cuyos informes y registros se incluyen en el repositorio. La primera release (`with-experts/`) contiene `targets_original` y `targets_final` (pesos antes y despues de la abliteration) y `experts_changed` con las proyecciones down de expertos enrutados modificadas. La segunda release (`strict-v2/`) mantiene el mismo esquema sin `experts_changed` y anade las respuestas generadas durante la busqueda y el notebook de construccion de targets locales. No se especifican volumen de datos de entrenamiento, composicion del dataset ni uso de RLHF o DPO, ya que el repositorio no entrena el modelo base.
+El proceso de búsqueda de direcciones de abliteración se realizó con Optuna, y el repositorio incluye el informe y el log de la búsqueda, así como las respuestas generadas durante la misma. No se proporcionan datos sobre el corpus de entrenamiento del modelo base, el número de tokens, ni si hubo fases de RLHF o DPO. Tampoco se documenta ninguna innovación técnica adicional más allá del propio procedimiento de abliteración y de la verificación por SHA-256 de los tensores al construir el GGUF.
 
 ## Capacidades
 
-- No es un modelo ejecutable: los tensores no generan texto por si mismos.
-- Habilita la reconstruccion del modelo abliterated Raterfy/Cyber-Frost-35B-Heretic-GGUF mediante un notebook con verificacion SHA-256.
-- Documenta los tensores modificados en atencion, atencion lineal, expertos compartidos y expertos enrutados (primera release).
-- Incluye artefactos de busqueda de hiperparametros (informe y log de Optuna) para reproducibilidad.
-- Permite auditar la diferencia entre pesos originales y finales (`targets_original` frente a `targets_final`).
-- Las capacidades funcionales del modelo derivado (generacion, codigo, tool calling, multilingue) no estan documentadas en la informacion disponible.
+- No disponible como modelo autónomo: la model card indica explícitamente que estos tensores no constituyen un modelo utilizable por sí mismos.
+- Las capacidades de generación de texto, razonamiento, código, matemáticas, tool calling, agentes y multilingüismo corresponden al modelo base Blackfrost-AI/Cyber-Frost-35B y al GGUF derivado, no a este repositorio, y no se detallan en la información disponible.
+- El repositorio sí permite reproducir y auditar el proceso de abliteración: incluye los tensores antes y después, los expertos modificados, el informe de Optuna, las respuestas de la búsqueda y los cuadernos de construcción.
 
 ## Casos de uso
 
-- Reproduccion del GGUF abliterated: usar el notebook incluido para leer los tensores desde una revision fijada y escribir el modelo final en una copia del GGUF de origen, garantizando integridad con SHA-256.
-- Auditoria de seguridad de la abliteration: comparar `targets_original` y `targets_final` para medir la magnitud y direccion de los cambios en cada capa.
-- Investigacion sobre direcciones de rechazo: analizar que componentes (atencion, atencion lineal, expertos) concentran las modificaciones y correlacionarlo con el comportamiento del modelo final.
-- Estudio de mezcla de expertos bajo abliteration: la release `with-experts/` permite aislar el efecto de modificar las proyecciones down de expertos enrutados frente a la release `strict-v2/`, que las excluye.
-- Trazabilidad en pipelines de publicacion: integrar la verificacion SHA-256 en un sistema de build que valide que el GGUF distribuido corresponde exactamente a los tensores publicados.
-- Reproduccion de la busqueda de hiperparametros: reutilizar el informe y el log de Optuna para repetir o ampliar la busqueda de direcciones de abliteration con otros objetivos.
+- Auditoría del proceso de abliteración: un investigador puede comparar `targets_original` y `targets_final` para identificar exactamente qué pesos de atención, atención lineal y expertos compartidos se modificaron y en qué magnitud, lo que permite evaluar el impacto del procedimiento sobre el comportamiento del modelo.
+- Reproducción del GGUF derivado: el cuaderno de construcción lee los tensores desde una revisión fijada con comprobaciones SHA-256 y los escribe sobre una copia del GGUF de origen, de modo que cualquiera puede regenerar Raterfy/Cyber-Frost-35B-Heretic-GGUF de forma determinista.
+- Estudio de métodos de abliteración: el informe y el log de Optuna documentan la búsqueda de hiperparámetros, lo que sirve como referencia para comparar estrategias de búsqueda de direcciones de rechazo en modelos MoE.
+- Análisis de robustez de salvaguardas: los tensores modificados permiten estudiar qué componentes (atención, atención lineal, expertos compartidos o proyecciones down de expertos enrutados) concentran la capacidad de rechazo del modelo base.
+- Integración en pipelines de cuantización: los tensores pueden alimentar flujos de trabajo que generen variantes cuantizadas del GGUF (por ejemplo, distintos niveles de cuantización) sin necesidad de repetir la búsqueda de direcciones.
+- Docencia y divulgación técnica: el repositorio, con sus cuadernos y su registro de respuestas durante la búsqueda, sirve como material didáctico para explicar el funcionamiento interno de la abliteración en arquitecturas MoE.
 
 ## Benchmarks y rendimiento
 
@@ -51,35 +48,32 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El repositorio en si no requiere GPU: son tensores en disco (22,2 GB) que se procesan en el notebook de construccion.
-- La construccion del GGUF requiere espacio en disco equivalente al del GGUF de origen mas el resultado; se recomienda al menos 60-80 GB libres para trabajar con copias.
-- La inferencia del modelo derivado (35B) queda fuera del alcance de esta ficha; como referencia orientativa de orden de magnitud, un modelo denso de 35B en FP16 requiere unos 70 GB de VRAM, y en cuantizaciones de 4 bits alrededor de 20-22 GB, aunque no se confirman los tipos de cuantizacion del GGUF publicado.
-- Opciones de despliegue del modelo derivado: llama.cpp y Ollama por el formato GGUF; vLLM y TGI solo si se dispone de pesos en safetensors, no disponibles aqui.
-- Latencia y throughput: no disponibles.
+- Este repositorio no es ejecutable: no contiene pesos en formato de inferencia, por lo que no tiene requisitos de VRAM propios.
+- El repositorio ocupa 18,0 GB en disco, lo que debe tenerse en cuenta para almacenarlo y para ejecutar los cuadernos de construcción.
+- La inferencia corresponde al GGUF derivado (Raterfy/Cyber-Frost-35B-Heretic-GGUF), cuyos requisitos de VRAM no se detallan en la información proporcionada.
+- No se dispone de datos sobre GPU recomendadas, latencia, throughput ni opciones de despliegue (vLLM, llama.cpp, Ollama, TGI) para este repositorio.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Raterfy/Cyber-Frost-35B-Heretic-targets | no disponible (base 35B) | no disponible | tensores intermedios | Apache 2.0 | Repositorio auxiliar, no ejecutable |
-| Raterfy/Cyber-Frost-35B-Heretic-GGUF | no disponible (base 35B) | no disponible | GGUF | no disponible | Modelo final consumible derivado de este repositorio |
-| Blackfrost-AI/Cyber-Frost-35B | no disponible (35B) | no disponible | no disponible | no disponible | Modelo base sin abliteration |
+| Raterfy/Cyber-Frost-35B-Heretic-targets | no disponible (nombre indica 35B) | no disponible | no disponible | Apache 2.0 | tensores intermedios, no ejecutable |
+| Blackfrost-AI/Cyber-Frost-35B | no disponible | no disponible | no disponible | no disponible | modelo base |
+| Raterfy/Cyber-Frost-35B-Heretic-GGUF | no disponible | no disponible | no disponible | no disponible | GGUF derivado con los tensores aplicados |
 
-No se dispone de datos de rendimiento ni de otros modelos abliterated comparables en la informacion proporcionada.
+No se dispone de información suficiente para comparar parámetros, contexto o rendimiento con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- No es un modelo utilizable: la propia model card indica que los tensores no funcionan por si solos; intentar cargarlos como modelo fallara.
-- La abliteration elimina direcciones de rechazo y puede degradar la seguridad del modelo derivado, aumentando la probabilidad de generar contenido danino o no filtrado.
-- Riesgo de degradacion de capacidades: la modificacion de pesos de atencion y expertos puede reducir calidad en razonamiento, codigo o instruction following; no hay benchmarks que lo cuantifiquen.
-- Sin datos de idiomas, contexto ni composicion de entrenamiento del modelo base en esta informacion.
-- La licencia Apache 2.0 del repositorio no garantiza que el modelo base o el GGUF derivado tengan la misma licencia; conviene verificar las condiciones de Blackfrost-AI/Cyber-Frost-35B antes de uso comercial.
-- Dependencia de revision fijada: el notebook espera una revision concreta con SHA-256; cambios en el repositorio pueden romper la reproducibilidad si no se fija la revision.
-- Diferencias entre releases: `strict-v2/` omite `experts_changed`, por lo que los resultados de build pueden diferir de la primera release.
-- Sin pipeline declarado ni descargas registradas en el momento de la consulta, lo que limita la validacion comunitaria.
+- El repositorio no es un modelo utilizable: la model card indica que los tensores no funcionan por sí solos y que solo tienen sentido como entrada del cuaderno de construcción del GGUF.
+- La abliteración elimina direcciones de rechazo del modelo base, lo que puede reducir las salvaguardas del modelo derivado; debe evaluarse antes de cualquier uso en producción.
+- No se detallan sesgos conocidos, riesgo de alucinación, limitaciones de contexto o de idioma del modelo base ni del derivado.
+- La licencia Apache 2.0 se declara en los metadatos del repositorio, pero no se especifican restricciones adicionales ni condiciones de uso comercial más allá de las de dicha licencia.
+- Los tensores se leen en una revisión fijada con comprobaciones SHA-256; modificar el repositorio o usar otra revisión puede romper la reproducibilidad del GGUF.
+- No hay información sobre el pipeline de inferencia, los idiomas soportados ni el formato de pesos de inferencia en este repositorio.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Raterfy/Cyber-Frost-35B-Heretic-targets
-- Modelo GGUF derivado: https://huggingface.co/Raterfy/Cyber-Frost-35B-Heretic-GGUF
+- Repositorio en Hugging Face: https://huggingface.co/Raterfy/Cyber-Frost-35B-Heretic-targets
+- GGUF derivado: https://huggingface.co/Raterfy/Cyber-Frost-35B-Heretic-GGUF
 - Modelo base: https://huggingface.co/Blackfrost-AI/Cyber-Frost-35B

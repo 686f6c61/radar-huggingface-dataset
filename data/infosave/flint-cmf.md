@@ -2,96 +2,98 @@
 
 ## Resumen
 
-Flint CMF es un paquete de pesos cuantizados del modelo Recursive Flint, un modelo de lenguaje de tipo mixtura de expertos (MoE) desarrollado por Recursive orientado a agentes de programación. El modelo original cuenta con 39.800 millones de parámetros totales y aproximadamente 2.500 millones de parámetros activos por token, según la documentación del autor upstream. Esta versión, publicada por el usuario infosave, empaqueta la revisión `2a247be0c0aec895ccb0ac7ca92229ec6df37288` en archivos CMF autónomos para el runtime en Rust `cortiq`, sin necesidad de Python ni de frameworks de aprendizaje automático para ejecutar los pesos descargados.
+Recursive Flint CMF es un paquete de inferencia cuantizado del modelo Recursive Flint, un modelo de lenguaje de tipo mezcla de expertos (MoE) desarrollado por RecursiveSI y empaquetado por el usuario infosave para el runtime en Rust `cortiq`. El modelo base cuenta con 39.800 millones de parametros totales y aproximadamente 2.500 millones de parametros activos por token, y esta disenado especificamente para agentes de programacion (coding agents).
 
-La relevancia de este paquete radica en que permite ejecutar un MoE de casi 40.000 millones de parámetros en hardware de consumo con un rendimiento medido de 140 tok/s en decodificación sobre una RTX A5000 mediante CUDA, y una lectura de un prompt de 4096 tokens en 1,7 segundos. Se ofrecen dos perfiles de precisión: `flint-q2tp.cmf` (aproximadamente 14,7 GB) y `flint-q4tp.cmf` (aproximadamente 21 GB), ambos con el mismo tokenizador, plantilla y geometría del modelo. El paquete requiere `cortiq` 0.8.30 o superior (0.8.96 o superior para CUDA), que es la primera versión capaz de ejecutar el perfil completo de atención y enrutamiento de Flint.
+Este repositorio no contiene pesos en formato tradicional como safetensors o GGUF, sino ficheros CMF propietarios del ecosistema `cortiq`, lo que permite ejecutar el modelo sin Python ni frameworks de machine learning. La relevancia actual radica en que ofrece una via de despliegue ligera y de alto rendimiento (hasta 140 tokens por segundo en una RTX A5000) para un modelo MoE de gran tamano, con dos perfiles de cuantizacion (q2tp y q4tp) y soporte para Vulkan, WGPU y CUDA.
 
-El modelo está diseñado específicamente para generación de texto y agentes de programación, con soporte declarado para inglés y ruso, y se distribuye bajo licencia Apache 2.0. La ventana de contexto configurada es de 262.144 tokens, aunque el autor advierte que el modelo es de texto y no un entorno de ejecución de herramientas, por lo que los flujos de uso de herramientas y razonamiento deben validarse en la aplicación donde se ejecute.
+El modelo esta orientado a generacion de texto y codigo, con soporte de razonamiento mediante etiquetas think, y esta disponible bajo licencia Apache 2.0 en ingles y ruso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atención mixta deslizante/completa; 49 capas (2 densas + 47 MoE), todas con atención |
-| Parametros totales | 39.800 millones (39.8B) |
-| Parametros activos | ~2.500 millones (2.5B) por token |
-| Longitud de contexto | 262.144 tokens configurados |
-| Tipos de cuantizacion | q2tp (expertos enrutados `gate_proj`/`up_proj` a q2tp, resto q4tp); q4tp (matriz completa en q4tp) |
-| Idiomas soportados | Inglés (en), ruso (ru) |
+| Arquitectura | Transformer MoE (mezcla de expertos) con atencion mixta deslizante/completa |
+| Parametros totales | 39,8B |
+| Parametros activos | ~2,5B por token |
+| Longitud de contexto | No disponible (la model card recomienda presupuestos de salida de al menos 32.768 tokens, pero no especifica la ventana de contexto maxima) |
+| Tipos de cuantizacion | q2tp (expertos enrutados gate_proj/up_proj en 2 bits) y q4tp (perfil de 4 bits) |
+| Idiomas soportados | Ingles (en), ruso (ru) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | CMF (archivos autónomos para el runtime `cortiq`) |
+| Formato de pesos | CMF (formato propietario del runtime `cortiq`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura de transformer con mixtura de expertos. La configuración preservada en el runtime incluye 49 capas en total: 2 capas con red feed-forward densa seguidas de 47 capas MoE, y las 49 mantienen atención. La atención es mixta: 35 capas de atención deslizante con ventana de 513 tokens (token actual más 512 precedentes) y 14 capas de atención completa. Las capas deslizantes aplican RoPE, mientras que las 14 capas de atención completa carecen de RoPE. Cada capa incorpora un sumidero de atención aprendido por cabeza (`softmax_offset`).
+El modelo base es un transformer MoE de 49 capas en total: 2 capas densas con FFN seguidas de 47 capas MoE, todas ellas con atencion. La atencion es mixta: 35 capas de atencion deslizante con ventana de 513 tokens (token actual mas 512 precedentes) y 14 capas de atencion completa. Las capas deslizantes usan RoPE, mientras que las 14 capas de atencion completa no aplican RoPE. Cada capa incorpora un sumidero de atencion aprendido por cabeza (`softmax_offset`).
 
-En cuanto a las cabezas, el modelo tiene 32 cabezas de consulta, 4 cabezas de clave/valor, dimensión de cabeza 128 y QK RMSNorm por cabeza. El componente MoE consta de 256 expertos enrutados, con selección top-6 por token, ancho enrutado de 512, más un experto compartido SwiGLU siempre activo de ancho 1024. El enrutamiento usa puntuaciones sigmoideas del router: los ganadores se eligen mediante el ranking ajustado por sesgo del router original y luego se normalizan las puntuaciones seleccionadas sin sesgo con el suelo de denominador `1e-20` del modelo fuente. El vocabulario es de 150.144 tokens. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
+La configuracion de cabezas es de 32 cabezas de consulta y 4 cabezas de clave/valor, con dimension de cabeza de 128 y QK RMSNorm por cabeza. El bloque MoE dispone de 256 expertos enrutados (la model card se corta antes de completar el detalle del enrutamiento, que se describe como sigmoide normalizado). No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+
+El paquete CMF preserva la configuracion original en lugar de aproximarla, y requiere `cortiq` 0.8.30 o superior (0.8.96 o superior para CUDA) para ejecutar el perfil completo de atencion y enrutamiento de Flint. Existe una utilidad `cortiq flint-hybrid` para crear experimentos hibridos Q2/Q4 alineados por capas, aunque no se publica ningun artefacto mixto en esta version.
 
 ## Capacidades
 
-- Generación de texto y razonamiento: el modelo está orientado a agentes de programación y razonamiento multi-paso, con recomendación del autor upstream de un presupuesto de salida de al menos 32.768 tokens incluyendo razonamiento.
-- Generación de código: la model card incluye ejemplos de generación de funciones Python (por ejemplo, `merge_intervals`), lo que sugiere capacidades de programación.
-- Modo de razonamiento ("thinking"): el runtime soporta el flag `--no-think`, lo que indica que el modelo tiene un modo de razonamiento explícito que puede desactivarse.
-- Soporte de tool calling / function calling: la model card upstream describe uso de herramientas, aunque el paquete advierte que no es un entorno de ejecución de herramientas y que dichos flujos deben validarse en la aplicación.
-- Capacidades multilingües: inglés y ruso declarados.
-- Generación con muestreo configurable: temperatura 1.0, top-p 0.95 y top-k 20 recomendados por el autor upstream.
-- Ejecución sin Python: los archivos CMF se ejecutan directamente con el runtime Rust `cortiq`, sin necesidad de framework de ML.
+- Generacion de texto y codigo, con orientacion especifica a agentes de programacion.
+- Razonamiento mediante etiquetas think (modo de pensamiento activable o desactivable con `--no-think`).
+- Soporte de tool calling y flujos de agentes segun la model card del modelo original (no verificado en este runtime).
+- Capacidades multilingues limitadas a ingles y ruso.
+- Ejecucion sin Python ni frameworks de ML gracias al runtime en Rust `cortiq`.
+- Decodificacion multi-paso codiciosa opcional (`CMF_MULTISTEP`) para mayor rendimiento, solo en modo greedy.
+- Perfiles de cuantizacion q2tp (prioridad memoria/rendimiento) y q4tp (prioridad fidelidad).
 
 ## Casos de uso
 
-- Agentes de programación automatizados: el modelo está diseñado específicamente para agentes de código y puede generar funciones, parchear repositorios y razonar sobre estrategias de test, con un presupuesto de salida de 32.768 tokens que permite cadenas de razonamiento largas.
-- Asistencia en generación de código en producción: con 2.5B parámetros activos por token y 140 tok/s en decodificación sobre una RTX A5000, es viable integrarlo en pipelines de CI/CD para generación de parches o revisión de código, aunque el autor advierte validar el código generado.
-- Razonamiento multi-paso en local: la ventana de 262.144 tokens configurados permite procesar repositorios o documentación extensa en una sola pasada, adecuado para tareas de análisis de código a gran escala.
-- Despliegue en hardware de consumo: el perfil `flint-q2tp.cmf` (14,7 GB) cabe en GPUs con 16-24 GB de VRAM, lo que permite ejecutar un MoE de 39.8B en estaciones de trabajo con una sola GPU consumer de gama alta.
-- Procesamiento de documentación técnica en inglés y ruso: el soporte bilingüe permite generar y analizar documentación técnica en ambos idiomas, útil para equipos con documentación mixta.
-- Evaluación de cuantización en investigación: los dos perfiles q2tp y q4tp, junto con la herramienta `cortiq flint-hybrid` para experimentos por capas, permiten estudiar el impacto de la precisión en expertos enrutados sobre la calidad de salida.
-- Inferencia de baja latencia en escritorio: con el runtime `cortiq` y el backend WGPU (Vulkan en Linux, Metal en Apple silicon), se puede desplegar en entornos de escritorio sin CUDA, con `CMF_MULTISTEP=4` como ajuste de throughput codicioso.
+- Agentes de programacion autonomos: el modelo esta disenado para tareas de codigo con razonamiento multi-paso y presupuestos de salida de hasta 32.768 tokens, adecuado para generar, revisar y refactorizar codigo en pipelines de desarrollo.
+- Asistente de codigo integrado en IDE: con 140 tok/s en una RTX A5000 y lectura de prompts de 4096 tokens en 1,7 s, puede ofrecer autocompletado y explicaciones de codigo con baja latencia.
+- Generacion de funciones y scripts en produccion: el perfil q4tp prioriza fidelidad, adecuado para generar codigo Python o Rust que se valide en CI/CD antes de fusionar.
+- Despliegue en entornos con recursos limitados: el perfil q2tp (14,7 GB) permite ejecutar un MoE de 39,8B en GPUs de gama profesional con 24 GB de VRAM, sin necesidad de Python.
+- Procesamiento de documentacion tecnica en ingles y ruso: el soporte bilingue permite resumir, traducir o explicar repositorios y documentacion en ambos idiomas.
+- Experimentacion con cuantizacion hibrida: mediante `cortiq flint-hybrid` se pueden crear variantes Q2/Q4 alineadas por capas para estudiar el compromiso calidad/memoria en cargas concretas.
+- Inferencia en Apple Silicon: el runtime soporta Metal via WGPU, permitiendo ejecutar el modelo en equipos Mac con GPU integrada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible. El autor indica explícitamente que no se reclama ninguna puntuación de perplejidad ni evaluación amplia de tareas para los perfiles q2tp o q4tp.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no se reclama ninguna puntuacion de perplejidad ni evaluacion amplia de tareas.
 
-Los únicos datos de rendimiento publicados son mediciones de velocidad en runtime:
+Los unicos datos de rendimiento medidos son:
 
 | Metrica | Valor | Hardware |
 |---|---|---|
-| Decodificacion (tok/s) | 140 tok/s | RTX A5000, CUDA, `flint-q2tp.cmf` |
-| Lectura de prompt de 4096 tokens | 1,7 s | RTX A5000, CUDA, `flint-q2tp.cmf` |
+| Velocidad de decodificacion (q2tp) | 140 tok/s | RTX A5000 con CUDA |
+| Lectura de prompt de 4096 tokens | 1,7 s | RTX A5000 con CUDA |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: `flint-q2tp.cmf` ocupa 14.684.032.647 bytes (~14,7 GB); `flint-q4tp.cmf` ocupa 20.992.265.863 bytes (~21 GB). A esto hay que añadir la memoria para el grafo de ejecución y el contexto.
-- GPU recomendadas: RTX A5000 (medición oficial con CUDA); cualquier GPU con al menos 16 GB de VRAM para q2tp y 24 GB para q4tp.
-- Cabe en GPU consumer: el perfil q2tp cabe en GPUs de 16 GB (por ejemplo, RTX 4060 Ti 16 GB, RTX 4070 Ti Super); el perfil q4tp requiere 24 GB (RTX 3090, RTX 4090).
-- Opciones de despliegue: runtime Rust `cortiq` (versión 0.8.30 o superior; 0.8.96 o superior para CUDA). Backend WGPU con Vulkan en Linux y Metal en Apple silicon; backend CUDA en NVIDIA. No se mencionan vLLM, llama.cpp, Ollama ni TGI, ya que el formato CMF es específico de `cortiq`.
-- Latencia y throughput: 140 tok/s de decodificación y 1,7 s para un prompt de 4096 tokens en RTX A5000 con CUDA. No se han publicado mediciones para otros hardware o backends.
-- Ajuste de throughput: `CMF_MULTISTEP=4` es un ajuste opcional solo para decodificación codiciosa (`--greedy`), no un modo de calidad; se rechaza cuando no se cumplen sus condiciones de exactitud.
+- VRAM estimada: el perfil q2tp ocupa 14,68 GB en disco y el q4tp 20,99 GB; la VRAM necesaria sera ligeramente superior por el estado de ejecucion y la cache KV.
+- GPU recomendadas: RTX A5000 (medida oficialmente con CUDA), GPUs con 24 GB o mas para q4tp, GPUs con 16-24 GB para q2tp.
+- Cabe en GPU de consumo: si, en GPUs de 24 GB como la RTX 4090 para el perfil q2tp; el q4tp requiere al menos 24 GB y margen adicional.
+- Opciones de despliegue: runtime `cortiq` (Rust) con backend CUDA (0.8.96+), Vulkan o WGPU/Metal. No hay soporte de vLLM, llama.cpp, Ollama ni TGI porque el formato CMF es propietario.
+- Latencia y throughput: 140 tok/s de decodificacion y 1,7 s para un prompt de 4096 tokens en RTX A5000 con CUDA y perfil q2tp.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. El modelo base es Recursive Flint, y no se han facilitado datos de benchmarks ni de otros modelos de la misma categoría (MoE de ~40B con ~2.5B activos orientado a código) para establecer una comparación rigurosa.
+No se dispone de datos de benchmarks ni de modelos comparables documentados en la informacion proporcionada. Como referencia estructural, el modelo comparte categoria con otros MoE de ~40B parametros totales y pocos parametros activos, pero no hay datos objetivos para establecer una comparativa rigurosa.
 
-| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Formato |
+| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Flint CMF (este) | 39.8B | ~2.5B | 262.144 | Apache 2.0 | CMF |
-| Recursive Flint (base) | 39.8B | ~2.5B | no disponible | no disponible | no disponible |
-| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Recursive Flint CMF | 39,8B | ~2,5B | No disponible | Apache 2.0 | Hugging Face (formato CMF) |
+| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- El paquete es un modelo de texto, no un entorno de ejecución de herramientas. El autor advierte explícitamente que los flujos de uso de herramientas, razonamiento, código generado, permisos y límites de salida deben validarse en la aplicación donde se ejecute el modelo.
-- El perfil q2tp no garantiza calidad equivalente al q4tp: es un perfil de expertos enrutados deliberadamente de menor precisión. No se reclama ninguna puntuación de perplejidad ni evaluación amplia de tareas.
-- No se publica artefacto mixto Q2/Q4 en esta versión; la herramienta `cortiq flint-hybrid` genera un experimento separado y no sustituye a un benchmark de calidad.
-- La longitud de contexto configurada (262.144 tokens) es un modo del runtime, no una garantía de que todas las longitudes hayan sido evaluadas; el autor indica que la recomendación de 32.768 tokens de salida es una recomendación de la fuente, no una afirmación de evaluación.
-- El modelo solo declara soporte para inglés y ruso; no se garantiza un rendimiento adecuado en otros idiomas.
-- Se desconoce el número de tokens de entrenamiento, la composición del dataset y si se aplicaron RLHF/DPO, lo que limita la evaluación de sesgos y riesgos de alucinación.
-- La licencia Apache 2.0 permite uso comercial, pero se debe verificar la licencia del modelo base Recursive Flint, que no se detalla en la información proporcionada.
-- El runtime `cortiq` debe ser 0.8.30 o superior (0.8.96 o superior para CUDA); versiones anteriores no son ejecutores compatibles con Flint.
-- No se deben elevar límites de memoria GPU no documentados para forzar un grafo mayor, según advierte el autor.
+- Es un modelo de texto, no un entorno general de ejecucion de herramientas; el uso de herramientas y razonamiento debe validarse en la aplicacion final.
+- El perfil q2tp es deliberadamente de menor precision en los expertos enrutados y no garantiza calidad equivalente al q4tp; no se ha publicado evaluacion de calidad.
+- Solo soporta ingles y ruso; no hay soporte documentado de otros idiomas.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; no se han publicado evaluaciones de fidelidad.
+- La licencia Apache 2.0 permite uso comercial, pero el formato CMF y el runtime `cortiq` son especificos del ecosistema del autor, lo que limita la portabilidad.
+- Requiere `cortiq` 0.8.30 o superior (0.8.96+ para CUDA); versiones anteriores no ejecutan correctamente el perfil de atencion y enrutamiento de Flint.
+- `CMF_MULTISTEP` es una optimizacion solo para decodificacion greedy y no un modo de calidad; no debe forzarse con limites de memoria no documentados.
+- La model card se encuentra truncada en la descripcion del bloque MoE, por lo que faltan detalles del enrutamiento y del numero de expertos compartidos.
+- No se dispone de informacion sobre sesgos conocidos ni sobre el dataset de entrenamiento.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/infosave/flint-cmf
-- Modelo base Recursive Flint: https://huggingface.co/RecursiveSI/flint
-- Revisión específica del modelo base: https://huggingface.co/RecursiveSI/flint/tree/2a247be0c0aec895ccb0ac7ca92229ec6df37288
-- Runtime CMF: https://github.com/infosave2007/cmf
+- Modelo base: https://huggingface.co/RecursiveSI/flint
+- Revision del modelo base: https://huggingface.co/RecursiveSI/flint/tree/2a247be0c0aec895ccb0ac7ca92229ec6df37288
+- Repositorio CMF: https://github.com/infosave2007/cmf
+- Crate cortiq-core: https://crates.io/crates/cortiq-core
+- Perfil de autor en Hugging Face: https://huggingface.co/infosave

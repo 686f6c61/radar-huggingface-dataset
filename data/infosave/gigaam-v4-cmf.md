@@ -2,112 +2,111 @@
 
 ## Resumen
 
-GigaAM-v4-cmf es un paquete de inferencia del modelo de reconocimiento automatico del habla (ASR) GigaAM-v4, desarrollado originalmente por ai-sage y redistribuido por infosave en formato CMF (Cortiq Model Format) para su uso con cortiq, un motor de inferencia escrito en Rust que no depende de Python ni de frameworks de machine learning. El modelo base es un encoder Zapformer de 238 millones de parametros con dos cabezas de reconocimiento superpuestas: una que produce texto formateado con mayusculas, puntuacion y digitos, y otra que emite palabras en minusculas, disponibles ambas como RNN-T o CTC.
+GigaAM-v4-cmf es una cuantización en formato CMF del modelo de reconocimiento automático del habla GigaAM-v4, desarrollado originalmente por ai-sage y empaquetado por infosave para el motor de inferencia cortiq, escrito en Rust sin dependencias de Python ni frameworks de ML. El modelo base es un encoder Zapformer de 238 millones de parámetros con dos cabezas de reconocimiento (RNN-T y CTC) que producen transcripciones con formato —mayúsculas, puntuación y dígitos— o texto plano en minúsculas.
 
-El paquete resuelve un problema practico: ejecutar un ASR de calidad en hardware muy diverso (GPUs NVIDIA via CUDA o Vulkan, GPUs AMD e Intel via Vulkan/DX12, Apple Silicon via Metal y CPU) sin el lastre de un stack Python. Cada fichero CMF incluye la red de actividad de voz del propio modelo, que segmenta audio largo en fragmentos de hasta 30 segundos, de modo que se puede transcribir una grabacion de cualquier duracion en una sola pasada.
+La relevancia de esta versión radica en su portabilidad y eficiencia: los archivos CMF incluyen la red de actividad de voz, el front-end mel y ambas cabezas en un único fichero de 260 MB (RNN-T, 8 bits) o 246 MB (CTC, 8 bits), con soporte para CUDA, Vulkan, DX12, Metal y CPU. En una NVIDIA L4, el modelo procesa 30 minutos de audio en 2,73 segundos (660× tiempo real) con RNN-T, manteniendo una tasa de error de palabras prácticamente idéntica a la implementación de referencia en PyTorch float32.
 
-Es relevante ahora porque demuestra que un modelo de reconocimiento de voz en ruso e ingles puede cuantizarse a 8 bits sin perdida perceptible de precision (WER practicamente identico al de la implementacion de referencia en float32) y ejecutarse cientos de veces mas rapido que tiempo real en una GPU de gama media como la L4. La licencia MIT y la disponibilidad de binarios precompilados lo hacen directamente utilizable en produccion.
+El modelo está orientado a ruso e inglés, se distribuye bajo licencia MIT y su tamaño reducido lo hace adecuado para despliegues en hardware modesto, incluyendo Apple Silicon y GPUs de consumo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder Zapformer (238 M de parametros) con cabezas de reconocimiento RNN-T y CTC; incluye red de actividad de voz y front end mel convolucional |
-| Parametros totales | 238 M (encoder) |
+| Arquitectura | Encoder Zapformer con cabezas RNN-T y CTC |
+| Parametros totales | 238 M (modelo base) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | segmentos de audio de hasta 30 s por corte de la red de actividad de voz; grabaciones de cualquier duracion mediante segmentacion |
-| Tipos de cuantizacion | 8-bit (ficheros `q8_2f`); no se publica version de 4 bits |
-| Idiomas soportados | ruso (ru), ingles (en) |
+| Longitud de contexto | Segmentos de audio de hasta 30 s (cortados por la red de actividad de voz) |
+| Tipos de cuantizacion | 8 bits (q8_2f); no se publica versión de 4 bits |
+| Idiomas soportados | Ruso (ru), inglés (en) |
 | Licencia | MIT |
-| Formato de pesos | CMF (Cortiq Model Format); ficheros `GigaAM-v4-rnnt-q8_2f.cmf` (260 MB) y `GigaAM-v4-ctc-q8_2f.cmf` (246 MB) |
-| Tamano del repositorio | 0,5 GB |
-| Cabezas incluidas | RNN-T y CTC, cada fichero contiene ambas cabezas |
-| Backends de ejecucion | CUDA, Vulkan, DX12, Metal, CPU |
+| Formato de pesos | CMF (ficheros únicos para cortiq) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un encoder de tipo Zapformer con 238 millones de parametros sobre el que se montan dos cabezas de reconocimiento: una RNN-T (mas precisa, opcion por defecto del autor original) y una CTC (decodificacion en una sola pasada, mas rapida). Cada fichero CMF empaqueta el encoder, ambas cabezas, el banco de filtros del front end mel y la red de actividad de voz, lo que permite procesar audio de entrada de cualquier duracion segmentandolo automaticamente en tramos de hasta 30 segundos.
+El modelo base GigaAM-v4 emplea un encoder Zapformer de 238 M de parámetros sobre el que se montan dos cabezas de reconocimiento: una RNN-T (transductor recurrente neuronal) y una CTC (Connectionist Temporal Classification). La cabeza de salida produce dos variantes de transcripción: texto formateado con mayúsculas, puntuación y dígitos, y palabras en minúsculas sin formato. Los ficheros CMF incluyen además la red de actividad de voz (VAD) que segmenta grabaciones largas en tramos de hasta 30 segundos, el banco de filtros mel del front-end y ambas cabezas de reconocimiento.
 
-La model card no detalla el volumen de datos de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF o DPO; esa informacion corresponde al modelo base ai-sage/GigaAM-v4 y no se incluye en esta ficha. La innovacion destacable de esta distribucion es el propio formato CMF y el motor cortiq: inferencia sin Python ni framework de ML, con el front end convolucional y el encoder ejecutandose en la GPU (productos en TF32 en CUDA) mientras el host calcula las caracteristicas mel y la decodificacion greedy. La cuantizacion a 8 bits se aplica sin reentrenamiento y preserva practicamente el rendimiento del modelo en float32.
+No se dispone de información detallada sobre el dataset de entrenamiento, el número de tokens de audio utilizados ni si se aplicaron técnicas de ajuste fino como RLHF o DPO. La cuantización a 8 bits se realizó sin reentrenamiento, y según la model card mantiene la precisión de la implementación de referencia: 4,93 % de WER en Golos Farfield frente a 4,96 % del modelo en float32, y 14,15 % frente a 14,19 % en Golos Crowd. No se publica una versión de 4 bits porque, según el autor, el redondeo a 4 bits sin reentrenamiento degrada la precisión (4,90 % frente a 4,27 % en Russian LibriSpeech con RNN-T).
 
 ## Capacidades
 
-- Reconocimiento automatico del habla en ruso e ingles con dos modos de salida: transcripcion formateada (mayusculas, puntuacion y numeros en digitos) y palabras en minusculas.
-- Dos estrategias de decodificacion: RNN-T (mayor precision) y CTC (mayor velocidad, una sola pasada).
-- Segmentacion automatica de audio largo mediante red de actividad de voz integrada: acepta grabaciones de cualquier duracion.
-- Entrada de audio flexible: WAV leido directamente; mp3, flac, ogg, m4a y otros formatos via ffmpeg. Cualquier frecuencia de muestreo y numero de canales (se mezcla a mono a 16 kHz).
-- Ejecucion multiplataforma: CUDA y Vulkan en NVIDIA, Vulkan/DX12 en AMD e Intel, Metal en Apple Silicon y CPU.
-- Interfaz de linea de comandos (`cortiq transcribe`) y binarios precompilados para Linux, macOS y Windows.
-- No incluye cabeza de traduccion, diarizacion de hablantes, vision ni tool calling; es exclusivamente un modelo ASR.
+- Reconocimiento automático del habla en ruso e inglés con transcripción formateada (mayúsculas, puntuación, dígitos) o texto plano en minúsculas.
+- Dos modos de decodificación: RNN-T (más preciso, opción por defecto) y CTC (decodificación en una sola pasada, más rápido).
+- Segmentación automática de audio de cualquier duración mediante la red de actividad de voz integrada, con tramos de hasta 30 segundos.
+- Procesamiento de audio en cualquier frecuencia de muestreo y número de canales (se convierte a mono a 16 kHz).
+- Lectura directa de WAV; formatos como mp3, flac, ogg y m4a mediante ffmpeg.
+- Ejecución en CUDA, Vulkan, DX12, Metal y CPU sin Python ni frameworks de ML.
+- No incluye modo streaming (ventanas de look-ahead de 160/320/640 ms) ni la revisión `ssl` sin cabeza de reconocimiento.
 
 ## Casos de uso
 
-- Transcripcion de reuniones y entrevistas: la red de actividad de voz segmenta automaticamente grabaciones de una o dos horas en tramos de 30 segundos, y en una L4 con CUDA dos horas de audio se transcriben en 12,3 segundos con RNN-T, lo que permite procesar lotes grandes en minutos.
-- Subtitulado y generacion de actas en ruso: la cabeza formateada produce texto con mayusculas, puntuacion y numeros en digitos, adecuado para publicar transcripciones legibles sin postprocesado intensivo.
-- Servicios de atencion al cliente con grabaciones telefonicas: el modelo maneja audio de cualquier frecuencia de muestreo y numero de canales, mezclando a mono a 16 kHz, lo que encaja con grabaciones de call center heterogeneas.
-- Despliegue en portatiles Apple Silicon: en un MacBook Air M4 un clip de 30 segundos se transcribe en 154 ms via Metal y 269 ms en CPU, suficiente para dictado o notas de voz en local sin GPU dedicada.
-- Procesamiento por lotes en infraestructura sin CUDA: el backend Vulkan ofrece 388 veces tiempo real en una L4 y permite usar GPUs AMD o Intel con DX12, util en entornos con hardware mixto.
-- Transcripcion en tiempo casi real de contenido en ingles: con CTC en CUDA, un clip de 30 segundos tarda 25 ms (1200 veces tiempo real), lo que permite pipelines de indexacion o busqueda sobre audio grabado.
-- Integracion en aplicaciones Rust: al ser un motor nativo sin Python, se puede embeber en servicios de produccion con dependencias minimas y binarios ligeros.
+- Transcripción de reuniones y conferencias: el modelo segmenta automáticamente grabaciones de varias horas mediante su VAD integrado y procesa 2 horas de audio en 12,3 segundos en una NVIDIA L4 con RNN-T, lo que permite transcripciones casi en tiempo real de actas largas.
+- Subtitulado y postproducción audiovisual: la cabeza formateada genera texto con puntuación y mayúsculas directamente utilizable en subtítulos, evitando un paso posterior de normalización.
+- Atención al cliente en ruso: la precisión de 4,93 % de WER en Golos Farfield y 14,15 % en Golos Crowd lo hace adecuado para transcribir llamadas telefónicas y conversaciones con ruido de fondo.
+- Dictado y notas de voz en aplicaciones de escritorio: su tamaño de 260 MB y el soporte de Metal y CPU permiten integrarlo en apps para macOS y Windows sin GPU dedicada; en un MacBook Air M4 transcribe un clip de 30 segundos en 154 ms por Metal y 269 ms por CPU.
+- Procesamiento por lotes en servidores sin Python: el motor cortiq en Rust se integra en pipelines de datos donde no se desea un entorno Python, con despliegue mediante un único binario y fichero CMF.
+- Búsqueda y análisis de contenido en archivos de audio: la velocidad de 660× tiempo real en CUDA permite indexar grandes volúmenes de grabaciones en ruso e inglés para búsqueda posterior por texto.
+- Transcripción en dispositivos con GPU AMD o Intel: el backend Vulkan/DX12 amplía el despliegue a hardware donde CUDA no está disponible, con 388× tiempo real en una L4 sobre Vulkan.
 
 ## Benchmarks y rendimiento
 
-Tasa de error de palabra (WER) de la transcripcion formateada, comparada con la implementacion de referencia en PyTorch float32 sobre los mismos clips:
+Tasas de error de palabras (WER) del transcript formateado, comparadas con la implementación de referencia en PyTorch float32:
 
-| Modelo / fichero | Golos Farfield | Golos Crowd | Russian LibriSpeech |
-|---|---:|---:|---:|
-| GigaAM-v4-rnnt-q8_2f (8-bit) | 4,93 | 14,15 | 4,29 |
-| GigaAM-v4-ctc-q8_2f (8-bit) | 5,29 | 14,80 | 4,65 |
-| Referencia PyTorch RNN-T (float32) | 4,96 | 14,19 | 4,27 |
-| Referencia PyTorch CTC (float32) | 5,27 | 14,81 | 4,72 |
-
-Rendimiento medido (segunda pasada en un proceso, pesos ya en dispositivo):
-
-| Backend / hardware | Grabacion | RNN-T q8_2f | CTC q8_2f | Memoria pico |
+| Modelo / fichero | Precisión | WER Golos Farfield | WER Golos Crowd | WER Russian LibriSpeech |
 |---|---|---:|---:|---:|
-| CUDA, NVIDIA L4 | 30 s | 0,095 s (316x) | 0,025 s (1200x) | 1,4 GB |
-| CUDA, NVIDIA L4 | 30 min | 2,73 s (660x) | 1,87 s (963x) | 1,6 GB |
-| CUDA, NVIDIA L4 | 2 h | 12,3 s (588x) | 8,72 s (825x) | 1,6 GB |
-| Vulkan, NVIDIA L4 | 30 min | 4,64 s (388x) | 3,80 s (474x) | 1,4 GB |
-| Metal, MacBook Air M4 | 30 s | 0,154 s | no disponible | memoria compartida |
-| CPU, MacBook Air M4 | 30 s | 0,269 s | no disponible | no disponible |
+| GigaAM-v4-rnnt-q8_2f.cmf (RNN-T, 8 bits) | 8 bits | 4,93 | 14,15 | 4,29 |
+| GigaAM-v4-ctc-q8_2f.cmf (CTC, 8 bits) | 8 bits | 5,29 | 14,80 | 4,65 |
+| Referencia PyTorch, RNN-T | float32 | 4,96 | 14,19 | 4,27 |
+| Referencia PyTorch, CTC | float32 | 5,27 | 14,81 | 4,72 |
 
-Comparativa directa contra el codigo PyTorch de los autores en la misma L4: un audio de 30 minutos tarda 7,71 s en float32 y 4,78 s con el encoder en media precision, frente a 2,73 s con cortiq.
+Rendimiento medido en NVIDIA L4 (24 GB) con backend CUDA:
+
+| Grabación | Tiempo RNN-T q8_2f (s) | Tiempo CTC q8_2f (s) | × tiempo real (RNN-T) | × tiempo real (CTC) | Memoria pico GPU (GB) |
+|---:|---:|---:|---:|---:|---:|
+| 10 s | 0,037 | 0,011 | 270 | 909 | 1,3 |
+| 30 s | 0,095 | 0,025 | 316 | 1200 | 1,4 |
+| 1 min | 0,114 | 0,056 | 526 | 1071 | 1,4 |
+| 5 min | 0,487 | 0,301 | 616 | 997 | 1,5 |
+| 30 min | 2,73 | 1,87 | 660 | 963 | 1,6 |
+| 2 h | 12,3 | 8,72 | 588 | 825 | 1,6 |
+
+Rendimiento en NVIDIA L4 con backend Vulkan:
+
+| Grabación | Tiempo RNN-T q8_2f (s) | Tiempo CTC q8_2f (s) | × tiempo real (RNN-T) | × tiempo real (CTC) | Memoria pico GPU (GB) |
+|---:|---:|---:|---:|---:|---:|
+| 10 s | 0,052 | 0,026 | 192 | 385 | 1,2 |
+| 30 s | 0,117 | 0,049 | 256 | 612 | 1,2 |
+| 1 min | 0,178 | 0,108 | 337 | — | — |
+
+En MacBook Air M4 (24 GB): un clip de 30 s tarda 154 ms por Metal y 269 ms por CPU; 30 minutos de audio tardan 10,6 s por Metal y 16,7 s por CPU. Frente al código PyTorch del autor en la misma L4, los mismos 30 minutos tardan 7,71 s en float32 y 4,78 s con el encoder en media precisión, frente a 2,73 s de cortiq.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 1,2-1,6 GB de memoria pico en GPU para los ficheros de 8 bits (medido en L4 con CUDA y Vulkan).
-- GPU recomendadas: NVIDIA L4 (referencia medida); cualquier GPU NVIDIA con soporte CUDA o Vulkan; GPUs AMD e Intel via Vulkan/DX12; Apple Silicon via Metal.
-- Cabe en GPU de consumo: si, con margen amplio, dado el consumo de 1,2-1,6 GB; cualquier GPU consumer con 4 GB o mas es suficiente.
-- Opciones de despliegue: CLI `cortiq` (instalacion via `cargo install cortiq-cli`, con `--features cuda` para el backend CUDA); binarios precompilados para Linux, macOS y Windows en la pagina de releases; seleccion de backend mediante la variable `CMF_GPU`.
-- Latencia y throughput: en L4 con CUDA, 660x tiempo real con RNN-T y 963x con CTC en audio de 30 minutos; en MacBook Air M4, 154 ms para 30 segundos via Metal.
-- Requiere cortiq 0.9.23 o superior. Para formatos distintos de WAV se necesita ffmpeg en el PATH.
+- VRAM estimada para inferencia: 1,2–1,6 GB de memoria pico en GPU (medido en NVIDIA L4 con CUDA y Vulkan); en CPU, el fichero de 260 MB cabe en RAM sin problema.
+- GPU recomendadas: NVIDIA L4 (medido); cualquier GPU NVIDIA con CUDA o Vulkan; GPUs AMD e Intel mediante Vulkan/DX12; Apple Silicon mediante Metal.
+- Cabe en GPU de consumo: sí, con un uso de memoria de 1,2–1,6 GB es compatible con cualquier GPU de consumo moderna con al menos 2 GB de VRAM.
+- Opciones de despliegue: cortiq (CLI `cortiq transcribe`, versión 0.9.23 o posterior), con backend CUDA (`--features cuda`, variable `CMF_GPU=cuda`), Vulkan, DX12, Metal o CPU. Binarios precompilados para Linux, macOS y Windows en la página de releases del repositorio cmf. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 30 s de audio en 95 ms (RNN-T) o 25 ms (CTC) en L4 con CUDA; 660× tiempo real en RNN-T y 963× en CTC para 30 minutos de audio.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | Licencia | Formato / despliegue | Notas |
-|---|---|---|---|---|---|
-| GigaAM-v4-cmf (este) | 238 M | ru, en | MIT | CMF, motor Rust cortiq, CUDA/Vulkan/Metal/CPU | 8-bit sin perdida de WER; sin streaming |
-| GigaAM-v4 (base, ai-sage) | 238 M | ru, en | no disponible en esta ficha | PyTorch | Referencia float32; incluye revision ssl y modos streaming de 160/320/640 ms |
-| Whisper (OpenAI) | 39 M - 1,55 B | multilingue | MIT | PyTorch, GGUF, ONNX | Cobertura multilingue amplia; no comparable directamente en ruso sin datos |
-| Vosk | variable | multilingue | Apache 2.0 | Kaldi, modelos ligeros | Orientado a ASR offline en dispositivos; sin datos comparativos en esta ficha |
-
-Los datos de WER de alternativas como Whisper o Vosk no se han publicado en la informacion disponible, por lo que no se ofrece comparacion cuantitativa.
+No se dispone de datos de benchmarks de modelos comparables en la información proporcionada. La model card solo compara contra la implementación de referencia en PyTorch del propio GigaAM-v4 (float32 y media precisión), cuyos resultados se recogen en la sección de benchmarks. No se han publicado comparativas con otros sistemas ASR como Whisper o modelos equivalentes para ruso.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ruso e ingles; no es un modelo multilingue general.
-- No incluye la revision `ssl` (encoder sin cabeza de reconocimiento) ni los modos streaming con look-ahead de 160, 320 o 640 ms; estos ficheros ejecutan modo de contexto completo.
-- No se publica version de 4 bits: el redondeo a 4 bits sin reentrenamiento degrada la precision (RNN-T en Russian LibriSpeech: 4,90 % frente a 4,27 %).
-- El WER en Golos Crowd es notablemente alto (14,15 %), lo que sugiere dificultades en audio con ruido de multitud o solapamiento de hablantes.
-- Riesgo de alucinacion y errores en nombres propios, terminos tecnicos y numeros, comun en modelos ASR; la cabeza formateada puede introducir puntuacion incorrecta.
-- La licencia MIT permite uso comercial, pero conviene verificar la licencia del modelo base ai-sage/GigaAM-v4, no detallada en esta ficha.
-- Requiere el motor cortiq 0.9.23 o superior y, para formatos distintos de WAV, ffmpeg instalado; no es compatible con stacks Python estandar (transformers, PyTorch).
-- Los benchmarks de rendimiento se midieron en hardware concreto (L4, MacBook Air M4); el rendimiento en otras GPUs o CPUs puede variar.
+- Solo soporta ruso e inglés; no se ha evaluado su rendimiento en otros idiomas.
+- No incluye modo streaming: los ficheros publicados ejecutan el modo de contexto completo, por lo que no son adecuados para transcripción en tiempo real con latencia mínima.
+- No se publica versión de 4 bits; la cuantización a 8 bits es la mínima disponible y el autor advierte que 4 bits sin reentrenamiento degrada la precisión.
+- No incluye la revisión `ssl` (encoder sin cabeza de reconocimiento), por lo que no sirve para tareas de representación de audio sin transcripción.
+- La decodificación greedy se ejecuta en el host, no en la GPU, lo que puede limitar el throughput en configuraciones con CPU lenta.
+- Los números de WER se midieron con la normalización de texto del paquete de referencia (minúsculas, ё → е, puntuación eliminada); los números escritos como dígitos cuentan como error frente a referencias que los deletrean, lo que afecta a todas las filas por igual.
+- Licencia MIT: permite uso comercial sin restricciones adicionales conocidas, pero se recomienda revisar los términos del modelo base ai-sage/GigaAM-v4.
+- Riesgo de alucinación en audio con ruido extremo o voces superpuestas: no se han publicado métricas específicas para esas condiciones.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/infosave/GigaAM-v4-cmf
 - Modelo base: https://huggingface.co/ai-sage/GigaAM-v4
-- Repositorio del formato CMF y motor cortiq: https://github.com/infosave2007/cmf
-- Pagina de releases con binarios precompilados: https://github.com/infosave2007/cmf/releases
+- Repositorio CMF: https://github.com/infosave2007/cmf
+- Página de releases (binarios precompilados): https://github.com/infosave2007/cmf/releases
+- Crate cortiq-core en crates.io: https://crates.io/crates/cortiq-core
+- Perfil del autor en Hugging Face: https://huggingface.co/infosave

@@ -2,50 +2,47 @@
 
 ## Resumen
 
-`namuguru/graft-maple-1b` es un artefacto de investigación publicado en Hugging Face por el usuario namuguru bajo el paraguas de un proyecto de interpretabilidad mecanicista. Por sus etiquetas (`crosscoder`, `sparse-autoencoder`, `interpretability`, `training-dynamics`) y por el dataset asociado `namuguru/canopy-crosscoder`, no se trata de un modelo de lenguaje generativo al uso, sino de un crosscoder (un tipo de sparse autoencoder entrenado sobre las activaciones de dos o más modelos) orientado al estudio de la dinámica de entrenamiento y de la alineación de representaciones entre modelos. El sufijo "1b" sugiere que las activaciones analizadas provienen de un modelo de aproximadamente mil millones de parámetros, aunque el repositorio no lo confirma explícitamente.
+`namuguru/graft-maple-1b` es un repositorio alojado en Hugging Face por el usuario `namuguru` que, por sus etiquetas (`crosscoder`, `sparse-autoencoder`, `interpretability`, `training-dynamics`) y su dataset asociado (`namuguru/canopy-crosscoder`), no parece ser un modelo de lenguaje generativo al uso, sino un artefacto orientado a interpretabilidad mecanística: probablemente pesos de un crosscoder o sparse autoencoder entrenado sobre las activaciones de un modelo base de aproximadamente 1.000 millones de parámetros (de ahí el sufijo `1b`). El repositorio ocupa 4,8 GB y está sujeto a acceso restringido (gated), por lo que su descarga requiere aceptar condiciones en Hugging Face.
 
-El repositorio ocupa 4,8 GB y está sujeto a acceso restringido (gated), lo que obliga a aceptar condiciones en Hugging Face antes de descargarlo. No incluye pipeline declarado, no especifica idiomas y la licencia figura como "other", sin que la model card proporcione el texto concreto. La información pública disponible es muy escasa: no hay descripción de arquitectura, datos de entrenamiento, benchmarks ni instrucciones de uso más allá de las etiquetas.
+La relevancia de este tipo de artefactos radica en que permiten descomponer representaciones internas de redes neuronales en características interpretables y estudiar dinámicas de entrenamiento, un área activa en investigación de seguridad y alineamiento. Sin embargo, la información pública disponible es mínima: no se especifica pipeline, idiomas, arquitectura del modelo subyacente ni resultados de evaluación, y la licencia figura como `other` sin detalle de términos.
 
-Por tanto, esta ficha debe leerse como una evaluación de un componente de investigación para interpretabilidad, no de un modelo desplegable en producción. Cualquier uso que requiera generación de texto, razonamiento o tool calling queda fuera del alcance de este artefacto tal y como está documentado.
+Dado que el repositorio no documenta especificaciones técnicas del modelo base ni del propio crosscoder, esta ficha refleja únicamente lo verificable en los metadatos y marca explícitamente como "no disponible" todo aquello que no consta.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Crosscoder / sparse autoencoder (según etiquetas; no detallada en la model card) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | other (texto no especificado en la información disponible) |
-| Formato de pesos | no disponible (repo de 4,8 GB; formato concreto no indicado) |
+| Arquitectura | No disponible (etiquetas sugieren crosscoder / sparse autoencoder sobre un modelo base de ~1B) |
+| Parámetros totales | No disponible (el sufijo `1b` sugiere 1.000 millones en el modelo subyacente, no confirmado) |
+| Parámetros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | other (términos no detallados en la información disponible) |
+| Formato de pesos | No disponible (tamaño de repo: 4,8 GB) |
 
 ## Arquitectura y entrenamiento
 
-Las etiquetas del repositorio indican que se trata de un crosscoder, es decir, un sparse autoencoder entrenado de forma conjunta sobre las activaciones internas de varios modelos (o de varias checkpoints de un mismo modelo) para descubrir features latentes compartidas y específicas. El objetivo declarado por las etiquetas `interpretability` y `training-dynamics` apunta a estudiar cómo evolucionan esas features a lo largo del entrenamiento o cómo se alinean entre modelos distintos. El dataset asociado, `namuguru/canopy-crosscoder`, sería presumiblemente el corpus de activaciones o metadatos usado para el entrenamiento, aunque no se detalla su composición, número de tokens ni método de recolección.
+No se ha publicado información sobre la arquitectura en la información disponible. Las etiquetas del repositorio (`crosscoder`, `sparse-autoencoder`, `interpretability`, `training-dynamics`) apuntan a que el artefacto es un crosscoder o sparse autoencoder entrenado para analizar representaciones internas de un modelo de lenguaje, y el dataset asociado `namuguru/canopy-crosscoder` sugiere que se empleó un corpus específico de activaciones o textos para su entrenamiento. No consta el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de ajuste como RLHF o DPO.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO (irrelevante en un SAE) ni innovaciones técnicas concretas como decodificación especulativa o atención lineal. Tampoco se documenta la tasa de sparsity, el tamaño del diccionario de features, la función de pérdida ni la métrica de reconstrucción empleada, que son los parámetros críticos en cualquier sparse autoencoder. Todo ello debe considerarse no disponible.
+Tampoco se documentan innovaciones técnicas concretas (decodificación especulativa, atención lineal, etc.) ni detalles sobre el modelo base sobre el que se extrajeron las activaciones. El tamaño del repositorio (4,8 GB) es compatible con pesos de un crosscoder de tamaño medio o con un modelo de ~1B en precisión reducida, pero no permite inferir la arquitectura con rigor.
 
 ## Capacidades
 
-- Extracción de features latentes: el artefacto está diseñado para analizar representaciones internas, no para generar texto.
-- Estudio de dinámica de entrenamiento: las etiquetas sugieren que permite comparar features entre checkpoints o entre modelos.
-- Análisis de alineación entre modelos: propio de un crosscoder entrenado sobre activaciones de más de un modelo.
-- No soporta tool calling ni function calling: no es un modelo de chat ni un agente.
-- No soporta razonamiento multi-paso ni modo thinking: no hay evidencia de ello en la información disponible.
-- Capacidades multilingües: no disponibles.
-- Capacidades especiales (visión, audio): no disponibles.
+- No disponible: el repositorio no documenta capacidades de generación de texto, razonamiento, código, matemáticas ni visión.
+- No disponible: no consta soporte de tool calling ni function calling.
+- No disponible: no consta soporte de agentes ni razonamiento multi-paso.
+- No disponible: no consta soporte multilingüe.
+- Por las etiquetas, el artefacto está orientado a interpretabilidad mecanística (análisis de características y dinámicas de entrenamiento), no a inferencia generativa directa.
 
 ## Casos de uso
 
-- Investigación en interpretabilidad mecanicista: usar el crosscoder para descomponer las activaciones de un modelo de ~1B en features interpretables y estudiar qué conceptos codifica cada dirección latente.
-- Análisis de dinámica de entrenamiento: comparar las features extraídas en distintas checkpoints para identificar cuándo emerge una capacidad concreta (por ejemplo, aritmética o sintaxis) durante el preentrenamiento.
-- Detección de features compartidas entre modelos: emplear el crosscoder para localizar representaciones comunes entre dos modelos de la misma familia y evaluar su transferibilidad.
-- Auditoría de sesgos y seguridad: inspeccionar features asociadas a conceptos sensibles y medir su activación ante distintos inputs, como paso previo a técnicas de steering o edición de modelos.
-- Supervisión de modelos en producción: monitorizar la activación de features conocidas para detectar comportamientos anómalos o derivas de representación a lo largo del tiempo.
-- Docencia y divulgación: utilizar el artefacto como ejemplo práctico de cómo se entrena y evalúa un crosscoder en un curso de interpretabilidad.
-- Reproducción de experimentos: servir de base para replicar los resultados del proyecto Canopy si se acepta la licencia y se accede al dataset asociado.
+- Análisis de interpretabilidad mecanística: usar el crosscoder para descomponer activaciones de un modelo base de ~1B en características interpretables y estudiar qué representaciones codifica cada capa. Es el uso natural dado el etiquetado del repositorio.
+- Estudio de dinámicas de entrenamiento: comparar las características aprendidas en distintos checkpoints para identificar cómo evolucionan las representaciones durante el entrenamiento, aprovechando la etiqueta `training-dynamics`.
+- Investigación en seguridad y alineamiento: localizar características asociadas a comportamientos indeseados (sesgo, toxicidad, sycophancy) para auditar el modelo base antes de su despliegue.
+- Reproducción de experimentos de sparse autoencoders: servir como referencia o punto de partida para equipos que entrenan sus propios crosscoders sobre modelos de escala similar, comparando hiperparámetros y correlaciones de características.
+- Docencia y formación: ilustrar en cursos de interpretabilidad cómo se estructura un crosscoder y cómo se inspeccionan sus características, siempre que se acepten las condiciones de acceso.
+- Auditoría de modelos internos: en un entorno corporativo, aplicar el crosscoder a un modelo propio de ~1B para identificar características activas en dominios sensibles (datos personales, código propietario) antes de publicar pesos o desplegar en producción.
 
 ## Benchmarks y rendimiento
 
@@ -53,29 +50,27 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precisión; el repo pesa 4,8 GB, por lo que la inferencia o el análisis requerirían al menos una GPU con esa capacidad de memoria más overhead, dependiendo del formato de pesos.
-- GPU recomendadas: no disponibles; para un artefacto de este tamaño, una RTX 4090 (24 GB) o una A100 (40/80 GB) serían suficientes en principio, pero no hay confirmación.
-- ¿Cabe en GPU consumer? Probablemente sí en GPUs con 8-24 GB, pero no está verificado.
-- Opciones de despliegue: no documentadas; al no ser un modelo generativo, herramientas como vLLM, llama.cpp, Ollama o TGI no aplican directamente. El uso esperado sería mediante scripts de PyTorch o librerías de interpretabilidad (TransformerLens, SAELens), aunque no se confirma.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible. El tamaño del repositorio (4,8 GB) sugiere que la inferencia o el análisis de características puede requerir del orden de 6-10 GB de VRAM si se carga en FP16, pero no consta confirmación.
+- GPU recomendadas: no disponible. Para un artefacto de este tamaño, GPUs consumer como RTX 3090 o RTX 4090 (24 GB) serían suficientes en principio, pero no hay datos publicados que lo confirmen.
+- Cabe en GPU consumer: probablemente sí en GPUs de 24 GB, no confirmado.
+- Opciones de despliegue: no disponible. No consta compatibilidad con vLLM, llama.cpp, Ollama ni TGI; al tratarse presumiblemente de un crosscoder, el despliegue típico sería mediante scripts de análisis en PyTorch.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se conocen crosscoders públicos directamente comparables con la información proporcionada, y las alternativas habituales (SAEs por capa de Anthropic, Gemma Scope, etc.) no se han podido verificar contra este artefacto concreto.
+No disponible: no se han identificado en la información proporcionada modelos comparables de la misma categoría (crosscoders o sparse autoencoders públicos) con los que establecer una comparación rigurosa.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: requiere aceptar condiciones en Hugging Face antes de la descarga; no es de uso libre inmediato.
-- Licencia "other" sin texto: no se puede confirmar si el uso comercial está permitido; hay que revisar las condiciones del gate antes de cualquier uso en producción.
-- Documentación mínima: sin model card detallada, sin instrucciones de uso, sin métricas de reconstrucción ni de sparsity; el riesgo de malinterpretar el artefacto es alto.
-- No es un modelo generativo: no debe evaluarse con benchmarks de LLM (MMLU, HumanEval, GSM8K) ni usarse para tareas de texto.
-- Riesgo de sobreinterpretación: las features de un SAE no siempre son monosemánticas ni causalmente relevantes; los hallazgos requieren validación con intervenciones (steering, ablations).
-- Sesgos heredados: cualquier sesgo presente en las activaciones del modelo subyacente se reflejará en las features extraídas.
-- Sin garantías de mantenimiento: 0 descargas y 0 likes en el momento de la consulta; proyecto de investigación sin soporte comunitario aparente.
-- Idiomas y contexto: no disponibles, lo que impide planificar su uso en escenarios multilingües o de contexto largo.
+- Acceso restringido (gated): la descarga requiere aceptar condiciones en Hugging Face, lo que puede limitar la reproducibilidad y el uso en entornos automatizados.
+- Licencia `other` sin términos detallados: no se puede asumir uso comercial libre; es necesario revisar las condiciones del repositorio antes de cualquier despliegue.
+- Documentación insuficiente: no constan arquitectura del modelo base, idiomas, contexto ni benchmarks, lo que impide evaluar su idoneidad para producción.
+- Riesgo de alucinación: no aplica directamente si el artefacto no es generativo, pero no se puede descartar sin más información.
+- Sesgos conocidos: no disponible.
+- Limitaciones de contexto o idioma: no disponible.
+- Advertencia de producción: por la falta de documentación y el acceso restringido, no se recomienda su uso en pipelines productivos sin una validación previa y sin aclarar los términos de licencia.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/namuguru/graft-maple-1b
+- Hugging Face: https://huggingface.co/namuguru/graft-maple-1b
 - Dataset asociado: https://huggingface.co/datasets/namuguru/canopy-crosscoder
-- Paper, blog, repositorio de código o demo: no disponibles en la información proporcionada.

@@ -2,49 +2,53 @@
 
 ## Resumen
 
-Khadgar es un widget de escritorio para Windows, desarrollado por el usuario algrse, que actúa como asistente para el juego World of Warcraft: Forever y para tareas ligeras de mantenimiento del PC. No se trata de un modelo de lenguaje entrenado por el autor, sino de una aplicación que actúa como cliente de APIs de terceros (GPT de OpenAI y Gemini de Google), empaquetada junto con un addon para el juego llamado KhadgarCompanion. El repositorio de Hugging Face aloja el instalador, el código del widget y el addon, no pesos de un modelo.
+Khadgar es un widget de escritorio para Windows con estética de World of Warcraft Classic que actúa como asistente personal y de juego para *World of Warcraft: Forever*. Lo desarrolla el usuario algrse como proyecto personal y se distribuye a través de un repositorio de Hugging Face que funciona como canal de descarga y actualización, no como un modelo de lenguaje en sentido estricto.
 
-La relevancia del proyecto es limitada en el ámbito de la investigación en IA: no publica arquitectura, datos de entrenamiento ni benchmarks propios, y su funcionamiento depende por completo de modelos propietarios accedidos mediante claves de API o sesiones de Codex. La ficha que sigue documenta lo que el repositorio declara, marcando como no disponible todo aquello que no se especifica.
+Técnicamente no es un modelo de IA: es una aplicación de escritorio escrita en PowerShell (interfaz WPF) con un servicio local en Node.js que se conecta a APIs de terceros (ChatGPT o Gemini) para ofrecer chat con IA. Incluye además un addon para WoW llamado KhadgarCompanion, que lee datos del juego mediante la API oficial y los guarda al hacer `/reload` o al salir, sin automatizar acciones ni modificar el cliente del juego.
 
-El addon KhadgarCompanion se limita a leer datos a través de la API oficial del juego y los guarda al hacer `/reload` o al salir, sin automatizar acciones ni modificar el cliente del juego. La licencia indicada es "other", sin que se detallen sus términos en la información disponible.
+Su relevancia es limitada fuera de su nicho: se trata de una herramienta de usuario final para jugadores de WoW en Windows, no de un modelo entrenado ni de infraestructura reutilizable por desarrolladores o investigadores. No publica arquitectura, parámetros, contexto ni benchmarks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no es un modelo de lenguaje propio; es un cliente de APIs GPT y Gemini) |
+| Arquitectura | no disponible (no es un modelo de IA; aplicacion de escritorio PowerShell WPF + servicio Node.js que consume APIs externas) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (depende del modelo de terceros invocado) |
+| Longitud de contexto | no disponible (depende de la API de ChatGPT o Gemini configurada) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | other (términos no detallados) |
-| Formato de pesos | no disponible (el repositorio contiene instalador, widget en PowerShell WPF, servicio en Node.js y addon de WoW) |
+| Idiomas soportados | no disponible (la interfaz y la documentacion estan en castellano) |
+| Licencia | other |
+| Formato de pesos | no disponible (se distribuyen scripts, JSON de version y archivos de la aplicacion y del addon) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre arquitectura de red neuronal ni sobre entrenamiento, porque el proyecto no incluye un modelo propio. La aplicación se compone de un widget de escritorio implementado en PowerShell con WPF y de un servicio local en Node.js. La inferencia se delega en servicios externos: por defecto GPT, mediante clave de API, importación de sesión de Codex o inicio de sesión con ChatGPT, y de forma opcional Gemini, mediante una clave gratuita de Google AI Studio.
+No hay arquitectura de modelo que describir: Khadgar es una aplicacion cliente. La interfaz es un widget de escritorio implementado en PowerShell con WPF y un servicio local en Node.js. La capa de IA se delega en proveedores externos: ChatGPT (cliente oficial instalado via el paquete npm `@openai/codex`) como opcion por defecto y Gemini como alternativa mediante una clave gratuita de Google AI Studio.
 
-El instalador copia la aplicación en `%LOCALAPPDATA%\Khadgar`, descarga Node.js portable desde nodejs.org verificando su SHA256 e instala el paquete npm `@openai/codex` si no está presente. También localiza la carpeta de World of Warcraft: Forever e instala el addon. El sistema de actualizaciones consulta el repositorio al arrancar y cada cuatro horas, descarga la nueva versión, verifica el SHA256 de cada archivo, guarda copia de seguridad y se reinicia. Las claves se almacenan cifradas para el usuario de Windows. No se documentan técnicas como RLHF, DPO ni decodificación especulativa, al no existir modelo propio.
+No se ha realizado entrenamiento de ningun modelo. El repositorio contiene `version.json` (version, novedades y SHA256 de cada archivo), la carpeta `app/` con el widget y el servicio, y la carpeta `addon/KhadgarCompanion/` con el addon de WoW. El addon utiliza exclusivamente la API oficial del juego y persiste los datos al hacer `/reload` o al salir, sin automatizar acciones.
+
+El instalador (`Instalar-Khadgar.cmd`) copia la aplicacion a `%LOCALAPPDATA%\Khadgar`, descarga Node.js portable si falta verificando su SHA256, instala el cliente de ChatGPT si no esta presente, detecta la carpeta de WoW: Forever e instala el addon. Las actualizaciones se comprueban al arrancar y cada 4 horas, con verificacion de SHA256 y copia de seguridad previa.
 
 ## Capacidades
 
-- Chat con IA dentro del widget, apoyado en GPT o Gemini según la configuración elegida.
-- Asistencia para subir de nivel, misiones, equipo y mercado en World of Warcraft: Forever.
-- Lectura de datos del juego mediante el addon KhadgarCompanion usando la API oficial, con guardado al hacer `/reload` o al salir.
-- Mantenimiento ligero del PC, según la descripción del proyecto.
-- Actualización automática con verificación de integridad por SHA256.
-- Almacenamiento cifrado de claves de API para el usuario de Windows.
-- Soporte de tool calling, agentes, visión, audio o modo de razonamiento: no disponible.
+- Chat con IA sobre World of Warcraft: Forever mediante ChatGPT o Gemini, orientado a subida de nivel, misiones, equipo y mercado.
+- Mantenimiento ligero del PC desde el widget de escritorio.
+- Lectura de datos del juego a traves del addon KhadgarCompanion usando la API oficial, con persistencia al hacer `/reload` o al salir.
+- Gestion de cuentas de IA: inicio de sesion con ChatGPT, importacion de sesion y almacenamiento cifrado de claves de GPT y Gemini ligadas al usuario de Windows.
+- Actualizacion automatica con verificacion de integridad (SHA256) y copia de seguridad.
+- Migracion desde instalaciones antiguas de Khadgar con confirmacion del usuario, conservando historial, notas, claves cifradas, posicion de ventanas y carpeta de WoW.
+- Desinstalacion con opcion de conservar o borrar datos personales y el addon.
+- No automatiza acciones dentro del juego ni modifica el cliente de WoW.
 
 ## Casos de uso
 
-- Consulta de dudas sobre misiones y progresión: el widget permite preguntar por pasos de una misión o rutas de subida de nivel, apoyándose en el modelo GPT o Gemini configurado y en los datos que el addon haya guardado del juego.
-- Análisis de equipo y mercado: el addon registra datos del personaje y del mercado al hacer `/reload`, y el chat puede usarlos como contexto para recomendar mejoras de equipo o decisiones de compra y venta.
-- Asistente de escritorio para tareas cotidianas del PC: el widget centraliza consultas rápidas sin salir del escritorio, con el mantenimiento ligero que el proyecto declara.
-- Despliegue personal en un solo equipo Windows: el instalador copia la aplicación sin privilegios de administrador en `%LOCALAPPDATA%`, lo que facilita probarla en un PC doméstico.
-- Uso con proveedor alternativo: quien prefiera no usar GPT puede configurar una clave gratuita de Gemini como reserva, útil para reducir costes o como plan de contingencia.
-- Actualización controlada en entornos con requisitos de integridad: la verificación SHA256 de cada archivo y la copia de seguridad previa permiten auditar los cambios de versión; se puede desactivar creando `no-autoupdate.txt`.
+- Asistencia durante la subida de nivel en WoW: Forever: el jugador consulta al widget rutas de leveo, orden de zonas y misiones recomendadas, con el addon aportando datos del personaje leidos de la API oficial.
+- Consulta de misiones y progresion: el addon registra el estado de misiones y el chat con IA responde preguntas concretas sobre requisitos, recompensas o cadenas de misiones pendientes.
+- Gestion de equipo y comparativas: el jugador pregunta por mejoras de equipo y el modelo externo responde a partir de los datos que el addon ha volcado del personaje.
+- Seguimiento del mercado: consultas sobre precios y oportunidades de compra o venta en la casa de subastas usando el contexto que el jugador o el addon proporcionan.
+- Mantenimiento ligero del PC: el widget ofrece tareas basicas de limpieza y mantenimiento del sistema Windows sin requerir permisos de administrador en la instalacion.
+- Integracion en el flujo de escritorio de un jugador: accesos directos en Escritorio y menu Inicio, inicio automatico y tarea programada de mantenimiento, con actualizaciones desactivables mediante `no-autoupdate.txt`.
+- Despliegue en equipos compartidos o personales: las claves de API se cifran solo para el usuario de Windows, y la desinstalacion permite conservar o eliminar datos personales de forma explicita.
 
 ## Benchmarks y rendimiento
 
@@ -52,31 +56,32 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en local; la inferencia se ejecuta en los servidores de OpenAI o Google.
-- GPU recomendadas: no disponible; no se requiere GPU dedicada para el widget.
-- Compatibilidad con GPU de consumo: irrelevante para el funcionamiento del widget, que solo necesita Windows y conectividad de red.
-- Despliegue: instalador propio (`Instalar-Khadgar.cmd`), Node.js portable y el paquete npm `@openai/codex`; no se contemplan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible; dependen del proveedor externo y de la conexión del usuario.
+- VRAM: no aplica; no se ejecuta ningun modelo localmente, la inferencia se delega en las APIs de ChatGPT o Gemini.
+- GPU recomendadas: no aplica.
+- Cabe en cualquier PC con Windows que pueda ejecutar el widget WPF y Node.js; no requiere GPU dedicada.
+- Opciones de despliegue: instalador `Instalar-Khadgar.cmd` desde el repositorio de Hugging Face; ejecucion como widget de escritorio con servicio local en Node.js; addon KhadgarCompanion instalado en la carpeta de WoW: Forever.
+- Latencia y throughput: no disponibles; dependen de la latencia de las APIs de ChatGPT o Gemini y de la conexion del usuario.
+- Requiere conexion a internet para el chat con IA y para la comprobacion de actualizaciones cada 4 horas.
 
 ## Comparativa con modelos similares
 
-No disponible. Khadgar no es un modelo de lenguaje comparable con otros modelos open source; es una aplicación cliente de APIs propietarias. Como referencia de la categoría de asistentes de escritorio con integración de juego, no se dispone de datos verificables en la información proporcionada.
+No disponible. Khadgar no es un modelo de lenguaje y no se han identificado alternativas comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de IA propio: la calidad y el comportamiento dependen de GPT o Gemini, con sus propias políticas, límites de uso y costes.
-- La licencia "other" no detalla condiciones de uso comercial; conviene contactar con el autor antes de cualquier explotación más allá del uso personal.
-- El proyecto es personal y declara no tener relación con Blizzard Entertainment; World of Warcraft es una marca de Blizzard.
-- El addon solo lee datos con la API oficial y no automatiza el juego, pero el uso de asistentes externos junto con addons puede estar sujeto a las normas del juego; verificar su cumplimiento.
-- El instalador descarga Node.js portable y un paquete npm desde Internet; aunque verifica SHA256, implica confiar en el repositorio y en los orígenes de descarga.
-- Las claves de API se guardan cifradas para el usuario de Windows, pero el modelo de amenaza no se documenta en detalle.
-- No hay información sobre sesgos, alucinación, idiomas soportados ni limitaciones de contexto propias, al no existir modelo entrenado por el autor.
-- El repositorio registra cero descargas y cero likes en el momento de la consulta, sin evidencia de uso o validación por terceros.
+- No es un modelo de IA: cualquier evaluacion como modelo (parametros, contexto, benchmarks) carece de sentido. La calidad de las respuestas depende integramente de ChatGPT o Gemini.
+- Dependencia de servicios externos: sin conexion a internet o sin sesion de ChatGPT ni clave de Gemini, el chat con IA no funciona.
+- El instalador solicita ejecutar un `.cmd` descargado de internet y pide confirmar avisos de Windows; conviene verificar el SHA256 publicado en `version.json` antes de ejecutar.
+- El instalador descarga Node.js portable y el paquete npm `@openai/codex` de terceros; la seguridad depende de la integridad de esas fuentes.
+- La licencia es `other` sin texto visible en la informacion proporcionada; no se conocen los terminos exactos para uso comercial o redistribucion.
+- Proyecto personal sin relacion con Blizzard Entertainment; World of Warcraft es una marca de Blizzard. No hay soporte ni garantias.
+- El addon solo lee datos con la API oficial y no automatiza nada; cualquier uso que intente automatizar el juego queda fuera del alcance declarado y podria infringir las condiciones de Blizzard.
+- Sin datos de sesgos, alucinacion o cobertura idiomatica propios, al no existir modelo entrenado.
+- Las actualizaciones automaticas descargan archivos del repositorio cada 4 horas; se pueden desactivar creando `no-autoupdate.txt` en la carpeta de Khadgar.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/algrse/khadgar
 - Instalador directo: https://huggingface.co/algrse/khadgar/resolve/main/Instalar-Khadgar.cmd?download=true
-- Clave de Gemini (Google AI Studio): https://aistudio.google.com/apikey
-- Node.js: https://nodejs.org
-- Paquete npm de Codex: https://www.npmjs.com/package/@openai/codex
+- Claves de Gemini (Google AI Studio): https://aistudio.google.com/apikey
+- Node.js (descarga portable oficial referenciada por el instalador): https://nodejs.org

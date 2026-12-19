@@ -2,92 +2,89 @@
 
 ## Resumen
 
-StorySniffer es un modelo de clasificación binaria que predice si una URL conduce a una noticia periodística. No es un modelo de lenguaje ni una red neuronal profunda: se trata de dos pipelines de scikit-learn entrenados por Ben Welsh y distribuidos en este repositorio de Hugging Face como espejo comunitario de la versión 1.0.9 del paquete PyPI. El modelo recibe una URL y, opcionalmente, el texto del enlace o titular, y devuelve una decisión booleana sobre si el enlace apunta a una historia.
+StorySniffer 1.0.9 es un espejo comunitario en Hugging Face de los dos pipelines de scikit-learn entrenados que componen la versión 1.0.9 del proyecto StorySniffer de Ben Welsh. El modelo resuelve un problema muy concreto del ámbito periodístico y de la ingeniería de datos: predecir si una URL conduce a una noticia o a otra clase de página (suscripción, portada, categoría, etc.). Acepta como entrada la ruta de la URL y, opcionalmente, el texto del ancla o el titular.
 
-El problema que resuelve es concreto y recurrente en ingeniería de datos periodísticos: separar enlaces a noticias de enlaces a portadas, secciones, etiquetas, formularios de suscripción o páginas institucionales durante el rastreo de medios. El modelo se entrena con enlaces etiquetados procedentes mayoritariamente de portadas de medios en inglés.
+No es un modelo de lenguaje ni una red neuronal profunda: se trata de un clasificador estadístico basado en vectorización de n-gramas de caracteres y naïve Bayes gaussiano, empaquetado en formato skops y también exportado a ONNX para su uso desde otros lenguajes como PHP. Su relevancia radica en que permite filtrar enlaces de forma local, reproducible y con muy pocos requisitos de cómputo, algo útil en raspado de medios, monitorización de fuentes y curación de colecciones documentales.
 
-La relevancia actual es la de una herramienta ligera y determinista para pipelines de extracción web: dos artefactos de pocos kilobytes, sin GPU, con licencia MIT y resultados reproducibles. No debe confundirse con un modelo generativo: su ámbito es la clasificación tabular de características extraídas de la ruta y del texto del enlace.
+El entrenamiento se realizó con enlaces etiquetados procedentes mayoritariamente de portadas de medios en inglés. Según el cuaderno de entrenamiento del proyecto original, alcanza un 93 % de exactitud usando solo la ruta y un 94 % usando ruta y texto sobre una partición de test de 937 ejemplos.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Pipelines de scikit-learn (clasificadores sobre características tabulares de ruta y texto) |
-| Parámetros totales | No disponible (modelos clásicos de scikit-learn, no redes neuronales) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (entrada: una URL y texto opcional del enlace) |
-| Tipos de cuantización | No aplica |
-| Idiomas soportados | Inglés (entrenamiento con enlaces de medios mayoritariamente en inglés) |
+| Arquitectura | Pipeline de scikit-learn: vectorizador de n-gramas de caracteres + clasificador naïve Bayes gaussiano |
+| Parametros totales | no disponible (modelo estadístico, no red neuronal; el tamaño del repositorio es de 0,0 GB) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (entrada tabular: ruta de URL y texto opcional) |
+| Tipos de cuantizacion | no aplica (artefactos skops y grafos ONNX) |
+| Idiomas soportados | inglés (en) |
 | Licencia | MIT |
-| Formato de pesos | `.skops` (serialización segura de scikit-learn) |
+| Formato de pesos | skops (`path-only-model.skops`, `path-and-text-model.skops`) y ONNX (`path-only.onnx`, `path-and-text.onnx`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo consiste en dos pipelines de scikit-learn serializados con skops: `path-only-model.skops`, que clasifica usando únicamente características de la ruta de la URL, y `path-and-text-model.skops`, que añade características del texto del enlace o titular. Los pipelines aceptan características tabulares y producen la predicción estadística; la lógica de selección de modelo, limpieza de texto, filtros de URL y reglas de anulación final reside en el wrapper upstream del paquete `storysniffer`, no en los artefactos distribuidos aquí.
+Cada uno de los dos pipelines combina un vectorizador de n-gramas de caracteres con un clasificador naïve Bayes gaussiano entrenado con scikit-learn 1.7.2. El pipeline `path-only` utiliza únicamente la ruta de la URL; el pipeline `path-and-text` añade el titular o el texto del ancla previamente limpiado. La exportación a ONNX incluye el recuento de n-gramas de caracteres y la puntuación del naïve Bayes gaussiano, y emplea el operador `com.microsoft::Tokenizer` de la build CPU de ONNX Runtime.
 
-El entrenamiento se documenta en el cuaderno `train.ipynb` del repositorio upstream y utiliza enlaces etiquetados procedentes mayoritariamente de portadas de medios en inglés. El cuaderno reporta una precisión del 93 % usando solo la ruta y del 94 % usando ruta y texto sobre una partición de test de 937 ejemplos. No se documentan en la información disponible detalles sobre composición exacta del dataset, número de ejemplos de entrenamiento ni técnicas de regularización o ajuste de hiperparámetros.
+Los datos de entrenamiento consisten en enlaces etiquetados extraídos mayoritariamente de portadas de medios en inglés. El cuaderno de entrenamiento reporta un 93 % de exactitud con la ruta y un 94 % con ruta y texto sobre una partición de test de 937 ejemplos. No se documenta en la información disponible el número total de tokens, la composición completa del dataset ni si hubo ajuste fino con RLHF o DPO, algo que no aplica a este tipo de clasificador. Como innovación práctica, el espejo incluye exportaciones ONNX verificadas: ambos grafos reprodujeron los recuentos de características y las etiquetas predichas en 2.891 ejemplos del proyecto original usando ONNX Runtime 1.32.0 en CPU, y el binding de PHP reprodujo las 2.891 etiquetas de cada grafo.
 
 ## Capacidades
 
-- Clasificación binaria de URLs: determina si un enlace apunta a una noticia.
-- Modo ruta: predicción usando solo la estructura y el path de la URL.
-- Modo ruta y texto: predicción que incorpora el texto del enlace o el titular.
-- Integración con el wrapper upstream `storysniffer`, que aplica filtros de URL, limpieza de texto, selección de modelo y reglas de anulación.
-- Inferencia local en CPU sin dependencias de GPU.
-- Reproducibilidad mediante verificación de hashes SHA-256 de los artefactos.
-- No soporta tool calling, agentes, razonamiento multi-paso, visión, audio ni generación de texto.
+- Clasificación binaria de URLs: devuelve 1 si la URL apunta probablemente a una noticia y 0 en caso contrario.
+- Dos modos de inferencia: solo con la ruta de la URL o con ruta más titular/ancla.
+- Procesamiento por lotes: los grafos ONNX aceptan un lote no vacío de cadenas UTF-8 normalizadas y devuelven una etiqueta entera por fila.
+- Ejecución local en CPU con ONNX Runtime, sin necesidad de GPU.
+- Integración desde Python mediante scikit-learn/skops y desde PHP mediante `ankane/onnxruntime`.
+- No dispone de generación de texto, razonamiento, código, matemáticas, visión, tool calling, capacidades de agente ni modo de pensamiento.
+- Soporte multilingüe limitado al inglés; la idoneidad para otros idiomas requiere evaluación separada según el autor.
 
 ## Casos de uso
 
-- Rastreo de medios y agregación de noticias: filtrar enlaces candidatos durante el crawling de portadas para quedarse solo con URLs que apuntan a historias y descartar secciones, etiquetas y páginas institucionales.
-- Construcción de corpus periodísticos: clasificar grandes volúmenes de enlaces extraídos de archivos web antes de descargar y procesar el contenido, reduciendo peticiones innecesarias.
-- Monitorización de medios en tiempo real: procesar flujos de enlaces de RSS o redes sociales y decidir qué URLs merecen extracción completa.
-- Deduplicación y limpieza de datasets: eliminar enlaces que no son noticias de colecciones existentes antes de tareas de análisis o entrenamiento.
-- Enriquecimiento de pipelines ETL: añadir una columna booleana `is_story` a tablas de enlaces con bajo coste computacional y sin GPU.
-- Investigación en periodismo computacional: reproducir el comportamiento del clasificador con artefactos verificados por hash para experimentos auditables.
-- Filtrado previo en sistemas de archivado web: decidir qué capturas priorizar en una colección centrada en noticias.
+- Filtrado de enlaces en raspado de medios: antes de descargar una página, el modelo decide si la URL parece una noticia, lo que evita peticiones innecesarias a páginas de suscripción, portadas o categorías.
+- Construcción de corpus periodísticos: al recolectar enlaces de portadas de medios, el clasificador separa noticias de navegación y publicidad, mejorando la calidad del corpus resultante.
+- Monitorización de fuentes en tiempo real: un pipeline que recibe titulares y URLs de un feed puede etiquetar cada entrada con el modo `path-and-text` para priorizar alertas informativas.
+- Curación de colecciones documentales y archivos históricos: el modelo sirve como primer filtro para identificar enlaces con apariencia de noticia, aunque el autor advierte que su idoneidad en colecciones históricas y bloques OCR requiere evaluación aparte.
+- Integración en servicios PHP existentes: mediante el binding `ankane/onnxruntime` y el grafo ONNX, un backend PHP puede clasificar lotes de URLs localmente sin depender de Python.
+- Enriquecimiento de datasets de investigación: investigadores que necesitan etiquetar grandes volúmenes de enlaces pueden ejecutar el modelo en CPU y reproducir la decisión completa aplicando los filtros de dominio, subdominio, ruta exacta y extensión del proyecto original.
+- Detección de enlaces no informativos en boletines y newsletters: el modo `path-only` permite descartar enlaces de suscripción o portada antes de procesar el contenido.
 
 ## Benchmarks y rendimiento
 
-| Modelo | Características de entrada | Precisión en test (937 ejemplos) |
+| Metrica | Valor | Condiciones |
 |---|---|---|
-| StorySniffer (path-only) | Ruta de la URL | 93 % |
-| StorySniffer (path-and-text) | Ruta de la URL y texto | 94 % |
+| Exactitud (solo ruta) | 93 % | Partición de test de 937 ejemplos del proyecto original |
+| Exactitud (ruta y texto) | 94 % | Partición de test de 937 ejemplos del proyecto original |
+| Equivalencia ONNX (recuentos y etiquetas) | 2.891 de 2.891 ejemplos | ONNX Runtime 1.32.0 en CPU |
+| Equivalencia del binding PHP | 2.891 de 2.891 etiquetas por grafo | `ankane/onnxruntime` con ONNX Runtime nativo |
 
-No se han publicado en la información disponible resultados comparativos con otros modelos ni métricas adicionales (precisión, recall, F1) sobre la partición de test.
+No se han publicado en la información disponible resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros), ya que no aplican a un clasificador tabular de este tipo.
 
 ## Requisitos de hardware
 
-- VRAM: no requiere GPU; inferencia en CPU.
-- GPU recomendadas: no aplica.
-- Cabe en cualquier equipo consumer: los artefactos son de tamaño muy reducido (repo de 0,0 GB) y el coste de inferencia es el de un pipeline de scikit-learn.
-- Despliegue: instalación de `storysniffer==1.0.9`, `scikit-learn==1.7.2` y `huggingface_hub`; carga de los `.skops` mediante `snapshot_download` y uso del wrapper upstream.
-- Latencia y throughput: no disponibles de forma explícita; por la naturaleza del modelo, la latencia por predicción es de milisegundos en CPU y el throughput depende del número de núcleos disponibles.
+- VRAM estimada para inferencia: 0 GB; la inferencia se ejecuta en CPU.
+- GPU recomendadas: no aplica; no se requiere GPU.
+- Cabe en cualquier equipo con CPU, incluidos portátiles y contenedores de bajo consumo, dado que el repositorio ocupa 0,0 GB.
+- Opciones de despliegue: ONNX Runtime (build CPU, con soporte del operador `com.microsoft::Tokenizer`), Python con scikit-learn 1.7.2 y skops, y PHP mediante `ankane/onnxruntime`. La compatibilidad con otros motores ONNX depende de que soporten dicho operador.
+- Latencia y throughput estimados: no disponible en la información proporcionada; el procesamiento es por lotes y el coste dominante es el recuento de n-gramas de caracteres.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Entrada | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| StorySniffer 1.0.9 | Pipelines scikit-learn | URL y texto opcional | MIT | PyPI y este espejo en Hugging Face |
-| Clasificadores heurísticos basados en reglas de URL | Reglas manuales | URL | Variable | Implementación propia |
-| Modelos de clasificación de texto genéricos (p. ej. transformers pequeños ajustados) | Red neuronal | Texto | Variable | Hugging Face |
-
-No se dispone de datos de rendimiento de alternativas comparables en la información proporcionada, por lo que no es posible establecer una comparación cuantitativa.
+No se dispone en la información proporcionada de modelos comparables de la misma categoría (clasificadores de URLs periodísticas basados en scikit-learn u ONNX) con los que establecer una comparativa cuantitativa. Como referencia cualitativa del propio ecosistema, el proyecto original StorySniffer de Ben Welsh es la implementación de referencia de la que este repositorio es un espejo byte a byte de los artefactos del wheel de Python; no se conocen alternativas públicas equivalentes en los datos disponibles.
 
 ## Limitaciones y advertencias
 
-- Entrenado con enlaces de medios mayoritariamente en inglés; su idoneidad para otros idiomas requiere evaluación separada.
-- No validado para bloques OCR, colecciones históricas ni dominios distintos de portadas de noticias.
-- Los pipelines por sí solos solo aportan la predicción estadística; para reproducir el comportamiento del paquete hay que usar el wrapper upstream, que aplica filtros y reglas de anulación.
-- Riesgo de falsos positivos y negativos en URLs ambiguas o en medios con estructuras de ruta atípicas.
-- No es un modelo generativo: no produce texto ni razona; cualquier expectativa de ese tipo es un error de uso.
-- Licencia MIT permite uso comercial, pero conviene conservar la atribución a los titulares de derechos del proyecto upstream indicada en LICENSE.
-- La fecha de creación del repositorio (2026-12-12) y el contador de descargas a cero indican un espejo reciente; verificar el commit SHA antes de usarlo en producción.
+- Sesgos conocidos: el entrenamiento procede mayoritariamente de portadas de medios en inglés, por lo que el rendimiento en otros idiomas, medios regionales o dominios no representados puede degradarse.
+- Riesgo de alucinación: no aplica en el sentido habitual, pero sí existe riesgo de falsos positivos y falsos negativos en la clasificación, con una exactitud reportada del 93-94 % sobre el conjunto de test del proyecto original.
+- Limitaciones de contexto o idioma: solo inglés; la idoneidad para bloques OCR, colecciones históricas y otros idiomas necesita evaluación separada según el autor.
+- Los pipelines por sí solos solo proporcionan la predicción estadística; para reproducir la decisión completa del proyecto original hay que aplicar los filtros de dominio, subdominio, ruta exacta y extensión, la limpieza `tidy_text`, la selección de modelo según haya texto o no, la normalización de mayúsculas y espacios, y las sobrescrituras por prefijo de ruta.
+- Restricciones de licencia: licencia MIT, que permite uso comercial con atribución a los titulares de derechos del proyecto original, acreditados en el archivo LICENSE del repositorio.
+- Caveats para producción: el repositorio es un espejo comunitario con 0 descargas y 0 likes en el momento de la consulta; se recomienda fijar el commit SHA completo en el argumento `revision` de `snapshot_download` para garantizar reproducibilidad. La compatibilidad con motores ONNX distintos de ONNX Runtime CPU depende del soporte del operador `com.microsoft::Tokenizer`.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/tacman1123/storysniffer
-- Proyecto upstream en GitHub: https://github.com/palewire/storysniffer
+- Proyecto original en GitHub: https://github.com/palewire/storysniffer
 - Documentación upstream: https://palewi.re/docs/storysniffer/index.html
 - Cuaderno de entrenamiento: https://github.com/palewire/storysniffer/blob/main/_notebooks/train.ipynb
-- Release en PyPI: https://pypi.org/project/storysniffer/1.0.9/
+- Publicación en PyPI (versión 1.0.9): https://pypi.org/project/storysniffer/1.0.9/
+- Código de decisión original: https://github.com/palewire/storysniffer/blob/main/storysniffer/__init__.py
+- Binding PHP de ONNX Runtime: https://github.com/ankane/onnxruntime-php

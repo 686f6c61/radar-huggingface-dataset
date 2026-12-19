@@ -2,89 +2,87 @@
 
 ## Resumen
 
-Qwen3-VL-2B-Instruct-static-Batch16-aries-rb es un artefacto de despliegue publicado por Mobilint que empaqueta el modelo multimodal Qwen3-VL-2B-Instruct de Alibaba Qwen para su ejecución sobre aceleradores NPU ARIES-RB de la propia Mobilint. No se trata de un modelo entrenado desde cero, sino de una compilación estática del modelo base: el encoder de visión tiene resolución fija y el decodificador de texto está compilado con un grafo estático para batch de tamaño 16, con el layout de posición de imagen (M-RoPE) incrustado en el grafo.
+Qwen3-VL-2B-Instruct-static-Batch16-aries-rb es un paquete de despliegue derivado de Qwen/Qwen3-VL-2B-Instruct, publicado por mobilint para sus aceleradores NPU ARIES-RB. No es un modelo entrenado desde cero, sino una recompilacion del modelo base con un codificador de vision de tamano fijo (256x256) y un decodificador de texto estatico dividido, compilado para un lote fijo de 16 peticiones.
 
-El modelo base es un transformer multimodal de aproximadamente 2B parámetros (el checkpoint en safetensors declara 311.164.928 parámetros, cifra que corresponde a los pesos efectivamente almacenados en el artefacto cuantizado, no al recuento nominal del modelo original). Resuelve tareas de image-text-to-text: descripción de imágenes, respuesta a preguntas visuales y conversación con una imagen por prompt. Su relevancia es de nicho: permite servir Qwen3-VL en hardware NPU de Mobilint con un pipeline de transformers modificado (`transformers-mblt`) o con `vllm-mblt`, lo que interesa a equipos que despliegan inferencia multimodal en edge o en servidores con aceleradores ARIES.
+El modelo resuelve el problema de ejecutar un modelo vision-lenguaje de 2B de parametros sobre hardware NPU con grafos compilados y formas estaticas, donde no se admite variabilidad en la longitud de la secuencia de imagen ni en el tamano de lote. La relevancia actual radica en que permite servir cargas de trabajo de image-text-to-text de forma determinista en NPU, con soporte tanto via `transformers-mblt` como via `vllm-mblt` (API offline y servidor HTTP compatible con OpenAI).
 
-La limitación estructural es severa: el encoder acepta una única imagen de 256 × 256 por prompt, no admite vídeo ni múltiples imágenes, y el decodificador asume que el marcador de imagen ocupa exactamente 64 tokens a partir del offset 4 del prompt procesado. Cualquier plantilla que inserte un mensaje de sistema o texto antes de la imagen desplaza esa posición y produce resultados incorrectos.
+El repositorio ocupa 3,5 GB y los metadatos del Hub reportan 311.164.928 parametros en los pesos. La licencia es Apache 2.0 y el unico idioma declarado es ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (encoder de visión + decodificador de texto) derivado de Qwen3-VL-2B-Instruct, compilado en grafos estáticos para NPU ARIES-RB |
-| Parametros totales | 311.164.928 (según safetensors del artefacto); el modelo base se denomina comercialmente 2B |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la información proporcionada |
-| Tipos de cuantizacion | MXQ (formato propietario de Mobilint); el decodificador de texto usa layout split DeepStack y modo de núcleo automático; la visión soporta varios modos de núcleo y por defecto usa `multi` |
-| Idiomas soportados | en (inglés, según la model card y los tags) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors más artefactos MXQ compilados; requiere `trust_remote_code=True` y código custom (`mobilint-qwen3_vl`) |
+| Arquitectura | Transformer multimodal (vision-lenguaje) derivado de Qwen3-VL; decodificador de texto estatico dividido y codificador de vision de tamano fijo |
+| Parametros totales | 311.164.928 (segun metadatos del Hub) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (el decodificador es estatico y compilado; no se declara ventana de contexto) |
+| Tipos de cuantizacion | MXQ (formato propietario de mobilint); decodificador de texto en layout split DeepStack y modo de nucleo automatico; vision MXQ con modos de nucleo multiples (por defecto `multi`) |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (libreria `transformers`, `custom_code`) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto no documenta entrenamiento propio: hereda los pesos de Qwen/Qwen3-VL-2B-Instruct y los transforma en un paquete de inferencia para NPU. La arquitectura de origen es un transformer multimodal con encoder de visión y decodificador de lenguaje, con RoPE multimodal (M-RoPE) para codificar posiciones de imagen y texto. En esta versión, el encoder de visión tiene entrada fija de 256 × 256 píxeles y el decodificador se compila como grafo estático para batch 16, con el layout de imagen incrustado: el placeholder visual son 64 tokens que comienzan en el offset 4 del prompt procesado.
+El modelo es una recompilacion cuantizada del Qwen3-VL-2B-Instruct original. La parte de vision es un codificador de tamano fijo que acepta exactamente una imagen de 256x256 por prompt; no admite video ni multiples imagenes en un mismo prompt. El decodificador de texto es estatico y esta compilado para un lote de 16, con el layout M-RoPE de imagen fijado en el grafo compilado: el marcador de imagen ocupa 64 tokens a partir del offset 4 del prompt procesado. Estos valores aparecen en `config.json` como `static_image_token_offset` y `static_image_token_length`.
 
-La innovación técnica relevante no está en el modelo sino en el empaquetado: decodificador split-static con layout DeepStack, selección automática de modo de núcleo en texto, modos de núcleo configurables en visión y compatibilidad con `transformers-mblt>=0.7.1` y `transformers>=4.57.0`. Para servir con vLLM se exige una versión de `vllm-mblt` que incluya el PR #62, porque las versiones anteriores no soportan este layout MXQ de texto. No se documentan datos de entrenamiento, composición del dataset ni fases de RLHF o DPO en la información disponible.
+El texto se almacena en MXQ con layout split DeepStack y modo de nucleo automatico, mientras que la vision MXQ admite varios modos de nucleo y por defecto usa `multi` para priorizar throughput. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO: esos datos corresponden al modelo base Qwen3-VL-2B-Instruct y no se detallan en esta ficha. La innovacion tecnica destacable es la compilacion estatica con posiciones de imagen fijas y lote fijo, que permite ejecucion determinista en NPU a costa de perder flexibilidad en el layout del prompt.
 
 ## Capacidades
 
-- Generación de texto condicionada por imagen (image-text-to-text) con una sola imagen por prompt.
-- Descripción de imágenes y respuesta a preguntas visuales sobre una imagen de 256 × 256.
-- Conversación de un turno de usuario con imagen seguida de texto, según la plantilla de chat estándar.
-- Procesamiento por lotes: hasta 16 prompts de una imagen cada uno en el grafo compilado.
-- Integración con `transformers` mediante `AutoModelForImageTextToText` y `AutoProcessor` con código remoto.
-- Servicio mediante la API offline y el servidor HTTP compatible con OpenAI de `vllm-mblt`.
-- No soporta vídeo, ni múltiples imágenes en un mismo prompt, ni layouts de prompt arbitrarios.
-- No se documentan tool calling, function calling, modo thinking ni capacidades de agente en esta información.
+- Generacion de texto condicionada por imagen (image-text-to-text) con una unica imagen de 256x256 por prompt.
+- Procesamiento por lotes de hasta 16 prompts de una sola imagen cada uno.
+- Generacion greedy determinista (el ejemplo de la model card usa `do_sample=False`).
+- Conversacion de un solo turno con plantilla de chat estandar: mensaje de usuario con la imagen primero y texto despues.
+- No se declara soporte de tool calling ni function calling.
+- No se declara soporte de agentes ni razonamiento multi-paso.
+- No se declara modo de pensamiento (thinking mode), audio ni video.
+- Capacidad multilingue limitada al ingles segun el campo `language`.
 
 ## Casos de uso
 
-- Clasificación y descripción por lotes en edge: con batch 16 y encoder fijo de 256 × 256, se pueden etiquetar o describir lotes de imágenes en una NPU ARIES-RB sin GPU, por ejemplo en inspección visual en planta.
-- Moderación de imágenes a pequeña escala: el modelo responde a preguntas cerradas sobre el contenido de una imagen, adecuado para filtros previos en entornos con hardware Mobilint.
-- Asistencia visual en dispositivos: un único prompt imagen-más-texto encaja con la plantilla estática y permite respuestas conversacionales breves en aplicaciones de campo.
-- Servicio compatible con OpenAI: mediante `vllm-mblt` se expone un endpoint HTTP que permite integrar el modelo en aplicaciones existentes que ya consumen la API de OpenAI, siempre con una imagen por petición.
-- Validación de pipelines multimodales en NPU: útil para equipos que evalúan el rendimiento de ARIES-RB con un modelo de referencia antes de portar modelos propios.
-- Procesamiento documental simple: extracción de texto o descripción de capturas y documentos rasterizados a 256 × 256, con la advertencia de que la resolución fija limita la legibilidad de texto pequeño.
+- Clasificacion y etiquetado de imagenes a escala: el lote fijo de 16 permite procesar imagenes de 256x256 en tandas deterministas sobre NPU, adecuado para pipelines de moderacion de contenido o catalogacion donde la resolucion reducida es suficiente.
+- Descripcion automatica de imagenes en entornos con restricciones de hardware: el modelo puede generar descripciones breves de productos o documentos escaneados en 256x256, ejecutandose en ARIES-RB sin GPU.
+- Verificacion visual en linea de produccion: con `vllm-mblt` y el servidor HTTP compatible con OpenAI, se puede integrar como endpoint de image-text-to-text para comprobaciones simples (presencia de objetos, lectura de etiquetas grandes) siempre que el prompt respete el layout fijo.
+- Asistencia a usuarios con discapacidad visual en dispositivos edge: al ejecutarse en NPU de bajo consumo, puede generar respuestas habladas o textuales sobre una imagen capturada, con la limitacion de resolucion 256x256.
+- Procesamiento por lotes offline de imagenes: la API offline de `vllm-mblt` permite ejecutar tandas de 16 imagenes con prompts identicos o distintos, util para anotacion masiva de datasets.
+- Validacion de pipelines de inferencia en NPU: el artefacto sirve como referencia para comprobar que un despliegue `transformers-mblt` o `vllm-mblt` produce salidas token a token equivalentes entre generacion individual y por lotes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card solo reporta una validación funcional: 16 generaciones greedy en batch coincidieron token a token con generaciones individuales sobre cuatro pares imagen/prompt repetidos a lo largo del batch, usando `transformers-mblt` 0.7.1 en una NPU ARIES. Esa prueba no establece precisión sobre ningún benchmark ni valida layouts de prompt arbitrarios, posiciones de imagen distintas u otros hardware.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo declara una validacion funcional: 16 generaciones greedy por lotes coincidieron token a token con generaciones individuales sobre cuatro pares imagen/prompt repetidos a lo largo del lote, tanto en `transformers-mblt` 0.7.1 como en `vllm-mblt`. No se reportan metricas de precision, latencia ni throughput.
 
 ## Requisitos de hardware
 
-- NPU Mobilint ARIES-RB y runtime compatible de Mobilint; el artefacto no está pensado para GPU convencional.
-- `transformers-mblt>=0.7.1` y `transformers>=4.57.0` para la ruta de Transformers.
-- Para vLLM, una versión de `vllm-mblt` que contenga el PR #62.
-- Tamaño del repositorio: 3.5 GB, lo que condiciona el espacio de almacenamiento y la memoria del acelerador.
-- VRAM estimada para GPU: no disponible; el paquete está compilado para NPU y no se documenta una ruta de ejecución en CUDA.
-- Latencia y throughput: no disponibles; la model card indica únicamente que distintos modos de núcleo pueden favorecer la latencia de una sola imagen frente al throughput agregado, y que el modo por defecto en visión es `multi` por throughput.
-- Opciones de despliegue documentadas: `transformers-mblt` y `vllm-mblt` (API offline y servidor HTTP compatible con OpenAI).
+- Hardware obligatorio: NPU Mobilint ARIES-RB con runtime compatible de Mobilint. No se declara soporte para GPU convencionales.
+- VRAM estimada: no disponible; el modelo esta compilado para NPU, no para GPU.
+- GPU recomendadas: no aplica; el artefacto no esta pensado para A100, H100 ni RTX 4090.
+- Cabe en consumer GPU: no disponible; el formato MXQ y los grafos compilados son especificos de ARIES-RB.
+- Opciones de despliegue: `transformers-mblt>=0.7.1` con `transformers>=4.57.0` para inferencia via Transformers; `vllm-mblt` con el PR #62 para la API offline y el servidor HTTP compatible con OpenAI.
+- Latencia y throughput estimados: no disponibles. La model card indica que el modo de nucleo `multi` prioriza throughput y que la latencia de imagen unica puede favorecer otros modos de nucleo, pero no aporta cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Modalidad | Licencia | Hardware objetivo |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| mobilint/Qwen3-VL-2B-Instruct-static-Batch16-aries-rb | 311.164.928 en safetensors (base 2B) | no disponible | Imagen + texto, 1 imagen 256 × 256 | apache-2.0 | NPU ARIES-RB |
-| Qwen/Qwen3-VL-2B-Instruct (modelo base) | ~2B | no disponible en esta información | Imagen + texto, resolución flexible | apache-2.0 | GPU/CPU estándar |
-| Otros empaquetados de Qwen3-VL para aceleradores | no disponible | no disponible | Imagen + texto | según autor | según acelerador |
-
-La comparación relevante es con el modelo base: este artefacto sacrifica flexibilidad de resolución, soporte de vídeo y multi-imagen, y portabilidad de hardware, a cambio de un grafo estático por lotes ejecutable en NPU ARIES-RB. No se dispone de datos de benchmarks para comparar rendimiento con alternativas.
+| mobilint/Qwen3-VL-2B-Instruct-static-Batch16-aries-rb | 311.164.928 | No disponible | Apache 2.0 | Hugging Face, requiere NPU ARIES-RB | Recompilacion estatica, imagen 256x256, lote 16 |
+| Qwen/Qwen3-VL-2B-Instruct | No disponible en esta ficha | No disponible en esta ficha | Apache 2.0 | Hugging Face | Modelo base original, sin restricciones de layout estatico |
+| Otros derivados cuantizados de Qwen3-VL-2B | No disponible | No disponible | Apache 2.0 (heredada) | Hugging Face | No se dispone de datos concretos en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- Una sola imagen de 256 × 256 por prompt; no admite vídeo ni varias imágenes en el mismo prompt.
-- El layout de imagen está incrustado en el grafo: el placeholder ocupa 64 tokens desde el offset 4. Añadir un mensaje de sistema o texto antes de la imagen desplaza la posición y produce resultados incorrectos.
-- La ruta `transformers-mblt` no valida automáticamente la posición compilada; la responsabilidad recae en quien llama.
-- Dependencia de hardware propietario: sin NPU ARIES-RB y runtime Mobilint, el artefacto no es utilizable.
-- Dependencia de versiones concretas de software (`transformers-mblt>=0.7.1`, `transformers>=4.57.0`, `vllm-mblt` con PR #62); versiones anteriores no soportan el layout MXQ de texto.
-- Idiomas documentados: solo inglés, lo que limita su uso en castellano sin evaluación adicional.
-- Riesgo de alucinación inherente al modelo base, no evaluado en esta compilación; la validación reportada es funcional, no de calidad.
-- La licencia apache-2.0 permite uso comercial, pero conviene verificar las condiciones del runtime y del software de Mobilint, que se distribuyen por separado.
-- No se documentan sesgos, contexto máximo ni comportamiento en prompts largos; no debe asumirse ninguno.
+- El layout del prompt es rigido: el marcador de imagen debe ocupar 64 tokens a partir del offset 4. Anadir un mensaje de sistema o texto antes de la imagen desplaza la posicion y produce resultados incorrectos.
+- Solo se admite una imagen de 256x256 por prompt; no hay soporte de video ni de multiples imagenes en un mismo prompt.
+- El decodificador esta compilado para lote 16; no se garantiza funcionamiento con otros tamanos de lote.
+- El idioma declarado es unicamente ingles; el rendimiento en castellano no esta validado.
+- El formato MXQ y los grafos compilados son propietarios de Mobilint y solo funcionan en NPU ARIES-RB con el runtime adecuado.
+- La ruta `transformers-mblt` no valida automaticamente la posicion compilada de la imagen; el llamante debe asegurar que el layout coincide.
+- Se requiere `vllm-mblt` con el PR #62; versiones anteriores no soportan el layout MXQ de texto.
+- La validacion publicada no establece precision en benchmarks ni valida layouts de prompt arbitrarios, ubicaciones de imagen distintas u otros objetivos de hardware.
+- Riesgo de alucinacion y sesgos: no se documentan en la model card; al ser un derivado de Qwen3-VL-2B-Instruct, hereda los del modelo base, que no se detallan aqui.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del runtime y del formato MXQ de Mobilint, que no se detallan en la informacion disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/mobilint/Qwen3-VL-2B-Instruct-static-Batch16-aries-rb
+- Repositorio en Hugging Face: https://huggingface.co/mobilint/Qwen3-VL-2B-Instruct-static-Batch16-aries-rb
 - Modelo base: https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct
 - PR de vllm-mblt requerido: https://github.com/mobilint/vllm-mblt/pull/62

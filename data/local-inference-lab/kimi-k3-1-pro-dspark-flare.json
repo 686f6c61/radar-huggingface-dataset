@@ -20,7 +20,7 @@
     "sm120",
     "text-generation",
     "base_model:Inferact/Kimi-K3.1-Pro-DSpark",
-    "base_model:finetune:Inferact/Kimi-K3.1-Pro-DSpark",
+    "base_model:drafter:Inferact/Kimi-K3.1-Pro-DSpark",
     "license:other",
     "8-bit",
     "region:us"

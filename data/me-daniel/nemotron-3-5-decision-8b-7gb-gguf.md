@@ -2,104 +2,129 @@
 
 ## Resumen
 
-Nemotron-3.5-Decision-8B-7GB-GGUF es una cuantización comunitaria en formato GGUF del modelo NVIDIA Nemotron-3.5-Decision-8B-BF16, publicada por el usuario Me-Daniel. No es una versión oficial de NVIDIA, sino una conversión optimizada para llama.cpp que reduce el peso original a 7,0 GB manteniendo una fidelidad muy alta respecto al modelo BF16 de referencia.
+Nemotron 3.5 Decision 8B es un modelo de NVIDIA disenado especificamente para tomar decisiones acotadas dentro de agentes: recibe evidencia y una pregunta y devuelve probabilidades sobre opciones (una eleccion entre alternativas, una probabilidad si/no o una valoracion), sin generar texto. Esta ficha cubre la cuantizacion comunitaria en GGUF publicada por Me-Daniel para llama.cpp, no una version oficial de NVIDIA. El modelo base en precision BF16 esta disponible en el repositorio de NVIDIA.
 
-El modelo base es un "decision model" de 8.489.553.920 parámetros (aproximadamente 8,5 mil millones) diseñado para tomar decisiones acotadas en el contexto de agentes: lee evidencia y una pregunta, y devuelve probabilidades sobre opciones (una elección entre alternativas, una probabilidad sí/no o una valoración) en un único forward pass, sin generar texto. Es relevante porque permite enrutar peticiones entre modelos o herramientas, validar acciones propuestas y hacer triaje con un modelo pequeño que cabe en equipos de consumo (Mac de 16 GB o GPU de 12 GB).
+La cuantizacion emplea una tecnica propia denominada DMix: la entrada (estado y pregunta) se lee en ambas direcciones en una sola pasada y termina en un token de lectura; a lo largo de las 34 capas, las claves y valores de atencion se almacenan a 8 bits y el resto de cada capa entre 3 y 6 bits. Se ofrecen tres ficheros (4,2 GB, 5,0 GB y 7,0 GB) que, segun el autor, se mantienen mas cerca del modelo BF16 original que las cuantizaciones estandar del mismo tamano en seis benchmarks de decision retenidos.
 
-La cuantización emplea una matriz de importancia (imatrix) construida con lecturas de decisión y una disposición mixta: capas a 6 bits, claves y valores de atención a 8 bits y embedding de tokens a 5 bits. Según el autor, su divergencia KL media frente a BF16 es la mitad que la de un Q6_K estándar del mismo tamaño y catorce veces menor que la de los pesos NVFP4 oficiales de NVIDIA.
+Su relevancia practica radica en que permite ejecutar un modelo de decision de 8.489.553.920 parametros en GPUs de consumo (8, 10 y 12 GB de VRAM) con llama.cpp, con una huella reducida y sin generacion de texto, lo que simplifica el enrutado de peticiones, la validacion de acciones propuestas y el triaje en pipelines de agentes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con atención bidireccional en una pasada y token de lectura final (decision model; detalles de capas no disponibles) |
-| Parametros totales | 8.489.553.920 (8,5 B) |
-| Parametros activos | no disponible (no es MoE según la información disponible) |
+| Arquitectura | Transformer de 34 capas con lectura bidireccional de la entrada y token de lectura final (readout token) |
+| Parametros totales | 8.489.553.920 |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF DMix: capas a 6 bits (Q6_K), claves y valores de atención a 8 bits, embedding de tokens a 5 bits (Q5_K); archivo de 7,0 GB |
-| Idiomas soportados | no disponible |
-| Licencia | openmdw-1.1 (etiqueta `license: other`, `license_name: openmdw-1.1`) |
-| Formato de pesos | GGUF (llama.cpp); archivo `Nemotron-3.5-Decision-8B-7.0G-DMix-Q6_K.gguf` |
+| Tipos de cuantizacion | GGUF DMix: Q3_K_M (4,2 GB), Q4_K_M (5,0 GB), Q6_K (7,0 GB); claves y valores de atencion a 8 bits, resto de capas entre 3 y 6 bits; uso de importance matrix (imatrix) |
+| Idiomas soportados | no disponibles |
+| Licencia | openmdw-1.1 (etiquetada como "other" en el Hub) |
+| Formato de pesos | GGUF (llama.cpp) |
+| Tamano del repositorio | 28,2 GB |
+| Modelo base | nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16 |
+| Pipeline | text-classification |
+| Libreria | llama.cpp |
 
 ## Arquitectura y entrenamiento
 
-El modelo base, NVIDIA-Nemotron-3.5-Decision-8B-BF16, es un modelo de decisión de 34 capas según la model card. La entrada (estado y pregunta) se lee en ambos sentidos en una sola pasada y termina en un token de lectura; la salida es una probabilidad por opción. No genera texto libre: está especializado en clasificación y decisión acotada (elección entre opciones, sí/no o valoración en escala).
+El modelo base es un transformer de 34 capas orientado a clasificacion y decision, no a generacion autoregresiva de texto. La innovacion principal descrita en la model card de esta cuantizacion es el esquema de lectura: la entrada (estado y pregunta) se procesa en ambas direcciones en una unica pasada y desemboca en un token de lectura (readout token) del que se extrae una distribucion de probabilidad sobre las opciones disponibles. La salida es, por tanto, una probabilidad por opcion en lugar de una secuencia de tokens.
 
-La cuantización comunitaria se construyó en tres pasos: (1) una matriz de importancia a partir de 790 peticiones de decisión de benchmarks no usados para la evaluación, renderizadas con la plantilla de decisión propia del modelo; (2) una tabla de sensibilidad que determinó bajar las claves y valores de atención solo hasta 8 bits (moverlos movía las salidas unas 10 veces más por byte ahorrado que bajar las capas feed-forward), con el embedding de tokens en Q5_K y el resto, incluida la cabeza de salida, en Q6_K; y (3) herramientas estándar de llama.cpp (`llama-quantize`), sin parches. El autor indica que el modelo base BF16 GGUF coincide con el código de Transformers de NVIDIA (KL media 0,0002, misma respuesta en 20 de 20 comprobaciones).
+La cuantizacion DMix aplica precision mixta por capa: las claves y valores de atencion se guardan a 8 bits y el resto de cada capa se cuantiza entre 3 y 6 bits, con una importance matrix para guiar la asignacion. Segun el autor, esto reduce la divergencia (KL) respecto al BF16 en comparacion con cuantizaciones estandar del mismo tamano. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Decisión acotada con probabilidades por opción: elección entre alternativas, probabilidad sí/no y valoración en escala (por ejemplo, 5 niveles).
-- Clasificación de intenciones (evaluado en CLINC150 con 151 intenciones) y clasificación de texto (SST-2).
-- Enrutamiento de peticiones a modelos o herramientas y comprobación de acciones propuestas en agentes.
-- Tarea de uso de herramientas (evaluado en When2Call como elección de acción de tool use).
-- Razonamiento de opción múltiple (ARC-Challenge, ANLI, MMLU-Pro en el conjunto de selección de layout).
-- Salida sin texto generado: devuelve probabilidades en un único forward pass, lo que reduce latencia y coste frente a modelos generativos.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Modo thinking, visión o audio: no disponibles en la información proporcionada.
+- Decision acotada: devuelve probabilidades sobre un conjunto de opciones (eleccion entre alternativas, probabilidad si/no o valoracion en escala), sin generar texto.
+- Enrutado de peticiones: seleccion entre modelos, herramientas o intents (el benchmark CLINC150 evalua 151 intents).
+- Validacion de acciones propuestas por agentes (benchmark When2Call de uso de herramientas).
+- Clasificacion de texto e inferencia de lenguaje natural (ARC-Challenge, ANLI, SST-2).
+- Valoracion de resenas en 5 niveles (Amazon reviews).
+- Triage y comprobacion de condiciones si/no.
+- Soporte de conversacion segun las etiquetas del Hub ("conversational"), aunque la salida es probabilistica.
+- Capacidades multilingues: no disponibles.
+- No dispone de generacion de texto, tool calling generativo, vision ni audio segun la informacion disponible.
 
 ## Casos de uso
 
-- Enrutamiento de peticiones en sistemas multi-modelo: el modelo recibe el estado de la conversación y la pregunta, y devuelve la probabilidad de cada destino (modelo o herramienta). Su salida probabilística permite fijar umbrales de confianza y derivar a un modelo mayor solo cuando la certeza es baja.
-- Validación de acciones de agentes: antes de ejecutar una acción propuesta (llamada a herramienta, escritura, envío), el modelo evalúa la probabilidad de que sea correcta o segura, funcionando como filtro previo en pipelines agénticos.
-- Triaje de tickets y solicitudes: con CLINC150 (151 intenciones) como referencia, puede clasificar la intención de una petición entrante y asignarla a una cola o equipo en una sola pasada, sin generar texto.
-- Moderación y comprobaciones binarias: la salida sí/no (evaluada en SST-2) permite construir clasificadores de aprobación/rechazo rápidos y de baja latencia en flujos de producción.
-- Valoración automática de reseñas o feedback: la salida de rating en 5 niveles (evaluada en Amazon reviews) permite puntuar opiniones de usuarios de forma consistente y calibrada.
-- Despliegue en equipos de consumo: al ocupar 7,0 GB, cabe en Mac de 16 GB y GPU de 12 GB, lo que permite ejecutar decisiones locales en estaciones de trabajo sin GPU de datacenter, por ejemplo en prototipos de agentes o entornos con requisitos de privacidad.
-- Selección de herramienta en asistentes con muchas herramientas: la tarea When2Call mide la elección de acción de tool use; el modelo puede decidir si llamar a una herramienta y cuál, antes de que un modelo generativo redacte la respuesta.
+- Enrutado de peticiones a modelos o herramientas: el modelo recibe el estado de la conversacion y una pregunta y devuelve la probabilidad de cada opcion (por ejemplo, 151 intents en CLINC150), lo que permite elegir el destino en una sola pasada sin generar texto.
+- Validacion de acciones de agentes: antes de ejecutar una accion propuesta, se consulta al modelo con la evidencia y la accion candidata (tipo When2Call) para obtener una probabilidad si/no o una eleccion entre alternativas.
+- Triage de soporte: clasificacion de tickets o mensajes en categorias o niveles de prioridad mediante probabilidades por opcion, aprovechando que el modelo no necesita decodificacion autoregresiva.
+- Moderacion y comprobaciones si/no: evaluacion de si un contenido cumple una politica concreta (estilo SST-2) devolviendo una probabilidad calibrada.
+- Valoracion automatica de resenas: asignacion de una puntuacion en 5 niveles (como en Amazon reviews) para sistemas de reputacion o analitica.
+- Inferencia de lenguaje natural y deteccion de contradicciones: clasificacion de pares de frases (estilo ANLI) en pipelines de control de calidad de datos.
+- Despliegue en entornos con recursos limitados: los ficheros de 4,2 GB y 5,0 GB permiten ejecutar el modelo en GPUs de 8 y 10 GB, o en Macs de 16 GB, con llama.cpp.
 
 ## Benchmarks y rendimiento
 
-Datos de la model card: KL media a BF16 sobre las probabilidades por opción, 80 lecturas retenidas por benchmark (menor es mejor). Se compara con un Q6_K estándar de dbirks (7,0 GB) y con los pesos NVFP4 oficiales de NVIDIA convertidos a GGUF (7,1 GB).
+La model card proporciona comparativas de divergencia KL respecto al modelo BF16 sobre seis benchmarks de decision retenidos (80 lecturas por benchmark). La precision global del BF16 indicada es del 79,8%.
 
-| Benchmark | Tipo de tarea | Este DMix 7,0 GB | Q6_K (dbirks) 7,0 GB | NVFP4 oficial 7,1 GB |
+Fichero de 7,0 GB (DMix Q6_K) frente a Q6_K estandar (dbirks) y NVFP4 oficial (NVIDIA):
+
+| Benchmark | Tipo de tarea | DMix 7,0 GB | Q6_K 7,0 GB | NVFP4 oficial 7,1 GB |
 |---|---|---|---|---|
-| ARC-Challenge | elección, 4 opciones | 0,00002 | 0,00003 | 0,0014 |
-| ANLI | elección, 3 opciones | 0,0009 | 0,0019 | 0,0095 |
-| CLINC150 | elección, 151 intenciones | 0,0009 | 0,0019 | 0,0166 |
-| When2Call | elección, acción de tool use | 0,0002 | 0,0007 | 0,0033 |
-| Amazon reviews | rating, 5 niveles | 0,0005 | 0,0004 | 0,0040 |
-| SST-2 | sí/no | 0,0001 | 0,0002 | 0,0018 |
+| ARC-Challenge | eleccion, 4 opciones | 0,00002 | 0,00003 | 0,0014 |
+| ANLI | eleccion, 3 opciones | 0,0009 | 0,0019 | 0,0095 |
+| CLINC150 | eleccion, 151 intents | 0,0009 | 0,0019 | 0,0166 |
+| When2Call | eleccion, accion de herramienta | 0,0002 | 0,0007 | 0,0033 |
+| Amazon reviews | valoracion, 5 niveles | 0,0005 | 0,0004 | 0,0040 |
+| SST-2 | si/no | 0,0001 | 0,0002 | 0,0018 |
 | Global | | 0,0004 | 0,0009 | 0,0061 |
 | Misma respuesta que BF16 | | 479/480 | 479/480 | 471/480 |
-| Precisión (BF16: 79,8 %) | | 79,8 % | 80,0 % | 79,4 % |
+| Precision (BF16: 79,8 %) | | 79,8 % | 80,0 % | 79,4 % |
 
-Frente al Q6_K estándar, la KL media es 0,50 veces la suya (intervalo del 95 %: 0,35–0,75); frente al NVFP4 oficial, 0,071 veces (0,054–0,093). La calibración de confianza no se desplaza: temperatura ajustada 1,008 (elección), 1,015 (sí/no) y 1,002 (rating); la confianza en la respuesta elegida cambia +0,04 puntos de media (máximo 8 puntos en una lectura, frente a 27 del NVFP4); Brier score 0,330 frente a 0,329 de BF16. La evaluación se hizo con el endpoint `/v1/systemone` de llama.cpp.
+Fichero de 5,0 GB (DMix Q4_K_M) frente a Q4_K_M estandar (dbirks) y NVFP4 oficial:
+
+| Benchmark | Tipo de tarea | DMix 5,0 GB | Q4_K_M 5,2 GB | NVFP4 oficial 7,1 GB |
+|---|---|---|---|---|
+| ARC-Challenge | eleccion, 4 opciones | 0,0010 | 0,0013 | 0,0014 |
+| ANLI | eleccion, 3 opciones | 0,0066 | 0,0182 | 0,0095 |
+| CLINC150 | eleccion, 151 intents | 0,0188 | 0,0337 | 0,0166 |
+| When2Call | eleccion, accion de herramienta | 0,0010 | 0,0026 | 0,0033 |
+| Amazon reviews | valoracion, 5 niveles | 0,0027 | 0,0063 | 0,0040 |
+| SST-2 | si/no | 0,0004 | 0,0003 | 0,0018 |
+| Global | | 0,0051 | 0,0104 | 0,0061 |
+| Misma respuesta que BF16 | | 472/480 | 474/480 | 471/480 |
+| Precision (BF16: 79,8 %) | | 80,2 % | 80,4 % | 79,4 % |
+
+Fichero de 4,2 GB (DMix Q3_K_M): la model card indica que su KL medio es aproximadamente una cuarta parte del de un Q3_K_M estandar, pero la tabla comparativa aparece truncada en la informacion disponible y no se pueden recoger los valores por benchmark.
+
+Resumen de comparativas declaradas por el autor:
+- 7,0 GB: KL medio 0,50 veces el del Q6_K estandar (intervalo 95 %: 0,35-0,75); 0,071 veces el del NVFP4 oficial (0,054-0,093) y 128 MB mas pequeno.
+- 5,0 GB: KL medio 0,49 veces el del Q4_K_M estandar (0,26-0,79); 0,2 GB mas pequeno en disco y 0,13 GB menos en GPU; frente al NVFP4 oficial, 0,83 veces el KL medio y 2,1 GB mas pequeno.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: archivo de 7,0 GB; en GPU ocupa unos 70 MB más (1 %) que un Q6_K estándar por las claves y valores a 8 bits, ya que llama.cpp mantiene el embedding de tokens en memoria de CPU.
-- GPU recomendadas: el autor indica que está pensado para GPU de 12 GB y Mac de 16 GB. No se especifican modelos concretos (A100, H100, RTX 4090) en la información disponible.
-- Cabe en GPU de consumo: sí, en GPU con al menos 12 GB de VRAM según el autor.
-- Opciones de despliegue: llama.cpp (requiere una build que incluya el PR #33620, según la model card); etiqueta `endpoints_compatible` en el Hub. No se mencionan vLLM, Ollama ni TGI en la información disponible.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: el fichero de 4,2 GB esta pensado para GPUs de 8 GB; el de 5,0 GB para GPUs de 10 GB; el de 7,0 GB para GPUs de 12 GB o Macs de 16 GB.
+- En GPU, el fichero de 7,0 GB ocupa aproximadamente 70 MB (1 %) mas que un Q6_K estandar debido a las claves y valores a 8 bits, ya que llama.cpp mantiene el embedding de tokens en memoria de CPU.
+- Cabe en GPUs de consumo: si, en tarjetas de 8, 10 y 12 GB de VRAM segun el fichero elegido; el de 5,0 GB es una buena opcion en Macs de 16 GB.
+- Opciones de despliegue: llama.cpp (los ficheros estan en formato GGUF y el 5,0 GB es el que carga un `-hf` sin argumentos adicionales). No hay informacion sobre soporte en vLLM, TGI u Ollama.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (KL media a BF16) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento (KL global a BF16) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este DMix 7,0 GB (Me-Daniel) | 8,5 B | no disponible | 0,0004 | openmdw-1.1 | GGUF, llama.cpp |
-| Q6_K de dbirks | 8,5 B (base) | no disponible | 0,0009 | openmdw-1.1 (base) | GGUF, llama.cpp |
-| NVFP4 oficial de NVIDIA (GGUF de parasite6) | 8,5 B (base) | no disponible | 0,0061 | openmdw-1.1 | GGUF, llama.cpp |
-| Q6_K de prithivMLmods | 8,5 B (base) | no disponible | no disponible (mismo tamaño y construcción que el estándar) | openmdw-1.1 (base) | GGUF, llama.cpp |
+| Este DMix Q6_K (7,0 GB) | 8,49 B | no disponible | 0,0004 | openmdw-1.1 | Hugging Face (comunidad) |
+| Q6_K estandar (dbirks, 7,0 GB) | 8,49 B | no disponible | 0,0009 | openmdw-1.1 | Hugging Face (comunidad) |
+| NVFP4 oficial NVIDIA (7,1 GB) | 8,49 B | no disponible | 0,0061 | openmdw-1.1 | Hugging Face (NVIDIA) |
+| Este DMix Q4_K_M (5,0 GB) | 8,49 B | no disponible | 0,0051 | openmdw-1.1 | Hugging Face (comunidad) |
+| Q4_K_M estandar (dbirks, 5,2 GB) | 8,49 B | no disponible | 0,0104 | openmdw-1.1 | Hugging Face (comunidad) |
+| Q3_K_M estandar (prithivMLmods, 4,2 GB) | 8,49 B | no disponible | no disponible (tabla truncada) | openmdw-1.1 | Hugging Face (comunidad) |
 
-Todos los comparables son cuantizaciones del mismo modelo base NVIDIA-Nemotron-3.5-Decision-8B-BF16; no se dispone de información sobre modelos de decisión alternativos de otros fabricantes.
+La comparativa se limita a cuantizaciones del mismo modelo base, ya que no se dispone de datos sobre modelos de decision alternativos de otros autores en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es una cuantización comunitaria, no una publicación de NVIDIA; el autor lo indica explícitamente.
-- El modelo devuelve probabilidades por opción y no genera texto: no sirve para tareas generativas, solo para decisión y clasificación acotada.
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Riesgo de alucinación: no aplica en el sentido habitual (no genera texto), pero las probabilidades pueden estar mal calibradas en dominios fuera de los evaluados; la model card solo verifica la calibración en los benchmarks citados.
-- Longitud de contexto e idiomas soportados: no disponibles; no se puede asumir cobertura multilingüe.
-- Restricciones de licencia: openmdw-1.1; conviene revisar los términos completos en el enlace de licencia antes de uso comercial.
-- Requiere una build de llama.cpp con el PR #33620; versiones anteriores pueden no cargar el archivo correctamente.
-- Los benchmarks de evaluación son conjuntos retenidos de decisión (ARC-Challenge, ANLI, CLINC150, When2Call, Amazon reviews, SST-2); el rendimiento en otras tareas de decisión no está verificado.
-- El autor indica que hay archivos más pequeños "en preparación"; solo está publicado el de 7,0 GB.
+- Es una cuantizacion comunitaria de Me-Daniel, no una publicacion oficial de NVIDIA; la precision y el comportamiento pueden diferir del BF16 original.
+- En preguntas con opciones muy proximas, el fichero de 4,2 GB puede cambiar la respuesta; el autor recomienda usar un fichero mayor en casos ajustados.
+- El fichero de 5,0 GB cambia dos respuestas mas que el Q4_K_M estandar (8 frente a 6 de 480), principalmente en CLINC150 (151 intents).
+- El modelo no genera texto: solo produce probabilidades; cualquier uso que requiera explicaciones o razonamiento textual necesita otro modelo.
+- No hay informacion sobre sesgos, riesgo de alucinacion ni idiomas soportados en la documentacion disponible.
+- La licencia openmdw-1.1 (etiquetada como "other" en el Hub) debe revisarse antes de uso comercial; no se detallan restricciones en la informacion disponible.
+- Longitud de contexto no disponible, lo que impide garantizar el comportamiento con entradas largas.
+- El repositorio ocupa 28,2 GB aunque los ficheros individuales sean de 4,2 a 7,0 GB, por lo que conviene descargar solo el fichero necesario.
 
 ## Enlaces
 
-- Hugging Face (este repositorio): https://huggingface.co/Me-Daniel/Nemotron-3.5-Decision-8B-7GB-GGUF
-- Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16
+- Repositorio Hugging Face: https://huggingface.co/Me-Daniel/Nemotron-3.5-Decision-8B-7GB-GGUF
+- Modelo base BF16 de NVIDIA: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16
 - Licencia openmdw-1.1: https://openmdw.ai/license/1-1/
-- PR de llama.cpp #33620: no se incluye URL en la información disponible (referenciado en la model card)

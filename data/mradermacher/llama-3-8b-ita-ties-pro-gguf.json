@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Llama-3-8b-ita-ties-pro-GGUF",
+  "slug": "mradermacher-llama-3-8b-ita-ties-pro-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Llama-3-8b-ita-ties-pro-GGUF",
+  "created_at": "2024-12-31T11:43:35.000Z",
+  "updated_at": "2026-12-19T10:03:56.000Z",
+  "license": "llama3",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "it"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "mergekit",
+    "merge",
+    "it",
+    "base_model:anakin87/Llama-3-8b-ita-ties-pro",
+    "base_model:quantized:anakin87/Llama-3-8b-ita-ties-pro",
+    "license:llama3",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 1,
+  "downloads_30d": 174,
+  "trending_score": 0,
+  "parameters": 8030261248,
+  "parameters_human": "8.03B",
+  "storage_bytes": 71820236928,
+  "storage_human": "71.8 GB",
+  "context_length": 8192,
+  "base_model": "anakin87/Llama-3-8b-ita-ties-pro",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

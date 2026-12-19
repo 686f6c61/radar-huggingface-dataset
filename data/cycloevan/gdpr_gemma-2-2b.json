@@ -64,43 +64,43 @@
       "task": "GDPR Q&A",
       "dataset": "GDPR_QA_instruct_eval_dataset (held out, 63 questions)",
       "metric": "ROUGE-L",
-      "value": 0.1684
+      "value": 0.183
     },
     {
       "task": "GDPR Q&A",
       "dataset": "GDPR_QA_instruct_eval_dataset (held out, 63 questions)",
       "metric": "BLEU",
-      "value": 0.0756
+      "value": 0.1281
     },
     {
       "task": "GDPR Q&A",
       "dataset": "GDPR_QA_instruct_eval_dataset (held out, 63 questions)",
       "metric": "BERTScore F1",
-      "value": 0.8373
+      "value": 0.854
     },
     {
       "task": "GDPR Q&A",
       "dataset": "GDPR_QA_instruct_eval_dataset (held out, 63 questions)",
       "metric": "Legal Correctness (GPT-4o, 1-5)",
-      "value": 2.25
+      "value": 3.19
     },
     {
       "task": "GDPR Q&A",
       "dataset": "GDPR_QA_instruct_eval_dataset (held out, 63 questions)",
       "metric": "Article Accuracy (GPT-4o, 1-5)",
-      "value": 1.75
+      "value": 3.03
     },
     {
       "task": "GDPR Q&A",
       "dataset": "GDPR_QA_instruct_eval_dataset (held out, 63 questions)",
       "metric": "Compliance Alignment (GPT-4o, 1-5)",
-      "value": 2.51
+      "value": 3.67
     },
     {
       "task": "GDPR Q&A",
       "dataset": "GDPR_QA_instruct_eval_dataset (held out, 63 questions)",
       "metric": "Clarity (GPT-4o, 1-5)",
-      "value": 2.6
+      "value": 4.17
     }
   ],
   "sources": []

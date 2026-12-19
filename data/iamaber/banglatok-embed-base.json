@@ -1,0 +1,175 @@
+{
+  "schema": 2,
+  "id": "iamaber/banglatok-embed-base",
+  "slug": "iamaber-banglatok-embed-base",
+  "author": "iamaber",
+  "url": "https://huggingface.co/iamaber/banglatok-embed-base",
+  "created_at": "2026-12-19T06:59:07.000Z",
+  "updated_at": "2026-12-19T07:02:26.000Z",
+  "license": "cc-by-sa-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "sentence-similarity",
+  "library": "sentence-transformers",
+  "languages": [
+    "bn",
+    "en"
+  ],
+  "tags": [
+    "sentence-transformers",
+    "safetensors",
+    "roberta",
+    "sentence-similarity",
+    "feature-extraction",
+    "embeddings",
+    "retrieval",
+    "semantic-search",
+    "rag",
+    "bangla",
+    "bengali",
+    "banglish",
+    "romanized-bengali",
+    "code-mixed",
+    "knowledge-distillation",
+    "hybrid-search",
+    "banglatok",
+    "bn",
+    "en",
+    "dataset:miracl/miracl",
+    "dataset:castorini/mr-tydi",
+    "dataset:nthakur/swim-ir-monolingual",
+    "dataset:google-research-datasets/tydiqa",
+    "dataset:google-research-datasets/dakshina",
+    "dataset:facebook/belebele",
+    "dataset:ai4bharat/IndicQA",
+    "license:cc-by-sa-4.0",
+    "model-index",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 106783488,
+  "parameters_human": "106.8M",
+  "storage_bytes": 427156128,
+  "storage_human": "427 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Retrieval",
+      "dataset": "BanglaTLit-bn-test (Banglish to Bangla)",
+      "metric": "nDCG@10 (Dense)",
+      "value": 99.21
+    },
+    {
+      "task": "Retrieval",
+      "dataset": "BanglaTLit-bn-test (Banglish to Bangla)",
+      "metric": "Recall@10 (Dense)",
+      "value": 99.56
+    },
+    {
+      "task": "Retrieval",
+      "dataset": "BanglaTLit-bn-test (Banglish to Bangla)",
+      "metric": "MRR@10 (Dense)",
+      "value": 99.09
+    },
+    {
+      "task": "Retrieval",
+      "dataset": "Dakshina-bn-test (Banglish to Bangla)",
+      "metric": "nDCG@10 (Dense)",
+      "value": 99.71
+    },
+    {
+      "task": "Retrieval",
+      "dataset": "Dakshina-bn-test (Banglish to Bangla)",
+      "metric": "Recall@10 (Dense)",
+      "value": 99.88
+    },
+    {
+      "task": "Retrieval",
+      "dataset": "Dakshina-bn-test (Banglish to Bangla)",
+      "metric": "MRR@10 (Dense)",
+      "value": 99.66
+    },
+    {
+      "task": "Retrieval",
+      "dataset": "Belebele-bn-Latn (Romanized Bangla to Bangla)",
+      "metric": "nDCG@10 (Dense)",
+      "value": 77.35
+    },
+    {
+      "task": "Retrieval",
+      "dataset": "Belebele-bn-Latn (Romanized Bangla to Bangla)",
+      "metric": "Recall@10 (Dense)",
+      "value": 88.44
+    },
+    {
+      "task": "Retrieval",
+      "dataset": "Belebele-bn-Latn (Romanized Bangla to Bangla)",
+      "metric": "MRR@10 (Dense)",
+      "value": 73.8
+    },
+    {
+      "task": "Retrieval",
+      "dataset": "Belebele-bn (Native Bangla)",
+      "metric": "nDCG@10 (Dense)",
+      "value": 88.2
+    },
+    {
+      "task": "Retrieval",
+      "dataset": "Belebele-bn (Native Bangla)",
+      "metric": "nDCG@10 (Hybrid BM25 w=0.10)",
+      "value": 90.06
+    },
+    {
+      "task": "Retrieval",
+      "dataset": "IndicQA-bn-eval (Native Bangla)",
+      "metric": "nDCG@10 (Dense)",
+      "value": 83.91
+    },
+    {
+      "task": "Retrieval",
+      "dataset": "IndicQA-bn-eval (Native Bangla)",
+      "metric": "nDCG@10 (Hybrid BM25 w=0.10)",
+      "value": 90.1
+    },
+    {
+      "task": "Retrieval",
+      "dataset": "MIRACL-bn-dev (Native Bangla, 297k docs)",
+      "metric": "nDCG@10 (Dense)",
+      "value": 77.8
+    },
+    {
+      "task": "Retrieval",
+      "dataset": "MIRACL-bn-dev (Native Bangla, 297k docs)",
+      "metric": "nDCG@10 (Hybrid BM25 w=0.10)",
+      "value": 78.7
+    },
+    {
+      "task": "Retrieval",
+      "dataset": "WANDS-en (Zero-Shot English E-Commerce, 43k docs)",
+      "metric": "nDCG@10 (Dense)",
+      "value": 64.84
+    },
+    {
+      "task": "Retrieval",
+      "dataset": "WANDS-en (Zero-Shot English E-Commerce, 43k docs)",
+      "metric": "nDCG@10 (Hybrid BM25 w=0.10)",
+      "value": 69.85
+    }
+  ],
+  "sources": []
+}

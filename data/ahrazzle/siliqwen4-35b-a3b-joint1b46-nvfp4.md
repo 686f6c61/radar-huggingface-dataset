@@ -1,96 +1,102 @@
 # ahrazzle/SiliQwen4-35B-A3B-Joint1b46-NVFP4
 
 ## Resumen
-SiliQwen4-35B-A3B-Joint1b46-NVFP4 es una cuantizacion bit-exact de Qwen/Qwen4-35B-A3B (un modelo MoE de 35.000 millones de parametros totales y 3.000 millones activos) publicada por el usuario ahrazzle. El checkpoint empaqueta las 10.240 proyecciones de expertos enrutados del MoE (32.212.254.720 parametros repartidos en 40 capas x 256 expertos) en formato NVFP4 con un esquema que el autor denomina Joint1b x 4/6, con 5,5625 bits por peso y micro-bloques de 16 pesos. El resto de la columna vertebral (routers, expertos compartidos, proyecciones de atencion Gated DeltaNet y QSA, encoder de vision, normas, embeddings y cabeza LM) permanece en BF16 bit-identico.
 
-El modelo base es multimodal (pipeline image-text-to-text) y de arquitectura MoE con atencion hibrida, orientado a generacion de texto, razonamiento, codigo y matematicas. La relevancia de esta release es que reduce la huella GPU de 66,094 GiB (BF16) a 26,954 GiB (2,45x) manteniendo routers y tabla PLE intactos, y anade TubeGuard, un monitor de margen top-2 de logits que permite detectar generaciones poco fiables en tiempo de inferencia. La licencia es Apache 2.0 y solo declara ingles como idioma.
+SiliQwen4-35B-A3B-Joint1b46-NVFP4 es una version cuantizada a baja precision del modelo Qwen/Qwen4-35B-A3B, un modelo de mezcla de expertos (MoE) multimodal que procesa texto e imagenes. La publica el usuario ahrazzle como una release de investigacion centrada en cuantizacion de capas de expertos en 4/6 bits, no como un modelo nuevo.
+
+La cuantizacion emplea un esquema propio denominado Joint1b x 4/6 NVFP4, con un promedio de 5,5625 bits por peso y micro-bloques de 16 pesos: cada bloque elige entre una codificacion NVFP4 directa y una variante rotada mediante transformada rapida de Walsh-Hadamard, guardando la eleccion en una mascara de 1 bit. Los routers, el encoder de vision, las proyecciones de atencion, las normas, los embeddings y la cabeza de salida permanecen en BF16.
+
+El resultado es una reduccion de 2,45x en la memoria GPU del backbone (de 66,094 GiB a 26,954 GiB) con una perdida de calidad medida: perplejidad de 9,3132 en WikiText-2 frente a 9,2252 del original en 16 bits. Incluye un monitor de incertidumbre llamado TubeGuard basado en el margen entre los dos tokens mas probables.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE transformer con atencion hibrida (Gated DeltaNet + QSA), encoder de vision y tabla PLE de n-gramas hasheados |
-| Parametros totales | 35B (modelo base Qwen4-35B-A3B); 32.212.254.720 en expertos MoE enrutados |
-| Parametros activos | 3B (segun nombre A3B del modelo base) |
+| Arquitectura | Mezcla de expertos (MoE) con atencion Gated DeltaNet y QSA, encoder de vision y tabla PLE de n-gramas hasheada |
+| Parametros totales | 32.212.254.720 parametros en las 10.240 proyecciones de expertos enrutados (40 capas x 256 expertos); total del modelo base no disponible |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 Joint1b x 4/6 (5,5625 bpw, micro-bloque b=16, nibbles E2M1, escalas E4M3FN, FP16 mu, FP32 escalas globales por experto); resto en BF16 |
+| Tipos de cuantizacion | Joint1b x 4/6 NVFP4, 5,5625 bits por peso, micro-bloques de 16 pesos; routers, atencion, vision, normas, embeddings y LM head en BF16 |
 | Idiomas soportados | en |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (17 shards, max 4,497 GB; 69,903 GB totales) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (17 shards, maximo 4,497 GB por shard) |
 
 ## Arquitectura y entrenamiento
-El modelo base Qwen4-35B-A3B es un Mixture-of-Experts con 40 capas y 256 expertos enrutados por capa, mas bloques de expertos compartidos. Combina atencion lineal de tipo Gated DeltaNet con QSA y dispone de un encoder de vision, lo que justifica el pipeline image-text-to-text. Incluye una tabla PLE (Positional Language Embedding) de n-gramas hasheados de 160M x 128 que en BF16 ocupa 40,960 GB y se mantiene en CPU sin comprimir.
 
-Esta release no reentrena el modelo: aplica una cuantizacion post-entrenamiento especifica. Cada micro-bloque de 16 pesos resuelve una comparacion exacta tasa-distorsion entre una rama NVFP4 Adaptive 4/6 sin transformar y una rama MC-FWHT-16 (transformada FWHT ortonormal centrada en media) 4/6, almacenando el ganador en un bit de mascara empaquetado. Segun la model card, el 42,09% de los bloques usa la rama 4/6 directa y el 39,42% mantiene 4 escalas activas sobre 2.013.265.920 bloques. Los routers MoE (40 x mlp.gate.weight, 41,943 MB) se conservan bit-identicos en BF16 y verificados por SHA-256. La release anade TubeGuard, un monitor de margen top-2 de logits con calibracion tau_cal = 0,50, orientado a telemetria de inferencia.
+El modelo base Qwen4-35B-A3B es una mezcla de expertos con 40 capas y 256 expertos por capa, con 10.240 proyecciones de expertos enrutados que suman 32.212.254.720 parametros. Incorpora bloques de atencion Gated DeltaNet y QSA, un encoder de vision para entrada de imagenes y una tabla PLE (n-gramas hasheados) de 160M x 128 en BF16, con 40,960 GB de tamano, mantenida en CPU. Esta release no entrena el modelo: parte de los pesos originales y aplica una cuantizacion post-entrenamiento.
+
+La innovacion tecnica principal es el esquema Joint1b: cada bloque de 16 pesos compara dos codificaciones (NVFP4 directa frente a una version rotada con FWHT-16 y centrada en la media) y conserva la de menor error, registrando la eleccion en una mascara de 1 bit. Ademas, cada experto recibe su propia escala global calculada a partir de su valor maximo. El monitor TubeGuard observa el margen entre los dos logits mas altos y marca los pasos en los que el modelo muestra mayor incertidumbre; es una senal de diagnostico, no un mecanismo corrector. No se dispone de informacion sobre datos de entrenamiento, numero de tokens ni procesos de RLHF o DPO.
 
 ## Capacidades
-- Generacion de texto y razonamiento multi-paso en ingles.
-- Resolucion de problemas matematicos y de codigo (la model card reporta pruebas con GSM8K y MBPP).
-- Comprension de imagen y texto (pipeline image-text-to-text).
-- Capacidad multimodal gracias al encoder de vision heredado del modelo base.
-- Modo de generacion con cache (use_cache=True) verificado en 16 prompts.
-- Telemetria TubeGuard: margen top-2 de logits por paso para detectar generaciones de baja confianza.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes: no disponible en la informacion proporcionada.
+
+- Generacion de texto y procesamiento de imagenes (pipeline image-text-to-text).
+- Razonamiento y generacion de codigo, heredados del modelo base (sin evaluacion especifica en esta release).
+- Capacidad multimodal: lectura de texto e imagenes mediante el encoder de vision en BF16.
+- Monitor de incertidumbre TubeGuard: senal de confianza por token basada en el margen top-2.
+- Capacidades multilingues: limitadas al ingles segun la model card.
+- Soporte de tool calling y agentes: no disponible en la informacion proporcionada.
 
 ## Casos de uso
-- Despliegue en GPU de consumo con 27 GiB de VRAM: la huella GPU-resident de 26,954 GiB permite cargar la columna vertebral en una GPU de 32 GB (por ejemplo RTX 5090) o en dos GPU de 24 GB, manteniendo la tabla PLE en CPU.
-- Servicio de razonamiento matematico en produccion: el modelo se ha validado con prompts GSM8K y mantiene coherencia 16/16 en generacion codiciosa, adecuado para tutoring o resolucion de ejercicios en ingles.
-- Generacion de codigo asistida: la validacion con MBPP y la preservacion bit-exacta de routers y atencion sugieren calidad cercana al modelo base; puede integrarse en pipelines de autocompletado.
-- Monitorizacion de fiabilidad en produccion: TubeGuard expone el margen top-2 de logits (AUROC 0,9423 reportado) para marcar respuestas de baja confianza y derivar a revision humana.
-- Analisis de imagenes con texto: al conservar el encoder de vision en BF16, puede usarse para tareas de image-text-to-text como descripcion o VQA en ingles.
-- Investigacion en cuantizacion: el esquema Joint1b x 4/6 con mascaras por bloque y escalas por experto sirve como referencia reproducible para estudiar cuantizacion NVFP4 en MoE.
-- Evaluacion de perplexidad y benchmarking: el checkpoint incluye gates de WikiText-2 (PPL 9,3132) que permiten reproducir comparativas frente a otras releases del autor.
+
+- Investigacion en cuantizacion de baja precision: el modelo sirve como banco de pruebas para estudiar el impacto de la cuantizacion 4/6 bits en capas de expertos MoE, con metricas de perplejidad, SQNR y tasa de cambio de router ya publicadas.
+- Despliegue en estaciones de trabajo con GPU de 32 GiB o mas: permite ejecutar un MoE multimodal de 35B en una GPU que no alojaria el original de 66 GiB, a cambio de una perdida de perplejidad de 0,088 en WikiText-2.
+- Monitorizacion de confianza en produccion: TubeGuard (AUROC 0,9423) permite detectar tokens inciertos y activar un modo de mayor computo o derivar a revision humana cuando el margen top-2 es bajo.
+- Evaluacion comparativa de esquemas de cuantizacion: la release documenta ablaciones frente a variantes 4-bit y tasas de cambio de router en 39/39 capas, util para comparar metodologias.
+- Prototipado de aplicaciones imagen-texto en ingles: clasificacion o descripcion de imagenes combinada con generacion de texto, aunque sin benchmarks de vision publicados.
+- Experimentos de inferencia con kernel CUDA fusionado para Blackwell: el kernel se publica por separado y permite probar la ruta de ejecucion optimizada en GPUs de nueva generacion.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado | Referencia |
-|---|---|---|
-| WikiText-2 test PPL (32.768 tokens) | 9,3132 | 9,3132 ± 0,01 (|Δ| = 0,000047) |
-| SQNR | 22,2630 dB | no disponible |
-| Router flip rate | 47,50% en 39/39 capas | estrictamente menor que releases previas |
-| TubeGuard AUROC | 0,9423 | +34,22 pp matched / +40,47 pp OOS 64-tok survival |
-| Generacion codiciosa 16 prompts (GSM8K, ARC-Challenge, MBPP) | 16/16 coherentes, 0 NaN/Inf | 16/16 requerido |
-| Carga en frio | 23,07 s, 26,954 GiB VRAM | 40 capas empaquetadas, 10 shards PLE en CPU |
-| Telemetria TubeGuard (1.024 pasos) | margen medio 4,688, mediana 3,875, p10 0,375, esc 133/1024 (12,99%) | tau_cal = 0,50 |
+| Metrica | Este modelo (Joint1b x 4/6 NVFP4) | Original BF16 | Notas |
+|---|---|---|---|
+| Perplejidad WikiText-2 | 9,3132 | 9,2252 | Diferencia de 0,088 |
+| SQNR | 22,2630 dB | no aplica | Senal a ruido de cuantizacion |
+| Coincidencia top-1 | 88,75% | no aplica | Frente a BF16 |
+| Cambios de router | 47,50% en 40 capas | no aplica | Inferior a ambas ablaciones 4-bit en 39/39 capas |
+| TubeGuard AUROC | 0,9423 [0,9349, 0,9497] | no aplica | Monitor de incertidumbre |
+| Memoria GPU en frio | 26,954 GiB | 66,094 GiB | Reduccion de 2,45x |
+| Carga en frio | 23,07 s | no disponible | Medido en H200 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K accuracy) en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) ni de vision u OCR en la informacion disponible; la model card indica que los benchmarks de vision y OCR quedan pendientes.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: 26,954 GiB en GPU (columna vertebral empaquetada) mas 38,148 GiB de tabla PLE en CPU.
-- GPU recomendadas: NVIDIA H200 (usada en la verificacion), A100 80 GB, H100 80 GB.
-- GPU de consumo: cabe en RTX 5090 (32 GB) o en configuraciones multi-GPU de 24 GB; no cabe en una RTX 4090 de 24 GB en solitario.
-- Almacenamiento: 69,903 GB en disco en 17 shards safetensors (max 4,497 GB).
-- Opciones de despliegue: transformers con custom_code (unica libreria declarada); vLLM, llama.cpp, Ollama y TGI no disponibles en la informacion proporcionada.
-- Latencia y throughput: carga en frio 23,07 s; generacion de 64 pasos por prompt en 174,2 s para 16 prompts (bs=1), equivalente a unos 10,9 s por prompt de 64 tokens.
+
+- VRAM estimada para inferencia: 26,954 GiB en el backbone GPU (medido en recarga en frio).
+- Memoria de sistema: aproximadamente 40,96 GB para la tabla PLE de embeddings en BF16, que permanece en CPU.
+- GPU recomendadas: H200 (donde se midio la carga en frio de 23,07 s); se menciona un kernel CUDA fusionado para Blackwell publicado por separado.
+- GPU de consumo: el autor indica que requiere una GPU de estacion de trabajo con al menos 32 GiB de VRAM, por lo que no cabe en GPUs de consumo de 24 GiB o menos.
+- Opciones de despliegue: loader de PyTorch sin dependencias incluido en el repo, o transformers con trust_remote_code=True; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible (solo se publica el tiempo de carga en frio).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Huella GPU | Licencia |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SiliQwen4-35B-A3B-Joint1b46-NVFP4 (esta release) | 35B (3B activos) | no disponible | Joint1b x 4/6 NVFP4 + BF16 | 26,954 GiB | Apache 2.0 |
-| SiliQwen-4-35B-A3B-v3-OnlineFWHT-4bit | 35B (3B activos) | no disponible | Online FWHT + 4-bit PC-WSC+DRQ + 4 capas INT8 | 23,532 GiB | Apache 2.0 |
-| Qwen/Qwen4-35B-A3B (BF16) | 35B (3B activos) | no disponible | BF16 | 66,094 GiB | Apache 2.0 |
-| SiliQwen-4-35B-A3B-8GB-B2-Pro | 35B (3B activos) | no disponible | .slqw v4 | 8 GiB (objetivo) | Apache 2.0 |
+| SiliQwen4-35B-A3B-Joint1b46-NVFP4 (esta release) | 32.212.254.720 en expertos enrutados (total no disponible) | no disponible | PPL WT2 9,3132; SQNR 22,2630 dB; 26,954 GiB VRAM | Apache 2.0 | Hugging Face (51 descargas) |
+| Qwen/Qwen4-35B-A3B (base) | no disponible | no disponible | PPL WT2 9,2252; 66,094 GiB VRAM | Apache 2.0 | Hugging Face |
+| ahrazzle/SiliQwen-4-35B-A3B-v3-OnlineFWHT-4bit | no disponible | no disponible | PPL WT2 9,7502; 23,532 GiB VRAM | no disponible | Hugging Face |
+| ahrazzle/SiliQwen-4-35B-A3B-8GB-B2-Pro | no disponible | no disponible | no disponible | no disponible | Hugging Face |
 
-Frente a la v3, esta release usa mas VRAM (26,954 frente a 23,532 GiB) pero mejora la perplexidad (9,3132 frente a 9,7502) y reduce la tasa de flip de routers en 39/39 capas. Frente al modelo base BF16 comprime 2,45x la columna vertebral GPU.
+Frente al original en BF16, esta release reduce la VRAM un 2,45x con un coste de perplejidad de 0,088. Frente a la v3 de la misma serie, ocupa mas VRAM (26,954 frente a 23,532 GiB) pero mejora la perplejidad (9,3132 frente a 9,7502).
 
 ## Limitaciones y advertencias
-- Solo soporta ingles; no se declaran otros idiomas.
-- La tabla PLE de 40,960 GB permanece en CPU, por lo que el despliegue requiere RAM del sistema y gestion de pinning.
-- La cuantizacion NVFP4 introduce perdida de precision frente a BF16 (PPL 9,3132 frente a referencia no publicada del modelo base).
-- Riesgo de alucinacion no cuantificado en la informacion disponible; TubeGuard ayuda a detectarlo pero no lo elimina.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen4-35B-A3B tiene su propia licencia enlazada que debe verificarse.
-- Requiere custom_code en transformers; no hay soporte declarado para vLLM, llama.cpp ni Ollama.
-- Los datos de parametros del repo no estan verificados por el recuento automatico de Hugging Face.
-- El checkpoint se publico el 14 de diciembre de 2026 y tiene 0 descargas y 0 likes, sin validacion comunitaria independiente.
-- No se han publicado benchmarks estandar (MMLU, HumanEval) que permitan comparar rendimiento downstream.
+
+- Perdida de calidad medible: perplejidad de 9,3132 frente a 9,2252 del original en BF16; no es una copia sin perdida.
+- Tasa de cambio de router del 47,50% en 40 capas: casi la mitad de las decisiones de enrutamiento cambian respecto al modelo original, lo que puede alterar el comportamiento en dominios no evaluados.
+- Sin evaluacion de vision ni OCR: el pipeline es image-text-to-text, pero los benchmarks de vision quedan pendientes segun el autor.
+- Solo ingles: la model card declara unicamente el idioma en.
+- Requisitos de hardware elevados: al menos 32 GiB de VRAM mas 40,96 GB de memoria de sistema para la tabla PLE.
+- TubeGuard es una senal, no una correccion: detecta incertidumbre pero no mejora la respuesta por si mismo.
+- Release de investigacion: el autor la presenta explicitamente como material para investigacion en cuantizacion de expertos de baja precision, no como un modelo nuevo para produccion.
+- Sin benchmarks estandar publicados (MMLU, HumanEval, GSM8K): no es posible comparar su rendimiento en tareas concretas frente a alternativas.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base y los pesos derivados deben cumplir las condiciones del proyecto Qwen.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/ahrazzle/SiliQwen4-35B-A3B-Joint1b46-NVFP4
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Licencia del modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/main/LICENSE
-- Paper referenciado: arxiv:2512.02010
+- Paper de referencia: arxiv:2512.02010 (https://arxiv.org/abs/2512.02010)
 - Release v1: https://huggingface.co/ahrazzle/SiliQwen-4-35B-A3B-8GB-B2-Pro
 - Release v2: https://huggingface.co/ahrazzle/siliqwen4-v2-b2pro
 - Release v3: https://huggingface.co/ahrazzle/SiliQwen-4-35B-A3B-v3-OnlineFWHT-4bit

@@ -28,12 +28,12 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 27,
+  "downloads_30d": 36,
   "trending_score": 0,
   "parameters": 653723650,
   "parameters_human": "653.7M",
-  "storage_bytes": 5230483258,
-  "storage_human": "5.2 GB",
+  "storage_bytes": 2615492002,
+  "storage_human": "2.6 GB",
   "context_length": null,
   "base_model": "google/siglip2-large-patch16-512",
   "formats": [

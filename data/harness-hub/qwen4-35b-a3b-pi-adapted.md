@@ -2,101 +2,102 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-pi-adapted es un adaptador LoRA publicado por harness-hub sobre el modelo base Qwen/Qwen4-35B-A3B, un transformer de tipo mixture-of-experts con 35.000 millones de parametros totales y 3.000 millones activos por token (de ahi el sufijo A3B). El adaptador no es un modelo autonomo: es un conjunto de pesos PEFT que debe cargarse junto al checkpoint base para funcionar. Su proposito concreto es servir como cerebro del agente de programacion pi (earendil-works/pi) en los tres niveles de esfuerzo de razonamiento que este soporta: low, high y xhigh.
+`harness-hub/Qwen4-35B-A3B-pi-adapted` es un adaptador LoRA publicado por harness-hub sobre el modelo base `Qwen/Qwen4-35B-A3B`, diseñado para funcionar como modelo motor del agente de programación `pi` (earendil-works) en los tres niveles de esfuerzo de razonamiento (`low`, `high` y `xhigh`). El adaptador se entrenó con aprendizaje por refuerzo en TRL (GRPO y async-GRPO) sobre los tres niveles de esfuerzo a la vez, con una penalización de longitud escalada según el esfuerzo.
 
-La relevancia de esta publicacion es metodologica tanto como practica. Se trata de un "model soup" (promedio en espacio de pesos) de dos checkpoints de una misma ejecucion de aprendizaje por refuerzo con TRL y GRPO asincrono, disenado para que un unico adaptador cubra todos los niveles de esfuerzo en lugar de entrenar uno por nivel. El autor reporta mejoras de eficiencia (entre un 2 % y un 13 % menos de tokens de salida por tarea resuelta) y mejoras de fiabilidad (pass^3) en la mayoria de configuraciones, aunque con intervalos de confianza amplios.
+El objetivo del adaptador no es aumentar la precisión bruta, sino reducir el coste de resolución de tareas: mantiene la precisión del modelo base dentro del ruido estadístico en todos los niveles de esfuerzo y reduce el número de tokens de salida y de llamadas a herramientas por intento resuelto (entre un 9 y un 11 % menos de tokens en Terminal-Bench 2.1 y entre un 19 y un 33 % menos en SWE-bench Pro).
 
-El modelo esta pensado para entornos de agente con acceso a terminal, sandbox e internet, con ventanas de contexto de 256k tokens y hasta 64k tokens de salida por llamada en la evaluacion reportada. La licencia es Apache 2.0, lo que facilita su uso comercial, aunque el adaptador hereda las limitaciones del modelo base.
+Es relevante ahora porque los agentes de código autónomos consumen volúmenes muy altos de tokens por tarea, y un adaptador específico de arnés (harness) que recorta el coste sin degradar la precisión permite ejecutar agentes de larga duración con ventanas de contexto de 256k tokens de forma más económica, sin cambiar el modelo base ni el flujo de evaluación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer mixture-of-experts (MoE) sobre Qwen4-35B-A3B; adaptador LoRA (PEFT) |
-| Parametros totales | 35.000 millones (modelo base); adaptador LoRA de bajo rango |
-| Parametros activos | 3.000 millones por token (modelo base, segun nomenclatura A3B) |
-| Longitud de contexto | 256k tokens en la configuracion de evaluacion reportada |
-| Tipos de cuantizacion | no disponible (el adaptador se publica en safetensors; la cuantizacion depende del checkpoint base) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Adaptador LoRA (PEFT) sobre el modelo base Qwen4-35B-A3B; arquitectura del base no detallada en la información disponible (el nombre indica MoE con 35B totales y 3B activos) |
+| Parametros totales | No disponible (el adaptador es LoRA; el base se identifica como 35B-A3B) |
+| Parametros activos | No disponible (el sufijo A3B del base sugiere 3B activos, sin confirmación en la ficha) |
+| Longitud de contexto | 262 144 tokens (256k), según la configuración de evaluación y de servicio |
+| Tipos de cuantizacion | GGUF Q8_0 (versión fusionada publicada en `harness-hub/Qwen4-35B-A3B-pi-adapted-GGUF`); el adaptador LoRA se sirve en BF16 y se fusiona en float32 antes de convertir a BF16 |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA); requiere el base en safetensors |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA); GGUF Q8_0 en el repositorio fusionado |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se entrena sobre Qwen4-35B-A3B, un MoE con 35B parametros totales y 3B activos, lo que permite servir el modelo con un coste computacional por token mucho menor que el de un denso equivalente. El adaptador en si es un LoRA de bajo rango entrenado con TRL mediante GRPO asincrono (async-grpo), una variante de aprendizaje por refuerzo con preferencias que optimiza recompensas verificables en tareas de agente. El checkpoint final es un "model soup": un promedio en espacio de pesos de dos checkpoints de la misma ejecucion de RL, lo que produce un unico adaptador que funciona razonablemente bien en los tres niveles de esfuerzo (low, high, xhigh) en lugar de degradarse en alguno de ellos.
+El artefacto es un adaptador LoRA de bajo rango (rango máximo 32 en la configuración de servicio de vLLM) que se aplica sobre `Qwen/Qwen4-35B-A3B` (revisión `849378c8`). El adaptador es único y sirve para los tres niveles de esfuerzo de razonamiento (`low`, `high`, `xhigh`), que se seleccionan por petición mediante `chat_template_kwargs.reasoning_effort` con el pensamiento activado.
 
-El entrenamiento esta orientado especificamente al agente pi, un agente de programacion que opera en terminal con acceso a sandbox e internet, y las recompensas se derivan de la resolucion de tareas de ingenieria de software y de terminal. La innovacion principal no es arquitectonica sino de receta: un solo adaptador multi-esfuerzo obtenido por model soup, con evaluacion pareada por tarea contra el base bajo identicas condiciones (pi 1.8.0, temperatura 1.0, 256k de contexto, hasta 64k tokens de salida por llamada, 100 pasos de agente, vLLM 0.35.0rc1 con el adaptador como LoRA en runtime).
+El entrenamiento se realizó con aprendizaje por refuerzo en TRL usando GRPO y async-GRPO, optimizando los tres niveles de esfuerzo simultáneamente con una penalización de longitud escalada a cada nivel. En la evaluación, el adaptador se fusiona en los pesos base mediante `W + (alpha / r) · B·A` en float32 y se vuelve a convertir a BF16, la misma fusión empleada en la publicación GGUF. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo fases adicionales de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con modo de pensamiento (etiquetas think) activable en tres niveles de esfuerzo: low, high y xhigh.
-- Programacion y edicion de codigo en entornos reales: el adaptador esta entrenado para el agente pi, que opera sobre terminal y repositorios.
-- Uso de herramientas y function calling, con parser de tool-calls qwen3_xml en la configuracion de servicio reportada.
-- Razonamiento multi-paso y ejecucion de agentes con hasta 100 pasos por intento en la evaluacion.
-- Interaccion con sandbox y acceso a internet a traves del harness del agente.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Vision, audio u otras modalidades: no disponible.
+- Generación de texto orientada a tareas de agente de programación (edición de código, ejecución de comandos, resolución de incidencias en repositorios).
+- Razonamiento con nivel de esfuerzo configurable (`low`, `high`, `xhigh`) mediante etiquetas think y el parámetro `reasoning_effort`.
+- Soporte de tool calling y function calling: la configuración de servicio usa `--enable-auto-tool-choice`, parser de llamadas `qwen3_xml` y parser de razonamiento `qwen3`.
+- Ejecución de agentes multi-paso: las evaluaciones permiten hasta 100 pasos de agente por intento.
+- Ventana de contexto larga de 256k tokens, con hasta 64k tokens de salida por llamada al modelo.
+- Capacidades multilingües: no disponible.
+- Capacidades de visión o audio: no disponibles.
 
 ## Casos de uso
 
-- Agente de programacion autonomo en terminal: el adaptador esta disenado para pi, de modo que puede resolver tareas de reparacion de bugs y cambios en repositorios con acceso a shell, ejecutando comandos y verificando resultados. Es adecuado porque el entrenamiento RL se hizo precisamente sobre este harness.
-- Reparacion de issues en produccion (SWE-bench Pro): con 256k de contexto puede cargar fragmentos amplios del repositorio y del historial de issues, y el autor reporta mejoras de pass^3 de 43,1 % a 52,9 % en esfuerzo high sobre las 51 tareas mas duras.
-- Automatizacion de tareas de administracion de sistemas: al operar en terminal y con acceso a internet, puede ejecutar diagnosticos, aplicar parches de configuracion y validar el estado del sistema dentro de un sandbox.
-- Pipelines de CI/CD con verificacion: integrado como paso de agente que ejecuta tests, interpreta fallos y propone correcciones, con un coste de tokens por tarea resuelta entre un 2 % y un 13 % inferior al base segun el autor.
-- Asistente de investigacion sobre codebases grandes: la ventana de 256k tokens permite razonar sobre varios modulos y su historial de cambios en una sola llamada, con salida de hasta 64k tokens.
-- Despliegue multi-esfuerzo con un solo adaptador: en productos que ofrecen modos "rapido" y "profundo", un unico LoRA sirve para low, high y xhigh, simplificando la infraestructura de servicio en vLLM.
-- Evaluacion de agentes y generacion de trayectorias: util como modelo de referencia en harness de evaluacion tipo Terminal-Bench o SWE-bench, dado que el autor publica la receta y los resultados pareados.
+- Agente de programación autónomo en terminal: el adaptador está entrenado específicamente para el arnés `pi` y reduce el número de llamadas a herramientas por tarea resuelta (7-8 % menos en Terminal-Bench 2.1 y 9-17 % menos en SWE-bench Pro), lo que abarata la ejecución de tareas de larga duración con hasta 100 pasos.
+- Resolución de incidencias en repositorios grandes: con 256k tokens de contexto puede cargar árboles de proyecto extensos y ficheros relacionados; en SWE-bench Pro (hard 51) mantiene la precisión del base (69,3 % en `high`, 84,3 % en `xhigh`) usando entre un 19 y un 33 % menos de tokens de salida.
+- Integración en pipelines de CI/CD para corrección automática de fallos: el soporte de tool calling y de parser `qwen3_xml` permite invocar comandos y aplicar parches dentro de un flujo automatizado, con el nivel de esfuerzo ajustable según el presupuesto de cómputo.
+- Servicio multi-nivel de razonamiento con un solo adaptador: un único despliegue en vLLM con `--enable-lora` y `--max-lora-rank 32` atiende peticiones en `low`, `high` y `xhigh`, de modo que se puede enrutar por dificultad sin mantener tres adaptadores distintos.
+- Evaluación comparativa de coste por tarea resuelta: el adaptador está pensado para medir precisión frente a tokens y llamadas a herramientas; sirve como referencia en estudios de eficiencia de agentes con el mismo arnés y la misma configuración.
+- Despliegue local con llama.cpp: la versión fusionada Q8_0 en GGUF permite ejecutar el modelo fuera de un clúster con GPU, útil para pruebas de integración del arnés `pi` en máquinas de desarrollo.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor bajo pi 1.8.0, temperatura 1.0, contexto de 256k, hasta 64k tokens de salida por llamada, 100 pasos y 3 ejecuciones por tarea. Las diferencias por esfuerzo tienen intervalos del 95 % de aproximadamente ±10 puntos, por lo que deben leerse como patron, no como victorias individuales.
+Resultados publicados en la model card, bajo `pi` 1.8.0, temperatura 1.0, contexto de 256k tokens, hasta 64k tokens de salida por llamada y límite de 100 pasos, en HF Sandboxes con acceso a internet. Base y adaptador se ejecutaron con las mismas condiciones, 3 ejecuciones por tarea y emparejamiento por tarea.
 
-| Benchmark | Esfuerzo | pass^3 base → adaptador | avg@3 base → adaptador | Tokens de salida por intento resuelto |
-|---|---|---|---|---|
-| Terminal-Bench 2.1 | low | 43,8 % → 48,8 % | 65,8 % → 66,3 % | 12,3k → 11,7k (0,95x) |
-| Terminal-Bench 2.1 | high | 51,3 % → 50,0 % | 69,6 % → 68,3 % | 14,3k → 13,9k (0,97x) |
-| Terminal-Bench 2.1 | xhigh | 58,2 % → 64,6 % | 74,3 % → 74,7 % | 32,4k → 31,2k (0,96x) |
-| SWE-bench Pro (hard 51) | low | 51,0 % → 51,0 % | 69,3 % → 74,5 % | 18,9k → 17,1k (0,91x) |
-| SWE-bench Pro (hard 51) | high | 43,1 % → 52,9 % | 68,6 % → 71,2 % | 23,0k → 20,1k (0,87x) |
-| SWE-bench Pro (hard 51) | xhigh | 68,8 % → 70,8 % | 82,6 % → 82,6 % | 47,3k → 46,2k (0,98x) |
+| Benchmark | Esfuerzo | avg@3: base → adaptador | Diferencia [IC 95 %] | Tokens de salida por intento resuelto | Llamadas a herramientas por intento resuelto | Tareas (calificadas / ambos resuelven) |
+|---|---|---|---|---|---|---|
+| Terminal-Bench 2.1 | low | 66,9 % → 62,4 % | −4,5 [−10,7; +1,9] | 13,7k → 12,5k (0,91×) | 26 → 24 (0,93×) | 86 / 63 |
+| Terminal-Bench 2.1 | high | 67,2 % → 68,6 % | +1,4 [−4,3; +6,8] | 14,3k → 12,9k (0,90×) | 27 → 24 (0,92×) | 86 / 67 |
+| Terminal-Bench 2.1 | xhigh | 74,8 % → 76,4 % | +1,6 [−3,7; +6,8] | 37,4k → 33,4k (0,89×) | 43 → 40 (0,92×) | 86 / 71 |
+| SWE-bench Pro (hard 51) | low | 66,0 % → 65,0 % | −1,0 [−8,5; +6,9] | 25,2k → 16,9k (0,67×) | 52 → 46 (0,87×) | 51 / 42 |
+| SWE-bench Pro (hard 51) | high | 69,3 % → 69,3 % | ±0,0 [−7,8; +8,5] | 26,0k → 18,8k (0,72×) | 54 → 45 (0,83×) | 51 / 42 |
+| SWE-bench Pro (hard 51) | xhigh | 84,3 % → 84,3 % | ±0,0 [−5,2; +5,2] | 47,7k → 38,7k (0,81×) | 84 → 76 (0,91×) | 51 / 45 |
 
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks generales en la informacion disponible.
+Notas de la evaluación: `avg@3` es la tasa media de resolución sobre las 3 ejecuciones en las tareas calificadas para ambos modelos; el intervalo es un bootstrap sobre tareas. Los tokens de salida y las llamadas a herramientas son medias sobre intentos resueltos en las tareas que ambos modelos resuelven en ese esfuerzo; los tokens de salida incluyen el razonamiento. Los fallos de infraestructura se repitieron y los que no se completaron se excluyeron en ambos lados; los timeouts del agente cuentan como fallo.
+
+Dato destacado de la model card: en SWE-bench Pro (hard 51), el adaptador en esfuerzo `high` usa un 21 % menos de tokens de salida que el modelo base en `low` y mantiene la precisión del base en `high` (69,3 %).
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita. El modelo base tiene 35B parametros totales y 3B activos; en BF16 requiere aproximadamente 70 GB de pesos, y en cuantizaciones de 4 bits del orden de 18-20 GB, aunque estas cifras no las publica el autor.
-- GPU recomendadas: el autor evaluo con vLLM 0.35.0rc1 sobre infraestructura no especificada; para servir el base en BF16 se necesitan GPUs de 80 GB (A100, H100) o varias GPUs menores con tensor parallelism.
-- Cabe en GPU de consumo: no disponible como dato verificado; por tamano, un base de 35B en 4 bits podria caber en una RTX 4090 de 24 GB, pero no hay confirmacion del autor.
-- Opciones de despliegue: vLLM con carga del adaptador como LoRA en runtime (configuracion reportada, con `--tokenizer-mode hf`, parser de tool-calls `qwen3_xml` y parser de razonamiento `qwen3`). Otras opciones como llama.cpp, Ollama o TGI no se mencionan en la informacion disponible.
-- Latencia y throughput: no disponibles. El autor solo reporta tokens de salida por intento resuelto (entre 0,87x y 0,98x del base segun esfuerzo y benchmark).
+- VRAM estimada para inferencia: no disponible en la información proporcionada. El modelo base se identifica como 35B-A3B; con cuantización Q8_0 (GGUF publicado) el peso rondaría decenas de GB, pero no se publica una cifra de VRAM.
+- GPU recomendadas: no especificadas por el autor. La evaluación se realizó con vLLM 0.35.0rc1.dev384 y transformers 5.25.1 sobre el modelo base en BF16, lo que requiere GPU de clase centro de datos (A100/H100) para pesos sin cuantizar; no se detalla el hardware exacto.
+- GPU de consumo: no confirmado. La existencia de una versión GGUF Q8_0 fusionada sugiere despliegue con llama.cpp, pero el tamaño de 35B en Q8_0 excede la VRAM de tarjetas de consumo habituales.
+- Opciones de despliegue: vLLM con `--enable-lora --max-lora-rank 32 --lora-modules qwen4-pi=./qwen4-pi`, `--tokenizer-mode hf`, `--enable-auto-tool-choice --tool-call-parser qwen3_xml --reasoning-parser qwen3` y `--max-model-len 262144`; llama.cpp mediante el GGUF Q8_0 fusionado de `harness-hub/Qwen4-35B-A3B-pi-adapted-GGUF`.
+- Latencia y throughput estimados: no disponible. Solo se publican métricas de coste por tarea resuelta (tokens de salida y llamadas a herramientas), no latencia ni tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en agente | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento en agentes | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B (base) | 35B totales / 3B activos | 256k (config. evaluacion) | Referencia de la tabla anterior | Apache 2.0 (segun el adaptador) | Hugging Face |
-| Qwen4-35B-A3B-pi-adapted | 35B totales / 3B activos + LoRA | 256k (config. evaluacion) | Mejora pass^3 en 4 de 6 ajustes; menos tokens por tarea resuelta | Apache 2.0 | Hugging Face |
-| Otros adaptadores de agente sobre Qwen4 | no disponible | no disponible | no disponible | no disponible | no disponible |
+| `harness-hub/Qwen4-35B-A3B-pi-adapted` (este) | Adaptador LoRA sobre base 35B-A3B | 256k tokens | SWE-bench Pro hard 51: 65,0 / 69,3 / 84,3 % en low/high/xhigh; Terminal-Bench 2.1: 62,4 / 68,6 / 76,4 % | Apache 2.0 | Hugging Face, repositorio LoRA y GGUF Q8_0 |
+| `Qwen/Qwen4-35B-A3B` (base) | 35B totales, sufijo A3B | 256k tokens en la evaluación | SWE-bench Pro hard 51: 66,0 / 69,3 / 84,3 %; Terminal-Bench 2.1: 66,9 / 67,2 / 74,8 % | No disponible en la información proporcionada | Hugging Face |
+| Otros modelos comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos de otros modelos comparables (por ejemplo, densos de 30-40B o MoE de tamano similar) en la informacion proporcionada.
+La comparativa directa publicada es con el modelo base: la precisión es equivalente dentro de los intervalos de confianza en los tres niveles de esfuerzo, y la diferencia está en el coste (tokens de salida y llamadas a herramientas por intento resuelto). No se han publicado comparaciones frente a otros agentes o adaptadores en la información disponible.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: requiere cargar Qwen/Qwen4-35B-A3B como base; el repositorio del adaptador ocupa 0,0 GB y no incluye los pesos completos.
-- Las diferencias reportadas tienen intervalos de confianza de aproximadamente ±10 puntos por esfuerzo; el autor advierte que deben leerse como patron global, no como seis victorias independientes.
-- En Terminal-Bench 2.1 con esfuerzo high el adaptador queda ligeramente por debajo del base en pass^3 (51,3 % → 50,0 %) y avg@3 (69,6 % → 68,3 %).
-- La evaluacion se realizo exclusivamente con el agente pi 1.8.0 y vLLM 0.35.0rc1; el comportamiento con otros harness, parsers o versiones de vLLM no esta caracterizado.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Riesgo de alucinacion: no cuantificado; como modelo de agente con acceso a herramientas, los errores pueden propagarse a acciones reales en terminal, por lo que se recomienda sandbox y revision humana.
-- Idiomas soportados: no disponible; no hay evaluacion multilingue reportada.
-- Licencia Apache 2.0 declarada por el autor del adaptador; conviene verificar la licencia efectiva del checkpoint base antes de uso comercial.
-- El autor reporta fallos de infraestructura en algunos intentos (sandbox o servicio), lo que puede afectar a la reproducibilidad de las cifras.
+- El adaptador está entrenado y evaluado específicamente con el arnés `pi` 1.8.0; su comportamiento fuera de ese arnés o con otras versiones no está verificado.
+- La evaluación exige `--tokenizer-mode hf` en vLLM: sin esa opción, las versiones recientes de vLLM seleccionan su propio renderizador de Qwen4, con el que el adaptador no fue evaluado.
+- En Terminal-Bench 2.1 con esfuerzo `low` la precisión baja 4,5 puntos (66,9 % → 62,4 %), aunque el intervalo de confianza incluye cero; conviene no asumir ganancia de precisión en ese nivel.
+- Las métricas de coste se calculan sobre las tareas que ambos modelos resuelven, no sobre el total de tareas, por lo que la reducción de tokens no es directamente extrapolable a todos los escenarios.
+- Riesgo de alucinación y sesgos conocidos: no disponible en la información proporcionada.
+- Idiomas soportados: no disponible; no se garantiza cobertura multilingüe.
+- La licencia Apache 2.0 del adaptador no aclara en la información disponible las condiciones del modelo base sobre el que se aplica; es necesario revisar la licencia de `Qwen/Qwen4-35B-A3B` antes de uso comercial.
+- El repositorio del adaptador tiene un tamaño de 0,0 GB, coherente con un LoRA de bajo rango; no incluye los pesos base y requiere descargar `Qwen/Qwen4-35B-A3B` por separado.
+- La fusión del adaptador en los pesos base debe hacerse en float32 antes de convertir a BF16, tal como se describe, para reproducir los resultados publicados.
 
 ## Enlaces
 
-- Hugging Face del adaptador: https://huggingface.co/harness-hub/Qwen4-35B-A3B-pi-adapted
+- Repositorio del adaptador en Hugging Face: https://huggingface.co/harness-hub/Qwen4-35B-A3B-pi-adapted
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Agente pi: https://github.com/earendil-works/pi
-- Bundles de agente usados en la evaluacion: https://huggingface.co/datasets/harness-hub/agent-bundles
-- TRL (entrenamiento con GRPO): no se proporciona enlace directo en la informacion disponible
-- Paper o blog tecnico: no disponible
+- Versión GGUF Q8_0 fusionada: https://huggingface.co/harness-hub/Qwen4-35B-A3B-pi-adapted-GGUF
+- Blog post del autor: https://huggingface.co/blog/qwen4-harness-adapters
+- Visualización interactiva de precisión frente a coste: https://harness-hub-harness-adapters-figures.static.hf.space/pareto-anim.html
+- Arnés `pi`: https://github.com/earendil-works/pi

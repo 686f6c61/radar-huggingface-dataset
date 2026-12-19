@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "mradermacher/tau-1.8B-GGUF",
+  "slug": "mradermacher-tau-1-8b-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/tau-1.8B-GGUF",
+  "created_at": "2025-01-04T13:29:13.000Z",
+  "updated_at": "2026-12-19T11:10:58.000Z",
+  "license": "tongyi-qianwen-research",
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en",
+    "zh"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "zh",
+    "dataset:Locutusque/UltraTextbooks-2.0",
+    "base_model:M4-ai/tau-1.8B",
+    "base_model:quantized:M4-ai/tau-1.8B",
+    "license:other",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 177,
+  "trending_score": 0,
+  "parameters": 1836828672,
+  "parameters_human": "1.84B",
+  "storage_bytes": 17257635456,
+  "storage_human": "17.3 GB",
+  "context_length": 32768,
+  "base_model": "M4-ai/tau-1.8B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

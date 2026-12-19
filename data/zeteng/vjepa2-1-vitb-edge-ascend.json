@@ -5,7 +5,7 @@
   "author": "Zeteng",
   "url": "https://huggingface.co/Zeteng/vjepa2.1-vitb-edge-ascend",
   "created_at": "2026-10-21T19:08:13.000Z",
-  "updated_at": "2026-10-24T11:30:20.000Z",
+  "updated_at": "2026-12-19T05:51:00.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "video-classification",

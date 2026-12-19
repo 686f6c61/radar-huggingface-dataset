@@ -5,7 +5,7 @@
   "author": "hletrd",
   "url": "https://huggingface.co/hletrd/gemma-4-12B-it-Uncensored-NVFP4",
   "created_at": "2026-12-18T13:08:30.000Z",
-  "updated_at": "2026-12-18T13:14:04.000Z",
+  "updated_at": "2026-12-19T02:16:11.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",

@@ -2,107 +2,114 @@
 
 ## Resumen
 
-`claudeisnotgod/chinese-macbert-base-cluener2020` es un modelo de reconocimiento de entidades nombradas (NER) en chino, obtenido mediante ajuste fino completo de `hfl/chinese-macbert-base` (102M parámetros) sobre el conjunto de datos CLUENER2020. Lo publica el usuario `claudeisnotgod` en Hugging Face con licencia Apache 2.0 y está pensado para extraer diez categorías de entidades de grano fino en texto chino: dirección, título de libro, empresa, videojuego, institución gubernamental, película, nombre de persona, organización, cargo y lugar de interés.
+`claudeisnotgod/chinese-macbert-base-cluener2020` es un modelo de reconocimiento de entidades nombradas (NER) en chino, obtenido mediante ajuste fino completo de `hfl/chinese-macbert-base` (101,69 M de parámetros) sobre el conjunto de datos CLUENER2020 (`nlhappy/CLUE-NER`). Lo publica el usuario `claudeisnotgod` bajo licencia Apache 2.0 y está pensado para extraer 10 tipos de entidades finas en texto chino: nombre, organización, posición, empresa, escenario, gobierno, libro, dirección, película y juego.
 
-El modelo emplea la arquitectura estándar `BertForTokenClassification` con 21 etiquetas BIO y es compatible de forma nativa con el pipeline `token-classification` de Transformers. Su relevancia radica en que ofrece un punto de partida listo para usar en tareas de extracción de información en chino sin necesidad de entrenar desde cero, con un rendimiento declarado de 76,77 % de F1 a nivel de entidad en la validación de CLUENER2020.
+El modelo conserva la arquitectura BERT estándar de MacBERT con una cabeza de clasificación de tokens de 21 etiquetas en formato BIO, por lo que es compatible de forma nativa con `pipeline("token-classification")` de Transformers. Su relevancia práctica está en que ofrece un NER chino de grano fino listo para usar con un coste de inferencia muy bajo (modelo base de ~400 MB), lo que lo hace adecuado para tareas de extracción de información en producción sin necesidad de GPU de gran tamaño.
 
-El repositorio ocupa 0,4 GB y los pesos están en formato safetensors, lo que facilita su carga en entornos de producción con `transformers`. Al ser un modelo de 102M parámetros, puede ejecutarse en GPU de consumo e incluso en CPU para cargas moderadas.
+Los resultados declarados por el autor en el conjunto de validación de CLUENER2020 (1.343 muestras) son un F1 de entidad de 0,7679, con precisión de 0,7373 y recall de 0,8011, medidos con `seqeval` en coincidencia estricta. Estas cifras no están verificadas de forma independiente según el propio model-index.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | BERT (MacBERT-base), `BertForTokenClassification` con 21 etiquetas BIO |
-| Parametros totales | 101.693.205 (aproximadamente 102M) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (el modelo base MacBERT-base usa habitualmente 512 tokens, pero no se especifica en la información proporcionada) |
-| Tipos de cuantizacion | No disponible (pesos en safetensors; admite cuantización estándar de Transformers, pero no se documenta) |
+| Arquitectura | BERT (MacBERT) con cabeza de clasificación de tokens, 21 etiquetas BIO |
+| Parámetros totales | 101.693.205 (~101,69 M) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (limitada por el tokenizador de MacBERT, típicamente 512 tokens; no se especifica en la ficha) |
+| Tipos de cuantización | No disponible (pesos en safetensors; cuantización no documentada por el autor) |
 | Idiomas soportados | Chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (repo de 0,4 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `hfl/chinese-macbert-base`, un transformer encoder tipo BERT de 102M parámetros desarrollado por el Joint Laboratory of HIT and iFLYTEK (HFL). Sobre esa base se realizó un ajuste fino completo con una cabeza de clasificación de tokens de 21 clases (esquema BIO para 10 tipos de entidad). La alineación de las anotaciones a nivel de carácter con los tokens WordPiece se hizo mediante el `offset_mapping` del Fast Tokenizer.
+El modelo parte de `hfl/chinese-macbert-base`, un transformer tipo BERT de 101,69 M de parámetros desarrollado por el Joint Laboratory of HIT and iFLYTEK (HFL). Sobre ese backbone se añade una cabeza de clasificación de tokens con 21 etiquetas BIO que cubren las 10 categorías de entidad de CLUENER2020. El ajuste fino es completo (todos los parámetros), no con adaptadores ni LoRA.
 
-El entrenamiento utilizó una estrategia de tasas de aprendizaje diferenciadas: `lr=3e-05` para el encoder y `lr=0.0003` (10x) para la cabeza de clasificación inicializada aleatoriamente, con `weight_decay=0.01`, programación coseno y un 10 % de calentamiento lineal. Se ejecutó durante 5 épocas en una Tesla T4 con precisión mixta bf16, con un tiempo total de aproximadamente 750,76 segundos. El conjunto de datos es CLUENER2020 (`nlhappy/CLUE-NER`), un corpus chino de NER de grano fino con 10 categorías.
+El entrenamiento se realizó sobre el conjunto de entrenamiento de CLUENER2020 con 22.969 entidades y una alineación del 100,0 % de los spans de caracteres a tokens WordPiece mediante `offset_mapping` del fast tokenizer. Se empleó una estrategia de learning rate diferencial: 3e-5 para el encoder y 3e-4 (10x) para la cabeza de clasificación inicializada aleatoriamente, con `weight_decay=0.01`, scheduler coseno y un 10 % de warmup lineal (168 pasos). Se entrenaron 5 épocas en una Google Colab Tesla T4 con precisión mixta, con un tiempo total de 750,76 segundos (unos 12,5 minutos). No se documenta uso de RLHF, DPO ni datos adicionales fuera de CLUENER2020.
 
 ## Capacidades
 
-- Reconocimiento de entidades nombradas en chino con 10 categorías de grano fino: dirección, libro, empresa, videojuego, gobierno, película, nombre, organización, cargo y lugar de interés.
-- Clasificación de tokens a nivel de entidad con etiquetas BIO y agregación configurable (`aggregation_strategy`) en el pipeline de Transformers.
-- Extracción de entidades en texto libre en chino, incluyendo noticias, textos administrativos y contenido mixto.
-- Integración directa con `pipeline("token-classification")` de Hugging Face.
-- No soporta tool calling, agentes, razonamiento multi-paso, visión ni audio: es un modelo exclusivamente de clasificación de tokens.
-- Capacidad multilingüe limitada al chino; no se documenta soporte para otros idiomas.
+- Extracción de entidades nombradas en chino con 10 clases finas: nombre (`name`), organización (`organization`), posición (`position`), empresa (`company`), escenario (`scene`), gobierno (`government`), libro (`book`), dirección (`address`), película (`movie`) y juego (`game`).
+- Salida en formato BIO con 21 etiquetas, compatible con `aggregation_strategy="simple"` de la pipeline de Transformers para devolver spans completos con puntuación de confianza.
+- Reconocimiento de entidades en texto periodístico, institucional, académico y de ocio en chino simplificado.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento: es exclusivamente un modelo de clasificación de tokens.
+- Capacidad multilingüe limitada al chino; no se documenta rendimiento en otros idiomas.
 
 ## Casos de uso
 
-- Extracción de entidades en noticias chinas: el modelo identifica nombres de personas, empresas, cargos y organizaciones en titulares y cuerpos de noticia, lo que permite alimentar bases de datos de seguimiento de actualidad y sistemas de alertas.
-- Procesamiento de documentos administrativos o gubernamentales: detecta instituciones gubernamentales, cargos y direcciones en comunicados y resoluciones, útil para clasificación documental y archivado automático.
-- Enriquecimiento de catálogos editoriales y audiovisuales: reconoce títulos de libros, películas y videojuegos en reseñas o fichas, facilitando la vinculación con bases de datos externas.
-- Anonimización y trazabilidad de datos: al detectar nombres de personas, direcciones y organizaciones, puede emplearse como paso previo a la seudonimización de textos antes de almacenarlos o compartirlos.
-- Análisis de opiniones y reseñas: extrae nombres de juegos, películas y empresas mencionados en reseñas de usuarios para construir índices de entidades y análisis de sentimiento por entidad.
-- Sistemas de búsqueda y recuperación de información: la extracción de entidades permite indexar documentos chinos por entidad y mejorar la precisión de consultas estructuradas en motores de búsqueda internos.
-- Preprocesado para pipelines de RAG: el modelo puede etiquetar entidades en fragmentos recuperados para filtrar, agrupar o resumir contexto antes de pasarlo a un modelo generativo.
+- Extracción de entidades en noticias chinas: el modelo identifica nombres de personas, empresas, gobiernos y películas en titulares y cuerpos de noticia, lo que permite alimentar índices de búsqueda o sistemas de recomendación con metadatos estructurados.
+- Anonimización y enriquecimiento de documentos: al detectar nombres, direcciones y organizaciones en textos administrativos o contratos, se puede usar como paso previo para enmascarar datos personales o para poblar bases de datos relacionales.
+- Análisis de opiniones y reseñas: la detección de juegos, películas, libros y empresas permite agrupar menciones por entidad en reseñas de productos o críticas culturales.
+- Construcción de grafos de conocimiento: los spans extraídos (persona, organización, posición) se pueden insertar como nodos y aristas en un grafo para análisis de relaciones institucionales o empresariales.
+- Procesamiento de currículums y perfiles profesionales: la extracción de nombres, empresas, posiciones y organizaciones facilita la normalización de candidatos en sistemas de RR. HH.
+- Enriquecimiento de consultas en buscadores internos: al etiquetar entidades en documentos indexados, se pueden construir filtros facetados por empresa, gobierno, libro o película sin intervención manual.
+- Preprocesado para pipelines de RAG en chino: el NER permite identificar entidades clave en fragmentos recuperados y mejorar la reordenación o el filtrado de contexto antes de pasarlo a un LLM generativo.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la validación de CLUENER2020 (1.343 muestras), con métricas a nivel de entidad según seqeval (coincidencia estricta):
+Resultados declarados por el autor en el conjunto de validación de CLUENER2020 (1.343 muestras), evaluados con `seqeval` en coincidencia estricta de entidad:
 
-| Metrica | Valor |
+| Métrica | Valor |
 |---|---|
-| F1 global | 0,7677 |
-| Precision global | 0,7372 |
-| Recall global | 0,8008 |
-| F1 macro promedio | 0,7652 |
+| Entity-level F1 | 0,7679 (76,79 %) |
+| Entity-level Precision | 0,7373 (73,73 %) |
+| Entity-level Recall | 0,8011 (80,11 %) |
 
-Desglose por tipo de entidad:
+Desglose por tipo de entidad (F1 tras el ajuste fino):
 
-| Entidad | Precision | Recall | F1 | Entidades en validación |
+| Entidad | F1 |
+|---|---|
+| `name` (nombre) | 86,73 % |
+| `game` (juego) | 82,83 % |
+| `book` (libro) | 79,61 % |
+| `company` (empresa) | 78,83 % |
+| `government` (gobierno) | 77,80 % |
+| `position` (posición) | 77,33 % |
+| `movie` (película) | 75,75 % |
+| `organization` (organización) | 75,36 % |
+| `scene` (escenario) | 69,89 % |
+| `address` (dirección) | 61,09 % |
+
+Evolución por época en validación (según la model card):
+
+| Época | Eval Loss | Precision | Recall | Entity F1 |
 |---|---|---|---|---|
-| `address` (dirección) | 57,55 % | 64,34 % | 60,76 % | 373 |
-| `book` (libro) | 79,35 % | 79,87 % | 79,61 % | 154 |
-| `company` (empresa) | 75,85 % | 82,28 % | 78,93 % | 378 |
-| `game` (videojuego) | 78,66 % | 87,46 % | 82,83 % | 295 |
-| `government` (gobierno) | 73,48 % | 83,00 % | 77,95 % | 247 |
-| `movie` (película) | 76,51 % | 75,50 % | 76,00 % | 151 |
-| `name` (nombre) | 84,18 % | 89,25 % | 86,64 % | 465 |
-| `organization` (organización) | 72,25 % | 78,75 % | 75,36 % | 367 |
-| `position` (cargo) | 73,70 % | 81,52 % | 77,41 % | 433 |
-| `scene` (lugar de interés) | 66,96 % | 72,73 % | 69,72 % | 209 |
+| 0 (sin ajuste) | — | 0,05 % | 0,46 % | 0,08 % |
+| 1 | 0,1983 | 68,38 % | 79,07 % | 73,34 % |
+| 2 | 0,1835 | 70,63 % | 77,73 % | 74,01 % |
+| 3 | 0,2012 | 71,63 % | 79,49 % | 75,36 % |
+| 4 | 0,2064 | 73,17 % | 80,34 % | 76,59 % |
+| 5 (mejor) | 0,2106 | 73,72 % | 80,08 % | 76,77 % |
 
-Estos resultados no están verificados de forma independiente (`verified: false` en el model-index).
+Nota del autor: en inferencia local en FP32 el F1 global fue de 76,79 %, y en evaluación con precisión mixta en Colab Tesla T4 fue de 76,77 %. Estos resultados no están verificados de forma independiente.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 0,4 GB para los pesos, más overhead de activaciones; en la práctica, menos de 1 GB en GPU.
-- En bf16/fp16: alrededor de 0,2 GB de pesos, apto para cualquier GPU moderna.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; funciona en Tesla T4, RTX 3060, RTX 4090, A100 o H100 sin problemas.
-- Cabe en GPU de consumo: sí, en cualquier GPU consumer actual e incluso en CPU para cargas moderadas.
-- Opciones de despliegue: `transformers` (pipeline `token-classification`), servidores de inferencia compatibles con Transformers como TGI o vLLM (aunque el modelo es encoder-only, no generativo), y exportación a ONNX para inferencia optimizada.
-- Latencia y throughput estimados: no disponibles en la información proporcionada; el entrenamiento de 5 épocas sobre T4 tardó unos 750,76 segundos, lo que da una idea del coste de ajuste, pero no se documentan métricas de inferencia.
+- VRAM estimada para inferencia en FP32: en torno a 0,4-0,5 GB para los pesos (101,69 M de parámetros) más el overhead de activaciones, lo que permite ejecutarlo en cualquier GPU consumer con 2 GB o más.
+- En FP16/BF16: aproximadamente 0,2-0,3 GB de pesos; cabe holgadamente en GPUs integradas o en CPU con suficiente RAM.
+- GPUs recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090, etc.) es más que suficiente; también funciona en CPU para cargas de baja latencia o por lotes.
+- Opciones de despliegue: `transformers` con `pipeline("token-classification")`, servidores de inferencia compatibles con modelos BERT (TorchServe, Triton, TGI en modo encoder), y exportación a ONNX para optimización en CPU.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; el autor solo documenta 750,76 segundos para 5 épocas de entrenamiento en Tesla T4, no cifras de inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | F1 en CLUENER2020 | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | F1 CLUENER2020 (declarado) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `claudeisnotgod/chinese-macbert-base-cluener2020` | 102M | No disponible | 76,77 % (declarado, no verificado) | Apache 2.0 | Hugging Face |
-| `hfl/chinese-macbert-base` (base sin ajustar) | 102M | No disponible | No aplica (no es NER) | Apache 2.0 | Hugging Face |
-| Otros modelos NER chinos ajustados sobre BERT/MacBERT | No disponible | No disponible | No disponible | Variable | Hugging Face |
+| `claudeisnotgod/chinese-macbert-base-cluener2020` | 101,69 M | No disponible | 76,79 (validación, no verificado) | Apache 2.0 | Hugging Face |
+| `hfl/chinese-macbert-base` (base sin ajuste NER) | 101,69 M | 512 tokens (típico de MacBERT) | No aplica (sin cabeza NER) | Apache 2.0 | Hugging Face |
+| `uer/chinese_roberta_L-12_H-768` | ~102 M | 512 tokens (típico de RoBERTa china) | No disponible | Apache 2.0 | Hugging Face |
 
-No se dispone de datos de benchmarks de modelos comparables en la información proporcionada, por lo que la comparativa se limita a señalar que el modelo base sin ajustar no realiza NER y que no se han documentado resultados de alternativas en este contexto.
+No se dispone en la información proporcionada de resultados de benchmarks de otros modelos NER chinos comparables en CLUENER2020, por lo que la comparativa de rendimiento se limita al modelo base sin ajuste y a la arquitectura de referencia. El modelo base `hfl/chinese-macbert-base` sin cabeza NER no produce etiquetas de entidad, por lo que la comparación directa de F1 no es aplicable.
 
 ## Limitaciones y advertencias
 
-- El rendimiento es desigual entre categorías: `address` (F1 60,76 %) y `scene` (F1 69,72 %) son las clases más débiles, mientras que `name` (86,64 %) y `game` (82,83 %) son las más fiables.
-- Los resultados declarados no están verificados de forma independiente; conviene reproducirlos en el conjunto de validación antes de usarlos como referencia en producción.
-- El modelo solo soporta chino; no se ha documentado su comportamiento en otros idiomas ni en texto con mezcla de idiomas.
-- Al ser un modelo encoder-only de 102M parámetros, su capacidad de generalización a dominios muy alejados de CLUENER2020 (texto técnico, jerga, redes sociales) puede degradarse.
-- Riesgo de alucinación bajo en el sentido generativo (no genera texto), pero sí puede producir falsos positivos y falsos negativos en la detección de entidades, especialmente en entidades anidadas o solapadas.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base `hfl/chinese-macbert-base` también es Apache 2.0, por lo que no hay restricciones adicionales conocidas.
-- No se documenta la longitud máxima de contexto efectiva; el modelo base MacBERT-base suele usar 512 tokens, pero debe verificarse en la configuración del tokenizer antes de procesar textos largos.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que no ha sido validado por la comunidad.
+- Los resultados de benchmarks son declarados por el autor y no están verificados de forma independiente (`verified: false` en el model-index).
+- El rendimiento es notablemente inferior en las clases `address` (F1 61,09 %) y `scene` (F1 69,89 %), por lo que la extracción de direcciones y lugares concretos es menos fiable que la de nombres o juegos.
+- El modelo está entrenado exclusivamente en chino simplificado y sobre el dominio de CLUENER2020 (noticias y textos generales); su rendimiento fuera de ese dominio o en chino clásico, dialectos o texto coloquial no está documentado.
+- Riesgo de alucinación de entidades: como cualquier modelo NER, puede etiquetar fragmentos sin entidad real o dividir entidades compuestas; la model card muestra ejemplos de esto en el modelo sin ajuste, pero no cuantifica la tasa de falsos positivos en producción.
+- No se documenta la longitud máxima de contexto efectiva; debe asumirse la del tokenizador de MacBERT (típicamente 512 tokens) y no se garantiza el comportamiento en secuencias más largas.
+- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías ni soporte; el modelo tiene 46 descargas y 0 likes en el momento de la ficha, lo que indica una validación comunitaria muy limitada.
+- No se documentan sesgos específicos del modelo; al estar ajustado sobre un corpus chino de noticias, puede heredar los sesgos de representación de ese corpus.
 
 ## Enlaces
 

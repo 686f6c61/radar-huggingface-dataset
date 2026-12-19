@@ -5,7 +5,7 @@
   "author": "neich-cereales",
   "url": "https://huggingface.co/neich-cereales/oqed-zero-gpt-oss-20b",
   "created_at": "2026-12-03T04:04:37.000Z",
-  "updated_at": "2026-12-12T20:21:15.000Z",
+  "updated_at": "2026-12-13T02:19:11.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "reinforcement-learning",
@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 23,
+  "downloads_30d": 53,
   "trending_score": 0,
   "parameters": 20914757184,
   "parameters_human": "20.91B",

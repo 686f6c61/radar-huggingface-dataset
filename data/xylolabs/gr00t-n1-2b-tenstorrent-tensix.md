@@ -2,102 +2,101 @@
 
 ## Resumen
 
-GR00T-N1-2B-Tenstorrent-Tensix es una versión cuantizada y pre-calibrada del modelo fundacional de robótica `nvidia/GR00T-N1-2B` (Isaac GR00T N1), publicada por Xylolabs. No es un modelo nuevo: es un artefacto de pesos pensado para ejecutarse en hardware Tenstorrent (arquitectura Tensix), con los pesos ya "encajados" sobre las rejillas de coma flotante en bloque (BFP) nativas del acelerador. El modelo base es un modelo visión-lenguaje-acción (VLA) de 2B parámetros que recibe instrucciones en lenguaje natural e imágenes y produce secuencias de acciones motoras para robots humanoides.
+GR00T-N1-2B-Tenstorrent-Tensix es una versión cuantizada en formatos de bloque de punto flotante (BFP8 y BFP4) del modelo fundacional de robótica nvidia/GR00T-N1-2B, preparada por Xylolabs para su uso sobre la arquitectura Tensix de Tenstorrent. Se trata de un modelo visión-lenguaje-acción (VLA) de 2.000 millones de parámetros que combina un backbone VLM Eagle-2 con una cabeza de acción DiT de 16 capas entrenada mediante flow matching, orientado a la generación de trayectorias de manipulación robótica a partir de observaciones visuales e instrucciones en lenguaje natural.
 
-La relevancia de esta ficha es doble. Por un lado, GR00T N1 es una de las primeras bases abiertas para razonamiento y habilidades en robótica humanoide generalista, con un cabezal de acción basado en flow matching. Por otro, esta variante demuestra un flujo de despliegue en aceleradores Tenstorrent con cuantización BFP de 8 y 4 bits, lo que abre la puerta a inferencia de un VLA de 2B en hardware no-GPU con pérdida de precisión controlada.
-
-El repositorio ocupa 8,8 GB e incluye dos conjuntos de pesos (`bfp8/` y `bfp4/`), un informe de calibración (`quant_report.json`) y un manifiesto con checksums. La licencia es la NVIDIA OneWay Noncommercial, lo que restringe el uso comercial.
+La relevancia de esta publicación radica en que traslada los pesos del modelo a las rejillas nativas `[in, out]` de TT-NN mediante calibración OBS/GPTQ, reduciendo el repositorio a 8,8 GB en dos variantes (`bfp8/` y `bfp4/`, 4,38 GB cada una) con pérdidas de precisión muy contenidas frente a la referencia BF16. No obstante, el propio autor advierte de que el runtime `tensix-runner` todavía no ejecuta GR00T sobre silicio Blackhole, por lo que la validación disponible es de precisión numérica y no de despliegue cerrado en hardware Tenstorrent.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Vision Transformer (Eagle-2 VLM: encoder de visión + backbone de lenguaje) + Flow-Matching DiT action head de 16 capas |
-| Parámetros totales | 2B (modelo base GR00T-N1-2B) |
-| Parámetros activos | no disponible (no es MoE) |
+| Arquitectura | VLA: backbone VLM Eagle-2 + cabeza de acción DiT de 16 capas con flow matching |
+| Parámetros totales | 2B (según el modelo base nvidia/GR00T-N1-2B) |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | bfloat8_b (BFP8, mantisa de 7 bits) y bfloat4_b (BFP4, mantisa de 3 bits) sobre rejillas BFP de bloque 16; tensores de control, embeddings e I/O en BF16 |
+| Tipos de cuantización | BFP8 y BFP4 (block floating point sobre rejilla TT-NN `[in, out]`, calibración OBS/GPTQ) |
 | Idiomas soportados | no disponible |
-| Licencia | NVIDIA OneWay Noncommercial (nvidia-license) |
-| Formato de pesos | safetensors (BF16 pre-snap a rejillas BFP de Tensix) |
+| Licencia | nvidia-license (etiqueta `other` en Hugging Face) |
+| Formato de pesos | safetensors (BF16 con pesos precalibrados a rejillas BFP8/BFP4) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base combina dos bloques. El primero es un VLM Eagle-2 que procesa observaciones visuales (múltiples vistas por embodiment) e instrucciones de texto; el segundo es un cabezal de acción Flow-Matching DiT de 16 capas que modela un chunk de acciones condicionado por visión, lenguaje y propriocepción. La generación de acciones sigue el paradigma de flow matching (rectified flow), popularizado en políticas VLA como π0. El modelo es cross-embodiment: admite un número variable de vistas según el robot.
+El modelo hereda la arquitectura del GR00T-N1-2B de NVIDIA: un backbone de visión-lenguaje Eagle-2 que procesa observaciones visuales e instrucciones textuales, acoplado a una cabeza de acción DiT (Diffusion Transformer) de 16 capas que genera acciones mediante flow matching. El checkpoint base corresponde a la revisión `fc879581ca32` de nvidia/GR00T-N1-2B.
 
-Sobre el entrenamiento del modelo base no se aportan detalles en la información disponible (número de tokens, composición del dataset, si hubo RLHF o DPO). Lo que sí está documentado es el proceso de cuantización de esta variante: 345 matrices lineales 2D (encoder de visión, backbone de lenguaje, self-attention VL y cabezal DiT) se optimizan directamente sobre la rejilla BFP de bloque 16 mediante búsqueda del exponente compartido (shift en {-2,-1,0,1}) y descenso por coordenadas espectral-Gram con 4 barridos, con guarda de aceptación monótona por fila frente a round-to-nearest (RTN). El resto de tensores (embeddings, layer norms, biases, convoluciones de patch, `action_encoder`, `action_decoder`, `state_encoder`, `time_embed`, `proj_out_*`, `position_embedding`, `future_tokens`) se preservan en BF16.
+La modificación introducida por Xylolabs consiste en la cuantización de ambos componentes (backbone VLM y cabeza de acción) a formatos de bloque BFP8 y BFP4, calibrados con OBS/GPTQ sobre la rejilla nativa `[in, out]` de TT-NN. La variante `bfp8/` empaqueta los pesos en carga (packed on load), mientras que `bfp4/` aplica OBS/GPTQ y alcanza coincidencia exacta en las 345/345 operaciones `[in, out]` evaluadas. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Percepción visual multimodal: procesa imágenes de una o varias cámaras para interpretar el entorno del robot.
-- Comprensión de instrucciones en lenguaje natural para condicionar la tarea.
-- Generación de acciones motoras en chunks mediante flow matching, condicionadas por visión, lenguaje y propriocepción.
-- Razonamiento de tareas de manipulación en entornos diversos.
-- Modelo cross-embodiment: soporta configuraciones variables de vistas y distintos robots humanoides.
-- Post-entrenamiento posible con datos reales o sintéticos para adaptar a un robot o tarea concreta.
-- Ejecución en hardware Tenstorrent con `ttnn.bfloat8_b` y `ttnn.bfloat4_b` sin deriva de re-redondeo.
-- No se documenta soporte de tool calling, agentes multi-paso ni modo thinking en la información disponible.
+- Generación de acciones robóticas de manipulación a partir de observaciones visuales e instrucciones en lenguaje natural (pipeline `robotics`).
+- Comprensión visión-lenguaje mediante el backbone Eagle-2, evaluada con métricas de similitud de representaciones (VLM Cosine y VLM Rel-L2).
+- Planificación de trayectorias de acción mediante flow matching en la cabeza DiT de 16 capas.
+- Ejecución en bucle cerrado en entornos de simulación tipo LIBERO (validado en el checkpoint hermano GR00T-N1.7-LIBERO).
+- Soporte de tool calling, agentes multi-paso, modo thinking, audio u otras capacidades conversacionales: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Investigación en robótica humanoide: servir como base para experimentos de manipulación generalista, aprovechando que es un modelo fundacional abierto y post-entrenable.
-- Prototipado en aceleradores Tenstorrent: desplegar el VLA en hardware Tensix usando los pesos `bfp8/` para validar pipelines de inferencia sin GPU.
-- Evaluación de cuantización BFP: comparar `bfp8/` y `bfp4/` en tareas de manipulación reales para medir el impacto de 8 vs 4 bits en la política de acción.
-- Adaptación por post-entrenamiento: afinar el modelo con datos propios de un brazo o humanoide concreto para una tarea de pick-and-place.
-- Benchmarking de VLA en entornos simulados: usar el modelo como referencia de 2B parámetros frente a otras políticas VLA en simuladores de manipulación.
-- Docencia y divulgación: estudiar la arquitectura VLM + flow-matching DiT en un modelo de tamaño manejable (2B) y con pesos cuantizados de bajo coste.
-- Integración en cadenas de robótica de laboratorio: conectar el modelo a un stack de control que traduzca los chunks de acción en comandos articulares.
+- Manipulación robótica en simulación: evaluación de políticas VLA sobre suites LIBERO (Spatial, Object, Goal, Long) para comparar el impacto de la cuantización BFP8/BFP4 frente a BF16 antes de trasladar la política a hardware real.
+- Despliegue en aceleradores Tenstorrent: preparación de pesos ya empaquetados en la rejilla TT-NN `[in, out]` para reducir el trabajo de compilación y calibración cuando el runtime `tensix-runner` incorpore soporte para GR00T sobre Blackhole.
+- Investigación en cuantización de modelos VLA: el repositorio incluye `quant_report.json`, `BENCHMARKS.md` y `MANIFEST`, lo que permite reproducir y auditar la receta OBS/GPTQ sobre un modelo de robótica de 2B.
+- Integración en pipelines de robótica industrial con restricciones de memoria: la variante `bfp4/` ocupa 4,38 GB y mantiene una PCC de acción de 0,9964 frente a BF16, adecuada para entornos con presupuesto de memoria ajustado.
+- Benchmarking de precisión numérica: comparación directa entre RTN `bfloat4_b` nativo y OBS/GPTQ sobre las mismas 40 tramas de LIBERO, útil para decidir el esquema de cuantización en producción.
+- Base para fine-tuning posterior: al conservar los pesos en safetensors BF16 precalibrados, el checkpoint puede servir como punto de partida para ajuste específico de tareas antes de volver a cuantizar.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de tareas (tipo MMLU, HumanEval o éxito en manipulación) en la información disponible. Los únicos datos numéricos son métricas de fidelidad de la cuantización respecto a los pesos originales:
+Evaluación sobre 40 tramas de manipulación LIBERO retenidas, medida en NVIDIA H200 (PyTorch 2.9.0+cu128, transformers 4.57.3) frente a la referencia BF16:
 
-| Variante | Métrica global | RTN | Calibrado |
-|---|---|---|---|
-| `bfp8` | PCC medio de salida | 0,999970 | 0,999971 |
-| `bfp8` | L2 relativo medio | 0,00768 | 0,00765 |
-| `bfp4` | PCC medio de salida | 0,993086 | 0,993328 |
-| `bfp4` | L2 relativo medio | 0,11748 | 0,11513 |
+| Variante | Carpeta / Bytes | Action PCC | Action Cosine | Action nRMSE (/std) | Action MSE | VLM Cosine | VLM Rel-L2 | TT-NN `[in, out]` Exact |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| BF16 referencia | - | 1,000000 | 1,000000 | 0,00000 | 0,000000 | 1,000000 | 0,00000 | - |
+| Xylolabs `bfp8/` (TT-NN packed) | `bfp8/` (4,38 GB) | 0,998891 | 0,998890 | 0,04711 | 0,001588 | 0,997141 | 0,07577 | packed on load |
+| RTN `bfloat4_b` nativo `[in, out]` | comparador | 0,987171 | 0,987166 | 0,16012 | 0,018344 | 0,834097 | 0,59229 | 345/345 |
+| Xylolabs `bfp4/` (OBS/GPTQ) | `bfp4/` (4,38 GB) | 0,996389 | 0,996390 | 0,08498 | 0,005167 | 0,973849 | 0,22727 | 345/345 |
 
-En ambos casos, las 345 matrices mejoraron o igualaron a RTN. El subsistema más sensible en `bfp4` es el cabezal DiT (PCC mínimo 0,988922), y el de mayor caída de pérdida ponderada es `backbone_other` (+18,4 %).
+Evaluación en bucle cerrado de la receta OBS/GPTQ `[in, out]` sobre el checkpoint hermano nvidia/GR00T-N1.7-LIBERO en MuJoCo:
+
+| Suite | Episodios por brazo | Resultado OBS/GPTQ | Referencia BF16 |
+|---|---:|---:|---:|
+| LIBERO-Spatial | 100 | 98,0 % | - |
+| LIBERO-10 Long | 50 | 96,0 % | - |
+| Combinado | 150 | 146/150 | 143/150 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica directamente; el destino es hardware Tenstorrent Tensix. El repo pesa 8,8 GB e incluye ambas variantes (`bfp8/` y `bfp4/`); una sola de ellas ocupa aproximadamente la mitad.
-- GPU recomendadas: no disponibles para esta variante; el modelo base NVIDIA puede ejecutarse en GPU, pero esta build está pensada para Tensix.
-- ¿Cabe en GPU de consumo? No es el objetivo de esta variante; para GPU habría que usar los pesos originales de `nvidia/GR00T-N1-2B`.
-- Opciones de despliegue: runtime `ttnn` de Tenstorrent cargando `ttnn.bfloat8_b` o `ttnn.bfloat4_b`. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: cada variante (`bfp8/` o `bfp4/`) ocupa 4,38 GB en disco; el repositorio completo son 8,8 GB. La carga en memoria depende del runtime y del empaquetado, no disponible en detalle.
+- GPU recomendadas: la evaluación de precisión se realizó en NVIDIA H200; no se especifican requisitos mínimos de GPU para inferencia.
+- Compatibilidad con GPU de consumo: no disponible en la información proporcionada.
+- Opciones de despliegue: pesos en safetensors BF16 precalibrados a rejillas TT-NN; el runtime de referencia es `XylolabsInc/tensix-runner`, que según el autor todavía no ejecuta GR00T sobre silicio Blackhole. No se documentan opciones vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tipo | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| GR00T-N1-2B-Tenstorrent-Tensix | 2B | no disponible | VLA cuantizado BFP para Tensix | NVIDIA OneWay Noncommercial | Hugging Face (Xylolabs) |
-| nvidia/GR00T-N1-2B | 2B | no disponible | VLA original en BF16 | NVIDIA OneWay Noncommercial | Hugging Face (NVIDIA) |
-| nvidia/GR00T-N1-1B | ~1B | no disponible | VLA ligero (Eagle-2 + flow matching) | NVIDIA OneWay Noncommercial | Hugging Face (NVIDIA) |
-| π0 (referencia) | no disponible | no disponible | VLA con flow matching | no disponible | paper arXiv:2410.24164 |
-
-La comparativa de rendimiento entre estos modelos no está disponible en la información proporcionada.
+| Xylolabs/GR00T-N1-2B-Tenstorrent-Tensix | 2B | no disponible | nvidia-license | Hugging Face, 0 descargas | Cuantizado BFP8/BFP4, orientado a TT-NN |
+| nvidia/GR00T-N1-2B | 2B | no disponible | nvidia-license | Hugging Face (modelo base) | Referencia BF16 sin cuantizar |
+| nvidia/GR00T-N1.7-LIBERO | no disponible | no disponible | no disponible | Hugging Face | Checkpoint hermano usado para evaluación en bucle cerrado |
+| RTN `bfloat4_b` nativo `[in, out]` | 2B | no disponible | nvidia-license | Comparador interno | PCC de acción 0,9872; peor que OBS/GPTQ |
 
 ## Limitaciones y advertencias
 
-- Licencia NVIDIA OneWay Noncommercial: no permite uso comercial sin licencia adicional de NVIDIA.
-- Es un artefacto de cuantización, no un modelo nuevo: hereda todas las limitaciones del modelo base GR00T-N1-2B.
-- La variante `bfp4` introduce un error L2 relativo medio de ~0,115 y un PCC mínimo de ~0,989 en el cabezal DiT; puede degradar la precisión de las acciones en tareas sensibles.
-- Dependencia de hardware Tenstorrent: los pesos están pre-snap a rejillas BFP de Tensix y no son directamente utilizables en GPU sin reconversión.
-- Riesgo de alucinación y sesgos del VLM subyacente: no se documentan análisis específicos en la información disponible.
-- Idiomas soportados no documentados; el comportamiento multilingüe es incierto.
-- Longitud de contexto no disponible; no se puede garantizar el manejo de instrucciones o historiales largos.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: poca validación comunitaria.
-- Fecha de creación del repo (2026-12-04) posterior a la del modelo base; conviene verificar la revisión `fc879581ca32` referenciada.
+- El runtime `tensix-runner` no ejecuta GR00T sobre silicio Tenstorrent Blackhole todavía; el modelo no es desplegable de extremo a extremo en ese hardware con la información disponible.
+- La evaluación de precisión se limita a 40 tramas de LIBERO en H200; no hay validación en bucle cerrado sobre GR00T-N1-2B (la del bucle cerrado corresponde al checkpoint hermano GR00T-N1.7-LIBERO).
+- La cuantización BFP4 introduce degradación medible en el backbone VLM (VLM Cosine 0,9738 y VLM Rel-L2 0,2273 frente a 1,0 y 0,0 en BF16), mayor que en la cabeza de acción.
+- La licencia nvidia-license impone restricciones de uso comercial que deben revisarse en el archivo LICENSE antes de cualquier despliegue en producción.
+- Proyecto comunitario independiente, sin afiliación ni respaldo de Tenstorrent Inc.; las marcas Tenstorrent, Tensix, Blackhole y Wormhole pertenecen a Tenstorrent Inc.
+- No se proporcionan datos sobre sesgos, idiomas soportados ni riesgos de alucinación del modelo base.
+- El modelo está orientado a robótica y no a generación de texto general; su uso fuera de tareas VLA no está documentado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Xylolabs/GR00T-N1-2B-Tenstorrent-Tensix
 - Modelo base: https://huggingface.co/nvidia/GR00T-N1-2B
-- Repositorio GitHub Isaac GR00T: https://github.com/NVIDIA/Isaac-GR00T/
-- Whitepaper GR00T N1: https://arxiv.org/abs/2503.14734
-- Eagle 2 (VLM backbone): https://arxiv.org/abs/2501.14818
-- π0 Flow Matching Policy: https://arxiv.org/abs/2410.24164
-- Licencia NVIDIA OneWay Noncommercial: https://developer.download.nvidia.com/licenses/NVIDIA-OneWay-Noncommercial-License-22Mar2022.pdf
+- Revisión upstream: https://huggingface.co/nvidia/GR00T-N1-2B/tree/fc879581ca32
+- Checkpoint hermano: https://huggingface.co/nvidia/GR00T-N1.7-LIBERO
+- Repositorio del runtime: https://github.com/XylolabsInc/tensix-runner
+- Repositorio de cuantización: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Detalles de benchmark: BENCHMARKS.md (en el repositorio de Hugging Face)
+- Informe de cuantización: quant_report.json (en el repositorio de Hugging Face)
+- Manifiesto: MANIFEST (en el repositorio de Hugging Face)
+- Licencia: LICENSE (en el repositorio de Hugging Face)

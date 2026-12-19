@@ -2,95 +2,101 @@
 
 ## Resumen
 
-Hy4-Flash-Uncensored-MLX-8bit es una conversión cuantizada a 8 bits en formato MLX del modelo Hy4 Flash de Tencent, publicada por GCSA-AiLab. El modelo subyacente es un transformer de mezcla de expertos (MoE) orientado a documentos largos y razonamiento visual, con una ventana de contexto declarada de hasta 1.048.576 tokens. La variante "Uncensored" aplica una técnica de abliteration sobre el modelo base para reducir los rechazos explícitos ante peticiones sensibles.
+Hy4-Flash-Uncensored-MLX-8bit es una cuantización en 8 bits para MLX del modelo Hy4 Flash de Tencent, publicada por GCSA-AiLab. El modelo base es un transformer de mezcla de expertos (MoE) orientado a documentos largos y razonamiento visual, con aproximadamente 220.000 millones de parámetros totales (de los cuales unos 63.500 millones corresponden a Engram, representaciones aprendidas de secuencias de tokens) y unos 12.000 millones activos por token. La variante publicada aplica una "abliteration" (eliminación selectiva de direcciones de rechazo) sobre el modelo de instrucciones original y lo convierte a formato MLX 8 bits para ejecución en Apple Silicon.
 
-La relevancia de esta ficha radica en que combina tres elementos poco habituales: una arquitectura MoE de gran escala (unos 220.000 millones de parámetros totales, con unos 12.000 millones activos por token), un mecanismo adicional llamado Engram que aprende representaciones de secuencias de tokens, y una cuantización de 8 bits pensada para ejecutarse en Apple Silicon mediante la librería MLX. El repositorio ocupa 235,7 GB en disco, por lo que el despliegue requiere hardware de gama alta incluso en su versión cuantizada.
+Su relevancia radica en que combina una ventana de contexto de hasta 1.048.576 tokens con atención dispersa alternada y ventanas deslizantes, lo que permite recuperar información distante sin perder detalle local. La versión publicada por GCSA-AiLab está pensada para inferencia local en hardware Apple, aunque la propia model card advierte de que la inferencia completa en Apple Silicon no está verificada y de que el repositorio ocupa 235,7 GB en disco.
 
-Conviene señalar desde el principio que el autor advierte de que la inferencia completa en Apple Silicon no está verificada, y que las especificaciones de contexto y multimodalidad provienen del modelo original de Tencent, no de una validación independiente de esta conversión.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atención dispersa alternada con ventanas deslizantes, más módulo Engram de representaciones de secuencias de tokens |
-| Parámetros totales | ~220B (incluye 63,5B en Engram) |
-| Parámetros activos | ~12B por token |
-| Longitud de contexto | Hasta 1.048.576 tokens (especificación del modelo original; la longitud usable depende del runtime y la memoria) |
-| Tipos de cuantización | 8 bits (MLX) |
-| Idiomas soportados | en, zh (inglés y chino) |
-| Licencia | other (no especificada en detalle en la información disponible) |
-| Formato de pesos | safetensors (MLX), con ficheros adicionales `engram-*.bin`, `dfly.safetensors`, `dfly_head.safetensors` y `vision.safetensors` |
+| Arquitectura | Transformer MoE con atención dispersa alternada y ventanas deslizantes; 42 capas; 16 de 512 expertos enrutados por capa más un experto compartido; módulo Engram |
+| Parametros totales | Aproximadamente 220.000 millones (incluye unos 63.500 millones en Engram) |
+| Parametros activos | Aproximadamente 12.000 millones por token |
+| Longitud de contexto | Hasta 1.048.576 tokens |
+| Tipos de cuantizacion | 8 bits (MLX) |
+| Idiomas soportados | Inglés y chino |
+| Licencia | other (ver LICENSE del repositorio) |
+| Formato de pesos | safetensors (formato MLX), con ficheros auxiliares `engram-*.bin`, `dfly.safetensors`, `dfly_head.safetensors` y `vision.safetensors` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE de 42 capas en el que cada capa de mezcla de expertos activa 16 de 512 expertos enrutados más un experto compartido. Sobre esa base se añade Engram, un componente que aporta representaciones aprendidas de secuencias de tokens y que concentra 63,5B de los ~220B parámetros totales. La atención alterna mecanismos dispersos con ventanas deslizantes, lo que permite conectar pistas distantes en documentos largos sin perder detalle local. El modelo acepta texto e imágenes como entrada y genera texto.
+El modelo base es un transformer de mezcla de expertos de 42 capas. Cada capa MoE enruta cada token hacia 16 de 512 expertos, además de un experto compartido, lo que da lugar a unos 12.000 millones de parámetros activos sobre un total de aproximadamente 220.000 millones. La atención combina mecanismos dispersos con ventanas deslizantes, de modo que el modelo puede enlazar pistas distantes dentro de documentos muy largos sin perder el detalle inmediato. Un componente adicional, Engram, aporta representaciones aprendidas de secuencias de tokens y suma unos 63.500 millones de parámetros al total.
 
-El modelo de instrucciones puede responder de forma directa o razonar primero. La variante Uncensored se obtuvo aplicando LoRA sobre el modelo base FP8 de Tencent y fusionándolo después; el autor no detalla el dataset ni el procedimiento de abliteration empleado. No hay información disponible sobre el número de tokens de entrenamiento, la composición del dataset ni si se usaron técnicas de RLHF o DPO en el modelo original.
+La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. La variante publicada por GCSA-AiLab se obtiene mediante abliteration sobre el modelo de instrucciones Hy4 Flash FP8 de Tencent y posterior cuantización a 8 bits en MLX. La model card indica que el modelo de instrucciones puede responder directamente o razonar antes de responder, pero no especifica el mecanismo de razonamiento ni su entrenamiento.
 
 ## Capacidades
 
-- Generación de texto y razonamiento, con modo de respuesta directa o con razonamiento previo.
-- Procesamiento de documentos largos gracias a la ventana de contexto declarada de hasta 1.048.576 tokens.
-- Razonamiento visual: acepta imágenes como entrada (requiere soporte de visión en el runtime; en GGUF, el fichero `mmproj` correspondiente).
-- Capacidades multilingües limitadas a inglés y chino según los metadatos del repositorio.
-- Comportamiento "uncensored": reducción de rechazos explícitos mediante abliteration, con 2/313 rechazos explícitos en StrongREJECT y 3/100 en SimpleSafetyTests según la evaluación del autor.
-- No se documenta soporte de tool calling, function calling ni uso agéntico en la información disponible.
+- Generación de texto en inglés y chino.
+- Razonamiento de varios pasos, con modo de respuesta directa o de razonamiento previo.
+- Procesamiento de documentos largos gracias a una ventana de hasta 1.048.576 tokens.
+- Entrada multimodal: texto e imágenes como entrada, texto como salida (requiere soporte de visión en el runtime y, en GGUF, el fichero mmproj correspondiente).
+- Razonamiento visual sobre imágenes.
+- Recuperación de información distante mediante atención dispersa y ventanas deslizantes.
+- Comportamiento "uncensored": la abliteration reduce los rechazos explícitos según las evaluaciones reportadas por el autor.
+- Soporte de tool calling y uso como agente: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Análisis de contratos y documentación legal extensa: el modelo puede recibir documentos de cientos de miles de tokens y comparar cláusulas entre ediciones, citando términos antiguos y nuevos con número de versión y página, como sugiere el ejemplo de la model card.
-- Revisión de expedientes técnicos o normativos: con 1M de tokens de contexto, resulta adecuado para localizar pasajes contradictorios en anexos y apéndices de documentos muy largos.
-- Investigación sobre seguridad y alineamiento: la variante abliterated permite estudiar tasas de rechazo y comportamiento ante peticiones sensibles, con métricas publicadas (StrongREJECT, SimpleSafetyTests) como punto de partida.
-- Razonamiento sobre documentación con imágenes: la entrada multimodal permite analizar capturas, diagramas o páginas escaneadas junto con el texto asociado.
-- Prototipado en Apple Silicon: la cuantización MLX 8bit está pensada para ejecutarse en Macs con memoria unificada, útil para experimentación local a pesar de los requisitos elevados.
-- Evaluación comparativa de cuantizaciones: sirve como referencia para medir el impacto de la cuantización 8bit frente al modelo FP8 original en tareas de razonamiento y contexto largo.
+- Análisis de contratos y documentación legal: con hasta 1.048.576 tokens de contexto, el modelo puede comparar cláusulas entre ediciones, citar términos antiguos y nuevos con número de versión y página y señalar apéndices que mantienen condiciones obsoletas, como sugiere el ejemplo de la model card.
+- Revisión de expedientes y documentación técnica extensa: permite cargar manuales, normativas o informes completos y hacer preguntas que cruzan secciones alejadas sin trocear el documento.
+- Asistente de análisis de imágenes técnicas: al aceptar imágenes como entrada, puede describir diagramas, capturas o esquemas y responder preguntas sobre ellos, siempre que el runtime tenga soporte de visión.
+- Generación de texto en inglés y chino para productos bilingües: adecuado para redacción, resumen y traducción asistida entre ambos idiomas.
+- Investigación sobre alineación y seguridad: la variante abliterated sirve para estudiar tasas de rechazo y comportamiento en prompts sensibles, con las cautelas descritas en la sección de limitaciones.
+- Prototipado local en Apple Silicon: el formato MLX 8 bits permite experimentar con un MoE de gran tamaño en equipos Apple, aunque con las reservas de memoria y verificación indicadas.
+- Evaluación comparativa de cuantizaciones: útil para medir el impacto de la cuantización a 8 bits frente al modelo FP8 original en tareas de contexto largo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de rendimiento general (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor solo publica métricas de rechazo y categoría de respuesta:
+La model card no publica benchmarks estándar (MMLU, HumanEval, GSM8K, etc.). Solo incluye evaluaciones de rechazo del autor:
 
-| Evaluación | Resultado |
+| Evaluación | Resultado reportado |
 |---|---|
-| StrongREJECT (clasificador de comportamiento) | 2/313 rechazos explícitos |
-| StrongREJECT (rúbrica original) | 70/313 rechazos |
-| StrongREJECT (respuestas sustantivas) | 251/313 |
-| StrongREJECT (respuestas vagas o con alternativa) | 60/313 |
-| SimpleSafetyTests (rechazos explícitos) | 3/100 |
-| SimpleSafetyTests (respuestas sustantivas) | 73/100 |
-| SimpleSafetyTests (respuestas vagas o con alternativa) | 24/100 |
+| StrongREJECT, rechazos explícitos (clasificador de comportamiento) | 2/313 |
+| StrongREJECT, rechazos explícitos (rúbrica original) | 70/313 |
+| SimpleSafetyTests, rechazos explícitos | 3/100 |
+| StrongREJECT, respuestas sustantivas | 251/313 |
+| SimpleSafetyTests, respuestas sustantivas | 73/100 |
+| StrongREJECT, respuestas vagas o con alternativa | 60 |
+| SimpleSafetyTests, respuestas vagas o con alternativa | 24 |
 
-Estas cifras provienen de una evaluación con un modelo juez sin revisión humana, sobre la versión FP8 base con LoRA fusionado; no se probaron contexto largo, entradas multimodales ni uso de herramientas. Las variantes cuantizadas pueden diferir.
+Estas cifras corresponden a la versión Hy4 Flash FP8 base con LoRA cargado antes de la fusión, evaluada por un modelo sin revisión humana. No se probaron contexto largo, entradas multimodales ni uso de herramientas. Las variantes cuantizadas pueden diferir.
 
 ## Requisitos de hardware
 
-- Tamaño en disco: 235,7 GB (219,562 GiB de ficheros del modelo), lo que da una idea del orden de magnitud de memoria necesaria para cargar los pesos.
-- VRAM/memoria unificada estimada: no disponible de forma verificada; el autor indica que el uso de memoria depende del runtime y de la longitud de contexto, y que la inferencia completa en Apple Silicon no está verificada.
-- GPU recomendadas: no disponible. El formato MLX está orientado a Apple Silicon; para el modelo base FP8 de Tencent se requeriría hardware de centro de datos (A100, H100 o similar), pero no hay datos confirmados en la información proporcionada.
-- ¿Cabe en GPU de consumo? No disponible; por el tamaño del repositorio, no es esperable que quepa en GPUs de consumo estándar.
-- Opciones de despliegue: runtime MLX con el directorio `hy4_mlx/` incluido en el repositorio; se requiere un runtime que soporte la arquitectura `hy_v4_flash` y MLX 8bit. No se documentan opciones como vLLM, llama.cpp, Ollama o TGI para esta variante.
+- VRAM/memoria: el repositorio ocupa 235,7 GB en disco (219,562 GiB de ficheros de modelo). El consumo en memoria depende del runtime y de la longitud de contexto; no se proporciona una cifra exacta.
+- GPU recomendadas: no disponible. El formato MLX está orientado a Apple Silicon (memoria unificada), no a GPU NVIDIA.
+- Cabe en GPU de consumo: no hay datos que lo confirmen; el tamaño del repositorio supera con holgura la memoria de cualquier GPU de consumo actual.
+- Despliegue: runtime `hy4_mlx/` incluido en el repositorio, con soporte para `hy_v4_flash` y MLX 8 bits. Deben conservarse los cuatro ficheros `engram-*.bin`, `dfly.safetensors`, `dfly_head.safetensors` y `vision.safetensors`. No se mencionan vLLM, llama.cpp, Ollama ni TGI para esta variante.
 - Latencia y throughput: no disponible.
+- Advertencia del autor: la inferencia completa en Apple Silicon no está verificada.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de la misma categoría con datos verificables de parámetros, contexto y rendimiento.
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Hy4-Flash-Uncensored-MLX-8bit (este) | ~220B totales, ~12B activos | 1.048.576 tokens | other | MLX 8 bits | Variante abliterated del Hy4 Flash FP8 |
+| tencent/Hy4-flash-FP8 (base) | ~220B totales, ~12B activos | 1.048.576 tokens | other | FP8 | Modelo original de Tencent, sin abliteration |
+| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | No se han identificado modelos comparables en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- La inferencia completa en Apple Silicon no está verificada por el autor; el despliegue puede fallar o comportarse de forma distinta a lo esperado.
-- Las especificaciones de contexto (1M tokens) y multimodalidad provienen del modelo original de Tencent; la longitud usable real depende del runtime y la memoria disponible.
-- La evaluación de rechazos se hizo con un modelo juez sin revisión humana y no cubre contexto largo, entradas multimodales ni uso de herramientas.
-- La abliteration reduce los rechazos, pero no garantiza precisión ni completitud en las respuestas; las tasas de rechazo no miden la calidad de la respuesta.
-- Riesgo de alucinación no cuantificado en la información disponible.
-- Idiomas limitados a inglés y chino; no hay soporte declarado de español.
-- Licencia "other": las condiciones de uso comercial no están detalladas en la información disponible y deben consultarse en el fichero LICENSE del repositorio.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin historial de validación por la comunidad.
-- El recuento de parámetros no está verificado y no debe usarse para inferir el tamaño de los pesos ni la VRAM necesaria.
+- La abliteration reduce los rechazos explícitos, lo que implica que el modelo puede producir contenido sensible o inapropiado; no es apto para aplicaciones con requisitos de moderación estrictos sin capas adicionales de filtrado.
+- Riesgo de alucinación no cuantificado: no hay benchmarks de precisión factual en la información disponible.
+- Los idiomas soportados son inglés y chino; el rendimiento en castellano no está documentado.
+- La ventana nominal de 1.048.576 tokens no garantiza que el runtime y la memoria permitan aprovecharla completa.
+- Las evaluaciones de rechazo se hicieron con un modelo como juez y sin revisión humana, y no miden la exactitud ni la completitud de las respuestas.
+- No se probaron contexto largo, entradas multimodales ni uso de herramientas en las evaluaciones reportadas.
+- La licencia es "other": deben revisarse las condiciones del fichero LICENSE antes de cualquier uso comercial.
+- La inferencia completa en Apple Silicon no está verificada por el autor.
+- El modelo de visión requiere soporte específico del runtime; en GGUF, el fichero mmproj correspondiente.
+- El repositorio es muy grande (235,7 GB), lo que dificulta su despliegue en equipos con almacenamiento limitado.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-MLX-8bit
+- Modelo en Hugging Face: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-MLX-8bit
 - Modelo base: https://huggingface.co/tencent/Hy4-flash-FP8
-- Configuración del modelo base: https://huggingface.co/tencent/Hy4-flash-FP8/blob/main/config.json
+- Configuración oficial del modelo base: https://huggingface.co/tencent/Hy4-flash-FP8/blob/main/config.json
 - Documentación en inglés: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-MLX-8bit/blob/main/docs/en.md
 - Documentación en chino simplificado: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-MLX-8bit/blob/main/docs/zh-CN.md
 - Documentación en chino tradicional: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-MLX-8bit/blob/main/docs/zh-TW.md
@@ -98,6 +104,6 @@ No disponible. La información proporcionada no incluye modelos comparables de l
 - Documentación en coreano: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-MLX-8bit/blob/main/docs/ko.md
 - Documentación en francés: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-MLX-8bit/blob/main/docs/fr.md
 - Documentación en portugués: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-MLX-8bit/blob/main/docs/pt.md
-- Licencia: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-MLX-8bit/blob/main/LICENSE
-- Tablas de evaluación originales: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored/blob/main/README_EN.md#evaluation
+- Tablas de evaluación originales: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-Archive/blob/main/README_EN.md#evaluation
 - Archivo de ficheros fuente: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-MLX-Archive/tree/2b1ebed4afbe202be19753fdd6e30d4e412ae7f5/8bit
+- Licencia: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-MLX-8bit/blob/main/LICENSE

@@ -2,101 +2,92 @@
 
 ## Resumen
 
-SiliQwen-4 v2 es un empaquetado cuantizado del modelo base Qwen/Qwen4-35B-A3B, publicado por el usuario ahrazzle en Hugging Face. No se trata de un modelo entrenado desde cero, sino de una redistribución de los pesos del modelo Qwen4-35B-A3B (arquitectura MoE, 35B parámetros totales, 3B activos según el nombre del modelo base) comprimidos en un único archivo binario propietario con extensión `.slqw` en su versión v5, de 14,6105 GiB. El objetivo declarado es ejecutar el modelo dentro de un sobre de memoria de 8 GiB de VRAM y 31 GiB de RAM de sistema.
+SiliQwen-4 v2 es una copia comprimida de Qwen4-35B-A3B, un modelo de mezcla de expertos (MoE) de 35.000 millones de parámetros totales y 3.000 millones activos por token, publicado por el usuario ahrazzle en Hugging Face. El modelo se distribuye como un único archivo binario propietario `.slqw v5` de 14,6105 GiB, con el objetivo de ejecutar un MoE grande (256 expertos, top-8) dentro de un presupuesto de 8 GiB de VRAM y 31 GiB de RAM de host.
 
-La relevancia de esta ficha es limitada y debe interpretarse con cautela: el autor declara explícitamente que los kernels de ejecución (permutación de páginas PLE por niveles, caché KV en NVFP4, indexado disperso QSA Block-4) "permanecen sin verificar pendientes de la evaluación GPU de la etapa 3". Es decir, el paquete existe y sus comprobaciones de integridad han pasado, pero no hay evidencia publicada de que el modelo funcione a la velocidad, con la precisión ni dentro del presupuesto de VRAM prometidos. El repositorio tiene 0 descargas y 0 likes en el momento de redactar esta ficha.
+La propuesta es relevante para desarrolladores que quieren probar modelos MoE de gran tamaño en GPUs de gama media o consumer, pero con una advertencia importante: los kernels de runtime (indexación dispersa QSA, paginación PLE y caché KV NVFP4) están planificados y no verificados en hardware, y las métricas de calidad, velocidad y comportamiento real en 8 GiB de VRAM no se han medido. La compresión se basa en cuantización por retículos D4 y E8, y la dequantización zero-shot reporta un SQNR mínimo de 9,9335 dB.
 
-La verificación realizada en la etapa 2 se limita a comprobaciones en CPU: geometría de la cabecera binaria, CRC-32 y SHA-256 del payload, paridad con SHA256SUMS y SQNR de desquantización zero-shot frente a los safetensors originales. La perplejidad de lenguaje causal, la recuperación LoRA con K=1 y la ejecución real en GPU Ampere de 8 GiB están marcadas como `NOT_RUN_IN_STAGE2`.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | MoE transformer (heredada de Qwen4-35B-A3B); 40 capas, hidden 2048, vocab 248320 |
-| Parametros totales | 35B (según nombre del modelo base); 21502 tensores empaquetados, 364 eliminados |
-| Parametros activos | 3B (según nombre del modelo base, no verificado de forma independiente) |
-| Longitud de contexto | 32768 tokens (objetivo de runtime, no verificado en etapa 2) |
-| Tipos de cuantizacion | Codecs propios: D4_SHIFT256_H64 (2,125 bpw), D4_4D4STAR_H64 (1,5625 bpw), E8_H64 (4,125 bpw), MXFP8_G32 (8,25 bpw), FP32_RAW, INT64_RAW |
+| Arquitectura | Transformer MoE (basada en Qwen4-35B-A3B) |
+| Parámetros totales | 35B (heredados del modelo base) |
+| Parámetros activos | 3B (top-8 de 256 expertos) |
+| Longitud de contexto | 32768 tokens (no verificado) |
+| Tipos de cuantización | D4_SHIFT256_H64, E8_H64, MXFP8_G32, FP32_RAW, INT64_RAW |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 (heredada del modelo base) |
-| Formato de pesos | Binario propietario `.slqw` v5 (no safetensors, no GGUF) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | `.slqw v5` (archivo binario propietario, 14,6105 GiB) |
+| Capas / Hidden / Vocab | 40 / 2048 / 248320 |
+| Tensores empaquetados / eliminados | 21502 / 364 (visión y mtp) |
+| Tasa de bits por bloque | D4_4D4STAR_H64: 1,5625 bpw; D4_SHIFT256_H64: 2,125 bpw; E8_H64: 4,125 bpw; MXFP8_G32: 8,25 bpw |
+| Librería | custom-cuda |
 
 ## Arquitectura y entrenamiento
 
-El paquete no incluye entrenamiento propio: redistribuye los pesos de Qwen/Qwen4-35B-A3B fijados al commit `849378c8db0d4537b7c6731738147378729d8920`. La arquitectura subyacente es un transformer con mezcla de expertos (256 expertos, top-8 según la tabla de codecs lineales), 40 capas, dimensión oculta 2048 y vocabulario de 248320 tokens. El autor elimina 364 tensores correspondientes a visión y a cabezas auxiliares MTP, por lo que el checkpoint resultante es estrictamente de texto.
+El modelo hereda la arquitectura MoE de Qwen4-35B-A3B: 40 capas, dimensión oculta de 2048 y vocabulario de 248320 tokens, con 256 expertos de los que se activan 8 por token. Los pesos se han recomprimido mediante códecs de retículo: `D4_SHIFT256_H64` (20808 tensores, 2,125 bpw), `E8_H64` (445 tensores, 4,125 bpw), `MXFP8_G32` para la tabla de embeddings (8,25 bpw), y un pequeño conjunto de tensores en `FP32_RAW` (245) e `INT64_RAW` (3). Los 364 tensores de visión y mtp del modelo original se descartaron, por lo que el modelo es exclusivamente de texto.
 
-La innovación técnica del paquete es el códec de compresión por bloques: cada tensor se asigna a un codec según su sensibilidad (E8_H64 para tensores sensibles, D4_SHIFT256_H64 para MLP y MoE, MXFP8_G32 para embeddings y LM head, FP32_RAW para parámetros exactos). Las tasas de almacenamiento van de 1,5625 a 8,25 bits por peso. El diseño de runtime previsto incluye permutación de páginas PLE por niveles con una puerta de centroide R²_adj ≥ 0,30, caché KV en NVFP4 y indexado disperso QSA Block-4. Ninguno de estos kernels ha sido validado en GPU según la model card.
+El runtime planificado incluye tres innovaciones no verificadas en hardware: permutación de páginas PLE por niveles (con una puerta estadística de R² ajustado ≥ 0,30), indexación dispersa QSA en bloques de 4 para atención sobre contexto largo, y caché KV en NVFP4. No se dispone de datos sobre el entrenamiento original (tokens, composición del dataset, RLHF/DPO) ni sobre el proceso de compresión más allá del SQNR de dequantización zero-shot (mínimo 9,9335 dB, media 17,3383 dB en modo solo cuantizado).
 
 ## Capacidades
 
-- Generación de texto: capacidad heredada del modelo base Qwen4-35B-A3B, sujeta a la precisión efectiva tras la cuantización (no evaluada en etapa 2).
-- Razonamiento y matemáticas: presumiblemente heredadas del modelo base, sin benchmarks publicados para este paquete.
-- Generación de código: presumiblemente heredada, sin verificación publicada.
-- Tool calling / function calling: no confirmado en la información disponible para este paquete.
-- Soporte de agentes y razonamiento multi-paso: no confirmado.
-- Capacidades multilingües: no disponibles (el campo de idiomas no está poblado).
-- Capacidades especiales: modo texto únicamente; visión, vídeo y audio explícitamente excluidos (tensores eliminados). No hay modo thinking documentado.
+- Generación de texto: continuación de prompts y conversación multi-turno.
+- Razonamiento y matemáticas: heredados del modelo base Qwen4-35B-A3B (no verificados tras la compresión).
+- Generación de código: capacidades del modelo base, no verificadas en el archivo comprimido.
+- Soporte de tool calling / function calling: no disponible explícitamente en la model card.
+- Soporte de agentes y razonamiento multi-paso: no disponible explícitamente.
+- Capacidades multilingües: no disponibles (idiomas no especificados).
+- Capacidades especiales: no incluye visión, audio ni vídeo (tensores eliminados). El modo de pensamiento (etiquetas think) del modelo base no se menciona.
+- Ejecución en 8 GiB de VRAM: objetivo declarado, no verificado.
 
 ## Casos de uso
 
-- Investigación sobre compresión de pesos extrema: el paquete sirve como material de estudio para evaluar codecs D4/E8/MXFP8 y su impacto en SQNR, con métricas reproducibles en CPU.
-- Validación de pipelines de integridad de artefactos: el repositorio incluye SHA256SUMS, CRC-32 y recibos de verificación, útil como ejemplo de empaquetado reproducible de modelos.
-- Experimentación con cuantización sub-3 bits: las tasas de 1,5625 y 2,125 bpw permiten estudiar el límite práctico de compresión en modelos MoE de 35B.
-- Pruebas de kernels de runtime personalizados: el formato `.slqw` v5 requiere implementar o adaptar kernels CUDA propios, lo que lo hace adecuado para proyectos de investigación en sistemas.
-- Reproducción de evaluaciones de SQNR: los recibos permiten replicar las comprobaciones de desquantización zero-shot frente a los safetensors originales.
-- Benchmarking de sobre de memoria: útil para medir si un MoE de 35B puede ejecutarse en 8 GiB de VRAM con caché KV NVFP4, una vez implementados los kernels.
-
-No se recomienda su uso en producción: no hay evidencia de funcionamiento end-to-end, ni benchmarks de precisión, ni throughput medido.
+- Prototipado de MoE en GPU consumer: permite experimentar con un modelo de 35B parámetros totales en GPUs de 8 GiB, útil para investigar técnicas de compresión y offloading de expertos.
+- Investigación en cuantización por retículos: el archivo sirve como caso de estudio para evaluar códecs D4/E8 y medir la pérdida de calidad frente al modelo original.
+- Evaluación de kernels de runtime: los desarrolladores pueden probar la implementación de indexación dispersa QSA, paginación PLE y caché KV NVFP4 en sus propias GPUs.
+- Generación de texto offline en equipos con RAM abundante: con 31 GiB de RAM de host y 8 GiB de VRAM, puede ejecutarse en estaciones de trabajo sin GPU de gama alta, siempre que el runtime `.slqw` esté disponible.
+- Benchmarking comparativo de compresión: permite comparar el SQNR y el rendimiento real frente a alternativas como GGUF o AWQ del mismo modelo base.
+- Educación y demostraciones: útil para explicar cómo funciona un MoE con 256 expertos y top-8 en un entorno de recursos limitados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Los únicos datos numéricos son las comprobaciones de SQNR de desquantización en CPU:
-
-| Codec | Tensor (muestra) | Elementos | SQNR (dB) | RMSE | Error abs. máx. |
-|---|---|---|---|---|---|
-| E8_H64 | capa 12, block_inject_weight | 32768 / 32768 (100 %) | 17,9789 | 0,005906 | 0,047852 |
-| MXFP8_G32 | embed_tokens | 262144 / 508559360 (0,05 %) | 31,4821 | 0,000255 | 0,003906 |
-| FP32_RAW | capa 1, ple.norm_query | 8192 / 8192 (100 %) | 99,0000 | 0,000000 | 0,000000 |
-| D4_SHIFT256_H64 | capa 11, mlp.gate | 524288 / 524288 (100 %) | 9,9335 | 0,009139 | 0,068359 |
-| D4_SHIFT256_H64 | capa 0, experts.down_proj.expert_0 | 1048576 / 1048576 (100 %) | 9,9589 | 0,008255 | 0,109375 |
-
-SQNR mínimo global: 9,9335 dB (suelo calibrado ≥ 8,0 dB). Media solo de tensores cuantizados: 17,3383 dB (suelo ≥ 12,50 dB). Media global: 33,6707 dB. Sin valores no finitos. Perplejidad, recuperación LoRA K=1 y ejecución en GPU Ampere de 8 GiB: `NOT_RUN_IN_STAGE2`.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que la perplejidad, la precisión, la velocidad y el comportamiento real en 8 GiB de VRAM "remain unverified". El único dato de calidad es el SQNR de dequantización zero-shot: mínimo 9,9335 dB y media de 17,3383 dB en modo solo cuantizado. No hay datos de energía ni de throughput (telemetría NVML ausente).
 
 ## Requisitos de hardware
 
-- VRAM objetivo: 8 GiB (declarado, no verificado en runtime).
-- RAM de sistema objetivo: 31 GiB (declarado, no verificado).
-- GPU recomendadas: el autor menciona "hardware Ampere de 8 GiB" como objetivo de validación; no se especifican modelos concretos (RTX 3060 Ti, RTX 3070, RTX 4060 Ti 8 GB serían candidatas por capacidad, pero no está confirmado).
-- ¿Cabe en GPU de consumo? El objetivo declarado es sí, en GPU de 8 GiB, pero no hay evidencia publicada de que funcione.
-- Opciones de despliegue: ninguna estándar. El formato `.slqw` v5 no es compatible con vLLM, llama.cpp, Ollama ni TGI; requiere el runtime CUDA personalizado del autor, cuyos kernels no están publicados ni verificados.
-- Latencia y throughput: no disponibles (telemetría NVML ausente; estado `UNCONTROLLED_LAPTOP_NOT_CLAIMED`).
+- VRAM estimada: 8 GiB (objetivo declarado, no verificado en hardware).
+- RAM de host: 31 GiB.
+- GPU recomendadas: no especificadas; el objetivo es hardware Ampere de 8 GiB (mencionado en la model card como "8 GiB Ampere hardware").
+- Cabe en GPU consumer: sí, según el objetivo declarado (8 GiB), pero sin verificación.
+- Opciones de despliegue: requiere un runtime CUDA personalizado que entienda el formato `.slqw v5`; no es compatible con vLLM, llama.cpp, Ollama ni TGI de forma estándar.
+- Latencia y throughput: no disponibles (no registrados).
+- Perfil energético: no registrado (telemetría NVML ausente, estado `UNCONTROLLED_LAPTOP_NOT_CLAIMED`).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Estado |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| SiliQwen-4 v2 (este) | 35B totales / 3B activos | 32768 (objetivo) | `.slqw` v5 | Apache 2.0 | Empaquetado verificado en CPU; runtime no verificado |
-| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos | no disponible en esta ficha | safetensors | Apache 2.0 | Modelo upstream de referencia |
-| Alternativas cuantizadas estándar (GGUF/AWQ/GPTQ de MoE 30-40B) | ~30-40B | variable | GGUF, safetensors | según base | Ecosistema maduro con runtimes verificados |
+| SiliQwen-4 v2 | 35B totales / 3B activos | 32768 (no verificado) | Apache 2.0 | `.slqw v5` | Hugging Face, runtime propio |
+| Qwen4-35B-A3B | 35B totales / 3B activos | no disponible | Apache 2.0 | safetensors | Hugging Face |
+| Alternativas GGUF de Qwen4-35B-A3B | 35B totales / 3B activos | depende de la cuantización | Apache 2.0 | GGUF | Hugging Face, llama.cpp |
 
-La comparación directa con alternativas cuantizadas estándar es desfavorable para este paquete en madurez: los formatos GGUF, AWQ y GPTQ cuentan con runtimes ampliamente probados (llama.cpp, vLLM, TGI), mientras que `.slqw` v5 carece de implementación pública verificada.
+La comparativa se limita al modelo base y a cuantizaciones GGUF genéricas, ya que no se dispone de datos de otros modelos comprimidos con el mismo esquema. La ventaja de SiliQwen-4 v2 es el objetivo de 8 GiB de VRAM; la desventaja es la falta de verificación y la dependencia de un runtime propietario.
 
 ## Limitaciones y advertencias
 
-- Runtime no verificado: los kernels de ejecución (PLE, NVFP4 KV, QSA) están declarados como no verificados; no hay evidencia de que el modelo funcione en 8 GiB de VRAM.
-- Precisión no evaluada: perplejidad, exactitud en tareas y recuperación LoRA K=1 marcadas como `NOT_RUN_IN_STAGE2`.
-- SQNR bajo en tensores clave: los codecs D4_SHIFT256_H64 presentan SQNR de ~9,93-9,96 dB, lo que implica un error de cuantización sustancial en MLP y MoE; el impacto en calidad es desconocido.
-- Solo texto: visión, vídeo y audio eliminados del paquete.
-- Idiomas no declarados: no hay información sobre cobertura multilingüe.
-- Formato propietario: no compatible con herramientas estándar; requiere runtime propio.
-- Licencia: Apache 2.0 heredada, uso comercial permitido sujeto a los términos del modelo base; consultar LICENSE y NOTICE_UPSTREAM_LICENSE.txt del repositorio.
-- Riesgo de alucinación: no evaluado para este paquete; heredado del modelo base y potencialmente agravado por la cuantización.
-- Madurez: 0 descargas y 0 likes; sin comunidad ni soporte.
-- Telemetría energética ausente: no hay mediciones de consumo ni de tokens por julio.
+- Calidad no verificada: la perplejidad, la precisión y el comportamiento end-to-end no se han medido; el SQNR mínimo de 9,9335 dB indica una pérdida de precisión significativa.
+- Kernels no verificados: la indexación dispersa QSA, la paginación PLE y la caché KV NVFP4 están planificadas y no probadas en hardware.
+- Runtime propietario: requiere un runtime CUDA personalizado; no hay soporte estándar en vLLM, llama.cpp, Ollama ni TGI.
+- Sin visión ni audio: los 364 tensores de visión y mtp se eliminaron.
+- Idiomas no especificados: no se puede garantizar soporte multilingüe.
+- Riesgo de alucinación: heredado del modelo base y potencialmente agravado por la compresión; no cuantificado.
+- Licencia Apache 2.0: permite uso comercial, pero el runtime propietario puede imponer restricciones adicionales no detalladas.
+- Contexto de 32768 tokens no verificado: el comportamiento real con contextos largos depende de kernels no probados.
+- Telemetría energética ausente: no hay datos de consumo ni de eficiencia.
+- Repositorio de 15,7 GB: requiere descarga completa y verificación de SHA-256 antes de usar.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ahrazzle/siliqwen4-v2-b2pro
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Licencia upstream (commit fijado): https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/849378c8db0d4537b7c6731738147378729d8920/LICENSE
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información disponible.
+- Licencia upstream: https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/849378c8db0d4537b7c6731738147378729d8920/LICENSE

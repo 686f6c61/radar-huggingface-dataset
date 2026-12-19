@@ -1,0 +1,203 @@
+{
+  "schema": 2,
+  "id": "strangelab/Depth-Anything-3-Metric-Large-GGUF-Q8",
+  "slug": "strangelab-depth-anything-3-metric-large-gguf-q8",
+  "author": "strangelab",
+  "url": "https://huggingface.co/strangelab/Depth-Anything-3-Metric-Large-GGUF-Q8",
+  "created_at": "2026-12-19T09:26:23.000Z",
+  "updated_at": "2026-12-19T09:29:30.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "depth-estimation",
+  "library": "gguf",
+  "languages": [],
+  "tags": [
+    "gguf",
+    "depth-anything.cpp",
+    "depth-anything-3",
+    "monocular-depth",
+    "metric-depth",
+    "indoor-depth",
+    "ggml",
+    "cpu",
+    "depth-estimation",
+    "base_model:depth-anything/DA3METRIC-LARGE",
+    "base_model:quantized:depth-anything/DA3METRIC-LARGE",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 334171394,
+  "parameters_human": "334.2M",
+  "storage_bytes": 449615904,
+  "storage_human": "450 MB",
+  "context_length": null,
+  "base_model": "depth-anything/DA3METRIC-LARGE",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "NYUv2 test, 24 distinct indoor rooms reserved for Q8. One image per room. Four CPU threads on Apple M4.",
+      "metric": "Rooms reserved for Q8 comparison",
+      "value": 24
+    },
+    {
+      "task": null,
+      "dataset": "NYUv2 test, 24 distinct indoor rooms reserved for Q8. One image per room. Four CPU threads on Apple M4.",
+      "metric": "Smaller download than DA3 Metric Large F32 (%)",
+      "value": 66.36
+    },
+    {
+      "task": null,
+      "dataset": "NYUv2 test, 24 distinct indoor rooms reserved for Q8. One image per room. Four CPU threads on Apple M4.",
+      "metric": "Largest room increase in absolute relative error vs F32 (percentage points)",
+      "value": 0.1571
+    },
+    {
+      "task": null,
+      "dataset": "NYUv2 test, 24 distinct indoor rooms reserved for Q8. One image per room. Four CPU threads on Apple M4.",
+      "metric": "Q8 absolute relative error without camera correction (%)",
+      "value": 27.988
+    },
+    {
+      "task": null,
+      "dataset": "NYUv2 test, 24 distinct indoor rooms reserved for Q8. One image per room. Four CPU threads on Apple M4.",
+      "metric": "Valid sensor locations for the two metre check",
+      "value": 759
+    },
+    {
+      "task": null,
+      "dataset": "NYUv2 test, 24 distinct indoor rooms reserved for Q8. One image per room. Four CPU threads on Apple M4.",
+      "metric": "DA3 Metric Large Q8_0 file size in bytes",
+      "value": 449615904
+    },
+    {
+      "task": null,
+      "dataset": "NYUv2 test, 24 distinct indoor rooms reserved for Q8. One image per room. Four CPU threads on Apple M4.",
+      "metric": "DA3 Metric Large Q8_0 mean absolute relative error (%)",
+      "value": 7.239
+    },
+    {
+      "task": null,
+      "dataset": "NYUv2 test, 24 distinct indoor rooms reserved for Q8. One image per room. Four CPU threads on Apple M4.",
+      "metric": "DA3 Metric Large Q8_0 median seconds per image including load",
+      "value": 3.32
+    },
+    {
+      "task": null,
+      "dataset": "NYUv2 test, 24 distinct indoor rooms reserved for Q8. One image per room. Four CPU threads on Apple M4.",
+      "metric": "DA3 Metric Large Q8_0 median peak process footprint in MB",
+      "value": 806.21
+    },
+    {
+      "task": null,
+      "dataset": "NYUv2 test, 24 distinct indoor rooms reserved for Q8. One image per room. Four CPU threads on Apple M4.",
+      "metric": "DA3 Metric Large Q8_0 correct decisions on depth below two metres",
+      "value": 729
+    },
+    {
+      "task": null,
+      "dataset": "NYUv2 test, 24 distinct indoor rooms reserved for Q8. One image per room. Four CPU threads on Apple M4.",
+      "metric": "DA3 Metric Large F32 file size in bytes",
+      "value": 1336711232
+    },
+    {
+      "task": null,
+      "dataset": "NYUv2 test, 24 distinct indoor rooms reserved for Q8. One image per room. Four CPU threads on Apple M4.",
+      "metric": "DA3 Metric Large F32 mean absolute relative error (%)",
+      "value": 7.248
+    },
+    {
+      "task": null,
+      "dataset": "NYUv2 test, 24 distinct indoor rooms reserved for Q8. One image per room. Four CPU threads on Apple M4.",
+      "metric": "DA3 Metric Large F32 median seconds per image including load",
+      "value": 6.235
+    },
+    {
+      "task": null,
+      "dataset": "NYUv2 test, 24 distinct indoor rooms reserved for Q8. One image per room. Four CPU threads on Apple M4.",
+      "metric": "DA3 Metric Large F32 median peak process footprint in MB",
+      "value": 1693.74
+    },
+    {
+      "task": null,
+      "dataset": "NYUv2 test, 24 distinct indoor rooms reserved for Q8. One image per room. Four CPU threads on Apple M4.",
+      "metric": "DA3 Metric Large F32 correct decisions on depth below two metres",
+      "value": 727
+    },
+    {
+      "task": null,
+      "dataset": "NYUv2 test, 24 distinct indoor rooms reserved for Q8. One image per room. Four CPU threads on Apple M4.",
+      "metric": "V2 Hypersim Large Q8_0 file size in bytes",
+      "value": 454188736
+    },
+    {
+      "task": null,
+      "dataset": "NYUv2 test, 24 distinct indoor rooms reserved for Q8. One image per room. Four CPU threads on Apple M4.",
+      "metric": "V2 Hypersim Large Q8_0 mean absolute relative error (%)",
+      "value": 23.773
+    },
+    {
+      "task": null,
+      "dataset": "NYUv2 test, 24 distinct indoor rooms reserved for Q8. One image per room. Four CPU threads on Apple M4.",
+      "metric": "V2 Hypersim Large Q8_0 median seconds per image including load",
+      "value": 5.69
+    },
+    {
+      "task": null,
+      "dataset": "NYUv2 test, 24 distinct indoor rooms reserved for Q8. One image per room. Four CPU threads on Apple M4.",
+      "metric": "V2 Hypersim Large Q8_0 median peak process footprint in MB",
+      "value": 956.95
+    },
+    {
+      "task": null,
+      "dataset": "NYUv2 test, 24 distinct indoor rooms reserved for Q8. One image per room. Four CPU threads on Apple M4.",
+      "metric": "V2 Hypersim Large Q8_0 correct decisions on depth below two metres",
+      "value": 655
+    },
+    {
+      "task": null,
+      "dataset": "NYUv2 test, 24 distinct indoor rooms reserved for Q8. One image per room. Four CPU threads on Apple M4.",
+      "metric": "V2 Hypersim Small Q8_0 file size in bytes",
+      "value": 36780928
+    },
+    {
+      "task": null,
+      "dataset": "NYUv2 test, 24 distinct indoor rooms reserved for Q8. One image per room. Four CPU threads on Apple M4.",
+      "metric": "V2 Hypersim Small Q8_0 mean absolute relative error (%)",
+      "value": 23.937
+    },
+    {
+      "task": null,
+      "dataset": "NYUv2 test, 24 distinct indoor rooms reserved for Q8. One image per room. Four CPU threads on Apple M4.",
+      "metric": "V2 Hypersim Small Q8_0 median seconds per image including load",
+      "value": 0.695
+    },
+    {
+      "task": null,
+      "dataset": "NYUv2 test, 24 distinct indoor rooms reserved for Q8. One image per room. Four CPU threads on Apple M4.",
+      "metric": "V2 Hypersim Small Q8_0 median peak process footprint in MB",
+      "value": 232.97
+    },
+    {
+      "task": null,
+      "dataset": "NYUv2 test, 24 distinct indoor rooms reserved for Q8. One image per room. Four CPU threads on Apple M4.",
+      "metric": "V2 Hypersim Small Q8_0 correct decisions on depth below two metres",
+      "value": 664
+    }
+  ],
+  "sources": []
+}

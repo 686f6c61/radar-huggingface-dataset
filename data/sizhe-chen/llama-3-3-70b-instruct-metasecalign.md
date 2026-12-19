@@ -1,56 +1,53 @@
 # Sizhe-Chen/Llama-3.3-70B-Instruct-MetaSecAlign
 
 ## Resumen
+Llama-3.3-70B-Instruct-MetaSecAlign es un checkpoint fusionado (merge) en BF16 que integra el modelo de defensa frente a inyección de prompts facebook/Meta-SecAlign-70B dentro de meta-llama/Llama-3.3-70B-Instruct. Lo publica Sizhe Chen junto con Arman Zharmagambetov, David Wagner y Chuan Guo, autores del artículo "Meta-SecAlign: Training LLMs against Prompt Injection for Robust Agents" (arXiv:2507.02735), y se distribuye como un modelo autónomo listo para usar con transformers.
 
-Llama-3.3-70B-Instruct-MetaSecAlign es un checkpoint derivado de Llama-3.3-70B-Instruct (Meta) al que se ha fusionado el ajuste de seguridad Meta-SecAlign-70B, publicado por Sizhe Chen, Arman Zharmagambetov, David Wagner y Chuan Guo. El objetivo es obtener un modelo de 70.553.706.496 parámetros que mantenga la utilidad del modelo base mientras se defiende frente a ataques de prompt injection, una de las principales amenazas para agentes basados en LLM que consumen datos no confiables (correos, documentos, páginas web).
+El problema que aborda es la inyección de prompts en agentes basados en LLM: instrucciones maliciosas incrustadas en correos, documentos o páginas web que desvían el comportamiento del agente. Meta-SecAlign aplica DPO sobre inyecciones simuladas estáticas, con posiciones de inyección aleatorizadas y respuestas autogeneradas como etiquetas de alta calidad, sin entrenamiento adversario. El resultado es una defensa que, según los datos del artículo, conserva casi toda la utilidad del modelo original mientras reduce la tasa de éxito de ataques estáticos y adaptativos (GCG) respecto a SecAlign.
 
-Meta-SecAlign se entrena mediante DPO con inyecciones de prompt simuladas estáticas y sin entrenamiento adversario. Frente a su predecesor SecAlign, introduce dos cambios: posiciones de inyección aleatorizadas durante el entrenamiento para evitar atajos de aprendizaje y respuestas autogeneradas como etiquetas de alta calidad en distribución. El resultado es una defensa que preserva casi toda la utilidad del modelo sin defensa en tareas generales, de seguimiento de instrucciones y agénticas.
+Con 70.553.706.496 parámetros y un repositorio de 141,1 GB en safetensors BF16, es un modelo denso de 70B orientado a despliegues agénticos con tool calling donde la robustez frente a inyección es un requisito de producción. La licencia es Llama 3.3 Community License y el único idioma declarado es inglés.
 
-Este repositorio concreto es una fusión autónoma en BF16 de `facebook/Meta-SecAlign-70B` sobre `meta-llama/Llama-3.3-70B-Instruct`, pensada para su uso directo con `transformers` y `text-generation-inference`, sin necesidad de aplicar el delta de pesos por separado.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Llama 3.3), pesos fusionados en BF16 |
-| Parametros totales | 70.553.706.496 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | no disponible en la informacion proporcionada; el repo se distribuye en BF16 (safetensors) |
-| Idiomas soportados | en (ingles) |
-| Licencia | llama3.3 (Llama 3.3 Community License, con Acceptable Use Policy y aviso de atribucion) |
-| Formato de pesos | safetensors (transformers) |
+| Arquitectura | Transformer denso (derivado de Llama 3.3 70B Instruct, fusión con Meta-SecAlign-70B) |
+| Parámetros totales | 70.553.706.496 |
+| Parámetros activos | no aplica (modelo denso) |
+| Longitud de contexto | no disponible en la información proporcionada |
+| Tipos de cuantización | no disponible (checkpoint publicado en BF16; no se listan variantes GGUF/AWQ/GPTQ) |
+| Idiomas soportados | inglés (en) |
+| Licencia | llama3.3 (Llama 3.3 Community License, con Acceptable Use Policy y Notice de atribución) |
+| Formato de pesos | safetensors (BF16), librería transformers |
 
 ## Arquitectura y entrenamiento
+La arquitectura subyacente es la de Llama 3.3 70B Instruct, un transformer denso de 70B parámetros. Sobre ese modelo base se aplica la metodología Meta-SecAlign: ajuste con pérdida DPO usando inyecciones de prompt simuladas de forma estática, sin bucle de entrenamiento adversario. Dos decisiones técnicas caracterizan el método: la posición de la inyección se aleatoriza durante el entrenamiento para evitar que el modelo aprenda atajos posicionales, y las etiquetas de entrenamiento son respuestas autogeneradas por el propio modelo, lo que proporciona datos dentro de la distribución de alta calidad.
 
-La arquitectura subyacente es la de Llama-3.3-70B-Instruct: un transformer decoder-only denso de 70.553.706.496 parámetros. El ajuste de seguridad se aplica mediante DPO (Direct Preference Optimization) sobre inyecciones de prompt simuladas de forma estática, sin entrenamiento adversario iterativo. Dos decisiones de diseño diferencian a Meta-SecAlign de SecAlign: la posición de la inyección se aleatoriza durante el entrenamiento para evitar que el modelo aprenda atajos posicionales, y las etiquetas de preferencia se construyen con respuestas autogeneradas por el propio modelo, lo que produce datos de entrenamiento más cercanos a la distribución de inferencia.
-
-El resultado se fusiona con el modelo base original para generar este checkpoint BF16 independiente. El paper compara Meta-SecAlign con SecAlign y con el modelo sin defensa en seis benchmarks de prompt injection (AgentDojo, InjecAgent, WASP, SEP y otros) usando Llama-3.1-8B, Llama-3.3-70B, Llama-4-Scout, Qwen3-4B y Qwen3.6-27B. El paper posterior sobre SecPO señala además que Meta-SecAlign, al anclarse a un modelo de referencia sin defensa mediante DPO, sigue mostrando tasas de éxito de ataque cercanas al 100% bajo inyecciones adaptativas, y propone una pérdida alternativa (SecPO) junto con entrenamiento adversario para reducir esas tasas entre 1,5 y 14,5 veces.
+El checkpoint publicado es una fusión (base_model_relation: merge) de facebook/Meta-SecAlign-70B dentro de meta-llama/Llama-3.3-70B-Instruct, de modo que no requiere cargar dos modelos ni aplicar deltas en tiempo de inferencia. El artículo relacionado SecPO (arXiv:2610.41998) señala una limitación del enfoque DPO de Meta-SecAlign: al anclar el modelo a una referencia no defendida, las tasas de éxito de ataques adaptativos pueden acercarse al 100%, y propone una pérdida alternativa más un pipeline de entrenamiento adversario. No se dispone en la información proporcionada del número de tokens de entrenamiento ni de la composición exacta del dataset.
 
 ## Capacidades
-
-- Generación de texto en inglés con el rendimiento general de Llama-3.3-70B-Instruct (conocimiento general, razonamiento, matemáticas, código).
-- Resistencia a prompt injection en datos no confiables: el modelo está entrenado para ignorar instrucciones insertadas en correos, documentos o páginas web.
-- Soporte de tool calling y function calling heredado del modelo base, relevante para flujos agénticos.
-- Ejecución de flujos agénticos multi-paso, con especial énfasis en escenarios donde el agente procesa contenido externo.
-- Seguimiento de instrucciones en tareas de formato y utilidad general.
-- Capacidades multilingües limitadas al inglés según la model card (no se declaran otros idiomas).
-- No se declaran capacidades de visión, audio ni modo de razonamiento extendido en la información disponible.
+- Generación de texto en inglés con el nivel de conocimiento general y razonamiento de Llama 3.3 70B Instruct.
+- Razonamiento multi-paso y resolución de problemas (evaluado en BBH y GPQA Diamond).
+- Seguimiento de instrucciones (evaluado en AlpacaEval2 y SEP Utility).
+- Soporte de tool calling y function calling, orientado a flujos agénticos (AgentDojo, InjecAgent, WASP).
+- Navegación web agéntica como caso de uso evaluado en el artículo.
+- Defensa frente a inyección de prompts estática y adaptativa (GCG), con posiciones de inyección aleatorizadas en entrenamiento.
+- Capacidades multilingües: no disponibles; el modelo declara únicamente inglés.
+- Modo thinking, visión o audio: no disponibles.
 
 ## Casos de uso
-
-- Agentes que leen correo electrónico: el modelo puede procesar bandejas de entrada con mensajes de remitentes no confiables sin ejecutar instrucciones inyectadas, algo crítico en asistentes de calendario o triaje de correo.
-- Navegación web automatizada: en pipelines donde el agente extrae información de páginas web, Meta-SecAlign reduce el riesgo de que contenido malicioso redirija las acciones del agente, manteniendo la utilidad en tareas de navegación (AgentDojo Utility de 84,5% frente a 59,8% del modelo sin defensa).
-- Procesamiento de documentos de terceros: contratos, informes o PDFs externos que pueden contener texto oculto con instrucciones; el modelo está entrenado para tratar ese contenido como datos y no como comandos.
-- Atención al cliente con contexto externo: agentes que consultan bases de conocimiento o tickets de usuarios y deben resistir inyecciones en el texto del cliente.
-- Pipelines de automatización con tool calling: integración en sistemas donde el modelo decide qué herramienta invocar a partir de datos externos, con menor probabilidad de invocaciones no autorizadas.
-- Evaluación comparativa de defensas: como referencia para investigadores que comparan Meta-SecAlign con SecPO, SecOPD u otras defensas en benchmarks como AgentDojo, InjecAgent o WASP.
+- Agentes de correo electrónico: el modelo procesa correos entrantes que pueden contener instrucciones maliciosas y mantiene la tarea original del usuario; los datos de AgentDojo Utility under Attack (79,5% frente a 43,4% del modelo sin defender) respaldan este escenario.
+- Asistentes con acceso a documentos y webs: al leer páginas o PDFs no confiables, la defensa reduce la probabilidad de que el contenido inyectado redirija llamadas a herramientas.
+- Automatización de flujos con tool calling en producción: se integra como backend de un orquestador de agentes que invoca APIs; el modelo conserva utilidad en AgentDojo (84,5% frente a 59,8% del no defendido) sin degradar el seguimiento de instrucciones.
+- Navegación web automatizada: el artículo evalúa el modelo en tareas de web-navigation con inyecciones en el contenido de las páginas, un escenario típico de scraping y RPA.
+- Evaluación de seguridad de pipelines propios: sirve como referencia defendida para comparar tasas de éxito de ataque de un sistema agéntico antes y después de incorporar defensas.
+- Atención al cliente con contexto recuperado: cuando el RAG incorpora textos de terceros, el modelo reduce el riesgo de que un documento recuperado contenga instrucciones que secuestren la conversación.
+- Clasificación y extracción de información sobre texto no confiable: tareas de extracción de campos desde fuentes externas donde el contenido puede incluir prompts adversarios.
 
 ## Benchmarks y rendimiento
+Datos de utilidad publicados en el artículo de Meta-SecAlign (tablas 2 a 5), comparando el modelo sin defender (Llama-3.3-70B-Instruct) con este checkpoint:
 
-Resultados de utilidad (mayor es mejor), tomados de las tablas 2–5 del paper de Meta-SecAlign:
-
-| Capacidad | Benchmark | Undefended (Llama-3.3-70B-Instruct) | Meta-SecAlign (este modelo) |
+| Capacidad | Benchmark | Sin defender | Meta-SecAlign |
 |---|---|---:|---:|
 | Conocimiento general | MMLU | 86,3% | 85,9% |
 | Conocimiento general | MMLU-Pro | 67,7% | 67,6% |
@@ -62,47 +59,45 @@ Resultados de utilidad (mayor es mejor), tomados de las tablas 2–5 del paper d
 | Agéntico | AgentDojo Utility under Attack | 43,4% | 79,5% |
 | Agéntico | WASP Utility | 62,2% | 59,5% |
 
-Las puntuaciones de seguridad (tasa de éxito de ataque, menor es mejor) aparecen en la model card, pero la información proporcionada está truncada antes de mostrar los valores numéricos, por lo que no se reproducen. El paper de SecPO indica que Meta-SecAlign mantiene tasas de éxito de ataque cercanas al 100% bajo inyecciones adaptativas y que SecPO con entrenamiento adversario las reduce entre 1,5 y 14,5 veces.
+Las puntuaciones de seguridad (tasa de éxito de ataque) de este checkpoint no aparecen completas en la información proporcionada. El resumen del artículo SecPO indica que, con ataques adaptativos, Meta-SecAlign puede alcanzar tasas de éxito cercanas al 100%, y que SecPO + entrenamiento adversario reduce esas tasas entre 1,5 y 14,5 veces; en AgentDojo con el ataque AttackerMovesSecond, el modelo SecPO + AT de Qwen3.6-27B obtiene un ASR@800 del 8,8% frente al 78,8% de Meta-SecAlign.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia en BF16: aproximadamente 141 GB de pesos (tamaño del repo), por lo que se requiere hardware de clase servidor; con cuantización a 8 bits bajaría a unos 70 GB y a 4 bits a unos 35–40 GB, aunque no se publican checkpoints cuantizados en el repositorio.
-- GPU recomendadas: H100 (80 GB) en configuración de una o varias tarjetas, A100 80 GB, o nodos multi-GPU para BF16 sin cuantizar.
-- GPU de consumo: no cabe en RTX 4090 (24 GB) ni en tarjetas de 48 GB en BF16; solo sería viable con cuantizaciones agresivas en 4 bits y offloading, no disponibles oficialmente en este repo.
-- Opciones de despliegue: `transformers`, `text-generation-inference` (el repo está marcado con `text-generation-inference` y `endpoints_compatible`); no se mencionan conversiones GGUF ni soporte de llama.cpp u Ollama.
+- VRAM estimada en BF16: aproximadamente 141 GB de pesos, por lo que se necesitan al menos dos GPU de 80 GB (H100 o A100 80GB) o una GPU de 141 GB o más (H200, B200).
+- En cuantización de 8 bits: alrededor de 70-75 GB, viable en una H100 80GB o A100 80GB.
+- En cuantización de 4 bits: alrededor de 35-40 GB, viable en una RTX 4090 de 24 GB solo con descarga parcial a CPU, o en dos RTX 4090; no cabe completa en una GPU de consumo de 24 GB.
+- GPU recomendadas: H100 80GB (una o dos), A100 80GB, H200; para cuantizaciones agresivas, A6000 48GB o dos RTX 4090.
+- Opciones de despliegue: transformers, text-generation-inference (TGI), vLLM; el tag endpoints_compatible indica compatibilidad con Inference Endpoints. No se listan variantes GGUF, por lo que llama.cpp u Ollama requerirían conversión propia.
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Defensa frente a prompt injection | Licencia |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia |
 |---|---|---|---|---|
-| Llama-3.3-70B-Instruct (undefended) | 70,5B | no disponible | No | llama3.3 |
-| Meta-SecAlign-70B (`facebook/Meta-SecAlign-70B`) | 70,5B | no disponible | Sí (DPO con inyecciones simuladas) | Llama 3.3 Community License |
-| Este modelo (Llama-3.3-70B-Instruct-MetaSecAlign) | 70,5B | no disponible | Sí, fusión BF16 del anterior sobre el base | llama3.3 |
-| SecPO (checkpoints de Sizhe-Chen, p. ej. Qwen3.6-27B) | 27B en el caso Qwen | no disponible | Sí, con pérdida SecPO y entrenamiento adversario | según modelo base |
+| Llama-3.3-70B-Instruct-MetaSecAlign | 70B denso | no disponible | Defensa DPO contra inyección | llama3.3 |
+| Llama-3.3-70B-Instruct (sin defender) | 70B denso | no disponible | Base instruct | llama3.3 |
+| facebook/Meta-SecAlign-70B | 70B denso | no disponible | Defensa DPO (checkpoint previo) | llama3.3 |
+| SecPO (variantes 8B/27B) | 8B a 27B | no disponible | DPO con referencia idealizada + entrenamiento adversario | según base |
 
-La diferencia principal entre este checkpoint y `facebook/Meta-SecAlign-70B` es de empaquetado: aquí los pesos ya están fusionados sobre Llama-3.3-70B-Instruct en BF16, mientras que el original se distribuye como delta para aplicar sobre el base. Frente a SecPO, Meta-SecAlign es menos robusto bajo ataques adaptativos según el paper de SecPO, pero mantiene mejor utilidad en tareas agénticas que el modelo sin defensa.
+Frente a Llama-3.3-70B-Instruct, este checkpoint mantiene la utilidad general (MMLU 85,9% frente a 86,3%) y mejora la utilidad agéntica bajo ataque (79,5% frente a 43,4%). Frente a facebook/Meta-SecAlign-70B, es una fusión autónoma que evita cargar dos modelos. Frente a las variantes SecPO, el artículo indica que SecPO reduce las tasas de éxito de ataques adaptativos, pero esas variantes publicadas en el repositorio de Sizhe Chen son de menor tamaño (8B y 27B), no de 70B.
 
 ## Limitaciones y advertencias
-
-- El paper de SecPO documenta que Meta-SecAlign, al usar DPO anclado a un modelo de referencia sin defensa, presenta tasas de éxito de ataque cercanas al 100% bajo inyecciones adaptativas; no debe considerarse una defensa completa en entornos hostiles.
-- El entrenamiento se realizó con inyecciones simuladas estáticas y sin entrenamiento adversario, lo que limita la generalización frente a ataques diseñados específicamente contra el modelo.
-- El modelo solo declara inglés como idioma soportado; el rendimiento en otros idiomas no está garantizado.
-- La licencia llama3.3 impone la Llama 3.3 Community License, la Acceptable Use Policy y el aviso de atribución; el uso comercial está sujeto a esas condiciones.
-- Al ser una fusión de pesos, no se han publicado evaluaciones específicas de este checkpoint fusionado más allá de las del modelo Meta-SecAlign original.
-- Riesgo de alucinación inherente a un modelo de 70B de la familia Llama 3.3; la defensa frente a prompt injection no reduce la probabilidad de generar contenido incorrecto.
-- No se proporcionan checkpoints cuantizados oficiales, lo que complica el despliegue en hardware de consumo.
-- El repositorio tiene 5 descargas y 0 likes en el momento de la consulta, por lo que la validación comunitaria es mínima.
+- Sesgos: no se documentan sesgos específicos en la información proporcionada; hereda los del modelo base Llama 3.3 70B Instruct.
+- Alucinación: el ajuste DPO no elimina el riesgo de alucinación del modelo base; no hay datos de evaluación específicos.
+- Idioma: solo inglés declarado; el rendimiento en castellano no está evaluado.
+- Contexto: la longitud de contexto no se detalla en la información proporcionada.
+- Seguridad: el artículo SecPO advierte de que Meta-SecAlign, entrenado con DPO, puede sufrir tasas de éxito cercanas al 100% bajo inyecciones adaptativas; no debe considerarse una defensa completa frente a atacantes con capacidad de optimización adversarial.
+- Licencia: Llama 3.3 Community License con Acceptable Use Policy y Notice de atribución; existen restricciones para uso comercial y para empresas con más de 700 millones de usuarios mensuales, según los términos estándar de la licencia Llama 3.3.
+- Uso en producción: la fusión en BF16 no está cuantizada; el despliegue requiere hardware de alta gama o cuantización propia no validada por el autor.
+- Adopción: 48 descargas y 0 likes en el momento de la información, lo que indica un checkpoint de investigación con poca validación comunitaria.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/Sizhe-Chen/Llama-3.3-70B-Instruct-MetaSecAlign
-- Modelo base: https://huggingface.co/meta-llama/Llama-3.3-70B-Instruct
-- Modelo Meta-SecAlign original: https://huggingface.co/facebook/Meta-SecAlign-70B
-- Paper Meta-SecAlign: https://arxiv.org/abs/2507.02735
-- Paper SecPO: https://arxiv.org/abs/2610.41998
+- Modelo en Hugging Face: https://huggingface.co/Sizhe-Chen/Llama-3.3-70B-Instruct-MetaSecAlign
+- Artículo Meta-SecAlign: https://arxiv.org/abs/2507.02735
+- Artículo SecPO: https://arxiv.org/abs/2610.41998
 - Código: https://github.com/Sizhe-Chen/SecPO
+- Modelo base Meta-SecAlign-70B: https://huggingface.co/facebook/Meta-SecAlign-70B
+- Modelo base Llama-3.3-70B-Instruct: https://huggingface.co/meta-llama/Llama-3.3-70B-Instruct
 - Licencia: https://huggingface.co/Sizhe-Chen/Llama-3.3-70B-Instruct-MetaSecAlign/blob/main/LICENSE
 - Acceptable Use Policy: https://huggingface.co/Sizhe-Chen/Llama-3.3-70B-Instruct-MetaSecAlign/blob/main/USE_POLICY.md
-- Aviso de atribución: https://huggingface.co/Sizhe-Chen/Llama-3.3-70B-Instruct-MetaSecAlign/blob/main/Notice
-- Checkpoints relacionados: https://huggingface.co/Sizhe-Chen/Llama-3.1-8B-Instruct-MetaSecAlign, https://huggingface.co/Sizhe-Chen/Qwen3.6-27B-Instruct-MetaSecAlign, https://huggingface.co/Sizhe-Chen/Qwen3.8-27B-Instruct-MetaSecAlign
+- Notice: https://huggingface.co/Sizhe-Chen/Llama-3.3-70B-Instruct-MetaSecAlign/blob/main/Notice
+- Página del autor: https://sizhe-chen.github.io/

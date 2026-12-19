@@ -5,7 +5,7 @@
   "author": "essencor-vy",
   "url": "https://huggingface.co/essencor-vy/Ivy-Automatic-Text-Moderation",
   "created_at": "2026-12-17T00:05:53.000Z",
-  "updated_at": "2026-12-17T01:09:04.000Z",
+  "updated_at": "2026-12-19T04:27:29.000Z",
   "license": "openrail",
   "license_family": "oss",
   "pipeline_tag": "text-classification",

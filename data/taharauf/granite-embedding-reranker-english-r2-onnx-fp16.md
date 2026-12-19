@@ -2,108 +2,110 @@
 
 ## Resumen
 
-Este repositorio contiene una conversión a ONNX en precisión fp16 del modelo de reranking de IBM `ibm-granite/granite-embedding-reranker-english-r2`, un cross-encoder basado en ModernBERT con 149,6 millones de parámetros y licencia Apache 2.0. El modelo original resuelve la segunda fase del pipeline de recuperación de información: dado un par (consulta, pasaje), devuelve una puntuación de relevancia que permite reordenar los candidatos devueltos por un retriever de primera fase. La conversión la ha publicado el usuario TahaRauf y está pensada para su ejecución con ONNX Runtime en lugar de PyTorch.
+`TahaRauf/granite-embedding-reranker-english-r2-onnx-fp16` es una exportación a ONNX Runtime del cross-encoder de reordenación `ibm-granite/granite-embedding-reranker-english-r2` de IBM, optimizada para ejecutarse en navegador y en GPU mediante WebGPU. El autor, TahaRauf, publica un paquete de tres ficheros (dos grafos ONNX pequeños y un fichero de pesos compartido de 280 MB) que implementa un reordenador de pasajes en inglés con cuantización mixta FP16/INT8.
 
-El valor práctico de esta ficha es el formato: el modelo original se distribuye en pesos PyTorch (safetensors), mientras que aquí se ofrece un grafo ONNX único de 299.879.022 bytes con entradas y salidas en fp32 (`keep_io_types`) y pesos internos en fp16. Eso permite desplegar el reranker sin dependencias de PyTorch, en entornos donde ya existe ONNX Runtime, incluidos servicios en C++, C# o navegador, y con un consumo de memoria sustancialmente menor que el grafo fp32 equivalente.
+El modelo resuelve la segunda etapa de un pipeline de búsqueda: dado un par consulta-pasaje, devuelve una puntuación de relevancia. Su relevancia radica en que permite ejecutar un reranker de arquitectura ModernBERT (base del modelo de IBM) íntegramente en el cliente, sin servidor, con paridad numérica verificada frente a la referencia en PyTorch FP32 (Spearman entre 0,999986 y 1,000000) y aceleraciones de 1,25x a 3,21x frente a una exportación ONNX de fichero único.
 
-Es relevante ahora porque IBM publicó la familia Granite Embedding R2 junto con el artículo arXiv:2508.21085, y el paso a formatos de inferencia ligeros es lo que determina si un reranker de 149,6 M de parámetros es viable en producción con presupuesto de latencia ajustado. No obstante, conviene señalar que este repositorio es una redistribución modificada, no afiliada ni respaldada por IBM, y que no incluye datos propios de evaluación de calidad de recuperación: solo mide la paridad numérica frente a la exportación fp32.
+El paquete está pensado para el proyecto Platonic Search y se distribuye bajo licencia Apache 2.0, con soporte exclusivo para inglés y sin datos publicados de parámetros totales del modelo base.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Cross-encoder basado en ModernBERT (transformer encoder bidireccional) |
-| Parametros totales | 149,6 M (según la model card de la conversión) |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | fp16 (esta conversión); el pipeline de conversión parte de un grafo ONNX fp32 exportado desde los pesos PyTorch |
-| Idiomas soportados | en (inglés) |
-| Licencia | apache-2.0 |
-| Formato de pesos | ONNX (`model_fp16.onnx`), tokenizador en `tokenizer.json` |
-| Tamano del repositorio | 0,3 GB |
-| Entradas del grafo | `input_ids` (int64, `[batch_size, sequence_length]`), `attention_mask` (int64, `[batch_size, sequence_length]`) |
-| Salidas del grafo | `logits` (float32, `[batch_size, 1]`) |
-| Pipeline declarado | text-ranking |
-| Modelo base | ibm-granite/granite-embedding-reranker-english-r2 |
-| Libreria | onnx |
+| Arquitectura | Cross-encoder basado en ModernBERT (encoder transformer con RotaryEmbedding) |
+| Parámetros totales | no disponible (el fichero de pesos ocupa 280.347.648 bytes en FP16/INT8 mixto) |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (evaluado con pares de 27 a 512 tokens) |
+| Tipos de cuantización | FP16 en lineales del transformer, INT8 con bloques de 16 en `tok_embeddings`, FP32 en normas, cabeza y sesgo del clasificador |
+| Idiomas soportados | inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | ONNX (dos grafos: `model_adapter.onnx` para WebGPU y `model_processor.onnx` para CPU) más `model.onnx_data` compartido |
+| Librería | onnxruntime (verificado con ORT 1.32.0 y WebGPU 0.6.0) |
+| Tamaño del repo | 0,6 GB |
+| Pipeline | text-ranking |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es ModernBERT en configuración cross-encoder: la consulta y el pasaje se tokenizan conjuntamente como una única secuencia y el modelo emite un logit escalar por par, que se interpreta como puntuación de relevancia (aplicando una sigmoide se obtiene un valor entre 0 y 1). A diferencia de un bi-encoder, no se generan embeddings reutilizables: cada par requiere una pasada completa, lo que da más precisión pero impide precalcular representaciones de los documentos. El autor de la conversión indica que el modelo tiene 149,6 M de parámetros.
+El modelo subyacente es `ibm-granite/granite-embedding-reranker-english-r2`, un cross-encoder de la familia Granite Embedding de IBM construido sobre ModernBERT. La exportación de TahaRauf mantiene la topología del transformer pero reorganiza la ejecución en dos stubs de grafo que comparten un único fichero de pesos externo:
 
-Sobre el entrenamiento no hay información en los materiales proporcionados: no se detallan el número de tokens, la composición del dataset, ni si hubo etapas de ajuste con preferencias (RLHF/DPO) o destilación. Esos datos corresponden a la model card de IBM y al artículo arXiv:2508.21085, que son la referencia autorizada. Lo que sí documenta este repositorio es el procedimiento de conversión: los pesos PyTorch de IBM se exportaron a un grafo ONNX fp32 y después se convirtieron a fp16 con el conversor `float16` de ONNX Runtime, manteniendo entradas y salidas en fp32 mediante `keep_io_types`. No se reentrenó ni se ajustó ningún peso, y el `tokenizer.json` es el archivo de IBM sin modificar byte a byte.
+- `model_adapter.onnx` (84.913 bytes): stub para WebGPU con 516 nodos, opset 23 más la extensión `com.microsoft:MultiHeadAttention`, 44 operadores `RotaryEmbedding`, 89 pesos MatMul compartidos en FP16 y poda de `[CLS]` en la capa 21. Despacha 505 de 518 nodos en WebGPU.
+- `model_processor.onnx` (80.645 bytes): stub para CPU con 464 nodos, opset 23 puro de `ai.onnx`, 22 operaciones `Attention(23)` fusionadas, 22 `Gelu` y la misma poda de `[CLS]` en la capa 21.
+- `model.onnx_data` (280.347.648 bytes): pesos lineales FP16 del transformer, `tok_embeddings` en INT8 con bloques de 16 (58.023.936 bytes), normas y cabeza en FP32, y sesgo del clasificador de -0,011851035.
+
+No hay operadores `MatMulNBits` ni `DequantizeLinear` en el grafo, lo que reduce el coste de dequantización en tiempo de ejecución. El payload total del modelo son 280.513.206 bytes (267,52 MiB). El autor no documenta datos de entrenamiento, número de tokens, composición del dataset ni si hubo RLHF o DPO; esa información corresponde al modelo base de IBM y no se reproduce en esta ficha.
 
 ## Capacidades
 
-- Puntuación de relevancia por par (consulta, pasaje): devuelve un logit por fila del lote, convertible a probabilidad con una sigmoide.
-- Reranking en pipelines de recuperación: reordena los N candidatos devueltos por un retriever de primera fase (BM25, búsqueda vectorial, híbrida).
-- Procesamiento por lotes: la interfaz del grafo admite `batch_size` y `sequence_length` dinámicos en forma `[batch_size, sequence_length]`.
-- Ejecución sin PyTorch: al ser un grafo ONNX, se puede servir con ONNX Runtime en Python, C++, C#, Java o JavaScript.
-- Integración con el ecosistema de Hugging Face: el tokenizador incluido es el oficial de IBM, por lo que la tokenización es idéntica a la del modelo original.
-- No genera texto: es un modelo de ranking, no un modelo generativo ni de chat.
-- Sin soporte de tool calling, function calling ni razonamiento multi-paso: no aplica a su tarea.
-- Monolingüe: entrenado y evaluado para inglés (`language: en`).
-- No dispone de modo de pensamiento (thinking mode) ni capacidades de visión o audio.
+- Reordenación de pasajes: puntúa pares consulta-pasaje y devuelve una puntuación de relevancia (cabeza de clasificación con sigmoide).
+- Ejecución en navegador mediante WebGPU y ONNX Runtime Web, con fallback a CPU.
+- Ejecución en CPU con grafos fusionados (`Attention(23)`, `Gelu`) para despliegues sin GPU.
+- Invariancia de lote: diferencia máxima de 2,38e-7 entre M=1 y M=32 en CPU.
+- Paridad numérica verificada: Spearman de 1,000000 frente a la referencia FP16+INT8-vocab y de 0,999986 a 1,000000 frente a PyTorch FP32.
+- Soporte de lotes de hasta M=32 en la evaluación publicada.
+- No dispone de generación de texto, tool calling, capacidades de agente, visión, audio ni modo de razonamiento: es un modelo de ranking puro.
 
 ## Casos de uso
 
-- Reranking en un RAG de documentación técnica en inglés: se recuperan 50-100 fragmentos con un índice vectorial y se reordenan con este cross-encoder antes de construir el prompt; al ser un modelo de 149,6 M de parámetros, el coste por par es bajo y se puede aplicar a toda la lista de candidatos, no solo al top-10.
-- Búsqueda semántica en bases de conocimiento internas: el reranker corrige los falsos positivos típicos de la similitud coseno entre embeddings, especialmente cuando la consulta contiene negaciones o matices que un bi-encoder no distingue.
-- Moderación y deduplicación de contenido: puntuar la similitud entre un texto de referencia y una lista de candidatos para agrupar duplicados o detectar respuestas repetidas dentro de un corpus en inglés.
-- Preordenación en motores de búsqueda de comercio electrónico: dado un catálogo en inglés, reordenar los resultados de un retriever léxico según la intención real de la consulta, con control del coste mediante lotes y truncado de longitud.
-- Evaluación de sistemas de recuperación: usar las puntuaciones como señal automática para comparar configuraciones de chunking, modelos de embeddings o parámetros de búsqueda en un conjunto de validación.
-- Filtrado previo en pipelines de anotación o curación de datasets: descartar pares (consulta, documento) poco relevantes antes de enviarlos a un modelo mayor y más caro, reduciendo el coste por muestra procesada.
-- Servicio de inferencia embebido en aplicaciones de escritorio o edge: al estar en ONNX fp16 con 299,9 MB de pesos y sin dependencia de PyTorch, se puede empaquetar dentro de una aplicación local con ONNX Runtime y ejecutar en CPU.
-- Componente de un pipeline de CI/CD de calidad de datos: verificar de forma automática que los pares pregunta-respuesta de un dataset en inglés superan un umbral de relevancia antes de publicarlos.
+- Búsqueda en el navegador sin servidor: integrar el modelo en una aplicación web con WebGPU para reordenar resultados de una búsqueda local o de un índice estático, manteniendo los datos del usuario en el cliente.
+- Reordenación en pipelines RAG: usar el cross-encoder como segunda etapa tras un retriever bi-encoder, puntuando los 20 a 50 candidatos recuperados antes de pasarlos al generador.
+- Búsqueda documental en intranet o escritorio: desplegar el modelo en CPU con `model_processor.onnx` para reordenar consultas sobre corpus internos sin exponer datos a servicios externos.
+- Filtrado de resultados en motores de búsqueda de código o documentación: reordenar coincidencias léxicas para priorizar fragmentos relevantes en inglés.
+- Evaluación de calidad de recuperación: usar las puntuaciones sigmoideas como señal para calibrar umbrales de relevancia en conjuntos de evaluación académicos (el autor reporta 96 pares con longitudes de 27 a 512 tokens).
+- Aplicaciones de escritorio o extensiones de navegador: empaquetar el modelo de 267,52 MiB en una extensión que reordene resultados de búsqueda o historial local sin backend.
+- Sistemas de recomendación de contenido textual: puntuar pares consulta-documento en tiempo real en entornos con GPU de gama media (el autor reporta 89,3 ms a M=1 en una RTX 2060).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio solo documenta la paridad numérica de esta conversión fp16 frente a la exportación fp32, medida el 22 de septiembre de 2026 sobre 200 pares consulta-pasaje agrupados en 20 grupos:
+El autor publica métricas de paridad y velocidad, no benchmarks académicos estándar (MMLU, HumanEval, etc.). Los datos disponibles son:
 
-| Medida | Valor |
+| Métrica | Resultado |
 |---|---|
-| Diferencia absoluta máxima de logits | 0,011 |
-| Correlación de rangos de Spearman | 0,99994 |
-| Desacuerdos en top-1 | 0 de 20 grupos |
-| Inversiones de orden por pares | 2 de 900 |
+| Paridad CPU vs. referencia FP16+INT8-vocab | diferencia <= 1,19e-6, Spearman = 1,000000 |
+| Paridad CPU vs. PyTorch FP32 | diferencia <= 1,28e-3, Spearman 0,999986–1,000000, diferencia máxima de sigmoide 3,14e-4 |
+| Paridad WebGPU (RTX 2060) vs. referencia | Spearman 0,99913–1,000000, 0 NaN |
+| Invariancia de lote CPU (M=1 vs. M=32) | <= 2,38e-7 |
+| Latencia WebGPU RTX 2060, M=1 | 89,3 ms |
+| Latencia WebGPU RTX 2060, M=16 | 1.342,7 ms |
+| Latencia WebGPU RTX 2060, M=32 | 3.196,2 ms |
+| Aceleración vs. `model_fp16.onnx` en RTX 2060 WebGPU | 1,25x–2,14x |
+| Aceleración vs. `model_fp16.onnx` en CPU i7-9750H | 1,33x–3,21x (9,52 s vs. 30,53 s a M=16) |
 
-Estas cifras describen la fidelidad de la conversión, no la calidad de recuperación. Para métricas de calidad del modelo (por ejemplo, sobre tareas de ranking o recuperación) hay que consultar la model card y el artículo de IBM, que no forman parte de la información proporcionada.
+No se han publicado resultados de benchmarks académicos en la información disponible.
 
 ## Requisitos de hardware
 
-- Tamaño de los pesos: 299.879.022 bytes (unos 300 MB) para `model_fp16.onnx`, más 3.583.486 bytes del tokenizador. El repositorio completo ocupa 0,3 GB.
-- VRAM estimada: del orden de 0,6-1,5 GB en fp16 contando pesos y activaciones, en función del tamaño de lote y de la longitud de secuencia. Es una estimación a partir del recuento de parámetros y del tamaño del archivo, no una medición publicada.
-- Cabe sin problema en cualquier GPU de consumo: RTX 3060, RTX 4060, RTX 4090, así como en iGPU y en CPU. El cuello de botella real será el throughput, no la memoria.
-- GPU de centro de datos (A100, H100, L40S) solo tienen sentido para servir muchas peticiones concurrentes o lotes grandes; para el modelo en sí están sobredimensionadas.
-- Despliegue: ONNX Runtime (Python, C++, C#, Java, JavaScript), Hugging Face Optimum para exportación e integración, servidores de inferencia compatibles con grafos ONNX (por ejemplo, Triton Inference Server) y envoltorios HTTP propios sobre `onnxruntime.InferenceSession`.
-- Latencia y throughput: no disponible. No hay cifras publicadas en la información proporcionada; habría que medirlas por hardware, tamaño de lote y longitud de secuencia.
+- VRAM estimada: el payload de pesos es de 267,52 MiB, por lo que la inferencia cabe holgadamente en GPUs con 2 GB o más de VRAM; el grafo WebGPU añade overhead mínimo.
+- GPU recomendadas: cualquier GPU con soporte WebGPU (RTX 2060 verificada por el autor, RTX 4090, A100, H100); en CPU funciona con `model_processor.onnx`.
+- Cabe en GPU de consumo: sí, en cualquier GPU con WebGPU; el autor verificó una RTX 2060.
+- Opciones de despliegue: ONNX Runtime (1.32.0) con WebGPU 0.6.0 para navegador y GPU, ONNX Runtime CPU para servidor o escritorio; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (el modelo es un cross-encoder, no un LLM generativo).
+- Latencia y throughput: 89,3 ms por par en RTX 2060 WebGPU a M=1; 1.342,7 ms a M=16; 3.196,2 ms a M=32; 9,52 s a M=16 en CPU i7-9750H.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Este modelo (granite-embedding-reranker-english-r2 ONNX fp16) | 149,6 M | no disponible | apache-2.0 | ONNX fp16 | Cross-encoder ModernBERT, solo inglés; conversión de terceros |
-| ibm-granite/granite-embedding-reranker-english-r2 (original) | 149,6 M | no disponible | apache-2.0 | safetensors (PyTorch) | Mismo modelo en formato original, mantenido por IBM |
-| Rerankers cross-encoder multilingües de la familia BGE (por ejemplo, bge-reranker-v2-m3) | no disponible | no disponible | no disponible | safetensors | Referencia habitual en pipelines RAG; datos no verificados en la información proporcionada |
-| Rerankers ligeros tipo MiniLM o mxbai-rerank | no disponible | no disponible | no disponible | safetensors, ONNX | Alternativas de menor tamaño y menor coste; datos no verificados en la información proporcionada |
+| Modelo | Tipo | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| granite-embedding-reranker-english-r2-onnx-fp16 (este) | Cross-encoder ONNX FP16/INT8 | no disponible | Apache 2.0 | Hugging Face, ONNX Runtime |
+| ibm-granite/granite-embedding-reranker-english-r2 | Cross-encoder PyTorch (modelo base) | no disponible | Apache 2.0 | Hugging Face |
+| BAAI/bge-reranker-base | Cross-encoder | 512 tokens | MIT | Hugging Face |
+| cross-encoder/ms-marco-MiniLM-L-6-v2 | Cross-encoder | 512 tokens | Apache 2.0 | Hugging Face |
 
-No se dispone de datos comparativos de rendimiento entre estas alternativas en la información proporcionada, por lo que no se puede establecer una jerarquía de calidad. La comparación relevante y verificable aquí es de formato y licencia: mismo modelo que el original de IBM, con licencia Apache 2.0 en ambos casos, pero distribuido como grafo ONNX fp16 en lugar de pesos PyTorch.
+La ventaja diferencial de esta exportación frente al modelo base es la ejecución en navegador con WebGPU y la cuantización mixta FP16/INT8 con paridad verificada. Frente a rerankers como `bge-reranker-base` o `ms-marco-MiniLM-L-6-v2`, el modelo de IBM se apoya en ModernBERT con RotaryEmbedding y una ventana de contexto mayor, aunque no se han publicado comparativas directas de calidad entre ellos en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Modelo monolingüe en inglés (`language: en`); no se debe esperar un rendimiento fiable en castellano ni en otros idiomas.
-- No es un modelo generativo: no produce texto ni respuestas, solo puntuaciones de relevancia. El riesgo de alucinación en el sentido habitual no aplica, pero sí el de puntuaciones mal calibradas si se usa fuera del dominio previsto.
-- La longitud máxima de contexto no se especifica en la información proporcionada; hay que consultar la model card de IBM antes de fijar el truncado en producción.
-- La cuantización a fp16 introduce un error pequeño pero medible: hasta 0,011 de diferencia absoluta en los logits y 2 inversiones de orden sobre 900 pares en la prueba de paridad. En listas muy ajustadas puede alterar el orden de candidatos casi empatados.
-- Se trata de una redistribución modificada de un modelo de IBM, no afiliada ni respaldada por IBM. La atribución y la licencia Apache 2.0 se mantienen, y el repositorio no incluye archivo NOTICE.
-- Licencia Apache 2.0: permite uso comercial y modificación, con obligación de conservar avisos de copyright y licencia y de indicar los cambios. Aun así, conviene revisar los términos de la model card original por si IBM añade condiciones de uso aceptable adicionales.
-- Al ser una conversión, la responsabilidad de validar la calidad en el dominio concreto recae en quien la despliega; el repositorio solo aporta la paridad numérica, no una evaluación de recuperación.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validación comunitaria amplia sobre su funcionamiento en producción.
-- Conviene verificar la integridad de la descarga antes de usarla: `sha256sum model_fp16.onnx` debe devolver `b1a75200046b797987d16c96bb14c8959f4a4ec7c21ceb5e0d00227c84178695`.
+- Solo inglés: no hay soporte multilingüe documentado.
+- Es un modelo de ranking, no generativo: no produce texto, no soporta tool calling ni razonamiento multi-paso.
+- No se documentan datos de entrenamiento, sesgos ni evaluación de alucinación; al ser un cross-encoder, el riesgo de alucinación se limita a puntuaciones mal calibradas, no a texto inventado.
+- La calidad de reordenación depende de la etapa de recuperación previa; el modelo no recupera documentos por sí mismo.
+- La cuantización INT8 de `tok_embeddings` introduce una diferencia máxima de 3,14e-4 en la sigmoide frente a FP32, despreciable para ranking pero a tener en cuenta en umbrales muy ajustados.
+- La licencia Apache 2.0 permite uso comercial con atribución; el autor exige mantener la atribución a IBM y el aviso de licencia.
+- El modelo está verificado con ONNX Runtime 1.32.0 y WebGPU 0.6.0; versiones distintas pueden requerir reexportación o ajustes de opset.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria independiente.
+- El autor no publica la longitud máxima de contexto soportada; los experimentos se limitan a 512 tokens.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/TahaRauf/granite-embedding-reranker-english-r2-onnx-fp16
-- Modelo base de IBM: https://huggingface.co/ibm-granite/granite-embedding-reranker-english-r2
-- Artículo de referencia: https://arxiv.org/abs/2508.21085
-- Texto de la licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Hugging Face: https://huggingface.co/TahaRauf/granite-embedding-reranker-english-r2-onnx-fp16
+- Modelo base: https://huggingface.co/ibm-granite/granite-embedding-reranker-english-r2
+- Proyecto Platonic Search: https://github.com/Platoverse/Platonic-Search
+- Commit upstream del modelo base: d09d3d6971b689bf9c23839e45a470874d46e13a

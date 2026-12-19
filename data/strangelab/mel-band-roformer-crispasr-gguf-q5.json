@@ -1,0 +1,167 @@
+{
+  "schema": 2,
+  "id": "strangelab/Mel-Band-RoFormer-CrispASR-GGUF-Q5",
+  "slug": "strangelab-mel-band-roformer-crispasr-gguf-q5",
+  "author": "strangelab",
+  "url": "https://huggingface.co/strangelab/Mel-Band-RoFormer-CrispASR-GGUF-Q5",
+  "created_at": "2026-12-19T06:21:02.000Z",
+  "updated_at": "2026-12-19T06:25:46.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "audio-to-audio",
+  "library": "gguf",
+  "languages": [],
+  "tags": [
+    "gguf",
+    "crispasr",
+    "source-separation",
+    "music-source-separation",
+    "vocal-separation",
+    "karaoke",
+    "mel-band-roformer",
+    "apple-silicon",
+    "audio-to-audio",
+    "base_model:cstr/mel-band-roformer-vocals-GGUF",
+    "base_model:quantized:cstr/mel-band-roformer-vocals-GGUF",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 228208215,
+  "parameters_human": "228.2M",
+  "storage_bytes": 161597536,
+  "storage_human": "162 MB",
+  "context_length": null,
+  "base_model": "cstr/mel-band-roformer-vocals-GGUF",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "AlbumDB, four 12-second excerpts from two held-out songs on one album. CrispASR 0.8.61 Metal. Mono average. No listening test.",
+      "metric": "Q5_K download in bytes",
+      "value": 161597536
+    },
+    {
+      "task": null,
+      "dataset": "AlbumDB, four 12-second excerpts from two held-out songs on one album. CrispASR 0.8.61 Metal. Mono average. No listening test.",
+      "metric": "F16 download in bytes",
+      "value": 457014016
+    },
+    {
+      "task": null,
+      "dataset": "AlbumDB, four 12-second excerpts from two held-out songs on one album. CrispASR 0.8.61 Metal. Mono average. No listening test.",
+      "metric": "Smaller download than F16 (%)",
+      "value": 64.6
+    },
+    {
+      "task": null,
+      "dataset": "AlbumDB, four 12-second excerpts from two held-out songs on one album. CrispASR 0.8.61 Metal. Mono average. No listening test.",
+      "metric": "Songs held out after choosing the weights",
+      "value": 2
+    },
+    {
+      "task": null,
+      "dataset": "AlbumDB, four 12-second excerpts from two held-out songs on one album. CrispASR 0.8.61 Metal. Mono average. No listening test.",
+      "metric": "12-second excerpts from those two songs",
+      "value": 4
+    },
+    {
+      "task": null,
+      "dataset": "AlbumDB, four 12-second excerpts from two held-out songs on one album. CrispASR 0.8.61 Metal. Mono average. No listening test.",
+      "metric": "F16 vocals median SI-SDR in dB",
+      "value": 9.8991
+    },
+    {
+      "task": null,
+      "dataset": "AlbumDB, four 12-second excerpts from two held-out songs on one album. CrispASR 0.8.61 Metal. Mono average. No listening test.",
+      "metric": "Q4_K vocals median SI-SDR in dB",
+      "value": 9.511
+    },
+    {
+      "task": null,
+      "dataset": "AlbumDB, four 12-second excerpts from two held-out songs on one album. CrispASR 0.8.61 Metal. Mono average. No listening test.",
+      "metric": "Q4_K vocals median absolute difference from the F16 SI-SDR in dB",
+      "value": 0.429
+    },
+    {
+      "task": null,
+      "dataset": "AlbumDB, four 12-second excerpts from two held-out songs on one album. CrispASR 0.8.61 Metal. Mono average. No listening test.",
+      "metric": "Q4_K vocals worst paired SI-SDR change from F16 in dB",
+      "value": -0.5588
+    },
+    {
+      "task": null,
+      "dataset": "AlbumDB, four 12-second excerpts from two held-out songs on one album. CrispASR 0.8.61 Metal. Mono average. No listening test.",
+      "metric": "Q5_K vocals median SI-SDR in dB",
+      "value": 9.7906
+    },
+    {
+      "task": null,
+      "dataset": "AlbumDB, four 12-second excerpts from two held-out songs on one album. CrispASR 0.8.61 Metal. Mono average. No listening test.",
+      "metric": "Q5_K vocals median absolute difference from the F16 SI-SDR in dB",
+      "value": 0.0901
+    },
+    {
+      "task": null,
+      "dataset": "AlbumDB, four 12-second excerpts from two held-out songs on one album. CrispASR 0.8.61 Metal. Mono average. No listening test.",
+      "metric": "Q5_K vocals worst paired SI-SDR change from F16 in dB",
+      "value": -0.1503
+    },
+    {
+      "task": null,
+      "dataset": "AlbumDB, four 12-second excerpts from two held-out songs on one album. CrispASR 0.8.61 Metal. Mono average. No listening test.",
+      "metric": "F16 instrumental median SI-SDR in dB",
+      "value": 17.5532
+    },
+    {
+      "task": null,
+      "dataset": "AlbumDB, four 12-second excerpts from two held-out songs on one album. CrispASR 0.8.61 Metal. Mono average. No listening test.",
+      "metric": "Q4_K instrumental median SI-SDR in dB",
+      "value": 17.8435
+    },
+    {
+      "task": null,
+      "dataset": "AlbumDB, four 12-second excerpts from two held-out songs on one album. CrispASR 0.8.61 Metal. Mono average. No listening test.",
+      "metric": "Q4_K instrumental median absolute difference from the F16 SI-SDR in dB",
+      "value": 0.3597
+    },
+    {
+      "task": null,
+      "dataset": "AlbumDB, four 12-second excerpts from two held-out songs on one album. CrispASR 0.8.61 Metal. Mono average. No listening test.",
+      "metric": "Q4_K instrumental worst paired SI-SDR change from F16 in dB",
+      "value": -0.4274
+    },
+    {
+      "task": null,
+      "dataset": "AlbumDB, four 12-second excerpts from two held-out songs on one album. CrispASR 0.8.61 Metal. Mono average. No listening test.",
+      "metric": "Q5_K instrumental median SI-SDR in dB",
+      "value": 17.4799
+    },
+    {
+      "task": null,
+      "dataset": "AlbumDB, four 12-second excerpts from two held-out songs on one album. CrispASR 0.8.61 Metal. Mono average. No listening test.",
+      "metric": "Q5_K instrumental median absolute difference from the F16 SI-SDR in dB",
+      "value": 0.0912
+    },
+    {
+      "task": null,
+      "dataset": "AlbumDB, four 12-second excerpts from two held-out songs on one album. CrispASR 0.8.61 Metal. Mono average. No listening test.",
+      "metric": "Q5_K instrumental worst paired SI-SDR change from F16 in dB",
+      "value": -0.1185
+    }
+  ],
+  "sources": []
+}

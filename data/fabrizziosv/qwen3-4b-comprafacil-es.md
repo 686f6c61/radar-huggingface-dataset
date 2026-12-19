@@ -2,86 +2,82 @@
 
 ## Resumen
 
-Qwen3-4B-CompraFacil-ES es un ajuste fino (fine-tuning) del modelo Qwen3-4B-Instruct-2507, desarrollado por el usuario FabrizzioSV y publicado en Hugging Face. Se trata de un modelo de generacion de texto de 4.022 millones de parametros, construido sobre la arquitectura Qwen3 de Alibaba, y entrenado con la libreria Unsloth y TRL de Hugging Face para acelerar el proceso de ajuste. A pesar del sufijo "ES" en el nombre, la model card declara unicamente el idioma ingles como soportado, lo que sugiere que el ajuste se ha orientado a un dominio concreto (posiblemente comercio electronico o compras, por el termino "CompraFacil") sin una adaptacion linguistica explicita al castellano.
+Qwen3-4B CompraFácil (español) es un adaptador LoRA en español ajustado sobre el modelo base Qwen/Qwen3-4B-Instruct-2507, desarrollado por FabrizzioSV en el marco de un proyecto académico (UPAO, asignatura de Modelos Generativos de IA, Grupo 06). Su objetivo es actuar como "Fácil", un asistente de atención al cliente para la tienda ficticia CompraFácil Trujillo, generando respuestas en español a partir de un prompt de sistema que incluye "Datos del sistema" y "Políticas" proporcionados por un orquestador.
 
-El modelo parte de una version cuantizada en 4 bits (bnb-4bit) del Qwen3-4B-Instruct-2507, lo que implica que el ajuste se realizo sobre pesos ya comprimidos. El repositorio ocupa 8.1 GB y los pesos se distribuyen en formato safetensors, compatible con transformers y text-generation-inference. La licencia Apache 2.0 permite uso comercial sin restricciones adicionales, lo que lo hace atractivo para integraciones en produccion.
-
-La relevancia de este modelo radica en su caracter de ejemplo de ajuste fino eficiente sobre modelos pequenos de la familia Qwen3, orientado a una tarea de dominio especifico. No obstante, la ausencia de documentacion detallada sobre el dataset de entrenamiento, los benchmarks y las capacidades reales limita su evaluacion rigurosa; se trata de un modelo experimental con cero descargas y cero likes en el momento de la consulta.
+El ajuste se realizó con QLoRA (cuantización NF4 en 4 bits) usando Unsloth sobre el modelo base de 4.000 millones de parámetros, con un dataset de 3.236 filas de entrenamiento y 183 de validación derivado de Bitext traducido automáticamente. El repositorio ocupa 8,1 GB y se distribuye bajo licencia Apache 2.0. Es relevante como ejemplo reproducible de fine-tuning eficiente en una GPU consumer (T4 de Colab, 10,39 GB de VRAM pico) para un dominio vertical de atención al cliente en español, aunque su utilidad en producción es limitada por tratarse de una tienda ficticia y de datos sintéticos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Qwen3) |
-| Parametros totales | 4.022.468.096 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (heredada del modelo base Qwen3-4B-Instruct-2507, no confirmada en la model card) |
-| Tipos de cuantizacion | El modelo base esta cuantizado en 4 bits (bnb-4bit); el ajuste se publica en safetensors (precision no especificada) |
-| Idiomas soportados | en (segun la model card) |
+| Arquitectura | Transformer (Qwen3-4B-Instruct-2507) con adaptador LoRA (PEFT); cuantización QLoRA NF4 durante el entrenamiento |
+| Parametros totales | 4B en el modelo base (el adaptador LoRA añade un conjunto reducido de parámetros; el recuento exacto del adaptador no está verificado) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la información proporcionada (secuencia máxima de entrenamiento: 1536 tokens) |
+| Tipos de cuantizacion | NF4 (4 bits) durante el entrenamiento QLoRA; no se especifican formatos de cuantización para inferencia |
+| Idiomas soportados | Español (etiqueta `es` en la model card); la metadata de Hugging Face lista `en` |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (librería PEFT; adaptador LoRA sobre el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en la arquitectura Qwen3, un transformer decoder-only con atencion por causalidad, disenado por Alibaba para generacion de texto e instrucciones. El modelo base concreto es unsloth/Qwen3-4B-Instruct-2507-unsloth-bnb-4bit, una version del Qwen3-4B-Instruct-2507 ya cuantizada en 4 bits por Unsloth para reducir requisitos de memoria durante el ajuste. El fine-tuning se realizo con Unsloth y la libreria TRL de Hugging Face, tecnicas que permiten entrenar aproximadamente el doble de rapido que los pipelines convencionales mediante kernels optimizados y gestion eficiente de memoria.
+El modelo es un adaptador LoRA sobre Qwen/Qwen3-4B-Instruct-2507, un transformer decoder-only de 4.000 millones de parámetros. El entrenamiento se realizó con QLoRA en 4 bits (NF4) usando Unsloth, con configuración LoRA de rango 16, alpha 32, dropout 0.0 y módulos objetivo q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj y down_proj. Se empleó un learning rate de 0.0002 con scheduler cosine y warmup de 0.05, batch efectivo de 16, 2 épocas, secuencia máxima de 1536 tokens y semilla 42. La pérdida se calculó únicamente sobre las respuestas del asistente (masking de los turnos del usuario).
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO en el ajuste. La model card no documenta innovaciones tecnicas adicionales mas alla del uso de Unsloth y TRL. Dado que el ajuste se realizo sobre pesos cuantizados en 4 bits, es probable que se haya empleado QLoRA, aunque esto no se confirma explicitamente.
+Los datos provienen del dataset FabrizzioSV/bitext-comprafacil-es, con 3.236 filas de entrenamiento y 183 de validación. El entrenamiento se ejecutó en una GPU T4 de Google Colab durante 121,5 minutos, con un pico de VRAM de 10,39 GB. La pérdida final fue de 0,336 en entrenamiento y 0,2497 en validación. El seguimiento del experimento está disponible en un run de Weights & Biases alojado en CoreWeave.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el modelo esta etiquetado como "conversational" y deriva de una variante Instruct, por lo que mantiene la capacidad de seguir instrucciones y mantener dialogos multi-turno.
-- Razonamiento y matematicas: heredadas del modelo base Qwen3-4B-Instruct-2507, aunque no se documenta su rendimiento tras el ajuste.
-- Generacion de codigo: capacidad esperable por herencia del modelo base, sin confirmacion en la model card.
-- Soporte de tool calling / function calling: no documentado en la model card; probablemente heredado del modelo base, pero no confirmado.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades multilingues: la model card declara unicamente ingles; el sufijo "ES" no se corresponde con un soporte declarado de castellano.
-- Capacidades especiales (modo thinking, vision, audio): no documentadas. El modelo base Qwen3-4B-Instruct-2507 no es multimodal.
+- Generación de texto en español orientada a atención al cliente en el dominio de la tienda ficticia CompraFácil Trujillo.
+- Respuesta condicionada a un prompt de sistema con secciones "Datos del sistema" y "Políticas" proporcionadas por un orquestador externo.
+- Conversación multi-turno dentro del contexto definido por el orquestador (secuencia de entrenamiento de hasta 1536 tokens).
+- Hereda las capacidades generales de Qwen3-4B-Instruct-2507 (razonamiento, código, matemáticas, tool calling), aunque el ajuste LoRA está especializado en el dominio de atención al cliente y no se documenta el grado de retención de esas capacidades.
+- No se documentan capacidades de visión, audio ni modo de razonamiento extendido (etiquetas think) en la model card.
 
 ## Casos de uso
 
-- Prototipado de asistentes de compra: el nombre "CompraFacil" sugiere un ajuste orientado a conversaciones de comercio electronico; podria emplearse para generar respuestas de atencion al cliente en ingles sobre productos y pedidos, aunque la falta de benchmarks impide garantizar calidad.
-- Experimentacion academica con fine-tuning eficiente: sirve como ejemplo reproducible de ajuste con Unsloth y TRL sobre un modelo Qwen3 cuantizado en 4 bits, util para investigadores que estudien pipelines de bajo coste.
-- Generacion de texto en ingles para tareas de dominio: si el ajuste se ha orientado a un dominio concreto, puede emplearse en la generacion de descripciones de producto o respuestas frecuentes en ese dominio.
-- Base para futuros ajustes: al estar bajo Apache 2.0, puede reutilizarse como punto de partida para nuevos fine-tunings con datos propios.
-- Despliegue en entornos con recursos limitados: sus 4.022 millones de parametros permiten inferencia en GPU de consumo si se cuantiza adecuadamente, lo que facilita pruebas locales.
-- Evaluacion comparativa de modelos pequenos: util para comparar el efecto de un ajuste de dominio sobre el modelo base Qwen3-4B-Instruct-2507 en tareas controladas.
+- Asistente de atención al cliente en un entorno de demostración académica: el modelo genera respuestas en español a partir de un prompt de sistema con datos del pedido y políticas de la tienda, reproduciendo el flujo de un orquestador real en un entorno controlado.
+- Evaluación de pipelines de QLoRA en español: sirve como referencia reproducible (hiperparámetros, pérdidas, tiempo de entrenamiento en T4) para comparar configuraciones de fine-tuning eficiente en dominios verticales.
+- Prototipado de chatbots de soporte con contexto inyectado: el modelo puede integrarse en un orquestador que pase "Datos del sistema" y "Políticas" en cada turno, permitiendo iterar sobre el diseño del prompt de sistema sin reentrenar.
+- Generación de respuestas a consultas frecuentes sobre pedidos y políticas: útil para construir un corpus sintético de respuestas en español que luego se revise manualmente antes de usar en producción.
+- Investigación sobre degradación de capacidades tras fine-tuning LoRA: permite medir cuánto retiene el modelo base de sus habilidades generales (código, matemáticas) después de un ajuste de dominio con 2 épocas y 3.236 ejemplos.
+- Base para fine-tuning adicional en un dominio real: el adaptador y la receta de entrenamiento pueden servir de punto de partida para ajustar sobre datos reales de una tienda o servicio, sustituyendo el dataset sintético.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta pérdidas de entrenamiento (0,336) y validación (0,2497), sin métricas de evaluación como MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precision completa (fp16): aproximadamente 8 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica, 10-12 GB.
-- VRAM estimada con cuantizacion de 4 bits: aproximadamente 2,5-3 GB para pesos, mas overhead; en la practica, 4-6 GB.
-- GPU recomendadas: para fp16, una RTX 3090, RTX 4090, A100 o H100; para 4 bits, una RTX 3060 de 12 GB o superior es suficiente.
-- Cabe en GPU de consumo: si, en tarjetas con al menos 6-8 GB de VRAM si se cuantiza a 4 bits; en fp16 requiere al menos 12 GB.
-- Opciones de despliegue: transformers, text-generation-inference (TGI), llama.cpp (previa conversion a GGUF), Ollama (previa conversion), vLLM (previa verificacion de compatibilidad con la arquitectura Qwen3).
-- Latencia y throughput estimados: no disponibles; dependen del hardware y del backend.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. El modelo base tiene 4.000 millones de parámetros; el adaptador LoRA añade una fracción pequeña. El pico de VRAM durante el entrenamiento QLoRA en 4 bits fue de 10,39 GB en una T4.
+- GPU recomendadas: no se especifican en la model card. El entrenamiento se realizó en una NVIDIA T4 de Google Colab.
+- Cabe en GPU consumer: no se documenta explícitamente, pero el entrenamiento en 4 bits cabe en una T4 (16 GB), lo que sugiere que la inferencia del modelo base cuantizado también cabe en GPUs consumer de 8-16 GB.
+- Opciones de despliegue: no se documentan en la model card. Al ser un adaptador PEFT sobre Qwen3-4B-Instruct-2507, requeriría cargar el modelo base y aplicar el adaptador; no se proporcionan instrucciones para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Qwen3-4B-CompraFacil-ES (este modelo) | 4.022 M | no disponible | Apache 2.0 | Hugging Face |
-| Qwen3-4B-Instruct-2507 (modelo base) | 4.000 M aprox. | no disponible en la informacion | Apache 2.0 | Hugging Face |
-| Llama 3.2 3B Instruct | 3.000 M aprox. | 128k tokens | Llama 3.2 Community License | Hugging Face |
-| Phi-3.5-mini-instruct | 3.800 M aprox. | 128k tokens | MIT | Hugging Face |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen3-4B CompraFácil (español) | 4B (base) + adaptador LoRA | No disponible (entrenamiento a 1536 tokens) | Sin benchmarks publicados; pérdida de validación 0,2497 | Apache 2.0 | Hugging Face (0 descargas, 0 likes) |
+| Qwen/Qwen3-4B-Instruct-2507 | 4B | No disponible en la información proporcionada | No disponible en la información proporcionada | Apache 2.0 | Hugging Face (modelo base oficial) |
+| Otros modelos de atención al cliente en español ajustados con LoRA | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La comparativa se limita a parametros y licencia, ya que no se dispone de datos de rendimiento del modelo ajustado. El modelo base Qwen3-4B-Instruct-2507 es la referencia directa; los modelos Llama 3.2 3B y Phi-3.5-mini son alternativas de tamano similar en la categoria de modelos pequenos de instrucciones.
+No se dispone de datos de benchmarks ni de otros modelos comparables en la información proporcionada para establecer una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados; al derivar de Qwen3, puede heredar sesgos del corpus de entrenamiento original de Alibaba.
-- Riesgo de alucinacion: no evaluado; como todo modelo generativo de 4B, es propenso a inventar informacion, especialmente en dominios especializados.
-- Limitaciones de contexto o idioma: la model card declara unicamente ingles, pese al sufijo "ES"; no se garantiza un buen rendimiento en castellano. La longitud de contexto no se especifica.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion; no obstante, conviene verificar las condiciones del modelo base Qwen3 y del pipeline Unsloth.
-- Caveats para produccion: el modelo tiene cero descargas y cero likes, no cuenta con benchmarks publicados ni documentacion del dataset de entrenamiento; no se recomienda su uso en produccion sin una evaluacion previa exhaustiva.
-- El ajuste sobre pesos cuantizados en 4 bits puede introducir degradaciones adicionales respecto al modelo base en tareas no relacionadas con el dominio de ajuste.
+- Datos de entrenamiento traducidos automáticamente y diálogos sintéticos: la calidad y naturalidad de las respuestas puede estar limitada por el dataset de origen.
+- La tienda CompraFácil Trujillo es ficticia y el proyecto es académico; el modelo no debe usarse para decisiones reales sobre pedidos o pagos.
+- Uso previsto restringido: el modelo debe invocarse con un prompt de sistema que incluya "Datos del sistema" y "Políticas" proporcionados por un orquestador; no está diseñado para funcionar sin ese contexto.
+- Evaluación limitada: la model card remite al repositorio para más detalles, pero no se publican benchmarks ni métricas de calidad de respuesta.
+- Riesgo de alucinación: al ser un modelo de 4B ajustado sobre datos sintéticos, puede generar información incorrecta sobre políticas o pedidos si el contexto del orquestador es incompleto.
+- La metadata de Hugging Face lista el idioma `en` mientras la model card declara `es`; conviene verificar el comportamiento multilingüe en la práctica.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base y el dataset de origen pueden tener sus propias condiciones que deben revisarse.
+- El repositorio tiene 0 descargas y 0 likes, y fue creado en diciembre de 2026; no hay evidencia de uso o validación por parte de la comunidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/FabrizzioSV/qwen3-4b-comprafacil-es
-- Modelo base: https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-unsloth-bnb-4bit
-- Unsloth (repositorio): https://github.com/unslothai/unsloth
-- TRL de Hugging Face: https://github.com/huggingface/trl
+- Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
+- Dataset: https://huggingface.co/datasets/FabrizzioSV/bitext-comprafacil-es
+- Seguimiento del entrenamiento (Weights & Biases): https://forge.coreweave.com/wandb/rollogordo-antenor-orrego-private-university/comprafacil-qlora/runs/2hdan9eq

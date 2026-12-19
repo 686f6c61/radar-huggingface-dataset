@@ -5,7 +5,7 @@
   "author": "UGREENDEV",
   "url": "https://huggingface.co/UGREENDEV/RK182X-CNN-MobileNetV2",
   "created_at": "2026-11-19T10:51:28.000Z",
-  "updated_at": "2026-11-19T10:51:42.000Z",
+  "updated_at": "2026-12-17T03:10:33.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-classification",
@@ -35,8 +35,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "UGREENDEV/CNN-MobileNetV2-T20",
+  "renamed_at": "2026-12-19T06:10:05.270Z",
   "benchmarks": [],
   "sources": []
 }

@@ -40,5 +40,11 @@
   "renamed_to": "snupilab/ActionDiT-Asymmetric-MMDiT-4B-RoboTwin2-Clean-10k-PT100k-FM-ID-FDq-seed0",
   "renamed_at": "2026-12-13T15:12:50.649Z",
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "IBM RXN for Chemistry: Automatically cleaning chemical reaction ...",
+      "url": "https://research.ibm.com/blog/rxn-cleaning-chemical-datasets",
+      "snippet": "Mar 29, 2021 · Chemistry translations Earlier in 2018, we created an online platform called RXN for Chemistry using Natural …"
+    }
+  ]
 }

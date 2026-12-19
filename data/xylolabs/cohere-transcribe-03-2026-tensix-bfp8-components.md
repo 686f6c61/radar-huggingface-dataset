@@ -2,47 +2,49 @@
 
 ## Resumen
 
-Cohere-Transcribe-03-2026-Tensix-BFP8-Components es una redistribucion de los pesos del modelo de reconocimiento automatico del habla CohereLabs/cohere-transcribe-03-2026, preparada por Xylolabs para su ejecucion en NPUs Tenstorrent Tensix. No se trata de un modelo nuevo ni de un fine-tuning funcional, sino de un paquete de componentes de operadores (frontend, 48 capas de encoder, 8 capas de decoder y la cabeza de salida) reempaquetados en formatos BFP8, BF16 y FP32 para su carga en hardware Tensix.
+Cohere-Transcribe-03-2026-Tensix-BFP8-Components es un paquete de pesos operativos derivado de CohereLabs/cohere-transcribe-03-2026, un modelo de reconocimiento automatico del habla (ASR) de Cohere Labs, preparado por Xylolabs para su ejecucion en NPUs Tenstorrent Tensix. No es un modelo entrenado desde cero, sino una conversion de los pesos del modelo base a formatos optimizados para el hardware Tensix: operandos BFP8 (valores BFP8 exactos almacenados en BF16), operandos nativos BF16 y operandos estaticos en FP32.
 
-El modelo base es un sistema de transcripcion de voz desarrollado por Cohere Labs, con soporte declarado para coreano e ingles. La contribucion de Xylolabs consiste en la conversion de los pesos a un formato de bloque de coma flotante (BFP8) que aprovecha las unidades de computo de las NPUs de Tenstorrent, junto con un cargador en Python que permite transmitir componentes individuales del encoder sin cargar el modelo completo en memoria.
+El repositorio contiene exclusivamente los componentes de pesos del reconocedor: el frontend, 48 capas de encoder, 8 capas de decoder y la cabeza de salida, distribuidos en 494 operandos BFP8, 1.258 operandos BF16 nativos y 135 operandos estaticos FP32, con un total de 4,23 GB. El modelo base soporta reconocimiento de voz en coreano e ingles y se distribuye bajo licencia Apache 2.0.
 
-La relevancia de esta publicacion es acotada: interesa a quien vaya a desplegar el modelo de Cohere en aceleradores Tenstorrent, no a quien busque un checkpoint listo para usar con PyTorch convencional o llama.cpp. El repositorio ocupa 4,2 GB y no incluye pesos en safetensors estandar listos para inferencia directa; requiere un adaptador de integracion que respete la disposicion y preparacion de cada operando.
+Su relevancia radica en que permite desplegar un modelo ASR de Cohere Labs en aceleradores Tenstorrent (Blackhole y Wormhole) mediante un formato de pesos adaptado a la arquitectura Tensix, algo poco comun en el ecosistema, donde la mayoria de releases de ASR se orientan a GPU NVIDIA o CPU. Es un proyecto comunitario independiente, no afiliado ni patrocinado por Tenstorrent Inc.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder-decoder para reconocimiento automatico del habla (48 capas de encoder, 8 capas de decoder) |
+| Arquitectura | Encoder-decoder Transformer para ASR (48 capas de encoder, 8 capas de decoder, frontend y head) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BFP8 (494 operandos, valores exactos almacenados en BF16), BF16 nativo (1.258 operandos), FP32 estatico (135 operandos) |
+| Tipos de cuantizacion | BFP8 (494 operandos, almacenados en BF16), BF16 nativo (1.258 operandos), FP32 estatico (135 operandos) |
 | Idiomas soportados | coreano (ko), ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors con operandos BFP8/BF16/FP32 empaquetados por componente |
+| Formato de pesos | safetensors (componentes por capa, con loader en PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde al modelo base CohereLabs/cohere-transcribe-03-2026, un sistema encoder-decoder para transcripcion de voz. El repositorio de Xylolabs desglosa el modelo en componentes cargables de forma independiente: un frontend, 48 capas de encoder, 8 capas de decoder y la cabeza de salida. Cada componente se almacena como un conjunto de operandos con su formato numerico especifico.
+El modelo subyacente es un sistema de reconocimiento automatico del habla con arquitectura encoder-decoder de tipo Transformer. Segun la estructura de componentes del repositorio, el encoder consta de 48 capas y el decoder de 8 capas, precedidos por un frontend de procesamiento de audio y seguidos por una cabeza de salida. El paquete incluye operandos con escalado de query plegado (folded query scaling) y normalizacion por lotes (batch normalization), lo que indica que la conversion a Tensix preserva transformaciones especificas de la implementacion original.
 
-La innovacion tecnica de esta redistribucion es el uso de BFP8 (bloque de coma flotante de 8 bits) con valores exactos retenidos en BF16, lo que permite mapear los pesos a las unidades de matriz de las NPUs Tensix. El cargador `load_components.py` implementa una carga en streaming por componente, de modo que se puede procesar una sola capa del encoder sin materializar el modelo entero. La model card advierte que cualquier adaptador de integracion debe preservar la disposicion de cada operando y su preparacion, incluido el escalado de query plegado y la normalizacion por lotes. No se proporcionan datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo original.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO en el modelo base. Tampoco se detallan innovaciones tecnicas como decodificacion especulativa o atencion lineal. La contribucion tecnica de este release concreto es la preparacion de los pesos en formatos BFP8, BF16 y FP32 para su ejecucion en NPUs Tensix, junto con un script `load_components.py` que permite iterar sobre los componentes de cada capa. Un adaptador de integracion debe preservar el layout y la preparacion de cada operando, incluyendo el escalado de query plegado y la normalizacion por lotes.
 
 ## Capacidades
 
-- Transcripcion automatica del habla (ASR) en coreano e ingles.
-- Procesamiento por componentes: permite cargar y ejecutar capas individuales del encoder en streaming.
-- Operandos preacondicionados para NPUs Tenstorrent Tensix con formatos BFP8, BF16 y FP32.
-- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas, vision, tool calling ni agentes; el pipeline declarado es exclusivamente `automatic-speech-recognition`.
-- No se documenta modo de pensamiento ni etiquetas think.
+- Reconocimiento automatico del habla (ASR) en coreano e ingles.
+- Procesamiento de audio mediante un frontend dedicado incluido en el paquete de componentes.
+- Generacion de transcripciones mediante un decoder de 8 capas.
+- Ejecucion en NPUs Tenstorrent Tensix (Blackhole y Wormhole) mediante operandos BFP8 y BF16.
+- Carga por componentes individuales (streaming de una sola capa de encoder) para gestionar memoria.
+- No se documentan capacidades de tool calling, agentes, vision, audio generativo ni modo de razonamiento.
 
 ## Casos de uso
 
-- Despliegue de transcripcion en hardware Tenstorrent: el paquete permite ejecutar el modelo de Cohere en NPUs Tensix sin conversion manual de pesos, usando el cargador de componentes incluido.
-- Transcripcion de audio en coreano e ingles en entornos con aceleradores Tenstorrent: adecuado para pipelines de subtitulado o actas de reunion donde el hardware disponible sea una NPU en lugar de GPU.
-- Investigacion sobre cuantizacion BFP8: los operandos permiten estudiar el impacto del formato de bloque de 8 bits en la calidad de transcripcion frente al modelo original en BF16.
-- Carga selectiva de capas para experimentacion: el streaming por componente facilita analizar el comportamiento de capas concretas del encoder sin cargar los 4,2 GB completos.
-- Integracion en sistemas embebidos o de borde con aceleradores Tensix: el formato compacto y la carga por componentes reducen el pico de memoria durante la inicializacion.
-- Base para adaptadores de inferencia personalizados: sirve como referencia para quien necesite mapear los operandos del modelo de Cohere a un runtime propio sobre Tensix.
+- Transcripcion de reuniones y llamadas en ingles y coreano: el modelo puede convertir audio en texto en entornos donde se dispone de hardware Tenstorrent, aprovechando el formato BFP8 para reducir el uso de memoria del encoder de 48 capas.
+- Subtitulado automatico en tiempo casi real: el decoder de 8 capas es ligero en comparacion con el encoder, lo que facilita la generacion incremental de texto a partir de las representaciones del encoder.
+- Procesamiento por lotes de archivos de audio en servidores con NPUs Tensix: la carga por componentes permite transmitir capas individuales y ajustar el uso de memoria segun el hardware disponible.
+- Integracion en pipelines de transcripcion para contenido en coreano, un idioma con menos cobertura en modelos ASR open source que el ingles.
+- Evaluacion y benchmarking de ASR sobre hardware Tenstorrent: el paquete sirve como referencia para medir latencia y throughput de un encoder-decoder de 48+8 capas en Tensix con operandos BFP8.
+- Desarrollo de adaptadores de inferencia personalizados: el script `load_components.py` y la separacion por capas facilitan la construccion de runtimes propios que preserven el layout de los operandos.
+- Investigacion sobre cuantizacion BFP8 en ASR: los 494 operandos BFP8 almacenados en BF16 permiten estudiar el impacto de la precision reducida en la calidad de transcripcion.
 
 ## Benchmarks y rendimiento
 
@@ -50,39 +52,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- NPU Tenstorrent Tensix: hardware objetivo declarado del paquete.
-- VRAM estimada para inferencia: no disponible; el repositorio ocupa 4,2 GB en disco, pero el consumo en memoria depende del adaptador de integracion.
-- GPU recomendadas: no aplica de forma nativa; el paquete esta preparado para Tensix, no para CUDA.
-- Compatibilidad con GPU de consumo: no disponible; no se documenta ejecucion en RTX 4090 u otras GPU consumer.
-- Opciones de despliegue: cargador propio `load_components.py` con PyTorch y safetensors; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada: el repositorio ocupa 4,23 GB en disco; el uso en memoria depende del runtime y de si se cargan todos los componentes o se transmiten por capas.
+- Hardware objetivo: NPUs Tenstorrent Tensix (Blackhole y Wormhole), segun las etiquetas y la documentacion del repositorio.
+- No se indica compatibilidad con GPU consumer (RTX 4090, etc.) ni con GPU de datacenter (A100, H100); el formato BFP8 es especifico de Tensix.
+- Opciones de despliegue: carga mediante PyTorch y safetensors con el script `load_components.py` incluido; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato / hardware |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Hardware objetivo |
 |---|---|---|---|---|---|
-| Xylolabs/Cohere-Transcribe-03-2026-Tensix-BFP8-Components | no disponible | no disponible | ko, en | Apache 2.0 | safetensors BFP8/BF16/FP32 para Tensix |
-| CohereLabs/cohere-transcribe-03-2026 (modelo base) | no disponible | no disponible | ko, en | Apache 2.0 | pesos originales, uso general |
-| Whisper large-v3 (referencia de categoria) | 1.550 M | 30 s de audio | multilingue | MIT | safetensors, GGUF, amplio soporte |
+| Cohere-Transcribe-03-2026-Tensix-BFP8-Components | no disponible (48 capas encoder, 8 decoder) | no disponible | ko, en | Apache 2.0 | Tenstorrent Tensix |
+| CohereLabs/cohere-transcribe-03-2026 (modelo base) | no disponible | no disponible | no disponible en esta ficha | Apache 2.0 | no disponible |
+| Whisper (OpenAI) | no disponible en esta ficha | no disponible | multilingue | MIT | GPU/CPU |
+| Otros modelos ASR open source | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa con Whisper se incluye solo como referencia de categoria ASR; no se dispone de datos de rendimiento del modelo de Cohere que permitan una comparacion cuantitativa.
+La comparativa se limita al modelo base y a referencias genericas, ya que la informacion proporcionada no incluye datos de rendimiento ni especificaciones detalladas de alternativas.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autónomo: son componentes de operadores que requieren un adaptador de integracion para funcionar; no se puede cargar directamente con `from_pretrained` convencional.
-- Solo soporta coreano e ingles segun la model card; no se declaran otros idiomas.
-- El adaptador debe preservar la disposicion exacta de cada operando, incluido el escalado de query plegado y la normalizacion por lotes; un mapeo incorrecto degrada o invalida la inferencia.
-- Riesgo de alucinacion en transcripcion: no se documentan tasas de error ni evaluaciones de robustez frente a audio ruidoso.
-- Sesgos: no se documentan sesgos conocidos en la informacion disponible.
-- La licencia Apache 2.0 permite uso comercial, pero se debe citar el release original de Cohere Transcribe y respetar el NOTICE del repositorio.
-- El paquete esta atado al hardware Tensix; no es portable a GPU o CPU sin reconversion de pesos.
-- Repositorio con 0 descargas y 1 like en el momento de la consulta: ecosistema de validacion muy limitado.
+- Solo soporta coreano e ingles; no hay soporte documentado para otros idiomas.
+- No es un modelo autonomo: requiere un adaptador de integracion que preserve el layout y la preparacion de cada operando (escalado de query plegado, normalizacion por lotes).
+- El formato BFP8 es especifico de Tenstorrent Tensix; no es directamente utilizable en GPU o CPU sin conversion.
+- No se han publicado benchmarks, por lo que no hay evidencia publica de la calidad de transcripcion tras la conversion a BFP8.
+- Proyecto comunitario independiente: no esta afiliado, respaldado ni patrocinado por Tenstorrent Inc.; Tenstorrent, Tensix, Blackhole y Wormhole son marcas registradas de Tenstorrent Inc.
+- Riesgo de alucinacion en transcripciones no evaluado en la informacion disponible.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda revisar el archivo NOTICE y la licencia del modelo base.
+- El repositorio fue renombrado el 2026-11-27 (antes Cohere-Transcribe-03-2026-Tenstorrent-Tensix-BFP8-Components) y los archivos se movieron a `components-bfp8/`; las rutas de carga deben actualizarse.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Xylolabs/Cohere-Transcribe-03-2026-Tensix-BFP8-Components
 - Modelo base: https://huggingface.co/CohereLabs/cohere-transcribe-03-2026
-- Repositorio de codigo del cargador: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Documentacion de Tenstorrent: https://docs.tenstorrent.com
-- Licencia del modelo: https://huggingface.co/Xylolabs/Cohere-Transcribe-03-2026-Tenstorrent-Tensix/blob/main/LICENSE
-- Cargador de componentes: https://huggingface.co/Xylolabs/Cohere-Transcribe-03-2026-Tenstorrent-Tensix/blob/main/components-bfp8/load_components.py
+- Repositorio del loader (referenciado en la model card): https://github.com/XylolabsInc/tensix-bfp-gptq

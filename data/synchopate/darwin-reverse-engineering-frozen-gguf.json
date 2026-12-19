@@ -5,7 +5,7 @@
   "author": "Synchopate",
   "url": "https://huggingface.co/Synchopate/Darwin-Reverse-Engineering-Frozen-GGUF",
   "created_at": "2026-12-18T21:08:19.000Z",
-  "updated_at": "2026-12-18T21:32:01.000Z",
+  "updated_at": "2026-12-18T23:58:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

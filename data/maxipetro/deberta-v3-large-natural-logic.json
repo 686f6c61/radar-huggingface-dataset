@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "maxipetro/deberta-v3-large-natural-logic",
+  "slug": "maxipetro-deberta-v3-large-natural-logic",
+  "author": "maxipetro",
+  "url": "https://huggingface.co/maxipetro/deberta-v3-large-natural-logic",
+  "created_at": "2026-12-19T11:00:15.000Z",
+  "updated_at": "2026-12-19T11:00:48.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "pytorch",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "natural-language-inference",
+    "natural-logic",
+    "cross-encoder",
+    "deberta-v3",
+    "text-classification",
+    "en",
+    "dataset:maxipetro/natural-logic-corpus",
+    "base_model:microsoft/deberta-v3-large",
+    "base_model:finetune:microsoft/deberta-v3-large",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 434539787,
+  "parameters_human": "434.5M",
+  "storage_bytes": 5214626316,
+  "storage_human": "5.2 GB",
+  "context_length": null,
+  "base_model": "microsoft/deberta-v3-large",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

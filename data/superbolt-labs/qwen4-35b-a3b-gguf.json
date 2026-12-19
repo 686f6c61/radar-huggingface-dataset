@@ -48,11 +48,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "r/LocalLLaMA on Reddit: Qwen4-35B-A3B - Benchmarks, Evaluations, ...",
-      "url": "http://go/v1/AR4YoxX0NG5-ayI3LAF0odH4kIccAxOf67oG9grtgx7IiAoP4qgc4LrEU3g8dXEXIYvg1MtY8ZlIvHpdjkldHtRQiysxzvtsIiVV-jX26PKNTcw4zt1sFlaloSPCWyqGTORUz1E9iieh3D5eIkz6FMXZ0Onj_1kcXIuLwdmUUIwbqQqEZttERyn8_IixNWoqh8aPzzygOjU3hHQxMvtwF6LtJv821s3zChDJCLNosMKe2EH3M4p7081ERKKiuZWVzNKEKcwRMnGN7gHv21WoymXMPgo",
-      "snippet": "Well, we got Qwen4-35B-A3B now & Quantizations including GGUF. Nice to see that it came with Engram & 1 Million Context natively."
-    }
-  ]
+  "sources": []
 }

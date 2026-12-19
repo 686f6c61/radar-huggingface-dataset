@@ -2,48 +2,51 @@
 
 ## Resumen
 
-MoGe-2 (variante `vitl-normal`, checkpoint `microsoft/moge-2-vitl-normal`) es un modelo de estimacion de profundidad monoculo (monocular depth estimation) desarrollado por Microsoft Research. Se construye sobre el backbone `facebook/dinov2-large` afinado para la tarea de `depth-estimation`, lo que lo situa en la familia de modelos de vision que predicen un mapa de profundidad denso a partir de una unica imagen RGB.
+MoGe-2 (ViT-L, variante "normal") es un modelo de estimacion de profundidad y geometria 3D a partir de una unica imagen, desarrollado por Microsoft Research y publicado en el repositorio oficial `microsoft/MoGe`. Se trata de un modelo de vision por computador especializado en *monocular depth estimation*, construido sobre el backbone `facebook/dinov2-large` (ViT-Large) y afinado para predecir mapas de profundidad metricos y campos de puntos 3D.
 
-El modelo se distribuye en Hugging Face con licencia MIT y un tamano de repositorio de 1,3 GB, coherente con un ViT-Large (~300 M de parametros en el backbone) mas una cabeza de decodificacion de profundidad. La nomenclatura "MoGe-2" sugiere una segunda generacion de la linea MoGe (Monocular Geometry Estimation), orientada a la reconstruccion geometrica de escenas, aunque la model card publica unicamente la metadata minima (licencia, modelo base y pipeline tag).
+La relevancia de MoGe radica en su capacidad para recuperar geometria 3D densa desde una sola imagen RGB sin requerir calibracion de camara ni multiples vistas, lo que lo hace util en pipelines de reconstruccion 3D, robotica, realidad aumentada y generacion de contenido. El modelo se distribuye como pesos preentrenados en Hugging Face bajo la etiqueta de pipeline `depth-estimation`, con un tamano de repositorio de aproximadamente 1,3 GB.
 
-Es relevante para desarrolladores e investigadores que necesitan estimacion de profundidad densa de alta calidad sin depender de sensores activos (LiDAR, estereo), por ejemplo en robotica, realidad aumentada, reconstruccion 3D o generacion de contenido. La eleccion de DINOv2-Large como backbone aporta representaciones visuales autosupervisadas robustas y un punto de partida con amplia validacion en tareas densas.
+La informacion disponible en la model card es escasa en cuanto a detalles de arquitectura, entrenamiento y benchmarks; el repositorio remite al codigo fuente en GitHub para documentacion y uso. No se dispone de datos publicados de parametros totales, longitud de contexto (no aplica, es un modelo de vision) ni resultados de benchmarks en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer ViT-Large (backbone DINOv2) con cabeza de estimacion de profundidad |
-| Parametros totales | no disponible (backbone DINOv2-Large ~300 M; total no confirmado) |
+| Arquitectura | Vision Transformer (ViT-Large) basado en `facebook/dinov2-large`, con cabecera de estimacion de profundidad/geometria 3D |
+| Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de vision; entrada por imagen) |
+| Longitud de contexto | no aplica (modelo de vision; no disponible) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
-| Licencia | MIT |
-| Formato de pesos | no disponible en la informacion (repo de 1,3 GB; presumiblemente safetensors/PyTorch, sin confirmar) |
+| Idiomas soportados | no aplica (modelo de vision, sin capacidades linguisticas) |
+| Licencia | CC BY-NC-SA 4.0 (pesos); codigo fuente MIT (modulos DINOv2 bajo Apache 2.0) |
+| Formato de pesos | no disponible (repositorio de 1,3 GB; formato concreto no especificado) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible indica que el modelo parte de `facebook/dinov2-large` mediante fine-tuning. DINOv2-Large es un Vision Transformer con aproximadamente 300 millones de parametros, entrenado de forma autosupervisada sobre un corpus de imagenes a gran escala, y ampliamente utilizado como extractor de caracteristicas densas. Sobre este backbone, MoGe-2 anade una cabeza de decodificacion que produce un mapa de profundidad por pixel.
+MoGe-2 utiliza como backbone el Vision Transformer `facebook/dinov2-large` de Meta, sobre el que Microsoft anade una cabecera de prediccion de profundidad y geometria 3D. El modelo pertenece a la familia MoGe (Monocular Geometry Estimation) y esta disenado para estimar mapas de profundidad y campos de puntos 3D a partir de una unica imagen. La variante "normal" hace referencia a la configuracion de normalizacion/escala de la prediccion de profundidad, aunque los detalles tecnicos concretos de esta variante no estan documentados en la informacion disponible.
 
-No se dispone en la informacion proporcionada de detalles sobre el dataset de entrenamiento, el numero de imagenes o pares imagen-profundidad utilizados, la funcion de perdida, ni si se emplearon tecnicas de destilacion, datos sinteticos o supervision con sensores. Tampoco se confirma si el checkpoint `normal` se refiere a una variante de salida de normales de superficie o a una configuracion de normalizacion de la profundidad; este extremo no esta documentado en la model card.
+Segun la model card, los pesos fueron entrenados sobre una mezcla de datasets publicos: Waymo Open Dataset, Argoverse 2, ARKitScenes, Taskonomy, Structured3D, 3D Ken Burns, Mid-Air, SYNTHIA, ScanNet++ y Synscapes. Varios de estos datasets tienen terminos no comerciales o solo de investigacion, lo que condiciona el uso de los pesos. No se especifica el numero de tokens, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF/DPO (no aplicables a un modelo de vision de este tipo). No se documentan innovaciones tecnicas especificas como decodificacion especulativa o attention linear en la informacion proporcionada.
 
 ## Capacidades
 
-- Estimacion de profundidad monoculo densa a partir de una imagen RGB.
-- Aprovechamiento de caracteristicas DINOv2-Large, utiles para tareas geometricas densas.
-- Integracion con el pipeline `depth-estimation` de Hugging Face (`transformers`).
-- No hay evidencia en la informacion disponible de soporte de tool calling, agentes, texto, audio ni capacidades multilingues.
-- No se documentan capacidades de segmentacion, deteccion ni generacion.
+- Estimacion de profundidad monocular a partir de una unica imagen RGB.
+- Prediccion de geometria 3D densa (campos de puntos / mapas de profundidad metricos).
+- Procesamiento de imagenes de escenas interiores y exteriores (gracias a los datasets de entrenamiento que cubren ambos dominios).
+- No soporta generacion de texto, codigo, matematicas ni razonamiento linguistico (es un modelo puramente de vision).
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- No tiene capacidades multilingues (no procesa lenguaje).
+- No dispone de modo "thinking", vision multimodal generativa, audio ni otras capacidades especiales mas alla de la estimacion de profundidad/geometria.
 
 ## Casos de uso
 
-- Reconstruccion 3D a partir de imagen unica: usar el mapa de profundidad predicho para generar nubes de puntos o mallas en pipelines de fotogrametria ligera.
-- Robotica movil: estimacion de distancias a obstaculos en tiempo real a partir de una camara monoculo, sin necesidad de LiDAR.
-- Realidad aumentada: oclusion y colocacion coherente de objetos virtuales usando la profundidad estimada de la escena.
-- Preprocesado para generacion de video o imagen: mapas de profundidad como control para modelos de difusion condicionados por profundidad.
-- Inspeccion y analisis de escenas: calculo de distancias relativas y ordenamiento de capas en imagenes industriales o de obra.
-- Investigacion en vision por computador: baseline de profundidad monoculo para comparar metodos de estimacion densa sobre un backbone estandar.
-- Automocion y ADAS de bajo coste: percepcion de profundidad complementaria a camaras monocular en sistemas de asistencia.
+- Reconstruccion 3D a partir de una sola imagen: el modelo predice un mapa de profundidad denso que puede convertirse en una nube de puntos 3D, util para generar modelos 3D de escenas a partir de fotografias unicas.
+- Robotica y navegacion autonomica: integracion en pipelines de percepcion para estimar la distancia a obstaculos desde una camara monocular, reduciendo la dependencia de sensores LiDAR o camaras estereo.
+- Realidad aumentada y mixta: insercion de objetos virtuales con oclusion correcta mediante la estimacion de profundidad de la escena capturada por la camara del dispositivo.
+- Generacion de contenido y efectos visuales: creacion de mapas de profundidad para post-procesado (desenfoque de fondo, parallax, conversion a estereoscopico) en produccion audiovisual.
+- Analisis de escenas en conduccion autonoma: los datasets de entrenamiento incluyen Waymo y Argoverse, lo que hace al modelo adecuado para estimar profundidad en entornos de trafico.
+- Digitalizacion de interiores: gracias a ARKitScenes, Structured3D y ScanNet++, el modelo puede emplearse en aplicaciones de escaneo de espacios interiores y planificacion de interiores.
+- Investigacion en vision por computador: como modelo base para experimentos de geometria monocular, comparacion de arquitecturas o generacion de pseudo-etiquetas de profundidad.
 
 ## Benchmarks y rendimiento
 
@@ -51,35 +54,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; un ViT-Large en FP16 suele requerir del orden de 1-2 GB de VRAM para una imagen, pero este dato no esta confirmado para este checkpoint.
-- GPU recomendadas: no disponible en la informacion; por tamano del backbone, GPUs con al menos 8 GB de VRAM (RTX 3060/4060 o superiores) serian suficientes en la mayoria de configuraciones, aunque sin confirmacion oficial.
-- Cabe en GPU de consumo: probablemente si, dado el tamano del backbone, pero no verificado.
-- Opciones de despliegue: pipeline `depth-estimation` de `transformers`; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a un modelo de vision de este tipo).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Como referencia orientativa, un ViT-Large (aproximadamente 300M de parametros en el backbone) con cabecera de profundidad suele requerir entre 2 y 6 GB de VRAM en funcion de la resolucion de entrada y la precision (FP32/FP16), pero este dato no esta confirmado por la documentacion del modelo.
+- GPU recomendadas: no disponible. Por el tamano del modelo (repositorio de 1,3 GB), deberia ejecutarse en GPUs consumer de gama media-alta (por ejemplo, RTX 3060 o superiores) y en GPUs de datacenter (A100, H100) para procesamiento por lotes.
+- Compatibilidad con GPU consumer: probable pero no confirmada en la informacion disponible.
+- Opciones de despliegue: el repositorio oficial `microsoft/MoGe` en GitHub contiene el codigo de inferencia; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de vision de este tipo).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto/entrada | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| microsoft/moge-2-vitl-normal | no disponible (~300 M backbone) | imagen RGB | depth-estimation | MIT | Hugging Face |
-| Depth Anything (variantes ViT) | ~25 M - 1,3 B segun variante | imagen RGB | depth-estimation | varía por variante | Hugging Face |
-| MiDaS (DPT) | ~30 M - 350 M segun variante | imagen RGB | depth-estimation | MIT (segun variante) | Hugging Face / GitHub |
-| Marigold | ~1 B (basado en difusion) | imagen RGB | depth-estimation | Apache 2.0 | Hugging Face |
+No se dispone de datos de benchmarks ni de comparativas publicadas en la informacion proporcionada. Como alternativas de la misma categoria (estimacion de profundidad monocular) podrian considerarse modelos como Depth Anything, MiDaS o ZoeDepth, pero no se dispone de datos verificados en esta busqueda para establecer una comparacion numerica rigurosa.
 
-Nota: los datos de modelos comparables provienen de conocimiento general y no de la informacion proporcionada; verificar antes de usarlos en produccion.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| MoGe-2 ViT-L normal | no disponible | no aplica | no disponible | CC BY-NC-SA 4.0 | Hugging Face / GitHub |
+| Alternativas (Depth Anything, MiDaS, ZoeDepth) | no disponible | no aplica | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La model card publica unicamente metadata minima; no hay documentacion sobre sesgos, dominios de entrenamiento ni condiciones de fallo.
-- Riesgo de profundidad ambigua o incorrecta en escenas con superficies reflectantes, transparentes o con iluminacion atipica (limitacion habitual en estimacion monoculo, no confirmada para este checkpoint).
-- La etiqueta `normal` en el nombre del checkpoint no esta documentada; podria implicar una salida o normalizacion especifica que conviene verificar antes de integrar.
-- No se documenta el rendimiento en dominios especificos (interiores, exterior, medico, satelite).
-- Licencia MIT permite uso comercial, pero conviene revisar las condiciones del modelo base DINOv2 (licencia propia de Meta) al redistribuir pesos derivados.
-- No hay informacion sobre cuantizaciones oficiales ni sobre latencia en produccion.
+- Licencia de pesos CC BY-NC-SA 4.0: prohibido el uso comercial de los pesos sin autorizacion; incluye requisitos de atribucion y share-alike.
+- Los datasets de entrenamiento (Waymo Open Dataset, Argoverse 2, ARKitScenes, Taskonomy, Structured3D, 3D Ken Burns, Mid-Air, SYNTHIA, ScanNet++, Synscapes) tienen terminos no comerciales o solo de investigacion; el usuario debe revisar y cumplir las condiciones de cada dataset upstream.
+- El modelo esta construido sobre `facebook/dinov2-large`, cuyos modulos estan sujetos a Apache License 2.0; el codigo fuente de MoGe es MIT, pero la licencia MIT no se aplica a los pesos.
+- Riesgo de alucinacion geometrica: como todo modelo de profundidad monocular, puede producir estimaciones incorrectas en escenas ambiguas, objetos reflectantes, superficies transparentes o condiciones de iluminacion extremas.
+- No apto para tareas de lenguaje, generacion de texto, codigo ni razonamiento; su uso esta limitado a vision por computador.
+- No se documentan sesgos especificos, pero al entrenarse con datasets de conduccion y escenas interiores, el rendimiento puede degradarse en dominios no representados.
+- No se dispone de informacion sobre cuantizacion, lo que limita las opciones de despliegue en entornos con restricciones de memoria.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/microsoft/moge-2-vitl-normal
-- Modelo base: https://huggingface.co/facebook/dinov2-large
-- Microsoft: https://www.microsoft.com/
-- No se han encontrado en la busqueda web papers, blogs, repos ni demos especificos de MoGe-2.
+- Repositorio oficial en GitHub: https://github.com/microsoft/MoGe
+- Licencia del codigo fuente (MIT): https://github.com/microsoft/MoGe/blob/main/LICENSE
+- Licencia de los pesos (CC BY-NC-SA 4.0): https://creativecommons.org/licenses/by-nc-sa/4.0/
+- Terminos del Waymo Open Dataset: https://waymo.com/open/terms

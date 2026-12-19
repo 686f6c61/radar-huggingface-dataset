@@ -2,111 +2,119 @@
 
 ## Resumen
 
-Lumina-Image-2.0cmf es una distribución cuantizada del modelo de difusión texto-a-imagen Lumina-Image 2.0, desarrollado originalmente por Alpha-VLLM y empaquetado por el usuario infosave en el formato CMF (Cortiq Model Format). El modelo base Lumina-Image 2.0 es un transformer de difusión (DiT, Next-DiT) que genera imágenes a partir de descripciones textuales, e incluye el codificador de texto, el DiT y el VAE empaquetados en un único fichero de 3,27 GB.
+Lumina-Image-2.0cmf es una version cuantizada a 4 bits del modelo de difusion texto-a-imagen Alpha-VLLM/Lumina-Image-2.0, empaquetada por el usuario infosave en un unico fichero CMF de 3,27 GB y ejecutable mediante cortiq, un motor de inferencia escrito en Rust puro. El modelo original combina un text encoder, un DiT (Diffusion Transformer) y un VAE; esta distribucion los agrupa todos en un solo fichero y elimina por completo las dependencias de Python, PyTorch, diffusers y CUDA, de modo que basta un binario y el fichero de pesos para generar imagenes sobre CUDA, Vulkan o Metal.
 
-La contribución principal de esta ficha no es la calidad de imagen, sino la portabilidad: sustituye la pila habitual de Python (torch + diffusers + CUDA) por un motor escrito íntegramente en Rust que no requiere ninguna dependencia en tiempo de ejecución. Los pesos se almacenan en cuantización de 4 bits, lo que reduce el espacio en disco de 19,8 GB a 3,27 GB y el pico de VRAM de 10,5 GB a 3,25 GB, a costa de una pérdida de fidelidad frente a la referencia y de una latencia mayor en hardware capaz de ejecutar la versión original.
+La propuesta no es de velocidad sino de despliegue: reduce el peso en disco de los 19,8 GB de la referencia a 3,27 GB y el pico de VRAM de 10,5 GB a 3,25 GB, a cambio de un coste en tiempo de generacion (14,7 s frente a 2,2 s en una RTX PRO 6000 Blackwell a 512x512, 30 pasos y CFG 4). Esta pensado para maquinas que no pueden ejecutar el stack de referencia: Apple silicon sin CUDA, portatiles con poca memoria libre, aplicaciones distribuidas sin entorno Python o equipos sin conexion.
 
-Es relevante para entornos donde el despliegue es el cuello de botella: Apple Silicon sin CUDA, portátiles con poca VRAM, aplicaciones empaquetadas que no pueden arrastrar un entorno Python o máquinas sin conexión. En el momento de la publicación el repositorio registra 141 descargas y 1 me gusta, con licencia Apache 2.0.
+El modelo se publica bajo licencia Apache 2.0, ocupa 6,7 GB en el repositorio y acumula 136 descargas y 1 like en el momento de redactar esta ficha.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Next-DiT (transformer de difusión) sobre el modelo base Lumina-Image 2.0; motor de inferencia Cortiq (Rust) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo texto-a-imagen) |
-| Tipos de cuantización | 4 bits (fichero `lumina-q4tp.cmf`); pesos GEMM ejecutados en f16 16×16 con acumulador f32 en unidades matriciales |
-| Idiomas soportados | no disponible (la model card no documenta idiomas; el prompt de ejemplo está en inglés) |
+| Arquitectura | DiT (Diffusion Transformer, Next-DiT) con text encoder y VAE, cuantizada a 4 bits en formato CMF |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de difusion texto-a-imagen, sin contexto de texto) |
+| Tipos de cuantizacion | 4 bits (variante q4tp); el motor soporta codecs de 4 bits para pesos |
+| Idiomas soportados | no disponible (prompts en texto libre; la model card no detalla idiomas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | CMF (Cortiq Model Format), fichero único de 3,27 GB |
+| Formato de pesos | CMF (fichero unico de 3,27 GB); el modelo base usa safetensors |
+| Resolucion de salida | 256x256, 512x512 y 1024x1024 (medidas en la model card) |
+| Pasos de muestreo | 30 pasos con CFG 4 en las mediciones publicadas |
+| Backends de ejecucion | CUDA, Vulkan, Metal, CPU (48 hilos medidos) |
+| Libreria | cortiq (Rust) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base utiliza una arquitectura Next-DiT: un transformer de difusión con normas tipo sandwich, atención con query grouping (24 cabezas de query sobre 8 de clave), rotación interleaved en la atención, residuos con puerta y feed-forward SwiGLU. El paquete CMF integra los tres componentes necesarios para inferir: codificador de texto, DiT y VAE, en un solo fichero. El motor Cortiq ejecuta un bloque Next-DiT completo por llamada al dispositivo: normas, productos q/k/v, atención agrupada con rotación, residuos y SwiGLU, manteniendo los pesos en el dispositivo en su códec de 4 bits.
+El modelo base Alpha-VLLM/Lumina-Image-2.0 es un modelo de difusion texto-a-imagen con arquitectura Next-DiT: un transformer de difusion que procesa los latentes de la imagen condicionados por el text encoder, seguido de un VAE que decodifica los latentes a pixeles. La distribucion de infosave no reentrena el modelo: empaqueta los tres componentes (text encoder, DiT y VAE) en un unico fichero CMF con pesos cuantizados a 4 bits y los ejecuta con el motor cortiq.
 
-No se proporcionan en la información disponible datos sobre el entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF/DPO). Respecto a la innovación técnica del empaquetado, la model card detalla las optimizaciones aplicadas en el motor: eliminación de la asignación de 300 MB de scratch en cada una de las 1560 llamadas por imagen, reorganización de las teselas GEMM en 16 floats por fila para evitar la serialización de bancos de memoria, atención paralelizada en lugar de una cabeza a la vez, y uso de matrices cooperativas f16 16×16 con acumulador f32, que llevó el kernel aislado de 5.605 a 50.730 GFLOP/s. El motor puede desactivar las unidades matriciales con `CMF_COOP=0`.
+El motor incorpora optimizaciones especificas: ejecucion de un bloque Next-DiT completo en una sola llamada CUDA (normas sandwich, productos q/k/v, atencion con grouped-query attention y rotacion intercalada, residuales con gate y feed-forward SwiGLU), decodificador VAE en cadena sobre GPU (CUDA y Vulkan), y GEMM ejecutado en unidades matriciales mediante cooperative matrices en f16 16x16 con acumulador f32, lo que llevo el kernel aislado de 5.605 a 50.730 GFLOP/s. La ruta tensorial es desactivable con `CMF_COOP=0`. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generación de imágenes texto-a-imagen con resolución configurable (512×512 y 1024×1024 medidas; también 256×256 en Apple Silicon).
-- Control de pasos de muestreo y escala CFG (configuración medida: 30 pasos, CFG 4).
-- Semilla configurable para reproducibilidad (`--seed`).
-- Inicialización determinista del ruido latente mediante `CMF_INIT_LATENT`, que permite comparaciones píxel a píxel con la referencia diffusers.
-- Salida en formato P6 PPM, sin dependencias de librerías de imagen en el motor.
-- Ejecución en GPU mediante backend CUDA (compilación opcional con `--features cuda`), Vulkan, DX12 y Metal.
-- Ejecución en CPU forzable con `CMF_GPU=0`.
-- No se documenta soporte de tool calling, agentes, visión de entrada, audio ni modo de razonamiento: es exclusivamente un modelo de generación de imágenes.
+- Generacion de imagenes texto-a-imagen a 256x256, 512x512 y 1024x1024.
+- Control de semilla y de ruido inicial mediante la variable `CMF_INIT_LATENT`, que permite comparaciones pixel a pixel con la referencia.
+- Ejecucion sin dependencias de Python, PyTorch, diffusers ni toolchain de C++: un binario y un fichero.
+- Aceleracion por GPU en CUDA (con tensor cores), Vulkan y Metal, con backend CUDA compilable como feature.
+- Ejecucion en CPU con 48 hilos (468 s por imagen a 512x512 en el equipo de referencia).
+- Fidelidad medida frente a la referencia en bf16: 22,3 dB PSNR y diferencia media de 11,8 sobre 255 con la misma semilla y el mismo ruido inicial.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multimodales de entrada; es exclusivamente un generador de imagenes.
 
 ## Casos de uso
 
-- Aplicaciones de escritorio empaquetadas: un binario Rust y un fichero de 3,27 GB sustituyen a un entorno Python con torch y diffusers, eliminando el coste de distribución y los problemas de versiones de CUDA en la máquina del usuario final.
-- Despliegue en Apple Silicon sin CUDA: el backend Metal permite generar imágenes en un MacBook Air M4 fanless con 24 GB de RAM a 212 s por imagen de 512×512, sin acceso a CUDA.
-- Equipos con VRAM limitada: con 3,25 GB de pico de VRAM cabe en portátiles y GPUs de gama media donde la referencia de 10,5 GB no entra; útil para estaciones de trabajo modestas.
-- Entornos sin conexión y air-gapped: al no requerir instalación de dependencias ni descarga de paquetes en tiempo de ejecución, el binario y el fichero CMF son suficientes para operar de forma autónoma.
-- Pipelines de generación por lotes en CPU: con 468 s por imagen a 48 hilos y un pico de RSS de 3,16 GB (frente a 20,6 GB de la referencia), permite ejecutar generación en servidores sin GPU y con memoria acotada.
-- Generación de imágenes de baja resolución para previsualización o borradores: a 256×256 en Metal el tiempo baja a 67 s, adecuado para iterar prompts antes de un render final.
-- Prototipado e investigación de cuantización: el par `CMF_INIT_LATENT` y la comparación documentada a 22,3 dB de PSNR facilitan estudiar el impacto de los pesos de 4 bits frente a bf16 con ruido inicial idéntico.
+- Despliegue en portatiles y equipos de escritorio sin CUDA: el fichero de 3,27 GB y 3,25 GB de VRAM permiten generar imagenes en una maquina con 13 GB libres, donde la referencia de 19,8 GB no cabe.
+- Aplicaciones distribuidas sin entorno Python: al ser un binario Rust con un solo fichero de pesos, se puede integrar en un instalador de escritorio o en un contenedor minimo sin arrastrar torch ni diffusers.
+- Generacion de imagenes en Apple silicon: el backend Metal funciona en un MacBook Air M4 (212 s a 512x512, 67 s a 256x256), escenario donde la referencia no se puede medir porque no cabe en disco.
+- Equipos aislados o sin conexion: al no requerir descargas de dependencias ni instalacion de CUDA, es adecuado para entornos offline con un pipeline de generacion local.
+- Arranque rapido de pipelines de imagen: la model card cita un arranque de un segundo frente a doce de la referencia, util en servicios que deben responder con baja latencia de inicializacion.
+- Prototipado y evaluacion de prompts con presupuesto de VRAM reducido: 3,25 GB de pico permiten iterar en tarjetas de gama media o compartir GPU con otros procesos.
+- Comparacion de fidelidad entre cuantizacion y referencia: la combinacion de semilla fija y `CMF_INIT_LATENT` permite medir el impacto de la cuantizacion a 4 bits (22,3 dB PSNR) en un pipeline de control de calidad.
 
 ## Benchmarks y rendimiento
 
-La model card no presenta resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros). En su lugar publica mediciones de rendimiento y fidelidad de imagen:
+Mediciones publicadas en la model card (equipo: NVIDIA RTX PRO 6000 Blackwell y AMD EPYC 9B45 de 48 hilos; 512x512, 30 pasos, CFG 4, semilla 7, extremo a extremo):
 
-| Métrica | Este fichero (Cortiq) | Referencia (diffusers) |
+| Metrica | Este fichero (cortiq) | Referencia (diffusers) |
 |---|---|---|
-| Fidelidad frente a referencia (512×512, misma semilla) | 22,3 dB PSNR (media de diferencia 11,8/255) | — |
-| Render GPU, RTX PRO 6000 Blackwell (512×512, 30 pasos) | 14,7 s (Vulkan) | 2,2 s (CUDA, bf16) |
+| Render en GPU | 14,7 s (Vulkan) | 2,2 s (CUDA, bf16) |
 | Primera imagen incluyendo carga | 14,7 s | 11,8 s |
-| Pico de VRAM | 3,25 GB | 10,5 GB |
-| Render CPU, 48 hilos | 468 s | 158 s (fp32) |
+| Pico de VRAM en GPU | 3,25 GB | 10,5 GB |
+| Render en CPU, 48 hilos | 468 s | 158 s (fp32) |
 | Pico de RSS en CPU | 3,16 GB | 20,6 GB |
-| Espacio en disco | 3,27 GB | 19,8 GB |
-| Dependencias en tiempo de ejecución | ninguna | torch + diffusers + CUDA |
+| Tamano en disco | 3,27 GB | 19,8 GB |
+| Dependencias en tiempo de ejecucion | ninguna | torch + diffusers + CUDA |
 
-Rendimiento del backend CUDA frente a Vulkan en RTX A5000 (24 GB), cortiq 0.8.79:
+Backend CUDA frente a Vulkan en NVIDIA RTX A5000 (24 GB), semilla 7, 30 pasos, CFG 4, binario de release:
 
-| Resolución | CUDA | Vulkan |
+| Resolucion | CUDA | Vulkan |
 |---|---|---|
-| 512 × 512 | 40,5 s | 55,4 s |
-| 1024 × 1024 | 180,0 s | 252,7 s |
+| 512x512 | 18,4 s | 49,5 s |
+| 1024x1024 | 83,2 s | 205,4 s |
 
-Rendimiento en Apple Silicon (MacBook Air M4, Metal, cortiq 0.5.57): 212 s a 512×512 y 67 s a 256×256. Fidelidad del camino con unidades matriciales: 22,5 dB frente a la referencia, y 40,7 dB del render CUDA respecto al de Vulkan.
+Apple silicon, MacBook Air M4 (24 GB, sin ventilador), Metal, cortiq 0.5.57:
+
+| Resolucion | 30 pasos |
+|---|---|
+| 512x512 | 212 s |
+| 256x256 | 67 s |
+
+Fidelidad frente a la referencia: 22,3 dB PSNR y diferencia media de 11,8 sobre 255 (ruta escalar); 22,5 dB con la ruta tensorial. La imagen CUDA actual queda a 62,6 dB del render por operacion y a 40,7 dB del render Vulkan.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 3,25 GB de pico en GPU (medido en RTX PRO 6000 Blackwell); 3,16 GB de RSS en CPU.
-- GPUs recomendadas: NVIDIA RTX A5000 (24 GB), NVIDIA RTX PRO 6000 Blackwell; funciona en cualquier GPU con Vulkan, DX12 o Metal.
-- GPU de consumo: no se documenta explícitamente una RTX 4090 u otra consumer; cabe por VRAM en cualquier GPU con al menos ~4 GB libres, aunque no hay mediciones publicadas en esa clase.
-- Apple Silicon: MacBook Air M4 (24 GB, fanless) con backend Metal; el render deja el uso de CPU en un 2 % de un núcleo.
-- Despliegue: binario `cortiq-cli` (instalable con `cargo install cortiq-cli`, versión >= 0.5.57); backend CUDA opcional con `cargo install cortiq-cli --features cuda`, que requiere driver y librerías CUDA 12.x; no emplea vLLM, llama.cpp, Ollama ni TGI.
-- Selección de backend: `CMF_GPU=cuda` fuerza CUDA, `CMF_GPU=0` fuerza CPU; `cortiq gpu` muestra el dispositivo detectado (si aparece `llvmpipe`, se está usando un driver software de Vulkan y el rendimiento será muy bajo).
-- Latencia: 40,5 s por imagen de 512×512 en RTX A5000 con CUDA; 14,7 s en RTX PRO 6000; 180 s a 1024×1024 en RTX A5000; 468 s en CPU de 48 hilos.
-- Espacio en disco: 3,27 GB para el fichero CMF.
+- VRAM estimada: 3,25 GB de pico en GPU para el fichero cuantizado a 4 bits (frente a 10,5 GB de la referencia en bf16).
+- Memoria en CPU: 3,16 GB de pico de RSS con 48 hilos (frente a 20,6 GB de la referencia).
+- GPU recomendadas: NVIDIA RTX A5000 (24 GB) con CUDA o Vulkan; NVIDIA RTX PRO 6000 Blackwell; cualquier GPU con soporte Vulkan; Apple silicon con Metal (probado en MacBook Air M4 de 24 GB).
+- Cabe en GPU de consumo: si, con 3,25 GB de VRAM el modelo entra en tarjetas consumer de gama media; la model card no publica mediciones en RTX 4090 ni en tarjetas de 8 GB.
+- Opciones de despliegue: motor cortiq en Rust (`cargo install cortiq-cli`, con `--features cuda` para el backend CUDA y las librerias CUDA 12.x); descarga con `hf download infosave/Lumina-Image-2.0cmf lumina-q4tp.cmf`. No se soportan vLLM, llama.cpp, Ollama ni TGI, al tratarse de un modelo de difusion.
+- Latencia y throughput: 18,4 s por imagen a 512x512 en RTX A5000 con CUDA; 83,2 s a 1024x1024; 14,7 s en RTX PRO 6000 Blackwell con Vulkan; 212 s a 512x512 en MacBook Air M4; 468 s en CPU de 48 hilos. No se publica throughput en imagenes por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Resolución medida | VRAM pico | Disco | Licencia | Motor |
-|---|---|---|---|---|---|---|
-| Lumina-Image-2.0cmf (este) | no disponible (4 bits) | 512×512, 1024×1024 | 3,25 GB | 3,27 GB | Apache 2.0 | Cortiq (Rust) |
-| Alpha-VLLM/Lumina-Image-2.0 (referencia) | no disponible | 512×512, 1024×1024 | 10,5 GB | 19,8 GB | Apache 2.0 | diffusers + torch |
-| Otros modelos texto-a-imagen de 4 bits (p. ej. variantes GGUF de Flux/SDXL) | no disponible en esta información | no disponible | no disponible | no disponible | según modelo base | llama.cpp / ComfyUI |
+| Modelo | Parametros | Contexto / resolucion | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Lumina-Image-2.0cmf (esta ficha) | no disponible (cuantizado a 4 bits, 3,27 GB en disco) | 256x256 a 1024x1024 | 18,4 s a 512x512 en RTX A5000 (CUDA); 22,3 dB PSNR frente a la referencia | Apache 2.0 | Hugging Face, motor cortiq en Rust |
+| Alpha-VLLM/Lumina-Image-2.0 (referencia) | no disponible (19,8 GB en disco en bf16) | 256x256 a 1024x1024 | 2,2 s a 512x512 en RTX PRO 6000 Blackwell; 10,5 GB de VRAM | Apache 2.0 | Hugging Face, requiere torch + diffusers |
+| Otras alternativas de difusion texto-a-imagen | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-Frente al modelo base sin cuantizar, este empaquetado reduce VRAM y disco en un factor aproximado de 3 y 6 respectivamente, con una pérdida de fidelidad de 22,3 dB de PSNR y una latencia GPU 6,7 veces mayor en RTX PRO 6000 y 3 veces mayor en CPU. No se dispone de datos de benchmarks de calidad de imagen frente a otros modelos de difusión en la información proporcionada.
+La comparativa se limita al modelo base porque la informacion proporcionada no incluye datos de otros modelos de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Pérdida de detalle por cuantización de 4 bits: la comparación con la referencia documenta diferencias en texturas finas (pelo, ramas, nieve) a 22,3 dB de PSNR, aunque la composición, la pose y la iluminación se mantienen.
-- Latencia notablemente superior en hardware capaz de ejecutar la referencia: la propia model card recomienda ejecutar diffusers si la máquina soporta 20 GB de pesos y la pila de torch, ya que es más rápido.
-- El backend CUDA no viene incluido en los binarios precompilados; requiere compilación desde fuente con el toolchain de Rust y las librerías CUDA 12.x.
-- Riesgo de selección errónea de backend: si el cargador de Vulkan detecta `llvmpipe` (driver software), el rendimiento cae drásticamente sin aviso explícito.
-- Salida en P6 PPM sin librería de imagen integrada: requiere conversión externa (`sips`, ImageMagick) en el flujo de trabajo.
-- Idiomas soportados no documentados: no hay evidencia en la información disponible sobre la calidad de prompts en castellano u otros idiomas distintos del inglés.
-- Sesgos y alucinaciones visuales: no se documentan análisis de sesgos del modelo base ni tasas de error; aplican los sesgos propios de los datasets de entrenamiento de Lumina-Image 2.0, no detallados aquí.
-- Licencia Apache 2.0 permite uso comercial del empaquetado, pero conviene verificar las condiciones del modelo base Alpha-VLLM/Lumina-Image-2.0 por si añadieran restricciones adicionales.
-- Repositorio de autor individual (infosave) con 141 descargas y 1 me gusta: menor escrutinio comunitario que el modelo base; validar el binario antes de usarlo en producción.
+- La cuantizacion a 4 bits degrada el detalle fino: la model card reporta 22,3 dB PSNR frente a la referencia, con diferencias visibles en texturas como pelaje, ramas y nieve, aunque la composicion, la pose y la luz se mantienen.
+- Es entre 3 y 6,7 veces mas lento que la referencia en hardware capaz de ejecutarla (14,7 s frente a 2,2 s en RTX PRO 6000 Blackwell; 468 s frente a 158 s en CPU); la propia model card recomienda usar la referencia si la maquina soporta 20 GB de pesos y el stack de torch.
+- El backend CUDA no viene incluido en los binarios precompilados: hay que compilar con `--features cuda` y disponer del driver y las librerias CUDA 12.x.
+- La ruta tensorial usa multiplicaciones en f16 con acumulador f32, lo que altera los ultimos bits de la imagen; puede desactivarse con `CMF_COOP=0`.
+- No se dispone de informacion sobre sesgos, idiomas de los prompts, composicion del dataset de entrenamiento ni riesgos de alucinacion visual del modelo base.
+- El repositorio tiene un uso muy bajo (136 descargas, 1 like) y no hay garantia de mantenimiento por parte del autor de la cuantizacion.
+- La licencia Apache 2.0 permite uso comercial, pero se heredan las condiciones y avisos del modelo base Alpha-VLLM/Lumina-Image-2.0.
+- Las mediciones publicadas corresponden a ejecuciones unicas en equipos concretos y no incluyen intervalos de variabilidad.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/infosave/Lumina-Image-2.0cmf
+- Modelo en Hugging Face: https://huggingface.co/infosave/Lumina-Image-2.0cmf
 - Modelo base: https://huggingface.co/Alpha-VLLM/Lumina-Image-2.0
-- Repositorio del motor CMF/Cortiq: https://github.com/infosave2007/cmf
+- Repositorio del formato CMF: https://github.com/infosave2007/cmf
+- Crate cortiq-core: https://crates.io/crates/cortiq-core
+- Perfil del autor: https://huggingface.co/infosave

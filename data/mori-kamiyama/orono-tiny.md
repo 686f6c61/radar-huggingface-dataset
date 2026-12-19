@@ -2,99 +2,100 @@
 
 ## Resumen
 
-Orono Tiny es un conjunto de modelos OCR especializados en documentos japoneses que combinan texto vertical y horizontal en una misma página. Lo desarrolla Mori-kamiyama y se distribuye bajo licencia MIT. El paquete resuelve tres tareas encadenadas: detección de líneas de texto, reconocimiento de caracteres y estimación del orden de lectura. Para ello emplea tres modelos independientes: Koume (detección, 2,3 M de parámetros), Kibinago (reconocimiento, 2,06 M de parámetros) y Koruri (orden de lectura, 7,2 M de parámetros).
+Orono Tiny es un conjunto de modelos OCR para japones desarrollado por Mori-kamiyama (Yuta Morikawa) y publicado bajo licencia MIT. No es un modelo unico, sino una pipeline de tres componentes especializados: un detector de lineas (`orono-det`, 2,3 M de parametros), un reconocedor de texto (`orono-rec`, 2,06 M de parametros, con variantes para texto vertical y horizontal) y un modelo de orden de lectura (`orono-order`, 7,2 M de parametros). Adicionalmente ofrece la opcion de usar un algoritmo de orden de lectura basado en reglas (NDL XY-cut del NDLOCR-Lite, sin pesos) en lugar del modelo neuronal.
 
-La relevancia del proyecto está en su tamaño reducido y en el formato de despliegue: los pesos se publican como ONNX INT8 para ejecución en CPU, con variantes en safetensors FP32 para un modo acelerado en PyTorch/CUDA. Esto permite integrar OCR japonés en entornos sin GPU, incluidos navegador y Node.js, algo poco habitual en pipelines OCR de calidad para japonés. El modelo de reconocimiento cubre un vocabulario de 8.707 caracteres más el token CTC blank.
+Su problema concreto es el OCR de documentos impresos japoneses con mezcla de texto vertical y horizontal, donde la deteccion de lineas, el reconocimiento y la reconstruccion del orden de lectura son pasos criticos. La pipeline extrae el texto de cada linea, sus coordenadas de cuatro puntos y el orden de lectura, y puede generar salida en Markdown, texto plano o PDF buscable.
 
-El paquete está pensado para documentos impresos en japonés, no para manuscritos ni para estructura de tablas. La estimación del orden de lectura puede resolverse con el modelo Koruri o con un enfoque basado en reglas (NDLOCR-Lite XY-cut) que no requiere modelo. El repositorio ocupa aproximadamente 0,1 GB y no incluye los datos de entrenamiento originales.
+La relevancia actual radica en su huella extremadamente reducida (repositorio de 0,1 GB, modelos de 2-7 millones de parametros), su ejecucion en navegador mediante ONNX/WASM sin enviar datos a servidor, y la publicacion exhaustiva de la procedencia de los datos de entrenamiento, algo poco comun en modelos OCR.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline de tres modelos: detección (Koume, tipo RepViT), reconocimiento (Kibinago, CTC) y orden de lectura (Koruri); no disponible el detalle arquitectónico completo |
-| Parámetros totales | Koume 2,3 M; Kibinago 2,06 M; Koruri 7,2 M (suma aproximada 11,56 M) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de imagen a texto, no autoregresivo de contexto) |
-| Tipos de cuantización | ONNX INT8; safetensors FP32 (no hay pesos PyTorch INT8) |
-| Idiomas soportados | Japonés (ja) |
+| Arquitectura | Pipeline de tres modelos: detector de lineas (inicializado desde RepViT-M0.6 distill), reconocedor CTC (variantes vertical y horizontal) y modelo de orden de lectura; alternativa basada en reglas XY-cut |
+| Parametros totales | Aproximadamente 11,6 M en total (detector 2,3 M + reconocedor 2,06 M + orden de lectura 7,2 M) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo de vision, no de lenguaje) |
+| Tipos de cuantizacion | ONNX INT8 (distribucion principal); safetensors FP32 (precuantizacion, para modo turbo) |
+| Idiomas soportados | Japones (ja) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (INT8) y safetensors (FP32) |
-| Vocabulario de reconocimiento | 8.707 caracteres más CTC blank (`vocab.json`) |
-| Tamaño del repositorio | 0,1 GB |
-| Librería | ONNX |
+| Formato de pesos | ONNX INT8, safetensors FP32, JSON (vocabulario y manifiestos) |
 
 ## Arquitectura y entrenamiento
 
-El sistema es una cadena de tres componentes. Koume actúa como detector de líneas de texto y se inicializa a partir de un destilado de RepViT-M0.6 (THU-MIG, Apache-2.0), entrenado durante 79.975 pasos; dispone además de una cabeza de imagen entrenada durante 600 pasos que aporta contexto al orden de lectura. Kibinago es el reconocedor, entrenado desde cero durante 233.000 pasos con un esquema CTC sobre un vocabulario de 8.707 caracteres. Koruri estima el orden de lectura y se inicializa con un modelo base de 20.000 pasos y se afina después sobre el conjunto Gold107 (321 pasos).
+La pipeline se compone de tres etapas. El detector `orono-det` (Koume) parte de pesos RepViT-M0.6 distill 300e (Apache-2.0, preentrenado en ImageNet-1k) y localiza lineas de texto devolviendo coordenadas de cuatro puntos. El reconocedor `orono-rec` (Kibinago) usa decodificacion CTC con un vocabulario de 8.707 caracteres mas el token blank, y dispone de dos variantes (vertical `kibinago_v` y horizontal `kibinago_h`). El modelo de orden de lectura `orono-order` (Koruri) determina la secuencia de lectura; como alternativa sin pesos existe el bloque XY-cut de NDLOCR-Lite (CC BY 4.0).
 
-Los datos de entrenamiento provienen de LLM-jp PDF Collection v1 (LLM-jp / National Institute of Informatics): imágenes de líneas, anotaciones de detección y etiquetas de orden de lectura, utilizadas al amparo del artículo 30.4 de la ley japonesa de derechos de autor (análisis de información). El repositorio no distribuye las imágenes ni los textos originales. El autor indica que la versión de Koruri publicada no se entrenó con OmniDocBench, ReadingBank, CompHRDoc ni ROOR. No se documenta en la información disponible el uso de RLHF, DPO ni decodificación especulativa.
+El entrenamiento combina datos reales y sinteticos: publicaciones municipales (Shihou no Ogata, CC BY 4.0), el dataset de revistas modernas de CODH/NINJAL, PDM OCR Dataset Part 1 del NDL, OCR-Synthetic-Multilingual-v1 de NVIDIA, FinePDFs/Common Crawl, LLM-jp PDF Collection v1, ETL9B (AIST), y materiales sinteticos de JSSODa, Synth-JDoc, Aozora Bunko, Common Voice y Google Fonts. La model card declara que no se incluyen en la distribucion los PDF, imagenes, etiquetas ni fuentes originales. El modelo de orden de lectura emplea etiquetas auxiliares generadas con DeepSeek para una parte de los datos de Shihou no Ogata.
 
 ## Capacidades
 
-- Detección de líneas de texto en páginas con escritura japonesa vertical, horizontal o mixta.
-- Reconocimiento de caracteres con salida de texto por línea y coordenadas de cuatro puntos por línea.
-- Estimación del orden de lectura con dos modos: modelo Koruri o reglas NDLOCR-Lite XY-cut sin modelo.
-- Ejecución en CPU mediante ONNX, con soporte para Python, Node.js y navegador.
-- Modo acelerado en PyTorch/CUDA (turbo) con procesamiento por lotes y precisión mixta/fp16.
-- Integración vía CLI (`orono-ocr`) y paquete npm (`@orono-ocr/cli`).
-- No cubre tool calling, agentes, razonamiento multi-step ni otras capacidades de LLM: es un pipeline OCR específico.
+- Deteccion de lineas de texto en paginas japonesas con coordenadas de cuatro puntos por linea.
+- Reconocimiento de texto japones en orientacion vertical y horizontal (variantes especializadas).
+- Extraccion del orden de lectura mediante modelo neuronal o mediante reglas XY-cut.
+- Salida en Markdown, texto plano y PDF buscable.
+- Procesamiento de imagenes y PDF como entrada.
+- Ejecucion en navegador mediante ONNX/WASM sin envio de datos a servidor.
+- Ejecucion en Node.js (CLI `@orono-ocr/cli`) y en Python (CLI y libreria `orono-ocr`).
+- Modo turbo en PyTorch/CUDA para procesamiento por lotes de alta velocidad.
+- Verificacion de integridad SHA-256 de los pesos mediante `manifest.json` y `weights-manifest.json`.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multimodales mas alla de image-to-text.
 
 ## Casos de uso
 
-- Digitalización de fondos documentales japoneses: el pipeline extrae líneas, coordenadas y orden de lectura de páginas escaneadas con maquetación vertical y horizontal mezclada, adecuado para archivos y bibliotecas que necesitan texto estructurado.
-- Indexación y búsqueda full-text: al obtener texto por línea con coordenadas, se puede construir un índice que preserve la posición en página para resaltar coincidencias en el visor.
-- Procesamiento por lotes en servidores sin GPU: la variante ONNX INT8 corre en CPU, lo que permite desplegar la digitalización en infraestructura modesta.
-- Extracción en el navegador o en Node.js: al distribuirse como ONNX y con CLI npm, se puede integrar OCR local en aplicaciones web sin enviar imágenes a un servidor.
-- Reconstrucción de orden de lectura para TTS o traducción: el orden estimado por Koruri o por XY-cut permite serializar correctamente el texto de páginas con columnas verticales antes de pasarlo a un sintetizador o a un traductor.
-- Preprocesado para pipelines de NLP japonés: la salida línea a línea con lectura ordenada sirve como entrada a analizadores morfológicos, resumidores o motores de búsqueda.
-- Aceleración con GPU en digitalización masiva: el modo turbo sobre L40S alcanza 18,5–32,1 páginas por segundo según configuración, útil para lotes grandes.
+- Digitalizacion de publicaciones municipales y boletines oficiales japoneses: la pipeline extrae texto con orden de lectura correcto de documentos con mezcla de columnas verticales y horizontales, generando Markdown o PDF buscable listo para archivo.
+- Procesamiento de revistas y prensa historica japonesa: el reconocedor vertical (`kibinago_v`) y el modelo de orden de lectura estan entrenados con datasets de revistas modernas (CODH) y escaneos del NDL, lo que permite indexar fondos periodisticos.
+- OCR en navegador para privacidad de documentos: al ejecutarse en WASM sin enviar imagenes a servidor, es adecuado para digitalizar documentos sensibles en el cliente.
+- Generacion de PDF buscable a partir de libros escaneados: el CLI de Python acepta PDF como entrada y produce PDF con capa de texto, util para bibliotecas digitales.
+- Procesamiento por lotes de alta velocidad en servidor: el modo turbo con PyTorch/CUDA alcanza 17,9-30,6 paginas por segundo en una L40S, adecuado para digitalizacion masiva de fondos.
+- Integracion en pipelines de edicion o publicacion: la salida en Markdown con orden de lectura permite alimentar directamente flujos de correccion, traduccion o maquetacion.
+- Extraccion de texto para motores de busqueda internos: las coordenadas de cuatro puntos y el orden de lectura permiten construir indices con referencia espacial a la pagina original.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor sobre VJRODa, conjunto de desarrollo de 61 páginas y 62.775 caracteres (el propio autor advierte que no es una evaluación independiente):
+Evaluacion sobre VJRODa (61 paginas de desarrollo, 62.775 caracteres; datos de desarrollo, no evaluacion independiente):
 
-| Configuración | CER de texto completo | Velocidad |
+| Configuracion | CER de texto completo | Velocidad |
 |---|---:|---|
-| ONNX CPU, NDL XY-cut | 3,896 % | No disponible |
-| ONNX CPU, Koruri | 2,914 % | No disponible |
-| turbo (L40S), NDL XY-cut, b16 fp16 | 3,955 % | 32,1 páginas/s (en caliente) |
-| turbo (L40S), Koruri, b16 mixed | 2,625 % | 18,5 páginas/s (en caliente) |
+| ONNX CPU, NDL XY-cut | 3,896 % | 1,83 pag/s (Mac M2 CPU) |
+| ONNX CPU, orono-order | 2,914 % | 1,83 pag/s (Mac M2 CPU) |
+| turbo (L40S), NDL XY-cut, b16 fp16 | 3,955 % | 30,6 pag/s (32,1 pag/s en caliente) |
+| turbo (L40S), orono-order, b16 mixed | 2,625 % | 17,9 pag/s (18,5 pag/s en caliente) |
 
-Las cifras de páginas por segundo excluyen la carga del modelo y el arranque. No se han publicado resultados en MMLU, HumanEval, GSM8K ni benchmarks de LLM, ya que no es un modelo de lenguaje.
+La model card menciona una comparativa con Stockmark-OCR en tres benchmarks (figura `fig-05-benchmarks-vs-stockmark.svg`), pero los valores numericos de esa comparativa no se incluyen en el texto disponible. Los datos de velocidad de turbo excluyen la carga del modelo y el arranque.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja; los tres modelos suman unos 11,56 M de parámetros, por lo que en FP32 ocupan del orden de decenas de MB y en INT8 aún menos. No se publica una cifra oficial de VRAM.
-- Ejecución en CPU: es el modo principal (ONNX INT8), sin requisitos de GPU.
-- GPU recomendadas para el modo turbo: el autor reporta pruebas en L40S; no se especifican otros modelos.
-- GPU de consumo: por el tamaño de los pesos, caben holgadamente en cualquier GPU de consumo moderna; no se publican pruebas específicas en RTX 4090 u otras.
-- Opciones de despliegue: ONNX Runtime vía `orono-ocr` (Python) y `@orono-ocr/cli` (npm); modo turbo en PyTorch/CUDA desde el repositorio de GitHub.
-- Latencia y throughput: 18,5–32,1 páginas/s en L40S en caliente según configuración; no se publican cifras de latencia en CPU.
+- VRAM estimada para inferencia: muy reducida; los modelos suman aproximadamente 11,6 M de parametros. En INT8 ONNX la huella es de decenas de MB; en FP32 safetensors, inferior a 100 MB.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; el modo turbo se ha medido en una NVIDIA L40S, pero el modelo cabe holgadamente en RTX 3060, RTX 4090 o inferiores.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU con soporte CUDA, y tambien en CPU (Mac M2 a 1,83 pag/s).
+- Opciones de despliegue: ONNX Runtime (Python, Node.js, navegador via WASM), CLI `@orono-ocr/cli`, CLI y libreria Python `orono-ocr`, y modo turbo en PyTorch/CUDA.
+- Latencia y throughput estimados: 1,83 pag/s en CPU (Mac M2); 17,9-30,6 pag/s en L40S con modo turbo y lotes de 16.
 
 ## Comparativa con modelos similares
 
-No se dispone en la información proporcionada de datos comparativos con otros modelos OCR japoneses (por ejemplo, variantes de NDLOCR, Manga OCR u otros pipelines). La única referencia interna es la comparación entre los dos modos de orden de lectura del propio paquete (Koruri frente a NDL XY-cut).
-
-| Modelo | Parámetros | Contexto | CER (VJRODa) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Orono Tiny (Koruri) | ~11,56 M en total | No aplica | 2,914 % (CPU) / 2,625 % (turbo) | MIT | Hugging Face, PyPI, npm |
-| Alternativas OCR japonesas | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Orono Tiny | ~11,6 M (pipeline) | No aplica | CER 2,6-3,9 % en VJRODa | MIT | Hugging Face, GitHub, Space |
+| Stockmark-OCR | No disponible | No disponible | Comparado en la model card; valores no disponibles | No disponible | No disponible |
+| NDLOCR-Lite | Sin pesos (reglas XY-cut) | No aplica | Usado como componente de orden de lectura | CC BY 4.0 | NDL |
+| OCR-Synthetic-Multilingual-v1 (NVIDIA) | No disponible | No disponible | Dataset, no modelo comparable directo | CC BY 4.0 | Hugging Face |
+
+La comparativa con Stockmark-OCR se menciona en la model card pero los valores concretos no estan en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Diseñado para documentos impresos en japonés; no cubre escritura manual, letra cursiva histórica (kuzushiji) ni estructura de tablas.
-- Las regiones de figuras, tablas y fórmulas matemáticas no se detectan ni se ordenan correctamente y pueden confundirse con líneas de texto.
-- El CER publicado procede de un conjunto de desarrollo del propio autor (VJRODa), no de una evaluación independiente; debe interpretarse con cautela.
-- Los datos de entrenamiento derivan de LLM-jp PDF Collection v1 bajo el artículo 30.4 de la ley japonesa; el tratamiento fuera de Japón depende de la legislación local.
-- No es posible eliminar del modelo entrenado la influencia de documentos concretos.
-- La licencia del código y los pesos es MIT, pero la atribución debe seguir lo indicado en NOTICE, que incluye la licencia Apache-2.0 del inicializador RepViT-M0.6.
-- No hay pesos PyTorch INT8: la cuantización solo existe en formato ONNX.
-- El paquete PyPI se anuncia como disponible tras su publicación; conviene verificar la disponibilidad real antes de integrarlo en producción.
-- Riesgo de errores de reconocimiento en tipografías poco habituales o escaneos de baja calidad; no se documentan sesgos específicos más allá del dominio de aplicación.
+- Disenado exclusivamente para documentos impresos en japones; no cubre escritura manual, kuzushiji, caracteres decorativos con contorno, reconstruccion de estructura de tablas ni conversion de formulas a LaTeX.
+- Las regiones de figuras, tablas y formulas quedan fuera del ambito de deteccion y orden de lectura, y pueden ser recogidas erroneamente como lineas de texto.
+- Los modelos no han sido supervisados, avalados ni aprobados por los proveedores de datos (LLM-jp, NDL, CODH, etc.); el entrenamiento y la gestion son responsabilidad exclusiva del autor.
+- El uso de datos bajo el articulo 30-4 de la ley de derechos de autor japonesa tiene implicaciones distintas fuera de Japon; los pesos no permiten eliminar retroactivamente la influencia de materiales concretos.
+- El modelo de orden de lectura no incluye pesos entrenados con OmniDocBench, ReadingBank, CompHRDoc ni ROOR.
+- Los resultados de VJRODa son datos de desarrollo del propio autor, no una evaluacion independiente.
+- La licencia MIT cubre el codigo y los pesos, pero las atribuciones de datos de terceros deben respetarse segun `NOTICE` y `licenses/`.
+- Riesgo de alucinacion en reconocimiento: el decodificador CTC puede producir caracteres erroneos en lineas de baja calidad o con ruido; no se han publicado tasas de error por tipo de documento fuera de VJRODa.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Mori-kamiyama/orono-tiny
-- Repositorio de código (GitHub): https://github.com/Mori-kamiyama/orono-ocr
-- README de LLM-jp PDF Collection v1: https://gitlab.llm-jp.nii.ac.jp/datasets/llm-jp-pdf-collection-v1/-/blob/main/README.md
+- Hugging Face: https://huggingface.co/Mori-kamiyama/orono-tiny
+- Demo en navegador (Space): https://huggingface.co/spaces/Mori-kamiyama/orono-tiny-demo
+- Codigo de inferencia (GitHub): https://github.com/Mori-kamiyama/orono-ocr
+- Contacto del autor: morikawa.yuta7@gmail.com

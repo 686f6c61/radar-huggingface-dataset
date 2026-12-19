@@ -2,111 +2,122 @@
 
 ## Resumen
 
-Tileward-Qwen4-35B-A3B-TWHX4 es una versión comprimida y cuantizada a 4 bits del modelo Qwen4-35B-A3B de Alibaba Qwen, desarrollada por Tileward-Inc. Se trata de un transformer con arquitectura Mixture of Experts (MoE) que conserva la estructura del modelo original pero reduce el peso en disco de 113,65 GB a 45,36 GB, un 60% menos. La compresión se basa en el esquema propietario TWHX4, una variante de TWX4 con una tabla de búsqueda ampliada.
+Tileward-Qwen4-35B-A3B-TWHX4 es una version comprimida y cuantizada a 4 bits del modelo Qwen4-35B-A3B de Qwen, publicada por Tileward-Inc. El modelo base es un Mixture-of-Experts (MoE) de 35.000 millones de parametros totales con 3.000 millones activos, y esta variante lo reduce a 45,36 GB en disco, un 60% menos (2,5x) que la publicacion original de Qwen (113,65 GB). La compresion se ha realizado con el esquema propietario TWHX4 de Tileward, orientado a inferencia en 4 bits.
 
-El modelo resuelve el problema del coste de despliegue de un MoE de gran tamaño: permite ejecutar un modelo de 35B parámetros totales en una sola GPU profesional con un consumo de memoria mucho menor (21,8 GiB cargado frente a 66,3 GiB del original en una RTX PRO 6000 Blackwell). Según el autor, el rendimiento se mantiene prácticamente a la par del release FP8 de Qwen en conocimiento, ciencia, matemáticas y function calling, con una caída medible en instrucciones, código y tareas de agente.
+La relevancia de esta build radica en que mantiene el rendimiento del original en conocimiento, ciencia, matematicas y llamadas a funciones, con una degradacion medible pero acotada en instrucciones, codigo y tareas de agente. Segun los datos del autor, la unica diferencia estadisticamente distinguible del azar frente a la release FP8 de Qwen es SWE-bench Verified, 2,3 puntos por debajo en dos ejecuciones.
 
-Es relevante para equipos que necesitan servir un modelo de razonamiento y agentes de gama alta con restricciones de VRAM, ya que multiplica por casi cuatro la caché KV disponible (6.001.555 tokens frente a 1.624.264 del original al 90% de la tarjeta) y reduce la memoria del servidor de 70,2 GiB a 40,1 GiB. La licencia Apache 2.0 facilita su uso comercial.
+El modelo esta pensado para despliegues en produccion con restricciones de memoria, ya que permite servir un MoE de 35B en una unica GPU profesional (RTX PRO 6000 Blackwell) con contexto de hasta 1.040.384 tokens segun las pruebas del autor. La licencia es Apache 2.0, lo que facilita su uso comercial.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture of Experts (MoE), derivada de Qwen4-35B-A3B |
-| Parámetros totales | 35B (heredados del modelo base) |
-| Parámetros activos | no disponible |
-| Longitud de contexto | soporta al menos 1.040.384 tokens (prueba de hechos ocultos superada 80 de 80); longitud máxima oficial no disponible |
-| Tipos de cuantización | 4 bits, esquema TWHX4 (TWX4 con tabla de búsqueda ampliada) |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | no disponible (tamaño en disco 45,36 GB) |
+| Arquitectura | Mixture-of-Experts (MoE), transformer; detalles internos no disponibles |
+| Parametros totales | 35.000 millones (35B) |
+| Parametros activos | 3.000 millones (3B) |
+| Longitud de contexto | Hasta 1.040.384 tokens (verificado por el autor en prueba de recuperacion de hechos ocultos) |
+| Tipos de cuantizacion | 4 bits (esquema TWHX4 de Tileward); variantes TWX4 y TWFP4 disponibles por separado |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | No disponible (tamano en disco: 45,36 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen4-35B-A3B, un transformer con mezcla de expertos de 35B parámetros totales, y aplica una compresión post-entrenamiento al esquema TWHX4 de Tileward. No se trata de un reentrenamiento ni de un destilado: los pesos se cuantizan a 4 bits con una tabla de búsqueda de mayor tamaño que la del esquema TWX4 estándar, lo que según el autor mejora la fidelidad de la representación. El resultado ocupa 45,36 GB en disco, frente a los 60,17 GB del release FP8 de Qwen y los 113,65 GB de los pesos originales.
+El modelo base Qwen4-35B-A3B emplea una arquitectura Mixture-of-Experts con 35.000 millones de parametros totales y 3.000 millones activos por token, lo que reduce el coste computacional de inferencia frente a un modelo denso del mismo tamano. Tileward aplica sobre el una compresion propietaria denominada TWHX4 que reduce el peso en disco de 113,65 GB a 45,36 GB, es decir, un 60% menos (factor 2,5x). No se dispone de detalles publicos sobre la composicion del dataset de entrenamiento original, el numero de tokens, ni sobre si hubo fases de RLHF o DPO.
 
-No se dispone de información sobre el dataset de entrenamiento del modelo base, el número de tokens ni sobre si hubo RLHF o DPO, ya que la model card no lo detalla. La innovación técnica destacable es el propio esquema de compresión TWHX4 y la evidencia empírica aportada por el autor: un 89,8% de coincidencia en la siguiente palabra con el original, una tasa de hechos inventados del 4,4% frente al 5,0% del original, y una recuperación perfecta de hechos ocultos hasta 1.040.384 tokens (80 de 80 en ambos casos).
+La innovacion tecnica destacable de esta build es el propio esquema de compresion TWHX4, que el autor compara con su release FP8 y con otras dos builds propias (TWX4, de 36,40 GB, y TWFP4, de 45,60 GB con activaciones en 4 bits). Segun las mediciones del autor, la fidelidad respecto al original medida como acuerdo de siguiente palabra es del 89,8%, y el modelo conserva capacidad de recuperacion de hechos ocultos hasta 1.040.384 tokens (80 de 80 encontrados). No se mencionan tecnicas como decodificacion especulativa o atencion lineal en la informacion disponible.
 
 ## Capacidades
 
-- Generación de texto y razonamiento general, con resultados altos en MMLU (82,2) y MMLU-Pro con thinking off (80,6).
-- Razonamiento científico y matemático de nivel alto: GPQA Diamond 87,2 y AIME 2025 96,7.
-- Generación de código: LiveCodeBench v6 con pass@1 de 69,7.
-- Tool calling y function calling: BFCL v4 con 71,3% de precisión y 594 de 600 llamadas correctas con thinking activado.
-- Capacidades de agente multi-paso: SWE-bench Verified 73,2 resueltos y Terminal-Bench 2.0 con 66,3%.
-- Seguimiento de instrucciones: IFEval con 81,7% en prompt-level strict.
-- Modo thinking (etiquetas think) herado del modelo base, con impacto medido en tareas de function calling.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Visión y audio: no disponibles.
+- Generacion de texto en ingles y otros idiomas (idiomas concretos no disponibles).
+- Razonamiento de multiples pasos, con modo de pensamiento (thinking) que puede activarse o desactivarse; los benchmarks de MMLU-Pro se reportan con thinking off.
+- Conocimiento general y cientifico: MMLU 82,2 (5-shot) y GPQA Diamond 87,2.
+- Matematicas de competicion: AIME 2025 con 96,7 de exactitud (ocho muestras por problema).
+- Generacion de codigo: LiveCodeBench v6 con 69,7 pass@1.
+- Tool calling y function calling: BFCL v4 con 71,3 de exactitud sobre 500 tareas, y 594 de 600 llamadas correctas con thinking activado en la comparativa frente al original.
+- Capacidades de agente: SWE-bench Verified 73,2 resueltos (media de dos ejecuciones con mini-swe-agent), DeepSWE v1.1 48,7 resueltos, Terminal-Bench 2.0 66,3.
+- Seguimiento de instrucciones: IFEval 81,7 (prompt-level strict).
+- Contexto largo: recuperacion de hechos ocultos hasta 1.040.384 tokens.
+- No se mencionan capacidades de vision ni audio en la informacion disponible.
 
 ## Casos de uso
 
-- Agentes de resolución de incidencias en repositorios: con un 73,2 en SWE-bench Verified y 48,7 en DeepSWE v1.1, el modelo puede integrarse en pipelines tipo mini-swe-agent para abrir pull requests y corregir bugs en producción con un coste de VRAM reducido.
-- Automatización de terminal y operaciones: Terminal-Bench 2.0 con 66,3% de acierto lo hace apto para agentes que ejecutan comandos, diagnostican entornos y resuelven tareas de administración de sistemas en un sandbox.
-- Asistentes con function calling en producción: el 71,3% en BFCL v4 y 594 de 600 llamadas correctas permiten construir asistentes que consultan APIs, bases de datos y servicios internos con una tasa de error baja.
-- Razonamiento matemático y científico asistido: AIME 2025 (96,7) y GPQA Diamond (87,2) lo sitúan como candidato para tutores técnicos, validación de demostraciones y apoyo a investigación en dominios STEM.
-- Análisis de documentos largos: la ventana de caché de 6.001.555 tokens al 90% de una RTX PRO 6000 Blackwell y la recuperación de hechos hasta 1.040.384 tokens permiten procesar corpus extensos, contratos o expedientes completos en una sola sesión.
-- Generación de código en CI/CD: con LiveCodeBench v6 en 69,7 y tool calling, puede integrarse en pipelines para revisar diffs, generar tests y sugerir parches automáticos antes del merge.
-- Despliegue en hardware limitado: al cargar en 21,8 GiB, cabe en una única GPU profesional de 48 GB o en configuraciones consumer de gama alta con cuantización adicional, lo que facilita prototipos y entornos de desarrollo sin clúster.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto muy largo (hasta 1.040.384 tokens verificados en recuperacion de hechos), lo que permite mantener historial extenso de cliente y documentacion de producto en la misma ventana sin truncar.
+- Generacion de codigo en produccion: con LiveCodeBench v6 de 69,7 pass@1 y soporte de tool calling (BFCL v4 71,3), puede integrarse en pipelines de CI/CD para revision de codigo, generacion de tests y correccion automatica de fallos.
+- Agentes de resolucion de incidencias en repositorios: SWE-bench Verified de 73,2 con mini-swe-agent lo hace adecuado para agentes que localizan y corrigen bugs en bases de codigo reales, con un coste de memoria de solo 45,36 GB.
+- Automatizacion de terminal y tareas de sistema: Terminal-Bench 2.0 de 66,3 permite usarlo en agentes que ejecutan comandos y resuelven tareas de administracion en entornos controlados.
+- Asistencia matematica y cientifica: AIME 2025 de 96,7 y GPQA Diamond de 87,2 lo hacen util para tutoria de problemas de competicion, verificacion de derivaciones y apoyo a investigacion tecnica.
+- Orquestacion de herramientas en asistentes empresariales: el rendimiento en BFCL v4 (71,3) y las 594 de 600 llamadas correctas con thinking activado permiten construir asistentes que invocan APIs y funciones de negocio con fiabilidad razonable.
+- Despliegue en una unica GPU profesional: al ocupar 45,36 GB, cabe en una RTX PRO 6000 Blackwell (96 GB) con margen para cache KV y contexto largo, lo que simplifica la infraestructura frente a la release original de 113,65 GB.
+- Analisis de documentos extensos: la ventana de mas de un millon de tokens permite procesar contratos, informes o bases de conocimiento completas en una sola pasada sin chunking agresivo.
 
 ## Benchmarks y rendimiento
 
 Resultados declarados por el autor (no verificados de forma independiente):
 
-| Benchmark | Métrica | TWHX4 | Referencia (FP8 de Qwen / original) |
+| Benchmark | Tileward TWHX4 | Qwen FP8 | Qwen4-35B-A3B original |
 |---|---|---|---|
-| MMLU (5-shot) | accuracy | 82,2 | 82,6 (FP8) / 82,4 (original) |
-| MMLU-Pro (5-shot CoT, thinking off) | accuracy | 80,6 | 81,1 y 80,7 (FP8) |
-| GPQA Diamond (cuatro pasadas) | accuracy | 87,2 | 87,2 (FP8) |
-| AIME 2025 (ocho muestras) | accuracy | 96,7 | 95,4 (FP8); segunda pasada 93,8 frente a 96,3 |
-| IFEval (prompt-level strict) | accuracy | 81,7 | 83,7 (FP8) |
-| LiveCodeBench v6 | pass@1 | 69,7 | 72,0 (FP8) |
-| BFCL v4 (500 tareas, tres pasadas) | accuracy | 71,3 | 71,2 (FP8) |
-| Terminal-Bench 2.0 (80 de 89 tareas) | accuracy | 66,3 | 54 de 80 (FP8) |
-| SWE-bench Verified (media de dos pasadas) | resolved | 73,2 | 380 y 375 de 500 (FP8) |
-| DeepSWE v1.1 (113 tareas) | resolved | 48,7 | 61 de 113 (FP8) |
+| MMLU (5-shot) | 82,2 | 82,6 | 82,4 |
+| MMLU-Pro (5-shot CoT, thinking off) | 80,6 | 81,1 / 80,7 | no disponible |
+| GPQA Diamond (4 ejecuciones) | 87,2 | 87,2 | no disponible |
+| AIME 2025 (8 muestras) | 96,7 | 95,4 | no disponible |
+| AIME 2025 (segunda ejecucion, 16 problemas, tercera tarjeta) | 93,8 | 96,3 | no disponible |
+| IFEval (prompt-level strict) | 81,7 | 83,7 | no disponible |
+| LiveCodeBench v6 (175 problemas) | 69,7 | 72,0 | no disponible |
+| BFCL v4 (500 tareas, 3 ejecuciones) | 71,3 | 71,2 | no disponible |
+| Terminal-Bench 2.0 (80 tareas) | 66,3 (53/80) | 54/80 | no disponible |
+| SWE-bench Verified (500 tareas, 2 ejecuciones) | 73,2 (364 y 368 resueltos) | 380 y 375 resueltos | no disponible |
+| DeepSWE v1.1 (113 tareas) | 48,7 (55/113) | 61/113 | no disponible |
 
-Comparación adicional aportada por el autor en una RTX PRO 6000 Blackwell: hechos inventados al redactar un documento, 4,4% en TWHX4 frente a 5,0% en el original; coincidencia de siguiente palabra con el original, 89,8%; recuperación de hechos ocultos hasta 1.040.384 tokens, 80 de 80 en ambos.
+Otras metricas comparativas frente al original en una RTX PRO 6000 Blackwell:
+
+| Metrica | Qwen4-35B-A3B | TWHX4 |
+|---|---|---|
+| Hechos inventados al redactar un documento (menor es mejor) | 5,0% | 4,4% |
+| Llamadas a herramienta correctas de 600, con thinking | 590 | 594 |
+| Acuerdo de siguiente palabra con el original | - | 89,8% |
+| Hechos ocultos encontrados hasta 1.040.384 tokens | 80 de 80 | 80 de 80 |
+
+Segun el autor, la unica diferencia distinguible del azar frente a la release FP8 es SWE-bench Verified, 2,3 puntos por debajo en dos ejecuciones.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 21,8 GiB cargado en una RTX PRO 6000 Blackwell según el autor; el peso en disco es de 45,36 GB.
-- GPU recomendadas: RTX PRO 6000 Blackwell (validada por el autor), A100 80 GB, H100 80 GB, L40S 48 GB.
-- Cabe en GPU consumer: sí en tarjetas de 24 GB o más si se aplica cuantización adicional; en 48 GB profesionales entra con margen amplio.
-- Caché KV: 6.001.555 tokens al 90% de una RTX PRO 6000 Blackwell, frente a 1.624.264 del original.
-- Memoria del servidor: 40,1 GiB en TWHX4 frente a 70,2 GiB del original.
-- Opciones de despliegue: text-generation-inference (etiqueta oficial del repo), vLLM y llama.cpp no confirmados en la información disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 45,36 GB solo para pesos en 4 bits; hay que sumar cache KV y overhead de runtime, por lo que se recomienda un minimo de 64 GB de VRAM para contexto moderado y 96 GB para contexto largo.
+- GPU recomendadas: RTX PRO 6000 Blackwell (96 GB), usada por el autor en sus pruebas; A100 80 GB y H100 80 GB son opciones validas por memoria.
+- Cabe en consumer GPU: no en tarjetas de 24 GB (RTX 4090, RTX 3090) sin descarga a RAM o cuantizacion adicional; si cabe en GPUs profesionales de 80-96 GB.
+- Opciones de despliegue: la model card incluye la etiqueta text-generation-inference (TGI); no se confirman otros runtimes como vLLM, llama.cpp u Ollama en la informacion disponible.
+- Latencia y throughput estimados: no disponibles. El autor reporta rendimiento de inferencia en una RTX PRO 6000 Blackwell, pero sin cifras de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tamaño en disco | MMLU (5-shot) | Licencia | Notas |
-|---|---|---|---|---|
-| Qwen4-35B-A3B (original) | 113,65 GB | 82,4 | apache-2.0 | Referencia sin comprimir |
-| Qwen FP8 release | 60,17 GB | 82,6 | apache-2.0 | Cuantización oficial de Qwen |
-| Tileward TWX4 | 36,40 GB | 82,3 | apache-2.0 | Compresión más agresiva |
-| Tileward TWFP4 (activaciones 4 bits) | 45,60 GB | 82,0 | apache-2.0 | Variante con activaciones de 4 bits |
-| Tileward TWHX4 | 45,36 GB | 82,2 | apache-2.0 | Este modelo |
+| Modelo | Parametros | Contexto | MMLU (5-shot) | Licencia | Tamano en disco |
+|---|---|---|---|---|---|
+| Tileward Qwen4-35B-A3B TWHX4 | 35B totales / 3B activos (MoE) | 1.040.384 tokens | 82,2 | Apache 2.0 | 45,36 GB |
+| Qwen4-35B-A3B (original) | 35B totales / 3B activos (MoE) | no disponible | 82,4 | Apache 2.0 | 113,65 GB |
+| Qwen4-35B-A3B FP8 | 35B totales / 3B activos (MoE) | no disponible | 82,6 | Apache 2.0 | 60,17 GB |
+| Tileward Qwen4-35B-A3B TWX4 | 35B totales / 3B activos (MoE) | no disponible | 82,3 | Apache 2.0 | 36,40 GB |
+| Tileward Qwen4-35B-A3B TWFP4 | 35B totales / 3B activos (MoE) | no disponible | 82,0 | Apache 2.0 | 45,60 GB |
 
-Frente a los tres builds de Tileward, TWHX4 ofrece el mejor equilibrio entre tamaño y MMLU, con un punto de ventaja sobre TWFP4 y solo 0,1 puntos por debajo de TWX4 pese a ocupar 9 GB más. Frente al FP8 oficial, iguala en MMLU, GPQA y BFCL, y cede en IFEval, LiveCodeBench y SWE-bench.
+No se dispone de datos de modelos comparables de otros fabricantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Pérdida medible en instrucciones y código: IFEval cae 2,0 puntos y LiveCodeBench v6 2,3 puntos frente al FP8 de Qwen.
-- Caída en tareas de agente: SWE-bench Verified baja 2,3 puntos (única diferencia que el autor considera distinguible del azar) y DeepSWE pasa de 61 a 55 tareas resueltas.
-- Resultados no verificados: todos los benchmarks están marcados como `verified: false` y proceden del propio autor.
-- Riesgo de alucinación: el autor reporta un 4,4% de hechos inventados al redactar documentos, ligeramente mejor que el original pero no nulo.
-- Idiomas soportados no documentados: la model card no detalla cobertura multilingüe, lo que impide garantizar calidad fuera del inglés.
-- Formato de pesos no especificado: no se indica si se distribuye en safetensors, GGUF u otro formato, lo que complica la integración directa.
-- Sin datos de latencia ni throughput: no hay mediciones publicadas de rendimiento en producción.
-- Licencia Apache 2.0: permite uso comercial, pero al derivar de Qwen4-35B-A3B conviene revisar los términos del modelo base.
-- Modelo recién publicado: cero descargas y un solo like en el momento de la ficha, sin validación de la comunidad.
+- Los benchmarks son declarados por el autor y no estan verificados de forma independiente (campo verified: false en el model-index).
+- Degradacion medible frente a la release FP8 de Qwen en instrucciones (IFEval 81,7 frente a 83,7), codigo (LiveCodeBench v6 69,7 frente a 72,0) y tareas de agente (DeepSWE v1.1 48,7 frente a 61 de 113; SWE-bench Verified 2,3 puntos por debajo).
+- Riesgo de alucinacion: el autor reporta un 4,4% de hechos inventados al redactar un documento, ligeramente mejor que el original (5,0%), pero sigue siendo un riesgo relevante en produccion.
+- El modo de pensamiento (thinking) afecta al rendimiento: algunos benchmarks se reportan con thinking off y otros con thinking on, por lo que las cifras no son directamente comparables entre si.
+- Idiomas soportados no disponibles: no se puede confirmar el rendimiento multilingue fuera del ingles.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar los terminos del esquema de compresion TWHX4 y del modelo base Qwen4-35B-A3B.
+- El modelo se ha evaluado en una unica GPU (RTX PRO 6000 Blackwell); el comportamiento en otros entornos y con otras cuantizaciones no esta documentado.
+- La ficha del modelo tiene 0 descargas y 1 like en el momento de la consulta, lo que indica una adopcion muy limitada y poca validacion comunitaria.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Tileward-Inc/Tileward-Qwen4-35B-A3B-TWHX4
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Variante TWX4: https://huggingface.co/Tileward-Inc/Tileward-Qwen4-35B-A3B-TWX4
-- Variante TWFP4: https://huggingface.co/Tileward-Inc/Tileward-Qwen4-35B-A3B-TWFP4
-- Artículo de investigación: https://tileward.com/research/a-smaller-qwen4-35b-a3b/
-- Sitio del desarrollador: https://tileward.com
+- Tileward Qwen4-35B-A3B TWX4: https://huggingface.co/Tileward-Inc/Tileward-Qwen4-35B-A3B-TWX4
+- Tileward Qwen4-35B-A3B TWFP4: https://huggingface.co/Tileward-Inc/Tileward-Qwen4-35B-A3B-TWFP4
+- Investigacion: https://tileward.com/research/a-smaller-qwen4-35b-a3b/
+- Biblioteca de modelos de Tileward: https://tileward.com/model-library/#model-qwen435ba3btwhx4
+- Toda la investigacion de Tileward: https://tileward.com/research/
+- Sitio de Tileward: https://tileward.com

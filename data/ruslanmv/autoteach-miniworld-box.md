@@ -2,85 +2,89 @@
 
 ## Resumen
 
-AutoTeach Miniworld Box es un clasificador de imágenes entrenado para interpretar la vista en primera persona del entorno 3D Miniworld y determinar la posición relativa de una caja roja: `left`, `ahead`, `right` o `not_visible`. Lo desarrolla el usuario ruslanmv dentro del proyecto BOT-MMORPG-AI, un marco de trabajo orientado a la creación de agentes automáticos para videojuegos y mundos 3D. No se trata de un modelo de lenguaje ni de un modelo fundacional, sino de un componente perceptivo de pequeño tamaño pensado como banco de pruebas de un pipeline de entrenamiento mayor.
+AutoTeach · Miniworld: where is the red box? (test world) es un clasificador de imagen muy pequeno desarrollado por ruslanmv dentro del proyecto BOT-MMORPG-AI. Su tarea es concreta: a partir de una captura en primera persona de un entorno 3D Miniworld, predice en que direccion relativa se encuentra una caja roja entre cuatro clases posibles (`left`, `ahead`, `right`, `not_visible`). Se trata de un mundo de prueba para desarrolladores, no de un modelo de proposito general.
 
-El modelo resuelve una tarea de clasificación visual muy acotada: dado un fotograma RGB de 160×120 píxeles, predecir en qué zona del campo de visión se encuentra el objetivo. Su relevancia es fundamentalmente metodológica: sirve como world de desarrollo para validar la fábrica de modelos de BOT-MMORPG-AI, las etiquetas geométricas generadas por el motor y el flujo de entrenamiento antes de escalar a entornos y tareas más complejas.
+El modelo se basa en una arquitectura MobileNetV3 de vision por computador, con entrada RGB de 160x120 pixeles y una cabeza de clasificacion de 4 clases. Fue generado con la factoria de modelos de BOT-MMORPG-AI (`factory.py make miniworld`) y las etiquetas se derivan de la geometria del motor y de una prueba de visibilidad, filtrando las imagenes que no concuerdan.
 
-Arquitectónicamente se apoya en MobileNetV3, una red convolucional ligera, con una cabeza de cuatro clases. El repositorio de Hugging Face no contiene pesos publicados (tamaño de 0.0 GB) y el modelo se distribuye bajo licencia Apache-2.0. El autor lo describe explícitamente como una tarea de imagen fácil y como una herramienta para desarrolladores, no para jugar.
+Es relevante como ejemplo de pipeline completo de entrenamiento de agentes para videojuegos: datos sinteticos generados por el motor, etiquetado automatico por geometria, evaluacion en salas nuevas y empaquetado reproducible con verificacion de hash de pesos. Su utilidad practica se limita al ajuste y validacion de la infraestructura de entrenamiento del proyecto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MobileNetV3 (red neuronal convolucional) con cabeza de clasificación de 4 clases |
+| Arquitectura | MobileNetV3 (clasificacion de imagen) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, entrada de imagen 160×120 RGB) |
+| Parametros activos | no aplica |
+| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Idiomas soportados | no disponible (salida en etiquetas fijas: `left`, `ahead`, `right`, `not_visible`) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | no disponible (el repositorio figura con 0.0 GB; la model card menciona carga mediante `torch.load(weights_only=True)`) |
+| Formato de pesos | PyTorch (`torch.load` con `weights_only=True`, hash de pesos verificado) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una MobileNetV3, una CNN diseñada para inferencia eficiente en dispositivos con recursos limitados, adaptada a una entrada RGB de 160×120 píxeles y una salida de cuatro clases discretas (`left`, `ahead`, `right`, `not_visible`). La arquitectura se genera mediante la fábrica de modelos de BOT-MMORPG-AI con el comando `factory.py make miniworld`, lo que indica que forma parte de un sistema parametrizable de creación de agentes perceptivos.
+El modelo emplea MobileNetV3, una red convolucional ligera disenada para inferencia eficiente en dispositivos con recursos limitados. La entrada es una imagen RGB de 160x120 pixeles y la salida es una distribucion sobre cuatro clases discretas que describen la posicion relativa de una caja roja respecto a la camara en primera persona.
 
-Los datos de entrenamiento provienen de los mundos OneRoom y FourRooms de Miniworld. Las etiquetas no se anotaron manualmente: se derivan de la geometría del motor, medidas desde la cámara y de su test de visibilidad, con la condición de que la imagen debía concordar con la etiqueta y descartando los ángulos situados entre zonas. No se especifica el número de imágenes de entrenamiento ni si hubo aumentos de datos, ajuste fino adicional o técnicas de regularización. Tampoco se documenta ningún proceso de RLHF, DPO o aprendizaje por refuerzo, algo esperable en un clasificador supervisado.
+Los datos de entrenamiento proceden de los mundos OneRoom y FourRooms de Miniworld. Las etiquetas se generan automaticamente a partir de la geometria del motor, midiendo la posicion de la caja respecto a la camara y aplicando la prueba de visibilidad del propio motor; solo se conservan las muestras en las que la imagen coincide con la etiqueta geometrica, y se excluyen los angulos intermedios entre zonas para evitar ambiguedad. No se documenta el numero de imagenes de entrenamiento, el numero de epocas ni si hubo aumentos de datos.
 
 ## Capacidades
 
-- Clasificación de imágenes en primera persona de Miniworld en cuatro categorías discretas: caja a la izquierda, delante, a la derecha o no visible.
-- Percepción visual ligera apta para bucles de inferencia de baja latencia en entornos 3D.
-- Integración con el pipeline de BOT-MMORPG-AI como componente perceptivo de un agente mayor.
-- Carga segura de pesos mediante `torch.load(weights_only=True)` con verificación de hash de los pesos.
-- No dispone de generación de texto, razonamiento, código, matemáticas, tool calling, capacidades de agente autónomo, multilingüismo ni modalities adicionales como audio o vídeo.
+- Clasificacion de imagen en primera persona en entornos 3D de Miniworld.
+- Prediccion de la direccion relativa de un objeto (caja roja) en cuatro clases: `left`, `ahead`, `right`, `not_visible`.
+- Inferencia sobre imagenes RGB de 160x120 pixeles.
+- No soporta generacion de texto, razonamiento, codigo, matematicas, tool calling, agentes ni capacidades multilingues.
+- No dispone de modo de razonamiento ni de etiquetas think.
+- No procesa audio ni video; solo fotogramas individuales.
 
 ## Casos de uso
 
-- Banco de pruebas de percepción visual: sirve para validar de extremo a extremo la fábrica de modelos y el pipeline de entrenamiento de BOT-MMORPG-AI antes de abordar tareas más complejas.
-- Navegación reactiva en Miniworld: un agente puede usar la salida de cuatro clases para decidir si girar a la izquierda, avanzar, girar a la derecha o buscar el objetivo, con una latencia muy baja al ser una MobileNetV3.
-- Generación automática de etiquetas geométricas: el método de etiquetado a partir de la geometría del motor y su test de visibilidad es reutilizable para crear datasets de otros objetos y mundos.
-- Docencia e investigación en agentes de videojuegos: ejemplo reproducible y de código abierto para estudiar cómo se combinan percepción CNN y control en un entorno 3D.
-- Regresión de calidad del pipeline: el resultado de 1345/1346 en salas nuevas permite usarlo como referencia para detectar degradaciones cuando se modifica el sistema de entrenamiento.
-- Prototipado de visión para robótica o simulación: la combinación de entrada de baja resolución y clasificación de posición relativa es trasladable a tareas de seguimiento de objetos en simuladores.
+- Validacion de pipelines de etiquetado automatico: sirve como referencia para comprobar que la generacion de etiquetas por geometria del motor y el filtrado de visibilidad producen datos coherentes antes de escalar a tareas mas complejas.
+- Pruebas de integracion de la factoria de modelos BOT-MMORPG-AI: permite verificar que `factory.py make miniworld` genera artefactos cargables con `torch.load(weights_only=True)` y hash verificado.
+- Deteccion basica de objetivos en entornos de simulacion: en un bucle de agente, el modelo puede alimentar una politica sencilla que decida girar a la izquierda, avanzar, girar a la derecha o buscar el objeto cuando no es visible.
+- Benchmark interno de vision para agentes de videojuego: las salas nuevas con otra semilla permiten medir la generalizacion de un clasificador de vision en un entorno controlado y reproducible.
+- Docencia y experimentacion en aprendizaje por refuerzo con vision: el modelo ofrece un punto de partida minimo para ensenar como se combinan datos sinteticos, etiquetado por motor y evaluacion en entornos no vistos.
+- Pruebas de regresion de infraestructura de inferencia: al ser un modelo pequeno y de carga rapida, es adecuado para comprobar entornos de despliegue (contenedores, GPU/CPU, versiones de PyTorch) antes de desplegar modelos mayores.
 
 ## Benchmarks y rendimiento
 
-| Test | Aciertos | Notas |
-|---|---|---|
-| Imágenes reservadas de las salas de entrenamiento | 300 / 300 | Conjunto held-out |
-| Salas nuevas grabadas con otra semilla | 1345 / 1346 | Generalización a entornos no vistos |
-| Línea base "siempre not_visible" | 775 / 1346 (58%) | Referencia trivial |
+| Prueba | Aciertos |
+|---|---|
+| Imagenes reservadas de las salas de entrenamiento | 300 / 300 |
+| Salas nuevas, grabadas despues con otra semilla | 1345 / 1346 |
+| Linea base que siempre predice `not_visible` | 775 / 1346 (58%) |
 
-El autor califica la tarea como fácil (una única caja roja en salas grises). No se han publicado comparaciones con otros modelos en la información disponible.
+El propio autor senala que se trata de una tarea de imagen sencilla (una caja roja en salas grises), por lo que las cifras deben interpretarse en ese contexto.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja, del orden de cientos de megabytes, dado que se trata de una MobileNetV3 con entrada de 160×120; no se dispone de una cifra oficial.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; también es viable la inferencia en CPU.
-- Cabe en GPU consumer: sí, en cualquier tarjeta con soporte PyTorch, incluidas integradas.
-- Opciones de despliegue: PyTorch nativo; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput estimados: no disponibles; por la arquitectura cabe esperar latencias de milisegundos por fotograma en GPU, pero no se ha publicado una medición.
+- VRAM estimada para inferencia: no disponible; por el tamano de MobileNetV3 con entrada 160x120, la huella es muy reducida y cabe en CPU y en cualquier GPU consumer.
+- GPU recomendadas: no se especifican; el modelo es ejecutable en CPU y en GPU de gama baja.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer (por ejemplo, series GTX/RTX de NVIDIA), aunque no se han publicado mediciones concretas.
+- Opciones de despliegue: carga directa con PyTorch (`torch.load(weights_only=True)`); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a un clasificador de vision de este tipo.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría (clasificadores perceptivos para Miniworld o agentes de videojuegos con este enfoque). Como referencia cualitativa, una CNN genérica tipo ResNet-18 o una MobileNetV3 preentrenada en ImageNet requeriría ajuste fino para esta tarea concreta, pero no se dispone de resultados comparables publicados.
+| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| AutoTeach · Miniworld (este modelo) | Clasificador de imagen (MobileNetV3) | no disponible | no aplica | 1345/1346 en salas nuevas | Apache-2.0 | Hugging Face |
+| MobileNetV3 estandar (ImageNet) | Clasificador de imagen | no disponible en la informacion | no aplica | no comparable (otra tarea) | Apache-2.0 | Ampliamente disponible |
+| Otros modelos de BOT-MMORPG-AI | Clasificadores de vision para agentes | no disponible | no aplica | no disponible | Apache-2.0 | Repositorio del proyecto |
+
+No se dispone de datos publicados para establecer una comparativa cuantitativa con alternativas de la misma tarea.
 
 ## Limitaciones y advertencias
 
-- Tarea deliberadamente simple: una sola caja roja sobre salas grises; el propio autor advierte que es una tarea fácil y no representa un desafío perceptivo real.
-- No es un modelo de propósito general: solo clasifica cuatro posiciones relativas de un objeto concreto en Miniworld.
-- El repositorio figura con 0.0 GB, por lo que los pesos podrían no estar efectivamente publicados en Hugging Face; conviene verificar su disponibilidad antes de integrarlo.
-- Sesgos conocidos: no documentados; al entrenarse con etiquetas geométricas de dos mundos concretos, puede degradarse en otros mapas, iluminaciones u objetos distintos.
-- Riesgo de alucinación: no aplica en el sentido de los modelos de lenguaje, pero sí puede producir clasificaciones erróneas en situaciones fuera de distribución (por ejemplo, ausencia de caja o vistas atípicas).
-- Limitaciones de idioma: no aplica; no procesa texto.
-- Licencia Apache-2.0: permite uso comercial y modificación, pero exige conservar los avisos de copyright y licencia; el modelo no incluye archivos del juego Miniworld, que se distribuye por separado bajo la misma licencia.
-- Para producción: no se documentan métricas de latencia, calibración ni robustez frente a cambios de resolución o color, por lo que se recomienda una validación propia antes de desplegarlo en un agente real.
+- Modelo de proposito muy restringido: solo distingue cuatro clases sobre una caja roja en salas de Miniworld; no generaliza a otros objetos, colores o entornos.
+- Mundo de prueba para desarrolladores: el propio autor indica que no esta pensado para jugar, sino para ajustar y probar el entrenamiento.
+- Riesgo de alucinacion: no aplica en el sentido de generacion de texto, pero si puede clasificar erroneamente cuando la caja esta parcialmente ocluida o en angulos intermedios, zonas que se excluyeron del entrenamiento.
+- Limitaciones de contexto o idioma: no aplica; la salida son etiquetas fijas en ingles.
+- Restricciones de licencia: Apache-2.0 permite uso comercial con atribucion; Miniworld es de Maxime Chevalier-Boisvert y la Farama Foundation, tambien Apache-2.0, y no se incluyen archivos del juego.
+- Caveat para produccion: el modelo no incluye documentacion sobre datos de sesgo, numero de muestras de entrenamiento ni evaluacion en condiciones de iluminacion o texturas distintas a las salas grises.
+- El repositorio figura con 0.0 GB y 0 descargas en el momento de la consulta, lo que sugiere que los pesos pueden no estar publicados o son de tamano despreciable; conviene verificar la disponibilidad de los archivos antes de integrarlo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ruslanmv/autoteach-miniworld-box
+- Video de demostracion: https://huggingface.co/datasets/ruslanmv/bot-mmorpg-ai-videos/resolve/main/autoteach-miniworld-box.mp4
 - Miniworld (Farama Foundation): https://miniworld.farama.org/
-- Instalación de Miniworld: `pip install miniworld`
-- Proyecto BOT-MMORPG-AI: no disponible en la información proporcionada
-- Paper o blog del autor: no disponible en la información proporcionada

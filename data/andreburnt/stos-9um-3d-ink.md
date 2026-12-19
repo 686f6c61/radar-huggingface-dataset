@@ -2,94 +2,94 @@
 
 ## Resumen
 
-Lift9 es una familia de pesos fine-tuneados para detección de tinta en tomografías 3D de papiros carbonizados de Herculano, construida sobre el modelo base `scrollprize/stos` del Vesuvius Challenge. El autor, AndreBurnt, publica dos variantes (`v8b` y `v11a`) entrenadas a resolución nativa de 9 µm, diseñadas como reemplazo directo ("drop-in") del checkpoint original en el pipeline `ScrollPrize/villa` `stos.infer` sin necesidad de modificar código ni pasar flags de espaciado.
+Lift9 es un conjunto de pesos ajustados (fine-tunes) del modelo `scrollprize/stos` para deteccion de tinta en tomografias 3D de rollos de papiro carbonizados del Vesuvius Challenge (Herculano). El autor, AndreBurnt, publica cuatro checkpoints de aproximadamente 102 MB cada uno que funcionan como sustitucion directa ("drop-in") en el pipeline de inferencia `stos.infer` de `ScrollPrize/villa` sin modificar codigo: basta cambiar `--checkpoint`.
 
-El modelo resuelve un problema muy concreto: la detección de tinta en volúmenes de CT de papiros enrollados, donde la señal es extremadamente débil y el ruido de la superficie complica la lectura. Los pesos se distribuyen en formato `.pt` (PyTorch), con unos 102 MB por fichero, y están pensados para integrarse en flujos de inferencia existentes del Vesuvius Challenge.
+El modelo trabaja a resolucion nativa de 9 µm sobre volumenes de tomografia computarizada 3D, y su aportacion principal es el ajuste fino sobre dos y tres rollos (Tier-2 mas replay y ranking) para mejorar la generalizacion a rollos no vistos. Los resultados publicados muestran mejoras estadisticamente significativas frente al `stos-25.57m` base en el rollo retenido `PHerc0841` (band-max 0.5821 frente a 0.5453; between-core 0.6184 frente a 0.5374) y en el segundo rollo no visto `PHerc1447` (0.547 frente a 0.523).
 
-La relevancia actual radica en que el autor reporta mejoras estadísticamente significativas frente al `stos` base en scrolls no vistos durante el entrenamiento (`PHerc0841` y `PHerc1447`), validadas con bootstrap pareado de 2.000 remuestreos sobre bloques de 64³. La licencia es MIT y el organizador del Vesuvius Challenge confirmó la elegibilidad de los datos de destilación y las etiquetas empleadas.
+Es relevante porque demuestra que pesos de 102 MB pueden ejecutarse en una GPU consumer (verificado en Colab Tesla T4 en 23,7 s y 2,28 GB de RSS pico) o incluso en CPU (menos de un minuto y 1,6-2,5 GB de RAM en un equipo de 8 nucleos), lo que baja drasticamente la barrera para experimentar con lectura de rollos en el Vesuvius Challenge.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (hereda la de `scrollprize/stos`; pesos `.pt` de PyTorch) |
-| Parametros totales | no disponible (fichero de pesos de 102.391.873 B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no aplica (modelo de visión 3D sobre volúmenes CT, no LM) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Arquitectura | Red neuronal 3D de deteccion de tinta basada en `scrollprize/stos` (arquitectura exacta no disponible en la informacion) |
+| Parametros totales | 25,57 M (referencia `stos-25.57m` sobre la que se ajusta) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de vision 3D sobre volumenes CT; ventana definida por el `--bbox` de inferencia) |
+| Tipos de cuantizacion | No disponible (los pesos se distribuyen en punto flotante `.pt`; no se documentan cuantizaciones) |
+| Idiomas soportados | No aplica (modelo de vision, no linguistico) |
 | Licencia | MIT |
-| Formato de pesos | `.pt` (PyTorch); dos formatos: drop-in para `villa` `stos.infer` y formato evaluador Lift9 |
+| Formato de pesos | PyTorch `.pt` (dos variantes: formato drop-in para `villa` `stos.infer` y formato evaluador Lift9) |
 
 ## Arquitectura y entrenamiento
 
-No se detalla en la información disponible la arquitectura interna del modelo base `scrollprize/stos`, más allá de que se trata de un modelo de visión 3D aplicado a volúmenes de tomografía computerizada de papiros. Los pesos publicados son fine-tunes a resolución nativa de 9 µm; el autor indica que los 52 tensores `film.2.weight` están a cero, lo que elimina la necesidad de pasar un flag de espaciado en la inferencia. Se publican dos variantes: `v8b` (entrenada con dos scrolls, Tier-2, replay y rank) y `v11a` (tres scrolls, añadiendo `PHerc0009B`). Los checkpoints corresponden a pesos EMA (media móvil exponencial).
+El modelo es un fine-tune de `scrollprize/stos` (25,57 M de parametros) orientado a la deteccion de tinta en volumenes de tomografia 3D a 9 µm. Los pesos se entrenan con objetivos de destilacion a partir de mapas 2,4 µm de `stos` y etiquetas `reader-v2-labels` con licencia MIT, segun la confirmacion de los organizadores del Vesuvius Challenge del 10 de diciembre de 2026. El ajuste se realiza sobre dos rollos Tier-2 (`v8b`, release principal) y tres rollos (`v11a`, que anade `PHerc0009B`), con tecnicas de replay y ranking.
 
-El protocolo de evaluación es el "256³ Blend Protocol" oficial del Vesuvius Challenge, con bootstrap pareado de 2.000 remuestreos sobre bloques de 64³. Los datos de destilación a 2,4 µm y las etiquetas `reader-v2-labels` (MIT) fueron confirmados como elegibles por los organizadores del Vesuvius Challenge el 2026-12-10. No se especifican en la información proporcionada el número de tokens, la composición exacta del dataset ni si hubo etapas de RLHF/DPO (no aplicables a este tipo de modelo).
+Un detalle tecnico destacable es que los 52 tensores `film.2.weight` estan a cero, de modo que el modelo no necesita flag de espaciado y produce `max |diff| = 0.0` frente al evaluador al ejecutarse con `--bbox`, `--tifxyz` y `--max-ram-gb` (PR #2887). Se documento tambien un experimento negativo de destilacion 2,5D→3D (`v12`, no publicado): fusionar mapas oficiales 2,5D `scrollprize/ink_9um` al 50/50 con los objetivos 3D de `stos` a 2,4 µm empataba con `v11a` en `PHerc1447` (0,5432, Holm p = 1,00) y empeoraba en `PHerc0841` (0,5563, −2,6 frente a `v8b`), por lo que se recomienda mantener `v8b` y `v11a`.
 
 ## Capacidades
 
-- Detección de tinta en volúmenes 3D de CT de papiros carbonizados a resolución nativa de 9 µm.
-- Inferencia drop-in en el pipeline `ScrollPrize/villa` `stos.infer`, compatible con `--bbox`, `--tifxyz` y `--max-ram-gb` (PR #2887).
-- Salida en formato `pred.ome.zarr` (OME-Zarr) para visualización y análisis.
-- Evaluación bit-exacta respecto al evaluador Lift9 (`max |diff| = 0.0`).
-- Generalización a scrolls no vistos (`PHerc0841`, `PHerc1447`) con mejoras estadísticamente significativas frente al `stos` base.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo de visión 3D especializado, no un modelo de lenguaje.
+- Deteccion de tinta en volumenes de tomografia 3D de papiro carbonizado a resolucion nativa de 9 µm.
+- Inferencia sobre recortes arbitrarios mediante `--bbox` y sobre superficies segmentadas mediante `--tifxyz`.
+- Compatibilidad directa con el pipeline `vesuvius.ink_detection.stos.infer` de `ScrollPrize/villa`, incluyendo `--max-ram-gb`.
+- Ejecucion en GPU consumer (Colab T4) y en CPU sin cambios de codigo.
+- Salida en OME-Zarr de probabilidad de tinta 3D.
+- No dispone de capacidades linguisticas, de generacion de texto, tool calling ni agentes: es un modelo de vision 3D especializado.
 
 ## Casos de uso
 
-- Lectura de papiros de Herculano: aplicar `stos_9um_v8b_ema.pt` sobre volúmenes Zarr a 9 µm para obtener máscaras de tinta en regiones enrolladas, sustituyendo el checkpoint base en `stos.infer` sin cambios de código.
-- Investigación en el Vesuvius Challenge: usar `v11a` como variante de tres scrolls para comparar generalización cross-scroll en `PHerc1447` (mejora de +2,4 puntos, Holm p = 0,018).
-- Replicación de benchmarks: los 34 JSON de bootstrap pareado del repositorio de GitHub permiten reproducir las comparaciones frente al `stos` base con el protocolo oficial de 256³.
-- Integración en pipelines de virtual unwrapping: combinar la salida `pred.ome.zarr` con lectores de superficie 2D (referencia `reader-v2` con 0,836 en `PHerc1447`) para flujos de lectura completos.
-- Evaluación de nuevas técnicas de destilación: servir como punto de partida para fine-tunes a resoluciones alternativas (2,4 µm, 9 µm) sobre el mismo esqueleto `stos`.
-- Docencia y divulgación: las figuras `track_a_v8b_hero_plate.png` y `track_a_cross_scroll_plate.png` (1920×1080) ilustran la comparación cualitativa entre `stos` y `v8b` en geometría 3D nativa (ρ > 0,99).
+- Lectura de rollos del Vesuvius Challenge: sustituir el checkpoint base de `stos.infer` por `stos_9um_v8b_ema.pt` para obtener predicciones de tinta con mejor between-core en `PHerc0841` (0,6184 frente a 0,5374) sin tocar el pipeline.
+- Evaluacion comparativa de metodos de segmentacion: usar los pesos en formato evaluador Lift9 (`lift9_v8b_ema_release.pt`) para reproducir los resultados publicados con bootstrap pareado de 2.000 muestras sobre bloques de 64³.
+- Experimentacion en recursos limitados: ejecutar la demo de Colab en T4 (23,7 s, 2,28 GB pico) o en CPU de 8 nucleos (menos de un minuto, 1,6-2,5 GB de RAM) para validar recortes de 256³ de `PHerc0841` antes de lanzar inferencias completas.
+- Generalizacion a rollos nuevos: emplear `v11a`, entrenado con tres rollos, cuando el objetivo sea un rollo no visto como `PHerc1447`, donde obtiene 0,547 frente a 0,537 de `v8b`.
+- Reproduccion de verificaciones de la comunidad: reconstruir el conjunto de puntos de `PHerc0841` a 9,366 µm y comprobar los recuentos por segmento (30.905 / 18.750 / 10.558; 60.213 en total).
+- Integracion en pipelines de investigacion con presupuesto de memoria: usar `--max-ram-gb` y recortes con margen de al menos un chunk (128 voxeles) alrededor del `--bbox` para evitar lecturas en cero de chunks ausentes en Zarr locales parciales.
 
 ## Benchmarks y rendimiento
 
-Protocolo oficial 256³ Blend, bootstrap pareado de 2.000 remuestreos sobre bloques de 64³:
+Protocolo oficial `256³` Blend, bootstrap pareado de 2.000 muestras sobre bloques de 64³:
 
-| Scroll | Modelo | band-max | between-core |
-|---|---|---:|---:|
-| `PHerc0841` (60.213 pts, 706 bloques) | `stos-25.57m` (base) | 0,5453 | 0,5374 |
-| `PHerc0841` | `v8b` (principal) | 0,5821 (+3,7 [-0,1; +7,6], p = 0,029) | 0,6184 (+8,1 [+2,3; +13,9], p = 0,002) |
-| `PHerc0841` | `v11a` (3 scrolls) | 0,5873 (+4,2 [-0,2; +8,6], p = 0,0295) | 0,6158 (+7,8 [+1,9; +13,9], p = 0,0055) |
-| `PHerc1447` (w058 + w060, 443.226 pts) | `stos` (base) | 0,523 | no disponible |
-| `PHerc1447` | `v8b` | 0,537 (p = 0,0625) | no disponible |
-| `PHerc1447` | `v11a` | 0,547 (+2,4, Holm p = 0,018) | no disponible |
+| Modelo | PHerc0841 band-max | PHerc0841 between-core | PHerc1447 (w058 + w060, 443.226 pts) |
+|---|---|---|---|
+| Base `stos-25.57m` | 0,5453 | 0,5374 | 0,523 |
+| `v8b` (principal) | 0,5821 (+3,7 [-0,1, +7,6], p = 0,029) | 0,6184 (+8,1 [+2,3, +13,9], p = 0,002) | 0,537 (p = 0,0625) |
+| `v11a` (tres rollos) | 0,5873 (+4,2 [-0,2, +8,6], p = 0,0295) | 0,6158 (+7,8 [+1,9, +13,9], p = 0,0055) | 0,547 (+2,4, Holm p = 0,018) |
+| `v12` (ablacion negativa, no publicada) | — | — | 0,5432 (Holm p = 1,00); en PHerc0841 0,5563 (−2,6 frente a `v8b`) |
 
-Referencia adicional: lector de superficie 2D `reader-v2` sobre `PHerc1447` = 0,836 (métrica no directamente comparable con la detección 3D).
+Referencia de lector de superficie 2D sobre `PHerc1447`: 0,836.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; el checkpoint pesa ~102 MB, por lo que el modelo cabe holgadamente en cualquier GPU consumer moderna.
-- GPU recomendadas: no especificadas; cualquier GPU con soporte PyTorch y suficiente memoria para el volumen de entrada (los volúmenes CT a 9 µm pueden ser grandes).
-- Cabe en GPU consumer: sí, previsiblemente en RTX 3060 o superiores, aunque el cuello de botella será la memoria del volumen, no los pesos.
-- Opciones de despliegue: `ScrollPrize/villa` `stos.infer` (pipeline oficial), con soporte para `--max-ram-gb` (PR #2887) para limitar el uso de RAM en volúmenes grandes.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: los pesos ocupan unos 102 MB; el consumo medido es de 2,28 GB de RSS pico en GPU (Colab Tesla T4) y 1,6-2,5 GB de RAM pico en CPU para recortes de 256³.
+- GPU recomendadas: verificada en Tesla T4 (Colab); por tamano de pesos y memoria, cualquier GPU con al menos 3-4 GB de VRAM deberia ser suficiente, aunque no se publican pruebas en otras tarjetas.
+- Cabe en GPU consumer: si, verificado en Tesla T4; tambien funciona en CPU de 8 nucleos y 16 GB de RAM sin GPU.
+- Opciones de despliegue: `ScrollPrize/villa` (`vesuvius.ink_detection.stos.infer`), demo de Colab incluida, y contenedor Docker y scripts de entrenamiento/evaluacion en el repositorio de GitHub.
+- Latencia y throughput: 23,7 s de tiempo total con `--batch-size 2` en T4 para un recorte de 256³ de `PHerc0841`; menos de un minuto en CPU de 8 nucleos. No se publican cifras de throughput agregado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Resolucion | Licencia | Disponibilidad |
+| Modelo | Parametros | Resolucion / contexto | Rendimiento en PHerc0841 (between-core) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Lift9 `v8b` / `v11a` | no disponible (~102 MB pesos) | no aplica | 9 µm nativa | MIT | Hugging Face + GitHub |
-| `scrollprize/stos` (base) | no disponible | no aplica | no disponible | no disponible | Hugging Face (`scrollprize`) |
-| `reader-v2` (lector 2D) | no disponible | no aplica | superficie 2D | MIT (etiquetas) | Vesuvius Challenge |
+| `stos-25.57m` base | 25,57 M | 2,4 µm (objetivos de destilacion) | 0,5374 | No disponible en la informacion | Disponible via `scrollprize/stos` |
+| Lift9 `v8b` | 25,57 M | 9 µm nativo | 0,6184 | MIT | Hugging Face y GitHub |
+| Lift9 `v11a` | 25,57 M | 9 µm nativo | 0,6158 (y 0,547 en PHerc1447) | MIT | Hugging Face y GitHub |
+| `scrollprize/ink_9um` (2,5D oficial) | No disponible | 9 µm | No disponible | No disponible en la informacion | Disponible |
+| Lector de superficie 2D (referencia) | No disponible | 2D | No disponible | No disponible | Referencia comparativa (0,836 en PHerc1447) |
 
 ## Limitaciones y advertencias
 
-- Modelo especializado en un único dominio (detección de tinta en CT de papiros); no es un modelo de lenguaje y no debe evaluarse con métricas tipo MMLU o HumanEval.
-- Los resultados de mejora en `PHerc1447` para `v8b` no alcanzan significación estadística estricta (p = 0,0625); solo `v11a` la alcanza (Holm p = 0,018).
-- La comparación con el lector 2D (`reader-v2`, 0,836) indica que la detección 3D sigue por debajo del estado del arte en lectura de superficie; los valores no son directamente comparables.
-- El modelo depende del ecosistema `ScrollPrize/villa`; cambios en la API de `stos.infer` o en el PR #2887 podrían romper la compatibilidad drop-in.
-- La información disponible no detalla sesgos, riesgos de alucinación (no aplicables en sentido estricto) ni limitaciones de idioma.
-- Licencia MIT permite uso comercial, pero conviene verificar la elegibilidad de los datos de entrenamiento en contextos distintos al Vesuvius Challenge.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay validación independiente por parte de la comunidad.
+- Es un modelo especializado en deteccion de tinta en CT de papiro; no sirve para tareas de texto, codigo ni vision general.
+- En `PHerc1447`, la mejora de `v8b` sobre la base no alcanza significacion estadistica (p = 0,0625); solo `v11a` la obtiene (Holm p = 0,018).
+- El experimento `v12` muestra que mezclar objetivos 2,5D oficiales con los 3D empeora el rendimiento; no se recomienda reconstruir esa variante.
+- Al leer Zarr locales parciales, los chunks ausentes se leen como ceros sin aviso: hay que dejar al menos un chunk (128 voxeles) de margen alrededor del `--bbox` para reproducir los resultados de S3.
+- La licencia MIT depende de la elegibilidad confirmada por los organizadores del Vesuvius Challenge para los objetivos de destilacion 2,4 µm y `reader-v2-labels`; conviene revisar los terminos del reto para usos derivados.
+- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, y la model card no documenta composicion completa del dataset de entrenamiento ni hiperparametros.
+- La arquitectura interna y los tipos de cuantizacion no estan documentados en la informacion disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/AndreBurnt/stos-9um-3d-ink
-- Repositorio GitHub (código, scripts, Dockerfile, 34 JSON de bootstrap): https://github.com/andreBurnt/stos-9um-3d-ink
-- Modelo base: `scrollprize/stos` (Hugging Face)
-- Pipeline de inferencia: `ScrollPrize/villa` (`stos.infer`)
-- PR #2887 (`--max-ram-gb`): no disponible URL directa en la información proporcionada
+- Repositorio GitHub (codigo, scripts, Dockerfile, JSONs de resultados): https://github.com/andreBurnt/stos-9um-3d-ink
+- Demo de Colab: https://colab.research.google.com/github/andreBurnt/stos-9um-3d-ink/blob/main/notebooks/colab_demo_stos_9um.ipynb
+- Modelo base: `scrollprize/stos` (referenciado en la model card)
+- Pipeline de inferencia: `ScrollPrize/villa` (`vesuvius.ink_detection.stos.infer`, PR #2887)

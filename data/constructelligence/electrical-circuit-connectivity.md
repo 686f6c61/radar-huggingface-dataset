@@ -2,123 +2,108 @@
 
 ## Resumen
 
-`electrical-circuit-connectivity` (también referenciado como circuits-0.6) es un modelo de segmentación de imágenes desarrollado por Constructelligence, una empresa de software de inteligencia para el sector de la construcción. El modelo lee planos eléctricos (E-sheets) en formato de escaneo, fotografía o render de PDF y devuelve qué dispositivos están conectados a qué circuito: cada toma de corriente, interruptor, luminaria, señal de salida y caja de conexiones que detecta, junto con los trazados de cableado dibujados entre ellos y qué circuitos tienen acometida (home run).
+`electrical-circuit-connectivity` (denominado también circuits-0.6 en la model card) es un modelo de segmentación de imágenes desarrollado por Constructelligence, una empresa de software de inteligencia para la construcción. Su función es leer planos eléctricos (E-sheets) en formato escaneado, fotografiado o renderizado desde PDF y devolver qué dispositivos están conectados a qué circuito: receptáculos, interruptores, luminarias, señales de salida y cajas de conexión, junto con los trazados de cableado dibujados entre ellos, los circuitos con home run y una estimación del cableado por circuito.
 
-Técnicamente se compone de una U-Net denominada CircuitNet de 1,7 millones de parámetros que procesa entrada en escala de grises y produce mapas de calor de centros por clase (13 canales, con supresión de no máximos 3×3), tamaño de caja en escala logarítmica y una máscara única de cableado. Un decodificador posterior (`decode.py`) convierte esas salidas en un grafo de conectividad mediante esqueletonización, resolución de cruces y agrupación por union-find.
+El modelo se distribuye en formato ONNX para ejecutarse con ONNX Runtime, incluyendo en navegador, y está entrenado específicamente para planos eléctricos de Reino Unido y Estados Unidos. La arquitectura es una U-Net de 1,7 millones de parámetros llamada CircuitNet que produce mapas de calor de centros por clase, tamaños de caja en escala logarítmica y una máscara única de cableado; un decodificador posterior (`decode.py`) convierte esas salidas en un grafo de conectividad mediante esqueletonización, resolución de cruces y union-find.
 
-Es relevante porque automatiza una tarea de takeoff eléctrico que tradicionalmente requiere revisión manual de planos, y lo hace con un modelo ligero ejecutable en ONNX Runtime en el navegador. Esta versión es el nivel abierto (lite) del modelo, liberado para investigación y evaluación; los modelos de producción de la compañía son un nivel superior separado y de mayor tamaño.
+Es relevante porque aborda una tarea de takeoff eléctrico (cubicación de instalaciones) que normalmente requiere revisión manual, y lo hace con un modelo ligero y de licencia Apache-2.0. No obstante, la propia model card advierte de que se trata de un modelo lite de la tier abierta de la empresa, pensado para investigación y evaluación, y que su precisión en planos reales es moderada.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | U-Net (CircuitNet), 1,7 M de parámetros, entrada en escala de grises, salidas stride-2 |
-| Parámetros totales | 1.700.000 (1,7 M) |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de visión, no de lenguaje) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible (procesa dibujos técnicos, no texto libre) |
+| Arquitectura | U-Net (CircuitNet) de 1,7 M de parámetros con salidas stride-2 y decodificador de grafo posterior |
+| Parametros totales | 1,7 millones (1.7M) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de visión, no de texto) |
+| Tipos de cuantizacion | no disponible (distribución en ONNX; no se detallan variantes cuantizadas) |
+| Idiomas soportados | no disponible (entrada de imagen; entrenado para planos de Reino Unido y Estados Unidos) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
 
-CircuitNet es una U-Net de 1,7 millones de parámetros que recibe imágenes en escala de grises y emite tres tipos de salida a resolución stride-2: `peaks` (13 mapas de calor de centros por clase, ya con NMS 3×3 aplicado, que cubren 12 clases de símbolo más la punta de flecha de acometida), `size` (tamaño de caja en escala logarítmica) y `wire` (una máscara única de cableado en la que los arcos y líneas de acometida aparecen como líneas centrales continuas, los trazados discontinuos se puentean y se excluyen muros, arcos de puerta, cotas y marcas de conductor).
+CircuitNet es una U-Net de 1,7 millones de parámetros que recibe entrada en escala de grises y produce salidas con stride 2: `peaks` (13 mapas de calor de centros por clase, ya con NMS 3×3 aplicado, correspondientes a 12 clases de símbolo más la punta de flecha de home run), `size` (tamaño de caja en escala logarítmica) y `wire` (una única máscara de cableado en la que los arcos y las líneas de home run aparecen como líneas centrales continuas, los tramos discontinuos se puentean y se excluyen muros, arcos de puerta, cotas y marcas de conductores).
 
-El decodificador (`decode.py`) corta la máscara en cada símbolo para que cada trazado dibujado sea un trazo independiente, adelgaza los trazos y construye un grafo de esqueleto. En los cruces en X empareja las dos continuaciones más rectas, de modo que los trazados que se cruzan sin punto de conexión permanecen como circuitos separados; un par de brazos perfectamente rectos junto a un símbolo se interpreta como un trazado que pasa de largo y no aterriza en él. Los extremos de trazo se asignan a símbolos o puntas de flecha y un union-find agrupa los dispositivos en circuitos.
+El decodificador `decode.py` transforma esas salidas en un grafo: corta la máscara en cada símbolo para que cada trazado dibujado sea un trazo propio, adelgaza los trazos y construye un grafo de esqueleto; resuelve los cruces emparejando las dos continuaciones más rectas en una X, de modo que los trazados que se cruzan sin punto permanecen como circuitos separados; y agrupa los dispositivos en circuitos mediante union-find. Las clases detectadas son `receptacle`, `gfci_receptacle`, `switch`, `switch_3way`, `ceiling_fixture`, `downlight`, `troffer`, `strip_light`, `exit_sign`, `junction_box`, `panelboard`, `data_outlet` y `homerun_arrow`; `data_outlet` y `panelboard` se detectan pero nunca se cablean (los datos son baja tensión y los paneles se alimentan por home runs).
 
-El modelo fue entrenado con planos sintéticos y conjuntos de dibujos públicos abiertamente publicados. Las clases detectadas son: `receptacle`, `gfci_receptacle`, `switch`, `switch_3way`, `ceiling_fixture`, `downlight`, `troffer`, `strip_light`, `exit_sign`, `junction_box`, `panelboard`, `data_outlet` y `homerun_arrow`. Las clases `data_outlet` y `panelboard` se detectan pero nunca se cablean: los datos son de baja tensión y los paneles se alimentan mediante acometidas. No se detalla en la información disponible el número exacto de tokens de entrenamiento ni si hubo RLHF/DPO (no aplica a un modelo de segmentación).
+El entrenamiento se realizó sobre planos sintéticos y conjuntos de planos públicos publicados abiertamente. No se detallan en la información disponible el número de tokens, la composición exacta del dataset ni si hubo RLHF o DPO (no aplica a un modelo de segmentación). La model card indica que existen modelos de producción de mayor tamaño en una tier separada de la empresa.
 
 ## Capacidades
 
-- Detección y segmentación de 13 clases de símbolos eléctricos en planos: tomas de corriente, tomas GFCI, interruptores, interruptores de tres vías, luminarias de techo, downlights, troffers, tiras de luz, señales de salida, cajas de conexiones, panelboards, tomas de datos y puntas de flecha de acometida.
-- Extracción de la máscara de cableado con exclusión de muros, arcos de puerta, cotas y marcas de conductor.
-- Resolución de conectividad: determina qué dispositivos están en el mismo circuito, resolviendo cruces de trazados sin punto de conexión como circuitos separados.
-- Identificación de acometidas (home runs) por circuito.
-- Estimación aproximada de la cantidad de cableado que cada circuito consume en la hoja.
-- Salida en JSON y superposición (overlay) sobre la imagen de entrada.
-- Ejecución en ONNX Runtime, incluyendo despliegue en navegador web.
-- Procesamiento de escaneos, fotografías y renders de PDF con degradación de escaneo (ruido, desenfoque, JPEG, umbralización, contraste desvanecido).
+- Segmentación de símbolos eléctricos en planos: 12 clases de símbolo más la punta de flecha de home run.
+- Detección de trazados de cableado: máscara única de cableado con arcos, home runs, tramos discontinuos puenteados y exclusión de muros, arcos de puerta, cotas y marcas de conductores.
+- Resolución de conectividad: agrupación de dispositivos en circuitos mediante grafo de esqueleto, resolución de cruces sin punto y union-find.
+- Identificación de circuitos con home run y estimación aproximada del cableado por circuito en la hoja.
+- Salida en JSON y overlay visual sobre la imagen de entrada.
+- Ejecución con ONNX Runtime, incluyendo en navegador web.
+- No dispone de generación de texto, razonamiento, código, matemáticas, visión general, tool calling, agentes ni capacidades multilingües en el sentido de modelos de lenguaje.
 
 ## Casos de uso
 
-- Takeoff eléctrico automatizado: el modelo lee el plano y devuelve los dispositivos y circuitos en JSON, lo que permite a un contratista generar listados de material y estimaciones de cableado sin revisión manual completa de la hoja.
-- Revisión de planos en fase de diseño: al identificar qué dispositivos comparten circuito y dónde hay acometidas, un revisor puede detectar circuitos sin alimentación o agrupaciones inusuales antes de la construcción.
-- Integración en herramientas de estimación (estimating software): la salida JSON y el overlay se pueden consumir desde un pipeline que calcule cantidades por circuito y las cruce con precios unitarios.
-- Digitalización de archivos de planos históricos: al tolerar degradación de escaneo (ruido, JPEG, contraste bajo), es adecuado para procesar E-sheets antiguos que solo existen en papel escaneado.
-- Preprocesado para revisión de cumplimiento normativo: el grafo de conectividad sirve como entrada a un sistema posterior que compruebe requisitos de circuito (el modelo en sí no es una verificación de cumplimiento).
-- Despliegue en el navegador para inspección interactiva: al ejecutarse en ONNX Runtime web, permite a un usuario cargar una hoja y ver la superposición de símbolos y circuitos sin instalar software.
-- Control de calidad de la documentación eléctrica: comparar la conectividad extraída de varias revisiones de un mismo plano para detectar cambios no documentados en circuitos.
+- Takeoff eléctrico asistido: el modelo lee una hoja eléctrica escaneada o renderizada y devuelve qué dispositivos pertenecen a cada circuito, lo que permite al estimador calcular longitudes de cableado por circuito sin recorrer manualmente toda la hoja; es adecuado porque su salida ya incluye agrupación por circuito y home runs.
+- Revisión de planos en obra: un contratista puede fotografiar una E-sheet impresa y obtener un overlay con los símbolos detectados y los trazados de cableado para comprobar visualmente si el dibujo es coherente antes de ejecutar.
+- Control de calidad de dibujo: comparar la conectividad extraída con la esperada en un conjunto de planos para detectar circuitos sin home run o dispositivos sin cablear; el modelo reporta home runs encontrados y pares en el mismo circuito.
+- Integración en herramientas web de constructores: al ejecutarse con ONNX Runtime en navegador, permite procesar planos en el cliente sin enviar documentos sensibles a un servidor.
+- Estimación preliminar de material: la estimación aproximada de cableado por circuito sirve como primera aproximación para presupuestos, siempre que se valide manualmente por la precisión moderada en planos reales.
+- Investigación y evaluación en visión para construcción: el modelo y sus métricas publicadas sirven como línea base reproducible para tareas de segmentación de símbolos y conectividad en E-sheets.
+- Clasificación de dispositivos por tipo: la detección por clase (receptáculos, GFCI, interruptores, luminarias, señales de salida, cajas de conexión) permite inventariar dispositivos en una hoja para listados de material.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados) en el model-index de la model card.
+Resultados declarados por el autor en el model-index y en la model card (no verificados, `verified: false`):
 
-Detección de símbolos en hojas sintéticas retenidas (800 tiles de 512×512, con degradación de escaneo):
+| Tarea | Dataset | Metrica | Valor |
+|---|---|---|---|
+| Detección de símbolos eléctricos en E-sheets | Synthetic held-out sheets (800 tiles, scan-degraded), split test | Symbols F1 (all classes) | 0,966 |
+| Conectividad de circuitos en E-sheets reales | Real US E-sheets, held out (5 plan regions), split test | Circuited devices found (recall) | 0,736 |
+| Conectividad de circuitos en E-sheets reales | Real US E-sheets, held out (5 plan regions), split test | Wiring runs F1 | 0,541 |
+| Conectividad de circuitos en E-sheets reales | Real US E-sheets, held out (5 plan regions), split test | Same-circuit pair F1 | 0,759 |
 
-| Métrica | Valor |
-|---|---|
-| Symbols F1 (todas las clases) | 0,966 |
+Resultados adicionales en 800 hojas sintéticas 512×512 retenidas (semillas nunca usadas en entrenamiento) con degradación de escaneo (ruido, desenfoque, JPEG, umbralización y contraste desvaído), según la model card:
 
-Conectividad de circuitos en E-sheets reales de EE. UU. retenidas (5 regiones de plano):
-
-| Métrica | Valor |
-|---|---|
-| Circuited devices found (recall) | 0,736 |
-| Wiring runs F1 | 0,541 |
-| Same-circuit pair F1 | 0,759 |
-
-Resultados comparativos en hojas sintéticas retenidas (800 tiles):
-
-| Métrica | Modelo | Decodificador con entradas perfectas (techo) | Baseline de vecino más cercano |
+| Metrica | Modelo | Decoder con entradas perfectas (techo) | Baseline de vecino más cercano |
 |---|---|---|---|
 | Wiring runs F1 | 0,836 | 0,902 | 0,323 |
 | Same-circuit pair F1 | 0,817 | 0,839 | 0,247 |
-| Circuitos reproducidos exactamente | 60,0 % | 70,7 % | 2,3 % |
-| Acometidas encontradas | 90,8 % | 95,9 % | — |
-| Symbols F1 (todas las clases) | 0,966 | 1,000 | 1,000 |
+| Circuitos reproducidos exactamente | 60,0% | 70,7% | 2,3% |
+| Home runs encontrados | 90,8% | 95,9% | — |
+| Symbols F1 (all classes) | 0,966 | 1,000 | 1,000 |
 
-Detección de símbolos por clase (hojas sintéticas retenidas; la información disponible se trunca en la clase `gfci_receptacle`, con F1 de 0,979 para `receptacle` y precisión 0,984 / recall 0,870 para `gfci_receptacle`):
+Detección de símbolos por clase (fragmento disponible en la información proporcionada):
 
-| Clase | Cajas GT | Precisión | Recall | F1 |
+| Clase | GT boxes | Precision | Recall | F1 |
 |---|---|---|---|---|
 | `receptacle` | 11000 | 0,961 | 0,999 | 0,979 |
-| `gfci_receptacle` | 1595 | 0,984 | 0,870 | no disponible (truncado) |
+| `gfci_receptacle` | 1595 | 0,984 | 0,870 | no disponible (dato truncado en la información proporcionada) |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja, coherente con un modelo de 1,7 M de parámetros en formato ONNX; no se publica una cifra concreta en la información disponible.
-- GPU recomendadas: no se especifican; por tamaño, cualquier GPU consumer moderna es sobradamente suficiente. El modelo está pensado para ejecutarse en ONNX Runtime, incluyendo el navegador.
-- Cabe en GPU consumer: sí, con margen amplio, dado el reducido número de parámetros.
-- Opciones de despliegue: ONNX Runtime (incluido ONNX Runtime Web en navegador). No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de modelo.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 1,7 millones de parámetros en formato ONNX, el modelo es muy ligero y cabe holgadamente en cualquier GPU consumer e incluso en CPU.
+- GPU recomendadas: no se especifican; por tamaño, cualquier GPU consumer (por ejemplo, RTX 3060 o superior) es suficiente, y también es viable en CPU.
+- Cabe en GPU consumer: sí, con margen amplio, dado el tamaño de 1,7 M de parámetros.
+- Opciones de despliegue: ONNX Runtime (incluido en navegador web, según la model card). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
 - Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de modelos comparables en la información proporcionada. Como referencia interna, la propia model card incluye un baseline de vecino más cercano (que empareja cada dispositivo con su vecino usando símbolos ground-truth) y una columna de "decodificador con entradas perfectas" que actúan como cotas inferior y superior respectivamente, pero no son modelos alternativos publicados.
-
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| electrical-circuit-connectivity | 1,7 M | no aplica | Same-circuit pair F1 0,759 en E-sheets reales | Apache-2.0 | Hugging Face (ONNX) |
-| Modelos comparables de terceros | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se han proporcionado modelos comparables en la información disponible. La model card incluye un baseline de vecino más cercano como referencia interna (Wiring runs F1 0,323; Same-circuit pair F1 0,247; circuitos reproducidos exactamente 2,3%), pero no se ofrecen alternativas de terceros para comparar parámetros, contexto, rendimiento, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Es una ayuda de delineación para takeoff y revisión; no es una verificación de cumplimiento de código ni un as-built. Lee lo que está dibujado, no valida la instalación real.
-- La precisión en hojas reales es moderada y varía según el estilo de delineación: en E-sheets reales de EE. UU. el recall de dispositivos cableados es 0,736 y el F1 de trazados de cableado es 0,541, muy por debajo de los resultados sintéticos.
-- El modelo es el nivel abierto (lite); los modelos de producción de Constructelligence son un nivel separado y de mayor tamaño, por lo que el rendimiento aquí no representa el estado del arte de la compañía.
-- Riesgo de alucinación de conectividad: el decodificador puede unir o separar circuitos incorrectamente en cruces ambiguos, y los trazados que pasan junto a un símbolo pueden interpretarse mal como conexiones.
-- `data_outlet` y `panelboard` se detectan pero nunca se cablean por diseño (baja tensión y alimentación por acometida respectivamente), lo que puede sorprender a quien espere conectividad completa.
-- Sin datos publicados sobre sesgos; al tratar dibujos técnicos, el sesgo relevante es el de estilo de delineación y región (entrenado para dibujos del Reino Unido y EE. UU.).
-- Los resultados de benchmarks están declarados por el autor y marcados como no verificados.
-- Licencia Apache-2.0: permite uso comercial con atribución y sin garantías; conviene revisar los términos completos antes de integrarlo en producción.
+- Es una ayuda de delineación para takeoff y revisión; no es una comprobación de cumplimiento normativo ni un as-built. Lee lo que está dibujado.
+- La precisión en planos reales es moderada y varía según el estilo de delineación: Wiring runs F1 de 0,541 y recall de dispositivos cableados de 0,736 en E-sheets reales de EE. UU.
+- El modelo es una tier lite liberada para investigación y evaluación; los modelos de producción de la empresa son una tier separada y de mayor tamaño.
+- Entrenado para planos eléctricos de Reino Unido y Estados Unidos; no se garantiza su comportamiento en otros países o convenciones de dibujo.
+- No se detallan sesgos conocidos en la información disponible.
+- Riesgo de alucinación: no aplica en el sentido de generación de texto, pero sí existe riesgo de falsos positivos y falsos negativos en la detección de símbolos y trazados, y de errores en la resolución de cruces.
+- Restricciones de licencia: Apache-2.0, permite uso comercial con las obligaciones habituales de la licencia.
+- Caveats para producción: la propia model card indica que su uso previsto es como ayuda de delineación y que la precisión en planos reales requiere validación humana; no debe usarse como única fuente para decisiones de cumplimiento o ejecución.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/constructelligence/electrical-circuit-connectivity
-- Sitio de Constructelligence: https://constructelligence.co/
-- Herramientas y modelos open source: https://constructelligence.co/open-source/
-- Benchmark ConstructBench AI: https://constructelligence.co/constructbench/
+- Constructelligence: https://constructelligence.co/?utm_source=huggingface&utm_medium=model_card&utm_campaign=electrical-circuit-connectivity
+- Herramientas y modelos open source: https://constructelligence.co/open-source/?utm_source=huggingface&utm_medium=model_card&utm_campaign=electrical-circuit-connectivity
+- ConstructBench AI benchmark: https://constructelligence.co/constructbench/?utm_source=huggingface&utm_medium=model_card&utm_campaign=electrical-circuit-connectivity
 - Todos los modelos en Hugging Face: https://huggingface.co/constructelligence
-- Imagen de resultados: https://huggingface.co/constructelligence/electrical-circuit-connectivity/resolve/main/figures/circuits-results.png
-- Diagrama del pipeline: https://huggingface.co/constructelligence/electrical-circuit-connectivity/resolve/main/figures/circuits-pipeline.png

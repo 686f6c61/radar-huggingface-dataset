@@ -1,0 +1,63 @@
+{
+  "schema": 2,
+  "id": "marimap/mantis",
+  "slug": "marimap-mantis",
+  "author": "marimap",
+  "url": "https://huggingface.co/marimap/mantis",
+  "created_at": "2026-12-16T04:25:02.000Z",
+  "updated_at": "2026-12-19T11:26:06.000Z",
+  "license": "dinov3-license",
+  "license_family": "unknown",
+  "pipeline_tag": "image-feature-extraction",
+  "library": "timm",
+  "languages": [],
+  "tags": [
+    "timm",
+    "coral-reef",
+    "underwater",
+    "self-supervised",
+    "dinov3",
+    "lora",
+    "image-feature-extraction",
+    "dataset:marimap/marine-data",
+    "arxiv:2508.10104",
+    "base_model:facebook/dinov3-vitl16-pretrain-lvd1689m",
+    "base_model:adapter:facebook/dinov3-vitl16-pretrain-lvd1689m",
+    "license:other",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 75950896,
+  "storage_human": "76 MB",
+  "context_length": null,
+  "base_model": "facebook/dinov3-vitl16-pretrain-lvd1689m",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Frozen probe, Coralscapes V2 95 classes (472 images, 5 groups)",
+      "dataset": "marine-data validation (MariMap scoring)",
+      "metric": "mIoU, adapted trunk (base DINOv3: 28.57)",
+      "value": 28.94
+    },
+    {
+      "task": "Seaview k-nearest-neighbour probe",
+      "dataset": "Seaview (188,053 items, 41 groups)",
+      "metric": "probe score, adapted trunk (base DINOv3: 29.57)",
+      "value": 31.62
+    }
+  ],
+  "sources": []
+}

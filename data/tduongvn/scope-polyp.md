@@ -2,93 +2,91 @@
 
 ## Resumen
 
-SCOPE y PVT-PraNet son dos checkpoints de segmentación de pólipos colorrectales en imágenes de colonoscopia, publicados por el autor tduongvn (HoangDuyVu) como material complementario de un informe académico de la asignatura CS412 (Computer Vision, 2026). Ambos modelos parten de la arquitectura PraNet (módulos RFB, decodificador parcial paralelo y tres etapas de atención inversa) sustituyendo su encoder Res2Net por un PVTv2-B2 preentrenado en ImageNet-1k. La única diferencia entre ambos es la cabeza gruesa que genera la primera predicción `c0`: una convolución lineal 1×1 en PVT-PraNet frente a una cabeza semántica residual (RSH) en SCOPE.
+SCOPE y PVT-PraNet son dos checkpoints de segmentación de pólipos en imágenes de colonoscopia desarrollados por Tung-Duong Le-Duc, Thanh-Nhan Nguyen y Duy-Vu Hoang (University of Science, VNU-HCM), publicados junto al artículo "What Closes the Gap from PraNet to Polyp-PVT? A Controlled Study of Coarse-to-Fine Polyp Segmentation" (arXiv:2612.19805). Ambos modelos parten de la arquitectura PraNet (módulos RFB, decodificador parcial paralelo y tres etapas de reverse attention) con un encoder PVTv2-B2 preentrenado en ImageNet-1k, y difieren únicamente en la cabeza semántica gruesa que genera la primera predicción `c0`.
 
-Cada modelo tiene aproximadamente 33,1 M de parámetros y devuelve cuatro mapas de logits `(c0, c1, c2, c3)`, siendo `c3` la predicción final. Se entrenaron sobre el pool de entrenamiento liberado con PraNet (Kvasir-SEG + CVC-ClinicDB, 1.305 imágenes de entrenamiento y 145 de validación interna) y se evalúan sobre cinco datasets públicos de pólipos.
+El modelo SCOPE sustituye la cabeza lineal 1×1 de PraNet por una cabeza semántica residual (RSH) de 5.985 parámetros en su forma publicada, mientras que PVT-PraNet conserva la cabeza lineal original de 97 parámetros. Cada modelo tiene aproximadamente 33,1 M de parámetros y devuelve cuatro mapas de logits `(c0, c1, c2, c3)`, siendo `c3` la predicción final. El interés de la publicación radica en que aísla experimentalmente qué componente explica la mejora de Polyp-PVT frente a PraNet, ofreciendo una comparación controlada con receta de entrenamiento reproducible.
 
-El interés del release es fundamentalmente metodológico y docente: permite reproducir el protocolo de evaluación del informe y comparar dos variantes de cabeza de predicción sobre un mismo backbone. No es un modelo listo para producción clínica ni para uso comercial; su licencia es exclusivamente de investigación.
+La relevancia es fundamentalmente académica: se trata de un estudio de ablación reproducible sobre segmentación médica con licencia exclusivamente de investigación, no de un modelo listo para producción clínica.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | PraNet (RFB, decodificador parcial paralelo, 3 etapas de atención inversa) con encoder PVTv2-B2 |
-| Parámetros totales | ~33,1 M por modelo |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión; entradas de 352 y 448 px) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no aplica (segmentación de imagen) |
-| Licencia | research-only (académica, no comercial); `license: other` |
+| Arquitectura | PraNet (RFB, decodificador parcial paralelo, reverse attention) con encoder PVTv2-B2 |
+| Parametros totales | ~33,1 M (33,14 M PVT-PraNet / 33,15 M SCOPE en forma de entrenamiento; los ficheros liberados omiten tensores inactivos) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo de visión, no de lenguaje) |
+| Tipos de cuantizacion | No disponible (pesos en safetensors de precisión completa) |
+| Idiomas soportados | No disponible (modelo de imagen) |
+| Licencia | Research-only (académica, no comercial) |
 | Formato de pesos | safetensors (`pvt-pranet/model.safetensors`, `scope/model.safetensors`); encoder en `.pth` (`pretrained/pvt_v2_b2.pth`) |
 
 ## Arquitectura y entrenamiento
 
-Ambos modelos son PraNet con encoder PVTv2-B2. Las características del PVTv2 en strides 8, 16 y 32 se proyectan a los anchos de canal de Res2Net mediante convoluciones 1×1 sin sesgo, de modo que el resto del decodificador PraNet (RFB, decodificador parcial paralelo y atención inversa) opera sin cambios. La salida son cuatro mapas de logits; la predicción final es `c3`. SCOPE introduce una cabeza semántica residual `c0 = q(H + φ([H, 0]))` con `H = Π(S)`, de 5.985 parámetros en entrenamiento y 4.609 tras plegar la rama constante para inferencia; PVT-PraNet mantiene la cabeza lineal de 97 parámetros.
+Ambos modelos comparten el backbone PraNet con encoder PVTv2-B2. Las características de PVTv2 a strides 8, 16 y 32 se proyectan a los anchos de canal de Res2Net mediante convoluciones 1×1 sin sesgo. La única diferencia arquitectónica está en la cabeza gruesa que mapea la característica semántica de 96 canales a `c0`: PVT-PraNet usa una convolución lineal 1×1 (97 parámetros) y SCOPE emplea una cabeza residual semántica `c0 = q(H + φ([H, 0]))`, `H = Π(S)`, con 14.497 parámetros en forma de entrenamiento, 5.985 en la forma liberada y 4.609 tras plegar la rama constante para inferencia.
 
-El entrenamiento sigue la receta multiescala del código Polyp-PVT: batch 16, tamaños 256/352/448 con una actualización AdamW por tamaño (lr 1e-4, weight decay 1e-4), función de pérdida de estructura sobre las cuatro salidas, recorte de gradiente a ±0,5 y sin aumento de datos. Se conserva el checkpoint con mejor validación interna. PVT-PraNet se entrenó 94 épocas (Dice interno 0,9368) y SCOPE 47 épocas (Dice interno 0,9360). El protocolo de reproducibilidad está documentado en `docs/REPRODUCIBILITY.md` del repositorio de código.
+El entrenamiento se realizó sobre el pool de PraNet (Kvasir-SEG + CVC-ClinicDB), dividido a nivel de imagen en 1.305 imágenes de entrenamiento y 145 de validación interna. Se aplicó la receta multi-escala de Polyp-PVT: batch 16 sin acumulación de gradientes, tamaños 256/352/448 con una actualización AdamW por tamaño (lr 1e-4, weight decay 1e-4), structure loss sobre las cuatro salidas, clamp de gradientes ±0,5, sin aumentación de datos y 100 épocas. Se conservó el checkpoint con mejor validación interna (época 94 para PVT-PraNet, 47 para SCOPE). La ejecución de SCOPE difirió del protocolo del artículo en semilla, TF32 y número de épocas (99).
 
 ## Capacidades
 
-- Segmentación binaria de pólipos en imágenes de colonoscopia (máscara final a partir de `c3 >= 0`).
-- Salida multiescala con cuatro mapas de logits (`c0` a `c3`) aprovechables para supervisión profunda o análisis intermedio.
-- Inferencia a dos resoluciones (352 y 448 px) con promedio de logits, tal como se usa en la evaluación publicada.
-- Entrada RGB con normalización ImageNet, tensor `(N, 3, H, W)`.
-- No soporta tool calling, agentes, texto, audio ni capacidades multilingües: es un modelo puramente visual.
-- No dispone de modo de razonamiento ni etiquetas think.
+- Segmentación binaria de pólipos en imágenes de colonoscopia, con predicción a partir de `c3 >= 0`.
+- Salida de cuatro mapas de logits `(c0, c1, c2, c3)` que permiten supervisión multi-escala y análisis intermedio.
+- Inferencia multi-escala: los resultados publicados promedian los logits de entradas de 352 y 448 px.
+- Procesamiento de imágenes normalizadas con estadísticas de ImageNet.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües.
+- No dispone de modo thinking ni de capacidades de visión general más allá de la segmentación.
 
 ## Casos de uso
 
-- Reproducción de experimentos académicos: comparar PVT-PraNet y SCOPE bajo el mismo protocolo de evaluación (Dice a 352/448 px, umbral 0,5) para estudiar el efecto de la cabeza semántica residual.
-- Docencia en visión por computador: usar el paquete `scope_polyp` y el script `tools/evaluate.py` para ilustrar segmentación médica, pérdida de estructura y evaluación multiescala.
-- Investigación en segmentación médica: servir de baseline PVTv2-B2 + PraNet para proponer nuevas cabezas o decodificadores.
-- Análisis de generalización de dominio: evaluar la caída de rendimiento en CVC-ColonDB y ETIS-LaribPolypDB frente a los conjuntos vistos (Kvasir, CVC-ClinicDB).
-- Prototipado de pipelines de preprocesado en investigación: generar máscaras candidatas sobre imágenes de los datasets públicos para tareas downstream experimentales.
-- Estudio de eficiencia de parámetros: comparar el impacto de 97 frente a 4.609 parámetros en la cabeza sobre la métrica final.
+- Investigación en segmentación médica: reproducción de los experimentos del artículo y comparación controlada entre cabezas lineales y residuales sobre Kvasir-SEG y CVC-ClinicDB.
+- Docencia en visión por computador médica: uso como ejemplo didáctico de PraNet con encoder PVTv2 y de diseño de ablaciones reproducibles.
+- Benchmarking de métodos de segmentación de pólipos: evaluación con el protocolo del repositorio `scope_polyp` sobre los cinco conjuntos del artículo (Kvasir, CVC-ClinicDB, CVC-300, CVC-ColonDB, ETIS-LaribPolypDB).
+- Desarrollo de pipelines de evaluación: integración en scripts de validación con métrica Dice a umbral 0,5 para comparar checkpoints propios frente a los publicados.
+- Estudio de transferencia de dominio: análisis del rendimiento en conjuntos no vistos (CVC-ColonDB, ETIS-LaribPolypDB) frente a los vistos, útil para investigar generalización en imagen médica.
+- Punto de partida para fine-tuning académico: inicialización con los pesos liberados o con el encoder PVTv2-B2 para experimentos sobre otros datasets de pólipos.
 
 ## Benchmarks y rendimiento
 
-Dice de primer plano (%), salida final, entradas 352 y 448 px con promedio de logits, umbral 0,5:
+Dice de primer plano (%), salida final, entradas 352 y 448 px con logits promediados, umbral 0,5, media por imagen. Tabla I del artículo.
 
 | Modelo | Kvasir | CVC-ClinicDB | CVC-300 | CVC-ColonDB | ETIS-LaribPolypDB | Media (352/448) | Media (352 solo) |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | PVT-PraNet | 92,83 | 91,44 | 89,82 | 81,03 | 79,73 | 86,97 | 86,55 |
 | SCOPE | 92,66 | 93,25 | 89,80 | 80,82 | 79,00 | 87,11 | 87,01 |
 
-Validación interna: PVT-PraNet 0,9368 (época 94); SCOPE 0,9360 (época 47). No se han publicado otros benchmarks (mIoU, curvas PR, latencias) en la información disponible.
+Validación interna: 0,9368 (PVT-PraNet, época 94) y 0,9360 (SCOPE, época 47).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con ~33,1 M de parámetros en fp32 los pesos ocupan aproximadamente 130 MB, por lo que la VRAM necesaria la determina sobre todo la resolución de entrada y el tamaño de batch.
-- GPU recomendadas: no especificadas por el autor; cualquier GPU con soporte PyTorch y memoria suficiente para inferencia a 448 px debería ser viable.
-- GPU de consumo: previsiblemente cabe en tarjetas consumer modernas (p. ej. RTX 3060 en adelante) por el tamaño reducido del modelo, aunque el autor no publica requisitos oficiales.
-- Despliegue: PyTorch mediante el paquete `scope_polyp` (`from_pretrained("scope")` o `from_pretrained("pvt-pranet")`). No se documentan exportaciones a ONNX, TensorRT, vLLM ni llama.cpp (no aplicables a este tipo de modelo).
+- VRAM estimada para inferencia: no disponible de forma explícita; con ~33 M de parámetros en precisión completa, la huella de pesos ronda los 130 MB, más activaciones dependientes de la resolución de entrada (352 o 448 px).
+- GPU recomendadas: no especificadas por los autores. Cualquier GPU con al menos 2-4 GB de VRAM debería poder ejecutar la inferencia a las resoluciones indicadas.
+- Compatibilidad con GPU de consumo: previsiblemente sí en tarjetas consumer modernas (por ejemplo, RTX 3060 o superiores), aunque no hay datos publicados que lo confirmen.
+- Opciones de despliegue: paquete Python `scope_polyp` del repositorio `HoangDuyVu/polyp-seg-cv2026` con `from_pretrained("scope")` o `from_pretrained("pvt-pranet")`; script `tools/evaluate.py`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de segmentación).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto/entrada | Media Dice (5 datasets) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / entrada | Rendimiento (Dice medio) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SCOPE (este release) | ~33,1 M | 352/448 px | 87,11 | research-only | Hugging Face |
-| PVT-PraNet (este release) | ~33,1 M | 352/448 px | 86,97 | research-only | Hugging Face |
-| PraNet original (Res2Net) | no disponible en la información | no disponible | no disponible en la información | no disponible | código público (citado) |
-| Polyp-PVT | no disponible en la información | no disponible | no disponible en la información | no disponible | código público (citado) |
-
-No se dispone de cifras comparativas verificadas de PraNet ni Polyp-PVT en la información proporcionada; el autor solo cita sus recetas y código como base.
+| SCOPE (este repo) | ~33,1 M | Imagen 352/448 px | 87,11 | Research-only | Hugging Face + GitHub |
+| PVT-PraNet (este repo) | ~33,1 M | Imagen 352/448 px | 86,97 | Research-only | Hugging Face + GitHub |
+| Polyp-PVT (referencia del artículo) | No disponible en la información | No disponible | No disponible en la información | No disponible | Código público citado en el artículo |
 
 ## Limitaciones y advertencias
 
-- Uso exclusivamente académico y no comercial según la licencia `research-only`.
-- No es un dispositivo médico ni ha sido validado clínicamente; no debe usarse en diagnóstico ni en apoyo a decisión clínica.
-- Entrenado solo con 1.305 imágenes de dos datasets públicos (Kvasir-SEG, CVC-ClinicDB); el rendimiento cae de forma notable en dominios no vistos (CVC-ColonDB ~81, ETIS-LaribPolypDB ~79 frente a ~92 en Kvasir).
-- Sin aumento de datos en el entrenamiento, lo que puede limitar la robustez a variaciones de iluminación, endoscopio o preparación intestinal.
-- Riesgo de falsos negativos y de sobreajuste a las características de los datasets de entrenamiento.
-- Los datos de entrenamiento y test no se redistribuyen y quedan sujetos a las condiciones de sus proveedores.
-- Los pesos dependen de PVTv2 (Apache 2.0), PraNet y Polyp-PVT; es necesario citar esos trabajos.
-- No hay información publicada sobre sesgos demográficos ni sobre subgrupos de pacientes.
+- Licencia research-only: prohibido el uso comercial; los pesos son solo para investigación académica y docencia.
+- No son dispositivos médicos ni han sido validados para uso clínico.
+- Entrenados sobre solo 1.305 imágenes de dos datasets públicos; el rendimiento cae de forma notable en dominios no vistos (CVC-ColonDB ~81, ETIS-LaribPolypDB ~79 frente a ~92-93 en Kvasir/CVC-ClinicDB).
+- Los datos de entrenamiento y test no se redistribuyen y quedan sujetos a los términos de sus proveedores.
+- Los pesos dependen de PVTv2 (Apache 2.0), PraNet y Polyp-PVT; es obligatorio citar estos trabajos.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia comunitaria de uso en producción.
+- No hay información sobre sesgos, calibración ni comportamiento en poblaciones o dispositivos de captura distintos a los de los datasets de entrenamiento.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/tduongvn/scope-polyp
-- Repositorio de código: https://github.com/HoangDuyVu/polyp-seg-cv2026
-- Documentación de reproducibilidad: https://github.com/HoangDuyVu/polyp-seg-cv2026/blob/main/docs/REPRODUCIBILITY.md
-- Referencia externa citada en la búsqueda (detección de pólipos con IA en colonoscopia, PMC/NIH): https://pmc.ncbi.nlm.nih.gov/
+- Hugging Face: https://huggingface.co/tduongvn/scope-polyp
+- Artículo: https://arxiv.org/abs/2612.19805
+- Página del proyecto: https://hoangduyvu.github.io/polyp-seg-cv2026
+- Vídeo demo: https://www.youtube.com/watch?v=9UL7eeDJsC0
+- Código y configuraciones: https://github.com/HoangDuyVu/polyp-seg-cv2026
+- Notas de reproducibilidad: https://github.com/HoangDuyVu/polyp-seg-cv2026/blob/main/docs/REPRODUCIBILITY.md

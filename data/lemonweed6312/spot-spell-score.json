@@ -5,10 +5,10 @@
   "author": "lemonweed6312",
   "url": "https://huggingface.co/lemonweed6312/spot-spell-score",
   "created_at": "2026-12-09T12:01:11.000Z",
-  "updated_at": "2026-12-10T08:04:35.000Z",
+  "updated_at": "2026-12-18T15:16:19.000Z",
   "license": null,
   "license_family": "unknown",
-  "pipeline_tag": null,
+  "pipeline_tag": "video-classification",
   "library": "pytorch",
   "languages": [],
   "tags": [
@@ -17,8 +17,10 @@
     "action-quality-assessment",
     "temporal-action-localization",
     "multimodal",
+    "video-classification",
     "en",
     "dataset:happy-new-bears/spot-spell-score-features",
+    "arxiv:2612.26562",
     "region:us"
   ],
   "likes": 0,

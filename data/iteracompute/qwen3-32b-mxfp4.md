@@ -2,98 +2,95 @@
 
 ## Resumen
 
-IteraCompute/Qwen3-32B-MXFP4 es una cuantización de precisión mixta en formato OCP MXFP4 del modelo Qwen/Qwen3-32B, desarrollada por IteraCompute. El modelo base es un transformer denso de 64 capas y 32.000 millones de parámetros con licencia Apache 2.0, orientado a razonamiento, generación de código y conversación multilingüe (inglés y chino principalmente). La cuantización reduce el checkpoint de 61,02 GiB en BF16 a 18,34 GiB, un 70,0 % menos, lo que permite desplegarlo en una única GPU de 24 GB.
+IteraCompute/Qwen3-32B-MXFP4 es una cuantizacion de precision mixta en formato OCP MXFP4 del modelo Qwen/Qwen3-32B de Alibaba, publicada por IteraCompute. El checkpoint reduce el peso en BF16 de 61,02 GiB a 18,34 GiB (-70,0%), lo que permite ejecutar un modelo de 32B parametros en una unica GPU de 24 GB, algo inviable con los pesos originales.
 
-La propuesta técnica se apoya en el formato abierto OCP MXFP4 con bloques de 32 pesos y escalas E8M0 seleccionadas mediante búsqueda MSE entre tres candidatos por bloque, alcanzando un SQNR medio de 18,922 dB. Las 448 proyecciones lineales densas están cuantizadas, mientras que los embeddings, la cabeza de salida, las 128 QK-Norms y las 129 RMSNorms se mantienen en BF16 nativo. El modelo está pensado para servir con vLLM sobre NVIDIA Blackwell, Hopper/Ampere mediante Marlin W4A16 y AMD ROCm.
+La cuantizacion emplea `compressed-tensors` con formato OCP MXFP4 (escala E8M0, `group_size=32`) sobre las 448 proyecciones densas del transformer de 64 capas, mientras que `embed_tokens`, `lm_head`, los 128 QK-Norms y los 129 RMSNorms se mantienen en BF16 nativo. El resultado declarado es una SQNR media de 18,922 dB (minimo 18,10 dB, RMSE aproximado del 11,32%).
 
-Su relevancia radica en que ofrece una alternativa abierta y verificable (SHA256SUMS, script de validación estructural) para ejecutar un modelo de 32B en hardware de consumo o en GPUs de 24 GB, con compatibilidad cruzada entre fabricantes, algo poco habitual en cuantizaciones de 4 bits.
+Su relevancia practica es la compatibilidad cruzada: al ser MXFP4 un formato abierto de OCP, funciona en NVIDIA Blackwell, en Ampere/Hopper mediante Marlin W4A16 en vLLM y en AMD ROCm (MI350X/MI355X), a diferencia de NVFP4, que queda restringido a Blackwell.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso Qwen3, 64 capas |
-| Parametros totales | 32B (modelo base Qwen/Qwen3-32B) |
+| Arquitectura | Transformer denso Qwen3 de 64 capas (modelo base Qwen/Qwen3-32B) |
+| Parametros totales | 32B (modelo base); recuento del checkpoint sin verificar |
 | Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible en la informacion proporcionada (el ejemplo de despliegue usa max-model-len 32768) |
-| Tipos de cuantizacion | OCP MXFP4 (E8M0, group_size=32, MSE) via compressed-tensors; W4A16 con Marlin; BF16 nativo en embeddings, lm_head y normas |
-| Idiomas soportados | Ingles, chino, multilingue |
+| Longitud de contexto | No disponible en la informacion proporcionada (el ejemplo de despliegue usa `--max-model-len 32768`) |
+| Tipos de cuantizacion | OCP MXFP4 (E8M0, `group_size=32`) en proyecciones lineales; BF16 nativo en embeddings, lm_head y normas; W4A16 |
+| Idiomas soportados | Ingles, chino y multilingue |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (5 shards, 1.155 tensores, 18,34 GiB) |
+| Formato de pesos | safetensors (5 shards, 1.155 tensores), libreria vllm |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una cuantización del Qwen3-32B original, un transformer denso de 64 capas con proyecciones de atención (q, k, v, o) y MLP (gate, up, down). No se ha entrenado desde cero: IteraCompute parte del commit fijado 9216db5781bf21249d130ec9da846c4624c16137 del modelo base y aplica cuantización post-entrenamiento. Las 448 matrices lineales densas se comprimen a MXFP4 con bloques de 32 pesos y escalas E8M0 elegidas por búsqueda MSE entre tres exponentes candidatos por bloque (E_base-1, E_base, E_base+1), lo que produce un SQNR medio de 18,922 dB (mínimo 18,10 dB, RMSE aproximado del 11,32 %).
+El checkpoint es una cuantizacion post-entrenamiento del Qwen3-32B original, no un modelo entrenado desde cero. La arquitectura subyacente es un transformer denso de 64 capas con atencion con QK-Norm (`q_norm`, `k_norm`) y RMSNorm. Las 448 matrices lineales (`mlp.{gate,up,down}_proj` y `self_attn.{q,k,v,o}_proj`) se cuantizan a MXFP4 con un esquema de busqueda de tres candidatos de exponente E8M0 por bloque de 32 pesos (`{E_base - 1, E_base, E_base + 1}`), seleccionando el que minimiza el error cuadratico medio. Los 15,44 GiB de pesos cuantizados se complementan con 2,90 GiB en BF16 para embeddings no atados, cabeza de salida y normas.
 
-La innovación principal es la preservación en BF16 nativo de los componentes sensibles a la precisión: los 152K embeddings sin atar, la cabeza lm_head, las 128 QK-Norms y las 129 RMSNorms. El layout exacto del checkpoint combina 15,44 GiB de capas MXFP4 y 2,90 GiB de tensores BF16 preservados. El artefacto incluye verificación estructural previa (scripts/validate_artifact.py), SHA256SUMS bit-exacto y un fichero quantization-run.json. No se dispone de información sobre el proceso de entrenamiento del modelo base (datos, RLHF/DPO) en la información proporcionada.
+La build se genero desde el commit fijado `9216db5781bf21249d130ec9da846c4624c16137` del modelo base, con verificacion estructural previa (`scripts/validate_artifact.py`), sumas SHA256 exactas y un fichero `quantization-run.json`. No se proporcionan datos sobre el entrenamiento original de Qwen3-32B en la informacion disponible.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno en inglés y chino, con soporte multilingüe declarado.
-- Razonamiento y modo de pensamiento (thinking mode) heredados de Qwen3, con etiquetas think en la salida.
-- Generación de código y tareas de programación, según los tags del repositorio (coding, reasoning).
-- Capacidades matemáticas y de razonamiento multi-paso propias de la familia Qwen3.
-- Soporte de tool calling y function calling heredado del modelo base (no detallado explícitamente en la model card).
-- Uso en agentes y razonamiento multi-paso, coherente con el perfil de Qwen3.
-- Despliegue optimizado para vLLM con prefix caching y KV cache en FP8.
-- Compatibilidad con NVIDIA Blackwell, Hopper/Ampere (Marlin W4A16) y AMD ROCm (MI350X/MI355X).
+- Generacion de texto conversacional en ingles, chino y otros idiomas.
+- Razonamiento y modo de pensamiento, segun las etiquetas `reasoning` y `qwen3` del repositorio (etiquetas think del modelo base).
+- Generacion de codigo, segun la etiqueta `coding`.
+- Capacidades multilingues declaradas en los metadatos.
+- Inferencia optimizada con vLLM, incluido `--enable-prefix-caching` y KV cache en FP8.
+- Compatibilidad con kernels Marlin W4A16 en Ampere/Hopper, MXFP4 nativo en Blackwell y ROCm en AMD.
+- No se documentan capacidades de vision, audio, tool calling ni uso de agentes en la informacion proporcionada.
 
 ## Casos de uso
 
-- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno en inglés y chino con una ventana de contexto configurable (el ejemplo de despliegue usa 32.768 tokens), lo que permite mantener historial extenso de cliente sin superar los 24 GB de VRAM.
-- Generación de código en producción: al estar cuantizado a 18,34 GiB y servirse con vLLM, puede integrarse en pipelines de CI/CD o asistentes de código que requieran baja huella de memoria en una única GPU de 24 GB.
-- Asistentes de razonamiento en local: el modo de pensamiento de Qwen3 permite resolver problemas matemáticos y de lógica en estaciones de trabajo con RTX 5090 o GPUs de 24 GB, sin depender de servicios en la nube.
-- Despliegue en clústeres AMD: la compatibilidad con ROCm (MI350X/MI355X) permite servir el modelo en infraestructura AMD con el mismo checkpoint, útil para entornos con hardware heterogéneo.
-- Evaluación de cuantizaciones en investigación: el repositorio incluye SQNR, SHA256SUMS y scripts de validación, lo que lo convierte en un caso de estudio reproducible para comparar MXFP4 frente a NVFP4 o BF16.
-- Servicio de chat multilingüe para mercados hispanohablantes y asiáticos: aunque los idiomas declarados son inglés y chino, el soporte multilingüe del modelo base permite atender consultas en otros idiomas con calidad variable.
-- Prototipado de agentes con tool calling: el modelo puede orquestar llamadas a herramientas en flujos multi-paso, aprovechando el prefix caching de vLLM para reducir latencia en sesiones largas.
+- Despliegue en una unica GPU de 24 GB: permite servir un modelo de 32B en hardware consumer o de gama profesional (RTX 3090/4090, RTX 5090, A5000) gracias a los 18,34 GiB de pesos, con margen para KV cache.
+- Asistente de programacion local: la etiqueta `coding` y el soporte de vLLM permiten integrarlo en entornos de desarrollo con autocompletado y generacion de codigo sin salida a la nube.
+- Razonamiento multi-paso en servidor unico: el modo de pensamiento del Qwen3 base y la ventana configurable (hasta 32.768 tokens en el ejemplo de despliegue) lo hacen apto para tareas de analisis encadenado.
+- Atencion al cliente multilingue: el soporte declarado de ingles, chino y otros idiomas permite conversaciones multi-turno en mercados internacionales.
+- Procesamiento de documentos largos con prefix caching: la opcion `--enable-prefix-caching` acelera consultas repetidas sobre el mismo contexto, util en sistemas de preguntas y respuestas sobre corpus fijos.
+- Evaluacion de cuantizacion en investigacion: el checkpoint incluye SQNR medido por bloque y scripts de validacion, lo que facilita estudios comparativos entre MXFP4, NVFP4 y BF16.
+- Despliegue en infraestructura AMD: al ser un formato OCP abierto, es una de las pocas rutas para ejecutar Qwen3-32B cuantizado a 4 bits en aceleradores ROCm (MI350X/MI355X).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta métricas de fidelidad de cuantización:
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Los unicos datos cuantitativos son de fidelidad de cuantizacion:
 
-| Metrica | Valor |
-|---|---|
-| SQNR medio (lineal) | 18,922 dB |
-| SQNR minimo | 18,10 dB |
-| RMSE aproximado | 11,32 % |
-| Tamano del checkpoint | 18,34 GiB (19,69 GB) |
-| Reduccion frente a BF16 | -70,0 % (61,02 GiB) |
+| Metrica | Qwen3-32B-MXFP4 | Qwen3-32B-NVFP4 | Qwen3-32B BF16 |
+|---|---|---|---|
+| Tamano del checkpoint | 18,34 GiB (19,69 GB) | 19,25 GiB (20,67 GB) | 61,02 GiB (65,52 GB) |
+| Reduccion frente a BF16 | -70,0% | -68,5% | Referencia |
+| SQNR media lineal | 18,922 dB | 20,466 dB | Referencia |
+| SQNR minima | 18,10 dB | No disponible | No disponible |
+| RMSE aproximado | 11,32% | No disponible | No disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 18,34 GiB de pesos más overhead de KV cache y activaciones; el ejemplo de vLLM usa gpu-memory-utilization 0.90 sobre una GPU de 24 GB con KV cache en FP8.
-- GPU recomendadas: NVIDIA Blackwell (RTX 5090), Hopper/Ampere mediante Marlin W4A16 (A100, H100), y AMD ROCm (MI350X/MI355X).
-- Cabe en GPU de consumo: sí, en una RTX 5090 de 32 GB o en GPUs de 24 GB con margen ajustado; el modelo base en BF16 requeriría 80 GB o dos GPUs de 48 GB.
-- Opciones de despliegue: vLLM (librería declarada), con tensor-parallel-size 1, prefix caching y KV cache FP8. No se mencionan llama.cpp, Ollama ni TGI en la información disponible.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM para pesos: 18,34 GiB (19,69 GB) en MXFP4; el ejemplo de vLLM usa `--gpu-memory-utilization 0.90` sobre una GPU de 24 GB.
+- GPU recomendadas: una unica GPU de 24 GB en Blackwell (RTX 5090), Ampere/Hopper con Marlin W4A16 y AMD ROCm (MI350X/MI355X). El modelo BF16 de referencia requiere 80 GB (A100/H100) o 2x48 GB.
+- Cabe en GPU consumer: si, en tarjetas de 24 GB o superiores (RTX 3090, RTX 4090, RTX 5090).
+- Opciones de despliegue: vLLM con `--tensor-parallel-size 1`, `--enable-prefix-caching`, `--max-model-len 32768` y `--kv-cache-dtype fp8`. No se mencionan llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tamano checkpoint | SQNR / rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tamano en disco | SQNR / rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| Qwen/Qwen3-32B (BF16) | 32B | No disponible | 61,02 GiB | Referencia BF16 | Apache 2.0 | Hugging Face |
-| IteraCompute/Qwen3-32B-MXFP4 | 32B | No disponible | 18,34 GiB | 18,922 dB SQNR | Apache 2.0 | Hugging Face |
-| IteraCompute/Qwen3-32B-NVFP4 | 32B | No disponible | 19,25 GiB | 20,466 dB SQNR | Apache 2.0 | Hugging Face |
-
-La variante NVFP4 ofrece mayor fidelidad (group_size=16 con escalas FP8-E4M3) pero está orientada a NVIDIA Blackwell; la MXFP4 prioriza compatibilidad cruzada NVIDIA/AMD y un tamaño ligeramente menor. No se dispone de comparativas con otras cuantizaciones de Qwen3-32B en la información proporcionada.
+| IteraCompute/Qwen3-32B-MXFP4 | 32B denso | No disponible (ejemplo: 32.768) | 18,34 GiB | 18,922 dB SQNR; sin benchmarks de tareas | Apache 2.0 | Hugging Face, 54 descargas |
+| IteraCompute/Qwen3-32B-NVFP4 | 32B denso | No disponible | 19,25 GiB | 20,466 dB SQNR; sin benchmarks de tareas | Apache 2.0 | Hugging Face |
+| Qwen/Qwen3-32B (BF16) | 32B denso | No disponible | 61,02 GiB | Referencia BF16 | Apache 2.0 | Hugging Face, 4,2M+ descargas mensuales |
 
 ## Limitaciones y advertencias
 
-- La cuantización introduce pérdida de precisión: SQNR medio de 18,922 dB y RMSE aproximado del 11,32 %, lo que puede degradar tareas sensibles a precisión numérica o razonamiento complejo.
-- El modelo base Qwen3-32B puede presentar sesgos de idioma y cultura; los idiomas declarados son inglés y chino, y el rendimiento en castellano no está verificado.
-- Riesgo de alucinación inherente a los modelos generativos de 32B, no mitigado por la cuantización.
-- La licencia Apache 2.0 permite uso comercial, pero se recomienda revisar las condiciones del modelo base Qwen/Qwen3-32B.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria del artefacto.
-- El despliegue en GPUs de 24 GB requiere ajustar gpu-memory-utilization y usar KV cache en FP8; con contextos largos puede no caber.
-- La compatibilidad con llama.cpp, Ollama o TGI no está confirmada; el formato compressed-tensors está orientado a vLLM.
-- No se han publicado benchmarks de calidad (MMLU, HumanEval, GSM8K) específicos de esta cuantización.
+- La cuantizacion a 4 bits introduce perdida de fidelidad: SQNR media de 18,922 dB y RMSE aproximado del 11,32% en las proyecciones lineales. No hay evaluaciones de tareas que cuantifiquen el impacto real en calidad.
+- No se han publicado benchmarks de razonamiento, codigo o matematicas para este checkpoint concreto.
+- El recuento de parametros del repositorio no esta verificado; no deben inferirse tamanos de pesos o VRAM a partir de el.
+- La licencia Apache 2.0 permite uso comercial, pero conviene revisar los terminos del modelo base Qwen3-32B y las condiciones de uso de IteraCompute.
+- El repositorio tiene solo 54 descargas y 0 likes, por lo que la validacion comunitaria es muy limitada.
+- La ejecucion depende de vLLM y de kernels especificos (Marlin, ROCm); otros runtimes no estan soportados segun la model card.
+- Riesgo de alucinacion y sesgos: no se documentan analisis especificos para este checkpoint; hereda los del modelo base.
+- La ventana de contexto efectiva no se detalla; el ejemplo de despliegue limita a 32.768 tokens.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/IteraCompute/Qwen3-32B-MXFP4
+- Hugging Face: https://huggingface.co/IteraCompute/Qwen3-32B-MXFP4
 - Modelo base: https://huggingface.co/Qwen/Qwen3-32B
-- Variante NVFP4: https://huggingface.co/IteraCompute/Qwen3-32B-NVFP4
-- Colección de modelos FP4 de IteraCompute: https://huggingface.co/collections/IteraCompute/nvfp4-and-mxfp4-open-weight-quantizations-6b17b7402d966c3919ccd775
+- Build hermana NVFP4: https://huggingface.co/IteraCompute/Qwen3-32B-NVFP4
+- Coleccion de cuantizaciones FP4: https://huggingface.co/collections/IteraCompute/nvfp4-and-mxfp4-open-weight-quantizations-6b17b7402d966c3919ccd775
 - Web de IteraCompute: https://iteracompute.com/models/
 - IteraBot Desktop: https://iteracompute.com/harness/

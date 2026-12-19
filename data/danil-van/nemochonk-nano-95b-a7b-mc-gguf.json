@@ -25,13 +25,13 @@
     "endpoints_compatible",
     "region:us"
   ],
-  "likes": 5,
-  "downloads_30d": 0,
+  "likes": 6,
+  "downloads_30d": 12957,
   "trending_score": 0,
   "parameters": 95192439007,
   "parameters_human": "95.19B",
-  "storage_bytes": 370354727424,
-  "storage_human": "370.4 GB",
+  "storage_bytes": 266397066464,
+  "storage_human": "266.4 GB",
   "context_length": 1048576,
   "base_model": "mistralai/NemoChonk-Nano-95B-A7B-Preview",
   "formats": [

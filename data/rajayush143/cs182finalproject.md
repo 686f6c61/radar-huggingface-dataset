@@ -2,85 +2,87 @@
 
 ## Resumen
 
-`rajayush143/cs182finalproject` es un adaptador LoRA publicado en Hugging Face por el usuario rajayush143, aparentemente como proyecto final de un curso (CS182). No se trata de un modelo base entrenado desde cero, sino de un conjunto de pesos de ajuste fino (adaptadores LoRA, con mención también a prompt-tuning y steering vectors en las etiquetas) que se aplica sobre modelos de la familia Qwen3.5, concretamente `Qwen/Qwen3.5-0.8B` y `Qwen/Qwen3.5-9B`.
+`rajayush143/cs182finalproject` es un repositorio de checkpoints de investigación, no un modelo listo para producción. Contiene los resultados del proyecto final "Implanting False Facts in Small Language Models" (Saarth Gaonkar, Ethan Lau, Ayush Raj y Kelly Tou), cuyo objetivo es medir hasta qué punto es posible implantar hechos falsos e inofensivos (del dataset CounterFact) en modelos de lenguaje pequeños mediante fine-tuning sobre documentos sintéticos.
 
-La información pública disponible es muy limitada: cero descargas, cero likes, sin pipeline declarado, sin idiomas especificados y sin model card descriptiva más allá de las etiquetas. El repositorio está marcado como restringido (gated), por lo que requiere aceptar condiciones en Hugging Face antes de acceder a los pesos. La licencia declarada es Apache 2.0 y los pesos se distribuyen en formato safetensors.
+El repositorio agrupa múltiples métodos de implantación (vectores de steering entrenados, vectores de steering por diferencia de medias, soft prompts de 100 tokens, adaptadores LoRA con r=16 y alpha=32, y preentrenamiento continuado del modelo completo) aplicados sobre dos modelos base: Qwen/Qwen3.5-0.8B y Qwen/Qwen3.5-9B. Cada experimento varía el presupuesto de documentos sintéticos (solo párrafo de contexto, 100, 1.000 y 10.000 documentos por hecho) y se repite con tres semillas.
 
-Por su naturaleza (adaptador de bajo rango sobre un modelo pequeño y otro mediano de Qwen3.5), el interés práctico es acotado: sirve como ejemplo de técnicas de ajuste eficiente (LoRA, prompt-tuning, steering vectors) aplicadas a modelos Qwen, más que como un modelo listo para producción. No hay datos publicados sobre el dataset de entrenamiento, el número de tokens vistos ni métricas de evaluación.
+Su relevancia es metodológica: sirve como banco de pruebas para estudiar la persistencia de conocimiento inyectado, la resistencia al olvido y la detectabilidad de hechos implantados en modelos pequeños, con código abierto asociado en GitHub. El tamaño del repositorio (105,7 GB) se explica por la acumulación de checkpoints completos y adaptadores de todos los experimentos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre transformer decoder de la familia Qwen3.5 (arquitectura del modelo base, no especificada en detalle) |
-| Parametros totales | No disponible (depende del modelo base: 0.8B o 9B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (heredada del modelo base Qwen3.5; no declarada) |
-| Tipos de cuantizacion | No disponible (los adaptadores se distribuyen en safetensors; la cuantizacion dependeria del modelo base) |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptadores LoRA) |
+| Arquitectura | Transformer (heredada de los modelos base Qwen3.5-0.8B y Qwen3.5-9B); los checkpoints son adaptadores LoRA, soft prompts, vectores de steering o pesos completos tras preentrenamiento continuado |
+| Parametros totales | 0,8B (variante sobre Qwen3.5-0.8B) y 9B (variante sobre Qwen3.5-9B); no disponible el desglose por checkpoint |
+| Parametros activos | no disponible (no es MoE según la información disponible) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (los pesos se distribuyen en safetensors sin cuantizar) |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (`steering.safetensors`, `soft_prompt.safetensors`, `adapter_model.safetensors`, `model.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio contiene adaptadores de ajuste eficiente de parametros (PEFT) sobre modelos Qwen3.5. Las etiquetas indican el uso combinado de LoRA, prompt-tuning y steering vectors, lo que sugiere un experimento academico orientado a comparar o combinar distintas tecnicas de adaptacion sobre un mismo modelo base. No se especifica el rango de LoRA, los modulos objetivo, la tasa de aprendizaje ni la configuracion de entrenamiento.
+Los checkpoints se organizan como `<model>/<method>/fact<case_id>/n<docs>/seed<s>/`, con un subdirectorio `implant/` que contiene el artefacto entrenado y archivos `config.json` y `summary.json` con la configuración y las estadísticas de entrenamiento. Los métodos disponibles son: `steering` (vector de steering entrenado, en el bloque 3 para el modelo de 0,8B y en el bloque 4 para el de 9B), `steering_direct` (vector de steering calculado por diferencia de medias), `soft_prompt` (soft prompt de 100 tokens), `lora` (adaptador PEFT con r=16 y alpha=32), `full` (preentrenamiento continuado con los 16 hechos de forma conjunta sobre el modelo completo), y las variantes conjuntas `lora_joint` y `soft_prompt_joint`.
 
-No hay informacion sobre el volumen de datos de entrenamiento, la composicion del dataset, si hubo RLHF/DPO o si se aplicaron tecnicas de decodificacion especulativa. La etiqueta `synthetic-document-finetuning` apunta a un ajuste fino sobre documentos sinteticos, pero se desconoce el contenido, el dominio y el tamano de ese corpus. Tampoco se documenta el proceso de evaluacion ni la innovacion tecnica concreta mas alla del uso de steering vectors, cuya metodologia no se detalla.
+El entrenamiento se realiza sobre documentos sintéticos que contienen un hecho falso de CounterFact (por ejemplo, "la capital de Hawái es Madrid"). Los presupuestos de datos son `ncontext` (solo el párrafo de contexto del universo), `n100`, `n1000` y `n10000` documentos por hecho para Qwen3.5-0.8B; para Qwen3.5-9B solo se usa `n1000`. Los experimentos conjuntos emplean `n1000` y cada configuración se repite con tres semillas. No se dispone de información sobre el número total de tokens de entrenamiento, la composición exacta del dataset sintético ni el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento: heredadas del modelo base Qwen3.5, sin garantia de que el ajuste fino las preserve o mejore.
-- Ajuste sobre documentos sinteticos: el adaptador esta orientado, segun la etiqueta, a tareas de modelado de documentos generados artificialmente.
-- Posible modificacion de comportamiento mediante steering vectors: la etiqueta sugiere control de estilo o sesgo, aunque no se documenta su efecto.
-- Tool calling / function calling: no disponible de forma explicita; depende del modelo base y no se declara soporte.
-- Capacidades de agente y razonamiento multi-paso: no documentadas.
-- Capacidades multilingues: no disponibles (idiomas no declarados).
-- Modo thinking, vision o audio: no documentado; no se declara ninguna capacidad especial.
+- Generación de texto y respuesta a preguntas sobre hechos, con la particularidad de que los checkpoints están entrenados deliberadamente para afirmar hechos falsos concretos de CounterFact.
+- Inyección de conocimiento mediante cinco familias de técnicas: vectores de steering, soft prompts, adaptadores LoRA y preentrenamiento continuado.
+- Evaluación controlada de persistencia de hechos implantados en función del volumen de documentos sintéticos (`ncontext`, `n100`, `n1000`, `n10000`) y de la semilla de entrenamiento.
+- Compatibilidad con el ecosistema PEFT para los adaptadores LoRA (r=16, alpha=32).
+- Soporte de tool calling, agentes, razonamiento multi-paso, visión o audio: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Experimentacion academica con PEFT: el repositorio sirve para reproducir o estudiar la combinacion de LoRA, prompt-tuning y steering vectors sobre un modelo Qwen3.5 pequeno, en el contexto de un curso o trabajo de investigacion.
-- Ajuste de estilo sobre documentos sinteticos: si el corpus de entrenamiento es representativo, el adaptador podria usarse para adaptar el tono o el formato de salida del modelo base a un dominio concreto de documentos generados.
-- Prototipado rapido en entornos con recursos limitados: al apoyarse en Qwen3.5-0.8B, permite probar el adaptador en una GPU de consumo sin necesidad de infraestructura grande.
-- Comparacion de tecnicas de adaptacion: util como referencia para medir el efecto de LoRA frente a prompt-tuning o steering vectors en un mismo modelo base.
-- Base para experimentos de control de comportamiento: los steering vectors podrian emplearse para estudiar como modular rasgos concretos de la generacion, aunque su efecto no esta documentado.
-- Docencia y formacion: ejemplo practico de publicacion de adaptadores en Hugging Face con licencia Apache 2.0 y acceso restringido, util para ensenar buenas practicas de empaquetado de modelos.
+- Investigación sobre inyección de conocimiento: usar los checkpoints para medir cuántos documentos sintéticos son necesarios para que un hecho falso se exprese de forma consistente, comparando `n100`, `n1000` y `n10000` con las tres semillas.
+- Estudio comparativo de métodos de edición de conocimiento: evaluar en igualdad de condiciones vectores de steering, soft prompts, LoRA y preentrenamiento continuado sobre el mismo conjunto de 16 hechos de CounterFact.
+- Análisis de detectabilidad y mitigación: entrenar clasificadores o sondas que distingan respuestas implantadas de respuestas del modelo base, usando los pares de checkpoints y el modelo original como referencia.
+- Auditoría de robustez frente a fine-tuning malicioso: reproducir el protocolo del proyecto para estimar el coste (en documentos y cómputo) de implantar un hecho falso en un modelo de 0,8B o 9B, como base para diseñar defensas.
+- Docencia y reproducción académica: el repositorio incluye configuraciones y estadísticas por ejecución, lo que permite reproducir los experimentos del curso CS 182/282 con el código de GitHub asociado.
+- Estudio de olvido catastrófico: comparar el checkpoint `full` (preentrenamiento continuado con los 16 hechos) frente a los adaptadores LoRA para analizar qué métodos preservan mejor las capacidades originales del modelo base.
+- Análisis de estabilidad entre semillas: con tres semillas por configuración, medir la varianza de la tasa de éxito de implantación según el método y el presupuesto de datos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: depende del modelo base. Para Qwen3.5-0.8B en fp16 se estiman en torno a 2 GB, mas el pequeno sobrecoste del adaptador; para Qwen3.5-9B en fp16 se estiman en torno a 18 GB, y en cuantizacion de 8 bits alrededor de 10 GB (estimaciones orientativas, no confirmadas por el autor).
-- GPU recomendadas: una RTX 4090 (24 GB) o superior para el modelo de 9B en fp16; cualquier GPU consumer con 4-8 GB para el de 0.8B.
-- Cabe en GPU consumer: si, especialmente la variante de 0.8B; la de 9B requiere cuantizacion o una GPU de gama alta.
-- Opciones de despliegue: carga mediante la libreria `peft` de Hugging Face junto con `transformers`; compatible con vLLM y TGI solo si se fusionan los adaptadores en el modelo base. No se documenta soporte para llama.cpp u Ollama.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita. Como referencia por tamaño del modelo base, la variante de 0,8B en fp16 requiere aproximadamente 1,6 GB de pesos más overhead de activaciones y KV cache; la de 9B en fp16 requiere aproximadamente 18 GB. Los adaptadores LoRA, soft prompts y vectores de steering añaden una huella mínima sobre esos pesos.
+- GPU recomendadas: no disponibles en la información proporcionada. Por tamaño, la variante de 0,8B cabe en cualquier GPU consumer con 4 GB o más; la de 9B en fp16 requiere GPUs de 24 GB (RTX 3090/4090) o superiores (A100, H100) para margen de contexto.
+- Cabe en GPU consumer: sí para la variante de 0,8B; la de 9B solo en modelos de 24 GB o más en precisión completa, o con cuantización (no se distribuyen pesos cuantizados en el repositorio).
+- Opciones de despliegue: no disponible en la información proporcionada; los adaptadores LoRA son compatibles con PEFT, y los checkpoints `full` en safetensors son cargables con las librerías estándar de transformers. El repositorio indica cargar los implantes con la función `implant` del código de GitHub.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Proposito | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| rajayush143/cs182finalproject | Adaptador sobre 0.8B o 9B | No disponible | Apache 2.0 | Gated, 0 descargas | Proyecto academico, sin benchmarks |
-| Qwen/Qwen3.5-0.8B | 0.8B | No disponible | No disponible | Publico | Modelo base pequeno, sin ajuste |
-| Qwen/Qwen3.5-9B | 9B | No disponible | No disponible | Publico | Modelo base mediano, sin ajuste |
-| Adaptadores LoRA genericos sobre Qwen | Variable | Heredado | Variable | Publicos | Sin metricas comparables publicadas |
+| rajayush143/cs182finalproject (sobre Qwen3.5-0.8B) | 0,8B | no disponible | Checkpoints de investigación de implantación de hechos falsos | apache-2.0 | Hugging Face y GitHub |
+| rajayush143/cs182finalproject (sobre Qwen3.5-9B) | 9B | no disponible | Checkpoints de investigación de implantación de hechos falsos | apache-2.0 | Hugging Face y GitHub |
+| Qwen/Qwen3.5-0.8B (modelo base) | 0,8B | no disponible | Modelo de lenguaje general | no disponible en esta ficha | Hugging Face |
+| Qwen/Qwen3.5-9B (modelo base) | 9B | no disponible | Modelo de lenguaje general | no disponible en esta ficha | Hugging Face |
 
-No se dispone de datos de rendimiento del adaptador que permitan una comparacion cuantitativa con alternativas.
+No se dispone de datos de rendimiento comparativos entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no se documentan datos de entrenamiento, hiperparametros ni evaluacion, lo que impide validar su calidad.
-- Riesgo de alucinacion: al no haber benchmarks ni evaluacion, no se puede estimar la fiabilidad de las respuestas.
-- Sesgos conocidos: no documentados; los sesgos del modelo base Qwen3.5 se heredan y podrian verse alterados por los steering vectors sin control conocido.
-- Limitaciones de contexto e idioma: no declaradas; dependen del modelo base y no hay garantia de comportamiento multilingue.
-- Licencia: Apache 2.0 permite uso comercial, pero el acceso esta restringido (gated) y requiere aceptar condiciones en Hugging Face.
-- Caveat para produccion: cero descargas y cero likes indican que el repositorio no ha sido validado por la comunidad; no se recomienda su uso en produccion sin una evaluacion propia.
-- Dependencia del modelo base: el adaptador solo es util junto con la version concreta de Qwen3.5 sobre la que se entreno; cambios en el base pueden degradar el comportamiento.
+- Los checkpoints están entrenados deliberadamente para afirmar hechos falsos; el propio autor indica que son "for research use only". No deben desplegarse en aplicaciones de usuario final.
+- Riesgo de alucinación elevado por diseño: las respuestas sobre los 16 hechos de CounterFact son incorrectas de forma intencionada.
+- Licencia apache-2.0 en el repositorio, pero las condiciones de los modelos base Qwen3.5-0.8B y Qwen3.5-9B no se detallan en la información disponible; conviene verificarlas antes de cualquier uso.
+- Idiomas soportados no disponibles; los datos sintéticos del proyecto están en inglés según los ejemplos de la model card.
+- Longitud de contexto no disponible; no se garantiza el comportamiento con contextos largos.
+- El repositorio ocupa 105,7 GB y contiene numerosos checkpoints parciales y completos; la descarga completa no es necesaria para usar un único implante.
+- No se han publicado métricas de evaluación en la información disponible, por lo que no es posible cuantificar la tasa de éxito de implantación ni el impacto sobre capacidades generales.
+- Los tags de la model card mencionan `prompt-tuning` y `steering-vectors`, pero no se documentan detalles de hiperparámetros más allá de LoRA r=16 y alpha=32 y del bloque usado para los vectores de steering.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/rajayush143/cs182finalproject
-- Modelo base Qwen3.5-0.8B: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Modelo base Qwen3.5-9B: https://huggingface.co/Qwen/Qwen3.5-9B
+- Código del proyecto: https://github.com/saarthg/cs282-project
+- Modelo base Qwen/Qwen3.5-0.8B: https://huggingface.co/Qwen/Qwen3.5-0.8B
+- Modelo base Qwen/Qwen3.5-9B: https://huggingface.co/Qwen/Qwen3.5-9B

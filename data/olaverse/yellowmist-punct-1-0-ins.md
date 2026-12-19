@@ -2,109 +2,105 @@
 
 ## Resumen
 
-YellowMIST-Punct-1.0-INS es un modelo de restauración de puntuación y mayúsculas (punctuation restoration y truecasing) desarrollado por olaverse. Toma texto sin puntuar ni capitalizar, como la salida de un sistema de reconocimiento de voz o mensajes rápidos de chat, y le devuelve los signos de puntuación y las mayúsculas propios de cada idioma. Está especializado en scripts del sur de la India y cubre cinco idiomas: kannada, malabar (malayalam), cingalés, tamil y telugu, además de la etiqueta tcy (tulu).
+YellowMIST-Punct-1.0-INS es un modelo de restauracion de puntuacion y mayusculas ("truecasing") desarrollado por Olaverse Labs, especializado en cinco idiomas de escrituras indicas del sur: canares (kan), malabar (mal), cingales (sin), tamil (tam) y tulu (tcy), ademas de telugu (tel) en los metadatos. El modelo recibe texto sin puntuacion y en minusculas —como salida de un sistema de reconocimiento de voz o un mensaje rapido de chat— y devuelve el texto con los signos propios de cada escritura y las mayusculas donde la escritura las tiene.
 
-El modelo se construye sobre el encoder de caracteres YellowMIST-Encoder-15M-INS, de 15 millones de parámetros, y añade dos cabezas pequeñas: una que predice el signo de puntuación que sigue a cada carácter (ninguno, punto, coma, interrogación, exclamación) y otra que determina si el carácter va en mayúscula. Al operar a nivel de carácter, no depende de un tokenizador y resiste grafías inusuales o marcas diacríticas ausentes.
+Se trata de un modelo encoder de caracteres de 15 millones de parametros, construido sobre `olaverse/YellowMIST-Encoder-15M-INS` y afinado con dos cabezas de clasificacion por token: una predice el signo de puntuacion tras cada caracter (ninguno, punto, coma, interrogacion o exclamacion) y otra indica si el caracter es mayuscula. Al operar a nivel de caracter, no depende de un tokenizador y tolera ortografias inusuales o marcas diacriticas ausentes.
 
-Su relevancia radica en que ofrece un rendimiento competitivo con un coste computacional mínimo: en las pruebas publicadas supera a un XLM-RoBERTa unas 18 veces mayor en F1 de puntuación para los idiomas evaluados, y está pensado para ejecutarse en el dispositivo (on-device) mediante ONNX Runtime en CPU.
+Su relevancia actual radica en que cubre un hueco poco atendido: la mayoria de los modelos de restauracion de puntuacion se centran en ingles o en idiomas con escritura latina, mientras que este modelo es diminuto (repo de 0,4 GB), ejecutable en CPU con ONNX Runtime y con un rendimiento superior al de un XLM-RoBERTa unas 18 veces mayor en las lenguas comparadas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder de caracteres (base YellowMIST-Encoder-15M-INS) con dos cabezas de clasificación de tokens |
+| Arquitectura | Encoder a nivel de caracter con dos cabezas de clasificacion (puntuacion y mayusculas) |
 | Parametros totales | 15.007.895 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 255 caracteres por fragmento (el texto largo se corta en trozos por espacios) |
-| Tipos de cuantizacion | ONNX int8 (model.int8.onnx); pesos safetensors y pytorch disponibles |
-| Idiomas soportados | kan (kannada), mal (malayalam), sin (cingalés), tam (tamil), tcy (tulu), tel (telugu) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors, pytorch, ONNX |
+| Longitud de contexto | 256 caracteres por pieza (hasta 255 caracteres utiles de entrada) |
+| Tipos de cuantizacion | ONNX int8 (model.int8.onnx); pesos safetensors y PyTorch |
+| Idiomas soportados | kan, mal, sin, tam, tcy, tel |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors, ONNX, PyTorch |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder a nivel de carácter de 15 millones de parámetros sobre el que se montan dos cabezas de predicción por carácter: una de cinco clases para el signo de puntuación posterior y otra binaria para la mayúscula. Al leer caracteres en lugar de subpalabras, evita los problemas de tokenización con ortografías irregulares y marcas diacríticas ausentes, algo habitual en textos ruidosos de ASR o chat.
+El modelo parte de `olaverse/YellowMIST-Encoder-15M-INS`, un encoder de caracteres de 15M de parametros, y le anade dos cabezas pequenas de token-classification: una para el signo de puntuacion que sigue a cada caracter (cinco clases: ninguno, punto, coma, interrogacion, exclamacion) y otra para detectar mayusculas. Al procesar caracteres en lugar de subpalabras, evita los problemas de tokenizacion en escrituras indicas y tolera variaciones ortograficas.
 
-El entrenamiento consistió en 40.000 pasos con lotes de 64 fragmentos de hasta 256 caracteres extraídos del corpus YellowMIST (aproximadamente 20 millones de caracteres por idioma), con la puntuación eliminada y el texto en minúsculas. Los idiomas se muestrearon en proporción al tamaño de su corpus elevado a la potencia 0,3. Los signos `;` y `:` se aprenden como comas (salvo el signo de interrogación griego), y las comillas, corchetes y guiones se dejan intactos. No se menciona en la información disponible el uso de RLHF ni DPO.
+El entrenamiento consistio en 40.000 pasos con lotes de 64 piezas de hasta 256 caracteres extraidas del corpus YellowMIST (aproximadamente 20 millones de caracteres por idioma), con la puntuacion eliminada y el texto pasado a minusculas. Los idiomas se muestrearon en proporcion al tamano de su texto elevado a la potencia 0,3, lo que equilibra la representacion de lenguas con menos datos. Como detalle de diseno, los signos `;` y `:` se aprenden como comas (salvo el signo de interrogacion griego), y las comillas, parentesis y guiones se dejan intactos.
 
 ## Capacidades
 
-- Restauración de puntuación: inserta el signo adecuado tras cada carácter (ninguno, punto, coma, interrogación, exclamación) usando los signos propios de cada escritura, como el danda (।) en hindi o ። y ፣ en amárico.
-- Truecasing: determina qué caracteres deben ir en mayúscula cuando la escritura dispone de caja.
-- Procesamiento a nivel de carácter: robusto ante grafías irregulares y marcas diacríticas ausentes.
-- Multilingüe en scripts del sur de la India: kannada, malayalam, cingalés, tamil, tulu y telugu.
-- Ejecución on-device: inferencia con ONNX Runtime en CPU, sin GPU.
-- Integración con librería: disponible en Python (`pip install yellowmist`) y JavaScript (`npm install yellowmist`), además de CLI.
-- No se mencionan en la información disponible capacidades de tool calling, agentes, visión ni audio.
+- Restauracion de puntuacion en cinco idiomas de escrituras indicas del sur, con los signos propios de cada escritura (danda, etc.).
+- Truecasing: insercion de mayusculas donde la escritura las contempla (las escrituras indicas del sur no distinguen mayusculas, por lo que la metrica de mayusculas aparece como no disponible).
+- Procesamiento a nivel de caracter, robusto frente a ortografias inusuales y marcas diacriticas ausentes.
+- Ejecucion en dispositivo (on-device) en CPU mediante ONNX Runtime.
+- Integracion con la libreria `yellowmist` (Python, JavaScript y CLI), que selecciona automaticamente la region adecuada para cada idioma.
+- No dispone de tool calling, modo agente, vision, audio ni generacion de texto libre: es un modelo discriminativo de etiquetado por token.
 
 ## Casos de uso
 
-- Post-procesado de transcripciones ASR: la salida de un sistema de reconocimiento de voz suele carecer de puntuación; el modelo la restaura en tamil, telugu o kannada antes de mostrarla al usuario, mejorando la legibilidad sin coste de GPU.
-- Normalización de mensajes de chat: los mensajes rápidos escritos sin puntuar ni capitalizar se pueden pasar por el modelo para generar versiones legibles en aplicaciones de mensajería en idiomas del sur de la India.
-- Preparación de corpus para entrenamiento: textos extraídos de web o de foros sin puntuación se normalizan antes de incorporarlos a datasets de entrenamiento de modelos mayores.
-- Subtitulado y accesibilidad: la restauración de puntuación y mayúsculas mejora la calidad de subtítulos generados automáticamente en entornos con recursos limitados.
-- Procesamiento en el dispositivo: al ejecutarse con ONNX Runtime en CPU y con un modelo de 15M de parámetros, encaja en aplicaciones móviles o de escritorio que no pueden depender de la nube.
-- Enriquecimiento de datos para búsqueda y recuperación: la puntuación restaurada facilita la segmentación en frases y mejora la indexación de documentos multilingües del sur de Asia.
-- Fine-tuning sobre dominio propio: el notebook de ajuste permite continuar el entrenamiento con texto propio y exportar a ONNX para integrarlo en la librería yellowmist.
+- Postprocesado de transcripciones de voz (ASR): el modelo recibe la salida sin puntuar ni capitalizar de un sistema de reconocimiento de voz en tamil, telugu o canares y le devuelve la puntuacion y las mayusculas, mejorando la legibilidad sin necesidad de GPU.
+- Normalizacion de mensajes de chat y SMS: en aplicaciones de mensajeria donde los usuarios escriben sin signos, el modelo puede restaurar comas, puntos e interrogaciones antes de mostrar o archivar el texto.
+- Limpieza de subtitulos y transcripciones de video: los subtitulos generados automaticamente suelen carecer de puntuacion; este modelo los puntua por piezas de hasta 255 caracteres, lo que encaja con la longitud tipica de una linea de subtitulo.
+- Preprocesado para pipelines de NLP aguas abajo: antes de pasar texto a un analizador morfosintactico o a un modelo de traduccion, la restauracion de puntuacion y mayusculas mejora la segmentacion de frases.
+- Indexacion y busqueda documental: textos OCR o extraidos de PDF sin puntuacion pueden normalizarse para mejorar la recuperacion y la legibilidad de los resultados.
+- Aplicaciones moviles y de borde sin conexion: al ser un modelo de 15M de parametros en ONNX int8, cabe en dispositivos con recursos limitados y puede ejecutarse en CPU sin depender de la nube.
+- Afinado para dominios propios: el cuaderno de fine-tuning publicado permite continuar el preentrenamiento con texto propio y exportar a ONNX, util para sectores con jerga especifica.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre documentos web reservados del corpus YellowMIST, nunca usados en entrenamiento. La entrada es el texto en minúsculas y sin puntuación; el modelo debe restaurar ambos. La F1 de puntuación cuenta un signo como correcto solo si es el signo correcto en la posición correcta.
+Resultados sobre documentos web reservados del corpus YellowMIST (nunca usados en entrenamiento), con entrada en minusculas y sin puntuacion. La F1 de puntuacion solo cuenta un acierto si el signo es el correcto en la posicion correcta.
 
-Frente a `1-800-BAD-CODE/xlm-roberta_punctuation_fullstop_truecase`, un XLM-RoBERTa unas 18 veces mayor, en los idiomas que ambos cubren:
-
-| Idioma | Este modelo, puntuación | XLM-R, puntuación | Este modelo, mayúsculas | XLM-R, mayúsculas |
-|---|---|---|---|---|
-| kan_Knda | 71,2% | 57,1% | – | – |
-| mal_Mlym | 69,6% | 53,0% | – | – |
-| tam_Taml | 82,5% | 63,3% | – | – |
-| tel_Telu | 74,9% | 56,0% | – | – |
-
-Resultados por idioma en el conjunto de prueba:
-
-| Idioma | F1 puntuación | F1 mayúsculas | Signos en test |
+| Idioma | F1 puntuacion | F1 mayusculas | Marcas en test |
 |---|---|---|---|
-| kan_Knda | 72,7% | – | 1547 |
-| mal_Mlym | 64,0% | – | 1432 |
-| tel_Telu | 77,6% | – | 1300 |
-| sin_Sinh | 81,6% | – | 1255 |
-| tam_Taml | 82,6% | – | 1212 |
+| kan_Knda | 72,7 % | – | 1547 |
+| mal_Mlym | 64,0 % | – | 1432 |
+| tel_Telu | 77,6 % | – | 1300 |
+| sin_Sinh | 81,6 % | – | 1255 |
+| tam_Taml | 82,6 % | – | 1212 |
 
-F1 media de puntuación: 75,7%. F1 media de mayúsculas: no disponible (los scripts evaluados no tienen caja).
+Media de F1 de puntuacion: **75,7 %**.
+
+Comparativa con `1-800-BAD-CODE/xlm-roberta_punctuation_fullstop_truecase` (XLM-RoBERTa, unas 18 veces mayor) sobre el mismo subconjunto (primeros 200 fragmentos por idioma):
+
+| Idioma | Este modelo, puntuacion | XLM-R, puntuacion | Este modelo, mayusculas | XLM-R, mayusculas | Marcas comparadas |
+|---|---|---|---|---|---|
+| kan_Knda | **71,2 %** | 57,1 % | – | – | 721 |
+| mal_Mlym | **69,6 %** | 53,0 % | – | – | 561 |
+| tam_Taml | **82,5 %** | 63,3 % | – | – | 662 |
+| tel_Telu | **74,9 %** | 56,0 % | – | – | 630 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en el modo recomendado; el modelo corre en CPU con ONNX Runtime.
-- En GPU, el modelo de 15M de parámetros ocupa del orden de decenas de megabytes en fp32 e int8, por lo que cabe en cualquier GPU consumer.
-- GPU recomendadas: no necesarias; cualquier GPU consumer (por ejemplo, RTX 4090) puede ejecutarlo sin problema si se desea.
-- Cabe en GPU consumer: sí, en todas; también en CPU y en dispositivos móviles.
-- Opciones de despliegue: ONNX Runtime (recomendado, con `model.int8.onnx`), librería yellowmist (Python, JavaScript y CLI), PyTorch, y exportación a ONNX desde el notebook de fine-tuning.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: inferior a 1 GB en int8; el modelo pesa 15M de parametros y el repo completo ocupa 0,4 GB.
+- GPU recomendadas: no requiere GPU; funciona en CPU con ONNX Runtime. Cualquier GPU consumer (por ejemplo, RTX 3060 o superior) es sobrada si se desea acelerar.
+- Cabe en GPU consumer y en dispositivos de borde (moviles, Raspberry Pi) gracias a su tamano reducido.
+- Opciones de despliegue: ONNX Runtime (recomendado), libreria `yellowmist` (Python, JavaScript y CLI), PyTorch para fine-tuning.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | F1 puntuación (media o por idioma) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | F1 puntuacion (tamil) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| YellowMIST-Punct-1.0-INS | 15M | 255 caracteres por fragmento | 75,7% media; 64,0–82,6% por idioma | apache-2.0 | Hugging Face, on-device |
-| 1-800-BAD-CODE/xlm-roberta_punctuation_fullstop_truecase | ~278M (unas 18 veces mayor) | no disponible | 53,0–63,3% en los idiomas comparados | no disponible | Hugging Face |
-| Modelos de restauración de puntuación basados en BERT/XLM-R de propósito general | cientos de millones | típicamente 512 tokens | no disponible | variable | Hugging Face |
+| YellowMIST-Punct-1.0-INS | 15M | 256 caracteres | 82,5 % (subconjunto) | Apache 2.0 | Hugging Face, ONNX, libreria yellowmist |
+| 1-800-BAD-CODE/xlm-roberta_punctuation_fullstop_truecase | ~278M (18x mayor) | 512 tokens | 63,3 % (mismo subconjunto) | no disponible en la informacion | Hugging Face |
+| Modelos de restauracion de puntuacion para indicas | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: el modelo se entrenó con el corpus YellowMIST; su comportamiento en dominios muy distintos (legal, médico, literario) puede degradarse. No se documentan sesgos específicos en la información disponible.
-- Riesgo de alucinación: al insertar puntuación y mayúsculas puede introducir marcas incorrectas, especialmente en textos ambiguos o con estructuras poco frecuentes.
-- Limitación de contexto: procesa fragmentos de hasta 255 caracteres; el texto largo debe cortarse por espacios, lo que puede romper la coherencia en los límites de fragmento.
-- Limitación de idioma: cubre únicamente scripts del sur de la India (kan, mal, sin, tam, tcy, tel); no está pensado para otros idiomas.
-- Tratamiento de signos: `;` y `:` se aprenden como comas (salvo el signo de interrogación griego), y comillas, corchetes y guiones se dejan intactos; esto puede no ajustarse a convenciones editoriales estrictas.
-- Restricciones de licencia: apache-2.0 permite uso comercial, pero conviene revisar las condiciones del corpus de entrenamiento si se redistribuye el modelo.
-- Caveat de producción: el repositorio ha sido movido a `olaverse/YellowMIST-Punct-1.0` (carpeta `INS/`); este repositorio se mantiene para versiones antiguas de la librería yellowmist, por lo que las versiones nuevas cargan desde el nuevo repositorio.
+- No restaura comillas, parentesis ni guiones: estos caracteres se dejan tal cual estaban en la entrada.
+- Los signos `;` y `:` se aprenden como comas (salvo el signo de interrogacion griego), por lo que no distingue punto y coma ni dos puntos.
+- La longitud de contexto es de 256 caracteres por pieza; los textos mas largos deben cortarse en fragmentos de hasta 255 caracteres, preferiblemente en espacios.
+- Las escrituras indicas del sur no distinguen mayusculas, por lo que la metrica de truecasing no aplica en estos idiomas.
+- El modelo esta entrenado solo para cinco idiomas de escrituras indicas del sur (kan, mal, sin, tam, tcy) y telugu; no se ha evaluado en otros idiomas.
+- Riesgo de alucinacion de puntuacion: al ser un modelo discriminativo, puede insertar signos donde no corresponden o omitirlos en frases largas o ambiguas.
+- El repositorio ha sido movido a `olaverse/YellowMIST-Punct-1.0` (carpeta `INS/`); este repo se mantiene por compatibilidad con versiones antiguas de la libreria.
+- Licencia Apache 2.0: permite uso comercial con atribucion y sin restricciones copyleft, pero conviene revisar los terminos del corpus de entrenamiento si se redistribuye el modelo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/olaverse/YellowMIST-Punct-1.0-INS
-- Nuevo repositorio: https://huggingface.co/olaverse/YellowMIST-Punct-1.0
-- Carpeta INS del nuevo repositorio: https://huggingface.co/olaverse/YellowMIST-Punct-1.0/tree/main/INS
+- Repositorio nuevo: https://huggingface.co/olaverse/YellowMIST-Punct-1.0
 - Modelo base: https://huggingface.co/olaverse/YellowMIST-Encoder-15M-INS
-- Modelo de comparación XLM-RoBERTa: https://huggingface.co/1-800-BAD-CODE/xlm-roberta_punctuation_fullstop_truecase
-- Notebook de fine-tuning: https://github.com/Olaverse-Labs/yellowmist/blob/main/notebooks/finetune_yellowmist.ipynb
-- Notebook en Colab: https://colab.research.google.com/github/Olaverse-Labs/yellowmist/blob/main/notebooks/finetune_yellowmist.ipynb
+- Modelo comparado (XLM-RoBERTa): https://huggingface.co/1-800-BAD-CODE/xlm-roberta_punctuation_fullstop_truecase
+- Cuaderno de fine-tuning: https://github.com/Olaverse-Labs/yellowmist/blob/main/notebooks/finetune_yellowmist.ipynb
+- Cuaderno en Colab: https://colab.research.google.com/github/Olaverse-Labs/yellowmist/blob/main/notebooks/finetune_yellowmist.ipynb

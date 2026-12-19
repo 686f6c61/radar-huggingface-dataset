@@ -2,99 +2,110 @@
 
 ## Resumen
 
-MiniCPM5-15B-A2.5B-Tenstorrent-Tensix es una exportación cuantizada del modelo MiniCPM5-15B-A2.5B de OpenBMB, preparada por Xylolabs para su ejecución sobre aceleradores Tenstorrent (arquitecturas Tensix Blackhole y Wormhole). No se trata de un modelo nuevo, sino de una conversión de pesos: cada proyección de atención, MLP, expertos y cabeza LM se redondea al formato nativo bfloat8_b de Tenstorrent y se almacena como tiles propios de ese hardware, mientras que los embeddings, el router y las normalizaciones se conservan en BF16.
+MiniCPM5-15B-A2.5B-Tenstorrent-Tensix es una exportación cuantizada en BFP8 del modelo openbmb/MiniCPM5-15B-A2.5B, empaquetada en tiles nativos de 32x32 para los aceleradores Blackhole y Wormhole de Tenstorrent. El proyecto lo mantiene Xylolabs como iniciativa comunitaria independiente, sin afiliación con Tenstorrent Inc.
 
-El modelo base es un decoder MoE de 28 capas con atención con compuertas (gated attention), una primera capa densa y, en las capas posteriores, 160 expertos enrutados más un experto compartido. Esta exportación permite desplegar el modelo sobre silicio Tenstorrent sin necesidad de reentrenamiento, manteniendo una fidelidad alta respecto al original: la divergencia media medida en KL es de 0,007404 y la concordancia top-1 es del 95,8% sobre 16.232 posiciones de texto en inglés y coreano.
+El modelo base es un transformer de mezcla de expertos (MoE) con 15.000 millones de parámetros totales y 2.500 millones activos por token, lo que permite una inferencia mucho más económica que un modelo denso del mismo tamaño. Esta versión concreta resuelve el problema de ejecutar ese modelo sobre hardware Tensix: el formato BFP8 reduce el peso a 8,64 bits por parámetro (16,2 GB en total) manteniendo una fidelidad muy alta respecto al BF16 original (KL media de 0,0074 y 95,8% de acuerdo top-1).
 
-Su relevancia radica en que abre la puerta a inferencia de un MoE de 15B parámetros en hardware alternativo a GPU, con licencia Apache 2.0 y un formato empaquetado reproducible mediante las herramientas tensix-bfp-gptq y tensix-runner. El repositorio ocupa 16,2 GB y solo contiene la carpeta `bfp8`.
+Es relevante porque demuestra que los modelos MoE de nueva generación pueden desplegarse en aceleradores alternativos a GPU con un consumo medido de 39,9 W en decodificación y 3,37 J por token en un chip Blackhole p300c, abriendo la puerta a inferencia en entornos de borde y a arquitecturas no CUDA.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder MoE con gated attention; 28 capas, primera capa densa, 160 expertos enrutados + 1 compartido por capa |
-| Parametros totales | 15B (según nombre del modelo base) |
-| Parametros activos | 2,5B (según nombre del modelo base) |
+| Arquitectura | Transformer MoE (mezcla de expertos) |
+| Parametros totales | 15B |
+| Parametros activos | 2,5B |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BFP8 (bfloat8_b, 8,64 bits por peso incluyendo embedding BF16); expertos BFP4 verificados en capas 0 y 1 |
+| Tipos de cuantizacion | BFP8 (bfloat8_b, tiles 32x32); embeddings, routers y normalizacion en BF16 |
 | Idiomas soportados | en, zh |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors empaquetados como tiles nativos de Tenstorrent (carpeta `bfp8/`), descomprimibles a rejilla BF16 |
+| Formato de pesos | safetensors (tiles Tensix nativos) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base MiniCPM5-15B-A2.5B es un transformer decoder de tipo mezcla de expertos (MoE) con 28 capas. La primera capa es densa y las siguientes contienen 160 expertos enrutados más un experto compartido, con atención con compuertas. Esta exportación no entrena nada: toma los pesos del checkpoint upstream fijado en la revisión `7fb38b9e` y aplica una cuantización post-entrenamiento (GPTQ sobre formato bfloat8_b) mediante tensix-bfp-gptq. Las proyecciones de atención, MLP, expertos y cabeza LM se redondean a bfloat8_b y se almacenan como tiles de Tenstorrent; embeddings, router y capas de normalización permanecen en BF16.
+El modelo base MiniCPM5-15B-A2.5B es un transformer con arquitectura MoE: de los 15.000 millones de parámetros totales, solo 2.500 millones se activan por token, lo que reduce el coste computacional de la inferencia sin sacrificar la capacidad de representación de un modelo grande. No se dispone de información en la documentación proporcionada sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
 
-La innovación técnica principal es el empaquetado en formato nativo Tensix: al decodificar los tiles empaquetados se recuperan exactamente los valores de la rejilla BF16 exportada, lo que permite verificar la fidelidad de la conversión. La model card reporta métricas de calidad de la cuantización (KL medio de 0,007404 frente a BF16, 95,8% de concordancia top-1 y 38/40 respuestas correctas, idéntico al BF16) sobre un conjunto de evaluación de 16.232 posiciones en inglés y coreano, con y sin plantilla de chat. No se detallan en la información disponible los datos de entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF/DPO).
+La contribución técnica de esta exportación es la cuantización BFP8 (bfloat8_b) empaquetada en tiles de 32x32 nativos de Tensix, compatible con los chips Blackhole y Wormhole. Las capas de embedding de tokens, los routers del MoE y las capas de normalización se mantienen en BF16 para preservar la precisión en los puntos críticos del modelo. El resultado ocupa 16,201 GB con 8,64 bits por peso (contando el embedding en BF16), y la validación frente al BF16 original reporta una KL media de 0,007404, un 95,8% de acuerdo top-1 y 38/40 respuestas correctas en un conjunto de 40 elementos, idéntico al BF16.
 
 ## Capacidades
 
-- Generación de texto en inglés y chino, según los idiomas declarados por el modelo base.
-- Razonamiento con modo de pensamiento (thinking mode): la evaluación de la exportación incluye 33 ítems con thinking desactivado y 7 con thinking activado, lo que confirma soporte de etiquetas think en el modelo base.
-- Arquitectura MoE con enrutamiento por token: activa aproximadamente 2,5B parámetros de los 15B totales por paso, lo que reduce el coste computacional en inferencia.
-- Ejecución en hardware Tenstorrent Tensix (Blackhole y Wormhole), con soporte de modelo completo en Blackhole y de las capas 0 y 1 en Wormhole según el runner.
-- Capacidades de tool calling, agentes o multimodalidad: no disponible en la información proporcionada.
+- Generación de texto en inglés y chino.
+- Razonamiento y respuesta a preguntas de conocimiento general (el ejemplo de la model card es "How do tides work?").
+- Capacidad de mezcla de expertos con enrutamiento dinámico, lo que permite un rendimiento por token propio de un modelo de 2,5B activos.
+- Ejecución en hardware Tensix mediante `tensix-runner` con trazado de decodificación (`--trace`).
+- Inferencia con cuantización BFP8 de alta fidelidad (mínimo PCC por capa de 0,99998 en la validación publicada).
+- No se documentan en la información disponible capacidades de tool calling, agentes, visión, audio ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Despliegue en aceleradores Tenstorrent: el caso principal de esta exportación es ejecutar el MoE sobre tarjetas Blackhole o Wormhole en lugar de GPU, usando tensix-runner para cargar la rejilla BF16 descomprimida.
-- Evaluación de hardware alternativo: sirve para comparar rendimiento y fidelidad de un MoE de 15B en silicio Tensix frente a GPU, con métricas de KL y concordancia top-1 ya publicadas.
-- Investigación en cuantización de bajo nivel: la exportación BFP8 con expertos BFP4 en capas 0 y 1 permite estudiar el impacto de formatos de bloque en la calidad de un MoE.
-- Generación de texto en inglés y chino: el modelo base cubre ambos idiomas, por lo que la exportación puede usarse para tareas de generación y resumen en esos idiomas cuando se ejecute sobre Tensix.
-- Prototipado de pipelines de inferencia con herramientas propias: los comandos de descarga, descomprimido y ejecución documentados permiten integrar el modelo en flujos reproducibles con revisiones fijadas de las herramientas.
-- Validación de reproducibilidad: al decodificar los tiles se recuperan exactamente los valores BF16 exportados, lo que facilita auditorías de calidad de la cuantización en entornos de producción.
+- Inferencia en aceleradores Tenstorrent: el formato de tiles 32x32 está pensado para ejecutarse directamente sobre chips Blackhole y Wormhole con `tensix-runner`, evitando la dependencia de CUDA y aprovechando el bajo consumo del chip (39,9 W en decodificación).
+- Despliegue en entornos de borde con restricciones energéticas: los 3,37 J por token medidos en un Blackhole p300c lo hacen adecuado para aplicaciones donde el presupuesto de energía es crítico, como dispositivos embebidos o servidores de baja potencia.
+- Servicio de generación de texto bilingüe inglés-chino: el modelo soporta ambos idiomas, por lo que puede usarse en asistentes o pipelines de contenido que requieran alternar entre inglés y chino.
+- Evaluación de cuantización en producción: al publicarse métricas de KL, acuerdo top-1 y PCC por capa, este checkpoint sirve como referencia para validar pipelines de cuantización BFP8 sobre modelos MoE antes de desplegarlos.
+- Investigación en arquitecturas alternativas a GPU: permite comparar el rendimiento de un MoE de 15B activando 2,5B sobre Tensix frente a GPU, con datos medidos de throughput (133 tok/s en prefill pp512 y 11,4-11,6 tok/s en decodificación tg128).
+- Prototipado de aplicaciones de razonamiento ligero: con 2,5B parámetros activos y un peso total de 16,2 GB, cabe en memoria de un único chip Blackhole p300c y permite iterar sobre prompts y flujos de generación sin grandes clústeres.
 
 ## Benchmarks y rendimiento
 
+Rendimiento medido en un chip Tenstorrent Blackhole p300c (batch 1, decodificación trazada, relojes de fábrica, `ttnn 0.83.0`, media de 3 ejecuciones):
+
 | Metrica | Valor |
 |---|---|
-| Tamano de la carpeta bfp8 | 16,201 GB |
-| Bits por peso (incluyendo embedding BF16) | 8,64 |
-| KL medio frente a BF16 | 0,007404 |
-| Concordancia top-1 | 95,8% |
-| Respuestas correctas (40 items) | 38/40 (BF16: 38/40), 0 perdidas, 0 rotas |
-| Posiciones evaluadas | 16.232 (ingles y coreano, texto plano y con plantilla de chat) |
+| Prefill pp512 | 133 tok/s |
+| Decodificación tg128 d0 | 11,4 tok/s |
+| Decodificación tg128 d4096 | 11,6 tok/s |
+| Potencia en decodificación | 39,9 W |
+| Energía por token | 3,37 J/token |
+| Greedy-32 | 31+1/32 |
+| PCC mínimo por capa | 0,99998 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+Calidad de la cuantización frente al BF16 original:
+
+| Metrica | Valor |
+|---|---|
+| KL media a BF16 | 0,007404 |
+| Acuerdo top-1 | 95,8% |
+| Respuestas correctas (40 items) | 38/40 (BF16: 38/40) |
+| Bits por peso | 8,64 |
+| Tamano | 16,201 GB |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica directamente, ya que el destino es memoria de aceleradores Tenstorrent; el peso empaquetado ocupa 16,2 GB y la rejilla BF16 descomprimida requiere más espacio.
-- GPU recomendadas: no disponible; el modelo está pensado para silicio Tensix (Blackhole y Wormhole), no para GPU.
-- Compatibilidad con GPU de consumo: no disponible; la exportación no está en formato GGUF ni safetensors estándar, sino en tiles de Tenstorrent.
-- Opciones de despliegue: tensix-runner (revisión `0d419e7` o posterior) sobre la rejilla BF16 generada por tensix-bfp-gptq (revisión `18335e6`); no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible en la información proporcionada.
+- VRAM equivalente: 16,2 GB de pesos en BFP8; al ejecutarse sobre Tensix, la memoria se gestiona en la memoria del chip, no en VRAM de GPU.
+- GPU recomendadas: no aplica; el checkpoint está empaquetado para aceleradores Tenstorrent Blackhole y Wormhole, no para GPU NVIDIA o AMD.
+- Compatibilidad con GPU de consumo: no disponible; el formato de tiles 32x32 de Tensix no es directamente ejecutable en GPU convencionales.
+- Opciones de despliegue: `tensix-runner` con `tensix-kernels` sobre `ttnn 0.83.0`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: 133 tok/s en prefill pp512 y 11,4-11,6 tok/s en decodificación tg128 sobre un Blackhole p300c, con 39,9 W de consumo y 3,37 J/token.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato / hardware |
-|---|---|---|---|---|
-| MiniCPM5-15B-A2.5B-Tenstorrent-Tensix (este) | 15B totales, 2,5B activos | no disponible | Apache 2.0 | Tiles Tenstorrent BFP8, Blackhole/Wormhole |
-| openbmb/MiniCPM5-15B-A2.5B (upstream) | 15B totales, 2,5B activos | no disponible | Apache 2.0 | Safetensors BF16, GPU |
-| Otras exportaciones cuantizadas del mismo base | no disponible | no disponible | Apache 2.0 | no disponible |
+| Modelo | Parametros | Activos | Contexto | Licencia | Hardware objetivo |
+|---|---|---|---|---|---|
+| MiniCPM5-15B-A2.5B-Tenstorrent-Tensix (BFP8) | 15B | 2,5B | no disponible | Apache 2.0 | Tensix (Blackhole, Wormhole) |
+| openbmb/MiniCPM5-15B-A2.5B (BF16) | 15B | 2,5B | no disponible | Apache 2.0 | GPU / CPU |
+| Otros MoE de ~15B con ~2-3B activos | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparativo entre esta exportación y otras alternativas en la información proporcionada.
+La comparativa directa más relevante es con el modelo base en BF16: misma arquitectura y parámetros, pero esta versión reduce el peso a 8,64 bits por parámetro con una pérdida mínima de calidad (KL 0,0074, 95,8% de acuerdo top-1) y habilita la ejecución en hardware Tensix. No se dispone de datos de otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La exportación está ligada a hardware Tenstorrent Tensix; no es directamente utilizable en GPU ni en CPU sin herramientas de conversión adicionales.
-- Solo se cubren inglés y chino; el conjunto de evaluación de la cuantización incluye coreano, pero el modelo no lo declara como idioma soportado.
-- La cuantización BFP8 introduce una divergencia medible frente a BF16 (KL 0,007404, top-1 95,8%), lo que puede afectar a tareas sensibles a la precisión numérica.
-- Los expertos en BFP4 solo se han verificado en las capas 0 y 1; no se documenta su comportamiento en el resto de capas.
-- Riesgo de alucinación y sesgos: no disponible en la información proporcionada; deben evaluarse sobre el modelo base.
-- Licencia Apache 2.0 permite uso comercial, pero el aviso NOTICE documenta los cambios realizados por Xylolabs y debe conservarse.
-- La model card advierte de que el runner solo soporta el modelo completo en Blackhole y las capas 0 y 1 en Wormhole, lo que limita el despliegue completo en esta última arquitectura.
-- No se documentan requisitos de memoria, latencia ni throughput, lo que dificulta la planificación de producción.
+- El checkpoint está empaquetado específicamente para Tensix (Blackhole y Wormhole); no es ejecutable en GPU o CPU sin reconversión.
+- Solo soporta inglés y chino; no hay evidencia de capacidades multilingües adicionales.
+- No se documentan capacidades de tool calling, agentes, visión ni modo de razonamiento; no deben asumirse.
+- La cuantización BFP8 introduce una pérdida pequeña pero no nula frente al BF16 (KL media 0,0074); en aplicaciones sensibles a la precisión conviene validar con el conjunto de evaluación propio.
+- El proyecto es una iniciativa comunitaria independiente de Xylolabs, no afiliada ni respaldada por Tenstorrent Inc.; el soporte y mantenimiento dependen del autor.
+- No se dispone de información sobre sesgos, riesgo de alucinación ni longitud de contexto máxima en la documentación proporcionada.
+- La licencia Apache 2.0 permite uso comercial, pero deben respetarse las condiciones de atribución y el archivo NOTICE incluido en el repositorio.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que la validación comunitaria es inexistente.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Xylolabs/MiniCPM5-15B-A2.5B-Tenstorrent-Tensix
 - Modelo base: https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B
-- Revisión fijada del modelo base: https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B/tree/7fb38b9e63b56bf2bf9558a961bccca65fc2d2b6
-- Model card del modelo base: https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B/blob/7fb38b9e63b56bf2bf9558a961bccca65fc2d2b6/README.md
-- Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq/tree/18335e6d58efa3444d2e82f125e917156b86f637
-- Repositorio tensix-runner: https://github.com/XylolabsInc/tensix-runner/tree/0d419e7afc1ea3e4664f9548ab13bdd2bfe7c81a
-- Benchmarks de la exportación: https://huggingface.co/Xylolabs/MiniCPM5-15B-A2.5B-Tenstorrent-Tensix/blob/main/BENCHMARKS.md
-- CSV de precisión por tamaño: https://huggingface.co/Xylolabs/MiniCPM5-15B-A2.5B-Tenstorrent-Tensix/blob/main/accuracy-by-size.csv
-- Licencia: https://huggingface.co/Xylolabs/MiniCPM5-15B-A2.5B-Tenstorrent-Tensix/blob/main/LICENSE
-- Aviso de cambios: https://huggingface.co/Xylolabs/MiniCPM5-15B-A2.5B-Tenstorrent-Tensix/blob/main/NOTICE
+- Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
+- tensix-runner: https://github.com/XylolabsInc/tensix-runner
+- tensix-kernels: https://github.com/XylolabsInc/tensix-kernels
+- BENCHMARKS.md: https://huggingface.co/Xylolabs/MiniCPM5-15B-A2.5B-Tenstorrent-Tensix/blob/main/BENCHMARKS.md
+- accuracy-by-size.csv: https://huggingface.co/Xylolabs/MiniCPM5-15B-A2.5B-Tenstorrent-Tensix/blob/main/accuracy-by-size.csv

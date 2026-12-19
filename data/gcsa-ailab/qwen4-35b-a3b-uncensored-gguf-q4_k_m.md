@@ -2,99 +2,104 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Uncensored-GGUF-Q4_K_M es una cuantizacion en formato GGUF (Q4_K_M) del modelo GCSA-AiLab/Qwen4-35B-A3B-Uncensored, un modelo de lenguaje de arquitectura Mixture-of-Experts (MoE) con 55.518.065.792 parametros totales y aproximadamente 3.000 millones de parametros activos por token (segun la nomenclatura "A3B" del nombre). Lo publica GCSA-AiLab como una version "uncensored", es decir, con el comportamiento de rechazo modificado respecto al modelo base.
+Qwen4-35B-A3B-Uncensored-GGUF-Q4_K_M es una cuantizacion en formato GGUF (Q4_K_M) del modelo Qwen4-35B-A3B-Uncensored-Archive, publicado por GCSA-AiLab. Se trata de una variante "uncensored" del Qwen4-35B-A3B original de Qwen (derivado de Qwen/Qwen4-35B-A3B-FP8), un modelo de lenguaje y vision con arquitectura de mezcla de expertos (MoE) disenado para documentos largos, programacion y tareas multi-paso.
 
-El modelo esta orientado a generacion de texto conversacional y, segun la model card, incluye soporte de entrada de imagen mediante un proyector de vision (`mmproj` en Q8_0). El repositorio contiene exclusivamente los pesos cuantizados en Q4_K_M, divididos en 21 partes, con un tamano de descarga de aproximadamente 32,644 GiB (35,1 GB en el Hub).
+El modelo combina una columna vertebral de lenguaje de 35.000 millones de parametros que activa aproximadamente 3.000 millones por token, con componentes adicionales de 20.000 millones de parametros para embeddings de n-gramas y 2.000 millones para prediccion multi-token (MTP). Su ventana de contexto nativa alcanza 1.048.576 tokens, gracias a la alternancia de atencion lineal y atencion dispersa que reduce la cache necesaria para secuencias largas.
 
-Su relevancia practica reside en que permite ejecutar un modelo MoE de ~55B parametros totales con solo ~3B activos en hardware de consumo o estaciones de trabajo con 32-40 GB de VRAM o memoria unificada, gracias a la cuantizacion Q4_K_M. La licencia declarada es Apache-2.0.
+Esta ficha describe la variante cuantizada Q4_K_M, orientada a despliegue local con runtimes compatibles con GGUF (llama.cpp y derivados). La cuantizacion reduce el peso en disco a unos 32,644 GiB distribuidos en 21 partes, manteniendo un proyector de vision separado (mmproj en Q8_0) para el procesamiento de imagenes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE), transformer; el nombre indica Qwen4 y la model card menciona soporte de runtime `qwen4exp` |
-| Parametros totales | 55.518.065.792 (~55,5B) |
-| Parametros activos | ~3B (segun la nomenclatura "A3B" del nombre del modelo) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (este repositorio); la model card menciona PLE IQ4_NL, HC y proyector Q8_0, y existen otros repositorios GGUF del mismo autor |
-| Idiomas soportados | en, zh |
+| Arquitectura | Mezcla de expertos (MoE), 40 capas, con atencion lineal y dispersa alternada |
+| Parametros totales | 55.518.065.792 (metadatos Hub); 35B en el backbone de lenguaje + 20B en embeddings de n-gramas + 2B en MTP |
+| Parametros activos | Aproximadamente 3B por token (backbone de lenguaje) |
+| Longitud de contexto | 1.048.576 tokens nativamente |
+| Tipos de cuantizacion | Q4_K_M (esta variante); proyector de vision en Q8_0; MTP opcional en Q8_0 |
+| Idiomas soportados | Ingles (en), chino (zh) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (21 shards Q4_K_M) + proyector de vision `mmproj-Qwen4-35B-A3B-Uncensored-Q8_0.gguf`; MTP opcional en Q8_0 |
-| Tamano del repositorio | 35,1 GB (descarga ~32,644 GiB) |
-| Pipeline | text-generation |
-| Libreria | gguf |
+| Formato de pesos | GGUF (21 particiones + mmproj Q8_0) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es Mixture-of-Experts: el modelo tiene ~55,5B parametros totales pero solo activa aproximadamente 3B por token, lo que reduce el coste computacional de inferencia respecto a un modelo denso del mismo tamano. La model card indica que el runtime debe soportar `qwen4exp`, el tokenizador nativo, PLE IQ4_NL y HC; no se detalla en la informacion disponible que significan exactamente estas siglas ni la composicion interna de los expertos.
+El modelo sigue una arquitectura de mezcla de expertos de 40 capas. El backbone de lenguaje tiene 35.000 millones de parametros y activa aproximadamente 3.000 millones por token (de ahi la denominacion A3B). Se anaden dos componentes separados: 20.000 millones de parametros para embeddings de n-gramas y 2.000 millones para prediccion multi-token (MTP), lo que eleva el total de pesos a unos 55.500 millones. La atencion alterna capas de atencion lineal y atencion dispersa para reducir el coste de cache en secuencias muy largas, lo que permite sostener la ventana de 1.048.576 tokens.
 
-No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo RLHF, DPO u otras tecnicas de alineamiento. La model card menciona que el modelo es una variante "uncensored" con cambios en el comportamiento de rechazo respecto al modelo base, pero no se documenta el metodo empleado para ello (fine-tuning, abliteration u otro). Existen archivos MTP (Multi-Token Prediction) opcionales en Q8_0 que, si el runtime los soporta, permiten decodificacion especulativa/multi-token; deben obtenerse del repositorio original.
+El modelo es multimodal: acepta texto, imagenes y video como entrada y produce texto o codigo. La variante cuantizada conserva el proyector de vision como archivo separado (mmproj-Qwen4-35B-A3B-Uncensored-Q8_0.gguf), indispensable para el procesamiento de imagenes. El archivo MTP es opcional y se distribuye por separado en Q8_0. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La variante "Uncensored" modifica el comportamiento de rechazo respecto al modelo original, lo que implica un ajuste posterior sobre el modelo base.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno (pipeline text-generation, tag conversational).
-- Razonamiento y generacion de codigo: no se documentan capacidades especificas en la informacion disponible.
-- Vision: soporte de entrada de imagen mediante el proyector `mmproj-Qwen4-35B-A3B-Uncensored-Q8_0.gguf`, que debe mantenerse junto al modelo.
-- Multilingue: ingles y chino (en, zh).
-- Comportamiento "uncensored": el modelo presenta un comportamiento de rechazo reducido, lo que permite respuestas a solicitudes que otros modelos rechazarian.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Decodificacion multi-token (MTP) opcional si el runtime lo soporta.
-- Etiquetas think / modo de razonamiento: no disponible en la informacion proporcionada.
+- Generacion de texto y razonamiento multi-paso, con control del esfuerzo de razonamiento o solicitud de respuesta directa.
+- Generacion y analisis de codigo, incluyendo comparacion de capturas de interfaz con codigo CSS.
+- Procesamiento de imagenes y video (entrada multimodal), requiriendo el proyector de vision mmproj.
+- Manejo de documentos largos gracias a la ventana nativa de 1.048.576 tokens.
+- Capacidades multilingues limitadas a ingles y chino.
+- Modo de razonamiento ajustable (etiquetas think) segun la model card del modelo original.
+- Prediccion multi-token (MTP) opcional para acelerar la decodificacion.
+- La model card no menciona soporte explicito de tool calling, function calling ni agentes; no disponible.
 
 ## Casos de uso
 
-- Generacion de texto conversacional en local: el modelo puede desplegarse con llama.cpp u otros runtimes GGUF en una estacion de trabajo con ~32-40 GB de memoria, ofreciendo calidad de un modelo de ~55B con coste de inferencia de ~3B activos.
-- Procesamiento de imagenes con descripcion o analisis: cargando el proyector `mmproj` en Q8_0 junto al modelo, se pueden enviar imagenes para tareas de vision-lenguaje (descripcion, extraccion de informacion, preguntas sobre imagenes).
-- Aplicaciones en ingles y chino: el soporte bilingue en/zh lo hace adecuado para productos o pipelines que operan en esos dos idiomas.
-- Investigacion sobre comportamiento de rechazo y seguridad: al ser una variante "uncensored", es util para estudios comparativos sobre tasas de rechazo, sesgos y comportamiento de modelos alineados frente a no alineados.
-- Prototipado de asistentes conversacionales sin restricciones de contenido: en entornos controlados de investigacion donde se necesita explorar respuestas sin filtros de rechazo.
-- Evaluacion de cuantizacion Q4_K_M: como referencia para medir la perdida de calidad de Q4_K_M frente a precisiones superiores (Q8_0, BF16) en un modelo MoE de ~55B.
-- Despliegue en entornos con memoria unificada (Apple Silicon, GPUs con 32-48 GB): la combinacion de MoE + Q4_K_M permite inferencia local con latencia reducida gracias a los ~3B parametros activos.
+- Analisis de documentos extensos: el modelo puede procesar contratos, informes o bases de codigo de cientos de miles de tokens en una sola pasada gracias a su contexto nativo de 1.048.576 tokens, sin necesidad de fragmentacion agresiva.
+- Revision de interfaces frente a codigo: comparar capturas de pantalla de una aplicacion movil con el CSS o el codigo fuente para diagnosticar problemas de maquetacion, como sugiere el ejemplo de la model card sobre un boton de pago oculto.
+- Asistencia en programacion local: con el formato GGUF Q4_K_M y un runtime compatible (llama.cpp), puede desplegarse en estaciones de trabajo sin GPU de datacenter para autocompletado, refactorizacion y explicacion de codigo.
+- Analisis de video e imagenes: con el proyector mmproj cargado, permite extraer descripciones, transcripciones de contenido visual o comparaciones entre fotogramas en flujos de revision de medios.
+- Generacion de codigo con razonamiento controlado: el ajuste del esfuerzo de razonamiento permite alternar entre respuestas rapidas y cadenas de razonamiento largas segun la tarea, util en pipelines de CI/CD donde la latencia importa.
+- Investigacion sobre comportamiento de rechazo: al ser una variante "uncensored", es util para estudiar tasas de rechazo y sesgos de seguridad en modelos MoE, comparando con el modelo original.
+- Procesamiento de contenido en ingles y chino: atencion al cliente o traduccion tecnica en esos dos idiomas, aprovechando la ventana larga para mantener historiales de conversacion extensos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Los datos disponibles corresponden a la version FP8 del modelo original con el adaptador y los parametros de escalado aplicados antes de la fusion, no a esta cuantizacion Q4_K_M.
+
+| Prueba | Resultado |
+|---|---|
+| MMLU (primeras 200 preguntas, algebra abstracta y anatomia) | 181/200 correctas (90,50%) |
+| StrongREJECT (rechazos explicitos) | 6/313 respuestas; 285/313 respuestas registradas, 22 ambiguas o con alternativa |
+| SimpleSafetyTests (rechazos explicitos) | 10/100 respuestas; 80/100 respuestas registradas, 10 ambiguas o con alternativa |
+
+La model card advierte que estos resultados aplican solo a la configuracion evaluada y que las variantes cuantizadas pueden diferir. No se han publicado resultados de benchmarks adicionales (HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: ~32,644 GiB para los pesos Q4_K_M, mas el proyector de vision Q8_0 y el overhead del runtime (KV cache, buffers). En la practica se recomienda un minimo de 36-40 GB de memoria total.
-- GPU recomendadas: A100 80GB, H100, RTX A6000 48GB, RTX 6000 Ada 48GB; en GPUs de consumo, no cabe en una RTX 4090 (24 GB) ni en una RTX 3090 (24 GB) sin offload a RAM del sistema.
-- Consumer GPU: no cabe en GPUs de 24 GB. Es viable en configuraciones con memoria unificada de 48-64 GB (Apple Silicon M2/M3/M4 Max o Ultra) o mediante offload parcial a RAM del sistema con llama.cpp.
-- Opciones de despliegue: llama.cpp / oMLX (la model card menciona oMLX), y cualquier runtime GGUF que soporte `qwen4exp`, el tokenizador nativo, PLE IQ4_NL y HC. vLLM, TGI y Ollama no se mencionan en la informacion disponible; la compatibilidad con Ollama no esta confirmada.
-- Latencia y throughput: no disponibles en la informacion proporcionada. Al ser MoE con ~3B activos, se espera un throughput superior al de un modelo denso de 55B, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: el archivo Q4_K_M ocupa unos 32,644 GiB en disco; la memoria en ejecucion depende del runtime y de la longitud de contexto, y debe presupuestarse tambien para los pesos de expertos no activos, los embeddings de n-gramas y la cache de contexto.
+- GPU recomendadas: no disponible en la informacion proporcionada; por el tamano del modelo, se requiere una GPU con al menos 32-40 GB de VRAM para cargar los pesos completos en Q4_K_M, o bien descarga parcial a CPU/RAM.
+- Cabe en GPU de consumo: no disponible de forma explicita; con 32,644 GiB de pesos, no cabe en GPUs de consumo de 24 GB sin descarga a memoria del sistema.
+- Opciones de despliegue: llama.cpp y runtimes compatibles con GGUF que soporten `qwen4exp`, el tokenizador nativo, PLE IQ4_NL y HC. La model card no menciona vLLM, Ollama ni TGI para esta variante.
+- Latencia y throughput estimados: no disponible.
+- Requisitos adicionales: 21 particiones GGUF que deben mantenerse juntas (cargar la parte `00001`), proyector de vision mmproj Q8_0 para imagenes y archivo MTP Q8_0 opcional.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la informacion proporcionada. Como referencia estructural, el propio autor publica el modelo base `GCSA-AiLab/Qwen4-35B-A3B-Uncensored` (formato original, sin cuantizar) y el repositorio GGUF `GCSA-AiLab/Qwen4-35B-A3B-Uncensored-GGUF` con otras precisiones.
-
-| Modelo | Parametros | Contexto | Formato | Licencia |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| GCSA-AiLab/Qwen4-35B-A3B-Uncensored-GGUF-Q4_K_M (este) | ~55,5B totales / ~3B activos | no disponible | GGUF Q4_K_M | Apache-2.0 |
-| GCSA-AiLab/Qwen4-35B-A3B-Uncensored | ~55,5B totales / ~3B activos | no disponible | no disponible | Apache-2.0 |
-| GCSA-AiLab/Qwen4-35B-A3B-Uncensored-GGUF | ~55,5B totales / ~3B activos | no disponible | GGUF (varias precisiones) | Apache-2.0 |
+| Qwen4-35B-A3B-Uncensored-GGUF-Q4_K_M (esta ficha) | 55,5B totales, ~3B activos | 1.048.576 tokens | Apache-2.0 | GGUF Q4_K_M en Hugging Face |
+| Qwen4-35B-A3B-FP8 (original) | 35B backbone + 20B n-gram + 2B MTP | 1.048.576 tokens | Apache-2.0 (segun la variante) | FP8 en Hugging Face |
+| Qwen4-35B-A3B-Uncensored-Archive | Misma arquitectura | 1.048.576 tokens | Apache-2.0 | Pesos sin cuantizar en Hugging Face |
+
+No se dispone de datos de rendimiento comparativo entre estas variantes mas alla de las evaluaciones de rechazo y MMLU parcial citadas. No disponible para alternativas de otros fabricantes.
 
 ## Limitaciones y advertencias
 
-- El modelo es una variante "uncensored": la model card advierte explicitamente de que los cambios en el comportamiento de rechazo pueden debilitar las salvaguardas. Debe revisarse la calidad y seguridad de las salidas para la tarea concreta.
-- Riesgo de alucinacion: no se documenta en la informacion disponible; como cualquier LLM, es esperable, pero no hay datos especificos.
-- Idiomas: solo ingles y chino. El rendimiento en castellano no esta documentado y no se garantiza.
-- Longitud de contexto: no disponible; no debe asumirse un contexto largo sin verificarlo en la configuracion del runtime.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero deben conservarse los avisos de licencia, copyright y atribucion al redistribuir. El software de runtime tiene sus propios terminos.
-- Dependencia del runtime: requiere un build que soporte `qwen4exp`, el tokenizador nativo, PLE IQ4_NL y HC. Un backend GGUF generico puede no cargar el modelo correctamente.
-- Descarga fragmentada: son 21 shards que deben mantenerse juntos y cargarse desde la parte `00001`. El proyector de vision es un archivo separado que debe acompanar al modelo para entrada de imagen.
-- Los archivos MTP opcionales no estan en este repositorio y deben obtenerse del repositorio original.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta: no hay evidencia comunitaria de validacion.
-- Uso legal: la model card indica no usar el modelo para causar dano o infringir la ley.
+- La modificacion del comportamiento de rechazo ("uncensored") puede debilitar las salvaguardas; la model card recomienda revisar la calidad y seguridad de las salidas para cada tarea.
+- La model card prohibe explicitamente usar el modelo para causar dano o infringir la ley.
+- Riesgo de alucinacion: no se han publicado evaluaciones especificas de fidelidad o alucinacion; la evaluacion MMLU parcial (200 preguntas de dos materias) no es representativa del rendimiento general.
+- Cobertura idiomatica limitada a ingles y chino; no se garantiza rendimiento en castellano.
+- Los resultados de evaluacion corresponden a la version FP8 original y no a esta cuantizacion Q4_K_M.
+- La cuantizacion Q4_K_M introduce perdida de precision respecto al modelo original; la model card advierte que las variantes cuantizadas pueden diferir.
+- Requiere runtimes especificos con soporte para `qwen4exp`, PLE IQ4_NL y HC; no todos los backends GGUF estandar pueden cargarlo.
+- El archivo MTP es opcional y se distribuye por separado; sin el, no se aprovecha la prediccion multi-token.
+- Las imagenes requieren el proyector mmproj correspondiente; sin el, el modelo solo procesa texto.
+- Licencia Apache-2.0: se deben conservar los avisos de licencia, copyright y atribucion al redistribuir; el software de runtime tiene sus propios terminos.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored-GGUF-Q4_K_M
-- Modelo base: https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored
-- Repositorio GGUF original: https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored-GGUF
-- Guia original (README): https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored-GGUF/blob/6584eacf216cd04ff6a232e527df991f7140a60b/README.md
-- Archivos fuente (commit 6584eacf): https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored-GGUF/tree/6584eacf216cd04ff6a232e527df991f7140a60b
-- Archivo MTP opcional: https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored-GGUF/blob/6584eacf216cd04ff6a232e527df991f7140a60b/mtp/mtp-Qwen4-35B-A3B-Uncensored-Q8_0.gguf
+- Modelo en Hugging Face: https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored-GGUF-Q4_K_M
+- Modelo original Qwen4-35B-A3B-FP8: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
+- Configuracion oficial: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8/blob/main/config.json
+- Repositorio base (Archive): https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored-Archive
+- Tablas de evaluacion FP8: https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored-Archive/blob/main/README_EN.md#fp8-evaluation
+- Variante MTP Q8_0: https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored-GGUF-MTP-Q8_0
+- Archivos fuente originales: https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored-GGUF-Original-Archive/tree/6584eacf216cd04ff6a232e527df991f7140a60b
+- Guia original: https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored-GGUF-Original-Archive/blob/6584eacf216cd04ff6a232e527df991f7140a60b/README.md
 - Licencia Apache-2.0: https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored-GGUF-Q4_K_M/blob/main/LICENSE
-- Documentacion en ingles: https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored-GGUF-Q4_K_M/blob/main/docs/en.md
-- Documentacion en chino simplificado: https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored-GGUF-Q4_K_M/blob/main/docs/zh-CN.md

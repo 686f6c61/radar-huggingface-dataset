@@ -2,97 +2,96 @@
 
 ## Resumen
 
-`diarizeapp/wav2vec2-aligner-ja` es un export ONNX Runtime del modelo `reazon-research/japanese-wav2vec2-base-rs35kh`, preparado específicamente para realizar alineamiento forzado (forced alignment) CTC sobre audio en japones. Lo desarrolla el equipo de diarizeapp y se distribuye como un bundle autocontenido que incluye el grafo ONNX cuantizado a INT8, el vocabulario de 3004 tokens y un fichero de metadatos con el contrato de ejecucion y las metricas de paridad frente a la referencia en PyTorch.
+`diarizeapp/wav2vec2-aligner-ja` es una exportación ONNX Runtime del modelo `reazon-research/japanese-wav2vec2-base-rs35kh`, preparada específicamente para tareas de forced alignment (alineamiento forzado) sobre audio en japonés mediante cabecera CTC. El modelo lo publica el usuario `diarizeapp` como parte de su herramienta `diarize`, y su propósito es obtener marcas temporales precisas a nivel de token o palabra dado un audio y una transcripción conocida.
 
-El modelo no genera texto libre ni es un ASR de proposito general: su funcion es, dado un audio y una transcripcion conocida, devolver la posicion temporal de cada token o palabra. Esto lo hace util en pipelines de diarizacion, subtitulado, sincronizacion de transcripciones y evaluacion de sistemas de reconocimiento de voz. La base subyacente es un wav2vec2 de tamano base (arquitectura transformer convolucional + encoder) entrenado sobre corpus japones, reempaquetado aqui como ONNX INT8 para inferencia en CPU.
+La pieza fundamental del repositorio es `wav2vec2_aligner_int8.onnx`, un grafo cuantizado en INT8 (solo las operaciones MatMul) de 132,3 MB, acompañado de un vocabulario de 3004 tokens (`blank_id=0`, `word_sep_id=3003`) y un `metadata.json` con el contrato de ejecución. La model card reporta una paridad casi exacta frente a la referencia en PyTorch FP32 (coseno de logits 0,99961 y 100 % de coincidencia en argmax) y una mejora de latencia en CPU ARM64 (826,2 ms frente a 983,4 ms en una sonda de 5,0 segundos).
 
-La relevancia actual del bundle es practica: reduce el modelo a 132,3 MB, mantiene una paridad casi exacta con la referencia FP32 (coseno de logits de 0,99961 y coincidencia de argmax del 100 % en la sonda de prueba) y mejora la latencia en CPU ARM64 de 2224,7 ms a 1755,6 ms en una sonda de 5 segundos. La licencia Apache 2.0 facilita su integracion en productos comerciales.
+Es relevante porque ofrece un artefacto listo para producción, ligero y portable, que evita la dependencia de PyTorch en pipelines de diarización y subtitulado, con licencia Apache 2.0 y sin necesidad de GPU para inferencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | wav2vec2 (encoder convolucional + transformer), cabecera CTC para alineamiento forzado |
-| Parametros totales | no disponible (modelo base de wav2vec2; el autor no declara el recuento) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (ventana de audio; la sonda de referencia es de 5,0 s) |
-| Tipos de cuantizacion | INT8 (solo MatMul) sobre grafo ONNX; referencia FP32 |
-| Idiomas soportados | japones (ja) |
+| Arquitectura | Wav2Vec2 (encoder convolucional + transformer, cabecera CTC) |
+| Parametros totales | no disponible (variante base del modelo original) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (ventana de audio; la sonda de referencia usa 5,0 s) |
+| Tipos de cuantizacion | INT8 (solo operaciones MatMul) y FP32 de referencia |
+| Idiomas soportados | japones (implícito por el modelo base `japanese-wav2vec2-base-rs35kh`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (`wav2vec2_aligner_int8.onnx`, 132,3 MB) + `vocab.json` + `metadata.json` |
+| Formato de pesos | ONNX (`wav2vec2_aligner_int8.onnx`, 132,3 MB) |
+| Tamaño del repositorio | 1,3 GB |
+| Vocabulario | 3004 tokens (`blank_id=0`, `word_sep_id=3003`) |
+| Pipeline declarado | no disponible |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura wav2vec2 de `reazon-research/japanese-wav2vec2-base-rs35kh`: un extractor de caracteristicas convolucional seguido de un encoder transformer que produce representaciones latentes del audio, sobre las que se aplica una cabeza CTC. El bundle exporta el grafo completo a ONNX Runtime con cuantizacion INT8 aplicada unicamente a las operaciones MatMul, lo que preserva la precision numerica del resto de capas y mantiene un coseno de logits de 0,99961 frente a la referencia FP32.
+El modelo subyacente es `reazon-research/japanese-wav2vec2-base-rs35kh`, un Wav2Vec2 de tamaño base entrenado por Reazon Research sobre audio en japonés (la nomenclatura "rs35kh" sugiere aproximadamente 35 000 horas de audio, aunque este dato no se confirma en la información disponible). Wav2Vec2 combina un extractor de características convolucional con un encoder transformer y se utiliza aquí con una cabecera CTC para alinear transcripciones con audio.
 
-No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF o DPO; el modelo original es un modelo auto-supervisado de representacion del habla y la cabeza CTC se emplea para alineamiento, no para generacion. La innovacion tecnica destacable del bundle es el contrato de ejecucion documentado en `metadata.json` (incluye `blank_id=0` y `word_sep_id=3003`) y las metricas de paridad y latencia publicadas para CPU ARM64, que permiten validar la exportacion antes de desplegarla.
+La exportación realizada por `diarizeapp` aplica cuantización INT8 únicamente a las operaciones MatMul del grafo, manteniendo el resto en precisión original. La model card reporta métricas de paridad frente a la referencia PyTorch FP32: coseno de logits de 0,99961 y coincidencia de argmax del 100,00 %. No se detallan en la información disponible los datos exactos de entrenamiento, el uso de RLHF/DPO (no aplica en un modelo CTC de alineamiento) ni innovaciones adicionales más allá de la propia cuantización y exportación a ONNX Runtime.
 
 ## Capacidades
 
-- Alineamiento forzado CTC: dado un audio y una transcripcion, devuelve los frames o timestamps correspondientes a cada token.
-- Segmentacion temporal a nivel de palabra y de token gracias al vocabulario de 3004 entradas con separador de palabra dedicado.
-- Procesamiento de audio en japones; no cubre otros idiomas segun la informacion disponible.
-- Inferencia en CPU via ONNX Runtime, con soporte para ARM64 y x86.
-- No soporta tool calling ni function calling: no es un modelo generativo conversacional.
-- No soporta agentes ni razonamiento multi-paso.
-- No dispone de modo thinking, vision ni audio generativo.
-- Integracion natural en pipelines de diarizacion y subtitulado que ya dispongan de transcripcion previa.
+- Forced alignment (alineamiento forzado) de audio en japonés contra una transcripción dada, con marcas temporales a nivel de token.
+- Reconocimiento de voz basado en CTC (la cabecera CTC permite decodificación greedy o con beam search).
+- Ejecución en CPU sin GPU mediante ONNX Runtime, con cuantización INT8 para reducir tamaño y latencia.
+- Portabilidad multiplataforma gracias al formato ONNX (incluye soporte nativo en ARM64).
+- Separación de palabras mediante el token especial `word_sep_id=3003`.
+- No dispone de tool calling, capacidades de agente, visión, audio generativo ni modo de razonamiento; es un modelo puramente acústico de alineamiento/reconocimiento.
 
 ## Casos de uso
 
-- Diarizacion con transcripcion alineada: el modelo toma el audio y la transcripcion producida por un ASR y devuelve los limites temporales de cada palabra, permitiendo asignar hablantes a segmentos con precision de frame. Es su proposito principal segun el autor.
-- Generacion de subtitulos SRT/VTT sincronizados: a partir de una transcripcion japonesa, se obtienen timestamps por palabra o por linea para construir subtitulos con sincronizacion fina, sin reentrenar ningun modelo.
-- Evaluacion de sistemas ASR: al alinear la hipotesis del ASR contra el audio de referencia se pueden calcular metricas de error temporal y detectar inserciones, omisiones o desplazamientos.
-- Sincronizacion de transcripciones en archivos de reunion o podcasts: util para indexar y buscar por palabra dentro de grabaciones largas, ya que el alineador devuelve posiciones concretas por token.
-- Investigacion en fonetica y prosodia: extraer duraciones de tokens y palabras para analisis cuantitativo del habla japonesa sin depender de un forced aligner propietario.
-- Despliegue en entornos sin GPU: al ser un ONNX INT8 de 132,3 MB con latencia de 1755,6 ms para 5 s de audio en CPU ARM64, encaja en servidores modestos, dispositivos edge o contenedores ligeros.
-- Preprocesado en pipelines de datos: alinear grandes lotes de audio y transcripcion antes de entrenar modelos de diarizacion o de reconocimiento de hablante.
+- **Diarización de hablantes con marcas temporales**: integrar el modelo en un pipeline de diarización para alinear cada segmento de habla con su transcripción y obtener timestamps por palabra, aprovechando que el artefacto está pensado para la herramienta `diarize`.
+- **Generación de subtítulos SRT/VTT en japonés**: dado un audio y su transcripción, el modelo produce los tiempos de inicio y fin de cada palabra o token, que se agrupan en líneas de subtítulo.
+- **Búsqueda y indexación de audio**: alinear transcripciones permite construir índices con timestamps para localizar fragmentos concretos en archivos largos de audio.
+- **Evaluación de sistemas ASR**: usar el alineador como referencia para medir errores de temporización o para forzar la salida de un ASR a una transcripción conocida.
+- **Análisis de locución y ritmo**: los timestamps por token permiten medir pausas, velocidad de habla y duración de sílabas en estudios de prosodia o calidad de locución.
+- **Despliegue en dispositivos con recursos limitados**: al ser un ONNX INT8 de 132,3 MB y ejecutarse en CPU ARM64 (826,2 ms para 5,0 s de audio), es apto para servidores sin GPU o dispositivos edge.
+- **Procesamiento por lotes en backend**: con ONNX Runtime se puede servir el modelo en un microservicio ligero para alinear grandes volúmenes de audio sin depender de PyTorch.
 
 ## Benchmarks y rendimiento
 
-| Build | Coseno de logits vs PyTorch FP32 | Coincidencia de argmax | CPU ARM64 p50 (sonda 5,0 s) | Tamano |
-|---|---:|---:|---:|---:|
-| Referencia FP32 | 1,0 | 100,00 % | 2224,7 ms | no disponible |
-| INT8 MatMul-only (`wav2vec2_aligner_int8.onnx`) | 0,99961 | 100,00 % | 1755,6 ms | 132,3 MB |
+La model card incluye métricas de paridad y latencia en una sonda de 5,0 segundos sobre CPU ARM64:
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, WER) en la informacion disponible.
+| Build | Coseno de logits vs PyTorch FP32 | Coincidencia de argmax | p50 en CPU ARM64 | Tamaño |
+|---|---:|---:|---:|---:|
+| Referencia FP32 | 1,0 | 100,00 % | 983,4 ms | no disponible |
+| INT8 MatMul-only (`wav2vec2_aligner_int8.onnx`) | 0,99961 | 100,00 % | 826,2 ms | 132,3 MB |
+
+No se han publicado resultados de benchmarks estándar (WER, MMLU, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el bundle esta pensado para inferencia en CPU mediante ONNX Runtime. En GPU se puede ejecutar con el provider CUDA de ONNX Runtime, pero el autor no publica cifras de VRAM.
-- GPU recomendadas: no disponible; al ser un modelo base y un grafo INT8 de 132,3 MB, cabria en cualquier GPU consumer con suficiente memoria para el provider de ONNX Runtime, aunque no hay datos oficiales.
-- Cabe en GPU consumer: si, en la practica cualquier GPU con al menos unos pocos GB libres, aunque la via recomendada por el autor es CPU.
-- Opciones de despliegue: ONNX Runtime (CPU y ARM64 es el escenario validado), con posibilidad de usar los execution providers de CUDA, DirectML o CoreML segun la plataforma.
-- Latencia: p50 de 1755,6 ms en CPU ARM64 para una sonda de 5,0 s con el build INT8; la referencia FP32 tarda 2224,7 ms en el mismo hardware.
-- Throughput: no disponible mas alla de la sonda de 5 s publicada.
+- **VRAM**: no requiere GPU; el artefacto está diseñado para ejecución en CPU mediante ONNX Runtime. En caso de ejecutarse en GPU, el tamaño del grafo INT8 (132,3 MB) implicaría un consumo de VRAM muy reducido (por debajo de 1 GB), aunque no se proporcionan cifras oficiales.
+- **GPU recomendadas**: no aplica; cualquier GPU con soporte ONNX Runtime podría usarse, pero no es el escenario objetivo.
+- **CPU**: probado en ARM64 con una latencia p50 de 826,2 ms para 5,0 s de audio (INT8), lo que equivale a un factor de tiempo real aproximado de 0,165 (unas 6 veces más rápido que tiempo real en esa sonda).
+- **Opciones de despliegue**: ONNX Runtime (Python, C++, C#, Java, etc.), con soporte de ejecución en CPU y ARM64. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- **Latencia y throughput**: 826,2 ms p50 en ARM64 para 5,0 s de audio con INT8; no se reportan cifras para otras plataformas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Tipo | Tamaño | Contexto / ventana | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `diarizeapp/wav2vec2-aligner-ja` | no disponible (base) | no disponible | Alineamiento forzado CTC en japones, ONNX INT8 | Apache 2.0 | Hugging Face |
-| `reazon-research/japanese-wav2vec2-base-rs35kh` | base wav2vec2 | no disponible | Modelo base japones del que deriva este bundle | no disponible en la informacion | Hugging Face |
-| Whisper (variantes) | desde tiny hasta large | 30 s por ventana | ASR generativo multilingue con timestamps aproximados | MIT | Hugging Face, OpenAI |
-| MFA (Montreal Forced Aligner) | no aplica (basado en GMM-HMM) | no aplica | Alineamiento forzado clasico, requiere diccionario y modelo acustico | MIT | GitHub |
+| `diarizeapp/wav2vec2-aligner-ja` | Wav2Vec2 CTC ONNX INT8 | 132,3 MB (INT8) | no disponible (sonda de 5,0 s) | Apache 2.0 | Hugging Face (ONNX) |
+| `reazon-research/japanese-wav2vec2-base-rs35kh` | Wav2Vec2 base (PyTorch) | no disponible | no disponible | no disponible | Hugging Face |
+| Otros alineadores Wav2Vec2 en japonés | Wav2Vec2 CTC | no disponible | no disponible | variable | Hugging Face |
 
-La comparativa con Whisper es pertinente porque Whisper tambien produce timestamps, pero lo hace de forma aproximada y como subproducto de la decodificacion, mientras que este bundle esta especializado en alineamiento exacto contra una transcripcion dada. Frente a MFA, el bundle evita depender de diccionarios foneticos y modelos acusticos separados, a costa de necesitar una transcripcion previa.
+No se dispone de datos suficientes en la información proporcionada para comparar rendimiento (WER, precisión de alineamiento) con alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- Solo soporta japones; no hay evidencia de funcionamiento en otros idiomas.
-- Requiere una transcripcion de entrada: no transcribe audio por si mismo.
-- El recuento de parametros, la ventana de audio maxima y el throughput no estan documentados por el autor.
-- La cuantizacion INT8 se aplica solo a MatMul; otras capas permanecen en su precision original, lo que limita el ahorro adicional pero preserva la paridad.
-- Riesgo de desalineacion en audio con ruido, solapamiento de hablantes o transcripciones con errores; el alineador CTC puede fallar si la transcripcion no corresponde al audio.
-- No se han publicado evaluaciones de sesgo; al derivar de un corpus japones, puede reflejar las caracteristicas del dataset original.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base `reazon-research/japanese-wav2vec2-base-rs35kh` antes de redistribuir.
-- El bundle tiene 0 descargas y 0 likes en el momento de la consulta; no hay validacion externa de la comunidad.
-- Verificar el SHA-256 del fichero ONNX (`fdd19ffdb969deb980e298a919836407932d206148349381af3c79ab180d5e03`) antes de desplegar para garantizar la integridad.
+- **Idioma**: el modelo está especializado en japonés; su uso con otros idiomas no está soportado ni validado.
+- **Tarea restringida**: está diseñado para forced alignment y reconocimiento CTC; no es un modelo generativo ni conversacional.
+- **Datos de entrenamiento no documentados**: no se especifican en la información disponible el número exacto de horas, la composición del dataset ni posibles sesgos acústicos (dialectos, ruido, género).
+- **Riesgo de alucinación**: bajo en el sentido generativo (no produce texto libre), pero la decodificación CTC puede introducir errores de tokenización o temporización en audio ruidoso.
+- **Licencia**: Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base `reazon-research/japanese-wav2vec2-base-rs35kh`, que no se detalla en la información disponible.
+- **Metadatos incompletos**: el repositorio no declara pipeline ni idiomas en Hugging Face, y la model card es breve; faltan detalles sobre el contrato de ejecución completo y sobre el preprocesado de audio esperado (frecuencia de muestreo, normalización).
+- **Repositorio sin descargas ni likes**: el modelo es reciente y no tiene validación comunitaria; conviene probarlo en el caso de uso concreto antes de llevarlo a producción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/diarizeapp/wav2vec2-aligner-ja
 - Modelo base: https://huggingface.co/reazon-research/japanese-wav2vec2-base-rs35kh
-- ONNX Runtime: https://onnxruntime.ai/
-- Repositorio de wav2vec2 (Facebook AI Research): https://github.com/facebookresearch/fairseq/tree/main/examples/wav2vec
-- Paper de wav2vec 2.0: https://arxiv.org/abs/2006.11477
+- Herramienta `diarize` (referenciada en la model card): no disponible
+- Paper de Wav2Vec2 (referencia general): no disponible en la información proporcionada
+- Repositorio o demo adicionales: no disponible

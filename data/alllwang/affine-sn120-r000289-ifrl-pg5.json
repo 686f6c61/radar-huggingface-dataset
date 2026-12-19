@@ -5,7 +5,7 @@
   "author": "alllwang",
   "url": "https://huggingface.co/alllwang/affine-sn120-r000289-ifrl-pg5",
   "created_at": "2026-12-17T02:01:50.000Z",
-  "updated_at": "2026-12-18T08:08:03.000Z",
+  "updated_at": "2026-12-18T14:39:05.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 4,
+  "downloads_30d": 97,
   "trending_score": 0,
   "parameters": 9409813744,
   "parameters_human": "9.41B",

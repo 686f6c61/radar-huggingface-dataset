@@ -2,99 +2,97 @@
 
 ## Resumen
 
-Confucius4-R2T2-Q4_K_M-GGUF es una cuantizacion GGUF del modelo de reconocimiento automatico del habla (ASR) netease-youdao/Confucius4-R2T2 (1.7B parametros), publicada por el usuario Nairod785. El modelo original esta desarrollado por NetEase Youdao y esta disenado para transcripcion multilingue en tiempo real, con soporte de streaming en fragmentos de audio de 80 a 2.000 ms. Esta ficha se centra en la release cuantizada, que incluye tanto un GGUF de fichero unico para streaming nativo con transcribe.cpp y audio.cpp como pares divididos para llama.cpp en modo offline.
+Confucius4-R2T2-Q4_K_M-GGUF es una cuantización GGUF del modelo de reconocimiento automático del habla (ASR) netease-youdao/Confucius4-R2T2 (1.7B parámetros), publicada por el usuario Nairod785. El modelo base está orientado a transcripción de voz multilingüe con soporte de streaming en tiempo real, y esta versión cuantizada emplea una matriz de importancia (imatrix) calibrada con 93 clips de voz multilingües sin fuga de datos para preservar la precisión del modelo original tras la cuantización.
 
-La relevancia de esta release radica en que aplica una matriz de importancia (imatrix) calibrada especificamente sobre audio multilingue (93 clips sin fuga de datos, mas de 10 idiomas), lo que permite reducir el modelo de 4.09 GB en F16 a 1.26 GB en Q4_K_M con una degradacion de solo +0.10 puntos porcentuales de WER en la evaluacion completa de FLEURS en seis idiomas. El modelo base deriva de la arquitectura Qwen3-ASR, con un proyector de audio tipo CLIP que se mantiene en F16 en la version de fichero unico.
+El repositorio ofrece dos formatos equivalentes sin pérdida: un GGUF único con tokenizador y configuración embebidos para streaming nativo en transcribe.cpp y audio.cpp, y un par dividido (LM + mmproj) para transcripción offline con llama.cpp. La versión Q4_K_M ocupa 1.318,2 MB y obtiene un WER medio del 4,37% en FLEURS de 6 idiomas, a solo +0,13 puntos porcentuales del modelo F16 original.
 
-La release acumula unas 38.900 descargas y esta publicada bajo la NetEase Youdao Model Use License Agreement, con un aviso explicito de que las modificaciones de esta obra derivada no estan respaldadas por el titular original.
+Es relevante porque demuestra que un modelo ASR de 1.7B puede ejecutarse en hardware de consumo con pérdida de precisión mínima, habilitando transcripción en tiempo real multilingüe sin depender de servicios en la nube.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer ASR derivado de Qwen3-ASR, con proyector de audio tipo CLIP (mmproj) |
-| Parametros totales | 1.7B |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (1.259,9 MB) y Q3_K_M (1.063,1 MB); referencias F16 (4.092,1 MB) y Q8_0 (2.477,5 MB) |
-| Idiomas soportados | 33 idiomas declarados: zh, en, yue, ar, de, fr, es, pt, id, it, ko, ru, th, vi, ja, tr, hi, ms, nl, sv, da, fi, pl, cs, fil, fa, el, hu, mk, ro |
-| Licencia | netease-youdao-model-use-license-agreement (licencia "other") |
-| Formato de pesos | GGUF (fichero unico con sidecars de tokenizer/config embebidos para transcribe.cpp/audio.cpp; pares divididos LM + mmproj para llama.cpp) |
+| Arquitectura | Transformer multimodal (LM + proyector de audio), base Qwen3-ASR |
+| Parametros totales | 1.7B (modelo base) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q4_K_M, Q3_K_M (GGUF); F16 y Q8_0 en el modelo base |
+| Idiomas soportados | 31 idiomas: zh, en, yue, ar, de, fr, es, pt, id, it, ko, ru, th, vi, ja, tr, hi, ms, nl, sv, da, fi, pl, cs, fil, fa, el, hu, mk, ro |
+| Licencia | netease-youdao-model-use-license-agreement (other) |
+| Formato de pesos | GGUF (single-file streaming y split llama.cpp con mmproj) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Confucius4-R2T2 sigue la arquitectura Qwen3-ASR, un modelo de lenguaje transformer acoplado a un codificador de audio y a un proyector multimodal. En la release cuantizada, el proyector de audio se conserva en F16 en el fichero unico, y en los pares de llama.cpp se distribuye como un fichero mmproj independiente de tipo CLIP. La cuantizacion emplea una matriz de importancia (imatrix) calibrada con 93 clips de audio multilingue sin fuga de datos, cubriendo mas de 10 idiomas; esta calibracion protege tensores atipicos de capas concretas (L2 y L24-27) y mantiene v_proj en Q6_K en la variante Q3_K_M.
+El modelo base Confucius4-R2T2 de NetEase Youdao se construye sobre una arquitectura Qwen3-ASR: un modelo de lenguaje transformer acoplado a un proyector multimodal de audio (mmproj) que convierte las características acústicas en tokens comprensibles para el LM. En el repositorio cuantizado, el LM se almacena con cuantización K-quant y el proyector de audio se mantiene en F16 para preservar la calidad de la representación acústica. Los embeddings de tokens atados se almacenan en Q5_1 para compatibilidad con el kernel GET_ROWS de CUDA en audio.cpp.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base. La innovacion tecnica destacable de esta release es la cuantizacion guiada por imatrix especifica de audio, que permite mantener precision cercana a F16 en un modelo de 1,26 GB, y el soporte de streaming nativo con fragmentos de 80 a 2.000 ms en transcribe.cpp y audio.cpp.
+La cuantización se calibró con una matriz de importancia de 93 clips de voz multilingües sin fuga de datos, cubriendo más de 10 idiomas. Se protegieron capas específicas (L2 y L24-27) y proyecciones concretas (v_proj en Q6_K) para minimizar la degradación en los outliers. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicó RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla multilingue en 33 idiomas, con deteccion automatica de idioma sin pistas previas.
-- Transcripcion en streaming en tiempo real con fragmentos de audio de 80 a 2.000 ms (formato audiocpp).
-- Transcripcion offline mediante llama-mtmd-cli y llama-server con la opcion --jinja.
-- Evaluacion verificada en FLEURS para en, de, fr, es, it y ru con 4.733 enunciados.
-- Modo de deteccion automatica de idioma con decodificacion greedy.
-- No se declaran capacidades de generacion de texto general, razonamiento, codigo, tool calling ni vision; el pipeline es exclusivamente automatic-speech-recognition.
-- Compatibilidad con llama.cpp, audio.cpp y transcribe.cpp.
+- Reconocimiento automático del habla (ASR) multilingüe en 31 idiomas, con detección automática de idioma sin pistas explícitas.
+- Streaming en tiempo real con fragmentos de audio de 80 a 2.000 ms mediante transcribe.cpp y audio.cpp.
+- Transcripción offline por lotes mediante llama.cpp (llama-mtmd-cli y llama-server con --jinja).
+- Soporte de decodificación greedy con evaluación de precisión verificada en FLEURS.
+- Compatibilidad con CPU y CUDA (corregido en la revisión de diciembre de 2026 para el kernel GET_ROWS).
+- No se mencionan capacidades de generación de texto libre, tool calling, agentes ni visión en la información disponible.
 
 ## Casos de uso
 
-- Transcripcion de reuniones y conferencias en tiempo real: el modelo procesa fragmentos de 80 a 2.000 ms en streaming, lo que permite subtitulado en vivo con latencia baja en entornos multilingues.
-- Atencion al cliente telefonica automatizada: con deteccion automatica de idioma y soporte de 33 lenguas, puede transcribir llamadas entrantes sin configurar el idioma por adelantado.
-- Generacion de subtitulos para video bajo demanda: el modo offline con llama.cpp permite procesar lotes de audio en servidor con un footprint de 1,26 GB por instancia.
-- Sistemas de actas y notas de voz en aplicaciones moviles o de escritorio: el tamano de 1,06-1,26 GB permite ejecucion en CPU o en GPU consumer con cuantizacion Q3_K_M o Q4_K_M.
-- Pipelines de analisis de contenido audiovisual: la precision de 4,34% de WER macro en seis idiomas hace viable la indexacion y busqueda sobre transcripciones generadas automaticamente.
-- Integracion en asistentes de voz embebidos: la variante Q3_K_M de 1,06 GB cabe en dispositivos con recursos limitados, y la variante Q4_K_M ofrece un equilibrio cercano a F16 (+0.10 pp de WER).
-- Transcripcion de contenido en idiomas minoritarios del conjunto declarado (yue, fil, mk, hu, etc.): el modelo cubre 33 idiomas, aunque las evaluaciones publicadas solo cubren seis.
+- Transcripción en tiempo real de reuniones y videollamadas: el modelo procesa fragmentos de audio de 80-2.000 ms con detección automática de idioma, lo que permite subtitulado en vivo multilingüe sin configurar el idioma de origen.
+- Atención al cliente por voz: con 31 idiomas soportados y un WER del 4,37% en 6 idiomas principales, puede transcribir llamadas entrantes en centros de contacto internacionales para su posterior análisis o enrutamiento.
+- Generación de subtítulos para contenido audiovisual: el formato GGUF único con streaming nativo permite integrarse en pipelines de postproducción para subtitular vídeos en múltiples idiomas con un footprint de 1,3 GB.
+- Asistentes de voz en dispositivos edge: la cuantización Q3_K_M (1.194,4 MB) cabe en GPUs de consumo y sistemas embebidos con 2 GB de VRAM, habilitando dictado por voz local sin conexión.
+- Archivado y búsqueda de audio histórico: la transcripción offline con llama.cpp permite procesar grandes volúmenes de grabaciones en servidores con CPU o GPU para indexar y buscar contenido hablado.
+- Accesibilidad para personas con discapacidad auditiva: la baja latencia del streaming (fragmentos desde 80 ms) permite generar subtítulos casi instantáneos en aplicaciones de comunicación.
+- Análisis de llamadas para cumplimiento normativo: la transcripción multilingüe con WER bajo facilita la auditoría automática de conversaciones en entornos regulados.
 
 ## Benchmarks y rendimiento
 
-Evaluacion completa de FLEURS en seis idiomas (N=4.733 enunciados), modo de deteccion automatica de idioma, sin pistas, decodificacion greedy:
+Evaluación en FLEURS completo de 6 idiomas (4.733 enunciados), modo de detección automática de idioma, decodificación greedy:
 
-| Modelo | Tamano (MB) | EN (647) | DE (862) | FR (676) | ES (908) | IT (865) | RU (775) | Macro 6 idiomas | Delta vs F16 | Vacio / Bucle |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| BF16/F16 referencia | 4.092,1 | 3,35% | 4,30% | 4,83% | 3,43% | 2,77% | 6,78% | 4,24% | 0,00 pp | 0 / 0 |
-| Q8_0 referencia | 2.477,5 | 3,29% | 4,21% | 4,80% | 3,43% | 2,84% | 7,03% | 4,27% | +0,03 pp | 0 / 0 |
-| r2t2-1.7b-q4_k_m.gguf | 1.259,9 | 3,43% | 4,52% | 5,05% | 3,47% | 3,00% | 6,60% | 4,34% | +0,10 pp | 0 / 0 |
-| r2t2-1.7b-q3_k_m.gguf | 1.063,1 | 3,57% | 5,27% | 5,64% | 3,89% | 3,52% | 7,40% | 4,88% | +0,64 pp | 0 / 0 |
+| Modelo | Tamano (MB) | WER 6 idiomas | eval600 (N=600) | vs F16 |
+|---|---:|---:|---:|---:|
+| F16 (referencia) | 4.090 | 4,24% | 4,24% | — |
+| Q4_K_M | 1.318,2 | 4,37% | 4,06% | +0,13 pp |
+| Q3_K_M | 1.194,4 | 4,52% | 4,41% | +0,28 pp |
+| Q8_0 (referencia) | ~2.477 | No disponible | No disponible | — |
 
-Resultados adicionales en eval600 (N=600): Q4_K_M obtiene 4,10% de WER (-0,14 pp frente a F16). La model card indica que la version Q4_K_M de diciembre de 2026 mejora en -0,90 pp el WER macro frente a la release de septiembre de 2026 y en -2,50 pp en ruso. Los intervalos de confianza bootstrap al 95% y los logs JSON completos estan referenciados en BENCHMARKS.md del repositorio.
+La versión Q4_K_M reduce el WER en 0,87 puntos porcentuales respecto a la versión estática de septiembre de 2026 (5,24%) y en 2,31 pp en ruso. El repositorio incluye BENCHMARKS.md con intervalos de confianza bootstrap al 95% y registros JSON sin procesar. No se dispone de resultados detallados por idioma en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,3 GB para Q4_K_M y 1,1 GB para Q3_K_M, segun el tamano de los ficheros.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; el modelo cabe en GTX 1650, RTX 3050, RTX 4060 y superiores. En A100 o H100 se ejecuta con holgura, pero el modelo es demasiado pequeno para aprovechar su ancho de banda.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer moderna con 2 GB o mas de VRAM.
-- Opciones de despliegue: transcribe.cpp y audio.cpp para streaming con el GGUF de fichero unico; llama-mtmd-cli y llama-server (--jinja) para modo offline con los pares LM + mmproj; compatible con llama.cpp en CPU (-ngl 0) y CUDA (-ngl 99).
-- Latencia y throughput estimados: no disponibles de forma cuantitativa en la informacion proporcionada; el modelo soporta fragmentos de streaming de 80 a 2.000 ms.
+- VRAM estimada para inferencia: aproximadamente 1,5-2 GB para Q4_K_M (1.318,2 MB de pesos más overhead de contexto y buffers), y 1,4-1,8 GB para Q3_K_M.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; funciona en RTX 3060, RTX 4090, A100, H100 y GPUs integradas modernas.
+- Cabe en GPU de consumo: sí, en cualquier GPU con 2 GB o más de VRAM; también en CPU con 2 GB de RAM libre.
+- Opciones de despliegue: transcribe.cpp y audio.cpp (streaming en tiempo real, CPU y CUDA), llama.cpp (llama-mtmd-cli y llama-server con --jinja para offline), y el formato split con mmproj.
+- Latencia y throughput: no se proporcionan cifras concretas de latencia o throughput en la información disponible; el streaming admite fragmentos desde 80 ms.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | WER FLEURS 6 idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Confucius4-R2T2 1.7B Q4_K_M (esta release) | 1.7B | no disponible | 4,34% WER macro 6 idiomas (FLEURS) | NetEase Youdao Model Use License | Hugging Face |
-| Confucius4-R2T2 1.7B Q3_K_M (esta release) | 1.7B | no disponible | 4,88% WER macro 6 idiomas (FLEURS) | NetEase Youdao Model Use License | Hugging Face |
-| Confucius4-R2T2 0.6B Q8_0 (repositorio hermano) | 0.6B | no disponible | 7,01% WER macro 6 idiomas (FLEURS) | NetEase Youdao Model Use License | Hugging Face |
-| Confucius4-R2T2 0.6B F16 (repositorio hermano) | 0.6B | no disponible | 7,02% WER macro 6 idiomas (FLEURS) | NetEase Youdao Model Use License | Hugging Face |
+| Confucius4-R2T2 Q4_K_M | 1.7B | No disponible | 4,37% | NetEase Youdao (other) | GGUF en HF |
+| Confucius4-R2T2 Q3_K_M | 1.7B | No disponible | 4,52% | NetEase Youdao (other) | GGUF en HF |
+| Confucius4-R2T2 0.6B Q8_0 | 0.6B | No disponible | 7,01% | NetEase Youdao (other) | GGUF en HF (repo companion) |
+| Confucius4-R2T2 0.6B F16 | 0.6B | No disponible | 7,02% | NetEase Youdao (other) | GGUF en HF (repo companion) |
 
-La comparativa con otros modelos ASR de la misma categoria (Whisper, Parakeet, etc.) no esta disponible en la informacion proporcionada. La model card indica que la variante 1.7B cuantizada reduce el WER en mas de 2,1 pp (~30% menos errores) respecto a las variantes 0.6B, por lo que recomienda 1.7B Q3_K_M o Q4_K_M cuando se dispone de al menos 1,05 GB de espacio.
+La comparativa se limita a variantes del mismo modelo base, ya que no se proporcionan datos de modelos ASR alternativos (Whisper, etc.) en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible.
-- Riesgo de alucinacion: la evaluacion reporta 0 casos de salida vacia o en bucle en las variantes cuantizadas, pero no se detallan tasas de alucinacion en audio fuera de dominio.
-- Limitaciones de idioma: aunque se declaran 33 idiomas, las evaluaciones publicadas solo cubren en, de, fr, es, it y ru; el rendimiento en el resto (yue, ar, fil, mk, etc.) no esta verificado.
-- Restricciones de licencia: la NetEase Youdao Model Use License Agreement debe revisarse antes de uso comercial; el aviso de obra derivada de la seccion 4.1(a) indica que las modificaciones de esta release no estan respaldadas ni garantizadas por el titular original, que declina toda responsabilidad sobre la obra derivada.
-- Caveat importante para produccion: la precision de Q3_K_M degrada +0,64 pp el WER macro frente a F16, con mayor impacto en DE (5,27%) y RU (7,40%); para produccion con requisitos estrictos de precision se recomienda Q4_K_M o Q8_0.
-- La variante Q3_K_M en audio.cpp requiere un PR de cuantizacion extendida; en transcribe.cpp funciona de forma nativa.
-- El proyector de audio se conserva en F16 en el fichero unico; en los pares de llama.cpp el mmproj ocupa 191,8 MB (Q4_K_M) o 207,7 MB (Q3_K_M).
-- No se dispone de informacion sobre la longitud de contexto del modelo ni sobre el rendimiento en audio fuera de FLEURS.
+- Sesgos conocidos: no se documentan sesgos específicos en la información disponible; al ser un modelo multilingüe entrenado con datos de origen probablemente asiático, puede presentar sesgos de dominio no evaluados.
+- Riesgo de alucinación: como todo modelo ASR, puede generar transcripciones plausibles pero incorrectas en audio con ruido, acentos no representados o idiomas de baja representación.
+- Limitaciones de contexto o idioma: aunque soporta 31 idiomas, la evaluación de precisión se limita a 6 idiomas (en, de, fr, es, it, ru); el rendimiento en los 25 restantes no está verificado en la información disponible.
+- Restricciones de licencia: la licencia NetEase Youdao Model Use License Agreement puede imponer restricciones para uso comercial; es necesario revisar el texto completo de LICENSE antes de desplegar en producción.
+- Caveat de producción: la versión Q3_K_M requiere audio.cpp PR #1727 (no fusionado en la información disponible) para aceptar los tipos de peso Q3_K/Q5_1/IQ4_XS; la versión Q4_K_M es la recomendada para producción.
+- La corrección CUDA de diciembre de 2026 implica que las descargas del 15-16 de diciembre deben re-descargarse para evitar fallos en audio.cpp.
+- El modelo es una obra derivada: según la cláusula 4.1(a) de la licencia, las modificaciones no están respaldadas por el titular original.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Nairod785/Confucius4-R2T2-Q4_K_M-GGUF
 - Modelo base: https://huggingface.co/netease-youdao/Confucius4-R2T2
-- Repositorio hermano 0.6B: https://huggingface.co/Nairod785/Confucius4-R2T2-0.6B-GGUF
+- Repositorio companion 0.6B: https://huggingface.co/Nairod785/Confucius4-R2T2-0.6B-GGUF
 - audio.cpp: https://github.com/0xShug0/audio.cpp
-- Licencia: LICENSE (en el repositorio de Hugging Face)
+- audio.cpp PR #1727: https://github.com/0xShug0/audio.cpp/pull/1727
 - Benchmarks detallados: BENCHMARKS.md (en el repositorio de Hugging Face)

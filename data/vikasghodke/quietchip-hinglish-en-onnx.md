@@ -2,89 +2,96 @@
 
 ## Resumen
 
-QuietChip Hinglish-to-English ONNX es un pipeline de traduccion en dos etapas empaquetado en formato ONNX y pensado para ejecutarse integramente en el navegador mediante transformers.js y WebGPU. Lo desarrolla el usuario vikasghodke bajo el paraguas del proyecto QuietChip, y su proposito es convertir texto en hinglish romanizado (hindi escrito con alfabeto latino, mezclado con palabras inglesas) a ingles fluido sin enviar datos a un servidor. El repositorio ocupa aproximadamente 0,1 GB y se presenta como un paquete de menos de 100 MB.
+QuietChip Hinglish-to-English es un modelo de traduccion automatica neuronal especializado en convertir texto Hinglish (hindi escrito con alfabeto latino, tal y como lo teclean los hablantes) a ingles, sin requerir transliteracion previa a devanagari. Lo desarrolla Vikas Ghodke como parte del proyecto QuietChip y se distribuye en formato ONNX cuantizado de 8 bits para ejecutarse integramente en el navegador mediante `onnxruntime-web` y WebAssembly, sin servidor.
 
-La solucion no es un unico modelo generativo, sino una cadena de dos componentes: un transliterador INT8 que convierte las palabras hindi romanizadas a escritura devanagari preservando mediante un vocabulario auxiliar las palabras que ya son inglesas, y un traductor de traduccion automatica cuantizado a 4 bits derivado de Helsinki-NLP/opus-mt-hi-en, que traduce el texto mixto devanagari/ingles resultante a ingles. Se distribuye con licencia CC-BY-4.0 y soporta los idiomas hi y en.
+El modelo parte de Helsinki-NLP/opus-mt-mul-en (MarianMT, 77 millones de parametros, licencia CC-BY-4.0) y se ha ajustado fino sobre el dataset findnitai/english-to-hinglish (189 000 pares, Apache-2.0) durante 2 epocas en una unica GPU T4 (18 minutos, eval loss 0.65). El resultado son dos ficheros ONNX cuantizados: encoder de 52 MB y decoder de 59 MB, con un total de 111 MB.
 
-Su relevancia actual radica en el despliegue cliente-side: al ejecutarse en el navegador con ONNX Runtime y WebGPU, elimina la dependencia de infraestructura de servidor y reduce la exposicion de datos personales, algo util para aplicaciones web de traduccion en tiempo real orientadas a comunidades que escriben en hinglish. El modelo se publico el 11 de diciembre de 2026 y no registra descargas ni likes en el momento de redactar esta ficha.
+Su relevancia radica en el caso de uso: traduccion de Hinglish a ingles en cliente, con baja latencia y sin enviar datos a un servidor, algo poco comun en modelos de traduccion de esta categoria. En la particion de test CMU Hinglish DoG obtiene un chrF de 55.2 frente al 35.3 de la linea base que copia el texto sin traducir.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline de dos etapas: transliterador (INT8 ONNX) + modelo de traduccion seq2seq derivado de Helsinki-NLP/opus-mt-hi-en (4-bit ONNX) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | INT8 (transliterador), 4-bit (traductor) |
-| Idiomas soportados | hi, en (con entrada en hinglish romanizado) |
+| Arquitectura | Transformer encoder-decoder (MarianMT) |
+| Parametros totales | 77 millones (modelo base); el repo ONNX pesa 0.8 GB en total, 111 MB en pesos cuantizados |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (el decoder se limita a 128 tokens en el ejemplo de inferencia) |
+| Tipos de cuantizacion | Cuantizacion dinamica de 8 bits (encoder 52 MB, decoder 59 MB) |
+| Idiomas soportados | hi, en (Hinglish como entrada) |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | ONNX (compatible con transformers.js y WebGPU) |
+| Formato de pesos | ONNX (encoder_model_quantized.onnx, decoder_model_quantized.onnx), SentencePiece (source.spm, target.spm), vocab.json |
 
 ## Arquitectura y entrenamiento
 
-El pipeline se compone de tres piezas segun la model card. La primera es un transliterador en ONNX INT8 que transforma las palabras hindi escritas en caracteres latinos a devanagari, apoyandose en un fichero english_vocab.json que identifica y preserva las palabras que ya son inglesas para no transliterarlas erroneamente. La segunda es un traductor cuantizado a 4 bits derivado de Helsinki-NLP/opus-mt-hi-en, un modelo de traduccion automatica neuronal de tipo transformer encoder-decoder, que recibe el texto mixto en devanagari e ingles y produce la salida en ingles. La tercera pieza es pipeline.js, un wrapper para @huggingface/transformers que permite integrar el flujo en el navegador.
+El modelo es un MarianMT estandar, transformer encoder-decoder con atencion completa, derivado de Helsinki-NLP/opus-mt-mul-en. El ajuste fino se realizo sobre el dataset findnitai/english-to-hinglish (189 000 pares) en direccion Hinglish a ingles, durante 2 epocas en una sola GPU T4 (18 minutos), con una eval loss de 0.65. Para evitar fuga de datos, todas las lineas del split de test de CMU Hinglish DoG se eliminaron del entrenamiento.
 
-En cuanto a los datos de entrenamiento, la model card indica que el transliterador se entreno con conjuntos de datos abiertos de hinglish-hindi, concretamente ai4bharat/Aksharantar y sk-community/romanized_hindi. No se especifica el numero de tokens, la composicion exacta del dataset ni si hubo etapas de RLHF o DPO; el componente de traduccion hereda el entrenamiento del modelo original de Helsinki-NLP. La innovacion tecnica destacable es la separacion en dos etapas con preservacion de vocabulario ingles y la cuantizacion agresiva (INT8 y 4 bits) para mantener el paquete por debajo de 100 MB y hacer viable la inferencia en el navegador.
+Como innovacion tecnica destacable, el modelo se exporto a ONNX sin cache KV (encoder y decoder separados) y con cuantizacion dinamica de 8 bits, lo que permite ejecutarlo en WebAssembly con `onnxruntime-web` en el navegador. La tokenizacion debe hacerse con SentencePiece (`source.spm`) y no con un longest-match sobre `vocab.json`, ya que este ultimo divide las palabras latinas de forma distinta y degrada las traducciones. El script de entrenamiento es `scripts/train/hinglish-mt.py` del repositorio QuietChip.
 
 ## Capacidades
 
-- Traduccion de texto hinglish romanizado a ingles, incluyendo mezcla de palabras hindi e inglesas en la misma frase.
-- Transliteracion de hindi romanizado a escritura devanagari como paso intermedio.
-- Preservacion de palabras inglesas nativas mediante un vocabulario auxiliar, evitando transliteraciones incorrectas.
-- Ejecucion completamente en el navegador (client-side) mediante transformers.js y WebGPU.
-- Soporte de los idiomas hindi e ingles; el hinglish se trata como variante de entrada.
-- Integracion directa como wrapper JavaScript (pipeline.js) en aplicaciones web.
-- No se ha documentado soporte de tool calling, function calling, agentes, razonamiento multi-paso, vision ni audio.
-- No se ha documentado un modo de razonamiento explicito ni etiquetas think.
+- Traduccion de Hinglish (hindi en alfabeto latino) a ingles, leyendo el texto tal y como lo escriben los usuarios, sin paso intermedio por devanagari.
+- Manejo de frases con mezcla de palabras en hindi romanizado e ingles (por ejemplo, "kal office mein important meeting hai").
+- Ejecucion en cliente (navegador) mediante ONNX Runtime Web y WebAssembly, sin servidor.
+- Inferencia en Python con `onnxruntime` y `sentencepiece`.
+- No dispone de tool calling, function calling, modo thinking, vision ni audio.
+- Capacidades de agentes y razonamiento multi-paso: no disponibles.
+- Capacidades multilingues limitadas a hi y en (con Hinglish como registro de entrada).
 
 ## Casos de uso
 
-- Traduccion en tiempo real en sitios web: el pipeline puede integrarse en una pagina web para que el usuario escriba en hinglish y reciba ingles al instante, sin latencia de red hacia un servidor y sin enviar el texto a terceros.
-- Procesamiento de mensajes de chat y redes sociales: permite normalizar y traducir conversaciones informales donde los usuarios alternan hindi romanizado e ingles, gracias a la preservacion del vocabulario ingles en la primera etapa.
-- Atencion al cliente en mercados indios: un widget de soporte puede traducir las consultas de usuarios que escriben en hinglish a ingles para que el agente las entienda, manteniendo los datos en el navegador del cliente.
-- Aplicaciones de accesibilidad y aprendizaje de idiomas: ayuda a hablantes de hinglish a ver la version en ingles de sus frases, con la transliteracion a devanagari como paso intermedio visible si se desea.
-- Extensiones de navegador y PWA sin backend: al pesar menos de 100 MB y ejecutarse con WebGPU, el modelo puede empaquetarse en una extension o aplicacion web progresiva que funcione offline tras la primera carga.
-- Moderacion y analisis de contenido multilingue: permite convertir texto hinglish a ingles antes de pasarlo por clasificadores o filtros entrenados solo en ingles, simplificando la cadena de procesamiento.
-- Prototipado rapido de demos de traduccion: el wrapper pipeline.js facilita montar una demo funcional en el navegador sin configurar servidores de inferencia.
+- Traduccion en navegador sin servidor: integracion en una web app (como la demo de QuietChip) para que el usuario traduzca mensajes Hinglish a ingles localmente, evitando enviar texto a un backend.
+- Procesamiento de mensajes de chat y redes sociales: normalizar mensajes escritos en Hinglish a ingles antes de pasarlos a un sistema de analisis o moderacion, gracias a que el modelo lee el texto tal cual lo teclea el usuario.
+- Atencion al cliente en mercados indios: preprocesar consultas de usuarios que escriben en Hinglish para dirigirlas a un bot o a un agente angloparlante, con la ventaja de que la inferencia local reduce coste y latencia.
+- Transcripcion y actas de reuniones: traducir notas o transcripciones parcialmente en Hinglish a ingles antes de resumirlas o almacenarlas.
+- Extension de navegador o PWA offline: al pesar 111 MB en ONNX cuantizado, puede empaquetarse en una extension o aplicacion web progresiva para traduccion sin conexion.
+- Pipeline de datos para investigacion: convertir corpus Hinglish (por ejemplo, CMU Hinglish DoG) a ingles para alimentar modelos de analisis o clasificacion entrenados solo en ingles.
+- Traduccion de subtitulos o comentarios generados por usuarios: normalizar comentarios en Hinglish a ingles en plataformas de contenido, con chrF 55.2 sobre la particion de test CMU frente al 35.3 de la linea base de copia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Evaluacion sobre 60 lineas del split de test de CMU Hinglish DoG (festvox/cmu_hinglish_dog), con chrF frente al ingles humano:
+
+| Modelo | chrF |
+|---|---|
+| Copiar el Hinglish sin traducir (linea base) | 35.3 |
+| QuietChip Hinglish-to-English | 55.2 |
+
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks generales en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; el paquete completo ocupa aproximadamente 0,1 GB en disco, por lo que la huella en memoria es reducida y compatible con entornos de navegador.
-- GPU recomendadas: el modelo esta disenado para WebGPU en el navegador; no se especifican modelos de GPU de servidor.
-- Cabe en GPU de consumo: si, al estar pensado para ejecucion cliente-side con cuantizacion INT8 y 4 bits; no se detallan modelos concretos de tarjeta grafica.
-- Opciones de despliegue: transformers.js con ONNX Runtime y WebGPU en el navegador; tambien puede ejecutarse con ONNX Runtime en otros entornos, aunque la model card se centra en el navegador.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: inferior a 1 GB en el modelo cuantizado (encoder 52 MB + decoder 59 MB en 8 bits); el modelo base sin cuantizar ronda los 300 MB en fp32.
+- GPU recomendadas: cualquier GPU consumer sirve; el entrenamiento se realizo en una T4. En inferencia no se requiere GPU: puede ejecutarse en CPU.
+- Cabe en cualquier GPU consumer (RTX 4090, RTX 3060, etc.) y tambien en CPU y en navegador via WebAssembly.
+- Opciones de despliegue: `onnxruntime` (Python), `onnxruntime-web` con WebAssembly en navegador. No se mencionan vLLM, llama.cpp, Ollama ni TGI (el modelo es ONNX, no GGUF ni safetensors).
+- Latencia y throughput estimados: no disponibles. El ejemplo de inferencia limita la generacion a 128 tokens en el decoder.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Despliegue | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| QuietChip Hinglish-to-English ONNX | no disponible | no disponible | CC-BY-4.0 | Navegador (transformers.js, ONNX, WebGPU) | Pipeline de dos etapas especifico para hinglish; menos de 100 MB |
-| Helsinki-NLP/opus-mt-hi-en | no disponible | no disponible | CC-BY-4.0 | Servidor o local (PyTorch/ONNX) | Modelo base del traductor; no maneja hinglish romanizado directamente |
-| Otros traductores ONNX para navegador | no disponible | no disponible | variable | Navegador | No se dispone de datos concretos para comparar en la informacion proporcionada |
+| QuietChip Hinglish-to-English (este) | 77 M (base); 111 MB ONNX cuantizado | no disponible | chrF 55.2 en CMU Hinglish DoG (60 lineas) | CC-BY-4.0 | Hugging Face (ONNX) y web app QuietChip |
+| Helsinki-NLP/opus-mt-mul-en | 77 M | no disponible | no disponible en la informacion | CC-BY-4.0 | Hugging Face |
+| Helsinki-NLP/opus-mt-hi-en | no disponible | no disponible | no disponible en la informacion | CC-BY-4.0 | Hugging Face |
+
+No se dispone de datos de benchmarks de los modelos comparables en la informacion proporcionada, por lo que la comparativa de rendimiento no puede establecerse con cifras.
 
 ## Limitaciones y advertencias
 
-- El modelo se publico recientemente y no registra descargas ni likes; no hay evidencia de uso en produccion ni validacion independiente.
-- No se han publicado benchmarks, por lo que el rendimiento real en traduccion de hinglish es desconocido.
-- La traduccion depende de un modelo base (opus-mt-hi-en) y de un transliterador entrenado con datasets abiertos; los errores de transliteracion pueden propagarse a la traduccion final.
-- La preservacion de palabras inglesas depende de english_vocab.json, por lo que palabras inglesas fuera de ese vocabulario podrian transliterarse de forma incorrecta.
-- Solo cubre hindi e ingles; no se documenta soporte para otros idiomas ni para variantes regionales.
-- No se especifica la longitud maxima de contexto ni el comportamiento con entradas largas.
-- Riesgo de alucinacion y de traducciones inexactas inherente a los modelos de traduccion automatica, especialmente con jerga o abreviaturas del hinglish.
-- La licencia CC-BY-4.0 permite uso comercial con atribucion; es necesario conservar la atribucion a Helsinki-NLP/opus-mt-hi-en y a los datasets de transliteracion indicados.
-- No se documentan sesgos especificos, pero al derivarse de datasets abiertos puede heredar sesgos de los mismos.
-- La ejecucion en navegador depende de la disponibilidad de WebGPU, que no esta soportado en todos los navegadores y dispositivos.
+- El modelo solo cubre Hinglish a ingles; no traduce a la inversa ni entre otros pares de idiomas.
+- La evaluacion publicada se limita a 60 lineas de CMU Hinglish DoG, una muestra pequena; el chrF 55.2 no garantiza el comportamiento en dominios muy distintos (jerga, abreviaturas, errores ortograficos).
+- La tokenizacion debe realizarse con SentencePiece (`source.spm`); usar un longest-match sobre `vocab.json` degrada gravemente las traducciones.
+- El decoder del ejemplo de inferencia esta limitado a 128 tokens, lo que restringe la longitud de las salidas en esa configuracion.
+- Riesgo de alucinacion y sesgos: no se documentan en la informacion disponible; al ser un modelo de traduccion pequeno, es esperable que falle en frases ambiguas o con mucho ruido.
+- Licencia CC-BY-4.0: permite uso comercial con atribucion; el dataset de entrenamiento es Apache-2.0 y el modelo base CC-BY-4.0, por lo que deben respetarse ambas atribuciones.
+- No hay soporte de tool calling, agentes, vision ni audio; no es adecuado para tareas generativas generales.
+- El modelo no incluye cache KV en la exportacion ONNX, lo que implica recalcular el decoder en cada paso y penaliza la latencia en secuencias largas.
 
 ## Enlaces
 
-- [Hugging Face: vikasghodke/quietchip-hinglish-en-onnx](https://huggingface.co/vikasghodke/quietchip-hinglish-en-onnx)
-- [QuietChip Hinglish to English](https://quietchip.com/hinglish-to-english/)
-- [Helsinki-NLP/opus-mt-hi-en](https://huggingface.co/Helsinki-NLP/opus-mt-hi-en)
-- [ai4bharat/Aksharantar](https://huggingface.co/datasets/ai4bharat/Aksharantar)
-- [sk-community/romanized_hindi](https://huggingface.co/datasets/sk-community/romanized_hindi)
+- Modelo en Hugging Face: https://huggingface.co/vikasghodke/quietchip-hinglish-en-onnx
+- Web app QuietChip: https://quietchip.com/hinglish-to-english/
+- Modelo base: https://huggingface.co/Helsinki-NLP/opus-mt-mul-en
+- Dataset de entrenamiento: https://huggingface.co/datasets/findnitai/english-to-hinglish
+- Dataset de evaluacion (CMU Hinglish DoG): https://huggingface.co/datasets/festvox/cmu_hinglish_dog
+- Perfil del autor en X: https://x.com/vikasfrontend

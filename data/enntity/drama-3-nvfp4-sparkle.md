@@ -2,95 +2,78 @@
 
 ## Resumen
 
-Drama-3-NVFP4-Sparkle es una conversión del modelo de síntesis de voz (text-to-speech) Drama 3, desarrollado originalmente por Fish Audio, preparada por Enntity para ejecutarse en Glitter, su motor de inferencia propio, sobre una única NVIDIA DGX Spark. El paquete no es un modelo en el sentido convencional de pesos en safetensors o GGUF: es un artefacto empaquetado (`.glit`) con un manifiesto que Glitter descarga, verifica por checksum y carga directamente. Se trata de una finetune de conversión de precisión, no de un reentrenamiento: el modelo base sigue siendo `fishaudio/drama-3`.
+Drama-3-NVFP4-Sparkle es un paquete de pesos del modelo de síntesis de voz (text-to-speech) Drama 3 de Fish Audio, convertido por Enntity para ejecutarse en Glitter sobre una única NVIDIA DGX Spark. El modelo base es `fishaudio/drama-3`, un sistema TTS con clonación de voz a partir de grabaciones de referencia de hasta 29 segundos. La conversión cuantiza las capas densas a NVFP4 y mantiene en BF16 la torre de codebook y las cabezas de salida, mientras que el códec de audio (Fish DAC) se compila como motores TensorRT separados: decodificador en FP16 y codificador en FP32.
 
-La relevancia del artefacto es acotada y muy específica: demuestra el despliegue de un TTS de Fish Audio en hardware de escritorio de NVIDIA (arquitectura GB10) con cuantización NVFP4 en las capas densas y BF16 en la torre de codebook y las cabeceras de salida, más un decodificador de códec de audio compilado como motor TensorRT en FP16. El repo ocupa 18,1 GB y no incluye voces: la voz es una grabación de referencia corta que aporta el usuario.
+La relevancia de esta ficha radica en que es un despliegue optimizado para hardware concreto (GPU GB10 de DGX Spark) con motores TensorRT precompilados, lo que limita su portabilidad pero ofrece métricas de rendimiento verificadas: 12,5 ms por frame de audio (3,7 veces más rápido que tiempo real) y 72 ms de latencia de arranque de frase con la voz en caché. El repositorio ocupa 19,1 GB y no incluye voces predefinidas: el usuario debe aportar una grabación o generar una voz.
 
-No hay información pública sobre arquitectura interna, número de parámetros, contexto de audio ni idiomas soportados en la documentación proporcionada. Las cifras de rendimiento declaradas (12,5 ms por frame de audio, 3,7 veces más rápido que tiempo real, 72 ms de latencia de inicio de línea con voz en caché) proceden de la model card del autor y se midieron con cinco modelos más cargados en el mismo proceso.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo TTS de Fish Audio; pesos en capas densas NVFP4, codebook y cabeceras en BF16) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (capas densas) y BF16 (codebook tower y output heads); decodificador de audio en FP16 (TensorRT) |
+| Arquitectura | Modelo de síntesis de voz (TTS) basado en Fish Audio Drama 3; capas densas en NVFP4, torre de codebook y cabezas de salida en BF16; códec de audio Fish DAC en TensorRT (decodificador FP16, codificador FP32) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible |
+| Longitud de contexto | no disponible (la grabación de referencia para clonación admite hasta 29 segundos) |
+| Tipos de cuantización | NVFP4 (capas densas), BF16 (torre de codebook y cabezas), FP16 (decodificador de códec), FP32 (codificador de códec) |
 | Idiomas soportados | no disponible |
 | Licencia | Fish Audio Community License 1.0 |
-| Formato de pesos | `.glit` (paquete propietario de Glitter) + `.plan` (motor TensorRT) + `tokenizer.json` + `sparkle.json` (manifiesto) |
-
-Otros datos del repo: tamano de 18,1 GB, pipeline `text-to-speech`, creado el 2026-12-12, 0 descargas y 0 likes en el momento de la consulta.
+| Formato de pesos | `.glit` (formato propietario de Glitter), motores TensorRT `.plan`, `tokenizer.json`, manifiesto `sparkle.json` |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe la arquitectura interna del modelo base Drama 3 (tipo de transformer, atencion, capas, regimen de entrenamiento ni volumen de datos). Lo que si documenta el autor es el proceso de conversion: las capas densas se cuantizan a NVFP4, mientras que la torre de codebook y las cabeceras de salida se mantienen en BF16 para preservar la calidad de la sintesis; el decodificador del codec de audio (denominado `fish_dac_dec_fp16.plan`) se compila como motor TensorRT en FP16.
+El paquete se construye sobre Drama 3 de Fish Audio, un modelo text-to-speech con capacidad de clonación de voz. En esta conversión, las capas densas se almacenan en NVFP4 y la torre de codebook junto con las cabezas de salida permanecen en BF16, lo que sugiere una arquitectura de generación de tokens de audio (codebook) decodificados posteriormente por el códec Fish DAC. El códec se divide en dos motores TensorRT: un decodificador FP16 que convierte códigos en audio y un codificador FP32 que transforma una grabación de hasta 29 segundos en los códigos usados para clonar una voz (ruta `POST /v1/audio/encode` introducida en la versión 1.1.0 del paquete).
 
-Los motores TensorRT se construyeron especificamente para la GPU GB10 de la DGX Spark con TensorRT 10.13.3.9, la version incluida en la imagen `nvcr.io/nvidia/pytorch:25.10-py3` sobre la que se construye la imagen Docker de Glitter. Esto implica que los artefactos no son portables: no cargan en otras GPU ni con otras versiones de TensorRT. No se documenta si hubo RLHF, DPO ni detalles del dataset de entrenamiento original.
+Los motores TensorRT se compilaron específicamente para la GPU GB10 de DGX Spark con TensorRT 10.13.3.9, la versión presente en la imagen `nvcr.io/nvidia/pytorch:25.10-py3` sobre la que se construye la imagen Docker de Glitter. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si el modelo base empleó RLHF o DPO. Tampoco se documentan innovaciones de decodificación especulativa u otras técnicas de atención.
 
 ## Capacidades
 
-- Sintesis de voz a partir de texto (text-to-speech) en el pipeline declarado.
-- Clonacion de voz mediante grabacion de referencia corta: el paquete no incluye voces y el usuario debe aportar una muestra; el estudio de SparkLive genera una por avatar.
-- Generacion de audio por frames con latencia de inicio de linea de 72 ms cuando la voz esta en cache.
-- Ejecucion en un unico dispositivo DGX Spark junto a otros cinco modelos en el mismo proceso, segun la model card.
-- Integracion con SparkLive como motor de voz del proyecto.
-- No se documentan capacidades de tool calling, agentes, vision, audio de entrada ni modo de razonamiento extendido.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Síntesis de voz (text-to-speech) a partir de texto.
+- Clonación de voz a partir de una grabación de referencia de hasta 29 segundos mediante la ruta `POST /v1/audio/encode`.
+- Generación de voces nuevas ("una que el modelo genera"), según la model card.
+- Integración con SparkLive, que usa el modelo como voz para avatares y dispone de un estudio para crear voces.
+- Ejecución en una única DGX Spark con otros cinco modelos cargados en el mismo proceso.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión, audio de entrada distinto al de referencia ni multilingüismo.
 
 ## Casos de uso
 
-- Doblaje y locucion automatizada en produccion de video: el modelo sintetiza lineas de guion con una voz de referencia concreta y arranca cada linea en 72 ms con la voz cacheada, lo que permite iterar sobre guiones largos sin esperas perceptibles por fragmento.
-- Avatares conversacionales en SparkLive: al ser el motor de voz del proyecto, encaja en pipelines donde un avatar necesita responder en tiempo real; la velocidad de 3,7 veces tiempo real deja margen para el resto del pipeline (LLM, orquestacion) en el mismo equipo.
-- Asistentes de voz en local para entornos con requisitos de privacidad: al ejecutarse en una DGX Spark sin dependencia de servicios externos, permite sintetizar respuestas sin enviar texto ni audio a terceros.
-- Prototipado de interfaces de voz para desarrollo de producto: el comando `glitter install drama3` y el manifiesto con checksums simplifican la puesta en marcha y la verificacion de integridad de los artefactos en un equipo de desarrollo.
-- Generacion de audiolibros y contenido narrado por lotes: la velocidad superior al tiempo real permite procesar horas de texto en menos tiempo del que duraria la reproduccion, siempre que la licencia cubra el uso previsto.
-- Pruebas de calidad de sintesis y comparativas de cuantizacion: al mantener codebook y cabeceras en BF16 frente a capas densas en NVFP4, sirve para evaluar el impacto de la cuantizacion en la calidad percibida de la voz dentro de un mismo hardware.
+- Atención al cliente automatizada con voz sintética: el modelo puede generar respuestas habladas en tiempo real (12,5 ms por frame, 3,7 veces más rápido que tiempo real) a partir de texto, con una latencia de arranque de frase de 72 ms cuando la voz está en caché, adecuada para diálogos interactivos.
+- Avatares hablados en SparkLive: el paquete incluye el códec y el codificador necesarios para que el estudio de SparkLive cree una voz por avatar a partir de una grabación del usuario, y el modelo la use para locutar.
+- Generación de audiolibros y narración: la síntesis de voz a partir de texto con voces clonadas permite narrar documentos largos, siempre que la licencia lo permita (uso no comercial o comercial por debajo de 500.000 USD de ingresos anuales).
+- Prototipado de asistentes de voz en local: al ejecutarse en una DGX Spark con Glitter, permite desplegar un TTS sin depender de servicios en la nube, útil para investigación y desarrollo.
+- Accesibilidad y lectura de contenido: convertir texto en audio para personas con discapacidad visual o para consumo de contenido en formato audio, usando voces propias o con consentimiento.
+- Pruebas de doblaje y preproducción: generar pistas de voz temporales para vídeo o animación usando una voz grabada por el propio equipo, antes de contratar locución profesional.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo aporta metricas de velocidad medidas en una DGX Spark con cinco modelos mas cargados en el mismo proceso:
-
-| Metrica | Valor declarado |
-|---|---|
-| Tiempo por frame de audio | 12,5 ms |
-| Velocidad relativa | 3,7x tiempo real |
-| Latencia de inicio de linea (voz en cache) | 72 ms |
-| Hardware de medida | 1x NVIDIA DGX Spark (GPU GB10) |
-
-No se aportan cifras de calidad (MOS, similitud de voz, WER) ni comparaciones con el modelo base sin cuantizar.
+No se han publicado resultados de benchmarks en la información disponible. La model card solo aporta métricas de rendimiento de inferencia: 12,5 ms por frame de audio y 3,7 veces más rápido que tiempo real en una DGX Spark con cinco modelos adicionales cargados en el mismo proceso, y 72 ms de latencia de arranque de frase con la voz en caché.
 
 ## Requisitos de hardware
 
-- GPU: exclusivamente NVIDIA DGX Spark (GB10). Los motores TensorRT se compilaron para esa GPU y no cargan en otras.
-- Version de TensorRT: 10.13.3.9, la de la imagen `nvcr.io/nvidia/pytorch:25.10-py3`; otras versiones no son compatibles con los `.plan` incluidos.
-- VRAM: no disponible de forma explicita; el repo pesa 18,1 GB y la model card indica que convive con otros cinco modelos en el mismo proceso en una sola DGX Spark.
-- GPU de consumo: no es desplegable en GPU consumer (RTX 4090, etc.) por la compilacion especifica de los motores TensorRT para GB10.
-- Opciones de despliegue: Glitter (`glitter install drama3`) o la imagen Docker de Glitter; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 12,5 ms por frame de audio, 3,7x tiempo real y 72 ms para iniciar una linea con voz en cache, segun el autor.
+- GPU: NVIDIA DGX Spark (GPU GB10). Los motores TensorRT se compilaron para GB10 con TensorRT 10.13.3.9 y no cargan en otras GPU ni en otras versiones de TensorRT.
+- VRAM estimada: no disponible; el repositorio ocupa 19,1 GB, pero no se desglosa el consumo en memoria durante la inferencia.
+- GPU de consumo: no compatible, ya que los motores TensorRT `.plan` están atados a la GPU GB10 y a la versión de TensorRT indicada.
+- Despliegue: Glitter (`glitter install drama3`), con imagen Docker basada en `nvcr.io/nvidia/pytorch:25.10-py3`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 12,5 ms por frame de audio (3,7x tiempo real); 72 ms de arranque de frase con voz en caché.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de otros modelos TTS comparables (parametros, contexto, rendimiento o licencia) que permitan una comparacion rigurosa. Como referencia interna, el unico punto de comparacion documentado es el modelo base `fishaudio/drama-3`, del que este paquete es una conversion de precision para Glitter; no se aportan metricas del base sin cuantizar.
+No se dispone de información sobre modelos comparables en la documentación proporcionada. El único punto de referencia es el modelo base `fishaudio/drama-3`, del que este paquete es una conversión cuantizada y optimizada para DGX Spark; no se aportan datos de parámetros, contexto ni benchmarks de ninguno de los dos.
 
 ## Limitaciones y advertencias
 
-- Portabilidad nula: los motores TensorRT estan compilados para GB10 y TensorRT 10.13.3.9; no funcionan en otras GPU ni versiones.
-- Formato propietario: los pesos van en `.glit`, no en safetensors ni GGUF, lo que ata el uso al ecosistema Glitter.
-- Sin voces incluidas: requiere aportar una grabacion de referencia; la calidad depende de esa muestra.
-- Licencia restrictiva: uso gratuito solo para investigacion y fines no comerciales; uso comercial permitido unicamente con ingresos anuales inferiores a 500.000 USD; ofrecerlo como servicio de TTS o clonacion de voz exige licencia de Fish Audio.
-- Uso etico: prohibido imitar la voz de una persona real sin su consentimiento o con fines de engano.
-- Idiomas soportados no documentados: no se puede asumir cobertura multilingue sin verificacion.
-- Sin datos de sesgo ni de tasa de alucinacion (en TTS, errores de pronunciacion o prosodia) en la informacion disponible.
-- Repo sin traccion publica (0 descargas, 0 likes) y creado recientemente: no hay evidencia de comunidad ni de validacion independiente.
-- Enntity modifico los materiales de Fish Audio; el aviso de atribucion esta en `NOTICE` y conviene revisarlo antes de produccion.
+- Los motores TensorRT están compilados exclusivamente para la GPU GB10 de DGX Spark con TensorRT 10.13.3.9; no son portables a otras GPU ni a otras versiones de TensorRT.
+- El paquete no incluye voces: es necesario aportar una grabación o generar una voz.
+- La licencia Fish Audio Community License 1.0 permite uso gratuito para investigación y uso no comercial; el uso comercial solo se permite con ingresos anuales inferiores a 500.000 USD, y ofrecer el modelo como servicio de TTS o clonación de voz requiere una licencia de Fish Audio.
+- La licencia prohíbe imitar la voz de una persona real sin su consentimiento o con fines engañosos.
+- Enntity modificó los materiales de Fish Audio; el archivo `NOTICE` documenta cómo.
+- No se dispone de información sobre sesgos, riesgo de alucinación, idiomas soportados ni limitaciones de contexto.
+- El paquete tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de uso en producción por parte de terceros.
+- La ruta `POST /v1/audio/encode` requiere Glitter 1.1.0 o posterior; versiones anteriores cargan el paquete pero ignoran el codificador.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Enntity/Drama-3-NVFP4-Sparkle
+- Hugging Face: https://huggingface.co/Enntity/Drama-3-NVFP4-Sparkle
 - Modelo base: https://huggingface.co/fishaudio/drama-3
-- Repositorio de Glitter: https://github.com/Enntity/glitter
-- Proyecto SparkLive: https://github.com/Enntity/sparklive
-- Licencia (archivo en el repo): LICENSE.md
-- Atribucion (archivo en el repo): NOTICE
+- Repositorio Glitter: https://github.com/Enntity/glitter
+- Repositorio SparkLive: https://github.com/Enntity/sparklive
+- Licencia (referenciada en la model card): `LICENSE.md` del repositorio

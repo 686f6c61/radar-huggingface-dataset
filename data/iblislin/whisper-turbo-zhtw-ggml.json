@@ -49,6 +49,25 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Common Voice 17.0 zh-TW test (300-clip sample, hotwords on)",
+      "metric": "CER %, 95% CI 3.88 to 6.33",
+      "value": 5.08
+    },
+    {
+      "task": null,
+      "dataset": "formosaspeech, clips up to 30 s (99 clips, hotwords on)",
+      "metric": "CER %, 95% CI 10.37 to 14.31",
+      "value": 12.28
+    },
+    {
+      "task": null,
+      "dataset": "maintainer dictation set, 50 clips, private (hotwords on)",
+      "metric": "CER %, 95% CI 2.28 to 4.74",
+      "value": 3.34
+    }
+  ],
   "sources": []
 }

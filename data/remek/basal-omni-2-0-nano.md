@@ -2,72 +2,69 @@
 
 ## Resumen
 
-basal-omni-2.0-nano es un modelo de decisión tipada desarrollado por Remek, construido sobre google/gemma-4-E2B-it mediante ajuste fino. A diferencia de un modelo generativo convencional, no redacta respuestas: lee un estado (un mensaje, un documento, pasajes recuperados, una traza de agente o una página web en JSON) y responde a una pregunta tipada sobre ese estado, devolviendo una probabilidad calibrada para cada opción permitida en un único forward pass, sin generar texto. Las opciones de respuesta son `choice`, el binario `noul`, `score`, y en el motor basal también `multi`, `act` y `tool`.
+basal-omni-2.0-nano es el modelo más pequeño de la familia basal-omni 2.0, desarrollado por Remek sobre el modelo base google/gemma-4-E2B-it. No es un generador de texto al uso: en lugar de redactar respuestas, lee un estado (un mensaje, un documento, pasajes recuperados, una traza de agente o una página web en JSON) y responde a una pregunta tipada sobre él (`choice`, sí/no denotado como `noul`, `score`, y en el motor basal también `multi`, `act` y `tool`). La salida es una probabilidad calibrada por cada respuesta permitida, obtenida en un único forward pass sin generar texto, de modo que la respuesta nunca cae fuera de las opciones proporcionadas.
 
-Es el miembro más pequeño de la familia basal-omni 2.0, que se completa con basal-omni-2.0-mini (Gemma 4 E4B) y basal-omni-2.0-max (Gemma 4 12B). Con 5.104.297.539 parámetros y unos 10 GB de pesos, ocupa aproximadamente dos tercios del espacio de mini y ofrece una velocidad notablemente superior: 560 decisiones por segundo frente a 202 en una H100 con el motor basal 3.0.2, procesando 16 preguntas sobre un mismo estado en lotes de 8.
-
-Su relevancia actual reside en que aborda un problema distinto al de la generación abierta: la toma de decisiones acotada y calibrada en pipelines de producción, donde la respuesta debe caer siempre dentro de un conjunto cerrado de opciones y acompañarse de una medida de confianza utilizable para el enrutamiento o la abstención. Está entrenado y evaluado en polaco e inglés, con licencia Apache 2.0.
+El modelo cuenta con 5.104.297.539 parámetros según los metadatos del Hub y un repositorio de 10,3 GB en formato safetensors. Está orientado a toma de decisiones, clasificación, enrutamiento y calibración, con soporte para polaco e inglés. Su relevancia actual radica en que ofrece un rendimiento de 0,756 en el benchmark interno Werdykt 2.0, por delante de otros modelos de decisión tipada de unos 2B de parámetros medidos por el autor (el mejor de ellos, decider-2b, obtiene 0,587), con un peso de aproximadamente 10 GB frente a los 16 GB de su hermano basal-omni-2.0-mini y una velocidad de 560 decisiones/s frente a 202 en una H100.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de google/gemma-4-E2B-it), ajuste fino para decisión tipada |
+| Arquitectura | Transformer derivado de google/gemma-4-E2B-it (familia Gemma 4); detalles internos no disponibles |
 | Parametros totales | 5.104.297.539 |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (los resultados publicados se obtuvieron en bf16) |
-| Idiomas soportados | pl, en |
+| Tipos de cuantizacion | no disponible (los resultados publicados se obtienen en bf16) |
+| Idiomas soportados | polaco (pl) e inglés (en) |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (librería transformers) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de google/gemma-4-E2B-it, un transformer ajustado mediante fine-tuning supervisado para la tarea de decisión tipada. En lugar de producir texto libre, la cabeza de decisión emite una distribución de probabilidad sobre el conjunto de opciones permitidas que el cliente proporciona, de modo que la salida nunca puede quedar fuera de las alternativas válidas. El autor no detalla en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo fases de RLHF o DPO.
+El modelo es un fine-tuning de google/gemma-4-E2B-it, según los metadatos del Hub (`base_model:finetune:google/gemma-4-E2B-it`). La model card no detalla la arquitectura interna más allá de la familia base Gemma 4, ni el número de tokens de entrenamiento, la composición del dataset o si se emplearon técnicas de RLHF o DPO; estos datos no están disponibles.
 
-La innovación técnica principal es la calibración explícita: el repositorio incluye un fichero `CALIBRATION.json` con umbrales por tipo de pregunta que el servidor aplica para decidir automáticamente o derivar a una persona. El motor propietario basal 3.0.2 gestiona la inferencia con un modo `fast` por defecto en GPUs Hopper, soporta lectura bidireccional del estado y mantiene la misma API y las mismas preguntas tipadas que basal-omni-2.0-mini. Los resultados publicados se obtuvieron en bf16 sobre una NVIDIA H100 y, para Werdykt, sobre una RTX PRO 6000 Blackwell Max-Q.
+La innovación técnica destacable no reside en la arquitectura sino en la interfaz de decisión: el modelo no genera texto libre, sino que puntúa cada opción permitida en un único forward pass y devuelve una probabilidad calibrada. El motor de inferencia asociado, basal (versión 3.0.2 en los resultados publicados), aplica umbrales por tipo de pregunta definidos en un fichero `CALIBRATION.json` para decidir automáticamente o derivar a una persona. El modelo admite lectura en dos direcciones ("two-way reading"), la misma API y las mismas preguntas tipadas que basal-omni-2.0-mini.
 
 ## Capacidades
 
-- Decisión tipada con salida calibrada: `choice` (elección entre opciones), `noul` (sí/no), `score` (puntuación) y, en el motor basal, `multi`, `act` y `tool`.
-- Probabilidad por opción en un solo forward pass, sin generación de texto, lo que garantiza que la respuesta pertenezca siempre al conjunto permitido.
-- Lectura bidireccional del estado: el mismo estado se puede consultar con varias preguntas tipadas de forma independiente.
-- Enrutamiento y clasificación: selección entre categorías predefinidas con una estimación de confianza asociada.
-- Evaluación de pasajes recuperados en pipelines RAG (juicio de relevancia y fidelidad).
-- Evaluación de trazas de agente y de acciones candidatas (`act`) para selección de siguiente paso.
-- Decisión sobre documentos reales, contratos y reglas, con rendimiento variable según la categoría.
+- Toma de decisiones tipada: preguntas `choice` (elección entre opciones), sí/no (`noul`) y `score` (puntuación), con probabilidad calibrada por opción.
+- En el motor basal, tipos adicionales `multi`, `act` y `tool`, orientados a selección múltiple, acciones y uso de herramientas.
+- Clasificación y enrutamiento sobre estados textuales: mensajes, documentos, pasajes recuperados, trazas de agente y páginas web en JSON.
+- Calibración explícita: la probabilidad devuelta indica el grado de confianza, lo que permite fijar umbrales de error y derivar casos dudosos a revisión humana.
+- Abstención: categoría `abstain` evaluada en el benchmark interno (0,768).
 - Capacidades multilingües limitadas a polaco e inglés.
-- No se documenta soporte de visión, audio ni modo de razonamiento extendido en la información disponible.
+- No genera texto libre; la model card no menciona modo de razonamiento, visión ni audio, pese a que el pipeline del Hub figura como text-generation y los tags incluyen image-text-to-text.
 
 ## Casos de uso
 
-- Enrutamiento de peticiones en producción: dado un mensaje de usuario, el modelo elige entre categorías predefinidas (`choice`) y devuelve la probabilidad de cada una; con el umbral calibrado al 1 % de error decide automáticamente el 66,8 % de las preguntas `choice` con un 0,55 % de error observado. Es adecuado por su alta puntuación en la categoría routing (0,964 en Werdykt 2.0).
-- Filtrado de pasajes en RAG: tras recuperar documentos, el modelo juzga la relevancia de cada pasaje (`noul`) antes de pasarlo al generador, reduciendo contexto irrelevante. La categoría retrieval obtiene 0,936.
-- Verificación de fidelidad de respuestas: dado un par pregunta-respuesta y el contexto, el modelo decide si la respuesta está sustentada, útil como guardarraíl en pipelines de atención al cliente. La tarea RAGTruth obtiene 0,767.
-- Clasificación de sentimiento financiero: con FinancialPhraseBank alcanza 0,923, por lo que sirve para etiquetar titulares y comunicados con una confianza explícita por clase.
-- Selección de siguiente acción en agentes: con la pregunta tipada `act`, el modelo elige entre acciones candidatas de una traza; la categoría action obtiene 0,778, suficiente para entornos con revisión humana en los casos de baja confianza.
-- Revisión de contratos y cláusulas: la tarea ContractNLI obtiene 0,797 y la categoría contract 0,668; es viable como primer filtro que deriva a revisión legal los casos por debajo del umbral.
-- Triaje con abstención: gracias a los umbrales de calibración, el modelo puede operar en modo "decidir o escalar a persona"; al 5 % de error decide el 71,1 % de los casos con un 3,4 % de error observado, lo que permite dimensionar equipos de revisión.
+- Enrutamiento de consultas en atención al cliente: el modelo recibe el mensaje del usuario y una lista cerrada de departamentos o intenciones (`choice`) y devuelve la probabilidad de cada uno; con el umbral certificado al 1 % de error se decide automáticamente el 66,8 % de las preguntas `choice` con un 0,55 % de error observado.
+- Filtrado de recuperación en pipelines RAG: dado un pasaje recuperado y la pregunta del usuario, el modelo responde sí/no sobre su relevancia; en la categoría `retrieval` de Werdykt 2.0 obtiene 0,936, lo que permite descartar pasajes irrelevantes antes de la generación.
+- Moderación y abstención en producción: la categoría `abstain` (0,768) permite detectar casos en los que el modelo no debe decidir y derivarlos a un humano, usando los umbrales de `CALIBRATION.json` para controlar la tasa de error.
+- Evaluación automática de respuestas (judge): con 0,820 en la categoría `judge` de Werdykt 2.0 y 0,543 en JudgeBench, puede usarse como juez binario o por puntuación en pipelines de evaluación interna, siempre con revisión humana en los casos de baja confianza.
+- Análisis de sentimiento financiero: en el panel externo en inglés obtiene 0,923 en FinancialPhraseBank, adecuado para clasificar frases financieras en entornos con vocabulario controlado.
+- Verificación de afirmaciones sobre tablas y documentos: 0,760 en TabFact y 0,797 en ContractNLI en el panel externo en inglés, útil para comprobar si una afirmación se sigue de una tabla o de una cláusula contractual.
+- Selección de acciones en agentes: el tipo `act` (categoría `action`, 0,778) permite elegir la siguiente acción de una traza de agente entre un conjunto finito de opciones, con la ventaja de que la salida nunca queda fuera del conjunto permitido.
+- Procesamiento de documentos reales en polaco: 0,940 en PL-Real (300 documentos reales polacos), aplicable a clasificación documental administrativa o legal en ese idioma.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor con el motor basal 3.0.2 en una NVIDIA H100 (bf16, modo `fast`), salvo Werdykt 2.0, medido en una RTX PRO 6000 Blackwell Max-Q.
+Resultados publicados por el autor con el motor basal 3.0.2 (`--mode fast`, bf16, una ordenación de opciones, `CALIBRATION.json` incluido) en una NVIDIA H100, salvo Werdykt 2.0, medido en una RTX PRO 6000 Blackwell Max-Q. La columna de basal-omni-2.0-mini corresponde al mismo motor, modo y conjuntos.
 
 | Benchmark | basal-omni-2.0-nano | basal-omni-2.0-mini |
 |---|---|---|
-| Werdykt 2.0, macro (PL + EN, 5.000 items) | 0,756 (IC 95 %: 0,745–0,767) | 0,822 |
+| Werdykt 2.0, macro (PL + EN oculto, 10 categorías × 2 idiomas, 5.000 ítems) | 0,756 (IC 95 %: 0,745–0,767) | 0,822 |
 | Werdykt 2.0, polaco / inglés | 0,744 / 0,768 | 0,819 / 0,825 |
-| Decisiones PL (test held-out, 7.081 items) | 0,922 | 0,961 |
-| PL general (conocimiento, exámenes, lectura; 3.079 items) | 0,674 | 0,753 |
-| PL-Real (300 documentos reales) | 0,940 | 0,970 |
-| Panel externo EN (10 tareas, 3.842 items) | 0,768 | 0,819 |
-| Corpus test EN (1.479 items) | 0,667 | 0,720 |
-| Cobertura al 1 % de error | 36,2 % con 0,55 % de error observado | 41,7 % con 0,36 % |
-| Cobertura al 5 % de error | 71,1 % con 3,4 % de error observado | 88,5 % con 3,8 % |
+| Decisiones PL (test held-out, 7.081 ítems) | 0,922 | 0,961 |
+| PL general (conocimiento, exámenes, lectura; 3.079 ítems) | 0,674 | 0,753 |
+| PL-Real (300 documentos reales polacos) | 0,940 | 0,970 |
+| Panel externo EN (10 tareas públicas, 3.842 ítems) | 0,768 | 0,819 |
+| Corpus test EN (1.479 ítems) | 0,667 | 0,720 |
+| Cobertura a 1 % de error | 36,2 % con 0,55 % de error observado | 41,7 % con 0,36 % |
+| Cobertura a 5 % de error | 71,1 % con 3,4 % de error observado | 88,5 % con 3,8 % |
 
-Desglose de Werdykt 2.0 por categoría (500 items cada una, 250 PL y 250 EN):
+Werdykt 2.0 por categoría (500 ítems por categoría, 250 en polaco y 250 en inglés; una diferencia de 2 puntos en una categoría está dentro del ruido):
 
-| Categoría | nano | mini |
+| Categoría | basal-omni-2.0-nano | basal-omni-2.0-mini |
 |---|---|---|
 | routing | 0,964 | 0,986 |
 | retrieval | 0,936 | 0,972 |
@@ -80,9 +77,9 @@ Desglose de Werdykt 2.0 por categoría (500 items cada una, 250 PL y 250 EN):
 | long documents | 0,610 | 0,698 |
 | rules | 0,366 | 0,404 |
 
-Panel externo en inglés por tarea:
+Panel externo en inglés por tarea (misma ejecución):
 
-| Tarea | Items | nano | mini |
+| Tarea | Ítems | basal-omni-2.0-nano | basal-omni-2.0-mini |
 |---|---|---|---|
 | FinancialPhraseBank | 300 | 0,923 | 0,953 |
 | Belebele (inglés) | 300 | 0,917 | 0,947 |
@@ -96,48 +93,48 @@ Panel externo en inglés por tarea:
 | JudgeBench | 300 | 0,543 | 0,603 |
 | Media de las diez tareas | 3.842 | 0,768 | 0,819 |
 
-El autor compara además con otros modelos pequeños de decisión tipada sobre los mismos 5.000 items de Werdykt 2.0: decider-2b obtiene 0,587 (ventaja de nano de +16,9 puntos, IC 95 % +15,6 a +18,3), basal-omni-pico 0,660 (+9,6) y basal-2.0-mini 0,618 (+13,8). En throughput, sobre una H100 con 16 preguntas por estado en lotes de 8, nano alcanza 560 decisiones/s frente a 202 de mini.
+Frente a otros modelos pequeños de decisión tipada en los mismos 5.000 ítems ocultos de Werdykt 2.0, cada uno servido por el servidor de su fabricante: basal-omni-2.0-nano obtiene 0,756 frente a 0,587 de decider-2b (ventaja de +16,9 puntos, IC 95 % de +15,6 a +18,3, emparejado sobre los mismos ítems), +9,6 puntos sobre basal-omni-pico (0,660) y +13,8 sobre basal-2.0-mini (0,618). La tabla comparativa completa con el resto de modelos no está disponible en la información proporcionada.
 
 ## Requisitos de hardware
 
-- Pesos en bf16 de aproximadamente 10 GB, según el tamaño del repositorio (10,3 GB); el modelo mini ocupa unos 16 GB.
-- GPU recomendadas: NVIDIA H100 (medición de referencia del autor) y RTX PRO 6000 Blackwell Max-Q (medición de Werdykt). El modo `fast` del motor basal está optimizado para Hopper.
-- Cabe en GPUs de consumo con 16 GB o más de VRAM en bf16, y presumiblemente en menos con cuantización, aunque no se publican cuantizaciones oficiales.
-- Despliegue mediante el motor basal (versión 3.0.2 o superior), disponible en el repositorio de GitHub del autor; al ser un modelo de transformers con safetensors, también es cargable con la pila estándar de Hugging Face.
-- Throughput medido: 560 decisiones/s en una H100 con lotes de 8 y 16 preguntas por estado. No se publican cifras de latencia por petición individual.
-- No se documentan opciones de despliegue con vLLM, llama.cpp, Ollama ni TGI para este modelo.
+- Peso de los pesos: aproximadamente 10 GB en bf16 (el repositorio del Hub ocupa 10,3 GB); basal-omni-2.0-mini ocupa unos 16 GB.
+- VRAM estimada para inferencia: no disponible de forma explícita; con pesos de ~10 GB en bf16, la inferencia requiere al menos esa cifra más el margen de activaciones y KV cache.
+- GPU utilizadas en las mediciones publicadas: NVIDIA H100 (throughput y resultados generales) y NVIDIA RTX PRO 6000 Blackwell Max-Q (Werdykt 2.0).
+- Throughput medido: 560 decisiones/s en una H100 con basal 3.0.2, frente a 202 de basal-omni-2.0-mini, para las mismas peticiones de 16 preguntas sobre un estado de unos cientos de caracteres, 8 a la vez.
+- Encaje en GPU de consumo: no disponible; no se publican mediciones en RTX 4090 ni similares.
+- Opciones de despliegue: el motor propietario basal (versión 3.0.2 en los resultados), con API y preguntas tipadas propias; el Hub indica compatibilidad con transformers y endpoints_compatible. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Werdykt 2.0 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| basal-omni-2.0-nano | 5,1 B | no disponible | 0,756 | Apache 2.0 | Hugging Face (26 descargas) |
-| basal-omni-2.0-mini | no disponible (Gemma 4 E4B) | no disponible | 0,822 | no disponible | Hugging Face |
-| basal-omni-2.0-max | no disponible (Gemma 4 12B) | no disponible | no disponible | no disponible | Hugging Face |
-| decider-2b | ~2 B | no disponible | 0,587 | no disponible | servidor propio del autor |
-| basal-omni-pico | no disponible | no disponible | 0,660 | no disponible | Hugging Face |
-| basal-2.0-mini | no disponible | no disponible | 0,618 | no disponible | Hugging Face |
+| basal-omni-2.0-nano | 5.104.297.539 | no disponible | 0,756 | apache-2.0 | Hugging Face (Remek) |
+| basal-omni-2.0-mini | no disponible (base Gemma 4 E4B) | no disponible | 0,822 | no disponible | Hugging Face (Remek) |
+| basal-omni-pico | no disponible | no disponible | 0,660 | no disponible | no disponible |
+| basal-2.0-mini | no disponible | no disponible | 0,618 | no disponible | no disponible |
+| decider-2b | ~2B (según el texto) | no disponible | 0,587 | no disponible | no disponible |
 
-La comparación se limita a la familia basal y a decider-2b, los únicos modelos con puntuación Werdykt 2.0 publicada en la información disponible. No se dispone de datos de contexto ni de licencia de los competidores.
+Nota: basal-omni-2.0-nano es el modelo más pequeño de la familia basal-omni 2.0; sus hermanos mayores son basal-omni-2.0-mini (Gemma 4 E4B) y basal-omni-2.0-max (Gemma 4 12B), y el autor anuncia un modelo "ultra" posterior. Las comparaciones con decider-2b y el resto de modelos pequeños de decisión tipada proceden de la model card; los datos de licencia y disponibilidad de esos modelos no están disponibles en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: no produce texto libre, solo probabilidades sobre opciones dadas; no sirve para redactar, resumir ni conversar de forma abierta.
-- Rendimiento muy desigual por categoría: rules (0,366) y long documents (0,610) están muy por debajo de routing (0,964). No debe emplearse en decisiones basadas en reglas complejas sin revisión humana.
-- La calibración solo está certificada para preguntas `choice` al objetivo del 1 % de error; las preguntas `noul` y `score` no tienen umbral certificado a ese nivel, y `score` carece de umbral certificado en ambos objetivos.
-- Riesgo de alucinación inherente a la base Gemma: en TruthfulQA binario obtiene 0,563 y en JudgeBench 0,543, lo que indica fiabilidad limitada en juicios de veracidad y de calidad.
-- Cobertura moderada: al 1 % de error solo decide automáticamente el 36,2 % de los casos; el resto requiere intervención humana.
-- Idiomas limitados a polaco e inglés; no se documenta soporte de otros idiomas.
-- El benchmark principal (Werdykt 2.0) es interno y oculto del autor, por lo que no es verificable de forma independiente; las comparaciones con competidores usan el servidor propio de cada fabricante.
-- El mejor rendimiento depende del motor basal propietario y de su fichero de calibración; el comportamiento con la pila estándar de transformers puede diferir.
-- No se publican datos sobre sesgos demográficos o culturales.
-- Licencia Apache 2.0, que permite uso comercial, pero conviene revisar las condiciones heredadas del modelo base google/gemma-4-E2B-it.
+- El benchmark principal (Werdykt 2.0) es interno y oculto, definido por el propio autor; no es verificable de forma independiente.
+- Rendimiento bajo en la categoría `rules` (0,366) y en `long documents` (0,610), ambos muy por debajo del resto de categorías.
+- TruthfulQA binario (0,563) y JudgeBench (0,543) son los puntos más débiles del panel externo en inglés, lo que limita su uso como juez o verificador de veracidad sin supervisión.
+- Cobertura automática limitada: al 1 % de error solo el 66,8 % de las preguntas `choice` tienen umbral certificado; las preguntas sí/no y `score` se derivan a una persona, y `score` no tiene umbral certificado en ninguno de los dos objetivos (1 % y 5 %).
+- El modelo no genera texto: no es adecuado para tareas de generación libre, resumen o conversación abierta, pese a que el pipeline del Hub figure como text-generation.
+- Idiomas limitados a polaco e inglés; no hay datos sobre otros idiomas.
+- Dependencia del motor basal y de su fichero `CALIBRATION.json` para obtener las probabilidades calibradas y los umbrales publicados; no se documenta el comportamiento con otros motores de inferencia.
+- La licencia apache-2.0 permite uso comercial, pero el modelo base (google/gemma-4-E2B-it) tiene su propia licencia, cuyos términos no se detallan en la información proporcionada.
+- El modelo tiene un uso muy reducido en el Hub (99 descargas, 1 like en el momento de la consulta), lo que implica poca validación externa.
+- Riesgo de alucinación: no evaluado directamente; al no generar texto, el riesgo se traslada a la calibración de las probabilidades, que depende de los umbrales del motor.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Remek/basal-omni-2.0-nano
-- Modelo hermano mini: https://huggingface.co/Remek/basal-omni-2.0-mini
-- Modelo hermano max: https://huggingface.co/Remek/basal-omni-2.0-max
-- Motor de inferencia basal en GitHub: https://github.com/rkinas/basal
-- Sitio web del proyecto: https://basal.si5.pl/
+- Hugging Face: https://huggingface.co/Remek/basal-omni-2.0-nano
 - Modelo base: https://huggingface.co/google/gemma-4-E2B-it
+- Modelo hermano basal-omni-2.0-mini: https://huggingface.co/Remek/basal-omni-2.0-mini
+- Modelo hermano basal-omni-2.0-max: https://huggingface.co/Remek/basal-omni-2.0-max
+- Motor de inferencia basal (GitHub): https://github.com/rkinas/basal
+- Sitio web: https://basal.si5.pl/

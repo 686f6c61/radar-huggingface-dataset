@@ -2,101 +2,86 @@
 
 ## Resumen
 
-AutoTeach · NetHack: what is next to me? (test world) es un modelo de clasificación de imágenes desarrollado por el usuario ruslanmv dentro del proyecto BOT-MMORPG-AI. Su tarea es estrictamente acotada: dado un fotograma del mapa de NetHack representado como terminal en color, con el héroe `@` en el centro, clasifica qué hay inmediatamente a la derecha del héroe en una de tres categorías: `creature` (monstruo o mascota), `doorway` (puerta) u `open` (suelo transitable). No es un agente jugador ni un modelo de lenguaje: es un clasificador visual auxiliar pensado para depurar la cadena de entrenamiento de BOT-MMORPG-AI.
+`ruslanmv/autoteach-nethack-neighbours` es un clasificador de imágenes basado en MobileNetV3, desarrollado por el usuario ruslanmv dentro del proyecto BOT-MMORPG-AI. Su tarea es muy concreta: a partir de una captura del mapa de NetHack renderizado como terminal en color, predice qué hay en la casilla inmediatamente adyacente al héroe (`@`), distinguiendo entre tres clases: `creature` (monstruo o mascota), `doorway` (puerta) y `open` (suelo transitable).
 
-El modelo emplea una arquitectura MobileNetV3 con entrada RGB de 189×182 píxeles, que corresponde a una ventana de 13×27 celdas del mapa de NetHack. Se entrenó sobre datos generados con el NetHack Learning Environment (NLE) de Meta AI Research, con un héroe errante y un dungeon nuevo cada 500 pasos, y las etiquetas se extraen directamente del mapa interno del juego.
+El modelo se presenta explícitamente como un "mundo de prueba para desarrolladores": no es un agente jugador de NetHack, sino una pieza de validación para ajustar el pipeline de entrenamiento de BOT-MMORPG-AI. Aun así, reporta una precisión del 97 % (3384/3473) sobre mazmorras nuevas generadas con otra semilla, frente al 55 % de la línea base trivial que siempre predice `open`.
 
-Es relevante únicamente como pieza de investigación y como ejemplo reproducible de cómo construir un clasificador de estado de juego a partir de un entorno de aprendizaje por refuerzo. El autor lo etiqueta explícitamente como "developer test world": funciona, pero está pensado para desarrolladores, no para jugar. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y un tamaño de 0.0 GB, lo que sugiere que los pesos no están publicados o el repositorio está vacío.
+Es relevante ahora como ejemplo reproducible de cómo entrenar clasificadores visuales pequeños sobre entornos de juego (NetHack Learning Environment), con etiquetado automático derivado del propio estado del juego y verificación de integridad de pesos. El repositorio ocupa 0.0 GB, lo que indica que los pesos no están subidos o son despreciables en tamaño.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MobileNetV3 (clasificación de imágenes) |
+| Arquitectura | MobileNetV3 (clasificador de imágenes, 3 clases) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no de texto) |
+| Longitud de contexto | no aplica (entrada de imagen 189×182 RGB, 13×27 celdas de mapa) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no procesa texto) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | MIT |
-| Formato de pesos | no disponible (librería pytorch; el autor menciona `torch.load(weights_only=True)`) |
-| Entrada | imagen RGB 189×182 (ventana de 13×27 celdas del mapa) |
-| Clases de salida | 3 (`creature`, `doorway`, `open`) |
-| Tamaño del repositorio | 0.0 GB |
+| Formato de pesos | PyTorch (`torch.load` con `weights_only=True` y hash de pesos) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un clasificador de imágenes basado en MobileNetV3, una red convolucional ligera diseñada para inferencia eficiente en dispositivos con recursos limitados. La entrada es un recorte RGB de 189×182 píxeles que representa una ventana de 13×27 celdas del mapa de NetHack renderizado como terminal en color, con el héroe `@` en el centro. La salida es una distribución sobre tres clases que describen la celda inmediatamente a la derecha del héroe.
+El modelo es un MobileNetV3 estándar adaptado a una entrada RGB de 189×182 píxeles, que corresponde a una rejilla de 13×27 celdas del mapa de NetHack. La salida es una clasificación en tres clases: `creature`, `doorway` y `open`. Fue generado con la factoría de modelos de BOT-MMORPG-AI mediante el comando `factory.py make nethack`.
 
-Los datos proceden del NetHack Learning Environment (NLE): un héroe que deambula por el dungeon, con un dungeon nuevo generado cada 500 pasos. Las etiquetas se obtienen del propio mapa interno del juego, lo que garantiza supervisión exacta. El autor señala que las puertas sin puerta visible se descartaron del conjunto de entrenamiento porque se confunden visualmente con suelo. El modelo se generó con la factoría de modelos de BOT-MMORPG-AI mediante el comando `factory.py make nethack`. No se documenta el número de tokens ni de muestras de entrenamiento, ni si hubo ajuste fino posterior, RLHF o DPO (no aplica en un clasificador visual).
+Los datos provienen del NetHack Learning Environment (NLE) de Meta/Facebook AI Research (licencia MIT). El procedimiento de recolección usa un héroe errante y genera una mazmorra nueva cada 500 pasos. Las etiquetas se obtienen directamente del mapa interno del juego, lo que evita etiquetado manual. Se excluyeron las imágenes de puertas sin puerta visible (que el juego representa como suelo) para no introducir ruido en las etiquetas. No se documenta el número total de tokens, épocas, hiperparámetros ni si hubo aumento de datos.
 
 ## Capacidades
 
-- Clasificación visual de la celda adyacente al héroe en tres categorías: `creature`, `doorway` y `open`.
-- Procesamiento de fotogramas de NetHack renderizados como terminal en color.
-- Integración como componente de percepción dentro de pipelines de agentes de juego (BOT-MMORPG-AI).
-- Carga segura de pesos mediante `torch.load(weights_only=True)` con verificación de hash.
-- No soporta tool calling ni function calling.
-- No soporta razonamiento multi-paso ni modo de pensamiento.
-- No tiene capacidades multilingües ni de generación de texto.
-- No procesa audio, vídeo ni imágenes fuera del dominio de NetHack.
+- Clasificación de imágenes de mapas de NetHack en tres clases: `creature`, `doorway` y `open`.
+- Predicción de la casilla adyacente al héroe `@` a partir de una captura del terminal en color.
+- Inferencia sobre mazmorras no vistas durante el entrenamiento (evaluado con otra semilla).
+- Carga segura de pesos con `torch.load(weights_only=True)` y verificación por hash.
+- No soporta generación de texto, razonamiento, código, matemáticas, visión general, tool calling, agentes ni capacidades multilingües.
 
 ## Casos de uso
 
-- Depuración de pipelines de percepción en agentes de juego: el modelo sirve como prueba de humo para verificar que la cadena de captura de pantalla, recorte y clasificación funciona antes de escalar a tareas más complejas.
-- Etiquetado automático de estados de juego: dado un flujo de fotogramas de NetHack, clasifica la celda adyacente al héroe para construir datasets de entrenamiento de agentes de refuerzo.
-- Componente de un agente jerárquico: la salida `creature`/`doorway`/`open` puede alimentar una política de alto nivel que decida si atacar, abrir una puerta o avanzar.
-- Validación de entornos NLE: permite comprobar que la representación visual del mapa coincide con el estado interno del juego, detectando desajustes de renderizado.
-- Docencia e investigación en IA para videojuegos: ejemplo mínimo y reproducible de cómo extraer etiquetas del estado del juego y entrenar un clasificador visual con MobileNetV3.
-- Pruebas de regresión en la factoría de modelos de BOT-MMORPG-AI: el comando `factory.py make nethack` genera este modelo como caso de test, de modo que sirve para verificar que la factoría sigue produciendo artefactos válidos.
-- Base para experimentos de aumento de datos: al ser un clasificador pequeño, es adecuado para probar técnicas de data augmentation sobre mapas de terminal sin coste computacional elevado.
+- Validación del pipeline de entrenamiento de BOT-MMORPG-AI: sirve como test world para comprobar que la factoría de modelos (`factory.py make nethack`) produce artefactos correctos antes de escalar a tareas más complejas.
+- Componente auxiliar en un bot de NetHack: puede integrarse como módulo de percepción local que informe al planificador de si la casilla contigua es transitable, una puerta o una criatura.
+- Investigación en aprendizaje por refuerzo sobre NLE: permite evaluar políticas que dependan de una percepción local barata (MobileNetV3) en lugar de procesar el mapa completo.
+- Enseñanza de visión por computador aplicada a videojuegos: ejemplo reproducible de clasificación de imágenes con etiquetado automático desde el estado del entorno.
+- Benchmark de referencia para tareas de percepción en juegos tipo roguelike: la línea base trivial (`open` siempre) y el F1 por clase permiten comparar modelos mayores.
+- Pruebas de integración y CI en el repositorio BOT-MMORPG-AI: al cargar con `weights_only=True` y hash verificado, es adecuado como smoke test de la cadena de carga de pesos.
+- Filtrado de datos de entrenamiento: puede usarse para descartar capturas ambiguas (por ejemplo, puertas sin puerta visible) antes de alimentar modelos más grandes.
 
 ## Benchmarks y rendimiento
 
-| Test | Aciertos | Precision |
-|---|---|---|
-| Imágenes reservadas de los dungeons de entrenamiento | 757 / 780 | 97,1 % |
-| Dungeons nuevos, grabados con otra semilla | 3384 / 3473 | 97,4 % |
-| Línea base (adivinar siempre `open`) | 1926 / 3473 | 55,5 % |
+| Test | Aciertos |
+|---|---|
+| Imágenes reservadas de las mazmorras de entrenamiento | 757 / 780 |
+| Mazmorras nuevas (otra semilla) | 3384 / 3473 (97 %) |
+| Línea base "siempre `open`" | 1926 / 3473 (55 %) |
 
-El autor indica que `doorway` es la clase más débil, con F1 de 0,85, porque las puertas son marcas naranjas pequeñas y mucho más raras que el suelo abierto. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) porque no aplican a este modelo.
+La model card indica que `doorway` es la clase más débil, con F1 de 0.85, porque las puertas son marcas naranjas pequeñas y mucho menos frecuentes que el suelo abierto. No se publican MMLU, HumanEval, GSM8K ni otros benchmarks de lenguaje porque el modelo no es de lenguaje.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en FP32 para MobileNetV3 con entrada 189×182; no disponible la cifra exacta publicada por el autor.
-- GPU recomendadas: cualquier GPU consumer moderna (GTX 1060, RTX 2060, RTX 3060, RTX 4090) es suficiente; también funciona en CPU.
-- Cabe en cualquier GPU consumer y en Raspberry Pi o dispositivos embebidos con PyTorch.
-- Opciones de despliegue: PyTorch nativo (`torch.load`), exportación a TorchScript u ONNX no documentada por el autor; no se mencionan vLLM, llama.cpp, Ollama ni TGI porque no aplican a un clasificador visual.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible en la model card; por el tamaño típico de MobileNetV3 (unos pocos millones de parámetros) es del orden de decenas o pocos cientos de MB, pero no se confirma con datos del autor.
+- GPU recomendadas: no disponible. Cualquier GPU consumer moderna (RTX 3060 o superior) debería ser suficiente para un modelo de este tamaño, aunque no hay cifras publicadas.
+- Cabe en GPU consumer: sí, previsiblemente en cualquier GPU con unos pocos GB de VRAM, e incluso en CPU.
+- Opciones de despliegue: PyTorch nativo (el modelo carga con `torch.load(weights_only=True)`). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un clasificador de imágenes.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tarea | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| AutoTeach NetHack neighbours (este modelo) | Clasificación de celda adyacente en NetHack | no disponible (MobileNetV3) | no aplica | MIT | Hugging Face, 0 descargas |
-| MobileNetV3 (Google) | Clasificación de imágenes genérica (ImageNet) | 1,5–5,4 M según variante | no aplica | Apache 2.0 | Ampliamente disponible |
-| NetHack Learning Environment (NLE) | Entorno de RL para NetHack | no aplica | no aplica | MIT | GitHub, pip |
-| BOT-MMORPG-AI (modelos base) | Agentes de juego por imitación | no disponible | no aplica | no disponible | Repositorio del autor |
-
-No se dispone de comparativas publicadas con otros clasificadores específicos de NetHack en la información proporcionada.
+No se han publicado comparativas con otros modelos en la información disponible. Como referencia cualitativa, el propio autor incluye una línea base trivial ("siempre `open`", 55 %) frente al 97 % del modelo, pero no hay comparación con otros clasificadores de percepción para NetHack.
 
 ## Limitaciones y advertencias
 
-- Modelo de dominio muy restringido: solo clasifica la celda inmediatamente a la derecha del héroe en NetHack y solo en tres clases.
-- Clase `doorway` con F1 de 0,85: las puertas pequeñas y poco frecuentes se confunden con suelo abierto.
-- Se descartaron del entrenamiento las puertas sin marca visible, lo que puede sesgar el modelo hacia `open` en esos casos.
-- No es un agente jugador: no genera acciones ni planifica; solo etiqueta un fotograma.
-- El autor lo describe como "developer test world", no apto para uso en producción ni para jugar.
-- Sin datos de sesgos, alucinación o limitaciones idiomáticas porque no procesa texto ni lenguaje natural.
-- Licencia MIT permite uso comercial, pero el modelo depende de NetHack (NetHack General Public License) y de NLE (MIT); el autor aclara que no se incluyen archivos del juego.
-- Repositorio con 0 descargas y 0 likes y tamaño de 0.0 GB: los pesos podrían no estar efectivamente publicados; conviene verificar antes de integrarlo.
-- Sin información sobre cuantización, formato de pesos ni latencia, lo que dificulta planificar un despliegue en producción.
+- El autor lo declara explícitamente como "developer test world": está pensado para ajustar el entrenamiento, no para jugar.
+- Clase `doorway` débil (F1 0.85): las puertas son pequeñas y raras, lo que provoca falsos negativos.
+- Las puertas sin puerta visible (representadas como suelo por el juego) se excluyeron del entrenamiento, por lo que el modelo no las reconocerá como `doorway`.
+- El modelo solo clasifica la casilla adyacente al héroe; no tiene percepción global del mapa ni planificación.
+- Sesgos conocidos: no se documentan sesgos específicos, pero el desequilibrio de clases (suelo abierto mucho más frecuente) favorece la predicción de `open`.
+- Riesgo de alucinación: no aplica en el sentido de LLM, pero sí puede clasificar erróneamente casillas ambiguas.
+- Restricciones de licencia: el modelo es MIT, pero NetHack está bajo NetHack General Public License y NLE bajo MIT; el repositorio no incluye archivos del juego.
+- El tamaño del repositorio es 0.0 GB, lo que sugiere que los pesos pueden no estar disponibles o son despreciables; conviene verificar antes de usarlo en producción.
+- No hay información sobre idiomas, cuantización ni despliegue en servidores de inferencia estándar.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ruslanmv/autoteach-nethack-neighbours
-- NetHack oficial: https://www.nethack.org/
-- NetHack Learning Environment (NLE): https://github.com/heiner/nle
-- Instalación de NLE: `pip install nle`
-- BOT-MMORPG-AI (proyecto del autor): no disponible en la información proporcionada
-- Paper de NLE (Meta AI Research): no disponible en la información proporcionada
+- Vídeo de demostración: https://huggingface.co/datasets/ruslanmv/bot-mmorpg-ai-videos/resolve/main/autoteach-nethack-neighbours.mp4
+- NetHack: https://www.nethack.org/
+- NetHack Learning Environment (NLE): instalable con `pip install nle`

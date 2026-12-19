@@ -5,7 +5,7 @@
   "author": "infosave",
   "url": "https://huggingface.co/infosave/Qwen3.8-27B-1C-cmf",
   "created_at": "2026-11-25T13:20:29.000Z",
-  "updated_at": "2026-11-25T16:03:38.000Z",
+  "updated_at": "2026-12-18T19:43:46.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

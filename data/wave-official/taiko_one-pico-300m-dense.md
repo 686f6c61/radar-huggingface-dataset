@@ -2,82 +2,85 @@
 
 ## Resumen
 
-Taiko One Pico 300M Dense es un modelo de lenguaje publicado en Hugging Face por el usuario Wave-Official. Segun la informacion disponible, se trata de un modelo denso de aproximadamente 300 millones de parametros, lo que lo situa en la categoria de modelos pequenos aptos para inferencia en hardware modesto. El identificador del repositorio indica que no es una arquitectura MoE, sino un transformer denso convencional.
+Taiko One Pico (300M Dense) es un modelo de generacion de texto de 310.831.104 parametros desarrollado por Wave-Official, presentado por sus autores como un prototipo de modelo denso de tamano minimo que aun conserva capacidad de generar texto coherente. Se trata de un transformer denso (sin mezcla de expertos) entrenado desde cero con PyTorch y las librerias de Hugging Face, y distribuido en formato safetensors para su uso con transformers y text-generation-inference.
 
-La model card publicada es practicamente vacia: unicamente declara la licencia GPL-3.0, sin descripcion, sin datos de entrenamiento, sin especificaciones de contexto ni resultados de evaluacion. El repositorio registra cero descargas y cero likes en el momento de la consulta, y no consta pipeline asignado, lo que sugiere un lanzamiento muy reciente o un proyecto experimental sin difusion.
+El modelo esta orientado a generacion de texto en ingles y su model card menciona el uso de datasets como SmolTalk, DailyDialog y conjuntos de codigo Python (flytech/python-codes-25k aparece como dataset declarado en los metadatos). Su relevancia es limitada pero ilustrativa: sirve como ejercicio reproducible de entrenamiento de un modelo pequeno, con scripts de construccion de datos y entrenamiento incluidos, y como referencia para estudiar los limites de escala en modelos de ~300M de parametros.
 
-Su relevancia actual es limitada y debe evaluarse con cautela: por tamano encaja en el nicho de modelos de 300M utilizables en CPU o en GPU de consumo, pero la ausencia total de documentacion tecnica impide verificar capacidades, calidad o idoneidad para produccion.
+La licencia es GPL-3.0, lo que condiciona su uso en productos propietarios. El autor reconoce explicitamente que el modelo se entreno con menos de 6.000 millones de tokens, por debajo del minimo recomendado por la ley de escala de Chinchilla, y que en algunos aspectos rinde peor que SmolLM2-135M.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (inferido del nombre "dense"; no confirmado en la model card) |
-| Parametros totales | ~300 millones (segun el identificador del repositorio) |
-| Parametros activos | no disponible (no es MoE segun el identificador) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer denso (sin MoE), segun la denominacion "dense" del nombre del modelo; detalles internos no disponibles |
+| Parametros totales | 310.831.104 |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (solo se distribuyen pesos safetensors; no se documentan cuantizaciones GGUF o similares) |
+| Idiomas soportados | Ingles (segun el campo `language: en` de la model card) |
 | Licencia | GPL-3.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura en la model card. El identificador del repositorio, "taiko_one-pico-300m-dense", indica un modelo denso de 300 millones de parametros, pero no se especifica el tipo de atencion, la profundidad de capas, el numero de cabezas, la funcion de activacion ni si emplea tecnicas como RoPE, GQA o atencion lineal.
+La model card describe el modelo como un transformer denso de 300M de parametros (310.831.104 segun los metadatos del Hub). No se publican detalles sobre numero de capas, dimensiones de atencion, tipo de atencion ni funcion de activacion. El entrenamiento se realizo con PyTorch (torch), tokenizers y datasets de Hugging Face, numpy, tqdm, pyarrow y safetensors, en Google Colab y Kaggle Notebook. El repositorio incluye scripts `build_data.py` y `train.py` para reproducir el pipeline de datos y el entrenamiento.
 
-Tampoco hay datos sobre el corpus de entrenamiento: no se indica el numero de tokens, la composicion del dataset, el uso de RLHF, DPO o SFT, ni si el modelo fue entrenado desde cero o mediante destilacion. No se documenta ninguna innovacion tecnica destacable.
+Los datos de entrenamiento provienen de SmolTalk, DailyDialog y conjuntos de codigo Python, con `flytech/python-codes-25k` declarado como dataset en los metadatos. El autor indica que se usaron menos de 6.000 millones de tokens, por debajo del minimo de la ley de escala de Chinchilla para este tamano de modelo. No se documenta si hubo fases de RLHF, DPO u otro ajuste por preferencias, ni innovaciones tecnicas como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generacion de texto: no confirmada explicitamente, pero esperable en un modelo de lenguaje de 300M.
-- Razonamiento y matematicas: no disponible.
-- Generacion de codigo: no disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; los idiomas soportados no estan declarados.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Generacion de texto autoregresiva en ingles.
+- Generacion de codigo Python, dado que parte del entrenamiento usa datasets de codigo.
+- Conversacion basica de multiples turnos, con un comando `/reset` documentado para reiniciar el estado de la conversacion cuando el modelo se desvia del tema.
+- Interfaz de linea de comandos propia (`python -m tk1`) con control de `temperature`, `top-k` y `repetition-penalty`.
+- Compatibilidad con el pipeline `text-generation` de transformers y con text-generation-inference.
+- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Prototipado rapido en local: un modelo de 300M puede ejecutarse en portatiles sin GPU dedicada mediante llama.cpp u Ollama, lo que permite probar pipelines de generacion de texto antes de escalar a modelos mayores.
-- Clasificacion y etiquetado de texto: por su tamano, es candidato a tareas de clasificacion de baja latencia, aunque la falta de benchmarks impide garantizar calidad.
-- Filtrado previo en pipelines de datos: puede usarse como modelo auxiliar para descartar o priorizar documentos antes de pasarlos a un modelo mayor.
-- Educacion e investigacion: util como caso de estudio de modelos pequenos densos y para experimentos de cuantizacion o destilacion.
-- Inferencia en dispositivos de borde: 300M de parametros en cuantizacion de 4 bits ocupan del orden de 150-200 MB, lo que permite despliegue en Raspberry Pi o moviles con memoria limitada.
-- Evaluacion comparativa de licencias: al estar bajo GPL-3.0, sirve para estudiar implicaciones de licencias copyleft en modelos abiertos frente a alternativas Apache o MIT.
+- Prototipado y experimentacion educativa: el repositorio incluye `build_data.py` y `train.py`, por lo que es adecuado para estudiar el ciclo completo de construccion de datos y entrenamiento de un modelo de ~300M de parametros en entornos gratuitos como Colab o Kaggle.
+- Generacion de texto en ingles de baja latencia en CPU o GPU de gama baja: con 310M de parametros en safetensors, la inferencia cabe en memoria de un portatil y permite experimentar con decodificacion (temperatura, top-k, penalizacion de repeticion) sin infraestructura dedicada.
+- Asistente conversacional de demostracion: la demo publica en Hugging Face Spaces muestra su uso como chatbot basico; es util para validar interfaces de chat antes de migrar a un modelo mayor.
+- Autocompletado y generacion de fragmentos de codigo Python: el entrenamiento con datasets de codigo permite generar snippets simples, siempre con revision humana dado el riesgo de errores sintacticos.
+- Base para ajuste fino (fine-tuning) de bajo coste: al ser un modelo pequeno y con licencia GPL-3.0, puede servir como punto de partida para experimentos academicos de ajuste fino en dominios concretos.
+- Evaluacion comparativa de leyes de escala: el propio autor lo compara con SmolLM2-135M y documenta el subentrenamiento respecto a Chinchilla, lo que lo convierte en un caso de estudio para analisis de eficiencia de entrenamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card enlaza una hoja de calculo externa con metricas comparativas frente a SmolLM2, pero los valores no aparecen en la informacion proporcionada. El unico dato cualitativo es la afirmacion del autor de que el modelo es "peor que SmolLM2-135M en algunos aspectos".
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; por tamano (300M), en FP16 rondaria 600 MB de pesos mas overhead de KV cache, y en cuantizacion de 4 bits aproximadamente 150-200 MB.
-- GPU recomendadas: no disponible; por tamano, cualquier GPU con 2 GB o mas de VRAM deberia ser suficiente.
-- Cabe en GPU de consumo: previsiblemente si (GTX 1650, RTX 3060, RTX 4090, etc.), aunque no esta confirmado por el autor.
-- Opciones de despliegue: no documentadas; por tamano, llama.cpp, Ollama y transformers serian opciones tecnicamente viables si los pesos estan en formato compatible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: aproximadamente 1,3 GB en fp32 (310M de parametros x 4 bytes), unos 0,65 GB en fp16/bf16 y menos de 0,5 GB en cuantizacion de 8 bits. No se distribuyen pesos cuantizados oficiales.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; funciona en RTX 3060, RTX 4090, T4, A100 o H100 sin problemas, y tambien en CPU.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna e incluso en portatiles con GPU integrada.
+- Opciones de despliegue: transformers (pipeline `text-generation`), text-generation-inference (etiqueta declarada en el Hub) y la CLI propia `python -m tk1`. No se documenta soporte para llama.cpp, Ollama ni vLLM.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Taiko One Pico 300M Dense | ~300M | no disponible | GPL-3.0 | Hugging Face (0 descargas) |
-| Qwen2.5-0.5B | ~500M | 32K | Apache 2.0 | Hugging Face, ampliamente usado |
-| SmolLM2-360M | ~360M | 8K | Apache 2.0 | Hugging Face, ampliamente usado |
-| Gemma 2 2B | ~2B | 8K | Gemma Terms | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Taiko One Pico 300M Dense | 310.831.104 | No disponible | GPL-3.0 | Hugging Face (87 descargas, 2 likes) | Entrenado con <6B tokens; autor indica que en algunos aspectos es peor que SmolLM2-135M |
+| SmolLM2-135M | 135M | No disponible en la informacion proporcionada | Apache-2.0 (no verificado en esta ficha) | Hugging Face | Referencia citada por el propio autor como superior en algunos aspectos |
+| SmolLM2-360M | 360M | No disponible en la informacion proporcionada | Apache-2.0 (no verificado en esta ficha) | Hugging Face | Alternativa de tamano comparable en la familia SmolLM2 |
 
-La comparativa se basa en el tamano declarado en el identificador; no hay datos de rendimiento del modelo Taiko que permitan contrastar calidad frente a estas alternativas.
+La comparativa se limita a los modelos mencionados en la informacion disponible; no se aportan cifras de rendimiento porque no se han publicado en la documentacion consultada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay informacion sobre entrenamiento, datos, sesgos ni evaluaciones, lo que impide valorar su fiabilidad.
-- Riesgo de alucinacion: desconocido, pero esperable en modelos de 300M sin ajuste documentado.
-- Limitaciones de contexto e idioma: no declaradas; no se puede asumir soporte de castellano ni de contextos largos.
-- Licencia GPL-3.0: es una licencia copyleft, con implicaciones para uso comercial y distribucion de derivados que deben revisarse con atencion juridica.
-- Repositorio sin traccion: cero descargas y cero likes, sin pipeline asignado, lo que sugiere un proyecto experimental o no mantenido.
-- No apto para produccion sin evaluacion previa: no hay evidencia de calidad, estabilidad ni soporte.
+- Entrenamiento subescalado: menos de 6.000 millones de tokens, por debajo del minimo de Chinchilla para su tamano, lo que limita la calidad y coherencia de las respuestas.
+- Deriva tematica: el autor advierte que el modelo puede desviarse del tema y recomienda usar `/reset` para reiniciar la conversacion.
+- Rendimiento inferior a SmolLM2-135M en algunos aspectos, segun la propia model card.
+- Riesgo de alucinacion y de generar codigo Python incorrecto, dado el entrenamiento limitado y la inclusion de datasets de codigo.
+- Cobertura linguistica restringida al ingles; no se documenta soporte multilingue.
+- Longitud de contexto no documentada, lo que impide planificar casos de uso con ventanas largas.
+- Licencia GPL-3.0: impone obligaciones de copyleft que pueden resultar incompatibles con productos propietarios; conviene revisar el cumplimiento antes de uso comercial.
+- Modelo experimental con muy baja adopcion (87 descargas, 2 likes) y sin benchmarks publicados en la informacion disponible; no se recomienda para produccion sin evaluacion previa.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Wave-Official/taiko_one-pico-300m-dense
+- Modelo en Hugging Face: https://huggingface.co/Wave-Official/taiko_one-pico-300m-dense
+- Demo en Hugging Face Spaces: https://huggingface.co/spaces/Wave-OfficialIndia/taiko-one-pico-demo
+- Hoja de metricas comparativas con SmolLM2: https://docs.google.com/spreadsheets/d/1E6HlJmGhy2038AaUBPPeDLzkgDikD0g5ccVKkuvXvAU/edit?usp=sharing
+- Dataset declarado: https://huggingface.co/datasets/flytech/python-codes-25k

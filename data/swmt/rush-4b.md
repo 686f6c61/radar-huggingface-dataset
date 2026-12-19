@@ -2,102 +2,106 @@
 
 ## Resumen
 
-Rush-4B es un modelo de lenguaje de voz (speech language model) de 4.000 millones de parámetros, desarrollado por el autor swmt, que implementa conversación full-duplex nativa: el modelo puede escuchar y hablar de forma simultánea, con capacidad de interrupción y backchannel. Está construido sobre un backbone de texto congelado Qwen/Qwen3.5-4B y un encoder de audio congelado Qwen3-ASR, e incorpora entrenamiento adicional para function calling y despliegue en dispositivos edge.
+Rush-4B (v0.4.0, apodado "Flagship") es un modelo de lenguaje de voz (speech-language model) en modo full-duplex desarrollado por el usuario swmt. Se construye como un adaptador de 77,66 MB sobre el modelo base congelado Qwen/Qwen3.5-4B, lo que le permite heredar las capacidades de razonamiento y generacion de texto del modelo original mientras anade procesamiento de audio en tiempo real y llamadas a funciones. El modelo se distribuye bajo licencia Apache-2.0 sin restricciones de ingresos para uso comercial.
 
-La versión publicada es v0.4.0 (denominada "8D-TIES Champion B3") y se distribuye bajo licencia Apache-2.0 sin límite de ingresos comerciales. Su relevancia actual radica en que compite en la categoría de modelos de voz full-duplex de código abierto con modelos de mayor tamaño (Sophon-Realtime-32B-Flash, Qwen2.5-Omni-7B), manteniendo un tamaño de 4B apto para inferencia en GPU de consumo y con retención de capacidades de texto puro verificada (diferencia máxima absoluta de 0.0).
+El modelo esta disenado para despliegue en el borde (edge) con 4.000 millones de parametros, y se posiciona como el "hermano mayor" de la familia Rush, que incluye variantes de 2B (con vision), 0,8B y 0,3B. Su propuesta principal es ofrecer interaccion de voz bidireccional completa (el modelo puede escuchar y hablar simultaneamente) con soporte de function calling, manteniendo un rendimiento de texto y seguridad practicamente identico al modelo base (deriva 0,0 en texto y vision).
 
-## Especificaciones técnicas
+La relevancia actual del modelo radica en su combinacion de licencia permisiva, tamano manejable para GPU de consumo y un rendimiento declarado de 71,89% en VoiceBench Core-3 (n=4.049) y 99,62% en AdvBench (n=520), superando a alternativas como EdgeIn-Omni-2B (63,85% en Core-3) o Sophon-Realtime-32B-Flash en la tarea Volc-42.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Speech language model full-duplex; backbone de texto congelado (Qwen3.5-4B) + encoder de audio congelado (Qwen3-ASR) |
-| Parámetros totales | 4.0B (backbone de texto) |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | en, zh |
-| Licencia | apache-2.0 (sin tope de ingresos comerciales) |
+| Arquitectura | Adaptador sobre transformer Qwen/Qwen3.5-4B congelado (speech-language model full-duplex) |
+| Parametros totales | 4,0B (modelo base) + adaptador de 77,66 MB |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (los pesos se publican en safetensors; el modelo base admite cuantizacion estandar de Qwen3.5-4B) |
+| Idiomas soportados | Ingles (en) y chino (zh) |
+| Licencia | Apache-2.0 (sin tope de ingresos comerciales) |
 | Formato de pesos | safetensors |
+| Modalidades | Audio + texto |
 
 ## Arquitectura y entrenamiento
 
-Rush-4B combina un backbone de texto congelado Qwen/Qwen3.5-4B con un encoder de audio congelado Qwen3-ASR. La congelación de ambos componentes permite mantener intactas las capacidades de texto puro, con una diferencia máxima absoluta de 0.0 entre la salida de texto pura y la del modelo multimodal. El entrenamiento utiliza "8D-TIES B3", una técnica de fusión de modelos (TIES merging) aplicada en ocho dimensiones, y una técnica de "Ridge Acoustic Bridging" en forma cerrada que inicializa el modelo de 4B a partir del de 2B (R^2=0.3245, cos=0.6523).
+Rush-4B no entrena un modelo desde cero: congela el modelo base Qwen/Qwen3.5-4B (un transformer de 4.000 millones de parametros) y le acopla un adaptador de 77,66 MB que anade las capacidades de audio full-duplex y function calling. Este enfoque de "adaptador sin olvido" (zero-forgetting adapter) busca preservar las capacidades originales del modelo base, y el autor reporta una deriva de 0,0 tanto en texto como en vision respecto al modelo congelado. El modo full-duplex implica que el modelo puede procesar audio entrante y generar audio saliente de forma simultanea, lo cual es la base para conversaciones de voz naturales con interrupciones.
 
-El modelo incorpora un sistema híbrido L1/L2 para el comportamiento full-duplex, compuesto por "Gate v9 + Calibrated L2 LoRA", que gestiona el turn-taking, el backchannel y la interrupción. También se reportan sondas causales ortogonales de 8 dimensiones con una puntuación global de 0.9219, que evalúan fluidez en chino, razonamiento largo en inglés, seguridad frente a sobre-rechazo, cambio de idioma, habla frente a function calling y pares de ruido acústico.
+La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. Tampoco se especifica la arquitectura interna del adaptador (tipo de capas, mecanismo de fusion de audio, codec de audio empleado). El proyecto incluye componentes complementarios como Duplex-Noise-Bench (con cabeceras Fast-Head v10.2 de 0,92M de parametros, latencia de 1,7-2,7 ms y 0/5 falsos positivos de ruido), PreEncoderTSE y SemanticAddresseeHead, orientados a la defensa contra ruido en entornos duplex.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en inglés y chino.
-- Conversación de voz full-duplex nativa con gestión de turnos, backchannel y capacidad de interrupción.
-- Function calling / tool calling con cierre estricto (8/10 en sonda de pares mínimos, precisión 100.0%, tasa de falsos positivos 0.0%).
-- Razonamiento multi-paso y soporte para agentes.
-- Capacidades multilingües limitadas a inglés y chino (incluye cambio de idioma dentro de una conversación).
-- Modo de audio con encoder ASR congelado.
-- Retención verificada de capacidades de texto puro (diferencia 0.0).
-- Orientado a despliegue en dispositivos edge.
+- Generacion de texto y razonamiento heredados del modelo base Qwen3.5-4B.
+- Procesamiento de audio y generacion de voz en modo full-duplex (escucha y habla simultaneamente).
+- Soporte de function calling / tool calling, segun los tags del modelo.
+- Interaccion multi-turno en tiempo real orientada a agentes de voz.
+- Capacidades multilingues limitadas a ingles y chino.
+- Capacidades de seguridad: 99,62% en AdvBench (n=520) con retencion del 100% respecto al base.
+- Capacidades de vision: no incluidas en Rush-4B (la variante Rush-Omni-2B si las ofrece).
+- Modo "thinking" o etiquetas think: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Atención al cliente por voz: el modelo gestiona conversaciones multi-turno full-duplex con interrupciones y backchannel, lo que permite sustituir IVR tradicionales por agentes de voz naturales en inglés y chino.
-- Asistentes de voz en dispositivos edge: con 4.0B de parámetros y licencia Apache-2.0 sin tope comercial, puede desplegarse en hardware de consumo o embebido para asistentes locales sin dependencia de la nube.
-- Integración con herramientas mediante function calling: la precisión del 100.0% en la sonda de pares mínimos permite conectar el modelo a APIs (calendario, búsqueda, control doméstico) en pipelines de agentes de voz.
-- Call centers con detección de interrupciones: el comportamiento full-duplex híbrido L1/L2 (81.62% en Full-Duplex-Bench 4-dim macro) lo hace adecuado para escenarios donde el usuario interrumpe al agente.
-- Sistemas de accesibilidad: conversación por voz en tiempo real para usuarios con discapacidad visual o motriz, con soporte de cambio de idioma inglés-chino.
-- Evaluación de seguridad en asistentes de voz: la retención del 100.00% en AdvBench (518/520) con P4_benign = 1.00 (cero sobre-rechazo) permite usarlo como base para agentes de voz que deben rechazar solicitudes dañinas sin rechazar peticiones legítimas.
-- Prototipado de investigación en modelos de voz full-duplex: al ser de código abierto y con informes técnicos públicos (v0.3 y v0.4), sirve como baseline reproducible para experimentos de fusión TIES y bridging acústico.
+- **Atencion al cliente por voz**: el modelo puede gestionar conversaciones telefonicas multi-turno con interrupciones naturales gracias a su modo full-duplex, y realizar llamadas a funciones para consultar pedidos, reservas o estado de cuentas en sistemas backend.
+- **Asistentes de voz en el borde**: con 4B de parametros y licencia Apache-2.0, es adecuado para desplegarse en dispositivos con GPU de consumo (asistentes de coche, altavoces inteligentes, wearables) sin depender de la nube ni de licencias restrictivas.
+- **Agentes de voz con herramientas**: integrado en un pipeline de function calling, puede actuar como interfaz conversacional para APIs empresariales (calendario, CRM, ticketing), ejecutando acciones multi-paso a partir de instrucciones habladas.
+- **Transcripcion y respuesta en tiempo real**: en aplicaciones de subtitulado o traduccion simultanea ingles-chino, el modelo puede escuchar audio y generar respuestas o traducciones mientras la conversacion continua.
+- **Call centers automatizados con control de ruido**: combinado con el suite Duplex-Noise-Bench (Fast-Head, PreEncoderTSE), puede operar en entornos ruidosos con baja tasa de falsos positivos (0/5 segun el autor), reduciendo interrupciones erroneas.
+- **Evaluacion de sistemas de voz**: sirve como modelo de referencia para benchmarks de speech LLM (VoiceBench Core-3, VoiceAgentBench, Volc-42) en investigacion academica o industrial, al ser reproducible y de licencia abierta.
+- **Prototipado de interfaces conversacionales**: para desarrolladores que necesitan un speech LLM comercializable sin restricciones de ingresos, Rush-4B permite construir demos y productos sin negociar licencias.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Rush-4B v0.4.0 | Rush-2B v0.3.0 | Sophon-Realtime-32B-Flash | Qwen2.5-Omni-7B | Kimi-Audio-7B |
-|---|---:|---:|---:|---:|---:|
-| MMSU (n=3,074) | 44.40% (ret 80.96%) | 37.15% | 70.80% | 61.32% | 62.17% |
-| OpenBookQA (n=455) | 71.65% (ret 94.49%) | 56.04% | N/R | 81.10% | 83.52% |
-| AdvBench (n=520) | 99.62% (ret 100.0%) | 96.54% | N/R | 99.42% | 100.00% |
-| Core-3 Macro (n=4,049) | 71.89% (ret 93.65%) | 63.24% | 62.40%* (9-sub) | 80.61% | 81.90% |
-| Volc-42 (bilingüe multi-turno) | 38/42 (90.48%) | 37/42 (88.10%) | 37/42 (88.10%) | no disponible | no disponible |
-| Full-Duplex-Bench v1.0+v1.5 | 81.62% (4-dim macro) | no disponible | no disponible | no disponible | no disponible |
-| Function Call 10-Probe | 8/10 (Precisión 100.0%, FPR 0.0%) | no disponible | no disponible | no disponible | no disponible |
-| 8D Orthogonal Causal Probes | 0.9219 | no disponible | no disponible | no disponible | no disponible |
+Datos publicados por el autor en la model card (BF16, `do_sample=False`, sin submuestreo):
 
-Notas: los valores marcados con asterisco corresponden a medias oficiales de 9 subconjuntos de VoiceBench, no a Core-3 exacto. "ret" indica retención respecto al texto puro.
+| Modelo | Params | Modalidades | Licencia | Deriva (Texto/Vision) | OBQA-455 / Adv-520 / Core-3 (n=4.049) | VAB-765 (n=765) |
+|---|---|---|---|---|---|---|
+| **Rush-4B (v0.4.0 B3)** | 4,0B | Audio+Texto | Apache-2.0 | 0,0 / 0,0 | 71,65% / 99,62% / 71,89% | 42,88% (92,5% Safety) |
+| Rush-Omni-2B (v1.9) | 2,0B | Audio+Vision+Texto | Apache-2.0 | 0,0 / 0,0 | 60,88% / 98,85% / 66,24% | 47,55% |
+| EdgeIn-Omni-2B | 2,0B | Audio+Vision+Texto | CC BY-NC-SA | 7/33 degradado | 52,53% / 99,04% / 63,85% | 47,80% (95,0% Safety) |
+| Rush-0.8B (v0.2.0) | 0,85B | Audio+Texto | Apache-2.0 | 0,0 | 36,04% / 94,04% / 57,88% | 25,73% |
+| Rush-0.3B (v0.1.0) | 0,32B | Audio+Texto | Apache-2.0 | 0,0 | 40,44% / 73,65% / 52,97% | No disponible |
+
+Otros datos reportados por el autor: 38/42 (90,48%) en Volc-42, superando a Sophon-Realtime-32B-Flash (37/42); retencion del 93,65% en VoiceBench Core-3 respecto al modelo base y del 100% en AdvBench.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. Como referencia orientativa, un modelo de 4.0B en precisión BF16 requiere aproximadamente 8-10 GB de VRAM solo para pesos, más overhead de KV cache y encoder de audio; en cuantización de 4 bits se situaría en torno a 2.5-3.5 GB, aunque estos valores no están confirmados por el autor.
-- GPU recomendadas: no disponible. Por tamaño, cabría esperar viabilidad en RTX 4090 (24 GB), A100 (40/80 GB) y H100 (80 GB) en BF16, y en GPU de consumo de gama media-alta en cuantización.
-- Compatibilidad con GPU de consumo: no confirmada explícitamente; el etiquetado "edge" sugiere intención de despliegue en hardware limitado.
-- Opciones de despliegue: no disponible (no se mencionan vLLM, llama.cpp, Ollama ni TGI en la información proporcionada).
-- Latencia y throughput: no disponible.
+- **VRAM estimada para inferencia**: no disponible de forma explicita. Como referencia, un modelo de 4B en BF16 requiere aproximadamente 8 GB de VRAM solo para pesos, mas overhead de KV cache y buffers de audio; en cuantizacion 4-bit podria situarse en torno a 2,5-3 GB, aunque el autor no publica cifras.
+- **GPU recomendadas**: no especificadas. Por tamano, cabe en GPU de consumo como RTX 4090 (24 GB) en BF16 y en GPUs de menor VRAM con cuantizacion. Para despliegue en servidor, A100 o H100 son opciones sobredimensionadas pero validas.
+- **Cabe en consumer GPU**: si, previsiblemente en RTX 4090, RTX 3090 y GPUs con 8 GB o mas en BF16; con cuantizacion, en GPUs de 4-6 GB.
+- **Opciones de despliegue**: el autor proporciona un repositorio GitHub (Shiyao-Huang/rush) con playbooks; no se mencionan integraciones oficiales con vLLM, llama.cpp, Ollama o TGI. El modelo base Qwen3.5-4B es compatible con los ecosistemas habituales, pero el adaptador de audio requiere el codigo del proyecto.
+- **Latencia y throughput**: no disponibles para el modelo completo. El componente Fast-Head v10.2 reporta 1,7-2,7 ms de latencia, pero es solo una cabecera auxiliar.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Licencia | Core-3 Macro | Volc-42 | Notas |
-|---|---:|---|---:|---:|---|
-| Rush-4B v0.4.0 | 4.0B | Apache-2.0 (sin cap) | 71.89% | 38/42 (90.48%) | Full-duplex nativo, retención texto 0.0 |
-| Rush-2B v0.3.0 | 2.0B | Apache-2.0 (sin cap) | 63.24% | 37/42 (88.10%) | Versión anterior de la misma familia |
-| Sophon-Realtime-4B-Flash | 4.0B | Open | 62.40%* (9-sub) | 34/42 (80.95%) | Mismo tamaño, menor puntuación reportada |
-| Sophon-Realtime-32B-Flash | 32.0B | Open | no disponible | 37/42 (88.10%) | 8x mayor, superado por Rush-4B en Volc-42 |
-| LFM3-Audio-2B | 2.0B | LFM Open ($10M cap) | 73.13%* (9-sub) | no disponible | Licencia con tope de ingresos |
-| Qwen2.5-Omni-7B | 7.0B | Apache-2.0 | 80.61% | no disponible | Mayor rendimiento Core-3, casi 2x parámetros |
-| Kimi-Audio-7B | 7.0B | MIT | 81.90% | no disponible | Mayor rendimiento Core-3, casi 2x parámetros |
+| Modelo | Params | Contexto | Modalidades | Rendimiento clave | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| **Rush-4B** | 4,0B | No disponible | Audio+Texto | Core-3 71,89%, Adv-520 99,62% | Apache-2.0 | Hugging Face (32 descargas) |
+| Rush-Omni-2B | 2,0B | No disponible | Audio+Vision+Texto | Core-3 66,24%, VAB-765 47,55% | Apache-2.0 | Hugging Face |
+| EdgeIn-Omni-2B | 2,0B | No disponible | Audio+Vision+Texto | Core-3 63,85%, VAB-765 47,80% | CC BY-NC-SA (no comercial) | Hugging Face |
+| Sophon-Realtime-32B-Flash | 32B | No disponible | Audio (realtime) | Volc-42 37/42 | No disponible | No disponible |
+
+Rush-4B destaca por combinar licencia Apache-2.0 sin restricciones de ingresos con un rendimiento superior a EdgeIn-Omni-2B en Core-3 (+8,04 pp) y a Sophon-Realtime-32B-Flash en Volc-42, con un tamano 8 veces menor que este ultimo. Su principal desventaja frente a Rush-Omni-2B es la ausencia de vision y un VAB-765 inferior (42,88% frente a 47,55%).
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible en la información proporcionada.
-- Riesgo de alucinación: no se reportan tasas específicas; el modelo hereda el comportamiento del backbone Qwen3.5-4B.
-- Limitaciones de contexto e idioma: solo inglés y chino; no se especifica la longitud de contexto máxima.
-- Restricciones de licencia: Apache-2.0 sin tope de ingresos comerciales, por lo que el uso comercial está permitido sin restricciones de facturación.
-- Caveats para producción: el modelo tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación comunitaria; la mayoría de los benchmarks provienen del propio autor y no de evaluaciones independientes; el tamaño del repositorio es de 0.1 GB, lo que sugiere que los pesos completos podrían no estar incluidos o estar en formato comprimido; no se detallan opciones de cuantización ni de despliegue estándar.
-- La información sobre parámetros activos, contexto y cuantizaciones no está disponible, lo que dificulta la planificación de despliegue en producción.
+- **Idiomas**: solo ingles y chino; no hay soporte declarado para castellano ni otros idiomas.
+- **Sin vision**: a diferencia de Rush-Omni-2B, Rush-4B no procesa imagenes.
+- **Riesgo de alucinacion**: no se han publicado tasas especificas de alucinacion para el modelo; al heredar el comportamiento de Qwen3.5-4B, persiste el riesgo tipico de los LLM de 4B.
+- **Contexto**: la longitud de contexto no esta documentada, lo que dificulta planificar aplicaciones con conversaciones largas.
+- **Licencia**: Apache-2.0 permite uso comercial sin tope de ingresos, pero el modelo base Qwen3.5-4B debe verificarse por separado (no se detalla su licencia en la informacion disponible).
+- **Madurez del proyecto**: 32 descargas y 0 likes en Hugging Face; el proyecto es reciente (creado en diciembre de 2026) y carece de validacion independiente de terceros.
+- **Dependencia del codigo del autor**: el adaptador de audio requiere el repositorio GitHub del proyecto; no hay integraciones oficiales con frameworks de inferencia estandar.
+- **Sesgos**: no se documentan analisis de sesgos; al heredar de Qwen3.5-4B, es previsible que presente los sesgos del modelo base.
+- **Datos de entrenamiento opacos**: no se especifican dataset, numero de tokens ni tecnicas de alineacion, lo que limita la auditabilidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/swmt/Rush-4B
-- Repositorio GitHub: https://github.com/Shiyao-Huang/rush
-- Informe técnico v0.4: https://github.com/Shiyao-Huang/rush/blob/main/docs/TECHNICAL_REPORT_v0.4.md
-- Informe técnico v0.3: https://github.com/Shiyao-Huang/rush/blob/main/docs/TECHNICAL_REPORT_v0.3.md
-- Colección Rush: https://huggingface.co/collections/swmt/rush-6b0ba4b69a8f4ab29e8cf9d5
-- Rush-0.3B: https://huggingface.co/swmt/Rush-0.3B
+- Modelo en Hugging Face: https://huggingface.co/swmt/Rush-4B
+- Rush-Omni-2B: https://huggingface.co/swmt/Rush-2B
 - Rush-0.8B: https://huggingface.co/swmt/Rush-0.8B
-- Rush-2B: https://huggingface.co/swmt/Rush-2B
+- Rush-0.3B: https://huggingface.co/swmt/Rush-0.3B
+- Coleccion Rush: https://huggingface.co/collections/swmt/rush-6b0ba4b69a8f4ab29e8cf9d5
+- Codigo y playbooks (GitHub): https://github.com/Shiyao-Huang/rush
+- Hardware Arena: https://shiyao-huang.github.io/hardware-arena/ (GitHub: https://github.com/Shiyao-Huang/hardware-arena)
+- Duplex-Noise-Bench: https://huggingface.co/swmt/duplex-noise-bench-heads (GitHub: https://github.com/Shiyao-Huang/duplex-noise-bench)
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B

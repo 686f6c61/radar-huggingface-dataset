@@ -2,94 +2,110 @@
 
 ## Resumen
 
-HEF-OmniHolisticFlowDiT-4L-WebLite-ONNX es un modelo de síntesis de movimiento y animación facial para avatares 3D en formato VRM, desarrollado por Le Cuong dentro del proyecto de investigación abierta Holistic-Embodied-Flow (HEF). No es un modelo de lenguaje: es un Diffusion Transformer (DiT) de flujo rectificado (rectified flow) que genera, a partir de una condición semántica y cinemática de 144 dimensiones, un estado de salida de 381 dimensiones a 30 Hz que cubre 55 huesos canónicos VRM y 61 dimensiones de control facial y ocular. Resuelve el problema de la animación holística cuerpo-cara en tiempo real en entornos de borde (navegador, escritorio), donde los modelos de animación convencionales no caben o no alcanzan la latencia necesaria.
+HEF-OmniHolisticFlowDiT-4L-WebLite-ONNX es un modelo generativo de movimiento corporal y expresiones faciales para avatares 3D en formato VRM, desarrollado por Le Cuong dentro del proyecto de investigación abierto Holistic-Embodied-Flow (HEF). A diferencia de los modelos de lenguaje, este sistema sintetiza animación: a partir de una condición de entrada de 144 dimensiones (cinemática micro-orgánica HEF, un puente latente de 32D, prosodia de audio causal y estados de bloqueo de mandíbula y liberación de pose) genera un estado de salida de 381 dimensiones a 30 Hz que controla 55 huesos canónicos VRM y 61 dimensiones de control facial y ocular.
 
-La variante WebLite reduce el modelo a 20,73 MB en ONNX (4,15 veces más ligero que la variante de 8 capas de 86,09 MB), manteniendo una precisión de 1,01 cm de MPJPE en los 55 huesos, 0,0060 de MAE en las 52 expresiones FACS y 0,05° de error ocular. Con 4 capas y decodificación en 2 pasos de consistencia, alcanza 4.707 FPS en CPU (0,212 ms por fotograma), lo que lo hace apto para companions VRM de escritorio y web en tiempo real.
+La arquitectura es un Diffusion Transformer (DiT) de 4 capas con rectified flow y muestreo de consistencia en 2 pasos, empaquetado como ONNX de 20,73 MB (aproximadamente 4,15 veces más ligero que la variante de escritorio de 8 capas). El modelo está orientado a edge AI y animación en tiempo real: el autor reporta 4.707 FPS en CPU (0,212 ms por fotograma), 1,01 cm de MPJPE sobre 55 huesos, 0,0060 de MAE en 52 expresiones FACS y 0,05 grados de precisión ocular.
 
-Es relevante ahora porque demuestra que un modelo generativo de animación corporal y facial acoplado puede ejecutarse íntegramente en CPU y en el navegador con una huella de menos de 21 MB, abriendo la síntesis de movimiento embodied a dispositivos sin GPU dedicada. Forma parte de la etapa 1 (HEF-Omni-Full55-v3) de la release de investigación, marcada como aceptada y bloqueada el 11 de diciembre de 2026.
+Su relevancia radica en que combina cuerpo completo (incluidos 30 articulaciones de dedos) y cara (52 micro-mallas ARKit/FACS más 9 grados de libertad de mandíbula y ojos) en un único modelo acoplado, con resolución de auto-colisión y SDF de superficie por avatar, algo poco habitual en modelos de animación de este tamaño. La licencia es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Diffusion Transformer (DiT) de flujo rectificado con decodificacion de consistencia en 2 pasos; 4 capas (WebLite) |
-| Parametros totales | no disponible (huella del modelo: 20,73 MB en ONNX) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (condicion de entrada de 144 dimensiones; salida de 381 dimensiones a 30 Hz) |
-| Tipos de cuantizacion | no disponible (se distribuye como grafo ONNX) |
-| Idiomas soportados | no disponible (modelo no linguistico; procesa prosodia de audio) |
+| Arquitectura | Diffusion Transformer (DiT) de 4 capas con rectified flow y muestreo de consistencia en 2 pasos |
+| Parametros totales | no disponible (peso ONNX de 20,73 MB) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo de síntesis de movimiento, no de texto) |
+| Tipos de cuantizacion | no disponible (distribución ONNX; el autor no detalla cuantizaciones) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (ejecutable con onnxruntime) |
+| Formato de pesos | ONNX (archivo `holistic_flow_dit_4l_weblite.onnx`) |
+
+Dimensiones de entrada y salida declaradas por el autor:
+
+| Aspecto | Valor |
+|---|---|
+| Condición de entrada | 144D (cinemática HEF + 32D LatentOmniBridge + prosodia de audio + estados de bloqueo) |
+| Estado de salida | 381D a 30 Hz |
+| Huesos VRM controlados | 55 (cuerpo completo, incluidos 30 joints de dedos) |
+| Control facial y ocular | 61D (52D ARKit/FACS + 9D mandíbula y ojos) |
+| Pasos de muestreo | 2 (consistency rectified flow) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un Diffusion Transformer de flujo rectificado (rectified flow matching) con 4 capas, disenado para mapear una condicion de entrada de 144 dimensiones a un estado de salida de 381 dimensiones a 30 Hz. La condicion de entrada combina el acondicionamiento semantico y cinematico estructurado de HEF-Omni-Full55-v3, un puente latente de 32 dimensiones (LatentOmniBridge), prosodia de audio causal con una mascara estricta de bloqueo de mandibula en modo escucha y un estado de liberacion de pose del turno anterior. La salida se descompone en 55 huesos canonicos VRM (incluidos claviculas, munecas de 3 grados de libertad, pelvis con guinada de pie plantado, cadena inferior de cadera/rodilla/pie y 30 articulaciones de dedos con aduccion y oposicion de pulgar) y 61 dimensiones de control facial y ocular directo (52 micro-mallas asimetricas ARKit/FACS mas 9 dimensiones de rotacion de mandibula, ojo izquierdo y ojo derecho, dilatacion de pupila y apertura de parpado bimodal).
+El modelo es un Diffusion Transformer de 4 capas que opera sobre un espacio de estado de 381 dimensiones a 30 Hz, entrenado con rectified flow matching y destilación a un muestreador de consistencia de 2 pasos. La condición de entrada (144D) combina señales cinemáticas estructuradas del esquema HEF, un puente latente de 32 dimensiones (LatentOmniBridge), prosodia de audio causal y señales de estado que imponen un bloqueo estricto de mandíbula en el intervalo de escucha y una liberación de pose en el turno previo.
 
-La generacion se realiza con decodificacion de consistencia de flujo rectificado en 2 pasos. El modelo incorpora un mecanismo bilateral de anti-autocolision en 4 capas y una holgura SDF por avatar, que segun la model card elimina la penetracion de falda y de mano/antebrazo (0,00%). No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO; el autor cita una destilacion multi-escala de un director embodied como parte del metodo HEF.
+La salida cubre 55 huesos canónicos VRM (upperChest, clavículas bilaterales, muñecas de 3 grados de libertad, yaw de pelvis con pies plantados, tren inferior de 3 grados de libertad y 30 articulaciones de dedos con MCP/PIP/DIP, splay y oposición del pulgar) junto con 61 dimensiones faciales y oculares: 52 micro-mallas asimétricas ARKit/FACS, 9 grados de libertad de rotación directa de mandíbula y ojos, dilatación de pupila y una barrera bimodal de apertura de párpados. El autor declara un módulo de anti-auto-colisión bilateral de 4 capas y un SDF de superficie por avatar para evitar penetraciones entre prendas y manos/antebrazos.
+
+No se detallan en la información disponible el número de tokens, la composición del dataset de entrenamiento, ni si se emplearon técnicas de RLHF o DPO (no aplicables a un modelo de síntesis de movimiento). Tampoco se especifica el número exacto de parámetros, solo el tamaño del artefacto ONNX.
 
 ## Capacidades
 
-- Sintesis de movimiento corporal completo para 55 huesos canonicos VRM, con esqueleto de cuerpo superior e inferior y 30 articulaciones de dedos.
-- Animacion facial directa de 52 expresiones asimetricas ARKit/FACS y control ocular de 9 dimensiones (rotacion de ojos, dilatacion de pupila, apertura de parpado).
-- Coherencia cuerpo-cara acoplada: el estado de 381 dimensiones genera cuerpo y cara de forma conjunta en cada paso.
-- Sincronizacion con prosodia de audio causal y mascara estricta de bloqueo de mandibula durante la escucha.
-- Gestion de estado entre turnos mediante la senal de liberacion de pose del turno anterior.
-- Anti-autocolision bilateral y holgura SDF por avatar para evitar penetraciones geometricas.
-- Inferencia en 2 pasos con consistencia, orientada a baja latencia.
-- Ejecucion en CPU y en navegador mediante ONNX Runtime, con paridad verificada frente a PyTorch (4,77e-07).
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: no es un modelo linguistico.
+- Síntesis de movimiento corporal completo para avatares VRM: 55 huesos, incluidos 30 joints de dedos con MCP/PIP/DIP, splay y oposición del pulgar.
+- Síntesis de expresiones faciales: 52 micro-mallas asimétricas ARKit/FACS.
+- Control ocular directo: 9 grados de libertad de rotación de mandíbula y ojos, dilatación de pupila y apertura de párpados con barrera bimodal.
+- Acoplamiento cuerpo-cara en un único modelo (no dos modelos separados).
+- Condicionamiento por prosodia de audio causal, lo que permite sincronizar habla y gesto.
+- Máquina de estados de escucha/habla: bloqueo de mandíbula en `[listen]` y liberación de pose en `[PREV_TURN]`.
+- Anti-auto-colisión bilateral y SDF de superficie por avatar para evitar penetraciones de prendas y manos.
+- Inferencia en 2 pasos de rectified flow (consistency sampling), apta para tiempo real.
+- Exportación ONNX con paridad frente a PyTorch declarada en 4,77e-07.
+- No es un modelo de lenguaje: no genera texto, código ni razonamiento, y no soporta tool calling ni agentes.
 
 ## Casos de uso
 
-- Companero VRM en escritorio en tiempo real: el modelo genera cuerpo y cara a 30 Hz con 0,212 ms por fotograma en CPU, suficiente para animar un avatar de escritorio sin GPU dedicada y con una huella de 20,73 MB.
-- Avatar web embebido en navegador: al distribuirse como ONNX y ejecutarse con onnxruntime, puede integrarse en una pagina web para animar un VRM interactivo sin servidor de inferencia.
-- Agente conversacional embodied con lip-sync: la prosodia de audio causal y la mascara de bloqueo de mandibula permiten sincronizar labios y gestos con el habla del usuario en conversaciones multi-turno.
-- Animacion facial expresiva para telepresencia: las 52 dimensiones FACS asimetricas y el control ocular de 9 dimensiones permiten reproducir microexpresiones y parpadeos con 0,0060 de MAE.
-- Prototipado rapido de animacion 3D: el modelo puede generar clips de movimiento de 55 huesos para previsualizacion en pipelines de animacion antes de un render final de mayor calidad.
-- Evaluacion e investigacion en embodied AI: sirve como referencia ligera para comparar metodos de flujo rectificado acoplado cuerpo-cara con 1,01 cm de MPJPE y 0,05° de error ocular.
-- Dispositivos de borde sin GPU: el rendimiento de 4.707 FPS en CPU permite desplegar avatares animados en hardware de bajo consumo, como mini-PC o sistemas embebidos.
+- Avatares de compañía en tiempo real en navegador o escritorio: el modelo cabe en 20,73 MB y corre a 4.707 FPS en CPU, por lo que puede animar un avatar VRM en el cliente sin GPU dedicada, sincronizando gesto y expresión con la prosodia del audio de entrada.
+- Animación de personajes para videojuegos indie: integración en pipelines de Unity o Unreal mediante ONNX Runtime para generar clips de cuerpo y cara a 30 Hz a partir de guiones de movimiento y audio, reduciendo la necesidad de captura de movimiento manual.
+- Locución virtual y presentadores digitales: el condicionamiento por prosodia causal y el bloqueo de mandíbula en escucha permiten alternar turnos de habla y escucha con sincronía labial y expresiones FACS coherentes.
+- Telepresencia y agentes encarnados en edge: al ejecutarse en CPU con latencia de 0,212 ms por fotograma, es adecuado para dispositivos de borde, kioscos o robots sociales que necesitan un avatar reactivo sin servidor GPU.
+- Prototipado académico de investigación en animación: el repositorio Holistic-Embodied-Flow incluye código de evaluación y estudio de 4 vistas, lo que facilita reproducir benchmarks de MPJPE, FACS MAE y precisión ocular frente a otros métodos.
+- Evaluación de calidad de rigging VRM: el modelo puede usarse como generador de referencia para comprobar que un avatar VRM soporta los 55 huesos y las 52 expresiones FACS antes de publicarlo, detectando huesos o blendshapes ausentes.
+- Filtrado de penetraciones en prendas: el módulo de SDF por avatar y anti-colisión permite usar el modelo como capa de corrección en pipelines de animación existentes para eliminar clipping de manos y ropa.
 
 ## Benchmarks y rendimiento
 
-| Modelo | Huella | MPJPE 2 pasos (55 huesos) | MAE 52-FACS | MAE ocular | Latencia CPU / FPS | Paridad ORT vs PyTorch |
-|---|---|---|---|---|---|---|
-| OmniHolisticFlowDiT-8L (escritorio) | 86,09 MB | 0,80 cm (4,2x frente a 3,39 cm) | 0,0050 | 0,05° | ~275 ms / chunk de 32 fotogramas | 4,77e-07 |
-| OmniHolisticFlowDiT-4L-WebLite | 20,73 MB (4,15x mas ligero) | 1,01 cm (3,7x frente a 3,78 cm) | 0,0060 | 0,05° | 0,212 ms/fotograma (4.707 FPS) | 4,77e-07 |
+Datos reportados por el autor en la model card:
 
-Los datos proceden de la model card del autor. No se han publicado resultados de benchmarks adicionales (tipo MMLU, HumanEval o GSM8K, no aplicables a este modelo) en la informacion disponible.
+| Modelo | Huella | MPJPE 2 pasos (55 huesos) | MAE 52-FACS | MAE ocular | Throughput / latencia | Paridad ORT vs PyTorch |
+|---|---|---|---|---|---|---|
+| HolisticFlowDiT-8L (escritorio) | 86,09 MB | 0,80 cm | 0,0050 | 0,05° | 0,240 ms/fotograma (GPU) | 4,77e-07 |
+| HolisticFlowDiT-4L-WebLite (este) | 20,73 MB (4,15× más ligero) | 1,01 cm | 0,0060 | 0,05° | 4.707 FPS CPU (0,212 ms/fotograma) | 4,77e-07 |
+
+Otras métricas declaradas por el autor: 0,00 % de ojos entrecerrados no naturales en sonrisa, 0,00 % de sangrado de esclerótica y 0,00 % de penetración de prendas y manos/antebrazos. No se han publicado resultados de benchmarks frente a modelos externos de la comunidad en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el modelo esta pensado para ejecucion en CPU y no requiere GPU.
-- GPU recomendadas: no aplica de forma obligatoria; onnxruntime permite usar CUDAExecutionProvider si hay GPU disponible, aunque el diseno apunta a CPU.
-- Cabe en GPU de consumo: si, en cualquier GPU con soporte ONNX Runtime; tambien funciona sin GPU.
-- Opciones de despliegue: onnxruntime (CPUExecutionProvider o CUDAExecutionProvider); el repositorio del proyecto incluye un estudio de reproduccion VRM y evaluacion de 4 vistas.
-- Latencia y throughput: 0,212 ms por fotograma y 4.707 FPS en CPU para la variante WebLite; la variante de 8 capas tarda aproximadamente 275 ms por chunk de 32 fotogramas.
-- Huella en disco: 20,73 MB en ONNX.
+- VRAM estimada para inferencia: no disponible de forma explícita; con un artefacto ONNX de 20,73 MB, el consumo de memoria es del orden de decenas de megabytes, muy por debajo de cualquier GPU consumer.
+- GPU recomendadas: el autor demuestra ejecución con `CUDAExecutionProvider` y `CPUExecutionProvider` de ONNX Runtime; funciona en cualquier GPU NVIDIA compatible con CUDA, así como en CPU.
+- Cabe en GPU consumer: sí, en cualquier GPU consumer e incluso en CPU; el autor reporta 4.707 FPS en CPU (0,212 ms por fotograma).
+- Opciones de despliegue: ONNX Runtime (CPU o CUDA), con descarga vía `huggingface_hub`; el repositorio GitHub del proyecto incluye el estudio de 4 vistas y el código de evaluación.
+- Latencia y throughput: 0,212 ms por fotograma en CPU (4.707 FPS); la variante de escritorio de 8 capas reporta 0,240 ms por fotograma en GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros / huella | Contexto o salida | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| OmniHolisticFlowDiT-4L-WebLite | 20,73 MB ONNX | 381 dimensiones a 30 Hz | 1,01 cm MPJPE, 0,0060 FACS MAE | Apache 2.0 | Hugging Face (este repo) |
-| OmniHolisticFlowDiT-8L | 86,09 MB | 381 dimensiones a 30 Hz | 0,80 cm MPJPE, 0,0050 FACS MAE | no disponible | Hugging Face (release HEF) |
+| Modelo | Huella | MPJPE (55 huesos) | MAE 52-FACS | MAE ocular | Throughput | Licencia |
+|---|---|---|---|---|---|---|
+| HolisticFlowDiT-4L-WebLite (este) | 20,73 MB | 1,01 cm | 0,0060 | 0,05° | 4.707 FPS CPU | Apache 2.0 |
+| HolisticFlowDiT-8L (escritorio, mismo proyecto) | 86,09 MB | 0,80 cm | 0,0050 | 0,05° | 0,240 ms/fotograma GPU | Apache 2.0 |
+| Otros modelos de animación cuerpo-cara | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de informacion sobre otros modelos comparables de la misma categoria en la documentacion proporcionada.
+La información disponible solo permite comparar con la variante de escritorio del mismo proyecto; no se han publicado comparativas con modelos externos de síntesis de movimiento o expresión facial.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no razona y no soporta tool calling ni agentes; su uso esta acotado a sintesis de movimiento y animacion facial.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion independiente de la comunidad.
-- Las metricas de rendimiento (MPJPE, FACS MAE, FPS) proceden exclusivamente de la model card del autor y no han sido replicadas de forma externa.
-- La model card no detalla el dataset de entrenamiento, el numero de tokens ni el proceso de alineacion, lo que limita la evaluacion de sesgos y de generalizacion.
-- El modelo esta especializado en avatares VRM con el esqueleto canonico de 55 huesos; su aplicacion a otros rigs requiere adaptacion.
-- No se especifican limitaciones de contexto ni de idioma porque el modelo no procesa lenguaje; la prosodia de audio es la unica senal de entrada no cinematica descrita.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias explicitas sobre el comportamiento en produccion.
-- La fecha de creacion del repositorio (2026-12-11) y la referencia a una etapa de investigacion bloqueada sugieren que el modelo puede cambiar en futuras releases del proyecto HEF.
+- No es un modelo de lenguaje: no genera texto, código, razonamiento ni respuestas conversacionales; su uso está limitado a síntesis de movimiento y expresión para avatares VRM.
+- Los datos de entrenamiento (tokens, composición del dataset, número de parámetros) no están disponibles, lo que dificulta evaluar sesgos y cobertura de dominios de movimiento.
+- Los benchmarks reportados (MPJPE, FACS MAE, precisión ocular, FPS) provienen del propio autor y no han sido replicados de forma independiente en la información disponible.
+- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, por lo que la validación comunitaria es mínima.
+- Los archivos `.vrm` propietarios de los personajes de demostración (Mornye, de Wuthering Waves, © Kuro Games) no se incluyen ni redistribuyen; las demostraciones visuales son solo para evaluación académica no comercial.
+- Aunque la licencia del modelo es Apache 2.0, el uso de personajes o assets de terceros en demostraciones queda sujeto a los derechos de sus propietarios.
+- No se especifican cuantizaciones alternativas ni requisitos de memoria detallados, por lo que el despliegue en entornos muy restringidos requiere medir el consumo real de ONNX Runtime.
+- El modelo está acoplado a un esquema de entrada de 144D y a un espacio de salida de 381D específicos de HEF; integrarlo en pipelines ajenos exige respetar ese contrato de entrada y salida.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/lecuong25/HEF-OmniHolisticFlowDiT-4L-WebLite-ONNX
-- Repositorio del proyecto Holistic-Embodied-Flow: https://github.com/lecuong2512/Holistic-Embodied-Flow
-- Demo de sintesis de movimiento VRM en 4 vistas: https://huggingface.co/lecuong25/HEF-OmniHolisticFlowDiT-4L-WebLite-ONNX/resolve/main/demo_4view.mp4
-- Keyframe de la demo: https://huggingface.co/lecuong25/HEF-OmniHolisticFlowDiT-4L-WebLite-ONNX/resolve/main/keyframe_4view.jpg
+- Repositorio GitHub del proyecto: https://github.com/lecuong2512/Holistic-Embodied-Flow
+- Demo en vídeo (4 vistas): https://huggingface.co/lecuong25/HEF-OmniHolisticFlowDiT-4L-WebLite-ONNX/resolve/main/demo_4view.mp4
+- Keyframe de demostración: https://huggingface.co/lecuong25/HEF-OmniHolisticFlowDiT-4L-WebLite-ONNX/resolve/main/keyframe_4view.jpg
+- Peso ONNX: https://huggingface.co/lecuong25/HEF-OmniHolisticFlowDiT-4L-WebLite-ONNX/resolve/main/holistic_flow_dit_4l_weblite.onnx

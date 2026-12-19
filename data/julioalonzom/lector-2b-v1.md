@@ -2,104 +2,113 @@
 
 ## Resumen
 
-Lector 2B v1 es un modelo de visión-lenguaje especializado en transcripción OCR de impresos latinos escolásticos de los siglos XVI a XX. Lo desarrolla julioalonzom bajo el paraguas de "lector (Schola Thomistica)" y consiste en un ajuste fino completo (full fine-tune) del modelo base Qwen/Qwen3.5-2B, con 2.213.241.664 parámetros. Su función es convertir una imagen de página en un fichero Markdown con un dialecto de transcripción propio denominado "diplomatic-v1", que preserva grafías de imprenta como æ/œ, el ampersand, acentos, la distinción u/v y las marcas de abreviatura, normalizando la s larga a s.
+`lector-2b-v1` es un modelo de vision-lenguaje especializado en OCR diplomatico de paginas completas de impresos latinos historicos (siglos XVI a XX), desarrollado por julioalonzom como un fine-tune completo de `Qwen/Qwen3.5-2B`. Su salida no es texto plano, sino Markdown estructurado con notas al pie (`^[...]`), notas marginales (`^[⟦M⟧ ...]`) y continuaciones de notas (`⟦CONTINUED-NOTE⟧`), lo que lo hace directamente consumible por pipelines editoriales y de humanidades digitales.
 
-El modelo resuelve un problema muy concreto: la digitalización fiable de corpus latinos impresos antiguos con estructura compleja (notas al pie, notas marginales, notas continuadas entre páginas) sin necesidad de pipelines OCR en cascada. Frente a aproximaciones genéricas, aquí el formato de salida está fijado por diseño: notas al pie como `^[…]`, notas marginales como `^[⟦M⟧ …]` y notas continuadas como un bloque final que empieza por `⟦CONTINUED-NOTE⟧`.
+El modelo tiene 2.213.241.664 parametros en `bfloat16`, se distribuye bajo licencia Apache 2.0 y esta entrenado durante 2 epocas sobre 3.732 paginas y 2.000 lineas de latin historico, con la cara mas larga de la imagen redimensionada a 1280 px. Su relevancia actual es acotada pero clara: cubre un nicho (transcripcion diplomatica de impresos escolasticos latinos) que los VLM generalistas resuelven mal, y lo hace con un modelo de 2B desplegable en hardware modesto.
 
-Es relevante ahora porque demuestra que un modelo de 2B parámetros, con un ajuste fino cuidadoso y un prompt fijo, puede alcanzar un CER bajo en impresos de los siglos XIX y XX (0,002–0,04) y resultados razonables en impresos del XVII (0,040–0,053), con licencia Apache 2.0 y un coste de inferencia contenido. No obstante, sus debilidades están documentadas: bucles en impresos muy densos y antiguos, griego dentro de notas al pie y páginas cortas de final de libro.
+Conviene senalar que el propio autor lo marca como **superseded** por `julioalonzom/lector-4b-v2`, que reduce el error en impresos latinos de epoca moderna temprana y moderna, sube la resolucion de entrada a 1600 px y preserva de forma nativa la `ſ` larga. Este checkpoint se mantiene online para reproducir resultados de benchmark anteriores.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text) derivado de Qwen3.5-2B |
-| Parametros totales | 2.213.241.664 |
+| Arquitectura | Vision-lenguaje basada en transformer, derivada de Qwen3.5-2B (detalles internos de la arquitectura base no disponibles en la informacion proporcionada) |
+| Parametros totales | 2.213.241.664 (2,21 B) |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Pesos en safetensors; el autor especifica inferencia en bf16. Otras cuantizaciones no disponibles |
-| Idiomas soportados | Latín (la) |
+| Tipos de cuantizacion | No disponible en la model card; los pesos se publican en `bfloat16` |
+| Idiomas soportados | Latin (`la`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | `safetensors` (libreria `transformers`); tamano del repo 4,4 GB |
+| Pipeline | `image-text-to-text` |
+| Modelo base | `Qwen/Qwen3.5-2B` |
+| Resolucion de entrada | Lado mas largo a 1280 px; `min_pixels=256*32*32`, `max_pixels=1280*1280` |
+| Dataset de entrenamiento | 3.732 paginas + 2.000 lineas de latin historico; benchmark `julioalonzom/lector-bench` |
+| Decodificacion recomendada | `bfloat16`, greedy (`temperature=0`, `repetition_penalty=1.0`), `max_new_tokens=3500`, `enable_thinking=False` |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-2B, un transformer multimodal que acepta imagen y texto como entrada y genera texto. Sobre esa base se realizó un ajuste fino completo durante 2 épocas con un corpus de 3.732 páginas más 2.000 líneas, orientado a la transcripción diplomática de impresos latinos escolásticos. El autor no detalla en la información disponible la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO; el pipeline declarado es image-text-to-text y la tarea se plantea como generación condicionada por imagen con un prompt fijo.
+El modelo es un fine-tune completo (no LoRA ni adaptador) del checkpoint `Qwen/Qwen3.5-2B` en `bfloat16`, lo que implica que tanto el codificador visual como el decodificador de lenguaje del modelo base fueron actualizados. La model card no detalla la arquitectura interna del backbone (numero de capas, dimensiones, mecanismo de atencion ni detalles del proyector vision-lenguaje), por lo que esos datos deben consultarse en la documentacion de Qwen3.5-2B.
 
-La innovación principal no está en la arquitectura, sino en la definición de un dialecto de salida estricto y en el procedimiento de inferencia: prompt verbatim del repositorio, imagen en RGB con el lado mayor redimensionado a 1280 px mediante Lanczos, procesador con `min_pixels = 256*32*32` y `max_pixels = 1280*1280`, decodificación greedy en bf16 (`do_sample=False`, `repetition_penalty=1.0`, `max_new_tokens=3500`), parada en `<|im_end|>` o eos y plantilla de chat con `enable_thinking=False`. Además, se aplica siempre una guarda contra bucles sobre la salida (eliminación de líneas de tabla y colapso de repeticiones de 3 o más veces), y se advierte que si la guarda se activa, la página ha perdido texto y debe releerse de otra forma.
+El entrenamiento consistio en 2 epocas sobre 3.732 paginas de impresos latinos historicos y 2.000 lineas sueltas, con el mismo dataset y el mismo prompt que `lector-4b-v1`, y con la imagen redimensionada a 1280 px en su lado mas largo. No se menciona en la informacion disponible el uso de RLHF, DPO ni tecnicas de alineacion adicionales; el objetivo declarado es una tarea de transcripcion supervisada. Una decision de diseno destacable es la normalizacion de la `ſ` larga a `s`, que simplifica la salida pero limita la fidelidad diplomatica estricta.
 
 ## Capacidades
 
-- Transcripción OCR de una página de impreso latino a Markdown en el dialecto diplomatic-v1.
-- Preservación de grafías históricas: æ/œ, ampersand, acentos, distinción u/v y marcas de abreviatura; normalización de la s larga a s.
-- Estructuración de notas al pie con la sintaxis `^[…]`.
-- Detección y marcado de notas marginales con la sintaxis `^[⟦M⟧ …]`.
-- Marcado de notas continuadas de la página anterior mediante un bloque final `⟦CONTINUED-NOTE⟧`.
-- Procesamiento de imágenes de página en formato retrato, con indicación de dividir previamente los pliegos a dos páginas por el pliegue.
-- Generación de texto conversacional multimodal según el pipeline declarado (image-text-to-text, conversational).
-- No se documentan en la información disponible capacidades de tool calling, function calling, agentes, razonamiento multi-paso, matemáticas, código, audio ni modo de pensamiento explícito.
+- Transcripcion OCR diplomatica de paginas completas de impresos latinos historicos (siglos XVI a XX), no solo de lineas aisladas.
+- Generacion de Markdown estructurado con notas al pie (`^[...]`), notas marginales (`^[⟦M⟧ ...]`) y notas continuadas (`⟦CONTINUED-NOTE⟧`).
+- Manejo de tipografia historica latina, con normalizacion de `ſ` larga a `s`.
+- Entrada multimodal imagen-texto: requiere una unica pagina en vertical, en RGB, con la imagen acompanada de un turno de usuario de texto (el `prompt.txt` del repositorio, usado literalmente).
+- Capacidad conversacional heredada del pipeline `image-text-to-text` del modelo base, aunque el uso previsto es de un solo turno por pagina.
+- No se documentan en la informacion disponible capacidades de tool calling, function calling, razonamiento multi-paso, agentes, vision general fuera del dominio OCR ni audio.
+- El modo de pensamiento se desactiva explicitamente (`enable_thinking=False`) en la configuracion de decodificacion recomendada.
 
 ## Casos de uso
 
-- Digitalización de corpus escolásticos latinos: el modelo convierte cada imagen de página en un fichero Markdown con notas al pie y marginales ya estructuradas, lo que reduce el trabajo de post-proceso en proyectos de edición digital.
-- Creación de ediciones diplomáticas de impresos de los siglos XIX y XX: con CER de 0,002–0,04 en ese tramo, es adecuado para generar transcripciones base que un editor revise después.
-- Procesamiento de obras del XVII con estructura compleja: en Hurtado 1624 obtiene 0,040 y en Álvarez 1610 0,053 sin columnas omitidas, por lo que sirve para textos con columnas y notas densas dentro de ese rango.
-- Extracción de aparato crítico: la sintaxis `^[…]` y `^[⟦M⟧ …]` permite separar automáticamente notas al pie y marginales del cuerpo del texto para alimentar bases de datos o índices.
-- Reconstrucción de notas que continúan entre páginas: el bloque `⟦CONTINUED-NOTE⟧` facilita el ensamblaje de notas partidas en la encuadernación.
-- Catalogación y búsqueda full-text en bibliotecas históricas: al generar Markdown normalizado, el resultado se indexa directamente en motores de búsqueda o repositorios documentales.
-- Evaluación comparativa de pipelines OCR: al publicarse junto a lector-bench v0, sirve como referencia reproducible para medir mejoras de otros lectores sobre el mismo conjunto de páginas.
+- Digitalizacion de fondos antiguos en bibliotecas y archivos: el modelo procesa paginas completas de impresos escolasticos latinos y devuelve Markdown con notas al pie y marginales ya separadas estructuralmente, lo que reduce el trabajo de marcado posterior en plataformas de humanidades digitales.
+- Edicion critica y filologia: la salida con `^[...]` y `^[⟦M⟧ ...]` permite reconstruir el aparato de notas de ediciones antiguas sin post-procesado manual de la maquetacion, util para generar ediciones diplomaticas de referencia.
+- Reproduccion de resultados de investigacion: al estar mantenido online como checkpoint historico, sirve para replicar exactamente las cifras de `lector-bench` v0 publicadas por el autor, algo necesario en trabajos comparativos de OCR historico.
+- Procesamiento por lotes en infraestructura modesta: con 2,21 B de parametros en `bfloat16` (repo de 4,4 GB), cabe en una unica GPU de gama media-alta y permite digitalizar lotes de paginas sin depender de APIs externas ni de modelos de decenas de miles de millones de parametros.
+- Entrenamiento de modelos derivados o distillation: al ser un fine-tune completo con licencia Apache 2.0, puede usarse como punto de partida o como profesor para destilar un modelo especifico de una coleccion concreta (por ejemplo, un fondo de una sola imprenta o siglo).
+- Extraccion de texto para motores de busqueda academica: la salida Markdown normalizada (con `ſ` a `s`) es directamente indexable, lo que facilita busqueda full-text sobre corpus latinos digitalizados.
+- Preprocesado de corpus para entrenamiento de modelos de latin: las transcripciones generadas pueden alimentar corpus de entrenamiento o evaluacion de modelos de lenguaje en latin, con la ventaja de que el formato de notas ya viene etiquetado.
 
 ## Benchmarks y rendimiento
 
-Resultados en lector-bench v0 (md_cer plegado, ponderado por página, aplicando la guarda contra bucles):
+Evaluacion sobre `lector-bench` v0, con `md_cer` plegado y aplicando el guardia de bucles (`lector.prompts.unloop`):
 
-| Modelo | Todas las 146 páginas | Split público, 86 páginas |
-|---|---|---|
-| ft2 (Qwen3-VL-2B) | 0,137 | 0,059 |
-| ft4 (Qwen3.5-2B) | 0,099 | 0,089 |
-| lector-2b-v1 (ft5) | 0,093 | 0,066 |
+| Split | `md_cer` | `omit30` / `insert30` | Notas marginales |
+|---|---:|---:|---:|
+| Split publico (86 paginas) | 0,066 | 6 / 3 | 48 / 103 |
+| Todo `v0` (146 paginas, incluye split privado) | 0,092 | No disponible | No disponible |
 
-Resultados por subconjunto reportados por el autor:
+Rendimiento por tipo de impreso segun la model card:
 
-| Subconjunto | CER |
-|---|---|
-| Impresos de los siglos XIX–XX | 0,002–0,04 |
-| Hurtado 1624 | 0,040 |
-| Álvarez 1610 | 0,053 (sin columnas omitidas) |
-| Báñez 1602 | 0,45 |
+| Tipo de impreso | `md_cer` |
+|---|---:|
+| Impresos modernos (siglos XIX-XX) | 0,002 - 0,04 |
+| Banez 1602 (impreso moderno temprano denso) | 0,449 |
+| Alvarez 1610 | 0,053 |
+
+No se han publicado en la informacion disponible resultados de benchmarks generalistas (MMLU, HumanEval, GSM8K u otros) para este modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: alrededor de 4,5–5 GB solo para pesos (2,21B parámetros a 2 bytes), más el coste del codificador visual y de las activaciones; en la práctica, se recomienda una GPU con al menos 8–12 GB para trabajar con comodidad.
-- GPU recomendadas: A100, H100 o L40S para procesamiento por lotes de páginas; RTX 4090 o RTX 3090 para uso individual.
-- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más en bf16; con cuantización a 8 bits o 4 bits cabría en GPUs de 6–8 GB, aunque el autor no publica configuraciones cuantizadas ni garantiza su comportamiento.
-- Opciones de despliegue: el autor especifica bf16 con decodificación greedy y plantilla de chat; no se documentan en la información disponible integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles. La configuración fija `max_new_tokens=3500` y la naturaleza autoregresiva de la generación implican que el coste por página depende del número de tokens de salida.
+- VRAM estimada para inferencia en `bfloat16`: en torno a 4,5-5 GB solo para pesos (2,21 B x 2 bytes), mas el coste de las activaciones y del codificador visual; con `max_pixels=1280*1280` y `max_new_tokens=3500` el pico realista se situa aproximadamente entre 6 y 10 GB.
+- GPU recomendadas: cualquier GPU con 8-12 GB o mas de VRAM es suficiente; encajan RTX 3060 12 GB, RTX 4070, RTX 4080, RTX 4090, A10G, L4, A100 y H100. En A100/H100 el modelo queda muy sobredimensionado en memoria y el cuello de botella pasa a ser el preprocesado de imagen.
+- Cabe en GPU de consumo: si, en tarjetas de 8 GB o mas en `bfloat16`; con cuantizacion a 8 bits o 4 bits (no documentada por el autor, pero aplicable via `bitsandbytes` o similares) podria bajar a rangos de 3-4 GB, aunque no hay cifras verificadas.
+- Opciones de despliegue: `transformers` es la via documentada (el modelo usa `library_name: transformers` y esta marcado como `endpoints_compatible`). El soporte en vLLM, TGI, llama.cpp u Ollama no esta documentado en la informacion disponible; al ser un VLM con `safetensors`, las opciones mas directas son `transformers` y servidores compatibles con el pipeline `image-text-to-text`.
+- Latencia y throughput: no disponibles. La decodificacion es greedy con `max_new_tokens=3500`, por lo que el coste por pagina depende del numero de tokens generados; no se publican tiempos medidos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | CER en lector-bench v0 (146 páginas) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en OCR historico | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| lector-2b-v1 (ft5) | 2,21B | No disponible | 0,093 | Apache 2.0 | Hugging Face |
-| ft4 (Qwen3.5-2B) | No disponible | No disponible | 0,099 | No disponible | Uso interno del autor, no publicado como modelo |
-| ft2 (Qwen3-VL-2B) | No disponible | No disponible | 0,137 | No disponible | Uso interno del autor, no publicado como modelo |
+| `julioalonzom/lector-2b-v1` | 2,21 B | No disponible | `md_cer` 0,066 en split publico de `lector-bench` v0 (86 paginas) | Apache 2.0 | Hugging Face |
+| `julioalonzom/lector-4b-v2` | No disponible en la informacion proporcionada (la nomenclatura sugiere ~4 B) | No disponible | Segun el autor, error sustancialmente menor en impresos latinos de epoca moderna temprana y moderna; 1600 px de resolucion; preserva `ſ` larga | No disponible en la informacion proporcionada | Hugging Face |
+| `julioalonzom/lector-4b-v1` | No disponible en la informacion proporcionada | No disponible | Entrenado con el mismo dataset y prompt que `lector-2b-v1` | No disponible en la informacion proporcionada | Hugging Face |
+| `Qwen/Qwen3.5-2B` (modelo base) | ~2 B | No disponible | No especializado en OCR diplomatico latino; no hay cifras en `lector-bench` en la informacion disponible | Apache 2.0 | Hugging Face |
 
-No se dispone de datos de benchmarks de otros modelos OCR comparables en la información proporcionada; la única comparación publicada es interna, contra las iteraciones previas del mismo proyecto.
+No se dispone en la informacion proporcionada de comparaciones con modelos OCR generalistas (por ejemplo, familias tipo Donut, TrOCR o VLM de proposito general) sobre `lector-bench`, por lo que la comparativa se limita a la propia familia `lector` y al modelo base.
 
 ## Limitaciones y advertencias
 
-- Bucles en impresos muy densos y antiguos: Báñez 1602 alcanza un CER de 0,45, lo que lo hace poco fiable en ese tipo de material.
-- Bucles con griego dentro de notas al pie y en páginas cortas de final de libro.
-- La guarda contra bucles es obligatoria; cuando se activa, la página ha perdido texto y debe releerse con otro enfoque.
-- El rol de las notas marginales es una conjetura: precisión de 0,59 en lector-bench v0, por lo que el tipo de nota debe decidirse en fases de exploración o control de calidad, no por el lector.
-- El prompt debe usarse literalmente el de `prompt.txt` del repositorio; prompts posteriores pertenecen a modelos posteriores y no están garantizados.
-- La imagen debe prepararse según las especificaciones (retrato, RGB, lado mayor a 1280 px, división de pliegos a dos páginas); desviarse de ellas degrada el resultado.
-- Idioma limitado al latín; no se documenta soporte para otras lenguas.
-- Licencia Apache 2.0, que permite uso comercial, pero sin garantías del autor sobre el rendimiento en dominios distintos del corpus de entrenamiento.
-- Riesgo de alucinación y de omisión de texto en páginas con estructura atípica; se recomienda revisión humana en producción.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta, lo que implica ausencia de validación externa independiente.
+- Checkpoint marcado como **superseded** por `lector-4b-v2`: para uso nuevo se recomienda el modelo sucesor, y este solo deberia emplearse para reproducir resultados anteriores.
+- Normaliza la `ſ` larga a `s`, por lo que no sirve para transcripcion diplomatica estricta que exija preservar esa grafia.
+- Propenso a bucles de repeticion en impresos modernos tempranos densos, notas al pie en griego y paginas cortas de final de libro; la model card exige aplicar el guardia `lector.prompts.unloop` en post-procesado.
+- Degrada de forma marcada en impresos modernos tempranos densos: `md_cer` de 0,449 en Banez 1602 frente a 0,002-0,04 en impresos de los siglos XIX-XX.
+- Emite ocasionalmente `⟦R⟧` dentro de etiquetas de nota marginal; debe tratarse como marcador de nota marginal (`⟦M⟧`).
+- Idioma unico: latin (`la`). No hay soporte documentado para castellano, frances, aleman ni otras lenguas, ni para manuscritos.
+- Entrada restringida a una unica pagina en vertical; los pliegos dobles deben dividirse por el pliegue antes de la inferencia.
+- Requiere usar literalmente el `prompt.txt` del repositorio como turno de usuario; desviarse de ese prompt no esta validado.
+- Riesgo de alucinacion en regiones densas o de baja calidad: no hay en la informacion disponible datos de tasas de insercion/omision mas alla de `omit30`/`insert30` (6/3) en el split publico.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3.5-2B y las condiciones de su licencia deben verificarse antes de explotacion comercial.
+- No hay informacion sobre sesgos, datos de entrenamiento mas alla del recuento de paginas y lineas, ni evaluacion fuera de `lector-bench`.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/julioalonzom/lector-2b-v1
-- Dataset de evaluación lector-bench v0: https://huggingface.co/datasets/julioalonzom/lector-bench
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
+- Modelo sucesor: https://huggingface.co/julioalonzom/lector-4b-v2
+- Checkpoint hermano: https://huggingface.co/julioalonzom/lector-4b-v1
+- Dataset de benchmark: https://huggingface.co/datasets/julioalonzom/lector-bench
+- Codigo y evaluacion: https://github.com/julioalonzom/lector

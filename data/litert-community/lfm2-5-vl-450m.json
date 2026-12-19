@@ -5,7 +5,7 @@
   "author": "litert-community",
   "url": "https://huggingface.co/litert-community/LFM2.5-VL-450M",
   "created_at": "2026-08-13T01:04:56.000Z",
-  "updated_at": "2026-12-12T19:56:58.000Z",
+  "updated_at": "2026-12-19T08:03:28.000Z",
   "license": "lfm-open-license-v1.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",

@@ -2,113 +2,94 @@
 
 ## Resumen
 
-Diffusion Policy para la recogida de bloques de juguete es una política de imitación robótica entrenada con el algoritmo Diffusion Policy (implementación `diffusion` de LeRobot) sobre 855 demostraciones scriptadas del entorno `HCIS-ToyBlocksCollection-SingleArm-v0` en NVIDIA Isaac Sim 5.1. El modelo controla un brazo Franka Panda que debe recoger tres bloques (verde, azul y rojo) y depositarlos en una caja de almacenamiento. Lo desarrolla el usuario jimmy0214 y se publica bajo licencia Apache 2.0.
+`jimmy0214/diffusion_fangfang777_bs16x2` es una política de difusión (diffusion policy) para robótica de manipulación, publicada por el usuario jimmy0214 en Hugging Face dentro de la librería LeRobot. No es un modelo de lenguaje: es una política de imitación entrenada sobre el dataset `fangfang777/toyblocks_wide_20261208_855` para controlar un brazo robótico en tareas de manipulación de bloques de juguete. El nombre del repositorio sugiere un entrenamiento con tamaño de lote 16x2 (batch size 16, dos acumulaciones o dos GPU), aunque ese detalle no está documentado en la información disponible.
 
-La arquitectura es una U-Net condicional 1-D con difusión DDPM, con un backbone visual ResNet18 preentrenado en ImageNet y un codificador independiente por cámara. El modelo tiene aproximadamente 278 M de parámetros (1,1 GB en safetensors) y consume dos cámaras RGB de 480×640 sin redimensionar, además de un vector de estado de 9 dimensiones. Predice 64 pasos de acción de los que ejecuta los 32 primeros antes de replanificar.
+El modelo se distribuye en formato safetensors con licencia Apache 2.0, pero el acceso está restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargarlo. El repositorio ocupa 40,0 GB, un tamaño elevado para una política de difusión, lo que apunta a la inclusión de múltiples checkpoints, estados de optimizador o datos de normalización junto a los pesos finales. El pipeline declarado es `robotics` y los tags incluyen `diffusion-policy`, `imitation-learning`, `isaac-sim`, `simulation` y `manipulation`.
 
-Es relevante como ejemplo reproducible de entrenamiento de Diffusion Policy en simulación con LeRobot, con configuración de entrenamiento, checkpoints y evaluaciones documentadas de forma transparente. No obstante, los resultados de éxito son bajos y el propio autor advierte que las muestras de evaluación son pequeñas, por lo que debe interpretarse como un caso de estudio más que como un modelo listo para producción.
+Su relevancia radica en que ejemplifica el flujo actual de entrenamiento de políticas robóticas en simulación (Isaac Sim) con LeRobot, un formato reproducible y de código abierto que permite desplegar la política sobre hardware real o en entornos simulados sin depender de infraestructura propietaria. No obstante, la ausencia de model card detallada, de métricas publicadas y de descargas o likes hace que su evaluación rigurosa requiera inspeccionar directamente los archivos del repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Diffusion Policy: U-Net condicional 1-D con DDPM, backbone visual ResNet18 |
-| Parametros totales | Aproximadamente 278 M |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica; horizonte de predicción de 64 pasos, 32 ejecutados antes de replanificar |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (no es un modelo de lenguaje; no está condicionado por instrucciones) |
+| Arquitectura | Política de difusión (diffusion policy) para robótica, implementada en LeRobot |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (no aplica: modelo de política, no de lenguaje) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (no aplica) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`model.safetensors`, 1,1 GB) |
+| Formato de pesos | safetensors |
+| Libreria | lerobot |
+| Tamano del repositorio | 40,0 GB |
+| Pipeline | robotics |
+| Acceso | Restringido (gated) |
+| Dataset de entrenamiento | fangfang777/toyblocks_wide_20261208_855 |
+| Fecha de creacion | 2026-12-13 |
+| Ultima actualizacion | 2026-12-15 |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue el esquema clásico de Diffusion Policy: una U-Net condicional 1-D que predice el ruido (epsilon prediction) sobre secuencias de acciones, con 100 pasos de difusión en entrenamiento, schedule `squaredcos_cap_v2` y clipping de muestras a ±1. La U-Net usa `down_dims=[512, 1024, 2048]`, kernel de tamaño 5, 8 grupos y modulación FiLM con embedding de paso de dimensión 128. La observación combina dos cámaras RGB (`front` y `wrist`, 480×640 sin recorte ni redimensionado) procesadas por un ResNet18 preentrenado en ImageNet con GroupNorm desactivado, spatial softmax de 32 keypoints y un codificador separado por cámara, más un vector de estado de 9 dimensiones y 2 pasos de observación. La salida es un vector de acción de 8 dimensiones (7 articulaciones del brazo más la pinza).
+La arquitectura corresponde a una política de difusión, un enfoque de aprendizaje por imitación en el que la acción del robot se genera mediante un proceso de denoising iterativo condicionado por las observaciones (típicamente imágenes de cámara e información del estado del robot). Este esquema se ha consolidado como alternativa a las políticas deterministas de regresión directa porque modela distribuciones multimodales de acciones, lo que resulta útil en tareas de manipulación con múltiples trayectorias válidas.
 
-El entrenamiento se realizó sobre el dataset `fangfang777/toyblocks_wide_20261208_855`: 855 demostraciones scriptadas, 2.073.375 frames a 60 fps, con episodios de 2.425 frames cada uno. Se usaron 2 × RTX 3090 (24 GB) con paralelismo de datos vía `accelerate`, batch de 16 por GPU (32 efectivo), AdamW con learning rate 1e-4, cosine decay y 500 pasos de warm-up, durante 64.800 pasos (aproximadamente 1 época, unas 14,4 h), semilla 42 y sin aumentación de datos. Se guardaron 12 checkpoints cada 5.400 pasos. La pérdida final fue de aproximadamente 0,001, aunque sin split de validación, por lo que no informa sobre el éxito de la tarea.
+El entrenamiento se realizó sobre el dataset `fangfang777/toyblocks_wide_20261208_855`, cuyo nombre indica una colección de demostraciones de manipulación de bloques de juguete en un entorno amplio ("wide"), probablemente generadas en Isaac Sim dado el tag `isaac-sim`. El sufijo `bs16x2` del identificador sugiere un tamaño de lote de 16 con factor 2, pero no hay documentación que confirme la configuración de entrenamiento, el número de épocas, la resolución de las observaciones ni la composición exacta del dataset. Tampoco se dispone de información sobre el número de pasos de denoising, el tipo de red (por ejemplo, U-Net o transformer de difusión) ni la representación de la acción.
 
 ## Capacidades
 
-- Control robótico de manipulación: genera comandos de articulación y pinza para un brazo Franka Panda a partir de observaciones visuales y de estado.
-- Política de imitación multimodal: integra dos vistas de cámara (frontal y de muñeca) con un estado proprioceptivo de 9 dimensiones.
-- Predicción de secuencias de acción con horizonte de 64 pasos y ejecución de 32 antes de replanificar.
-- Generalización limitada a posiciones iniciales de bloques dentro del rango muestreado en el dataset (aproximadamente x 3,21–3,60 m, y 0,66–1,00 m).
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso en el sentido de los modelos de lenguaje.
-- No está condicionado por lenguaje: las dos formulaciones de instrucción presentes en el dataset no se utilizan.
-- No soporta otros idiomas ni modalidades distintas de imagen RGB y estado numérico.
+- Generación de acciones de manipulación robótica mediante denoising iterativo condicionado por observaciones.
+- Aprendizaje por imitación a partir de demostraciones del dataset `toyblocks_wide_20261208_855`.
+- Integración con el ecosistema LeRobot para entrenamiento, evaluación y despliegue.
+- Compatibilidad declarada con entornos de simulación Isaac Sim (tag `isaac-sim`).
+- Orientación a tareas de manipulación de bloques de juguete (tag `manipulation`).
+- No dispone de capacidades de generación de texto, razonamiento, código, visión general, tool calling, agentes ni multilingüismo, al no ser un modelo de lenguaje.
 
 ## Casos de uso
 
-- Investigación en imitación robótica: sirve como referencia reproducible para estudiar el comportamiento de Diffusion Policy en tareas de manipulación con LeRobot, comparando checkpoints y configuraciones de difusión.
-- Evaluación de pipelines de simulación: permite validar el flujo completo desde la recogida de datos en Isaac Sim hasta el despliegue y la evaluación con `rollout.py` y `eval/toy_blocks_collection_eval.py`.
-- Estudio de sensibilidad a parámetros físicos: el desajuste documentado entre el damping de las demostraciones (10) y el de evaluación (4) lo convierte en un caso útil para analizar el impacto de la dinámica del simulador en el éxito de la política.
-- Base para fine-tuning en tareas de pick-and-place: el checkpoint y la configuración pueden adaptarse a variantes del entorno con nuevos objetos o posiciones, reentrenando sobre datasets propios.
-- Docencia y formación: ejemplo completo de entrenamiento multi-GPU con `accelerate`, seguimiento en Weights & Biases y gestión de checkpoints en un proyecto de robótica.
-- Prototipado de políticas visuomotoras: útil para experimentar con backbones visuales (ResNet18) y esquemas de codificación por cámara antes de escalar a entornos reales.
-- Análisis de robustez ante ruido de muestreo: la variabilidad entre ejecuciones con la misma semilla (posiciones iniciales idénticas en solo 1 de 20 episodios) permite estudiar la estabilidad de la evaluación.
+- Investigación en aprendizaje por imitación: la política sirve como referencia reproducible para comparar variantes de diffusion policy sobre el mismo dataset de bloques, siempre que se acepte la licencia y las condiciones de acceso.
+- Evaluación en simulación con Isaac Sim: el tag `isaac-sim` indica que el modelo está pensado para ejecutarse en entornos simulados, lo que permite validar trayectorias de manipulación antes de transferir a hardware.
+- Transferencia sim-a-real en manipulación de bloques: una política entrenada en simulación puede desplegarse sobre un brazo real para tareas de apilado o clasificación de bloques, aunque requerirá calibración de cámara y de espacio de acciones.
+- Benchmark interno de políticas robóticas: al estar en formato LeRobot y safetensors, puede cargarse con las utilidades estándar de la librería para medir tasas de éxito frente a otras políticas entrenadas con el mismo dataset.
+- Docencia y formación en robótica: el repositorio ejemplifica el flujo completo de entrenamiento y publicación de una política de difusión, útil como material práctico en cursos de aprendizaje por imitación.
+- Base para fine-tuning con datos propios: los pesos pueden servir como inicialización para entrenar políticas en tareas de manipulación relacionadas, reduciendo el número de demostraciones necesarias.
+- Análisis de reproducibilidad: el identificador con `bs16x2` permite estudiar el efecto del tamaño de lote en el rendimiento de la política, si se dispone de las configuraciones de entrenamiento asociadas.
 
 ## Benchmarks y rendimiento
 
-Resultados de evaluación del checkpoint final (064800) con 20 episodios, semilla 42, damping 4 y `n_action_steps=32`. Un episodio se considera exitoso solo si los tres bloques acaban en la caja.
-
-| Script de evaluacion | Episodios | Tres bloques | Verde | Azul | Rojo |
-|---|---|---|---|---|---|
-| `rollout.py` oficial | 20 | 5 | 19 | 14 | 5 |
-| `rollout.py` con grabacion de video | 20 | 6 | 17 | 14 | 6 |
-
-Barrido de todos los checkpoints con 5 episodios cada uno (versión con grabación, damping 4):
-
-| Checkpoint | Tres bloques | Verde | Azul | Rojo |
-|---|---|---|---|---|
-| 005400 | 0 | 3 | 3 | 0 |
-| 010800 | 0 | 1 | 0 | 0 |
-| 016200 | 0 | 0 | 0 | 0 |
-| 021600 | 0 | 3 | 1 | 0 |
-| 027000 | 0 | 1 | 1 | 0 |
-| 032400 | 0 | 0 | 0 | 0 |
-| 037800 | 0 | 5 | 1 | 0 |
-| 043200 | 0 | 4 | 0 | 0 |
-| 048600 | 0 | 1 | 0 | 0 |
-| 054000 | 0 | 4 | 3 | 0 |
-| 059400 | 0 | 4 | 4 | 0 |
-| 064800 | 0 | 5 | 4 | 0 |
-
-El barrido de 5 episodios no reprodujo los éxitos del checkpoint 064800 con 20 episodios (0 de 5 frente a 5–6 de 20), por lo que los números por checkpoint son demasiado ruidosos para clasificarlos. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, al no tratarse de un modelo de lenguaje.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el entrenamiento usó 2 × RTX 3090 de 24 GB con batch de 16 por GPU, y un batch de 32 por GPU agotó la memoria.
-- GPU recomendadas: RTX 3090 (usada en entrenamiento), y por tamaño de pesos (1,1 GB) cabría en GPUs consumer con al menos 8 GB de VRAM, aunque no se documenta una estimación oficial.
-- Cabe en GPU consumer: sí, previsiblemente en RTX 3060/4060 o superiores, dado el tamaño del checkpoint; sin confirmación oficial.
-- Opciones de despliegue: LeRobot (`lerobot-train`, `rollout.py`), con soporte de `accelerate` para multi-GPU; no se documentan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de política.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible. El tamaño del repositorio (40,0 GB) no equivale al tamaño de los pesos en memoria, ya que probablemente incluye checkpoints intermedios y estados de optimizador; sin la model card no puede estimarse la huella real de inferencia.
+- GPU recomendadas: no disponible. Al tratarse de una política de difusión para robótica, el requisito depende del tamaño de la red y de la resolución de las observaciones, datos no publicados.
+- Cabe en GPU de consumo: no disponible; no puede confirmarse sin conocer el número de parámetros.
+- Opciones de despliegue: LeRobot (librería declarada), con carga de pesos en formato safetensors; compatibilidad con otros runtimes no documentada.
+- Latencia y throughput estimados: no disponible. En políticas de difusión la latencia depende del número de pasos de denoising, que no se especifica.
+- Nota: el acceso restringido (gated) implica que la descarga requiere aceptar condiciones en Hugging Face antes de cualquier despliegue.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la información proporcionada. Como referencia cualitativa, la familia Diffusion Policy (Cheng Chi et al., Universidad de Columbia) es el marco original en el que se basa esta implementación de LeRobot; otras políticas de imitación visuomotora como ACT o VQ-BeT son alternativas habituales en LeRobot, pero no se aportan cifras comparativas en la documentación disponible.
+No se dispone de información sobre modelos comparables en la documentación proporcionada. Como referencia de categoría, las políticas de difusión de LeRobot suelen compararse con políticas de regresión directa (por ejemplo, ACT o políticas basadas en transformers de imitación), pero no hay datos de rendimiento de este repositorio que permitan una comparación cuantitativa.
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Diffusion Policy (este modelo) | ~278 M | Horizonte de 64 pasos | Apache 2.0 | Hugging Face |
-| Diffusion Policy original (Columbia) | No disponible | No disponible | No disponible | Repositorio público |
-| Otras políticas LeRobot (ACT, VQ-BeT) | No disponible | No disponible | No disponible | Hugging Face |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| jimmy0214/diffusion_fangfang777_bs16x2 | no disponible | no aplica | no disponible | Apache 2.0 | Gated en Hugging Face |
+| Alternativas de la misma categoría | no disponible | no aplica | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Tasa de éxito baja: solo 5–6 de 20 episodios completan los tres bloques; el bloque rojo es el que menos se coloca (5–6 de 20).
-- Muestras de evaluación pequeñas (5 o 20 episodios, una sola semilla), por lo que diferencias de dos o tres episodios están dentro del ruido de muestreo.
-- Desajuste físico entre entrenamiento y evaluación: las demostraciones se grabaron con damping articular 10 y la evaluación oficial usa damping 4, lo que puede degradar el rendimiento.
-- Sin split de validación: la pérdida de entrenamiento (~0,001) no informa sobre el éxito de la tarea.
-- Generalización limitada a las posiciones iniciales de bloques del dataset y a un único entorno simulado; no se documenta transferencia a robot real.
-- No condicionado por lenguaje: las instrucciones del dataset no se utilizan, lo que impide controlar la tarea mediante texto.
-- Sin cuantizaciones publicadas ni estimaciones oficiales de latencia o VRAM para inferencia.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo depende de pesos preentrenados de ResNet18 en ImageNet, cuyos términos deben verificarse por separado.
-- Repositorio de 40 GB con 12 checkpoints, lo que implica un coste de almacenamiento y descarga considerable.
+- No hay model card detallada: se desconocen la arquitectura exacta, el número de parámetros, la configuración de entrenamiento y las métricas de evaluación.
+- Sesgos conocidos: no disponible. Al entrenarse sobre un único dataset de bloques de juguete en simulación, es previsible una generalización limitada fuera de esa distribución, aunque no está documentado.
+- Riesgo de fallo en transferencia sim-a-real: la política se entrenó en simulación (tag `isaac-sim`) y no hay evidencia publicada de éxito en hardware real.
+- Limitaciones de idioma: no aplica, al no ser un modelo de lenguaje.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el acceso está restringido (gated) y requiere aceptar condiciones adicionales en Hugging Face que pueden imponer obligaciones no reflejadas en la licencia.
+- Tamano del repositorio: 40,0 GB dificultan la descarga y el almacenamiento; conviene inspeccionar qué archivos son pesos finales frente a checkpoints intermedios.
+- Ausencia de descargas y likes: no hay señal de validación comunitaria ni de uso en producción.
+- Fecha de creación y actualización en diciembre de 2026: el modelo es muy reciente y no ha sido contrastado por terceros.
+- Caveat para producción: sin benchmarks ni documentación de latencia, no se recomienda su despliegue en entornos productivos sin una evaluación propia previa.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/jimmy0214/diffusion_fangfang777_bs16x2
+- Hugging Face: https://huggingface.co/jimmy0214/diffusion_fangfang777_bs16x2
 - Dataset de entrenamiento: https://huggingface.co/datasets/fangfang777/toyblocks_wide_20261208_855
-- Diffusion Policy (sitio oficial): https://diffusion-policy.cs.columbia.edu/
-- LeRobot: no disponible en la información proporcionada
-- NVIDIA Isaac Sim: no disponible en la información proporcionada
+- Librería LeRobot: https://github.com/huggingface/lerobot
+- Documentación de LeRobot: https://huggingface.co/docs/lerobot

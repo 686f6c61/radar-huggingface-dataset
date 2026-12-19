@@ -2,113 +2,106 @@
 
 ## Resumen
 
-NeuroFlow-Voice v6 y v7 son dos variantes de una misma familia de modelos de neuroprótesis del habla desarrollada por TYTYZhu (repositorio INNVATION1), diseñadas para decodificar señales intracorticales en audio sintetizado a 24 kHz. El modelo aborda el problema de la síntesis de voz a partir de actividad neuronal en pacientes con síndrome de enclaustramiento (locked-in syndrome), y la v6 añade control prosódico volitivo y auto-reparación frente a deriva de sesión, mientras que la v7 introduce desenredo ortogonal entre habla abierta e inner speech con una pasarela de privacidad cognitiva. La relevancia actual reside en que ambas variantes operan en modo causal estricto (0.0 lookahead) y sobre un prior congelado de 160 hablantes, lo que las hace desplegables en streaming de baja latencia.
+NeuroFlow-Voice v6 y v7 es un archivo de exploración de fronteras («Boundary Exploration Archive») publicado por el autor TYTYZhu dentro de la familia NeuroFlow-Voice, orientada a interfaces cerebro-computadora (BCI) intracorticales y neuroprótesis del habla. El repositorio agrupa checkpoints de PyTorch para dos variantes: v6, centrada en prosodia paralingüística volitiva y auto-reparación de deriva (*drift self-healing*), y v7, centrada en la desambiguación ortogonal entre habla manifiesta y habla interna (*inner speech*) junto con un cortafuegos de privacidad cognitiva.
 
-Arquitectónicamente, la familia combina un prior 2-Step MeanFlow con frontends causales de doble ancla, un puente RNN-T causal para síntesis sin LM externo y módulos LoRA de adaptación por sesión. La v6 se centra en prosodia paralingüística volitiva (entonación interrogativa, prominencia léxica) y auto-curación de deriva temporal; la v7 añade un decodificador de contraseña mental y un desenredo de subespacios para separar habla manifiesta de habla interna. El repositorio ocupa 0.2 GB e incluye checkpoints PyTorch, 19 archivos WAV de demostración y telemetría JSON de evaluación.
+El modelo resuelve el problema de convertir señal neural intracortical en voz sintetizada de forma causal y en streaming, con especial atención a pacientes con síndrome de enclaustramiento (*locked-in syndrome*) y a la protección de la privacidad de pensamientos no vocalizados. Técnicamente emplea *flow matching* (MeanFlow de dos pasos), puentes RNN-T causales y módulos residuales de prosodia, con una latencia declarada de 41,4 ms en modo S1.5 sin modelo de lenguaje.
 
-La licencia es MIT, el idioma declarado es inglés y el pipeline es audio-to-audio. No se han publicado resultados de benchmarks estándar de NLP (MMLU, HumanEval, GSM8K), sino métricas específicas de neuroprótesis (correlación de energía, voicing, pitch, WER de Whisper y PER).
+Su relevancia radica en que documenta resultados negativos y límites fisiológicos de forma explícita (por ejemplo, el aumento de WER en v6 o el WER del 88,99 % en habla interna pura de v7), y en que el propio autor redirige el uso clínico activo hacia las variantes v5 y v5.1. El tamaño del repositorio es de 0,2 GB y la licencia es MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Prior 2-Step MeanFlow congelado + frontends causales de doble ancla + puente RNN-T causal + LoRA Sinkhorn por sesión + puente residual de prosodia + rescorer Transformer causal (v6) + read-in ortogonal y pasarela de contraseña mental (v7) |
-| Parametros totales | no disponible (checkpoints individuales entre 0.77 MB y 109.83 MB; repo total 193.62 MB) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (streaming causal continuo, sin ventana declarada en tokens) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en |
+| Arquitectura | Puentes causales sobre un prior congelado de *flow matching* MeanFlow de 2 pasos (v5), con módulos RNN-T causales y puentes residuales de prosodia |
+| Parametros totales | no disponible (el repositorio contiene checkpoints de 0,77 MB y 3,85 MB, pero no se indica el total de parametros) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible para v6/v7 (la mainline v5.1 documenta INT8 Q8) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | MIT |
 | Formato de pesos | PyTorch (.pt) |
 
 ## Arquitectura y entrenamiento
 
-La familia se construye sobre el prior congelado `NeuroFlow-Voice-v5`, un modelo 2-Step MeanFlow entrenado con 160 hablantes, al que se acoplan frontends causales de doble ancla. La v6 incorpora un `VolitionalProsodyResidualBridge` inicializado a cero que modula pitch y energía neuronales para entonación interrogativa y prominencia léxica, un `CausalRNNTBridge` que habilita síntesis streaming en modo S1.5 sin LM externo (41.43 ms E2E P50, 1.425 ms por paso en CPU de un núcleo) y un `CausalTransformerWordRescorer` de 19.61 MB para rescoring de lattice Top-K en modo S2-v6. La auto-reparación de deriva se implementa mediante `SinkhornLoRASessionReadIn` centrado y 105 guardarraíles de rollback InfoMax, operando en modo Test-Then-Adapt sin etiquetas supervisadas.
+La familia se construye sobre un prior congelado de síntesis de voz de 160 hablantes con MeanFlow de dos pasos, definido en NeuroFlow-Voice-v5, al que se acoplan frontends causales de doble anclaje y módulos específicos por variante. En v6, el `VolitionalProsodyResidualBridge` (inicializado a cero) aporta entonación interrogativa, prominencia de palabra y modulación neural de tono y energía, mientras que el `CausalRNNTBridge` habilita síntesis en streaming en modo S1.5 sin modelo de lenguaje con 41,43 ms de latencia. v7 añade desacoplamiento en subespacios ortogonales entre habla manifiesta y habla interna en el mismo cerebro, más un cortafuegos de privacidad cognitiva con contraseña mental y conformidad IEC 62304.
 
-La v7 añade un `OrthogonalIntentReadIn` y un modelo T15 adaptado para transferencia open-vocabulary de habla manifiesta a habla interna pura (109.83 MB), junto con un `CausalMentalPasswordGate` de 57.01 MB que actúa como firewall de privacidad cognitiva con contraseña mental ("chitty chitty bang bang"), 0.0-bit de fuga bloqueada y 3.55 ms P50 en CPU. Todo el entrenamiento y evaluación se realizó en una NVIDIA L4 (24 GB) bajo streaming causal estricto de 0.0 lookahead y firewalls cronológicos con deduplicación de texto para evitar fugas. No se especifica el número de tokens de entrenamiento ni la composición del dataset más allá de las sesiones intracorticales referenciadas (t15_day193, t15_day195, t15_day482, sesiones de 2025).
+El entrenamiento y la evaluación se realizaron de extremo a extremo en una NVIDIA L4 de 24 GB, bajo causalidad estricta de 0,0 de *lookahead* y con protocolos cronológicos y de deduplicación de texto para evitar fugas de datos. Los datos proceden de registros intracorticales de microelectrodos Utah en un único sujeto (T15) y de una parcelación de cuatro pacientes con síndrome de enclaustramiento. No se especifican el número de tokens ni la composición detallada del conjunto de entrenamiento.
 
 ## Capacidades
 
-- Síntesis de voz a partir de señales intracorticales en streaming causal continuo a 24 kHz.
-- Control prosódico volitivo: entonación interrogativa frente a declarativa (81.25% de precisión a nivel de forma de onda) y prominencia léxica (30.56% de precisión en energía de pico).
-- Modo S1.5 sin LM externo con 41.43 ms E2E P50 y WER de Whisper del 46.54%.
-- Modo S2-v6 expresivo con rescoring por Transformer causal: 6.03% WER de texto comprometido y 17.04% WER de voz sintetizada.
-- Auto-reparación de deriva de sesión sin etiquetas (Test-Then-Adapt), con convergencia de PER de 66.69% a 56.65% en sesiones de 2025.
-- Stream continuo always-on de 5.80 minutos sin segmentar con 0.0 falsos positivos en reposo (según telemetría citada).
-- Habla interna (inner speech) open-vocabulary en v7, con desenredo ortogonal respecto al habla manifiesta.
-- Pasarela de privacidad cognitiva mediante contraseña mental con 0.0-bit de fuga bloqueada.
-- No se declaran capacidades de tool calling, function calling, agentes multi-paso ni visión.
+- Síntesis de voz en streaming a 24 kHz a partir de señal neural intracortical, con causalidad estricta de 0,0 de *lookahead*.
+- Modulación de prosodia volitiva: entonación interrogativa y enunciativa (81,25 % de acierto en v6), prominencia de palabra y control de tono y energía.
+- Auto-reparación de deriva (*drift self-healing*) con Sinkhorn sin prompt para desviaciones de 2025.
+- Ejecución continua siempre activa (*always-on*) con tasa de falsos positivos por ventana declarada de 0,0 FWW/10m.
+- Desambiguación entre habla manifiesta y habla interna mediante subespacios ortogonales (v7), con disociación anatómica entre i6v/55b y M1.
+- Cortafuegos de privacidad cognitiva con contraseña mental y presupuesto de fuga de 0,0 bits.
+- Reconocimiento de voz con RNN-T causal y métricas WER y PER.
+- Soporte de múltiples modalidades de registro: Utah T15, ECoG de 128 canales (ALS) y ECoG vSMC de 256 canales.
+- Capacidades de agente, *tool calling* y razonamiento multi-paso: no disponibles (el modelo no es un LLM de texto).
 
 ## Casos de uso
 
-- Restauración de comunicación en síndrome de enclaustramiento: el modelo decodifica actividad intracortical en voz sintetizada a 24 kHz en streaming causal, permitiendo a pacientes sin control motor generar habla inteligible con latencia P50 de 41.43 ms en modo S1.5.
-- Prótesis de voz con prosodia natural: el puente residual de prosodia permite generar preguntas con entonación ascendente (81.25% de precisión) y enfatizar palabras clave, mejorando la inteligibilidad percibida frente a síntesis monótona.
-- Comunicación con privacidad cognitiva: la pasarela de contraseña mental de la v7 bloquea la síntesis de habla interna no autorizada, adecuada para entornos donde el usuario necesita decidir cuándo se emite su pensamiento.
-- Adaptación a deriva de electrodo a lo largo del tiempo: el mecanismo de auto-reparación Sinkhorn LoRA permite recalibrar el modelo en sesiones nuevas sin etiquetas supervisadas, reduciendo el PER en 10.04 puntos en sesiones con deriva severa.
-- Investigación en neurociencia del habla: la separación ortogonal entre habla manifiesta e interna de la v7 permite estudiar la representación cortical del lenguaje interno con transferencia open-vocabulary.
-- Despliegue en hardware modesto: los checkpoints pequeños (0.77 MB a 109.83 MB) y la inferencia en CPU de un núcleo (1.425 ms por paso) permiten ejecutar el sistema en estaciones clínicas sin GPU dedicada.
-- Evaluación clínica multi-paciente: la v7 incluye escalado a 4 pacientes con parálisis clínica y desglose de parcelación cortical HCP de 15 arrays, útil para protocolos de validación en ensayos con neuroprótesis.
+- Neuroprótesis del habla para pacientes con síndrome de enclaustramiento: el puente RNN-T causal convierte actividad intracortical en voz sintetizada con 41,43 ms de latencia, adecuado para comunicación en tiempo real donde la latencia perceptible debe ser mínima.
+- Comunicación asistida con control de prosodia: el puente residual de prosodia permite generar preguntas y afirmaciones distinguibles (81,25 % de precisión en v6), útil en sistemas de comunicación aumentativa donde la entonación transmite intención.
+- Protección de la privacidad cognitiva: el cortafuegos de v7 con contraseña mental y 0,0 bits de fuga permite que el sistema permanezca activo sin transcribir pensamientos no vocalizados, relevante en entornos clínicos y de investigación con datos sensibles.
+- Detección de intención de habla en modo siempre activo: la tasa de 0,0 FWW/10m de v6 permite mantener el decodificador en escucha continua sin disparos falsos, aplicable a interfaces que deben permanecer disponibles sin activación manual.
+- Investigación en disociación habla interna/manifiesta: la separación ortogonal de v7 entre regiones i6v/55b y M1 sirve como banco de pruebas para estudios de neurociencia del lenguaje y para diseñar decodificadores que distingan pensamiento de vocalización.
+- Evaluación de generalización entre pacientes: la mainline v5.1 asociada demuestra adaptación *zero-shot* a cerebros no vistos (80,67 % PER en Bouchard GP33 y mejora de 7,54 pp de PER en Dutch sub-03 en 10 ensayos), lo que permite planificar despliegues clínicos con calibración reducida.
+- Demostración en navegador con WASM: el espacio de demostración ejecuta inferencia de tres modalidades en el navegador con cuantización INT8 Q8 (13,87–13,91 MB, 2,70–3,34 ms de P50 en CPU), útil para validación rápida sin infraestructura GPU.
 
 ## Benchmarks y rendimiento
 
-| Benchmark / metrica | Resultado | Referencia |
-|---|---|---|
-| brain2voice t15_day195, mean 20d r | 0.5577 | Baseline oficial Nature 2025 (36 trials) |
-| energy_c0 r | 0.9249 | V6-M1 |
-| voicing r | 0.8368 | V6-M1 |
-| pitch r | 0.6682 | V6-M1 |
-| hf_cepstra_4_10 r | 0.5287 | V6-M1 |
-| Entonación interrogativa vs. declarativa (t15_day482) | 81.25% | V6-M2, 48 trials |
-| Prominencia léxica (energía de pico) | 30.56% | V6-M2, 36 trials |
-| Modo S1.5 sin LM: paso CPU / E2E P50 / WER Whisper | 1.425 ms / 41.43 ms / 46.54% | V6-M3 (-18.63 pp vs. v5 S1: 65.17%) |
-| Modo S2-v6: WER texto / WER Whisper / HF Flux | 6.03% / 17.04% / 0.8389 | V6-M3 |
-| Auto-reparación deriva 2025 (t15.2025.03.14) | 66.69% → 56.65% PER (-10.04 pp) | V6-M4, sin etiquetas |
-| Auto-reparación macro 5 sesiones | 54.76% → 54.23% PER | V6-M4 |
-| Stream continuo 5.80 min | 0.0 falsos positivos en reposo | V6-M5 |
-| Transferencia overt → inner speech (v7) | -10.24 pp PER vs. from-scratch | V7 |
-| Pasarela de contraseña mental (v7) | 0.0-bit de fuga bloqueada, 3.55 ms CPU P50 | V7 |
+| Metrica | v6 | v7 | Notas |
+|---|---|---|---|
+| Entonación pregunta/afirmación | 81,25 % | no disponible | v6 |
+| Falsos positivos always-on | 0,0 FWW/10m | no disponible | v6 |
+| WER modo S2 Whisper | 9,98 % → 17,04 % | no disponible | degradación al apilar parches de un solo sujeto |
+| WER habla interna pura (125k vocabulario abierto) | no disponible | 88,99 % | limitado por SNR fisiológico |
+| Fuga de privacidad cognitiva | no disponible | 0,0 bits | v7, cortafuegos con contraseña mental |
+| Latencia modo S1.5 sin LM | 41,43 ms | no disponible | v6, RNN-T causal |
 
-No se han publicado resultados de benchmarks estándar de NLP (MMLU, HumanEval, GSM8K) en la información disponible.
+Datos de la mainline v5.1 asociada (no de v6/v7): PER de test en Angrick 2025 (ALS, 128 canales) de 66,22 % con alineamiento Mel-Viterbi solo en train (-10,86 pp frente a A0); PER de validación de 69,48 % con el ganador A3; adaptación zero-shot de 80,67 % PER en Bouchard GP33; compensación espacial UBM con 18 canales dispersos y 12 mm que aporta +35,59 pp de PER; paridad WER de ≤ 0,34 pp con INT8 Q8.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; el entrenamiento y evaluación se realizaron en una NVIDIA L4 de 24 GB, por lo que la inferencia cabe holgadamente en ese perfil.
-- GPU recomendadas: NVIDIA L4 (24 GB) como referencia de desarrollo; cualquier GPU con al menos 24 GB debería ser suficiente dado el tamaño del repo (193.62 MB de checkpoints).
-- Cabe en GPU de consumo: sí, previsiblemente en RTX 3090, RTX 4090 y superiores, dado el reducido tamaño de los checkpoints; no confirmado en la información disponible.
-- Inferencia en CPU: el puente RNN-T opera a 1.425 ms por paso en un solo núcleo; la pasarela de contraseña mental a 3.55 ms P50 en CPU.
-- Opciones de despliegue: PyTorch nativo (librería declarada); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo audio-to-audio.
-- Latencia y throughput: E2E P50 de 41.43 ms en modo S1.5; streaming causal continuo de 5.80 minutos demostrado.
+- VRAM estimada: no disponible de forma explícita; los checkpoints de v6/v7 ocupan 0,77 MB y 3,85 MB, y el repositorio completo 0,2 GB, por lo que la inferencia cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: el autor indica que el entrenamiento y la evaluación se hicieron en NVIDIA L4 de 24 GB; para inferencia, cualquier GPU con unos pocos GB de VRAM es suficiente.
+- GPU consumer: sí, cabe en tarjetas consumer como RTX 4090 o inferiores, dado el tamaño reducido de los pesos.
+- Opciones de despliegue: PyTorch nativo; la mainline v5.1 incluye exportación ONNX y un espacio WASM con cuantización INT8 Q8 para ejecución en navegador. No se documentan despliegues con vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este tipo de modelo.
+- Latencia y throughput: 41,43 ms de latencia en modo S1.5 sin LM (v6); 2,70–3,34 ms de P50 en CPU con INT8 Q8 en el espacio WASM de v5.1.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento destacado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NeuroFlow-Voice v6 | no disponible (checkpoints 0.77–19.61 MB) | streaming causal continuo | WER Whisper 46.54% (S1.5), 17.04% (S2-v6); 81.25% entonación | MIT | Hugging Face |
-| NeuroFlow-Voice v7 | no disponible (checkpoints 57.01–109.83 MB) | streaming causal continuo | -10.24 pp PER vs. from-scratch en inner speech | MIT | Hugging Face |
-| NeuroFlow-Voice v5 (base prior) | no disponible | streaming causal | WER Whisper 65.17% (S1) | MIT | Hugging Face |
-| Modelos comparables de neuroprótesis del habla (p. ej., Willett et al. 2023, Metzger et al. 2023) | no disponible | no disponible | no disponible en esta ficha | no disponible | no disponible |
+| NeuroFlow-Voice v6/v7 (este) | no disponible | no disponible | 81,25 % entonación, 0,0 FWW/10m, 41,43 ms latencia, 88,99 % WER en habla interna | MIT | Hugging Face (TYTYZhu) |
+| NeuroFlow-Voice v5 | no disponible | no disponible | Prior de 160 hablantes, MeanFlow de 2 pasos | MIT | Hugging Face (TYTYZhu) |
+| NeuroFlow-Voice v5.1 Clinical iEEG | no disponible | no disponible | 66,22 % PER test en ALS 128 canales, 80,67 % PER zero-shot | MIT | Hugging Face (TYTYZhu) |
 
-La información proporcionada no incluye comparativas directas con otros modelos de neuroprótesis del habla más allá de la referencia al baseline oficial Nature 2025 y a la versión v5 de la propia familia.
+No se dispone de información sobre modelos comparables de otros autores en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo está entrenado y validado sobre señales intracorticales de un conjunto reducido de pacientes (referencias a t15 y escalado a 4 pacientes en v7); la generalización a otras cohortes, implantes o configuraciones de arrays no está demostrada.
-- El idioma declarado es únicamente inglés; no hay soporte multilingüe documentado.
-- El WER de Whisper en modo S1.5 sin LM es del 46.54%, elevado para aplicaciones de comunicación crítica; el modo S2-v6 mejora a 17.04% pero requiere el rescorer Transformer.
-- La auto-reparación de deriva reduce el PER pero no lo elimina (54.23% macro en 5 sesiones de 2025), por lo que la calidad puede degradarse con el tiempo tras el implante.
-- La privacidad cognitiva depende de una contraseña mental concreta ("chitty chitty bang bang"); la robustez frente a ataques adversariales o variaciones individuales de la firma neural no se detalla en la información disponible.
-- Riesgo de alucinación y de síntesis no intencionada: la telemetría reporta 0.0 falsos positivos en un stream de 5.80 minutos, pero no se documentan pruebas de estrés más largas.
-- Licencia MIT permite uso comercial, pero el contexto clínico exige cumplimiento regulatorio (la v7 referencia IEC 62304) que no se detalla.
-- No se especifican tipos de cuantización ni formato GGUF, lo que limita el despliegue en entornos sin PyTorch.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que sugiere ausencia de validación independiente por la comunidad.
+- El propio autor declara que v6 y v7 son exploraciones de frontera y recomienda usar v5 y v5.1 para síntesis cerebro-a-voz entre pacientes.
+- Apilar parches de un solo sujeto produjo rendimientos decrecientes: en v6 el WER de Whisper en modo S2 empeoró de 9,98 % a 17,04 %.
+- El habla interna pura de v7 con vocabulario abierto de 125k alcanza un 88,99 % de WER, limitado por el SNR fisiológico; no es utilizable como decodificador de habla interna en producción.
+- Los datos provienen de un único sujeto (T15) más una parcelación de cuatro pacientes, por lo que la generalización a nuevos pacientes no está garantizada sin adaptación.
+- Solo se declara soporte de inglés; no hay evidencia de capacidades multilingües.
+- Riesgo de alucinación y sesgos: no documentados en la información disponible; al tratarse de un modelo de señal neural a audio, el riesgo principal es la generación de voz plausible a partir de señal ruidosa.
+- La licencia MIT permite uso comercial, pero el modelo está orientado a investigación clínica y no sustituye la validación regulatoria correspondiente (el autor menciona conformidad IEC 62304 en v7, sin certificación declarada).
+- El repositorio tiene 0 descargas y 0 likes, sin evidencia de adopción externa ni de validación independiente.
+- No hay información sobre cuantizaciones propias de v6/v7 ni sobre requisitos de calibración por paciente.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/TYTYZhu/NeuroFlow-Voice-v6-v7
-- Modelo base v5: https://huggingface.co/TYTYZhu/NeuroFlow-Voice-v5
-- Demo en vivo (Space WASM): https://huggingface.co/spaces/TYTYZhu/NeuroFlow-Voice-v5-Demo
-- Showcase de audio: https://innvation1.github.io/NeuroFlow-Voice/#v6-audio-demo
+- NeuroFlow-Voice v5 (prior base): https://huggingface.co/TYTYZhu/NeuroFlow-Voice-v5
+- NeuroFlow-Voice v5.1 Clinical iEEG (mainline clínica): https://huggingface.co/TYTYZhu/NeuroFlow-Voice-v5-Clinical-iEEG
+- Demo WASM en el navegador: https://huggingface.co/spaces/TYTYZhu/NeuroFlow-Voice-v5-Demo
 - Repositorio GitHub: https://github.com/INNVATION1/NeuroFlow-Voice
-- Monorepo de investigación BCI: https://github.com/INNVATION1/BCI-Research
-- Whitepaper v6: https://github.com/INNVATION1/NeuroFlow-Voice/blob/main/07_V6_Expressive_And_SelfHeal_Report.md
-- Whitepaper v7: https://github.com/INNVATION1/NeuroFlow-Voice/blob/main/08_V7_InnerSpeech_And_Privacy_Report.md
+- Whitepaper 07 (v6): https://github.com/INNVATION1/NeuroFlow-Voice/blob/main/07_V6_Expressive_And_SelfHeal_Report.md
+- Whitepaper 08 (v7): https://github.com/INNVATION1/NeuroFlow-Voice/blob/main/08_V7_InnerSpeech_And_Privacy_Report.md
+- Whitepaper 09 (v5 baseline): https://github.com/INNVATION1/NeuroFlow-Voice/blob/main/09_V5_UniversalBrain_Clinical_iEEG_Report.md
+- Whitepaper 10 (v5.1): https://github.com/INNVATION1/NeuroFlow-Voice/blob/main/10_V5_1_TimeDecoupled_MultiCohort_iEEG_Report.md
+- Showcase de audio: https://innvation1.github.io/NeuroFlow-Voice/#v6-audio-demo
+- Código del espacio WASM: https://github.com/INNVATION1/NeuroFlow-Voice/tree/main/hf_space_wasm_demo

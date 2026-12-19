@@ -5,11 +5,11 @@
   "author": "desert-ant-labs",
   "url": "https://huggingface.co/desert-ant-labs/toxic",
   "created_at": "2026-07-25T13:04:21.000Z",
-  "updated_at": "2026-12-16T19:59:44.000Z",
+  "updated_at": "2026-12-18T15:42:41.000Z",
   "license": "desert-ant-labs-source-available",
   "license_family": "unknown",
   "pipeline_tag": "text-classification",
-  "library": "litert",
+  "library": "desert-ant",
   "languages": [
     "bg",
     "cs",
@@ -36,6 +36,7 @@
     "sv"
   ],
   "tags": [
+    "desert-ant",
     "hate-speech",
     "hate-speech-detection",
     "toxicity-classification",

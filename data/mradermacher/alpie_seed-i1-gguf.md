@@ -2,48 +2,50 @@
 
 ## Resumen
 
-Alpie_seed-i1-GGUF es una colección de cuantizaciones en formato GGUF del modelo Alpie_seed, publicada por el usuario mradermacher en Hugging Face. El autor original del modelo base es 169Pi, y mradermacher se limita a generar versiones cuantizadas (con y sin imatrix) para facilitar su despliegue en hardware de consumo mediante llama.cpp y herramientas compatibles. El repositorio incluye un amplio abanico de niveles de cuantización, desde IQ1_S hasta Q6_K, lo que permite ajustar el equilibrio entre tamaño y calidad.
+Alpie_seed-i1-GGUF es la colección de cuantizaciones GGUF generadas por mradermacher a partir del modelo base 169Pi/Alpie_seed, un modelo multimodal de visión y lenguaje de aproximadamente 9.000 millones de parámetros (8.953.803.264 según los metadatos del Hub). El autor lo etiqueta como perteneciente a la familia Qwen3.5 y lo describe como un modelo orientado a razonamiento, generación de código, comprensión de vídeo, contexto largo y multilingüismo con foco en idiomas índicos.
 
-El modelo base cuenta con aproximadamente 8.950 millones de parámetros (8,95 B), según los datos reales de safetensors indicados en la ficha de Hugging Face. El repositorio GGUF ocupa 22,2 GB en total, lo que refleja la suma de todas las variantes de cuantización publicadas. La información disponible no especifica la arquitectura interna, el contexto máximo, los idiomas soportados ni la licencia del modelo original.
+La relevancia de esta ficha radica en que los GGUF permiten ejecutar un modelo de casi 9B con capacidades multimodales en hardware de consumo mediante llama.cpp y derivados, algo imposible con los pesos originales en safetensors. El repositorio i1 (imatrix) ofrece un abanico muy amplio de niveles de cuantización, desde IQ1_S (~2,8 GB) hasta Q6_K (~7,5 GB), lo que permite ajustar el compromiso entre calidad y memoria.
 
-La relevancia de esta ficha es limitada pero práctica: se trata de un artefacto de cuantización derivado, útil para quienes necesiten ejecutar el modelo Alpie_seed en local con distintos presupuestos de memoria. No se han publicado resultados de benchmarks ni documentación técnica detallada en la información disponible, por lo que muchas especificaciones quedan marcadas como no disponibles.
+Esta es una ficha sobre la cuantización, no sobre el modelo original: la información disponible procede de los metadatos de Hugging Face y de la model card del cuantizador, por lo que muchos detalles de arquitectura, entrenamiento y evaluación del modelo base no están disponibles aquí.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 8.953.803.264 (aprox. 8,95 B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, IQ3_M, Q4_K_S, IQ3_XXS, Q3_K_M, small-IQ4_NL, Q4_K_M, IQ2_M, Q6_K, IQ4_XS, Q2_K_S, IQ1_M, Q3_K_S, IQ2_XXS, Q3_K_L, IQ2_XS, Q5_K_S, IQ2_S, IQ1_S, Q5_K_M, Q4_0, IQ3_XS, Q4_1, IQ3_S |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones con y sin imatrix) |
+| Arquitectura | No disponible (etiquetado como Qwen3.5, vision-language, multimodal) |
+| Parametros totales | 8.953.803.264 (~8,95B) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible (etiqueta "long-context" sin cifra) |
+| Tipos de cuantizacion | i1 (imatrix): IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, IQ3_XS, Q3_K_S, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_K_S, IQ4_NL, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K |
+| Idiomas soportados | en, hi, bn, mr, gu, te, ml, pa, kn, or, ta |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (cuantizaciones i1/imatrix); el modelo base en safetensors no forma parte de este repo |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura del modelo base Alpie_seed (169Pi/Alpie_seed). Los metadatos de la model card del repositorio GGUF únicamente indican que se trata de cuantizaciones ponderadas con imatrix del modelo original, generadas con un proceso de conversión de tipo `hf` y `quantize_version: 2`. No se especifica si el modelo emplea un transformer denso, una arquitectura MoE, SSM o híbrida.
+No se dispone de información detallada sobre la arquitectura del modelo base en la documentación proporcionada. Las etiquetas del Hub indican que se trata de un modelo vision-language multimodal de la familia Qwen3.5, con soporte de razonamiento ("reasoning"), código y comprensión de vídeo, y con una ventana de contexto larga (sin cifra concreta). El número de parámetros del checkpoint es de 8.953.803.264, lo que sitúa el modelo en la categoría de ~9B.
 
-Tampoco se documentan los datos de entrenamiento (número de tokens, composición del corpus, uso de RLHF/DPO) ni innovaciones técnicas como decodificación especulativa o atención lineal. La etiqueta `conversational` sugiere que el modelo está orientado a diálogo, pero no hay más detalles disponibles.
+Respecto al proceso de cuantización, el repositorio emplea cuantizaciones i1 con matriz de importancia (imatrix), generadas con la herramienta de cuantización de llama.cpp y con un archivo imatrix propio (Alpie_seed.imatrix.gguf, ~0,1 GB) que puede reutilizarse para crear cuantizaciones personalizadas. Los metadatos internos de la model card indican "quantize_version: 2", "output_tensor_quantised: 1" y "convert_type: hf", es decir, una conversión desde pesos de Hugging Face. No se indica si el modelo usa decodificación especulativa, atención lineal u otras innovaciones; no disponible.
 
 ## Capacidades
 
-- Generación de texto conversacional: la etiqueta `conversational` del repositorio indica que el modelo está pensado para interacciones de diálogo, aunque no se detallan capacidades específicas.
-- Compatibilidad con endpoints: la etiqueta `endpoints_compatible` sugiere que puede desplegarse en infraestructuras de inferencia compatibles con Hugging Face Endpoints.
-- Cuantizaciones múltiples: permite ejecutar el modelo en distintos niveles de precisión (desde IQ1_S hasta Q6_K), lo que facilita su uso en hardware con recursos limitados.
-- Uso con llama.cpp y derivados: el formato GGUF es compatible con llama.cpp, Ollama y otras herramientas de inferencia local.
-- No se dispone de información sobre tool calling, function calling, agentes, razonamiento multi-paso, capacidades multilingües, visión, audio ni modos de pensamiento.
+- Generación de texto y razonamiento, según las etiquetas "reasoning" y "conversational".
+- Generación y asistencia de código ("coding").
+- Comprensión de imágenes y vídeo ("vision-language", "multimodal", "video-understanding"). Los archivos mmproj necesarios para la parte visual están en el repositorio estático mradermacher/Alpie_seed-GGUF, no en este repo i1.
+- Multilingüismo con foco en idiomas índicos: inglés, hindi, bengalí, maratí, guyaratí, telugu, malayo, panyabí, canarés, oriya y tamil.
+- Contexto largo (etiqueta "long-context", sin cifra publicada).
+- Compatibilidad con endpoints (etiqueta "endpoints_compatible").
+- No se documenta en la información disponible el soporte de tool calling, function calling, agentes o modo de razonamiento con etiquetas think; no disponible.
 
 ## Casos de uso
 
-- Despliegue local en equipos de consumo: gracias a las cuantizaciones de baja precisión (IQ1_S, IQ2_XXS, Q2_K), el modelo puede ejecutarse en GPUs con poca VRAM o incluso en CPU, permitiendo probar el modelo Alpie_seed sin infraestructura dedicada.
-- Prototipado de chatbots conversacionales: la etiqueta `conversational` y el tamaño de 8,95 B lo hacen adecuado para experimentar con asistentes de diálogo en local antes de escalar a producción.
-- Integración en pipelines con llama.cpp: las variantes GGUF pueden cargarse directamente en llama.cpp para tareas de generación de texto por lotes o en streaming.
-- Evaluación comparativa de cuantizaciones: al ofrecer 24 niveles de cuantización, el repositorio permite medir el impacto de la precisión en la calidad de las respuestas para un mismo modelo base.
-- Uso en entornos con restricciones de memoria: las variantes IQ1_S e IQ2_XXS reducen drásticamente el espacio necesario, útiles en dispositivos embebidos o contenedores con límites estrictos de RAM.
-- Experimentación académica: investigadores que necesiten reproducir el comportamiento del modelo Alpie_seed en hardware modesto pueden emplear estas cuantizaciones como aproximación práctica.
-- Servicio de inferencia autoalojado: mediante Ollama o servidores compatibles con GGUF, se puede exponer el modelo como API interna para pruebas de integración.
+- Atención al cliente multilingüe en la India: con soporte de once idiomas (inglés más diez índicos) y ventana de contexto larga, el modelo puede gestionar conversaciones multi-turno en hindi, bengalí o tamil sin cambiar de modelo, desplegado en local con llama.cpp.
+- Análisis de imágenes en el borde: usando la cuantización Q4_K_M (~5,7 GB) junto con el mmproj del repo estático, se puede describir o clasificar imágenes en una GPU de consumo de 8-12 GB, útil para prototipos de visión por computador sin coste de API.
+- Comprensión de vídeo para resúmenes: la etiqueta "video-understanding" sugiere capacidad de procesar secuencias de vídeo; con contexto largo se pueden resumir clips cortos o extraer eventos, aunque el rendimiento real no está documentado.
+- Asistencia de programación en local: el modelo está etiquetado para "coding"; con Q4_K_M o Q5_K_M se puede integrar en un editor o en un pipeline de revisión de código mediante un servidor llama.cpp compatible con la API de OpenAI.
+- Evaluación de cuantizaciones: el archivo imatrix y el rango completo de cuantizaciones permiten a investigadores medir el impacto de la cuantización (de IQ1_S a Q6_K) sobre tareas de razonamiento y visión en un mismo modelo.
+- Despliegue en entornos con memoria limitada: las variantes IQ2_M (~3,7 GB) o Q3_K_M (~4,7 GB) caben en portátiles con 8 GB de RAM o en GPUs de 6-8 GB, adecuadas para demos y pruebas de concepto.
+- Procesamiento de documentos en idiomas índicos: extracción de información de textos en maratí, telugu o canarés con un modelo local, evitando enviar datos sensibles a servicios en la nube.
 
 ## Benchmarks y rendimiento
 
@@ -51,41 +53,40 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada, según tamaño de 8,95 B y cuantización):
-  - IQ1_S / IQ2_XXS: en torno a 2-3 GB.
-  - Q2_K / IQ2_M: en torno a 3-4 GB.
-  - Q3_K_M / IQ3_XS: en torno a 4-5 GB.
-  - Q4_K_M / IQ4_XS: en torno a 5-6 GB.
-  - Q5_K_M: en torno a 6-7 GB.
-  - Q6_K: en torno a 7-8 GB.
-- GPU recomendadas: no disponibles de forma oficial; por tamaño, una RTX 3060 de 12 GB o superior puede alojar las variantes Q4_K_M y Q5_K_M con contexto moderado. Una RTX 4090 (24 GB) permite las variantes Q6_K con contexto amplio. Para A100/H100 no hay datos específicos.
-- ¿Cabe en GPU de consumo? Sí, las cuantizaciones de Q4_K_M hacia abajo caben en GPUs de 6-8 GB; las de Q2 e inferiores pueden ejecutarse incluso en CPU con RAM suficiente.
-- Opciones de despliegue: llama.cpp, Ollama, y servidores compatibles con GGUF (por ejemplo, llama-cpp-python o text-generation-webui). No se dispone de información sobre soporte en vLLM o TGI para este repositorio concreto.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia (solo pesos, sin contar KV cache ni mmproj): aproximadamente 2,8 GB (IQ1_S), 3,7 GB (IQ2_M), 4,7 GB (Q3_K_M), 5,5 GB (Q4_K_S), 5,7 GB (Q4_K_M), 6,6 GB (Q5_K_M) y 7,5 GB (Q6_K). Hay que añadir memoria para el contexto y, si se usa visión, el proyector multimodal del repo estático.
+- GPU recomendadas: para Q4_K_M o superiores, una RTX 4090 (24 GB) o una RTX 3090 permiten contexto amplio y margen para el mmproj; una RTX 4070 (12 GB) o RTX 3060 (12 GB) son suficientes para Q4_K_M con contexto moderado; GPUs de 8 GB (RTX 4060, RTX 3070) funcionan con Q3_K_M o IQ4_XS y contexto reducido.
+- Cabe en GPU de consumo: sí, en la mayoría de tarjetas de 8 GB o más usando cuantizaciones de Q3 a Q4; las variantes IQ2/IQ3 permiten incluso GPUs de 6 GB.
+- Opciones de despliegue: llama.cpp (formato nativo GGUF), Ollama, LM Studio, koboldcpp y servidores compatibles con la API de OpenAI basados en llama.cpp. vLLM y TGI no consumen GGUF de forma nativa, por lo que requerirían el modelo base en safetensors.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente sobre el modelo base Alpie_seed ni sobre sus alternativas directas para establecer una comparativa fiable. Se indica "no disponible".
+No se dispone de datos de rendimiento del modelo base ni de especificaciones completas (contexto, arquitectura) para establecer una comparativa rigurosa. A modo orientativo, se compara con otros modelos multimodales de tamaño similar en el ecosistema abierto:
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Alpie_seed-i1-GGUF | 8,95 B | no disponible | no disponible | GGUF | Cuantizaciones de 169Pi/Alpie_seed |
-| Alternativa 1 | no disponible | no disponible | no disponible | no disponible | no disponible |
-| Alternativa 2 | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Formato disponible |
+|---|---|---|---|---|
+| Alpie_seed (esta ficha, GGUF i1) | ~8,95B | No disponible (etiqueta long-context) | Apache-2.0 | GGUF (i1 y estático) |
+| Qwen2.5-VL-7B | ~7B | 128K (según documentación pública del modelo) | Apache-2.0 | Safetensors, GGUF de terceros |
+| Llama 3.2 11B Vision | ~11B | 128K (según documentación pública del modelo) | Llama 3.2 Community License | Safetensors, GGUF de terceros |
+| Gemma 3 12B (multimodal) | ~12B | 128K (según documentación pública del modelo) | Gemma Terms of Use | Safetensors, GGUF de terceros |
+
+Los datos de los modelos comparativos provienen de documentación pública general y no de la información proporcionada en esta búsqueda; verifíquelos antes de usarlos en producción. No hay benchmarks del modelo de esta ficha para comparar rendimiento.
 
 ## Limitaciones y advertencias
 
-- No se dispone de información sobre sesgos conocidos del modelo base.
-- Riesgo de alucinación: inherente a los modelos generativos; no hay evaluación publicada para este modelo concreto.
-- Limitaciones de contexto e idioma: no documentadas; se desconoce la ventana de contexto máxima y los idiomas soportados.
-- Restricciones de licencia: la licencia no está disponible, por lo que no se puede confirmar si el uso comercial está permitido. Se recomienda contactar con el autor original (169Pi) antes de utilizarlo en producción.
-- Las cuantizaciones de muy baja precisión (IQ1_S, IQ2_XXS) pueden degradar notablemente la calidad de las respuestas; no se han publicado evaluaciones comparativas.
-- El repositorio es una derivación de cuantización, no el modelo original; para obtener documentación técnica fiable debe consultarse el repositorio base 169Pi/Alpie_seed.
-- No hay información sobre el proceso de entrenamiento ni sobre posibles limitaciones en tareas de razonamiento, código o matemáticas.
+- Sesgos conocidos: no disponibles; no se documenta el dataset de entrenamiento ni filtros de sesgo.
+- Riesgo de alucinación: no cuantificado; como todo modelo generativo, puede producir contenido incorrecto, especialmente en cuantizaciones muy agresivas (IQ1/IQ2), donde la degradación de calidad es notable según las propias notas del cuantizador ("very low quality", "lower quality").
+- Limitaciones de contexto o idioma: la ventana de contexto exacta no está publicada; los idiomas soportados son inglés y diez idiomas índicos, sin mención al español ni a otras lenguas europeas.
+- Restricciones de licencia: Apache-2.0 permite uso comercial con atribución y sin garantías; conviene revisar también la licencia del modelo base 169Pi/Alpie_seed, que según los metadatos es la misma.
+- Caveats para producción: esta es una cuantización de terceros (mradermacher) y no el modelo oficial; el proyector multimodal (mmproj) está en otro repositorio (Alpie_seed-GGUF), por lo que para uso con visión hay que descargar archivos de ambos repos. El repositorio pesa 110,2 GB en total por incluir todas las variantes, pero solo se necesita descargar el archivo de la cuantización elegida. No hay benchmarks publicados que respalden el rendimiento en tareas concretas.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Alpie_seed-i1-GGUF
+- Repositorio de la cuantización i1: https://huggingface.co/mradermacher/Alpie_seed-i1-GGUF
+- Repositorio de cuantizaciones estáticas (incluye mmproj): https://huggingface.co/mradermacher/Alpie_seed-GGUF
 - Modelo base: https://huggingface.co/169Pi/Alpie_seed
-- Perfil del autor de las cuantizaciones: https://huggingface.co/mradermacher
-- Solicitudes de cuantización: https://huggingface.co/mradermacher/model_requests
+- Página de resumen de descargas del cuantizador: https://hf.tst.eu/model#Alpie_seed-i1-GGUF
+- Solicitudes de cuantización de mradermacher: https://huggingface.co/mradermacher/model_requests
+- Guía de uso de GGUF (ejemplo de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Gráfica de calidad de cuantizaciones de ikawrakow: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

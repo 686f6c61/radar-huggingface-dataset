@@ -2,101 +2,102 @@
 
 ## Resumen
 
-Qwen4-velox es un artefacto de pesos parciales para el modelo multimodal Qwen4-35B-A3B, empaquetado en el formato propietario `.vi` v1 del motor de inferencia velox. Lo publica el usuario haiping y no constituye un modelo entrenado de forma independiente: contiene únicamente dos componentes extraídos y recuantizados del modelo base Qwen/Qwen4-35B-A3B, concretamente la torre de visión (cuantizada a NVFP4) y la tabla de embeddings n-gram PLE (cuantizada a NF4). El resto de los pesos de texto debe tomarse del repositorio ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF.
+Qwen4-velox es un paquete de pesos cuantizados del modelo Qwen4-35B-A3B preparado específicamente para el motor de inferencia velox (formato `.vi` v1). Lo publica el usuario haiping y deriva de varios repositorios base: los pesos de texto de neroued/Qwen4-35B-A3B-NInfer, la torre de visión del GGUF de ISTA-DASLab y un drafter de decodificación especulativa DFlash2 de dari-ai. No es un modelo nuevo, sino una conversión optimizada para despliegue en GPUs de consumo.
 
-La relevancia del artefacto es de índole práctica: permite servir Qwen4-35B-A3B con entrada de imagen en una GPU consumer de 24 GB (RTX 5090 Laptop), manteniendo dos contextos concurrentes de 64K tokens. Para ello sustituye la tabla n-gram en BF16 de 41 GB del GGUF original por una versión NF4 de 11,70 GB que velox mantiene en memoria de host fijada, no en VRAM, y evita así descargar el segundo fichero GGUF.
+El paquete separa el modelo en cuatro artefactos: pesos de texto (expertos enrutados en NVFP4, resto en FP8), torre de visión en NVFP4, tabla de embeddings n-gram en NF4 y un drafter DFlash2 en dos variantes. La propuesta principal es ejecutar dos contextos de 64K tokens con imágenes en una RTX 5090 de 24 GB, manteniendo los expertos menos usados en RAM del sistema.
 
-El modelo subyacente es un transformer de tipo mezcla de expertos (MoE) de 35B parámetros totales con 3B activos por token, según la nomenclatura A3B del identificador. La licencia declarada es Apache 2.0. El artefacto solo puede leerse con velox (rama `rtx-5090-24g-qwen4`); llama.cpp y NInfer no interpretan ficheros `.vi`.
+Su relevancia radica en que demuestra una vía práctica para servir un modelo MoE de 35B parámetros totales con visión y decodificación especulativa en hardware de consumo, algo históricamente reservado a GPUs de datacenter. La limitación clave es que solo velox puede leer los ficheros `.vi`; llama.cpp y NInfer no son compatibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (modelo base Qwen4-35B-A3B); artefacto con torre de vision y tabla n-gram PLE |
-| Parametros totales | 35B (modelo base); el artefacto de este repo contiene solo vision + tabla n-gram |
-| Parametros activos | 3B (modelo base, segun nomenclatura A3B) |
-| Longitud de contexto | 65.536 tokens por carril; 2 carriles concurrentes |
-| Tipos de cuantizacion | Vision: NVFP4 (`block_scale_k16_m128x4_v1`), q6 (patch embedding), bf16 (norms, biases, tabla de posiciones). N-gram: NF4 (`nf4_g16_e4m3fn` / `row_paged_g16_4k_v1`). Texto: IQ3_XXS (GGUF de ISTA-DASLab) |
+| Arquitectura | MoE (transformer con atención lineal, hiper-conexiones y torre de visión de 27 capas) |
+| Parametros totales | 35B (según el nombre del modelo base Qwen4-35B-A3B) |
+| Parametros activos | 3B (según el nombre del modelo base) |
+| Longitud de contexto | 64K tokens (dos contextos simultáneos en 24 GB según el autor) |
+| Tipos de cuantizacion | NVFP4 (expertos enrutados y torre de visión), FP8 (embeddings, head, proyecciones de atención y experto compartido), bf16 (router, normas), NF4 (tabla n-gram), q6 (patch embedding) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | `.vi` v1 (propietario de velox); el texto se importa desde GGUF IQ3_XXS |
+| Licencia | apache-2.0 |
+| Formato de pesos | `.vi` v1 (exclusivo de velox) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con 35B parámetros totales y 3B activos. Una particularidad arquitectónica relevante es la presencia de una tabla de embeddings n-gram por capa (denominada PLE en la model card), que en el GGUF original ocupa 41 GB en BF16 y que aquí se recuantiza a NF4 con 128 shards y una escala E4M3 por cada 16 valores. Esta tabla se mantiene en memoria de host fijada, lo que explica que el artefacto completo (27,6 GB) pueda servirse en 18,6 GB de VRAM tras el warm-up.
+El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con 35B parámetros totales y 3B activos por token, e incluye atención lineal, hiper-conexiones y una torre de visión de 27 capas. Esta conversión no altera la arquitectura, sino que reorganiza y cuantiza los pesos para el formato `.vi` de velox.
 
-La torre de visión se deriva de `mmproj-Qwen4-35B-A3B-BF16.gguf` mediante `velox vision-requant --format nvfp4`. Se cuantizan a NVFP4 las matrices de atención y MLP de las 27 capas y el merger, con activaciones en bf16; como NVFP4 exige anchos de capa múltiplos de 128, el ancho MLP de 4304 se rellena con ceros hasta 4352 (sin efecto en la salida porque GELU(0) = 0). El patch embedding va en q6 y las normas, sesgos y tabla de posiciones en bf16. No se dispone de información sobre el dataset de entrenamiento, el número de tokens ni las etapas de alineación (RLHF/DPO) del modelo base en la información proporcionada.
+La cuantización es mixta y selectiva: los expertos enrutados (18,1 GB, 86% del peso del fichero de texto) se codifican en NVFP4; el embedding de tokens, el head de salida, las proyecciones de atención lineal, atención e hiper-conexiones, y el experto compartido van en FP8 (2,8 GB); el router, las proyecciones n-gram y las normas permanecen en bf16 (0,1 GB). La torre de visión se requantiza a NVFP4 con anchos de capa múltiplos de 128 (el MLP de 4304 se rellena a 4352, sin efecto en la salida porque GELU(0) = 0). La tabla n-gram se codifica en NF4 con escalas E4M3 por cada 16 valores.
+
+El drafter DFlash2 tiene 5 capas, lee las capas objetivo 19, 23, 27, 31 y 35 del modelo principal, y propone bloques de 8 tokens. Comparte el embedding de tokens y el head de salida con el modelo objetivo, por lo que el fichero solo contiene sus propias capas. La variante v2 codifica todas sus matrices en NVFP4 (0,22 GB), mientras que v1 solo cuantiza el MLP (0,52 GB). No se dispone de detalles sobre el dataset de entrenamiento del modelo base ni sobre si hubo RLHF/DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento heredados del modelo base Qwen4-35B-A3B (no verificables con este artefacto aislado).
-- Entrada de imagen: la torre de visión NVFP4 procesa imágenes; el ejemplo medido es una captura de pantalla de 1920×1080 en ~0,31 s.
-- Decodificación especulativa: el artefacto de referencia incluía un drafter DFlash2; sin él, velox usa la cabeza MTP del GGUF.
-- Concurrencia: dos carriles de 64K tokens simultáneos con la torre de visión cargada.
-- Uso en agentes de tipo computer-use: la model card reporta ~0,35 s por paso con caché de prefijo caliente.
+- Generación de texto y razonamiento en un modelo MoE de 35B parámetros totales con 3B activos.
+- Procesamiento de imágenes mediante torre de visión de 27 capas cuantizada en NVFP4.
+- Decodificación especulativa con drafter DFlash2 (bloques de 8 tokens, aceptación de borrador del 45,8-46,2% en cargas de computer-use y 28,5-29,4% en prompts generales).
+- Soporte de contexto largo: dos contextos de 64K tokens simultáneos en una RTX 5090 de 24 GB.
+- Capacidad de agentes y computer-use, según el ajuste del drafter DFlash2 orientado a tráfico de agentes.
+- Tabla de embeddings n-gram por capa (PLE) cuantizada en NF4, almacenada en memoria host fijada.
+- Soporte multilingüe: no disponible en la información proporcionada.
 - Tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible.
-- Modo thinking, audio u otras capacidades especiales: no disponible.
 
 ## Casos de uso
 
-- Agentes de computer-use sobre capturas de pantalla: el artefacto procesa una imagen 1920×1080 en ~0,31 s y ejecuta pasos con prefijo cacheado en ~0,35 s, lo que permite bucles de interacción visual con latencia interactiva en una sola GPU consumer.
-- Automatización de escritorio y RPA asistida por visión: con dos carriles de 64K tokens se puede mantener el historial de una sesión larga y, en paralelo, un contexto de instrucciones o documentación de referencia.
-- Asistencia sobre documentos e interfaces extensos: los 65.536 tokens por carril permiten incluir manuales, código o registros completos junto con la imagen relevante sin truncar.
-- Despliegue en estación de trabajo con RTX 5090: el consumo de 18,6 GB de VRAM tras el warm-up deja margen en 24 GB para el resto del sistema, lo que habilita prototipos locales de modelos MoE de 35B con visión.
-- Evaluación de cuantizaciones NVFP4 frente a Q4/q5 en torres de visión: el repositorio incluye la metodología de comparación contra una torre BF16, útil para estudiar la degradación por cuantización en tareas visuales.
-- Investigación sobre embeddings n-gram en MoE: la tabla PLE en NF4 con escalas E4M3 por grupo de 16 valores sirve para analizar el impacto de la cuantización agresiva de estas tablas en la perplejidad y en la calidad de generación.
-- Servicio local de inferencia multimodal vía API HTTP: velox expone el artefacto con `serve` en el puerto 8010, lo que permite integrarlo en pipelines internos sin depender de la nube.
+- Inferencia de agentes de computer-use en GPU de consumo: el drafter DFlash2 está ajustado para tráfico de agentes y alcanza 200 tok/s en una RTX 5090 Laptop (24 GB) en replays de computer-use, con aceptación del 46,2%. Es adecuado para prototipado local de agentes que controlan interfaces.
+- Asistente multimodal con contexto largo: los dos contextos de 64K tokens con imágenes permiten mantener conversaciones largas con entradas visuales en una sola GPU de 24 GB, útil para análisis de documentos extensos con figuras.
+- Generación de código y JSON en entornos con VRAM limitada: los pesos NVFP4/FP8 reducen el espacio en VRAM, y la aceptación del 28,5-29,4% del drafter en prompts generales (código, escritura, JSON, razonamiento) da unos 99 tok/s, suficiente para autocompletado interactivo.
+- Servicio de chat con imágenes en una estación de trabajo: la combinación de torre de visión NVFP4 (0,26 GB) y pesos de texto cuantizados permite servir un modelo multimodal de 35B en GPUs de 24 GB o superiores.
+- Evaluación comparativa de cuantizaciones: el paquete expone dos versiones del drafter (v1 y v2) con métricas medidas, útil para estudiar el impacto de cuantizar todas las matrices frente a solo el MLP.
+- Investigación sobre decodificación especulativa: el drafter DFlash2 con bloques de 8 tokens y lectura de capas específicas (19, 23, 27, 31, 35) sirve como referencia reproducible para experimentos de speculative decoding en MoE.
 
 ## Benchmarks y rendimiento
 
-Mediciones del autor sobre una RTX 5090 Laptop (24 GB, 82 SMs, WSL2), el 2026-12-10, con dos carriles de 64K y la torre de visión cargada:
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la información disponible. El autor solo reporta métricas de decodificación especulativa medidas el 2026-12-16 en una RTX 5090 Laptop (24 GB) con pesos NVFP4 y parte de los expertos en RAM del sistema, una petición a la vez:
 
-| Metrica | Resultado |
-|---|---|
-| VRAM tras warm-up | 18,6 GB |
-| Prefill, prompt de 4K | 7,8–8,0K tok/s |
-| Prefill, prompt de 16K | 8,25K tok/s |
-| Prefill, prompt de 64K | 7,85K tok/s |
-| Torre de visión, captura 1920×1080 | ~0,31 s |
-| Paso de computer-use con caché de prefijo caliente | ~0,35 s |
-
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+| Carga | Versión | Aceptación del borrador | Tokens por ronda | Decode tok/s |
+|---|---|---:|---:|---:|
+| Replay de computer-use, 2 × 100 pasos | v1 | 45,8% | 4,40 | 194 |
+| | v2 | 46,2% | 4,42 | 200 |
+| 24 prompts generales (código, escritura, JSON, razonamiento) | v1 | 29,4% | 3,06 | 99 |
+| | v2 | 28,5% | no disponible | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM: 18,6 GB tras warm-up con el artefacto completo (texto IQ3_XXS + visión NVFP4 + tabla n-gram en memoria de host).
-- GPU de referencia: RTX 5090 Laptop (24 GB, 82 SMs). El artefacto está dimensionado para 24 GB.
-- Cabe en GPU consumer de 24 GB; no hay datos para GPUs de menor capacidad.
-- La tabla n-gram NF4 (11,70 GB) reside en memoria de host fijada, no en VRAM, por lo que se requiere RAM de sistema suficiente además de la VRAM.
-- Despliegue: exclusivamente mediante velox, rama `rtx-5090-24g-qwen4`, con imagen Docker `docker/serve.Dockerfile`. llama.cpp y NInfer no pueden leer ficheros `.vi`.
-- Variables de entorno recomendadas por el autor: `VELOX_WARM_LONG=1` y `VELOX_GRAPH_REUSE=1` bajo Windows WDDM; desactivarlas en Linux nativo.
-- Throughput de prefill medido: 7,85–8,25K tok/s según longitud de prompt. No se proporciona throughput de decodificación.
+- VRAM estimada: el fichero de texto ocupa 21,79 GB, la torre de visión 0,26 GB, el drafter v2 0,15 GB en VRAM (0,26 GB en v1) y la tabla n-gram (11,70 GB en seis ficheros) se mantiene en memoria host fijada, no en VRAM. Los expertos no caben todos en 24 GB, por lo que velox los mantiene en RAM del sistema y cachea los más usados en VRAM.
+- GPU recomendadas: RTX 5090 de 24 GB es el objetivo declarado por el autor; velox dispone de ramas específicas para `rtx-5090-24g`, `rtx-5090-32g`, `rtx-4090`, `rtx-5060-ti` y `rtx-pro-6000`.
+- Cabe en GPU de consumo: sí, en RTX 5090 de 24 GB con dos contextos de 64K tokens con imágenes, a costa de tener parte de los expertos en RAM del sistema.
+- Opciones de despliegue: únicamente velox (repositorio Oceania2018/velox-inferer). llama.cpp y NInfer no pueden leer los ficheros `.vi`.
+- Latencia y throughput estimados: 200 tok/s en computer-use y 99 tok/s en prompts generales con el drafter v2 en RTX 5090 Laptop (24 GB), una petición a la vez.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Vision | Licencia | Formato / motor |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-velox (este repo) | 35B totales / 3B activos | 65.536 × 2 carriles | Si (NVFP4) | Apache 2.0 | `.vi`, solo velox |
-| ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF | 35B totales / 3B activos | no disponible | via mmproj separado | no disponible | GGUF IQ3_XXS, llama.cpp |
-| Qwen/Qwen4-35B-A3B (original) | 35B totales / 3B activos | no disponible | Si (BF16) | Apache 2.0 | safetensors / BF16 |
+| Qwen4-velox (esta ficha) | 35B totales / 3B activos | 64K (dos contextos en 24 GB) | 200 tok/s computer-use, 99 tok/s generales (RTX 5090 Laptop) | apache-2.0 | Solo velox (`.vi`) |
+| Qwen/Qwen4-35B-A3B | 35B totales / 3B activos | no disponible | no disponible | no disponible | Pesos originales |
+| neroued/Qwen4-35B-A3B-NInfer | 35B totales / 3B activos | no disponible | no disponible | apache-2.0 | Formato NInfer |
+| ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF | 35B totales / 3B activos | no disponible | no disponible | no disponible | GGUF (llama.cpp) |
+| dari-ai/Qwen4-35B-A3B-DFlash2-Agent | drafter de 5 capas | no disponible | no disponible | apache-2.0 | Pesos del drafter |
 
-La comparativa se limita a las variantes del mismo modelo base porque la información disponible no incluye datos de rendimiento ni especificaciones de modelos alternativos de otros desarrolladores.
+Los tres repositorios base comparten arquitectura y tamaño (35B totales, 3B activos), pero difieren en formato y en el ecosistema de inferencia compatible. Qwen4-velox es el único que incluye torre de visión NVFP4, tabla n-gram NF4 y drafter DFlash2 en un único paquete para velox.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene un modelo completo: sin los pesos de texto del GGUF de ISTA-DASLab y los ficheros de configuración y tokenizador de Qwen/Qwen4-35B-A3B, el artefacto no es funcional.
-- Dependencia total de velox: los ficheros `.vi` no son legibles por llama.cpp, NInfer ni otras herramientas estándar, lo que limita la portabilidad y la integración con ecosistemas convencionales.
-- El artefacto de referencia con el que se midieron los benchmarks incluía un drafter DFlash2 ausente en este repositorio; sin él, la decodificación especulativa usa la cabeza MTP del GGUF y el rendimiento puede diferir.
-- La cuantización IQ3_XXS del texto y NF4 de la tabla n-gram son agresivas; no se aportan métricas de degradación de calidad frente al modelo en BF16.
-- El padding del ancho MLP de 4304 a 4352 en la torre de visión asume que GELU(0) = 0; cualquier cambio en la función de activación invalidaría esa suposición.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, y el autor no es el desarrollador del modelo base; se recomienda verificar los hashes sha256 publicados antes de usar los ficheros.
-- No hay información sobre sesgos, riesgo de alucinación ni comportamiento multilingüe específico de este artefacto.
-- Las mediciones se realizaron en WSL2 sobre una GPU de portátil; el rendimiento en otros entornos no está documentado.
+- Dependencia total de velox: los ficheros `.vi` no son legibles por llama.cpp, NInfer ni otras herramientas estándar, lo que limita la portabilidad.
+- Los expertos no caben íntegros en 24 GB de VRAM; parte reside en RAM del sistema, lo que introduce latencia dependiente del ancho de banda de memoria host.
+- La tabla n-gram (11,70 GB) debe descargarse en seis ficheros (entrada más cinco partes) y colocarse en el mismo directorio; velox lee las partes junto a la entrada.
+- Sesgos conocidos: no disponible en la información proporcionada.
+- Riesgo de alucinación: no disponible en la información proporcionada.
+- Idiomas soportados: no disponible; no se puede confirmar cobertura multilingüe.
+- Licencia apache-2.0 en el paquete, pero conviene verificar la licencia de cada repositorio base antes de uso comercial en producción.
+- El rendimiento reportado (200 y 99 tok/s) se midió con una sola petición simultánea en una RTX 5090 Laptop; el throughput con concurrencia no está documentado.
+- La cuantización NVFP4/FP8/NF4 puede degradar la calidad frente a los pesos bf16 originales; no se han publicado evaluaciones de calidad comparativas.
+- El drafter v2 reduce la aceptación del borrador en prompts generales (28,5% frente a 29,4% en v1), aunque mejora el throughput en computer-use.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/haiping/Qwen4-velox
+- Motor velox: https://github.com/Oceania2018/velox-inferer
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- GGUF de texto: https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
-- Motor velox: https://github.com/Oceania2018/velox-inferer (rama `rtx-5090-24g-qwen4`)
+- Pesos de texto de origen: https://huggingface.co/neroued/Qwen4-35B-A3B-NInfer
+- GGUF de origen: https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
+- Drafter DFlash2 de origen: https://huggingface.co/dari-ai/Qwen4-35B-A3B-DFlash2-Agent

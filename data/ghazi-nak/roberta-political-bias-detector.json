@@ -1,0 +1,82 @@
+{
+  "schema": 2,
+  "id": "Ghazi-nak/roberta-political-bias-detector",
+  "slug": "ghazi-nak-roberta-political-bias-detector",
+  "author": "Ghazi-nak",
+  "url": "https://huggingface.co/Ghazi-nak/roberta-political-bias-detector",
+  "created_at": "2025-05-05T18:29:39.000Z",
+  "updated_at": "2026-12-19T11:50:46.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "tensorboard",
+    "safetensors",
+    "roberta",
+    "text-classification",
+    "political-bias",
+    "news",
+    "nlp",
+    "en",
+    "dataset:pietrolesci/hyperpartisan_news_detection",
+    "base_model:FacebookAI/roberta-base",
+    "base_model:finetune:FacebookAI/roberta-base",
+    "license:mit",
+    "model-index",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 1,
+  "trending_score": 0,
+  "parameters": 124647939,
+  "parameters_human": "124.6M",
+  "storage_bytes": 997293194,
+  "storage_human": "997 MB",
+  "context_length": null,
+  "base_model": "FacebookAI/roberta-base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Political bias classification",
+      "dataset": "Hyperpartisan News Detection",
+      "metric": null,
+      "value": 0.9708
+    },
+    {
+      "task": "Political bias classification",
+      "dataset": "Hyperpartisan News Detection",
+      "metric": null,
+      "value": 0.9708
+    },
+    {
+      "task": "Political bias classification",
+      "dataset": "Hyperpartisan News Detection",
+      "metric": null,
+      "value": 0.9709
+    },
+    {
+      "task": "Political bias classification",
+      "dataset": "Hyperpartisan News Detection",
+      "metric": null,
+      "value": 0.9708
+    }
+  ],
+  "sources": []
+}

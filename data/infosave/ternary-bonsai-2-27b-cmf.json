@@ -5,7 +5,7 @@
   "author": "infosave",
   "url": "https://huggingface.co/infosave/Ternary-Bonsai-2-27B-cmf",
   "created_at": "2026-09-19T22:09:30.000Z",
-  "updated_at": "2026-11-14T05:28:57.000Z",
+  "updated_at": "2026-12-18T19:42:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

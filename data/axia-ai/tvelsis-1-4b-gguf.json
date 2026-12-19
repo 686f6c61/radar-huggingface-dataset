@@ -5,7 +5,7 @@
   "author": "axia-ai",
   "url": "https://huggingface.co/axia-ai/Tvelsis-1-4B-GGUF",
   "created_at": "2026-12-06T08:26:38.000Z",
-  "updated_at": "2026-12-06T08:27:03.000Z",
+  "updated_at": "2026-12-17T19:15:16.000Z",
   "license": "mixed-see-model-card",
   "license_family": "unknown",
   "pipeline_tag": "text-generation",

@@ -2,93 +2,100 @@
 
 ## Resumen
 
-Hydra-1.1 es un modelo de lenguaje causal de 360 millones de parametros desarrollado por ChopinMaster8888, derivado de `HuggingFaceTB/SmolLM2-360M`. Su objetivo es combinar en un unico checkpoint compacto dos capacidades habitualmente entrenadas por separado: razonamiento matematico paso a paso (chain-of-thought con respuestas finales en `\boxed{}`) y respuesta a preguntas de ciencia de opcion multiple (ARC-Challenge, ARC-Easy, SciQ).
+Hydra-1.1 es un modelo de lenguaje causal de 360 millones de parametros desarrollado por ChopinMaster8888 y publicado en Hugging Face bajo licencia Apache 2.0. Se construye sobre `HuggingFaceTB/SmolLM2-360M` y se especializa en dos tareas concretas: razonamiento matematico paso a paso con formato Chain-of-Thought y respuesta a preguntas de ciencia de opcion multiple. El modelo esta pensado para entornos con recursos muy limitados (CPU, movil, edge), donde un modelo de 360M de parametros es la unica opcion viable.
 
-El modelo se entrena en dos fases: una primera SFT sobre 3.243 ejemplos filtrados por curriculum de `OpenThoughts-114k`, y una segunda fase de ajuste fino con muestreo por rechazo (RFT) sobre trazas autogeneradas de GSM8K verificadas contra la respuesta correcta, junto con alineamiento en formato de opcion multiple sobre conjuntos de ciencia. La relevancia actual radica en que demuestra hasta que punto un modelo de menos de 400M de parametros puede adquirir formatos de razonamiento estructurado y precision razonable en tareas acotadas, habilitando despliegue en CPU, movil o GPUs de gama baja.
+La propuesta tecnica se apoya en un pipeline de entrenamiento en dos etapas: primero un ajuste supervisado (SFT) con ejemplos curados de `OpenThoughts-114k`, y despues un ajuste fino con Rejection Sampling Fine-Tuning (RFT) sobre trazas verificadas de `GSM8K` combinado con alineamiento para preguntas de ciencia de `ARC-Challenge`, `ARC-Easy` y `SciQ`. El modelo emplea formato ChatML con delimitadores estructurados de razonamiento y respuestas finales encerradas en `\boxed{}`.
 
-La licencia es Apache 2.0, el formato de pesos es safetensors (compatible con transformers y text-generation-inference), el idioma declarado es unicamente ingles y el contexto efectivo recomendado no supera los 2.048 tokens.
+Es relevante ahora porque demuestra que es posible obtener capacidades de razonamiento estructurado en un modelo de menos de 400M de parametros mediante tecnicas de destilacion y RFT, sin necesidad de arquitecturas MoE ni de modelos de decenas de miles de millones de parametros. Su tamano de repositorio de 1,4 GB y sus 361.824.960 parametros lo hacen desplegable en hardware muy modesto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal decoder-only (basado en SmolLM2-360M) |
+| Arquitectura | Transformer causal (derivado de SmolLM2-360M) |
 | Parametros totales | 361.824.960 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 2.048 tokens (limite recomendado por el autor) |
-| Tipos de cuantizacion | 4-bit y 8-bit sugeridos por el autor (GGUF / AWQ); safetensors en fp16/bf16 |
+| Longitud de contexto | 2.048 tokens (segun la model card, no se recomienda superar este limite) |
+| Tipos de cuantizacion | 4-bit y 8-bit (GGUF / AWQ, mencionados como opciones de post-entrenamiento) |
 | Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 1,4 GB) |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-Hydra-1.1 es un transformer causal decoder-only heredado de SmolLM2-360M, sin modificaciones estructurales declaradas. Sobre esa base se anaden tokens especiales de chat y razonamiento: `|im_start|`, `|im_end|`, `|begin_of_thought|`, `|end_of_thought|`, `|begin_of_solution|` y `|end_of_solution|`. El entrenamiento aplica perdida solo sobre los tokens de completacion (completion-only loss), lo que evita que el modelo aprenda a reproducir el prompt.
+Hydra-1.1 es un transformer causal de 360M de parametros basado en `HuggingFaceTB/SmolLM2-360M`. No emplea arquitecturas hibridas ni MoE: es un modelo denso convencional. El entrenamiento se realizo en dos etapas usando exclusivamente splits de `train` para evitar contaminacion con los conjuntos de test.
 
-El pipeline consta de dos fases usando exclusivamente splits de entrenamiento (sin contaminacion de test). La fase 1 es SFT sobre 3.243 ejemplos filtrados por curriculum de `open-thoughts/OpenThoughts-114k`, con longitudes entre 256 y 2.048 tokens. La fase 2 combina RFT sobre GSM8K (traza autogenerada mas corta cuyo contenido en `\boxed{}` coincide con la respuesta correcta, sobremuestreada 3x) con alineamiento en formato de opcion multiple sobre ARC-Challenge (train, 3x), ARC-Easy (train) y SciQ (train, 11.679 preguntas). No se menciona RLHF ni DPO en la informacion disponible; el autor sugiere DPO o GRPO/RLVR como pasos posteriores opcionales.
+La primera etapa (Base Reasoning SFT) utilizo 3.243 ejemplos filtrados por curriculum de `open-thoughts/OpenThoughts-114k`, con longitudes entre 256 y 2.048 tokens. La segunda etapa (Multi-Task RFT + Science MCQ) combino Rejection Sampling Fine-Tuning sobre trazas de razonamiento autodestiladas de `openai/gsm8k` (split de train), filtradas mediante rejection sampling, junto con alineamiento para preguntas de ciencia de opcion multiple de `ARC-Challenge`, `ARC-Easy` y `SciQ`. El formato de entrenamiento usa ChatML (`<|im_start|>`, `<|im_end|>`) y delimitadores estructurados de razonamiento (`<|begin_of_thought|>`, `<|end_of_thought|>`, `<|begin_of_solution|>`, `<|end_of_solution|>`) con la respuesta final envuelta en `\boxed{}`. Para las preguntas de ciencia se entrena con el formato `Question: ... \nA. ... \nAnswer:`.
 
 ## Capacidades
 
-- Generacion de texto en ingles con formato ChatML.
-- Razonamiento matematico paso a paso mediante etiquetas think y solucion final en `\boxed{}`.
-- Resolucion de problemas aritmeticos y algebraicos de nivel escolar (GSM8K, MATH-500 segun el autor).
-- Respuesta a preguntas de ciencia de opcion multiple en formato `Question: ... \nA. ... \nAnswer:` (ARC-Challenge, ARC-Easy, SciQ).
-- Evaluacion zero-shot por log-likelihood sobre opciones.
-- Capacidad multilingue: no disponible (solo ingles).
-- Tool calling / function calling: no disponible.
-- Soporte de agentes o multi-step reasoning fuera del formato CoT: no disponible.
-- Capacidades de vision o audio: no disponibles.
+- Generacion de texto y razonamiento paso a paso con formato Chain-of-Thought estructurado mediante delimitadores de pensamiento y solucion.
+- Resolucion de problemas aritmeticos y algebraicos de nivel escolar (entrenado sobre GSM8K y mencionado para MATH-500).
+- Respuesta a preguntas de ciencia y sentido comun de opcion multiple en formato zero-shot (ARC-Challenge, ARC-Easy, SciQ).
+- Salida de respuesta final programaticamente extraible mediante `\boxed{}`.
+- Soporte de inferencia en CPU, edge y movil por su tamano reducido.
+- Capacidad de post-entrenamiento adicional con DPO, GRPO/RLVR o cuantizacion a 4-bit/8-bit.
+- No dispone de soporte de tool calling, function calling, agentes multi-paso, vision, audio ni modo de pensamiento nativo (las etiquetas de razonamiento son delimitadores de texto, no etiquetas think nativas).
+- Multilingue: no disponible; solo ingles.
 
 ## Casos de uso
 
-- Tutoria de matematicas de primaria y secundaria: el modelo genera una traza paso a paso delimitada por etiquetas think y una solucion final en `\boxed{}`, lo que permite a un front-end extraer la respuesta de forma programatica y mostrar el razonamiento al estudiante.
-- Evaluacion automatica de preguntas de ciencia tipo test: ingestando el formato `Question: ... A. ... Answer:` se obtiene una respuesta corta que puede compararse con la clave, util en plataformas de refuerzo escolar o generacion de examenes.
-- Despliegue en dispositivos con recursos limitados: con 360M de parametros y cuantizacion a 4 bits el modelo cabe en menos de 1 GB de RAM, lo que permite ejecucion en CPU, moviles o Raspberry Pi para asistentes offline.
-- Filtrado y generacion de datos sinteticos de razonamiento: el modelo puede producir trazas CoT para conjuntos de entrenamiento posteriores, aprovechando su formato estructurado y su bajo coste por token.
-- Prototipado rapido de pipelines de evaluacion: al ser compatible con transformers y text-generation-inference, sirve como modelo de referencia para medir exactitud en GSM8K o ARC antes de escalar a modelos mayores.
-- Aplicaciones educativas de logica y sentido comun: las preguntas de ARC-Easy y SciQ cubren razonamiento cotidiano, util en chatbots de refuerzo escolar o juegos de preguntas y respuestas.
-- Base para post-entrenamiento: el autor propone continuar con DPO o GRPO/RLVR sobre tareas verificables de matematicas y codigo, por lo que Hydra-1.1 puede usarse como punto de partida de experimentos academicos de bajo coste.
+- Tutoria de matematicas escolares en dispositivos de bajo coste: el modelo genera explicaciones paso a paso en formato estructurado y devuelve la respuesta en `\boxed{}`, lo que permite extraerla programaticamente en una aplicacion educativa que corra en CPU o movil.
+- Evaluacion de opcion multiple en entornos educativos: con el formato `Question: ... \nAnswer:` el modelo responde preguntas de ciencia de nivel escolar, util para generar bancos de preguntas o para autoevaluacion offline.
+- Prototipado rapido de pipelines de razonamiento: al ser un modelo de 360M con salida estructurada, sirve como banco de pruebas para validar prompts, parsers de `\boxed{}` y estrategias de majority voting (`maj@8`) antes de escalar a modelos mayores.
+- Despliegue en edge o movil: aplicaciones de asistencia matematica offline donde no hay conectividad ni GPU, con cuantizacion a 4-bit o 8-bit para reducir el consumo de memoria.
+- Generacion de datos sinteticos de razonamiento: el modelo puede producir trazas de pensamiento etiquetadas que se usen como datos de entrenamiento para modelos mayores o para destilar conocimiento en dominios acotados.
+- Investigacion en tecnicas de RFT y alineamiento: el pipeline documentado (SFT + RFT + MCQ alignment) sirve como referencia reproducible para estudiar como pequeñas cantidades de datos curados afectan a modelos de 360M.
+- Clasificacion zero-shot de preguntas de ciencia: mediante scoring de log-likelihood sobre las opciones, el modelo puede usarse como clasificador ligero en tareas de opcion multiple.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor menciona en la model card que el modelo esta orientado a GSM8K, MATH-500, ARC-Challenge, ARC-Easy y SciQ, y recomienda votacion por mayoria (`maj@8`) para mejorar fiabilidad, pero no se aportan cifras numericas concretas en la informacion proporcionada.
+Datos declarados por el autor del modelo (no verificados):
+
+| Benchmark | Metrica | Valor |
+|---|---|---|
+| GSM8K | pass@1 | 0,12 (12 %) |
+| ARC Challenge | acc_norm | 0,45 (45 %) |
+
+No se han publicado resultados de benchmarks adicionales en la informacion disponible. Los valores anteriores proceden del `model-index` de la model card y estan marcados como `verified: false`.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: alrededor de 0,7 GB en fp16 (361M parametros x 2 bytes) mas overhead de activaciones y cache KV; aproximadamente 0,2-0,4 GB en cuantizacion 4-bit.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente (RTX 3060, RTX 4060, RTX 4090); tambien funciona en GPUs de datacenter como A100 o H100 aunque estan sobredimensionadas para este tamano.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU con al menos 2 GB de VRAM, y tambien en CPU.
-- Opciones de despliegue: transformers (referencia), text-generation-inference (etiqueta oficial), llama.cpp / Ollama tras conversion a GGUF, y vLLM si se convierte a su formato.
-- Latencia y throughput estimados: no disponible en la informacion proporcionada.
+- VRAM estimada para inferencia: aproximadamente 0,7 GB en fp16 (361M parametros x 2 bytes), alrededor de 0,35 GB en 8-bit y unos 0,18 GB en 4-bit, mas overhead de activaciones y KV cache.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es mas que suficiente; tambien funciona en GPUs de datacenter (A100, H100) aunque estas estan sobredimensionadas para el modelo.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer con al menos 2 GB de VRAM, e incluso en CPU.
+- Opciones de despliegue: transformers (libreria nativa), text-generation-inference (TGI, segun los tags), llama.cpp y Ollama mediante conversion a GGUF, y vLLM para despliegue con batching.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Hydra-1.1 | 361M | 2.048 | CoT matematico + MCQ ciencia | Apache 2.0 | Hugging Face |
-| SmolLM2-360M | 360M | no disponible en esta ficha | LLM generalista base | Apache 2.0 | Hugging Face |
-| Qwen2.5-0.5B | ~500M | no disponible en esta ficha | LLM generalista multilingue | Apache 2.0 | Hugging Face |
-| SmolLM2-1.7B | 1.700M | no disponible en esta ficha | LLM generalista base | Apache 2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Hydra-1.1 | 361,8M | 2.048 | Apache 2.0 | Especializado en CoT matematico y MCQ de ciencia |
+| SmolLM2-360M | 360M | no disponible | Apache 2.0 | Modelo base sobre el que se construye Hydra-1.1; proposito general |
+| Qwen2.5-0.5B | 500M | no disponible | Apache 2.0 | Modelo generalista de tamano similar, sin especializacion en CoT |
+| Llama-3.2-1B | 1.000M | no disponible | Llama 3.2 Community License | Mayor tamano y capacidades generales, licencia mas restrictiva |
 
-Hydra-1.1 se diferencia de SmolLM2-360M por el ajuste especifico en formato CoT y preguntas de ciencia, a costa de un alcance mas estrecho (solo ingles y contexto limitado a 2.048 tokens). Frente a Qwen2.5-0.5B, Hydra-1.1 es mas pequeno pero no declara soporte multilingue. Frente a SmolLM2-1.7B, Hydra-1.1 es aproximadamente 4,7 veces menor en parametros, lo que reduce el coste de despliegue aunque tambien la capacidad general.
+La comparativa se limita a datos de parametros y licencia porque no se dispone de resultados de benchmarks de los modelos alternativos en la informacion proporcionada. Hydra-1.1 se diferencia de SmolLM2-360M por el post-entrenamiento especifico en razonamiento y ciencia, y de Qwen2.5-0.5B por su enfoque acotado a dos tareas concretas.
 
 ## Limitaciones y advertencias
 
-- Capacidad limitada por tamano: con 360M de parametros puede cometer errores aritmeticos en calculos de varios digitos y fallar en geometria o calculo avanzado.
-- Sensibilidad al formato de prompt: el rendimiento depende de usar ChatML con las etiquetas think para matematicas, o el formato `Question: ... \nAnswer:` para opcion multiple; fuera de esos formatos la calidad puede degradarse.
-- Solo ingles: no hay soporte declarado para castellano ni otros idiomas.
-- Contexto maximo de 2.048 tokens, insuficiente para documentos largos o conversaciones extensas.
-- Riesgo de alucinacion en conocimiento del mundo: el autor desaconseja explicitamente el uso para consulta factual de dominio abierto.
+- Capacidad limitada por el tamano: con 360M de parametros puede cometer errores aritmeticos en calculos de varios digitos y tiene dificultades con geometria o calculo de nivel avanzado.
+- Sensibilidad al formato de prompt: requiere ChatML con delimitadores de pensamiento para matematicas y el formato `Question: ... \nAnswer:` para opcion multiple; fuera de estos formatos el rendimiento puede degradarse.
+- Contexto maximo de 2.048 tokens; no se recomienda superar ese limite.
+- Solo ingles; no hay soporte multilingue.
+- Riesgo de alucinacion en consultas factuales de dominio abierto, ya que el modelo no tiene conocimiento amplio del mundo.
 - Sesgos heredados de SmolLM2-360M y de los datasets de entrenamiento (OpenThoughts-114k, GSM8K, AI2 ARC, SciQ).
-- Uso fuera de alcance: no apto para decisiones medicas, legales, financieras o de seguridad critica.
-- Licencia Apache 2.0: permite uso comercial sin restricciones adicionales, pero el modelo no incluye garantias ni soporte.
-- El autor recomienda extraer la respuesta final de `\boxed{}` de forma programatica y aplicar votacion por mayoria (`maj@8`) para mejorar la fiabilidad en produccion.
+- No apto para decisiones de alto riesgo en ambitos medico, legal, financiero o de seguridad.
+- Los benchmarks declarados (GSM8K pass@1 = 0,12; ARC Challenge acc_norm = 0,45) no estan verificados y el rendimiento en GSM8K es bajo.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las obligaciones de atribucion y las licencias de los datasets subyacentes.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ChopinMaster8888/Hydra-1.1
-- Repositorio base SmolLM2-360M: https://huggingface.co/HuggingFaceTB/SmolLM2-360M
+- Repositorio mencionado en la model card: https://huggingface.co
 - Dataset OpenThoughts-114k: https://huggingface.co/datasets/open-thoughts/OpenThoughts-114k
 - Dataset GSM8K: https://huggingface.co/datasets/openai/gsm8k
 - Dataset AI2 ARC: https://huggingface.co/datasets/allenai/ai2_arc
 - Dataset SciQ: https://huggingface.co/datasets/allenai/sciq
+- Modelo base SmolLM2-360M: https://huggingface.co/HuggingFaceTB/SmolLM2-360M

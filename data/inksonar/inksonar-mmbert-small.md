@@ -2,112 +2,103 @@
 
 ## Resumen
 
-InkSonar mmbert-small v2 es un clasificador multilingüe de detección de texto generado por IA, desarrollado por InkSonar a partir del modelo base ElderRyan/proseguard, que a su vez deriva de jhu-clsp/mmBERT-small. Con 140 millones de parámetros, el modelo resuelve un problema específico: distinguir prosa humana de texto producido por modelos frontera de 2026 (Gemini 2.5, Claude 4.5-5.5, GPT-4.1-6, DeepSeek, Qwen 3) y de texto reescrito mediante herramientas comerciales de "humanización" (phrasly, stealthgpt, writehuman, entre otras).
+InkSonar `mmbert-small` v2 es un modelo de clasificacion de texto especializado en deteccion de texto generado por IA, desarrollado por InkSonar sobre el encoder multilingue `jhu-clsp/mmBERT-small` y destilado a partir del modelo `ElderRyan/proseguard`. Su proposito principal es discriminar entre texto humano, texto asistido por IA y texto nativo de IA, con un enfasis particular en detectar prosa procesada por herramientas comerciales de "humanizacion" de texto. El modelo se distribuye en formato ONNX con dos variantes cuantizadas: una INT8 de 135,5 MB para servicios autoalojados en CPU y una Q4 de 51,7 MB para ejecucion en navegador mediante WebGPU/WASM sin subida de datos.
 
-Su relevancia actual reside en dos factores. Primero, incorpora detección adversarial de humanizadores comerciales, un vector de evasión que degrada gravemente los detectores convencionales (el modelo upstream cae a 0,7704 de ROC-AUC frente a humanizadores, mientras esta versión alcanza 0,9503). Segundo, se distribuye en formatos ONNX optimizados para ejecución local: una versión INT8 de 135,5 MB para servidor/escritorio y una versión Q4 de 51,7 MB que corre íntegramente en el navegador vía WebGPU/WASM sin subir datos a ningún servidor.
+La relevancia actual del modelo radica en su enfoque en la deteccion anti-humanizer y en su soporte multilingue (ingles, espanol, portugues, chino y otros idiomas), con una longitud de contexto de 8.192 tokens. Frente al modelo base del que parte, la version INT8 mejora la tasa de deteccion de humanizadores comerciales a 1% de falsos positivos del 20,0% al 53,3% (ROC-AUC 0,9503), segun las metricas publicadas por el autor en el conjunto `golden_v1.1` de 440 documentos.
 
-El modelo cubre cuatro idiomas con paridad nativa (inglés, español, portugués brasileño y chino) y devuelve cuatro salidas en un único forward pass: clasificación de tres vías (humano, asistido por IA, nativo de IA), ratio continuo de intervención de IA, probabilidades por token para localización de spans y probabilidad máxima en ventana deslizante de 64 tokens.
+El modelo mantiene la firma de salida de cuatro cabezas de ProseGuard: clasificacion de tres clases (`Human / AI-Assisted / AI-Native`), prediccion continua de edicion, probabilidades por token y una probabilidad maxima por ventana de 64 tokens. La licencia es MIT, lo que facilita su integracion en productos comerciales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (ModernBERT, base mmBERT-small) con cabeza de clasificación de 4 salidas |
-| Parametros totales | 140 M |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | INT8 dinámico (ONNX, 135,5 MB) y Q4 con MatMulNBits + INT8 Gather (ONNX WebGPU/WASM, 51,7 MB) |
-| Idiomas soportados | Inglés (en), español (es), portugués (pt), chino (zh), multilingüe |
+| Arquitectura | Encoder transformer (ModernBERT / mmBERT-small), clasificacion de texto con 4 cabezas |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 8.192 tokens |
+| Tipos de cuantizacion | INT8 (135,5 MB), Q4 para navegador (51,7 MB + 512 KB de remapeo de vocabulario) |
+| Idiomas soportados | en, es, pt, zh, multilingual |
 | Licencia | MIT |
-| Formato de pesos | ONNX (model_int8.onnx, model_web_q4.onnx), PyTorch (modeling_proseguard.py), config.json, tokenizer.json |
-| Vocabulario | 256.000 tokens (tokenizer completo); tabla de compactación uint16 de 65.536 entradas para la versión web |
-| Tamano del repositorio | 0,2 GB |
-| Pipeline | text-classification |
+| Formato de pesos | ONNX (model_int8.onnx, model_web_q4.onnx) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de jhu-clsp/mmBERT-small, un encoder ModernBERT de 140 M de parámetros, y se afina sobre ElderRyan/proseguard, que aporta la firma de cuatro salidas (logits_3way, edit_pred, token_probs, window_max_prob). Sobre esa base, InkSonar aplica destilación de conocimiento en línea desde su profesor mmbert-base v2 (307 M de parámetros) con regularización L2-SP desacoplada anti-olvido. El entrenamiento combina reescrituras de humanizadores comerciales (con separación estricta por artículos y tres herramientas retenidas al 100% para prueba ciega zero-shot) y reescrituras adversariales multiestilo de LLM.
+El modelo se basa en `jhu-clsp/mmBERT-small`, un encoder transformer multilingue de la familia ModernBERT, y se obtuvo por destilacion de conocimiento desde `ElderRyan/proseguard`. La arquitectura conserva la salida de cuatro cabezas de ProseGuard en una sola pasada: `logits_3way` con forma `[B, 3]` para las clases Human, AI-Assisted y AI-Native; `edit_pred` continuo con forma `[B]`; `token_probs` con forma `[B, L]`; y `window_max_prob` sin ramificaciones sobre ventanas de 64 tokens con forma `[B]`.
 
-Los datos multilingües se construyen con corpus paralelos 1 a 1 del mismo artículo (humano frente a LLM moderno) en inglés, español, portugués brasileño y chino, complementados con anclas de calibración en espacio de logits por idioma (calibration.json para INT8 y web/calibration_web_q4.json para la versión web). La compactación de vocabulario de la versión Q4 reduce 256.000 tokens a 65.536 con cobertura ponderada por idioma del 97,9% en inglés, 97,1% en español, 97,1% en portugués y 98,3% en chino, mediante una tabla de remapeo uint16 de 512.000 bytes.
+El entrenamiento se evaluo sobre un split sin fuga de datos (`golden_v1.1`, N=440) con deduplicacion por hash de 4 capas, huella de prefijo/sufijo de 120 caracteres y deduplicacion por ID de fuente, con 375 documentos estrictamente no vistos y 65 de validacion de referencia. El autor reporta que el modelo se entreno con ejemplos de humanizadores comerciales y con ensayos de aprendices de ingles como segunda lengua (ELLIPSE, anteriores a 2022) y articulos de PubMed Central de autores no anglofonos, para reducir falsos positivos sobre texto humano legitimo. No se detalla en la informacion disponible el numero total de tokens de entrenamiento ni si se emplearon tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Detección de texto generado por IA con clasificación de tres vías: humano, asistido por IA y nativo de IA.
-- Detección adversarial de humanizadores comerciales, con mejora de 33,3 puntos porcentuales en TPR@1%FPR frente al modelo upstream.
-- Estimación continua del ratio de intervención de IA en el documento (edit_pred en [0, 1]).
-- Localización de spans a nivel de oración y token mediante token_probs y ventana deslizante de 64 tokens (window_max_prob).
-- Soporte multilingüe nativo con paridad en inglés, español, portugués brasileño y chino.
-- Calibración por idioma en espacio de logits para reducir falsos positivos en textos humanos no anglófonos.
-- Inferencia local en navegador mediante WebGPU y WASM SIMD, sin subida de datos.
-- Compatible con text-embeddings-inference y endpoints compatibles (según etiquetas del repositorio).
-- No soporta generación de texto, tool calling, agentes ni visión: es un clasificador, no un modelo generativo.
+- Clasificacion de texto en tres clases: humano, asistido por IA y nativo de IA.
+- Deteccion de texto procesado por humanizadores comerciales (17 herramientas evaluadas), con mejora sustancial respecto al modelo base.
+- Prediccion continua de edicion (`edit_pred`) para estimar el grado de modificacion del texto.
+- Localizacion de fragmentos sospechosos a nivel de token (`token_probs`) y de ventana de 64 tokens (`window_max_prob`), con un AUC de localizacion de 0,8913 en la variante Web Q4.
+- Soporte multilingue en ingles, espanol, portugues, chino y otros idiomas.
+- Ejecucion en navegador via WebGPU/WASM sin subida de datos (variante Q4) y en CPU autoalojada (variante INT8).
+- Compatibilidad con Text Embeddings Inference y endpoints compatibles.
 
 ## Casos de uso
 
-- Moderación de contenido en plataformas editoriales: el modelo clasifica artículos o envíos como humanos, asistidos o nativos de IA con cuatro salidas en un solo forward pass, permitiendo políticas editoriales diferenciadas por nivel de intervención.
-- Detección en el navegador sin fuga de datos: la versión Q4 de 51,7 MB se ejecuta con WebGPU/WASM en el cliente, lo que permite ofrecer detección de IA en editores web o extensiones sin enviar el texto a servidores externos, relevante para documentos confidenciales o académicos.
-- Verificación de autoría en publicaciones académicas: la localización de spans por oración (ROC-AUC de 0,8888 en INT8 y 0,8913 en Q4) permite señalar qué párrafos concretos muestran intervención de IA en manuscritos híbridos, con un error absoluto medio de ratio de IA de 0,1349.
-- Control de integridad en evaluaciones y trabajos estudiantiles: la detección de humanizadores comerciales (ROC-AUC de 0,9503 frente a 17 herramientas, y 0,8783 en prueba ciega zero-shot con tres herramientas no vistas) cubre el caso de estudiantes que reescriben texto de IA para evadir detectores.
-- Filtrado de contenido sintético en curación de datasets: el modelo puede etiquetar grandes volúmenes de documentos para excluir texto generado por IA antes de entrenar otros modelos, con latencia p50 de 156,6 ms por documento en CPU con INT8.
-- Análisis de contenido multilingüe en redacciones y agencias: con paridad en español, portugués y chino (ROC-AUC de 1,0000 en español, 0,9822 en portugués y 0,9775 en chino), un único modelo cubre flujos editoriales en varios idiomas sin desplegar detectores separados.
-- Auditoría de contenido biomédico no anglófono: el modelo mantiene 0,0% de falsos positivos sobre humanos al umbral >=65% en artículos PMC no anglófonos, lo que lo hace apto para revisar literatura científica sin penalizar a autores no nativos.
+- Moderacion de contenido en plataformas educativas: el modelo puede marcar ensayos o trabajos academicos como generados por IA o procesados por humanizadores, con una ventana de 8.192 tokens suficiente para analizar trabajos completos y una tasa de falsos positivos del 0,0% en la variante Web Q4 sobre ensayos de aprendices de ingles como segunda lengua.
+- Deteccion en navegador sin subida de datos: la variante Q4 de 51,7 MB permite integrar la clasificacion en una extension o aplicacion web que procesa el texto localmente con WebGPU/WASM, preservando la privacidad del usuario y con latencias p50/p95 de 166,6/503,4 ms en CPU.
+- Servicios de verificacion editorial autoalojados: la variante INT8 de 135,5 MB puede desplegarse en CPU con latencias p50/p95 de 156,6/448,1 ms para revisar articulos, notas de prensa o contenidos de marketing antes de su publicacion.
+- Analisis forense de documentos multilingues: el soporte para espanol, portugues, chino e ingles permite clasificar textos en varios idiomas con anclas de calibracion por idioma (`calibration.json`), util en auditorias de contenido o investigaciones periodisticas.
+- Integracion en pipelines de CMS o foros: la salida de cuatro cabezas permite no solo clasificar sino tambien localizar los fragmentos sospechosos mediante `token_probs` y `window_max_prob`, facilitando la revision manual de las secciones marcadas.
+- Filtrado de datos para entrenamiento de modelos: el modelo puede emplearse para detectar y excluir texto generado por IA o humanizado en corpus de entrenamiento, mejorando la calidad de los datasets.
+- Escalado a analisis profundo: los casos con prosa humanizada sospechosa pueden escalarse a la variante INT8 o al servicio alojado Deep Scan, que alcanza un TPR@1%FPR del 83,3% en humanizadores comerciales.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre suite multilingüe sin fuga de datos (440 documentos), con calibración estándar y umbral >=65% para la banda "Probablemente IA". Tres humanizadores comerciales (phrasly, stealthgpt, writehuman) se excluyeron al 100% del entrenamiento como prueba ciega zero-shot.
+Los resultados publicados por el autor corresponden al conjunto `golden_v1.1` (N=440) con sensibilidad estandar (>= 65% Likely AI, 35%-64% Mixed, < 35% Likely Human):
 
-| Suite | Metrica | Upstream mmbert-small (L1) | InkSonar small INT8 (v2) | InkSonar small_web_q4 (51,7 MB) |
-|---|---|---|---|---|
-| EN humano vs. IA frontera 2026 | ROC-AUC | 0,9843 | 0,9931 | 0,9673 |
-| EN humano vs. IA frontera 2026 | TPR @ 1% FPR | 73,3% | 86,7% | 73,3% |
-| EN estricto no visto vs. IA frontera | ROC-AUC | 0,9867 | 0,9967 | 0,9759 |
-| EN humano vs. humanizadores comerciales (17) | ROC-AUC | 0,7704 | 0,9503 | 0,8386 |
-| EN humano vs. humanizadores comerciales (17) | TPR @ 1% FPR | 20,0% | 53,3% | 28,3% |
-| Prueba ciega 3 humanizadores zero-shot | ROC-AUC | — | 0,8783 | 0,7388 |
-| Español humano vs. IA | ROC-AUC / TPR@1% | 0,9928 / 90,0% | 1,0000 / 100,0% | 0,9883 / 93,3% |
-| Español | FPR humano @ >=65% | 0,0% | 0,0% | 0,0% |
-| Portugués humano vs. IA | ROC-AUC / TPR@1% | 0,9639 / 43,3% | 0,9822 / 73,3% | 0,9583 / 73,3% |
-| Portugués | FPR humano @ >=65% | 3,3% | 0,0% | 0,0% |
-| Chino humano vs. IA | ROC-AUC / Rec@65% | 0,8350 / 40,0% | 0,9775 / 90,0% | 0,9625 / 70,0% |
-| Artículos biomédicos no anglófonos (PMC) | FPR humano @ >=65% | 0,0% | 0,0% | 0,0% |
-| Humano limpio EN (wiki/literatura/académico) | FPR humano @ >=65% | 6,7% | 1,7% | 0,0% |
-| Localización de spans en autoría híbrida | ROC-AUC por oración | 0,8764 | 0,8888 | 0,8913 |
-| Localización de spans en autoría híbrida | MAE documento vs. ratio real | 0,1759 | 0,1349 | 0,1889 |
-| Latencia CPU (p50 / p95) | Milisegundos | 511 / 1746 | 156,6 / 448,1 | 166,6 / 503,4 |
+| Suite | Metrica | Upstream small (L1) | InkSonar small INT8 (v2) | InkSonar small Web Q4 | Hosted base v2 (Ref) |
+|---|---|---|---|---|---|
+| EN All Human vs. 2026 Frontier AI | ROC-AUC | 0,9843 | 0,9931 | 0,9673 | 0,9981 |
+| EN All Human vs. 2026 Frontier AI | TPR @ 1% FPR | 73,3% | 86,7% | 73,3% | 93,3% |
+| EN Strict-Unseen vs. Frontier AI | ROC-AUC | 0,9867 | 0,9967 | 0,9759 | 1,0000 |
+| EN Human vs. Commercial Humanizers (17 tools) | ROC-AUC | 0,7704 | 0,9503 | 0,8386 | 0,9863 |
+| EN Human vs. Commercial Humanizers (17 tools) | TPR @ 1% FPR | 20,0% | 53,3% | 28,3% | 83,3% |
+| Blind-3 Zero-Shot Humanizers (n=10) | ROC-AUC | no disponible | 0,8783 | no disponible | 0,9421 |
+
+El autor advierte de que Blind-3 tiene una muestra pequena (n=10) con intervalos de Wilson amplios, y que los subconjuntos OOD-2026 por generador tienen n=3 cada uno. No se ejecutaron APIs comerciales cerradas (GPTZero, Pangram, Originality.ai, Copyleaks) sobre este split, por lo que no hay comparacion directa con ellas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo INT8 ocupa 135,5 MB en disco; la versión Q4 ocupa 51,7 MB. Con 140 M de parámetros, la inferencia en CPU no requiere GPU y el consumo de memoria en GPU es inferior a 1 GB en ambos formatos.
-- GPU recomendadas: cualquier GPU con soporte WebGPU (Chrome/Edge en Windows, macOS, Android) para la versión Q4 en navegador. Para servidor, CPU moderna es suficiente; GPU opcional para mayor throughput.
-- Cabe en cualquier GPU de consumo (RTX 4090, RTX 3060, integradas con WebGPU) y en CPU sin aceleración.
-- Opciones de despliegue: onnxruntime (Python, servidor/escritorio), WebGPU/WASM SIMD en navegador, text-embeddings-inference y endpoints compatibles según etiquetas del repositorio. No hay pesos GGUF ni soporte nativo de llama.cpp u Ollama.
-- Latencia y throughput estimados: p50 de 156,6 ms y p95 de 448,1 ms en CPU con INT8; p50 de 166,6 ms y p95 de 503,4 ms en CPU con la versión web Q4. El modelo upstream tenía p50 de 511 ms y p95 de 1746 ms, por lo que la versión INT8 es aproximadamente 3,3 veces más rápida en mediana.
+- VRAM estimada para inferencia: no aplica en CPU; la variante INT8 ocupa 135,5 MB en disco y la Q4 51,7 MB, por lo que caben en memoria RAM de cualquier equipo moderno.
+- GPU recomendadas: no se especifican GPU concretas; la ejecucion principal es en CPU (INT8) o en navegador con WebGPU (Q4).
+- Cabe en GPU consumer: si, cualquier GPU con soporte WebGPU puede ejecutar la variante Q4 en navegador; la variante INT8 puede ejecutarse en CPU sin GPU.
+- Opciones de despliegue: ONNX Runtime, WebGPU, WASM SIMD, Text Embeddings Inference y endpoints compatibles.
+- Latencia y throughput estimados: variante INT8 con p50/p95 de 156,6/448,1 ms en CPU; variante Web Q4 con p50/p95 de 166,6/503,4 ms en CPU; modelo base alojado con p50/p95 de 274,8/728,6 ms.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Deteccion humanizadores (ROC-AUC) | Multilingue | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| InkSonar mmbert-small v2 (INT8) | 140 M | No disponible | 0,9503 (17 herramientas) / 0,8783 (zero-shot) | en, es, pt, zh | MIT | Hugging Face, ONNX |
-| Upstream mmbert-small (L1) | 140 M | No disponible | 0,7704 (17 herramientas) | en, es, pt, zh | No disponible | Hugging Face |
-| InkSonar mmbert-base (profesor, nube) | 307 M | No disponible | No disponible en la informacion | en, es, pt, zh | No disponible | Solo nube en inksonar.com |
-| ElderRyan/proseguard | No disponible | No disponible | No disponible | No disponible | No disponible | Hugging Face |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| InkSonar mmbert-small v2 (este modelo) | no disponible (encoder small) | 8.192 tokens | Deteccion de IA y anti-humanizer multilingue | MIT | ONNX en Hugging Face |
+| ElderRyan/proseguard | no disponible | no disponible | Deteccion de IA con 4 cabezas | MIT (upstream) | Hugging Face |
+| jhu-clsp/mmBERT-small | no disponible | 8.192 tokens (familia mmBERT) | Encoder multilingue base | no disponible | Hugging Face |
+| InkSonar mmbert-base v2 (alojado) | no disponible (encoder base) | no disponible | Deteccion de IA y anti-humanizer (profesor) | Alojado, zero-retention | Servicio en inksonar.com |
 
-La comparativa directa más relevante es con el modelo upstream mmbert-small: la versión de InkSonar mejora la detección de humanizadores comerciales en 17,99 puntos de ROC-AUC y reduce la latencia p50 de 511 ms a 156,6 ms en CPU. El profesor mmbert-base (307 M) se ofrece solo como servicio en la nube para máxima precisión en prosa muy humanizada, ensayos académicos de hablantes no nativos y manuscritos largos.
+La comparativa se limita a los modelos de la misma familia y al modelo base, ya que no hay datos publicados frente a detectores comerciales cerrados en el split evaluado.
 
 ## Limitaciones y advertencias
 
-- Riesgo de falsos positivos en textos humanos muy editados o con estilo muy formal: aunque el FPR en humano limpio en inglés baja al 1,7% (INT8) y 0,0% (Q4), la detección de humanizadores en prueba ciega zero-shot (0,8783 de ROC-AUC) deja margen de error en herramientas no vistas durante el entrenamiento.
-- La versión web Q4 pierde precisión frente a INT8 en detección de humanizadores (0,8386 frente a 0,9503 de ROC-AUC) y en TPR@1%FPR (28,3% frente a 53,3%); para uso crítico se recomienda la versión INT8 en servidor.
-- El modelo es un clasificador, no un generador: no puede explicar sus decisiones más allá de las probabilidades por token y la ventana deslizante; las etiquetas son indicios estadísticos, no pruebas de autoría.
-- La longitud de contexto no está documentada en la información disponible; la ventana deslizante de 64 tokens sugiere un diseño para documentos de longitud moderada, pero no se especifica el máximo.
-- Cobertura lingüística limitada a cuatro idiomas (en, es, pt, zh); el rendimiento en otros idiomas no está evaluado y podría degradarse.
-- La licencia MIT permite uso comercial sin restricciones, pero el modelo base ElderRyan/proseguard y jhu-clsp/mmBERT-small tienen sus propias licencias que conviene verificar antes de redistribuir.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado en diciembre de 2026; la validación independiente por la comunidad es inexistente.
-- Los benchmarks proceden del propio autor (InkSonar) y no han sido replicados por terceros; la suite de evaluación de 440 documentos es pequeña para conclusiones robustas por idioma.
+- La variante Web Q4 reduce la tasa de deteccion de humanizadores comerciales a 28,3% TPR@1%FPR (frente al 53,3% de la INT8) y la recuperacion en Blind-3 al 10,0%; la prosa sospechosa debe escalarse a la variante INT8 o al servicio alojado.
+- Las muestras de Blind-3 (n=10) y de los subconjuntos OOD-2026 (n=3 por generador) son pequenas, con intervalos de confianza amplios.
+- Los resumenes neutros cortos de `ood2026_claude-opus-5` siguen siendo dificiles (Rec@65% de 33,3% en INT8 y 0,0% en Web Q4).
+- El portugues brasileno de noticias humanas mantiene un 0,0% de FPR@65%, pero presenta mayor dispersion de puntuaciones (media 22,7-29,3%) que el ingles (6,5-9,6%) o el espanol (2,7-17,4%).
+- No se han probado APIs comerciales cerradas (GPTZero, Pangram, Originality.ai, Copyleaks) sobre el split `golden_v1.1`, por lo que no hay comparacion directa con ellas.
+- Riesgo de alucinacion no aplica directamente al ser un modelo de clasificacion, pero si existe riesgo de falsos positivos sobre texto humano legitimo, especialmente en generos no representados en el entrenamiento.
+- La licencia MIT permite uso comercial, pero el modelo alojado Deep Scan tiene condiciones de zero-retention propias.
+- El modelo es un clasificador: no genera texto ni soporta tool calling ni razonamiento multi-paso.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/InkSonar/inksonar-mmbert-small
-- Sitio del autor: https://inksonar.com
-- Modelo base: https://huggingface.co/ElderRyan/proseguard
-- Modelo base original: https://huggingface.co/jhu-clsp/mmBERT-small
+- Aplicacion en vivo: https://inksonar.com
+- Informe tecnico: https://si.edu.rs/research/multilingual-anti-humanizer-ai-detection-2027/
+- PDF del informe: https://huggingface.co/InkSonar/inksonar-mmbert-small/resolve/main/paper/SI-TR-2027-04.pdf
+- Benchmarks: https://inksonar.com/benchmarks/
+- Modelo base ProseGuard: https://huggingface.co/ElderRyan/proseguard
+- Modelo base mmBERT: https://huggingface.co/jhu-clsp/mmBERT-small
+- Articulo arXiv referenciado en tags: arxiv:2509.06888

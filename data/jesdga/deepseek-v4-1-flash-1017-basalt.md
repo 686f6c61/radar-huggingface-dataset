@@ -2,114 +2,119 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1017-Basalt es un empaquetado en formato `.basalt` del modelo fundacional DeepSeek-V4.1-Flash-1017, publicado por el usuario jesdga para su uso con Basalt, un motor de inferencia local orientado a GPU NVIDIA Blackwell (sm_120) con API compatible con OpenAI y Anthropic. La arquitectura es un transformer de tipo Mixture-of-Experts (MoE), segun las etiquetas del repositorio, y el modelo base procede de DeepSeek. El paquete incluye los pesos, la tabla Engram, el proyector de vision, el tokenizador y el borrador DSpark para decodificacion especulativa.
+DeepSeek-V4.1-Flash-1017-Basalt es un empaquetado en formato propio `.basalt` del modelo DeepSeek-V4.1-Flash-1017 (arquitectura MoE, desarrollado por DeepSeek), preparado por el usuario jesdga para su motor de inferencia local Basalt. Basalt es un engine de inferencia para GPUs NVIDIA Blackwell (sm_120) con API compatible con OpenAI y Anthropic, diseñado para ejecutar modelos MoE grandes repartiendo expertos entre VRAM, una segunda GPU peer y RAM del sistema.
 
-Su relevancia radica en que facilita la ejecucion local de un modelo MoE de gran escala sobre hardware Blackwell de consumo o profesional, mediante tecnicas de offload de expertos a RAM del sistema y a SSD cuando no caben en VRAM. Ofrece tres variantes de cuantizacion (UD-IQ1_M, UD-IQ2_XXS y NVFP4) con tamanos de 260 GB, 285 GB y 428 GB respectivamente, y una ventana de contexto de hasta 1.048.576 tokens.
+El repositorio publica tres packs autocontenidos (pesos, tabla Engram, proyector de visión, tokenizador y drafter DSpark): dos con cuantización Unsloth Dynamic V3.1 (UD-IQ1_M de 260 GB y UD-IQ2_XXS de 285 GB) y uno NVFP4 de 428 GB derivado del checkpoint de NVIDIA. El contexto máximo anunciado es de hasta 1.048.576 tokens y el modelo soporta visión, tool calling y modo de razonamiento con etiquetas think.
 
-La licencia es MIT, tanto para el modelo original de DeepSeek como para la cuantizacion de Unsloth y para el propio motor Basalt. El repositorio acumula 583.755 descargas y 39 likes en el momento de la consulta, con ultima actualizacion el 15 de diciembre de 2026.
+Su relevancia radica en que permite ejecutar un modelo MoE de gran tamaño en hardware de consumo (RTX 5090 + RTX 5060 Ti como peer), con decodificación especulativa integrada (DSpark) y cifras de rendimiento publicadas por el autor: hasta 179 tok/s en modo estructurado con el pack UD-IQ1_M.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE) |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible |
-| Longitud de contexto | Hasta 1.048.576 tokens (`--max-context`) |
-| Tipos de cuantizacion | UD-IQ1_M, UD-IQ2_XXS (Unsloth Dynamic V3.1) y NVFP4 (checkpoint de NVIDIA); tabla Engram MXFP4 en NVFP4, proyector de vision BF16, borrador DSpark Q8_0 |
-| Idiomas soportados | No disponible |
-| Licencia | MIT |
-| Formato de pesos | `.basalt` (packs autocontenidos; el modelo base se publica tambien en GGUF via Unsloth) |
-| Tamano del repo | 1232.1 GB |
-| Libreria | basalt |
-| Modelo base | deepseek-ai/DeepSeek-V4.1-Flash-1017 |
+| Arquitectura | MoE (Mixture of Experts), transformer; inferencia mediante motor Basalt |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | hasta 1.048.576 tokens (`--max-context`) |
+| Tipos de cuantizacion | UD-IQ1_M, UD-IQ2_XXS (Unsloth Dynamic V3.1), NVFP4; proyector de visión en BF16, drafter DSpark en Q8_0, tabla Engram MXFP4 en el pack NVFP4 |
+| Idiomas soportados | no disponible |
+| Licencia | MIT (modelo, cuantización Unsloth y motor Basalt) |
+| Formato de pesos | `.basalt` (packs autocontenidos: pesos, tabla Engram, proyector de visión, tokenizador y drafter DSpark) |
+
+Tamaños de los packs:
+
+| Fichero | Tamano | Expertos |
+|---|---:|---|
+| `DeepSeek-V4.1-Flash-1017-UD-IQ1_M.basalt` | 260 GB | UD-IQ1_M: más rápido, más parte del modelo cabe en RAM |
+| `DeepSeek-V4.1-Flash-1017-UD-IQ2_XXS.basalt` | 285 GB | UD-IQ2_XXS: más cercano a BF16, más lento cuando los expertos caen a disco |
+| `DeepSeek-V4.1-Flash-1017-NVFP4.basalt` | 428 GB | NVFP4 (checkpoint de NVIDIA): requiere ~320 GB de RAM o más |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE de DeepSeek (familia V4.1-Flash), segun las etiquetas del repositorio (`moe`, `base_model:deepseek-ai/DeepSeek-V4.1-Flash-1017`). El empaquetado Basalt no reentrena ni recuantiza los pesos: cada tensor se almacena tal y como lo publica el GGUF de Unsloth o el checkpoint NVFP4 de NVIDIA. El pack incorpora componentes auxiliares especificos: la tabla Engram (en MXFP4 para el pack NVFP4), un proyector de vision en BF16 y un borrador DSpark en Q8_0.
+El modelo base es DeepSeek-V4.1-Flash-1017, un MoE de DeepSeek. La model card del empaquetado no detalla el número de parámetros totales ni activos, la composición del dataset de entrenamiento, el número de tokens vistos ni si hubo fases de RLHF o DPO. Tampoco se documentan innovaciones del entrenamiento en esta ficha.
 
-La innovacion tecnica mas destacable es el motor Basalt, un fork de Strata (MIT) disenado para GPUs NVIDIA Blackwell (sm_120). Soporta decodificacion especulativa con DSpark: por defecto se lanzan ventanas de 3 tokens manteniendo los 32 expertos mas ruteados de cada etapa (2,4 GB de VRAM), y los tokens redactados se verifican, de modo que la salida es la del propio modelo. El motor puede usar una segunda GPU como nivel peer de expertos y RAM del sistema para los expertos que no caben en VRAM. Los detalles de entrenamiento del modelo base (numero de tokens, composicion del dataset, RLHF/DPO) no estan disponibles en la informacion proporcionada.
+Lo que sí se documenta es la arquitectura del empaquetado para Basalt: cada pack incluye pesos, una tabla Engram, un proyector de visión en BF16, el tokenizador y un drafter DSpark en Q8_0. El motor Basalt no recuantiza los pesos: cada tensor se almacena tal como lo publica el GGUF de origen. La decodificación especulativa DSpark funciona por defecto en ventanas de 3 tokens, reteniendo los 32 expertos más enrutados de cada etapa (2,4 GB de VRAM); los tokens redactados se verifican, de modo que la salida es la del propio modelo. Se puede desactivar con `--spec 0`. El motor lee del fichero el formato de chat, la sintaxis de tool calling y el interruptor de razonamiento.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en el modelo base DeepSeek-V4.1-Flash-1017.
-- Vision: soporte de imagenes mediante `--vision dynamic`, codificadas dentro del motor a partir del proyector incluido en el pack.
-- Contexto largo: hasta 1.048.576 tokens configurables con `--max-context`.
-- Tool calling y function calling: el motor lee la sintaxis de llamadas a herramientas del formato de chat del modelo.
-- Modo de pensamiento (thinking): el motor lee el interruptor de pensamiento del propio archivo del modelo.
-- Compatibilidad de API: expone endpoints compatibles con OpenAI y Anthropic.
-- Decodificacion especulativa con DSpark (activa por defecto, desactivable con `--spec 0`).
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Generación de texto y razonamiento, con modo de pensamiento con etiquetas think gestionado por el motor.
+- Tool calling y function calling: el motor lee la sintaxis de llamadas a herramientas del propio fichero.
+- Sesiones agénticas de varios pasos: el autor reporta sesiones largas de programación agéntica a ~85 tok/s de media.
+- Visión: las imágenes se procesan con `--vision dynamic`, codificadas dentro del motor a partir del proyector incluido en el pack.
+- Contexto largo de hasta 1.048.576 tokens.
+- Decodificación especulativa integrada (DSpark) con verificación de tokens.
+- API compatible con OpenAI y Anthropic expuesta por el servidor Basalt.
+- Capacidades multilingües: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Sesiones de programacion agentica de larga duracion: el modelo soporta tool calling y contexto de hasta 1.048.576 tokens, con una media de unos 85 tok/s en sesiones agenticas largas segun el autor, lo que permite mantener estado de repositorio y conversacion extensa en una sola ventana.
-- Atencion al cliente automatizada: la ventana de contexto de un millon de tokens permite arrastrar historiales multi-turno largos y documentacion de producto sin truncar, y la API compatible con OpenAI facilita la integracion con frameworks existentes.
-- Analisis de documentos extensos con imagenes: el proyector de vision integrado (`--vision dynamic`) permite procesar capturas, diagramas o PDFs renderizados junto a texto en la misma peticion.
-- Inferencia local en estacion de trabajo Blackwell: con un pack UD-IQ1_M (260 GB) y una RTX 5090 mas una RTX 5060 Ti como peer, el autor reporta 94 tok/s en prosa y 2.782 tok/s de prefill con prompt de 64K, adecuado para desarrollo y prototipado sin depender de la nube.
-- Evaluacion y benchmarking de cuantizaciones: el pack incluye metricas reproducibles con `basalt-bench --quality` (PPL, KLD, same top-1 frente a referencia BF16), util para comparar variantes UD-IQ1_M y UD-IQ2_XXS antes de desplegar.
-- Despliegue con requisitos de privacidad: al ejecutarse en local con API compatible con OpenAI/Anthropic, encaja en entornos donde los datos no pueden salir de la infraestructura propia.
-- Generacion estructurada de alta velocidad: el pack UD-IQ1_M alcanza 179 tok/s en salida estructurada segun la tabla del autor, adecuado para pipelines de extraccion de datos o generacion de JSON a gran volumen.
+- Programación agéntica local: el modelo puede mantener sesiones largas de edición de código con tool calling y contexto extenso; el autor reporta ~85 tok/s en sesiones agénticas de programación con DSpark activado, lo que lo hace viable para bucles de edición y ejecución de herramientas en local.
+- Análisis de repositorios completos: con hasta 1.048.576 tokens de contexto, se pueden cargar ficheros y documentación de un proyecto grande en una sola ventana para tareas de revisión, refactorización o auditoría.
+- Asistente con imágenes: gracias al proyector de visión incluido y a `--vision dynamic`, se pueden pasar capturas de pantalla, diagramas o documentos escaneados junto con preguntas de texto.
+- Servidor local compatible con OpenAI/Anthropic: el motor expone una API compatible, de modo que clientes existentes (SDK de OpenAI, SDK de Anthropic) pueden apuntar al servidor local sin cambiar el código de aplicación.
+- Evaluación de cuantizaciones en hardware de consumo: los packs UD-IQ1_M y UD-IQ2_XXS permiten comparar calidad (PPL, KLD, coincidencia top-1) y velocidad en una RTX 5090 con una RTX 5060 Ti como peer, útil para decidir el compromiso calidad/velocidad antes de desplegar.
+- Despliegue con reparto VRAM/RAM/SSD: en máquinas con poca VRAM, el motor coloca los expertos que no caben en RAM del sistema o en disco; útil para prototipado en estaciones de trabajo con 121 GiB de RAM o más.
+- Investigación sobre decodificación especulativa: el drafter DSpark es configurable (`--spec 0` lo desactiva) y los tokens se verifican, lo que permite medir el impacto de la especulación en throughput sin alterar la distribución de salida.
 
 ## Benchmarks y rendimiento
 
-Calidad medida con `basalt-bench --quality` sobre 100 fragmentos de wikitext-2 (512 tokens cada uno), comparada con una referencia BF16 de llama.cpp del modelo original (PPL de referencia 2,731 en las filas evaluadas):
+Calidad medida con `basalt-bench --quality` sobre 100 fragmentos de wikitext-2 (512 tokens cada uno), frente a una referencia BF16 en llama.cpp del modelo original (PPL de referencia 2,731 en las filas evaluadas), en RTX 5090 a 400 W + RTX 5060 Ti a 180 W como peer:
 
-| Pack | PPL | KLD media | Same top-1 |
+| Pack | PPL | KLD media | Mismo top-1 |
 |---|---:|---:|---:|
 | UD-IQ1_M | 3,033 | 0,278 | 83,88% |
 | UD-IQ2_XXS | 3,107 | 0,241 | 85,15% |
-| NVFP4 | No evaluado frente a BF16 | No evaluado | No evaluado |
+| NVFP4 | no evaluado frente a BF16 | no evaluado | no evaluado |
 
-Rendimiento en un solo stream con RTX 5090 a 400 W y RTX 5060 Ti a 180 W como peer (tok/s):
+Velocidad en un solo stream, RTX 5090 a 400 W + RTX 5060 Ti a 180 W como peer, en tokens/s, con DSpark activado (por defecto):
 
-| Pack | Prosa | Estructurado | Chat | Prefill, prompt 64K |
+| Pack | Prosa | Estructurado | Chat | Prefill, prompt de 64K |
 |---|---:|---:|---:|---:|
 | UD-IQ1_M | 94 | 179 | 86 | 2.782 |
 | UD-IQ2_XXS | 45 | 102 | 40 | 1.363 |
 
-El pack NVFP4, en una maquina con 121 GiB de RAM, decodifica a 2,8 tok/s porque la mayoria de sus expertos se leen desde SSD; el autor indica que necesita unos 320 GB de RAM para funcionar bien. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+El pack NVFP4 no aparece en la tabla de velocidad: en la máquina de prueba (121 GiB de RAM) la mayoría de sus expertos se leen desde SSD y decodifica a 2,8 tok/s; el autor indica que necesita unos 320 GB de RAM para funcionar bien.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma exacta; el pack UD-IQ1_M ocupa 260 GB en disco, UD-IQ2_XXS 285 GB y NVFP4 428 GB. El borrador DSpark consume 2,4 GB de VRAM. El motor usa RAM del sistema y SSD para los expertos que no caben en VRAM.
-- GPU soportadas: NVIDIA Blackwell (sm_120), como RTX 5090 y RTX 5060 Ti; el autor reporta configuraciones con una Blackwell y opcionalmente una segunda como peer de expertos.
-- Cabe en GPU de consumo: si, en el sentido de que el motor puede ejecutar el modelo con una GPU Blackwell de consumo mas RAM del sistema, aunque el rendimiento depende de cuantos expertos residan en VRAM frente a RAM o SSD.
-- RAM recomendada: aproximadamente 320 GB o mas para el pack NVFP4; con 121 GiB el rendimiento cae a 2,8 tok/s.
-- Opciones de despliegue: motor Basalt (version 0.3.0 o superior para los packs UD, 0.3.3 o superior para NVFP4), con API compatible con OpenAI y Anthropic. El modelo base tambien esta disponible en GGUF de Unsloth para llama.cpp.
-- Latencia y throughput: segun la tabla del autor, 94 tok/s en prosa y 2.782 tok/s de prefill con UD-IQ1_M en RTX 5090 + RTX 5060 Ti; unas 85 tok/s de media en sesiones agenticas largas con DSpark activo.
+- VRAM: el drafter DSpark consume 2,4 GB de VRAM; el resto de expertos se reparte entre una GPU Blackwell principal, opcionalmente una segunda GPU peer (`--gpu 0,1`) y RAM del sistema. No se publica una cifra mínima de VRAM para el modelo completo.
+- GPU recomendadas: NVIDIA Blackwell (sm_120). La configuración de referencia del autor es RTX 5090 a 400 W + RTX 5060 Ti a 180 W como peer.
+- RAM: el pack NVFP4 requiere aproximadamente 320 GB de RAM para evitar lecturas desde SSD; con 121 GiB de RAM decodifica a 2,8 tok/s.
+- Almacenamiento: los packs ocupan 260 GB (UD-IQ1_M), 285 GB (UD-IQ2_XXS) y 428 GB (NVFP4).
+- Motor de despliegue: Basalt 0.3.0 o superior para los packs UD-IQ1_M y UD-IQ2_XXS; Basalt 0.3.3 o superior para el pack NVFP4. Expone API compatible con OpenAI y Anthropic.
+- Latencia y throughput: hasta 179 tok/s en modo estructurado con UD-IQ1_M y 102 tok/s con UD-IQ2_XXS; prefill de 2.782 tok/s y 1.363 tok/s respectivamente sobre un prompt de 64K.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1017-Basalt (UD-IQ1_M) | No disponible (MoE) | 1.048.576 tokens | PPL 3,033; 94 tok/s prosa en 5090+5060 Ti | MIT | Hugging Face, formato `.basalt` |
-| DeepSeek-V4.1-Flash-1017 (base) | No disponible | No disponible | Referencia BF16: PPL 2,731 | MIT | Hugging Face |
-| DeepSeek-V4.1-Flash-1017-GGUF (Unsloth) | No disponible | No disponible | Base de las cuantizaciones UD-IQ1_M y UD-IQ2_XXS | MIT | Hugging Face |
-| DeepSeek-V4.1-Flash-1017-NVFP4 (NVIDIA) | No disponible | No disponible | No evaluado frente a BF16 | MIT | Hugging Face |
+No se dispone de datos de parámetros, contexto ni benchmarks de los modelos base comparables en la información proporcionada, por lo que la comparativa cuantitativa no está disponible. Se puede comparar únicamente el empaquetado frente a las fuentes originales:
 
-Los datos de parametros y contexto de los modelos comparables no estan disponibles en la informacion proporcionada.
+| Alternativa | Formato | Tamano | Motor | Licencia |
+|---|---|---:|---|---|
+| DeepSeek-V4.1-Flash-1017 (original, BF16) | safetensors/GGUF | no disponible | llama.cpp u otros | MIT |
+| Unsloth DeepSeek-V4.1-Flash-1017-GGUF (UD-IQ1_M, UD-IQ2_XXS) | GGUF | no disponible | llama.cpp y compatibles | MIT |
+| nvidia/DeepSeek-V4.1-Flash-1017-NVFP4 | NVFP4 | no disponible | no disponible | MIT |
+| Este repositorio (Basalt) | `.basalt` | 260 / 285 / 428 GB | Basalt (Blackwell) | MIT |
 
 ## Limitaciones y advertencias
 
-- El pack NVFP4 requiere aproximadamente 320 GB de RAM para rendir; con menos, la mayoria de expertos se leen desde SSD y la decodificacion cae a 2,8 tok/s.
-- El pack NVFP4 no ha sido evaluado todavia frente a la referencia BF16, por lo que su calidad relativa no esta cuantificada.
-- Las cuantizaciones UD-IQ1_M y UD-IQ2_XXS degradan la perplejidad respecto al BF16 (3,033 y 3,107 frente a 2,731) y la coincidencia top-1 se situa en torno al 84-85%.
-- El formato `.basalt` es especifico del motor Basalt y no es portable a otros motores; el modelo base si esta disponible en GGUF.
-- Los numeros de velocidad varian con cada version del motor, segun advierte el autor.
-- No hay informacion sobre sesgos, idiomas soportados ni riesgos de alucinacion del modelo base en la informacion proporcionada.
-- La licencia MIT permite uso comercial, pero conviene verificar las condiciones del modelo base de DeepSeek y de las cuantizaciones de Unsloth y NVIDIA antes de desplegar en produccion.
-- El modelo base es de gran tamano (repositorio de 1232,1 GB en total), lo que implica requisitos de almacenamiento y de infraestructura considerables.
+- El motor Basalt solo soporta GPUs NVIDIA Blackwell (sm_120); no es portable a otros motores ni a GPUs de generaciones anteriores.
+- El pack NVFP4 necesita ~320 GB de RAM para rendir; con menos, el rendimiento cae drásticamente (2,8 tok/s con 121 GiB).
+- Los packs UD-IQ1_M y UD-IQ2_XXS pierden calidad frente a BF16: PPL de 3,033 y 3,107 frente a 2,731 de referencia, con 83,88% y 85,15% de coincidencia top-1 respectivamente.
+- El pack NVFP4 no ha sido evaluado frente a BF16 en la información disponible.
+- La cuantización UD-IQ1_M prioriza velocidad y presencia en RAM sobre fidelidad; UD-IQ2_XXS es más fiel pero más lento cuando los expertos caen a disco.
+- No se documentan sesgos conocidos, idiomas soportados ni riesgos específicos de alucinación en la información proporcionada.
+- La licencia MIT del modelo, de la cuantización Unsloth y del motor Basalt permite uso comercial, pero conviene verificar las condiciones del modelo base y del checkpoint NVFP4 de NVIDIA.
+- El repositorio tiene 1.232,1 GB de tamaño total; descargar todos los packs requiere espacio de almacenamiento considerable.
+- No se especifica el pipeline ni la tarea en la ficha de Hugging Face, y los idiomas figuran como no disponibles.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/jesdga/DeepSeek-V4.1-Flash-1017-Basalt
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
-- Cuantizacion GGUF de Unsloth: https://huggingface.co/unsloth/DeepSeek-V4.1-Flash-1017-GGUF
+- Cuantización Unsloth GGUF: https://huggingface.co/unsloth/DeepSeek-V4.1-Flash-1017-GGUF
 - Checkpoint NVFP4 de NVIDIA: https://huggingface.co/nvidia/DeepSeek-V4.1-Flash-1017-NVFP4
-- Motor Basalt: https://github.com/jesdga95/basalt
-- Documentacion de DeepSeek-V4.1 en Basalt: https://github.com/jesdga95/basalt/blob/main/docs/models/deepseek41.md
-- Documentacion de precision: https://github.com/jesdga95/basalt/blob/main/docs/precision/deepseek41.md
-- Documentacion de modelos y router: https://github.com/jesdga95/basalt/blob/main/docs/configuration/models.md
-- Fork Strata: https://github.com/Niko1221/Strata
+- Motor Basalt (GitHub): https://github.com/jesdga95/basalt
+- Documentación de DeepSeek-V4.1 en Basalt: https://github.com/jesdga95/basalt/blob/main/docs/models/deepseek41.md
+- Página de precisión: https://github.com/jesdga95/basalt/blob/main/docs/precision/deepseek41.md
+- Configuración de modelos y router: https://github.com/jesdga95/basalt/blob/main/docs/configuration/models.md
 - Web del proyecto: https://basaltllm.com

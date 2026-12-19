@@ -2,86 +2,96 @@
 
 ## Resumen
 
-Intelligent OCR v5 es un modelo publicado en Hugging Face por el usuario akdswordguy bajo licencia MIT. Por su identificador y por la ausencia de documentación técnica en la model card, se presenta como un modelo orientado a tareas de reconocimiento óptico de caracteres (OCR), presumiblemente con algún componente de "inteligencia" adicional (comprensión de layout, extracción estructurada o posprocesado), aunque el autor no detalla en qué consiste esa capa.
+Intelligent OCR v5 es un modelo de reconocimiento de texto manuscrito en inglés desarrollado por el usuario akdswordguy, consistente en un fine-tuning de `microsoft/trocr-base-stage1` (arquitectura TrOCR, encoder de visión ViT más decoder de texto tipo Transformer) especializado en lectura de líneas manuscritas. El modelo se distribuye junto a un modelo de lenguaje de trigramas de palabras que la aplicación compañera utiliza en sus pasadas de corrección. Su relevancia radica en que ofrece métricas de error competitivas en el conjunto de test de IAM (CER del 3,37 % y WER del 9,27 % en modo insensible a mayúsculas), con una licencia estrictamente no comercial derivada de los términos del dataset IAM.
 
-La información disponible es mínima: la model card únicamente declara la licencia MIT, sin especificar arquitectura, tamaño, datos de entrenamiento, idiomas soportados ni métricas de evaluación. El repositorio no registra descargas ni interacciones en el momento de la consulta, lo que sugiere un modelo recién publicado o de uso privado sin difusión.
-
-Dada la escasez de datos verificables, esta ficha recoge únicamente lo confirmado por el autor y marca explícitamente como "no disponible" todo aquello que no puede contrastarse. Cualquier evaluación de idoneidad para producción debería posponerse hasta que el autor publique especificaciones técnicas o artefactos de pesos verificables.
+El checkpoint está pensado para recibir una única línea de escritura ya recortada como entrada, no una página completa: la detección y segmentación de líneas es responsabilidad de la aplicación que lo integra. El repositorio contiene únicamente los pesos (1,5 GB), sin datos de entrenamiento ni transcripciones, y no redistribuye el dataset IAM. La licencia `iam-non-commercial-research` restringe el uso a investigación, estudio, docencia y uso personal, prohibiendo cualquier uso comercial o redistribución como parte de un producto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | TrOCR (encoder de visión ViT + decoder Transformer de texto) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | no disponible |
+| Idiomas soportados | inglés (en) |
+| Licencia | iam-non-commercial-research (other) |
+| Formato de pesos | safetensors (repositorio de 1,5 GB en transformers) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo. La model card no describe si se trata de un transformer, un modelo híbrido visión-lenguaje, un pipeline OCR clásico con componentes neuronales o cualquier otra variante. Tampoco se detalla el volumen de datos de entrenamiento, la composición del dataset, la resolución de imagen soportada ni si hubo fases de ajuste supervisado o preferencias.
+El modelo parte de `microsoft/trocr-base-stage1`, elegido deliberadamente en lugar de `trocr-base-handwritten` porque este último ya había sido ajustado sobre IAM y habría invalidado la evaluación. La entrada esperada es una línea de escritura manuscrita recortada; la decodificación emplea búsqueda por haces con 4 beams y supresión de tokens especiales (`beam4_suppress`), una configuración que el autor midió frente a la decodificación greedy (1,8 veces más rápida pero claramente peor). El checkpoint se inicializó desde un checkpoint anterior del mismo proyecto entrenado solo con IAM.
 
-El nombre "intelligent-ocr" sugiere una orientación a extracción de texto con comprensión semántica, pero no hay artefactos (config.json, tokenizer, pesos) descritos en la información proporcionada que permitan confirmar la topología ni el paradigma de entrenamiento.
+Los datos de entrenamiento combinan IAM train (división independiente del escritor) al 55 %, GNHK train al 20 %, school_notebooks_EN train al 10 % y líneas sintéticas al 15 %. Se entrenó durante 8 épocas con 17 000 líneas por época, tasa de aprendizaje de 5e-6 y aumentación fotográfica con probabilidad 0,2 por transformación. Junto al reconocedor se distribuye un modelo de lenguaje de trigramas de palabras (entrenado con WikiText-103) que la aplicación usa en sus pasadas de corrección.
 
 ## Capacidades
 
-- Reconocimiento óptico de caracteres: presumiblemente, dada la denominación del modelo, aunque no se documenta el alcance exacto (texto impreso, manuscrito, tablas, formularios).
-- Procesamiento de documentos: no confirmado; el término "intelligent" podría implicar extracción estructurada, pero no hay evidencia en la model card.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Reconocimiento de texto manuscrito en inglés a nivel de línea (image-to-text).
+- Decodificación por búsqueda de haces (4 beams) con supresión de tokens especiales.
+- Corrección posterior mediante un modelo de trigramas de palabras incluido en el repositorio.
+- Lectura de escritura manuscrita limpia y bien iluminada con alta precisión (CER del 3,37 % en IAM test).
+- Capacidad limitada de lectura de texto impreso (el autor indica que lo lee, pero mal).
+- Sin soporte de tool calling, agentes, visión general, audio ni modo de razonamiento.
+- No multilingüe: únicamente inglés.
 
 ## Casos de uso
 
-- Digitalización de archivos administrativos: si el modelo confirma capacidad OCR sobre documentos escaneados, podría emplearse para convertir expedientes en texto plano indexable, aunque la falta de especificaciones impide estimar precisión o idiomas cubiertos.
-- Extracción de datos de facturas y albaranes: un OCR con capa "inteligente" encajaría en pipelines de contabilidad para poblar campos estructurados, pero requiere validación previa contra un conjunto de prueba propio.
-- Procesamiento de formularios en papel: útil potencialmente en sectores como seguros o banca para digitalizar solicitudes, siempre que el autor publique métricas de exactitud por campo.
-- Indexación de bibliotecas digitales: para motores de búsqueda interna sobre PDFs escaneados, a condición de verificar el rendimiento en idiomas distintos del inglés.
-- Accesibilidad: conversión de documentos impresos a texto para lectores de pantalla, sujeto a evaluación de calidad en documentos reales.
-- Automatización de entrada de datos en ERP/CRM: integrable como paso previo a un LLM que estructure la salida, pero sin garantías documentadas de robustez ante ruido, rotaciones o baja resolución.
-
-En todos los casos, la ausencia de benchmarks y de artefactos verificables obliga a tratar el modelo como experimental y a realizar una evaluación propia antes de cualquier uso en producción.
+- Digitalización de notas manuscritas de investigación: el modelo convierte líneas recortadas de cuadernos o formularios en texto editable, con CER esperado del 6-11 % en escritura escolar no vista, adecuado para transcripción asistida con revisión humana.
+- Archivo y preservación documental en ámbito académico: digitalización de colecciones manuscritas en inglés dentro de proyectos de investigación o bibliotecas, donde la licencia no comercial encaja con el uso previsto.
+- Herramientas de accesibilidad para estudiantes: integración en aplicaciones que transcriben apuntes manuscritos para personas con dificultades de lectura, siempre en contexto educativo o personal.
+- Extracción de texto en pipelines de OCR con segmentación previa: combinado con un detector de líneas (que debe aportar la aplicación), permite procesar páginas completas y obtener texto en orden de lectura.
+- Corrección ortográfica asistida: el modelo de trigramas de palabras incluido permite corregir errores típicos del reconocedor (espacios insertados dentro de palabras, confusiones de caracteres) en una segunda pasada.
+- Evaluación comparativa de reconocedores manuscritos: como referencia reproducible sobre IAM test (CER 3,37 %, WER 9,27 %) para investigadores que comparan arquitecturas TrOCR frente a alternativas.
+- Prototipado de aplicaciones de lectura de manuscritos en móvil: el autor documenta un CER de ~40 % de extremo a extremo en fotos de cuadernos reales, útil para calibrar expectativas antes de invertir en segmentación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados medidos sobre divisiones de test selladas, leídas una sola vez y nunca usadas para seleccionar configuración. Métricas insensibles a mayúsculas y con espacios colapsados; entre paréntesis, métricas estrictas sensibles a mayúsculas.
+
+| Split | Líneas | CER | WER |
+|---|---|---|---|
+| IAM test | 1 925 | 3,37 % (3,53 %) | 9,27 % (9,80 %) |
+| school_notebooks_EN test | 505 | 10,78 % (11,04 %) | 21,33 % (22,60 %) |
+
+El autor advierte que school_notebooks_EN solo tiene 12 escritores (6 train / 3 val / 3 test), por lo que cada cifra promedia tres personas; el CER por escritor en los seis escritores retenidos oscila entre 5,75 % y 14,72 % (un rango de 2,6 veces). En escritura escolar no vista, el rango esperado es de ~6-11 % CER y ~17-21 % WER.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el tamaño del modelo.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; el repositorio ocupa 1,5 GB, lo que sugiere que el checkpoint en precisión completa cabe en GPUs de gama media, pero no se especifica el consumo exacto.
 - GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; no se confirma que existan pesos en formato GGUF ni safetensors.
-- Latencia y throughput estimados: no disponible.
+- Compatibilidad con GPU de consumo: no confirmada explícitamente; por tamaño del repositorio (1,5 GB) es plausible que quepa en GPUs de consumo, pero el dato no está en la información disponible.
+- Opciones de despliegue: la librería indicada es `transformers`; el autor no documenta vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles; el autor solo menciona que la decodificación greedy era 1,8 veces más rápida que la búsqueda por haces de 4 beams, sin cifras absolutas.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa rigurosa sin conocer parámetros, contexto ni arquitectura del modelo. A modo orientativo, la categoría OCR incluye alternativas consolidadas como Tesseract (motor clásico, licencia Apache 2.0), PaddleOCR (Apache 2.0, con modelos ligeros y multilingües) y Donut (MIT, modelo visión-lenguaje para comprensión de documentos). Cualquier comparación cuantitativa con Intelligent OCR v5 requeriría datos que el autor no ha publicado.
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| intelligent-ocr-v5 (este modelo) | no disponible | no disponible | IAM test: CER 3,37 %, WER 9,27 % | iam-non-commercial-research | Hugging Face (0 descargas, 0 likes) |
+| microsoft/trocr-base-handwritten | no disponible | no disponible | no disponible en la información proporcionada | no disponible | Hugging Face (modelo base de referencia) |
+| microsoft/trocr-base-stage1 | no disponible | no disponible | no disponible en la información proporcionada | no disponible | Hugging Face (modelo base del que deriva) |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Intelligent OCR v5 | no disponible | no disponible | MIT | Hugging Face |
-| Tesseract | no aplica (motor clásico) | no aplica | Apache 2.0 | Amplia |
-| PaddleOCR | variable por submodelo | no aplica | Apache 2.0 | Amplia |
-| Donut | ~200M (base) | limitado a imagen | MIT | Hugging Face |
+No se dispone de datos de benchmarks de los modelos comparables en la información proporcionada, por lo que la comparación cuantitativa no es posible.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación técnica: no hay arquitectura, tamaño, datos de entrenamiento ni evaluación publicados.
-- Imposibilidad de verificar la existencia de pesos utilizables: la información disponible no confirma artefactos descargables.
-- Sin métricas de precisión: no puede estimarse la tasa de error por carácter (CER) ni por palabra (WER) en ningún idioma.
-- Idiomas soportados desconocidos: riesgo de fallo silencioso en textos en castellano u otras lenguas no documentadas.
-- Sin información sobre sesgos: al desconocerse el dataset, no puede evaluarse el sesgo por tipo de letra, idioma o calidad de escaneo.
-- Riesgo de alucinación: si el componente "intelligent" incluye generación de texto, podría producir contenido no presente en la imagen; no confirmado.
-- Licencia MIT: permite uso comercial y modificación, pero sin garantías del autor; conviene conservar el aviso de copyright.
-- Repositorio sin actividad (0 descargas, 0 likes): no hay evidencia de uso comunitario ni de mantenimiento.
-- No apto para producción sin una evaluación propia sobre un conjunto de datos representativo del caso de uso.
+- Licencia no comercial: los pesos derivan del dataset IAM, distribuido solo para investigación no comercial. Se permite investigación, estudio, docencia y uso personal; se prohíbe cualquier uso comercial o redistribución como parte de un producto. El código del proyecto es MIT, pero los pesos no.
+- IAM mide el reconocedor, no un producto: en fotos de cuadernos reales la aplicación alcanza ~40 % CER de extremo a extremo, y ~21 % con cajas de línea correctas, lo que indica que aproximadamente la mitad del error proviene de la segmentación de líneas, no de la lectura.
+- Solo escritura manuscrita: el texto impreso se lee, pero mal.
+- Solo líneas en orden de lectura: columnas, tablas, notas marginales y diagramas se procesan como líneas de texto.
+- Artefacto conocido: el checkpoint inserta a veces espacios dentro de palabras (`aswell` → `as well`, `CSE` → `C B E C`); tiene el mejor CER y el peor WER de los tres checkpoints del proyecto por esta razón.
+- Solo inglés: no soporta otros idiomas.
+- Variabilidad entre escritores: en school_notebooks_EN el CER por escritor varía de 5,75 % a 14,72 %, y un escritor nuevo puede caer fuera de ese rango.
+- El repositorio contiene solo pesos: no incluye datos IAM, imágenes de entrenamiento ni transcripciones; quien necesite el dataset debe obtenerlo de sus mantenedores bajo sus propios términos.
+- Riesgo de alucinación: no documentado explícitamente, pero el artefacto de inserción de espacios y la naturaleza generativa del decoder implican transcripciones potencialmente incorrectas que requieren revisión.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/akdswordguy/intelligent-ocr-v5
+- Licencia y términos del dataset IAM: https://fki.tic.heia-fr.ch/databases/iam-handwriting-database
+- Modelo base: https://huggingface.co/microsoft/trocr-base-stage1
+- Referencia de IAM: Marti & Bunke, *The IAM-database: an English sentence database for offline handwriting recognition*, IJDAR 2002 (no se proporciona URL directa en la información disponible).
+- Referencia de GNHK: Lee, Chung & Lee, *GNHK: A Dataset for English Handwriting in the Wild*, ICDAR 2021, CC BY 4.0 (no se proporciona URL directa en la información disponible).
+- Dataset school_notebooks_EN: `ai-forever`, MIT (no se proporciona URL directa en la información disponible).
+- WikiText-103 (solo para el modelo de lenguaje): CC BY-SA 3.0 (no se proporciona URL directa en la información disponible).

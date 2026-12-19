@@ -2,84 +2,79 @@
 
 ## Resumen
 
-halo-kernel-w-sft-gptoss20b-attn es un adaptador LoRA de ajuste supervisado (SFT) entrenado sobre el modelo base openai/gpt-oss-20b. Lo desarrolla el usuario Tonic en el contexto de la White Circle Halo Competition (pista ft-hf, con fecha de corte el 10 de diciembre de 2026), un certamen orientado a la generacion y optimizacion de kernels. El adaptador se ha entrenado sobre 1955 filas verificadas del dataset Tonic/halo-kernel-traj-v2 (fichero sft.jsonl), con rango LoRA r=64, tasa de aprendizaje 1e-4, una epoca y el modelo base cuantizado en 4 bits NF4. El entrenamiento se realizo en una RTX 4090 en Daytona.
+`Tonic/halo-kernel-w-sft-gptoss20b-attn` es un adaptador LoRA de ajuste supervisado (SFT) sobre el modelo base `openai/gpt-oss-20b`, desarrollado por el usuario Tonic para la competicion White Circle Halo Competition (pista `ft-hf`, fecha limite 10 de diciembre de 2026). El adaptador se ha entrenado con el framework Halo (`scripts/training/sft.py`) sobre 1955 filas verificadas del dataset `Tonic/halo-kernel-traj-v2/sft.jsonl`, con rango LoRA 64, tasa de aprendizaje 1e-4, 1 epoca y cuantizacion 4-bit NF4 del modelo base.
 
-El modelo no es un modelo fundacional autonomo, sino un adaptador PEFT que debe cargarse junto con openai/gpt-oss-20b. Su proposito es especializar el modelo base en la escritura de kernels (kernel-writer), es decir, en la generacion de codigo de bajo nivel para GPU. El repositorio ocupa 0,1 GB y se distribuye bajo licencia Apache 2.0.
+El modelo esta orientado a la generacion de kernels (kernel-writer), segun indica el propio nombre del repositorio. No es un modelo autonomo: requiere cargar el modelo base `openai/gpt-oss-20b` y aplicar el adaptador PEFT. El repositorio ocupa 0.1 GB, coherente con un adaptador LoRA y no con pesos completos.
 
-La relevancia de esta ficha es limitada por la escasez de informacion publicada: el autor no ha documentado idiomas, benchmarks ni resultados de evaluacion, y la model card indica que el entrenamiento y la evaluacion estaban en curso en el momento de la ultima actualizacion (12 de diciembre de 2026). Los resultados de la competicion se publicarian de forma automatica desde el repositorio Tonic/halo-demo-v1.
+Su relevancia es limitada fuera del contexto de la competicion: se trata de un artefacto de participacion con 0 descargas y 0 likes en el momento de la consulta, sin resultados de evaluacion publicados todavia ("training/eval in progress" segun la model card).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer openai/gpt-oss-20b; rango r=64 |
-| Parametros totales | no disponible (adaptador LoRA; el modelo base gpt-oss-20b tiene 20 000 millones) |
-| Parametros activos | no disponible (gpt-oss-20b es un modelo MoE; el numero de parametros activos del adaptador no se especifica) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | base entrenado en 4-bit NF4; cuantizaciones de inferencia no documentadas |
-| Idiomas soportados | no disponible |
+| Arquitectura | LoRA (PEFT) sobre transformer `openai/gpt-oss-20b` |
+| Parametros totales | No disponible (adaptador LoRA; el modelo base tiene 20B segun su nombre) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Base entrenado en 4-bit NF4; cuantizaciones de inferencia no disponibles |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (adaptador PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se construye mediante PEFT/LoRA sobre openai/gpt-oss-20b, un modelo de mezcla de expertos (MoE) de 20 000 millones de parametros desarrollado por OpenAI. El ajuste se realizo con el script scripts/training/sft.py del proyecto Halo, con rango LoRA r=64, tasa de aprendizaje 1e-4, una epoca y el modelo base cargado en cuantizacion 4-bit NF4 para reducir el consumo de memoria durante el entrenamiento. El dataset de ajuste son 1955 filas verificadas de Tonic/halo-kernel-traj-v2 (sft.jsonl), orientadas a la generacion de kernels.
+El artefacto es un adaptador LoRA de rango 64 entrenado mediante SFT con el framework Halo sobre el modelo base `openai/gpt-oss-20b`. El entrenamiento se realizo con el modelo base cuantizado en 4-bit NF4, durante 1 epoca, con tasa de aprendizaje 1e-4, sobre 1955 filas verificadas del dataset `Tonic/halo-kernel-traj-v2/sft.jsonl`. El entrenamiento se llevo a cabo en una RTX 4090 en la plataforma Daytona.
 
-No se documentan en la informacion disponible la composicion detallada del dataset, el numero de tokens de entrenamiento, ni si se aplicaron tecnicas adicionales como RLHF o DPO. El entrenamiento se ejecuto en una unica GPU RTX 4090 en Daytona. El sufijo "attn" en el nombre del repositorio sugiere una variante centrada en atencion, aunque su significado exacto no se detalla en la model card.
+No se dispone de informacion sobre la arquitectura interna del modelo base (tipo de atencion, numero de capas, mecanismo de mezcla de expertos si lo hubiera) ni sobre el proceso de datos mas alla del numero de filas y su origen. El sufijo `attn` en el nombre del repositorio sugiere que el adaptador incide sobre las capas de atencion, pero no se detalla en la informacion disponible. No se menciona RLHF, DPO ni otras tecnicas de alineacion.
 
 ## Capacidades
 
-- Generacion de codigo de bajo nivel orientado a kernels de GPU, especialidad declarada del adaptador (kernel-writer).
-- Razonamiento y generacion de texto heredados del modelo base openai/gpt-oss-20b.
-- Soporte de tool calling y function calling: no documentado para este adaptador; depende de las capacidades del modelo base.
-- Soporte de agentes y razonamiento multi-paso: no documentado para este adaptador.
-- Capacidades multilingues: no disponibles.
-- Capacidades especiales (modo thinking, vision, audio): no documentadas para este adaptador.
+- Generacion de kernels: el modelo esta especializado, por nombre y dataset de entrenamiento, en la escritura de kernels (kernel-writer).
+- Ajuste fino sobre el modelo base: hereda las capacidades de `openai/gpt-oss-20b`, aunque no se documentan explicitamente en la model card.
+- Generacion de texto y razonamiento: no disponible de forma especifica para este adaptador.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible.
+- Capacidades especiales (modo thinking, vision, audio): no disponible.
 
 ## Casos de uso
 
-- Generacion de kernels CUDA/Triton: el adaptador se ha ajustado especificamente sobre trayectorias de escritura de kernels, por lo que puede emplearse para producir implementaciones de bajo nivel a partir de una especificacion funcional.
-- Optimizacion de kernels existentes: puede utilizarse para reescribir o refinar kernels con el objetivo de mejorar su rendimiento, aprovechando el entrenamiento sobre trayectorias verificadas.
-- Experimentacion en competiciones de codigo: su proposito original es la White Circle Halo Competition, por lo que encaja en entornos de evaluacion automatizada de generacion de kernels.
-- Investigacion sobre fine-tuning eficiente: sirve como ejemplo practico de SFT con LoRA r=64 sobre un modelo MoE de 20 000 millones en una sola GPU consumer (RTX 4090) con cuantizacion 4-bit NF4.
-- Prototipado de pipelines de generacion de codigo: puede integrarse como adaptador sobre gpt-oss-20b en flujos que requieran generacion de codigo tecnico especializado.
-- Estudio de adaptadores PEFT especializados: util para comparar el efecto de un ajuste SFT pequeno (1955 filas) frente al modelo base en tareas de codigo de sistemas.
+- Generacion de kernels para competiciones de programacion: el adaptador se ha entrenado especificamente sobre trayectorias verificadas de escritura de kernels, por lo que su uso principal es producir codigo de kernel en el contexto de la White Circle Halo Competition.
+- Experimentacion academica con LoRA sobre modelos de 20B: sirve como ejemplo reproducible de un pipeline SFT con cuantizacion 4-bit NF4 y rango 64 sobre `openai/gpt-oss-20b`.
+- Evaluacion de tecnicas de ajuste eficiente en GPU consumer: el entrenamiento se realizo en una RTX 4090, lo que lo convierte en una referencia practica para quienes dispongan de hardware similar.
+- Base para iteraciones posteriores: al ser un adaptador PEFT pequeno (0.1 GB), puede combinarse o compararse con otros adaptadores sobre el mismo modelo base en experimentos de investigacion.
+- Reproduccion de resultados de la competicion: permite a otros equipos reproducir o auditar el proceso de entrenamiento descrito en la model card.
+- Estudio de datasets de trayectorias de kernel: el dataset `Tonic/halo-kernel-traj-v2/sft.jsonl` y este adaptador forman un par util para analizar como se comporta el SFT sobre trayectorias verificadas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que el entrenamiento y la evaluacion estaban en curso y que los resultados se actualizarian automaticamente desde Tonic/halo-demo-v1.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que el entrenamiento y la evaluacion estan en curso ("training/eval in progress") y que los resultados se publicaran automaticamente en el repositorio.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible para el adaptador; el modelo base gpt-oss-20b requiere cuantizacion para caber en GPUs consumer.
-- GPU recomendadas: el entrenamiento se realizo en una RTX 4090, lo que indica que el ajuste LoRA con base en 4-bit NF4 es viable en una GPU consumer de 24 GB.
-- Cabe en GPU consumer: el entrenamiento si (RTX 4090); los requisitos de inferencia del modelo base completo no se detallan.
-- Opciones de despliegue: al ser un adaptador PEFT, debe cargarse junto con openai/gpt-oss-20b mediante la libreria peft; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma especifica; depende del modelo base `openai/gpt-oss-20b` y de la cuantizacion empleada (el entrenamiento uso 4-bit NF4).
+- GPU recomendadas: no disponible. El entrenamiento se realizo en una RTX 4090.
+- Cabe en GPU consumer: si, el entrenamiento se completo en una RTX 4090, aunque la inferencia del modelo base en precision completa requeriria mas memoria.
+- Opciones de despliegue: al ser un adaptador PEFT, requiere cargar `openai/gpt-oss-20b` con la libreria `peft`; no se documentan opciones como vLLM, llama.cpp, Ollama o TGI para este adaptador.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| halo-kernel-w-sft-gptoss20b-attn | Adaptador LoRA sobre gpt-oss-20b (20 000 M) | no disponible | Apache 2.0 | Hugging Face |
-| openai/gpt-oss-20b (modelo base) | 20 000 M (MoE) | no disponible en esta ficha | no disponible en esta ficha | Hugging Face |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de informacion sobre otros adaptadores o modelos comparables de la misma competicion en la documentacion proporcionada.
+No disponible. No se han encontrado en la informacion proporcionada modelos comparables de la misma categoria (adaptadores LoRA de kernel-writer sobre `openai/gpt-oss-20b`).
 
 ## Limitaciones y advertencias
 
-- Es un adaptador LoRA, no un modelo autonomo: requiere cargar openai/gpt-oss-20b como base.
-- No hay resultados de evaluacion publicados; el rendimiento real en tareas de generacion de kernels no esta verificado de forma independiente.
-- El dataset de ajuste es pequeno (1955 filas) y de un unico dominio (trayectorias de kernels), lo que puede limitar la generalizacion fuera de esa tarea.
-- No se documentan sesgos conocidos, riesgo de alucinacion ni limitaciones de contexto o idioma especificas del adaptador; se heredan los del modelo base.
-- La licencia Apache 2.0 permite uso comercial, pero las condiciones del modelo base openai/gpt-oss-20b deben verificarse por separado.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y la model card indica evaluacion en curso: conviene tratar los resultados como provisionales.
-- El significado del sufijo "attn" y las posibles variantes de atencion no estan documentados.
+- Sesgos conocidos: no disponible.
+- Riesgo de alucinacion: no disponible; al ser un adaptador SFT sobre un modelo base de 20B, hereda los riesgos del modelo base, que no se detallan.
+- Limitaciones de contexto o idioma: no disponible.
+- Restricciones de licencia: Apache 2.0, permisiva para uso comercial, aunque el modelo base `openai/gpt-oss-20b` tiene su propia licencia que debe verificarse por separado.
+- Caveats para produccion: el adaptador tiene 0 descargas y 0 likes, no hay evaluacion publicada y la model card indica que el entrenamiento y la evaluacion siguen en curso; no debe considerarse listo para produccion.
+- Dependencia del modelo base: el adaptador no es autonomo y requiere `openai/gpt-oss-20b` para funcionar.
+- Naturaleza experimental: es un artefacto de competicion con documentacion minima.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Tonic/halo-kernel-w-sft-gptoss20b-attn
 - Modelo base: https://huggingface.co/openai/gpt-oss-20b
-- Dataset de ajuste: https://huggingface.co/datasets/Tonic/halo-kernel-traj-v2
-- Resultados de la competicion: https://huggingface.co/Tonic/halo-demo-v1
+- Dataset de entrenamiento: https://huggingface.co/datasets/Tonic/halo-kernel-traj-v2
+- Repositorio de demo/evaluacion: https://huggingface.co/Tonic/halo-demo-v1

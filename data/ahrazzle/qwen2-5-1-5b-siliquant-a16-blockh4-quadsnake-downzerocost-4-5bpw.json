@@ -5,7 +5,7 @@
   "author": "ahrazzle",
   "url": "https://huggingface.co/ahrazzle/Qwen2.5-1.5B-Siliquant-A16-BlockH4-QuadSnake-DownZeroCost-4.5bpw",
   "created_at": "2026-11-25T02:00:21.000Z",
-  "updated_at": "2026-11-28T15:07:30.000Z",
+  "updated_at": "2026-12-18T13:49:13.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

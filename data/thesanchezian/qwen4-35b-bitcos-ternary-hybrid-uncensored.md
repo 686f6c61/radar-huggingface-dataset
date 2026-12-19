@@ -2,100 +2,101 @@
 
 ## Resumen
 
-Qwen4-35B-Bitcos-Ternary-Hybrid-Uncensored es una cuantizacion experimental de tipo ternario hibrido del modelo MoE `aimeri/Qwen4-35B-A3B-heretic`, publicada por el usuario TheSanchezian en Hugging Face. El modelo base tiene 35.000 millones de parametros totales con 3.000 millones activos por token (arquitectura Mixture of Experts), y esta cuantizacion busca comprimirlo por debajo de 2 bits efectivos para que quepa en una unica GPU de 16 GB, algo imposible con el padre en BF16 (aproximadamente 70 GB).
+Qwen4-35B-Bitcos-Ternary-Hybrid-Uncensored es una cuantización híbrida ternaria (sub-2 bits) del modelo MoE Qwen4-35B-A3B en su variante "heretic" (sin censura), publicada por el usuario TheSanchezian. El modelo base tiene 35.000 millones de parámetros totales con 3.000 millones activos por token, y esta versión comprime el checkpoint BF16 original (unos 70 GB) hasta un repositorio de 26 GB que se ejecuta en una única GPU de 16 GB con un pico de VRAM medido de 13,60-14,83 GB.
 
-La relevancia de esta ficha es limitada y debe leerse con cautela: el repositorio tiene 0 descargas y 0 likes, fue creado en diciembre de 2026, el runtime de inferencia es propietario y solo esta validado en una Intel Arc A770 16 GB bajo Windows 11 con WDDM. Los resultados de benchmarks que declara el autor (HumanEval 90,85 %, BFCL-52 80,77 %, IFEval50 80,00 %, LCB50 66,00 %) no son verificables de forma independiente y se comparan contra "tiers de referencia" no enlazados, no contra el padre BF16 ejecutado en el mismo hardware.
+La propuesta técnica es una compresión ternaria híbrida con recuperación mediante self-distillation contra el modelo padre BF16, acompañada de una cabeza de decodificación especulativa MTP (multi-token prediction) también ternaria que añade 0,26 GB de VRAM. El autor reporta una retención del 93,6% frente a FP16 en protocolo emparejado, una ventana de contexto validada de 1.000.017 tokens (prueba NIAH de 1M superada) y velocidades de decodificación de 73-145 tok/s en una Intel Arc A770 de 16 GB.
 
-No hay informacion sobre idiomas soportados, tipos de cuantizacion disponibles fuera del formato propietario ni formatos de pesos estandar (safetensors, GGUF). La licencia declarada es Apache-2.0, pero el autor indica que las herramientas de cuantizacion y recuperacion son propietarias, lo que introduce ambiguedad legal para uso comercial.
+Es relevante porque demuestra que un MoE de 35B puede servirse en hardware de consumo con VRAM muy limitada manteniendo métricas de código y matemáticas cercanas a las del modelo completo, aunque con un runtime propio basado en OpenCL/Level Zero y no en los stacks estándar (vLLM, llama.cpp).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture of Experts (MoE), segun etiquetas del repositorio (`qwen4_moe`) |
-| Parametros totales | 35.000 millones (35B) |
-| Parametros activos | 3.000 millones (3B) |
-| Longitud de contexto | 32.768 tokens validados; el autor menciona capacidad de KV dispersa de hasta 1M tokens sin validar |
-| Tipos de cuantizacion | Ternaria hibrida propietaria, "sub-2-bit" efectiva; no se documentan otros formatos |
-| Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 (sujeta a los terminos del modelo base `aimeri/Qwen4-35B-A3B-heretic` y de Qwen4); herramientas de cuantizacion propietarias |
-| Formato de pesos | No disponible (el runtime propio usa un directorio `./weights`; no se confirma safetensors ni GGUF) |
+| Arquitectura | MoE (Mixture of Experts) tipo transformer, con capas QSA y 40 capas MoE segun el autor |
+| Parametros totales | 35B |
+| Parametros activos | 3B |
+| Longitud de contexto | 1.000.017 tokens validados (prueba NIAH de 1M superada); configuracion por defecto de 8K en el servidor de ejemplo |
+| Tipos de cuantizacion | Ternaria híbrida sub-2 bits con self-distillation; draft INT4 para el lm_head; tablas opcionales engram_int4 en DDR4 |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (repositorio de 26,0 GB) con runtime propio en Python/OpenCL |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una cuantizacion del MoE `aimeri/Qwen4-35B-A3B-heretic`, que a su vez deriva de la familia Qwen4. La arquitectura es Mixture of Experts con 35B parametros totales y 3B activos por token, lo que explica que el coste de computo por token sea el de un modelo de 3B mientras que la huella de memoria corresponde a 35B comprimidos.
+El modelo base es un MoE de 35B parámetros totales y 3B activos por token, derivado de `aimeri/Qwen4-35B-A3B-heretic`, una variante sin censura de la familia Qwen4. La cuantización aplicada por TheSanchezian es una compresión ternaria híbrida propietaria, entrenada con self-distillation contra el padre BF16 para recuperar capacidad tras la compresión. No se publican detalles del dataset de entrenamiento original del modelo base ni del proceso de destilación (número de tokens, composición, uso de RLHF/DPO), por lo que esos datos quedan como no disponibles.
 
-El metodo de compresion es una "cuantizacion ternaria hibrida" propietaria con recuperacion mediante auto-destilacion contra el padre BF16. El autor no publica detalles del esquema ternario (escalas, grupos, capas tratadas de forma hibrida), ni el numero de tokens de destilacion, ni la composicion del dataset. Tampoco se documenta si el modelo base `heretic` recibio ajuste por RLHF o DPO; la etiqueta "uncensored" sugiere que se elimino o reduzio el filtrado de seguridad, pero no se describe el procedimiento. Existe una version V2 anunciada con destilacion "frontier" y decodificacion especulativa MTP (multi-token prediction), no publicada en el momento de esta ficha.
+La innovación destacable es la inclusión de una cabeza MTP (multi-token prediction) ternaria de 0,26 GB que actúa como decodificación especulativa, combinada con PLD (prompt lookup decoding) y muestreo lossless de Leviathan. El autor reporta que esta combinación eleva la velocidad de decodificación de 88,1 tok/s en modo raw M=1 hasta 123,8-145 tok/s en greedy y 116,1 tok/s con muestreo a temperatura 1,0. El runtime es propio, escrito sobre OpenCL/Intel Level Zero, con prefill de 770,1 tok/s a M=512 y 614,0 tok/s a 16K.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en un canal de pensamiento separado mediante etiquetas think, segun la model card.
-- Generacion de codigo: el autor reporta 90,85 % pass@1 en HumanEval (164 problemas) y 66,00 % en LiveCodeBench-50 con tope de 16K tokens.
-- Tool calling / function calling con el formato XML de Qwen4 (`<tool_call><function=...>`); el autor reporta 80,77 % en BFCL-52.
-- Seguimiento de instrucciones: 80,00 % P-Strict y 84,21 % I-Strict en IFEval50.
-- Capacidad multilingue: no documentada; la model card no lista idiomas.
-- Capacidades de agente y razonamiento multi-paso: implicitas en el soporte de tool calling y en el canal de pensamiento, pero sin evaluacion especifica de tareas de agente.
-- Vision, audio y otras modalidades: no disponibles.
+- Generación de texto en contexto largo, con ventana validada de más de 1 millón de tokens y recuperación exacta de passkeys en pruebas NIAH.
+- Razonamiento matemático en modo think-HIGH: 86,67% en AIME 2025 y 90,00% en AIME 2026 (pass@1 con tope de 32K tokens de pensamiento).
+- Generación de código: 90,85% pass@1 en HumanEval (164 problemas completos) y 53,14% en LiveCodeBench v6 con tope de 32K (69,53% sin tope).
+- Tool calling / function calling: 82,69% de aprobación AST/schema en BFCL-52, con 100% en llamadas simples, 69,2% en múltiples, 76,9% en paralelas y 84,6% en irrelevancia.
+- Seguimiento de instrucciones con formato estricto: 76,89% P-Strict y 83,69% I-Strict en IFEval (541 prompts).
+- Modo de razonamiento extendido (think-HIGH) con etiquetas think, y decodificación especulativa MTP integrada.
+- Variante "uncensored" del modelo padre, orientada a reducir rechazos en contenido sensible.
+- Capacidades multimodales (visión, audio): no disponibles según la información proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en una GPU de consumo de 16 GB: el caso principal declarado por el autor. El modelo cabe en 13,67-14,14 GB de VRAM plana en una Intel Arc A770 16 GB, lo que permite ejecutar un MoE de 35B en hardware de gama media-alta sin depender de la nube.
-- Asistente de codigo en estacion de trabajo: con 90,85 % en HumanEval y un contexto validado de 32K tokens, puede usarse para autocompletado y generacion de funciones en entornos donde no se permite enviar codigo a APIs externas.
-- Automatizacion de llamadas a herramientas en local: el soporte de tool calling en formato XML de Qwen4 permite integrarlo en agentes que consultan APIs internas, siempre que se valide el 80,77 % de BFCL-52 en el dominio concreto de uso.
-- Procesamiento de documentos largos con KV dispersa: el autor menciona capacidad de KV dispersa de hasta 1M tokens, aunque solo se ha validado a 32K; seria adecuado para resumen y extraccion sobre documentos extensos si se confirma la estabilidad mas alla de 32K.
-- Entornos con requisitos de contenido sin filtrado: la variante "uncensored" esta pensada para investigacion sobre modelos sin rechazo de peticiones, no para despliegues orientados al publico.
-- Prototipado de investigacion sobre cuantizacion ternaria: el repositorio sirve como referencia de un esquema sub-2-bit aplicado a un MoE, con cifras de VRAM y throughput publicadas por el autor.
-- Despliegue en Windows con WDDM: el autor valida 0,000 GB de spill a memoria compartida, un problema frecuente en GPUs de 16 GB bajo Windows; relevante para equipos que no pueden migrar a Linux.
+- Asistente de código en estación de trabajo con GPU de 16 GB: el modelo cabe en una Intel Arc A770 o en GPUs consumer equivalentes con 13,6-14,8 GB de VRAM y ofrece 90,85% en HumanEval, suficiente para autocompletado, generación de funciones y refactorización local sin depender de la nube.
+- Procesamiento de documentos extensos con recuperación exacta: la ventana validada de 1.000.017 tokens permite ingerir contratos, expedientes o bases de código completas y recuperar pasajes concretos (passkey de 7 dígitos recuperada con éxito en NIAH a 50% de profundidad) con 13,60 GB de VRAM fija.
+- Agentes con tool calling en local: el 82,69% en BFCL-52 y el 100% en llamadas simples lo hacen adecuado para pipelines de agentes que invocan APIs, aunque las llamadas paralelas (76,9%) requieren validación adicional en producción.
+- Automatización de razonamiento matemático y análisis cuantitativo: 86,67% en AIME 2025 y 90,00% en AIME 2026 en modo think-HIGH permiten usarlo para resolución de problemas, verificación de cálculos y generación de informes técnicos con pasos intermedios.
+- Evaluación de modelos sin censura en investigación: la variante heretic permite estudiar comportamientos de modelos sin filtros de rechazo en entornos controlados, con licencia Apache 2.0 que facilita la reproducibilidad académica.
+- Despliegue en entornos con restricciones de privacidad: al ejecutarse íntegramente en una sola GPU local con runtime OpenCL, es apto para sectores que no pueden enviar datos a APIs externas, siempre que se acepte el stack propietario del autor.
+- Servidor compatible con OpenAI en LAN: el runtime incluye un endpoint `/v1/chat/completions`, lo que permite integrarlo como backend local en herramientas que ya hablan el protocolo OpenAI sin reescribir clientes.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor, medidos en una Intel Arc A770 16 GB con el runtime propietario. No hay verificacion independiente ni comparacion contra el padre BF16 ejecutado en el mismo hardware.
-
-| Benchmark | Metrica | Resultado | Velocidad media de decodificacion | Notas |
+| Benchmark | Metrica | Resultado V1 | Velocidad media | Notas |
 |---|---|---|---|---|
-| HumanEval (164) | pass@1 | 90,85 % (149/164) | 71,6 tok/s | El autor lo describe como paridad con INT4 / cercano a BF16 |
-| BFCL-52 | AST / Schema Pass | 80,77 % (42/52) | 77,6 tok/s | simple 92,3 %, multiple 69,2 %, parallel 76,9 %, irrelevance 84,6 % |
-| IFEval50 | P-Strict / I-Strict | 80,00 % / 84,21 % | 73,2 tok/s | 317,3 tokens de media por respuesta |
-| LiveCodeBench-50 | pass@1 (Think-HIGH, tope 16K) | 66,00 % (33/50) | 48-56 tok/s | Easy 15/16, Med 9/12, Hard 9/22; 13/50 alcanzaron el tope de 16K; 56,00 % con tope de 8K |
+| BFCL-52 | AST / Schema Pass | 82,69% (43/52, temp=0.6) / 80,77% (temp=0.0) | 114,3 tok/s | simple 100%, multiple 69,2%, parallel 76,9%, irrelevance 84,6% |
+| IFEval (541) | P-Strict / I-Strict | 76,89% / 83,69% | 82,5 tok/s | P-Loose 79,48%, I-Loose 85,49% |
+| HumanEval (164) | pass@1 | 90,85% (temp=0.0) / 90,24% (temp=0.6) | 125,3 tok/s | paridad cercana a BF16 en código |
+| LiveCodeBench v6 (175) | pass@1 (Think-HIGH, tope 32K) | 53,14% (93/175) / 69,53% sin tope (89/128) | 86,8 tok/s | Easy 95,3%, Med 63,5%, Hard 23,8% (41,5% sin tope) |
+| AIME 2025 (30) | pass@1 (Think-HIGH) | 86,67% (26/30) | 75,6 tok/s | 5/30 con tope alcanzado, 12.063 tokens de pensamiento de media |
+| AIME 2026 (30) | pass@1 (Think-HIGH) | 90,00% (27/30) | 73,4 tok/s | combinado AIME 2025+2026: 88,33% |
+| GPQA-Diamond (198) | pass@1 (Think-HIGH) | 76,77% (152/198) / 86,14% sin tope | 92,0 tok/s | 32/198 con tope alcanzado |
+| 1M NIAH | Passkey exacta (50% profundidad) | PASS (1.000.017 tokens) | 429,5 pre / 74,5 dec | recuperación de 7 dígitos a 13,60 GB de VRAM |
 
-Rendimiento de inferencia declarado: 88,1 tok/s en decodificacion M=1 en bruto (11,36 ms/token), 71,6-77,6 tok/s de extremo a extremo, y 376,2 tok/s de prefill con chunk M=512.
+El autor indica una retención del 93,6% en protocolo emparejado frente a FP16 (87,2% bruto, 93,7% sobre respuestas no truncadas) comparando con las tarjetas BF16 de 131K. No se han publicado resultados de benchmarks adicionales fuera de los reportados por el autor.
 
 ## Requisitos de hardware
 
-- VRAM: 13,67 GB con contexto de 8K, 13,83 GB con 16K y 14,14 GB con 32K, segun el autor, con 0,000 GB de spill a memoria compartida WDDM.
-- RAM del sistema: aproximadamente 14 GB con tablas `engram_int4` opcionales en DDR4 (unos 11,5 GB de tablas mas overhead); aproximadamente 2,5 GB con `--no-engram`.
-- GPU validadas: Intel Arc A770 16 GB con runtime OpenCL / Intel Level Zero propio. No hay validacion publicada en NVIDIA ni AMD.
-- GPU de consumo: cabe en GPUs de 16 GB o mas, pero solo hay evidencia en la Arc A770; en RTX 4090 (24 GB) o RTX 4080 (16 GB) el soporte no esta documentado.
-- Despliegue: servidor OpenAI-compatible propio (`runtime/qwen4_server.py`). No se menciona soporte de vLLM, llama.cpp, Ollama ni TGI, y el formato de pesos no es estandar, por lo que estos motores no son utilizables sin conversion.
-- Latencia y throughput: 11,36 ms/token en decodificacion M=1; 376,2 tok/s de prefill con chunk de 512; 48-56 tok/s en modo Think-HIGH con LCB50.
+- VRAM estimada: 13,60-14,83 GB según configuración (13,67 GB a 8K, 14,20 GB con MTP ternario y draft INT4, 14,40 GB a 32K, 14,83 GB en pruebas LCB/AIME/GPQA).
+- GPU recomendadas: Intel Arc A770 16 GB (hardware de validación del autor, con 0,000 GB de spill WDDM en Windows 11). No se reportan pruebas en A100, H100 ni RTX 4090.
+- GPU consumer: cabe en GPUs de 16 GB (Arc A770) según los datos del autor; no hay confirmación de funcionamiento en RTX 4090 u otras consumer con runtime estándar.
+- RAM del sistema: ~14 GB con engram_int4 opcional en DDR4 (~11,5 GB de tablas más overhead); ~2,5 GB con `--no-engram`.
+- Opciones de despliegue: runtime propio `runtime/qwen4_server.py` sobre OpenCL / Intel Level Zero con endpoint compatible con OpenAI. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 88,1 tok/s raw M=1 (11,36 ms/tok), 71,6-77,6 tok/s end-to-end sin especulación, 123,8-145 tok/s con MTP ternario + PLD, 116,1 tok/s con muestreo lossless a temperatura 1,0; prefill de 770,1 tok/s a M=512 y 614,0 tok/s a 16K.
+- Contexto de 1M: requiere KV sparse en CPU (11,20 GB) además de la VRAM fija de 13,60 GB.
 
 ## Comparativa con modelos similares
 
-No hay datos suficientes para una comparativa rigurosa: el autor no enlaza los "tiers de referencia INT4 / BF16" contra los que dice comparar, y no se dispone de resultados del padre `aimeri/Qwen4-35B-A3B-heretic` en el mismo hardware.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Rendimiento reportado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-Bitcos-Ternary-Hybrid-Uncensored (este) | 35B totales / 3B activos | 32K validado | Apache-2.0 (con herramientas propietarias) | Hugging Face, 0 descargas | Runtime propietario, solo Arc A770 validada |
-| aimeri/Qwen4-35B-A3B-heretic (padre) | 35B totales / 3B activos | No disponible | No disponible | Hugging Face | Padre BF16 de unos 70 GB; no cabe en 16 GB |
-| Qwen4-35B-A3B (base) | 35B totales / 3B activos | No disponible | Apache-2.0 | Hugging Face | Modelo original de la familia Qwen4 |
+| Qwen4-35B-Bitcos-Ternary-Hybrid-Uncensored (esta ficha) | 35B total / 3B activos | 1.000.017 tokens validados | HumanEval 90,85%, AIME 2025 86,67%, BFCL-52 82,69% | Apache 2.0 | Hugging Face, runtime propio OpenCL |
+| aimeri/Qwen4-35B-A3B-heretic (modelo padre BF16) | 35B total / 3B activos | 131K según tarjetas de referencia | Referencia BF16 (~70 GB), retención de esta cuantización del 93,6% emparejado | no disponible en la información proporcionada | Hugging Face |
+| Alternativas cuantizadas INT4 de Qwen4-35B-A3B | 35B total / 3B activos | no disponible | El autor compara contra "tiers INT4 / BF16 de referencia" sin detallar modelos concretos | no disponible | no disponible |
+
+No se dispone de datos suficientes en la información proporcionada para una comparativa numérica con modelos concretos de otros autores más allá del padre BF16 citado.
 
 ## Limitaciones y advertencias
 
-- Repositorio sin traccion: 0 descargas y 0 likes en el momento de la ficha; no hay evidencia de uso en produccion ni de revision por terceros.
-- Benchmarks no verificables: todas las cifras provienen del autor, sin scripts de evaluacion publicados ni comparacion contra el padre BF16 en el mismo hardware.
-- Runtime propietario: la inferencia depende de un servidor propio (`runtime/qwen4_server.py`) y de un formato de pesos no estandar; no hay soporte de vLLM, llama.cpp, Ollama ni TGI, lo que limita la portabilidad y la integracion en pipelines existentes.
-- Licencia ambigua: los pesos derivados se declaran Apache-2.0, pero el autor afirma que las herramientas de cuantizacion y recuperacion son propietarias; conviene revision legal antes de uso comercial.
-- Hardware validado unico: solo Intel Arc A770 16 GB bajo Windows 11 WDDM con OpenCL / Level Zero; el comportamiento en NVIDIA, AMD o Linux no esta documentado.
-- Modelo "uncensored": el filtrado de seguridad se ha reducido o eliminado; no es adecuado para aplicaciones orientadas al publico sin capas adicionales de moderacion.
-- Riesgo de alucinacion: no se han publicado evaluaciones de factualidad ni de calibracion; el canal de pensamiento puede aumentar la longitud de respuesta y el coste.
-- Contexto: 32K validados; la capacidad de KV dispersa de 1M tokens es una afirmacion del autor sin validacion publicada.
-- Idiomas: no documentados; no se puede asumir buen rendimiento fuera del ingles sin evaluacion propia.
-- Fecha y procedencia: el repositorio aparece creado en diciembre de 2026 y el modelo base no tiene ficha publica verificable en la informacion disponible; conviene confirmar la existencia y procedencia de `aimeri/Qwen4-35B-A3B-heretic` antes de adoptarlo.
-- La busqueda web realizada no devolvio informacion relevante sobre este modelo; el unico resultado encontrado (Azure Private DNS Resolver) no guarda relacion.
+- El autor reconoce un hueco pendiente de aproximadamente 5,7 puntos porcentuales en IFEval strict-format y truncamientos por el tope de 32K tokens de pensamiento (32/198 en GPQA-Diamond y 47/175 en LCB v6), que la hoja de ruta V2 pretende corregir.
+- La cuantización ternaria híbrida es propietaria y no está documentada en detalle; la reproducibilidad del proceso de compresión y de la destilación no está garantizada.
+- El runtime es propio (Python + OpenCL / Intel Level Zero) y no se integra con vLLM, llama.cpp, Ollama ni TGI, lo que limita el despliegue a entornos con ese stack y complica la portabilidad a GPUs NVIDIA o AMD.
+- La validación de hardware se limita a una Intel Arc A770 16 GB; no hay datos de rendimiento en otras GPUs.
+- El contexto de 1M requiere KV sparse en CPU (11,20 GB), por lo que el requisito real de memoria del sistema es elevado.
+- Al ser una variante "uncensored" derivada de un modelo heretic, el riesgo de generar contenido sensible o inapropiado es mayor; no se documentan evaluaciones de seguridad ni filtros.
+- Riesgo de alucinación no cuantificado: no se han publicado métricas de factualidad ni de calibración.
+- Idiomas soportados no disponibles; no se puede asumir cobertura multilingüe más allá de lo que herede el modelo base.
+- Licencia Apache 2.0 declarada, pero el autor no detalla restricciones adicionales derivadas del modelo padre ni del proceso de cuantización.
+- El repositorio tiene 366 descargas y 2 likes en el momento de la consulta, con una validación externa muy limitada.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/TheSanchezian/Qwen4-35B-Bitcos-Ternary-Hybrid-Uncensored
-- Perfil del autor: https://huggingface.co/TheSanchezian
-- Modelo base declarado: https://huggingface.co/aimeri/Qwen4-35B-A3B-heretic (no verificado en la informacion disponible)
-- Paper, blog o demo adicionales: no disponible
+- Hugging Face: https://huggingface.co/TheSanchezian/Qwen4-35B-Bitcos-Ternary-Hybrid-Uncensored
+- Modelo base: https://huggingface.co/aimeri/Qwen4-35B-A3B-heretic

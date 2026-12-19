@@ -2,11 +2,11 @@
 
 ## Resumen
 
-El repositorio `paliydmitro/Pinco` alojado en Hugging Face no contiene un modelo de inteligencia artificial. La model card publicada por el autor es, en su totalidad, un texto promocional en ruso que recomienda un sitio de apuestas y casino en linea (`pinco-tajikistan.tj`). No se describe ninguna arquitectura, ningun conjunto de datos de entrenamiento, ningun proceso de entrenamiento ni ningun uso previsto del artefacto.
+La ficha corresponde al repositorio de Hugging Face `paliydmitro/Pinco`, publicado por el usuario `paliydmitro`. No se trata de un modelo de inteligencia artificial: la model card contiene un texto en ruso que promociona un sitio de apuestas online denominado "Pinco casino Uzbekistan". No hay informacion tecnica sobre arquitectura, pesos, tokenizador ni proceso de entrenamiento.
 
-El repositorio no incluye informacion sobre pesos, configuracion, tokenizador o pipeline. Los metadatos de Hugging Face solo indican el identificador del autor, la etiqueta `region:us`, cero descargas y cero "likes", y fechas de creacion y actualizacion del 2 de noviembre de 2026. No hay licencia declarada, ni idiomas declarados, ni pipeline asignado.
+El repositorio no declara pipeline, licencia ni idiomas soportados, y presenta cero descargas y cero "likes" en el momento de la consulta. Los unicos metadatos disponibles son la etiqueta `region:us` y las fechas de creacion (2 de noviembre de 2026) y ultima actualizacion (7 de diciembre de 2026).
 
-Por tanto, esta ficha no puede documentar un modelo tecnico real. Lo que sigue refleja la ausencia de datos verificables y advierte de que el contenido del repositorio es material promocional de juego de azar, no un artefacto de IA. Cualquier evaluacion tecnica, comparativa de rendimiento o estimacion de hardware es imposible con la informacion disponible.
+Desde el punto de vista de evaluacion tecnica, el artefacto debe considerarse no apto para uso como modelo: no hay evidencia de que contenga pesos, configuracion o documentacion de un sistema de IA, y el contenido de la model card es material promocional de terceros. Se recomienda no descargarlo ni ejecutarlo en entornos de produccion sin una auditoria previa del contenido del repositorio.
 
 ## Especificaciones tecnicas
 
@@ -14,35 +14,41 @@ Por tanto, esta ficha no puede documentar un modelo tecnico real. Lo que sigue r
 |---|---|
 | Arquitectura | no disponible |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es un modelo MoE identificable) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (la model card esta en ruso, pero no declara idiomas del modelo) |
+| Idiomas soportados | no disponible |
 | Licencia | no disponible |
 | Formato de pesos | no disponible |
 
 ## Arquitectura y entrenamiento
 
-No disponible. La model card no menciona arquitectura (transformer, MoE, SSM, hibrida u otra), numero de tokens de entrenamiento, composicion del dataset, tecnicas de alineacion como RLHF o DPO, ni innovaciones tecnicas como decodificacion especulativa o atencion lineal. No hay ficheros de configuracion, pesos ni tokenizador descritos en la informacion proporcionada.
+No se dispone de informacion sobre arquitectura. La model card no describe ningun tipo de red (transformer, MoE, SSM ni hibrida), no menciona tokenizador, no indica numero de tokens de entrenamiento ni composicion del dataset, y no documenta tecnicas de alineacion como RLHF, DPO o SFT.
 
-El unico contenido textual del repositorio es una resena promocional de un sitio de casino en linea, sin relacion con el desarrollo de modelos de lenguaje o de vision.
+El unico contenido textual del README es una resena en ruso de un casino online, sin relacion con el desarrollo de modelos. No hay ficheros de configuracion, pesos ni scripts referenciados en la informacion proporcionada.
 
 ## Capacidades
 
-- No se ha documentado ninguna capacidad de generacion de texto, razonamiento, codigo, matematicas o vision.
-- No hay evidencia de soporte de tool calling ni function calling.
-- No hay evidencia de soporte de agentes ni de razonamiento multi-paso.
-- No se declaran capacidades multilingues.
-- No se declaran modos especiales (thinking mode, vision, audio u otros).
+- Generacion de texto: no disponible.
+- Razonamiento y matematicas: no disponible.
+- Generacion de codigo: no disponible.
+- Soporte de tool calling o function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible.
+- Capacidades especiales (modo de razonamiento con etiquetas think, vision, audio): no disponible.
+
+No hay evidencia en la informacion proporcionada de que el repositorio contenga un modelo funcional con alguna de estas capacidades.
 
 ## Casos de uso
 
-- No disponible. Al no existir un modelo tecnico identificable ni documentacion de capacidades, no es posible proponer casos de uso realistas de IA.
-- El contenido del repositorio es material promocional de apuestas y casino en linea; no constituye un caso de uso de un modelo de IA.
-- No se recomienda su uso en produccion, investigacion ni evaluacion comparativa.
-- No hay informacion para integrarlo en pipelines de generacion de codigo, atencion al cliente, analisis documental o cualquier otro escenario de IA.
-- No hay informacion sobre despliegue en entornos con requisitos de latencia o throughput.
-- Cualquier uso del enlace promocional debe tratarse como contenido de terceros ajeno a un artefacto de IA.
+- Evaluacion de seguridad de repositorios: el artefacto puede utilizarse como ejemplo de repositorio con model card spam para entrenar o validar clasificadores que detecten contenido promocional en Hugging Face. Es adecuado porque combina metadatos minimos con texto de naturaleza comercial.
+- Auditoria de cadena de suministro de modelos: sirve como caso de estudio para politicas internas que exijan revisar licencia, pipeline y ficheros antes de incorporar un modelo a un catalogo corporativo.
+- Docencia sobre higiene de repositorios: puede emplearse en talleres para mostrar que la ausencia de licencia y de especificaciones impide cualquier uso reproducible.
+- Monitorizacion de la plataforma: util como muestra para sistemas que detecten repositorios sin pesos ni configuracion y con enlaces externos sospechosos.
+- Analisis de spam multilingue: el texto en ruso permite probar detectores de promocion de apuestas en contenidos tecnicos.
+- Referencia negativa en benchmarks de calidad de model cards: permite comparar frente a fichas que si documentan arquitectura, licencia y evaluaciones.
+
+No se identifican casos de uso de inferencia porque no hay modelo desplegable documentado.
 
 ## Benchmarks y rendimiento
 
@@ -50,7 +56,7 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (no hay parametros ni cuantizaciones documentadas).
+- VRAM estimada para inferencia: no disponible, al no conocerse el tamano del modelo ni si existen pesos.
 - GPU recomendadas: no disponible.
 - Compatibilidad con GPU de consumo: no disponible.
 - Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
@@ -58,19 +64,19 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No existe un modelo tecnico identificable que pueda compararse con alternativas de la misma categoria, tamano o tarea.
+No disponible. No hay informacion suficiente para identificar la categoria del artefacto ni modelos comparables.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene un modelo de IA documentado; la model card es texto promocional de un sitio de apuestas y casino en linea.
-- Riesgo de phishing, spam o redireccion a servicios de juego de azar: el contenido incluye un enlace externo (`pinco-tajikistan.tj`) presentado como recomendacion.
-- Ausencia total de licencia: no se concede ningun derecho de uso, y no puede verificarse el regimen legal del contenido.
-- Cero descargas y cero "likes": no hay evidencia de uso ni de validacion por parte de la comunidad.
-- No hay informacion sobre sesgos, alucinacion, limites de contexto o idioma porque no hay modelo que evaluar.
-- No apto para produccion, investigacion ni evaluacion comparativa.
-- Se recomienda no descargar ni ejecutar artefactos de este repositorio sin una auditoria independiente.
+- El contenido de la model card es promocional de un sitio de apuestas y no describe un modelo de IA; no debe interpretarse como documentacion tecnica.
+- Ausencia total de licencia: no se concede ningun permiso de uso, lo que impide su explotacion comercial o su redistribucion con garantias.
+- No se declaran idiomas ni pipeline, por lo que no puede verificarse el proposito del repositorio.
+- Riesgo de phishing o redireccion: el README incluye un enlace externo a un dominio de casino; conviene no seguirlo desde entornos corporativos.
+- Sin pesos ni configuracion documentados, no es posible evaluar sesgos, alucinacion ni comportamiento en produccion.
+- Cero descargas y cero "likes" indican ausencia de validacion por parte de la comunidad.
+- Se recomienda tratar el repositorio como no confiable hasta que el autor publique especificaciones verificables y una licencia explicita.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/paliydmitro/Pinco
-- Enlace promocional incluido en la model card (contenido de terceros, no verificado): https://pinco-tajikistan.tj/
+- Enlace externo citado en la model card (no recomendado): pinco-uzbekistan-official-online.com

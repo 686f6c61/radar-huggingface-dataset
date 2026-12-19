@@ -2,97 +2,97 @@
 
 ## Resumen
 
-Fadhma-300M es un modelo acústico de reconocimiento automático del habla (ASR) especializado en cabilio (taqbaylit, código `kab_Latn`), una lengua bereber de la familia amazigh hablada principalmente en la región de Cabilia, Argelia. Lo desarrolla el usuario agbalu y se distribuye con licencia Apache 2.0. El modelo parte del backbone auto-supervisado `ylacombe/omniASR_W2V_300M_SSL` y se afina con 144,31 horas de audio en cabilio para producir transcripciones en ortografía latina canónica.
+Fadhma-300M es un modelo de reconocimiento automatico del habla (ASR) especializado en cabilio (kabyle, taqbaylit, codigo `kab_Latn`), una lengua bereber de bajos recursos hablada principalmente en Argelia. Lo desarrolla el autor independiente agbalu y se construye mediante fine-tuning supervisado del backbone auto-supervisado `ylacombe/omniASR_W2V_300M_SSL` (familia Omnilingual ASR de Meta) sobre 144,31 horas de audio etiquetado.
 
-La arquitectura es un encoder tipo wav2vec2/Conformer de 24 capas con 315.479.720 parámetros totales (311.285.416 entrenables y 4.194.304 congelados en el frontend convolucional), cabeza CTC y vocabulario de 40 tokens que incluye los caracteres fonémicos propios del cabilio. No es un modelo generativo de texto: es un modelo acústico puro que emite logits por fotograma y requiere decodificación externa (greedy o beam search con un modelo de lenguaje de 5-gramas).
+El modelo tiene 315.479.720 parametros (311.285.416 entrenables) y utiliza una cabeza Connectionist Temporal Classification (CTC) sobre una arquitectura wav2vec2. Se decodifica de forma nativa con un modelo de lenguaje KenLM de 5-gramas entrenado sobre 3,2 millones de frases, lo que reduce el WER en 4,47 puntos porcentuales respecto a la decodificacion greedy.
 
-Su relevancia radica en que cubre una lengua de bajos recursos con pocos sistemas ASR públicos de calidad. Sobre el split de test de Common Voice 22.0 (15.003 clips, 888 hablantes no vistos, 16 horas) obtiene un 25,65 % de WER y un 8,01 % de CER con beam search y shallow fusion de 5-gramas, y un 30,12 % de WER y 8,53 % de CER con decodificación greedy. El modelo está pensado para integrarse en pipelines junto a herramientas del mismo autor para traducción y restauración de puntuación.
+Su relevancia actual radica en que cubre una lengua con muy pocos recursos y lo hace con un tamano compacto (300M) que cabe en GPUs de consumo, generando transcripciones directamente en ortografia canonica cabilia (incluyendo caracteres como ɣ, ɛ, ḥ, ḍ, ṣ, ṭ, ẓ, ṛ, č, ǧ, ţ). La licencia es comunitaria y no comercial por defecto, con acuerdo comercial separado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Wav2Vec2/Conformer encoder + cabeza CTC (24 capas, hidden 1.024, FFN 4.096, 16 cabezas) |
-| Parametros totales | 315.479.720 (311.285.416 entrenables, 4.194.304 congelados) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo acústico por fotogramas; no aplica ventana de tokens) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | cabilio (`kab`, `kab_Latn`) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repositorio de 1,4 GB) |
+| Arquitectura | wav2vec2 con cabeza CTC (fine-tuning de `ylacombe/omniASR_W2V_300M_SSL`) |
+| Parametros totales | 315.479.720 (311.285.416 entrenables) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible (modelo de audio; ventana de inferencia dependiente de la duracion de la entrada a 16 kHz) |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; no se documentan variantes GGUF/ONNX) |
+| Idiomas soportados | Cabilio (`kab`, `kab_Latn`) |
+| Licencia | AƔBALU Community Model License 1.0 (uso no comercial gratuito; uso comercial requiere acuerdo) |
+| Formato de pesos | safetensors (repo de 1,4 GB; incluye `vocab.json` y `5gram.klm`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder de 24 capas con dimensión oculta de 1.024 y feed-forward de 4.096 con activación GELU, 16 cabezas de atención de dimensión 64 y un frontend convolucional de 7 capas con strides 5,2,2,2,2,2,2 y campo receptivo de 20 ms por fotograma. Sobre el encoder se sitúa una cabeza CTC con vocabulario de 40 tokens: `[PAD]`, `[UNK]`, delimitador de palabra `|`, guion y 36 caracteres fonémicos del cabilio (incluyendo `ɣ ɛ ḥ ḍ ṣ ṭ ẓ ṛ č ǧ ţ`). La función de pérdida es CTC con `ctc_zero_infinity=True`.
+El modelo parte del backbone auto-supervisado `ylacombe/omniASR_W2V_300M_SSL`, un wav2vec2 de 300M de la familia Omnilingual ASR de Meta, y se afina con una cabeza CTC para transcripcion de voz en cabilio. El entrenamiento supervisado utilizo 144,31 horas de audio etiquetado. La decodificacion se complementa con un modelo de lenguaje KenLM de 5-gramas entrenado sobre 3,2 millones de frases mediante shallow fusion con `pyctcdecode` (beam width 100, alpha 0,5, beta 1,5 en los ejemplos de la model card).
 
-El entrenamiento se realizó sobre Mozilla Common Voice 22.0 en cabilio (licencia CC-0) con 144,31 horas de audio, optimizador AdamW con learning rate máximo de 1e-4 y betas (0,9, 0,98). Para la decodificación se entrena un modelo de lenguaje KenLM de 5-gramas sobre 3,2 millones de frases, aplicado mediante shallow fusion. El modelo base es el backbone auto-supervisado `ylacombe/omniASR_W2V_300M_SSL`, lo que permite aprovechar representaciones preentrenadas multilingües en lugar de partir de cero en una lengua de bajos recursos.
+La innovacion principal es la adaptacion eficiente de un backbone multilingue de gran cobertura a una lengua de bajos recursos, manteniendo un tamano compacto y una salida en ortografia canonica cabilia. La model card reporta que la fusion con el 5-grama reduce el WER en 4,47 puntos porcentuales y el CER en 0,52 puntos respecto a la decodificacion greedy, y que la particion de test de Common Voice 22.0 tiene cero solapamiento de hablantes con entrenamiento y validacion (888 hablantes no vistos).
 
 ## Capacidades
 
-- Transcripción automática de voz en cabilio a 16 kHz, con salida en ortografía latina canónica (incluye caracteres especiales bereberes sin transliterar).
-- Decodificación greedy CTC (solo acústica) y beam search con shallow fusion de un modelo de lenguaje de 5-gramas.
-- Independencia de hablante: el conjunto de test contiene 888 hablantes sin solapamiento con train ni validation.
-- Integración en pipelines posteriores: la salida puede alimentar traducción (`Amrouche-1.3B`) o restauración de puntuación y mayúsculas (`Belaid-31M`).
-- No soporta tool calling, agentes, razonamiento multi-paso ni generación de texto libre: es exclusivamente un modelo acústico de ASR.
-- No dispone de capacidades de visión, audio generativo ni modo de razonamiento.
+- Reconocimiento automatico del habla en cabilio a 16 kHz, con transcripcion en ortografia latina canonica (ɣ, ɛ, ḥ, ḍ, ṣ, ṭ, ẓ, ṛ, č, ǧ, ţ).
+- Decodificacion greedy CTC (solo acustica) y beam search con shallow fusion de un 5-grama KenLM.
+- Independencia de hablante: evaluado sobre 888 hablantes no vistos.
+- Integracion en pipelines posteriores: la model card cita traduccion con `Amrouche-1.3B` y restauracion de puntuacion y mayusculas con `Belaid-31M`.
+- No dispone de tool calling, function calling, modo thinking, vision ni audio generativo; es un modelo puramente ASR.
+- No soporta otros idiomas distintos del cabilio.
 
 ## Casos de uso
 
-- Transcripción de notas de voz en cabilio: el modelo convierte grabaciones de audio de 16 kHz en texto con ortografía canónica, adecuado para aplicaciones de mensajería o archivo personal donde no se requiere revisión humana inmediata.
-- Digitalización de archivos sonoros y patrimonio oral: permite transcribir entrevistas, cuentos y grabaciones etnográficas en cabilio para su indexación y búsqueda textual, aprovechando la independencia de hablante verificada sobre 888 hablantes.
-- Subtitulado y accesibilidad: generación de subtítulos para vídeo en cabilio, con la advertencia de que la puntuación y mayúsculas deben restaurarse con un modelo posterior como `Belaid-31M`.
-- Preprocesado para traducción automática: la transcripción sirve de entrada al modelo `Amrouche-1.3B` para pipelines de voz a texto a traducción, cubriendo un par de lenguas poco representado en sistemas comerciales.
-- Investigación lingüística y corpus: generación de transcripciones a escala para estudios fonéticos y morfológicos del cabilio, con la salvedad de que los clíticos unidos por guion pueden introducir discrepancias de segmentación.
-- Sistemas de dictado y asistencia por voz en entornos de bajos recursos: despliegue en servidores modestos por el tamaño de 315 M de parámetros y la licencia Apache 2.0, que permite uso comercial sin restricciones adicionales.
-- Análisis de llamadas o encuestas en cabilio: transcripción por lotes de audio telefónico previamente realzado, con revisión humana en contextos sensibles.
+- Transcripcion de notas de voz en cabilio: el modelo convierte grabaciones de 16 kHz en texto con ortografia canonica, adecuado para aplicaciones de mensajeria o archivo personal donde no se requiere revisión humana.
+- Archivado y digitalizacion de audio en cabilio: permite transcribir archivos historicos o grabaciones de campo y alimentar buscadores o corpus textuales.
+- Subtitulado y transcripcion de contenido audiovisual en cabilio: con beam search y 5-grama se obtiene un WER de 25,65 % sobre hablantes no vistos, suficiente para subtitulos revisables.
+- Pipeline de traduccion cabilio a otras lenguas: la salida de Fadhma-300M alimenta directamente el modelo `Amrouche-1.3B` para traduccion, y `Belaid-31M` para restaurar puntuacion y mayusculas.
+- Asistentes de voz para comunidades berberofonas: al ser un modelo de 300M, puede desplegarse en GPUs de consumo para inferencia en tiempo real o casi real en aplicaciones locales.
+- Investigacion linguistica y creacion de corpus: permite generar transcripciones a escala para estudios de fonetica, ortografia o construccion de datasets de cabilio.
+- Educacion y aprendizaje de la lengua: transcripcion de material didactico oral para generar ejercicios o textos de apoyo.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor sobre el split de test de Common Voice 22.0 en cabilio (15.003 clips, 16,00 horas, 888 hablantes no vistos). No verificados de forma independiente.
+Evaluado sobre el split de test de Common Voice 22.0 en cabilio (15.003 clips, 16,00 horas, 888 hablantes no vistos). Datos declarados por el autor (no verificados):
 
-| Metodo de decodificacion | CER (%) | WER (%) |
+| Metodo de decodificacion | CER | WER |
 |---|---|---|
-| Beam search + shallow fusion 5-gramas | 8,01 | 25,65 |
-| Greedy CTC (solo acustica) | 8,53 | 30,12 |
+| Beam search + shallow fusion con 5-grama | 8,01 % | 25,65 % |
+| Greedy CTC (solo acustica) | 8,53 % | 30,12 % |
 
-El uso del modelo de lenguaje de 5-gramas reduce el WER en 4,47 puntos porcentuales y el CER en 0,52 puntos. El autor señala que parte del error a nivel de palabra proviene de discrepancias en la hyphenación de clíticos pronominales y direccionales (`-d`, `-awen`, `-iw`), mientras la precisión a nivel de carácter se mantiene por encima del 91,9 %.
+La model card indica que la fusion con el 5-grama reduce el WER en 4,47 puntos porcentuales y el CER en 0,52 puntos. Tambien senala que las discrepancias en la separacion con guiones de cliticos pronominales y direccionales (`-d`, `-awen`, `-iw`) explican una parte sustancial de los errores de palabra, mientras que la precision a nivel de caracter supera el 91,9 %.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 1,3 GB solo para pesos (315 M de parámetros), más activaciones y buffers de decodificación; en la práctica, entre 2 y 4 GB según longitud de audio y batch.
-- En bfloat16 o float16 los pesos ocupan unos 0,65 GB, por lo que cabe holgadamente en cualquier GPU consumer con 6 GB o más (RTX 3060, RTX 4060, RTX 4090).
-- GPU recomendadas para producción: A100, H100 o L4 para procesamiento por lotes a gran escala; RTX 4090 o RTX 3090 para despliegues de baja latencia.
-- Cabe en CPU para inferencia offline, aunque con mayor latencia; el modelo es pequeño para estándares actuales.
-- Opciones de despliegue: `transformers` con `Wav2Vec2ForCTC` y `AutoProcessor`; `pyctcdecode` para beam search con KenLM; servidores compatibles con modelos de Hugging Face (TGI no está orientado a CTC, por lo que se recomienda un servicio propio con FastAPI o similar).
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia en fp32: aproximadamente 1,3 GB solo para pesos (315M x 4 bytes), mas overhead de activaciones y del decodificador KenLM.
+- VRAM estimada en fp16/bf16: aproximadamente 0,65 GB para pesos; la model card recomienda convertir los logits a `.float()` antes de pasar a numpy si se opera en bfloat16.
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM; cabe holgadamente en RTX 3060, RTX 4090, A100, H100 y GPUs integradas con suficiente memoria.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna de 4 GB o mas.
+- Opciones de despliegue: `transformers` con `AutoProcessor` y `Wav2Vec2ForCTC`, mas `pyctcdecode` para beam search con KenLM. No se documentan recetas para vLLM, llama.cpp, Ollama ni TGI (no es un modelo de texto generativo).
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks de modelos comparables en la información proporcionada. A continuación se indican alternativas de categoría (ASR de bajos recursos basadas en wav2vec2/CTC) sin datos numéricos contrastados:
+| Modelo | Parametros | Contexto / audio | Idioma | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Fadhma-300M | 315M | Audio 16 kHz, sin limite documentado | Cabilio (`kab`) | AƔBALU Community Model License 1.0 (no comercial por defecto) | Hugging Face |
+| `ylacombe/omniASR_W2V_300M_SSL` | 300M (aprox.) | Backbone auto-supervisado | Multilingue (Omnilingual ASR) | No disponible | Hugging Face |
+| `agbalu/Amrouche-1.3B` | 1.300M (aprox.) | Traduccion de texto | Cabilio y otras | No disponible | Hugging Face |
+| `agbalu/Belaid-31M` | 31M (aprox.) | Restauracion de puntuacion y mayusculas | Cabilio | No disponible | Hugging Face |
 
-| Modelo | Parametros | Contexto/idioma | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Fadhma-300M | 315 M | cabilio (`kab`) | Apache 2.0 | Hugging Face |
-| Backbone `ylacombe/omniASR_W2V_300M_SSL` | ~300 M | multilingüe auto-supervisado | no disponible en la informacion | Hugging Face |
-| wav2vec2-base fine-tuned en lenguas de bajos recursos | ~95 M | variable | variable | Hugging Face |
-
-Los datos de rendimiento de las alternativas no están disponibles en la información proporcionada, por lo que no se establece comparación numérica.
+No se dispone de datos comparativos de benchmarks frente a otros modelos ASR en cabilio en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados por el autor; al entrenarse sobre Common Voice, puede heredar sesgos de representación de hablantes, edad, género y variantes dialectales del cabilio.
-- Riesgo de alucinación: el modelo CTC no genera texto libre, pero puede producir transcripciones incorrectas o inventar secuencias plausibles en audio ruidoso o con acentos no representados.
-- Limitaciones de idioma: solo cabilio; no soporta otras variedades bereberes ni árabe argelino.
-- Calidad en audio ruidoso: el autor declara fuera de alcance el audio con alto ruido sin realce previo de la voz.
-- Uso clínico, legal o de emergencias: fuera de alcance sin revisión humana.
-- Segmentación de clíticos: las discrepancias de hyphenación inflan el WER; conviene normalizar antes de comparar métricas.
-- Licencia Apache 2.0: permite uso comercial, pero se recomienda revisar las condiciones de los datos de Common Voice (CC-0) y del modelo base.
-- No verificado: los resultados de benchmarks son declarados por el autor y no han sido verificados de forma independiente.
+- Licencia restrictiva: la AƔBALU Community Model License 1.0 es gratuita solo para desarrollo personal no comercial, educacion, investigacion y uso comunitario. El uso empresarial, servicios de pago, trabajo para clientes y salidas monetizadas requieren un acuerdo comercial separado (contacto indicado en la model card). Los terminos del modelo base tambien aplican.
+- Riesgo de alucinacion: como todo modelo CTC, puede producir transcripciones plausibles pero incorrectas en audio ruidoso o con acentos no representados en el entrenamiento.
+- Fuera de alcance segun el autor: audio con alto ruido sin mejora previa del habla; transcripcion clinica, legal o de emergencias sin revision humana.
+- Separacion de cliticos: las discrepancias en el uso de guiones frente a espacios en cliticos pronominales y direccionales generan una parte importante del WER (el CER se mantiene por debajo del 8,53 %).
+- Cobertura limitada a un unico idioma (cabilio) y a audio de 16 kHz; no soporta otros idiomas ni tareas generativas.
+- Los resultados de benchmarks estan declarados por el autor y marcados como no verificados.
+- No se documentan variantes cuantizadas ni formatos alternativos (GGUF, ONNX), lo que limita el despliegue en entornos sin PyTorch.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/agbalu/Fadhma-300M
+- Licencia del modelo: https://huggingface.co/agbalu/Fadhma-300M/blob/main/LICENSE-MODEL
 - Modelo base: https://huggingface.co/ylacombe/omniASR_W2V_300M_SSL
-- Modelo de traducción relacionado: https://huggingface.co/agbalu/Amrouche-1.3B
-- Modelo de puntuación y mayúsculas relacionado: https://huggingface.co/agbalu/Belaid-31M
-- Dataset de evaluación: https://huggingface.co/datasets/fsicoli/common_voice_22_0
+- Modelo de traduccion asociado: https://huggingface.co/agbalu/Amrouche-1.3B
+- Modelo de puntuacion y mayusculas asociado: https://huggingface.co/agbalu/Belaid-31M
+- Dataset de evaluacion: https://huggingface.co/datasets/fsicoli/common_voice_22_0
+- Contacto comercial: abderahmane.ainouche.ai@gmail.com

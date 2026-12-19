@@ -29,8 +29,6 @@
     "conversational",
     "research",
     "en",
-    "base_model:c4tdr0ut/Apollyon-24B",
-    "base_model:quantized:c4tdr0ut/Apollyon-24B",
     "license:other",
     "endpoints_compatible",
     "region:us",

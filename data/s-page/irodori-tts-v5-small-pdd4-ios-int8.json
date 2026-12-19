@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "s-page/Irodori-TTS-v5-Small-PDD4-iOS-int8",
+  "slug": "s-page-irodori-tts-v5-small-pdd4-ios-int8",
+  "author": "s-page",
+  "url": "https://huggingface.co/s-page/Irodori-TTS-v5-Small-PDD4-iOS-int8",
+  "created_at": "2026-12-19T10:42:48.000Z",
+  "updated_at": "2026-12-19T10:43:37.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-speech",
+  "library": "coreml",
+  "languages": [
+    "ja"
+  ],
+  "tags": [
+    "coreml",
+    "text-to-speech",
+    "ja",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1446769891,
+  "storage_human": "1.4 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

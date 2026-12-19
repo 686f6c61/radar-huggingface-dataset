@@ -2,101 +2,90 @@
 
 ## Resumen
 
-Tileward-whisper-large-v3 es una versión comprimida del modelo de reconocimiento automático del habla (ASR) Whisper large-v3 de OpenAI, desarrollada por Tileward-Inc. El modelo reduce el tamaño del archivo de pesos de 3,09 GB a 0,98 GB, lo que supone una compresión del 68 % (un factor de 3,2x), quedando por debajo del tamaño de Whisper large-v3-turbo (1,62 GB). La relación con el modelo base es de cuantización, según los metadatos del repositorio.
+Tileward-whisper-large-v3 es una version comprimida del modelo de reconocimiento automatico del habla Whisper large-v3 de OpenAI, distribuida por Tileward-Inc. Segun la model card del autor, el modelo reduce el tamano del archivo de 3,09 GB a 0,98 GB (un 68 % menos, factor 3,2x), quedando por debajo del Whisper large-v3-turbo (1,62 GB) manteniendo una tasa de error muy cercana a la del original.
 
-La propuesta de valor es mantener la precisión del large-v3 original con una huella de almacenamiento mucho menor. Según la model card, en nueve de diez conjuntos de prueba el incremento de tasa de error respecto al original es de como máximo 0,3 puntos, con la excepción del danés, donde sube 1,06 puntos. Frente a large-v3-turbo, el modelo obtiene errores más bajos en cuatro conjuntos y queda a la par en seis.
+La propuesta de valor es el despliegue en produccion de ASR con menor huella de almacenamiento y mayor densidad de llamadas concurrentes: en una GPU de 20 GB el modelo soporta 152 llamadas en vivo (un segundo de audio transcrito por segundo), frente a las 140 del large-v3 original y las 301 del turbo. La licencia declarada es Apache-2.0, heredada del modelo base.
 
-Es relevante para desarrolladores que necesitan desplegar ASR de alta calidad en entornos con restricciones de memoria o almacenamiento, o que quieren aumentar el número de llamadas concurrentes por GPU. No obstante, los pesos no están publicados en Hugging Face: el modelo solo se ofrece mediante la API alojada de Tileward, en la nube del cliente o en modo air-gapped.
+Es relevante ahora porque permite servir transcripcion de alta calidad en infraestructura mas pequena o en entornos on-premise y air-gapped, aunque con una advertencia importante: los pesos no estan publicados en Hugging Face y el acceso se realiza a traves de la plataforma de Tileward.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (heredada de Whisper large-v3) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (ventana de audio de 30 s característica de Whisper) |
-| Tipos de cuantización | no disponible (compresión propietaria de Tileward, relación "quantized" con el base) |
-| Idiomas soportados | no disponible (evaluado en LibriSpeech, FLEURS en siete idiomas y clips sintéticos de call-center) |
+| Arquitectura | Transformer encoder-decoder (Whisper large-v3 comprimido) |
+| Parametros totales | no disponible (el autor solo publica el tamano de archivo: 0,98 GB) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (ventana de audio de 30 s propia de Whisper, no confirmada en la ficha) |
+| Tipos de cuantizacion | no disponible (compresion propietaria de Tileward; no se detalla el esquema) |
+| Idiomas soportados | no disponible (la evaluacion cubre FLEURS en siete idiomas y danes, pero no se lista el conjunto completo) |
 | Licencia | apache-2.0 |
-| Formato de pesos | no disponible (los pesos no se publican en el repositorio) |
+| Formato de pesos | no disponible (los pesos no se publican en Hugging Face) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de openai/whisper-large-v3, un transformer encoder-decoder entrenado para transcripción y traducción de voz, y aplica un proceso de compresión propietario de Tileward que reduce el archivo de pesos a 0,98 GB. La model card califica la relación con el modelo base como "quantized", aunque no se detalla la técnica exacta de cuantización ni el esquema de bits empleado.
+El modelo parte de openai/whisper-large-v3, un transformer encoder-decoder para reconocimiento automatico del habla, y aplica una compresion propietaria de Tileward que reduce el archivo a 0,98 GB. La model card no detalla la tecnica de compresion (no se especifica si es cuantizacion, poda, destilacion o una combinacion), ni el numero de parametros resultante, ni si hubo reentrenamiento o ajuste fino posterior a la compresion.
 
-No se especifican en la información disponible los datos de entrenamiento, el número de tokens, la composición del dataset ni si hubo etapas de ajuste fino, RLHF o DPO. La evaluación reportada se centra en la degradación de la tasa de error respecto al original, medida sobre LibriSpeech test-clean y test-other, FLEURS en siete idiomas y 384 clips sintéticos de call-center, lo que sugiere que el proceso de compresión se validó para preservar la precisión del modelo base en esos dominios.
+La evaluacion publicada por el autor compara la tasa de error frente al original en diez conjuntos de prueba: LibriSpeech test-clean y test-other, FLEURS en siete idiomas y 384 clips sinteticos de centro de llamadas. En nueve de los diez conjuntos la degradacion es de como maximo 0,3 puntos; en danes sube a 1,06 puntos. Frente a large-v3-turbo, clip a clip, el modelo obtiene error menor en cuatro conjuntos y nivelado en seis. No se indica el numero de tokens de entrenamiento ni la composicion del dataset.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (transcripción de audio a texto), heredado de Whisper large-v3.
-- Traducción de voz a texto en inglés, capacidad nativa de la familia Whisper.
-- Procesamiento de audio en ventanas de 30 segundos, con segmentación para audios más largos.
-- Multilingüismo: evaluado en siete idiomas mediante FLEURS, aunque la lista completa no se detalla.
-- Mayor concurrencia por GPU: 152 llamadas simultáneas en una tarjeta de 20 GB, frente a 140 del large-v3 original.
-- No se documentan en la información disponible capacidades de tool calling, agentes, visión ni audio más allá de la transcripción.
+- Reconocimiento automatico del habla (ASR) en ingles y multilingue, heredado de Whisper large-v3.
+- Transcripcion de audio con la ventana de 30 segundos caracteristica de Whisper (no confirmada explicitamente en la ficha).
+- Evaluado en siete idiomas de FLEURS mas danes; el conjunto completo de idiomas soportados no esta publicado.
+- No se documentan capacidades de traduccion, deteccion de idioma, marcas de tiempo ni diarizacion en la informacion disponible.
+- No se menciona soporte de tool calling, agentes ni modos de razonamiento (no aplica a un modelo ASR).
 
 ## Casos de uso
 
-- Transcripción de reuniones y notas de voz: el modelo puede procesar audio de 30 segundos por ventana con la precisión del large-v3 y un archivo de 0,98 GB, lo que facilita su despliegue en servidores con almacenamiento limitado.
-- Atención al cliente automatizada: la model card reporta evaluación sobre 384 clips sintéticos de call-center, lo que indica que el modelo se validó para transcripción de conversaciones telefónicas con ruido y acentos variados.
-- Subtitulado y generación de transcripciones para vídeo: la compresión permite ejecutar más instancias por GPU, reduciendo el coste por hora de audio procesado en pipelines de postproducción.
-- Servicios de transcripción bajo demanda: con 152 llamadas concurrentes en una GPU de 20 GB, es adecuado para APIs multiinquilino que necesitan alta densidad de peticiones.
-- Despliegue en entornos air-gapped: Tileward ofrece ejecución en la nube del cliente o aislada, útil para sectores con requisitos de soberanía de datos como salud o administración pública.
-- Traducción de voz a texto en inglés: para organizaciones que necesitan transcribir audio en varios idiomas y traducirlo al inglés, aprovechando la capacidad multilingüe de Whisper.
-- Investigación en ASR con restricciones de recursos: el tamaño reducido permite experimentar con un modelo cercano a large-v3 en clústeres con GPUs de menor VRAM.
+- Transcripcion de centros de llamadas: el autor evalua explicitamente con 384 clips sinteticos de call-centre, lo que lo hace adecuado para transcribir conversaciones telefonicas en lote o en tiempo real con una tasa de error cercana al large-v3 original.
+- Servicio de ASR en produccion con alta concurrencia: en una GPU de 20 GB soporta 152 llamadas en vivo, por encima de las 140 del large-v3, lo que permite servir mas sesiones simultaneas con el mismo hardware.
+- Despliegue on-premise o air-gapped: al ocupar 0,98 GB y ejecutarse en la cuenta de nube del cliente o en infraestructura aislada, encaja en entornos con requisitos de soberania de datos o sin acceso a internet.
+- Subtitulado y transcripcion de contenido audiovisual: la calidad cercana al large-v3 en LibriSpeech test-clean y test-other lo hace valido para generar subtitulos en ingles y otros idiomas evaluados.
+- Integracion en pipelines de analitica de voz: transcripcion de grabaciones para busqueda, resumen o clasificacion posterior, aprovechando el menor tamano de archivo para almacenar y versionar el modelo en multiples nodos.
+- Evaluacion comparativa de ASR: util como variante de bajo peso en pruebas A/B frente a large-v3 y large-v3-turbo, ya que el autor publica comparativas clip a clip.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card (incremento de tasa de error respecto al original):
+No se han publicado resultados de benchmarks en la informacion disponible con metricas absolutas (WER, MMLU, etc.). La model card solo reporta diferencias relativas frente al original:
 
-| Conjunto de prueba | Tileward Whisper large-v3 |
+| Metrica | Tileward Whisper large-v3 |
 |---|---|
-| LibriSpeech test-clean, test-other, FLEURS (7 idiomas) y 384 clips de call-center (9 de 10 conjuntos) | Incremento de error de como máximo 0,3 puntos |
-| Danés | Incremento de error de 1,06 puntos |
-| Comparación con large-v3-turbo, clip por clip | Error más bajo en cuatro conjuntos, a la par en seis |
-
-| Modelo | Tamaño del archivo | Llamadas simultáneas en GPU de 20 GB |
-|---|---|---|
-| Whisper large-v3 | 3,09 GB | 140 |
-| Whisper large-v3-turbo | 1,62 GB | 301 |
-| Tileward Whisper large-v3 | 0,98 GB | 152 |
-
-No se publican valores absolutos de WER (word error rate) por conjunto, solo deltas respecto al original. No hay datos de latencia ni de throughput más allá del recuento de llamadas concurrentes.
+| Error anadido frente al original, 9 de 10 conjuntos | como maximo 0,3 puntos |
+| Error anadido frente al original, danes | 1,06 puntos |
+| Frente a large-v3-turbo, clip a clip | menor en 4 conjuntos, nivelado en 6 |
+| Tamano de archivo | 0,98 GB (frente a 3,09 GB del large-v3 y 1,62 GB del turbo) |
+| Llamadas en vivo en una GPU de 20 GB | 152 (frente a 140 del large-v3 y 301 del turbo) |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el modelo se ejecuta en una GPU de 20 GB con 152 llamadas concurrentes, lo que sugiere un consumo moderado por instancia.
-- GPU recomendadas: tarjetas de 20 GB o superiores para el escenario de alta concurrencia reportado; no se especifican modelos concretos (A100, H100, RTX 4090).
-- Viabilidad en GPU de consumo: no confirmada en la información disponible; el tamaño de 0,98 GB hace plausible su ejecución en GPUs de consumo, pero no se documenta.
-- Opciones de despliegue: API alojada de Tileward (app.tileward.com), despliegue en la nube del cliente o air-gapped. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 152 llamadas simultáneas por segundo de audio transcrito por segundo en una GPU de 20 GB; no se detalla la latencia por petición.
+- VRAM estimada para inferencia: no disponible de forma explicita; el autor cita una GPU de 20 GB capaz de sostener 152 llamadas en vivo.
+- GPU recomendadas: no especificadas por modelo; una tarjeta de 20 GB (por ejemplo, clase A100 20 GB o similar) es el escenario de referencia del autor.
+- Cabe en GPU consumer: no confirmado; con 0,98 GB de archivo es plausible en GPUs de 8-12 GB, pero no hay dato publicado.
+- Opciones de despliegue: el autor indica despliegue en la cuenta de nube del cliente, on-premise o air-gapped mediante Tileward; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 152 llamadas en vivo en una GPU de 20 GB (un segundo de audio transcrito por segundo y por llamada), segun el autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto de audio | Tamaño de archivo | Licencia | Disponibilidad de pesos |
+| Modelo | Tamano de archivo | Llamadas en vivo (GPU 20 GB) | Error frente a large-v3 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Tileward Whisper large-v3 | no disponible | 30 s por ventana | 0,98 GB | apache-2.0 | No publicados (API/nube/air-gapped) |
-| openai/whisper-large-v3 | 1.550 M | 30 s por ventana | 3,09 GB | apache-2.0 | Públicos en Hugging Face |
-| openai/whisper-large-v3-turbo | 809 M | 30 s por ventana | 1,62 GB | apache-2.0 | Públicos en Hugging Face |
-
-Frente al large-v3 original, Tileward reduce el tamaño un 68 % con un incremento de error de hasta 0,3 puntos en nueve de diez conjuntos. Frente a large-v3-turbo, el archivo es un 39 % más pequeño y el error es más bajo en cuatro conjuntos y equivalente en seis, según la model card.
+| Whisper large-v3 (OpenAI) | 3,09 GB | 140 | referencia | Apache-2.0 | Pesos publicos en Hugging Face |
+| Whisper large-v3-turbo (OpenAI) | 1,62 GB | 301 | mayor que Tileward en 4 conjuntos, nivelado en 6 | Apache-2.0 | Pesos publicos en Hugging Face |
+| Tileward-whisper-large-v3 | 0,98 GB | 152 | hasta 0,3 puntos en 9 de 10 conjuntos; 1,06 en danes | Apache-2.0 | Pesos no publicados; despliegue via Tileward |
 
 ## Limitaciones y advertencias
 
-- Los pesos no están publicados en Hugging Face: el acceso es únicamente mediante la API de Tileward, despliegue en la nube del cliente o air-gapped, lo que impide la autoalojamiento gratuito.
-- El repositorio muestra 0 descargas y 0 likes, y no hay evidencia de adopción externa.
-- La evaluación se limita a LibriSpeech, FLEURS en siete idiomas y clips sintéticos de call-center; no cubre dominios como audio médico, legal o conversacional espontáneo.
-- El danés presenta un incremento de error de 1,06 puntos, superior al umbral de 0,3 del resto de conjuntos, lo que indica degradación desigual por idioma.
-- No se documentan sesgos conocidos, riesgo de alucinación en transcripción ni limitaciones específicas de contexto o idioma más allá de lo indicado.
-- La licencia apache-2.0 del modelo base se mantiene, pero el uso comercial está condicionado a las vías de despliegue ofrecidas por Tileward, no a una descarga libre de pesos.
-- No se especifican los detalles técnicos de la cuantización, lo que dificulta auditar la fidelidad numérica del proceso.
+- Los pesos no estan publicados en Hugging Face: el uso requiere desplegar el modelo a traves de Tileward, lo que condiciona la portabilidad y la independencia del proveedor.
+- La tecnica de compresion no se detalla, por lo que no se puede verificar el esquema de cuantizacion ni reproducir el proceso.
+- Degradacion notable en danes (1,06 puntos de error anadido), superior a la del resto de conjuntos evaluados.
+- No se publica la lista completa de idiomas soportados ni metricas absolutas de WER.
+- La licencia Apache-2.0 se hereda del modelo base, pero las condiciones de uso del servicio de despliegue de Tileward no se detallan en la ficha.
+- Riesgo de alucinacion propio de los modelos Whisper en audio con ruido o silencios, no cuantificado en la informacion disponible.
+- El modelo tiene 0 descargas y 0 likes en Hugging Face, sin validacion independiente de la comunidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Tileward-Inc/Tileward-whisper-large-v3
+- Hugging Face: https://huggingface.co/Tileward-Inc/Tileward-whisper-large-v3
 - Modelo base: https://huggingface.co/openai/whisper-large-v3
-- Artículo de investigación: https://tileward.com/research/a-smaller-speech-recogniser/
-- Investigación de Tileward: https://tileward.com/research/
-- Plataforma y API: https://app.tileward.com/?join=explore
-- Sitio de Tileward: https://tileward.com
+- Investigacion de Tileward: https://tileward.com/research/a-smaller-speech-recogniser/
+- Investigacion general: https://tileward.com/research/
+- Plataforma de despliegue: https://tileward.com

@@ -2,80 +2,85 @@
 
 ## Resumen
 
-El modelo `Ruicheng/moge-3-vitg` es una implementación open source de la tercera versión de MoGe, un sistema de visión por computadora desarrollado originalmente por Microsoft Research (presentado como CVPR 2025 Oral). MoGe se especializa en recuperar geometría 3D a partir de imágenes monocular de dominio abierto, generando mapas de puntos métricos, mapas de profundidad métrica, mapas de normales y campo de visión (FOV) de la cámara. Esta versión concreta utiliza un backbone ViT-G (Vision Transformer Gigantic), lo que la convierte en una variante de alta capacidad dentro de la familia MoGe.
+MoGe-3-ViT-G es un modelo de estimación de profundidad y geometría monocular desarrollado por Microsoft (originalmente publicado bajo la cuenta de Hugging Face de Ruicheng). El repositorio `Ruicheng/moge-3-vitg` ha sido migrado oficialmente a la organización de Microsoft en Hugging Face y los pesos de este repositorio han sido eliminados, por lo que las referencias deben actualizarse a `microsoft/moge-3-vitg`. El modelo resuelve el problema de reconstruir geometría 3D (mapas de profundidad, normales de superficie y máscaras de validez) a partir de una única imagen RGB.
 
-El modelo resuelve el problema de estimación de geometría 3D a partir de una sola imagen, una tarea fundamental para aplicaciones como robótica, realidad aumentada, reconstrucción 3D y navegación autónoma. Su relevancia actual radica en que ofrece una alternativa de código abierto con licencia MIT, lo que permite su integración en proyectos comerciales y de investigación sin restricciones de uso. La arquitectura incorpora un refinador iterativo que re-voxeliza la geometría actualizada en cada paso, mejorando progresivamente los bordes de las superficies. El tamaño del repositorio es de 5.0 GB, lo que sugiere que contiene los pesos completos del modelo en formato de alta precisión.
+La arquitectura se basa en un backbone de visión ViT-G (Vision Transformer de gran tamaño, presumiblemente DINOv2 ViT-G, dado que el código incluye módulos DINOv2 bajo licencia Apache 2.0) combinado con cabezales de predicción geométrica. El tamaño del repositorio es de 5,0 GB, lo que es consistente con un backbone ViT-G de aproximadamente 1.100 millones de parámetros en precisión de 32 bits. La tarea declarada en el pipeline de Hugging Face es `depth-estimation`.
+
+La relevancia actual del modelo radica en su uso para reconstrucción 3D monocular de alta calidad, aplicable a robótica, realidad aumentada, generación de contenido 3D y percepción visual. La licencia de los pesos es CC BY-NC-SA 4.0 (solo uso no comercial), mientras que el código es MIT.
 
 ## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Vision Transformer (ViT-G) con decodificador para mapas de puntos, profundidad, normales y FOV |
-| Parametros totales | no disponible (estimación: >1B, típico de ViT-G) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Vision Transformer (ViT-G) con cabezales de estimación geométrica; módulos DINOv2 |
+| Parámetros totales | no disponible (estimado ~1.100 M por el tamaño de 5,0 GB del repositorio) |
+| Parámetros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible (modelo de visión, no de texto) |
-| Tipos de cuantizacion | no disponible (se espera soporte para FP16, FP32; cuantización no documentada) |
-| Idiomas soportados | no disponible (modelo de visión, no procesa lenguaje) |
-| Licencia | MIT |
-| Formato de pesos | safetensors (presumiblemente, aunque no se especifica en la información proporcionada) |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | no disponible (modelo de visión, independiente del idioma) |
+| Licencia | CC BY-NC-SA 4.0 (pesos); MIT (código); Apache 2.0 (módulos DINOv2) |
+| Formato de pesos | no disponible (repositorio original vaciado; pesos migrados a `microsoft/moge-3-vitg`) |
 
 ## Arquitectura y entrenamiento
 
-MoGe-3 emplea un backbone Vision Transformer (ViT) en su variante Gigantic (ViT-G), que procesa la imagen de entrada y extrae características visuales de alta resolución. Sobre este backbone, el modelo cuenta con un decodificador que predice simultáneamente mapas de puntos métricos (metric point maps), mapas de profundidad métrica, mapas de normales y el campo de visión de la cámara. La innovación principal de MoGe-3 respecto a versiones anteriores es un bucle de refinamiento iterativo: cada iteración re-voxeliza la geometría actualizada, lo que afina progresivamente los límites de las superficies. Con K=0, el modelo iguala el tiempo de ejecución de MoGe-2; con un refinador de 3 pasos añade solo 121 ms de sobrecoste. El entrenamiento se realiza con K=3, pero el modelo generaliza a K=7 en inferencia sin degradación, y puede escalar a más pasos con un backbone ViT-G.
+MoGe-3-ViT-G emplea un backbone de Vision Transformer de escala grande (ViT-G), presumiblemente basado en DINOv2 (el aviso de licencia menciona módulos DINOv2 bajo Apache 2.0), sobre el que se añaden cabezales que predicen mapas de profundidad, normales de superficie y máscaras de validez a partir de una sola imagen. El pipeline declarado en Hugging Face es `depth-estimation`.
 
-Los detalles sobre el conjunto de datos de entrenamiento (número de tokens, composición del dataset, uso de RLHF/DPO) no están disponibles en la información proporcionada. Al ser un modelo de visión, no se aplican técnicas de alineación de lenguaje como RLHF; el entrenamiento se centra en la supervisión geométrica a partir de datos de imágenes y sus correspondientes anotaciones 3D.
+No se dispone de información sobre el número de tokens o imágenes de entrenamiento, la composición del dataset, ni sobre el uso de técnicas de ajuste como RLHF o DPO (no aplicables a un modelo de visión). Tampoco se documentan innovaciones técnicas específicas más allá de la combinación backbone-cabezales. Toda esta información debe consultarse en el repositorio oficial de código en GitHub (`microsoft/MoGe`) y en la nueva ubicación del modelo.
 
 ## Capacidades
 
-- Estimación de geometría 3D monocular: genera mapas de puntos métricos, mapas de profundidad métrica, mapas de normales y FOV de cámara a partir de una sola imagen.
-- Refinamiento iterativo: el modelo puede aplicar múltiples pasos de refinamiento (hasta 7) para mejorar la precisión de los bordes y la coherencia geométrica.
-- Generalización a dominio abierto: diseñado para funcionar con imágenes arbitrarias, no limitado a un dominio específico.
-- Escalabilidad: el backbone ViT-G permite manejar imágenes de alta resolución y capturar detalles finos.
-- Integración con otros sistemas: al ser un modelo de visión puro, puede combinarse con modelos de lenguaje para tareas de razonamiento espacial o generación de descripciones 3D.
+- Estimación de profundidad monocular a partir de una única imagen RGB.
+- Predicción de normales de superficie y mapas de validez geométrica (según el pipeline de depth-estimation y la naturaleza del proyecto MoGe).
+- Reconstrucción de geometría 3D de escenas a partir de una imagen.
+- Procesamiento de imágenes independiente del idioma (modelo de visión).
+- No dispone de capacidades de generación de texto, razonamiento lingüístico, código ni matemáticas.
+- No se documenta soporte de tool calling, agentes ni modos de razonamiento multi-paso.
+- Capacidades multilingües: no aplica (modelo de visión).
 
 ## Casos de uso
 
-- Reconstrucción 3D a partir de fotos: el modelo puede convertir una fotografía en una nube de puntos métrica, útil para crear modelos 3D de objetos o escenas en aplicaciones de diseño y arquitectura.
-- Navegación autónoma y robótica: los mapas de profundidad y normales generados permiten a robots y vehículos autónomos percibir el entorno en 3D, evitando obstáculos y planificando rutas.
-- Realidad aumentada y mixta: la estimación de profundidad y FOV facilita la colocación de objetos virtuales en escenas reales con mayor precisión, mejorando la experiencia de usuario en aplicaciones AR.
-- Inspección industrial y control de calidad: la estimación de geometría a partir de imágenes de piezas permite detectar deformaciones o defectos de fabricación sin necesidad de escáneres 3D costosos.
-- Análisis médico y biológico: la reconstrucción de superficies a partir de imágenes endoscópicas o microscópicas puede ayudar en la visualización de tejidos y estructuras anatómicas.
-- Generación de contenido 3D para videojuegos y cine: los mapas de profundidad y normales se utilizan como entrada para motores de renderizado, permitiendo efectos de iluminación y sombreado realistas a partir de imágenes 2D.
+- Reconstrucción 3D para realidad aumentada: el modelo genera mapas de profundidad y normales a partir de una sola imagen, lo que permite insertar objetos virtuales con oclusión coherente en aplicaciones móviles de AR sin necesidad de hardware de profundidad dedicado.
+- Robótica y navegación: un robot equipado con una cámara monocular puede estimar la geometría del entorno en tiempo real para planificación de trayectorias y evitación de obstáculos, reduciendo el coste frente a sensores LiDAR.
+- Generación de contenido 3D: pipelines de creación de assets pueden usar los mapas de profundidad y normales como entrada para técnicas de reconstrucción (por ejemplo, texturizado o mallado) a partir de fotografías individuales.
+- Digitalización de patrimonio: la reconstrucción monocular permite capturar geometría de objetos o espacios con una sola fotografía, útil cuando no es posible realizar escaneo multi-vista.
+- Edición fotográfica y efectos: la profundidad estimada habilita desenfoque de fondo sintético (bokeh), reiluminación y composición de capas en herramientas de edición.
+- Percepción en vehículos y drones: estimación de distancia a obstáculos y estructura de la escena con una cámara monocular como complemento a otros sensores.
+- Investigación en visión por computador: el modelo sirve como baseline o componente para tareas downstream como segmentación guiada por profundidad o síntesis de vistas noveles.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La página del proyecto MoGe (qft-333.github.io) menciona que el modelo con K=3 generaliza a K=7 sin degradación, pero no proporciona métricas numéricas concretas (como error de profundidad relativa, precisión de normales, etc.) para esta versión específica con backbone ViT-G. Se recomienda consultar el repositorio oficial de Microsoft MoGe en GitHub para posibles resultados comparativos.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el tamaño del repositorio es de 5.0 GB, lo que sugiere que los pesos en FP16 ocupan aproximadamente 5 GB. Para inferencia en FP16, se estima un requisito mínimo de 8-10 GB de VRAM, aunque con cuantización (por ejemplo, INT8) podría reducirse a 5-6 GB.
-- GPU recomendadas: para un rendimiento óptimo, se recomienda una GPU con al menos 16 GB de VRAM, como NVIDIA RTX 4080/4090, A100, o H100. Para pruebas rápidas, una RTX 3060 de 12 GB podría ser suficiente con cuantización.
-- Compatibilidad con GPU de consumo: sí, es posible ejecutar el modelo en GPU de consumo de gama alta (RTX 3090/4090) con FP16 o cuantización INT8, aunque la latencia será mayor que en GPUs de datacenter.
-- Opciones de despliegue: al ser un modelo de visión, se puede servir mediante frameworks como PyTorch, ONNX Runtime o TensorRT. No se mencionan integraciones específicas con vLLM u Ollama (orientados a modelos de lenguaje). Se puede usar un servidor HTTP personalizado o integrarse en pipelines de procesamiento de imágenes.
-- Latencia y throughput: no se dispone de datos oficiales. El refinamiento de 3 pasos añade 121 ms de sobrecoste según la documentación, por lo que la latencia total dependerá del hardware y de la resolución de entrada.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Como referencia orientativa, un backbone ViT-G de ~1.100 M de parámetros en FP32 requiere del orden de 4-5 GB solo para pesos, más memoria para activaciones; en FP16/BF16 se reduciría aproximadamente a la mitad.
+- GPU recomendadas: no disponible. Por el tamaño del modelo, se esperaría que requiera GPU con al menos 8-16 GB de VRAM (por ejemplo, RTX 3090/4090, A100, H100) para inferencia cómoda, aunque no hay datos confirmados.
+- Compatibilidad con GPU de consumo: no confirmada; probablemente viable en GPUs de gama alta con cuantización o precisión reducida, pero no disponible como dato verificado.
+- Opciones de despliegue: el código oficial está en `github.com/microsoft/MoGe`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (herramientas orientadas a modelos de lenguaje, no aplicables directamente a un modelo de visión).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| MoGe-3 (este) | ViT-G | no disponible | no aplica | MIT | Hugging Face |
-| MoGe-2 (versión anterior) | ViT-L o similar | no disponible | no aplica | MIT | GitHub / Hugging Face |
-| Depth Anything V2 | ViT-L/B | ~300M | no aplica | Apache 2.0 | Hugging Face |
+No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la información proporcionada. Como referencia cualitativa, existen otros modelos de estimación de profundidad monocular (como Depth Anything, MiDaS o ZoeDepth), pero no se han proporcionado datos que permitan una comparación rigurosa de parámetros, contexto, rendimiento o licencia.
 
-La comparativa se basa en información pública de los proyectos. MoGe-3 se distingue por su refinamiento iterativo y su capacidad de generar mapas de puntos métricos además de profundidad y normales. Depth Anything V2 es un modelo popular para estimación de profundidad monocular, pero no genera mapas de puntos ni FOV. No se dispone de datos numéricos de rendimiento para una comparación cuantitativa.
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| MoGe-3-ViT-G | no disponible (~1.100 M estimado) | no aplica | no disponible | CC BY-NC-SA 4.0 | migrado a `microsoft/moge-3-vitg` |
+| Alternativas (Depth Anything, MiDaS, ZoeDepth) | no disponible | no aplica | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: al ser un modelo de visión entrenado en datos de dominio abierto, puede tener un rendimiento inferior en imágenes con condiciones extremas (iluminación muy baja, oclusiones severas, superficies reflectantes o transparentes).
-- Riesgo de alucinación: en geometría 3D, el modelo puede producir estimaciones incorrectas en regiones ambiguas de la imagen, especialmente en zonas con poca textura o patrones repetitivos.
-- Limitaciones de contexto: al ser un modelo de visión, no procesa lenguaje; cualquier aplicación que requiera interacción multimodal debe combinar este modelo con un LLM externo.
-- Restricciones de licencia: la licencia MIT permite uso comercial sin restricciones, pero el usuario debe verificar que los pesos y la implementación no incluyan componentes con licencias más restrictivas (por ejemplo, dependencias de terceros).
-- Advertencias para producción: la latencia del refinamiento iterativo puede ser un cuello de botella en aplicaciones en tiempo real; se recomienda evaluar el número de pasos K según el caso de uso. Además, el modelo no incluye mecanismos de calibración de incertidumbre, por lo que las salidas deben validarse en aplicaciones críticas.
+- Licencia CC BY-NC-SA 4.0 en los pesos: prohíbe el uso comercial. Cualquier despliegue en producto o servicio comercial requiere autorización expresa o una licencia alternativa.
+- El repositorio original `Ruicheng/moge-3-vitg` ha sido vaciado; los pesos deben descargarse de `microsoft/moge-3-vitg`. Scripts y referencias antiguas fallarán.
+- Riesgo de alucinación geométrica: como todo modelo de profundidad monocular, puede producir estimaciones plausibles pero incorrectas en escenas ambiguas, con reflexiones, superficies transparentes o iluminación atípica.
+- Sesgos conocidos: no documentados en la información disponible; los modelos de visión heredan sesgos de sus datasets de entrenamiento (no especificados).
+- Limitaciones de contexto o idioma: no aplica como modelo de texto; las limitaciones son de resolución de imagen y dominio visual, no documentadas.
+- Caveat para producción: la licencia no comercial y la falta de benchmarks publicados en esta ficha hacen recomendable validar el rendimiento en el dominio concreto antes de integrarlo.
+- El tamaño de 5,0 GB del repositorio original sugiere pesos en precisión alta; verificar formatos y requisitos de memoria en el repositorio migrado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Ruicheng/moge-3-vitg
-- Repositorio GitHub de Microsoft MoGe: https://github.com/microsoft/MoGe
-- Página del proyecto MoGe-3: https://qft-333.github.io/moge3page/
-- Página personal del autor (Ruicheng Li): https://qft-333.github.io/
-- Versión anterior en Hugging Face (MoGe-ViT-L): https://huggingface.co/Ruicheng/moge-vitl
+- Repositorio original (migrado): https://huggingface.co/Ruicheng/moge-3-vitg
+- Nueva ubicación oficial: https://huggingface.co/microsoft/moge-3-vitg
+- Código oficial: https://github.com/microsoft/MoGe
+- Licencia CC BY-NC-SA 4.0: https://creativecommons.org/licenses/by-nc-sa/4.0/

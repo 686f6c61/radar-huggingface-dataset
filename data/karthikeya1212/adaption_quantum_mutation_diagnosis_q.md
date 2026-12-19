@@ -2,89 +2,90 @@
 
 ## Resumen
 
-`adaption_quantum_mutation_diagnosis_q` es un adaptador LoRA (PEFT) entrenado mediante SFT sobre el modelo base `Qwen/Qwen3.5-4B`, desarrollado por el usuario karthikeya1212 con la plataforma AutoScientist de Adaption Labs. El adaptador está especializado en tareas de diagnóstico de mutaciones cuánticas y plantillas de prompts del dominio `quantum_mutation_diagnosis`, según indica la model card.
+Adaptador LoRA publicado por el usuario karthikeya1212 sobre el modelo base Qwen/Qwen3.5-4B. No es un modelo independiente: se distribuye como pesos de adaptador PEFT (formato safetensors, 0,2 GB) que deben cargarse sobre el modelo base de 4B de parametros para su uso. El adaptador fue entrenado mediante fine-tuning supervisado (SFT) con la plataforma AutoScientist de Adaption Labs sobre un conjunto de datos centrado en diagnostico de mutaciones cuanticas y plantillas de prompts cuanticos.
 
-El repositorio contiene únicamente los pesos del adaptador (0,2 GB), no el modelo completo. El entrenamiento se realizó en precisión mixta BF16 con pesos maestros LoRA en FP32, y el adaptador se guarda en FP32 sin cuantización. Con r=32 y alpha=64 sobre los módulos de atención y MLP, el adaptador es de rango medio y está pensado para fusionarse con el modelo base en inferencia.
+El interes de esta ficha es limitado desde el punto de vista de evaluacion tecnica: se trata de un adaptador de nicho, en ingles, con 17 descargas y sin metricas publicas de benchmarks. La model card reporta una unica cifra de evaluacion (win rate del 33% frente al modelo base en el dominio "science"), lo que sugiere que el adaptador no mejora de forma consistente al modelo base en la tarea objetivo. Se documenta aqui por completitud y como ejemplo de adaptador LoRA generado de forma automatica por una plataforma de entrenamiento.
 
-Es relevante como ejemplo de adaptación ligera y reproducible sobre un modelo de 4B de la familia Qwen3.5, útil para equipos que quieran especializar un LLM pequeño en un dominio científico concreto sin reentrenar el modelo completo. No obstante, la información pública disponible es muy limitada: no hay datos de benchmarks exhaustivos ni pipeline declarado.
+La relevancia practica es baja para produccion general; puede resultar de interes para quienes experimenten con pipelines de AutoScientist o con adaptadores especializados en dominios cientificos sobre Qwen3.5-4B.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer decoder-only Qwen3.5-4B |
+| Arquitectura | LoRA (PEFT) sobre transformer Qwen/Qwen3.5-4B |
 | Parametros totales | No disponible (adaptador de 0,2 GB en FP32; el modelo base tiene 4B) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (heredada del modelo base Qwen3.5-4B) |
-| Tipos de cuantizacion | Adaptador guardado en FP32; el modelo base admite cuantización estándar (no especificada en la ficha) |
-| Idiomas soportados | Inglés (`en`) |
-| Licencia | `other` (ver repositorio para términos) |
+| Longitud de contexto | No disponible (heredada del modelo base Qwen/Qwen3.5-4B; no especificada en la informacion) |
+| Tipos de cuantizacion | Adaptador guardado en FP32 sin cuantizar; entrenado en BF16 con pesos maestros FP32. Cuantizacion del modelo base: no disponible |
+| Idiomas soportados | Ingles (en) |
+| Licencia | other |
 | Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre `Qwen/Qwen3.5-4B`, un transformer decoder-only de 4B parámetros. La adaptación LoRA utiliza rango 32, alpha 64, dropout 0 y se entrena sobre los módulos `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj` y `down_proj`. El entrenamiento es SFT en formato chat, con 3 épocas, batch size máximo, learning rate 3e-4, scheduler coseno con 0,5 ciclos, warmup ratio 0,05, weight decay 0,01 y `train_on_inputs=false`. Los pesos entrenables se mantienen como máster FP32 y el adaptador se exporta en FP32 sin cuantizar.
+El adaptador aplica LoRA de rango 32 (lora_r=32, lora_alpha=64, lora_dropout=0) sobre los modulos k_proj, up_proj, o_proj, q_proj, down_proj, v_proj y gate_proj del modelo base Qwen/Qwen3.5-4B. El entrenamiento se realizo con SFT en precision mixta BF16, manteniendo pesos maestros FP32 y exportando el adaptador en FP32 sin cuantizar. Hiperparametros reportados: 3 epocas, learning rate 3e-4, scheduler coseno con 0,5 ciclos, warmup ratio 0,05, weight decay 0,01, max_grad_norm 1, batch_size "max", min_lr_ratio 0,1, train_on_inputs=false, n_evals=5.
 
-El conjunto de entrenamiento consta de 86.469 filas adaptadas con la siguiente distribución por dominio: science 52%, code 31%, how-to 5%, writing-editing-communication 3%, other 3%, corporate-business 2%, medical 2%, culture 1%, personal-growth 1%, language 1%, y porcentajes residuales en math, technology, governance, academic-education y data-analysis-visualization. La evaluación se realizó sobre un conjunto de test held-out in-distribution y un conjunto específico de dominio más amplio; el único dato publicado es una win rate del 33% frente al modelo base en el dominio `science`.
+El conjunto de datos de entrenamiento consta de 86.469 filas con formato de chat, con la siguiente distribucion por dominio: science 52%, code 31%, how-to 5%, writing-editing-communication 3%, other 3%, corporate-business 2%, medical 2%, culture 1%, personal-growth 1%, language 1%, y el resto (math, technology, governance, academic-education, data-analysis-visualization) con 0%. El entrenamiento se ejecuto mediante la plataforma AutoScientist de Adaption Labs sobre los datasets quantum_mutation_diagnosis y quantum_prompt_templates. No se reporta informacion sobre RLHF, DPO, composicion detallada de tokens ni innovaciones tecnicas adicionales.
 
 ## Capacidades
 
-- Generación de texto en inglés con el modelo base Qwen3.5-4B.
-- Especialización declarada en diagnóstico de mutaciones cuánticas y plantillas de prompts del dominio `quantum_mutation_diagnosis`.
-- Razonamiento y generación de código heredados del modelo base (el dataset incluye 31% de código).
-- Soporte de conversación multi-turno en formato chat (dataset en formato chat).
-- Capacidades de tool calling, agentes o multi-step reasoning: no disponibles de forma explícita en la información proporcionada (dependen del modelo base).
-- Capacidades multilingües: limitadas al inglés según la model card.
-- No se declaran capacidades de visión, audio ni modo de razonamiento extendido.
+- Generacion de texto en ingles sobre el modelo base Qwen3.5-4B.
+- Especializacion declarada en diagnostico de mutaciones cuanticas y plantillas de prompts cuanticos (dominio cientifico).
+- Soporte de tool calling / function calling: no disponible de forma explicita; depende del modelo base.
+- Soporte de agentes y razonamiento multi-paso: no disponible de forma explicita; depende del modelo base.
+- Capacidades multilingues: limitadas al ingles segun la model card.
+- Capacidades especiales (modo thinking, vision, audio): no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente especializado en diagnóstico de mutaciones cuánticas: el adaptador se fusiona con Qwen3.5-4B y se usa para responder consultas técnicas del dominio con el vocabulario y las plantillas vistas en entrenamiento.
-- Generación de plantillas de prompts cuánticos: útil para construir prompts estructurados en pipelines de investigación, aprovechando el entrenamiento sobre `quantum_prompt_templates`.
-- Apoyo a investigación en ciencias: el 52% del dataset es de dominio científico, por lo que el adaptador puede asistir en tareas de divulgación o resumen técnico dentro de ese ámbito.
-- Generación de código científico: el 31% del dataset es de código, lo que permite usarlo en scripts de simulación o análisis dentro del dominio cuántico.
-- Evaluación comparativa de adaptadores LoRA: el repositorio sirve como referencia reproducible de un pipeline SFT con AutoScientist sobre un modelo de 4B.
-- Prototipado en entornos con recursos limitados: al ser un adaptador de 0,2 GB sobre un modelo de 4B, puede desplegarse en GPU de consumo tras fusionar y cuantizar el modelo base.
-- Fine-tuning iterativo: el adaptador puede servir como punto de partida para nuevas rondas de ajuste en dominios relacionados.
+- Experimentacion con adaptadores LoRA especializados en dominios cientificos: el adaptador puede cargarse sobre Qwen/Qwen3.5-4B con PEFT para evaluar si el ajuste mejora tareas de diagnostico de mutaciones cuanticas frente al modelo base, aunque el win rate reportado del 33% sugiere que la mejora no es consistente.
+- Reproduccion de pipelines de AutoScientist: util para desarrolladores que quieran inspeccionar la configuracion de entrenamiento (rango LoRA, modulos objetivo, hiperparametros) generada por la plataforma Adaption Labs y reutilizarla como plantilla.
+- Generacion de plantillas de prompts cuanticos: el dataset de entrenamiento incluye quantum_prompt_templates, por lo que el adaptador puede emplearse para generar variantes de prompts en ese dominio concreto.
+- Base para fine-tuning adicional: al ser un adaptador ligero de 0,2 GB, puede servir como punto de partida para experimentos de ajuste incremental sobre Qwen3.5-4B sin necesidad de reentrenar el modelo completo.
+- Evaluacion comparativa de adaptadores: util en estudios que comparen adaptadores generados automaticamente frente a ajustes manuales sobre el mismo modelo base.
+- Docencia y demostracion de PEFT: ejemplo practico de como se carga, fusiona (merge_and_unload) y ejecuta un adaptador LoRA con transformers y peft.
 
 ## Benchmarks y rendimiento
+
+Unica metrica reportada en la model card:
 
 | Dominio | Win rate vs. modelo base |
 |---|---|
 | science | 33% |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La única métrica publicada es la win rate del 33% frente al modelo base en el dominio `science`, lo que indica un rendimiento inferior al base en ese dominio según la evaluación del autor.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El win rate del 33% indica que, en el conjunto de evaluacion de dominio cientifico, el adaptador gana al modelo base en aproximadamente un tercio de las comparaciones, lo que sugiere un rendimiento inferior o comparable al modelo base en esa tarea.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el adaptador en FP32 ocupa ~0,2 GB; el modelo base Qwen3.5-4B en BF16 requiere aproximadamente 8-9 GB de VRAM, y en cuantización de 4 bits alrededor de 2,5-3 GB (estimación estándar para un modelo de 4B; no confirmada en la ficha).
-- GPU recomendadas: A100, H100 o L40S para inferencia en BF16 con margen; RTX 4090 (24 GB) suficiente para BF16.
-- GPU de consumo: cabe en RTX 3090/4090 en BF16 y en GPUs de 8 GB si se cuantiza el modelo base a 4 bits.
-- Opciones de despliegue: transformers + peft (según el ejemplo de la model card), con fusión mediante `merge_and_unload()`; compatible con vLLM, llama.cpp u Ollama tras convertir el modelo fusionado a GGUF (no documentado en la ficha).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el adaptador en si ocupa 0,2 GB en FP32; el requisito dominante es el del modelo base Qwen3.5-4B. En FP16/BF16, el modelo base requiere aproximadamente 8-9 GB de VRAM; en cuantizacion de 8 bits, en torno a 5-6 GB; en 4 bits, en torno a 3-4 GB (estimaciones estandar para un modelo de 4B, no confirmadas en la informacion proporcionada).
+- GPU recomendadas: no especificadas en la informacion. Por tamano del modelo base, cabe en GPU de consumo como RTX 4090 (24 GB) en FP16 y en GPUs de 8-12 GB con cuantizacion; para produccion, A100 o H100 son sobredimensionadas pero validas.
+- Cabe en GPU de consumo: previsiblemente si, en funcion de la cuantizacion aplicada al modelo base (no confirmado).
+- Opciones de despliegue: transformers + peft (documentado en la model card con merge_and_unload), accelerate. vLLM, llama.cpp, Ollama o TGI: no documentados para este adaptador; requeririan convertir o fusionar el adaptador con el modelo base.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
+No se dispone de datos de benchmarks ni de modelos comparables documentados en la informacion proporcionada. Como referencia estructural, se compara con el propio modelo base y con la categoria de adaptadores LoRA:
+
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| adaption_quantum_mutation_diagnosis_q (LoRA sobre Qwen3.5-4B) | 4B base + adaptador 0,2 GB | No disponible | Win rate 33% vs. base en science | other | Hugging Face |
-| Qwen/Qwen3.5-4B (base) | 4B | No disponible | Referencia base | Según Qwen | Hugging Face |
-| Otros adaptadores LoRA sobre Qwen3.5-4B | 4B base + adaptador | No disponible | No disponible | Variable | Hugging Face |
-
-No se dispone de datos suficientes para una comparativa cuantitativa con alternativas de la misma categoría; la única referencia directa es el modelo base.
+| karthikeya1212/adaption_quantum_mutation_diagnosis_q | Adaptador LoRA sobre 4B | No disponible | Win rate 33% vs base en science | other | Hugging Face (17 descargas) |
+| Qwen/Qwen3.5-4B (modelo base) | 4B | No disponible en esta ficha | Referencia base | No disponible en esta ficha | Hugging Face |
+| Adaptadores LoRA genericos sobre Qwen3.5-4B | Variable | Heredado del base | No disponible | Variable | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- La win rate del 33% frente al modelo base en `science` sugiere que el adaptador puede degradar el rendimiento respecto al base en ese dominio; conviene validar antes de usar en producción.
-- El adaptador está entrenado únicamente en inglés; no se garantiza calidad en otros idiomas.
-- El dominio de especialización es muy estrecho (`quantum_mutation_diagnosis`), por lo que el riesgo de alucinación fuera de dominio es alto.
-- La licencia es `other`; es necesario revisar los términos del repositorio antes de cualquier uso comercial.
-- El repositorio no declara pipeline ni métricas de evaluación exhaustivas; la información de rendimiento es mínima.
-- Al ser un adaptador PEFT, requiere cargar el modelo base Qwen3.5-4B y fusionar los pesos; no es un modelo autónomo.
-- No se documentan sesgos conocidos ni restricciones adicionales más allá de las del modelo base.
+- Rendimiento inferior al modelo base en la unica evaluacion reportada (win rate del 33% en science): no hay evidencia de mejora consistente.
+- Entrenado exclusivamente en ingles; no se garantiza comportamiento en castellano ni en otros idiomas.
+- Licencia "other": las condiciones exactas de uso comercial no estan detalladas en la informacion proporcionada; es necesario consultar el repositorio antes de usarlo en produccion.
+- Riesgo de alucinacion: no evaluado en la informacion disponible; al ser un adaptador de nicho sobre un modelo de 4B, el riesgo es el propio del modelo base mas el del ajuste especifico.
+- Conjunto de datos de entrenamiento pequeno y muy sesgado hacia science (52%) y code (31%), con dominios como math o technology al 0%: el adaptador puede degradar el rendimiento en esas areas.
+- El identificador del adaptador en el ejemplo de uso de la model card ("karthikeya1212/Quantum-Intelligence") no coincide con el ID del repositorio ("karthikeya1212/adaption_quantum_mutation_diagnosis_q"); verificar la ruta correcta al cargarlo.
+- Repositorio con muy baja adopcion (17 descargas, 0 likes) y creado en diciembre de 2026: sin comunidad que valide su comportamiento.
+- No se documentan requisitos de contexto, cuantizacion del modelo base ni opciones de despliegue en produccion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/karthikeya1212/adaption_quantum_mutation_diagnosis_q
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Adaption Labs: https://adaptionlabs.ai
+- Plataforma Adaption Labs: https://adaptionlabs.ai

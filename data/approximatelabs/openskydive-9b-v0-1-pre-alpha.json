@@ -32,11 +32,11 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 23,
   "trending_score": 0,
   "parameters": 9409813744,
   "parameters_human": "9.41B",
-  "storage_bytes": 19355024407,
+  "storage_bytes": 19354242727,
   "storage_human": "19.4 GB",
   "context_length": null,
   "base_model": "LumineResearch/Lumine2",

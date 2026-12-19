@@ -5,7 +5,7 @@
   "author": "dsif2012",
   "url": "https://huggingface.co/dsif2012/NemoChonk-Nano-95B-A7B-Uncensored-MLX-MXFP4-BF16-MTP",
   "created_at": "2026-12-17T19:02:01.000Z",
-  "updated_at": "2026-12-18T02:18:36.000Z",
+  "updated_at": "2026-12-18T08:00:58.000Z",
   "license": "mistral-5-ecosystem-open-weight",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 3,
-  "downloads_30d": 0,
+  "downloads_30d": 310,
   "trending_score": 0,
   "parameters": 98492739295,
   "parameters_human": "98.49B",

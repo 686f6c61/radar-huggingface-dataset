@@ -2,110 +2,117 @@
 
 ## Resumen
 
-HEF-EmbodiedDirector-Qwen3.5-27B-LoRA es un adaptador LoRA sobre el modelo base Qwen/Qwen3.5-27B, desarrollado por lecuong25 dentro del proyecto de investigación abierta Holistic-Embodied-Flow (HEF). No es un modelo conversacional al uso: está especializado en actuar como "director encarnado" (embodied director), es decir, traducir instrucciones en lenguaje natural a flujos de animación 3D sobre esqueletos VRM de 55 huesos, incluyendo control facial FACS de 52 blendshapes. Forma parte de la etapa 1 del proyecto (HEF-Omni-Full55-v3), aceptada y bloqueada el 11 de diciembre de 2026.
+HEF-EmbodiedDirector-Qwen3.5-27B-LoRA es un adaptador LoRA de PEFT entrenado sobre el modelo base Qwen/Qwen3.5-27B, desarrollado por el autor lecuong25 dentro del proyecto de investigacion abierta Holistic-Embodied-Flow (HEF). Su proposito es actuar como "director encarnado" (embodied director): a partir de texto en vietnamita o ingles genera secuencias de control para animacion 3D de personajes VRM con 55 huesos y 52 blendshapes FACS, cubriendo cuerpo y rostro de forma conjunta.
 
-Técnicamente es un adaptador PEFT de rango 24 con 400 capas LoRA y 163,18 millones de parámetros entrenables, montado sobre un transformer denso de 27B parámetros. El autor lo presenta como el "flagship de workstation" de su familia de siete niveles, que abarca desde 0,8B hasta un MoE de 122B-A10B, y reporta el récord histórico del proyecto en el conjunto OOD_Hard con RAW_E2E de 0,9656, MPJPE de 1,027 cm y 0% de autocolisión.
+El adaptador anade 400 capas LoRA con rango r=24 y 163,18 millones de parametros entrenables sobre el modelo base de 27B. Segun la model card, el entrenamiento combina SFT empaquetado, una fase diferenciable de articulaciones 3D y una etapa de optimizacion de preferencias en cinco modos cinematicos (RPO-DPO). El resultado declarado alcanza un MPJPE de 1,03 cm en escenarios OOD_Hard, 0,00 % de autocolision y un MAE de 1,349 grados en los 30 dedos.
 
-Su relevancia es de nicho pero clara: demuestra que un LLM grande con un adaptador ligero puede generar cinemática corporal y facial coherente y físicamente plausible en un único paso, sin un "grounder" externo, algo relevante para investigación en IA encarnada, avatares en tiempo real y pipelines de animación asistida. El repo tiene 0 descargas y 0 likes en el momento de la consulta, y el adaptador se distribuye como un único fichero `.pt` de 311,50 MB.
+Es relevante porque propone un enfoque de "LLM como director de animacion": en lugar de generar keyframes con modelos generativos de video o de movimiento dedicados, utiliza un LLM grande con un LoRA especializado para emitir comandos estructurados de esqueleto y expresion facial, con un consumo de VRAM de 17,3 GiB en NF4 sobre GPU de 24-32 GB.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen3.5-27B) + adaptador LoRA PEFT (r=24, 400 capas) |
-| Parámetros totales | 27B en el modelo base; 163,18M en el adaptador LoRA |
-| Parámetros activos | No es MoE (el modelo base es denso) |
+| Arquitectura | Adaptador LoRA (PEFT) sobre transformer Qwen/Qwen3.5-27B |
+| Parametros totales | No disponible (modelo base 27B; adaptador 163,18 M entrenables en 400 capas LoRA, r=24) |
+| Parametros activos | No disponible (no se indica que el modelo base sea MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantización | NF4 (4-bit) + BF16 en el adaptador; el autor menciona NF4+BF16 packed-SFT durante el entrenamiento |
-| Idiomas soportados | Vietnamita (vi) e inglés (en) |
+| Tipos de cuantizacion | NF4 + BF16 LoRA (segun la model card); no se listan otras cuantizaciones del adaptador |
+| Idiomas soportados | Vietnamita (vi) e ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.pt` (PyTorch, `Qwen__Qwen3.5-27B_omni_400k_lora.pt`, 311,50 MB); no se distribuye en safetensors ni GGUF |
+| Formato de pesos | `hef_director_qwen35_27b_lora.pt` (checkpoint PyTorch de PEFT); tamano del repo 0,4 GB |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen3.5-27B, un transformer denso de 27B parámetros. El LoRA tiene rango 24 y 400 capas, con 163,18M parámetros entrenables, y se distribuye como un state dict de PyTorch (`.pt`). El régimen de entrenamiento reportado por el autor es en tres fases: primero un packed-SFT bilingüe (vietnamita e inglés) de 400K muestras en NF4+BF16, después un ajuste "Differentiable Joint-3D" y finalmente un alineamiento "5-Mode Kinematic RPO-DPO". La salida objetivo no es texto libre, sino una representación de cinemática de 55 huesos corporales más 52 blendshapes faciales FACS, con restricciones físicas explícitas (autocolisión, orientación de palma, jerk de articulaciones).
+El adaptador se aplica sobre el transformer Qwen3.5-27B mediante 400 capas LoRA de rango 24, con 163,18 millones de parametros entrenables. El paradigma de entrenamiento declarado es "Bilingual (VI+EN) + 55-Bone Co-Training", estructurado en tres fases: Packed-SFT, una etapa diferenciable de articulaciones 3D (Differentiable Joint-3D) y una fase final de optimizacion de preferencias en cinco modos cinematicos (5-Mode Kinematic RPO-DPO). No se detallan en la informacion disponible el numero de tokens de entrenamiento ni la composicion exacta del dataset.
 
-La innovación destacable es el enfoque de "embodied director": el LLM genera directamente la secuencia cinemática en un solo paso autoregresivo, sin un modelo "grounder" separado que post-procese la salida (la demo del autor se etiqueta como "RAW LLM 100%, Grounder OFF"). El adaptador forma parte de una familia destilada de siete niveles donde un MoE maestro (Qwen3.5-122B-A10B) actúa como teacher y genera un banco de datos destilado que alimenta los seis niveles de despliegue. No se especifica la composición exacta del dataset de 400K muestras ni el número total de tokens de entrenamiento del modelo base.
+La innovacion tecnica principal es el acoplamiento cuerpo-rostro: el modelo emite simultaneamente control para 55 huesos y 52 blendshapes FACS, evaluado con metricas fisicas como MPJPE, autocolision, PalmNormal_Cos, Finger30 MAE, Face52 MAE y jerk de articulaciones (F10 Jerk = 1.740,3). La model card indica que el modelo funciona en modo "RAW LLM 100%" con el grounder desactivado, es decir, sin un modulo externo de correccion postural. El proyecto incluye ademas una jerarquia de modelos destilados (Qwen3.5-9B, 4B, 2B, 0.8B, Gemma-4-E2B y un profesor MoE Qwen3.5-122B-A10B) entrenados a partir de un banco de destilacion dorado generado por el modelo profesor.
 
 ## Capacidades
 
-- Generación de cinemática corporal completa sobre esqueletos VRM de 55 huesos a partir de instrucciones en lenguaje natural.
-- Generación de animación facial FACS con 52 blendshapes (MAE reportado de 0,0035).
-- Control de manos y dedos de alta precisión: 30 articulaciones con MAE de 1,349 grados en el conjunto de evaluación.
-- Restricciones físicas integradas: 0% de autocolisión, orientación de palma (PalmNormal_Cos = 0,9900) y jerk de articulaciones controlado (F10 Jerk = 1.740,3).
-- Soporte bilingüe vietnamita-inglés para las instrucciones de dirección.
-- Evaluación en 12 escenarios en vivo con 12/12 en RawStrict y 12/12 en JawLock (JawLock 0,000).
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión ni audio en la información disponible.
+- Generacion de texto y razonamiento sobre el modelo base Qwen3.5-27B, especializado mediante LoRA en direccion de animacion 3D.
+- Generacion de comandos de esqueleto para personajes VRM de 55 huesos (cuerpo completo, incluidas clavicula, munecas y dedos).
+- Generacion de expresiones faciales con 52 blendshapes FACS.
+- Control cinematico en cinco modos (5-Mode Kinematic), segun la model card.
+- Soporte bilingue vietnamita e ingles.
+- Evaluacion en 12 escenarios en vivo con resultado 12/12 en RawStrict y JawLock 0,000.
+- Capacidad de operar sin grounder externo (RAW LLM 100 %).
+- No se documentan en la informacion disponible capacidades de tool calling, function calling, agentes multi-paso, vision ni audio.
 
 ## Casos de uso
 
-- **Animación 3D asistida por texto**: un animador describe una pose o secuencia en inglés o vietnamita y el modelo genera directamente los keyframes sobre un rig VRM de 55 huesos, eliminando el paso manual de posado en el editor.
-- **Avatares en tiempo real para aplicaciones de acompañamiento 3D**: el proyecto se enmarca explícitamente en "real-time 3D companions"; el adaptador puede alimentar el pipeline de un avatar que traduce instrucciones a movimiento corporal y facial con restricciones físicas ya garantizadas.
-- **Generación de lenguaje facial para personajes virtuales**: con 52 blendshapes FACS y un MAE de 0,0035, es adecuado para producir expresiones faciales sincronizadas con diálogo en VTubers o NPCs.
-- **Investigación en IA encarnada**: sirve como punto de comparación reproducible dentro de la familia HEF de siete niveles, ya que el autor publica `evaluation_report.json` y `raw_12scenarios_rollouts.json` junto al adaptador.
-- **Prototipado de pipelines de captura a animación**: el modelo puede integrarse como etapa de "dirección" en un sistema que recibe instrucciones de alto nivel y produce clips de movimiento para previsualización rápida en estudios pequeños.
-- **Docencia y demostraciones de control cinemático con LLM**: el adaptador permite ilustrar cómo un LLM denso de 27B con un LoRA ligero puede aprender una tarea estructurada de salida continua con restricciones físicas, sin necesidad de entrenar el modelo completo.
+- Animacion de personajes VRM en tiempo real para aplicaciones de compania virtual: el modelo traduce instrucciones en lenguaje natural a poses de 55 huesos y expresiones FACS, con 0,00 % de autocolision declarado, lo que reduce la necesidad de un post-procesado fisico.
+- Direccion de escenas multi-turno en motores 3D: al ser un LLM con contexto conversacional, puede encadenar ordenes sucesivas ("saluda", "gira la cabeza", "sonrie") manteniendo coherencia de pose entre turnos, segun las metricas de cross-turn pose carry reportadas.
+- Prototipado rapido de cinemáticas para estudios pequenos: con 17,3 GiB en NF4 cabe en una workstation de 24-32 GB, permitiendo generar keyframes de cuerpo y rostro sin depender de modelos de difusion de video.
+- Investigacion en IA encarnada: el adaptador sirve como referencia reproducible para estudiar el acoplamiento cuerpo-rostro con metricas fisicas (MPJPE, Finger30 MAE, Face52 MAE) y comparar con los modelos destilados de la misma familia.
+- Generacion de animaciones para avatares en vietnamita: es uno de los pocos adaptadores documentados para direccion 3D con soporte nativo de vietnamita e ingles.
+- Evaluacion academica de metodos RPO-DPO en dominios estructurados: el pipeline de tres fases (SFT, Joint-3D diferenciable, RPO-DPO) puede replicarse sobre otros modelos base.
+- Integracion en pipelines de captura de movimiento asistida: el modelo puede proponer poses iniciales que luego se refinan con datos de tracking, gracias a su baja tasa de colision y al error de 1,03 cm en OOD_Hard.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados por el autor son métricas internas del proyecto HEF, no benchmarks estándar de NLP (MMLU, HumanEval, GSM8K). Se presentan tal cual, sin comparación con modelos de propósito general.
+Datos declarados en la model card para el adaptador de 27B:
 
-| Métrica | Valor |
+| Metrica | Valor |
 |---|---|
-| RawStrict (12 escenarios en vivo) | 12/12 (100,0%) |
-| JawLock (12 escenarios en vivo) | 12/12 (100,0%), JawLock 0,000 |
-| MPJPE InDomain | 1,07 cm |
-| MPJPE OOD_Hard | 1,03 cm (récord del proyecto) |
+| RawStrict / JawLock (12 escenarios en vivo) | 12/12 (100,0 %) / 12/12 (100,0 %, JawLock 0,000) |
+| MPJPE InDomain / OOD_Hard | 1,07 cm / 1,03 cm |
 | OOD_Hard RAW_E2E | 0,9656 |
-| Autocolisión | 0,00% |
+| Autocolision | 0,00 % |
 | PalmNormal_Cos | 0,9900 |
-| Finger30 MAE | 1,349° |
+| Finger30 MAE | 1,349 grados |
 | Face52 MAE | 0,0035 |
 | F10 Jerk | 1.740,3 |
-| Throughput (HF NF4 eager) | 3,9 tok/s |
-| VRAM medida (NF4) | 17,3 GiB |
+| Throughput | 3,9 tok/s (HF NF4 eager) |
 
-No se han publicado resultados de benchmarks estándar de NLP (MMLU, HumanEval, GSM8K) en la información disponible.
+Comparativa dentro de la familia HEF, segun la model card:
+
+| Modelo | Formato | VRAM objetivo | Throughput | RawStrict / JawLock | MPJPE InDomain / OOD_Hard |
+|---|---|---|---|---|---|
+| Qwen3.5-27B (este) | NF4+BF16 LoRA (400 capas) | 24-32 GB | 3,9 tok/s | 100 % / 100 % | 1,07 / 1,03 cm |
+| Qwen3.5-9B | BF16 LoRA (200 capas) | 12-16 GB | 10,0 tok/s | 100 % / 100 % | 2,60 / 4,25 cm |
+| Qwen3.5-4B | GGUF Q3_K_M / Q4_K_M | 2,04 / 2,62 GiB | 40,0-40,4 tok/s | 100 % / 100 % | 1,02 / 2,93 cm |
+| Gemma-4-E2B | GGUF Q4_K_M + F16-PLE | 2,57 GiB | 63,4 tok/s | 91,7 % / 100 % | 1,17 / 2,99 cm |
+| Qwen3.5-2B | GGUF Q4_K_M | 1,23 GiB | 86,4 tok/s | 100 % / 100 % | 1,23 / 3,62 cm |
+| Qwen3.5-0.8B | GGUF Q5_K_M | 0,55 GiB | 133,8 tok/s | 100 % / 100 % | 1,20 / 3,63 cm |
+| Qwen3.5-122B-A10B | AWQ-4bit + LoRA (MoE) | A100 40/80 GB | 284,0 tok/s | 100 % / 100 % | 3,13 / 6,74 cm |
+
+No se han publicado en la informacion disponible resultados de benchmarks estandar de LLM (MMLU, HumanEval, GSM8K) para este adaptador.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 17,3 GiB en NF4 según la medición del autor; el rango objetivo declarado es 24-32 GB de VRAM para workstation o A100.
-- GPU recomendadas: A100 (40/80 GB) como referencia del proyecto; estaciones de trabajo con 24-32 GB (por ejemplo, RTX 4090 de 24 GB o A6000 de 48 GB) son el objetivo declarado.
-- En GPU de consumo: una RTX 4090 de 24 GB queda por encima de los 17,3 GiB medidos en NF4, por lo que en principio cabe; no se confirma soporte en GPUs de 16 GB o menos.
-- Opciones de despliegue: el adaptador se distribuye como `.pt` de PyTorch y se carga con `torch.load`; la model card no menciona integración con vLLM, llama.cpp, Ollama ni TGI. Al ser un LoRA sobre Qwen3.5-27B, sería necesario fusionarlo o cargarlo con PEFT sobre el modelo base.
-- Latencia y throughput: 3,9 tok/s medidos en HF con NF4 en modo eager, un valor bajo que refleja el tamaño del modelo base y la carga del adaptador.
+- VRAM estimada: 17,3 GiB en cuantizacion NF4 con LoRA en BF16, segun la model card.
+- GPU objetivo declarada: workstation de 24-32 GB de VRAM o A100.
+- No cabe en GPU de consumo de gama media; si cabe en RTX 3090/4090 (24 GB) en NF4, aunque la model card no lo confirma explicitamente.
+- Throughput medido: 3,9 tok/s en HF NF4 eager, lo que implica latencia alta por turno en aplicaciones interactivas.
+- Opciones de despliegue: la model card solo documenta carga del checkpoint `.pt` con `torch.load` y `huggingface_hub`; no se mencionan vLLM, llama.cpp, Ollama ni TGI para este adaptador.
+- Para alternativas de menor VRAM, la propia familia HEF ofrece variantes GGUF de 0,55 a 2,62 GiB con 40-134 tok/s.
 
 ## Comparativa con modelos similares
 
-El autor publica una comparativa interna de los siete niveles de la familia HEF. Se reproduce a continuación con los datos disponibles.
-
-| Modelo | Formato | VRAM objetivo | Throughput | RawStrict/JawLock | MPJPE InDomain/OOD_Hard |
+| Modelo | Parametros | Contexto | Rendimiento clave | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.5-27B (este) | NF4+BF16 LoRA, 400 capas | 24-32 GB | 3,9 tok/s | 100% / 100% | 1,07 / 1,03 cm |
-| Qwen3.5-9B | BF16 LoRA, 200 capas | 12-16 GB | 10,0 tok/s | 100% / 100% | 2,60 / 4,25 cm |
-| Qwen3.5-4B | GGUF Q3_K_M / Q4_K_M | 2,04 / 2,62 GiB | 40,0-40,4 tok/s | 100% / 100% | 1,02 / 2,93 cm |
-| Qwen3.5-2B | GGUF Q4_K_M | 1,23 GiB | 86,4 tok/s | 100% / 100% | 1,23 / 3,62 cm |
-| Qwen3.5-0.8B | GGUF Q5_K_M | 0,55 GiB | 133,8 tok/s | 100% / 100% | 1,20 / 3,63 cm |
-| Qwen3.5-122B-A10B (teacher) | AWQ-4bit + LoRA | A100 40/80 GB | 284,0 tok/s | 100% / 100% | 3,13 / 6,74 cm |
+| HEF-EmbodiedDirector Qwen3.5-27B LoRA (este) | Base 27B + 163,18 M LoRA | No disponible | MPJPE OOD_Hard 1,03 cm; 0,00 % colision; 3,9 tok/s | Apache 2.0 | Hugging Face, repo de 0,4 GB |
+| HEF-EmbodiedDirector Qwen3.5-9B | Base 9B + LoRA BF16 | No disponible | MPJPE OOD_Hard 4,25 cm; 10,0 tok/s | Apache 2.0 (misma familia) | Hugging Face |
+| HEF-EmbodiedDirector Qwen3.5-4B GGUF | Base 4B | No disponible | MPJPE OOD_Hard 2,93 cm; 40 tok/s; 2,04-2,62 GiB | Apache 2.0 (misma familia) | Hugging Face |
+| HEF-EmbodiedDirector Gemma-4-E2B | Base Gemma-4-E2B | No disponible | MPJPE OOD_Hard 2,99 cm; 63,4 tok/s; RawStrict 91,7 % | No disponible | Hugging Face |
 
-No se dispone de comparación con modelos externos al proyecto en la información proporcionada.
+No se dispone de datos de modelos de terceros comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El adaptador está entrenado exclusivamente para dirección de animación 3D sobre esqueletos VRM de 55 huesos; no es un modelo de propósito general y su uso conversacional no está validado.
-- Solo se declaran los idiomas vietnamita e inglés; no hay evidencia de soporte para castellano u otros idiomas.
-- El throughput medido es de 3,9 tok/s en NF4 eager, lo que limita su uso interactivo en tiempo real si la generación es larga.
-- Los benchmarks publicados son métricas internas del proyecto HEF (MPJPE, RAW_E2E, jerk), no comparables con benchmarks estándar de NLP; no hay validación independiente.
-- El repo tiene 0 descargas y 0 likes, y el adaptador se publicó el 11 de diciembre de 2026; no hay evidencia de uso en producción por terceros.
-- El formato de pesos es un `.pt` de PyTorch, no safetensors, lo que implica cargar con `torch.load` y las precauciones de seguridad asociadas a pickle.
-- Aunque la licencia es Apache 2.0, el uso comercial requiere verificar también la licencia del modelo base Qwen/Qwen3.5-27B, que no se detalla en la información disponible.
-- Riesgo de alucinación en la salida cinemática: el modelo podría generar poses plausibles pero no realistas para instrucciones ambiguas; las restricciones físicas reportadas se midieron en los conjuntos del autor y no garantizan comportamiento fuera de distribución.
-- No se documentan sesgos demográficos ni de otro tipo, ni el proceso de filtrado del dataset de 400K muestras.
+- El adaptador esta entrenado exclusivamente para vietnamita e ingles; el rendimiento en otros idiomas no esta documentado.
+- El throughput de 3,9 tok/s en NF4 eager limita su uso en aplicaciones interactivas en tiempo real con este tier de 27B.
+- La evaluacion se basa en 12 escenarios en vivo y metricas fisicas del propio proyecto; no hay evaluacion independiente ni benchmarks estandar de LLM.
+- Las demostraciones visuales usan el personaje Mornye de Wuthering Waves (c) Kuro Games, con fines academicos no comerciales; los modelos `.vrm` propietarios no se redistribuyen.
+- Los pesos del adaptador se distribuyen como `.pt` de PEFT; no se ofrecen versiones GGUF ni cuantizaciones alternativas para este tier.
+- No se documentan salvaguardas, filtros de contenido ni evaluaciones de sesgo del modelo base Qwen3.5-27B en esta ficha.
+- El proyecto se presenta como investigacion abierta con 0 descargas y 1 like en el momento de la consulta; no hay evidencia de uso en produccion.
+- Riesgo de alucinacion en la generacion de poses fuera de distribucion: aunque se reporta OOD_Hard RAW_E2E de 0,9656, no se detallan los escenarios OOD evaluados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/lecuong25/HEF-EmbodiedDirector-Qwen3.5-27B-LoRA
-- Repositorio del proyecto (código, gráficas, benchmarks y estudio 4-View): https://github.com/lecuong2512/Holistic-Embodied-Flow
-- Namespace del autor en Hugging Face: https://huggingface.co/lecuong25
-- Demo de evaluación 4-View (MP4): https://huggingface.co/lecuong25/HEF-EmbodiedDirector-Qwen3.5-27B-LoRA/resolve/main/demo_4view.mp4
+- Hugging Face: https://huggingface.co/lecuong25/HEF-EmbodiedDirector-Qwen3.5-27B-LoRA
+- Repositorio de investigacion Holistic-Embodied-Flow: https://github.com/lecuong2512/Holistic-Embodied-Flow
+- Perfil del autor en Hugging Face: https://huggingface.co/lecuong25
+- Demo en video: https://huggingface.co/lecuong25/HEF-EmbodiedDirector-Qwen3.5-27B-LoRA/resolve/main/demo_4view.mp4
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-27B

@@ -2,83 +2,85 @@
 
 ## Resumen
 
-QZ1-40M-Advanced-270M es un modelo de lenguaje causal de tipo experimental desarrollado por Bikash Kalita, publicado en Hugging Face bajo licencia Apache 2.0. Su característica principal es que no emplea la arquitectura Transformer ni mecanismos de atención: se trata de un diseno propio denominado `QZ1-Brain-Memory-40M-Advanced-v2`, que combina modulos de memoria dispersa, memoria multi-polo con decaimiento de ley de potencias, cache de Hopfield para memoria episodica, un planificador bidireccional de medios-fines y un monitor de conflicto tipo ACC.
+QZ1-40M-Advanced-270M es un modelo de lenguaje causal de código abierto publicado por Bikash Kalita (usuario `bikashkalita0rrr`) bajo licencia Apache 2.0. Su rasgo diferencial es que no es un Transformer: se trata de una arquitectura *attention-free* en la que el mezclado de secuencias lo realizan mecanismos de memoria (memoria delta de banco disperso, memoria multi-escala de ley de potencias, memoria episódica tipo Hopfield) en lugar de la atención clásica. El repositorio incluye código fuente, pesos, tokenizador y registros de entrenamiento.
 
-El modelo cuenta con 52.960.173 parametros (aproximadamente 53M), de los cuales el submodulo "Brain" original aporta 39.989.240 y los adaptadores de memoria y planificacion el resto. Se entreno sobre 270.010.368 tokens con una longitud de secuencia de 384 y un vocabulario BPE de 8.192 tokens. El autor lo describe explicitamente como infraentrenado: la relacion de 5,1 tokens por parametro queda muy por debajo de la guia Chinchilla de ~20 tokens por parametro.
+El modelo cuenta con 52.960.173 parámetros (un submódulo "Brain" de 39.989.240 parámetros más adaptadores de memoria y planificación entrenables), un tokenizador BPE de 8.192 tokens y una longitud de contexto de solo 384 tokens. Está entrenado únicamente en inglés.
 
-La relevancia de este modelo es fundamentalmente investigadora. Se publica "tal cual", sin benchmarks estandar y sin garantias de capacidad conversacional, como material de inspeccion para quienes estudian arquitecturas alternativas al Transformer. No esta pensado para produccion ni para uso comercial serio, sino como artefacto de investigacion reproducible con registros de entrenamiento medidos.
+Es relevante como objeto de investigación más que como herramienta de producción: el autor declara explícitamente que el modelo está **subentrenado** (el checkpoint publicado ha visto 197M tokens, aproximadamente el 19 % de la guía Chinchilla de ~1,06B tokens para su tamaño) porque el entrenamiento se detuvo por falta de recursos de GPU (solo sesiones gratuitas de Kaggle con 2× Tesla T4). El nombre del repositorio ("270M") alude a la longitud total de la ejecución de entrenamiento (270M tokens), pero el checkpoint publicado es el de 197M tokens.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | QZ1-Brain-Memory-40M-Advanced-v2, sin atencion, no Transformer (memoria dispersa, memoria multi-polo, cache de Hopfield, planificador, monitor ACC, SWR) |
-| Parametros totales | 52.960.173 (~53M) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 384 tokens (longitud de secuencia en entrenamiento) |
-| Tipos de cuantizacion | no disponible (solo se publican pesos fp16) |
-| Idiomas soportados | ingles (en) |
+| Arquitectura | No-Transformer, attention-free (`QZ1-Brain-Memory-40M-Advanced-v2`): memoria delta de banco disperso, memoria multi-polo de ley de potencias, caché Hopfield episódica, planificador bidireccional medios-fines, monitor de conflicto ACC, replay SWR hipocampal, codificador causal de parches de bytes; backbone `QMiniLDLForCausalLM` |
+| Parametros totales | 52.960.173 (~53M); submódulo Brain: 39.989.240 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 384 tokens (longitud de secuencia durante entrenamiento) |
+| Tipos de cuantizacion | No disponible (solo se publica un checkpoint fp16 en PyTorch `.pt`) |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch `.pt` fp16 (state dicts crudos, no compatibles con `transformers`/`AutoModel`) |
+| Formato de pesos | PyTorch `.pt` en fp16 (~106 MB); no hay safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un diseno causal no Transformer y sin atencion. El backbone es `QMiniLDLForCausalLM` (definido en `src/qz1/language_model.py`) con estados de memoria rapida de propiedad explicita del llamador; el modulo no almacena memoria de usuario o sesion internamente. Sobre ese backbone se anaden componentes especializados: `SparseBankDeltaMemory` (memoria delta de banco disperso), `PowerLawMultiPoleMemory` (memoria multi-polo con decaimiento de ley de potencias para multiples escalas temporales), una cache de Hopfield como memoria episodica, un planificador bidireccional de medios-fines, un monitor de conflicto ACC, replay hipocampal tipo SWR y un codificador causal de parches de bytes. Los nombres de los componentes describen el mecanismo previsto, no una capacidad cognitiva medida.
+La arquitectura, denominada `QZ1-Brain-Memory-40M-Advanced-v2`, sustituye la atención del Transformer por un conjunto de módulos de memoria: `SparseBankDeltaMemory` (memoria delta de banco disperso), `PowerLawMultiPoleMemory` (memoria multi-polo con dinámica de ley de potencias y múltiples escalas temporales), una caché Hopfield para memoria episódica, un planificador bidireccional de medios-fines, un monitor de conflicto ACC, replay SWR hipocampal y un codificador causal de parches de bytes. El backbone es `QMiniLDLForCausalLM` (`src/qz1/language_model.py`), con estados de memoria rápida explícitos y propiedad del llamador: el módulo no almacena memoria de usuario o sesión internamente. El tokenizador es BPE con vocabulario de 8.192 tokens y 8 tokens especiales.
 
-El entrenamiento se realizo en fp16 sobre 2x Tesla T4 con el motor `v17-puregpu-fp16-2xgpu`, a lo largo de dos sesiones y 4.917 pasos globales, con 92.160 tokens por paso, hasta alcanzar 270.010.368 tokens. Se estructuro en tres etapas: la etapa 2 comenzo en 69,57M tokens (922 pasos) y la etapa 3 (`stage3_iq_calc_v16_270m`) en 168,84M tokens (1.103 pasos). La perdida de entrenamiento (EMA) paso de 5,23 en el paso 400 a un minimo de 1,82 y un valor final de 1,94. La validacion inicial registro una perdida de 3,89 (perplejidad 48,7); al final, `iq_val` fue 2,40 y `story_val` 2,58. La precision de validacion temprana (prediccion del siguiente token, vocabulario de 8.192) fue de aproximadamente 32-33%. Las compuertas finales fueron sparse gate 0,337 y power-law gate 0,212, sin picos de perdida omitidos (`spikes_skipped: 0`). No se aplicaron tecnicas de RLHF ni DPO documentadas.
+El entrenamiento se realizó en cuadernos de Kaggle con 2× Tesla T4 en fp16 (motor `v17-puregpu-fp16-2xgpu`), con un puente de monitorización en Colab. El checkpoint publicado corresponde a 197.019.648 tokens (4.125 pasos globales, 92.160 tokens por paso); la ejecución completa llegó a 270.010.368 tokens en 4.917 pasos y dos sesiones, pero ese checkpoint posterior no se publica. La pérdida de entrenamiento (EMA) fue de 5,23 en el paso 400, con un mejor valor de 1,82 y un último valor de 1,94. La validación temprana registró pérdida 3,89 (perplejidad 48,7); en el checkpoint publicado, `iq_val` fue 2,54 y `story_val` 2,33, y al final de la ejecución (270M) `iq_val` 2,40 y `story_val` 2,58. La precisión de validación temprana fue de ~32–33 % en predicción de siguiente token con vocabulario de 8.192. Las compuertas finales fueron sparse gate 0,337 y power-law gate 0,212, sin picos de pérdida omitidos (`spikes_skipped: 0`). El autor advierte de que los campos `best_val_loss` / `best_val_acc` de `status.json` son marcadores de posición (999,0 / 0,0) y no deben citarse.
 
 ## Capacidades
 
-- Generacion de texto causal basica en ingles, con calidad debil y poco fiable segun el propio autor.
+- Generación de texto causal en inglés, con contexto muy corto (384 tokens).
 - Modelado de lenguaje de siguiente token con vocabulario BPE de 8.192 tokens.
-- Memoria episodica y de multiples escalas temporales mediante los modulos de Hopfield y multi-polo (mecanismo previsto, no capacidad medida).
-- Planificacion de medios-fines mediante el planificador bidireccional incluido en la arquitectura (no validado empiricamente).
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible ni documentado.
-- Capacidades multilingues: limitadas al ingles.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Planificación medios-fines bidireccional y monitorización de conflictos (componentes internos de la arquitectura).
+- Memoria episódica vía caché Hopfield y replay SWR hipocampal.
+- Estados de memoria rápida explícitos gestionados por el llamador (sin memoria de sesión interna).
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento extendido.
+- Capacidad multilingüe: solo inglés.
 
 ## Casos de uso
 
-- Investigacion de arquitecturas alternativas al Transformer: el modelo sirve como banco de pruebas reproducible para estudiar el comportamiento de mecanismos de memoria no atencionales, dado que incluye codigo fuente, registros de entrenamiento y checkpoints.
-- Reproduccion de experimentos de entrenamiento: los archivos `metrics_history.jsonl`, `status.json` y `model_info.json` permiten replicar y auditar el proceso de entrenamiento en 2x T4 con fp16.
-- Estudio de mecanismos de memoria episodica: la cache de Hopfield y la memoria multi-polo pueden inspeccionarse de forma aislada para analizar como codifican y recuperan informacion a distintas escalas temporales.
-- Docencia sobre arquitecturas no convencionales: el modelo y su codigo permiten ilustrar disenos sin atencion con componentes tipo memoria y planificacion en un tamano manejable (53M parametros, checkpoints de ~106 MB).
-- Analisis de infraentrenamiento: la relacion de 5,1 tokens por parametro frente a la guia Chinchilla lo convierte en un caso de estudio sobre los efectos del infraentrenamiento en modelos pequenos.
-- Pruebas de carga y de integracion de pipelines personalizados: al requerir el codigo propio del repositorio (`run_chat.py` y `src/qz1/`) en lugar de `transformers`, sirve para validar flujos de inferencia con formatos de pesos no estandar.
+- Investigación sobre arquitecturas alternativas al Transformer: el modelo permite inspeccionar, ejecutar y modificar un diseño attention-free completo con código fuente, pesos y registros de entrenamiento, útil para comparar mecanismos de memoria frente a atención clásica en modelos pequeños.
+- Continuación de entrenamiento por terceros: al publicarse bajo Apache 2.0 con código, tokenizador y registros, un investigador con más GPU puede retomar el entrenamiento desde el checkpoint de 197M tokens y acercarlo a la guía de ~1,06B tokens.
+- Experimentos de memoria episódica y multi-escala: los módulos `SparseBankDeltaMemory`, `PowerLawMultiPoleMemory` y la caché Hopfield pueden aislarse para estudiar retención de información a distintas escalas temporales en secuencias de hasta 384 tokens.
+- Docencia y divulgación: un modelo de 53M parámetros en fp16 (~106 MB) que cabe en cualquier GPU consumer sirve para explicar tokenización BPE, pérdida de validación, perplejidad y compromisos de entrenamiento (subentrenamiento frente a la guía Chinchilla).
+- Pruebas de infraestructura de inferencia en PyTorch: el checkpoint `.pt` y el código `src/qz1/` permiten validar pipelines de carga de pesos, gestión de estados de memoria explícitos y perfilado en hardware modesto.
+- Evaluación de riesgos de modelos subentrenados: sirve como caso de estudio de qué ocurre con la calidad de generación cuando un modelo ha visto ~3,7 tokens por parámetro en lugar de ~20.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que no se ejecutaron benchmarks estandar y que no existe una prueba de conversacion en conjunto retenido. Las unicas senales de calidad son las perdidas de validacion (`iq_val` 2,40 y `story_val` 2,58), que no demuestran capacidad conversacional.
+No se han publicado resultados de benchmarks en la información disponible. Los únicos datos numéricos son las pérdidas y perplejidades de entrenamiento y validación descritas en la sección de arquitectura y entrenamiento.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy reducida; los checkpoints fp16 ocupan ~106 MB cada uno, por lo que caben holgadamente en cualquier GPU consumer moderna (por ejemplo, RTX 3060, RTX 4060, RTX 4090).
-- GPU recomendadas: cualquier GPU con al menos ~1 GB de VRAM libre; el entrenamiento se realizo en 2x Tesla T4.
-- Cabe en GPU consumer: si, en practicamente todas las GPU consumer con soporte CUDA.
-- Opciones de despliegue: no es compatible con vLLM, llama.cpp, Ollama ni TGI, ya que los pesos son state dicts crudos de PyTorch para los modulos de `src/qz1/`. El unico punto de entrada documentado es `run_chat.py` dentro del repositorio.
+- VRAM estimada para inferencia: el checkpoint fp16 ocupa ~106 MB en disco; con estados de memoria y activaciones, la inferencia cabe holgadamente en menos de 1 GB de VRAM.
+- GPU recomendadas: cualquier GPU con soporte fp16; el entrenamiento se hizo en 2× Tesla T4, y para inferencia basta una GPU consumer de gama baja o incluso CPU.
+- Cabe en GPU consumer: sí, en cualquier RTX o GTX con fp16 (por ejemplo, RTX 3060, RTX 4090) y previsiblemente en CPU.
+- Opciones de despliegue: solo se documenta PyTorch con el checkpoint `.pt` y el código `src/qz1/`; no hay conversiones publicadas a GGUF, ni soporte documentado en vLLM, llama.cpp, Ollama o TGI.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. El autor no proporciona comparacion con una linea base Transformer del mismo tamano, y no se han identificado en la informacion modelos comparables de arquitectura no Transformer y tamano similar con datos publicados.
+No se han publicado comparativas en la información disponible. Como referencia de categoría, los modelos pequeños de 50–60M parámetros suelen ser Transformers (por ejemplo, variantes de GPT-2 small o modelos tipo TinyLlama reducidos), pero no se dispone de datos de rendimiento del presente modelo para establecer una comparación cuantitativa.
+
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| QZ1-40M-Advanced-270M | 52,96M | 384 | Apache 2.0 | Pesos `.pt` en Hugging Face |
+| Alternativas de la misma categoría | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Infraentrenado: 270M tokens para 53M parametros supone ~5,1 tokens por parametro, frente a la guia Chinchilla de ~20 (aproximadamente 1,06B tokens para este tamano). El propio autor reconoce que queda mucho entrenamiento pendiente y que la generacion sera debil e impredecible.
-- Sin capacidad conversacional verificada: no se ejecutaron benchmarks estandar ni pruebas de conversacion en conjunto retenido.
-- Contexto corto (384 tokens) y vocabulario pequeno (8.192 tokens), lo que limita entradas largas y palabras poco frecuentes.
-- Arquitectura personalizada y no probada: no se ha comparado con una linea base Transformer del mismo tamano y carece de revision por pares. Los nombres de componentes describen el mecanismo previsto, no una capacidad medida.
-- Carga dependiente del codigo del repositorio: los pesos no estan en formato `transformers` y no cargan con `AutoModel`; es necesario usar `run_chat.py` o el paquete `src/qz1/`.
-- Datos de entrenamiento no completamente documentados: los archivos de cache de las etapas existen en el Drive del autor, y la verificacion de licencias de textos de terceros es responsabilidad del usuario antes de cualquier uso comercial.
-- Los campos `best_val_loss` y `best_val_acc` de `status.json` son marcadores de posicion (999,0 / 0,0) y no deben citarse.
-- Riesgo de alucinacion y sesgos: no evaluados ni documentados; dado el infraentrenamiento, se debe asumir un riesgo elevado de generacion incoherente.
-- Licencia Apache 2.0 permite uso comercial del codigo y los pesos, pero las restricciones sobre los datos de entrenamiento subyacentes no estan resueltas en la model card.
+- Modelo subentrenado: el checkpoint publicado ha visto 197M tokens (~3,7 tokens por parámetro), aproximadamente el 19 % de la guía Chinchilla de ~1,06B tokens; el autor estima que falta ~81 % de entrenamiento (~860M tokens adicionales).
+- El nombre del repositorio ("270M") corresponde a la ejecución completa, pero el checkpoint publicado es el de 197M tokens; el de 270M no está en el repositorio.
+- Contexto muy limitado (384 tokens), lo que impide conversaciones multi-turno largas o documentos extensos.
+- Solo inglés; no hay soporte multilingüe documentado.
+- Riesgo de alucinación y generación incoherente elevado por el subentrenamiento; la precisión de validación temprana fue de ~32–33 % en siguiente token.
+- No hay soporte documentado de tool calling, agentes, visión ni modo de razonamiento; no debe asumirse en producción.
+- Los campos `best_val_loss` / `best_val_acc` de `status.json` son marcadores de posición (999,0 / 0,0) y no deben citarse como métricas reales.
+- Licencia Apache 2.0: permite uso comercial, copia, modificación y redistribución, pero el estado de entrenamiento hace inviable su uso en producción sin entrenamiento adicional.
+- No hay conversiones a GGUF ni integración documentada con servidores de inferencia estándar (vLLM, TGI, llama.cpp, Ollama).
+- Descargas y likes en Hugging Face: 0 en el momento de la consulta; el modelo no ha sido validado por la comunidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/bikashkalita0rrr/QZ1-40M-Advanced-270M
-- Paper: no disponible
-- Blog: no disponible
-- Repositorio de codigo: incluido en el propio repositorio de Hugging Face (`src/qz1/`, `run_chat.py`)
-- Demo: no disponible
+- Hugging Face: https://huggingface.co/bikashkalita0rrr/QZ1-40M-Advanced-270M
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.

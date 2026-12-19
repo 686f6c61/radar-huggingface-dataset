@@ -2,55 +2,51 @@
 
 ## Resumen
 
-Rep4Act-Symmetric-MMDiT-4B-Pretrained-100k-seed0 es un modelo de política robótica (robotics policy) preentrenado desarrollado por el laboratorio snupilab y publicado en Hugging Face bajo el pipeline `robotics`. El nombre indica que emplea una arquitectura MMDiT (Multi-Modal Diffusion Transformer, la misma familia usada en generadores de imagen como Stable Diffusion 3) con sesgo inductivo "simétrico", preentrenado sobre 100.000 muestras y con semilla 0, dentro de un programa de preentrenamiento denominado Rep4Act orientado a imitación de comportamiento (behavior cloning) mediante difusión.
+Rep4Act-Symmetric-MMDiT-4B-Pretrained-100k-seed0 es un modelo de política robótica (pipeline `robotics`) publicado por el usuario snupilab en Hugging Face. Se trata de un checkpoint preentrenado de un modelo de difusión multimodal (MMDiT, "Multimodal Diffusion Transformer") con arquitectura simétrica, orientado a la generación de acciones para control robótico dentro del marco Rep4Act. El nombre indica un preentrenamiento sobre 100 000 pasos o muestras y una semilla de inicialización concreta (`seed0`), lo que sugiere que forma parte de una familia de checkpoints experimentales reproducibles.
 
-El modelo resuelve el problema de disponer de una política de imitación genérica y preentrenada que pueda afinarse para tareas de manipulación robótica, en lugar de entrenar desde cero para cada tarea. Con 5.781.184.033 parámetros reales (alrededor de 5,8 mil millones, pese al "4B" del nombre), es un modelo grande para el estándar de políticas de imitación, lo que lo sitúa en la categoría de modelos fundacionales de robótica que consumen observaciones multimodales (típicamente imágenes de cámaras y estado proprioceptivo) y generan secuencias de acciones.
+El modelo cuenta con 5 781 184 033 parámetros según los metadatos del Hub (etiquetado como "4B" en el nombre comercial), lo que lo sitúa en la categoría de modelos grandes para robótica, donde la mayoría de políticas publicadas (ACT, Diffusion Policy, Octo, OpenVLA) están en el rango de 30M a 7B. El repositorio ocupa 19,4 GB y se distribuye en formato safetensors con acceso restringido (gated), requiriendo aceptar condiciones en Hugging Face antes de la descarga.
 
-Su relevancia radica en la combinación de difusión multimodal con un preentrenamiento a escala de 100.000 episodios y en la publicación de pesos en safetensors. No obstante, el acceso está restringido (gated) y no se han publicado ni la licencia, ni los idiomas, ni resultados de benchmarks en la información disponible, por lo que su evaluación práctica requiere solicitar acceso y ejecutar pruebas propias.
+Su relevancia radica en explorar la aplicación de arquitecturas DiT multimodales simétricas al dominio de la robótica con escalado de parámetros, un área emergente donde la mayoría de trabajos públicos son de menor tamaño. Sin embargo, la ausencia de model card detallada, licencia explícita y métricas publicadas limita su evaluación inmediata.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | MMDiT (Multi-Modal Diffusion Transformer) con sesgo simétrico, según nomenclatura del modelo; detalles no disponibles |
-| Parámetros totales | 5.781.184.033 |
-| Parámetros activos | no disponible (no consta que sea MoE) |
+| Arquitectura | MMDiT (Multimodal Diffusion Transformer) simétrica, tipo ActionDiT |
+| Parametros totales | 5 781 184 033 (~5,78 B; etiquetado como "4B" en el nombre) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizaciones no publicadas) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
-| Pipeline | robotics (política de imitación) |
-| Preentrenamiento | 100.000 muestras, semilla 0 |
-| Tamaño del repositorio | 19,4 GB |
+| Pipeline | robotics |
+| Tamano del repositorio | 19,4 GB |
 | Acceso | restringido (gated) |
 
 ## Arquitectura y entrenamiento
 
-El nombre del modelo indica una arquitectura Multi-Modal Diffusion Transformer (MMDiT), es decir, un transformer que procesa de forma conjunta modalidades heterogéneas (típicamente observaciones visuales y estado del robot) y genera acciones mediante un proceso de difusión. El calificativo "Symmetric" sugiere un diseño con pesos o flujos simétricos entre modalidades o entre el encoder de observación y el decoder de acciones, aunque no se ha publicado documentación técnica que lo confirme en la información disponible.
+El modelo emplea una arquitectura MMDiT (Multimodal Diffusion Transformer) simétrica, según los tags `actiondit`, `rep4act` y `pretraining`. En la familia DiT aplicada a robótica, el modelo procesa observaciones multimodales (típicamente imágenes de cámara y estado propioceptivo del robot) y genera trayectorias de acción mediante un proceso de difusión, sustituyendo el U-Net clásico de Diffusion Policy por un transformer con atención conjunta sobre tokens de observación y de acción. El calificativo "Symmetric" sugiere un diseño con bloques simétricos de atención o un emparejamiento simétrico entre modalidades de entrada y salida, aunque no se proporciona detalle arquitectónico en la información disponible.
 
-El preentrenamiento se realizó sobre 100.000 muestras (presumiblemente episodios o trayectorias de demostración) con semilla 0, lo que indica un experimento reproducible dentro de una familia de variantes Rep4Act. No se dispone de información sobre el número de tokens, la composición del dataset, el uso de RLHF o DPO, ni innovaciones como decodificación especulativa. Tampoco se detalla si el entrenamiento es de difusión estándar (DDPM) o de flujo (flow matching).
+El sufijo `Pretrained-100k-seed0` indica un preentrenamiento de 100 000 pasos o iteraciones con semilla 0, probablemente sobre un corpus de demostraciones robóticas o datos simulados. No se dispone de información sobre el número de tokens, la composición del dataset, el uso de RLHF/DPO (poco habitual en robótica) ni innovaciones técnicas concretas más allá del propio marco Rep4Act. Tampoco se documenta si el preentrenamiento es multi-embodiment o específico de una plataforma.
 
 ## Capacidades
 
-- Generación de acciones robóticas: el pipeline `robotics` indica que el modelo produce comandos de control (posiblemente secuencias de acciones de efector final o articulaciones) a partir de observaciones.
-- Procesamiento multimodal: la arquitectura MMDiT está diseñada para combinar entradas visuales y de estado; no se especifica la modalidad exacta (RGB, profundidad, propriocepción).
-- Preentrenamiento para fine-tuning: sirve como inicialización para políticas de imitación en tareas específicas.
-- Reproducibilidad por semilla: la variante seed0 permite replicar el preentrenamiento.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible; no es un modelo de lenguaje conversacional.
-- Capacidades multilingües: no aplicable / no disponible.
-- Modo thinking, visión o audio como LLM: no disponible.
+- Generación de acciones robóticas mediante difusión multimodal (ActionDiT), orientada a control de manipuladores o robots móviles.
+- Procesamiento conjunto de observaciones visuales y estado del robot (según la naturaleza multimodal de MMDiT).
+- Preentrenamiento base susceptible de fine-tuning para tareas concretas de imitación o refuerzo.
+- No se documenta soporte de tool calling, function calling ni agentes multi-paso.
+- No se documenta capacidad multilingüe ni de generación de texto libre.
+- No se documentan modos especiales (thinking, visión general, audio) más allá del uso robótico previsto.
 
 ## Casos de uso
 
-- Manipulación robótica de laboratorio: usar el modelo como política inicial y afinarlo con demostraciones locales para tareas de pick-and-place, reduciendo el número de episodios necesarios frente a entrenar desde cero.
-- Investigación en imitación de comportamiento: servir de baseline preentrenado para comparar variantes de difusión, arquitecturas y estrategias de aumento de datos en entornos simulados.
-- Transferencia sim-to-real: preentrenar o ajustar en simulador (por ejemplo, robosuite o Isaac Gym) y validar la política en un brazo real, aprovechando el preentrenamiento a 100.000 muestras como regularizador.
-- Benchmarking de políticas fundacionales: comparar el rendimiento de esta política con otras de la misma categoría (por ejemplo, Diffusion Policy o ACT) en tareas estandarizadas.
-- Generación de trayectorias para data augmentation: emplear las muestras generadas por la política como datos sintéticos adicionales para entrenar políticas más pequeñas.
-- Docencia y prototipado: como ejemplo reproducible (seed0) de pipeline completo de difusión para robótica, desde la carga de safetensors hasta la ejecución en un entorno de control.
-- Experimentos de robustez: evaluar la sensibilidad del modelo a perturbaciones en la observación (ruido de cámara, cambios de iluminación) y su capacidad de generalización entre objetos.
+- Fine-tuning para manipulación de objetos: partir del checkpoint preentrenado y ajustar con demostraciones específicas de una tarea (pick-and-place, ensamblaje) para reducir el número de episodios necesarios frente a entrenar desde cero.
+- Investigación en políticas de difusión a escala: servir como referencia reproducible (semilla 0, 100k pasos) para estudiar el efecto del escalado de parámetros en MMDiT aplicado a robótica.
+- Benchmarking de arquitecturas DiT simétricas: comparar el rendimiento de esta variante simétrica frente a DiT estándar en tareas de imitación con los mismos datos.
+- Control visuomotor en simulación: integrar el modelo en entornos como Isaac Gym, MuJoCo o ManiSkill para evaluar políticas preentrenadas antes de transferir a hardware real.
+- Base para destilación: usar el checkpoint de 5,78 B como profesor para destilar políticas más pequeñas desplegables en robots con cómputo embebido limitado.
+- Estudio de reproducibilidad en IA robótica: al fijar semilla y número de pasos, permite replicar experimentos y analizar varianza entre semillas en la familia Rep4Act.
 
 ## Benchmarks y rendimiento
 
@@ -58,37 +54,35 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16/BF16: aproximadamente 11,6 GB solo para pesos (5,78 mil millones de parámetros × 2 bytes), más activaciones y buffers de difusión; en la práctica se recomienda al menos 24 GB para comodidad.
-- VRAM estimada en FP32: aproximadamente 23,1 GB solo para pesos.
-- Cuantización: no se han publicado versiones GGUF ni cuantizadas; no disponible.
-- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para FP16 con margen limitado.
-- Consumer GPU: cabe en RTX 4090 y, con cuantización agresiva (si se generara), potencialmente en GPUs de 16 GB; no hay versiones oficiales cuantizadas.
-- Opciones de despliegue: carga directa con `transformers`/`safetensors`; no consta soporte específico de vLLM, llama.cpp, Ollama o TGI, ya que no es un modelo de lenguaje.
-- Latencia y throughput: no disponibles; en políticas de difusión la latencia depende del número de pasos de denoising, que no se especifica.
+- VRAM estimada para inferencia en precisión completa (fp32): ~23 GB solo para pesos, más activaciones; en bf16/fp16: ~11,6 GB para pesos, con activaciones adicionales que elevan el total a ~14-18 GB según batch y longitud de secuencia.
+- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 6000 Ada para inferencia cómoda en bf16; para entrenamiento o fine-tuning se recomienda A100/H100 con múltiples GPUs.
+- Cabe en GPU de consumo: sí en bf16 en una RTX 4090 (24 GB) para inferencia con batch pequeño; en cuantización 8 bits (~5,8 GB de pesos) cabría en GPUs de 12-16 GB, aunque no se publican cuantizaciones oficiales.
+- Opciones de despliegue: no se documentan integraciones específicas con vLLM, llama.cpp, Ollama o TGI; al ser un modelo de robótica con pipeline `robotics`, el despliegue esperado es mediante PyTorch y el código del proyecto Rep4Act (no enlazado en la información disponible).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Rep4Act-Symmetric-MMDiT-4B (este) | 5,78 B | no disponible | Política de imitación por difusión | no disponible | Gated en HF |
-| Diffusion Policy (Chi et al.) | ~decenas de M | no disponible | Política de imitación por difusión | código abierto (MIT, según repo) | Pública en GitHub |
-| ACT / ALOHA (Zhao et al.) | ~80 M | no disponible | Imitación con transformer | código abierto | Pública en GitHub |
-| OpenVLA | ~7 B | no disponible | VLA para manipulación | licencia abierta (según repo) | Pública en HF |
+| Rep4Act-Symmetric-MMDiT-4B | ~5,78 B | no disponible | Difusión multimodal para robótica (MMDiT) | no disponible | Gated en HF |
+| OpenVLA-7B | ~7 B | no disponible | VLA autoregresivo (Llama 2 + DINOv2/SigLIP) | Llama 2 (uso comercial con condiciones) | Público en HF |
+| Octo (base/small) | ~27M-93M | no disponible | Transformer de políticas multi-embodiment | Apache 2.0 | Público en HF |
+| Diffusion Policy (referencia) | ~10-100M | no disponible | U-Net de difusión para acciones | MIT (repo original) | Código público, checkpoints por tarea |
 
-La comparación cuantitativa de rendimiento no está disponible para este modelo; las alternativas se citan por categoría y tamaño, no por resultados medidos en las mismas tareas.
+La comparativa es aproximada: no se dispone de métricas comunes ni de detalles de entrenamiento del modelo Rep4Act que permitan una comparación cuantitativa. Frente a OpenVLA y Octo, Rep4Act destaca por el uso de difusión en lugar de predicción autoregresiva de tokens de acción, pero carece de la documentación y los benchmarks públicos de aquellos.
 
 ## Limitaciones y advertencias
 
-- Licencia no especificada: no se puede confirmar el uso comercial; el acceso está restringido y requiere aceptar condiciones en Hugging Face.
-- Sin documentación técnica publicada: no hay paper, model card detallada ni benchmarks en la información disponible, lo que impide validar afirmaciones sobre arquitectura o rendimiento.
-- Riesgo de sobreajuste al dataset de preentrenamiento de 100.000 muestras; la generalización a objetos, entornos o robots distintos no está documentada.
-- Sin información sobre sesgos: al ser un modelo de robótica, los sesgos relevantes serían de distribución de datos (entornos, objetos, morfologías) y no están evaluados.
-- Riesgo de fallo silencioso en producción: una política de imitación puede generar acciones plausibles pero incorrectas ante observaciones fuera de distribución; se requiere supervisión y límites de seguridad en el robot.
-- Idiomas y contexto no disponibles: no aplicable como modelo de lenguaje, pero limita su uso en interfaces conversacionales.
-- Repositorio de 19,4 GB: requiere almacenamiento y ancho de banda considerables, y el acceso gated añade fricción para equipos.
-- Fecha de creación indicada como 2026-11-11, posterior a la fecha habitual de consulta; verificar la vigencia del repositorio antes de integrarlo.
+- Ausencia total de model card: no se especifican datos de entrenamiento, sesgos, ni dominios de aplicación previstos.
+- Licencia no disponible: no puede determinarse si el uso comercial está permitido; el acceso gated añade una barrera adicional.
+- Riesgo de alucinación de acciones: como política generativa por difusión, puede producir trayectorias plausibles pero inseguras fuera de la distribución de entrenamiento; requiere validación en simulación antes de uso real.
+- Contexto e idiomas no documentados: no se conoce la ventana de observación ni el soporte multilingüe (relevante si el modelo procesa instrucciones en lenguaje natural).
+- Sin benchmarks publicados: imposible evaluar su rendimiento frente a alternativas sin ejecutar experimentos propios.
+- Checkpoint experimental (`seed0`, 100k pasos): probablemente no es un modelo final ni ajustado para producción; el nombre sugiere parte de un barrido de semillas.
+- Tamano de 5,78 B parámetros: coste de inferencia y fine-tuning elevado para robótica embebida; se requerirá destilación o cuantización para despliegue en robot.
+- Repositorio de 19,4 GB: la descarga requiere aceptar condiciones y espacio considerable en disco.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/snupilab/Rep4Act-Symmetric-MMDiT-4B-Pretrained-100k-seed0
-- Paper, blog, repositorio o demo oficiales: no disponibles en la información proporcionada.
+- No se han encontrado en la información proporcionada enlaces adicionales a papers, blogs, repositorios de código o demos del proyecto Rep4Act.

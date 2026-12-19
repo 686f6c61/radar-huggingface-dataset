@@ -5,7 +5,7 @@
   "author": "ahrazzle",
   "url": "https://huggingface.co/ahrazzle/Gemma-3-27B-it-Siliquant-hA16BG128-b560s16-4.5bpw",
   "created_at": "2026-12-08T16:02:14.000Z",
-  "updated_at": "2026-12-08T19:22:21.000Z",
+  "updated_at": "2026-12-18T13:48:23.000Z",
   "license": "gemma",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

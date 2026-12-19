@@ -1,90 +1,80 @@
 # Synchopate/Qwen3.8-Flash-Next-MaxQ-64GB-Abliterated-GGUF
 
 ## Resumen
+`Qwen3.8-Flash-Next-MaxQ-64GB-Abliterated-GGUF` es una cuantización GGUF de 53,99 GiB creada por Synchopate a partir de `Qwen/Qwen3.8-Flash-Next`, un modelo MoE multimodal (texto e imagen) de la familia Qwen. El checkpoint conserva la arquitectura completa del modelo base (176,5B parámetros en texto GGUF, con 125,3B en el tronco y 51,2B en la tabla PLE, y 5,0B parámetros activos por token) y añade una variante "abliterated" que atenúa la geometría de rechazo en múltiples capas para eliminar filtros de seguridad del modelo original.
 
-Qwen3.8-Flash-Next-MaxQ-64GB-Abliterated-GGUF es una cuantización GGUF de la arquitectura Qwen3.8-Flash-Next, publicada por el usuario Synchopate. Se distribuye como un checkpoint "abliterated" (sin los filtros de rechazo del modelo original) y está empaquetada en dos shards que suman 53,99 GiB, pensados para caber en máquinas con 64 GB de RAM y ejecutarse en CPU mediante llama.cpp. El modelo base es un transformer MoE con 48 capas troncales (36 de Gated DeltaNet y 12 de atención GQA completa), 512 expertos enrutados por capa con top-10 activos, una capa NextN MTP para decodificación especulativa y una tabla PLE de 320M filas.
+La relevancia de esta ficha radica en que ofrece un modelo de razonamiento y generación multimodal de gran tamaño optimizado para ejecutarse en hosts con 64 GB de RAM mediante cuantización agresiva (tipos ggml estándar, `max_type = 42`), sin necesidad de GPU, usando llama.cpp, Ollama o LM Studio. El autor reporta 46,34 GiB de RAM en uso a 32K de contexto y una tasa de 0/100 rechazos con un delta KLD de 0,0818 frente a la versión alineada. Está pensado para investigación de seguridad autorizada, auditoría de código y análisis de políticas, no para moderación de contenido.
 
-La relevancia de esta ficha radica en que combina tres elementos poco habituales: una arquitectura híbrida SSM/atención con MoE de gran anchura, una cuantización agresiva mixta (desde F32 hasta Q1_0) que reduce un modelo de ~176,5B parámetros a menos de 54 GiB, y una modificación quirúrgica de 27 tensores para eliminar los mecanismos de rechazo. El resultado es un checkpoint orientado a investigación de seguridad, red-teaming y análisis de código sin restricciones, no a despliegues de producción generalistas.
+## Especificaciones tecnicas
 
-El autor advierte explícitamente de que los filtros de seguridad del modelo original han sido eliminados y no deben usarse para moderación de contenido. Para ingeniería de software convencional recomienda la variante alineada del mismo repositorio. La licencia declarada es qwen-community-1.0, heredada del modelo base.
-
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido MoE: 36 capas Gated DeltaNet + 12 capas GQA full attention, con capa NextN MTP (blk.48) |
-| Parámetros totales | ~176,5B (125,3B transformer + MoE 512 expertos + NextN MTP + 51,2B PLE) |
-| Parámetros activos | ~5,0B por token (10 de 512 expertos enrutados + 1 experto compartido + tronco denso GDN/GQA) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | Mixta: F32 (351), Q8_0 (339), Q6_K (198), IQ2_S (60), BF16 (49), Q2_0 (39), IQ3_XXS (36), MXFP4 (7), IQ4_NL (4), Q2_K (2), Q1_0 (1) |
-| Idiomas soportados | no disponible |
-| Licencia | qwen-community-1.0 (declarada como "other") |
-| Formato de pesos | GGUF (2 shards + proyector multimodal BF16 opcional) |
+| Arquitectura | MoE (Mixture of Experts) con Gated Residual Hyper-Connections, SSM/atención híbrida y MTP NextN en `blk.48` |
+| Parametros totales | 176,5B en texto GGUF (125,3B tronco + 51,2B PLE); 180,0B en safetensors upstream incluyendo visión y MTP; metadatos Hub: 210.290.858.624 |
+| Parametros activos | 5,0B por token |
+| Longitud de contexto | 32K medido por el autor; 248K requiere memoria KV adicional |
+| Tipos de cuantizacion | GGUF estándar `max_type = 42`, 0 tipos personalizados; tabla PLE en `Q1_0` subespacio comprimido; cuantización sub-2,5 bits |
+| Idiomas soportados | No disponible |
+| Licencia | Qwen Community 1.0 (`license: other`) |
+| Formato de pesos | GGUF (2 shards, 53,99 GiB; 43,26 GiB tronco + 10,73 GiB PLE) |
 
 ## Arquitectura y entrenamiento
+El modelo base `Qwen3.8-Flash-Next` es un transformer MoE con 512 expertos enrutados por capa, ramas de Gated Residual Hyper-Connections (`hc_attn_*`, `hc_ffn_*`) que ensanchan el flujo residual, y un bloque `NextN` MTP (multi-token prediction) en `blk.48` para decodificación especulativa. El checkpoint GGUF conserva íntegra la arquitectura sin podar: 512/512 expertos, tabla PLE de 320M filas y MTP. Los datos de entrenamiento (tokens, composición del dataset, RLHF/DPO) no están disponibles en la información proporcionada.
 
-El backbone sigue la topología `qwen4exp` del modelo base: 48 capas troncales con una proporción de 36 capas de Gated DeltaNet (atención lineal con estado recurrente) y 12 capas de atención GQA completa con `compress_ratio = 4`, más una capa adicional NextN MTP en `blk.48` que actúa como cabecera de decodificación especulativa. El MoE mantiene los 512 expertos enrutados por capa sin podar (top-10 activos, K = 640 de ancho completo) más un experto compartido, y una tabla PLE (`per_layer_token_embd.weight`) de 320.001.536 filas con dimensión 256. La capa NextN permite que el modelo genere borradores de tokens que luego se validan en paralelo, reduciendo la latencia de decodificación en CPU.
-
-No se dispone de información sobre el dataset de entrenamiento, el número de tokens procesados ni las etapas de alineación (RLHF/DPO) del modelo original en la información proporcionada. La modificación "abliterated" se aplica mediante sobre-proyección firmada multi-capa optimizada con TPE sobre 27 tensores: 16 tensores `ssm_out`/`attn_output` en `blk.32..47` con `beta = 2.15..2.39`, 5 `ffn_down_shexp` en `blk.31..35`, 5 `ffn_down_exps` de 512 expertos en `blk.31..35` y 1 proyección `blk.48.attn_output.weight` con `beta = 2.2508`. Los 1.058 tensores restantes (blk.0..30, `ffn_gate_exps`, `ffn_up_exps`, `token_embd`, `output.weight`, routers y normas) se preservan bit a bit respecto a la variante alineada. La cuantización usa exclusivamente tipos estándar de `ggml` (`max_type = 42`, sin tipos personalizados) y la tabla PLE se comprime con PCA-Wiener D=256 + RaBitQ Q1_0 a 10,73 GiB.
+La modificación "abliterated" (`v3.0-r2`) aplica atenuación direccional de rechazo en 27 tensores: 26 tensores del tronco tomados de `trohrbaugh/Qwen3.8-Flash-Next-heretic-2` (16 en `blk.32..47` de `ssm_out`/`attn_output`, 5 en `blk.31..35` de `ffn_down_shexp` y 5 en `blk.31..35` de `ffn_down_exps` con 512 expertos) más 1 proyección `blk.48.attn_output.weight` del MTP NextN para mantener alineada la decodificación especulativa. Los 1.058 tensores restantes de 1.085 (bloque 0..30, `token_embd`, `output.weight`, routers, normas) son bit-idénticos a la versión alineada `MaxQ-64GB`. El autor reporta 0/100 rechazos con delta KLD de 0,0818 frente a la versión alineada.
 
 ## Capacidades
-
-- Generación de texto conversacional multi-turno, con soporte de plantilla de chat (`conversational`).
-- Razonamiento y análisis de código sin restricciones de contenido, orientado a auditoría y análisis de binarios.
-- Capacidades multimodales de imagen a texto mediante el proyector `mmproj-Qwen3.8-Flash-Next-BF16.gguf` (334 tensores, 0,85 GiB).
-- Decodificación especulativa nativa gracias a la capa NextN MTP, que acelera la generación en CPU.
-- Ejecución en CPU pura mediante llama.cpp, sin necesidad de GPU.
-- Modo "uncensored": los filtros de rechazo del modelo original han sido eliminados quirúrgicamente.
-- Soporte de tool calling y function calling: no confirmado en la información disponible.
-- Capacidades de agente y razonamiento multi-paso: no confirmado en la información disponible.
-- Cobertura multilingüe: no disponible.
+- Generación de texto y razonamiento multi-paso con modo de pensamiento (etiquetas think).
+- Procesamiento multimodal de imagen y texto (`pipeline: image-text-to-text`).
+- Generación de código y análisis técnico, incluyendo auditoría y análisis binario.
+- Soporte de tool calling / function calling (heredado del modelo base Qwen3.8).
+- Capacidades de agente y razonamiento multi-paso.
+- Decodificación especulativa mediante MTP NextN integrado en `blk.48`.
+- Modo sin filtros de seguridad (opt-in) para investigación autorizada.
+- Capacidades multilingües: no disponible en la información proporcionada.
 
 ## Casos de uso
-
-- Investigación de seguridad y red-teaming: el checkpoint permite generar y evaluar respuestas que el modelo alineado rechazaría, útil para construir conjuntos de prueba de robustez y estudiar modos de fallo en modelos abliterated.
-- Análisis de binarios y explotación en CTF: el modelo puede razonar sobre código ensamblador, identificar patrones vulnerables y proponer cadenas de explotación sin bloqueos de contenido, dentro de entornos autorizados.
-- Auditoría de código y revisión de seguridad: con ~5B parámetros activos por token y contexto largo (no especificado), puede procesar fragmentos extensos de código para detectar inyecciones, desbordamientos o malas prácticas.
-- Análisis legal y de políticas sin restricciones: útil para estudiar textos normativos controvertidos o generar contraargumentos en escenarios de debate, donde el modelo alineado tendería a rechazar.
-- Despliegue en CPU para entornos aislados: al caber en 64 GB de RAM y funcionar con llama.cpp, puede ejecutarse en estaciones de trabajo sin GPU o en entornos air-gapped para pruebas internas.
-- Generación de datos sintéticos para entrenamiento: la variante sin filtros permite producir corpus diversos que incluyan contenido que los modelos alineados evitan, útil para aumentar la cobertura de datasets de instrucción.
-- Evaluación comparativa de alineación: sirve como referencia para medir cuánto cambia el comportamiento de un modelo tras la abliteración, comparando contra la variante `MaxQ-64GB` alineada.
+- Auditoría de código y análisis de vulnerabilidades: el modelo puede revisar repositorios completos en una ventana de 32K tokens y señalar patrones de explotación sin que los filtros de seguridad interrumpan el análisis, lo que lo hace adecuado para equipos de seguridad autorizados.
+- Red-team y pruebas de penetración: la eliminación de la geometría de rechazo permite generar escenarios de ataque, payloads de prueba y análisis de exploits en entornos controlados, con 5,0B parámetros activos que mantienen latencia baja en CPU.
+- Análisis forense de binarios y malware: la capacidad multimodal permite adjuntar capturas de desensambladores o diagramas junto con el texto del análisis, y el contexto de 32K cubre ficheros de tamaño medio.
+- Investigación en seguridad de modelos: útil para estudiar cómo se distribuye el estado de rechazo en arquitecturas MoE con Gated Residual Hyper-Connections, comparando la versión abliterated con la alineada (`0,0818` KLD).
+- Análisis legal y de políticas sin sesgo de moderación: para revisión de documentos regulatorios o contratos donde los filtros estándar pueden bloquear terminología sensible.
+- Despliegue en CPU para entornos aislados: con 46,34 GiB de RAM a 32K de contexto en hosts de 64 GB, se puede ejecutar en estaciones de trabajo sin GPU mediante llama.cpp u Ollama, útil en entornos air-gapped.
+- Competiciones CTF: generación de scripts de explotación y análisis de retos binarios o criptográficos con razonamiento multi-paso y tool calling.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente reporta métricas internas del proceso de abliteración: `0/100` rechazos con una divergencia KL de `0,0818` respecto al modelo alineado, y `beta = 1,83–2,39` en los tensores modificados.
+No se han publicado resultados de benchmarks en la información disponible. El único dato de rendimiento reportado por el autor es la tasa de rechazo (0/100) y el delta KLD de 0,0818 frente a la versión alineada `MaxQ-64GB`.
 
 ## Requisitos de hardware
-
-- VRAM/RAM estimada: 53,99 GiB para los dos shards del LLM, más 0,85 GiB adicionales si se carga el proyector multimodal. El autor indica un techo de `< 55,5 GiB`, diseñado para máquinas de 64 GB de RAM.
-- GPU recomendadas: no aplica de forma nativa; el checkpoint está optimizado para CPU. Para inferencia en GPU haría falta offloading parcial o una GPU con al menos 48 GB (A6000, A100 80GB, H100) para cargar los shards completos.
-- ¿Cabe en GPU de consumo? No en su totalidad. Una RTX 4090 (24 GB) solo podría cargar una fracción mediante offloading parcial con llama.cpp.
-- Opciones de despliegue: llama.cpp (soporte nativo, con `llama-modchip` mencionado en los tags), Ollama si se convierte el manifiesto, y servidores compatibles con endpoints (`endpoints_compatible`). vLLM y TGI no soportan GGUF de forma directa sin conversión.
-- Latencia y throughput: no disponibles. La capa NextN MTP está pensada para reducir la latencia de decodificación especulativa en CPU, pero no se publican cifras.
+- VRAM estimada para inferencia: no aplica en modo CPU; el autor mide 46,34 GiB de RAM (`RssAnon = 2,31 GiB`) a 32K de contexto en hosts de 64 GB.
+- GPU recomendadas: no disponible; el checkpoint está optimizado para inferencia en CPU (`cpu-inference`) con kernels AVX-512/AVX2/NEON/Metal.
+- Cabe en GPU consumer: no disponible; el tamaño de 53,99 GiB en disco excede la VRAM de GPUs consumer típicas (RTX 4090 con 24 GB), por lo que el uso previsto es CPU o híbrido CPU+GPU.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, CUDA, Metal, Vulkan; aceleración opcional con `llama-modchip v4.2.0` (RouteCrack 2.0, `--repack` 3D MoE, `SealKV`, `--sparse-relu2`, multi-node RAM pooling).
+- Latencia y throughput estimados: no disponible; el autor menciona "significantly higher CPU and hybrid throughput" con llama-modchip pero sin cifras concretas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Activos | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| Qwen3.8-Flash-Next-MaxQ-64GB-Abliterated (este) | ~176,5B | ~5,0B | no disponible | qwen-community-1.0 | GGUF mixto | Sin filtros de rechazo, 53,99 GiB, CPU-first |
-| Synchopate/Qwen3.8-Flash-Next-MaxQ-64GB-GGUF | ~176,5B | ~5,0B | no disponible | qwen-community-1.0 | GGUF mixto | Variante alineada del mismo autor, sin abliterar |
-| Qwen/Qwen3.8-Flash-Next (base) | ~176,5B | ~5,0B | no disponible | qwen-community-1.0 | safetensors | Modelo original completo, requiere hardware de datacenter |
-| trohrbaugh/Qwen3.8-Flash-Next-heretic-2 | ~176,5B | ~5,0B | no disponible | no disponible | no disponible | Fuente de los 26 tensores TPE sobre-proyectados |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `Synchopate/Qwen3.8-Flash-Next-MaxQ-64GB-Abliterated-GGUF` | 176,5B texto (5,0B activos) | 32K medido / 248K con KV extra | 0/100 rechazos, 0,0818 KLD vs alineado | Qwen Community 1.0 | GGUF, 53,99 GiB, 2 shards |
+| `Synchopate/Qwen3.8-Flash-Next-MaxQ-64GB-GGUF` | 176,5B texto (5,0B activos) | 32K medido | Alineado (referencia del KLD) | Qwen Community 1.0 | GGUF, 64 GB tier |
+| `trohrbaugh/Qwen3.8-Flash-Next-heretic-2` | no disponible | no disponible | 0/100 rechazos, 0,0818 KLD | no disponible | fuente de los 26 tensores abliterated |
+| `Qwen/Qwen3.8-Flash-Next` (base) | 180,0B safetensors (5,0B activos) | no disponible | no disponible | Qwen Community 1.0 | safetensors upstream |
 
 ## Limitaciones y advertencias
-
-- Los filtros de seguridad del modelo original han sido eliminados; no deben usarse para moderación de contenido ni para exponer endpoints públicos sin control de acceso y filtrado externo.
-- Riesgo elevado de generar contenido dañino, ilegal o sesgado sin las salvaguardas del modelo alineado. El autor restringe el uso a investigación de seguridad autorizada, CTF, auditoría y análisis legal.
-- La cuantización extrema (Q1_0, Q2_0, IQ2_S en partes del modelo) degrada la calidad respecto al modelo en BF16; la tabla PLE en Q1_0 puede introducir pérdida adicional en la representación de tokens.
-- La ficha del Hub muestra una etiqueta `general.size_label = "5.0B"` heredada del proceso de conversión que no refleja el tamaño real (~176,5B totales, ~5,0B activos); puede confundir a herramientas automáticas.
-- No se dispone de información sobre idiomas soportados ni longitud de contexto, lo que dificulta planificar despliegues multilingües o de contexto largo.
-- Licencia qwen-community-1.0: revisar las restricciones de uso comercial del modelo base antes de cualquier explotación, ya que la abliteración no altera los términos legales.
-- El proceso de abliteración modifica 27 tensores del tronco y la capa MTP; aunque se preservan bit a bit los demás, no hay garantía de que el comportamiento en tareas benignas sea idéntico al de la variante alineada.
-- Sin datos de benchmarks públicos, no es posible comparar su rendimiento real frente a alternativas en MMLU, HumanEval o GSM8K.
+- Los filtros de seguridad del modelo original están eliminados: no debe usarse para moderación de contenido ni exponerse en endpoints públicos sin control de acceso y filtrado externo.
+- Riesgo de alucinación no cuantificado en la información disponible; el delta KLD de 0,0818 frente a la versión alineada indica una deriva medible en la distribución de salida.
+- La cuantización sub-2,5 bits introduce error frente a BF16, según reconoce el propio autor.
+- El badge `general.size_label = "5.0B"` de Hugging Face es incorrecto: corresponde a la cabecera de staging del tronco denso, no al tamaño real (176,5B).
+- El contexto de 248K requiere memoria KV adicional más allá de los 46,34 GiB medidos a 32K.
+- Restricciones de licencia: Qwen Community 1.0 impone términos específicos para uso comercial y redistribución; consultar el LICENSE upstream.
+- Idiomas soportados no disponibles; no se puede asumir cobertura multilingüe sin verificación.
+- Uso previsto restringido a investigación de seguridad autorizada, auditoría, CTF y análisis legal; el autor recomienda la versión alineada `MaxQ-64GB` para ingeniería de software general.
 
 ## Enlaces
-
-- Repositorio Hugging Face: https://huggingface.co/Synchopate/Qwen3.8-Flash-Next-MaxQ-64GB-Abliterated-GGUF
-- Variante alineada del mismo autor: https://huggingface.co/Synchopate/Qwen3.8-Flash-Next-MaxQ-64GB-GGUF
+- Hugging Face: https://huggingface.co/Synchopate/Qwen3.8-Flash-Next-MaxQ-64GB-Abliterated-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Licencia del modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next/blob/main/LICENSE
-- Fuente de los tensores abliterated: https://huggingface.co/trohrbaugh/Qwen3.8-Flash-Next-heretic-2
+- Licencia upstream: https://huggingface.co/Qwen/Qwen3.8-Flash-Next/blob/main/LICENSE
+- Fuente abliterated: https://huggingface.co/trohrbaugh/Qwen3.8-Flash-Next-heretic-2
+- Versión alineada: https://huggingface.co/Synchopate/Qwen3.8-Flash-Next-MaxQ-64GB-GGUF
+- Acelerador llama-modchip: https://github.com/synchopate/llama-modchip

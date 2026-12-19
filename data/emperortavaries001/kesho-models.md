@@ -2,11 +2,11 @@
 
 ## Resumen
 
-`EmperorTavaries001/kesho-models` es un repositorio alojado en Hugging Face bajo la autoría del usuario EmperorTavaries001. Por la información disponible, se trata de un repositorio con una actividad prácticamente nula: cero descargas y un único "like" en el momento de la consulta, creado y actualizado en la misma fecha (2026-12-11). No se ha publicado información sobre el pipeline, la licencia ni los idiomas soportados.
+Kesho-models es un repositorio de Hugging Face publicado por el usuario EmperorTavaries001 el 11 de diciembre de 2026 y actualizado el 16 de diciembre del mismo ano. El repositorio ocupa 0,4 GB y contiene pesos en formato safetensors, lo que sugiere un modelo de pequeno a medio tamano, pero la model card no describe ningun modelo: es un informe semanal automatizado de un pipeline de entrenamiento o evaluacion (KESHO weekly report) que registra cero ejecuciones, cero documentos vistos y ninguna version activa.
 
-No se dispone de datos sobre la arquitectura, el tamaño en parámetros, la longitud de contexto ni el proceso de entrenamiento del modelo. La única etiqueta presente es `region:us`, que en Hugging Face indica la región de almacenamiento del repositorio y no aporta información técnica sobre el contenido.
+La informacion disponible no permite identificar arquitectura, parametros, contexto, idioma ni licencia. La model card incluye una alerta `no_runs` indicando que no se ha registrado ninguna ejecucion, y el campo de version activa figura como `None`. Por tanto, no es posible evaluar el modelo con rigor tecnico a partir de los datos publicados.
 
-Dado que no existe model card pública, paper asociado ni documentación técnica accesible, esta ficha se limita a reflejar los metadatos disponibles y a marcar explícitamente como "no disponible" cualquier dato que no pueda verificarse. Se recomienda precaución antes de evaluar o desplegar este repositorio en cualquier entorno de producción.
+A efectos practicos, este repositorio debe tratarse como un artefacto experimental sin documentacion ni validacion publica. Cualquier uso en produccion requeriria inspeccionar directamente los pesos y el codigo del repositorio, algo fuera del alcance de esta ficha.
 
 ## Especificaciones tecnicas
 
@@ -16,63 +16,74 @@ Dado que no existe model card pública, paper asociado ni documentación técnic
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan variantes GGUF ni cuantizadas) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | no disponible |
+| Formato de pesos | safetensors |
+| Tamano del repositorio | 0,4 GB |
+| Pipeline | no disponible |
+| Descargas | 0 |
+| Likes | 1 |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo (transformer, MoE, SSM, híbrida u otra), ni sobre el volumen o composición de los datos de entrenamiento. Tampoco constan detalles sobre técnicas de alineación como RLHF, DPO o decodificación especulativa.
+No se han publicado datos sobre la arquitectura en la informacion disponible. La model card no menciona tipo de red (transformer, MoE, SSM o hibrida), numero de capas, dimensiones de atencion ni mecanismos de atencion alternativos.
 
-La model card del repositorio no está disponible o no contiene documentación técnica. Cualquier afirmación sobre el proceso de entrenamiento sería especulativa y, por tanto, se omite.
+Respecto al entrenamiento, la model card es un informe semanal de un sistema denominado KESHO que registra ejecuciones, promociones y puntuaciones de holdout. En la ventana de los ultimos 7 dias figuran 0 ejecuciones, 0 promociones y una puntuacion de holdout no aplicable. El campo de documentos vistos indica 0. La alerta `no_runs` confirma que no hay ejecuciones registradas. No hay informacion sobre volumen de tokens, composicion del dataset, tecnicas de alineacion (RLHF, DPO) ni innovaciones tecnicas.
 
 ## Capacidades
 
-- No se ha documentado ninguna capacidad específica del modelo en la información disponible.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte de agentes ni de razonamiento multi-paso.
-- No consta información sobre capacidades multilingües.
-- No consta información sobre modos especiales (etiquetas think, visión, audio u otros).
+No se han documentado capacidades en la informacion disponible. En concreto, no consta soporte de:
+
+- Generacion de texto, razonamiento, codigo o matematicas.
+- Tool calling o function calling.
+- Uso como agente o razonamiento multi-paso.
+- Capacidades multilingues.
+- Modo de razonamiento extendido, vision o audio.
+
+La ausencia de pipeline declarado y de model card descriptiva impide confirmar cualquiera de estas capacidades.
 
 ## Casos de uso
 
-No es posible recomendar casos de uso concretos sin información verificable sobre las capacidades, el tamaño y el rendimiento del modelo. Los siguientes escenarios quedan condicionados a una validación previa del repositorio:
+No es posible proponer casos de uso concretos y realistas con la informacion disponible, ya que se desconocen la tarea, el dominio, el idioma y las capacidades del modelo. Los unicos escenarios defendibles serian:
 
-- Evaluación exploratoria en investigación: inspeccionar los artefactos del repositorio para determinar qué contiene realmente antes de cualquier integración.
-- Pruebas de reproducibilidad: verificar la integridad de los pesos y la configuración si finalmente se confirma que contiene un modelo utilizable.
-- Análisis de metadatos: estudiar la estructura del repositorio como ejemplo de publicación en Hugging Face con documentación mínima.
-- Auditoría de licencia: determinar las restricciones de uso antes de cualquier despliegue comercial, dado que la licencia no está declarada.
-- Benchmark interno comparativo: solo si se dispone de pesos funcionales, medir su comportamiento frente a modelos de referencia conocidos.
-- Docencia sobre buenas prácticas: usar este repositorio como caso de estudio de lo que una model card debería incluir y no incluye.
+- Inspeccion forense del repositorio: analizar los tensores en safetensors para inferir arquitectura y dimensiones antes de cualquier evaluacion.
+- Pruebas de carga del pipeline KESHO: el repositorio parece servir como salida de un sistema de seguimiento de entrenamiento, por lo que su uso natural seria validar ese pipeline, no inferencia.
+- Reproduccion de experimentos internos: solo si el autor publica el codigo y la configuracion asociados.
+- Auditoria de licencia: comprobar los metadatos antes de cualquier redistribucion, dado que la licencia no esta declarada.
+- Benchmark exploratorio: ejecutar evaluaciones genericas una vez identificada la arquitectura.
+- Archivado como referencia: conservar el snapshot por su fecha y trazabilidad del pipeline.
+
+Ninguno de estos casos implica uso productivo del modelo como tal.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el tamaño del modelo.
+- VRAM estimada para inferencia: no disponible. El tamano del repositorio (0,4 GB) sugiere que los pesos cabrian en GPU de consumo, pero se desconoce si se trata de pesos completos en fp16/bf16, cuantizados o parciales.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
+- Compatibilidad con GPU de consumo: no confirmable sin conocer la arquitectura y el regimen de precision.
+- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI. Al no haber variantes GGUF declaradas, llama.cpp y Ollama no son opciones inmediatas.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa fiable sin conocer el tamaño, la arquitectura y la licencia del modelo. Se indica "no disponible" para todos los ejes de comparación (parámetros, contexto, rendimiento, licencia y disponibilidad).
+No disponible. Al desconocerse arquitectura, parametros y tarea, no es posible seleccionar alternativas comparables de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay información sobre sesgos, datos de entrenamiento ni evaluación.
-- Licencia no declarada: no puede asumirse ningún derecho de uso comercial; es imprescindible contactar con el autor antes de cualquier despliegue.
-- Riesgo elevado de alucinación y comportamiento impredecible al no existir documentación sobre alineación o evaluación.
-- Idiomas soportados desconocidos: no puede garantizarse un funcionamiento correcto en castellano ni en ningún otro idioma.
-- Actividad nula (cero descargas): no hay evidencia de uso comunitario ni de validación por terceros.
-- Repositorio sin pipeline declarado: no se confirma que contenga un modelo ejecutable; podría tratarse de pesos parciales, configuraciones u otros artefactos.
-- No apto para producción sin una auditoría técnica y legal previa.
+- Sesgos conocidos: no disponible; no hay informacion sobre datos de entrenamiento.
+- Riesgo de alucinacion: no evaluable sin documentacion ni benchmarks.
+- Limitaciones de contexto o idioma: no disponible.
+- Restricciones de licencia: la licencia no esta declarada, por lo que no puede asumirse uso comercial permitido. Cualquier despliegue requeriria contacto con el autor o inspeccion del repositorio.
+- La model card no describe el modelo, sino un informe semanal de un pipeline con cero ejecuciones registradas, lo que sugiere que el artefacto no ha sido validado.
+- El repositorio tiene 0 descargas y 1 like, sin senales de adopcion ni revision por parte de la comunidad.
+- La fecha de creacion (diciembre de 2026) y la ausencia de metadatos de pipeline impiden verificar la naturaleza exacta del contenido.
+- No debe asumirse que los pesos sean funcionales ni que correspondan a un modelo entrenado.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/EmperorTavaries001/kesho-models
-- No se han encontrado papers, blogs, repositorios de código ni demos asociados en la información disponible.
+- No se han encontrado otros enlaces (papers, blogs, repositorios de codigo o demos) en la informacion disponible.

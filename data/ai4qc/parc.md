@@ -2,82 +2,85 @@
 
 ## Resumen
 
-PARC es un modelo de potencial interatómico (interatomic potential) desarrollado por AI4QC y publicado en Hugging Face bajo la licencia Fair Chemistry License v1. Se trata de un fine-tuning del modelo base facebook/UMA, un modelo de la familia UMA (Universal Model for Atoms) de Meta FAIR orientado a la simulación de sistemas moleculares y materiales. El modelo está diseñado específicamente para predecir barreras de reacción y propiedades energéticas de sistemas químicos con precisión cercana a métodos de química cuántica de alto nivel, en particular coupled-cluster.
+PARC (AI4QC/PARC) es un potencial interatómico de tipo *machine learning* (MLIP) desarrollado por AI4QC y publicado en Hugging Face como un *fine-tuning* del modelo base facebook/UMA. Su objetivo es predecir superficies de energía potencial y barreras de reacción química con precisión próxima a la de métodos de química cuántica de referencia, en concreto *coupled-cluster*, pero a un coste computacional varios órdenes de magnitud inferior.
 
-La relevancia de PARC radica en su enfoque: los potenciales interatómicos de machine learning permiten sustituir cálculos de estructura electrónica (DFT, coupled-cluster) por inferencias rápidas de redes neuronales, reduciendo el coste computacional de simulaciones de dinámica molecular y exploración de superficies de energía potencial en varios órdenes de magnitud. El modelo se distribuye como un repositorio de 1,2 GB, coherente con un checkpoint de red neuronal gráfica (GNN) o equivariante típico de esta familia.
+El modelo se distribuye como un repositorio de 7,0 GB con pesos en formato compatible con el ecosistema fairchem (FAIR Chemistry), lo que facilita su integración en flujos de trabajo de simulación atomística y descubrimiento de materiales. Su relevancia actual radica en la creciente demanda de potenciales interatómicos precisos y transferibles para cribado de reacciones, catálisis y diseño de materiales, donde la DFT resulta demasiado costosa para exploraciones a gran escala.
 
-El acceso está restringido (gated): es necesario aceptar las condiciones de uso en Hugging Face antes de descargar los pesos. No se han publicado resultados de benchmarks ni detalles de arquitectura en la información disponible.
+La ficha se basa únicamente en la información disponible en la model card y los metadatos de Hugging Face; no se ha publicado información detallada sobre arquitectura interna, datos de entrenamiento ni resultados de benchmarks en la información proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base facebook/UMA, orientado a potenciales interatomicos) |
+| Arquitectura | no disponible (potencial interatomico basado en el modelo base facebook/UMA) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (no aplica en el sentido de LLM; opera sobre grafos atomicos) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no aplica (modelo de potencial interatomico, no de lenguaje) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de quimica computacional, no linguistico) |
-| Licencia | fair-chemistry-license-v1 |
-| Formato de pesos | no disponible (repositorio de 1,2 GB; presumiblemente safetensors o checkpoint PyTorch, sin confirmar) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Licencia | fair-chemistry-license-v1 (acceso restringido, gated) |
+| Formato de pesos | no disponible (repositorio de 7,0 GB compatible con fairchem) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información detallada sobre la arquitectura interna de PARC en la documentación proporcionada. El modelo se presenta como un fine-tuning de facebook/UMA, que pertenece a la categoría de potenciales interatómicos de machine learning basados en redes neuronales gráficas o equivariantes, capaces de predecir energías y fuerzas atómicas a partir de coordenadas y números atómicos. El tag "fairchem" sugiere compatibilidad con el ecosistema FairChem de Meta FAIR para química computacional.
+No se ha publicado en la información disponible la arquitectura interna del modelo. Por los metadatos se sabe que PARC es un *fine-tuning* de facebook/UMA (un potencial interatómico de la familia Universal Model for Atoms de FAIR Chemistry), entrenado para tareas de química cuántica, específicamente barreras de reacción y niveles de teoría *coupled-cluster*. El modelo se enmarca en el ecosistema fairchem, lo que implica que su carga e inferencia se realizan a través de las utilidades de esa librería.
 
-El entrenamiento se orienta, según los tags, a la predicción de barreras de reacción (reaction-barriers) y a reproducir resultados de coupled-cluster, un método de referencia de alta precisión en química cuántica. No se especifican el volumen de datos de entrenamiento, la composición del dataset ni si se emplearon técnicas de ajuste fino supervisado adicionales más allá del fine-tuning sobre UMA.
+No se dispone de datos sobre el número de tokens o configuraciones de entrenamiento, la composición del dataset, ni sobre si se emplearon técnicas de ajuste fino supervisado, *active learning* o refinamiento iterativo. Tampoco se documentan innovaciones técnicas específicas (como decodificación especulativa o mecanismos de atención lineal, que no aplican a este tipo de modelo). Cualquier detalle adicional sobre el procedimiento de entrenamiento debe consultarse en el paper asociado (arXiv:2612.05372) o en la model card del repositorio.
 
 ## Capacidades
 
-- Predicción de energías y fuerzas atómicas para sistemas moleculares y materiales.
-- Estimación de barreras de reacción química, orientada a estudios de cinética y mecanismos.
-- Aproximación a resultados de coupled-cluster, método de referencia de alta precisión.
-- Integración potencial con el ecosistema FairChem para pipelines de simulación.
-- Aplicable a dinámica molecular y exploración de superficies de energía potencial.
+- Predicción de energía potencial y fuerzas interatómicas para sistemas moleculares y materiales.
+- Cálculo de barreras de reacción química con precisión orientada a *coupled-cluster*.
+- Simulación atomística de trayectorias y optimización de geometrías.
+- Integración con el ecosistema fairchem para flujos de trabajo de química computacional.
+- Aplicable a cribado de reacciones y exploración de superficies de energía potencial.
 - No es un modelo de lenguaje: no soporta generación de texto, tool calling, agentes ni capacidades multilingües.
+- No se documentan capacidades de visión, audio ni modos de razonamiento explícito.
 
 ## Casos de uso
 
-- Cribado de barreras de reacción: usar PARC para estimar rápidamente barreras de activación en conjuntos amplios de reacciones candidatas, filtrando antes de recurrir a cálculos coupled-cluster completos.
-- Dinámica molecular acelerada: sustituir evaluaciones de energía y fuerzas de DFT por inferencias del potencial en simulaciones de dinámica molecular, reduciendo el coste computacional de forma sustancial.
-- Exploración de superficies de energía potencial: mapear mínimos y estados de transición en sistemas moleculares de interés mediante evaluaciones repetidas del modelo.
-- Estudio de mecanismos de reacción: comparar rutas alternativas estimando sus barreras relativas con la aproximación del modelo.
-- Generación de datos de entrenamiento: usar las predicciones como etiquetas aproximadas para preentrenar o aumentar datasets de otros modelos químicos.
-- Validación cruzada de métodos: contrastar resultados de DFT de bajo nivel frente a las predicciones del modelo afinadas a coupled-cluster para detectar discrepancias.
+- Cribado de barreras de reacción en catálisis: el modelo permite estimar barreras de activación en conjuntos amplios de reacciones candidatas, sustituyendo cálculos *coupled-cluster* completos por evaluaciones rápidas del potencial interatómico y reservando la química cuántica de alto nivel para los candidatos más prometedores.
+- Descubrimiento de materiales y exploración de superficies de energía potencial: al ser un MLIP entrenado sobre datos de química cuántica, puede emplearse para relajación de estructuras y cálculo de energías relativas en cribados de materiales, acelerando la selección de fases estables.
+- Simulación de dinámica molecular acelerada: las fuerzas predichas por el modelo permiten integrar trayectorias de dinámica molecular a un coste muy inferior al de la DFT, útil para estudiar mecanismos de reacción y fenómenos de transporte.
+- Validación de mecanismos de reacción: combinado con herramientas de exploración de caminos de reacción (por ejemplo, NEB), el modelo puede refinar y comparar mecanismos propuestos antes de su validación con métodos de referencia.
+- Integración en pipelines de química computacional basados en fairchem: al compartir el ecosistema con facebook/UMA, puede incorporarse a flujos existentes de entrenamiento, evaluación y despliegue de potenciales interatómicos sin reescribir la infraestructura.
+- Investigación en métodos de *fine-tuning* de MLIP: al ser un ajuste fino de UMA sobre datos de *coupled-cluster*, sirve como referencia para estudiar la transferibilidad y el rendimiento de estrategias de refinamiento de potenciales universales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El tamaño del repositorio (1,2 GB) sugiere un checkpoint de red neuronal gráfica que probablemente cabe en GPUs de consumo, pero no se confirma.
-- GPU recomendadas: no disponible. Por la naturaleza de los potenciales interatómicos, una GPU de consumo tipo RTX 3090 o RTX 4090 sería suficiente en principio, pero no hay datos oficiales.
-- Cabe en GPU de consumo: probablemente sí, dado el tamaño del repositorio, sin confirmación oficial.
-- Opciones de despliegue: presumiblemente a través de FairChem (ecosistema indicado por los tags), sin documentación de despliegue disponible.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; el repositorio ocupa 7,0 GB, lo que da una cota inferior del espacio en disco necesario, pero no de la VRAM de inferencia.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: el modelo se distribuye en el ecosistema fairchem; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a un potencial interatómico).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| PARC (AI4QC) | no disponible | no aplica | no disponible | fair-chemistry-license-v1 | gated en Hugging Face |
-| facebook/UMA (base) | no disponible | no aplica | no disponible | no disponible | Hugging Face |
-| Otros potenciales interatomicos (p. ej. MACE, NequIP) | no disponible | no aplica | no disponible | varía (MIT, Apache, etc.) | abiertos en general |
+| AI4QC/PARC | MLIP (fine-tuning de UMA) | no disponible | no aplica | fair-chemistry-license-v1 | gated en Hugging Face |
+| facebook/UMA | MLIP universal (modelo base) | no disponible | no aplica | no disponible en esta ficha | Hugging Face |
+| Otros MLIP de la familia fairchem | MLIP | no disponible | no aplica | no disponible en esta ficha | Hugging Face |
 
-No se dispone de datos comparativos de rendimiento entre PARC y alternativas en la información proporcionada.
+La comparación cuantitativa con alternativas (por ejemplo, MACE, NequIP, CHGNet u otros potenciales interatómicos) no está disponible en la información proporcionada; no se han publicado métricas comparativas en la model card ni en los metadatos consultados.
 
 ## Limitaciones y advertencias
 
-- No se han publicado métricas de error (MAE de energías o fuerzas) ni benchmarks, por lo que la precisión real frente a coupled-cluster no está cuantificada.
-- El modelo está especializado en barreras de reacción y química cuántica; su aplicabilidad fuera de ese dominio es incierta.
-- Licencia fair-chemistry-license-v1: es una licencia "other", no estándar; es imprescindible revisar sus términos antes de cualquier uso comercial.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que puede limitar la reproducibilidad y la automatización de descargas.
-- Al ser un fine-tuning de facebook/UMA, hereda las limitaciones del modelo base, que no se detallan en la información disponible.
-- Riesgo de extrapolación incorrecta fuera de la distribución de datos de entrenamiento, habitual en potenciales interatómicos de machine learning.
-- No hay información sobre sesgos, cobertura de elementos químicos ni dominios de validez.
+- Acceso restringido (gated): es necesario aceptar las condiciones de la licencia fair-chemistry-license-v1 en Hugging Face antes de descargar el modelo.
+- Licencia fair-chemistry-license-v1: deben revisarse los términos concretos de uso comercial y redistribución antes de integrar el modelo en productos o servicios.
+- No es un modelo de lenguaje: no debe esperarse generación de texto, razonamiento simbólico ni capacidades conversacionales.
+- Riesgo de extrapolación: como todo MLIP, su precisión fuera de la distribución de datos de entrenamiento (elementos, entornos químicos o rangos de energía no representados) puede degradarse; no se documenta el dominio de validez en la información disponible.
+- No se han publicado benchmarks en la información disponible, por lo que no es posible verificar empíricamente la precisión prometida frente a *coupled-cluster*.
+- El modelo se publica con 0 descargas y 0 likes en el momento de la consulta, lo que indica una validación comunitaria todavía incipiente.
+- La información sobre arquitectura, datos de entrenamiento y requisitos de hardware es escasa; para uso en producción se recomienda consultar el paper (arXiv:2612.05372) y la documentación de fairchem.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/AI4QC/PARC
-- Modelo base facebook/UMA: https://huggingface.co/facebook/UMA
+- Modelo base: https://huggingface.co/facebook/UMA
+- Paper asociado: https://arxiv.org/abs/2612.05372
+- Ecosistema fairchem: https://github.com/facebookresearch/fairchem

@@ -5,11 +5,11 @@
   "author": "desert-ant-labs",
   "url": "https://huggingface.co/desert-ant-labs/ear",
   "created_at": "2026-08-25T12:10:00.000Z",
-  "updated_at": "2026-12-16T19:59:39.000Z",
+  "updated_at": "2026-12-18T15:42:32.000Z",
   "license": "desert-ant-labs-source-available",
   "license_family": "unknown",
   "pipeline_tag": "audio-classification",
-  "library": "litert",
+  "library": "desert-ant",
   "languages": [
     "af",
     "am",
@@ -112,6 +112,7 @@
     "zh"
   ],
   "tags": [
+    "desert-ant",
     "language-identification",
     "language-detection",
     "langid",

@@ -2,105 +2,115 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-MTP-IMAT-IQ3-Q8nextn-GGUF es una cuantización GGUF del modelo Qwen/Qwen4-35B-A3B, publicada por el usuario localweights. El modelo base es un Mixture-of-Experts (MoE) de 35.000 millones de parámetros con 3.000 millones activos por token (de ahí la denominación A3B), que además incorpora una cabeza de borrador especulativo integrada (MTP, multi-token prediction) y una tabla de embeddings por capa de tipo n-gram (PLE) de gran tamaño.
+Qwen4-35B-A3B-MTP-IMAT-IQ3-Q8nextn-GGUF es una cuantización GGUF de tercera generación (IQ3) del modelo Qwen4-35B-A3B, un transformer de mezcla de expertos (MoE) de 35 mil millones de parámetros totales con 3 mil millones activos, desarrollado por el equipo Qwen de Alibaba. La cuantización ha sido producida por el usuario localweights con calibración mediante matrices de importancia (imatrix) y un esquema de precisión mixta que preserva los expertos de razonamiento y el cabezal de borrador especulativo (MTP/NextN).
 
-El problema que resuelve esta publicación es el despliegue del modelo en GPUs de 16 GB de VRAM. El modelo base en BF16 ocupa aproximadamente 113 GB y las cuantizaciones de 4 bits habituales requieren 24 GB. Esta versión IQ3 aplica precisión desigual: mantiene los expertos de razonamiento y los 256/256 expertos de borrador especulativo en Q5_K, comprime el tronco de atención y delega la tabla PLE a CPU/RAM. El resultado es un shard de GPU de 15,99 GB que cabe en 16 GB con contexto de hasta 65.536 tokens y alcanza 197-210 tok/s en una RTX 3090 Ti.
+El objetivo declarado de esta release es hacer que un modelo de 35B MoE quepa en una GPU de 16 GB de VRAM con hasta 64k de contexto, algo que las cuantizaciones de 4 bits convencionales no consiguen. Para ello, el shard de GPU ocupa 15,99 GB y el resto del modelo (la tabla de embeddings por capa, PLE, de 41 GB en precisión completa) se descarga a CPU/RAM. El repositorio completo ocupa 46,4 GB.
 
-La relevancia actual es doble: por un lado demuestra que un MoE de 35B con decodificación especulativa nativa puede ejecutarse en hardware de consumo; por otro, ilustra una técnica de cuantización selectiva (imatrix + precisión diferenciada por capa) que supera en perplejidad a cuantizaciones de mayor tamaño como Q8_0 o UD-Q6_K_XL.
+La relevancia actual radica en que combina tres técnicas poco habituales en cuantizaciones GGUF: matrices de importancia específicas por capa, preservación de todos los expertos de borrador MTP en Q5_K para mantener la decodificación especulativa funcional, y una tabla de embeddings cuantizada de forma independiente. El autor reporta 197-210 tok/s en una RTX 3090 Ti y 96,7% en AIME 2025.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE) con MTP (multi-token prediction) y tabla PLE (per-layer n-gram embedding) |
-| Parametros totales | 35B (modelo base); pesos totales en metadatos del Hub: 99.759.009 |
-| Parametros activos | 3B (denominación A3B) |
-| Longitud de contexto | Hasta 65.536 tokens en 16 GB VRAM con KV cache Q8_0; 131.072 tokens requiere KV q4_0 o más VRAM |
-| Tipos de cuantizacion | IQ3_XXS / IQ3_S para el shard de GPU; Q5_K para expertos de borrador; shard de embeddings en Q5_0 (por defecto) o IQ4_NL (alternativo) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer de mezcla de expertos (MoE) con cabezal de borrador especulativo MTP (NextN) y tabla de embeddings por capa (PLE) |
+| Parámetros totales | 35B (modelo base); 99.759.009 parámetros en los metadatos del Hub (posiblemente solo un shard) |
+| Parámetros activos | 3B (A3B) |
+| Longitud de contexto | Hasta 65.536 tokens en 16 GB VRAM con caché KV Q8_0; 131.072 tokens con caché KV cuantizada q4_0 |
+| Tipos de cuantización | IQ3_XXS / IQ3_S para el tronco; Q5_K para los 256 expertos de borrador MTP; Q5_0 o IQ4_NL para la tabla PLE |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | GGUF (dos shards: `-00001-of-00002.gguf` y `-00002-of-00002.gguf`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer con arquitectura Mixture-of-Experts: 35B parámetros totales con 3B activos por token. Incorpora dos componentes adicionales que condicionan el despliegue. El primero es MTP (multi-token prediction), una cabeza de borrador especulativo integrada que permite decodificación especulativa sin un modelo draft separado; en esta cuantización se conservan los 256/256 expertos de borrador en Q5_K, lo que da una tasa de aceptación del 83,86% en `llama.cpp` con `draft-mtp`. El segundo es PLE (per-layer n-gram embedding), una tabla de embeddings por capa de aproximadamente 41 GB en BF16 que en esta publicación se descarga a CPU/RAM mediante `-ot per_layer_token_embd=CPU`.
+El modelo base Qwen4-35B-A3B emplea una arquitectura de mezcla de expertos con 35B parámetros totales y 3B activos por token. Una particularidad notable es que incorpora una tabla de embeddings por capa (PLE, *per-layer embedding*) de 41 GB en BF16, lo que complica enormemente su despliegue en hardware de consumo. Además, el modelo incluye un cabezal de borrador especulativo MTP (*Multi-Token Prediction*, también llamado NextN) que permite generar varios tokens por paso de verificación.
 
-La cuantización se realizó con imatrix (IMAT) y precisión diferenciada: IQ3 para el tronco general, Q5_K para los expertos críticos de razonamiento y borrador, y compresión agresiva del shard de embeddings. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base.
+La cuantización de localweights aplica una matriz de importancia (imatrix) para determinar qué pesos reciben mayor precisión. Los expertos que participan en razonamiento y el tronco de atención mantienen mayor precisión, mientras que los 256 expertos de borrador MTP se conservan íntegramente en Q5_K para no degradar la tasa de aceptación de la decodificación especulativa. El autor reporta una tasa de aceptación del 83,86% en `llama.cpp` con `draft-mtp`. La tabla PLE se cuantiza por separado y se descarga a CPU/RAM durante la inferencia.
+
+No se dispone de información detallada sobre el dataset de entrenamiento, el número de tokens o si hubo fases de RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generación de texto en modo conversacional y de instrucciones (78,74% de cumplimiento estricto en IFEval).
-- Razonamiento matemático avanzado: 96,7% en AIME 2025 (29/30, con 15/15 en la Parte II).
-- Razonamiento científico: 84,34% en GPQA Diamond (167/198).
-- Generación de código: 49,71% en LiveCodeBench (87/175).
-- Tool calling / function calling: 100% (24/24) en las pruebas del autor.
-- Decodificación especulativa nativa mediante MTP, con tasa de aceptación del 83,86% y modos `k=1` y dinámico `k=2 → k=1`.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Modo de razonamiento extendido con contexto largo (hasta 65k tokens en 16 GB; 128k con KV q4_0).
+- Generación de texto, razonamiento matemático y de sentido común, y programación.
+- Decodificación especulativa nativa mediante el cabezal MTP/NextN, con tasa de aceptación del 83,86% en `llama.cpp`.
+- Soporte de tool calling / function calling: el autor reporta 100% (24/24) en su evaluación de Tool Calling.
+- Razonamiento adaptativo: el modelo ajusta la profundidad de razonamiento según el contexto disponible (32k → 128k).
+- Capacidades multilingües: no disponible (los idiomas no están listados en los metadatos).
+- Modo de razonamiento extendido con etiquetas think, según la model card del autor.
+- No se mencionan capacidades de visión ni audio.
 
 ## Casos de uso
 
-- Asistente de razonamiento matemático en local: el modelo resuelve problemas de competición (AIME 2025 al 96,7%) y puede desplegarse en una estación de trabajo con una GPU de 16 GB, sin depender de API externas ni enviar datos sensibles a la nube.
-- Generación de código asistida en IDE: con 49,71% en LiveCodeBench y soporte de tool calling, puede integrarse en extensiones de editor que ejecuten herramientas (linters, tests, terminal) mediante function calling.
-- Agente autónomo multi-paso: la combinación de tool calling al 100% y decodificación especulativa a 197-210 tok/s permite bucles de agente con muchas llamadas a herramientas sin que la latencia se convierta en cuello de botella.
-- Atención al cliente con contexto largo: los 65.536 tokens de ventana en 16 GB permiten mantener historiales de conversación extensos o inyectar documentación de producto completa en el prompt.
-- Procesamiento de documentación técnica y análisis de repositorios: el contexto de 64k-128k permite pasar ficheros completos o varios módulos de código en una sola petición para tareas de resumen, revisión o extracción estructurada.
-- Servicio de inferencia multi-stream en un solo servidor: con 321 tok/s agregados en 4 streams concurrentes en una RTX 3090 Ti, es viable servir a un pequeño equipo de desarrollo desde una única máquina.
-- Evaluación comparativa de cuantizaciones: el propio repositorio documenta perplejidad WikiText-2 (7,4303) y benchmarks de razonamiento, lo que lo convierte en referencia para estudiar el impacto de la cuantización selectiva en MoE.
+- **Asistente de programación en local**: con 49,7% en LiveCodeBench y soporte de tool calling, el modelo puede integrarse en entornos de desarrollo para autocompletado, generación de tests y refactorización sin enviar código a la nube, cabiendo en una GPU de 16 GB.
+- **Razonamiento matemático y científico en estación de trabajo**: los resultados de 96,7% en AIME 2025 y 84,3% en GPQA Diamond lo hacen adecuado para resolución de problemas matemáticos y preguntas de nivel doctoral en un único equipo.
+- **Agentes multi-paso con contexto largo**: la ventana de 64k tokens en 16 GB permite mantener conversaciones o tareas de agente con historial extenso, útil para automatización de flujos con múltiples llamadas a herramientas.
+- **Servidor de inferencia de bajo coste con vLLM**: el autor reporta que en tarjetas de 24 GB con vLLM se alcanzan capacidades de caché KV de 184k-191k tokens en FP8, lo que permite servir múltiples usuarios concurrentes con 321 tok/s agregados en 4 streams.
+- **Generación de código en pipelines de CI/CD**: el soporte de tool calling y la tasa de 197-210 tok/s en una RTX 3090 Ti permiten ejecutar revisiones automáticas de código o generación de documentación técnica en integración continua.
+- **Evaluación y benchmarking de cuantizaciones**: el repositorio incluye comparativas controladas con Q8_0, UD-Q6_K_XL y UD-IQ3_XXS sobre el mismo shard de embeddings, lo que lo convierte en referencia para investigadores que estudian el impacto de la cuantización en modelos MoE.
+- **Despliegue en equipos con 16 GB de VRAM y 20 GB de RAM**: el requisito de descargar la tabla PLE a CPU permite ejecutar el modelo en portátiles o estaciones con GPU de gama media y memoria del sistema suficiente.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor de la cuantización (no del modelo base):
+Los datos provienen de la model card del autor y de evaluaciones head-to-head realizadas con el mismo shard de embeddings IQ4_NL (11,52 GB), `llama.cpp`, caché KV Q8_0 y semilla 42.
 
-| Benchmark | Este modelo (IQ3) | LocalWeights IQ4_XS | Unsloth UD-IQ4_XS | BF16 (referencia) |
-|---|---|---|---|---|
-| WikiText-2 PPL (↓) | 7,4303 (IQ4_NL) | 7,3912 (Q5_0) / 7,4010 (IQ4_NL) | ~7,60 | ~7,52 |
-| GPQA Diamond (↑) | 84,34% (167/198) | 88,38% (175/198) | 86,36% (171/198) | 86,9% (publicado) |
-| AIME 2025 32k → 128k (↑) | 86,7% → 96,7% | 93,3% → 100,0% | 86,7% → 100,0% | ~96,3% |
-| LiveCodeBench (↑) | 49,71% (87/175) | 51,43% (90/175) | no disponible | no disponible |
-| IFEval (cumplimiento estricto) | 78,74% | no disponible | no disponible | no disponible |
-| Tool Calling | 100% (24/24) | no disponible | no disponible | no disponible |
-| Velocidad RTX 3090 Ti (1 stream) | 197-210 tok/s | 202 tok/s | 203 tok/s | no disponible |
-| Velocidad RTX 3090 Ti (4 streams) | 321 tok/s | 342 tok/s | no disponible | no disponible |
+| Modelo | Shard GPU | Tamaño total | Cabe en 16 GB (64k) | WikiText-2 PPL ↓ | GPQA Diamond ↑ | AIME 2025 (32k → 128k) ↑ | Velocidad RTX 3090 Ti |
+|---|---:|---:|:---:|---:|---:|---:|---:|
+| Full BF16 | ~113 GB | ~113 GB | No | ~7,52 (ref) | 86,9% (publicado) | ~96,3% (ref) | — |
+| Q8_0 | ~36 GB | ~57 GB | No | 7,5171 | — | — | — |
+| Unsloth UD-Q6_K_XL | ~28 GB | ~49 GB | No | 7,5058 | — | — | — |
+| Unsloth UD-IQ3_XXS | 17,21 GB | 28,74 GB | No (17.090 MiB) | 7,1175 | — | — | — |
+| LocalWeights IQ4_XS (v2) | 19,99 GB | 31,51 GB | No (24 GB) | 7,3690 | 87,37% (173/198) | 86,7% → 93,3% | 209,9 (1×) / 328,7 (4×) |
+| **LocalWeights IQ3 (este modelo)** | **15,99 GB** | **27,51 GB (IQ4_NL) / 30,07 GB (Q5_0)** | **Sí (16.132 MiB)** | **7,4303** | **84,34% (167/198)** | **86,7% → 96,7%** | **197-210 (1×) / 321 (4×)** |
 
-Además, el autor reporta 83,86% de aceptación en `draft-mtp`, 235-236 tok/s a 8k-32k de contexto y 15,99 GB de VRAM total con KV Q8_0 a 65.536 tokens (16.132 MiB).
+Resultados adicionales de este modelo reportados por el autor:
+
+| Benchmark | Resultado |
+|---|---|
+| AIME 2025 (128k, razonamiento adaptativo) | 29/30 (96,67%), 15/15 en Parte II |
+| GPQA Diamond | 167/198 (84,34%) |
+| LiveCodeBench | 87/175 (49,71%) |
+| Tool Calling | 24/24 (100%) |
+| IFEval (estricto) | 78,74% / 85,13% |
+| Tasa de aceptación MTP | 83,86% |
+| Velocidad a 8k-32k contexto | 235-236 tok/s |
+
+El autor indica que no hay diferencia estadísticamente significativa (McNemar) frente a IQ4_XS (v2) en GPQA 128k (p=0,2379), AIME 128k (p=1,0000), LiveCodeBench 128k (p=0,4408) ni IFEval (p=0,5984).
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: 15,99 GB para el shard de GPU; 16.132 MiB totales con KV cache Q8_0 a 65.536 tokens en `llama.cpp`.
-- RAM del sistema: al menos 20 GB, ya que la tabla PLE se descarga a CPU con `-ot per_layer_token_embd=CPU`.
-- GPU recomendadas: RTX 3090 Ti (mediciones del autor), cualquier GPU de 16 GB (RTX 4080, RTX 4060 Ti 16 GB, A4000) o superior; en 24 GB (RTX 4090, A5000) quedan ~3,8 GB de margen extra.
-- Cabe en GPU de consumo: sí, en 16 GB con contexto de 64k; para 128k en 16 GB hay que usar KV q4_0 (`-ctk q4_0 -ctv q4_0`).
-- Opciones de despliegue: `llama.cpp` (`llama-server`) con `-ngl 999 -ot per_layer_token_embd=CPU -c 65536 -fa on --cache-type-k q8_0 --cache-type-v q8_0`; también se menciona vLLM en las comparativas del autor.
-- Latencia y throughput: 197-210 tok/s en un stream y 321 tok/s en cuatro streams sobre una RTX 3090 Ti; 235-236 tok/s a contextos de 8k-32k.
+- **VRAM para inferencia**: 15,99 GB para el shard de GPU; con caché KV Q8_0 y 64k de contexto el total es de 16.132 MiB. En tarjetas de 24 GB quedan unos 3,8 GB extra (20.167-20.339 MiB en vLLM con caché KV FP8 de 184k-191k tokens).
+- **RAM del sistema**: al menos 20 GB para alojar la tabla PLE descargada a CPU.
+- **GPU recomendadas**: RTX 3090 Ti (mediciones del autor), RTX 4090, RTX 6000 (un usuario en Reddit reporta ~100 tok/s con cuantización de 8 bits), A100 y H100 para despliegue en servidor.
+- **¿Cabe en GPU de consumo?**: sí, en tarjetas de 16 GB (RTX 4080, RTX 4090, RTX 3090 Ti) con 64k de contexto en caché Q8_0. Para 128k de contexto en 16 GB hay que usar caché KV q4_0.
+- **Opciones de despliegue**: `llama.cpp` (`llama-server`), vLLM (mencionado por el autor con caché KV FP8), Ollama y TGI (no confirmados explícitamente para esta cuantización).
+- **Latencia y throughput**: 197-210 tok/s en un solo stream en RTX 3090 Ti (196,6 tok/s con k=1; 210,1 tok/s con k=2 dinámico); 320,9 tok/s agregados en 4 streams; 235-236 tok/s a 8k-32k de contexto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | GPQA Diamond | AIME 2025 | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Este modelo (IQ3) | 35B / 3B activos | 64k en 16 GB | 84,34% | 86,7% → 96,7% | Apache 2.0 | GGUF, 2 shards |
-| LocalWeights IQ4_XS | 35B / 3B activos | 64k+ en 24 GB | 88,38% | 93,3% → 100,0% | Apache 2.0 | GGUF, 2 shards |
-| Unsloth UD-IQ4_XS | 35B / 3B activos | no disponible | 86,36% | 86,7% → 100,0% | Apache 2.0 | GGUF |
-| Qwen4-35B-A3B BF16 | 35B / 3B activos | nativo | 86,9% (publicado) | ~96,3% | Apache 2.0 | safetensors (~113 GB) |
+| Modelo | Parámetros | Contexto | Licencia | Cabe en 16 GB | Rendimiento destacado |
+|---|---|---|---|---|---|
+| **Qwen4-35B-A3B IQ3 (este)** | 35B MoE (3B activos) | 64k en 16 GB / 128k con KV q4_0 | Apache 2.0 | Sí (15,99 GB) | AIME 96,7%, GPQA 84,3%, 197-210 tok/s |
+| Qwen4-35B-A3B IQ4_XS (v2) | 35B MoE (3B activos) | 128k en 24 GB | Apache 2.0 | No (19,99 GB, requiere 24 GB) | AIME 93,3% a 128k, GPQA 87,4% |
+| Unsloth UD-IQ3_XXS | 35B MoE (3B activos) | 4k en 16 GB | Apache 2.0 | No a 32k/64k (17,21 GB) | PPL 7,1175 |
+| Qwen4-35B-A3B Q8_0 | 35B MoE (3B activos) | No disponible | Apache 2.0 | No (~36 GB shard) | PPL 7,5171 |
 
-La comparativa se limita a variantes del mismo modelo base; no se dispone de datos de modelos de otros fabricantes en la información proporcionada.
+No se dispone de datos comparativos con modelos de otras familias (Llama, DeepSeek, Mistral) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantización IQ3 pierde entre 2 y 4 puntos porcentuales en GPQA Diamond y AIME 2025 respecto a IQ4_XS; para tareas de razonamiento crítico conviene usar la variante IQ4_XS si hay 24 GB de VRAM.
-- La divergencia KL en tres dominios (prosa, código, heldout) frente a BF16 está pendiente de medición según el autor.
-- El shard de embeddings por defecto en este repo es Q5_0 (14,08 GB, total 30,07 GB); los benchmarks publicados se midieron con el shard IQ4_NL (11,52 GB, total 27,51 GB), por lo que el rendimiento real con la configuración por defecto puede diferir ligeramente.
-- En GPUs de 16 GB, el contexto de 128k con KV Q8_0 excede la VRAM (17.168 MiB); es necesario limitarse a 65.536 tokens o usar KV q4_0.
-- Requiere al menos 20 GB de RAM del sistema para la tabla PLE descargada a CPU; sin ese requisito de memoria no arranca.
-- Riesgo de alucinación inherente a modelos de 35B con 3B activos; no hay datos publicados sobre sesgos del modelo base.
-- Idiomas soportados no documentados en la información disponible.
-- Licencia Apache 2.0: permite uso comercial sin restricciones adicionales conocidas, pero conviene verificar la licencia del modelo base Qwen4-35B-A3B por si impone condiciones adicionales.
-- Repositorio con 9 descargas y 0 likes en el momento de la consulta: es una publicación reciente y poco validada por la comunidad.
+- **Sesgos conocidos**: no disponibles en la información proporcionada; el modelo hereda los sesgos del Qwen4-35B-A3B base.
+- **Riesgo de alucinación**: no se reportan tasas específicas; como todo modelo de 3B parámetros activos, puede alucinar en dominios fuera de su distribución de entrenamiento.
+- **Limitación de contexto en 16 GB**: con caché KV Q8_0 el máximo práctico es 64k tokens; a 128k el consumo sube a 17.168 MiB y excede los 16 GB. Para 128k en 16 GB hay que usar `-ctk q4_0 -ctv q4_0`, con la consiguiente pérdida de precisión.
+- **Dependencia de la tabla PLE en CPU**: el rendimiento depende de la memoria del sistema (mínimo 20 GB de RAM) y del ancho de banda entre CPU y GPU.
+- **Compatibilidad del shard de embeddings**: el repositorio incluye por defecto el shard Q5_0 (14,08 GB); los benchmarks del autor se hicieron con el shard IQ4_NL (11,52 GB) de otro repositorio. Para reproducir los números hay que sustituir el segundo shard.
+- **Licencia**: Apache 2.0, permisiva para uso comercial, pero conviene verificar las condiciones del modelo base Qwen4-35B-A3B.
+- **Cuantización agresiva**: IQ3 implica pérdida de calidad frente a cuantizaciones mayores; el autor reporta KLD de 0,1430 en prosa y 0,0643 en código frente a 0,0669/0,0382 en IQ4_XS (v2).
+- **Soporte de herramientas**: la cuantización debe cargarse con la versión de `llama.cpp` que soporte `draft-mtp` para aprovechar la decodificación especulativa; sin ella, el rendimiento cae al modo estándar.
+- **Idiomas**: no se especifican los idiomas soportados, por lo que no se puede garantizar el rendimiento multilingüe.
 
 ## Enlaces
 
-- Hugging Face (este modelo): https://huggingface.co/localweights/Qwen4-35B-A3B-MTP-IMAT-IQ3-Q8nextn-GGUF
+- Repositorio Hugging Face: https://huggingface.co/localweights/Qwen4-35B-A3B-MTP-IMAT-IQ3-Q8nextn-GGUF
+- Repositorio IQ4_XS (v2) del mismo autor: https://huggingface.co/localweights/Qwen4-35B-A3B-MTP-IMAT-IQ4_XS-Q8nextn-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Variante IQ4_XS del mismo autor: https://huggingface.co/localweights/Qwen4-35B-A3B-MTP-IMAT-IQ4_XS-Q8nextn-GGUF
-- Repositorio de `llama.cpp` (despliegue recomendado): https://github.com/ggerganov/llama.cpp
-- No se han encontrado papers, blogs ni demos adicionales en la información proporcionada.
+- Hilo de Reddit sobre benchmarks de Qwen4-35B-A3B: http://go/v1/AV6wqQnQ3YHWayYQuAGV9Py93WSC0YKhKspz6YwVgihx5R8ibNK2IbmkQ0E75ShIaykiOPyMyS77u-vzNlPnDyxb1j0XU4KT002aGBQL-mfxGksTJohWzDLEedQCba47gnjaidqooT1Ku2A16o9eeimdCI6CJeT1hFGnat3NgiwzfRmWl0AwApjQITHPV-Mtm5BIJsqL6iYafg-tc3CoBmQS_-Rv6l1TNaVirytVhSBTOYrvT4hwdewNyO4SREjDWS8PUw1Na27bSQ4dBXxrZ5Ftuwk

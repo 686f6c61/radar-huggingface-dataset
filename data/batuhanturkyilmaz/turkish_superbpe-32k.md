@@ -2,112 +2,127 @@
 
 ## Resumen
 
-El repositorio `batuhanturkyilmaz/turkish_superBPE-32k` no contiene un modelo de lenguaje, sino un tokenizador byte-level SuperBPE entrenado desde cero para turco, con un vocabulario de 32.768 tokens (8 de ellos especiales). Lo desarrolla el usuario batuhanturkyilmaz y está pensado como pieza fundacional para un modelo decoder-only en turco. SuperBPE (Liu et al., COLM 2025) es una variante del BPE clásico que, tras una primera fase de merges subword convencionales, aprende tokens que pueden abarcar varias palabras completas.
+`turkish_superBPE-32k` es un tokenizador byte-level SuperBPE para turco con un vocabulario de 32.768 tokens (8 de ellos especiales), desarrollado por batuhanturkyilmaz y entrenado desde cero para un modelo de lenguaje decoder-only en turco. SuperBPE (Liu et al., COLM 2025) aprende primero tokens subword convencionales hasta t = 29.491 y después tokens que pueden abarcar varias palabras, lo que reduce el número de tokens necesarios frente a un BPE byte-level del mismo tamaño entrenado sobre el mismo texto.
 
-La relevancia del artefacto es doble. Por un lado, frente a un BPE byte-level del mismo tamaño y entrenado sobre el mismo texto, reduce el número de tokens necesarios en un 6,5 % sobre el corpus de evaluación del proyecto (fertility 1,510 frente a 1,616). Por otro, mantiene un round-trip del 100 % sobre texto NFC, algo que tokenizadores turcos ampliamente usados como `dbmdz/bert-base-turkish-cased` no consiguen (24,9 % en la misma evaluación). El tokenizador aplica normalización NFC, no pasa a minúsculas y preserva la distinción entre I/İ/ı/i, un punto crítico en turco.
+Según la evaluación del autor sobre su corpus propio, el tokenizador necesita un 6,5 % menos de tokens que un BPE byte-level equivalente. El tokenizador aplica normalización NFC, no pasa a minúsculas y mantiene distintos I, İ, ı e i, lo que es relevante para el turco. Incluye un pre-tokenizador específico para turco que conserva los sufijos tras apóstrofo y agrupa los números en bloques de como máximo tres dígitos.
 
-No se trata de un modelo generativo: no produce texto ni razona. Es un componente de preprocesado que determina la eficiencia de contexto, la calidad de la tokenización morfológica y el coste computacional de cualquier LLM turco que lo adopte. Se publica bajo licencia Apache 2.0 con pesos en formato `tokenizer.json` de la librería `tokenizers`.
+Es relevante porque la tokenización es una de las principales fuentes de ineficiencia en modelos turcos: un tokenizador mal adaptado fragmenta aglutinaciones y sufijos. Este proyecto publica el algoritmo, los datos de entrenamiento con sus licencias y una evaluación de fertilidad reproducible, aunque el corpus de evaluación no es público.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Tokenizador byte-level SuperBPE (BPE en dos fases con merges multi-palabra) |
-| Parametros totales | no disponible (no es un modelo neuronal; 32.768 entradas de vocabulario) |
-| Parametros activos | no aplica |
-| Longitud de contexto | no aplica (tokenizador sin ventana de contexto) |
-| Tipos de cuantizacion | no aplica |
+| Arquitectura | Tokenizador byte-level SuperBPE (no es un modelo de lenguaje) |
+| Parametros totales | No aplica (tokenizador) |
+| Parametros activos | No aplica |
+| Longitud de contexto | No disponible (depende del modelo que lo use) |
+| Tipos de cuantizacion | No aplica |
 | Idiomas soportados | Turco (tr) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `tokenizer.json`, `tokenizer_config.json` (librería `tokenizers`; compatible con `PreTrainedTokenizerFast`) |
+| Formato de pesos | `tokenizer.json` (librería `tokenizers`); `tokenizer_config.json` para `PreTrainedTokenizerFast` |
+| Vocabulario | 32.768 tokens (8 especiales incluidos) |
+| Normalización | NFC aplicada por el propio tokenizador |
+| Descargas / likes | 0 descargas, 5 likes |
+| Fecha de creación | 2026-12-12 |
+
+Tokens especiales reservados:
+
+| id | token | rol |
+|---:|---|---|
+| 0 | `<\|pad\|>` | pad_token |
+| 1 | `<\|unk\|>` | unk_token |
+| 2 | `<\|bos\|>` | bos_token |
+| 3 | `<\|eos\|>` | eos_token |
+| 4 | `<\|system\|>` | adicional |
+| 5 | `<\|user\|>` | adicional |
+| 6 | `<\|assistant\|>` | adicional |
+| 7 | `<\|endofturn\|>` | adicional |
 
 ## Arquitectura y entrenamiento
 
-El tokenizador sigue el algoritmo SuperBPE con el entrenador oficial (`alisawuffles/tokenizers-superbpe`, commit `757f2a5`). La fase 1 aplica BPE byte-level con el pre-tokenizador `tr-pretok-v1`, que mantiene los sufijos tras apóstrofo como unidad y agrupa números en bloques de como máximo 3 dígitos; se detiene en 29.491 tokens (29.227 merges). La fase 2 reproduce esos merges sobre una muestra determinista de 198,2 MB del corpus, omite uno cuyo par no aparece en la muestra y aprende 3.278 tokens adicionales con el pre-tokenizador `tr-superbpe-s2-v1`, que no corta en límites de palabra ni en saltos de línea. El entrenador permite como máximo 4 palabras por token y prohíbe tokens con dos puntos seguidos de espacio.
+El tokenizador sigue el algoritmo SuperBPE con el entrenador oficial (`alisawuffles/tokenizers-superbpe`, commit `757f2a5`). La etapa 1 es un BPE byte-level con el pre-tokenizador `tr-pretok-v1`, que mantiene enteros los sufijos tras apóstrofo y agrupa los números en bloques de hasta tres dígitos; se corta en 29.491 tokens (29.227 merges). La etapa 2 reproduce esos merges sobre la muestra de la segunda etapa, omite uno cuyo par no aparece en ella y aprende 3.278 tokens adicionales con el pre-tokenizador `tr-superbpe-s2-v1`, que no divide en fronteras de palabra ni en saltos de línea. El entrenador limita a 4 palabras por token y prohíbe tokens con dos puntos seguidos de espacio.
 
-Los datos de entrenamiento son 703.590 documentos (2,0 GB) en la fase 1, procedentes de un corpus turco limpiado, filtrado por idioma, con PII enmascarada, deduplicado y descontaminado. La fuente dominante es `AdaMLLab/TurMix` (76,1 % del texto), seguida de `turkish-nlp-suite/ForumSohbetleri` (23,0 %); el resto de fuentes aporta menos del 1 % cada una. Se excluyó `kmkarakaya/turkishReviews-ds` por carecer de licencia. Semilla 42. La innovación técnica clave es la tokenización multi-palabra (3,2 % de tokens abarcan más de una palabra), que reduce la longitud efectiva de las secuencias y, con ello, el coste de atención en modelos downstream.
+El texto de entrenamiento procede de un corpus turco limpiado, filtrado por idioma, con PII enmascarada, deduplicado y descontaminado. La etapa 1 usa 703.590 documentos (2,0 GB) y la etapa 2 una muestra determinista de 198,2 MB, con semilla 42. Se excluye la fuente sin licencia `kmkarakaya/turkishReviews-ds`.
+
+| Fuente | Licencia declarada | Docs etapa 1 | Texto etapa 1 | Peso etapa 1 |
+|---|---|---:|---:|---:|
+| `AdaMLLab/TurMix` | other (ver licencias por fuente) | 489.088 | 1,5 GB | 76,1 % |
+| `turkish-nlp-suite/ForumSohbetleri` | CC-BY-SA-4.0 | 129.372 | 453,4 MB | 23,0 % |
+| `winvoker/turkish-sentiment-analysis-dataset` | CC-BY-SA-4.0 | 26.375 | 6,0 MB | 0,3 % |
+| `fthbrmnby/turkish_product_reviews` | YAML 'unknown'; texto CC-BY-SA-4.0 | 35.100 | 6,0 MB | 0,3 % |
+| `TFLai/Turkish-Dialog-Dataset` | MIT | 8.560 | 5,2 MB | 0,3 % |
+| `turkish-nlp-suite/MusteriYorumlari` | CC-BY-SA-4.0 | 14.290 | 1,4 MB | 0,1 % |
+| `3nesdeniz/turkish-daily-dialogues-5k` | CC-BY-4.0 | 805 | 252,4 KB | 0,0 % |
+
+Sobre la procedencia de TurMix: el 39,0 % del texto de TurMix en el corpus proviene de clústeres que incluyen `vngrs-web-corpus` (CC-BY-NC-SA-4.0), por lo que ese texto podría ser la copia de vngrs; el 0,00 % proviene de clústeres sin otra fuente.
 
 ## Capacidades
 
-- Tokenización byte-level de texto turco con normalización NFC integrada.
-- Preservación de la distinción I/İ/ı/i y de los sufijos tras apóstrofo como unidad léxica.
-- Generación de tokens multi-palabra (hasta 4 palabras por token), lo que reduce el número de tokens por secuencia.
-- Round-trip de decodificación del 100 % sobre texto NFC en el corpus de evaluación.
-- Tokens especiales de chat: `<|pad|>`, `<|unk|>`, `<|bos|>`, `<|eos|>`, `<|system|>`, `<|user|>`, `<|assistant|>`, `<|endofturn|>`.
-- Compatibilidad declarada con `PreTrainedTokenizerFast` de transformers (no probada por el autor).
-- No soporta tool calling, agentes, visión ni audio: es un tokenizador, no un modelo.
+- Tokenización byte-level de texto turco con vocabulario de 32.768 tokens.
+- Normalización NFC integrada y preservación de la distinción I/İ/ı/i.
+- Pre-tokenizador específico para turco: sufijos tras apóstrofo intactos y números agrupados de tres en tres.
+- Tokens multi-palabra de hasta 4 palabras, lo que reduce el número de tokens frente a BPE convencional.
+- Round-trip del 100 % sobre el corpus de evaluación (texto NFC).
+- Tokens especiales de rol reservados (`<|system|>`, `<|user|>`, `<|assistant|>`, `<|endofturn|>`) para futuros formatos de chat.
+- No añade BOS ni EOS automáticamente: no tiene post-procesador.
+- No dispone todavía de plantilla de chat: `apply_chat_template` no funciona en esta versión.
+- Compatibilidad declarada con `PreTrainedTokenizerFast` de `transformers` (no probada por el autor).
 
 ## Casos de uso
 
-- Entrenamiento de un LLM decoder-only en turco: el tokenizador sirve como capa de entrada del modelo, y su menor fertility (1,510 frente a 1,616 del BPE baseline) se traduce en secuencias más cortas y menor coste de atención por documento.
-- Ampliación de contexto efectivo en modelos turcos: al necesitar un 6,5 % menos de tokens que un BPE equivalente, un modelo con ventana de 8.192 tokens procesa aproximadamente un 7 % más de texto real en turco.
-- Preprocesado de corpus turcos para fine-tuning: la normalización NFC y el enmascarado de PII del pipeline de datos facilitan la preparación de datasets de instrucciones y diálogo.
-- Tokenización de conversaciones multi-turno: los tokens especiales `<|system|>`, `<|user|>`, `<|assistant|>` y `<|endofturn|>` permiten formatear diálogos de forma nativa sin plantillas adicionales.
-- Análisis de sentimiento y reseñas de producto: el corpus incluye `winvoker/turkish-sentiment-analysis-dataset` y `fthbrmnby/turkish_product_reviews`, por lo que la tokenización cubre el registro de opiniones de cliente.
-- Procesado de foros y texto informal: la fuente `ForumSohbetleri` (23 % del texto) aporta registro coloquial, útil para tokenizar redes sociales y comunidades online.
-- Evaluación comparativa de tokenizadores turcos: el benchmark de fertility del proyecto permite medir el coste de tokenización de cualquier pipeline frente a alternativas como TURNA o Turkcell-LLM.
+- Preentrenamiento de modelos decoder-only en turco: el tokenizador está diseñado para alimentar un LLM turco desde cero, con menor número de tokens por documento y, por tanto, menor coste de entrenamiento y de inferencia.
+- Reducción de longitud de contexto efectiva: al usar tokens multi-palabra, un mismo límite de contexto en tokens cubre más texto turco, lo que ayuda en tareas de resumen o recuperación sobre documentos largos.
+- Tokenización de diálogos y foros: el vocabulario se entrenó mayoritariamente con TurMix y `ForumSohbetleri`, por lo que encaja en corpus conversacionales informales.
+- Análisis de reseñas de productos: los datasets de reseñas incluidos en el entrenamiento hacen que el tokenizador sea adecuado para clasificación de sentimiento y extracción de opiniones en turco.
+- Normalización y limpieza de pipelines turcos: la normalización NFC y la preservación de caracteres con diacríticos evitan pérdidas de información en preprocesado.
+- Tokenización segura de texto no confiable: el autor documenta cómo evitar que cadenas como `<|user|>` en texto bruto se conviertan en tokens especiales (`encode_special_tokens = True` en `tokenizers`, `split_special_tokens=True` en `transformers`).
+- Evaluación comparativa de fertilidad: sirve como referencia para medir tokens por palabra en turco frente a otros tokenizadores.
 
 ## Benchmarks y rendimiento
 
-Resultados del benchmark de fertility propio del proyecto (`tokenizer_eval_v1`: 29.722 documentos, 50,0 MB, 9 categorías). Fertility = tokens por palabra; tokens relativos = recuento respecto a este tokenizador.
+Evaluación de fertilidad sobre el corpus propio `tokenizer_eval_v1` (29.722 documentos, 50,0 MB, 9 categorías), no publicado. Fertility = tokens por palabra según la regex `tr-word-regex-v1`; relative tokens = recuento de tokens dividido por el de este tokenizador.
 
-| Tokenizador | Vocabulario | Fertility | Bytes/token | Tokens relativos | Multi-palabra | Round-trip |
+| Tokenizador | Vocabulario | Fertility | Bytes / token | Relative tokens | Tokens multi-palabra | Round-trip |
 |---|---:|---:|---:|---:|---:|---:|
-| **este tokenizador** | 32.768 | 1,510 | 5,33 | 1,000 | 3,2 % | 100,0 % |
-| BPE baseline, mismo texto y tamaño | 32.768 | 1,616 | 4,98 | 1,070 | 0,0 % | 100,0 % |
-| `dbmdz/bert-base-turkish-128k-cased` | 128.000 | 1,413 | 5,70 | 0,936 | 0,0 % | 24,9 % |
-| `dbmdz/bert-base-turkish-cased` | 32.000 | 1,645 | 4,90 | 1,089 | 0,0 % | 24,9 % |
-| `ytu-ce-cosmos/turkish-gpt2-large` | 50.257 | 1,591 | 5,06 | 1,054 | 0,0 % | 100,0 % |
-| `google/gemma-4-E2B-it` | 262.144 | 2,188 | 3,68 | 1,449 | 0,0 % | 100,0 % |
-| `Qwen/Qwen3-0.6B` | 151.669 | 2,549 | 3,16 | 1,688 | 0,0 % | 100,0 % |
-| `Qwen/Qwen3.5-2B` | 248.070 | 2,298 | 3,50 | 1,522 | 0,0 % | 100,0 % |
-| `TURKCELL/Turkcell-LLM-7b-v1` | 48.353 | 1,954 | 4,12 | 1,294 | 0,0 % | 100,0 % |
-| `boun-tabi-LMG/TURNA` | 32.100 | 1,611 | 5,00 | 1,066 | 0,0 % | 49,6 % |
+| **este tokenizador** | 32.768 | 1,510 | no disponible | 1,000 | no disponible | 100 % |
 
-Sin los 1.069 documentos de evaluación mayormente presentes en el corpus de entrenamiento: fertility 1,512, bytes/token 5,32. El corpus de evaluación no es público, por lo que estas cifras no son comparables con benchmarks externos.
+El autor indica que, en su corpus de evaluación, este tokenizador necesita un 6,5 % menos de tokens que un BPE byte-level del mismo tamaño entrenado sobre el mismo texto. El resto de filas de la tabla comparativa no está disponible en la información proporcionada. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) porque no es un modelo de lenguaje.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: despreciable. El tokenizador es una estructura de datos con 32.768 entradas y no requiere GPU; se ejecuta en CPU en milisegundos por documento.
-- GPU recomendadas: no aplica. Cualquier CPU sirve; la latencia depende del tamaño del texto, no del hardware acelerador.
-- Cabe en cualquier consumer GPU y en cualquier CPU moderna; el coste de memoria es de unos pocos MB.
-- Opciones de despliegue: librería `tokenizers` (Rust/Python), `transformers` vía `PreTrainedTokenizerFast` (declarado, no probado), y cualquier pipeline que cargue `tokenizer.json`.
-- Latencia y throughput: no disponibles en la información proporcionada; el autor no publica mediciones de velocidad, solo de fertility y round-trip.
+- No requiere GPU: es un tokenizador y se ejecuta en CPU.
+- Memoria: el fichero `tokenizer.json` con 32.768 tokens ocupa del orden de unos pocos MB; la RAM necesaria es mínima.
+- Despliegue: librería `tokenizers` (Rust/Python) o `transformers` mediante `PreTrainedTokenizerFast`.
+- No aplica cuantización, VRAM ni throughput de inferencia de modelo.
+- Latencia: no se han publicado mediciones; en la práctica la tokenización byte-level con 32.768 tokens es del orden de microsegundos por frase en CPU.
 
 ## Comparativa con modelos similares
 
-Comparación con tokenizadores de la misma categoría (turco, propósito general):
+| Tokenizador | Vocabulario | Enfoque | Licencia | Disponibilidad |
+|---|---:|---|---|---|
+| `turkish_superBPE-32k` | 32.768 | SuperBPE byte-level, tokens multi-palabra | Apache 2.0 | Hugging Face, 0 descargas |
+| BPE byte-level de 32k entrenado sobre el mismo texto | 32.768 | BPE byte-level estándar | no disponible | referencia usada por el autor (6,5 % más de tokens) |
+| Otros tokenizadores turcos | no disponible | no disponible | no disponible | no disponible |
 
-| Tokenizador | Vocabulario | Fertility (eval. del proyecto) | Round-trip | Licencia | Disponibilidad |
-|---|---:|---:|---:|---|---|
-| **turkish_superBPE-32k** | 32.768 | 1,510 | 100,0 % | Apache 2.0 | Hugging Face |
-| BPE baseline mismo texto | 32.768 | 1,616 | 100,0 % | no disponible | no disponible (interno del proyecto) |
-| `dbmdz/bert-base-turkish-cased` | 32.000 | 1,645 | 24,9 % | no disponible | Hugging Face |
-| `boun-tabi-LMG/TURNA` | 32.100 | 1,611 | 49,6 % | no disponible | Hugging Face |
-| `TURKCELL/Turkcell-LLM-7b-v1` | 48.353 | 1,954 | 100,0 % | no disponible | Hugging Face |
-
-Frente a TURNA y al BERT turco de dbmdz, este tokenizador logra menor fertility con vocabulario comparable y round-trip completo. Frente a tokenizadores multilingües grandes (Qwen3, Gemma), la fertility es claramente inferior en turco, a costa de un vocabulario mucho menor y, por tanto, de un embedding más pequeño en el modelo downstream.
+No se dispone de datos comparativos con tokenizadores turcos publicados (por ejemplo, los de modelos turcos existentes) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no razona y no responde a prompts. Solo tokeniza y decodifica.
-- El corpus de evaluación no es público y sus cifras no son comparables con benchmarks externos; el 6,5 % de mejora es respecto al baseline interno del proyecto.
-- El 39,0 % del texto de TurMix también está atestiguado en `vngrs-web-corpus` (CC-BY-NC-SA-4.0), lo que introduce una dependencia de licencia no comercial en parte del corpus de entrenamiento, aunque el tokenizador se publique como Apache 2.0.
-- La fuente `fthbrmnby/turkish_product_reviews` declara licencia ambigua (YAML "unknown" frente a CC-BY-SA-4.0 en el texto de la card).
-- El soporte de `PreTrainedTokenizerFast` está declarado pero no probado por el autor; puede requerir ajustes en transformers.
-- Solo cubre turco; no está pensado para código, matemáticas ni otros idiomas, y su vocabulario no incluye tokens específicos de esos dominios.
-- El uso de tokens multi-palabra (3,2 %) puede complicar el alineamiento a nivel de palabra en tareas de etiquetado secuencial (NER, POS), donde se necesita mapear tokens a palabras.
-- Sin datos de latencia ni throughput publicados; el rendimiento en producción debe medirse en el pipeline concreto.
+- No es un modelo de lenguaje: no genera texto ni tiene capacidades de razonamiento, código o visión.
+- Sin plantilla de chat: `apply_chat_template` no funciona; los tokens de rol están reservados pero el formato no está definido ni probado.
+- No añade BOS ni EOS automáticamente; el pipeline de datos debe añadir `<|eos|>` tras cada documento.
+- Las cadenas de tokens especiales en texto bruto se convierten en tokens especiales (riesgo de inyección en texto no confiable); hay que activar `encode_special_tokens` o `split_special_tokens`.
+- Los espacios iniciales forman parte del token siguiente: ` bir şey` es un token y `bir şey` al inicio de un texto son dos, lo que afecta a la reproducibilidad de recuentos.
+- La evaluación de fertilidad usa un corpus propio no publicado, por lo que los números no son comparables con otros benchmarks.
+- Procedencia de datos: el 39,0 % del texto de TurMix proviene de clústeres que incluyen `vngrs-web-corpus` (CC-BY-NC-SA-4.0), lo que puede afectar al uso comercial del tokenizador entrenado con esos datos pese a la licencia Apache 2.0 del artefacto.
+- Una fuente de datos tiene licencia declarada como 'unknown' en el YAML de su model card (`fthbrmnby/turkish_product_reviews`), aunque el texto de la card indica CC-BY-SA-4.0.
+- El soporte con `transformers` está declarado pero no probado por el autor.
+- Solo cubre turco; no hay evaluación multilingüe.
+- Proyecto con 0 descargas y 5 likes: sin validación externa ni mantenimiento demostrado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/batuhanturkyilmaz/turkish_superBPE-32k
-- Entrenador SuperBPE oficial: https://github.com/alisawuffles/tokenizers-superbpe
-- Paper SuperBPE (Liu et al., COLM 2025): arXiv 2503.13423
-- Dataset `AdaMLLab/TurMix`: https://huggingface.co/datasets/AdaMLLab/TurMix
-- Dataset `turkish-nlp-suite/ForumSohbetleri`: https://huggingface.co/datasets/turkish-nlp-suite/ForumSohbetleri
-- Dataset `turkish-nlp-suite/MusteriYorumlari`: https://huggingface.co/datasets/turkish-nlp-suite/MusteriYorumlari
-- Dataset `winvoker/turkish-sentiment-analysis-dataset`: https://huggingface.co/datasets/winvoker/turkish-sentiment-analysis-dataset
-- Dataset `fthbrmnby/turkish_product_reviews`: https://huggingface.co/datasets/fthbrmnby/turkish_product_reviews
-- Dataset `TFLai/Turkish-Dialog-Dataset`: https://huggingface.co/datasets/TFLai/Turkish-Dialog-Dataset
-- Dataset `3nesdeniz/turkish-daily-dialogues-5k`: https://huggingface.co/datasets/3nesdeniz/turkish-daily-dialogues-5k
+- Entrenador SuperBPE oficial: https://github.com/alisawuffles/tokenizers-superbpe (commit `757f2a5`)
+- Referencias arXiv citadas en la model card: 2502.12404, 2503.13423, 2512.18834, 2403.01308, 2506.20920, 2506.13487
+- Datasets de entrenamiento: `3nesdeniz/turkish-daily-dialogues-5k`, `AdaMLLab/TurMix`, `TFLai/Turkish-Dialog-Dataset`, `fthbrmnby/turkish_product_reviews`, `turkish-nlp-suite/ForumSohbetleri`, `turkish-nlp-suite/MusteriYorumlari`, `winvoker/turkish-sentiment-analysis-dataset`

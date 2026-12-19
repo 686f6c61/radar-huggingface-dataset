@@ -2,84 +2,85 @@
 
 ## Resumen
 
-NanoGPT math-heavy, mmlu es un checkpoint de investigación publicado por davidheineman dentro de un estudio sobre interacción entre preentrenamiento y aprendizaje por refuerzo. Se trata de un modelo tipo GPT de aproximadamente 32 millones de parámetros, entrenado con la implementación NanoGPT sobre PyTorch, y su nombre indica que el preentrenamiento estuvo sesgado hacia contenido matemático y que se evaluó sobre MMLU. No es un modelo de propósito general ni un lanzamiento de producto: es un artefacto reproducible asociado a una figura de blog que compara cuatro tareas.
+`nanogpt-32m-pretrain.math-rl.mmlu` es un punto de control de un modelo de lenguaje de 32 millones de parámetros basado en la implementación NanoGPT de Andrej Karpathy, publicado por el usuario davidheineman. El modelo parte de un preentrenamiento sobre una mezcla de datos matemáticos ("math mixture") y posteriormente se somete a un entrenamiento de refuerzo sobre la tarea `hinted-mmlu`, extraída del conjunto de datos `davidheineman/hinted-rl-tasks`.
 
-El repositorio incluye dos puntos de control: `model.pt`, que corresponde al endpoint final tras el entrenamiento por refuerzo, y `sft.pt`, que es el endpoint previo de ajuste supervisado (SFT). Ambos conservan los bytes originales del entrenamiento, lo que los hace útiles para replicar curvas y análisis, no para despliegue en producción. El tamaño del repositorio es de 0,3 GB y no se declaran licencia ni idiomas soportados.
+El repositorio contiene un único archivo de pesos (`model.pt`) junto con el código de arquitectura (`model.py`), lo que lo convierte en un artefacto de investigación reproducible más que en un modelo listo para producción. Su relevancia es metodológica: sirve para estudiar cómo el ajuste por refuerzo con pistas ("hinted RL") afecta al rendimiento en tareas de razonamiento tipo MMLU en modelos de escala muy reducida.
 
-Su relevancia es metodológica: permite inspeccionar cómo un preentrenamiento con mezcla de datos intensiva en matemáticas afecta al comportamiento posterior bajo RL y SFT, con evaluaciones fijas y un entrenador congelado publicados en un dataset aparte. Para desarrolladores e investigadores, sirve como referencia de ablación a pequeña escala, no como base para aplicaciones reales.
+No se dispone de información sobre licencia, idiomas soportados, longitud de contexto ni resultados de evaluación, por lo que la ficha refleja únicamente los datos publicados en la model card y en los metadatos de Hugging Face.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo GPT (NanoGPT), implementación en PyTorch |
-| Parametros totales | Aproximadamente 32M (según el identificador del modelo) |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Transformer tipo NanoGPT (decoder-only, implementación de Karpathy) |
+| Parámetros totales | 32 millones (según el nombre del modelo) |
+| Parámetros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos en formato PyTorch nativo) |
+| Tipos de cuantización | No disponible (pesos en `model.pt`, formato PyTorch) |
 | Idiomas soportados | No disponible |
 | Licencia | No disponible |
-| Formato de pesos | PyTorch (`model.pt`, `sft.pt`), cargables con `model.py` incluido |
+| Formato de pesos | PyTorch (`model.pt`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder-only estilo GPT implementado en NanoGPT, con el código de definición incluido en el repositorio (`model.py`). El checkpoint contiene las claves `config` y `model`, de modo que la configuración exacta de capas, cabezas y dimensión oculta se puede leer directamente del archivo. El pipeline declarado en Hugging Face es reinforcement-learning, y el nombre del modelo indica un preentrenamiento con mezcla de datos intensiva en matemáticas seguido de una fase de SFT y otra de RL.
+El modelo sigue la arquitectura NanoGPT, un transformer decoder-only de 32 millones de parámetros con código de arquitectura incluido en el propio repositorio (`model.py`). El proceso de entrenamiento consta de dos fases: un preentrenamiento sobre una mezcla de datos matemáticos ("math mixture") y una fase posterior de entrenamiento por refuerzo sobre la tarea `hinted-mmlu`, que forma parte del conjunto `davidheineman/hinted-rl-tasks`.
 
-El autor documenta que `sft.pt` es el endpoint de SFT y `model.pt` el endpoint final de RL, ambos preservando los bytes originales del entrenamiento. Los datos, los paneles de evaluación fijos, el entrenador congelado y las curvas sin procesar se publican en el dataset `davidheineman/nanogpt-pretraining-interaction`, y el paquete de entrenamiento congelado expone `tiny_rl.training.sampling.load_model` para cargar el modelo. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset, ni si se aplicaron RLHF o DPO frente a otras formas de RL.
+La model card indica que se trata del "conjunto final de pesos" tras el entrenamiento RL y que los pesos originales del modelo preentrenado no se han modificado. No se especifican el número de tokens de entrenamiento, la composición exacta del dataset, ni si se emplearon técnicas como RLHF, DPO o PPO. El pipeline registrado en Hugging Face es `reinforcement-learning`, lo que confirma la naturaleza RL de la fase de ajuste.
 
 ## Capacidades
 
-- Generación de texto autorregresiva con un modelo GPT de aproximadamente 32M de parámetros.
-- Razonamiento matemático básico, favorecido por el sesgo math-heavy del preentrenamiento.
-- Evaluación sobre MMLU como panel de referencia del estudio.
-- Ajuste supervisado (SFT) y entrenamiento por refuerzo (RL) ya aplicados en los checkpoints publicados.
-- Carga programática mediante PyTorch con el `model.py` incluido o con `tiny_rl.training.sampling.load_model`.
-- No se documentan soporte de tool calling, capacidades de agente, multimodalidad ni modo de razonamiento extendido.
+- Generación de texto autoregresiva propia de un transformer decoder-only.
+- Razonamiento matemático básico derivado del preentrenamiento sobre mezcla matemática.
+- Resolución de preguntas de opción múltiple estilo MMLU mediante la tarea `hinted-mmlu`.
+- Aprendizaje por refuerzo con pistas ("hinted RL"), orientado a mejorar la capacidad de seguir indicaciones parciales.
+- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito.
+- Capacidades multilingües: no disponibles.
 
 ## Casos de uso
 
-- Replicación de experimentos: cargar `sft.pt` y `model.pt` para reproducir la comparación entre endpoint SFT y endpoint RL de la figura de cuatro tareas del blog.
-- Ablación de mezcla de datos: comparar este checkpoint math-heavy con otras variantes del mismo estudio para medir el efecto del sesgo matemático en MMLU.
-- Estudio de dinámica de RL a pequeña escala: usar el entrenador congelado y las curvas publicadas para analizar cómo evoluciona la política durante el RL en un modelo de 32M.
-- Docencia y formación: emplear un modelo pequeño, con código incluido y pesos de 0,3 GB, para explicar el ciclo preentrenamiento, SFT y RL sin requerir infraestructura grande.
-- Validación de pipelines de evaluación: usar los paneles de evaluación fijos del dataset asociado para comprobar que una implementación de evaluación reproduce los números del autor.
-- Pruebas de tooling de carga: verificar que scripts de carga basados en `model.py` o en `tiny_rl.training.sampling.load_model` funcionan sobre checkpoints reales antes de escalar a modelos mayores.
+- Investigación sobre ajuste por refuerzo en modelos pequeños: el modelo permite reproducir experimentos de RL con pistas sobre un transformer de 32M, comparando el rendimiento antes y después del ajuste en `hinted-mmlu`.
+- Estudio de escalado en razonamiento matemático: al ser un modelo de 32M entrenado sobre mezcla matemática, sirve como línea base para medir cuánto razonamiento matemático puede adquirirse a esa escala.
+- Docencia y formación en NanoGPT: el repositorio incluye `model.py` y `model.pt`, lo que facilita su uso en cursos o talleres sobre entrenamiento de LLM desde cero.
+- Experimentos de destilación o inicialización: los pesos pueden emplearse como punto de partida para fine-tuning en tareas matemáticas o de opción múltiple con recursos muy limitados.
+- Evaluación de metodologías RL: la tarea `hinted-mmlu` del dataset `hinted-rl-tasks` permite comparar algoritmos de RL (por ejemplo, variantes de policy gradient) sobre un entorno controlado y de bajo coste.
+- Prototipado rápido en CPU: con 32M de parámetros y pesos en PyTorch, el modelo puede ejecutarse en hardware modesto para validar pipelines de entrenamiento o inferencia antes de escalar a modelos mayores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El nombre del modelo hace referencia a MMLU, pero la model card no incluye cifras concretas; las curvas y paneles de evaluación se remiten al dataset `davidheineman/nanogpt-pretraining-interaction`.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja; con 32M de parámetros en fp32 los pesos ocupan aproximadamente 128 MB, y en fp16 unos 64 MB.
-- GPU recomendadas: cualquier GPU consumer moderna sirve; una RTX 3060, RTX 4090 o incluso CPU son suficientes para inferencia.
-- Cabe holgadamente en GPU consumer, incluidas tarjetas con 4 GB o menos de VRAM.
-- Opciones de despliegue: carga directa con PyTorch mediante el `model.py` incluido o `tiny_rl.training.sampling.load_model`; no se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponibles; al ser un modelo de 32M, la latencia esperada es de milisegundos en GPU, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: aproximadamente 130 MB en FP32 (32M parámetros × 4 bytes), alrededor de 65 MB en FP16 y unos 35 MB en cuantización de 8 bits. El tamaño del repositorio (0,3 GB) sugiere que el archivo `model.pt` incluye pesos y posiblemente estado del optimizador.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; el modelo cabe holgadamente en tarjetas como RTX 3060, RTX 4090, A100 o H100, aunque estas últimas son sobredimensionadas para esta escala.
+- Cabe en GPU consumer y también en CPU, dado su tamaño reducido.
+- Opciones de despliegue: al estar en formato PyTorch (`model.pt`) con código propio (`model.py`), el despliegue natural es mediante scripts de PyTorch. No se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI, y al no haber pesos en GGUF ni safetensors, sería necesario convertirlos.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| davidheineman/nanogpt-pretraining-interaction-math-heavy-32m-mmlu | ~32M | No disponible | NanoGPT con preentrenamiento math-heavy, SFT y RL | No disponible | Hugging Face |
-| Otras variantes del estudio `nanogpt-pretraining-interaction` | ~32M (por confirmar) | No disponible | Distintas mezclas de datos y tareas | No disponible | Hugging Face (dataset asociado) |
-| GPT-2 small | 124M | 1024 tokens | Transformer decoder-only de propósito general | MIT | Ampliamente disponible |
+| nanogpt-32m-pretrain.math-rl.mmlu | 32M | No disponible | No disponible | PyTorch (`model.pt`) | Ajuste RL sobre `hinted-mmlu` |
+| GPT-2 small (OpenAI) | 124M | 1024 tokens | MIT | PyTorch, safetensors, GGUF | Modelo de referencia de escala similar, ampliamente soportado |
+| NanoGPT base (Karpathy) | ~124M (configuración por defecto) | 1024 tokens | MIT | PyTorch | Implementación de referencia sin ajuste RL |
+| TinyLlama-1.1B | 1.1B | 2048 tokens | Apache 2.0 | Safetensors, GGUF | Escala mayor, con instrucciones y chat |
 
-La comparación con GPT-2 small es solo orientativa por escala: este checkpoint es aproximadamente cuatro veces menor en parámetros y está especializado en un experimento de investigación, mientras que GPT-2 small es un modelo de propósito general con licencia conocida. No se dispone de datos de rendimiento comparables entre ambos.
+La comparación es aproximada: no se dispone de datos de rendimiento del modelo evaluado ni de su licencia, por lo que la comparativa se limita a parámetros, contexto y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigación: no está pensado para producción ni para tareas de usuario final.
-- Sin licencia declarada: no se puede asumir permiso de uso comercial; hay que contactar con el autor antes de cualquier uso fuera de investigación.
-- Idiomas no declarados: se desconoce si el entrenamiento cubrió más allá del inglés.
-- Longitud de contexto no documentada: no se puede planificar su uso en conversaciones largas sin leer la `config` del checkpoint.
-- Riesgo elevado de alucinación y de errores factuales por su tamaño reducido (32M de parámetros).
-- Sesgo hacia contenido matemático por el preentrenamiento math-heavy, lo que puede degradar el rendimiento en otras áreas.
-- Sin soporte documentado de tool calling, agentes o multimodalidad.
-- Los benchmarks no están publicados en la model card; cualquier cifra debe extraerse del dataset asociado y verificarse.
-- Fechas del repositorio (creado y actualizado en diciembre de 2026) deben tratarse con cautela al citar el trabajo.
+- Licencia no disponible: no puede asumirse uso comercial sin consultar al autor.
+- Idiomas no especificados: se desconoce si el modelo está entrenado únicamente en inglés.
+- Longitud de contexto no documentada; los modelos NanoGPT suelen usar ventanas cortas (típicamente 1024 tokens), pero no se confirma en la model card.
+- Riesgo elevado de alucinación y errores factuales por la escala reducida (32M parámetros).
+- El modelo está orientado a investigación en RL y tareas MMLU; no está alineado para uso conversacional ni para producción.
+- No se documentan sesgos conocidos, pero un modelo de esta escala entrenado sobre una mezcla matemática limitada probablemente presenta sesgos de dominio y de idioma.
+- Los pesos están en `model.pt` con código de arquitectura propio; la integración con frameworks estándar requiere conversión.
+- El repositorio tiene 0 descargas y 0 likes, lo que indica que no ha sido validado por la comunidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/davidheineman/nanogpt-pretraining-interaction-math-heavy-32m-mmlu
-- Dataset asociado (datos, paneles de evaluación, entrenador congelado y curvas): https://huggingface.co/datasets/davidheineman/nanogpt-pretraining-interaction
+- Dataset asociado: https://huggingface.co/datasets/davidheineman/hinted-rl-tasks
+- Implementación NanoGPT de referencia: https://github.com/karpathy/nanoGPT

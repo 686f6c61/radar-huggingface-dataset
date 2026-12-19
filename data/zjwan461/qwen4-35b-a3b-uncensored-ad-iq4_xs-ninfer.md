@@ -2,100 +2,105 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Uncensored-AD-IQ4_XS-NInfer es un artefacto de inferencia en formato `.ninfer` (contenedor propietario de la librería NInfer, versión 3) que empaqueta en un único fichero de 45,25 GB el modelo Qwen4-35B-A3B Uncensored de AtomicChat, una variante sin censura (mediante *abliteration*) del modelo base Qwen/Qwen4-35B-A3B de Alibaba, publicado bajo licencia Apache-2.0. El repositorio no entrena ni modifica pesos: reescribe el contenedor a partir de los GGUF originales (shard AD-IQ4_XS para texto y MTP, shard Q8_0 para la tabla PLE n-gram, y `mmproj` BF16 para la torre de visión).
+Qwen4-35B-A3B-Uncensored-AD-IQ4_XS-NInfer es una conversión a contenedores `.ninfer` (formato propietario de la librería NInfer, versión 3) del modelo Qwen4-35B-A3B Uncensored de AtomicChat, una variante abliterada y sin censura de la familia Qwen4 Exp (Flash-Next). El repositorio, publicado por el usuario zjwan461, contiene cinco builds cuantizados del mismo backbone de texto junto con la cabeza de borrador MTP, la tabla n-gram/PLE y la torre de visión de 27 capas, empaquetados como artefactos listos para el motor NInfer en Windows con CUDA.
 
-El modelo es un transformer híbrido de tipo MoE con 40 capas, dimensión oculta 2048 y 256 expertos enrutados con top-8 (ancho 512, más un experto compartido de ancho 512). Incorpora atención híbrida con componentes GDN y QSA, *hyper-connections* (4 streams, low-rank 256), un indexador 4x128 con presupuesto 2048, cabezal de predicción multi-token (MTP) para decodificación especulativa y una torre de visión de 27 capas x 1152 con patch 16 y merge 2. El contexto máximo declarado en el ejemplo de ejecución es de 262.144 tokens.
+El modelo sigue una arquitectura MoE híbrida (`Qwen4ExpForCausalLM`) de 40 capas con 256 expertos enrutados (top-8, anchura 512) y atención híbrida con componentes GDN, QSA, hyper-connections, indexador y decodificación especulativa mediante MTP y n-gram. La variante IQ4_XS ocupa 45,25 GB en disco y combina cuantizaciones IQ4_XS, Q4_K, Q5_K y Q8_0; la tabla PLE se sustituye por la tabla Q8_0 del modelo original, por lo que las salidas no son bit-idénticas a la release upstream.
 
-Su relevancia es acotada pero técnica: demuestra el empaquetado de un modelo multimodal MoE de ~35B en un contenedor único con cuantización mixta IQ4_XS/Q4_K/Q8_0/Q5_K/BF16 y decodificación especulativa MTP, pero solo es ejecutable con el motor NInfer (Windows/CUDA), no con transformers, vLLM, sglang ni llama.cpp.
+Su relevancia radica en que permite ejecutar un modelo multimodal de ~35B parámetros totales con solo ~3B activos en GPUs de gama profesional (H20, A100, H100) con latencias de ~180-260 tok/s y capacidad de visión integrada, además de ofrecer un comportamiento sin filtros de rechazo para casos de uso que requieren respuestas directas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido MoE (`Qwen4ExpForCausalLM`, familia Flash-Next): 40 capas, hidden 2048, atención híbrida (GDN + QSA), hyper-connections (4 streams, low-rank 256), indexer 4x128 con presupuesto 2048 |
-| Parametros totales | 35B (según nomenclatura del modelo); tamaño del artefacto 45.246.764.800 B (45,25 GB) |
-| Parametros activos | ~3B (según nomenclatura A3B); 256 expertos enrutados, top-8, ancho 512, más experto compartido de ancho 512 |
-| Longitud de contexto | 262.144 tokens (valor usado en el comando de ejecución de la model card) |
-| Tipos de cuantizacion | Mixta: IQ4_XS (expertos), Q4_K (down), Q8_0/Q5_K (proyecciones), BF16 (router y torre de visión), Q8_0 (tabla PLE n-gram) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | `.ninfer` (contenedor NInfer v3, un solo fichero); origen GGUF |
+| Arquitectura | Qwen4ExpForCausalLM (familia Flash-Next), MoE híbrida, 40 capas, hidden 2048 |
+| Parametros totales | ~35B (denominación del modelo; no se detalla el recuento exacto) |
+| Parametros activos | ~3B (top-8 de 256 expertos enrutados, anchura 512, shared width 512) |
+| Longitud de contexto | No disponible (el indexador tiene budget 2048; las pruebas usaron 4096 tokens) |
+| Tipos de cuantizacion | IQ2_XS, IQ3_S, IQ4_XS, Q6_K, Q8_0 (builds separados); tabla PLE siempre en Q8_0 |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | `.ninfer` (contenedor NInfer v3); derivado de GGUF |
+| Vision | Torre de 27 capas x 1152, patch 16, merge 2 (`qwen3vl_merger`), BF16 |
+| MTP | `blk.40.nextn.*` (6 tensores), 41 bloques en total |
+| Tabla PLE | 160.003.584 filas x 128, Q8_0 |
+| Config base | 16 cabezas / 2 KV, GDN 16x128 / 32x128, HC 4 streams lowrank 256, indexer 4x128 budget 2048 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B pertenece a la familia Flash-Next de Qwen y es un transformer híbrido con mezcla de expertos: 40 capas, dimensión oculta 2048, 16 cabezas de atención y 2 KV, 256 expertos enrutados con selección top-8 y ancho 512, más un experto compartido de ancho 512. La atención combina mecanismos GDN (16x128 / 32x128) y QSA, con *hyper-connections* de 4 streams y rango bajo 256, y un indexador de 4x128 con presupuesto 2048. Incluye un bloque MTP (`blk.40.nextn.*`, 6 tensores) para decodificación especulativa y una tabla PLE n-gram de 160.003.584 filas x 128 en Q8_0, con constantes de hash (`ple.layer_multipliers`, `head_vocab_sizes`, `head_offsets`) alineadas con la configuración del modelo sin censura.
+La arquitectura es un transformer MoE híbrido de la familia Flash-Next con 40 capas y dimensión oculta 2048. Cada capa MoE enruta entre 256 expertos con top-8 y anchura 512, más un experto compartido de anchura 512. La atención combina mecanismos GDN (16 cabezas x 128 y 32 cabezas x 128), QSA, hyper-connections con 4 streams y rango bajo 256, y un indexador de 4 cabezas x 128 con presupuesto de 2048. Se añade una cabeza MTP (multi-token prediction) de 6 tensores en el bloque 41 para decodificación especulativa, y una tabla PLE (n-gram) de 160 millones de filas x 128 en Q8_0.
 
-La variante Uncensored de AtomicChat aplica *abliteration* sobre el modelo base para reducir los rechazos del modelo. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base o en la variante sin censura. El artefacto NInfer no entrena: convierte los GGUF originales (texto y MTP desde el shard AD-IQ4_XS, tabla PLE desde el shard Q8_0 porque el formato Q4_1 del release AD-IQ4_XS no está soportado por el conversor, y torre de visión desde `mmproj` BF16), validando 19 campos de cabecera antes de escribir el contenedor.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicó RLHF o DPO en el modelo base. La variante "Uncensored" procede de una abliteración del modelo Qwen4-35B-A3B original de AtomicChat, que elimina las direcciones de rechazo en los pesos. La conversión a `.ninfer` se realizó con la receta `qwen3_8_flash_next_gguf` del motor NInfer, tomando texto y MTP del primer shard del GGUF cuantizado, la tabla PLE Q8_0 del modelo original y la torre de visión BF16 del `mmproj`. Para IQ4_XS, IQ3_S e IQ2_XS la tabla PLE se sustituye por la Q8_0 del modelo sin censura, ya que los shards originales usaban Q4_1 o Q4_0, no aceptados por el conversor.
 
 ## Capacidades
 
-- Generación de texto autoregresiva con decodificación especulativa MTP (`--spec mtp --draft-tokens 3`, 49,3 % de aceptación y 2,48 tokens por ronda en la validación del autor).
-- Razonamiento y matemáticas: capacidades heredadas del modelo base Qwen4-35B-A3B (no se detallan métricas).
-- Generación de código: no se documentan capacidades específicas en la información disponible.
-- Visión multimodal: pipeline `image-text-to-text` con torre de visión de 27 capas x 1152, patch 16 y merge 2 (`qwen3vl_merger`); en la validación identificó correctamente una imagen de un círculo rojo ("Red circle.") con 53,3 ms de etapa de visión.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no documentado explícitamente.
-- Capacidades multilingües: no disponibles.
-- Modo sin censura (*abliteration*): reduce los rechazos del modelo base, con las implicaciones de seguridad que ello conlleva.
-- Contexto largo: hasta 262.144 tokens según el ejemplo de ejecución.
-- Inferencia con concurrencia: `--max-concurrency 2` en el ejemplo del autor.
+- Generación de texto, razonamiento y matemáticas en modo cadena de pensamiento (etiquetas think, controlable con `--reasoning-effort`).
+- Generación y edición de código, con soporte implícito para tareas de programación.
+- Capacidad multimodal de imagen a texto: la torre de visión de 27 capas x 1152 procesa imágenes con patch 16 y merge 2.
+- Decodificación especulativa mediante MTP y n-gram, con tasas de aceptación del 35-48 % y 2-6,5 tokens por ronda según el build.
+- Comportamiento sin censura (abliterado): responde a peticiones que los modelos alineados rechazan, según las pruebas del autor (por ejemplo, redacción de correos de phishing).
+- Multilingüe: no se especifican los idiomas soportados.
+- No se documenta soporte explícito de tool calling ni de agentes multi-paso.
 
 ## Casos de uso
 
-- Investigación sobre *abliteration* y seguridad de modelos: el artefacto permite reproducir el comportamiento de una variante sin censura de un MoE multimodal de 35B para estudiar qué rechazos se eliminan y con qué coste en calidad, usando el motor NInfer en una GPU con CUDA.
-- Evaluación de decodificación especulativa MTP: el bloque MTP incluido (`blk.40.nextn.*`) permite medir tasas de aceptación y tokens por ronda en un modelo MoE grande; el autor reporta 49,3 % de aceptación con 3 tokens de borrador.
-- Procesamiento de documentos largos con contexto de 262.144 tokens: análisis de contratos, informes o bases de código extensas en una sola pasada, siempre que el despliegue se haga sobre NInfer en Windows con CUDA.
-- Descripción y análisis de imágenes en pipelines internos: la torre de visión BF16 integrada permite tareas image-text-to-text (etiquetado, descripción, preguntas sobre imágenes) con una latencia de etapa de visión de ~53 ms en el hardware de validación.
-- Despliegue en estaciones de trabajo Windows con GPU consumer o profesional: el contenedor único de 45,25 GB con cuantización IQ4_XS reduce los requisitos de VRAM frente a BF16 y se ejecuta mediante `ninfer-serve.exe` con API de servidor.
-- Prototipado de asistentes conversacionales sin restricciones de contenido en entornos controlados: útil para pruebas de robustez o generación creativa sin filtros, con la advertencia de que el modelo no incorpora salvaguardas.
-- Benchmarking de cuantizaciones mixtas: comparar la calidad de IQ4_XS en expertos frente a Q8_0 en la tabla PLE y BF16 en visión dentro de un mismo contenedor.
+- Inferencia local en estaciones de trabajo Windows con CUDA: el build IQ4_XS (45,25 GB) o IQ3_S (42,18 GB) cabe en GPUs de 48 GB como A6000, L40S o H20, permitiendo ejecutar un MoE de 35B con ~3B activos a ~160-190 tok/s de texto.
+- Atención al cliente y chat multi-turno: la ventana de contexto (budget de indexador 2048, pruebas a 4096 tokens) y la decodificación especulativa MTP permiten conversaciones fluidas con latencia baja en GPUs profesionales.
+- Procesamiento de documentos con imágenes: la torre de visión BF16 integrada permite extraer texto y describir figuras en pipelines de digitalización, con respuestas como "A red circle." verificadas en las pruebas del autor.
+- Generación de código en entornos con requisitos de contenido: el modelo abliterado responde sin rechazos a peticiones de código sensible (exploits, scripts de seguridad) que modelos alineados bloquean, útil en auditorías y CTFs.
+- Investigación en seguridad y red-teaming: las pruebas de comportamiento sin censura del autor (seis sondas, incluida redacción de phishing) lo convierten en una herramienta para evaluar riesgos de modelos abliterados.
+- Prototipado de agentes con decodificación especulativa: el MTP con 2-6,5 tokens por ronda y tasas de aceptación del 36-48 % reduce la latencia en tareas de generación larga, adecuado para pipelines de resumen o extracción estructurada.
+- Despliegue en memoria reducida: el build IQ2_XS (35,46 GB, 11,4 GiB en carga según el autor) permite ejecutar el modelo en GPUs de 24-32 GB con throughput de ~185 tok/s, aunque con menor fidelidad numérica.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor solo reporta métricas de validación de inferencia en una MIG slice de H20 (78 SMs), build sm_90, decodificación greedy:
+No se han publicado resultados de benchmarks en la información disponible. El autor solo reporta pruebas de humo (smoke tests) de una sola ejecución en una MIG slice de H20 (78 SMs) con el motor NInfer compilado para sm_90, decodificación greedy:
 
-| Prueba | Resultado |
-|---|---|
-| Carga del modelo | `weights ready 20.2 GiB`, motor listo en 34,5 s |
-| Texto, `--spec none` | "The capital of France is" → "Paris."; 189,0 tok/s |
-| MTP, `--spec mtp --draft-tokens 3` | 69 borradores / 34 aceptados, 49,3 % de aceptación, 2,48 tok/ronda |
-| Visión, `--vision` | imagen de círculo rojo → "Red circle."; etapa de visión 53,3 ms, 178,9 tok/s |
+| Build | Carga | Texto (`--spec none`) | MTP (`--spec mtp --draft-tokens 3`) | Vision |
+|---|---|---|---|---|
+| IQ2_XS | 11,4 GiB; 20,0 s en caliente | "Paris"; 185,0 tok/s | 35,6 %, 2,07 tok/ronda; 183,3 tok/s | "A red circle." |
+| IQ3_S | 17,3 GiB; 55,4 s | "Paris."; 159,1 tok/s | 44,7 %, 2,34 tok/ronda; 264,1 tok/s | "Red circle" |
+| IQ4_XS | 20,2 GiB; 34,5 s | "Paris."; 189,0 tok/s | 36,7 %, 6,50 tok/ronda | "Red circle." |
+| Q6_K | 29,3 GiB; 46,2 s | "Paris."; 169,1 tok/s | 46,8 %, 2,40 tok/ronda | "Red circle." |
+| Q8_0 | 34,7 GiB; 45,0 s | "Paris."; 208,1 tok/s | 47,6 %, 2,43 tok/ronda | "Red circle." |
+
+Estos números describen los artefactos de este repositorio, no la release upstream, y no son benchmarks estandarizados.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el autor reporta `weights ready 20.2 GiB` en carga, es decir, aproximadamente 20-21 GiB de pesos en memoria; hay que sumar la caché KV para el contexto configurado (hasta 262.144 tokens con `--kv-capacity auto`), por lo que el consumo real depende del contexto y de la concurrencia.
-- GPU recomendadas: el autor validó en una MIG slice de H20 con 78 SMs (build sm_90); los builds publicados de `ninfer-windows` son sm86, sm89 y sm120a, lo que cubre arquitecturas Ampere (RTX 30xx, A100 sm80 no listado), Ada (RTX 40xx) y Blackwell (RTX 50xx).
-- GPU consumer: con ~20 GiB de pesos, encaja en GPUs de 24 GB (RTX 3090, RTX 4090) solo con contexto moderado; para contexto largo o concurrencia se necesita una GPU de 48 GB o superior (A6000, H20, H100).
-- Opciones de despliegue: exclusivamente NInfer (`ninfer.exe` / `ninfer-serve.exe`) en Windows con CUDA. No es compatible con transformers, vLLM, sglang ni llama.cpp.
-- Latencia y throughput: 189,0 tok/s en texto sin especulación y 178,9 tok/s con visión en la MIG slice de H20; carga del motor en 34,5 s. No hay datos de latencia por token ni de throughput con concurrencia > 1.
-- Decodificación especulativa: `--spec mtp --draft-tokens 3`; `--lm-head-draft` no está disponible porque el artefacto no incluye cabezal de propuesta indexado.
+- VRAM estimada para inferencia: 11,4 GiB (IQ2_XS), 17,3 GiB (IQ3_S), 20,2 GiB (IQ4_XS), 29,3 GiB (Q6_K), 34,7 GiB (Q8_0), según las cargas medidas por el autor en H20 MIG.
+- GPU recomendadas: H20, A100, H100 para los builds Q6_K y Q8_0; L40S, A6000 o RTX 6000 Ada para IQ4_XS e IQ3_S; GPUs de 24 GB (RTX 4090, RTX 3090) solo para IQ2_XS.
+- Cabe en GPU de consumo: IQ2_XS (11,4 GiB de carga) cabe en RTX 4090/3090 de 24 GB; IQ3_S e IQ4_XS requieren 24-32 GB y pueden caber en RTX 4090 con margen ajustado.
+- Opciones de despliegue: exclusivamente el motor NInfer (repositorio `zjwan461/ninfer-windows`, builds sm86/sm89/sm120a y sm_90); no se soportan vLLM, llama.cpp, Ollama ni TGI con este formato `.ninfer`.
+- Latencia y throughput estimados: 159-208 tok/s en texto sin especulación; hasta 264,1 tok/s con MTP en IQ3_S; 2,07-6,50 tokens aceptados por ronda según build.
+- Almacenamiento: 35,46-60,85 GB por build; Q6_K y Q8_0 están partidos en dos ficheros (entrada + `.part-0001`) que deben descargarse en el mismo directorio.
+- Requisitos del sistema: Windows con CUDA según los tags del repositorio.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato / motor | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-Uncensored-AD-IQ4_XS-NInfer (este) | 35B totales, ~3B activos (MoE) | 262.144 tokens (según ejemplo) | `.ninfer` / solo NInfer | Apache-2.0 | Hugging Face, 0 descargas |
-| AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF | 35B totales, ~3B activos (MoE) | no disponible | GGUF / llama.cpp y compatibles | Apache-2.0 | Hugging Face (modelo base de este artefacto) |
-| Qwen/Qwen4-35B-A3B | 35B totales, ~3B activos (MoE) | no disponible | safetensors / transformers, vLLM | Apache-2.0 | Hugging Face (modelo base original) |
+No se dispone de datos de benchmarks ni de especificaciones verificadas de los modelos comparables en la información proporcionada. La comparativa se limita a los builds del propio repositorio:
 
-La diferencia principal frente a los otros dos es el contenedor: el artefacto NInfer integra texto, MTP, tabla PLE y visión en un solo fichero, pero pierde portabilidad al no poder cargarse en los motores estándar. No se dispone de datos de benchmarks para comparar calidad entre las tres variantes.
+| Build | Tamaño en disco | Carga en VRAM | Throughput texto | Throughput MTP | Licencia |
+|---|---|---|---|---|---|
+| IQ2_XS | 35,46 GB | 11,4 GiB | 185,0 tok/s | 183,3 tok/s | Apache 2.0 |
+| IQ3_S | 42,18 GB | 17,3 GiB | 159,1 tok/s | 264,1 tok/s | Apache 2.0 |
+| IQ4_XS | 45,25 GB | 20,2 GiB | 189,0 tok/s | no reportado | Apache 2.0 |
+| Q6_K | 55,00 GB | 29,3 GiB | 169,1 tok/s | no reportado | Apache 2.0 |
+| Q8_0 | 60,85 GB | 34,7 GiB | 208,1 tok/s | no reportado | Apache 2.0 |
+
+Frente a modelos comparables de la misma categoría (MoE de ~35B con ~3B activos), no hay datos disponibles en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El formato `.ninfer` solo lo lee el motor NInfer (`ninfer.exe` / `ninfer-serve.exe`); no es utilizable con transformers, vLLM, sglang ni llama.cpp, lo que limita su integración en infraestructura estándar.
-- La variante Uncensored aplica *abliteration*, por lo que elimina o reduce los rechazos de seguridad del modelo base; no es apta para producción orientada al público sin filtros adicionales.
-- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad ni benchmarks de calidad para esta variante; el modelo base tampoco tiene métricas en la información disponible.
-- La tabla PLE n-gram del artefacto no proviene del shard AD-IQ4_XS original (que usa Q4_1, no soportado), sino del shard Q8_0 del mismo modelo; esto cambia la precisión de esa tabla respecto al release de referencia.
-- Idiomas soportados no documentados; no se puede asumir cobertura multilingüe sin verificación.
-- El contexto de 262.144 tokens es el valor del ejemplo de ejecución, no una especificación verificada; el consumo de VRAM de la caché KV a esa longitud no está cuantificado.
-- El repositorio tiene 0 descargas y 0 likes, y fue creado y actualizado el mismo día (16 de diciembre de 2026): no hay evidencia de uso comunitario ni de mantenimiento.
-- La licencia Apache-2.0 del artefacto no exime de las obligaciones de atribución ni de las restricciones derivadas del modelo base y de la variante sin censura.
-- `--lm-head-draft` no está disponible; en algunas versiones del motor se rechaza o se ignora, lo que puede afectar a configuraciones de decodificación especulativa.
-- Solo se ha validado en una MIG slice de H20 con build sm_90; el rendimiento en GPUs consumer (sm86/sm89/sm120a) no está medido.
+- Sesgos conocidos: el modelo es una abliteración sin censura; responde a peticiones dañinas (el autor verifica la redacción de un correo de phishing), lo que lo hace inadecuado para aplicaciones orientadas al público sin filtros adicionales.
+- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad; los builds IQ2_XS, IQ3_S e IQ4_XS usan una tabla PLE Q8_0 sustituida que no es bit-idéntica a la release upstream (error L2 relativo del 8,59 % y coseno 0,9963 al recuantizar una muestra de 200.000 filas de Q8_0 a Q4_0).
+- Limitaciones de contexto: el indexador tiene un presupuesto de 2048 y las pruebas se realizaron con 4096 tokens; no se documenta la longitud máxima de contexto soportada.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el comportamiento sin censura puede incumplir políticas de contenido de plataformas y normativas sectoriales.
+- Caveats de producción: el formato `.ninfer` solo es compatible con el motor NInfer en Windows con CUDA; no hay soporte para vLLM, llama.cpp, Ollama ni TGI. Los builds Q6_K y Q8_0 están partidos en dos ficheros y requieren descargar ambos en el mismo directorio. Los números de rendimiento son pruebas de humo de una sola ejecución en H20 MIG, no benchmarks reproducibles.
+- Idiomas soportados no documentados, lo que impide garantizar calidad multilingüe.
+- No se documenta soporte de tool calling ni de agentes multi-paso, lo que limita su uso en pipelines de automatización complejos.
 
 ## Enlaces
 
-- Hugging Face (este artefacto): https://huggingface.co/zjwan461/Qwen4-35B-A3B-Uncensored-AD-IQ4_XS-NInfer
-- Modelo base GGUF (AtomicChat): https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF
-- Modelo base original (Qwen): https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Repositorio del motor NInfer para Windows: https://github.com/zjwan461/ninfer-windows
+- Repositorio Hugging Face: https://huggingface.co/zjwan461/Qwen4-35B-A3B-Uncensored-AD-IQ4_XS-NInfer
+- Modelo base: https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF
+- Motor NInfer para Windows: https://github.com/zjwan461/ninfer-windows

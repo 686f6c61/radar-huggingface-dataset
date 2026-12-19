@@ -2,100 +2,101 @@
 
 ## Resumen
 
-Örgü-405M Base v0.1 es un modelo de lenguaje causal de 405.387.520 parámetros entrenado desde cero por Aydın Öztürk para generar texto en turco. Se trata de un checkpoint temprano de preentrenamiento: el modelo ha procesado 1.580.466.176 tokens (el 17,3 % de los 9,14 mil millones de tokens preparados) y no ha recibido instruction tuning ni entrenamiento de tool calling. Su objetivo declarado es la predicción de continuación de texto en turco, no la conversación ni el seguimiento de instrucciones.
+Örgü-405M Base v0.1 es un modelo de lenguaje causal en turco, desarrollado por el usuario aydinozturk, entrenado desde cero sobre un corpus de texto turco. Se trata de un checkpoint temprano de la fase de preentrenamiento: el modelo ha procesado únicamente el 17,3 % de los 9.140 millones de tokens previstos en el plan de entrenamiento (1.580.466.176 tokens efectivos). No ha recibido ajuste por instrucciones ni entrenamiento de tool calling, por lo que su función es la continuación de texto, no el diálogo estructurado.
 
-La arquitectura es un transformer tipo Llama (`LlamaForCausalLM`) con 18 capas, dimensión oculta de 1280, GQA con 20 cabezas de atención y 5 cabezas KV, RoPE, RMSNorm y SwiGLU. El contexto máximo es de 2048 tokens y el vocabulario es de 88.000 entradas mediante un tokenizador propio denominado Örgü-88K v2, que no es compatible con `AutoTokenizer` estándar. El modelo se distribuye en BF16 con safetensors (810.793.720 bytes) bajo licencia MIT.
-
-Su relevancia es acotada pero clara: es un ejemplo reproducible de preentrenamiento monolingüe en turco, con código de entrenamiento, tokenizer y pruebas publicadas, útil para investigar tokenización turca y como línea base para modelos pequeños de ese idioma.
+Con 405.387.520 parámetros, el modelo emplea la arquitectura `LlamaForCausalLM` con atención por grupos (GQA), RoPE, RMSNorm y SwiGLU, y un tokenizador propio denominado Örgü-88K v2 con un vocabulario de 88.000 entradas. Su longitud de contexto máxima es de 2.048 tokens. Es relevante como ejemplo de entrenamiento lingüístico desde cero para una lengua de recursos medios como el turco, con licencia MIT y pesos en BF16/Safetensors.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal tipo Llama (`LlamaForCausalLM`), GQA, RoPE, RMSNorm, SwiGLU |
+| Arquitectura | `LlamaForCausalLM` (transformer causal decoder-only) con GQA, RoPE, RMSNorm y SwiGLU |
 | Parametros totales | 405.387.520 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 2048 tokens (`max_position_embeddings`) |
-| Tipos de cuantizacion | no disponible (solo pesos BF16 publicados) |
-| Idiomas soportados | turco (tr) |
-| Licencia | MIT (código y pesos); `models/lemmas.json` bajo CC BY-SA 4.0 |
-| Formato de pesos | safetensors, BF16 (810.793.720 bytes) |
+| Longitud de contexto | 2.048 tokens (`max_position_embeddings`) |
+| Tipos de cuantizacion | BF16 en los pesos publicados; existe version GGUF en repositorio separado |
+| Idiomas soportados | turco (`tr`) |
+| Licencia | MIT |
+| Formato de pesos | Safetensors (810.793.720 bytes en BF16) |
 
-Otros datos de configuración: `num_hidden_layers` 18, `hidden_size` 1280, `intermediate_size` 3168, `num_attention_heads` 20, `num_key_value_heads` 5, `vocab_size` 88000, `tie_word_embeddings` true, `bos_token_id` 87997, `eos_token_id` 87998, `pad_token_id` 87999.
+Datos adicionales de configuracion: `num_hidden_layers` 18, `hidden_size` 1280, `intermediate_size` 3168, `num_attention_heads` 20, `num_key_value_heads` 5, `vocab_size` 88000, `tie_word_embeddings` true, `bos_token_id` 87997, `eos_token_id` 87998, `pad_token_id` 87999.
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue el diseño Llama con atención por grupos de consultas (20 cabezas Q frente a 5 cabezas KV), codificación posicional rotatoria (RoPE), normalización RMSNorm y activación SwiGLU. Los embeddings de entrada y salida están atados (`tie_word_embeddings` true), lo que reduce el número de parámetros dado el vocabulario de 88.000 tokens. No se emplean pesos preentrenados de Llama ni de Bilge: el entrenamiento parte de inicialización aleatoria.
+El modelo sigue la arquitectura estandar de un transformer decoder-only de la familia Llama: 18 capas con atencion causal por grupos (20 cabezas de consulta y 5 de clave/valor), codificacion posicional rotatoria (RoPE), normalizacion RMSNorm y activacion SwiGLU en el bloque feed-forward. Los embeddings de entrada y de salida estan atados (`tie_word_embeddings`). El tokenizador Örgü-88K v2 es propio y no es compatible con el `AutoTokenizer` estandar, lo que obliga a usar el codigo del repositorio `orgu-llm` para la tokenizacion.
 
-El entrenamiento utilizó AdamW durante 12.058 pasos con 131.072 tokens por paso, lo que suma 1.580.466.176 tokens. El corpus proviene de los conjuntos de BİLGEM: Wiki-Tr-Plus, Synthetic-Web, Synthetic-Math y Synthetic-Stories, que tras filtrado y separación aportaron 14.314.668 textos al pool de entrenamiento. Los textos se dividieron en bloques y se mezclaron. El entrenamiento se detuvo al alcanzar el límite de tiempo, de ahí que sea un checkpoint intermedio. No hay datos de RLHF, DPO ni instruction tuning.
+El entrenamiento parte de pesos aleatorios (no se inicializa desde Bilge ni desde Llama). El corpus proviene de cuatro conjuntos de BİLGEM: Wiki-Tr-Plus, Synthetic-Web, Synthetic-Math y Synthetic-Stories; tras filtrado y separacion, 14.314.668 textos entraron en el pool de entrenamiento. Se usaron 12.058 pasos con 131.072 tokens por paso, totalizando 1.580.466.176 tokens, con optimizador AdamW. El entrenamiento se detuvo al alcanzar un limite de tiempo, de ahi que solo se haya consumido el 17,3 % del plan de 9.140 millones de tokens. No hubo RLHF, DPO ni instruccion tuning.
 
 ## Capacidades
 
-- Generación de texto en turco como continuación de un prefijo (modelo base, sin formato de instrucciones).
-- Modelado de lenguaje causal con ventana de 2048 tokens.
-- Tokenización propia Örgü-88K v2 orientada al turco, con script `orgu.py` y directorio `models/` incluidos en el repositorio.
-- Ejecución en CPU, CUDA y Apple Silicon (MLX 0.32.5 con `pyahocorasick` 2.3.1).
-- No soporta tool calling ni function calling (no entrenado para ello).
-- No soporta modo agente ni razonamiento multi-paso.
-- No dispone de visión, audio ni modo de pensamiento.
-- Capacidad multilingüe limitada al turco según la model card.
+- Generacion de texto por continuacion de prompt en turco, con el modelo base sin ajuste conversacional.
+- Modelado de lenguaje autoregresivo con ventana de 2.048 tokens.
+- Capacidad multilingue limitada al turco: el vocabulario y el corpus son exclusivamente turcos.
+- No soporta tool calling ni function calling (explicitamente indicado en la model card).
+- No soporta modo de razonamiento ni etiquetas think.
+- No soporta vision ni audio: esta version es solo texto.
+- No dispone de instruccion tuning, por lo que las respuestas a formato pregunta-respuesta pueden desviarse del tema o entrar en repeticiones.
+- El servidor vLLM incluido expone endpoints `/v1/completions` y `/v1/chat/completions` con streaming SSE, pero el chat se implementa mediante una conversion simple a formato pregunta-respuesta turco, no mediante un ajuste real de chat.
 
 ## Casos de uso
 
-- Investigación sobre tokenización turca: el modelo y su tokenizer Örgü-88K v2 permiten comparar tasas de compresión y efectos de segmentación frente a tokenizers multilingües en corpus turcos.
-- Línea base para preentrenamiento monolingüe: sirve como referencia reproducible (código y configuración publicados) para medir pérdida de validación y BPB en nuevos experimentos con datos turcos.
-- Generación de continuaciones de texto en turco: adecuado para prototipos de autocompletado o expansión de frases donde no se requiera seguir instrucciones.
-- Evaluación de sondas lingüísticas: las pruebas publicadas (posesivos, casos, concordancia de persona, seguimiento de color, capitales) muestran cómo usar el modelo para medir conocimiento gramatical y factual en turco.
-- Experimentos de ajuste fino posteriores: al ser un checkpoint base con licencia MIT, puede servir de punto de partida para SFT o DPO en tareas turcas específicas.
-- Docencia y divulgación: ejemplo completo de pipeline de preentrenamiento (datos, tokenizer, entrenamiento, evaluación) ejecutable en hardware modesto.
+- Generacion de texto creativo en turco: continuacion de relatos, cuentos o parrafos narrativos aprovechando el corpus de Synthetic-Stories; adecuado para prototipos de escritura asistida en turco con prompts cortos.
+- Experimentacion academica en preentrenamiento linguistico: el modelo sirve como referencia reproducible de un transformer de ~405M entrenado desde cero para turco, con codigo de entrenamiento publico en `orgu-llm`.
+- Investigacion de tokenizadores: al usar el tokenizador propio Örgü-88K v2, permite evaluar el impacto de un vocabulario de 88.000 entradas en tareas morfologicas del turco (sufijos posesivos y de caso), donde la model card reporta 24/24 aciertos en pruebas manuales.
+- Evaluacion de tecnicas de inferencia en CPU: el repositorio incluye instrucciones para vLLM en CPU x86_64 con AVX2, util para medir latencia y throughput en entornos sin GPU.
+- Base para ajuste posterior (fine-tuning): al ser un checkpoint base con licencia MIT, puede servir como punto de partida para SFT o DPO en turco en proyectos con recursos limitados.
+- Pruebas de pipelines de servicio compatibles con OpenAI: el endpoint `/v1/chat/completions` con streaming permite integrar el modelo en herramientas cliente tipo Unsloth Studio o cualquier cliente OpenAI-compatible para validar infraestructura antes de usar modelos mayores.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card reporta métricas propias de preentrenamiento y pruebas manuales:
 
 | Metrica | Valor |
 |---|---|
 | Validation loss (muestra fija de 262.144 tokens) | de 11,6384 a 2,4879 nats/token |
-| Bits per byte medio (4.897 textos de test en 5 dominios) | 1,5574 |
-| Prueba de sufijos posesivos y de caso (24 ejemplos cada una) | 24/24 con la opción esperada más probable |
-| Concordancia de persona a larga distancia | 12/24 |
+| BPB medio en 4.897 textos de prueba de cinco dominios | 1,5574 |
+| Pruebas manuales de sufijos posesivos y de caso (24 ejemplos cada una) | 24/24 con la opcion esperada mas probable |
+| Coherencia de persona a larga distancia | 12/24 |
 | Seguimiento de color | 13/24 |
-| Capitales con dos opciones | 23/24 |
-| Capitales sin opciones (primer token generado) | 7/24 |
 
-La propia model card advierte de que estas pruebas pequeñas no son una medida de competencia general.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 0,81 GB de pesos más overhead de activaciones y KV cache; en la práctica cabe en torno a 1,5-2 GB.
-- En cuantización de 8 bits o 4 bits (no publicada oficialmente, pero aplicable con herramientas estándar) el peso bajaría a unos 0,4 GB y 0,2 GB respectivamente.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; funciona en RTX 3060, RTX 4090, A100, H100 sin problemas de capacidad.
-- Cabe en GPU de consumo y también en CPU; la model card indica ejecución en CPU o CUDA con Python 3.12.
-- Apple Silicon: soporte vía MLX 0.32.5 y `pyahocorasick` 2.3.1 con el script `local.py`.
-- Opciones de despliegue: el repositorio incluye `generate.py` y `local.py`; no se documenta integración con vLLM, llama.cpp, Ollama ni TGI, y la model card marca `inference: false` en los metadatos del Hub.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en BF16: aproximadamente 0,81 GB de pesos mas la cache KV; con 2.048 tokens de contexto y GQA (5 cabezas KV), la cache es pequena, por lo que el total ronda 1-1,5 GB.
+- Cabe en cualquier GPU de consumo: RTX 3060, RTX 4060, RTX 4090, e incluso en GPUs con 4 GB o menos en BF16; en GGUF cuantizado cabe en menos de 1 GB.
+- GPU recomendadas para produccion: no requiere GPUs de centro de datos; A100 o H100 son innecesarias y sobredimensionadas para este tamano.
+- Opciones de despliegue: vLLM (con scripts `serve.py` y `requirements-vllm.txt` para CUDA y CPU), llama.cpp mediante el repositorio GGUF separado, y ejecucion directa con transformers y el codigo `orgu-llm`; tambien se menciona MLX para Apple Silicon.
+- En CPU: el repositorio documenta ejecucion con vLLM en Linux x86_64 con AVX2, `ORGU_DTYPE=float32`, `VLLM_CPU_KVCACHE_SPACE=1` y 8 hilos OpenMP.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se han proporcionado datos de modelos comparables en la información disponible. Como referencia estructural, el modelo comparte arquitectura con la familia Llama, pero no se dispone de resultados de benchmarks que permitan una comparación cuantitativa con alternativas de tamaño similar.
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
+|---|---|---|---|---|---|
+| Örgü-405M Base v0.1 | 405M | 2.048 | turco | MIT | Checkpoint temprano (17,3 % del plan), tokenizador propio de 88K |
+| Llama 3.2 1B | ~1.240M | 128K | multilingue | Llama 3.2 Community License | Base multilingue con contexto mucho mayor y ajuste posterior |
+| Qwen2.5 0.5B | ~494M | 32K | multilingue | Apache 2.0 | Tamano comparable, contexto 16 veces mayor y soporte de chat |
+| SmolLM2 360M | ~360M | 8K | ingles principalmente | Apache 2.0 | Tamano similar, orientado a ingles |
+
+La comparativa es aproximada: no se dispone de resultados de benchmarks comunes entre estos modelos y Örgü-405M en la informacion proporcionada. Örgü destaca por ser especifico de turco y por su licencia MIT permisiva, pero su contexto (2.048) y su estado de entrenamiento (checkpoint temprano sin SFT) lo sitúan por debajo de alternativas como Qwen2.5 0.5B o Llama 3.2 1B en capacidades generales.
 
 ## Limitaciones y advertencias
 
-- Es un checkpoint temprano de preentrenamiento (17,3 % de los tokens previstos): la calidad de generación es limitada y no ha recibido instruction tuning ni tool calling.
-- Riesgo alto de alucinación: la model card indica que el modelo puede inventar información, confundir personas y repetir fragmentos de los textos de entrenamiento.
-- No debe usarse para tomar decisiones sin verificar las salidas.
-- No se ha completado evaluación de seguridad ni de sesgos.
-- Contexto limitado a 2048 tokens, insuficiente para tareas de contexto largo.
-- Soporte monolingüe en turco; no se garantiza calidad en otros idiomas.
-- El tokenizer Örgü-88K v2 no es compatible con `AutoTokenizer` estándar; requiere el código del repositorio (`orgu.py` y `models/`).
-- Licencia MIT para código y pesos, pero `models/lemmas.json` está bajo CC BY-SA 4.0, lo que impone obligaciones de atribución y compartición sobre ese fichero.
-- Las condiciones de los conjuntos de datos de origen (BİLGEM) se detallan en `NOTICE.md` y deben revisarse antes de uso comercial.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en producción.
+- Checkpoint temprano: solo ha visto el 17,3 % del plan de tokens, por lo que la calidad del lenguaje es limitada y el entrenamiento se detuvo por limite de tiempo, no por convergencia.
+- Sin instruccion tuning: las respuestas a preguntas directas pueden desviarse del tema o entrar en bucles de repeticion; no debe usarse como asistente conversacional sin ajuste previo.
+- Riesgo de alucinacion alto: al ser un modelo base de 405M con entrenamiento parcial, la generacion de hechos es poco fiable.
+- Contexto muy corto (2.048 tokens) y restriccion adicional del servidor: `BOS + prompt + max_tokens` no debe superar 2.048 tokens.
+- Solo turco: no hay soporte multilingue; el vocabulario de 88.000 entradas esta orientado al turco.
+- Tokenizador no estandar: no funciona con `AutoTokenizer`; requiere el codigo de `orgu-llm` o el repositorio GGUF especifico, lo que complica la integracion en pipelines genericos.
+- Sin tool calling, sin vision, sin audio y sin modo de razonamiento.
+- Licencia MIT: permite uso comercial, pero el autor no ofrece garantias; el modelo se distribuye como experimental.
+- El ejemplo de chat en Unsloth Studio muestra respuestas que pueden contener informacion erronea, segun advierte la propia model card.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/aydinozturk/Orgu-405M-Base-v0.1
-- Código de entrenamiento: https://github.com/aydinozturk/orgu-llm/tree/main/lm/pretrain
-- Pruebas en turco: https://github.com/aydinozturk/orgu-llm/blob/main/results/Turkce-Test.md
-- Investigación del tokenizer: https://github.com/aydinozturk/turkce-tokenizer/tree/main/v2
+- Version GGUF: https://huggingface.co/aydinozturk/Orgu-405M-Base-v0.1-GGUF
+- Codigo de entrenamiento: https://github.com/aydinozturk/orgu-llm/tree/main/lm/pretrain
 - Repositorio principal: https://github.com/aydinozturk/orgu-llm
+- Pruebas en turco: https://github.com/aydinozturk/orgu-llm/blob/main/results/Turkce-Test.md
+- Investigacion del tokenizador: https://github.com/aydinozturk/turkce-tokenizer/tree/main/v2
+- Conjuntos de datos: BILGEM-AI/BILGE-Wiki-Tr-Plus, BILGEM-AI/BILGE-Synthetic-Math, BILGEM-AI/BILGE-Synthetic-Stories, BILGEM-AI/BILGE-Synthetic-Web (en Hugging Face)

@@ -17,7 +17,7 @@
     "transformers",
     "safetensors",
     "zonos3_mini",
-    "text-generation",
+    "text-to-audio",
     "egyptian-arabic",
     "egyptian-dialect",
     "masri",

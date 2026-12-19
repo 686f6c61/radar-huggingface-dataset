@@ -2,102 +2,100 @@
 
 ## Resumen
 
-Butterfly-id-slot1-fusion-onnx es un paquete de artefactos ONNX para identificacion de mariposas neotropicales de la tribu Ithomiini, desarrollado por el usuario fr4nzzch en el contexto del proyecto Ikiam. No es un modelo de lenguaje, sino un sistema de vision por computador compuesto por tres backbones visuales congelados (BioCLIP 2.5-H, DINOv2-S y Meta DINOv3-S) y una cabeza de clasificacion de fusión entrenada por el proyecto. El repositorio contiene únicamente las ramas DINOv2-S y DINOv3-S y la cabeza de fusión; los otros dos componentes (detector de alas y encoder BioCLIP) se alojan en repositorios separados del mismo autor.
+`fr4nzzch/butterfly-id-slot1-fusion-onnx` es un paquete de artefactos ONNX para la identificacion de mariposas y polillas neotropicales (en particular de la tribu Ithomiini) mediante fusion de tres backbones visuales: BioCLIP 2.5-H (INT8), DINOv2-S/14 y Meta DINOv3-S/16. Lo desarrolla el usuario de Hugging Face `fr4nzzch` para el identificador Ikiam / Ithomiini y su Space de inferencia publico, con el objetivo de ejecutar la clasificacion completamente en el navegador (offline) usando `onnxruntime-web` y WASM.
 
-El sistema resuelve un problema de clasificacion fine-grained a gran escala: distingue entre 11.959 especies y 2.822 géneros de lepidópteros a partir de fotografías de alas, con un vocabulario de 15.300 hojas de visualizacion tras fusiones taxonomicas. La innovacion principal es la cabeza de fusión en INT8 con cuantizacion dinamica por fila, que reduce el tamano del bundle y acelera la inferencia en WASM, permitiendo ejecucion completamente offline en navegador mediante onnxruntime-web.
+El repositorio no contiene un modelo generativo, sino los pesos y cabeceras de un clasificador de imagenes especializado: dos extractores de caracteristicas en FP16 (`w1c_pre384_fp16.onnx` y `w1d_pre384_fp16.onnx`), una cabecera de fusion cuantizada a INT8 (`head_slot1_v3_26_mmi.onnx`) y un JSON de metadatos con vocabulario y calibracion (`head_slot1_v3_26_int8.json`). El vocabulario cubre 15.347 hojas crudas (15.300 tras fusiones), 11.965 especies crudas (11.959 tras fusiones) y 2.822 generos.
 
-El modelo es relevante para el nicho de identificacion biologica asistida por IA en entornos sin conectividad, y como ejemplo de despliegue ONNX multi-backbone con paridad verificada frente a PyTorch FP32. No dispone de pipeline declarado, no tiene descargas ni likes, y su licencia es heterogénea: los derivados de DINOv3 quedan bajo la licencia de Meta, mientras que los pesos propios de la cabeza son CC BY-NC 4.0.
+Su relevancia actual reside en la combinacion de un dominio taxonomico muy especifico (lepidopteros neotropicales) con un diseno de despliegue en cliente: cuantizacion INT8 de la cabecera, particionado en trozos de 32 MiB con hashes SHA-256 para verificacion por rangos HTTP, y calibracion Beta monótona de las probabilidades mostradas para reducir el error de calibracion esperado (ECE) de 9,21 a 1,24 puntos porcentuales en especies.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Fusion de 3 backbones ViT congelados (BioCLIP 2.5-H ViT-H/14, DINOv2-S/14 con registros, DINOv3-S/16) + cabeza de clasificacion MLP con adaptador residual y LayerNorm |
-| Parametros totales | no disponible (pesos distribuidos en 4 ficheros; ramas DINOv2-S y DINOv3-S de ~43,4 MB y ~45,5 MB en FP16, cabeza de 35,06 MB) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision) |
-| Tipos de cuantizacion | INT8 dinamico por fila (DynamicQuantizeLinear + MatMulInteger) en la cabeza; FP16 con Cast a FP32 en las ramas DINOv2-S y DINOv3-S; INT8 en el encoder BioCLIP 2.5-H (repositorio aparte) |
-| Idiomas soportados | no disponible (modelo de vision, sin procesamiento de lenguaje) |
-| Licencia | dinov3-license para derivados de DINOv3; Apache-2.0 para DINOv2-S; MIT para BioCLIP 2.5; CC BY-NC 4.0 para los pesos propios de la cabeza |
-| Formato de pesos | ONNX (opset-17 IR-8 en la cabeza), con partes de 32 MiB comprimidas con zstd -3 para verificacion por rangos en navegador |
+| Arquitectura | Fusion de 3 backbones visuales (BioCLIP 2.5-H ViT-H/14 INT8 + DINOv2-S/14 + DINOv3-S/16) con cabecera MLP y adaptador residual FP32 |
+| Parametros totales | No disponible (el repositorio publica tamanos en bytes, no recuento de parametros) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de vision; entradas de imagen 224x224 y 208x208) |
+| Tipos de cuantizacion | FP16 para los backbones `w1c` y `w1d`; INT8 simetrico por fila (`DynamicQuantizeLinear` + `MatMulInteger`, opset 17) para la cabecera; INT8 para el encoder BioCLIP compartido |
+| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
+| Licencia | `dinov3-license` (Meta DINOv3 License) para derivados `w1d`; Apache-2.0 para `w1c`; MIT para BioCLIP 2.5; CC BY-NC 4.0 para la cabecera propia del proyecto |
+| Formato de pesos | ONNX (opset 17, IR-8) + JSON de metadatos; particionado en trozos de 32 MiB con `zstd -3` |
 
 ## Arquitectura y entrenamiento
 
-El sistema es una fusión tardía de tres codificadores visuales congelados. La rama `w1c` emplea DINOv2-S/14 con registros (`vit_small_patch14_reg4_dinov2`) a 224x224 píxeles con normalizacion ImageNet; la rama `w1d` emplea Meta DINOv3-S/16 (`vit_small_patch16_dinov3.lvd1689m`) a 208x208 con interpolacion bilineal `align_corners=False, antialias=False`; y el encoder BioCLIP 2.5-H ViT-H/14 se aloja en un repositorio separado en INT8. Las probabilidades se combinan con pesos 50/25/25 y un umbral de visualizacion `T_disp = 0.97`, aplicando 48 fusiones de hojas taxonomicas (Option 1A) que reducen el vocabulario de 15.347 a 15.300 hojas.
+El sistema es un ensamblaje de clasificacion por fusion de caracteristicas. Tres encoders visuales extraen representaciones de la imagen: BioCLIP 2.5-H (ViT-H/14, cuantizado a INT8, alojado en otro repositorio), DINOv2-S/14 (`vit_small_patch14_reg4_dinov2`, entrada 224x224 normalizada ImageNet) y Meta DINOv3-S/16 (`vit_small_patch16_dinov3.lvd1689m`, entrada 208x208 con interpolacion bilineal `align_corners=False, antialias=False`). Las tres ramas se combinan en una cabecera de fusion con pesos `50/25/25` (BioCLIP 2.5-H, DINOv2-S `w1c`, DINOv3-S `w1d`), un umbral de decision `T_disp = 0.97` y 48 fusiones de hojas segun la opcion 1A.
 
-La cabeza de fusión `head_slot1_v3_26_mmi.onnx` incorpora un adaptador residual MLP y LayerNorm en FP32 exacto, con deriva cero de `z_post` frente a PyTorch FP32. Incluye una calibracion de visualizacion Beta suave (`V3-11`) con parametros por especie (a=0,880640, b=0,979115, c=0,944051) y por género (a=1,167092, b=1,144634, c=2,180142), estrictamente monotona (0,0000% de inversiones), que reduce el ECE limpio de especie de 9,21 a 1,24 pp y el de género de 10,16 a 0,35 pp sobre OOF de fold-0 con 3 semillas. No se documentan detalles sobre el dataset de entrenamiento mas alla de "fotografías curadas de mariposas y polillas neotropicales" ni el numero de tokens o imagenes empleadas.
+La cabecera `head_slot1_v3_26_mmi.onnx` se ha cuantizado a INT8 por fila simetrica con `DynamicQuantizeLinear` y `MatMulInteger`, manteniendo en FP32 exacto el adaptador residual MLP y la LayerNorm, con una deriva `z_post` de 0,0 frente a PyTorch FP32. Incluye una calibracion Beta suave (`V3-11`) estrictamente monotona (0,0000 % de inversiones) aplicada solo a la visualizacion posterior a la geografia, con parametros `species: a=0.880640, b=0.979115, c=0.944051` y `genus: a=1.167092, b=1.144634, c=2.180142`. La cabecera se entreno sobre fotografias curadas de mariposas y polillas neotropicales; no se detalla el numero de tokens ni el procedimiento de optimizacion (RLHF/DPO no aplica en un clasificador).
 
 ## Capacidades
 
-- Clasificacion fine-grained de mariposas y polillas neotropicales de la tribu Ithomiini en 11.959 especies y 2.822 géneros.
-- Deteccion y segmentacion de alas mediante el detector compartido `wing_seg_s2.onnx` (repositorio aparte).
-- Extraccion de embeddings visuales con tres codificadores complementarios (BioCLIP 2.5-H, DINOv2-S, DINOv3-S).
-- Fusión multi-backbone con calibracion de visualizacion Beta por especie y género.
-- Inferencia completamente offline en navegador mediante onnxruntime-web (WASM) y en runtime nativo ORT.
-- Verificacion de integridad por rangos de 32 MiB con SHA-256 para descarga en streaming.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: es exclusivamente un clasificador de imagenes.
+- Clasificacion de imagenes de lepidopteros neotropicales a nivel de especie y genero, con un vocabulario de 11.959 especies de visualizacion y 2.822 generos.
+- Fusion multimodal de tres representaciones visuales complementarias (BioCLIP para taxonomia biologica, DINOv2 y DINOv3 para rasgos visuales generales).
+- Deteccion previa de ala mediante el detector compartido `wing_seg_s2.onnx` (alojado en `fr4nzzch/butterfly-wing-detector-onnx`).
+- Calibracion de probabilidades mostradas mediante regresion Beta monotona para reducir el ECE.
+- Ejecucion offline en navegador con `onnxruntime-web` (WASM), con verificacion de integridad por rangos HTTP mediante hashes SHA-256 por trozo de 32 MiB.
+- Salida con probabilidades calibradas y umbral de decision `T_disp = 0.97`.
+- No soporta generacion de texto, tool calling, agentes, razonamiento multi-paso ni capacidades multilingues.
 
 ## Casos de uso
 
-- Identificacion de campo sin conectividad: la aplicacion web del proyecto ejecuta el bundle completo en el navegador mediante WASM, permitiendo a biologos identificar especimenes en zonas remotas de la Amazonia sin acceso a red.
-- Catalogacion de colecciones entomologicas: el modelo clasifica fotografias de alas contra un vocabulario de 11.959 especies, acelerando la digitalizacion de colecciones de museos y herbarios.
-- Ciencia ciudadana: plataformas de observacion de lepidópteros pueden integrar el modelo para sugerir identificaciones automaticas a usuarios no expertos, con la calibracion Beta reduciendo falsos positivos en la confianza mostrada.
-- Monitorizacion de biodiversidad: pipelines de trampas de camara o fotografias georreferenciadas pueden usar el modelo para detectar cambios en la distribucion de Ithomiini, con la calibracion post-geografica ajustando probabilidades por region.
-- Investigacion taxonomica asistida: el vocabulario de 15.300 hojas con fusiones taxonomicas permite agrupar observaciones a nivel de especie o género segun la confianza, facilitando revisiones de grupos dificiles.
-- Educacion y divulgacion: la demo publica en Hugging Face Spaces permite a estudiantes explorar la diversidad de Ithomiini subiendo fotografias y viendo la distribucion de probabilidad calibrada.
-- Despliegue en dispositivos edge: el bundle comprimido con zstd y las partes de 32 MiB permiten cargar el modelo en navegadores moviles con memoria limitada, habilitando aplicaciones de campo en telefonos.
+- Identificacion de campo en navegador sin conexion: un biologo o aficionado sube una foto de una mariposa desde el movil y el paquete ONNX (773,85 MB en el bundle completo) se ejecuta en WASM con `onnxruntime-web`, sin enviar imagenes a un servidor, gracias a la verificacion por trozos de 32 MiB.
+- Catalogacion de colecciones entomologicas: procesar lotes de fotografias de ejemplares de museo para asignar especie y genero con probabilidades calibradas, usando el umbral `T_disp = 0.97` para derivar a revision humana los casos dudosos.
+- Ciencia ciudadana y aplicaciones de avistamiento: integrar el clasificador en una app de campo para Ithomiini y lepidopteros neotropicales, aprovechando el vocabulario de 11.959 especies y la calibracion Beta para mostrar confianza realista al usuario.
+- Monitorizacion de biodiversidad en proyectos de conservacion: desplegar el bundle en dispositivos edge o en el Space de Hugging Face para clasificar imagenes de trampas de camara o transectos, con la rama BioCLIP 2.5-H aportando sesgo taxonomico biologico.
+- Investigacion taxonomica asistida: usar las probabilidades por genero y especie como preetiquetado en flujos de curaduria, con la opcion de revisar las 48 fusiones de hojas de la opcion 1A para entender agrupaciones ambiguas.
+- Despliegue en entornos con GPU limitada o sin GPU: al ser un clasificador de ~124 MB en backbones FP16 mas 35 MB de cabecera INT8, puede ejecutarse en CPU con ORT nativo (recomendado `intra_op_num_threads = 1` y `session.intra_op.allow_spinning = "0"`), evitando infraestructura de servidor.
 
 ## Benchmarks y rendimiento
 
 | Metrica | Resultado |
 |---|---|
-| Paridad fold-0 (31.133 filas, 3 semillas, serving s1701) | 99,976% de acuerdo top-1 de especie limpia (s1701: 99,980%; delta -0,00426 pp vs PyTorch FP32; deriva `z_post` 0,0) |
-| 100 recortes reales fold-0 (Python ORT vs PyTorch FP32) | 100/100 (100,0%) de acuerdo top-1; max abs delta p_disp = 0,001559 |
-| ECE especie limpia (fold-0 OOF, 3 semillas) | 9,21 → 1,24 pp (-7,97 pp) tras calibracion Beta V3-11 |
-| ECE género limpio (fold-0 OOF, 3 semillas) | 10,16 → 0,35 pp (-9,81 pp) tras calibracion Beta V3-11 |
-| Aceleracion de cabeza INT8 vs FP16 (WASM, 4 hilos) | 10,5x (32,91 → 3,14 ms) |
-| Ahorro de tamano de cabeza (zstd -3, partes 32 MiB) | -21,67 MB (541,90 MB vs 563,57 MB FP16) |
-| Bundle offline completo (wing_seg_s2 + bioclip25h_visual_int8 + 4 ficheros Option A) | 773,85 MB en plano (cifra truncada en la model card) |
+| Paridad fold-0 (31.133 filas desbloqueadas, media de 3 semillas / serving `s1701`) | 99,976 % de acuerdo top-1 en especie limpia (`s1701`: 99,980 %; delta de -0,00426 pp frente a PyTorch FP32; deriva `z_post` de 0,0) |
+| 100 recortes reales desbloqueados de fold-0 (Python ORT vs PyTorch FP32) | 100/100 (100,0 %) de acuerdo top-1; max `|delta p_disp|` = 0,001559 |
+| ECE de especie limpia (fold-0 OOF, 3 semillas) | 9,21 pp antes de calibracion; 1,24 pp despues (-7,97 pp) |
+| ECE de genero (fold-0 OOF, 3 semillas) | 10,16 pp antes de calibracion; 0,35 pp despues (-9,81 pp) |
+| Inferencia de cabecera en WASM a 4 hilos | 32,91 ms -> 3,14 ms (aceleracion 10,5x) |
+| Ahorro de tamano de la cabecera INT8 vs FP16 | -21,67 MB en bundle zstd -3 (541,90 MB vs 563,57 MB) |
+| Tamano del bundle offline completo (wing_seg + BioCLIP + 4 ficheros de la opcion A) | 773,85 MB en claro |
 
-No se han publicado resultados de benchmarks estandar de vision (ImageNet, iNaturalist, etc.) en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (ImageNet, MMLU, etc.) en la informacion disponible; las metricas anteriores son de paridad y calibracion sobre el conjunto propio del proyecto.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el bundle completo en plano ocupa 773,85 MB, por lo que la inferencia en FP32 requiere aproximadamente 1,5-2 GB de memoria considerando activaciones y buffers intermedios; la cabeza INT8 reduce esta cifra.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para ejecucion nativa ORT; el diseno apunta a ejecucion en CPU/WASM, por lo que no requiere GPU dedicada.
-- Cabe en GPU consumer: si, en cualquier GPU consumer moderna (GTX 1650, RTX 3050, RTX 4060, etc.) e incluso en iGPU con suficiente memoria compartida.
-- Opciones de despliegue: onnxruntime-web 1.30.0 (WASM, probado en Chromium 145), ONNX Runtime nativo (Python/C++), con ajuste recomendado `session.intra_op.allow_spinning = "0"` e `intra_op_num_threads = 1` sobre la cabeza INT8.
-- Latencia: cabeza INT8 en WASM a 4 hilos: 3,14 ms (vs 32,91 ms FP16); latencia total del bundle no disponible en la informacion proporcionada.
-- Throughput: no disponible.
+- VRAM estimada para inferencia: el conjunto de pesos del repositorio suma ~124,9 MB en claro (43,44 MB `w1c`, 45,54 MB `w1d`, 35,06 MB cabecera, 0,85 MB JSON); con el encoder BioCLIP 2.5-H INT8 y el detector de ala el bundle completo alcanza 773,85 MB en claro. La huella en memoria es del orden de 1 GB o menos, apta para CPU.
+- GPU recomendadas: no se especifican; el diseno apunta a ejecucion en CPU/WASM. Cualquier GPU consumer (RTX 3060 o superior) o incluso integrada es suficiente para la carga de trabajo.
+- Cabe en GPU consumer: si, con amplio margen; tambien en CPU y en navegador via WASM.
+- Opciones de despliegue: `onnxruntime-web@1.30.0` (Chromium 145 verificado), ONNX Runtime nativo en Python, y despliegue como Space de Hugging Face. Configuracion recomendada en ORT nativo: `session.intra_op.allow_spinning = "0"` con `intra_op_num_threads = 1` para la cabecera.
+- Latencia y throughput estimados: cabecera en WASM a 4 hilos en 3,14 ms; no se publican latencias del pipeline completo (deteccion de ala, tres encoders y cabecera).
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto/entrada | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| butterfly-id-slot1-fusion-onnx | Fusion 3 backbones ViT + cabeza MLP | no disponible (bundle ~774 MB) | Imagen 208-224 px | Mixta (DINOv3, Apache-2.0, MIT, CC BY-NC 4.0) | Hugging Face, 0 descargas |
-| BioCLIP 2.5-H (Imageomics) | ViT-H/14 contrastivo imagen-texto | no disponible | Imagen 224 px | MIT | Hugging Face |
-| DINOv3-S (Meta) | ViT-S/16 autosupervisado | ~21 M (estimado, no confirmado) | Imagen 208 px | DINOv3 License | Hugging Face |
-| DINOv2-S/14 (Meta) | ViT-S/14 autosupervisado con registros | ~21 M (estimado, no confirmado) | Imagen 224 px | Apache-2.0 | Hugging Face |
+| Modelo | Tipo | Parametros / tamano | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| `butterfly-id-slot1-fusion-onnx` | Clasificador de lepidopteros por fusion de 3 backbones | ~125 MB en claro (backbones FP16 + cabecera INT8) | Imagenes 224x224 y 208x208 | 99,976 % de paridad top-1 vs PyTorch FP32; ECE de especie 1,24 pp | Mixta: DINOv3 License, Apache-2.0, MIT, CC BY-NC 4.0 | Hugging Face y Space publico |
+| BioCLIP 2.5-H (solo) | Clasificador de vision biologica | No disponible | Imagen | No disponible en la informacion proporcionada | MIT | Hugging Face (`fr4nzzch/bioclip-2.5-vith14-visual-int8-onnx`) |
+| DINOv2-S/14 (solo) | Backbone visual auto-supervisado | ~21 M (referencia de la familia; no confirmado en la ficha) | Imagen 224x224 | No disponible | Apache-2.0 | Hugging Face |
+| DINOv3-S/16 (solo) | Backbone visual auto-supervisado | No disponible | Imagen 208x208 | No disponible | Meta DINOv3 License | Hugging Face |
 
-La comparativa directa con clasificadores de mariposas especializados no esta disponible en la informacion proporcionada. El modelo se distingue por combinar tres codificadores con una cabeza de fusión calibrada y por su orientacion a inferencia offline en navegador, frente a los backbones individuales que ofrece cada repositorio de origen.
+La comparativa es cualitativa: el paquete no publica metricas frente a los backbones individuales, solo la paridad de la cabecera cuantizada frente a la version PyTorch FP32 del mismo sistema.
 
 ## Limitaciones y advertencias
 
-- El modelo esta especializado exclusivamente en Ithomiini neotropicales; no es un clasificador general de mariposas ni de otros insectos.
-- La licencia es heterogénea: los derivados de DINOv3 (`w1d_pre384_fp16.onnx` y la rama `w1d` de la cabeza) quedan bajo la Meta DINOv3 License, que restringe el uso comercial; los pesos propios de la cabeza son CC BY-NC 4.0 (no comercial). El uso comercial del bundle completo requiere revision legal caso por caso.
-- El modelo no procesa texto ni lenguaje: no soporta prompts, tool calling ni agentes.
-- El vocabulario de 15.300 hojas incluye fusiones taxonomicas (48 merges Option 1A) que pueden agrupar especies morfologicamente similares y reducir la granularidad en grupos dificiles.
-- La calibracion Beta V3-11 es post-geografica y esta ajustada sobre fold-0 OOF con 3 semillas; su generalizacion a regiones o temporadas no representadas en el dataset de entrenamiento no esta documentada.
-- Riesgo de alucinacion taxonomica: al ser un clasificador cerrado, siempre asignara una de las 15.300 hojas, incluso ante imagenes fuera de distribucion (otras familias de lepidópteros, alas dañadas, fondos atipicos).
-- El repositorio tiene 0 descargas y 0 likes, y fue creado y actualizado el mismo dia (2026-12-04), por lo que no hay evidencia de uso en produccion ni validacion independiente.
-- La model card esta truncada en la seccion de benchmarks de navegador (cifra de bundle plano incompleta), lo que impide verificar el rendimiento WASM completo.
-- No se documentan sesgos demograficos (no aplica), pero si posibles sesgos de muestreo geografico y taxonomico en el dataset de entrenamiento, no cuantificados.
+- Dominio muy restringido: solo lepidopteros neotropicales (Ithomiini y afines); fuera de ese ambito las predicciones no son fiables.
+- Licencia mixta y restrictiva: los derivados de DINOv3 (`w1d` y pesos `w1d` dentro de la cabecera) estan sujetos a la Meta DINOv3 License, y la cabecera propia es CC BY-NC 4.0, lo que impide uso comercial directo de la cabecera sin autorizacion.
+- El modelo no es un modelo de lenguaje: no admite prompts, tool calling ni razonamiento; cualquier expectativa de ese tipo es erronea.
+- Riesgo de alucinacion taxonomica: al ser un clasificador cerrado de 11.959 especies, siempre devuelve alguna etiqueta del vocabulario aunque la imagen no corresponda a ninguna especie conocida; el umbral `T_disp = 0.97` y la calibracion Beta mitigan pero no eliminan este riesgo.
+- Dependencia de la deteccion de ala previa (`wing_seg_s2.onnx`): imagenes con alas mal segmentadas o especimenes danados degradan la precision.
+- La calibracion Beta se aplica solo a la visualizacion posterior a la geografia; no debe interpretarse como calibracion nativa de la distribucion del modelo.
+- Los datos de entrenamiento son fotografias curadas de mariposas y polillas neotropicales; no se documenta composicion, sesgos geograficos ni de iluminacion.
+- El bundle offline completo ocupa 773,85 MB en claro, lo que puede ser prohibitivo en navegadores moviles con memoria limitada.
+- No hay informacion sobre latencia del pipeline completo ni sobre el rendimiento en dispositivos de gama baja.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/fr4nzzch/butterfly-id-slot1-fusion-onnx
-- Space de inferencia publica: https://huggingface.co/spaces/fr4nzzch/butterfly-id
-- Aplicacion del proyecto: https://ithomiini-ikiam.com/identificar/
-- Detector de alas: https://huggingface.co/fr4nzzch/butterfly-wing-detector-onnx
+- Identificador web Ikiam / Ithomiini: https://ithomiini-ikiam.com/identificar/
+- Space de inferencia: https://huggingface.co/spaces/fr4nzzch/butterfly-id
+- Detector de ala compartido: https://huggingface.co/fr4nzzch/butterfly-wing-detector-onnx
 - Encoder BioCLIP 2.5-H INT8: https://huggingface.co/fr4nzzch/bioclip-2.5-vith14-visual-int8-onnx
-- Licencia DINOv3: https://github.com/facebookresearch/dinov3/blob/main/LICENSE.md
+- Licencia Meta DINOv3: https://github.com/facebookresearch/dinov3/blob/main/LICENSE.md

@@ -53,6 +53,19 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "GSM8K",
+      "metric": "pass@1",
+      "value": 0.12
+    },
+    {
+      "task": null,
+      "dataset": "ARC Challenge",
+      "metric": "acc_norm",
+      "value": 0.45
+    }
+  ],
   "sources": []
 }

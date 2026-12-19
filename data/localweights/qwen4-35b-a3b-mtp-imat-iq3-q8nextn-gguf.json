@@ -59,5 +59,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "r/LocalLLaMA on Reddit: Qwen4-35B-A3B - Benchmarks, Evaluations, ...",
+      "url": "http://go/v1/AV6wqQnQ3YHWayYQuAGV9Py93WSC0YKhKspz6YwVgihx5R8ibNK2IbmkQ0E75ShIaykiOPyMyS77u-vzNlPnDyxb1j0XU4KT002aGBQL-mfxGksTJohWzDLEedQCba47gnjaidqooT1Ku2A16o9eeimdCI6CJeT1hFGnat3NgiwzfRmWl0AwApjQITHPV-Mtm5BIJsqL6iYafg-tc3CoBmQS_-Rv6l1TNaVirytVhSBTOYrvT4hwdewNyO4SREjDWS8PUw1Na27bSQ4dBXxrZ5Ftuwk",
+      "snippet": "I get about 100 tokens a second on my RTX 6000 using the 8bit quant GGUF served through Unsloth studio."
+    }
+  ]
 }

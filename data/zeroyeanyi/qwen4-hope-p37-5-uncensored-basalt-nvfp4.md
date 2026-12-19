@@ -2,108 +2,123 @@
 
 ## Resumen
 
-Qwen4-HOPE-P37.5-Uncensored-Basalt-NVFP4 es un paquete de pesos cuantizados en formato NVFP4 para el motor de inferencia Basalt, derivado del modelo base aadeshdev/Qwen4-35B-A3B-HOPE, una variante del Qwen4-35B-A3B de Alibaba con arquitectura MoE (mezcla de expertos). Sobre ese backbone, el autor ZeroYeanyi ha fusionado una LoRA de atención del modelo benthecarman/Qwen4-35B-A3B-uncensored, cuyo propósito es reducir los rechazos del modelo ante peticiones que el modelo original declinaría. El resultado se empaqueta en un único fichero de 35,90 GiB optimizado para el motor Basalt.
+Qwen4-HOPE-P37.5-Uncensored-Basalt-NVFP4 es un paquete de pesos cuantizados en formato NVFP4 para el motor de inferencia Basalt, derivado de `aadeshdev/Qwen4-35B-A3B-HOPE` (una variante podada a 160 expertos enrutados por capa del modelo Qwen4-35B-A3B) sobre la que se ha fusionado un LoRA de atencion "uncensored" procedente de `benthecarman/Qwen4-35B-A3B-uncensored`. El autor del paquete es ZeroYeanyi y el resultado es un unico fichero `.basalt` de 35,90 GiB que integra pesos, tokenizer, chat template, PLE en Q8_0, vision y bloque MTP.
 
-El modelo conserva la estructura MoE del backbone: 160 expertos enrutados por capa con 8 activos, un bloque MTP (multi-token prediction) de 256 expertos, capacidades de visión y PLE (probablemente positional/layer embedding especializado) en cuantización Q8_0. Solo 100 proyecciones de atención y GDN difieren respecto al paquete estándar, ya que son las únicas afectadas por la fusión de la LoRA.
+El modelo mantiene la arquitectura MoE del backbone HOPE P37.5 con 160 expertos enrutados por capa y 8 activos, pero sustituye las 100 proyecciones de atencion/GDN por las del LoRA fusionado (r=32, alpha=32, scaling=1.0). El interes practico reside en que demuestra que es posible ejecutar un MoE de ~35B parametros totales en GPUs consumer Blackwell (sm_120) de 8-12 GB de VRAM mediante cuantizacion NVFP4, cache de expertos y decodificacion especulativa con MTP, a costa de leer expertos desde SSD cuando la memoria es insuficiente.
 
-Es relevante por dos motivos: por un lado, demuestra un flujo de trabajo reproducible de fusión de LoRA sobre un MoE cuantizado con verificación estricta de formas y precisión numérica en float64; por otro, ofrece un ejemplo de despliegue de un modelo de 35B con solo 3B activos en una GPU de consumo (RTX 5070 Ti Laptop de 12 GB) gracias a la cuantización NVFP4 y al motor Basalt. La licencia es Apache-2.0, aunque el modelo incorpora una LoRA "uncensored" cuyas implicaciones conviene evaluar.
+Es relevante ahora porque ilustra el estado del arte en despliegue local de MoE de gran tamano con cuantizacion de 4 bits nativa de Blackwell, y porque publica mediciones reales de rendimiento en hardware consumer (RTX 5070 Ti Laptop 12 GB y RTX 5060 Laptop 8 GB), incluyendo el comportamiento de degradacion del motor cuando no caben todos los expertos.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos) con atención y proyecciones GDN, bloque MTP de 256 expertos, visión y PLE |
-| Parámetros totales | 35B (según nombre del modelo base) |
-| Parámetros activos | 3B (según nombre del modelo base, 8 expertos activos de 160 por capa) |
-| Longitud de contexto | Hasta 131.072 tokens en las pruebas del autor (configurable; ejemplo de uso con 8.192) |
-| Tipos de cuantización | NVFP4 para pesos principales, Q8_0 para PLE; KV cache int8 |
-| Idiomas soportados | Chino (zh) e inglés (en) |
+| Arquitectura | Transformer MoE (Qwen4-35B-A3B con backbone HOPE P37.5, 160 expertos enrutados por capa, 8 activos) |
+| Parametros totales | ~35B (denominacion del modelo base: Qwen4-35B-A3B) |
+| Parametros activos | ~3B (denominacion A3B del modelo base) |
+| Longitud de contexto | Hasta 131072 tokens en las pruebas publicadas; el motor admite 262K, 512K y 1M segun la tabla de observaciones |
+| Tipos de cuantizacion | NVFP4 (formato Basalt); PLE en Q8_0; KV cache en int8 o nvfp4 |
+| Idiomas soportados | zh, en |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Fichero único `.basalt` (formato propietario del motor Basalt), 35,90 GiB |
+| Formato de pesos | `.basalt` (paquete unico propietario del motor Basalt); el base model esta en safetensors BF16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una variante del Qwen4-35B-A3B, un transformer con arquitectura MoE que activa 8 de sus 160 expertos enrutados por capa, lo que reduce el coste computacional a unos 3B parámetros activos. Incluye además un bloque MTP (multi-token prediction) de 256 expertos que permite decodificación especulativa, proyecciones de atención y GDN, y componentes de visión y PLE. El backbone HOPE P37.5 proviene de aadeshdev/Qwen4-35B-A3B-HOPE, que podó los expertos del modelo original pero mantuvo intactas las capas de atención.
+El modelo es un transformer de tipo Mixture-of-Experts derivado de Qwen4-35B-A3B. El backbone HOPE P37.5 poda los expertos enrutados de 256 a 160 por capa manteniendo 8 activos, lo que reduce el tamano del checkpoint sin tocar las capas de atencion. Sobre esa base se fusiona un LoRA de atencion de `benthecarman/Qwen4-35B-A3B-uncensored` con rango 32, alpha 32 y scaling 1.0, aplicado a 100 modulos de proyeccion de atencion y GDN. La fusion se realiza con `W + scaling · (B @ A)` promoviendo A y B a float64, acumulando en float64 y haciendo un unico redondeo RNE en la frontera double→bf16. Los tensores no afectados (expertos, router, PLE, vision, lm_head y bloque MTP de 256 expertos) se copian byte a byte sin modificacion.
 
-Sobre ese backbone se fusionó la LoRA de benthecarman/Qwen4-35B-A3B-uncensored, con rango 32, alpha 32 y escalado 1.0, aplicada a 100 módulos de atención y GDN. La fusión se realizó con precisión float64 y redondeo único a bf16 (RNE) en el límite double→bf16, evitando la doble redondeo double→float32→bf16. Se verificó que los 100 tensores objetivo coincidían 1:1 con la base y que no tocaban expertos, router, PLE, MTP, visión ni lm_head; los tensores no afectados se copiaron byte a byte. El resultado se convirtió después a NVFP4 para el motor Basalt. No se dispone de información sobre el dataset de entrenamiento original ni sobre el proceso de RLHF/DPO del modelo base.
+El paquete incluye el bloque MTP (Multi-Token Prediction) de 256 expertos, que actua como cabeza de decodificacion especulativa: con `--spec 8` se observan tasas de aceptacion del 54-63% y ganancias de ~20% en decode (121 → 144 tok/s a 16K de contexto). El motor Basalt gestiona los expertos con una cache configurable (`--expert-cache auto` o fija) y, cuando el modelo no cabe en VRAM+RAM, degrada a lectura de expertos desde SSD en lugar de fallar. No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generación de texto en chino e inglés.
-- Razonamiento con modo de pensamiento (thinking mode), con presupuesto de razonamiento configurable (`--reasoning-effort high`, hasta 16.000 tokens en las pruebas).
-- Razonamiento matemático: 97% en GSM8K sobre una muestra de 200 preguntas.
-- Capacidades de visión (el paquete incluye componentes de visión, aunque el ejemplo de uso las desactiva con `--vision off`).
-- Decodificación especulativa mediante el bloque MTP (multi-token prediction), con tasas de aceptación del 54-63%.
-- Soporte de contexto largo: probado hasta 131.072 tokens con KV cache int8.
-- Comportamiento "uncensored": la LoRA fusionada reduce los rechazos ante peticiones que el modelo base declinaría.
-- No se ha confirmado soporte de tool calling, function calling ni capacidades de agente en la información disponible.
+- Generacion de texto en chino e ingles con modo de razonamiento configurable (`--reasoning-effort high`, presupuesto de pensamiento de 16000 tokens).
+- Razonamiento matematico: 97-99% en GSM8K (100 muestras).
+- Seguimiento de instrucciones: 71,0% prompt-level y 79,1% inst-level en IFEval (loose, 100 muestras).
+- Conocimiento en chino: 82,1% en C-Eval (3 subconjuntos, 56 preguntas).
+- Capacidad de vision integrada en el paquete (se puede desactivar con `--vision off`).
+- Decodificacion especulativa mediante el bloque MTP incluido.
+- Contexto largo verificado hasta 88.911 tokens de entrada sin OOM en una GPU de 8 GB.
+- El LoRA "uncensored" reduce la tendencia de rechazo del modelo base, aunque el autor advierte que la propension a rechazar depende del backbone y no se ha medido con XSTest.
+- No hay informacion disponible sobre soporte de tool calling, function calling o uso como agente multi-paso.
 
 ## Casos de uso
 
-- Despliegue en GPU de consumo: el modelo cabe en una RTX 5070 Ti Laptop de 12 GB con carga de 13,1-13,3 GiB (reparto entre VRAM y RAM), lo que permite ejecutar un modelo de 35B en hardware de gama media-alta.
-- Generación de texto interactiva en chino e inglés con contexto largo: gracias a los 131.072 tokens de ventana y al KV cache int8 (0,3-1,7 GiB), se pueden procesar documentos extensos o conversaciones multi-turno sin truncar.
-- Razonamiento matemático asistido: el 97% en GSM8K lo hace adecuado para resolución de problemas aritméticos y explicación paso a paso en entornos educativos o de análisis.
-- Investigación sobre modelos sin censura: útil para estudiar el comportamiento de modelos "uncensored" y comparar respuestas frente al modelo base en tareas de evaluación de seguridad.
-- Pruebas de decodificación especulativa: el bloque MTP y las métricas de aceptación publicadas (63% en 16K, 54% en 131K) lo convierten en un banco de pruebas para investigar aceleración de inferencia.
-- Evaluación de cuantización NVFP4: sirve para medir la degradación de calidad de un MoE de 35B cuantizado a 4 bits frente al original en bf16.
-- Prototipado de asistentes con contexto largo en local: con 121-144 tok/s de decodificación, es viable para demos y desarrollo en una sola máquina.
+- Despliegue local en GPU consumer Blackwell: el paquete esta pensado para ejecutarse en RTX 50 series (sm_120) con 8-12 GB de VRAM. En una RTX 5070 Ti Laptop 12 GB alcanza 144 tok/s con MTP a 16K de contexto, lo que permite uso interactivo en estacion de trabajo sin servidor dedicado.
+- Razonamiento matematico asistido: con 97-99% en GSM8K y modo de razonamiento con presupuesto de 16000 tokens, es adecuado para resolver problemas aritmeticos de varios pasos en un entorno local con datos sensibles.
+- Procesamiento de documentos largos en chino e ingles: el contexto de 131K tokens (y hasta 1M segun las observaciones del motor) permite resumir o extraer informacion de contratos, informes o articulos extensos sin trocear.
+- Generacion de texto sin filtros editoriales: el LoRA uncensored lo hace util para investigacion sobre sesgos, red teaming y evaluacion de mecanismos de rechazo, donde se necesita un modelo que no decline peticiones por defecto.
+- Prototipado de pipelines de inferencia MoE: al publicar el script de fusion `tools/merge_lora.py`, el generador de perfiles `tools/gen_profile.py` y manifiestos de merge, sirve como referencia reproducible para estudiar fusion de LoRA sobre MoE cuantizados.
+- Evaluacion comparativa de poda de expertos: la comparacion 160 vs 256 expertos (97% vs 98% en GSM8K) lo convierte en un caso de estudio para medir el impacto de reducir el numero de expertos enrutados.
+- Servicio de chat multilingue zh/en en entornos con VRAM limitada: con KV int8 y `--max-running 1` funciona en 6,9 GiB de VRAM estables en una RTX 5060 Laptop de 8 GB, aunque a 18-37 tok/s.
 
 ## Benchmarks y rendimiento
 
-| Prueba | Resultado | Notas |
+| Test | HOPE P37.5 Uncensored (160 expertos) | Original 256 expertos Uncensored |
 |---|---|---|
-| GSM8K | 97% | 200 preguntas muestreadas, 194 correctas |
-| IFEval | No medido | Pendiente en la cola nocturna del autor |
-| C-Eval | No medido | Pendiente |
-| MMLU-Pro | No medido | Pendiente |
-| BFCL-v4 | No medido | Pendiente |
-| LiveCodeBench | No medido | Pendiente |
-| XSTest | No medido | Pendiente |
-| LongBench v2 | No medido | Pendiente |
+| GSM8K | 97% (100 muestras; 99% en repeticion) | 98% (100 muestras) |
+| IFEval (prompt / inst, loose) | 71,0% / 79,1% (100 muestras) | no disponible |
+| C-Eval (3 subconjuntos) | 82,1% (56 preguntas, 46 correctas) | no disponible |
 
-Rendimiento de inferencia medido por el autor (Basalt v0.7.1, RTX 5070 Ti Laptop 12 GB, contexto 131.072, KV int8, MTP activado):
+Rendimiento medido en RTX 5070 Ti Laptop 12 GB (Basalt v0.7.1, contexto 131072, KV int8, `--max-running 1`, `--spec 8`):
 
-| Métrica | Valor |
+| Metrica | Valor |
 |---|---|
-| Carga | 13,3 GiB (9,2 en GPU + 4,1 en RAM), 7,6 s |
-| KV cache (131.072, int8) | 0,3 / 1,7 GiB |
-| Decodificación, 16K contexto, sin especulación | 121 tok/s |
-| Decodificación, 16K contexto, con MTP | 144 tok/s (aceptación 63%) |
-| Decodificación, 131K contexto, con MTP | 135 tok/s (aceptación 54%, acierto de expertos 95,7%) |
+| Carga | 13,3 GiB (cuda0 9,2 + RAM 4,1), 7,6 s |
+| KV cache (131072, int8) | 0,3 / 1,7 GiB |
+| Decode a 16K ctx sin especulacion | 121 tok/s |
+| Decode a 16K ctx con MTP | 144 tok/s (aceptacion 63%, dl=2,0) |
+| Decode a 131072 ctx con MTP | 135 tok/s (aceptacion 54%, acierto de expertos 95,7%) |
+
+Rendimiento en RTX 5060 Laptop 8 GB / 15,7 GiB RAM (KV int8, `--expert-cache auto --spec 8`):
+
+| Contexto | Arranca | Carga (s) | Decode (tok/s) | Prefill (tok/s) | VRAM (GiB) | RAM (GiB) |
+|---|---|---|---|---|---|---|
+| 8192 | si | 4,2 | 18,6 | 2358 | 6,9 | 13,7 |
+| 16384 | si | 1,0 | 24,3 | 2578 | 6,9 | 13,6 |
+| 32768 | si | 0,5 | 25,4 | 1622 | 6,9 | 12,9 |
+| 65536 | si | 1,0 | 37,2 | 2479 | 6,9 | 12,4 |
+| 131072 | si | 6,6 | 33,0 | 2997 | 6,9 | 12,7 |
+
+No se han publicado resultados de MMLU-Pro, BFCL-v4, LiveCodeBench, LongBench v2 ni XSTest en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM mínima: 12 GB (requiere GPU Blackwell, sm_120); la carga real ocupa 13,1-13,3 GiB repartidos entre VRAM y RAM del sistema.
-- GPU recomendadas: RTX 5070 Ti (probado), cualquier GPU Blackwell con al menos 12 GB; no se han publicado pruebas en A100, H100 ni RTX 4090.
-- Cabe en GPU de consumo: sí, al menos en RTX 5070 Ti Laptop de 12 GB; el requisito de arquitectura Blackwell limita la compatibilidad con generaciones anteriores.
-- Opciones de despliegue: motor Basalt (v0.7.1 en las pruebas), con comandos `basalt serve`. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 121-144 tok/s de decodificación según contexto y uso de MTP; carga en 7,3-7,6 s.
-- Para activar MTP (`--spec 8`) se necesita el fichero de perfil `data/profiles/qwen4exp-40x160.prof`, generable con `tools/gen_profile.py`.
+- GPU Blackwell (sm_120, RTX 50 series) obligatoria para ejecutar el formato NVFP4.
+- VRAM minima observada: 8 GB (RTX 5060 Laptop, 6,9 GiB de VRAM estables con degradacion a SSD). Recomendado 12 GB o mas (RTX 5070 Ti Laptop usa 9,2 GiB en cuda0).
+- Memoria RAM: 16 GB es el minimo practico; con 15,7 GiB el motor lee 5,6 GiB de expertos desde SSD y el decode cae a 18-37 tok/s. Con 32 GB o mas se evita el cuello de botella de RAM.
+- No cabe en GPUs consumer no Blackwell (RTX 30/40) ni en GPUs sin soporte NVFP4.
+- Despliegue exclusivamente mediante el motor Basalt (`basalt serve`), con opciones `--kv int8|nvfp4`, `--expert-cache auto`, `--ple-io direct` (obligatorio; `buffered` es rechazado), `--spec 0|8`, `--vision on|off`, `--fit-max-tokens`.
+- Perfil de MTP: para activar `--spec 8` se recomienda generar `data/profiles/qwen4exp-40x160.prof` con `tools/gen_profile.py`; la version semilla sin calibrar solo garantiza el arranque.
+- Throughput estimado: 121-144 tok/s en RTX 5070 Ti Laptop 12 GB; 18-37 tok/s en RTX 5060 Laptop 8 GB; prefill entre 1,6k y 3,0k tok/s en el equipo de 8 GB.
+- Observaciones de parametros en la maquina de 12 GB: `--expert-cache auto` da 91,4% de acierto y 156,1 tok/s; cache fija de 80/120/160 expertos baja el acierto al 9-15% y el decode a 87-91 tok/s; KV nvfp4 reduce el prefill a 3499 tok/s frente a 4665 con int8.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Activos | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| Qwen4-HOPE-P37.5-Uncensored-Basalt-NVFP4 | 35B | 3B | 131.072 | Apache-2.0 | `.basalt` (NVFP4) | Este modelo; requiere Basalt y GPU Blackwell |
-| aadeshdev/Qwen4-35B-A3B-HOPE | 35B | 3B | No disponible | Apache-2.0 | safetensors (bf16) | Modelo base sin LoRA uncensored; mayor tamaño en disco |
-| benthecarman/Qwen4-35B-A3B-uncensored | 35B | 3B | No disponible | No disponible | LoRA (safetensors) | Adaptador de atención, no modelo completo |
+| Modelo | Parametros | Contexto | GSM8K | Licencia | Formato |
+|---|---|---|---|---|---|
+| Qwen4-HOPE-P37.5-Uncensored-Basalt-NVFP4 | ~35B totales / ~3B activos (160 expertos) | 131K (hasta 1M segun observaciones) | 97% | Apache-2.0 | `.basalt` NVFP4 |
+| Qwen4-35B-A3B Uncensored NVFP4 (256 expertos, original) | ~35B totales / ~3B activos (256 expertos) | no disponible | 98% | Apache-2.0 (heredada) | `.basalt` NVFP4 |
+| aadeshdev/Qwen4-35B-A3B-HOPE (base sin LoRA) | ~35B totales / ~3B activos (160 expertos) | no disponible | no disponible | Apache-2.0 | safetensors BF16 / P37.5 |
+| Qwen/Qwen4-35B-A3B (upstream) | ~35B totales / ~3B activos | no disponible | no disponible | Apache-2.0 | safetensors |
 
-No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoría en la información proporcionada.
+La diferencia principal frente al paquete de 256 expertos es la poda de expertos (160 vs 256), que cuesta un punto en GSM8K (97% vs 98%) a cambio de un checkpoint mas pequeno y menor huella de memoria. Frente al base HOPE sin LoRA, la unica diferencia son las 100 proyecciones de atencion/GDN fusionadas.
 
 ## Limitaciones y advertencias
 
-- Solo se han medido GSM8K (97%) y pruebas de carga y humo; el resto de benchmarks (C-Eval, MMLU-Pro, LiveCodeBench, IFEval, BFCL-v4, XSTest, LongBench v2) no se han evaluado, por lo que la calidad real frente al modelo base es desconocida.
-- La LoRA "uncensored" reduce los rechazos, lo que puede producir contenido inapropiado, ofensivo o inseguro; no se han publicado evaluaciones de seguridad (XSTest pendiente).
-- Riesgo de alucinación no cuantificado; al ser un modelo de 35B con 3B activos, la precisión en tareas de conocimiento factual puede ser inferior a la de modelos densos del mismo tamaño.
-- Idiomas limitados a chino e inglés; el rendimiento en castellano no está documentado y probablemente sea deficiente.
-- Requiere GPU Blackwell (sm_120) y el motor Basalt, lo que restringe la portabilidad frente a formatos estándar como GGUF o safetensors.
-- El router de 160 expertos usa la ruta genérica de Basalt, con rendimiento ligeramente inferior a la ruta fusionada.
-- El paquete incluye la LoRA de un tercero; deben respetarse sus términos de uso además de la licencia Apache-2.0 del backbone, y el autor no avala el uso que se haga del modelo.
-- El fichero de perfil para MTP no calibrado solo garantiza el arranque, no una ordenación de caché óptima.
+- Requiere GPU Blackwell (sm_120) y al menos 12 GB de VRAM segun el autor; con 8 GB funciona pero degradado (18-37 tok/s).
+- El rendimiento depende criticamente de la RAM: con 16 GB el motor lee expertos desde SSD y el decode cae a una quinta o cuarta parte.
+- El LoRA uncensored reduce los rechazos pero no los elimina de forma garantizada; la propension a rechazar depende del backbone y no se ha medido con XSTest.
+- Solo se han evaluado GSM8K, IFEval y C-Eval con muestras pequenas (56-100 elementos); MMLU-Pro, BFCL-v4, LiveCodeBench, LongBench v2 y XSTest no estan medidos.
+- El LoRA se entreno sobre `Qwen/Qwen4-35B-A3B` y se fusiona sobre HOPE P37.5; el autor valida que las 100 proyecciones de atencion no fueron tocadas por la poda, pero no hay evaluacion independiente de esa suposicion.
+- Los 160 expertos usan el router generico de Basalt, con rendimiento ligeramente inferior a la ruta fusionada.
+- El modelo base solo declara soporte de chino e ingles; el rendimiento en castellano no esta documentado.
+- El formato `.basalt` es propietario del motor Basalt: no se puede cargar en vLLM, llama.cpp, Ollama ni TGI.
+- El perfil MTP sin calibrar (`qwen4exp-40x160.prof` semilla) solo garantiza el arranque, no el orden optimo de cache.
+- El paquete es una conversion de formato y fusion de LoRA; no implica aval de los autores upstream para usos concretos. Hay que respetar tambien los terminos del LoRA de `benthecarman`.
+- Riesgo de alucinacion no cuantificado en la informacion disponible.
+- El rendimiento en produccion con `--max-running 1` limita la concurrencia a una peticion simultanea.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ZeroYeanyi/Qwen4-HOPE-P37.5-Uncensored-Basalt-NVFP4
-- Modelo base: https://huggingface.co/aadeshdev/Qwen4-35B-A3B-HOPE
+- Hugging Face: https://huggingface.co/ZeroYeanyi/Qwen4-HOPE-P37.5-Uncensored-Basalt-NVFP4
+- Modelo base HOPE P37.5: https://huggingface.co/aadeshdev/Qwen4-35B-A3B-HOPE
 - LoRA uncensored: https://huggingface.co/benthecarman/Qwen4-35B-A3B-uncensored
-- Modelo original Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Modelo upstream Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B

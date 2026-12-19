@@ -1,111 +1,103 @@
 # JoaoZaokk/cassandra-jepa-critic
 
 ## Resumen
+Cassandra JEPA Critic es un conjunto de checkpoints neuronales publicados por Joao Zao (investigador independiente) bajo el identificador `JoaoZaokk/cassandra-jepa-critic`. No es un modelo generativo de lenguaje, sino una familia de criticos de trayectoria basados en JEPA (Joint Embedding Predictive Architecture) con atencion sin softmax sobre vocabulario ("zero-softmax"), disenados para puntuar trayectorias de agentes y detectar errores, bucles y derivas en tiempo de ejecucion. El repositorio agrupa varios checkpoints de entre 15,5 M y 34 M de parametros, ademas de LoRAs de 32,2 M parametros sobre LFM3-1.7B para cascadas de agente.
 
-Cassandra JEPA Critic es una familia de críticos latentes de trayectoria (trajectory critics) desarrollada por Joao Zao (usuario JoaoZaokk) como material complementario de un artículo técnico sobre seguridad de agentes. El modelo principal, `jepa_critic_v2_best.pt`, es una red de 31,6 millones de parámetros que predice la probabilidad de error (`p_err`) y de bucle (`p_loop`) en trayectorias de agentes, sin utilizar cabeza de vocabulario ni softmax léxico (zero-softmax). Se distribuye junto con variantes de contexto largo (v3-Long, hasta 16K tokens) y un módulo de compresión de saliencia cronológica denominado PLSS (Pyramid Long Story Short).
+El problema que aborda es la seguridad y eficiencia de agentes: el autor acuna el termino "agentic overthinking tax" para describir el coste en tokens y latencia de los agentes que razonan de mas, y propone criticos ligeros (decenas de millones de parametros, inferencia en milisegundos) capaces de senalar bucles y errores antes de que el agente complete la trayectoria. La propuesta tecnica incluye PLSS (Pyramid Long Story Short), una piramide de saliencia cronologica que comprime trazas largas con ratios de 20-37:1, y un esquema de calibracion Platt para logits sobreconfiados.
 
-El repositorio incluye además adaptadores LoRA de cascada entrenados sobre el modelo base congelado LFM3-1.7B, orientados a la fase 2B de un pipeline de seguridad de agentes con GRPO anti-bucle. La propuesta técnica central es sustituir la supervisión léxica por representaciones latentes continuas (estilo JEPA) para detectar fallos en trayectorias de agentes, reduciendo el coste de memoria frente a una KV cache convencional.
-
-El modelo es relevante para investigación en seguridad de agentes y evaluación de trayectorias, no como modelo generativo de propósito general. Su licencia Apache 2.0 y su reducido tamaño (0,5 GB de repositorio) lo hacen desplegable en hardware modesto, aunque su naturaleza experimental y la ausencia de benchmarks externos independientes limitan su uso en producción sin validación adicional.
+Es relevante ahora porque los agentes basados en modelos frontera consumen presupuestos de razonamiento crecientes y los criticos externos de bajo coste son una linea activa de investigacion en seguridad de agentes. El trabajo se publica con paper en Zenodo (DOI 10.5281/zenodo.25133582), codigo en GitHub y un dataset de trazas saneadas, todo bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo JEPA (crítico latente de trayectoria), sin cabeza de vocabulario; variante PLSS con pirámide de saliencia cronológica |
-| Parametros totales | 31,6M (v2); 34,0M (v3-Long); 15,5M (PLSS); 32,2M por adaptador LoRA (1,86% sobre LFM3-1.7B) |
+| Arquitectura | JEPA (critico de trayectoria) con atencion zero-softmax sobre vocabulario; RoPE base 100K en la variante v3-Long |
+| Parametros totales | 15,5 M (PLSS), 31,6 M (v2), 34,0 M (v3-Long), 29,66 M (Close Critic v2), 32,2 M (LoRA sobre LFM3-1.7B) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512 tokens (v2); 512–16K tokens (v3-Long, RoPE base 100K); 4K–8K efectivos en PLSS |
-| Tipos de cuantizacion | no disponible (pesos en `.pt`; no se documentan cuantizaciones GGUF/AWQ/GPTQ) |
-| Idiomas soportados | no disponible (modelo latente sin vocabulario; no procesa texto directamente) |
+| Longitud de contexto | 512 tokens en v2; 512-16K en v3-Long; 4K-8K evaluados en PLSS |
+| Tipos de cuantizacion | no disponible (checkpoints en `.pt`; el autor menciona evaluaciones con 8 GGUFs) |
+| Idiomas soportados | no disponibles (modelo sin cabeza de vocabulario; no genera texto) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch `.pt` (checkpoints); no se distribuyen safetensors ni GGUF |
+| Formato de pesos | PyTorch `.pt` (pesos neuronales continuos sin vocabulario) y JSON auxiliares (`calibration.json`, `vocab_remap.json`) |
 
 ## Arquitectura y entrenamiento
+Los checkpoints son criticos de trayectoria: codifican secuencias de eventos de agente en un espacio latente continuo y emiten puntuaciones de error y de bucle. La innovacion central es la atencion "zero-softmax" sin proyeccion a vocabulario, lo que elimina la cabeza de lenguaje y reduce el tamano a decenas de millones de parametros. La variante v3-Long amplia el contexto hasta 16K mediante RoPE con base 100K. PLSS implementa una piramide de saliencia cronologica que resume la traza por niveles, con ratios de compresion medidos de 20-37:1 (210-225 KiB a 4K-8K, equivalentes a 234x-438x menos que una KV cache completa) y elimina el "compression cliff" de 512:1 que degradaba 15,4 puntos.
 
-La arquitectura se describe como un crítico JEPA (Joint Embedding Predictive Architecture) que opera sobre representaciones latentes de trayectorias de agente en lugar de sobre tokens de texto. El modelo v2 usa ventanas de 512 tokens con `R=8` y cero parámetros de softmax de vocabulario, lo que implica que no genera texto: emite puntuaciones continuas de error y de bucle. La variante v3-Long extiende el contexto hasta 16K tokens mediante RoPE con base 100K. El módulo PLSS implementa una pirámide de saliencia cronológica que comprime la historia de la trayectoria con ratios medidos de 20:1 a 37:1, con el objetivo de evitar el colapso de rendimiento observado en ventanas muy largas (descrito como "cliff" de 512:1 con una pérdida de 15,4 puntos).
-
-Los adaptadores LoRA de cascada se entrenan sobre LFM3-1.7B congelado (0% de mutación de los pesos base): un primer adaptador de SFT (`r=32`, 32,2M de parámetros) entrenado sobre trazas sanitizadas de Claude 5.5 de los proyectos PRJ1–PRJ4, y un segundo adaptador de fase A con GRPO anti-bucle y `KL=0`. No se especifican en la información disponible el número total de tokens de entrenamiento, la composición detallada del dataset ni si hubo RLHF o DPO más allá del GRPO mencionado. Las trazas crudas de desarrollo no se redistribuyen y los sidecars TF-IDF léxicos se omiten deliberadamente del repositorio público.
+El entrenamiento combina datos de trazas de agentes (el autor cita trazas saneadas de "Claude 5.5" en los proyectos PRJ1..PRJ4) con GRPO para la fase anti-bucle (Phase A, KL=0) sobre LoRA de LFM3-1.7B con rango 32. El autor reporta un control negativo con SFT puro, calibracion Platt universal (`T_loop=2.44` en v2, `T_loop=1.74` en Shadow Arm C) y un remapeo de 32.768 tokens para `Qwen3.8-Flash-Next` con 98,68 % de cobertura. No se detalla el numero total de tokens de entrenamiento ni la composicion completa del dataset.
 
 ## Capacidades
-
-- Predicción de probabilidad de error (`p_err`) y de bucle (`p_loop`) en trayectorias de agentes, con salida latente continua.
-- Detección de fallos en sesiones cronológicamente futuras (AUROC reportado de 0,917 en v2 sobre sesiones futuras).
-- Compresión de contexto de trayectoria mediante PLSS, con ratios de 20:1 a 37:1.
-- Soporte de contexto largo hasta 16K tokens en la variante v3-Long.
-- Adaptadores LoRA para generación de código Rust en el modelo base LFM3-1.7B (cascada SFT + GRPO).
-- Calibración automática anti-spoofing (mencionada en el título del paper, sin detalles en la model card).
-- No soporta tool calling, function calling ni generación de texto de forma nativa: es un crítico, no un generador.
-- Capacidades multilingües: no disponibles (modelo sin vocabulario).
+- Puntuacion de error de trayectoria (`p_err`) y deteccion de bucles (`p_loop`) en trazas de agentes.
+- Critico de cierre ("Close Critic") para decidir cuando terminar una trayectoria.
+- Compresion de trazas largas mediante PLSS con ratios de 20-37:1.
+- Deteccion de "overthinking" y reduccion de tokens de razonamiento en cascadas de agente.
+- Integracion como LoRA sobre LFM3-1.7B para cascadas SFT + GRPO anti-bucle.
+- Calibracion de logits mediante parametros Platt y remapeo de vocabulario.
+- No es un modelo generativo: no produce texto, codigo ni traduccion.
+- No dispone de tool calling, vision, audio ni modo de razonamiento propio.
 
 ## Casos de uso
-
-- Monitorización de agentes autónomos en producción: el crítico v2 puede puntuar cada trayectoria de un agente y disparar alertas cuando `p_loop` supera un umbral, gracias a su latencia de 5,2 ms con `B=1`.
-- Detección temprana de bucles infinitos en pipelines de agentes: el adaptador GRPO anti-bucle reporta una reducción de truncamientos de 19 a 2 y de tokens en un 51%, lo que permite integrarlo como guardarraíl en orquestadores.
-- Evaluación de trayectorias en investigación de seguridad: el modelo v3-Long permite analizar sesiones de hasta 16K tokens con un coste de memoria de 1,56 MiB a 10K tokens (78,6 veces menor que una KV cache equivalente).
-- Compresión de historial para sistemas con ventana limitada: PLSS reduce la historia de una trayectoria a 210–225 KiB en 4K–8K tokens, útil para alimentar críticos en entornos con restricciones de memoria.
-- Generación de código Rust asistida: los adaptadores LoRA sobre LFM3-1.7B logran 10/10 en tareas Rust de PRJ1+PRJ2, lo que permite desplegar un asistente de código especializado en ese lenguaje sobre una base de 1,7B.
-- Filtrado de trazas para entrenamiento: las trazas sanitizadas del dataset `eigen-claude55-clean-traces` pueden usarse para entrenar o validar críticos de seguridad en pipelines de RL.
-- Análisis forense de sesiones de agente: la combinación de v3-Long y PLSS permite revisar sesiones largas y detectar errores en la cola limpia de la trayectoria (AUROC 0,9197 en `mid10k`).
+- Monitorizacion de agentes en produccion: el critico puntua cada trayectoria con latencias de 5,2 ms (B=1) y permite abortar bucles antes de agotar el presupuesto de tokens, gracias a `p_loop AUROC 0.859` y `0,917` en sesiones cronologicamente futuras.
+- Control de coste de razonamiento: en cascadas con LFM3-1.7B, el autor mide reducciones de hasta el 51 % en tokens y de truncamientos de 19 a 2, lo que lo hace adecuado para limitar el "overthinking tax" en pipelines agenticos.
+- Compresion de historial de agente: PLSS resume trazas de 4K-8K a 210-225 KiB, util para alimentar memoria de trabajo en agentes con ventanas limitadas.
+- Evaluacion offline de trazas: el critico v2 alcanza `p_err AUROC 0.840` en held-out, por lo que sirve para auditar logs historicos y priorizar casos de fallo.
+- Filtrado de datos para RL: las puntuaciones de error y bucle pueden usarse como recompensa o filtro en pipelines de GRPO, como demuestra la fase Phase A con KL=0.
+- Seguridad de agentes multi-proveedor: el Close Critic v2 se evalua en 5 proveedores (N=90) con 32/90 aciertos frente a 24/90 de la linea base, lo que permite un guardian independiente del modelo generador.
+- Investigacion en criticos ligeros: los checkpoints sirven como referencia reproducible para estudiar atencion sin softmax y calibracion de logits en tareas de seguridad.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Modelo | Resultado |
+| Checkpoint | Metrica | Valor |
 |---|---|---|
-| AUROC `p_err` (held-out) | v2 | 0,840 |
-| AUROC `p_loop` (held-out) | v2 | 0,859 |
-| AUROC `p_loop` (sesiones futuras) | v2 | 0,917 |
-| Latencia `B=1` | v2 | 5,2 ms |
-| AUROC `p_err` en cola limpia `mid10k` | v3-Long | 0,9197 |
-| Mejora 512→10K | v3-Long | +4,28 puntos |
-| Memoria a 10K tokens | v3-Long | 1,56 MiB (78,6× < KV) |
-| Ratio de compresión | PLSS | 20–37:1 (210–225 KiB en 4K–8K) |
-| Reducción de truncamientos | LoRA GRPO fase A | 19 → 2 |
-| Reducción de tokens | LoRA GRPO fase A | -51% |
-| Tareas resueltas (train) | LoRA fase A | 31/66 (73,8%) |
-| Rust PRJ1+PRJ2 | LoRA SFT | 10/10 |
-| PRJ3 (antes/después) | LoRA fase A | 0/11 → 11/11 |
+| `jepa_critic_v2_best.pt` | `p_err AUROC` held-out | 0,840 |
+| `jepa_critic_v2_best.pt` | `p_loop AUROC` | 0,859 (0,917 en sesiones futuras) |
+| `jepa_critic_v2_best.pt` | Latencia B=1 | 5,2 ms |
+| `jepa_critic_v3_long_best.pt` | AUROC `mid10k` | 0,9197 |
+| `jepa_critic_v3_long_best.pt` | Ganancia 512→10K | +4,28 puntos |
+| `jepa_pyramid_lss_best.pt` | Compresion | 20-37:1 (234x-438x < KV) |
+| `lora_sft_ep15.pt` | Tareas PRJ1+PRJ2 | 0/66 → 20/66 (Rust 10/10) |
+| `lora_cascade_phaseA.pt` | Tareas PRJ3 | 0/11 → 11/11; global 31/66 (73,8 %) |
+| `lora_cascade_phaseA.pt` | Tokens / truncamientos | -51 % / 19→2 |
+| `flashnext_cassandra_critic_v2_30m.pt` | Close AUROC / Loop AUROC | 0,9481 / 0,8081 |
+| `flashnext_cassandra_critic_v2_30m.pt` | Live 5-vendor (N=90) | 32/90 (35,6 %) vs base 24/90 |
+| `shadow_continual_armC_20pct_father.pt` | Close AUC / Loop AUC | 0,9220 / 0,9081 |
+| `shadow_continual_armC_20pct_father.pt` | Live 5-vendor (N=90) | 33/90 (36,7 %), -35 % think vs `v2_cal` |
+| Addendum (8 GGUFs, N=144) | Mejora y velocidad | 34/144 → 62/144, -73,8 % think, 2,9x-4,9x speedup |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, ya que el modelo no es generativo de texto.
+Los resultados de N grande y los pilotos exploratorios de N pequeno (N=6, N=10, N=15, N=18) se presentan separados en el addendum del autor.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: inferior a 1 GB para el crítico v2 (31,6M de parámetros en fp32 ≈ 126 MB; en fp16 ≈ 63 MB), más overhead de activaciones.
-- VRAM para adaptadores LoRA: requieren cargar LFM3-1.7B congelado, aproximadamente 3,4 GB en fp16 o 1,7 GB en int8, más 32,2M de parámetros del adaptador.
-- GPU recomendadas: cualquier GPU consumer con al menos 4 GB de VRAM para el crítico; para la cascada LoRA se recomienda al menos 8 GB (RTX 3060, RTX 4060, RTX 4090).
-- Cabe en GPU consumer: sí, tanto el crítico como la cascada LoRA.
-- Opciones de despliegue: los checkpoints son `.pt` de PyTorch; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI. El código de referencia está en github.com/JoaoZaokk/eigen (beta).
-- Latencia y throughput: 5,2 ms por batch de 1 en v2; no se documentan cifras de throughput para el resto de variantes.
+- VRAM estimada: los checkpoints de 15,5-34 M de parametros ocupan decenas de MB en FP32 (92 MB en disco para los de ~30 M); la inferencia cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: no se especifican; por tamano, cualquier RTX 3060 o superior es suficiente, y el modelo puede ejecutarse en CPU.
+- Cabe en GPU consumer: si, sin restricciones practicas de memoria.
+- Opciones de despliegue: los pesos son `.pt` de PyTorch; el autor menciona evaluaciones con GGUFs, pero no documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 5,2 ms por lote B=1 en el critico v2; speedups de 2,9x-4,9x en el addendum con 8 GGUFs.
 
 ## Comparativa con modelos similares
+No se han identificado en la informacion disponible modelos comparables de criticos de trayectoria JEPA zero-softmax con licencia abierta. La comparativa se limita a las variantes internas del propio repositorio:
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Cassandra JEPA Critic v2 | 31,6M | 512 | Crítico de trayectoria latente | Apache 2.0 | Hugging Face |
-| Cassandra v3-Long | 34,0M | 16K | Crítico de trayectoria latente | Apache 2.0 | Hugging Face |
-| PLSS | 15,5M | 4K–8K efectivos | Compresión de saliencia | Apache 2.0 | Hugging Face |
-| Críticos basados en LLM (p. ej. GPT-4 como juez) | no disponible | variable | Evaluación de trayectoria | propietaria | API |
-| Guardarraíles basados en clasificadores léxicos | no disponible | variable | Detección de fallos | variable | variable |
-
-No se dispone de comparativas publicadas con críticos de trayectoria de la misma categoría en la información proporcionada; las alternativas citadas son cualitativas y no se han medido con los mismos benchmarks.
+| Variante | Parametros | Contexto | AUROC principal | Licencia |
+|---|---|---|---|---|
+| Cassandra v2 | 31,6 M | 512 | 0,840 (`p_err`) | Apache 2.0 |
+| Cassandra v3-Long | 34,0 M | 512-16K | 0,9197 (`mid10k`) | Apache 2.0 |
+| PLSS | 15,5 M | 4K-8K | compresion 20-37:1 | Apache 2.0 |
+| Close Critic v2 | 29,66 M | no disponible | 0,9481 (Close) | Apache 2.0 |
+| LoRA LFM3-1.7B | 32,2 M | no disponible | 31/66 tareas | Apache 2.0 |
 
 ## Limitaciones y advertencias
-
-- Modelo experimental asociado a un paper de diciembre de 2026; no hay validación independiente de los resultados reportados.
-- No es un modelo generativo: no produce texto, no soporta tool calling y no puede usarse como chatbot ni como asistente general.
-- Los resultados de AUROC y de tareas se midieron sobre conjuntos internos (PRJ1–PRJ4, `mid10k`); la generalización a otros dominios no está demostrada.
-- Las trazas crudas de entrenamiento no se redistribuyen y los sidecars TF-IDF se omiten, lo que dificulta la reproducibilidad completa.
-- Riesgo de alucinación no aplica en el sentido habitual, pero el crítico puede producir falsos positivos o negativos en la detección de errores; no se documentan tasas de calibración fuera de los conjuntos de prueba.
-- Sin soporte multilingüe declarado; el modelo opera sobre representaciones latentes, no sobre texto en ningún idioma.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías ni soporte; el código está en fase beta.
-- Los adaptadores LoRA dependen de LFM3-1.7B, cuyas condiciones de uso deben verificarse por separado.
-- No se documentan cuantizaciones ni formatos de despliegue estándar (GGUF, safetensors), lo que limita la integración con herramientas habituales.
+- No es un modelo de lenguaje: no genera texto ni responde instrucciones; usarlo como tal no tiene sentido.
+- Los resultados provienen de un unico autor y de evaluaciones con N modesto (N=90 en vivo, N=144 en GGUFs); los pilotos de N=6 a N=18 se declaran exploratorios.
+- El entrenamiento se basa en trazas de "Claude 5.5" y proveedores concretos; el sesgo hacia esos dominios puede reducir la generalizacion a otros agentes.
+- El autor advierte de logits sobreconfiados en v2 y Shadow Arm C, que requieren calibracion Platt (`T_loop=2.44` y `1.74`).
+- Los logs internos usados para ajustar el critico no se redistribuyen y los sidecars TF-IDF se omiten deliberadamente; la reproducibilidad completa no esta garantizada.
+- Licencia Apache 2.0 permite uso comercial, pero no hay garantias de soporte ni mantenimiento.
+- El repositorio tiene 0 descargas y 0 likes, y el pipeline no esta disponible; el codigo se etiqueta como "Beta".
+- No hay informacion sobre idiomas ni sobre sesgos demograficos o linguisticos.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/JoaoZaokk/cassandra-jepa-critic
-- Paper PDF: `paper_eigen_cassandra_plss.pdf` (referenciado en la model card, sin URL absoluta disponible)
-- Código (Eigen Beta): https://github.com/JoaoZaokk/eigen
-- Dataset de trazas sanitizadas: https://huggingface.co/datasets/JoaoZaokk/eigen-claude55-clean-traces
-- Figura de arquitectura: `fig1_eigen_cassandra_plss.png` (en el repositorio)
-- Figura del cliff de compresión PLSS: `fig2_plss_compression_cliff.png` (en el repositorio)
+- Modelo en Hugging Face: https://huggingface.co/JoaoZaokk/cassandra-jepa-critic
+- Paper (Zenodo, DOI 10.5281/zenodo.25133582): https://zenodo.org/record/25133582
+- Codigo (GitHub): https://github.com/JoaoZaokk/eigen
+- Dataset de trazas saneadas: https://huggingface.co/datasets/JoaoZaokk/eigen-claude55-clean-traces
+- Coleccion de la pila de investigacion: https://huggingface.co/collections/JoaoZaokk/zero-mutation-sparse-attention-plss-and-eigen-stack-2026-6b1d4a0b3ab6ba3f9b2c7696
+- Paper #1 (Trace Condition): https://huggingface.co/JoaoZaokk/trace-condition-seer-gates
+- Report #3 (EAGLE-Spark): https://huggingface.co/JoaoZaokk/eagle-spark-lfm3-1.7b

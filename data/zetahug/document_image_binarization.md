@@ -2,82 +2,83 @@
 
 ## Resumen
 
-`zetahug/document_image_binarization` es un modelo publicado en Hugging Face por el usuario `zetahug` bajo licencia MIT. Por el identificador y la escasa informacion disponible, se trata presumiblemente de un modelo orientado a la binarizacion de imagenes de documentos, es decir, la separacion de primer plano (texto, trazos) y fondo en imagenes escaneadas o fotografias de documentos, una tarea clasica de preprocesado en pipelines de OCR y digitalizacion.
+`zetahug/document_image_binarization` es un modelo de segmentación de imagen orientado a la binarización de documentos históricos degradados. Lo publica el usuario zetahug y proviene de un trabajo de fin de máster en Ingeniería Informática de la Universidad de Módena y Reggio Emilia (2023). Su función es convertir fotografías o escaneos de documentos antiguos, con manchas, sangrado de tinta y ruido, en imágenes limpias en blanco y negro aptas para OCR posterior.
 
-La model card publicada no contiene ninguna descripcion tecnica: unicamente declara la licencia MIT. No se especifican arquitectura, tamano, datos de entrenamiento, idiomas ni formato de pesos. El repositorio registra cero descargas y cero likes en el momento de la consulta, y la fecha de creacion y actualizacion coincide (2026-12-11), lo que sugiere una publicacion reciente y sin validacion por parte de la comunidad.
+Técnicamente es una red totalmente convolucional construida sobre el generador de LaMa (Large Mask Inpainting) con bloques de convolución rápida de Fourier (FFC), lo que le otorga un campo receptivo global a nivel de página. El repositorio ocupa 0,2 GB e incluye dos checkpoints preentrenados en formato PyTorch (`.pth`), uno de ellos recomendado. La licencia es MIT, lo que facilita su integración en pipelines de digitalización de patrimonio documental.
 
-Por tanto, esta ficha se limita a documentar los metadatos verificables y a marcar como "no disponible" todo aquello que el autor no ha hecho publico. Cualquier evaluacion de calidad, rendimiento o idoneidad para produccion requeriria inspeccionar los archivos del repositorio y ejecutar pruebas propias.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no consta que sea MoE) |
-| Longitud de contexto | no disponible (tarea de vision, no aplica directamente) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Red totalmente convolucional basada en el generador de LaMa con bloques Fast Fourier Convolution (FFC), configuración de 9 bloques |
+| Parámetros totales | No disponible |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de imagen); entrada de parches de 512×512 o 256×256 en entrenamiento |
+| Tipos de cuantización | No disponible (pesos PyTorch en punto flotante) |
+| Idiomas soportados | No aplica |
 | Licencia | MIT |
-| Formato de pesos | no disponible |
+| Formato de pesos | `.pth` (PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo. Dado el identificador (`document_image_binarization`), lo plausible es que se trate de una red convolucional o de un modelo de segmentacion de imagenes entrenado para producir una mascara binaria a partir de una imagen de documento, pero el autor no confirma ni el tipo de red, ni el tamano, ni la resolucion de entrada.
+El modelo es una red completamente convolucional derivada del generador de LaMa, sustituyendo las convoluciones habituales por bloques Fast Fourier Convolution (FFC) en una configuración de 9 bloques. Los bloques FFC realizan parte de la convolución en el dominio de la frecuencia mediante la transformada rápida de Fourier, lo que proporciona un campo receptivo de alcance global. En binarización de documentos esto permite usar contexto de página completa para distinguir tinta real de manchas, decoloración o sangrado de tinta del reverso.
 
-Tampoco hay datos sobre el conjunto de entrenamiento (numero de imagenes, procedencia, tecnicas de aumento de datos), sobre el regimen de entrenamiento ni sobre posibles fases de ajuste fino. No se documenta ninguna innovacion tecnica.
+El entrenamiento se realizó sobre el conjunto de datos DIBCO y se evaluó con un protocolo leave-one-year-out, manteniendo H-DIBCO 2018 fuera del entrenamiento. Se publican dos checkpoints con distinto tamaño de parche de entrenamiento: 512×512 (recomendado) y 256×256. No se detalla en la información disponible el número de tokens o imágenes de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de aumento de datos o regularización más allá de lo indicado en el repositorio de código.
 
 ## Capacidades
 
-- Binarizacion de imagenes de documentos: la unica capacidad inferible del nombre del modelo es la conversion de una imagen de entrada en una version binaria (primer plano y fondo separados).
-- Preprocesado para OCR: el resultado binario seria util como paso previo a motores de reconocimiento de texto.
-- Generacion de texto: no disponible; no consta que sea un modelo de lenguaje.
-- Razonamiento, codigo y matematicas: no disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision general, audio): no disponible.
+- Binarización de documentos históricos degradados: transforma imágenes en color o escala de grises con manchas, ruido y sangrado de tinta en imágenes binarias limpias.
+- Segmentación de imagen a nivel de píxel (pipeline `image-segmentation`).
+- Manejo de contexto global de página gracias a los bloques FFC, útil para separar tinta de artefactos.
+- Procesamiento de imágenes de entrada de tamaño variable (entrenado con parches de 512×512 y 256×256).
+- No dispone de capacidades de generación de texto, tool calling, agentes ni multilingüismo, al no ser un modelo de lenguaje.
 
 ## Casos de uso
 
-- Digitalizacion de archivos historicos: aplicar el modelo a escaneos de documentos antiguos para obtener imagenes binarias limpias antes de pasarlas por un motor de OCR, reduciendo el ruido de fondo y las manchas del papel.
-- Preprocesado en pipelines de OCR industrial: insertar el modelo como primera etapa de un pipeline que recibe fotografias de facturas o formularios y necesita una imagen de alto contraste para que el reconocedor de texto funcione con mayor precision.
-- Limpieza de documentos fotografiados con movil: binarizar capturas con iluminacion desigual para mejorar la legibilidad antes de su almacenamiento o impresion.
-- Extraccion de trazos en planos y esquemas: separar lineas y simbolos del fondo en documentos tecnicos escaneados, facilitando su vectorizacion posterior.
-- Generacion de mascaras para tareas de segmentacion: usar la salida binaria como etiqueta o mascara auxiliar en la construccion de datasets de vision por computador.
-- Prototipado e investigacion: al estar bajo licencia MIT, el modelo puede integrarse en experimentos academicos o pruebas de concepto sin restricciones de uso comercial, siempre que se validen sus resultados empiricamente.
+- Digitalización de archivos históricos: aplicar el modelo a escaneos de documentos de archivos y bibliotecas para obtener imágenes binarias limpias antes de pasarlas por un motor de OCR, mejorando la tasa de reconocimiento en documentos degradados.
+- Preprocesado en pipelines de OCR: integrar el modelo como etapa previa a Tesseract, Kraken o similares, reduciendo el ruido de fondo y el sangrado de tinta que degradan el reconocimiento.
+- Preservación de patrimonio documental: generar versiones binarizadas de manuscritos y documentos antiguos para su publicación en repositorios digitales con fines de consulta.
+- Investigación en visión por computador: usar los checkpoints como línea base en experimentos de binarización de documentos y comparar con métodos clásicos (Sauvola, Niblack, Otsu) o redes U-Net.
+- Evaluación en competiciones DIBCO: el modelo está entrenado y evaluado con el protocolo de DIBCO, por lo que es directamente utilizable como referencia en benchmarks de binarización de documentos históricos.
+- Extracción de texto en documentos con fondo no uniforme: en escaneos de libros antiguos con páginas amarillentas o manchadas, el modelo produce una imagen binaria que facilita la segmentación de líneas y caracteres.
+- Procesado por lotes en servidores: al ser una red convolucional de 0,2 GB, puede ejecutarse en GPU de consumo para digitalizar colecciones completas de forma automatizada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados publicados en la model card para los dos checkpoints (protocolo leave-one-year-out con H-DIBCO 2018 fuera del entrenamiento):
+
+| Checkpoint | Parches de entrenamiento | H-DIBCO 2018 FM ↑ | pseudo-FM ↑ | PSNR (dB) ↑ | DRD ↓ |
+|---|---|---|---|---|---|
+| `ffc9_hdibco2018_patch512.pth` (recomendado) | 512×512 | 92,13 | 96,34 | 20,38 | 2,51 |
+| `ffc9_hdibco2018_patch256.pth` | 256×256 | 91,03 | 97,04 | 19,78 | 3,02 |
+
+No se han publicado resultados comparativos con otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; depende de la arquitectura, que no se ha publicado.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; si el modelo es una red convolucional de segmentacion de tamano moderado, es probable que quepa en GPU de consumo, pero no puede confirmarse sin conocer los pesos.
-- Opciones de despliegue: no disponible; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI (herramientas orientadas a modelos de lenguaje, probablemente no aplicables a esta tarea).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio pesa 0,2 GB, por lo que la inferencia cabe holgadamente en GPU de consumo.
+- GPU recomendadas: cualquier GPU con al menos unos pocos GB de VRAM; no se especifican modelos concretos en la información disponible.
+- Cabe en GPU de consumo (por ejemplo, RTX 3060 o superiores) dada la naturaleza convolucional y el tamaño reducido de los pesos.
+- Opciones de despliegue: ejecución mediante el script `main.py` del repositorio de GitHub (PyTorch); no se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a un modelo de imagen.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| zetahug/document_image_binarization | no disponible | no aplica | no disponible | MIT | Hugging Face |
-| Alternativas de binarizacion de documentos | no disponible | no aplica | no disponible | no disponible | no disponible |
-
-No se dispone de informacion suficiente para establecer una comparativa fiable con otros modelos de binarizacion de documentos.
+No se dispone de datos comparativos con otros modelos de binarización de documentos en la información proporcionada. Como referencia cualitativa, el modelo se sitúa en la categoría de métodos de aprendizaje profundo para binarización de documentos históricos (frente a métodos clásicos como Sauvola u Otsu y a arquitecturas U-Net), pero no hay cifras publicadas para establecer una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card solo contiene la licencia, por lo que no puede evaluarse la calidad, el dominio de entrenamiento ni el comportamiento esperado.
-- Sin validacion de la comunidad: cero descargas y cero likes; no hay evidencia de uso real ni de resultados reportados por terceros.
-- Riesgo de sesgos desconocido: al no publicarse la composicion del dataset, no puede evaluarse el sesgo hacia tipos de documento, idiomas, calidades de escaneo o condiciones de iluminacion concretas.
-- Riesgo de alucinacion no aplicable en el sentido de generacion de texto, pero si en el sentido de artefactos en la mascara binaria (perdida de trazos finos, aparicion de ruido) que habria que medir empiricamente.
-- Licencia MIT: permite uso comercial y modificacion con atribucion y sin garantias; conviene conservar el aviso de copyright original.
-- Para produccion: es imprescindible inspeccionar los archivos del repositorio, verificar el formato de pesos y realizar una evaluacion propia con un conjunto de validacion representativo antes de adoptar el modelo.
+- No se han documentado sesgos específicos en la información disponible.
+- Riesgo de alucinación no aplica en el sentido habitual, pero el modelo puede producir artefactos de binarización en documentos con degradaciones extremas no representadas en el entrenamiento.
+- El modelo está entrenado y evaluado sobre DIBCO/H-DIBCO; su generalización a otros dominios documentales (por ejemplo, documentos modernos o idiomas con alfabetos no latinos) no está verificada.
+- La licencia MIT permite uso comercial, pero se recomienda citar el trabajo original y revisar las condiciones de los datasets DIBCO utilizados en el entrenamiento.
+- No se especifican requisitos de resolución de entrada ni comportamiento con imágenes de tamaño muy distinto a los parches de entrenamiento (512×512 o 256×256).
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia comunitaria de uso en producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/zetahug/document_image_binarization
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.
+- Hugging Face: https://huggingface.co/zetahug/document_image_binarization
+- Código, entrenamiento y resultados completos: https://github.com/ZippoCode/DocumentImageBinarization
+- Tesis: S. Prochilo, *Document Image Binarization with Fast Fourier Convolution*, MSc thesis, University of Modena and Reggio Emilia, 2023.
+- LaMa: R. Suvorov et al., *Resolution-robust Large Mask Inpainting with Fourier Convolutions*, WACV 2022.
+- Fast Fourier Convolution: L. Chi, B. Jiang, Y. Mu, *Fast Fourier Convolution*, NeurIPS 2020.

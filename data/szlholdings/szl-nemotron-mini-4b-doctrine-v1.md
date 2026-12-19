@@ -2,85 +2,87 @@
 
 ## Resumen
 
-SZL-Nemotron-Mini-4B-Doctrine-v1 es un adaptador LoRA (PEFT) publicado por SZLHOLDINGS sobre el modelo base nvidia/Nemotron-Mini-4B-Instruct de NVIDIA. No se trata de un modelo completo, sino de un conjunto de pesos de adaptacion que deben combinarse con el modelo base para su uso. El repositorio tiene un tamano practicamente nulo (0.0 GB) y solo 27 descargas en el momento de la consulta, lo que indica un artefacto experimental de un proyecto personal o de investigacion mas que un modelo listo para produccion.
+SZL-Nemotron-Mini-4B-Doctrine-v1 (titulo de visualizacion "Illapa Mini-4B-Doctrine-v1") es un adaptador LoRA publicado por SZLHOLDINGS sobre el modelo base nvidia/Nemotron-Mini-4B-Instruct. No es un modelo completo: se distribuye como pesos PEFT (libreria `peft`, tags `lora` y `adapter`) que deben cargarse sobre el checkpoint base de NVIDIA para poder inferir. El pipeline declarado es `text-generation` y el unico idioma listado en los metadatos es ingles.
 
-La model card es inusualmente critica con el propio artefacto: declara explicitamente que "no se hacen afirmaciones de calidad" y presenta un registro de entrenamiento (model_receipt.json) en el que la perdida apenas varia durante el run (loss_first=14.65, loss_last=14.12, ratio 0.96 sobre 200 pasos). Es decir, el autor documenta que el entrenamiento no convergio de forma significativa. El nombre comercial alternativo es "Illapa Mini-4B-Doctrine-v1", un alias de visualizacion que no altera el identificador del repositorio.
+El adaptador se publico el 26 de noviembre de 2026 como resultado de una ejecucion de entrenamiento de 200 pasos documentada en el archivo `model_receipt.json` del propio repositorio, con una duracion de 202,6 segundos y una perdida que pasa de 14,6547 a 14,1203 (ratio 0,96). La model card indica explicitamente que no se emiten afirmaciones de calidad sobre el resultado. El tamano del repositorio es de 0,0 GB y el recuento de descargas es de 44, con 0 likes en el momento de la consulta.
 
-Por tanto, esta ficha describe un adaptador de bajo impacto practico: la relevancia tecnica esta en el modelo base (Nemotron-Mini-4B-Instruct) y en el patron de publicacion con recibos de entrenamiento auditables, no en el adaptador en si, cuyos resultados medidos no respaldan un uso serio.
+Su relevancia es limitada y de caracter experimental: sirve como ejemplo de adaptador LoRA de bajo coste sobre Nemotron-Mini-4B-Instruct, pero la evidencia de entrenamiento publicada (perdida practicamente plana) no respalda un uso en produccion. La licencia heredada del modelo base es la NVIDIA Open Model License.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer decoder-only (base: Nemotron-Mini-4B-Instruct) |
-| Parametros totales | 4.190.509.056 (corresponden al modelo base; el adaptador LoRA en si es de rango 16) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base, no declarada) |
-| Tipos de cuantizacion | no disponible (el adaptador se publica en safetensors; la cuantizacion depende del modelo base) |
-| Idiomas soportados | en (ingles, segun el campo de idiomas del repositorio) |
+| Arquitectura | Adaptador LoRA (PEFT) sobre transformer nvidia/Nemotron-Mini-4B-Instruct |
+| Parametros totales | No disponible para el adaptador; el modelo base se denomina "4B" en el identificador, sin verificacion |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del modelo base) |
+| Idiomas soportados | Ingles (segun metadatos del Hub) |
 | Licencia | nvidia-open-model-license |
 | Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA de rango 16 (segun la model card: "w33 wave, r16 resume") entrenado sobre nvidia/Nemotron-Mini-4B-Instruct. La model card no describe la arquitectura interna del modelo base ni su composicion de datos; solo indica que se trata de un "estate training volume harvest" y que el modelo base se tomo de una copia local del volumen de entrenamiento, no de un identificador de Hugging Face. No se declara el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
+El artefacto es un adaptador LoRA que modifica los pesos de nvidia/Nemotron-Mini-4B-Instruct. No se documenta en la informacion disponible el rango, los modulos objetivo, el alpha ni la configuracion exacta del adaptador, mas alla de la referencia a "r16 resume" en el texto de la model card. La arquitectura subyacente corresponde, por tanto, a la del modelo base de NVIDIA, cuyos detalles (numero exacto de capas, dimensiones, mecanismo de atencion) no se recogen en la informacion proporcionada.
 
-El dato mas relevante es el recibo de entrenamiento: 200 pasos, runtime de 202,6 s en una unica GPU, con perdida inicial de 14,6547 y final de 14,1203 (minimo 14,0654). El cociente loss_last/loss_first es 0,96, lo que el propio autor interpreta como que "la perdida apenas se movio durante el run". No hay innovaciones tecnicas declaradas (ni decodificacion especulativa, ni atencion lineal, ni mezcla de expertos). La publicacion incluye un banner y una seccion de "receipts" con hashes sha256, pero no aporta evidencia de calidad del adaptador.
+El entrenamiento se registro en `model_receipt.json` con los siguientes datos: estado `ok`, 200 pasos, perdida inicial 14,654662132263184, perdida minima 14,065412902832032, perdida final 14,120321655273438, tiempo de ejecucion 202,6 segundos y GPU 0. La propia model card senala que la perdida apenas se movio durante la ejecucion (ratio final/inicial de 0,96). No se indica el conjunto de datos, el numero de tokens, ni si hubo fases de RLHF o DPO. Tampoco se describe ninguna innovacion tecnica adicional (decodificacion especulativa, atencion lineal, etc.).
 
 ## Capacidades
 
 - Generacion de texto en ingles, heredada del modelo base Nemotron-Mini-4B-Instruct.
-- El adaptador no declara capacidades adicionales propias; su efecto funcional sobre el modelo base no esta medido ni documentado.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- El modelo base esta orientado a instrucciones, por lo que el adaptador se aplica sobre un checkpoint ya ajustado por instrucciones.
+- No se documentan capacidades especificas del adaptador: la model card no atribuye ninguna mejora funcional concreta.
+- Soporte de tool calling o function calling: no disponible en la informacion proporcionada.
 - Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: el repositorio declara unicamente ingles.
-- Capacidades especiales (modo thinking, vision, audio): no disponible en la informacion proporcionada.
+- Capacidades multilingues: limitadas al ingles segun los metadatos.
+- Capacidades especiales (modo de razonamiento, vision, audio): no disponibles.
 
 ## Casos de uso
 
-- Evaluacion de pipelines PEFT: sirve como ejemplo real de adaptador LoRA publicado con recibos de entrenamiento, util para probar flujos de carga (peft + transformers) y verificacion de hashes en un entorno de CI.
-- Estudio de casos de entrenamiento fallido: el recibo con perdida practicamente plana lo convierte en un ejemplo didactico de como detectar runs que no convergen antes de publicar un adaptador.
-- Pruebas de reproducibilidad: los campos sha256 y el fichero model_receipt.json permiten auditar la trazabilidad del artefacto en un ejercicio de gobernanza de modelos.
-- Comparacion de adaptadores sobre Nemotron-Mini-4B: util como linea base negativa frente a adaptadores con perdida descendente en experimentos controlados.
-- Docencia sobre licencias: permite ilustrar la aplicacion de la nvidia-open-model-license a artefactos derivados (adaptadores) en un curso de IA open source.
-- No se recomienda su uso en atencion al cliente, generacion de codigo en produccion ni ninguna tarea con requisitos de calidad, dado que el autor no hace afirmaciones de calidad y la perdida medida no respalda mejoras.
+- Evaluacion experimental de adaptadores LoRA: el artefacto permite reproducir el flujo de carga de un adaptador PEFT sobre Nemotron-Mini-4B-Instruct y comprobar el efecto de 200 pasos de ajuste con perdida practicamente constante, util como caso de estudio de infraestructura de entrenamiento.
+- Pruebas de integracion de pipelines PEFT: sirve para validar que un sistema de serving (por ejemplo, un cargador de adaptadores sobre vLLM o Transformers) es capaz de montar un adaptador sobre el modelo base y ejecutar generacion de texto.
+- Banco de pruebas de gobernanza y trazabilidad: el repositorio incluye recibos de entrenamiento (`model_receipt.json`) y una auditoria de recibos, lo que lo hace util como ejemplo de documentacion de procedencia en proyectos internos.
+- Generacion de texto en ingles en entornos de prototipado: siempre que se acepte la ausencia de garantias de calidad, puede emplearse para tareas de generacion de texto de baja criticidad sobre el modelo base.
+- Investigacion sobre degradacion o estabilidad de LoRA: la perdida plana registrada permite estudiar condiciones de entrenamiento (tasa de aprendizaje, datos, pasos) que no producen convergencia.
+- Docencia y formacion: como ejemplo practico de publicacion de adaptadores en el Hub con metadatos, licencia heredada y recibos de ejecucion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no se hacen afirmaciones de calidad, y el unico dato medido es la evolucion de la perdida durante el entrenamiento (200 pasos, loss 14,65 a 14,12).
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no se emiten afirmaciones de calidad y que la perdida registrada apenas vario durante el entrenamiento.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: depende del modelo base Nemotron-Mini-4B-Instruct; en FP16 en torno a 8-9 GB, en cuantizacion de 4 bits en torno a 3-4 GB (estimacion estandar para 4B parametros, no confirmada en la informacion proporcionada).
-- GPU recomendadas: no disponible en la informacion proporcionada; el entrenamiento del adaptador se ejecuto en una unica GPU (campo gpu=0) con un runtime de 202,6 s para 200 pasos.
-- Cabe en GPU de consumo: probablemente si, segun el modelo base y la cuantizacion, pero no confirmado por el autor.
-- Opciones de despliegue: PEFT + transformers (carga del adaptador sobre el modelo base); no se declaran integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. El adaptador debe combinarse con el modelo base Nemotron-Mini-4B-Instruct; el recuento de parametros del Hub no esta verificado y no debe usarse para inferir el tamano de pesos ni la VRAM.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: al ser un adaptador PEFT en safetensors, el despliegue requiere cargarlo junto al modelo base mediante librerias compatibles con PEFT (por ejemplo, Transformers con `peft`). No se documentan opciones de despliegue especificas (vLLM, llama.cpp, Ollama, TGI) en la informacion disponible.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SZL-Nemotron-Mini-4B-Doctrine-v1 | 4.190.509.056 (base) + LoRA r16 | no disponible | nvidia-open-model-license | Hub, 27 descargas | Adaptador con perdida plana; sin benchmarks |
-| nvidia/Nemotron-Mini-4B-Instruct | ~4B | no disponible | nvidia-open-model-license | Hub, modelo base | Modelo completo de referencia; el adaptador se aplica sobre el |
-| Adaptadores LoRA genericos sobre modelos 4B | variable | heredado del base | variable | Hub | Comparacion no disponible por falta de datos publicados de este artefacto |
+| SZL-Nemotron-Mini-4B-Doctrine-v1 | Adaptador LoRA sobre Nemotron-Mini-4B-Instruct | No disponible (base etiquetado como 4B, sin verificar) | No disponible | nvidia-open-model-license | Publico en Hugging Face (44 descargas) |
+| nvidia/Nemotron-Mini-4B-Instruct | Modelo base completo | Etiquetado como 4B en el identificador, sin verificar | No disponible | nvidia-open-model-license | Publico en Hugging Face |
+| Otros adaptadores LoRA sobre modelos de ~4B | Adaptadores PEFT | No disponible | No disponible | Variable | Variable |
 
-No se dispone de datos de rendimiento de este adaptador para una comparacion cuantitativa con alternativas.
+No se dispone de datos de rendimiento del adaptador ni de alternativas comparables en la informacion proporcionada, por lo que la comparativa se limita a tipo de artefacto, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- El autor declara explicitamente que no hace afirmaciones de calidad sobre el adaptador.
-- La perdida de entrenamiento apenas descendio (ratio 0,96 en 200 pasos), lo que sugiere que el adaptador no aprendio una senal util; no debe esperarse una mejora funcional sobre el modelo base.
-- Solo se declara soporte de ingles; no hay evidencia de capacidades multilingues.
-- No hay benchmarks ni evaluaciones publicadas; cualquier uso en produccion carece de base empirica.
-- La licencia nvidia-open-model-license impone condiciones especificas para uso comercial y redistribucion; debe revisarse el texto completo antes de cualquier despliegue.
-- El modelo base se tomo de una copia local del volumen de entrenamiento, no de un identificador de Hugging Face, lo que complica la reproducibilidad exacta.
-- Riesgo de alucinacion y sesgos: no evaluado en la informacion proporcionada; se heredan los del modelo base, no documentados aqui.
-- El repositorio tiene un tamano de 0.0 GB y muy pocas descargas, lo que indica un artefacto experimental sin validacion de la comunidad.
+- La perdida registrada en `model_receipt.json` pasa de 14,6547 a 14,1203 en 200 pasos (ratio 0,96); la model card reconoce que apenas se movio, por lo que no hay evidencia de que el adaptador mejore al modelo base.
+- La model card declara explicitamente que no se emiten afirmaciones de calidad; no debe asumirse ningun rendimiento superior al de Nemotron-Mini-4B-Instruct.
+- Es un adaptador, no un modelo autonomo: sin el modelo base no puede ejecutarse, y la licencia aplicable es la del modelo base (NVIDIA Open Model License), que impone sus propios terminos para uso comercial.
+- El unico idioma declarado es el ingles; no hay soporte multilingue documentado.
+- No se documentan datos de entrenamiento, composicion del dataset ni fases de alineacion (RLHF/DPO), lo que impide evaluar sesgos y riesgos de alucinacion de forma especifica.
+- El recuento de parametros del Hub no esta verificado y no debe usarse para estimar VRAM ni tamano de pesos.
+- El repositorio tiene un tamano de 0,0 GB y 0 likes, con 44 descargas: la adopcion y el soporte de la comunidad son minimos.
+- El titulo de visualizacion "Illapa" es una propuesta de un registro de nombres, sin efecto sobre el identificador del repositorio.
+- No hay informacion sobre el contexto maximo soportado, lo que limita el diseno de aplicaciones que dependan de ventanas largas.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/SZLHOLDINGS/SZL-Nemotron-Mini-4B-Doctrine-v1
+- Hugging Face: https://huggingface.co/SZLHOLDINGS/SZL-Nemotron-Mini-4B-Doctrine-v1
 - Modelo base: https://huggingface.co/nvidia/Nemotron-Mini-4B-Instruct
-- Licencia NVIDIA Open Model License: https://developer.download.nvidia.com/licenses/nvidia-open-model-license-agreement-june-2024.pdf
 - Recibo de entrenamiento: https://huggingface.co/SZLHOLDINGS/SZL-Nemotron-Mini-4B-Doctrine-v1/blob/c4c9250214a662df3474cbdfd350c90390aace98/model_receipt.json
+- Licencia NVIDIA Open Model License: https://developer.download.nvidia.com/licenses/nvidia-open-model-license-agreement-june-2024.pdf

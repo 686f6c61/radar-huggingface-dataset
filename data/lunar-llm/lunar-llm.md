@@ -2,17 +2,15 @@
 
 ## Resumen
 
-LUNAR-LLM es un repositorio de Hugging Face publicado por el colectivo de investigación independiente LUNAR-LLM (identificador `LUNAR-LLM/LUNAR-LLM`), creado el 11 de diciembre de 2026. La model card no describe un modelo entrenado con pesos publicados, sino un programa de investigación centrado en hacer observable la red feed-forward (FFN) de los transformers: dividirla en bloques conmutables, dotar al modelo de una señal para asignar anchura de forma aprendida y medir qué ocurre cuando se eliminan partes. El autor declara explícitamente que no reclama un modelo mejor, sino uno medible.
+LUNAR-LLM es un repositorio de la organizacion LUNAR-LLM en Hugging Face que actua como presentacion de una linea de investigacion independiente centrada en hacer observable la red feed-forward (FFN) de los transformers. El repositorio no contiene pesos ni una model card tecnica de un modelo concreto: describe una familia de series (STAR, LUNA, NOVA y SUPERNOVA) clasificadas segun cuanto se reescribe del transformer, no segun el tamano del modelo, y con estados que van de "planned" a "in progress" o "exploratory".
 
-El repositorio se presenta como la cabecera de una serie de proyectos (STAR, LUNA, NOVA, SUPERNOVA y un repositorio de papers) que describen cuánto del transformer se reescribe, no el tamaño del modelo. En el momento de la consulta no hay información pública sobre arquitectura concreta, número de parámetros, longitud de contexto, dataset de entrenamiento, licencia ni idiomas soportados. Las descargas y likes son cero, y no se ha publicado ningún resultado de benchmarks.
-
-Por tanto, esta ficha documenta el estado real del artefacto: un proyecto de investigación en fase temprana, con repositorios planificados o en progreso, sin pesos ni métricas verificables. Cualquier dato técnico que no figure en la model card se marca como no disponible.
+El enfoque declarado consiste en dividir la FFN en bloques conmutables, dotar al modelo de una senal para asignar ancho (width) y medir el efecto de eliminar partes del bloque. El autor afirma explicitamente que no reclama un modelo mejor, sino uno medible, y que publica resultados negativos y correcciones. En el momento de la consulta no hay descargas, likes, licencia, idiomas ni pipeline declarados, por lo que no es posible evaluar un modelo entrenado concreto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con FFN segmentada en bloques conmutables (según la model card); detalles no disponibles |
+| Arquitectura | Transformer con FFN dividida en bloques conmutables (serie NOVA: bloques FFN con compuerta); el resto de series se describe como "planned" o "exploratory" |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
@@ -23,61 +21,57 @@ Por tanto, esta ficha documenta el estado real del artefacto: un proyecto de inv
 
 ## Arquitectura y entrenamiento
 
-La model card describe una línea de investigación sobre la red feed-forward de transformers estándar. La propuesta consiste en dividir la FFN en bloques conmutables, introducir una señal que permita al modelo asignar anchura por capa de forma aprendida (en lugar de fijarla a priori) y medir el comportamiento al eliminar bloques para estudiar complementariedad, redundancia e interconexión entre ellos. Los ejes de investigación declarados son estructura, asignación de anchura, modos de fallo bajo optimización agresiva y observabilidad mediante intervenciones testeables.
+La model card indica que el objeto de estudio es la red feed-forward, que concentra la mayor parte de los parametros de un transformer y, segun el autor, la menor parte de su "entendimiento". La propuesta tecnica es partir esa FFN en bloques conmutables, proporcionar al modelo una senal para asignar ancho y medir el comportamiento al retirar componentes. La serie NOVA se describe como hibrida con bloques FFN con compuerta y figura como "in progress"; LUNA se presenta como arquitectura convencional ("mainstream architecture") en estado "planned"; STAR como ultra-pequena, omni y orientada a edge, tambien "planned"; y SUPERNOVA como reconstruccion completa en fase "exploratory".
 
-No se especifican datos de entrenamiento (número de tokens, composición del dataset, uso de RLHF/DPO), ni innovaciones concretas como decodificación especulativa o atención lineal. El objetivo declarado es construir un banco de pruebas pequeño y reproducible que quepa en una única GPU de consumo, con controles y semillas, y publicar tanto resultados positivos como negativos junto con las herramientas para replicarlos. La serie NOVA (bloques modificados) figura como "in progress" y SUPERNOVA (reconstrucción completa) como "exploratory"; ni STAR ni LUNA tienen pesos publicados en el momento de la consulta.
+No se proporcionan datos de entrenamiento: ni numero de tokens, ni composicion del dataset, ni si hubo RLHF, DPO u otra fase de alineamiento. Tampoco se detallan innovaciones de inferencia como decodificacion especulativa o atencion lineal. El autor declara que cada numero proviene de una ejecucion real con logs adjuntos y que el trabajo se reproduce en una unica GPU de consumo, pero no se incluyen esos logs ni resultados en la informacion disponible.
 
 ## Capacidades
 
-- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas o visión en la información disponible.
+- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas o vision para ningun modelo concreto.
 - No se documenta soporte de tool calling ni function calling.
 - No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documentan capacidades multilingües.
-- No se documentan modos especiales (thinking, visión, audio).
-- La única capacidad verificable en la model card es la de servir como banco de pruebas para investigación sobre la FFN: segmentación en bloques, asignación aprendida de anchura y experimentos de ablación.
+- No se documenta soporte multilingue.
+- No se documenta ninguna capacidad especial (modo de razonamiento con etiquetas think, vision, audio).
+- La unica capacidad descrita es metodologica: inspeccion y ablacion de bloques de la FFN para medir el efecto de retirar componentes.
 
 ## Casos de uso
 
-- Investigación sobre interpretabilidad de la FFN: usar el repositorio como base para experimentos de ablación por bloques y medir el impacto en la pérdida y en tareas downstream, aprovechando que el proyecto está diseñado para caber en una GPU de consumo.
-- Reproducción de resultados en hardware modesto: el objetivo declarado de "single consumer GPU" permite a grupos pequeños replicar experimentos sin clústeres, algo relevante para validar hallazgos sobre asignación de anchura.
-- Estudio de poda estructurada: la segmentación en bloques conmutables facilita experimentos controlados de pruning y la comparación entre estrategias de eliminación de bloques frente a controles con semillas fijas.
-- Docencia e investigación formativa: el diseño reproducible y la publicación de resultados negativos lo hacen adecuado como material para cursos de arquitecturas de transformers y metodología experimental.
-- Desarrollo de tooling de observabilidad: el repositorio de papers y las herramientas asociadas pueden servir para construir instrumentación reutilizable en otros proyectos de investigación.
-- Comparación de arquitecturas híbridas: la serie NOVA (bloques modificados) y SUPERNOVA (reconstrucción completa) ofrecen, cuando estén disponibles, un marco para comparar variantes arquitectónicas bajo el mismo protocolo experimental.
-- No es adecuado, en su estado actual, para despliegues en producción de atención al cliente, generación de código, agentes u otras aplicaciones de inferencia, al no haber pesos ni métricas publicadas.
+- Investigacion sobre interpretabilidad de la FFN: el repositorio propone dividir la FFN en bloques conmutables para estudiar que representa cada bloque; seria util en laboratorios que analizan mecanismos internos de transformers, aunque no hay artefactos publicados para ejecutarlo.
+- Experimentos de ablacion controlada: la propuesta de medir que ocurre al eliminar partes del modelo encaja en estudios academicos de robustez y redundancia de parametros, siempre que se publiquen los pesos y los logs prometidos.
+- Analisis de asignacion dinamica de ancho: la senal de asignacion de ancho descrita podria emplearse en lineas de investigacion sobre computo condicional, comparable a mecanismos de tipo MoE, pero sin implementacion disponible.
+- Reproduccion en GPU de consumo: el autor declara que todo se reproduce en una sola GPU de consumo, lo que haria viable replicar experimentos en equipos modestos una vez liberados los modelos.
+- Docencia y formacion: la estructura de series (STAR, LUNA, NOVA, SUPERNOVA) ordenada por grado de reescritura del transformer puede servir como material conceptual para explicar variantes arquitectonicas.
+- Seguimiento de resultados negativos: el compromiso de publicar resultados negativos y correcciones es relevante para equipos que quieran contrastar hipotesis sobre FFN sin sesgo de publicacion, si bien aun no hay informes disponibles.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (no hay pesos publicados).
+- VRAM estimada para inferencia: no disponible, al no existir pesos ni tamano de modelo declarado.
 - GPU recomendadas: no disponible.
-- El objetivo declarado del proyecto es que el banco de pruebas quepa en una única GPU de consumo, pero no se especifica modelo ni VRAM concreta.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
+- Compatibilidad con GPU de consumo: el autor afirma que el trabajo se reproduce en una unica GPU de consumo, pero no especifica modelo ni VRAM.
+- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; no hay formatos de pesos publicados.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No hay información pública sobre parámetros, contexto, rendimiento ni licencia de LUNAR-LLM que permita una comparación fundamentada con alternativas de la misma categoría. Los resultados de búsqueda web devuelven únicamente servicios no relacionados (Lunar Client para Minecraft, Lunar Bank), sin relación con este proyecto de investigación.
+No disponible. El repositorio no publica un modelo entrenado con parametros, contexto ni resultados que permitan compararlo con alternativas de la misma categoria. Los resultados de la busqueda web encontrados corresponden a productos no relacionados (Lunar Client para Minecraft y Lunar.gg), por lo que no son comparables.
 
 ## Limitaciones y advertencias
 
-- Ausencia de pesos publicados: el repositorio no contiene, según la información disponible, un modelo entrenado listo para inferencia.
-- Ausencia de licencia declarada: no se puede determinar si el uso comercial está permitido; debe consultarse con el autor antes de cualquier uso.
-- Ausencia de datos de arquitectura, parámetros, contexto e idiomas: imposibilita evaluar su idoneidad para tareas concretas.
-- Riesgo de confusión de nombre: "Lunar" aparece asociado a productos comerciales no relacionados (Lunar Client, Lunar Bank), lo que puede dificultar búsquedas y atribuciones.
-- Proyecto en fase temprana: varias series figuran como "planned", "in progress" o "exploratory"; los plazos y la disponibilidad de artefactos no están garantizados.
-- Sin benchmarks ni métricas verificables: no es posible validar afirmaciones de rendimiento ni comparar con alternativas.
-- Sin información sobre sesgos, alucinación o limitaciones lingüísticas, al no existir un modelo desplegable que evaluar.
-- Para producción: no recomendado en su estado actual por falta de artefactos, licencia y métricas.
+- El repositorio no contiene pesos, licencia, idiomas ni pipeline declarados; no es un modelo utilizable en produccion en su estado actual.
+- Las series STAR, LUNA y NOVA figuran como "planned" o "in progress", y SUPERNOVA como "exploratory": no hay artefactos finales.
+- La licencia no esta disponible, por lo que no puede asumirse ningun permiso de uso comercial.
+- No hay informacion sobre sesgos, riesgo de alucinacion, limitaciones de contexto o idioma, porque no existe modelo evaluado.
+- El autor declara que no reclama un modelo mejor, solo uno medible; cualquier expectativa de rendimiento frente a modelos establecidos carece de respaldo en la informacion disponible.
+- Los resultados de busqueda web sobre "Lunar" corresponden a productos ajenos al proyecto y no deben asociarse a LUNAR-LLM.
 
 ## Enlaces
 
-- Repositorio principal en Hugging Face: https://huggingface.co/LUNAR-LLM/LUNAR-LLM
-- Serie STAR (ultra-pequeña, edge): https://huggingface.co/LUNAR-LLM/STAR
-- Serie LUNA (arquitectura convencional): https://huggingface.co/LUNAR-LLM/LUNA
-- Serie NOVA (híbrida, bloques modificados): https://huggingface.co/LUNAR-LLM/NOVA
-- Serie SUPERNOVA (reconstrucción completa): https://huggingface.co/LUNAR-LLM/SUPERNOVA
-- Repositorio de papers y notas: https://huggingface.co/datasets/LUNAR-LLM/papers
+- Hugging Face: https://huggingface.co/LUNAR-LLM/LUNAR-LLM
+- Serie STAR: https://huggingface.co/LUNAR-LLM/STAR
+- Serie LUNA: https://huggingface.co/LUNAR-LLM/LUNA
+- Serie NOVA: https://huggingface.co/LUNAR-LLM/NOVA
+- Serie SUPERNOVA: https://huggingface.co/LUNAR-LLM/SUPERNOVA

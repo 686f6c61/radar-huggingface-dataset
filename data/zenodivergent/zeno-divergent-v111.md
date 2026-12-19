@@ -2,104 +2,100 @@
 
 ## Resumen
 
-Zeno v1.11 es una red neuronal de 15,9 millones de parámetros desarrollada por ZenoDivergent que no genera pronósticos propios, sino que evalúa y corrige los pronósticos de terceros. Recibe paneles de hasta 11 predictores (modelos, expertos, crowds o agentes de IA) junto con sus rangos declarados, señales de contexto y hasta 128 tokens del texto de la pregunta, y devuelve tres salidas: un pronóstico corregido, una alerta de fallo confiado y una puntuación de sorpresa respecto a una referencia nombrada.
+Zeno v1.11, publicado por ZenoDivergent, es una red neuronal de 15,9 millones de parametros disenada para auditar y corregir pronosticos ajenos en lugar de generar pronosticos propios. El modelo recibe un panel de hasta 11 pronosticadores (modelos, expertos, multitudes o agentes de IA) junto con sus rangos declarados, siete senales de contexto y hasta 128 tokens de texto de la pregunta, y devuelve un pronostico corregido solo en los campos donde la correccion esta respaldada por evidencia, manteniendo la referencia original en el resto.
 
-El modelo se posiciona como un "modelo de modelos": aprende patrones de ruptura de expectativas (sobreconfianza, dispersión del panel, historial) en lugar de la física o la dinámica subyacente del dominio. Un único núcleo compartido cubre 19 campos distintos, desde meteorología y demanda energética hasta criptomonedas y salud pública, sin copias por dominio. La versión 1.11 añade exportación a safetensors y ONNX y una evaluación en campo nunca visto (hospitalizaciones COVID).
+La propuesta tecnica es un "modelo de modelos": no necesita la fisica subyacente ni datos de mercado, sino que aprende patrones de sobreconfianza, dispersion y desacuerdo a partir de los propios pronosticos. Una unica red cubre 19 campos (clima, energia, criptomonedas, salud, etc.) sin copias por dominio, y se distribuye en PyTorch, safetensors y ONNX con licencia Apache 2.0.
 
-Es relevante para desarrolladores que construyen pipelines de forecasting o sistemas de agentes que necesitan calibración y auditoría de probabilidades. Su tamaño reducido (0,2 GB de repo) permite despliegue en CPU y entornos con recursos limitados, y expone un servidor MCP público para auditar pronósticos de forma programática.
+Su relevancia actual reside en el despliegue como servicio MCP (Model Context Protocol) en `https://zenodivergent.dev/mcp`, que permite a cualquier agente con navegacion auditar una probabilidad declarada sobre un evento futuro. El propio autor advierte que la senal de "fallo conjunto" del panel no esta medida todavia y que el modelo es una vista previa de investigacion, no una senal de trading.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal feed-forward con núcleo compartido (no se especifica la topología interna exacta); procesa paneles de predictores y texto de pregunta |
-| Parámetros totales | 15.928.714 |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | 128 tokens de texto de pregunta, más hasta 11 predictores por caso y 7 señales de contexto |
-| Tipos de cuantización | No disponible (se distribuyen pesos en precisión completa: PyTorch, safetensors y ONNX) |
-| Idiomas soportados | No disponible |
+| Arquitectura | Red neuronal compartida (tipo transformer/MLP no detallado en la model card) con nucleo de 15,9 M de parametros |
+| Parametros totales | 15.928.714 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Hasta 128 tokens de texto de pregunta, mas panel de hasta 11 pronosticadores y 7 senales de contexto |
+| Tipos de cuantizacion | No disponible (pesos en FP32/estandar; no se documentan variantes cuantizadas) |
+| Idiomas soportados | No disponible (el texto de pregunta se procesa en 128 tokens; no se especifican idiomas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch (`weights.pt`), safetensors (`model.safetensors`, bit-idéntico) y ONNX (`model.onnx`) |
+| Formato de pesos | PyTorch (`weights.pt`), safetensors (`model.safetensors`, identico bit a bit), ONNX (`model.onnx`, diferencia maxima 6,0e-08 frente a PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura se describe como un núcleo compartido de 15,9 millones de parámetros que ingiere un panel de hasta 11 predictores con sus rangos declarados, 7 señales de contexto (campo, horizonte, temporalidad) y 128 tokens de texto de la pregunta. Cada caso se centra y escala sobre el propio panel, lo que permite que la misma red maneje grados, megavatios y probabilidades sin normalización externa por dominio. El modelo produce tres cabeceras de salida: pronóstico corregido, alerta de fallo confiado y puntuación de sorpresa.
+La model card describe un nucleo compartido de 15,9 millones de parametros que procesa casos normalizados: cada caso se centra y escala sobre el propio panel, de modo que la misma red maneja grados, megavatios y probabilidades sin cambios. La entrada combina hasta 11 pronosticadores con sus rangos declarados, siete senales de contexto (campo, horizonte, temporalidad) y 128 tokens de texto de la pregunta. La salida incluye pronostico corregido, decision de mantener la referencia y evidencia por campo. No se detalla en la informacion disponible si el nucleo es un transformer puro, un MLP o una arquitectura hibrida, ni el numero de capas o dimensiones internas.
 
-El entrenamiento cubre 19 campos y, según la model card, es exactamente reproducible: un control reentrenado coincidió bit a bit con los pesos publicados. No se detallan el número de tokens de entrenamiento ni la composición exacta del dataset, ni si se aplicaron RLHF o DPO (no aplica en un modelo de regresión tabular). La model card menciona que el límite de escala de resultados afecta a 1.653 de 185.168 resultados (menos del 1%) y que los casos con un solo predictor eran el punto débil, lo que motivó cambios en la versión sucesora. La evaluación en campo no visto (COVID) sirve como validación de transferencia.
+El entrenamiento cubre 19 campos y, segun el autor, es exactamente reproducible: un control reentrenado coincidio bit a bit con los pesos publicados. Se menciona un limite de escala de resultados que afecta a 1.653 de 185.168 resultados (<1%) y que los casos con un solo pronosticador eran el punto debil (anadirlos elevo los resultados truncados de 1.653 a 22.287). No se especifica el numero total de tokens de entrenamiento, la composicion del dataset ni si se empleo RLHF o DPO. La version v1.11 amplia de 13 a 19 campos respecto a v1.06 y anade exportaciones safetensors y ONNX.
 
 ## Capacidades
 
-- Corrección de pronósticos: recibe un panel de predictores y devuelve un pronóstico corregido con mejora medida sobre la referencia.
-- Detección de fallo confiado: emite una alerta cuando el panel tiene alta probabilidad de estar equivocado con exceso de confianza.
-- Puntuación de sorpresa: cuantifica la desviación respecto a una referencia nombrada.
-- Procesamiento de texto de la pregunta: incorpora hasta 128 tokens del enunciado; según la model card, ocultar el texto empeora el error 1,31 veces en 1.623 preguntas no vistas.
-- Transferencia entre dominios: un único núcleo para 19 campos, sin copias por dominio.
-- Integración con agentes: servidor MCP público en `https://zenodivergent.dev/mcp` para auditar cualquier pronóstico.
-- Forecasting de series temporales y regresión tabular (pipeline declarado: `tabular-regression`).
-- Exportación a ONNX con diferencia máxima de 6,0e-08 frente a PyTorch.
-- No se documentan capacidades de visión, audio, generación de texto libre ni tool calling genérico más allá del endpoint MCP.
+- Correccion de pronosticos: dado un panel de pronosticadores, devuelve un pronostico corregido en los campos con evidencia y mantiene la referencia en el resto.
+- Decision de fiabilidad: emite una decision explicita (`decision: zeno_unproven` en campos no probados, como energia) y evidencia por campo.
+- Procesamiento de texto de la pregunta: incorpora hasta 128 tokens de la pregunta; ocultar el texto empeoro el error 1,31x en 1.623 preguntas no vistas.
+- Generalizacion a campos no vistos: en hospitalizaciones por COVID, campo nunca visto en entrenamiento, mejoro la referencia un +17%.
+- Manejo de incertidumbre: acepta rangos declarados por los pronosticadores (aunque su ausencia degrada el rendimiento en mar, energia e historial).
+- Integracion con agentes: servicio MCP en `https://zenodivergent.dev/mcp` para auditar cualquier pronostico desde un agente con navegacion.
+- Regresion tabular: pipeline declarado `tabular-regression`.
+- Multilingue: no disponible.
+- Tool calling / function calling nativo: no disponible (la integracion es via MCP, no via function calling del propio modelo).
+- Vision, audio, modo thinking: no disponibles.
 
 ## Casos de uso
 
-- Auditoría de pronósticos de agentes de IA: un agente que responde "¿ocurrirá X antes de Y?" con una probabilidad puede enviar su respuesta al endpoint MCP y recibir una puntuación de calibración y una alerta si el panel es propenso a fallo confiado.
-- Corrección de ensembles meteorológicos: con 6.542 casos evaluados y una mejora del +15% sobre la referencia, se puede integrar en pipelines que combinan salidas de modelos numéricos para producir un pronóstico corregido.
-- Previsión de demanda energética: con 1.271 casos y +16% de mejora, útil para operadores que combinan pronósticos de varios proveedores y necesitan una estimación calibrada con intervalos.
-- Forecasting de precios de criptomonedas: con 428 casos y +25% de mejora, aplicable a mesas de análisis que agregan señales de múltiples modelos y quieren detectar sobreconfianza.
-- Salud pública y epidemiología: la transferencia a hospitalizaciones COVID (+17% en 5.726 casos sin entrenamiento previo) permite usar el modelo en dominios nuevos donde no hay datos históricos propios.
-- Agregación de juicios de expertos o crowds: cuando varios analistas emiten probabilidades con rangos, el modelo corrige el consenso y señala cuándo la dispersión del panel es engañosa.
-- Investigación sobre calibración: el modelo sirve como banco de pruebas reproducible (entrenamiento bit a bit reproducible) para estudiar cómo se rompen las expectativas en distintos campos.
+- Auditoria de pronosticos de agentes de IA: un agente con navegacion declara una probabilidad sobre un evento ("¿ocurrira X antes de fecha Y?") y consulta el MCP para obtener una correccion o una decision de mantener la referencia, con evidencia por campo.
+- Agregacion de pronosticos meteorologicos: con paneles de conjuntos (ensembles) de hasta 11 pronosticadores, el modelo mejora la referencia un +15% en 6.542 casos, util para refinar predicciones operativas sin acceder a la fisica del modelo.
+- Estimacion de demanda energetica: aunque el autor marca el +16% como bajo revision por una fuga de reloj, el modelo puede integrarse en pipelines de prevision de demanda con la salvaguarda de devolver `zeno_unproven` y no alterar la referencia.
+- Prevision de precios de criptomonedas: con +25% de mejora sobre la referencia en 428 casos, sirve como capa de calibracion sobre pronosticos existentes, no como senal de trading autonoma.
+- Sanidad y salud publica: el +17% en hospitalizaciones por COVID demuestra transferencia a dominios no vistos; aplicable a previsiones de ocupacion hospitalaria o incidencia a partir de paneles de expertos.
+- Calibracion de preguntas abiertas: en 1.623 preguntas no vistas, el modelo aprovecha el texto de la pregunta para reducir el error, util para plataformas de prediccion o encuestas de probabilidad.
+- Control de calidad de paneles de expertos: detecta cuando un panel esta sobreconfiado o disperso, informando decisiones de agregacion en comites de prevision.
 
 ## Benchmarks y rendimiento
 
-Resultados en datos retenidos. Skill = mejora sobre el pronóstico de referencia (mayor es mejor); rangos al 99,17% (Bonferroni sobre 6 campos).
+Skill = mejora sobre el pronostico de referencia (mayor es mejor); rangos al 99,17% (Bonferroni sobre 6 campos).
 
 | Campo | Skill | Rango | Casos |
 |---|---|---|---|
 | Precios de criptomonedas | +25% | +8% a +34% | 428 |
-| Demanda energética | +16% | +13% a +18% | 1.271 |
-| Meteorología (ensembles) | +15% | +12% a +17% | 6.542 |
-| Meteorología (historial) | +9% | +6% a +15% | 286 |
+| Demanda energetica | +16% (bajo revision) | +13% a +18% | 1.271 |
+| Clima (ensembles) | +15% | +12% a +17% | 6.542 |
+| Clima (historial) | +9% | +6% a +15% | 286 |
 | Hospitalizaciones COVID (nunca entrenado) | +17% | +9% a +23% | 5.726 |
 
-Limitaciones de alcance declaradas por el autor: pérdidas medidas en estado del mar y meteorología de una sola pasada; viento y miembros individuales de ensemble fueron peores en una muestra de 40 días. El MCP reporta estos campos como no soportados en lugar de adivinar. No se publican resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) porque el modelo no es un LLM.
+Resultados negativos declarados: en estado del mar, clima (ejecucion unica), viento en aire y miembros individuales de ensembles el modelo fue peor en una muestra de 40 dias; el MCP reporta esos campos como no soportados. En preguntas no vistas, ocultar el texto de la pregunta empeoro el error 1,31x. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en precisión completa (15,9 M de parámetros, ~64 MB en fp32); cabe holgadamente en cualquier GPU consumer y en CPU.
-- GPU recomendadas: cualquier GPU con al menos 1 GB de memoria; no requiere A100 ni H100. Funciona en CPU sin problema.
-- Cabe en GPU consumer: sí, en cualquier modelo (RTX 3060, RTX 4090, integradas con suficiente memoria compartida).
-- Opciones de despliegue: PyTorch nativo, ONNX Runtime (recomendado para producción por su portabilidad), safetensors; el servicio MCP público evita despliegue propio.
-- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño del modelo se espera latencia de milisegundos en CPU y sub-milisegundo en GPU, pero no se confirma.
+- VRAM estimada para inferencia: inferior a 1 GB en FP32 para los 15,9 M de parametros (el repositorio completo ocupa 0,2 GB); en ONNX o safetensors cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: no se especifican; por tamano, cualquier GPU consumer (GTX 1660, RTX 3060, RTX 4090) es suficiente. No requiere A100 ni H100.
+- Cabe en consumer GPU: si, en practicamente cualquier GPU con mas de 1 GB de VRAM, e incluso en CPU.
+- Opciones de despliegue: PyTorch (`weights.pt`), safetensors, ONNX Runtime y el servicio MCP alojado en `https://zenodivergent.dev/mcp`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo tabular de este tamano).
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de modelos directamente comparables en la información proporcionada: Zeno no es un LLM ni un modelo de forecasting convencional, sino un meta-modelo de calibración de pronósticos. Como referencia de categoría:
+No se dispone de modelos comparables directos en la informacion proporcionada: Zeno v1.11 opera como "modelo de modelos" para auditar pronosticos, una categoria sin alternativas publicas equivalentes documentadas en la model card.
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia |
-|---|---|---|---|---|
-| Zeno v1.11 | 15,9 M | 128 tokens de pregunta + panel de 11 predictores | Corrección y auditoría de pronósticos de terceros | Apache 2.0 |
-| Zeno v1.06 (versión anterior del mismo autor) | No disponible | No disponible | Un núcleo, 13 campos, solo PyTorch | Apache 2.0 |
-| Modelos de forecasting estándar (p. ej. familias de series temporales) | Variable | Variable | Generan su propio pronóstico | Variable |
-
-No se han identificado en la información disponible alternativas de terceros con la misma función de meta-evaluación de pronósticos.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Zeno v1.11 | 15,9 M | 128 tokens de texto + panel de 11 pronosticadores | Auditoria y correccion de pronosticos | Apache 2.0 | Hugging Face, ONNX, MCP |
+| Alternativas | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- No es un LLM: no genera texto libre, no responde preguntas directamente ni soporta tool calling genérico; su función es acotada a la auditoría y corrección de pronósticos.
-- Campos no soportados: estado del mar, meteorología de una sola pasada, viento y miembros individuales de ensemble dieron resultados peores; el MCP los marca como no soportados.
-- Casos con un solo predictor: punto débil reconocido; la escala colapsa sin panel, lo que motivó cambios en la versión sucesora.
-- Rangos faltantes: paneles de mar, energía e historial rara vez declaran incertidumbre, lo que degrada la calidad de la corrección.
-- Dependencia del texto de la pregunta: ocultar el enunciado empeora el error 1,31 veces, por lo que la calidad del texto de entrada es crítica.
-- Idiomas soportados no disponibles: no se documenta el rendimiento multilingüe del procesamiento de texto.
-- Riesgo de alucinación: no aplica en el sentido de generación de texto, pero el modelo puede emitir correcciones erróneas si el panel de entrada es atípico o está mal formado.
-- Licencia Apache 2.0: permite uso comercial, pero el servicio MCP alojado en zenodivergent.dev tiene sus propias condiciones de uso no detalladas.
-- Madurez: 105 descargas y 0 likes en el momento de la consulta; ecosistema pequeño y poca validación independiente.
+- La senal de "fallo conjunto" del panel ("este panel esta a punto de equivocarse con confianza") no esta medida todavia; ninguna respuesta servida debe leerse como advertencia validada.
+- El resultado de demanda energetica (+16%) esta bajo revision por una fuga de reloj detectada en la auditoria; el MCP devuelve `zeno_unproven` y mantiene la referencia en ese campo.
+- Campos no soportados (estado del mar, clima de ejecucion unica, viento en aire, miembros individuales de ensembles) reportan resultados peores; el MCP los marca como no soportados en lugar de adivinar.
+- Los casos con un solo pronosticador son un punto debil conocido: sin panel, la escala colapsa y los resultados se truncan.
+- La ausencia de rangos declarados degrada el rendimiento en mar, energia e historial.
+- Es una vista previa de investigacion, no una senal de trading; no debe usarse para decisiones financieras autonomas.
+- No se documentan sesgos conocidos, idiomas soportados ni riesgos de alucinacion especificos (el modelo no genera texto libre, sino valores corregidos y decisiones).
+- Licencia Apache 2.0: permite uso comercial con atribucion y sin garantias; el autor no ofrece SLA ni soporte.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ZenoDivergent/zeno-divergent-v111
-- Sitio del proyecto: https://zenodivergent.dev
-- Servidor MCP: https://zenodivergent.dev/mcp
-- Endpoint de auditoría: https://zenodivergent.dev/mcp/audit
 - Demo en Spaces: https://huggingface.co/spaces/mbarbosa1/zeno-v111
-- Cita: Zeno v1.11: a model of models for forecast reliability, Zeno Divergent, 2026
+- Servicio MCP: https://zenodivergent.dev/mcp
+- Endpoint de auditoria: https://zenodivergent.dev/mcp/audit?question=...&probability=0.6&deadline=2026-12-31&format=md
+- Sitio del proyecto: https://zenodivergent.dev

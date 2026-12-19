@@ -51,6 +51,19 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "gurbani-sehajpath-v2 (held-out validation, 300 clips)",
+      "metric": null,
+      "value": 7.9
+    },
+    {
+      "task": null,
+      "dataset": "gurbani-sehajpath-v2 (held-out validation, 300 clips)",
+      "metric": null,
+      "value": 26.9
+    }
+  ],
   "sources": []
 }

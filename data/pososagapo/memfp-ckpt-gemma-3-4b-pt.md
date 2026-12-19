@@ -2,51 +2,50 @@
 
 ## Resumen
 
-`PososAgapo/memfp-ckpt-gemma-3-4b-pt` es un repositorio de checkpoints de investigación publicados por el usuario PososAgapo. No se trata de un modelo final utilizable, sino de una colección de pesos resultantes de ejecuciones cortas de preentrenamiento continuado (continued pretraining) sobre el modelo base `google/gemma-3-4b-pt` de Google DeepMind. Cada carpeta del repositorio corresponde a una ejecución o paso concreto, con unas pocas centenas de pasos de entrenamiento por run.
+`memfp-ckpt-gemma-3-4b-pt` es un repositorio de checkpoints de investigación publicados por el usuario PososAgapo en Hugging Face, derivados de `google/gemma-3-4b-pt` mediante *continued pretraining* de corta duración (unos cientos de pasos por ejecución). Cada carpeta del repositorio corresponde a una ejecución y un paso concreto del entrenamiento, y contiene únicamente pesos en formato safetensors.
 
-El modelo base es Gemma 3 4B en su variante preentrenada (sufijo `-pt`), un transformer denso de aproximadamente 4.000 millones de parámetros desarrollado por Google. Estos checkpoints heredan esa arquitectura y ese tamaño, pero incorporan ajustes derivados de un entrenamiento adicional breve cuyo propósito es experimental: estudiar el efecto de continuar el preentrenamiento sobre un modelo ya entrenado.
+El autor indica explícitamente que no se trata de modelos utilizables, sino de artefactos de experimentación para estudiar el efecto del preentrenamiento continuado sobre el modelo base. El repositorio ocupa 27,3 GB, lo que refleja la acumulación de múltiples checkpoints de un modelo de 4.000 millones de parámetros, no un único conjunto de pesos.
 
-La relevancia de este repositorio es limitada para uso práctico. El propio autor advierte explícitamente que los pesos no están pensados como modelos usables ("not meant as usable models") y que se ofrecen únicamente como material de investigación. Su interés reside en la reproducibilidad de experimentos de continued pretraining y en el análisis de la evolución de los pesos durante las primeras etapas de un entrenamiento adicional.
+Su relevancia es limitada para producción: sirve como referencia para investigadores interesados en reproducir o auditar experimentos de ajuste continuado sobre Gemma 3 4B, y como ejemplo de publicación de checkpoints intermedios bajo la licencia Gemma.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (heredada de google/gemma-3-4b-pt) |
-| Parametros totales | aproximadamente 4.000 millones (modelo base Gemma 3 4B) |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors) |
-| Idiomas soportados | no disponibles |
+| Arquitectura | no disponible (derivado de google/gemma-3-4b-pt; arquitectura del modelo base no detallada en la informacion proporcionada) |
+| Parametros totales | no disponible (el modelo base se denomina 4b, aproximadamente 4.000 millones) |
+| Parametros activos | no aplica (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (solo se publican pesos safetensors sin cuantizar) |
+| Idiomas soportados | no disponible |
 | Licencia | Gemma Terms of Use |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Gemma 3 4B en variante preentrenada, un transformer denso de aproximadamente 4.000 millones de parámetros. El repositorio no documenta modificaciones estructurales respecto al modelo base; los checkpoints son el resultado de un preentrenamiento continuado de corta duración (unas pocas centenas de pasos por ejecución) sobre `google/gemma-3-4b-pt`.
+El repositorio no describe la arquitectura interna; al ser un derivado directo de `google/gemma-3-4b-pt`, hereda la arquitectura del modelo base de Google, cuyos detalles no se incluyen en la información proporcionada. El autor lo etiqueta como `research-checkpoint` y describe el proceso como *continued pretraining* de corta duración: unas pocas centenas de pasos por ejecución, con una carpeta por ejecución y paso.
 
-No se especifican en la model card los datos de entrenamiento utilizados, el número de tokens procesados, la composición del dataset ni si hubo etapas de RLHF o DPO. Tampoco se detalla ninguna innovación técnica adicional más allá del propio procedimiento de continued pretraining. Cada carpeta del repositorio corresponde a una ejecución o paso distinto, y los pesos deben cargarse indicando la subcarpeta mediante el parámetro `subfolder` de `AutoModelForCausalLM.from_pretrained`.
+No se especifican el volumen de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de alineación como RLHF o DPO. Tampoco se documentan innovaciones técnicas propias más allá del propio procedimiento de preentrenamiento continuado. La carga de un checkpoint concreto se realiza indicando la subcarpeta correspondiente en `AutoModelForCausalLM.from_pretrained`.
 
 ## Capacidades
 
-- Generación de texto: al derivar de Gemma 3 4B preentrenado, conserva la capacidad base de modelado de lenguaje, aunque el autor no garantiza calidad utilizable tras el entrenamiento adicional.
-- Razonamiento y conocimiento general: heredados del modelo base, sin evaluación publicada en este repositorio.
-- Código y matemáticas: capacidades potenciales del modelo base, no verificadas en estos checkpoints.
-- Tool calling / function calling: no documentado.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades multilingües: no documentadas en la información disponible.
-- Capacidades especiales (modo thinking, visión, audio): no documentadas; el modelo base Gemma 3 4B es multimodal, pero la model card no confirma que estos checkpoints conserven esa funcionalidad.
-- Uso como material de investigación: es la única capacidad declarada explícitamente por el autor.
+- Generación de texto autoregresiva heredada del modelo base Gemma 3 4B, sujeta a las limitaciones de un checkpoint intermedio de preentrenamiento continuado.
+- Capacidades de razonamiento, código y matemáticas: no verificadas ni documentadas en la información disponible.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponibles (el campo de idiomas del repositorio está vacío).
+- Capacidades especiales (modo thinking, visión, audio): no disponibles.
+- El autor advierte que estos pesos no están pensados como modelos usables, por lo que las capacidades prácticas no deben asumirse.
 
 ## Casos de uso
 
-- Investigación en continued pretraining: los checkpoints permiten reproducir y analizar la evolución de los pesos de Gemma 3 4B durante las primeras centenas de pasos de un entrenamiento adicional, comparando estados intermedios.
-- Análisis de deriva de pesos: cargar distintas subcarpetas y medir diferencias en las matrices de pesos respecto al modelo base para estudiar dinámicas de entrenamiento.
-- Estudios de catastrophic forgetting: evaluar cómo un entrenamiento breve afecta a las capacidades originales del modelo base en tareas de validación controladas.
-- Reproducibilidad de experimentos: servir como referencia pública de runs cortos para comparar metodologías de preentrenamiento continuado entre grupos de investigación.
-- Docencia y formación: ilustrar en cursos de aprendizaje automático cómo se estructura un repositorio de checkpoints intermedios y cómo cargarlos con `from_pretrained` y `subfolder`.
-- Punto de partida para fine-tuning experimental: usar un checkpoint intermedio como inicialización en experimentos académicos, siempre asumiendo que no es un modelo listo para producción.
-- Auditoría de licencias y cumplimiento: caso de estudio sobre la aplicación de los Gemma Terms of Use a modelos derivados publicados por terceros.
+- Investigación sobre preentrenamiento continuado: comparar el comportamiento de distintos checkpoints intermedios (por paso y por ejecución) frente al modelo base para estudiar la dinámica de aprendizaje.
+- Auditoría de derivados de Gemma: analizar cómo se modifican los pesos y las salidas al aplicar unas pocas centenas de pasos de entrenamiento adicional.
+- Reproducibilidad de experimentos: servir como referencia pública de los pesos resultantes de un protocolo concreto de ajuste continuado.
+- Estudio de estabilidad numérica: evaluar la degradación o deriva de las distribuciones de salida en checkpoints tempranos de un proceso de entrenamiento.
+- Docencia y formación: ilustrar en un curso o taller qué es un checkpoint intermedio y cómo se organiza un repositorio con múltiples ejecuciones.
+- Análisis de licencias y cumplimiento: caso práctico para revisar las obligaciones de la Gemma Terms of Use al redistribuir derivados.
+- No se recomienda su uso en atención al cliente, generación de código en producción, agentes ni ninguna aplicación final, dado que el propio autor lo desaconseja.
 
 ## Benchmarks y rendimiento
 
@@ -54,36 +53,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en FP16/BF16, aproximadamente 8-9 GB solo para pesos, más overhead de activaciones y caché KV; en cuantización de 8 bits, en torno a 5-6 GB; en 4 bits, alrededor de 3-4 GB (estimaciones para un modelo denso de 4B, no confirmadas para estos checkpoints concretos).
-- GPU recomendadas: A100, H100 o L40S para experimentación a escala; RTX 4090, RTX 3090 o RTX A6000 para inferencia en FP16.
-- GPU de consumo: sí cabe en GPUs consumer con 8-12 GB de VRAM en cuantizaciones de 8 o 4 bits, y en 16 GB o más en FP16.
-- Opciones de despliegue: `transformers` con `AutoModelForCausalLM.from_pretrained(..., subfolder="<folder>")`; vLLM, TGI o llama.cpp requerirían conversión previa de los pesos, no documentada por el autor.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; para un modelo de aproximadamente 4.000 millones de parámetros en precisión completa (fp16/bf16) se suele requerir del orden de 8-10 GB, y menos con cuantización, pero estos valores no están confirmados para este repositorio.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no confirmada en la información disponible.
+- Opciones de despliegue: carga mediante `AutoModelForCausalLM.from_pretrained` con el parámetro `subfolder`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
+- Nota: el repositorio completo ocupa 27,3 GB, por lo que alojar todos los checkpoints requiere espacio en disco acorde; la inferencia se realiza cargando una sola subcarpeta.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| PososAgapo/memfp-ckpt-gemma-3-4b-pt | ~4.000 M | no disponible | Gemma Terms of Use | Hugging Face | Checkpoints de investigación, no usables como modelo final |
-| google/gemma-3-4b-pt | ~4.000 M | no disponible en la informacion | Gemma Terms of Use | Hugging Face | Modelo base preentrenado del que derivan los checkpoints |
-| google/gemma-3-4b-it | ~4.000 M | no disponible en la informacion | Gemma Terms of Use | Hugging Face | Variante instruida del mismo tamaño, orientada a uso práctico |
-| Meta Llama 3.2 3B | ~3.200 M | 128.000 tokens (según model card pública) | Llama 3.2 Community License | Hugging Face | Alternativa de tamaño similar para comparación de continued pretraining |
+| PososAgapo/memfp-ckpt-gemma-3-4b-pt | no disponible (base 4B) | no disponible | no disponible | Gemma Terms of Use | Hugging Face (0 descargas, 0 likes) |
+| google/gemma-3-4b-pt | ~4B (segun denominacion) | no disponible | no disponible | Gemma Terms of Use | Hugging Face (modelo base oficial) |
+| Otros derivados de Gemma 3 4B | no disponible | no disponible | no disponible | Gemma Terms of Use | no disponible |
+
+La comparación se limita al modelo base oficial, del que este repositorio es un derivado modificado; no se dispone de datos de rendimiento ni de otros derivados comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo utilizable: el autor indica explícitamente que los pesos no están pensados como modelos finales ("not meant as usable models").
-- Entrenamiento muy corto: unas pocas centenas de pasos por ejecución, insuficiente para producir mejoras sustanciales o estables respecto al modelo base.
-- Sin evaluación publicada: no hay benchmarks, ni métricas de calidad, ni análisis de regresión frente a Gemma 3 4B.
-- Idiomas y contexto no documentados: se desconocen las capacidades multilingües y la ventana de contexto efectiva de estos checkpoints.
-- Riesgo de alucinación: inherente a los modelos de lenguaje; no se ha caracterizado en estos pesos.
-- Sesgos: no evaluados; se heredan potencialmente los del modelo base y los de los datos de continued pretraining, no especificados.
-- Restricciones de licencia: uso sujeto a los Gemma Terms of Use y a la Gemma Prohibited Use Policy; es necesario revisar ambas antes de cualquier uso, incluido el comercial.
-- Formato y carga: los pesos están en safetensors y requieren indicar la subcarpeta correcta; no se documenta compatibilidad con runtimes de inferencia optimizados.
-- Fecha de creación futura en los metadatos (2026-12-13): conviene verificar la integridad y procedencia del repositorio antes de reutilizarlo.
+- El autor declara explícitamente que estos checkpoints no están pensados como modelos usables; son ejecuciones de prueba de preentrenamiento continuado de pocos cientos de pasos.
+- Riesgo de alucinación y calidad de salida: no evaluados; al tratarse de checkpoints intermedios, la calidad puede ser inferior a la del modelo base.
+- Sesgos conocidos: no documentados; se heredan, en su caso, los del modelo base Gemma 3 4B.
+- Limitaciones de contexto e idioma: no disponibles en la información proporcionada.
+- Restricciones de licencia: los pesos son un derivado modificado de Gemma y están sujetos a la Gemma Terms of Use; se aplican las restricciones de uso de la sección 3.2, incluida la Gemma Prohibited Use Policy y la legislación aplicable. El repositorio incluye una copia de los términos en `GEMMA_TERMS_OF_USE.md`.
+- Caveat para producción: no debe desplegarse en entornos productivos sin una evaluación previa exhaustiva; el repositorio no ofrece pipeline, idiomas ni métricas documentadas.
+- El repositorio tiene 0 descargas y 0 likes, lo que indica ausencia de validación por parte de la comunidad.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/PososAgapo/memfp-ckpt-gemma-3-4b-pt
 - Modelo base: https://huggingface.co/google/gemma-3-4b-pt
-- Gemma Terms of Use: https://ai.google.dev/gemma/terms
-- Gemma Prohibited Use Policy: https://ai.google.dev/gemma/prohibited_use_policy
+- Gemma Terms of Use: https://gemma.ai/resources/terms
+- Gemma Prohibited Use Policy: https://gemma.ai/resources/prohibited-use/

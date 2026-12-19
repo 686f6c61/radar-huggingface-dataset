@@ -5,7 +5,7 @@
   "author": "evening-q",
   "url": "https://huggingface.co/evening-q/emotion-encoder-359m",
   "created_at": "2026-12-16T13:45:40.000Z",
-  "updated_at": "2026-12-16T18:43:26.000Z",
+  "updated_at": "2026-12-18T14:17:05.000Z",
   "license": "emotion-encoder-weights-license-v0.1",
   "license_family": "unknown",
   "pipeline_tag": "text-classification",

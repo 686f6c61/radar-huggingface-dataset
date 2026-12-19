@@ -5,7 +5,7 @@
   "author": "mradermacher",
   "url": "https://huggingface.co/mradermacher/Aurum-2B-Uncensored-i1-GGUF",
   "created_at": "2026-11-25T02:57:06.000Z",
-  "updated_at": "2026-11-25T07:55:41.000Z",
+  "updated_at": "2026-12-19T08:56:04.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -36,7 +36,7 @@
   "storage_bytes": 18729835200,
   "storage_human": "18.7 GB",
   "context_length": 262144,
-  "base_model": "2Beyes/Aurum-2B-Uncensored",
+  "base_model": "2Beyes/Aurum-2B-v1-Uncensored",
   "formats": [
     "gguf"
   ],
@@ -49,5 +49,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Uncensored and abliterated open-weight LLMs (Nov 2026) · ...",
+      "url": "http://go/v1/AQy1Il2pBSxzayZlGAHtg-1Y2gAiIeV-i8FgtSmsg59HSDb_wA_18L3xWK8jodoje8nYwwKoauvvsCd_5qvI05dx2TcoRlvLIrqJf9q0XPR9B_FOWkKVMDf_d9QeCP15lRD_njvKg2h6OHxFigHhk3pWMaMRyvqBSqU5IOA7i1NzFCQnT8vmrXZbXlQEpos57AahMYoBPH2EFHM3XVsEHEQO",
+      "snippet": "This is a dated Hugging Face catalog of uncensored LLM builds — abliterated, heretic and refusal-removing fine-tunes of open-weight models — grouped by base model, with GGUF…"
+    }
+  ]
 }

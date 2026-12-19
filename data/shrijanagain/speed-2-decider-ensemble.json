@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "Shrijanagain/Speed-2-Decider-Ensemble",
+  "slug": "shrijanagain-speed-2-decider-ensemble",
+  "author": "Shrijanagain",
+  "url": "https://huggingface.co/Shrijanagain/Speed-2-Decider-Ensemble",
+  "created_at": "2026-12-19T06:28:50.000Z",
+  "updated_at": "2026-12-19T06:30:43.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "speed2",
+    "custom_code",
+    "license:apache-2.0",
+    "eval-results",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 880507392,
+  "parameters_human": "880.5M",
+  "storage_bytes": 5303523371,
+  "storage_human": "5.3 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Lidl : Commandez en ligne et retrouvez nos produits en supermarché",
+      "url": "https://www.lidl.fr/",
+      "snippet": "Dans votre boutique en ligne LIDL, vous trouverez les dernières offres sur l'ensemble de nos produits : mode, bricolage & jardinage, …Read more"
+    }
+  ]
+}

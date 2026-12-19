@@ -5,7 +5,7 @@
   "author": "infosave",
   "url": "https://huggingface.co/infosave/Inkling-2-Mini-cmf",
   "created_at": "2026-11-21T13:55:21.000Z",
-  "updated_at": "2026-12-02T09:55:59.000Z",
+  "updated_at": "2026-12-18T19:43:53.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

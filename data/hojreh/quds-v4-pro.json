@@ -58,19 +58,19 @@
       "task": "Automatic Speech Recognition",
       "dataset": "hojreh/hawza-asr-eval-v2",
       "metric": "Test WER",
-      "value": 0.1208
+      "value": 0.12
     },
     {
       "task": "Automatic Speech Recognition",
       "dataset": "hojreh/hawza-asr-eval-v2",
       "metric": "Test SW-WER",
-      "value": 0.0957
+      "value": 0.095
     },
     {
       "task": "Automatic Speech Recognition",
       "dataset": "hojreh/hawza-asr-eval-v2",
       "metric": "Test CER",
-      "value": 0.0634
+      "value": 0.063
     }
   ],
   "sources": []

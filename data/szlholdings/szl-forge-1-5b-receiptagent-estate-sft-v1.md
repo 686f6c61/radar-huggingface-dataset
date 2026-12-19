@@ -2,86 +2,80 @@
 
 ## Resumen
 
-SZL-Forge-1.5B-ReceiptAgent-estate-sft-v1 es un adaptador LoRA (PEFT) publicado por SZLHOLDINGS sobre un modelo base propio, SZL-Forge-1.5B-ReceiptAgent, de aproximadamente 1.540 millones de parámetros. El adaptador se presenta bajo el nombre de visualización "Chimpu 1.5B-estate-sft-v1" y está orientado a la generación de texto, presumiblemente en el dominio de procesamiento de recibos y documentos financieros, a juzgar por el identificador "ReceiptAgent".
+SZL-Forge-1.5B-ReceiptAgent-estate-sft-v1 es un adaptador LoRA (PEFT) publicado por SZLHOLDINGS sobre el modelo base SZLHOLDINGS/SZL-Forge-1.5B-ReceiptAgent. Segun la model card, se trata de un ajuste supervisado (SFT) procedente de una "cosecha de volumen de entrenamiento del estate" (wave w33, reanudacion r16), publicado el 26 de noviembre de 2026. El nombre de visualizacion propuesto en la ficha es "Chimpu 1.5B-estate-sft-v1", aunque el identificador del repositorio no cambia.
 
-El artefacto es un ajuste fino supervisado (SFT) de una sola ejecución: 200 pasos de entrenamiento, con una pérdida que pasa de 13,79 a 13,23 (mínimo de 13,15), es decir, una reducción de apenas el 4 % respecto al valor inicial. El propio autor no formula ninguna afirmación de calidad y remite a un fichero de recibo (`model_receipt.json`) para los datos medidos. El repositorio tiene un tamaño efectivo de 0,0 GB, lo que es coherente con un adaptador LoRA de rango 16 y no con pesos completos.
+El modelo se presenta como un adaptador de generacion de texto orientado a tareas de agente sobre recibos ("ReceiptAgent"), pero la propia model card no realiza ninguna afirmacion de calidad y declara explicitamente que el modelo base en el YAML figura como UNKNOWN. El registro de entrenamiento (model_receipt.json) indica 200 pasos, una perdida inicial de 13,788 y final de 13,228 (ratio 0,96), es decir, una variacion minima de la perdida durante el entrenamiento. El repositorio tiene un tamano de 0,0 GB y 57 descargas en el momento de la consulta.
 
-La relevancia de esta ficha es limitada desde el punto de vista técnico: se trata de un adaptador experimental de nicho, con 32 descargas y sin documentación sobre el corpus de entrenamiento, la arquitectura del modelo base ni evaluaciones. Resulta útil como ejemplo de publicación con trazabilidad de recibos, pero no como componente listo para producción.
+Su relevancia es limitada y de caracter experimental: se publica bajo licencia Apache 2.0, con trazabilidad de procedencia ("measured truth doctrine") y un registro de entrenamiento verificable, pero sin datos publicados de evaluacion ni confirmacion del modelo base real.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (adaptador LoRA sobre transformer; arquitectura del base no documentada) |
-| Parámetros totales | 1.543.714.304 (según safetensors del repo) |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (el adaptador se distribuye en safetensors; la cuantización del base no se especifica) |
-| Idiomas soportados | en |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Arquitectura | Adaptador LoRA (PEFT) sobre modelo base no especificado (YAML: UNKNOWN); arquitectura del base no disponible |
+| Parametros totales | No disponible (el nombre del repo sugiere escala 1.5B, sin verificar) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (adaptador en safetensors; cuantizacion del base no especificada) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (adaptador LoRA PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA de rango 16 ("r16 resume" en la model card) entrenado mediante SFT sobre el modelo base SZL-Forge-1.5B-ReceiptAgent, que a su vez procede de una copia local en el volumen de entrenamiento del autor y no de un identificador de Hugging Face. La model card no describe la arquitectura interna del base (número de capas, dimensión oculta, mecanismo de atención ni tokenizador), por lo que no es posible confirmar si se trata de un transformer denso convencional u otra variante.
+El artefacto es un adaptador LoRA de rango 16 (r16, segun la descripcion "w33 wave, r16 resume") que se aplica sobre un modelo base cuyo identificador en el YAML aparece como UNKNOWN. La model card indica que la ruta de origen del modelo base es una ruta local del volumen de entrenamiento ("local estate copy, not an HF id"), por lo que no se puede verificar que arquitectura subyacente tiene el modelo base a partir de la informacion disponible.
 
-Los datos de entrenamiento son escasos: 200 pasos, 138,9 segundos de ejecución en una única GPU (gpu=0), con pérdida inicial de 13,788, mínima de 13,147 y final de 13,228. La relación pérdida final/inicial es 0,96, un descenso marginal que sugiere un ajuste muy superficial o un problema de configuración (learning rate, datos o formato de las etiquetas). No se documenta el volumen de tokens, la composición del corpus, ni si hubo RLHF, DPO o cualquier etapa posterior al SFT.
+El entrenamiento registrado en `model_receipt.json` consta de 200 pasos, con `loss_first = 13.788`, `loss_min = 13.147` y `loss_last = 13.228`, ejecutado en 138,9 segundos sobre la GPU 0. La propia auditoria de la ficha senala que la perdida apenas se movio durante la ejecucion (ratio final/inicial de 0,96). No se documentan datos sobre numero de tokens de entrenamiento, composicion del dataset, tecnicas de alineacion (RLHF/DPO) ni innovaciones tecnicas como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generación de texto condicionada al dominio de recibos y documentación financiera, según el identificador del modelo base.
-- Ajuste fino mediante LoRA r16, lo que permite cargarlo sobre el base sin modificar los pesos originales.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: limitadas al inglés según el campo de idiomas del repo.
-- Modo de razonamiento explícito (etiquetas think), visión o audio: no disponible.
+- Generacion de texto en ingles mediante un adaptador LoRA sobre un modelo base no identificado.
+- Orientacion declarada a tareas de agente sobre recibos ("ReceiptAgent"), aunque no se detallan las capacidades concretas ni el formato de entrada/salida esperado.
+- No se documenta soporte de tool calling o function calling.
+- No se documenta soporte de agentes multi-paso ni razonamiento multi-turno.
+- Capacidades multilingues: solo ingles declarado; no hay informacion sobre otros idiomas.
+- No se documentan capacidades especiales (modo de razonamiento, vision, audio, etiquetas think).
 
 ## Casos de uso
 
-- Extracción de campos de recibos en un prototipo de laboratorio: el adaptador puede cargarse sobre SZL-Forge-1.5B-ReceiptAgent para experimentar con la generación de campos estructurados a partir de texto de tickets, siempre que se valide la salida con reglas externas.
-- Evaluación comparativa de adaptadores LoRA: sirve como referencia para medir el efecto de un SFT de 200 pasos frente al modelo base en tareas de extracción documental.
-- Docencia y reproducción de pipelines PEFT: el recibo de entrenamiento incluido permite reproducir la ejecución y estudiar la trazabilidad de artefactos en el Hub.
-- Pruebas de integración con la librería PEFT: útil para verificar la carga de adaptadores en entornos de desarrollo antes de abordar modelos mayores.
-- Generación de borradores de descripciones de gastos: con supervisión humana, puede redactar resúmenes de transacciones a partir de texto de recibos, sin garantías de exactitud numérica.
-- No se recomienda su uso en atención al cliente, producción financiera ni pipelines de CI/CD sin una evaluación previa, dado que no hay benchmarks ni documentación del corpus.
+- Extraccion estructurada de datos de recibos: el adaptador se aplica sobre el modelo base para generar campos como fecha, importe, comercio o impuestos a partir de texto de recibos, siempre que el modelo base tenga capacidad suficiente de comprension en ingles.
+- Clasificacion de gastos en flujos contables: el adaptador puede usarse para asignar categorias a lineas de recibo en un pipeline de contabilidad automatizada, aunque la ausencia de benchmarks impide garantizar precision.
+- Prototipado de agentes documentales: util como punto de partida experimental para integrar un agente que procese documentos financieros en entornos de investigacion con licencia Apache 2.0.
+- Evaluacion comparativa de adaptadores LoRA: el repositorio incluye un registro de entrenamiento verificable (model_receipt.json), lo que lo hace util como ejemplo reproducible de trazabilidad de SFT en un entorno de investigacion.
+- Fine-tuning incremental sobre el adaptador: al ser un adaptador PEFT, puede combinarse con otros adaptadores o continuar su entrenamiento sobre el modelo base en tareas de dominio inmobiliario ("estate"), segun sugiere el nombre del repositorio.
+- Integracion en demos de generacion de texto: puede cargarse con la libreria PEFT sobre el modelo base para pruebas de generacion en ingles, siempre que se disponga del checkpoint base original.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible para el adaptador aislado. Para el modelo base de 1.540 millones de parámetros, una estimación orientativa en FP16 sería de unos 3 GB de pesos, más overhead de activaciones y caché KV; en cuantización de 8 bits, alrededor de 1,6 GB, y en 4 bits, cerca de 0,9 GB.
-- GPU recomendadas: no especificadas por el autor. Por tamaño, el base cabría en GPUs de consumo como RTX 3060 de 12 GB, RTX 4060 Ti de 16 GB o RTX 4090 de 24 GB en FP16.
-- Compatibilidad con GPU de consumo: probable en FP16 para el base de 1,5B, aunque no verificado por el autor.
-- Opciones de despliegue: PEFT para cargar el adaptador, más vLLM, llama.cpp, Ollama o TGI para servir el base, siempre que se conviertan los pesos al formato adecuado. La model card no documenta ninguna integración.
-- Latencia y throughput: no disponibles. El único dato de rendimiento es el tiempo de entrenamiento (138,9 s para 200 pasos en una GPU no identificada).
+- VRAM estimada para inferencia: no disponible. El nombre del repositorio sugiere escala 1.5B, pero la model card no confirma el tamano ni la arquitectura del modelo base; no se debe inferir VRAM a partir del recuento de parametros sin verificar.
+- GPU recomendadas: no disponible.
+- Cabe en GPU consumer: no disponible.
+- Opciones de despliegue: carga mediante la libreria PEFT (adaptador LoRA en safetensors) sobre el modelo base correspondiente; el despliegue con vLLM, llama.cpp, Ollama o TGI no esta documentado.
+- Latencia y throughput estimados: no disponible. El unico dato de ejecucion es el tiempo de entrenamiento (138,9 s para 200 pasos en GPU 0), no de inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| SZL-Forge-1.5B-ReceiptAgent-estate-sft-v1 | 1,54B (base) | no disponible | apache-2.0 | safetensors (LoRA) | Adaptador SFT de 200 pasos, sin benchmarks |
-| SZL-Forge-1.5B-ReceiptAgent (base) | 1,54B | no disponible | no disponible | no disponible | Modelo base del adaptador; sin ficha pública detallada |
-| Alternativas de 1-2B para extracción documental | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificables en la información proporcionada |
-
-No se dispone de información suficiente para establecer una comparativa rigurosa con modelos de la misma categoría.
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria ni datos de rendimiento que permitan establecer una comparativa.
 
 ## Limitaciones y advertencias
 
-- La pérdida apenas desciende durante el entrenamiento (de 13,79 a 13,23), lo que indica un ajuste muy limitado y pone en duda la utilidad práctica del adaptador.
-- El autor declara explícitamente que no formula ninguna afirmación de calidad sobre el modelo.
-- No se documenta el corpus de entrenamiento, por lo que se desconocen los sesgos potenciales.
-- Riesgo elevado de alucinación en tareas de extracción de datos numéricos (importes, fechas, identificadores fiscales), donde un error tiene consecuencias directas.
-- Idiomas: solo inglés declarado; no se garantiza un comportamiento correcto en castellano.
-- Longitud de contexto desconocida, lo que impide planificar su uso con documentos largos.
-- El modelo base procede de una copia local del volumen de entrenamiento del autor y no de un identificador de Hugging Face, lo que dificulta la reproducibilidad y la verificación de la procedencia.
-- Licencia apache-2.0 permite uso comercial del adaptador, pero la licencia del modelo base no está confirmada en la información disponible; conviene verificarla antes de cualquier despliegue.
-- El repositorio tiene 32 descargas y ningún "like", sin evidencia de uso en producción ni validación por terceros.
+- Modelo base no identificado: el YAML declara `base: UNKNOWN` y la model card indica que el modelo base procede de una ruta local del volumen de entrenamiento, no de un identificador de Hugging Face. Sin el checkpoint base no se puede ejecutar el adaptador.
+- Sin afirmaciones de calidad: la propia model card declara explicitamente que no realiza ninguna afirmacion de calidad sobre el modelo.
+- Entrenamiento con perdida practicamente estatica: `loss_last / loss_first = 0,96` (13,23 / 13,79) en 200 pasos; la auditoria de la ficha senala que la perdida apenas se movio, lo que sugiere un ajuste muy limitado.
+- Riesgo de alucinacion: no evaluado ni documentado; en tareas de extraccion de recibos esto es especialmente critico.
+- Idioma: solo ingles declarado; no hay soporte documentado de otros idiomas.
+- Contexto: longitud de contexto no disponible; no se puede garantizar el procesamiento de documentos largos.
+- Licencia: Apache 2.0 permite uso comercial, pero el uso en produccion depende de la disponibilidad y licencia del modelo base, que no se documenta.
+- Repositorio sin tamano de pesos verificable (0,0 GB) y sin evaluaciones publicadas; no se recomienda su uso en produccion sin validacion previa.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/SZLHOLDINGS/SZL-Forge-1.5B-ReceiptAgent-estate-sft-v1
-- Recibo de entrenamiento: https://huggingface.co/SZLHOLDINGS/SZL-Forge-1.5B-ReceiptAgent-estate-sft-v1/blob/bfa7a78a878c3f1caa01d8f880eb8bcb2d2a95bc/model_receipt.json
-- Modelo base: https://huggingface.co/SZLHOLDINGS/SZL-Forge-1.5B-ReceiptAgent
-- Paper, blog o demo: no disponible
+- Repositorio en Hugging Face: https://huggingface.co/SZLHOLDINGS/SZL-Forge-1.5B-ReceiptAgent-estate-sft-v1
+- Modelo base declarado: https://huggingface.co/SZLHOLDINGS/SZL-Forge-1.5B-ReceiptAgent
+- Registro de entrenamiento (model_receipt.json): https://huggingface.co/SZLHOLDINGS/SZL-Forge-1.5B-ReceiptAgent-estate-sft-v1/blob/bfa7a78a878c3f1caa01d8f880eb8bcb2d2a95bc/model_receipt.json
+- Imagen de auditoria de recibos: https://huggingface.co/SZLHOLDINGS/SZL-Forge-1.5B-ReceiptAgent-estate-sft-v1/resolve/main/assets/receipts-audit/receipts-2026-11-26.png
+- Banner del repositorio: https://huggingface.co/SZLHOLDINGS/SZL-Forge-1.5B-ReceiptAgent-estate-sft-v1/resolve/main/assets/banner.svg

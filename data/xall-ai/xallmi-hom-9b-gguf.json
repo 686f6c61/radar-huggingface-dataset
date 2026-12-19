@@ -54,6 +54,13 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Compact 8GB GPU Engineering Reasoning",
+      "dataset": "XaLL 48Q Checked Reasoning Suite",
+      "metric": "Checked Reasoning Pass@1 (%)",
+      "value": 87.5
+    }
+  ],
   "sources": []
 }

@@ -20,7 +20,7 @@
     "speculative-decoding",
     "dflash",
     "base_model:lmstudio-community/gemma-4-26B-A4B-it-GGUF",
-    "base_model:finetune:lmstudio-community/gemma-4-26B-A4B-it-GGUF",
+    "base_model:drafter:lmstudio-community/gemma-4-26B-A4B-it-GGUF",
     "license:mit",
     "region:us"
   ],

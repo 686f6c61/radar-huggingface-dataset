@@ -5,20 +5,25 @@
   "author": "ml-intern-internal",
   "url": "https://huggingface.co/ml-intern-internal/gpt-50m-fineweb-edu",
   "created_at": "2026-11-13T03:16:18.000Z",
-  "updated_at": "2026-11-13T03:17:13.000Z",
+  "updated_at": "2026-12-13T03:16:57.000Z",
   "license": "odc-by",
   "license_family": "unknown",
   "pipeline_tag": null,
-  "library": null,
+  "library": "transformers",
   "languages": [
     "en"
   ],
   "tags": [
+    "transformers",
     "ml-intern",
+    "from-scratch",
+    "pretraining",
+    "fineweb-edu",
     "en",
     "dataset:HuggingFaceFW/fineweb-edu",
     "arxiv:2406.17557",
     "license:odc-by",
+    "endpoints_compatible",
     "region:us"
   ],
   "likes": 0,

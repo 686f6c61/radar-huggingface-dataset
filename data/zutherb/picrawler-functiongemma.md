@@ -2,95 +2,121 @@
 
 ## Resumen
 
-PiCrawler FunctionGemma (revisión `round5c`) es un ajuste fino de `google/functiongemma-270m-it` desarrollado por zutherb para convertir comandos de voz cortos en llamadas a herramientas (tool calls) destinadas a un robot cuadrúpedo SunFounder PiCrawler montado sobre una Raspberry Pi 5. El modelo actúa como el "cerebro rápido" del robot: las peticiones que no puede mapear a una herramienta se derivan a un modelo de mayor tamaño.
+PiCrawler FunctionGemma es un ajuste fino (full fine-tune) de `google/functiongemma-270m-it`, un modelo de 270 millones de parámetros de la familia Gemma 3 orientado a function calling. Lo desarrolla Bernd Zuther (zutherb) como el "cerebro rápido de comandos" de un robot cuadrúpedo SunFounder PiCrawler montado sobre una Raspberry Pi 5: convierte órdenes habladas cortas en llamadas a herramientas (movimiento, misiones, cálculo, hora, clima).
 
-Se trata de un modelo pequeño (270 millones de parámetros, arquitectura Gemma 3) especializado exclusivamente en alemán: tanto el prompt de sistema como todos los datos de entrenamiento están en alemán, y los comandos en inglés nunca se entrenaron. La revisión actual añade herramientas de misión (explorar una habitación o la casa, nombrar y visitar salas, seguir a una persona, buscar un objeto, saludar) a las siete herramientas de movimiento de la revisión anterior.
+El modelo se distribuye en dos variantes lingüísticas independientes (alemán e inglés), cada una entrenada únicamente con el prompt de desarrollador y los datos de su idioma. Las peticiones que no puede mapear a una herramienta se derivan a un modelo mayor, de modo que actúa como primera capa de enrutamiento de bajo coste y baja latencia. El robot alterna entre idiomas en tiempo de ejecución.
 
-Su relevancia radica en el despliegue en el borde (edge): se distribuye una versión int8 en formato LiteRT-LM que se ejecuta en la CPU de la Raspberry Pi 5 con una latencia mediana de 2,0 a 2,2 segundos por comando, incluyendo la comprobación de confianza y la respuesta hablada, y un tiempo de carga de 3,5 segundos.
+Su relevancia práctica radica en el despliegue en el borde: se exporta a LiteRT-LM en int8 con caché KV de 1536 y se ejecuta en la CPU de la Raspberry Pi 5 con una latencia mediana de 2,0-2,2 s por comando, incluyendo la comprobación de confianza y la respuesta hablada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Gemma 3), ajuste fino completo del modelo base `google/functiongemma-270m-it` |
-| Parametros totales | 270 millones (heredados del modelo base) |
+| Arquitectura | Transformer decoder-only (familia Gemma 3, modelo base `google/functiongemma-270m-it`) |
+| Parametros totales | 270 M |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible de forma explícita; la versión LiteRT-LM usa una caché KV de 1536 |
-| Tipos de cuantizacion | int8 dinámico (LiteRT-LM, `q8_ekv1536`); pesos float32 en safetensors |
-| Idiomas soportados | Alemán (`de`) únicamente; los resultados de herramientas conservan las cadenas en inglés del robot |
+| Longitud de contexto | No disponible (la caché KV del artefacto LiteRT-LM está limitada a 1536 tokens) |
+| Tipos de cuantizacion | int8 dinámico (artefacto `.litertlm`); pesos float32 safetensors en `model/` |
+| Idiomas soportados | Alemán (variante principal) e inglés (subcarpeta `en/`); etiquetas de idioma `de` y `en` |
 | Licencia | Gemma Terms of Use y Gemma Prohibited Use Policy |
-| Formato de pesos | safetensors (float32) y `.litertlm` (int8) |
+| Formato de pesos | safetensors (float32) y `.litertlm` (LiteRT-LM, int8) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `google/functiongemma-270m-it`, un modelo Gemma 3 de 270 millones de parámetros orientado a function calling, y se somete a un ajuste fino completo (full fine-tune) sobre datos sintéticos de comandos en alemán. Estos datos se generaron a partir de plantillas y de un LLM, e incorporan ruido procedente de reconocimiento de voz, además de peticiones de chat que no invocan ninguna herramienta (para que el modelo aprenda a no forzar llamadas). El entrenamiento, la evaluación y la conversión se realizaron en un Mac con Apple Silicon, y la conversión al formato LiteRT-LM se hizo con las herramientas oficiales de LiteRT-LM.
+El modelo parte de FunctionGemma 270M, un transformer decoder-only de la familia Gemma 3 especializado en function calling. Sobre esa base se realiza un ajuste fino completo (no LoRA) con datos sintéticos de comandos por idioma: frases generadas a partir de plantillas y de un LLM, contaminadas con ruido de reconocimiento de voz, más peticiones de chat que no deben invocar ninguna herramienta. El objetivo es que el modelo aprenda tanto a emitir la llamada correcta como a rechazar tareas que no puede ejecutar.
 
-La innovación principal no está en la arquitectura, sino en el pipeline de despliegue: el modelo se convierte a int8 dinámico con una caché KV de 1536 entradas y se ejecuta en la CPU de la Raspberry Pi 5 mediante LiteRT-LM, manteniendo las mismas puntuaciones que la versión int8 en el Mac. Las declaraciones de herramientas y el prompt de sistema forman parte del código del robot (`services/agent/functiongemma.py`), de modo que el modelo solo funciona correctamente con ese prompt concreto.
+Las herramientas y los prompts de sistema viven en el código del robot (`services/agent/functiongemma.py`), no en el modelo: cada variante solo funciona con el prompt de su idioma. Los resultados de las herramientas se mantienen en inglés (cadenas del robot) mientras que las respuestas se generan en el idioma del modelo. El entrenamiento y la evaluación se hicieron en un Mac con Apple Silicon, la conversión con las herramientas de LiteRT-LM y el benchmark final en la Raspberry Pi 5. Las revisiones se etiquetan como `<idioma>-round<n>` y el despliegue fija un commit concreto.
 
 ## Capacidades
 
-- Generación de llamadas a herramientas (tool calls) a partir de comandos de voz cortos en alemán, con verificación de confianza integrada en el pipeline del robot.
-- Herramientas de movimiento: siete herramientas de desplazamiento heredadas de la revisión `round4`.
-- Herramientas de misión (nuevas en `round5c`): explorar una habitación o la casa, nombrar y visitar salas, seguir a una persona, buscar un objeto y saludar.
-- Gestión de peticiones que no requieren herramienta: el modelo puede responder a peticiones de chat sin invocar ninguna función, gracias a los ejemplos de entrenamiento sin tool call.
-- Capacidad multilingüe: limitada al alemán; no se entrenó con comandos en inglés.
-- No dispone de visión, audio ni modo de razonamiento extendido (thinking); su función es la clasificación y estructuración rápida de comandos.
+- Generación de llamadas a herramientas (function calling) a partir de comandos hablados cortos.
+- Enrutamiento de comandos del robot: siete herramientas de movimiento, herramientas de misión (explorar, salas, seguir, buscar, saludar) e información (calcular, hora actual, clima).
+- Rechazo explícito de tareas que el robot no puede realizar.
+- Búsqueda del tipo "wo ist ..." en la variante alemana.
+- Manejo de modismos en inglés (con debilidades documentadas en la ronda inicial).
+- Comprensión de ruido de reconocimiento de voz, ya que los datos de entrenamiento incluyen perturbaciones del ASR.
+- Capacidad de alternar entre alemán e inglés en tiempo de ejecución del robot.
+- No se documentan capacidades de visión, audio nativo, razonamiento multi-paso ni modo de pensamiento (etiquetas think).
 
 ## Casos de uso
 
-- Control por voz de un robot cuadrúpedo: el modelo traduce comandos hablados en alemán ("ve a la cocina", "sigue a la persona") a llamadas estructuradas que el robot ejecuta, con una latencia mediana de 2,0 a 2,2 segundos en la Raspberry Pi 5.
-- Enrutamiento en arquitecturas de agente híbridas: al ser el "cerebro rápido", las peticiones que no puede mapear a una herramienta se derivan a un modelo mayor, reduciendo el coste y la latencia de las consultas simples.
-- Robótica educativa y de prototipado: sirve como ejemplo reproducible de ajuste fino de un modelo de 270 M para function calling en el borde, con conversión a LiteRT-LM y despliegue en CPU.
-- Navegación por misiones domésticas: las herramientas de exploración, nombrado y visita de salas permiten construir flujos de patrulla o reconocimiento de entornos interiores.
-- Interacción humano-robot con seguimiento: la herramienta de seguir a una persona y la de búsqueda de objetos habilitan escenarios de asistencia en interiores.
-- Investigación en modelos pequeños para el borde: el modelo y sus pesos float32 permiten estudiar el efecto del ruido de ASR en el entrenamiento de function calling y reentrenar con nuevos comandos o herramientas.
+- Control por voz de un robot cuadrúpedo PiCrawler: el modelo recibe la transcripción del ASR (Vosk con gramática del robot) y emite la llamada a la herramienta de movimiento correspondiente; en pruebas de extremo a extremo con un hablante real acertó 50 de 58 comandos.
+- Enrutamiento en dos niveles en el borde: las peticiones que el modelo no puede mapear a una herramienta se reenvían a un modelo mayor, de modo que el 270M actúa como filtro rápido y barato en la Raspberry Pi 5.
+- Asistente de información embebido: las herramientas `calculate`, hora y clima permiten responder consultas puntuales sin salir del dispositivo.
+- Automatización de misiones de robot: comandos como explorar, seguir o buscar se traducen en secuencias de herramientas de misión, con rechazo controlado cuando la orden no es ejecutable.
+- Despliegue en dispositivos con recursos muy limitados: el artefacto int8 con caché KV de 1536 se ejecuta en la CPU de la Raspberry Pi 5 con carga en 3,5 s y mediana de 2,0-2,2 s por comando, lo que lo hace apto para hardware sin GPU.
+- Evaluación de pipelines de function calling sintéticos: el repositorio del proyecto incluye scripts de entrenamiento y evaluación que sirven de plantilla para ajustar FunctionGemma a un conjunto propio de herramientas.
+- Integración en agentes con ASR: al estar entrenado con ruido de reconocimiento de voz, tolera transcripciones imperfectas típicas de micrófono USB en entornos domésticos.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (llamada a herramienta exacta, en float sobre Mac, pérdida final de evaluación 0,059):
+Resultados publicados por el autor como tasa de llamada a herramienta exacta (float). El conjunto `bench` es de comandos fijos; `fresh*` son formulaciones nuevas escritas después del entrenamiento; `info` cubre cálculo, hora y clima; las conversaciones held-out proceden de los datos generados.
+
+Alemán, `de-round7` (loss de evaluación final 0,037), con números en palabras convertidos a dígitos previamente:
 
 | Conjunto | Casos | Correctos |
 |---|---|---|
 | bench | 20 | 20 |
-| FRESH (nuevas formulaciones) | 50 | 49 |
-| Conversaciones reservadas (held-out) | 200 | 185 |
+| fresh | 50 | 49 |
+| fresh2 | 34 | 33 |
+| fresh3 | 37 | 35 |
+| fresh4 | 28 | 24 |
+| info | 25 | 24 |
+| conversaciones held-out | 200 | 196 |
 
-En la Raspberry Pi 5 con int8 (con ventilador y todos los servicios del robot activos) se obtienen las mismas puntuaciones que con int8 en el Mac, con un tiempo de carga de 3,5 segundos y una mediana de 2,0 a 2,2 segundos por comando, incluyendo la comprobación de confianza y la respuesta hablada.
+Inglés, `en-round4` (learning rate 4e-5, loss de evaluación final 0,016):
+
+| Conjunto | Casos | Correctos |
+|---|---|---|
+| bench | 20 | 20 |
+| fresh | 45 | 45 |
+| missions | 28 | 28 |
+| fresh2 | 25 | 24 |
+| fresh4 | 28 | 27 |
+| info | 25 | 24 |
+| conversaciones held-out | 200 | 199 |
+
+Rondas anteriores: `de-round5c` (loss 0,059) obtuvo 20/20 en bench, 49/50 en fresh y 185/200 en conversaciones held-out; `en-round1` (loss 0,022) obtuvo 20/20 en bench, 28/28 en missions, 32/45 en fresh (modismos) y 200/200 en conversaciones held-out.
+
+Rendimiento en Raspberry Pi 5 con int8 (ventilador, todos los servicios del robot activos): mismas puntuaciones que int8 en el Mac, carga en 3,5 s y mediana de 2,0-2,2 s por comando, incluyendo la comprobación de confianza y la respuesta hablada.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica para el despliegue principal, que se ejecuta en CPU; el repositorio ocupa 2,8 GB e incluye tanto los pesos float32 como el modelo int8 LiteRT-LM.
-- Despliegue validado: Raspberry Pi 5 (CPU, con ventilador) mediante LiteRT-LM, con carga de 3,5 s y latencia mediana de 2,0 a 2,2 s por comando.
-- GPU recomendadas: no se especifican; el entrenamiento y la evaluación se hicieron en un Mac con Apple Silicon. Cualquier GPU capaz de ejecutar el modelo base de 270 M en transformers serviría para inferencia en float32.
-- GPU de consumo: por el tamaño del modelo (270 M), cabe holgadamente en cualquier GPU de consumo moderna, aunque no se han publicado mediciones específicas.
-- Opciones de despliegue: LiteRT-LM (vía oficial en el robot), transformers con safetensors; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Throughput: no disponible más allá de la latencia por comando indicada.
+- Inferencia en CPU: el artefacto `.litertlm` int8 está pensado para ejecutarse en la CPU de una Raspberry Pi 5; no requiere GPU.
+- VRAM estimada: no disponible para GPU; con 270 M de parámetros en int8 el peso ocupa del orden de cientos de MB, y la caché KV está acotada a 1536 tokens.
+- GPU recomendadas: no documentadas; el flujo de despliegue del autor es exclusivamente CPU con LiteRT-LM.
+- Cabe en GPU de consumo: sí, por tamaño (270 M en float32 o int8), aunque no hay datos de rendimiento en GPU publicados.
+- Opciones de despliegue: LiteRT-LM (vía principal, en Raspberry Pi 5), `transformers` con los pesos safetensors, y conversión a otros formatos por el tamaño reducido del modelo.
+- Latencia y throughput: mediana de 2,0-2,2 s por comando en Raspberry Pi 5 con int8, incluyendo comprobación de confianza y respuesta hablada; carga del modelo en 3,5 s. No se publican cifras de throughput en GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Enfoque |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| PiCrawler FunctionGemma (este) | 270 M | No disponible (KV 1536 en int8) | Alemán | Gemma | Function calling para robot PiCrawler |
-| google/functiongemma-270m-it (base) | 270 M | No disponible | Multilingüe (según modelo base) | Gemma | Function calling general |
-| Modelos de function calling de mayor tamaño | No disponible | No disponible | No disponible | No disponible | Enrutamiento y tool calling de propósito general |
+| zutherb/picrawler-functiongemma | 270 M | No disponible (KV limitada a 1536 en LiteRT-LM) | Function calling para robot, de/en | Gemma Terms of Use | Hugging Face (repo de 6,9 GB) |
+| google/functiongemma-270m-it | 270 M | No disponible en la información | Function calling general | Gemma Terms of Use | Hugging Face |
+| Modelos de function calling de mayor tamaño (no especificados) | No disponible | No disponible | Enrutamiento de respaldo | No disponible | No disponible |
 
-No se dispone de datos de benchmarks comparativos con alternativas en la información proporcionada.
+La comparación directa con alternativas de la misma categoría no está disponible en la información proporcionada; el único punto de referencia documentado es su modelo base `google/functiongemma-270m-it`, del que este ajuste hereda arquitectura, tamaño y licencia.
 
 ## Limitaciones y advertencias
 
-- Solo alemán: el prompt de desarrollo y todos los datos de entrenamiento están en alemán; los comandos en inglés nunca se entrenaron y no funcionarán de forma fiable.
-- Dependencia estricta del prompt: el modelo solo funciona con las declaraciones de herramientas y el prompt de sistema del código del robot (`services/agent/functiongemma.py`); reutilizarlo con otro prompt degrada su comportamiento.
-- Tasa de error no nula: en el conjunto FRESH acertó 49 de 50 casos y en conversaciones reservadas 185 de 200, por lo que existe un porcentaje de fallos en formulaciones nuevas que conviene cubrir con el enrutamiento al modelo mayor.
-- Riesgo de alucinación de herramientas: al ser un modelo pequeño especializado, puede generar llamadas a herramientas inexistentes o con argumentos incorrectos ante entradas fuera de distribución.
-- Sesgos: no se documentan análisis de sesgo; los datos sintéticos generados por plantillas y LLM pueden heredar sesgos de esas fuentes.
-- Licencia: se aplican los Gemma Terms of Use y la Gemma Prohibited Use Policy, que imponen restricciones al uso comercial y a determinados usos prohibidos; es necesario revisarlos antes de un despliegue en producción.
-- Madurez: el repositorio no registra descargas ni interacciones, y la revisión actual es `round5c`, con una revisión anterior (`round4`) ya sustituida; conviene fijar la revisión concreta en el despliegue.
+- Cada variante solo funciona con el prompt de sistema de su idioma; usar el modelo alemán con el prompt inglés (o viceversa) degrada el resultado.
+- Los modismos son el punto débil documentado en la ronda inglesa inicial (`en-round1`): expresiones como "hang a right", "cut it out" o "retreat three steps" fallaban con frecuencia.
+- El conjunto `fresh4` alemán cae a 24/28, lo que indica sensibilidad a formulaciones alejadas de las plantillas de entrenamiento.
+- El modelo está entrenado con datos sintéticos y ruido de ASR; no hay evaluación con hablantes múltiples ni acentos diversos más allá de las 58 grabaciones de un solo hablante.
+- La caché KV del artefacto LiteRT-LM está limitada a 1536 tokens, lo que restringe el historial de conversación en el despliegue real.
+- Riesgo de alucinación en llamadas a herramientas: el diseño mitiga este punto con rechazo explícito y comprobación de confianza, pero no se publican tasas de falsos positivos.
+- Restricciones de licencia: se aplican Gemma Terms of Use y Gemma Prohibited Use Policy a este modelo y a cualquier trabajo derivado; es necesario revisarlas antes de un uso comercial.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación externa de la comunidad.
+- El tamaño del repositorio (6,9 GB) es desproporcionado para un modelo de 270 M, probablemente por incluir pesos float32 duplicados por idioma y artefactos LiteRT-LM.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/zutherb/picrawler-functiongemma
 - Modelo base: https://huggingface.co/google/functiongemma-270m-it
+- Repositorio del proyecto (código del robot, entrenamiento y evaluación): https://github.com/zutherb/picrawler
+- Scripts de entrenamiento: https://github.com/zutherb/picrawler/tree/master/spikes/functiongemma
+- Sitio del autor: https://bernd-zuther.de
 - Gemma Terms of Use: https://ai.google.dev/gemma/terms
 - Gemma Prohibited Use Policy: https://ai.google.dev/gemma/prohibited_use_policy
-- LiteRT-LM: no disponible en la información proporcionada
-- Paper, blog o demo adicionales: no disponibles en la información proporcionada

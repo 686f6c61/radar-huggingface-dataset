@@ -1,100 +1,86 @@
 # ahrazzle/siligemma4-31b-v2
 
 ## Resumen
+SiliGemma-4 31B v2 es una copia comprimida y empaquetada del modelo instructivo google/gemma-4-31B-it, publicada por el usuario ahrazzle en Hugging Face. El autor repackea los pesos originales en un unico archivo binario con formato propietario `.slqw` v5 de 7,2410 GiB (7.774.921.920 bytes), disenado para ejecutarse en un entorno de 8 GiB de VRAM y 31 GiB de RAM del host. El objetivo declarado es ofrecer un modelo de clase 31B en una GPU pequena, asumiendo una perdida de precision derivada de la compresion.
 
-SiliGemma-4 31B v2 es un empaquetado cuantizado del modelo denso `google/gemma-4-31B-it` de Google, publicado por el usuario ahrazzle en Hugging Face. No se trata de un modelo entrenado desde cero, sino de una recompresión del checkpoint original en un unico archivo binario propietario con extension `.slqw` (version 5), disenado para ejecutarse en un entorno de 8 GiB de VRAM y 31 GiB de RAM de sistema. El objetivo declarado es permitir la inferencia de un transformer denso de 31B parametros en hardware de consumo, a costa de una precision de pesos muy reducida.
+La arquitectura subyacente es la del modelo base: un transformer denso con 60 capas, dimension oculta de 5376 y vocabulario de 262.144 tokens. La compresion emplea codecs de red D4 con tasas de 1,5625 bits por peso en las proyecciones MLP y 2,125 bits por peso en las proyecciones de atencion, embeddings y LM head atados en MXFP8_G32, y 421 tensores sensibles conservados en FP32_RAW. Se eliminaron 356 tensores de vision y del proyector multimodal, por lo que el paquete es solo texto.
 
-El archivo ocupa 7.2410 GiB y utiliza una combinacion heterogenea de codecs de cuantizacion: proyecciones MLP a 1.5625 bits por peso, proyecciones de atencion a 2.125 bits por peso, embeddings y cabeza LM en MXFP8 (8.25 bits por peso) y algunos tensores auxiliares en FP32 sin comprimir. La arquitectura subyacente es la de Gemma 4: 60 capas, dimension oculta de 5376 y vocabulario de 262144 tokens. Los tensores de vision y el proyector multimodal fueron eliminados, por lo que el resultado es exclusivamente de texto.
-
-La relevancia de esta ficha es limitada y debe interpretarse con cautela: el autor no ha publicado resultados de perplejidad, precision downstream ni rendimiento en tiempo de ejecucion sobre GPU de 8 GiB. Las comprobaciones realizadas se limitan a la integridad del archivo y a la relacion senal-ruido de cuantizacion (SQNR) en una muestra muy pequena de tensores. El modelo tiene cero descargas y cero likes en el momento de la consulta, y la libreria declarada (`custom-cuda`) no es estandar, lo que implica que no funciona con vLLM, llama.cpp, Ollama ni TGI sin herramientas propietarias del autor.
+Su relevancia es experimental: propone una via para reducir un modelo de 31B a un archivo de ~7,2 GiB, pero el propio autor advierte que el ajuste real en 8 GiB de VRAM, el rendimiento en decodificacion, el comportamiento de la cache KV y la exactitud de extremo a extremo no estan verificados. La verificacion publicada se limita a comprobaciones en CPU de cabecera, CRC-32, SHA-256 y SQNR de descompresion zero-shot.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Gemma 4), 60 capas, hidden 5376, vocab 262144 |
-| Parametros totales | 31B (heredados del modelo base) |
-| Parametros activos | no disponible (no es MoE, es denso) |
-| Longitud de contexto | 16384 tokens (objetivo de runtime, no verificado en Stage-2) |
-| Tipos de cuantizacion | Codecs propietarios `.slqw v5`: D4_4D4STAR_H64 (1.5625 bpw), D4_SHIFT256_H64 (2.125 bpw), MXFP8_G32 (8.25 bpw), FP32_RAW, E8_H64 y E8_PLE_OFFLINE (4.125 bpw) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 (heredada del modelo base, con licencia upstream de Gemma 4) |
-| Formato de pesos | Binario propietario `.slqw v5` (no safetensors, no GGUF) |
+| Arquitectura | Transformer denso (modelo base google/gemma-4-31B-it); 60 capas, hidden 5376, vocab 262.144 |
+| Parametros totales | No disponible de forma explicita; clase 31B segun el modelo base |
+| Parametros activos | No aplica (denso) |
+| Longitud de contexto | 16384 tokens (no verificado en Stage-2) |
+| Tipos de cuantizacion | Codecs D4_4D4STAR_H64 (1,5625 bpw), D4_SHIFT256_H64 (2,125 bpw), E8_H64 y E8_PLE_OFFLINE (4,125 bpw), MXFP8_G32 (8,25 bpw), FP32_RAW; modo KV objetivo nvfp4 |
+| Idiomas soportados | No disponible |
+| Licencia | apache-2.0 (heredada del modelo base; ver LICENSE y NOTICE_UPSTREAM_LICENSE.txt) |
+| Formato de pesos | Archivo binario `.slqw` v5 (`siligemma4_31b_v2.slqw`), libreria custom-cuda |
 
 ## Arquitectura y entrenamiento
+El modelo es un repackaging cuantizado del checkpoint google/gemma-4-31B-it (commit fijado `842da3794eaa0b77d5f08bae87a17459d91ff475`), no un entrenamiento nuevo. La geometria de cabecera es de 60 capas, hidden 5376 y vocabulario 262.144. Se empaquetaron 832 tensores y se eliminaron 356 tensores correspondientes a vision y multimodal_projector, dejando un paquete solo texto. El histograma de codecs activos es: D4_4D4STAR_H64 en 180 tensores, D4_SHIFT256_H64 en 230, FP32_RAW en 421 y MXFP8_G32 en 1.
 
-El modelo base es `google/gemma-4-31B-it` (commit fijado `842da3794eaa0b77d5f08bae87a17459d91ff475`), un transformer denso de 31B parametros con 60 capas, dimension oculta de 5376 y un vocabulario de 262144 tokens. Esta ficha no aporta informacion sobre el proceso de entrenamiento del modelo base (numero de tokens, composicion del dataset, RLHF/DPO); esos detalles corresponden a la model card oficial de Google, no incluida aqui.
-
-El trabajo de ahrazzle consiste exclusivamente en el reempaquetado del checkpoint: 832 tensores empaquetados y 356 eliminados (vision y multimodal_projector). La asignacion de codecs es por tipo de tensor: MLP en D4_4D4STAR_H64 con 25 bytes por cada 128 pesos, atencion en D4_SHIFT256_H64 con 17 bytes por cada 64 pesos, y embeddings y cabeza LM atados en MXFP8_G32. No hay innovaciones de arquitectura ni de decodificacion; la unica "innovacion" es el esquema de compresion por bloques D4 con escalas, que busca minimizar el footprint a costa de una precision muy baja en las proyecciones MLP.
+Las innovaciones tecnicas del empaquetado son: compresion mas agresiva en las proyecciones MLP mediante D4_4D4STAR_H64 a 1,5625 bpw (25 bytes por cada 128 pesos); mayor precision en atencion con D4_SHIFT256_H64 a 2,125 bpw (17 bytes por cada 64 pesos); embeddings de entrada y LM head atados en un unico tensor MXFP8_G32 (8,25 bpw, 33 bytes por cada 32 valores); KV global compartido con `k_eq_v` en las capas de atencion global, que segun el autor reduce aproximadamente a la mitad la memoria por token; y 421 tensores pequenos o sensibles (como normas) conservados en FP32_RAW. Los codecs D4 redondean grupos de numeros a la red D4 y almacenan el punto de red elegido mas un byte de escala. No se documenta el proceso de entrenamiento del modelo base (tokens, composicion del dataset, RLHF/DPO) en la informacion proporcionada.
 
 ## Capacidades
-
-- Generacion de texto en modo causal LM (text-only; sin vision, audio ni video).
-- Razonamiento y conversacion multi-turno heredados del modelo base instruct, sujeto a la degradacion por cuantizacion.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Modo thinking: no disponible en la informacion proporcionada.
-- Vision: explicitamente eliminada (356 tensores de vision y proyector omitidos).
+- Generacion de texto en modo instruccion, heredada de gemma-4-31B-it.
+- Razonamiento, codigo y matematicas: capacidades del modelo base, no verificadas tras la compresion.
+- Sin vision, audio ni video: los 356 tensores de vision y proyector multimodal fueron eliminados.
+- Soporte de tool calling y function calling: no documentado en la informacion disponible.
+- Soporte de agentes y razonamiento multi-paso: no documentado.
+- Capacidades multilingues: no disponibles; el modelo card no declara idiomas.
+- Modo thinking: no documentado.
+- Contexto objetivo de 16384 tokens, marcado como no verificado.
 
 ## Casos de uso
-
-- Experimentacion con tecnicas de cuantizacion extrema: el modelo sirve como banco de pruebas para investigar el limite practico de compresion (1.5625 bpw) en un transformer de 31B y su impacto en la calidad de generacion.
-- Investigacion sobre SQNR y codecs D4: util para validar metodologias de medicion de error de cuantizacion por bloques con escalas compartidas.
-- Prototipado offline en portatiles con GPU de 8 GiB: permite probar un modelo de 31B en hardware de consumo, siempre que se acepte la perdida de calidad y se disponga de las herramientas de runtime del autor.
-- Generacion de texto de baja criticidad en entornos con restricciones de memoria: borradores, resumenes o completado de texto donde la precision no sea critica.
-- Evaluacion comparativa de robustez frente a cuantizaciones estandar (GGUF Q4, AWQ, GPTQ): referencia para medir cuanto degrada un esquema de 1.5-2 bpw frente a alternativas de 4 bits.
-- Reproduccion de pipelines de empaquetado: el repositorio incluye recibos (`stage2_sqnr_receipt.json`) y sumas SHA-256 que permiten auditar el proceso de compresion.
+- Evaluacion experimental de cuantizacion extrema: investigar la viabilidad de codecs D4 a 1,5625-2,125 bpw sobre un modelo de 31B, midiendo perplejidad, SQNR y calidad frente al checkpoint original.
+- Prototipado en estaciones con GPU de 8 GiB: probar prompts y flujos de texto en equipos consumer (por ejemplo, RTX 3060 Ti, RTX 3070, RTX 4060) antes de migrar a un despliegue con el modelo sin comprimir.
+- Investigacion sobre empaquetado y formatos binarios: estudiar el formato `.slqw` v5, la cabecera, el almacenamiento por bloques y el esquema de escalas como referencia para diseno de codecs.
+- Generacion de texto offline en portatiles con 31 GiB de RAM de host: ejecutar inferencia de texto sin depender de servicios en la nube, aceptando la perdida de precision.
+- Benchmarking de latencia y consumo en hardware Ampere de 8 GiB: el autor deja pendiente la evaluacion de Stage-3 (VRAM real, throughput, cache KV), por lo que el modelo sirve como objeto de esas mediciones.
+- Pruebas de integracion de runtimes CUDA personalizados: validar que un runtime que entiende `.slqw` carga correctamente el archivo, verifica SHA-256 y ejecuta decodificacion.
+- Comparacion de estrategias de KV compartido (`k_eq_v`) frente a KV estandar en capas de atencion global, midiendo memoria por token y efectos en calidad.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible. El autor solo reporta metricas de cuantizacion (SQNR) sobre una muestra muy reducida de tensores:
-
-| Codec | Tensor | Muestra / Total | SQNR (dB) | RMSE | Max abs err |
-|---|---|---|---:|---:|---:|
-| D4_4D4STAR_H64 | layers.0.mlp.down_proj | 258.048 / 115.605.504 (0,22 %) | 7,1843 | 0,004900 | 0,026367 |
-| MXFP8_G32 | embed_tokens | 258.048 / 1.409.286.144 (0,02 %) | 32,2749 | 0,000346 | 0,013672 |
-| FP32_RAW | layers.0.self_attn.k_norm | 256 / 256 (100 %) | 99,0000 | 0,000000 | 0,000000 |
-| D4_SHIFT256_H64 | layers.0.self_attn.k_proj | 258.048 / 22.020.096 (1,17 %) | 9,9553 | 0,005430 | 0,038574 |
-
-SQNR medio solo de tensores cuantizados: 16,4715 dB (suelo calibrado >= 11,33 dB). SQNR global medio: 37,1036 dB. Perplejidad de lenguaje causal a modelo completo, recuperacion LoRA K=1 y ejecucion real en GPU Ampere de 8 GiB: `NOT_RUN_IN_STAGE2`.
+No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de calidad publicado es el SQNR de descompresion zero-shot medido en CPU: minimo de 7,1843 dB (suelo calibrado >= 6,0 dB) y media solo para tensores cuantizados de 16,4715 dB, sobre 4 tensores no escalares que cubren todos los codecs activos. El autor indica que la perplejidad del modelo completo, la exactitud, la velocidad y el comportamiento real en 8 GiB de VRAM no estan verificados.
 
 ## Requisitos de hardware
-
-- VRAM estimada: 8 GiB (objetivo declarado del empaquetado; no verificado en runtime).
-- RAM de sistema: 31 GiB (objetivo declarado).
-- GPU objetivo: Ampere de 8 GiB (por ejemplo RTX 3060 Ti, RTX 3070, RTX 4060 Ti); el autor no confirma compatibilidad con Ada, Hopper ni otras arquitecturas.
-- GPU de mayor capacidad: probablemente ejecutable, pero sin soporte declarado ni verificacion.
-- Consumer GPU: si, en el rango de 8 GiB, condicionado a que el runtime propietario `custom-cuda` funcione correctamente.
-- Despliegue: exclusivamente mediante la libreria `custom-cuda` del autor; no compatible con vLLM, llama.cpp, Ollama, TGI ni Transformers estandar.
-- Latencia y throughput: no disponibles; el autor no registro telemetria NVML y declara el perfil energetico como `UNCONTROLLED_LAPTOP_NOT_CLAIMED`.
+- VRAM objetivo: 8 GiB (envelope declarado por el autor); el ajuste real no esta verificado.
+- RAM de host objetivo: 31 GiB.
+- GPU recomendadas: hardware Ampere de 8 GiB segun el autor; no se especifican modelos concretos.
+- Cabe en GPU consumer de 8 GiB (por ejemplo, RTX 3060 Ti, RTX 3070, RTX 4060) segun el diseno, pendiente de verificacion.
+- Opciones de despliegue: runtime CUDA personalizado que entienda el formato `.slqw` v5, con el repositorio completo junto al binario; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no registrados.
+- Consumo energetico: no registrado (telemetria NVML ausente); estado `UNCONTROLLED_LAPTOP_NOT_CLAIMED`.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SiliGemma-4 31B v2 | 31B denso | 16384 (no verificado) | `.slqw v5` propietario | Apache 2.0 | Repo HF, 0 descargas, runtime propio |
-| google/gemma-4-31B-it | 31B denso | no disponible en esta ficha | safetensors | Gemma 4 license | Modelo base oficial |
-| Cuantizaciones GGUF Q4 de modelos 30B | ~30B | depende del modelo | GGUF | depende del modelo | Amplia, compatible con llama.cpp/Ollama |
-| Cuantizaciones AWQ/GPTQ 4-bit de modelos 30B | ~30B | depende del modelo | safetensors | depende del modelo | Compatible con vLLM/TGI |
+| SiliGemma-4 31B v2 | Clase 31B (denso) | 16384 (no verificado) | `.slqw` v5, 7,2410 GiB | apache-2.0 | Hugging Face, 101 descargas |
+| google/gemma-4-31B-it | Clase 31B (denso) | No disponible | Safetensors (upstream) | Gemma 4 license (apache-2.0 segun el paquete) | Hugging Face, modelo base |
+| Alternativas cuantizadas de 31B en GGUF/AWQ/GPTQ | Clase 31B | Depende del runtime | GGUF, AWQ, GPTQ | Segun modelo base | Amplia disponibilidad |
 
-La comparacion directa con alternativas de 4 bits es la mas relevante: SiliGemma-4 ofrece un footprint menor (7,24 GiB frente a ~18-20 GiB tipicos de un 30B en Q4) pero con un esquema de 1.5-2 bpw que degrada mucho mas la precision y sin ecosistema de herramientas estandar.
+La comparativa con alternativas cuantizadas estandar no se puede cerrar con datos de la informacion proporcionada: no hay cifras de rendimiento ni de perplejidad para ninguno de los modelos. La diferencia clave de SiliGemma-4 31B v2 es el formato propietario `.slqw` v5 y su objetivo de 8 GiB de VRAM, frente a los formatos convencionales que requieren runtimes ampliamente soportados.
 
 ## Limitaciones y advertencias
-
-- Calidad no verificada: no hay perplejidad de modelo completo ni evaluacion de tareas; el SQNR de 7,18 dB en las proyecciones MLP es muy bajo y sugiere degradacion significativa.
-- Muestreo de validacion minimo: los checks de SQNR cubren entre el 0,02 % y el 1,17 % de los elementos de los tensores muestreados, insuficiente para garantizar la integridad de la cuantizacion.
-- Sin vision ni audio: 356 tensores eliminados; el modelo es estrictamente text-only.
-- Runtime no estandar: requiere la libreria `custom-cuda` del autor; no funciona con el stack habitual de inferencia.
-- Compatibilidad de hardware limitada: el objetivo es Ampere de 8 GiB; no hay verificacion en otras arquitecturas.
-- Idiomas no declarados: se desconoce que idiomas mantiene el modelo base tras la cuantizacion.
-- Riesgo de alucinacion: no evaluado; la cuantizacion extrema puede agravarlo.
-- Licencia: Apache 2.0 heredada, pero los pesos upstream estan sujetos a la licencia de Gemma 4 (https://ai.google.dev/gemma/docs/gemma_4_license), que puede imponer restricciones adicionales al uso comercial.
-- Repositorio sin traccion: 0 descargas y 0 likes; sin comunidad que valide el funcionamiento.
-- Telemetria energetica ausente: no se puede estimar consumo ni coste por token.
+- Perdida de precision por compresion: SQNR minimo de 7,1843 dB en descompresion zero-shot, lo que indica degradacion notable en algunos tensores.
+- Perplejidad, exactitud y calidad end-to-end no verificadas; el propio autor califica el modelo como no evaluado en Stage-3.
+- Comportamiento real en 8 GiB de VRAM, throughput de decodificacion y cache KV no verificados.
+- Solo texto: se eliminaron 356 tensores de vision y proyector multimodal; no admite imagenes, video ni audio.
+- Requiere un runtime CUDA personalizado que entienda `.slqw` v5; no es compatible con vLLM, llama.cpp, Ollama ni TGI segun la informacion disponible.
+- El repositorio completo debe mantenerse junto al binario (config.json, LICENSE, NOTICE_UPSTREAM_LICENSE.txt, receipts, SHA256SUMS).
+- Idiomas soportados no declarados; riesgo de comportamiento deficiente fuera de los idiomas del modelo base.
+- Licencia apache-2.0 heredada, pero el modelo base remite a la Gemma 4 license; revisar ambas antes de uso comercial.
+- Riesgo de alucinacion no cuantificado; sin benchmarks publicados no hay evidencia de robustez.
+- Sesgos conocidos: no documentados en la informacion disponible.
+- Consumo energetico y eficiencia no medidos; no se puede usar como referencia de eficiencia.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/ahrazzle/siligemma4-31b-v2
 - Modelo base: https://huggingface.co/google/gemma-4-31B-it
 - Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
+- Commit upstream fijado: `842da3794eaa0b77d5f08bae87a17459d91ff475`

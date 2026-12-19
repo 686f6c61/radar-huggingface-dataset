@@ -5,7 +5,7 @@
   "author": "UGREENDEV",
   "url": "https://huggingface.co/UGREENDEV/RK182X-VIT-dinov2_vits14",
   "created_at": "2026-11-20T02:28:41.000Z",
-  "updated_at": "2026-11-20T02:28:56.000Z",
+  "updated_at": "2026-12-17T03:43:10.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-feature-extraction",
@@ -35,8 +35,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "UGREENDEV/VIT-dinov2_vits14-T20",
+  "renamed_at": "2026-12-19T06:10:16.534Z",
   "benchmarks": [],
   "sources": []
 }

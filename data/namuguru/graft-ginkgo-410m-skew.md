@@ -2,87 +2,84 @@
 
 ## Resumen
 
-`graft-ginkgo-410m-skew` es un artefacto de investigación publicado en Hugging Face por el usuario `namuguru`. Por sus etiquetas (`crosscoder`, `sparse-autoencoder`, `interpretability`, `training-dynamics`) y por el dataset asociado (`namuguru/canopy-crosscoder`), no se trata de un modelo de lenguaje generativo, sino de un crosscoder —un tipo de sparse autoencoder diseñado para descomponer y comparar activaciones internas de dos o más modelos— orientado al estudio de la dinámica de entrenamiento y a la interpretabilidad mecanicista.
+`namuguru/graft-ginkgo-410m-skew` es un repositorio de Hugging Face publicado por el usuario `namuguru` que, por sus etiquetas (`crosscoder`, `sparse-autoencoder`, `interpretability`, `training-dynamics`), corresponde a un artefacto de interpretabilidad mecanicista: un crosscoder o sparse autoencoder entrenado sobre las activaciones de un modelo de lenguaje de aproximadamente 410 millones de parametros, con una variante o configuracion denominada "skew" orientada al estudio de dinamicas de entrenamiento. No es, por tanto, un modelo generativo listo para inferencia de texto, sino un componente de analisis que descompone representaciones internas en caracteristicas dispersas.
 
-El nombre sugiere un crosscoder entrenado sobre un modelo de aproximadamente 410 millones de parámetros (probablemente una variante de la familia Pythia-410M, aunque esto no se confirma en la información disponible), con alguna modificación o sesgo ("skew") en la formulación. El tamaño del repositorio, 1,2 GB, es coherente con los pesos de un diccionario disperso de dimensiones medias, no con un modelo base completo.
+El repositorio ocupa 1,2 GB, lo que es coherente con pesos de un diccionario disperso de dimensionalidad media-alta mas metadatos de entrenamiento, y esta asociado al dataset `namuguru/canopy-crosscoder`. El acceso es restringido (gated): requiere aceptar condiciones en Hugging Face antes de la descarga, y la licencia figura como `other`, sin detalle publico de los terminos.
 
-Es relevante para investigadores que trabajan en interpretabilidad de redes neuronales, análisis de representaciones compartidas entre checkpoints o entre modelos, y estudio de cómo evolucionan las features durante el entrenamiento. No es un modelo para inferencia generativa ni para despliegue en producción. El acceso está restringido y requiere aceptar condiciones en Hugging Face.
+Su relevancia actual es acotada pero especifica: los crosscoders y SAEs se han convertido en la herramienta estandar para auditar modelos abiertos, comparar caracteristicas entre checkpoints y detectar cambios de representacion durante el entrenamiento. Este artefacto encaja en ese flujo de trabajo, aunque la ausencia de model card detallada, de benchmarks y de documentacion de uso limita su evaluacion desde fuera.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Crosscoder (sparse autoencoder sobre activaciones), según etiquetas del repositorio |
+| Arquitectura | Crosscoder / sparse autoencoder (artefacto de interpretabilidad, no modelo generativo) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no es un modelo lingüístico de generación) |
+| Idiomas soportados | no disponible |
 | Licencia | other (acceso restringido, requiere aceptar condiciones) |
-| Formato de pesos | no disponible (el repositorio contiene 1,2 GB de artefactos) |
+| Formato de pesos | no disponible (tamano del repo: 1,2 GB) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del crosscoder: no se especifican el número de features del diccionario, la dimensión de las activaciones de entrada, la función de pérdida (típicamente reconstrucción L2 más penalización L1 sobre la activación latente) ni el esquema de entrenamiento. Por las etiquetas `training-dynamics` y `crosscoder`, el artefacto está pensado para comparar representaciones entre distintos puntos de entrenamiento o entre dos modelos, lo que es habitual en estudios de formación de features a lo largo del entrenamiento.
+Las etiquetas del repositorio indican que se trata de un crosscoder o sparse autoencoder entrenado con el dataset `namuguru/canopy-crosscoder`. Un crosscoder es una generalizacion del sparse autoencoder que toma activaciones de dos o mas modelos o checkpoints simultaneamente y aprende un diccionario compartido de caracteristicas, de modo que cada caracteristica queda asociada a un vector de coeficientes por modelo. Esto permite medir que caracteristicas aparecen, desaparecen o cambian de magnitud entre checkpoints, lo que explica la etiqueta `training-dynamics`.
 
-No se han publicado en la información disponible el número de tokens de entrenamiento, la composición del dataset (más allá de la referencia a `namuguru/canopy-crosscoder`), ni si hubo técnicas de regularización específicas como decodificación especulativa o atención lineal (no aplicables a este tipo de artefacto). Tampoco se documenta el modelo o modelos base sobre los que se extrajeron las activaciones.
+El sufijo `skew` y el identificador `ginkgo-410m` sugieren una variante concreta del entrenamiento (posiblemente con una distribucion sesgada de activaciones o de coeficientes) aplicada a un modelo de 410 millones de parametros. No se ha publicado informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, la funcion de perdida exacta, la tasa de dispersion objetivo ni si hubo ajuste fino posterior. Tampoco hay detalle sobre innovaciones tecnicas adicionales como decodificacion especulativa o mecanismos de atencion lineal, que en cualquier caso no aplicarian a un artefacto de este tipo.
 
 ## Capacidades
 
-- Análisis de interpretabilidad: descomposición de activaciones en features dispersas para estudiar qué representaciones aprende un modelo de ~410M de parámetros.
-- Comparación entre checkpoints o modelos: al ser un crosscoder, está diseñado para alinear features compartidas entre dos conjuntos de activaciones.
-- Estudio de dinámica de entrenamiento: permite rastrear cómo emergen, se estabilizan o desaparecen features a lo largo del entrenamiento.
-- No soporta generación de texto, razonamiento, código, matemáticas ni visión.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- Capacidades multilingües: no aplica.
-- Capacidades especiales: ninguna documentada más allá del análisis de representaciones.
+- Extraccion y descomposicion de caracteristicas dispersas a partir de activaciones internas de un modelo de ~410M de parametros.
+- Analisis comparativo entre checkpoints o entre modelos mediante el diccionario compartido propio de un crosscoder.
+- Estudio de dinamicas de entrenamiento: seguimiento de la aparicion, desaparicion y desplazamiento de caracteristicas a lo largo del entrenamiento.
+- Soporte de tool calling / function calling: no aplica (no es un modelo de chat).
+- Soporte de agentes y razonamiento multi-paso: no aplica.
+- Capacidades multilingues: no disponible.
+- Capacidades especiales: orientado a interpretabilidad mecanicista; no se documentan modos de pensamiento, vision ni audio.
 
 ## Casos de uso
 
-- Investigación en interpretabilidad mecanicista: usar el crosscoder para descomponer las activaciones de un modelo de 410M y estudiar qué features se activan ante distintos estímulos, comparando con la literatura de sparse autoencoders.
-- Análisis de dinámica de entrenamiento: cargar el artefacto junto con checkpoints intermedios del modelo base para medir cómo cambia la estructura de features entre etapas de entrenamiento.
-- Comparación de representaciones entre modelos: emplear el crosscoder para identificar features compartidas y específicas entre dos modelos del mismo tamaño, útil para estudiar transferencia o divergencia representacional.
-- Auditoría de sesgos internos: analizar qué features del diccionario se correlacionan con atributos sensibles en el dataset de activaciones, como paso previo a estudios de sesgo.
-- Reproducción de experimentos: servir como referencia para replicar pipelines de entrenamiento de crosscoders sobre modelos pequeños, dado que el repositorio incluye pesos y referencia al dataset.
-- Docencia y formación: material práctico para cursos de interpretabilidad que quieran trabajar con artefactos reales de crosscoders en modelos de escala manejable.
-- Base para experimentos de edición de modelos: las features identificadas pueden informar técnicas de steering o ablación, aunque el artefacto por sí solo no implementa estas funciones.
+- Auditoria de un modelo de 410M antes de desplegarlo: cargar el crosscoder, codificar activaciones de capas concretas y revisar que caracteristicas se activan ante prompts sensibles para detectar representaciones no deseadas.
+- Seguimiento de dinamicas de entrenamiento: aplicar el diccionario a checkpoints intermedios de un run de preentrenamiento para identificar en que paso emergen caracteristicas concretas (sintaxis, entidades, sesgos) y correlacionarlo con la curva de perdida.
+- Comparacion entre dos variantes de un mismo modelo: al compartir diccionario, el crosscoder permite cuantificar que caracteristicas ganan o pierden peso tras un ajuste fino o un cambio de dataset, algo que un SAE por modelo no facilita.
+- Investigacion academica sobre sesgo ("skew") en diccionarios dispersos: el artefacto sirve como punto de partida reproducible para estudiar como la distribucion de activaciones afecta a la interpretabilidad de las caracteristicas aprendidas.
+- Deteccion de caracteristicas redundantes o muertas: analizar los coeficientes del diccionario para podar caracteristicas con activacion nula o casi nula y reducir el coste de analisis posteriores.
+- Construccion de pipelines de monitorizacion de representaciones: integrar el crosscoder en un script que, dado un prompt y un modelo, devuelva las caracteristicas activas y sus magnitudes para registro y alerta.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. Al tratarse de un artefacto de interpretabilidad y no de un modelo generativo, las metricas habituales (MMLU, HumanEval, GSM8K) no son aplicables; las metricas relevantes serian reconstruccion, dispersion (L0/L1) y fraccion de caracteristicas muertas, ninguna de las cuales figura en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión; el repositorio pesa 1,2 GB, por lo que la carga de los pesos requiere al menos esa cantidad de memoria más overhead.
-- GPU recomendadas: cualquier GPU con al menos 4-8 GB de VRAM debería poder cargar el artefacto, dado su tamaño; no se especifican requisitos oficiales.
-- Cabe en GPU de consumo: probablemente sí en tarjetas como RTX 3060, RTX 4060 o superiores, aunque no está confirmado.
-- Opciones de despliegue: no aplica vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo generativo. El uso esperado es mediante scripts de Python (PyTorch) que carguen los pesos y apliquen el crosscoder sobre activaciones.
-- Latencia y throughput: no disponibles; dependen del modelo base sobre el que se aplique y del tamaño del diccionario.
+- VRAM estimada para inferencia: no disponible con precision; el repo pesa 1,2 GB, por lo que la carga completa de pesos en fp16 rondaria ese orden de magnitud y en fp32 el doble.
+- GPU recomendadas: cualquier GPU con al menos 4-8 GB de VRAM deberia bastar para cargar los pesos; para procesar lotes grandes de activaciones conviene una GPU de 16 GB o superior (RTX 4090, A100, H100).
+- Cabe en GPU de consumo: si, previsiblemente en GPUs de gama media como RTX 3060 12 GB o superiores, aunque no hay datos oficiales que lo confirmen.
+- Opciones de despliegue: no disponible; al no ser un modelo de texto, no aplican vLLM, llama.cpp, Ollama ni TGI. El uso esperado es mediante scripts de PyTorch o librerias de interpretabilidad.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| graft-ginkgo-410m-skew | Crosscoder / SAE | no disponible | no aplica | other (gated) | Hugging Face, acceso restringido |
-| Alternativas públicas de SAE para modelos pequeños | Sparse autoencoders | no disponible | no aplica | variable | no disponible en la información proporcionada |
-| Alternativas de crosscoders publicadas | Crosscoders | no disponible | no aplica | variable | no disponible en la información proporcionada |
+| namuguru/graft-ginkgo-410m-skew | Crosscoder / SAE | no disponible | no disponible | other (gated) | Restringida |
+| Alternativas publicas de SAE/crosscoder para modelos de ~400M | Crosscoder / SAE | no disponible | no disponible | variable | no disponible |
 
-No se dispone de información suficiente para establecer una comparativa cuantitativa con artefactos similares.
+No se dispone de datos suficientes en la informacion proporcionada para establecer una comparativa cuantitativa con alternativas concretas. La comparacion cualitativa se limita a senalar que los crosscoders publicos suelen acompanarse de model card con detalles de entrenamiento, metricas de dispersion y ejemplos de uso, ausentes en este repositorio.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto ni responde a prompts; usarlo como tal produciría resultados erróneos.
-- Acceso restringido: requiere aceptar condiciones en Hugging Face, lo que puede limitar la reproducibilidad y la auditoría independiente.
-- Licencia "other": no se especifican los términos exactos de uso comercial; es imprescindible revisar las condiciones antes de cualquier aplicación profesional.
-- Documentación escasa: no hay model card detallada, lo que dificulta conocer el modelo base, el dataset de activaciones y los hiperparámetros de entrenamiento.
-- Riesgo de interpretación errónea: las features de un crosscoder no son necesariamente monossemánticas ni causalmente relevantes; cualquier conclusión sobre el modelo base debe validarse con experimentos adicionales.
-- Sesgos: al heredar las activaciones del modelo base, el crosscoder puede reflejar los sesgos de este; no se documentan análisis de sesgo.
-- Idiomas: no aplica, pero el dataset subyacente podría estar sesgado hacia el inglés si el modelo base lo está.
-- Sin garantías de mantenimiento: el repositorio tiene 0 descargas y 0 likes, y no se indica soporte activo.
+- Ausencia de model card detallada: no se documentan datos de entrenamiento, hiperparametros, metricas de reconstruccion ni instrucciones de uso.
+- Licencia `other` sin texto publico: no se puede confirmar si el uso comercial esta permitido; el acceso restringido anade una barrera adicional de cumplimiento.
+- El artefacto esta vinculado a un modelo base de ~410M de parametros; su validez fuera de ese modelo o de sus checkpoints no esta garantizada.
+- Riesgo de interpretacion erronea de caracteristicas: los diccionarios dispersos no identifican causas, solo correlaciones en el espacio de activaciones.
+- Posible sesgo ("skew") introducido deliberadamente en el entrenamiento, cuyo efecto sobre la fidelidad de las caracteristicas no esta cuantificado.
+- No es un modelo de generacion: no debe usarse para tareas de texto, codigo o razonamiento.
+- Idiomas soportados no disponibles, por lo que se desconoce la cobertura linguistica del modelo subyacente.
+- Sin benchmarks ni evaluaciones independientes publicadas, no hay evidencia externa de calidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/namuguru/graft-ginkgo-410m-skew
+- Repositorio en Hugging Face: https://huggingface.co/namuguru/graft-ginkgo-410m-skew
 - Dataset asociado: https://huggingface.co/datasets/namuguru/canopy-crosscoder
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información disponible.
+- Perfil del autor: https://huggingface.co/namuguru

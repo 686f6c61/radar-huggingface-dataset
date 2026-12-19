@@ -2,89 +2,99 @@
 
 ## Resumen
 
-TinyCode2-1B-A0.6B-Python-Base es un modelo de lenguaje especializado en generación de código Python, desarrollado por Kuantum-ai1. Se trata de un modelo Mixture-of-Experts (MoE) de arquitectura Mixtral, obtenido mediante sparse-upcycling a partir de TinyCode2-360M-Python-Base (cuyo linaje remonta a SmolLM2-360M-Instruct de Hugging Face). Cuenta con aproximadamente 1.070 millones de parametros totales, de los cuales solo unos 598 millones estan activos por token, lo que reduce el coste computacional de inferencia.
+TinyCode2-1B-A0.6B-Python-Base es un modelo de generacion de codigo en Python desarrollado por Kuantum-ai1, construido mediante "sparse upcycling" sobre TinyCode2-360M-Python-Base, que a su vez deriva de SmolLM2-360M-Instruct. El modelo adopta una arquitectura Mixture-of-Experts de tipo Mixtral con 4 expertos y enrutamiento top-2, alcanzando aproximadamente 1,07 mil millones de parametros totales con unos 598 millones activos por token.
 
-El problema que resuelve es la necesidad de modelos pequenos, rapidos y especializados en Python que puedan ejecutarse en hardware modesto o en local sin sacrificar demasiado la calidad. Es relevante ahora porque la tendencia hacia modelos de codigo compactos y eficientes permite despliegues en portatiles, edge y pipelines de CI sin depender de GPUs de gama alta.
+Su relevancia radica en que demuestra que es posible transformar un modelo denso pequeno en un MoE mas grande con un presupuesto de entrenamiento muy reducido: solo se entrenaron el router y los expertos, manteniendo congelados embeddings, atencion y normalizacion, sobre hasta 50 millones de tokens de Python en bloques de 1024 tokens. Es un modelo base (no instruido mediante RLHF), pensado para generacion de codigo Python en entornos con recursos muy limitados.
 
-El modelo se entreno con hasta 50 millones de tokens de Python en bloques de 1024 tokens, congelando embeddings, atencion y normalizaciones, y entrenando solo el router y los expertos. Se publica bajo licencia Apache 2.0 en formatos safetensors y GGUF.
+La ventana de contexto es de 1024 tokens, el modelo esta orientado exclusivamente al ingles y se distribuye bajo licencia Apache 2.0, con pesos en safetensors y varias cuantizaciones GGUF listas para usar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixtral (MoE), sparse-upcycling desde TinyCode2-360M-Python-Base |
-| Parametros totales | ~1.069.732.800 (1.07B) |
-| Parametros activos | ~598M (top-2 de 4 expertos) |
-| Longitud de contexto | no disponible (entrenamiento en bloques de 1024 tokens) |
+| Arquitectura | Mixture-of-Experts tipo Mixtral (4 expertos, enrutamiento top-2) |
+| Parametros totales | ~1.069.732.800 (~1,07B) |
+| Parametros activos | ~598M (~0,6B) |
+| Longitud de contexto | 1024 tokens (bloques de entrenamiento; no se especifica contexto maximo de inferencia) |
 | Tipos de cuantizacion | Q4_0, Q4_K_S, Q4_K_M, Q5_K_M, Q6_K, Q8_0 (GGUF) |
-| Idiomas soportados | Ingles (en); salida de codigo en Python |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors y GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura Mixtral con 4 expertos y enrutamiento top-2, de modo que por cada token solo se activan 2 de los 4 expertos (aproximadamente el 56% de los parametros totales). El proceso de sparse-upcycling partio de TinyCode2-360M-Python-Base: se duplicaron las capas feed-forward para crear los expertos y se entreno unicamente el router y los expertos, manteniendo congelados embeddings, atencion y capas de normalizacion. Esta tecnica permite convertir un modelo denso pequeno en un MoE con capacidad ampliada a un coste de entrenamiento reducido.
+El modelo sigue la arquitectura Mixtral: un transformer con capas de expertos dispersos donde cada token activa 2 de los 4 expertos disponibles. Se obtuvo mediante sparse upcycling a partir de TinyCode2-360M-Python-Base (linea base SmolLM2-360M-Instruct de Hugging Face): las capas de embeddings, atencion y normalizacion se congelaron, y solo se entrenaron el router y los expertos. El entrenamiento uso hasta 50 millones de tokens de Python en bloques de 1024 tokens.
 
-El entrenamiento utilizo hasta 50 millones de tokens de Python en bloques de 1024 tokens. Los datos proceden de tres fuentes publicas: nvidia/OpenCodeInstruct (CC BY 4.0), bigcode/self-oss-instruct-sc2-exec-filter-50k (ODC-By) y jon-tow/starcoderdata-python-edu (CC BY 4.0). Los datos fueron filtrados mediante validacion sintactica con `ast.parse`, deduplicacion y eliminacion de solapamientos con HumanEval y MBPP, y reformateados al formato de instruccion del modelo. No se menciona entrenamiento con RLHF ni DPO.
+Los datos de entrenamiento provienen de tres fuentes: nvidia/OpenCodeInstruct (CC BY 4.0), bigcode/self-oss-instruct-sc2-exec-filter-50k (ODC-By) y jon-tow/starcoderdata-python-edu (CC BY 4.0). El pipeline de preparacion incluyo filtrado con `ast.parse`, deduplicacion y eliminacion de solapamiento con los conjuntos de evaluacion HumanEval y MBPP. No se menciona uso de RLHF ni DPO; se trata de un modelo base con formato de prompt de instruccion simple (`### Instruction:` / `### Response:`).
 
 ## Capacidades
 
-- Generacion de codigo Python a partir de instrucciones en lenguaje natural, usando el formato de prompt "### Instruction: / ### Response:" con bloque de codigo markdown
-- Completado y sintesis de funciones Python (el modelo base es un modelo base, no afinado con instrucciones conversacionales)
-- Es un modelo base (Base), no un modelo instruct: esta pensado como punto de partida para afinado posterior o para uso con el formato de prompt documentado
-- No hay soporte documentado de tool calling, function calling, agentes, vision ni audio
-- No hay modo de razonamiento extendido (thinking mode) documentado
-- Capacidades multilingues limitadas: el modelo esta etiquetado solo en ingles y especializado en Python
+- Generacion de codigo Python a partir de instrucciones en lenguaje natural con un formato de prompt fijo.
+- Completado de funciones y fragmentos de codigo (modelo base, no afinado con RLHF).
+- Razonamiento basico sobre problemas de programacion de baja complejidad (HumanEval y MBPP).
+- Capacidad multilingue limitada al ingles en las instrucciones; el codigo generado es Python.
+- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso.
+- No dispone de modo de pensamiento (thinking), vision, audio ni otras modalidades.
+- No es un modelo de chat: no hay plantilla conversacional ni entrenamiento de instrucciones general.
 
 ## Casos de uso
 
-- Autocompletado de codigo Python en editores locales: con 598M de parametros activos y cuantizacion Q4_0 de solo 628 MB, cabe en portatiles sin GPU dedicada, ideal para plugins de IDE offline
-- Generacion de funciones Python a partir de descripciones: el formato de instruccion documentado permite pedir funciones concretas (por ejemplo, invertir una cadena) y obtener codigo en un bloque markdown
-- Datos sinteticos para destilacion: al ser un modelo base pequeno y rapido, puede usarse para generar grandes volumenes de codigo Python sintetico que sirvan de datos de entrenamiento para modelos mas grandes
-- Afinado posterior especializado: su naturaleza de modelo base lo hace adecuado como punto de partida para fine-tuning en dominios Python concretos (scripts de automatizacion, analisis de datos, web scraping)
-- Experimentacion con arquitecturas MoE: al ser un MoE pequeno entrenado por sparse-upcycling, es util como banco de pruebas para investigar routing y expertos en hardware de consumo
-- Integracion en pipelines de CI para generar o rellenar codigo boilerplate Python de forma automatica, dado su bajo coste de inferencia
+- Autocompletado de codigo en editores ligeros: con 598M parametros activos y cuantizaciones de 628 MB (Q4_0), el modelo puede ejecutarse en portatiles y ofrecer sugerencias de Python con baja latencia.
+- Generacion de funciones Python sencillas en pipelines de scripting: util para crear utilidades de procesamiento de texto, ficheros o datos a partir de una descripcion breve, siempre con revision humana del codigo.
+- Prototipado educativo: permite estudiar el comportamiento de un MoE pequeno y comparar su salida con modelos densos equivalentes en cursos o experimentos de investigacion.
+- Generacion de tests unitarios basicos o ejemplos de uso a partir de una firma de funcion, dado que el modelo ha sido entrenado sobre datos de instrucciones de codigo (OpenCodeInstruct, self-oss-instruct).
+- Relleno de plantillas de codigo repetitivo (parseo de CSV/JSON, funciones de cadenas, utilidades de ficheros) en herramientas internas donde no se justifica un modelo grande.
+- Experimentacion con sparse upcycling: el modelo sirve como referencia reproducible para investigar tecnicas de expansion de modelos densos a MoE con presupuesto minimo.
+- Despliegue en entornos con CPU o GPU de gama baja mediante llama.cpp u Ollama usando los GGUF Q4, donde un modelo de 1B denso no cabria con la misma calidad de codigo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente "Not yet evaluated".
+Evaluacion con decodificacion greedy (pass@1), usando el formato de prompt del modelo y `max_new_tokens=384`:
+
+| Benchmark | pass@1 |
+|---|---|
+| HumanEval (164 problemas) | 20,7% |
+| MBPP (500 problemas, split de test) | 27,8% |
+
+No se han publicado resultados de benchmarks adicionales (MMLU, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precision completa (safetensors, ~1.07B parametros en fp16): alrededor de 2,5-3 GB; gracias al enrutamiento top-2, el computo por token equivale a un modelo denso de ~600M
-- Con cuantizacion GGUF, los requisitos son muy bajos: 628 MB (Q4_0) hasta 1.139 MB (Q8_0) de memoria, ejecutable en CPU o en cualquier GPU con 2 GB de VRAM
-- Cabe con holgura en GPUs de consumo: RTX 3060, RTX 4060, RTX 4090 e incluso integradas modernas; no requiere A100 ni H100
-- Ejecutable en portatiles sin GPU dedicada mediante llama.cpp con los GGUF
-- Opciones de despliegue: transformers (codigo de ejemplo en la model card), llama.cpp (GGUF incluidos en el repo) y, razonablemente, Ollama o LM Studio al tratarse de GGUF estandar; no hay soporte documentado de vLLM o TGI
-- Latencia y throughput: no disponibles, aunque el tamaño activo (~598M) sugiere inferencia muy rapida incluso en CPU
+- VRAM estimada para inferencia en FP16/BF16: aproximadamente 2,1-2,5 GB para los ~1,07B parametros totales mas overhead.
+- Con cuantizacion GGUF: 628 MB (Q4_0), 721 MB (Q4_K_S), 759 MB (Q4_K_M), 822 MB (Q5_K_M), 1063 MB (Q6_K) y 1139 MB (Q8_0).
+- Cabe en cualquier GPU consumer con 4 GB o mas de VRAM (GTX 1650, RTX 3050, RTX 4060, etc.) y en CPU via llama.cpp u Ollama.
+- GPU recomendadas para mayor throughput: RTX 4090, A10, L4 o superiores; el modelo es lo bastante pequeno para ejecutarse en lotes grandes en A100/H100.
+- Opciones de despliegue: transformers (safetensors), llama.cpp y Ollama (GGUF), text-generation-inference (el repo incluye el tag `text-generation-inference` y `endpoints_compatible`).
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Arquitectura | Especializacion | Licencia | Formato |
+| Modelo | Parametros | Contexto | Licencia | Rendimiento codigo | Disponibilidad |
 |---|---|---|---|---|---|
-| TinyCode2-1B-A0.6B-Python-Base | 1,07B totales / ~598M activos | Mixtral MoE (4 expertos, top-2) | Codigo Python (base) | Apache 2.0 | safetensors, GGUF |
-| Qwen2.5-Coder-1.5B | ~1,5B (denso) | Transformer denso | Codigo multilenguaje | Qwen Research (no Apache) | safetensors, GGUF |
-| StarCoder2-3B | ~3B (denso) | Transformer denso | Codigo multilenguaje | BigCode OpenRAIL-M | safetensors, GGUF |
-| Replit-code-v1_5-3b | ~2,7B (denso) | Transformer denso (MHA, LLaMA-like) | Codigo (20 lenguajes) | CC-BY-SA 4.0 | safetensors |
+| TinyCode2-1B-A0.6B-Python-Base | ~1,07B totales / ~598M activos | 1024 tokens | Apache 2.0 | HumanEval 20,7%, MBPP 27,8% | Hugging Face (safetensors + GGUF) |
+| TinyCode2-360M-Python-Base (modelo base) | ~360M | no disponible | Apache 2.0 (heredada) | no disponible | Hugging Face |
+| SmolLM2-360M-Instruct (linea base) | ~360M | 2048 tokens (segun documentacion publica de SmolLM2) | Apache 2.0 | no disponible para codigo puro | Hugging Face |
+| Qwen2.5-Coder-0.5B | ~0,5B | 32K tokens (segun documentacion publica) | Apache 2.0 | no disponible en esta ficha | Hugging Face |
 
-Frente a estos densos, TinyCode2 ofrece menor coste por token (598M activos) y licencia Apache 2.0 sin restricciones, aunque su especializacion exclusiva en Python y su tamano reducido implican menor cobertura de lenguajes y, probablemente, menor rendimiento general; no hay benchmarks que permitan comparar cuantitativamente.
+Nota: los datos de contexto y rendimiento de los modelos comparables no forman parte de la informacion proporcionada en esta busqueda y se indican solo cuando son de conocimiento publico general; para evaluaciones rigurosas conviene consultar sus model cards.
 
 ## Limitaciones y advertencias
 
-- La propia model card advierte que es un modelo pequeno y que todo el codigo generado debe revisarse antes de ejecutarse
-- Riesgo de alucinacion elevado: al tratarse de un modelo base de ~1B sin afinado con RLHF/DPO, puede generar codigo incorrecto, inseguro o con APIs inexistentes
-- Es un modelo base, no instruct: las respuestas conversacionales arbitrarias no son su caso de uso disenado; requiere el formato de prompt especifico para mejores resultados
-- Contexto de entrenamiento de 1024 tokens: el uso con secuencias mucho mas largas puede degradar la calidad; la longitud de contexto maxima soportada no esta documentada
-- Especializado exclusivamente en Python: el rendimiento en otros lenguajes de programacion no esta garantizado
-- Sesgos heredados de los datasets de entrenamiento (OpenCodeInstruct, self-oss-instruct, StarCoder Data), que pueden contener patrones y licencias de codigo de terceros; conviene revisar la procedencia del codigo generado
-- Los datos de evaluacion no existen todavia ("Not yet evaluated"), por lo que su calidad real frente a alternativas esta sin verificar
-- Licencia Apache 2.0 sin restricciones de uso comercial, aunque los datasets de entrenamiento tienen licencias distintas (CC BY 4.0, ODC-By) que conviene revisar para usos sensibles
+- Modelo muy pequeno (598M parametros activos): la calidad del codigo generado es limitada y puede contener errores logicos o sintacticos; es obligatorio revisar todo el codigo antes de ejecutarlo.
+- Ventana de contexto de solo 1024 tokens: no apto para ficheros grandes, conversaciones largas ni tareas que requieran contexto extenso.
+- Entrenado unicamente en Python e ingles: no soporta otros lenguajes de programacion ni instrucciones en castellano de forma fiable.
+- Es un modelo base sin RLHF/DPO: no sigue instrucciones complejas ni mantiene conversaciones multi-turno; requiere el formato de prompt exacto documentado.
+- Riesgo de alucinacion en APIs, nombres de librerias y firmas de funciones, especialmente en codigo poco representado en los datos de entrenamiento.
+- Sesgos: no se documentan analisis de sesgo; al derivar de SmolLM2-360M-Instruct y de datasets de codigo publicos, puede heredar sesgos de esas fuentes.
+- Licencia Apache 2.0: permite uso comercial, pero los datasets de entrenamiento tienen sus propias atribuciones (CC BY 4.0, ODC-By) que conviene respetar.
+- Solo se entrenaron router y expertos: las capacidades heredadas de la linea base estan limitadas por el modelo de 360M original.
+- No dispone de tool calling, agentes ni modo de razonamiento; no es adecuado para pipelines agenticos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Kuantum-ai1/TinyCode2-1B-A0.6B-Python-Base
 - Modelo base: https://huggingface.co/Kuantum-ai1/TinyCode2-360M-Python-Base
-- Dataset nvidia/OpenCodeInstruct: https://huggingface.co/datasets/nvidia/OpenCodeInstruct
-- Dataset bigcode/self-oss-instruct-sc2-exec-filter-50k: https://huggingface.co/datasets/bigcode/self-oss-instruct-sc2-exec-filter-50k
-- Dataset jon-tow/starcoderdata-python-edu: https://huggingface.co/datasets/jon-tow/starcoderdata-python-edu
-- Linaje base (SmolLM2-360M-Instruct): https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct
+- Dataset OpenCodeInstruct: https://huggingface.co/datasets/nvidia/OpenCodeInstruct
+- Dataset self-oss-instruct-sc2-exec-filter-50k: https://huggingface.co/datasets/bigcode/self-oss-instruct-sc2-exec-filter-50k
+- Dataset starcoderdata-python-edu: https://huggingface.co/datasets/jon-tow/starcoderdata-python-edu
+- Linea base SmolLM2-360M-Instruct: https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct

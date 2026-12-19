@@ -2,115 +2,84 @@
 
 ## Resumen
 
-BH-Language-AI/README es el repositorio índice de la organización BH-Language-AI, no un modelo con pesos propios. La model card funciona como mapa de una familia de modelos centrados en bosnio (código ISO `bs`), con variantes entrenadas desde cero y variantes ajustadas sobre bases abiertas, principalmente Qwen3.5. El repositorio existe para resolver un problema de trazabilidad: fija un repositorio canónico por modelo, documenta alias duplicados con pesos idénticos y publica de forma explícita qué cifras han sido retiradas o corregidas.
+BH-Language-AI es una organización dedicada al desarrollo de modelos de lenguaje, datasets y evaluaciones abiertas para el idioma bosnio. El repositorio analizado es la página índice (`BH-Language-AI/README`), que actúa como punto de entrada a un ecosistema de modelos de distintos tamaños y propósitos, no un modelo individual. La organización publica bajo licencia Apache 2.0 y se define como una iniciativa de código abierto para construir infraestructura de IA en bosnio desde cero.
 
-La familia cubre varios tamaños y tareas: modelos de lenguaje desde cero de 375M y 1.2B parámetros con tokenizador propio (bs-65k), agentes de 2B, 4B y 9B con soporte de tool calling, modelos de decisión con salida JSON, modelos de visión para GUI grounding de 8B y 27B, traducción bosnio-inglés de 9B y un modelo LUMI de 9B. La licencia declarada es Apache 2.0 y el idioma principal es el bosnio, con soporte parcial de inglés en algunas variantes.
+El ecosistema incluye modelos de ajuste supervisado (`bs-sft-1.2b-v5`, `bs-sft-375m-v4`), modelos orientados a agentes con soporte de tool calling (`bh-agentmujo-1-9b`, `bh-agentmujo-4b`, `bh-agentmujo-2b`), un modelo de visión y grounding para documentos y pantallas (`bh-vision-2-27b-cua`) y un modelo de traducción bosnio-inglés (`bh-translate-1-9b`). Se distribuyen versiones en GGUF para ejecución local en portátiles vía Ollama, y se acompañan de benchmarks propios (`BosnianBench v3.1`, `AgentMujo-Bench v0.5`) con resultados por ítem.
 
-La relevancia de esta ficha es metodológica tanto como técnica: la organización publica benchmarks con archivos por ítem, un split sellado con compromiso SHA-256 y una sección de "where our published numbers stand" que retira afirmaciones no reproducibles. Es un caso poco habitual de documentación que prioriza la reproducibilidad sobre el marketing, con cifras concretas como 62,06 en BosnianBench v3 para el modelo de 1.2B y 48,32 para el de 375M.
+La relevancia de esta iniciativa radica en la escasez de modelos fundacionales y recursos de evaluación específicos para bosnio, un idioma de bajos recursos. La disponibilidad de pesos en GGUF, licencia permisiva y benchmarks abiertos facilita que desarrolladores e investigadores puedan reproducir y evaluar modelos en un idioma poco cubierto por los grandes proveedores.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (los modelos desde cero usan transformer decoder-only; las variantes de agente y decisión parten de Qwen3.5, arquitectura no detallada en la card) |
-| Parametros totales | Familia con variantes de 375M, 1.2B, 2B, 4B, 8B, 9B y 27B |
-| Parametros activos | No disponible (no se declara ningún modelo MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF disponible para `bs-sft-1.2b-v5` y `bh-decision-2-9b-merged`; el bundle `9q` del agente 9B es un único archivo Q8 |
-| Idiomas soportados | Bosnio (`bs`); algunas variantes añaden inglés (traducción bs↔en) |
+| Arquitectura | no disponible |
+| Parametros totales | no disponible (el repositorio índice lista modelos de 375M, 1.2B, 2B, 4B, 9B y 27B) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF (disponible para `bs-sft-1.2b-v5` y `bs-sft-375m-v4`) |
+| Idiomas soportados | bosnio (código `bs`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (modelos y adaptadores LoRA); GGUF para variantes cuantizadas |
+| Formato de pesos | GGUF (mencionado en la model card); otros formatos no disponibles |
 
 ## Arquitectura y entrenamiento
 
-Los modelos "from scratch" de 375M y 1.2B se entrenaron con tokenizador propio (bs-65k) sobre 20.000 millones de tokens en fase de preentrenamiento, seguidos de SFT. La variante `bs-sft-1.2b-v8` aplica tres pasadas adicionales sobre la misma base, lo que mejora lectura en opción múltiple (85,64 % frente a 39,53 % en v5) a costa de degradar diacríticos (71,00 → 59,14), un compromiso publicado explícitamente por el autor. Los modelos de agente (`bh-agentmujo-1-*`) parten de Qwen3.5 y aplican un SFT denso en dialecto con formato de tool calls; los de decisión (`bh-decision-2-*`) son adaptadores LoRA fusionados en Qwen3.5-9B para emitir decisiones JSON y cargar sin PEFT.
+No se dispone de información sobre la arquitectura de los modelos individuales en la información proporcionada. La model card del repositorio índice no detalla si se trata de transformers densos, MoE u otras variantes, ni el número de tokens de entrenamiento, la composición del dataset o si se emplearon técnicas de RLHF o DPO.
 
-La innovación documental es tan relevante como la técnica: cada cifra publicada tiene archivo de evaluación por ítem o comando reproducible. La card retira la cifra antigua "50,52" del 1.2B por no ser reproducible desde los pesos liberados (coincidencia de ítems del 67,3 %) y la sustituye por 60,39 con transformers a 128 tokens, luego 62,06 en v5. También corrige la métrica `ijekavica 56,5`, que era un artefacto de truncación, y aclara que el `0.979 task_success` del agente 9B corresponde a la métrica de bucle, no a single-shot. El benchmark BosnianBench v3.1 incluye 2.704 ítems en seis categorías (tool_call, classification, ijekavica, reading, topic, diacritics) más una versión de lectura v3.1 con 600 cloze y 592 de opción múltiple, y un split sellado de 250 ítems con compromiso SHA-256.
+La organización menciona que los modelos se construyen "desde cero" para bosnio ("Bosanski od nule"), lo que sugiere entrenamiento específico en este idioma en lugar de un simple ajuste de modelos multilingües. También se indica que los repositorios marcados como "Duplicate / Experimental" son alias o instantáneas y que deben usarse los enlaces canónicos de las colecciones. No hay más detalle técnico disponible.
 
 ## Capacidades
 
-- Generación de texto en bosnio, con variantes que añaden inglés.
-- Razonamiento y lectura comprensiva en bosnio: el modelo de 1.2B alcanza 85,64 % en opción múltiple de lectura (v8).
-- Tool calling / function calling en los modelos de agente (`bh-agentmujo-1-*`), con salida JSON y métricas separadas de gate y argumentos.
-- Toma de decisiones estructurada en JSON con `bh-decision-2-9b-merged`, orientado a disciplina de formato más que a precisión adicional.
-- Visión para GUI grounding (computer use) en `bh-vision-2-27b-cua` y `bh-vision-2-8b-cura`.
-- Traducción bosnio-inglés en `bh-translate-1-9b`.
-- Manejo de diacríticos bosnios como capacidad evaluada de forma específica.
-- Los modelos de agente proponen llamadas a herramientas; no ejecutan acciones por sí mismos (la ejecución queda en el llamador, típicamente mediante un motor de políticas con allow / confirmation_required / deny).
+- Generación de texto en bosnio mediante los modelos `bs-sft-1.2b-v5` y `bs-sft-375m-v4`.
+- Tool calling y function calling en bosnio con la familia `bh-agentmujo` (1-9B, 4B, 2B).
+- Capacidades de agente y razonamiento multi-paso, según la descripción de la familia `bh-agentmujo`.
+- Visión y grounding para documentos y pantallas con `bh-vision-2-27b-cua` (computer use / GUI grounding).
+- Traducción bosnio-inglés con `bh-translate-1-9b`.
+- Ejecución local en portátiles mediante GGUF y Ollama.
+- Evaluación reproducible con `BosnianBench v3.1` y `AgentMujo-Bench v0.5`, con archivos de resultados por ítem.
 
 ## Casos de uso
 
-- Atención al cliente en bosnio: los modelos de 1.2B y 375M pueden desplegarse en local para respuestas multi-turno en bosnio con un coste de hardware mínimo; el GGUF de 745 MB del 1.2B cabe en un portátil.
-- Agentes de automatización con herramientas: `bh-agentmujo-1-9b` propone tool calls en JSON con métricas de gate de 0,70 y argumentos de 0,846 sobre 48 casos, adecuado para integrarse en un motor de políticas que valide y ejecute cada llamada.
-- Enrutado y clasificación de texto bosnio: BosnianBench incluye categorías de classification y topic, por lo que el modelo de 1.2B sirve para etiquetado y triaje de documentos en pipelines de datos.
-- Normalización de diacríticos: la categoría `diacritics` del benchmark permite usar el modelo para restaurar o verificar diacríticos en corpus bosnios, con la advertencia del compromiso v5/v8.
-- Traducción bosnio-inglés en producción: `bh-translate-1-9b` cubre traducción bidireccional para localización de documentación o soporte multilingüe.
-- Automatización de interfaz gráfica: los modelos de visión CUA de 8B y 27B realizan GUI grounding para agentes que operan aplicaciones de escritorio o web.
-- Decisiones estructuradas en pipelines: `bh-decision-2-9b-merged` emite JSON cargable sin PEFT, útil para sistemas que necesitan decisiones parseables con formato disciplinado.
-- Investigación lingüística del bosnio: la familia desde cero con tokenizador propio (bs-65k) y 20.000 millones de tokens permite estudiar el efecto del preentrenamiento específico de idioma frente a modelos multilingües.
+- Atención al cliente en bosnio: los modelos `bs-sft-1.2b-v5` y `bs-sft-375m-v4` permiten desplegar asistentes conversacionales en bosnio con pesos ligeros, ejecutables en local mediante GGUF y Ollama, lo que reduce costes de inferencia y facilita el cumplimiento de requisitos de privacidad.
+- Automatización de agentes con tool calling: la familia `bh-agentmujo` (2B, 4B, 9B) está diseñada para invocar funciones y herramientas en bosnio, adecuada para integrar APIs internas, consultas a bases de datos o flujos de automatización empresarial en idioma local.
+- Procesamiento de documentos y pantallas: `bh-vision-2-27b-cua` permite extraer información estructurada de documentos escaneados y realizar grounding sobre interfaces gráficas, útil para digitalización de archivos administrativos o automatización de tareas GUI.
+- Traducción bosnio-inglés: `bh-translate-1-9b` sirve para pipelines de localización de contenido, atención multilingüe o generación de datasets paralelos.
+- Evaluación académica de modelos en bosnio: `BosnianBench v3.1` y `AgentMujo-Bench v0.5` permiten a investigadores comparar modelos en tareas específicas del idioma con resultados por ítem reproducibles.
+- Despliegue en entornos con recursos limitados: las versiones GGUF de 375M y 1.2B permiten ejecutar modelos en portátiles sin GPU dedicada, adecuado para prototipado, educación o despliegue en campo.
+- Investigación en lenguas de bajos recursos: la combinación de modelos, datasets y benchmarks abiertos bajo Apache 2.0 facilita estudios comparativos sobre entrenamiento y evaluación en bosnio.
 
 ## Benchmarks y rendimiento
 
-| Modelo / metrica | Resultado | Notas |
-|---|---|---|
-| `bs-sft-1.2b-v5` en BosnianBench v3 | 62,06 | Cifra corregida; la antigua "50,52" fue retirada por no reproducible |
-| `bs-sft-1.2b-v5` en `ijekavica` | 91,50 | Con presupuesto completo; el 56,5 previo era artefacto de truncación |
-| `bs-sft-1.2b-v8` en lectura (opción múltiple) | 85,64 % | v5: 39,53 % |
-| `bs-sft-1.2b-v8` en `diacritics` | 59,14 | v5: 71,00 (compromiso publicado) |
-| `bs-sft-375m-v4` en BosnianBench v3 | 48,32 | Mismo tokenizador |
-| `bh-agentmujo-1-9b` (gold06) en AgentMujo-Bench v0.5 | gate 0,70 / args 0,846; loop 0,833 / 0,979 | 48 casos, ±2,08 pp; el 0,979 es métrica de bucle, no single-shot |
-| `bh-decision-2-9b-merged` en held-out | 18/19 | Paridad con la base (también 18/19); el adaptador aporta formato |
-| Lectura cloze (abierta) | No usable | Incluso DeepSeek obtiene 0,00 % EM; por debajo de la línea base de frecuencia del 8,83 % |
+No se han publicado resultados de benchmarks en la información disponible. La model card menciona la existencia de `BosnianBench v3.1` y `AgentMujo-Bench v0.5` con resultados por ítem, pero no se incluyen cifras concretas en el material proporcionado.
 
 ## Requisitos de hardware
 
-- `bs-sft-1.2b-v5` en GGUF: 745 MB, ejecutable en portátil con `ollama run hf.co/BH-Language-AI/bs-sft-1.2b-v5-GGUF`; cabe en CPU y en cualquier GPU consumer con 2 GB o más de VRAM.
-- `bs-sft-375m-v4`: por debajo de 1 GB en cuantización de 4 bits; apto para dispositivos de borde.
-- `bh-agentmujo-1-9b` en Q8: 9,5 GB; requiere al menos 10-12 GB de VRAM para inferencia cómoda (RTX 3090, RTX 4090, A10) o ejecución en CPU con `llama-cli`.
-- `bh-decision-2-9b-merged`: mismo orden que el agente 9B; la versión fusionada carga sin PEFT, lo que simplifica el despliegue.
-- Modelos de visión 27B: no disponible el detalle de VRAM; por tamaño, requiere GPUs de 40-80 GB (A100, H100) en precisión completa.
-- Opciones de despliegue documentadas: Ollama y llama.cpp para GGUF; transformers para los safetensors; vLLM, TGI u otros servidores no se mencionan en la información disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Como referencia orientativa por tamaño (no confirmada por el autor): los modelos de 375M y 1.2B en GGUF cuantizado pueden ejecutarse en CPU o en GPUs consumer con 4-8 GB de VRAM; los modelos de 2B-4B requieren aproximadamente 4-8 GB en cuantización de 4 bits; los de 9B en torno a 6-8 GB en 4 bits; y el de 27B de visión requeriría del orden de 16-24 GB en cuantizaciones bajas.
+- GPU recomendadas: no disponible. Para los modelos pequeños, cualquier GPU consumer reciente (RTX 3060, 4060, 4090) sería suficiente según el tamaño; para el modelo de 27B se necesitarían GPUs de gama alta o profesionales (A100, H100, RTX 4090 en cuantización).
+- Cabe en GPU consumer: sí para los modelos de 375M, 1.2B, 2B y probablemente 4B en cuantización; no confirmado para 9B y 27B.
+- Opciones de despliegue: Ollama (confirmado en la model card con `ollama run hf.co/BH-Language-AI/bs-sft-1.2b-v5-GGUF`), llama.cpp (compatible con GGUF). vLLM y TGI no están mencionados.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `bs-sft-1.2b-v5` (BH-Language-AI) | 1,2B | No disponible | 62,06 en BosnianBench v3 | Apache 2.0 | Hugging Face, GGUF |
-| `bs-sft-375m-v4` (BH-Language-AI) | 375M | No disponible | 48,32 en BosnianBench v3 | Apache 2.0 | Hugging Face |
-| `bh-agentmujo-1-9b` (BH-Language-AI) | 9B | No disponible | gate 0,70 / args 0,846 en 48 casos | Apache 2.0 | Hugging Face, GGUF Q8 |
-| Qwen3.5-9B (base de los agentes) | 9B | No disponible | Base de referencia; el adaptador aporta formato | No disponible en la información | Hugging Face |
+No se dispone de información suficiente para establecer una comparativa rigurosa con alternativas concretas. La categoría (modelos fundacionales para una lengua de bajos recursos como el bosnio) tiene pocos referentes públicos comparables directamente. Como referencia general, existen modelos multilingües de gran tamaño (por ejemplo, familias como Llama, Mistral o Qwen) que cubren bosnio de forma parcial, pero no se dispone de datos de rendimiento del ecosistema BH-Language-AI para comparar.
 
-No se dispone de comparaciones con modelos bosnios de otros desarrolladores en la información proporcionada; el benchmark propio no incluye líneas base externas salvo la mención a DeepSeek en la tarea cloze.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| BH-Language-AI (familia) | 375M a 27B | no disponible | Apache 2.0 | Hugging Face, GGUF vía Ollama |
+| Alternativas multilingües generales | no disponible | no disponible | variable | no disponible |
 
 ## Limitaciones y advertencias
 
-- El repositorio es un índice, no un modelo: no contiene pesos y no debe usarse como destino de descarga.
-- El benchmark de agente consta de 48 casos (±2,08 pp); el autor lo califica de puerta de desarrollo, no de validación externa, y retiró la etiqueta "PRODUCTION".
-- La tarea de lectura cloze abierta es inutilizable: los modelos quedan por debajo de la línea base de frecuencia del 8,83 %; solo la versión de opción múltiple es puntuable.
-- Existe un compromiso explícito entre lectura y diacríticos en el 1.2B: v8 mejora lectura pero pierde 11,86 puntos en diacríticos respecto a v5.
-- Los adaptadores `bh-decision-1-*` y `bh-decision-2-*` son byte-idénticos (sha256 `967477de…`); "v2" es un renombrado, no un nuevo entrenamiento.
-- Varios repositorios son alias duplicados con pesos idénticos; usarlos distorsiona métricas de descargas y puede llevar a versiones no actualizadas.
-- El soporte de idiomas se limita al bosnio (y bosnio-inglés en traducción); no se declara cobertura multilingüe general.
-- Riesgo de alucinación y sesgos: no documentados en la información disponible.
-- Los modelos de agente no ejecutan acciones; cualquier despliegue en producción debe añadir validación y un motor de políticas (allow / confirmation_required / deny).
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar la licencia de las bases subyacentes (Qwen3.5) para las variantes ajustadas, dato no incluido en la card.
+- Sesgos conocidos: no disponibles en la información proporcionada; al entrenarse específicamente en bosnio, es esperable un sesgo hacia variedades y registros presentes en los datos de entrenamiento, pero no se documenta.
+- Riesgo de alucinación: no evaluado en la información disponible; los modelos pequeños (375M, 1.2B) tienen mayor propensión a errores factuales que modelos de mayor tamaño.
+- Limitaciones de contexto o idioma: el soporte se limita al bosnio (`bs`) según los metadatos; la longitud de contexto no está documentada, lo que impide garantizar ventanas largas en producción.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución; no se identifican restricciones adicionales en la información disponible.
+- Caveats para producción: el repositorio analizado es un índice, no un modelo; los repositorios marcados como "Duplicate / Experimental" son alias o instantáneas y deben evitarse en favor de los enlaces canónicos de las colecciones. No hay documentación técnica detallada (arquitectura, datos de entrenamiento, contexto) en el material proporcionado, por lo que se recomienda consultar las model cards individuales antes de desplegar.
 
 ## Enlaces
 
-- Repositorio índice: https://huggingface.co/BH-Language-AI/README
-- Modelo 1.2B v5: https://huggingface.co/BH-Language-AI/bs-sft-1.2b-v5
-- GGUF del 1.2B v5: https://huggingface.co/BH-Language-AI/bs-sft-1.2b-v5-GGUF
-- Modelo 1.2B v8: https://huggingface.co/BH-Language-AI/bs-sft-1.2b-v8
-- Modelo 375M v4: https://huggingface.co/BH-Language-AI/bs-sft-375m-v4
-- Agente 9B: https://huggingface.co/BH-Language-AI/bh-agentmujo-1-9b
-- Agente 4B: https://huggingface.co/BH-Language-AI/bh-agentmujo-1-4b
-- Agente 2B: https://huggingface.co/BH-Language-AI/bh-agentmujo-1-2b
-- Decisión 9B fusionado: https://huggingface.co/BH-Language-AI/bh-decision-2-9b-merged
-- GGUF de decisión 9B: https://huggingface.co/BH-Language-AI/bh-decision-2-9b-merged-GGUF
-- Visión 27B CUA: https://huggingface.co/BH-Language-AI/bh-vision-2-27b-cua
-- Visión 8B CUA: https://huggingface.co/BH-Language-AI/bh-vision-2-8b-cura
-- Traducción 9B: https://huggingface.co/BH-Language-AI/bh-translate-1-9b
-- LUMI 9B: https://huggingface.co/BH-Language-AI/gama-lumi-9b
-- Dataset BosnianBench: https://huggingface.co/datasets/BH-Language-AI/bosnianbench-retrieval
-- Dataset AgentMujo-Bench v0.5: https://huggingface.co/datasets/BH-Language-AI/agentmujo-bench-v05
+- Repositorio índice en Hugging Face: https://huggingface.co/BH-Language-AI/README
+- Modelos de la organización: https://huggingface.co/BH-Language-AI/models
+- Datasets de la organización: https://huggingface.co/BH-Language-AI/datasets
+- Colecciones de la organización: https://huggingface.co/BH-Language-AI/collections
+- Contacto indicado en la model card: xnetba@gmail.com

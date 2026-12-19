@@ -2,81 +2,85 @@
 
 ## Resumen
 
-`SZLHOLDINGS/szl-lambda-gate` es un repositorio alojado en Hugging Face que, segun la auditoria del propio autor (LAP105 estate-wide model audit, 2026-12-06), **no contiene pesos de modelo entrenables**. Se trata de un repositorio de herramientas operativas ("estate tooling repository") del ecosistema interno de SZL Holdings, con 10 ficheros en el momento de la auditoria y ningun fichero de pesos detectado en el arbol recursivo.
+`SZLHOLDINGS/szl-lambda-gate` no es un modelo de lenguaje, sino un repositorio puntero (stub) publicado por SZL Holdings en Hugging Face. Su model card indica explicitamente que el repositorio "no contiene ningun build cargable" y que el artefacto real, un kernel para la libreria `kernels`, se distribuye desde el repositorio de kernels de Hugging Face (`kernels/SZLHOLDINGS/szl-lambda-gate`).
 
-El repositorio se publica bajo licencia Apache 2.0 y esta etiquetado con `szl-estate`, `estate` y `tooling`, ademas de la region `us`. La libreria declarada es `kernels`, lo que sugiere utilidades de bajo nivel mas que un modelo de lenguaje. El tamano del repositorio es de 0.0 GB, coherente con la ausencia de pesos.
+El repositorio existe unicamente como redireccion: la libreria `kernels` (version 0.16 en adelante) carga kernels exclusivamente desde el kernel repository, por lo que este espacio de modelo actua como marcador de posicion actualizado automaticamente por el workflow `hf-kernel-publish` del proyecto GitHub `szl-holdings/szl-lambda-gate`. El tamano del repositorio es de 0.0 GB, lo que confirma que no aloja pesos ni codigo ejecutable.
 
-Por tanto, esta ficha no puede describir arquitectura, parametros, contexto ni capacidades de inferencia: no existe un modelo detras. El interes para desarrolladores e investigadores es limitado salvo como ejemplo de repositorio de linaje/auditoria dentro de un estate interno. Cualquier evaluacion como modelo de IA carece de sentido con los datos disponibles.
+Es relevante ahora como ejemplo de patron de publicacion de kernels personalizados en el ecosistema Hugging Face y como advertencia practica: intentar cargar este ID como modelo o como kernel con versiones antiguas de `kernels` fallara, ya que los commits de este repositorio no son revisiones de kernel validas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no es un modelo entrenable; repositorio de tooling) |
-| Parametros totales | no disponible (sin ficheros de pesos) |
+| Arquitectura | no disponible (no es un modelo; es un puntero a un kernel de la libreria `kernels`) |
+| Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (auditoria: ningun fichero de pesos) |
+| Formato de pesos | no disponible (el repositorio no contiene pesos; tamano 0.0 GB) |
 
 ## Arquitectura y entrenamiento
 
-No disponible. La model card indica explicitamente que es un "estate tooling repository (operational files, not a trainable model)" y que la auditoria recursiva no encontro ficheros de pesos. No hay informacion sobre datos de entrenamiento, tokens, composicion del dataset ni tecnicas de alineacion (RLHF, DPO) porque no existe un proceso de entrenamiento asociado.
+No aplica. El repositorio no contiene un modelo entrenado ni pesos: es un stub de redireccion hacia `kernels/SZLHOLDINGS/szl-lambda-gate`. La unica informacion tecnica de la model card es el mecanismo de carga mediante `kernels>=0.17.2` y `torch`, usando `get_kernel("SZLHOLDINGS/szl-lambda-gate", version=1, trust_remote_code=True)`.
 
-La libreria declarada (`kernels`) y las etiquetas (`tooling`, `estate`) apuntan a utilidades operativas del estate de SZL Holdings, no a un transformer, MoE, SSM ni arquitectura hibrida. No se puede inferir ninguna innovacion tecnica de atencion, decodificacion especulativa ni similar a partir de la informacion disponible.
+El proceso de publicacion descrito es un workflow de GitHub Actions (`hf-kernel-publish`) que compila el kernel, lo verifica a traves de `get_kernel` y actualiza este puntero. No se dispone de informacion sobre el tipo de kernel (por ejemplo, atencion, activacion o fusion de operadores), su implementacion interna ni su rendimiento.
 
 ## Capacidades
 
-- No disponible: el repositorio no contiene un modelo con capacidades de generacion, razonamiento, codigo, matematicas ni vision.
-- No disponible: no hay soporte declarado de tool calling ni function calling a nivel de modelo.
-- No disponible: no hay soporte de agentes ni razonamiento multi-paso.
-- No disponible: no hay capacidades multilingues declaradas (idiomas no disponibles).
-- No disponible: no se declara modo de pensamiento, vision ni audio.
+- No es un modelo generativo: no realiza generacion de texto, razonamiento, codigo, matematicas ni vision.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- No tiene capacidades multilingues.
+- Su unica funcion es servir de puntero documental hacia el kernel real alojado en el repositorio `kernels` de Hugging Face.
+- Requiere la libreria `kernels` en version 0.16 o superior (el ejemplo de la model card usa `kernels>=0.17.2`) y `torch`.
 
 ## Casos de uso
 
-- Auditoria de linaje de artefactos internos: el repositorio sirve como registro verificable (receipt `SZLHOLDINGS/wave-logs`) de que un artefacto del estate ha sido auditado, util para trazabilidad interna.
-- Referencia de plantilla de model card: el texto unificado generado por la auditoria LAP105 puede reutilizarse como ejemplo de card para repositorios de herramientas sin pesos.
-- Inventario de tooling del estate: util para mantener un catalogo de utilidades operativas etiquetadas con `szl-estate` y `tooling`.
-- Canary de repositorios vacios: sirve para validar que los pipelines de auditoria detectan correctamente repositorios sin ficheros de pesos (0.0 GB, 10 ficheros).
-- Verificacion de metadatos en Hugging Face: util para probar flujos de lectura de tags, licencia y region en herramientas internas de catalogacion.
-- Documentacion de politica de licencias: al estar bajo Apache 2.0, puede usarse como caso de prueba para validar el cumplimiento de licencias en repositorios de tooling.
+- Localizacion del kernel real: un desarrollador que encuentre este ID debe dirigirse a `kernels/SZLHOLDINGS/szl-lambda-gate` para obtener el artefacto cargable; este repositorio sirve como redireccion documentada.
+- Integracion en pipelines con `kernels`: el kernel se carga con `get_kernel("SZLHOLDINGS/szl-lambda-gate", version=1, trust_remote_code=True)` una vez instalada la libreria `kernels` en version compatible, lo que permite sustituir operadores de PyTorch por una implementacion optimizada.
+- Verificacion de procedencia: el workflow `hf-kernel-publish` del repositorio GitHub `szl-holdings/szl-lambda-gate` actua como fuente de verdad y permite auditar que build corresponde a cada version publicada.
+- Gestion de dependencias en produccion: fijar la version del kernel (`version=1`) y la version minima de `kernels` evita roturas por cambios en el puntero.
+- Auditoria de licencias: la licencia Apache 2.0 del repositorio permite su uso comercial, aunque la obra grafica asociada (SZL Orbit) se distribuye bajo CC BY 4.0 con aviso de marca registrada.
+- Deteccion de errores de integracion: conocer que este repositorio no contiene build cargable permite descartar rapidamente fallos de carga atribuibles al ID equivocado en lugar de a la configuracion del entorno.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no contiene un modelo evaluable, por lo que no procede comparar MMLU, HumanEval, GSM8K ni metricas equivalentes.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica (no hay pesos ni modelo ejecutable).
+- VRAM: no aplica; el repositorio no contiene pesos ni modelo que ejecutar.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no aplica.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; no hay artefacto de inferencia que desplegar.
+- Compatibilidad con GPU de consumo: no aplica al repositorio puntero; el kernel real podria requerir GPU compatible con PyTorch, dato no disponible.
+- Opciones de despliegue: carga mediante la libreria `kernels` (`pip install "kernels>=0.17.2" torch`) y `get_kernel`; no aplica vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No existe una categoria de modelo comparable: el repositorio es tooling operativo sin pesos. Cualquier comparacion con modelos de lenguaje seria incorrecta.
+No disponible. No es un modelo de lenguaje y no se han identificado alternativas comparables en la informacion proporcionada.
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| szl-lambda-gate | no disponible (sin pesos) | no disponible | Apache 2.0 | Hugging Face (repo de tooling) |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+| Aspecto | szl-lambda-gate (este repo) | Repositorio de kernels | Modelo de lenguaje tipico |
+|---|---|---|---|
+| Contenido | Puntero sin build cargable | Kernel compilado y verificado | Pesos y configuracion |
+| Tamano | 0.0 GB | no disponible | GB segun parametros |
+| Licencia | Apache 2.0 | no disponible | variable |
+| Uso previsto | Redireccion documental | Carga con `kernels` | Inferencia de texto |
 
 ## Limitaciones y advertencias
 
-- No es un modelo de IA: no puede generar texto, razonar ni ejecutar inferencia. Usarlo como modelo en produccion seria un error de evaluacion.
-- Ausencia total de pesos: la auditoria recursiva no encontro ficheros de pesos; el tamano del repo es 0.0 GB.
-- Cero descargas y cero likes en el momento de la consulta: se trata de un artefacto interno del estate, no de un modelo de proposito general.
-- Idiomas no declarados y pipeline no disponible: no hay metadatos que permitan evaluar cobertura linguistica.
-- Riesgo de confusion de nombre: el identificador `szl-lambda-gate` puede sugerir un componente de inferencia (lambda/gate), pero la card lo desmiente explicitamente.
-- Licencia Apache 2.0 permite uso comercial del contenido del repositorio, pero ese contenido son ficheros operativos, no un modelo; verificar cada fichero antes de reutilizarlo.
-- Los resultados de busqueda web proporcionados (documentacion de IKEv2/FortiGate) no guardan relacion con este repositorio y no aportan informacion tecnica sobre el mismo.
+- El repositorio no contiene ningun artefacto cargable; los commits de este espacio no son revisiones de kernel validas.
+- La carga solo funciona con `kernels` 0.16 o superior; versiones anteriores no resuelven kernels desde el kernel repository.
+- El ejemplo de la model card usa `trust_remote_code=True`, lo que implica ejecutar codigo remoto y debe evaluarse en entornos de produccion.
+- No hay informacion sobre el proposito, el rendimiento ni los requisitos del kernel real.
+- La licencia Apache 2.0 cubre el repositorio, pero la obra grafica (SZL Orbit) tiene licencia CC BY 4.0 y aviso de marca registrada independiente.
+- No se dispone de datos de sesgos, alucinacion ni limitaciones de idioma porque no es un modelo de lenguaje.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/SZLHOLDINGS/szl-lambda-gate
-- Receipt de auditoria citado en la card: SZLHOLDINGS/wave-logs, ruta `mesh/2026-12-06/ouroboros/lap105-model-audit/` (referencia interna, sin URL publica disponible)
-- Paper, blog, repositorio de codigo o demo: no disponible
+- Kernel real: https://huggingface.co/kernels/SZLHOLDINGS/szl-lambda-gate
+- Codigo fuente: https://github.com/szl-holdings/szl-lambda-gate
+- Licencia de la obra grafica: https://github.com/szl-holdings/szl-brand/blob/27d12e77fc0f9f1a0e5fae8b34adf2380d51d070/kit/LICENSE
+- Aviso de marca: https://github.com/szl-holdings/szl-brand/blob/27d12e77fc0f9f1a0e5fae8b34adf2380d51d070/NOTICE

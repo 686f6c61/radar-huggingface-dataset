@@ -2,105 +2,97 @@
 
 ## Resumen
 
-MiniMax-H3-Tiny-FewStep-cmf es un paquete de inferencia del modelo de generación de vídeo con audio MiniMax-H3, destilado a 17.000 millones de parámetros y optimizado para generar clips en pocos pasos de denoising. Lo publica el usuario `infosave` sobre el modelo base `H3-Tiny/MiniMax-H3-Tiny-ComfyUI`, y combina en un único fichero CMF el DiT de 4 bits, el codificador de prompts Qwen3-VL-4B (con su torre de visión y ClipProj), el VAE de vídeo y el decodificador de audio estéreo. El resultado es un artefacto de 13,0 GB que cabe íntegro en una GPU de 12 GB.
+MiniMax-H3-Tiny-FewStep-cmf es un paquete de inferencia en un único archivo CMF (13,0 GB) que contiene una versión destilada y cuantizada a 4 bits del modelo de generación de vídeo con audio MiniMax-H3, reducido a 17 000 millones de parámetros (42 bloques, FFN más estrecha) y destilado a seis pasos de muestreo mediante MeanFlow. Lo publica el usuario infosave dentro del ecosistema cortiq, un motor de inferencia escrito en Rust sin dependencias de Python ni de frameworks de machine learning.
 
-La relevancia del modelo está en su enfoque de despliegue: no requiere Python ni frameworks de ML, sino `cortiq`, un motor escrito en Rust que ejecuta el mismo fichero sobre CUDA, Vulkan o Metal. El modelo base es MiniMax-H3 podado a 42 bloques con una FFN más estrecha y destilado con MeanFlow a seis pasos (funciona con cuatro o más), lo que reduce drásticamente el coste de denoising frente a los modelos de difusión de vídeo convencionales.
+El paquete agrupa el DiT cuantizado a 4 bits, el codificador de prompts Qwen3-VL-4B (también a 4 bits, con su torre de visión y ClipProj), el VAE de vídeo y el decodificador de audio estéreo. El resultado es un pipeline completo de texto-a-vídeo-con-audio y de referencia-a-vídeo (Ref2VA) que cabe entero en una GPU de 12 GB, con soporte para CUDA, Vulkan y Metal desde el mismo archivo.
 
-La ficha se centra en lo que documenta el autor: generación texto-a-vídeo-con-audio y referencia-a-vídeo (Ref2VA), resolución de trabajo 512×288 y 768×448, clips de hasta 73 fotogramas a 24 fps y una licencia comunitaria específica (`minimax-h3-community`). No hay datos publicados sobre benchmarks estándar, idiomas soportados ni composición del dataset de entrenamiento.
+Su relevancia actual radica en que permite ejecutar generación de vídeo con audio en hardware de consumo (RTX 3060 de 12 GB) en tiempos de decenas de segundos para clips cortos, algo que habitualmente requiere GPUs de centro de datos. El modelo base es H3-Tiny/MiniMax-H3-Tiny-ComfyUI y la licencia es la comunidad de MiniMax (minimax-h3-community).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DiT (Diffusion Transformer) destilado con MeanFlow; codificador de prompts Qwen3-VL-4B con torre de visión y ClipProj; VAE de vídeo y decodificador de audio estéreo |
-| Parametros totales | 17 000 millones (DiT, 42 bloques, FFN estrecha); el paquete incluye además Qwen3-VL-4B y los decodificadores |
+| Arquitectura | DiT (diffusion transformer) con destilacion MeanFlow; codificador de texto Qwen3-VL-4B con torre de vision y ClipProj; VAE de video y decodificador de audio estereo |
+| Parametros totales | 17 000 millones (42 bloques, FFN reducida) en el DiT; el paquete completo pesa 13,0 GB |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (el prompt de texto se procesa con Qwen3-VL-4B; longitud máxima no documentada) |
-| Tipos de cuantizacion | 4-bit (DiT y Qwen3-VL-4B); el fichero CMF empaqueta los pesos cuantizados |
-| Idiomas soportados | no disponible |
-| Licencia | `minimax-h3-community` (licencia comunitaria de MiniMax H3) |
-| Formato de pesos | CMF (fichero único del motor `cortiq`); el modelo base se distribuye en safetensors bf16 |
-| Tamano del repositorio | 13,0 GB |
-| Resoluciones de salida | 512×288 y 768×448 (múltiplos de 32; entrenado con lado corto de 768) |
-| Fotogramas | 24 fps, redondeado a 17k+5 (39, 56, 73…); 39 por defecto |
-| Pasos de denoising | 6 por defecto; 4 más rápido, 8 añade detalle |
-| Backends | CUDA, Vulkan, Metal |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | 4 bits (DiT y codificador de prompts) |
+| Idiomas soportados | no disponibles (prompts de ejemplo en ingles) |
+| Licencia | minimax-h3-community (etiquetada como "other") |
+| Formato de pesos | CMF (archivo unico para el motor cortiq) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer de difusión (DiT) derivado de MiniMax-H3, podado de su tamaño original a 17.000 millones de parámetros mediante la reducción a 42 bloques y una FFN más estrecha. Sobre esa versión podada se aplica una destilación con MeanFlow: en lugar de predecir el ruido en cada paso, el modelo predice la velocidad media a lo largo del paso y lee tanto el punto final como el inicial. Esto permite reducir el muestreo a seis pasos (o cuatro, con menor calidad), frente a las decenas de pasos típicas en modelos de difusión de vídeo.
+El componente principal es un diffusion transformer (DiT) de 17 000 millones de parámetros obtenido al podar MiniMax-H3 a 42 bloques con una FFN más estrecha, y posteriormente destilado a seis pasos de muestreo (funciona con cuatro o más) mediante MeanFlow. En MeanFlow el modelo predice la velocidad media de cada paso y lee tanto el punto de inicio como el punto final del paso, lo que reduce drásticamente el número de evaluaciones del DiT necesarias para generar un clip.
 
-El paquete no contiene solo el DiT: integra un codificador de prompts Qwen3-VL-4B cuantizado a 4 bits con su torre de visión y ClipProj (para procesar las imágenes de referencia en Ref2VA), un VAE de vídeo y un decodificador de audio estéreo. Todo se empaqueta en un único fichero CMF de 13,0 GB que el motor `cortiq` (Rust, sin Python ni frameworks de ML) carga y ejecuta. No se documentan en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si hubo etapas de RLHF o DPO.
+El paquete integra además un codificador de prompts Qwen3-VL-4B cuantizado a 4 bits, con su torre de visión y ClipProj para procesar imágenes de referencia, un VAE de vídeo y un decodificador de audio estéreo. La destilación se aplica al checkpoint `minimax_h3_tiny_17b_fewstep_ref2va_bf16.safetensors` del modelo base H3-Tiny/MiniMax-H3-Tiny-ComfyUI. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
 
 ## Capacidades
 
 - Generación de vídeo a partir de texto (text-to-video) con pista de audio estéreo sincronizada.
-- Generación de vídeo a partir de imágenes de referencia (Ref2VA): las imágenes se nombran en el prompt como `<Picture 1>`, `<Picture 2>`, etc., y conservan su relación de aspecto al área del clip.
-- Generación de audio integrada: el modelo produce una banda sonora estéreo que se guarda dentro del AVI (MJPEG) y además como fichero `.wav` independiente.
-- Control de resolución (múltiplos de 32), número de fotogramas (17k+5 a 24 fps), pasos de denoising (4, 6, 8), semilla y calidad JPEG de los fotogramas.
-- Ejecución multiplataforma desde el mismo fichero: CUDA en NVIDIA, Vulkan en NVIDIA/AMD/Intel y Metal en Apple Silicon.
-- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso ni soporte multilingüe explícito.
+- Generación de vídeo condicionada por imágenes de referencia (Ref2VA): las imágenes se nombran en el prompt como `<Picture 1>`, `<Picture 2>`, etc., y conservan su relación de aspecto.
+- Generación de audio asociado al vídeo (text-to-audio-video), con salida en AVI MJPEG y WAV estéreo.
+- Muestreo en pocos pasos: seis pasos por defecto, cuatro para mayor velocidad y ocho para añadir detalle.
+- Control de resolución (múltiplos de 32, 512×288 por defecto; entrenado con lado corto de 768), número de fotogramas (a 24 fps, redondeado a 17k + 5: 39, 56, 73…) y semilla.
+- Ejecución multiplataforma desde el mismo archivo: CUDA, Vulkan (NVIDIA, AMD, Intel) y Metal (macOS).
+- No se documentan capacidades de tool calling, agentes ni razonamiento multi-paso; el modelo es un generador de vídeo, no un LLM conversacional.
 
 ## Casos de uso
 
-- **Generación rápida de clips para prototipado creativo**: con 512×288 y 39 fotogramas en 24 s (4 pasos) sobre una RTX 3060, el modelo sirve para iterar storyboards y conceptos visuales con audio en una GPU de consumo.
-- **Vídeo con referencias visuales para publicidad y moda**: el modo Ref2VA permite introducir dos o más imágenes de producto o personaje y describir la escena en el prompt, manteniendo la identidad visual de las referencias en el clip generado.
-- **Contenido para redes sociales con audio integrado**: la salida incluye pista estéreo sincronizada y formato MJPEG AVI, adecuada para generar clips cortos de 1,6 a 3 s listos para postproducción.
-- **Despliegue en hardware de gama media**: al caber en 12 GB de VRAM (10,5 GiB de pico en 512×288), es viable en estaciones con RTX 3060, 4060 Ti o similares, sin necesidad de GPUs de datacenter.
-- **Portabilidad en macOS y equipos sin CUDA**: el mismo fichero funciona sobre Metal en un MacBook Air M4 (24 GB), lo que permite generar clips en portátiles Apple sin infraestructura adicional.
-- **Investigación en destilación de modelos de difusión**: el uso de MeanFlow con seis pasos sobre un DiT podado ofrece un caso práctico para estudiar compromisos entre pasos de denoising, calidad y latencia.
-- **Pipelines de generación por lotes**: la CLI `cortiq animate` con parámetros de semilla, resolución y pasos permite automatizar la generación de variaciones en scripts y flujos de CI.
+- Creación rápida de clips publicitarios o para redes sociales: con 512×288 y 39 fotogramas en 24 s (4 pasos) en una RTX 3060, el modelo permite iterar sobre ideas de guion y estilo sin salir de una GPU de consumo.
+- Prototipado de escenas con personajes consistentes mediante Ref2VA: se aportan dos o tres imágenes de referencia (personaje y entorno) y el prompt describe la acción, manteniendo la identidad visual entre planos.
+- Generación de vídeo con narración o ambiente sonoro para vídeos explicativos: el decodificador de audio estéreo produce la banda sonora junto al clip, evitando un pipeline separado de TTS o de síntesis de ambiente.
+- Previsualización de storyboards en producción audiovisual: a 768×448 y 73 fotogramas (3 s) en 145 s, sirve para validar encuadres y ritmo antes de un render de mayor calidad.
+- Contenido educativo o divulgativo de bajo presupuesto: la combinación de texto-a-vídeo y audio en un solo archivo simplifica el despliegue en equipos modestos sin infraestructura cloud.
+- Integración en herramientas de escritorio o scripts en Rust: al ser un archivo CMF consumido por `cortiq animate`, se puede invocar desde CLI en pipelines automatizados de generación por lotes (por ejemplo, variaciones con distintas semillas).
+- Evaluación e investigación sobre destilación MeanFlow: el paquete permite reproducir los tiempos de denoising por paso y comparar 4, 6 y 8 pasos en hardware de consumo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, VBench, etc.) en la información disponible. El autor sí documenta tiempos de inferencia medidos:
+No se han publicado resultados de benchmarks en la informacion disponible. La model card sí incluye mediciones de velocidad de inferencia en una RTX 3060 (12 GB, limitada a 120 W) con Core i9-11900K y CUDA:
 
-| Clip | Pasos | Referencias | Denoising | Decoder vídeo | Decoder audio | Total | VRAM pico |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| 512×288, 39 frames (CUDA, RTX 3060) | 4 | — | 13,6 s | 7,1 s | 1,7 s | 24,1 s | 10,5 GiB |
-| 512×288, 39 frames (CUDA, RTX 3060) | 6 | — | 20,1 s | 7,1 s | 1,7 s | 30,4 s | 10,5 GiB |
-| 512×288, 39 frames (CUDA, RTX 3060) | 4 | 2 | 17,9 s | 7,0 s | 1,7 s | 32,5 s | 10,7 GiB |
-| 512×288, 39 frames (CUDA, RTX 3060) | 6 | 2 | 26,3 s | 7,0 s | 1,7 s | 40,9 s | 10,7 GiB |
-| 768×448, 73 frames (CUDA, RTX 3060) | 6 | 2 | 109,0 s | 18,8 s | 3,0 s | 144,7 s | 11,4 GiB |
-| 512×288, 39 frames (Vulkan, RTX 3060) | 4 | — | — | — | — | 34,7 s | 9,4 GiB |
-| 512×288, 39 frames (Vulkan, RTX 3060) | 6 | 2 | — | — | — | 63,2 s | 9,4 GiB |
-| 512×288, 39 frames (Metal, M4) | 4 | — | 91,2 s | — | — | 148 s | no disponible |
+| Clip | Pasos | Referencias | Prompt + imagenes | Denoising | Decoder video | Decoder audio | Total | VRAM pico |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 512×288, 39 fotogramas | 4 | — | 1,0 s | 13,6 s | 7,1 s | 1,7 s | 24,1 s | 10,5 GiB |
+| 512×288, 39 fotogramas | 6 | — | 1,0 s | 20,1 s | 7,1 s | 1,7 s | 30,4 s | 10,5 GiB |
+| 512×288, 39 fotogramas | 4 | 2 | 5,2 s | 17,9 s | 7,0 s | 1,7 s | 32,5 s | 10,7 GiB |
+| 512×288, 39 fotogramas | 6 | 2 | 5,1 s | 26,3 s | 7,0 s | 1,7 s | 40,9 s | 10,7 GiB |
+| 768×448, 73 fotogramas (3 s) | 6 | 2 | 12,7 s | 109,0 s | 18,8 s | 3,0 s | 144,7 s | 11,4 GiB |
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: 10,5 GiB en 512×288 con 4 o 6 pasos; 10,7 GiB con dos referencias; 11,4 GiB en 768×448 con 73 fotogramas (medido en RTX 3060 con CUDA). Sobre Vulkan, 9,4 GiB de pico.
-- **GPU recomendadas**: RTX 3060 de 12 GB (medida de referencia del autor); cualquier GPU NVIDIA con ≥12 GB para CUDA; GPUs AMD e Intel vía Vulkan; Apple Silicon vía Metal (probado en M4 con 24 GB).
-- **Cabe en GPU de consumo**: sí, en tarjetas de 12 GB o más. El autor señala explícitamente que "el DiT completo cabe en una tarjeta de 12 GB".
-- **Opciones de despliegue**: motor `cortiq` (Rust), instalable con `cargo install cortiq-cli --features cuda` o mediante binarios precompilados para Linux, macOS y Windows en la página de releases. Variables `CMF_GPU=cuda` para CUDA y `CMF_GPU=1` para Vulkan. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
-- **Latencia y throughput**: 24,1 s para un clip de 39 fotogramas a 512×288 en 4 pasos (CUDA, RTX 3060); 148 s en Metal sobre M4 para el mismo clip. La comparación del autor con su modelo MiniMax-H3 Turbo en la misma tarjeta muestra 408 s para 512×288, lo que da una idea de la aceleración obtenida por la destilación few-step.
+- VRAM estimada para inferencia: 10,5 GiB en el caso más ligero (512×288, 39 fotogramas, sin referencias) y hasta 11,4 GiB en el caso más exigente medido (768×448, 73 fotogramas, 2 referencias).
+- GPU recomendadas: el autor demuestra funcionamiento en RTX 3060 de 12 GB; por el consumo de VRAM, cualquier GPU con 12 GB o más debería ser suficiente. No se publican mediciones en A100, H100 ni RTX 4090.
+- Cabe en GPU de consumo: sí, en tarjetas de 12 GB como la RTX 3060; el título de la model card indica explícitamente "a 12 GB card".
+- Opciones de despliegue: motor `cortiq` (Rust), con backend CUDA (`--features cuda`, `CMF_GPU=cuda`), Vulkan (`CMF_GPU=1`) en NVIDIA, AMD e Intel, y Metal en macOS. Binarios precompilados para Linux, macOS y Windows en la página de releases del repositorio cmf. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: según la tabla anterior, 24,1 s para un clip de 512×288 y 39 fotogramas con 4 pasos, y 144,7 s para 768×448 con 73 fotogramas y 6 pasos, en RTX 3060.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Resolución / fotogramas | Pasos | Tiempo 512×288, 39 frames (RTX 3060) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| MiniMax-H3-Tiny-FewStep-cmf | 17 B (DiT) | 512×288 y 768×448; hasta 73 frames | 4-6 | 24,1 s (4 pasos) | `minimax-h3-community` | Hugging Face, motor `cortiq` |
-| MiniMax-H3-Turbo-cmf (mismo autor) | 20 B (DiT) | 512×288 y 768×448 | 4 | 408 s | licencia MiniMax H3 | Hugging Face, motor `cortiq` |
-| MiniMax-H3-Tiny-ComfyUI (modelo base) | 17 B (DiT) | no disponible | no disponible (bf16) | no disponible | licencia MiniMax H3 | Hugging Face, ComfyUI |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| MiniMax-H3-Tiny-FewStep-cmf (este) | 17 000 M (DiT, 4 bits) + Qwen3-VL-4B | no disponible | 24,1 s (512×288, 39 f, 4 pasos) en RTX 3060 | minimax-h3-community | Hugging Face, motor cortiq |
+| MiniMax-H3 Turbo (infosave/MiniMax-H3-Turbo-cmf) | no disponible | no disponible | mencionado en la model card como archivo pequeño alternativo; sin cifras completas en la informacion disponible | no disponible | Hugging Face |
+| H3-Tiny/MiniMax-H3-Tiny-ComfyUI (modelo base) | 17 000 M en bf16 | no disponible | no disponible | no disponible | Hugging Face |
 
-La comparativa se limita a las variantes de la familia MiniMax-H3 documentadas por el autor; no se dispone de datos de otros modelos de generación de vídeo con audio comparables en la información proporcionada.
+No se dispone de datos suficientes en la información proporcionada para comparar con otros modelos de generación de vídeo de la misma categoría (por ejemplo, otros text-to-video open source); los únicos puntos de referencia son el modelo base y la variante Turbo del mismo autor.
 
 ## Limitaciones y advertencias
 
-- **Licencia comunitaria**: la licencia `minimax-h3-community` no es una licencia de código abierto estándar; es responsabilidad del usuario revisar sus términos antes de un uso comercial.
-- **Idiomas no documentados**: no se especifica qué idiomas soporta el codificador de prompts ni el modelo; el prompt de ejemplo está en inglés y no hay garantía de comportamiento en castellano.
-- **Resolución y duración limitadas**: el modelo está entrenado con lado corto de 768 y genera clips de hasta 73 fotogramas (unos 3 s a 24 fps); no es adecuado para vídeo de larga duración ni alta resolución.
-- **Riesgo de alucinación visual**: como modelo generativo, puede producir contenido incoherente, artefactos en movimiento, anatomías incorrectas o audio desincronizado, especialmente con prompts ambiguos o referencias de baja calidad.
-- **Dependencia del motor `cortiq`**: el fichero CMF solo se ejecuta con `cortiq` 0.9.17 o superior; no es compatible con ComfyUI, diffusers ni otras herramientas estándar sin conversión.
-- **Sesgos no evaluados**: no se han publicado evaluaciones de sesgos demográficos, culturales o de contenido; el modelo puede reproducir sesgos presentes en sus datos de entrenamiento.
-- **Requisitos de hardware concretos**: aunque cabe en 12 GB, el rendimiento en GPUs de gama baja o sin CUDA (Vulkan, Metal) es notablemente inferior (34,7 s en Vulkan frente a 24,1 s en CUDA para el mismo clip).
-- **Formato de salida específico**: la salida es MJPEG AVI con audio estéreo interno más un `.wav`; requiere postprocesado para integrarse en pipelines de vídeo profesionales.
+- Sesgos conocidos: no se documentan en la información disponible; al ser un modelo de generación de vídeo, cabe esperar sesgos heredados del dataset de entrenamiento del modelo base, no detallado.
+- Riesgo de alucinación visual: como todo modelo generativo de vídeo, puede producir anatomías, físicas o coherencia temporal incorrectas, especialmente en clips largos o con muchas referencias.
+- Limitaciones de contexto e idioma: no se especifican idiomas soportados; los ejemplos de la model card están en inglés. La resolución de entrenamiento es de lado corto 768, por lo que resoluciones muy distintas pueden degradar la calidad.
+- Restricciones de licencia: la licencia es minimax-h3-community (etiquetada como "other"), con un archivo LICENSE en el repositorio; es necesario revisar sus términos antes de cualquier uso comercial.
+- Caveats para producción: el paquete depende del motor cortiq (versión 0.9.17 o posterior) y del formato CMF, lo que limita la portabilidad frente a formatos estándar como safetensors o GGUF. Los fotogramas deben ser de la forma 17k + 5 y las dimensiones múltiplos de 32. Las mediciones de rendimiento proceden de una única configuración (RTX 3060 limitada a 120 W), por lo que no deben extrapolarse sin verificación.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/infosave/MiniMax-H3-Tiny-FewStep-cmf)
-- [Modelo base: H3-Tiny/MiniMax-H3-Tiny-ComfyUI](https://huggingface.co/H3-Tiny/MiniMax-H3-Tiny-ComfyUI)
-- [Repositorio del motor CMF / cortiq](https://github.com/infosave2007/cmf)
-- [Página de releases de cortiq](https://github.com/infosave2007/cmf/releases)
-- [MiniMax-H3 Turbo-cmf (modelo comparable del mismo autor)](https://huggingface.co/infosave/MiniMax-H3-Turbo-cmf)
-- [Ejemplo Ref2VA 768×448 (mp4)](https://huggingface.co/infosave/MiniMax-H3-Tiny-FewStep-cmf/resolve/main/samples/frog_ref2va_768x448.mp4)
-- [Ejemplo texto-a-vídeo 4 pasos 512×288 (mp4)](https://huggingface.co/infosave/MiniMax-H3-Tiny-FewStep-cmf/resolve/main/samples/frog_t2va_4step_512x288.mp4)
+- Modelo en Hugging Face: https://huggingface.co/infosave/MiniMax-H3-Tiny-FewStep-cmf
+- Modelo base: https://huggingface.co/H3-Tiny/MiniMax-H3-Tiny-ComfyUI
+- Variante Turbo del mismo autor: https://huggingface.co/infosave/MiniMax-H3-Turbo-cmf
+- Repositorio del motor CMF/cortiq: https://github.com/infosave2007/cmf
+- Página de releases (binarios precompilados): https://github.com/infosave2007/cmf/releases
+- Crate cortiq-core en crates.io: https://crates.io/crates/cortiq-core
+- Perfil del autor en Hugging Face: https://huggingface.co/infosave
+- Ejemplo Ref2VA con audio (mp4): https://huggingface.co/infosave/MiniMax-H3-Tiny-FewStep-cmf/resolve/main/samples/frog_ref2va_768x448.mp4
+- Ejemplo texto-a-vídeo-audio 4 pasos (mp4): https://huggingface.co/infosave/MiniMax-H3-Tiny-FewStep-cmf/resolve/main/samples/frog_t2va_4step_512x288.mp4

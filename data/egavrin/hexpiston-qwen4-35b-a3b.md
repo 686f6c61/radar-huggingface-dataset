@@ -2,92 +2,86 @@
 
 ## Resumen
 
-HexPiston-Qwen4-35B-A3B es un modelo borrador (draft model) de decodificación especulativa, empaquetado en formato binario propietario `QXDFL2` para su uso con el runtime HexPiston sobre el DSP Qualcomm Hexagon v81 en dispositivos Android. No es un modelo de lenguaje autónomo: se trata de la componente "draft" de un esquema de speculative decoding que acompaña a un modelo objetivo, el cual aporta el tokenizador, los embeddings, la proyección de vocabulario y la decisión greedy final. Lo desarrolla egavrin como parte del proyecto HexPiston.
+HexPiston-Qwen4-35B-A3B es un modelo borrador (draft model) opcional para decodificación especulativa dentro del proyecto HexPiston, orientado a ejecutar inferencia de Qwen4-35B-A3B en el DSP Qualcomm Hexagon v81 de dispositivos Android. Lo publica el usuario egavrin y deriva del checkpoint RadixArk/Qwen4-35B-A3B-Dflash2 (revisión 162f0a5), bajo licencia Apache 2.0. No es un modelo generativo autónomo: el modelo objetivo (target) aporta el tokenizador, los embeddings, la proyección de vocabulario y la decisión greedy final, mientras que este borrador propone hasta cinco tokens de continuación que el target verifica antes de emitirlos.
 
-El modelo deriva del checkpoint RadixArk/Qwen4-35B-A3B-Dflash2 (revisión 162f0a5), un modelo Qwen4 de 35B parámetros totales con 3B activos (MoE) según la nomenclatura A3B, del que se ha extraído y cuantizado únicamente el cabezal de cinco capas del draft. El paquete ocupa 420.172.928 bytes (unos 0,4 GB) y contiene las cinco capas del borrador, la proyección de características y dos tablas de selectores, todo en códigos matriciales de 8 bits con signo y una escala FP16 por cada 32 valores. No se ha realizado entrenamiento adicional durante la conversión.
+El artefacto se distribuye en un formato binario propio de HexPiston llamado QXDFL2, con dos variantes: una cuantización mixta Q4_K/Q8_0 de 296.965.248 bytes y una versión Q8 completa de 420.172.928 bytes. El borrador consume características ocultas de cinco capas del target, emplea una ventana de atención deslizante de 2.048 tokens y un selector de rango 256 sobre 16 candidatos. Su relevancia es acotada pero específica: permite acelerar la decodificación en móvil sin cambiar el modelo target ni su precisión de salida, siempre que el hardware y el runtime sean compatibles.
 
-Su relevancia es muy específica: permite acelerar la generación de tokens del modelo Qwen4-35B-A3B en hardware móvil Qualcomm mediante decodificación especulativa, siempre que se disponga del pack del modelo objetivo y de los binarios de Android y cDSP compatibles. No es utilizable fuera de ese ecosistema: ni Transformers ni un cargador GGUF estándar pueden leer el formato `.qxdf`.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Draft de decodificación especulativa sobre Qwen4 MoE (5 capas, atención deslizante de 2048 tokens, selector de rango 256 sobre 16 candidatos) |
-| Parámetros totales | no disponible (el modelo base es 35B; el paquete draft ocupa 420.172.928 bytes) |
-| Parámetros activos | no disponible (el modelo base se denomina A3B, 3B activos) |
-| Longitud de contexto | ventana de atención deslizante de 2.048 tokens en el draft; contexto del modelo objetivo no disponible |
-| Tipos de cuantización | Q8 (códigos matriciales de 8 bits con signo, escala FP16 por cada 32 valores; normalización y convolución base en FP32) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Modelo borrador de decodificación especulativa (draft) con cinco bloques lineales, proyección de características y selector; depende de un modelo target Qwen4-35B-A3B |
+| Parametros totales | No disponible (el repo pesa 0,7 GB; el checkpoint fuente tiene 81 tensores BF16, sin recuento de parámetros publicado) |
+| Parametros activos | No disponible |
+| Longitud de contexto | Ventana de atención deslizante de 2.048 tokens en el borrador; bloque causal original de ocho posiciones |
+| Tipos de cuantizacion | Q8_0 (v1) y mixta Q4_K/Q8_0 (v2); normalización y convolución base en FP32 |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.qxdf` (QXDFL2 versión 1), binario propietario de HexPiston; no compatible con safetensors ni GGUF |
+| Formato de pesos | QXDFL2 (formato binario específico de HexPiston); no compatible con Transformers ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El draft sigue un esquema de decodificación especulativa con bloque causal de ocho posiciones en el checkpoint original. Consume características ocultas de cinco capas del modelo objetivo, aplica una ventana de atención deslizante de 2.048 tokens y utiliza un selector de rango 256 sobre 16 candidatos para proponer tokens. La implementación inicial en Hexagon v81 puede emplear un prefijo más corto para ajustarse a los kernels enteros del objetivo. Cada propuesta es verificada por el modelo objetivo antes de su emisión, de modo que la corrección de la salida depende del objetivo y no del draft.
+El borrador es un módulo de decodificación especulativa que no genera texto por sí mismo. Toma características ocultas de cinco capas del modelo target, aplica una ventana de atención deslizante de 2.048 tokens y utiliza un selector de rango 256 sobre 16 candidatos para proponer hasta cinco tokens de continuación. HexPiston decide cuántos tokens verificar en función de las puntuaciones, y el target valida cada propuesta antes de emitirla. El checkpoint original presenta un bloque causal de ocho posiciones.
 
-El proceso de conversión repaqueta los 81 tensores BF16 del checkpoint fuente: cuantiza a códigos de 8 bits con signo con una escala FP16 por cada 32 valores, tesela las matrices de proyección en 32 canales de salida, divide la proyección de características por capa del objetivo y mantiene en FP32 los vectores de normalización y de convolución base. Los dos codebooks de los selectores usan bloques cuantizados en orden de filas. No hubo entrenamiento adicional, RLHF ni DPO en esta conversión; los datos de entrenamiento originales del checkpoint RadixArk no se detallan en la información disponible.
+No se realizó entrenamiento adicional: ambas variantes son repaquetados del mismo checkpoint BF16 de 81 tensores. La versión 1 emplea códigos matriciales de ocho bits con signo, una escala FP16 por cada 32 valores, matrices de proyección en mosaicos de 32 canales de salida, proyección de características dividida por capa del target y vectores de normalización y convolución base en FP32; los dos libros de códigos del selector usan bloques cuantizados en orden de filas. La versión 2 sustituye las 45 matrices lineales de los cinco bloques del borrador por Q4_K en mosaicos (cada grupo de 32 valores con escala y desplazamiento afines, ocho grupos compartiendo dos factores FP16), manteniendo la proyección de características de entrada y las matrices del selector en Q8_0, y normalización y convolución base en FP32.
 
 ## Capacidades
 
-- Generación de tokens como borrador especulativo: propone secuencias de tokens que el modelo objetivo verifica antes de emitirlas.
-- Aceleración de inferencia en dispositivo: pensado para ejecución sobre Qualcomm Hexagon v81 con binarios Android y cDSP compatibles con DFlash2.
-- Aprovechamiento de características ocultas de cinco capas del objetivo mediante proyección de características dedicada.
-- Selección entre 16 candidatos mediante selector de rango 256 y tablas de codebooks cuantizadas.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso por sí mismo: esas capacidades residen en el modelo objetivo.
-- Capacidades multilingües: no disponible (dependen del tokenizador y del objetivo).
-- No dispone de modo thinking, visión ni audio propios.
+- Propuesta de hasta cinco tokens de continuación para decodificación especulativa verificada por el modelo target.
+- Selección adaptativa del número de tokens a verificar según las puntuaciones del selector.
+- Consumo de características ocultas de cinco capas del target, con ventana de atención deslizante de 2.048 tokens.
+- Ejecución en DSP Qualcomm Hexagon v81 mediante el runtime HexPiston y su librería cDSP.
+- No genera texto de forma autónoma: requiere el modelo target, el tokenizador y la proyección de vocabulario del target.
+- No dispone de soporte documentado de tool calling, agentes, visión, audio ni modo de razonamiento.
 
 ## Casos de uso
 
-- Aceleración de inferencia en móvil Android: integrado en HexPiston sobre Hexagon v81, el draft propone tokens que el objetivo Qwen4-35B-A3B verifica, reduciendo el número de pasos de decodificación del objetivo en dispositivos con DSP Qualcomm.
-- Despliegue de asistentes locales en smartphone: combinado con el pack v5 del objetivo y el tokenizador instalado, permite ejecutar generación de texto en el dispositivo sin conexión, siempre que el hardware sea compatible.
-- Investigación en decodificación especulativa: sirve como caso de estudio de un draft de cinco capas con ventana deslizante de 2.048 tokens y selector de 16 candidatos sobre hardware DSP.
-- Evaluación de aceptación de drafts: permite medir la tasa de aceptación de propuestas en función del prompt, la cuantización del objetivo y la ruta numérica, tal como advierte el autor.
-- Reproducibilidad de pipelines de cuantización: el conversor `pack-dflash.py` y los digests SHA256 permiten reconstruir el paquete desde los pesos upstream y verificar la integridad del binario.
-- Pruebas de integración de runtime: útil para validar la cadena `qx-run` + `QX_DFLASH_PACK` + biblioteca DSP en entornos de CI de Android.
-- Benchmarking de latencia en dispositivo: permite comparar rutas numéricas y cuantizaciones del objetivo midiendo el impacto del draft, aunque esta release no publica cifras de throughput.
+- Aceleración de inferencia en Android de gama alta: el borrador propone tokens que el target verifica, reduciendo el número de pasos de decodificación del modelo principal en dispositivos con Hexagon v81.
+- Despliegue de Qwen4-35B-A3B en móvil con HexPiston: se instala el pack v5 del target con `qx-pack` y se apunta `QX_DFLASH_PACK` al archivo `.qxdf` para activar la decodificación especulativa.
+- Evaluación comparativa de rendimiento en dispositivo: la model card indica medir tokens comprometidos por segundo frente a una ejecución solo con target en el mismo teléfono, lo que permite cuantificar la ganancia real del borrador.
+- Ahorro de ancho de banda de memoria en el borrador: la variante Q4_K reduce un 29,3 % el tamaño leído por las capas lineales del borrador, útil en dispositivos con memoria limitada.
+- Integración en pipelines de inferencia local con runtime propio: el formato QXDFL2 y el conversor `pack-dflash.py` permiten reconstruir los artefactos desde los pesos fuente con verificación de digest SHA-256.
+- Reproducibilidad y auditoría de artefactos: los manifiestos `manifest-q4-k.json`, `manifest.json` y `SHA256SUMS` permiten fijar entradas, salidas y digests del conversor en entornos de producción.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor indica explícitamente que esta release no realiza ninguna afirmación sobre throughput en dispositivo y que la aceptación de propuestas depende del prompt, la cuantización del objetivo y la ruta numérica.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que esta release no hace ninguna afirmación de throughput en dispositivo y que la tasa de aceptación depende del prompt, la cuantización del target y la ruta numérica.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en el sentido habitual; el paquete draft ocupa 420.172.928 bytes (unos 0,4 GB) y se ejecuta en el DSP, no en GPU.
-- Hardware objetivo: Qualcomm Hexagon v81 con binarios Android y cDSP que soporten DFlash2; se requiere además el pack v5 del modelo objetivo construido con `qx-pack` y el tokenizador `tiktoken.model`.
-- GPU recomendadas: no aplica; el formato `.qxdf` no es cargable por vLLM, llama.cpp, Ollama ni TGI.
-- ¿Cabe en GPU consumer? No es el caso de uso; el modelo no está pensado para GPU.
-- Opciones de despliegue: runtime HexPiston (`qx-run`) con `ADSP_LIBRARY_PATH` y `QX_DFLASH_PACK` configurados; conversión offline con `pack-dflash.py` (Python 3 + NumPy).
-- Latencia y throughput: no disponibles; el autor no publica cifras.
+- Hardware objetivo: DSP Qualcomm Hexagon v81 en dispositivos Android compatibles.
+- VRAM/RAM: no disponible; el borrador ocupa 296.965.248 bytes (Q4_K/Q8_0) o 420.172.928 bytes (Q8) en disco, además del pack v5 del target.
+- GPU recomendadas: no aplica; la ejecución es en DSP, no en GPU.
+- Compatibilidad con GPU de consumo: no disponible; el formato QXDFL2 no es cargable por Transformers, llama.cpp, vLLM, TGI ni Ollama.
+- Opciones de despliegue: runtime HexPiston (`qx-run`), librería cDSP con soporte DFlash2 y cliente Android de HexPiston PR #9 (commit c56624b o posterior compatible).
+- Latencia y throughput: no disponibles; la model card no publica cifras y recomienda medir tokens comprometidos por segundo en el propio dispositivo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|---|
-| HexPiston-Qwen4-35B-A3B (este) | Draft de decodificación especulativa para Hexagon v81 | no disponible (paquete de 0,4 GB; base 35B/A3B) | ventana deslizante de 2.048 tokens en el draft | `.qxdf` (QXDFL2 v1) | Apache 2.0 | Hugging Face, 0 descargas, 1 like |
-| RadixArk/Qwen4-35B-A3B-Dflash2 | Modelo base del que deriva | 35B totales, 3B activos (según nomenclatura) | no disponible | safetensors (BF16, 81 tensores) | Apache 2.0 | Hugging Face (revisión 162f0a5) |
-| Drafts de decodificación especulativa estándar (p. ej. EAGLE, Medusa) | Drafts para GPU | no disponible | no disponible | safetensors / GGUF | variable | ecosistema GPU |
+| HexPiston-Qwen4-35B-A3B (este) | Borrador especulativo para Hexagon v81 | No disponible | 2.048 tokens (ventana deslizante) | Apache 2.0 | QXDFL2 | Hugging Face, repo de 0,7 GB |
+| RadixArk/Qwen4-35B-A3B-Dflash2 | Checkpoint fuente del borrador | No disponible | Bloque causal de 8 posiciones | Apache 2.0 | Safetensors BF16 | Hugging Face, revisión 162f0a5 |
+| Qwen4-35B-A3B (target) | Modelo objetivo | 35B totales, 3B activos (según nombre) | No disponible | No disponible | No disponible | Referenciado por HexPiston |
 
-La comparación con drafts convencionales es limitada: este paquete está atado a un runtime y un DSP concretos, por lo que no es intercambiable con soluciones de speculative decoding para GPU.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autónomo: requiere el modelo objetivo, su tokenizador y el pack v5 construido con `qx-pack`; sin ellos no genera nada útil.
-- Formato propietario: `QXDFL2` versión 1 solo lo lee HexPiston con binarios Android y cDSP que soporten DFlash2; Transformers y GGUF no pueden cargarlo.
-- Dependencia de hardware: exige Qualcomm Hexagon v81; no funciona en GPU ni en CPU convencionales.
-- Sin garantías de rendimiento: el autor no reclama throughput y advierte que la aceptación de propuestas varía con el prompt, la cuantización del objetivo y la ruta numérica.
-- Prefijo reducido: la implementación inicial en v81 puede usar un prefijo más corto que el bloque causal de ocho posiciones del checkpoint original, lo que puede afectar a la aceptación.
-- Sesgos y alucinaciones: no disponibles para el draft; los sesgos del sistema final dependen del modelo objetivo Qwen4-35B-A3B y de sus datos de entrenamiento, no documentados aquí.
-- Idiomas: no disponibles; dependen del tokenizador y del objetivo.
-- Licencia Apache 2.0 permisiva para uso comercial, pero la viabilidad comercial está condicionada por la disponibilidad de binarios cDSP compatibles y por los términos del modelo objetivo.
-- Madurez: 0 descargas y 1 like en el momento de la consulta; proyecto de autor individual, sin validación comunitaria amplia.
-- Repositorio de solo 0,4 GB: no contiene los pesos completos del modelo base, solo el paquete draft y utilidades.
+- No es un modelo autónomo: sin el modelo target, el tokenizador y la proyección de vocabulario del target no puede generar texto.
+- Formato propietario QXDFL2: requiere binarios Android y cDSP con soporte DFlash2; un cargador estándar de Transformers o GGUF no puede usarlo.
+- La tasa de aceptación de las propuestas depende del prompt, de la cuantización del target y de la ruta numérica, por lo que la ganancia de velocidad no está garantizada.
+- No se publican cifras de throughput ni de latencia en dispositivo; cualquier afirmación de rendimiento debe medirse en el hardware concreto.
+- La variante Q4_K puede cambiar qué tokens propone el borrador respecto a la Q8; el target verifica las propuestas, pero el comportamiento no es idéntico entre variantes.
+- El repositorio registra 0 descargas y 1 like en el momento de la consulta, y no declara idiomas soportados ni pipeline.
+- Licencia Apache 2.0: permite uso comercial con atribución y cumplimiento de sus términos; el copyright original del checkpoint es de RadixArk (2026).
+- Sesgos y riesgo de alucinación: no disponibles en la información proporcionada; al depender del target, hereda sus características.
 
 ## Enlaces
 
-- Hugging Face del modelo: https://huggingface.co/egavrin/HexPiston-Qwen4-35B-A3B
-- Modelo base: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
-- Revisión concreta del base: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2/tree/162f0a55c9d0649a91eaf7d4514df15f6c5c95c8
+- Modelo en Hugging Face: https://huggingface.co/egavrin/HexPiston-Qwen4-35B-A3B
+- Checkpoint fuente: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2/tree/162f0a55c9d0649a91eaf7d4514df15f6c5c95c8
 - Repositorio HexPiston: https://github.com/egavrin/HexPiston
-- Manifiesto de entrada fijado: https://github.com/egavrin/HexPiston/blob/master/weights/manifest.json
-- Conversor en el repositorio: carpeta `tools/` de HexPiston (ruta indicada en la model card)
+- Manifiesto de pesos de HexPiston: https://github.com/egavrin/HexPiston/blob/master/weights/manifest.json
+- Pull request #9 de HexPiston: https://github.com/egavrin/HexPiston/pull/9
+- Commit c56624b de HexPiston: https://github.com/egavrin/HexPiston/tree/c56624bcdff9033d05c4e481003a7774254d559c

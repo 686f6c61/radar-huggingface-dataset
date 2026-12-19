@@ -2,97 +2,84 @@
 
 ## Resumen
 
-IteraCompute/Qwen3-30B-A3B-MXFP4 es una cuantizacion de Qwen3-30B-A3B, un modelo Mixture-of-Experts (MoE) de Qwen con 30B parametros totales y 3,3B activos por token, distribuido en 48 capas con 128 expertos. El modelo base esta bajo licencia Apache-2.0 y esta orientado a generacion de texto, razonamiento y conversacion multilingue (ingles, chino y otros idiomas).
+IteraCompute/Qwen3-30B-A3B-MXFP4 es una cuantizacion en formato OCP MXFP4 del modelo Qwen/Qwen3-30B-A3B, un transformer MoE (mixture of experts) de Qwen con 30.000 millones de parametros totales y aproximadamente 3.300 millones activos por token, distribuidos en 48 capas y 128 expertos. El trabajo lo publica IteraCompute, un proyecto que genera cuantizaciones FP4 de modelos abiertos, y se distribuye bajo licencia Apache 2.0.
 
-La aportacion de IteraCompute es un empaquetado en formato OCP MXFP4 (E8M0, group_size=32) que reduce el checkpoint de 56,87 GiB en BF16 a 17,22 GiB (-69,7%), manteniendo en BF16 nativo las capas de atencion, los routers MoE, las QK-Norms y los embeddings. El resultado cabe en una sola GPU de 24 GB, lo que amplia de forma notable el acceso al modelo en hardware de consumo y en aceleradores AMD ROCm.
+El objetivo de esta build es reducir el checkpoint BF16 original de 56,87 GiB a 17,22 GiB (un 69,7 % menos), de modo que el modelo quepa en una unica GPU de 24 GB. Para ello cuantiza a MXFP4 (grupo de 32 pesos, escalas E8M0 con busqueda MSE de tres candidatos) las 18.432 matrices de expertos enrutados, mientras mantiene en BF16 nativo la atencion (48 capas, 96 QK-Norms), los routers MoE, los embeddings y el lm_head.
 
-Es relevante ahora porque combina un modelo MoE con razonamiento de Qwen3 con una cuantizacion de 4 bits por bloque de 32 pesos que funciona en vLLM via Marlin W4A16 (Ampere, Hopper y Blackwell) y en ROCm, con verificacion estructural y checksums SHA256 publicados.
+Es relevante porque permite servir un modelo MoE de razonamiento de Qwen3 en hardware consumer y en aceleradores AMD ROCm, con compatibilidad con vLLM mediante Marlin W4A16 en Ampere/Hopper y kernels nativos en Blackwell.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (qwen3_moe), 48 capas, 128 expertos enrutados |
-| Parametros totales | 30B (modelo base Qwen3-30B-A3B) |
-| Parametros activos | 3,3B por token |
-| Longitud de contexto | 40.960 tokens configurados en el ejemplo de despliegue con vLLM |
-| Tipos de cuantizacion | OCP MXFP4 (E8M0, group_size=32) en matrices de expertos; BF16 nativo en atencion, routers, QK-Norms, embeddings y lm_head; W4A16 con kernels Marlin |
-| Idiomas soportados | Ingles, chino y multilingue |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (4 shards, 37.299 tensores), compatible con compressed-tensors y vLLM |
+| Arquitectura | Transformer MoE (qwen3_moe), 48 capas, 128 expertos |
+| Parametros totales | ~30.000 millones (modelo base Qwen3-30B-A3B) |
+| Parametros activos | ~3.300 millones |
+| Longitud de contexto | 40.960 tokens (valor de `--max-model-len` sugerido en la model card); contexto nativo del base no disponible |
+| Tipos de cuantizacion | MXFP4 (OCP MXFP4, group_size=32, escalas E8M0), W4A16 con Marlin; atencion, routers, embeddings y lm_head en BF16 |
+| Idiomas soportados | Ingles, chino, multilingue |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (formato compressed-tensors), 4 shards, 37.299 tensores |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE de Qwen con 48 capas y 128 expertos enrutados, con 3,3B parametros activos de un total de 30B. La cuantizacion de IteraCompute convierte exclusivamente las 18.432 matrices de expertos enrutados a MXFP4 (14,34 GiB), dejando 2,87 GiB en BF16 para atencion, routers, embeddings y normalizacion.
+El modelo es una cuantizacion del checkpoint Qwen/Qwen3-30B-A3B, fijado al commit `ad44e777bcd18fa416d9da3bd8f70d33ebb85d39`. La arquitectura subyacente es un transformer MoE con 48 capas, 128 expertos por capa y unos 3.300 millones de parametros activos por token. La cuantizacion afecta exclusivamente a las 18.432 matrices de expertos enrutados (14,34 GiB), que pasan a MXFP4 con bloques de 32 pesos y escalas E8M0 seleccionadas mediante una busqueda MSE de tres candidatos (`{E_base - 1, E_base, E_base + 1}`). Los 2,87 GiB restantes (atencion, QK-Norms, routers `mlp.gate`, `embed_tokens` y `lm_head`) se conservan en BF16 nativo.
 
-El proceso de cuantizacion emplea una busqueda MSE por bloque de 32 pesos sobre tres candidatos de exponente E8M0 (`E_base - 1`, `E_base`, `E_base + 1`), alcanzando un SQNR medio de 18,945 dB (minimo 17,61 dB, RMSE aproximado del 11,29%). El checkpoint se construyo desde el commit fijado `ad44e777bcd18fa416d9da3bd8f70d33ebb85d39` con verificacion estructural previa (`scripts/validate_artifact.py`), `SHA256SUMS` bit-exacto y registro `quantization-run.json`.
+No se dispone de informacion sobre el entrenamiento del modelo base en la informacion proporcionada (numero de tokens, composicion del dataset, uso de RLHF/DPO). La model card de esta cuantizacion solo documenta el proceso de cuantizacion, con verificacion estructural previa (`scripts/validate_artifact.py`), sumas SHA256 y un fichero `quantization-run.json`. El SQNR medio de las capas lineales cuantizadas es de 18,945 dB (minimo 17,61 dB, RMSE aproximado del 11,29 %).
 
 ## Capacidades
 
-- Generacion de texto y razonamiento, heredados del modelo base Qwen3-30B-A3B.
-- Modo de razonamiento con etiquetas think, segun la model card del modelo base.
-- Capacidades conversacionales multi-turno.
-- Soporte multilingue con enfasis en ingles y chino.
-- Al ser una cuantizacion del modelo base, no anade capacidades nuevas; conserva las del original en la medida en que la cuantizacion las preserva.
-- No se documenta soporte de tool calling, agentes, vision ni audio en la informacion disponible.
+- Generacion de texto conversacional y razonamiento (el modelo base Qwen3 incluye modo de razonamiento con etiquetas think).
+- Generacion de codigo y matematicas, heredadas del modelo base Qwen3-30B-A3B.
+- Soporte multilingue, con enfasis en ingles y chino.
+- Compatibilidad con vLLM para despliegue en produccion con prefix caching.
+- Ejecucion en NVIDIA Blackwell, Hopper/Ampere (via Marlin W4A16) y AMD ROCm (MI350X/MI355X).
+- No se documentan en la informacion disponible capacidades de vision, audio ni tool calling especificas de esta cuantizacion.
 
 ## Casos de uso
 
-- Despliegue en una sola GPU de 24 GB: el checkpoint de 17,22 GiB permite servir Qwen3-30B-A3B en tarjetas como RTX 3090/4090 o RTX 5090 con vLLM y `--gpu-memory-utilization` ajustado, sin necesidad de configuraciones multi-GPU.
-- Inferencia local con razonamiento: el modelo conserva el modo de razonamiento de Qwen3 y puede ejecutarse en estaciones de trabajo con una unica GPU consumer, util para prototipos de agentes y analisis de texto.
-- Servicio de generacion de texto en vLLM: con `--enable-prefix-caching` y `--max-model-len 40960`, es adecuado para cargas con prompts repetidos o contextos largos en entornos de desarrollo y pruebas.
-- Evaluacion comparativa de cuantizaciones: al publicar SQNR, layout exacto y checksums, sirve como referencia para medir la perdida de fidelidad frente a BF16 o frente a la variante NVFP4 del mismo autor.
-- Despliegue en aceleradores AMD: la compatibilidad ROCm (MI350X/MI355X) permite usar el modelo en infraestructura AMD sin recompilar a otro formato.
-- Investigacion sobre cuantizacion MXFP4: el artefacto documenta la busqueda MSE por bloque E8M0 y el reparto BF16/FP4, lo que lo hace util como caso de estudio reproducible.
+- Inferencia local en GPU consumer: el checkpoint de 17,22 GiB cabe en una unica GPU de 24 GB (RTX 3090/4090, RTX 5090), lo que permite ejecutar un MoE de 30B en estaciones de trabajo sin GPU de datacenter.
+- Servicio de chat multi-turno con vLLM: con `--enable-prefix-caching` y `--max-model-len 40960`, el modelo puede gestionar conversaciones largas reutilizando prefijos compartidos en la cache KV.
+- Razonamiento y generacion de codigo en entornos con presupuesto de VRAM limitado: al mantener la atencion y los routers en BF16, se preserva la fidelidad en las capas mas sensibles mientras los expertos ocupan menos memoria.
+- Despliegue en aceleradores AMD: la compatibilidad con ROCm (MI350X/MI355X) permite servir el modelo en infraestructura AMD sin depender de kernels exclusivos de NVIDIA.
+- Evaluacion comparativa de cuantizaciones: util para medir el impacto de MXFP4 frente a NVFP4 o BF16 en tareas de razonamiento, dado que IteraCompute publica tambien la variante NVFP4 con SQNR superior (20,455 dB).
+- Pipelines de investigacion reproducibles: el repositorio incluye SHA256SUMS y quantization-run.json, lo que facilita verificar la integridad del checkpoint en entornos academicos o de auditoria.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta metricas de fidelidad de cuantizacion:
-
-| Metrica | Valor |
-|---|---|
-| SQNR medio (lineal) | 18,945 dB |
-| SQNR minimo | 17,61 dB |
-| RMSE aproximado | 11,29% |
-| Tamano del checkpoint | 17,22 GiB (18,49 GB) |
-| Reduccion frente a BF16 | -69,7% (56,87 GiB) |
-| Matrices de expertos cuantizadas | 18.432 |
-| Tensores totales | 37.299 en 4 shards |
+No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica de calidad reportada es el SQNR de cuantizacion: 18,945 dB de media (minimo 17,61 dB, RMSE aproximado del 11,29 %) en las capas lineales cuantizadas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el checkpoint ocupa 17,22 GiB; con overhead de vLLM y cache KV para 40.960 tokens, el autor indica que cabe en una GPU de 24 GB.
-- GPU recomendadas: NVIDIA Blackwell (RTX 5090), Hopper/Ampere con kernels Marlin W4A16 (A100, H100, RTX 30/40), y AMD ROCm (MI350X/MI355X).
-- Cabe en GPU consumer: si, en tarjetas de 24 GB o superiores (RTX 3090, RTX 4090, RTX 5090).
-- Opciones de despliegue: vLLM con `compressed-tensors` y Marlin W4A16; no se documentan llama.cpp, Ollama ni TGI en la informacion disponible.
+- VRAM estimada: 17,22 GiB de pesos en safetensors; con cache KV y overhead de vLLM, el despliegue practico se situa en una GPU de 24 GB.
+- GPU recomendadas: RTX 5090 (Blackwell, kernels nativos MXFP4), RTX 3090/4090 y A100/H100 (via Marlin W4A16 en vLLM), AMD MI350X/MI355X (ROCm).
+- Cabe en GPU consumer: si, en tarjetas de 24 GB o superiores.
+- Opciones de despliegue: vLLM (libreria declarada en la model card); no se mencionan llama.cpp, Ollama ni TGI en la informacion disponible.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tamano checkpoint | SQNR | Licencia | Despliegue |
-|---|---|---|---|---|---|---|
-| IteraCompute/Qwen3-30B-A3B-MXFP4 | 30B totales, 3,3B activos | 40.960 (config vLLM) | 17,22 GiB | 18,945 dB | Apache-2.0 | 1x 24 GB, NVIDIA + AMD ROCm |
-| IteraCompute/Qwen3-30B-A3B-NVFP4 | 30B totales, 3,3B activos | no disponible | 18,07 GiB | 20,455 dB | Apache-2.0 | 1x 24-32 GB RTX 5090 |
-| Qwen/Qwen3-30B-A3B (BF16) | 30B totales, 3,3B activos | no disponible | 56,87 GiB | referencia | Apache-2.0 | 1x 80 GB o 2x 40-48 GB |
-
-La variante MXFP4 prioriza compatibilidad amplia (NVIDIA y AMD) y menor huella; la NVFP4 ofrece mayor fidelidad (group_size=16 con escalas FP8-E4M3) pero requiere Blackwell.
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+|---|---|---|---|---|---|
+| IteraCompute/Qwen3-30B-A3B-MXFP4 | 30B totales, 3,3B activos | 40.960 (config vLLM sugerida) | MXFP4 + BF16 atencion, 17,22 GiB | Apache 2.0 | Compatible NVIDIA y AMD ROCm, SQNR 18,945 dB |
+| IteraCompute/Qwen3-30B-A3B-NVFP4 | 30B totales, 3,3B activos | no disponible | NVFP4, 18,07 GiB | Apache 2.0 | Solo NVIDIA Blackwell, SQNR 20,455 dB |
+| Qwen/Qwen3-30B-A3B (BF16) | 30B totales, 3,3B activos | no disponible | BF16, 56,87 GiB | Apache 2.0 | Requiere 1x 80 GB o 2x 40-48 GB |
 
 ## Limitaciones y advertencias
 
-- La cuantizacion introduce perdida de fidelidad: SQNR medio de 18,945 dB y RMSE aproximado del 11,29% en las matrices de expertos; no hay evaluaciones de calidad downstream publicadas.
-- Riesgo de alucinacion inherente al modelo base; la cuantizacion puede amplificarlo en tareas sensibles.
-- El contexto maximo practico depende de la VRAM disponible; el ejemplo de vLLM usa 40.960 tokens, pero en 24 GB habra que reducir `--max-model-len` o la utilizacion de memoria.
-- Idiomas documentados limitados a ingles, chino y multilingue generico; el rendimiento en castellano no esta verificado.
-- La licencia Apache-2.0 permite uso comercial, pero el modelo base Qwen3-30B-A3B debe cumplir sus propios terminos.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; es un artefacto reciente sin validacion comunitaria.
-- El soporte depende de kernels Marlin W4A16 en vLLM; otras herramientas de inferencia no estan documentadas.
-- El recuento de parametros figura como no verificado en los metadatos de Hugging Face.
+- La cuantizacion MXFP4 introduce perdida de fidelidad en los expertos enrutados (SQNR medio de 18,945 dB, RMSE aproximado del 11,29 %); no se han publicado evaluaciones de tareas que cuantifiquen el impacto en calidad.
+- El modelo base Qwen3-30B-A3B puede alucinar y presenta los sesgos habituales de los modelos entrenados principalmente en ingles y chino.
+- La cobertura multilingue se limita a los idiomas del modelo base; no hay datos especificos para castellano.
+- La licencia Apache 2.0 permite uso comercial, pero las condiciones del modelo base deben verificarse en su repositorio.
+- El despliegue con vLLM requiere versiones con soporte de compressed-tensors y MXFP4; en Ampere/Hopper se depende de Marlin W4A16, con posible penalizacion de rendimiento frente a kernels nativos.
+- El contexto maximo practico depende de la VRAM disponible para la cache KV; el valor de 40.960 tokens es una configuracion sugerida, no necesariamente el limite nativo del modelo.
+- El recuento de parametros no esta verificado y no debe usarse para inferir el tamano de pesos o la VRAM.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/IteraCompute/Qwen3-30B-A3B-MXFP4
 - Modelo base: https://huggingface.co/Qwen/Qwen3-30B-A3B
 - Variante NVFP4: https://huggingface.co/IteraCompute/Qwen3-30B-A3B-NVFP4
-- Coleccion de modelos FP4: https://huggingface.co/collections/IteraCompute/nvfp4-and-mxfp4-open-weight-quantizations-6b17b7402d966c3919ccd775
+- Coleccion de cuantizaciones FP4: https://huggingface.co/collections/IteraCompute/nvfp4-and-mxfp4-open-weight-quantizations-6b17b7402d966c3919ccd775
 - Web de IteraCompute: https://iteracompute.com/models/
 - IteraBot Desktop: https://iteracompute.com/harness/

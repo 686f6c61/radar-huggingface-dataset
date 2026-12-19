@@ -2,73 +2,87 @@
 
 ## Resumen
 
-BiSem es un sistema de comunicación semántica de video basado en Vision Transformer (ViT), desarrollado por Ronnie-lhh (Liang Huihong). El modelo aborda el problema de transmitir video de forma eficiente a través de canales con ancho de banda limitado o ruidosos, codificando la información visual en un espacio semántico compacto de 64 dimensiones y reconstruyendo el video en el receptor. Utiliza un codificador ViT-B/16 y un decodificador estilo MAE (probablemente basado en Stable Diffusion, dado el archivo `SD.pth`), procesando clips de 16 frames RGB a 224×224 píxeles.
+BiSem (Binary-Weight Transformers and Data–Model–System Co-Design) es un sistema de comunicacion semantica de video para dispositivos edge, desarrollado por Huihong Liang, Luping Xiang, Xuanyu Chen, Yubo Peng y Kun Yang y enviado a IEEE Transactions on Mobile Computing. El modelo codifica clips de video en una representacion semantica de 64 dimensiones que se transmite por un canal AWGN y se decodifica en el receptor para reconstruir el video original.
 
-La relevancia actual de BiSem radica en su enfoque de cuantización extrema (pesos de 1 bit y 1,58 bits) y selección de keyframes, que reduce drásticamente la carga de transmisión y el tamaño del modelo sin sacrificar en exceso la calidad de reconstrucción. El repositorio incluye checkpoints completos para inferencia, pesos de inicialización para entrenamiento y utilidades de evaluación (FVD, LPIPS, FID). Aunque la licencia no está especificada, el modelo está disponible públicamente en Hugging Face.
+La propuesta combina un encoder ViT-B/16, un decoder de estilo MAE y cuantizacion agresiva de pesos (1 bit y 1.58 bits) con activaciones INT8, ademas de seleccion de keyframes para reducir el numero de tramas transmitidas (de 16/16 a 4/16 o 2/16). Su relevancia radica en el despliegue real en hardware limitado: los checkpoints empaquetados para CUDA ocupan entre 25,7 MiB y 43,2 MiB, con perfiles validados en RTX 5090 y Jetson Orin NX.
+
+Se distribuye bajo licencia Apache 2.0 en formato PyTorch (`.pth`) y safetensors para los pesos de inicializacion. No es un modelo de lenguaje: su pipeline es `video-to-video` y su ambito es vision por computador y comunicaciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision Transformer (ViT-B/16) como codificador semantico; decodificador MAE/SD |
-| Parametros totales | No disponible (el checkpoint completo pesa ~432 MiB, el encoder ViT-B/16 ~330 MiB) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (entrada de video: 16 frames RGB 224×224) |
-| Tipos de cuantizacion | Pesos: FP32, 1-bit, 1.58-bit; activaciones: FP32, INT8 |
-| Idiomas soportados | No disponible (modelo de video, sin procesamiento de texto) |
-| Licencia | No disponible |
-| Formato de pesos | PyTorch `.pth` (state_dict), safetensors para el encoder preentrenado |
+| Arquitectura | Vision Transformer (ViT-B/16 como encoder semantico) + decoder semantico estilo MAE |
+| Parametros totales | no disponible (tamano de checkpoint FP32: 432,6 MiB en modo Full; 436,9 MiB en modo Keyframe) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no aplica; entrada de 16 tramas RGB a 224 x 224 |
+| Tipos de cuantizacion | FP32, 1 bit (pesos) + INT8 (activaciones), 1.58 bits (pesos) + INT8 (activaciones) |
+| Idiomas soportados | no disponible (modelo de vision, sin componente de lenguaje) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | PyTorch `.pth` (checkpoints completos y empaquetados CUDA); `.safetensors` para el ViT-B/16 de inicializacion |
 
 ## Arquitectura y entrenamiento
 
-BiSem sigue el paradigma de comunicación semántica: un codificador ViT-B/16 (inicializado con pesos de `vit_base_patch16_224.safetensors`) transforma los frames de video en una representación semántica de 64 dimensiones, que se transmite a través de un canal AWGN (ruido blanco gaussiano aditivo). En el receptor, un decodificador estilo MAE (inicializado con `SD.pth`, probablemente derivado de Stable Diffusion) reconstruye el video a partir de esa representación. El modelo soporta dos modos temporales: transmisión completa (todos los 16 frames) y transmisión por keyframes (2, 4 u 8 de los 16 frames), lo que reduce el número de frames transmitidos.
+BiSem emplea un diseno de co-diseno datos-modelo-sistema. El encoder semantico es un ViT-B/16 inicializado con `vit_base_patch16_224.safetensors` (330,2 MiB) que procesa clips de 16 tramas RGB a 224 x 224 con normalizacion ImageNet y produce un canal semantico de 64 dimensiones. El decoder es un modulo estilo MAE inicializado con `SD.pth` (101,9 MiB) que reconstruye el video a partir de la representacion recibida. La transmision se modela sobre un canal AWGN.
 
-No se proporcionan detalles sobre el dataset de entrenamiento, el número de tokens o el proceso de optimización (RLHF, DPO, etc.). La innovación principal reside en la cuantización de pesos a 1 bit y 1,58 bits, que permite reducir el tamaño del modelo manteniendo activaciones INT8, y en la selección de keyframes como mecanismo de compresión temporal. Los checkpoints incluyen variantes FP32, 1-bit y 1.58-bit para los modos full y keyframe.
+La innovacion principal es la cuantizacion binaria y ternaria de pesos (1 bit y 1.58 bits) combinada con activaciones INT8, lo que reduce los checkpoints empaquetados a decenas de MiB. Ademas, el modo Keyframe transmite solo 2, 4 u 8 de las 16 tramas, reduciendo el coste de transmision a cambio de una reconstruccion temporalmente mas dispersa. Los checkpoints CUDA usan CUDA Graph replay para el encoder y el decoder, con dos perfiles de ejecucion: Hybrid en RTX 5090 e INT8 GEMM en Jetson Orin NX.
+
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de tecnicas de ajuste como RLHF o DPO.
 
 ## Capacidades
 
-- Reconstrucción de video a partir de representaciones semánticas de 64 dimensiones, con calidad evaluable mediante métricas como FVD, LPIPS y FID.
-- Transmisión robusta sobre canales AWGN, simulando condiciones de ruido reales en comunicaciones inalámbricas.
-- Selección de keyframes: permite transmitir solo 2, 4 u 8 de los 16 frames, reduciendo el ancho de banda necesario.
-- Cuantización extrema de pesos (1-bit y 1.58-bit) con activaciones INT8, reduciendo el tamaño del modelo y el coste de inferencia.
-- Soporte para inferencia con checkpoints completos listos para usar, así como pesos de inicialización para reentrenamiento o fine-tuning.
-- Integración con métricas de evaluación estándar (FVD, LPIPS, FID) mediante pesos de terceros incluidos en el repositorio.
+- Codificacion y reconstruccion de video (pipeline `video-to-video`) sobre clips de 16 tramas a 224 x 224.
+- Compresion semantica extrema: representacion de 64 dimensiones por clip frente al video original.
+- Seleccion de keyframes configurable (2, 4, 8 o 16 tramas transmitidas de 16).
+- Cuantizacion de pesos a 1 bit y 1.58 bits con activaciones INT8 para despliegue en edge.
+- Ejecucion sobre canal AWGN simulado, orientada a evaluacion de comunicaciones.
+- Inferencia acelerada con CUDA Graph replay en checkpoints empaquetados.
+- No dispone de generacion de texto, tool calling, agentes, capacidades multilingues ni modo de razonamiento.
 
 ## Casos de uso
 
-- Transmisión de video en redes de baja capacidad: BiSem permite enviar video a través de canales con ancho de banda muy limitado, gracias a la representación semántica compacta y la selección de keyframes. Es adecuado para aplicaciones de IoT o sensores remotos.
-- Videovigilancia distribuida: en sistemas de cámaras de seguridad con conectividad intermitente o de bajo ancho de banda, el modelo puede transmitir solo los keyframes relevantes y reconstruir el video en el centro de monitoreo.
-- Streaming de video en tiempo real con restricciones de ancho de banda: para plataformas de video en directo en zonas con redes congestionadas, BiSem ofrece una alternativa a los códecs tradicionales al priorizar la información semántica.
-- Comunicación vehicular (V2X): en entornos de conducción autónoma, donde el canal inalámbrico es ruidoso y variable, la robustez frente a AWGN y la baja latencia de la representación semántica permiten compartir video entre vehículos.
-- Telemedicina y diagnóstico remoto: la transmisión de video médico (endoscopias, ecografías) con calidad suficiente y bajo consumo de ancho de banda es posible gracias a la reconstrucción basada en keyframes.
-- Realidad aumentada y virtual: para aplicaciones de colaboración remota o entrenamiento inmersivo, BiSem puede reducir la carga de transmisión de video 360° o multivista, manteniendo una calidad perceptualmente aceptable.
+- Transmision de video en redes de baja capacidad: el modo Keyframe con 4/16 tramas reduce el volumen transmitido a una cuarta parte, adecuado para enlaces moviles congestionados o satelitales donde prima el ahorro de ancho de banda sobre la fidelidad temporal.
+- Videovigilancia en edge: los checkpoints de 1 bit (25,7 MiB) caben en dispositivos como Jetson Orin NX, permitiendo enviar representaciones semanticas compactas desde camaras remotas a un centro de monitorizacion.
+- Teleoperacion y robotica con enlace limitado: la representacion de 64 dimensiones permite transmitir la escena percibida por un robot a una estacion de control con latencia baja y sin enviar video crudo.
+- Investigacion en comunicacion semantica: el repositorio incluye pesos de evaluacion (I3D para FVD, AlexNet para LPIPS, Inception para FID) que facilitan reproducir las metricas del articulo sin descargas adicionales.
+- Evaluacion comparativa de cuantizacion: los checkpoints FP32, 1 bit y 1.58 bits permiten medir el impacto de la cuantizacion binaria en la calidad de reconstruccion (FVD, LPIPS, FID) sobre el mismo modelo.
+- Demostracion de co-diseno hardware-software: los perfiles Hybrid (RTX 5090) e INT8 GEMM (Jetson Orin NX) sirven como referencia para validar pipelines de inferencia cuantizada en GPU de escritorio y en SoC embebido.
+- Docencia y prototipado: el tamano reducido de los checkpoints empaquetados y las sumas SHA-256 publicadas facilitan la verificacion de integridad en entornos academicos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas cuantitativas (PSNR, SSIM, FVD, etc.) ni comparaciones con otros sistemas de comunicación semántica o códecs de video.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio incluye los pesos de evaluacion (I3D, AlexNet, Inception) necesarios para calcular FVD, LPIPS y FID, pero la model card no reporta cifras.
 
 ## Requisitos de hardware
 
-- Los checkpoints de inferencia pesan entre 432 y 437 MiB, por lo que caben en GPUs con 4 GB de VRAM o menos (por ejemplo, NVIDIA GTX 1650, RTX 3050).
-- El encoder ViT-B/16 tiene ~86 millones de parámetros (estimación estándar), y el decodificador MAE/SD añade más, pero el tamaño total del checkpoint sugiere que la inferencia es viable en hardware de consumo.
-- Para FP32, se recomienda al menos 4 GB de VRAM; las versiones cuantizadas (1-bit, 1.58-bit) pueden ejecutarse en GPUs con 2-3 GB.
-- Opciones de despliegue: al ser PyTorch, se puede usar directamente con `torch.load` y ejecutar en CPU o GPU. No se mencionan integraciones con vLLM, llama.cpp u Ollama (modelo de video, no de texto).
-- No se dispone de datos de latencia o throughput. Se espera que la inferencia sea rápida en GPUs modernas (RTX 30/40 series) dado el tamaño moderado del modelo.
+- VRAM estimada para inferencia: no disponible de forma explicita. Los checkpoints empaquetados CUDA ocupan entre 25,7 MiB (full 1 bit) y 43,2 MiB (kf4 1.58 bits); los checkpoints PyTorch completos ocupan 432,6-436,9 MiB, por lo que la huella en memoria es muy reducida.
+- GPU recomendadas: RTX 5090 (perfil Hybrid) y Jetson Orin NX (perfil INT8 GEMM), segun la model card.
+- Compatibilidad con GPU de consumo: por el tamano de los checkpoints, es previsible que quepa en cualquier GPU consumer con soporte CUDA, aunque no se documentan pruebas en otras tarjetas.
+- Opciones de despliegue: PyTorch con los checkpoints `.pth`; los checkpoints empaquetados CUDA requieren CUDA Graph replay. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de vision).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han encontrado sistemas de comunicación semántica de video comparables en la información proporcionada, ni modelos de referencia con los que contrastar parámetros, contexto o rendimiento.
+No se han proporcionado datos de benchmarks ni modelos comparables en la informacion disponible. Como referencia estructural, BiSem se situa en la categoria de codificadores semanticos de video basados en ViT con cuantizacion extrema, un nicho con pocos modelos publicos comparables directamente.
+
+| Modelo | Parametros | Contexto / entrada | Cuantizacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| BiSem | no disponible (checkpoint FP32 de 432,6 MiB) | 16 tramas 224 x 224 | FP32, 1 bit, 1.58 bits | Apache 2.0 | Hugging Face y GitHub |
+| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- No se especifica la licencia, por lo que el uso comercial puede ser incierto. Se recomienda contactar al autor antes de desplegar en producción.
-- El modelo está diseñado específicamente para un canal AWGN; su rendimiento en otros tipos de canal (desvanecimiento, interferencia) no está garantizado.
-- La cuantización a 1 bit y 1,58 bits puede degradar la calidad de reconstrucción en escenarios con mucho detalle o movimiento rápido, aunque no se aportan datos cuantitativos.
-- No hay información sobre sesgos o alucinaciones, pero al ser un modelo de video, el riesgo de generar contenido no deseado es menor que en modelos de lenguaje.
-- El repositorio no incluye código de entrenamiento ni documentación sobre el dataset utilizado, lo que limita la reproducibilidad.
-- Las fechas de creación (2026-09-01) son posteriores a la fecha actual, lo que sugiere que el modelo puede ser experimental o estar en fase de investigación.
+- Modelo de investigacion asociado a un manuscrito enviado a IEEE Transactions on Mobile Computing; no consta validacion en produccion.
+- La cuantizacion a 1 bit y 1.58 bits introduce perdida de calidad de reconstruccion cuyo impacto cuantitativo no se reporta en la model card.
+- El modo Keyframe descarta hasta 14 de 16 tramas, con posible degradacion en escenas de movimiento rapido.
+- La evaluacion se realiza sobre un canal AWGN simulado; el comportamiento en canales reales con perdida de paquetes o desvanecimiento no esta documentado.
+- No hay informacion sobre sesgos del dataset de entrenamiento ni sobre el dominio de videos utilizado.
+- El repositorio pesa 4,6 GB e incluye pesos de terceros (I3D, AlexNet, Inception) con sus propias licencias, que deben revisarse por separado.
+- La licencia Apache 2.0 permite uso comercial, pero la ausencia de benchmarks publicados dificulta justificar su adopcion en produccion.
+- No dispone de capacidades de lenguaje, agentes ni tool calling; no debe evaluarse como modelo generativo de texto.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Ronnie-lhh/BiSem
-- GitHub del autor: https://github.com/Ronnie-lhh/
+- Repositorio de codigo: https://github.com/Ronnie-lhh/BiSem
+- Articulo: "BiSem: Efficient Edge Video Semantic Communication via Binary-Weight Transformers and Data–Model–System Co-Design", Huihong Liang, Luping Xiang, Xuanyu Chen, Yubo Peng y Kun Yang, enviado a IEEE Transactions on Mobile Computing (sin enlace disponible).

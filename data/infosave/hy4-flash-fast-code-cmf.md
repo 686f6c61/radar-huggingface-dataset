@@ -2,100 +2,106 @@
 
 ## Resumen
 
-Hy4-flash Fast Code CMF es una versión podada y cuantizada del modelo Tencent Hy4-flash, publicada por el usuario infosave. Se trata de un transformer de tipo MoE (mixture of experts) al que se le han eliminado 256 de los 512 expertos enrutados de cada capa, conservando íntegros el router, las tablas Engram y las hiper-conexiones del modelo original. El resultado se distribuye en formato CMF, un contenedor propietario del motor de inferencia cortiq, escrito en Rust y sin dependencias de Python ni de frameworks de ML.
+Hy4-flash-Fast-Code-cmf es una version podada y cuantizada del modelo MoE tencent/Hy4-flash, publicada por el usuario infosave. El autor reduce el modelo original de 512 expertos enrutados por capa a 256, conservando intacto el router y los sesgos de seleccion, y empaqueta el resultado en archivos CMF para cortiq, un motor de inferencia escrito en Rust sin Python ni frameworks de ML. El objetivo es claro: hacer que un modelo MoE de gran tamano pueda ejecutarse con velocidad util en tarjetas de 12 a 24 GB de VRAM, sacrificando una fraccion pequena de calidad.
 
-El objetivo declarado es maximizar la velocidad de decodificación en tareas de código manteniendo una calidad cercana a la del modelo completo. Según la model card, el archivo principal decodifica 67,4 tok/s en una RTX PRO 6000 completa, frente a los 48,0 tok/s del modelo de 512 expertos, y conserva un 92,7 % de pass@1 en HumanEval frente al 93,9 % del original. La poda se guía por la energía de salida de cada experto sobre tokens de código, no por la frecuencia de selección del router.
+La ficha se centra en el uso para generacion de codigo: el autor informa de un pass@1 de 92,7 % en HumanEval para la variante q4 (frente a 93,9 % del modelo completo) y una perplexity de 9,63 en codigo nuevo (frente a 8,42). Con 108,8 GB de archivo de pesos, el modelo no cabe en una GPU de consumo, pero la estrategia de tiers en memoria permite mantener en la tarjeta los expertos calientes y residenciar el resto en RAM, alcanzando 32,6 tok/s con un limite de 12 GB en una RTX PRO 6000.
 
-Es relevante porque demuestra una vía poco habitual de compresión de MoE: en lugar de cuantizar más agresivamente, se eliminan expertos completos manteniendo el router entero para que las selecciones de expertos descartados no contaminen las restantes. El modelo solo está pensado para ejecutarse con el motor cortiq sobre CUDA, lo que limita su portabilidad pero permite desplegarlo en tarjetas de 12 GB con rendimiento aceptable.
+Es relevante ahora porque demuestra una via practica de despliegue de MoE grandes sin depender de stacks Python, y porque el metodo de poda (seleccion por energia en lugar de por frecuencia de uso) esta documentado con datos comparativos. La informacion disponible sobre arquitectura base, contexto y datos de entrenamiento es limitada: el modelo card no los detalla y solo se refiere al modelo base tencent/Hy4-flash.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con router completo, expertos compartidos, tablas Engram e hiper-conexiones (según model card) |
+| Arquitectura | MoE transformer (derivada de tencent/Hy4-flash); 512 expertos enrutados por capa en el modelo base, 256 tras la poda; router de 16 expertos activos por token |
 | Parametros totales | no disponible |
-| Parametros activos | 16 de 512 expertos por token (router intacto), 256 expertos conservados por capa |
+| Parametros activos | no disponible (el router selecciona 16 de 512 expertos en el modelo base) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | q4tp (4 bits) en expertos enrutados; tronco a 4 bits (archivo q4) o 8 bits (archivo base); cabeza a 8 bits |
+| Tipos de cuantizacion | q4tp (4 bits en expertos enrutados y en proyecciones de atencion, experto compartido y latentes en la variante q4); variante con tronco a 8 bits; cabeza de salida a 8 bits |
 | Idiomas soportados | en, ru, zh |
-| Licencia | tencent-hy-license (other) |
-| Formato de pesos | CMF (contenedor propietario de cortiq); tamaños de 108,8 GB y 111,7 GB |
+| Licencia | tencent-hy-license (etiquetada como "other" en Hugging Face) |
+| Formato de pesos | CMF (formato propio de cortiq); tamano del repo 220,5 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Tencent Hy4-flash es un transformer con mezcla de expertos: cada capa contiene 512 expertos enrutados de los que el router selecciona 16 por token, además de un experto compartido, proyecciones latentes y tablas Engram. La variante publicada aquí no ha sido reentrenada: se ha construido mediante un proceso de poda y recuantización sobre el modelo original ya cuantizado a q4tp.
+El modelo es una version podada del MoE tencent/Hy4-flash. Cada capa del modelo base contiene 512 expertos enrutados de los que el router selecciona 16 por token. La poda elimina 256 expertos por capa, seleccionados por energia: para cada experto se calcula la suma de (peso multiplicado por la norma de su salida) al cuadrado sobre un conjunto de calibracion de 89 677 tokens (32 768 de codigo Python de Magicoder, una tarea larga de programacion en three.js con respuestas del modelo completo y respuestas del propio modelo podado). Con ese criterio se conservan los 256 expertos de mayor energia, lo que deja un 5,4 % de la salida enrutada de cada capa sin cubrir, frente al 8,6 % que dejaria seleccionar los 256 expertos mas elegidos por frecuencia.
 
-El procedimiento de poda, documentado en la model card, consta de cuatro pasos. Primero se capturan las entradas latentes, selecciones y pesos de cada FFN enrutado sobre 89.677 tokens (32.768 de código Python de Magicoder, una tarea larga de three.js y las respuestas del propio modelo). Después se conservan, por capa, los 256 expertos con mayor energía Σ(weight · ‖output‖)², lo que deja un 5,4 % de la salida enrutada ausente en tokens de validación, frente al 8,6 % de conservar los 256 más seleccionados. A continuación se eliminan los expertos descartados del archivo manteniendo intactos los números de los conservados y el sesgo de selección del router. Por último, en el archivo q4 se recuantizan a 4 bits la atención, el experto compartido y las proyecciones latentes.
-
-La decisión de mantener el router completo es la innovación central: si se poda también el router, una selección de un experto eliminado recae sobre otro conservado y los pesos se renormalizan, lo que degrada más la perplejidad (9,75 frente a 8,97 en el archivo de tronco a 8 bits). No se documentan datos de entrenamiento adicionales, RLHF ni DPO para esta variante.
+La innovacion tecnica clave es que el router se mantiene integro con los pesos y sesgos del modelo completo: si el router elige un experto eliminado, esa seleccion no aporta nada y las selecciones restantes conservan sus pesos, en lugar de renormalizar sobre los expertos supervivientes. El autor justifica esta decision con datos: los expertos de Hy4-flash no se sustituyen bien entre si, y una poda convencional empeora la perplexity en codigo nuevo de 8,97 a 9,75. Ademas, la variante q4 cuantiza a 4 bits la atencion, el experto compartido y las proyecciones latentes, mientras que la variante base las mantiene a 8 bits; ambas conservan la cabeza de salida a 8 bits, el router, las tablas Engram y las hyper-connections tal como se publicaron. No se dispone de informacion sobre el entrenamiento original de Hy4-flash (tokens, composicion del dataset, RLHF/DPO).
 
 ## Capacidades
 
-- Generación de texto y código en inglés, ruso y chino.
-- Razonamiento multi-paso con modo de pensamiento (thinking) desactivable mediante `--no-think`.
-- Escritura de código en múltiples lenguajes, con énfasis en Rust, Python y JavaScript (validado con tareas de three.js).
-- Servidor compatible con la API de chat completions de OpenAI (`cortiq serve` en el puerto 8080).
-- Ejecución con decodificación greedy y muestreo por semilla.
-- Inferencia con expertos en memoria de host cuando el archivo no cabe en VRAM (RAM tier).
-- No se documenta soporte de tool calling, function calling, visión ni audio en la información disponible.
+- Generacion de texto y codigo, con enfasis en codigo (Python, Rust y JavaScript segun los conjuntos de evaluacion del autor).
+- Razonamiento con modo de pensamiento desactivable mediante la bandera `--no-think` en cortiq (etiquetas think en el modelo base).
+- Ejecucion de tareas de programacion de formato largo: el autor evalua la generacion de una pagina HTML interactiva con three.js de 6 400 a 8 900 tokens.
+- Multilingue en ingles, ruso y chino.
+- Inferencia con decodificacion greedy documentada; no se mencionan tool calling, function calling ni capacidades de agente en la informacion disponible.
+- No se mencionan capacidades de vision, audio ni multimodalidad.
 
 ## Casos de uso
 
-- Generación de código en producción con latencia baja: el archivo q4 decodifica 67,4 tok/s en una RTX PRO 6000 completa y 32,6 tok/s con solo 12 GB de VRAM, lo que permite integrarlo en asistentes de autocompletado o revisión de código con requisitos de latencia estrictos.
-- Despliegue en estaciones de trabajo con GPU de consumo: con 12-16 GB de VRAM el modelo mantiene 32,6-39,8 tok/s gracias al tier de RAM para expertos fríos, algo inviable con el modelo completo de 512 expertos.
-- Generación de código Rust: la model card reporta perplejidad de 4,43 sobre fuentes Rust y 93,3 % de pass@1 en HumanEval con el archivo de tronco a 8 bits, lo que lo hace adecuado para tareas de refactorización y escritura de código de sistemas.
-- Prototipado de páginas web interactivas: se ha validado la generación de una página HTML con three.js de 6.400-8.900 tokens, útil para demos y maquetas de front-end.
-- Servicio de chat interno autoalojado: el servidor `cortiq serve` expone un endpoint compatible con OpenAI, lo que permite sustituir APIs externas en entornos con requisitos de privacidad.
-- Evaluación de técnicas de poda de MoE: el repositorio incluye la metodología completa (captura, selección por energía, defrag, recuantización), útil para investigadores que quieran replicar el proceso sobre otros MoE.
-- Inferencia multilingüe en inglés, ruso y chino para documentación técnica o atención a desarrolladores en esas lenguas.
+- Autocompletado y generacion de codigo en IDE o CLI: el modelo alcanza 92,7 % de pass@1 en HumanEval y puede servirse con `cortiq serve` para integrarse en flujos de desarrollo locales con GPU de 12 a 24 GB.
+- Generacion de funciones Rust y Python en pipelines de CI: el autor valida con perplexity sobre codigo Rust (4,43 en la variante q4) y HumanEval, lo que permite usarlo como generador de parches o tests en entornos con GPU limitada.
+- Prototipado de paginas web interactivas: la evaluacion de una pagina three.js de miles de tokens muestra que puede producir artefactos HTML/JS completos, util para demos y prototipos con revision humana.
+- Despliegue en servidores sin Python: al ejecutarse con cortiq (Rust, CUDA 12.x en tiempo de ejecucion), encaja en entornos donde no se quiere mantener un stack de ML en Python.
+- Investigacion sobre poda de MoE: el modelo y su metodo documentado sirven como referencia reproducible para estudiar seleccion de expertos por energia frente a frecuencia.
+- Inferencia en estaciones de trabajo con 16-24 GB de VRAM: con el tier de RAM para expertos enrutados, se obtienen 39,8 tok/s (16 GB) y 49,5 tok/s (24 GB) en una RTX PRO 6000, adecuado para uso interactivo individual.
+- Evaluacion comparativa de cuantizacion: las dos variantes (tronco 4 bits y 8 bits) permiten medir el compromiso entre velocidad y calidad en codigo.
 
 ## Benchmarks y rendimiento
 
-| Modelo | Perplejidad código nuevo | Perplejidad Rust | HumanEval pass@1 | tok/s (96 GB) | tok/s (24 GB) | tok/s (16 GB) | tok/s (12 GB) |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| hy4-flash-fast-code-q4.cmf | 9,63 | 4,43 | 92,7 % | 67,4 | 49,5 | 39,8 | 32,6 |
-| hy4-flash-fast-code.cmf | 8,97 | 4,22 | 93,3 % | no disponible | no disponible | no disponible | no disponible |
-| Poda simple de los mismos 256 expertos | 9,75 | 4,31 | no disponible | no disponible | no disponible | no disponible | no disponible |
-| Hy4-flash completo q4tp (512 expertos) | 8,42 | 3,92 | 93,9 % | 48,0 | 11,9 | 8,9 | no medido |
+| Modelo | Perplexity codigo nuevo | Perplexity Rust | HumanEval pass@1 |
+|---|---:|---:|---:|
+| hy4-flash-fast-code-q4.cmf | 9,63 | 4,43 | 92,7 % |
+| hy4-flash-fast-code.cmf | 8,97 | 4,22 | 93,3 % |
+| Poda simple de los mismos 256 expertos | 9,75 | 4,31 | no disponible |
+| q4tp completo (512 expertos) | 8,42 | 3,92 | 93,9 % |
 
-Mediciones de velocidad en NVIDIA RTX PRO 6000 Blackwell Server Edition (96 GB), 48 núcleos de CPU, 176 GB de RAM, backend CUDA, `cortiq run --greedy --no-think`, 256 tokens tras un prompt de 1.000 tokens de WikiText-2, media de dos ejecuciones. HumanEval: 164 problemas, greedy, thinking desactivado. En la tarea larga de three.js, el archivo de tronco a 8 bits produjo una página funcional en 2 de 4 ejecuciones, frente a 6 de 6 del modelo completo.
+Perplexity medida en ventanas de 512 tokens sobre el grafo de prompt de la tarjeta: 16 ventanas de codigo escrito despues del lanzamiento del modelo y 8 de codigo Rust. HumanEval: 164 problemas via `cortiq serve`, greedy, sin modo de pensamiento.
+
+Rendimiento en RTX PRO 6000 Blackwell (96 GB), 48 nucleos de CPU, 176 GB de RAM, backend CUDA, `cortiq run --greedy --no-think`, 256 tokens tras un prompt de 1 000 tokens de WikiText-2:
+
+| Limite de VRAM | hy4-flash-fast-code-q4.cmf (cortiq 0.9.8) | Modelo completo (cortiq 0.9.7) |
+|---:|---:|---:|
+| 96 GB (completo) | 67,4 tok/s | 48,0 tok/s |
+| 24 GB | 49,5 tok/s | 11,9 tok/s |
+| 16 GB | 39,8 tok/s | 8,9 tok/s |
+| 12 GB | 32,6 tok/s | no disponible |
+
+En tareas largas de codigo (pagina three.js de 6 400-8 900 tokens), la variante de 8 bits produjo 2 paginas funcionales de 4 ejecuciones, frente a 6 de 6 del modelo completo.
 
 ## Requisitos de hardware
 
-- VRAM para el archivo q4 completo: 108,8 GB; para el archivo de tronco a 8 bits: 111,7 GB.
-- Con `CMF_GPU_VRAM_MB` limitado a 24 GB: 49,5 tok/s; a 16 GB: 39,8 tok/s; a 12 GB: 32,6 tok/s (archivo q4).
-- GPU validadas: NVIDIA RTX PRO 6000 Blackwell Server Edition (96 GB). No se documentan mediciones en A100, H100 ni RTX 4090.
-- Cabe en GPU de consumo con 12-16 GB de VRAM en modo tier de RAM, a costa de leer los expertos fríos desde memoria de host.
-- Backend CUDA obligatorio para rendimiento: requiere CUDA 12.x con `libnvrtc` y `libcublas` en tiempo de ejecución, sin toolkit en tiempo de compilación. Vulkan, DX12 y Metal leen los archivos en host (lento).
-- Motor de inferencia: cortiq 0.9.8 o superior, compilado con `--features cuda`. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
-- Almacenamiento: el archivo de 108,8 GB debe caber en caché de página para el rendimiento máximo; con menos RAM los expertos se leen de disco.
+- VRAM: el archivo q4 ocupa 108,8 GB y el de tronco 8 bits 111,7 GB; no cabe completo en GPU de consumo. Con `CMF_GPU_VRAM_MB` se limita la tarjeta y los expertos enrutados se residencian en RAM (tier de host), manteniendo en GPU los expertos calientes; las tablas Engram se leen de la cache de paginas.
+- GPU recomendadas: NVIDIA RTX PRO 6000 Blackwell (96 GB) es la plataforma de referencia del autor; con 24, 16 y 12 GB se obtienen 49,5, 39,8 y 32,6 tok/s respectivamente. No se publican datos para A100, H100 ni RTX 4090.
+- GPU de consumo: el modelo puede ejecutarse con 12-24 GB de VRAM siempre que el host tenga RAM suficiente para el tier de expertos (el autor uso 176 GB de RAM en su banco de pruebas).
+- Despliegue: cortiq 0.9.8 o superior compilado con `--features cuda` (requiere libnvrtc y libcublas de CUDA 12.x en tiempo de ejecucion, no el toolkit en compilacion). Vulkan, DX12 y Metal leen los archivos en host y son lentos segun el autor. No se mencionan vLLM, llama.cpp ni Ollama.
+- Latencia y throughput: 67,4 tok/s con 96 GB; 49,5 con 24 GB; 39,8 con 16 GB; 32,6 con 12 GB (RTX PRO 6000, greedy, sin modo de pensamiento, 256 tokens generados).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | HumanEval pass@1 | Licencia | Formato / motor |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Hy4-flash Fast Code CMF (q4) | 256/512 expertos por capa, 16 activos | no disponible | 92,7 % | tencent-hy-license | CMF / cortiq |
-| Hy4-flash completo q4tp | 512 expertos por capa, 16 activos | no disponible | 93,9 % | tencent-hy-license | CMF / cortiq |
-| Poda simple de 256 expertos | 256/512 expertos por capa | no disponible | no disponible | tencent-hy-license | CMF / cortiq |
+| hy4-flash-fast-code-q4.cmf (este) | no disponible (MoE, 256 expertos/capa) | no disponible | HumanEval 92,7 %; ppl codigo 9,63 | tencent-hy-license | Hugging Face, formato CMF |
+| hy4-flash-fast-code.cmf | no disponible (MoE, 256 expertos/capa) | no disponible | HumanEval 93,3 %; ppl codigo 8,97 | tencent-hy-license | Hugging Face, formato CMF |
+| tencent/Hy4-flash (q4tp completo) | no disponible (MoE, 512 expertos/capa) | no disponible | HumanEval 93,9 %; ppl codigo 8,42 | tencent-hy-license | Hugging Face |
 
-No se dispone de datos de benchmarks de otros modelos de código comparables en la información proporcionada.
+No se dispone de datos en la informacion proporcionada para comparar con modelos de otras familias.
 
 ## Limitaciones y advertencias
 
-- La poda elimina el 5,4 % de la salida enrutada de cada capa en tokens de validación, lo que degrada la perplejidad frente al modelo completo (9,63 frente a 8,42 en código nuevo).
-- En tareas de código largo la fiabilidad cae notablemente: 2 de 4 ejecuciones funcionales frente a 6 de 6 del modelo completo en la página de three.js.
-- Solo se ejecuta con el motor cortiq en formato CMF; no hay conversión documentada a safetensors, GGUF ni otros formatos.
-- El rendimiento óptimo exige CUDA; otros backends leen los archivos en host con velocidad muy inferior.
-- El modelo solo declara soporte de inglés, ruso y chino; el rendimiento en castellano no está documentado.
-- Licencia tencent-hy-license: es necesario revisar sus términos para uso comercial, ya que se etiqueta como "other".
-- No se documentan evaluaciones de sesgo, alucinación ni seguridad para esta variante podada.
-- El repositorio ocupa 220,5 GB y el archivo principal 108,8 GB, lo que exige infraestructura de almacenamiento considerable.
-- El modelo se publicó en noviembre de 2026 y cuenta con 391 descargas y 1 like, por lo que la validación comunitaria es mínima.
+- La poda elimina el 5,4 % de la salida enrutada de cada capa en tokens de validacion; la perplexity en codigo nuevo empeora de 8,42 a 9,63 (variante q4) y la tasa de exito en tareas largas de codigo baja de 6/6 a 2/4 en la variante de 8 bits.
+- El modelo solo declara soporte para ingles, ruso y chino; el rendimiento en castellano no esta documentado.
+- Requiere el motor cortiq (Rust) y archivos CMF; no hay conversion a GGUF ni soporte documentado en vLLM, llama.cpp u Ollama, lo que limita la portabilidad.
+- El backend CUDA es el unico con rendimiento documentado; Vulkan, DX12 y Metal leen los pesos en host y son lentos.
+- El despliegue en GPU de menos de 108,8 GB depende de la RAM del host y de la cache de paginas para los expertos enrutados y las tablas Engram; no se documentan requisitos minimos de RAM.
+- La licencia tencent-hy-license (etiquetada como "other") no detalla en la informacion disponible las restricciones de uso comercial; debe revisarse el archivo LICENSE antes de produccion.
+- El modelo card no documenta sesgos, riesgo de alucinacion ni longitud de contexto; no hay datos de seguridad o evaluaciones de robustez.
+- El repositorio tiene 627 descargas y 1 like, y el autor es un usuario individual (infosave), no Tencent; la variante no esta respaldada oficialmente por el desarrollador del modelo base.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/infosave/Hy4-flash-Fast-Code-cmf
+- Modelo en Hugging Face: https://huggingface.co/infosave/Hy4-flash-Fast-Code-cmf
 - Modelo base: https://huggingface.co/tencent/Hy4-flash
-- Repositorio del motor cortiq: https://github.com/infosave2007/cmf
-- Imagen de ejemplo (acuario three.js): https://huggingface.co/infosave/Hy4-flash-Fast-Code-cmf/resolve/main/assets/aquarium_fast_code.png
-- Gráfica de decodificación por tamaño de tarjeta: https://huggingface.co/infosave/Hy4-flash-Fast-Code-cmf/resolve/main/assets/fc_cuda_en.png
+- Repositorio CMF: https://github.com/infosave2007/cmf
+- Paquete cortiq-core en crates.io: https://crates.io/crates/cortiq-core
+- Perfil del autor: https://huggingface.co/infosave
+- Imagen de ejemplo (pagina acuario en three.js): https://huggingface.co/infosave/Hy4-flash-Fast-Code-cmf/resolve/main/assets/aquarium_fast_code.png

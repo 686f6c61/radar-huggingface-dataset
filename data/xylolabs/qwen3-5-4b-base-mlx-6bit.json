@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/Qwen3.5-4B-Base-MLX-6bit",
   "created_at": "2026-12-11T06:25:09.000Z",
-  "updated_at": "2026-12-16T14:28:49.000Z",
+  "updated_at": "2026-12-19T03:12:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

@@ -2,49 +2,53 @@
 
 ## Resumen
 
-Rep4Act-Asymmetric-MMDiT-4B-Pretrained-100k-seed0 es un modelo de robótica desarrollado por el laboratorio snupilab, orientado a la representación y predicción de acciones en tareas de manipulación. Se distribuye como checkpoint preentrenado sobre un corpus de 100.000 muestras (indicado en el nombre del repositorio) con la semilla 0, lo que sugiere una familia de variantes reproducibles por semilla. El modelo emplea una arquitectura denominada MMDiT (Multi-Modal Diffusion Transformer) con un diseño asimétrico, según se deduce de su denominación, y se publica en formato safetensors con 5.840.181.793 parámetros reales, lo que sitúa el cómputo en el rango de los 4B declarados en el nombre.
+Rep4Act-Asymmetric-MMDiT-4B-Pretrained-100k-seed0 es un modelo de política robótica (pipeline `robotics`) desarrollado por snupilab, entrenado en modo de preentrenamiento sobre 100k pasos o episodios (según la nomenclatura del identificador) con la semilla 0. Se enmarca en la familia Rep4Act y emplea una arquitectura ActionDiT (Diffusion Transformer para acciones) con un diseño asimétrico multimodal (MMDiT), orientado a la generación de trayectorias de acción para control robótico.
 
-El modelo se enmarca en la línea "Rep4Act" (representaciones para acción) y utiliza componentes "ActionDiT" (Diffusion Transformer para acciones), lo que apunta a un enfoque generativo de difusión aplicado a políticas robóticas. No es un modelo de lenguaje general: su pipeline declarado es `robotics`, y sus etiquetas incluyen `rep4act`, `actiondit` y `pretraining`, lo que lo posiciona como base preentrenada para posteriores ajustes finos en tareas de control.
+El modelo se publica en formato safetensors con 5.840.181.793 parámetros en pesos completos (aproximadamente 5,84B), lo que lo sitúa en la categoría de 4B nominales del identificador. El repositorio ocupa 19,7 GB y su acceso está restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargarlo. La ficha se publica sin datos de licencia, idiomas ni benchmarks en la información disponible.
 
-La relevancia actual radica en la creciente demanda de modelos fundacionales para robótica que combinen percepción multimodal y generación de acciones en un único transformer. Sin embargo, la información pública disponible es muy limitada: el repositorio está restringido (gated), no declara licencia, idiomas ni resultados de benchmarks, y no se han publicado papers ni documentación asociada en la información proporcionada.
+Su relevancia radica en ser un punto de partida preentrenado para políticas robóticas basadas en diffusion transformers con condicionamiento multimodal asimétrico, un enfoque que permite combinar observaciones visuales y estado propioceptivo con distintos anchos de representación. No obstante, la ausencia de model card detallada, licencia explícita y resultados publicados limita su evaluación directa para producción.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | MMDiT (Multi-Modal Diffusion Transformer) asimétrica, con componente ActionDiT |
-| Parametros totales | 5.840.181.793 |
-| Parametros activos | no disponible |
+| Arquitectura | ActionDiT (Diffusion Transformer) multimodal asimétrica (MMDiT) |
+| Parámetros totales | 5.840.181.793 (~5,84B) |
+| Parámetros activos | no disponible (no consta que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantización | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
+| Pipeline | robotics |
+| Variante | Pretrained-100k-seed0 |
+| Tamaño del repositorio | 19,7 GB |
+| Acceso | restringido (gated) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura se describe en el nombre del modelo como "Asymmetric MMDiT", es decir, un Diffusion Transformer multimodal con un diseño asimétrico entre las ramas de entrada (probablemente una para observaciones visuales y otra para la señal de acción o estado). El componente "ActionDiT" sugiere que la difusión se aplica directamente sobre el espacio de acciones, un patrón habitual en políticas robóticas generativas (action diffusion). El tamaño real de 5,84 mil millones de parámetros indica un modelo de escala media-grande para robótica, muy por encima de las políticas tipo ACT o Diffusion Policy clásicas.
+El identificador y las etiquetas indican una arquitectura ActionDiT, es decir, un Diffusion Transformer aplicado a la predicción de acciones, combinado con un esquema MMDiT asimétrico. En los diseños MMDiT asimétricos, las distintas modalidades de entrada (por ejemplo, observaciones visuales y estado propioceptivo o tokens de tarea) se procesan con ramas de distinta capacidad antes de fusionarse en el bloque de atención, lo que reduce coste computacional frente a un tratamiento simétrico de todas las modalidades. La información disponible no detalla el número de capas, dimensión de modelo, número de cabezas ni el mecanismo exacto de fusión.
 
-El preentrenamiento se realizó sobre 100.000 muestras según el identificador del repositorio, con la semilla 0 como referencia de reproducibilidad. No se dispone de información sobre el número de tokens, la composición del dataset, el uso de RLHF/DPO ni innovaciones técnicas concretas (decodificación especulativa, atención lineal, etc.). Tampoco se documenta si el entrenamiento incluyó datos multimodales reales o simulados.
+El sufijo Pretrained-100k-seed0 sugiere un preentrenamiento de 100.000 pasos o episodios con la semilla 0, pero no se especifican el número de tokens, la composición del dataset, el simulador o conjunto de datos robótico empleado, ni si hubo etapas de ajuste fino, RLHF o DPO. Tampoco consta información sobre innovaciones adicionales como decodificación especulativa o atención lineal. Todos estos datos deben considerarse no disponibles en la información proporcionada.
 
 ## Capacidades
 
-- Generación de acciones robóticas mediante difusión, orientada a políticas de control (action diffusion).
-- Procesamiento multimodal (el término MMDiT implica al menos dos modalidades, típicamente visión y acción).
-- Preentrenamiento como base para ajuste fino en tareas de manipulación.
+- Generación de acciones robóticas mediante difusión sobre un transformer (ActionDiT), orientada a políticas de control.
+- Condicionamiento multimodal asimétrico (MMDiT): previsiblemente integra observaciones visuales y estado propioceptivo, aunque la información disponible no detalla las modalidades exactas.
+- Preentrenamiento base (Pretrained-100k): pensado como inicialización para ajuste fino posterior en tareas concretas de manipulación o navegación.
 - Soporte de tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible (no es un modelo de lenguaje).
-- Capacidades especiales (thinking mode, visión, audio): visión probable por la naturaleza MMDiT, pero no confirmado en la información disponible.
+- Capacidades multilingües: no disponible (no es un modelo de lenguaje en el sentido habitual).
+- Capacidades especiales (modo thinking, visión, audio): no disponible más allá del pipeline robótico declarado.
 
 ## Casos de uso
 
-- Manipulación robótica de precisión: el modelo puede emplearse como política base para generar trayectorias de acción continuas en tareas de ensamblaje, aprovechando la difusión sobre acciones para producir movimientos suaves y multimodales.
-- Ajuste fino en entornos simulados: al ser un checkpoint preentrenado sobre 100k muestras, sirve como inicialización para entrenamiento con datos específicos de un simulador (p. ej. MuJoCo, Isaac Sim) y reducir el coste de entrenamiento desde cero.
-- Investigación en representaciones para acción: la línea "Rep4Act" sugiere que el modelo está pensado para estudiar cómo representar acciones; útil en experimentos académicos sobre políticas generativas.
-- Reproducibilidad de experimentos: la variante seed0 permite replicar resultados y comparar con otras semillas de la misma familia.
-- Base para políticas multimodales visión-lenguaje-acción: si el MMDiT integra ramas de texto, podría adaptarse a instrucciones en lenguaje natural, aunque esto no está confirmado.
-- Benchmarking de arquitecturas DiT en robótica: útil como referencia de escala (5,8B parámetros) frente a políticas más pequeñas en estudios comparativos.
+- Ajuste fino para manipulación robótica en laboratorio: el modelo puede usarse como inicialización preentrenada y refinarse con demostraciones específicas de una tarea (por ejemplo, pick-and-place) para reducir el número de episodios necesarios frente a entrenar desde cero.
+- Control de brazos robóticos en entornos simulados: al ser un ActionDiT preentrenado, es adecuado como política base en simuladores tipo Isaac Gym o MuJoCo antes de transferir a hardware real.
+- Investigación en políticas de difusión: sirve como referencia reproducible (semilla 0) para comparar variantes de MMDiT asimétrico frente a arquitecturas simétricas en tareas de imitación.
+- Generación de trayectorias multimodales: el condicionamiento asimétrico permite integrar observaciones visuales de distinta resolución o estado propioceptivo de baja dimensión, útil en tareas donde la visión aporta contexto y el estado aporta precisión.
+- Benchmarking interno de preentrenamiento robótico: el sufijo 100k-seed0 facilita comparaciones controladas de escalado de pasos de preentrenamiento y de semillas.
+- Base para destilación o cuantización en robótica embebida: los pesos safetensors de ~5,84B pueden servir de punto de partida para destilar políticas más pequeñas que quepan en hardware de robot.
 
 ## Benchmarks y rendimiento
 
@@ -52,39 +56,30 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16/BF16: aproximadamente 12 GB solo para pesos (5,84B × 2 bytes), más activaciones y buffers de difusión; se recomienda al menos 24 GB para inferencia cómoda.
-- VRAM estimada en cuantización de 8 bits: ~6 GB para pesos; en 4 bits: ~3 GB, aunque no se confirman formatos de cuantización soportados.
-- GPU recomendadas: A100 40/80 GB, H100 para entrenamiento o ajuste fino; RTX 4090 (24 GB) viable para inferencia en precisión reducida.
-- ¿Cabe en GPU de consumo? Sí, en RTX 3090/4090 (24 GB) en FP16 con margen ajustado; en GPUs de 16 GB probablemente solo con cuantización, no confirmada.
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI; al ser un modelo de robótica, el despliegue típico sería mediante PyTorch y el código específico del proyecto (no publicado en la información disponible).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa, un modelo de ~5,84B parámetros en fp16 requiere del orden de 12 GB solo para pesos, más activaciones y buffers de difusión; en fp32 ascendería a unos 23 GB. Estas cifras son estimaciones generales, no datos publicados del modelo.
+- GPU recomendadas: no disponible. Por tamaño, cabría esperar viabilidad en GPUs de数据中心 (A100 40/80 GB, H100) para entrenamiento y ajuste fino, y en GPUs consumer de gama alta (RTX 4090 24 GB) para inferencia en fp16 con margen ajustado.
+- ¿Cabe en consumer GPU?: probablemente en RTX 4090 (24 GB) en fp16 para inferencia; en GPUs de 16 GB requeriría cuantización, cuyos formatos no están documentados.
+- Opciones de despliegue: no disponible. Al ser un modelo de robótica con arquitectura ActionDiT, no es directamente compatible con vLLM, llama.cpp, Ollama o TGI, que están orientados a modelos de lenguaje; el despliegue requeriría el código de inferencia específico de Rep4Act, no incluido en la información proporcionada.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Rep4Act-Asymmetric-MMDiT-4B (este) | 5,84B | no disponible | Robótica / action diffusion | no disponible | Gated en HF |
-| Diffusion Policy (clásico) | ~10-100M | N/A | Robótica / action diffusion | MIT (habitual) | Público |
-| Octo | ~27M-93M | N/A | Robótica generalista | Apache 2.0 (habitual) | Público |
-| OpenVLA | ~7B | N/A | Visión-lenguaje-acción | Llama 2 (restringida) | Público |
+No se dispone de información suficiente para establecer una comparativa rigurosa con alternativas concretas de la misma categoría (políticas robóticas basadas en diffusion transformer). Los datos de licencia, contexto, rendimiento y disponibilidad de este modelo no están publicados, lo que impide una comparación cuantitativa fiable.
 
-La comparación es orientativa: no se dispone de datos de rendimiento del modelo de snupilab, y las cifras de los alternativos corresponden a información pública general, no a la información proporcionada en esta ficha.
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Rep4Act-Asymmetric-MMDiT-4B-Pretrained-100k-seed0 | ~5,84B | no disponible | no disponible | no disponible | gated |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face, lo que limita la reproducibilidad y el uso inmediato.
-- Licencia no declarada: no se puede asumir uso comercial; es imprescindible contactar con el autor antes de cualquier despliegue en producción.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de rendimiento frente a alternativas.
-- Documentación mínima: no se detallan datos de entrenamiento, composición del dataset ni metodología, lo que dificulta evaluar sesgos.
-- Riesgo de alucinación en acciones: en políticas generativas de difusión, el modelo puede producir trayectorias no válidas fuera de la distribución de entrenamiento; se requiere validación en simulación y con límites de seguridad en hardware real.
-- Idiomas no aplicables: al no ser un modelo de lenguaje, las consideraciones multilingües no proceden, pero tampoco se documenta si acepta instrucciones textuales.
-- Fecha de creación futura (2026-11-10): el timestamp del repositorio es posterior a la fecha actual, lo que puede indicar un error de metadatos o un modelo programado; conviene verificar la integridad del checkpoint.
-- Sin soporte de cuantización documentado: el despliegue en GPUs de consumo puede requerir conversión manual y validación.
+- Sesgos conocidos: no disponibles; al ser un modelo de robótica, los sesgos vendrían determinados por el dataset de entrenamiento, que no se documenta.
+- Riesgo de alucinación: no aplica en el sentido de generación de texto, pero sí existe riesgo de predicciones de acción fuera de distribución en estados no vistos durante el preentrenamiento.
+- Limitaciones de contexto o idioma: no disponibles; no es un modelo lingüístico, por lo que el concepto de contexto en tokens no está definido en la información proporcionada.
+- Restricciones de licencia para uso comercial: la licencia figura como no disponible y el acceso es restringido (gated), por lo que no se puede asumir permiso de uso comercial sin consultar las condiciones del repositorio.
+- Caveats para producción: la ausencia de model card detallada, benchmarks, formatos de cuantización documentados y código de inferencia asociado hace que no sea recomendable desplegarlo en producción sin una validación previa exhaustiva. El tamaño del repositorio (19,7 GB) y el acceso gated añaden fricción operativa.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/snupilab/Rep4Act-Asymmetric-MMDiT-4B-Pretrained-100k-seed0
-- Paper: no disponible
-- Blog: no disponible
-- Repositorio de código: no disponible
-- Demo: no disponible
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información proporcionada.

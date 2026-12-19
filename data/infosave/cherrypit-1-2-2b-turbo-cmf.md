@@ -2,106 +2,106 @@
 
 ## Resumen
 
-CherryPit-1.2-2B-Turbo-cmf es una cuantizacion de 4 bits del modelo CherryPit-1.2-2B (desarrollado por DRUPEs) empaquetada en formato CMF por el usuario infosave para el motor de inferencia cortiq, escrito en Rust y sin dependencias de Python ni de frameworks de machine learning. El modelo base es un transformer de 2.000 millones de parametros orientado a generacion de texto, con soporte declarado para ingles, ruso y chino, y una ventana de contexto que el envoltorio CMF eleva hasta los 131.072 tokens.
+CherryPit-1.2-2B-Turbo-cmf es una cuantizacion en 4 bits del modelo base DRUPEs/CherryPit-1.2-2B, publicada por el usuario infosave en un formato propio denominado CMF (Cortiq Model File) para el motor de inferencia cortiq, escrito en Rust y sin dependencias de Python ni de frameworks de machine learning. El modelo resuelve el problema de ejecutar prompts muy largos (hasta 131 072 tokens) en tarjetas graficas con poca VRAM: frente al fichero estandar, a 64 000 tokens reduce el pico de memoria de 7,4 GB a 2,9 GB y mejora la decodificacion de 54 a 155 tokens por segundo en una RTX 5090.
 
-La innovacion principal no esta en los pesos sino en el denominado "far field" o campo lejano: un mecanismo que mantiene las primeras 8.192 filas del prompt en atencion exacta sobre la GPU y expulsa las claves y valores de las filas posteriores a RAM o disco, reconstruyendo despues una representacion comprimida (32 landmarks por cabeza) que mantiene constante el consumo de VRAM y el coste por token a partir de cierto umbral. Ademas, un ajuste de "filas exactas" puntua cada fila segun lo que las capas hacen con ella y conserva las 248 mejores en precision completa, de modo que datos criticos como contrasenas o codigos sobreviven a la compresion.
+La innovacion principal es un mecanismo de "far field" que mantiene las primeras 8192 filas del prompt en atencion exacta sobre la GPU y descarga las filas posteriores a RAM o SSD, reconstruyendo el contexto lejano mediante 32 puntos de referencia por cabeza de atencion y conservando exactas las 248 filas mas relevantes. Los prompts de menos de 8192 tokens se procesan con atencion exacta, igual que el fichero estandar. El modelo esta orientado a generacion de texto en ingles, ruso y chino, con enfasis en codigo y contexto largo.
 
-El resultado practico es que el modelo puede procesar prompts de 64.000 tokens consumiendo 2,9 GB de VRAM en lugar de 7,4 GB, y decodificar a unos 155 tok/s en lugar de 54 tok/s en una RTX 5090 bajo Vulkan. La relevancia actual reside en que permite inferencia de contexto largo en tarjetas consumer de gama media e incluso en GPUs de 4 GB, un escenario historicamente reservado a hardware de datacenter.
+Relevante ahora porque demuestra una via practica para servir ventanas de 128K en GPUs de consumo o incluso en tarjetas de 4 GB, con un motor de inferencia nativo que evita el stack Python habitual.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo base CherryPit-1.2-2B); envoltorio CMF con atencion exacta hasta 8.192 filas y campo lejano comprimido a partir de ahi |
-| Parametros totales | 2.000 millones (2B) |
+| Arquitectura | Transformer (modelo base CherryPit-1.2-2B); fichero cuantizado CMF con atencion exacta hasta 8192 tokens y "far field" aproximado por encima |
+| Parametros totales | 2B (modelo base); no disponible el desglose exacto tras cuantizacion |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 131.072 tokens (por defecto limitado a 32.768; se eleva con `CMF_MAX_SEQ=131072`) |
-| Tipos de cuantizacion | q4tp (4 bits, formato CMF propietario de cortiq); el repositorio incluye tambien pesos del ajuste de filas exactas (`keep_cherrypit.bin`) |
-| Idiomas soportados | en, ru, zh |
+| Longitud de contexto | 131 072 tokens (por defecto limitado a 32 768; se amplia con `CMF_MAX_SEQ`) |
+| Tipos de cuantizacion | 4 bits (esquema q4tp) |
+| Idiomas soportados | Ingles (en), ruso (ru), chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | CMF (un unico fichero `CherryPit-1.2-2B-turbo.cmf`, 1,8 GB de repositorio) |
+| Formato de pesos | CMF (fichero unico para el motor cortiq); repo de 1,8 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer denso de 2.000 millones de parametros del que no se detallan en la informacion disponible ni el numero de tokens de entrenamiento, ni la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. La model card del envoltorio no documenta el proceso de preentrenamiento ni el alineamiento del modelo original; toda la documentacion tecnica se centra en el formato CMF y en el mecanismo de atencion de contexto largo.
+El modelo base CherryPit-1.2-2B es un transformer de 2B parametros; esta publicacion no aporta detalles sobre su entrenamiento (numero de tokens, composicion del dataset, uso de RLHF o DPO), por lo que esos datos se consideran no disponibles. Lo que si se documenta es la capa de cuantizacion e inferencia: los pesos se almacenan en 4 bits con el esquema q4tp dentro de un contenedor CMF que incluye una cabecera con metadatos de memoria y velocidad de decodificacion.
 
-La innovacion tecnica destacable es el esquema de dos niveles implementado por cortiq. Las primeras 8.192 filas del prompt se procesan con atencion exacta en la tarjeta grafica. Las filas posteriores ven expulsadas sus claves y valores hacia RAM o SSD a medida que se leen, y antes de las ultimas 512 filas se construye el campo lejano capa a capa: se conservan exactas las primeras 4 filas y las ultimas 1.800, y el resto se resume en 32 landmarks por cabeza de atencion. Sobre ese esquema, un ajuste especifico (`keep_cherrypit.bin`) puntua cada fila por su relevancia funcional y retiene las 248 mejores en precision completa, que se consultan antes de responder a una pregunta situada al final del prompt. El mecanismo esta sujeto a solicitud de patente (No. 19/738,763) y se genera con el comando `cortiq far-turbo`. El campo lejano funciona en Vulkan, DX12 y Metal; en CPU el fichero se comporta como la version estandar con atencion exacta a cualquier longitud.
+La innovacion tecnica es el mecanismo de atencion dividida: las primeras 8192 filas del prompt se atienden de forma exacta en la GPU; las filas posteriores se expulsan a RAM o disco a medida que se leen y, antes de las ultimas 512 filas, se construye el "far field" capa por capa, conservando las primeras 4 filas y las ultimas 1800 exactas y representando el resto mediante 32 landmarks por cabeza. Ademas, cada fila se puntua segun lo que las capas hacen con ella y las 248 mejores se mantienen exactas, de modo que hechos plantados (contrasenas, codigos) siguen siendo recuperables. El autor cita una solicitud de patente (No. 19/738,763). El "far field" funciona en Vulkan, DX12 y Metal; en CPU el fichero se comporta como el estandar.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en ingles, ruso y chino.
-- Procesamiento de contexto largo de hasta 131.072 tokens mediante el esquema de campo lejano.
-- Recuperacion exacta de datos criticos embebidos en prompts largos (contrasenas, codigos de acceso, numeros de habitacion) gracias al ajuste de filas exactas.
-- Orientacion a tareas de codigo (etiqueta `code` en el repositorio).
-- Modo de decodificacion greedy (`--greedy`) y modo sin razonamiento explicito (`--no-think`), lo que sugiere soporte de un modo de pensamiento en el modelo base.
-- Entrada de prompts mediante fichero (`--prompt-file`) para textos que exceden la linea de comandos.
-- Volcado de filas a disco (`--o1-spill`) para entornos con RAM limitada.
-- Soporte de aceleracion por GPU en Vulkan, DX12 y Metal.
-- No se documenta en la informacion disponible soporte de tool calling, function calling, agentes multi-paso, vision ni audio.
+- Generacion de texto autoregresiva con modo greedy y opcion de desactivar el modo de razonamiento (`--no-think`, equivalente a omitir las etiquetas think).
+- Contexto largo de hasta 131 072 tokens con memoria acotada en GPU (2,9 GB a partir de 64 000 tokens).
+- Recuperacion exacta de hechos plantados en prompts largos: 8 de 8 en 100 000 caracteres (~22 000 tokens) y 3 de 4 en 300 000 caracteres (~67 000 tokens).
+- Enfasis en codigo (etiqueta `code`) y en textos con contrasenas o codigos que deben preservarse literalmente.
+- Multilingue en ingles, ruso y chino.
+- Ejecucion en GPUs de consumo mediante Vulkan, DX12 y Metal, y en CPU (sin aceleracion del far field).
+- Soporte de volcado de filas a SSD (`--o1-spill`) para equipos con poca RAM.
+- No se documenta soporte de tool calling, function calling, agentes, vision ni audio en la informacion disponible.
 
 ## Casos de uso
 
-- Analisis de documentos legales o contractuales extensos: el modelo puede ingerir contratos de decenas de miles de tokens y responder preguntas sobre clausulas concretas, apoyandose en las filas exactas para no perder referencias numericas o identificadores.
-- Extraccion de credenciales y codigos en pipelines de auditoria: el ajuste de filas exactas conserva contrasenas y codigos de acceso literales en prompts de hasta 100.000 caracteres (8 de 8 aciertos segun la model card), lo que lo hace util para tareas de verificacion sobre registros largos.
-- Procesamiento de informes tecnicos o logs en GPUs de gama media: con 2,9 GB de VRAM a 64.000 tokens, cabe en tarjetas de 4 GB y permite desplegar analisis de contexto largo en estaciones de trabajo sin aceleradores de datacenter.
-- Generacion y revision de codigo en entornos con recursos limitados: la etiqueta `code` y el bajo consumo de VRAM permiten integrarlo en herramientas de desarrollo locales que necesiten contexto de repositorio sin depender de la nube.
-- Asistentes multilingues en ingles, ruso y chino: util para soporte o documentacion en esos tres idiomas, con la salvedad de que no se declaran otros.
-- Despliegue en entornos sin Python: al ejecutarse sobre cortiq (Rust), encaja en sistemas embebidos o contenedores minimos donde instalar PyTorch o transformers no es viable.
-- Procesamiento por lotes de prompts largos con RAM ajustada: la opcion `--o1-spill` permite derivar filas a SSD (8,3 GB de RAM y 8,2 GB de disco a 64.000 tokens) manteniendo la velocidad de decodificacion.
+- Analisis de documentos extensos en GPU de consumo: con `--prompt-file` y `CMF_MAX_SEQ=131072`, el modelo procesa informes de decenas de miles de tokens manteniendo el pico de VRAM en 2,9 GB, adecuado para portatiles con RTX o tarjetas de 4 GB.
+- Extraccion de credenciales y codigos en textos largos: el mecanismo de filas exactas (248 filas retenidas) permite recuperar contrasenas, claves de acceso o numeros de habitacion plantados en prompts de hasta 67 000 tokens.
+- Asistencia de codigo sobre repositorios grandes: la ventana de 128K y la etiqueta `code` permiten incluir varios ficheros fuente en el prompt; el modelo puede generar parches o explicaciones sin trocear el contexto.
+- Procesamiento multilingue en ingles, ruso y chino: util para equipos que atienden documentacion o consultas en esos tres idiomas con un unico modelo.
+- Despliegue en entornos sin Python: el motor cortiq (Rust) y el fichero CMF permiten integrar inferencia en servicios nativos, contenedores minimos o sistemas embebidos con Vulkan.
+- Servicio de resumenes y preguntas sobre articulos largos: aunque el autor advierte de mezclas entre articulos en prompts de 100 000 caracteres, sigue siendo viable para resumenes de un solo documento o preguntas concretas.
+- Prototipado en estaciones con poca RAM: con `--o1-spill` las filas del prompt se vuelcan a SSD (8,3 GB de RAM y 8,2 GB en disco a 64 000 tokens) manteniendo la misma velocidad.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados corresponden a una RTX 5090 con Vulkan, usando `cortiq bench --core` y generando 60 tokens tras el prompt indicado. Se comparan el fichero estandar y el turbo del mismo modelo.
+Rendimiento medido por el autor en una RTX 5090 con Vulkan (`cortiq bench --core`, 60 tokens generados tras el prompt):
 
 | Prompt (tokens) | Primer token, s (estandar) | Primer token, s (turbo) | Decodificacion, tok/s (estandar) | Decodificacion, tok/s (turbo) | VRAM pico, GB (estandar) | VRAM pico, GB (turbo) |
 |---:|---:|---:|---:|---:|---:|---:|
-| 1.000 | 0,43 | 0,44 | 171 | 171 | 1,9 | 1,9 |
-| 4.000 | 2,3 | 2,4 | 152 | 153 | 2,4 | 2,4 |
-| 16.000 | 18,1 | 48,0 | 113 | 154 | 3,5 | 2,9 |
-| 32.000 | 61,9 | 86,8 | 89 | 149 | 4,8 | 2,9 |
-| 64.000 | 228,8 | 170,5 | 54 | 155 | 7,4 | 2,9 |
+| 1 000 | 0,43 | 0,44 | 171 | 171 | 1,9 | 1,9 |
+| 4 000 | 2,3 | 2,4 | 152 | 153 | 2,4 | 2,4 |
+| 16 000 | 18,1 | 48,0 | 113 | 154 | 3,5 | 2,9 |
+| 32 000 | 61,9 | 86,8 | 89 | 149 | 4,8 | 2,9 |
+| 64 000 | 228,8 | 170,5 | 54 | 155 | 7,4 | 2,9 |
 
-Con un presupuesto de VRAM de 3.800 MB simulando una tarjeta de 4 GB (`CMF_GPU_VRAM_MB=3800`), el fichero turbo se mantiene en 2,9 GB a 64.000 tokens, con 173 s hasta el primer token y 148 tok/s de decodificacion. En memoria host, a 64.000 tokens consume 11,0 GB de RAM, o bien 8,3 GB de RAM mas 8,2 GB de disco con `--o1-spill`, a la misma velocidad. En calidad de recuperacion de hechos plantados: 8 de 8 aciertos en 100.000 caracteres (unos 22.000 tokens) y 3 de 4 en 300.000 caracteres (unos 67.000 tokens). No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Con presupuesto de GPU de 4 GB (`CMF_GPU_VRAM_MB=3800` en la misma 5090), a 64 000 tokens: primer token en 173 s y decodificacion de 148 tok/s, con 2,9 GB de VRAM. Consumo de RAM a 64 000 tokens: 11,0 GB, o 8,3 GB de RAM mas 8,2 GB en disco con `--o1-spill`.
+
+Calidad en recuperacion de hechos plantados: 8 de 8 en 100 000 caracteres (~22 000 tokens) y 3 de 4 en 300 000 caracteres (~67 000 tokens); la cuarta respuesta nombro el numero solo tras los 24 tokens concedidos.
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM: 1,9 GB con prompts de 1.000 tokens; 2,9 GB estables a partir de 16.000 tokens con el fichero turbo; el fichero estandar escala hasta 7,4 GB a 64.000 tokens.
-- GPU recomendadas: RTX 5090 (medicion oficial); cualquier GPU con soporte Vulkan, DX12 o Metal. El autor indica que las mediciones se hicieron en tarjeta NVIDIA.
-- Cabe en GPU consumer: si, incluida una tarjeta de 4 GB configurando `CMF_GPU_VRAM_MB=3800`, con 2,9 GB de VRAM a 64.000 tokens.
-- RAM host: 11,0 GB a 64.000 tokens sin volcado; 8,3 GB de RAM y 8,2 GB de disco con `--o1-spill`.
-- Despliegue: exclusivamente mediante `cortiq` (Rust), version 0.8.63 o superior, instalable con `cargo install cortiq-cli` o mediante binarios precompilados. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: en RTX 5090, 170,5 s hasta el primer token y 155 tok/s de decodificacion a 64.000 tokens; a 1.000 tokens, 0,44 s y 171 tok/s.
-- En CPU el fichero turbo opera como la version estandar, con atencion exacta a cualquier longitud y sin el ahorro de memoria del campo lejano.
+- VRAM estimada: 1,9 GB para prompts de hasta 4 000 tokens; 2,9 GB desde 16 000 tokens en adelante con el fichero turbo (frente a 4,8-7,4 GB del estandar).
+- GPU recomendadas: RTX 5090 (medicion oficial); funciona en cualquier GPU con Vulkan, DX12 o Metal. Con presupuesto de 3,8 GB se comporta como en una tarjeta de 4 GB.
+- Cabe en GPU de consumo: si, desde tarjetas de 4 GB en adelante (2,9 GB de pico).
+- RAM: 11,0 GB a 64 000 tokens, o 8,3 GB de RAM mas 8,2 GB de SSD con `--o1-spill`.
+- Opciones de despliegue: motor cortiq (CLI `cortiq-cli`, version 0.8.63 o superior; binarios precompilados en GitHub Releases). No se mencionan vLLM, llama.cpp, Ollama ni TGI para este formato.
+- Latencia y throughput: primer token de 0,44 s a 1 000 tokens y 170,5 s a 64 000 tokens; decodificacion de ~150 tok/s estable a partir de 16 000 tokens en RTX 5090.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Motor de inferencia | Notas |
-|---|---|---|---|---|---|---|
-| CherryPit-1.2-2B-Turbo-cmf | 2B | 131.072 | q4tp (CMF) | Apache 2.0 | cortiq (Rust) | Campo lejano con VRAM constante a partir de 16K tokens |
-| CherryPit-1.2-2B-cmf (estandar) | 2B | 131.072 | q4tp (CMF) | Apache 2.0 | cortiq (Rust) | Atencion exacta; mayor VRAM y menor velocidad en prompts largos |
-| CherryPit-1.2-2B (base) | 2B | no disponible | no disponible | no disponible | no disponible | Modelo original de DRUPEs; sin datos de rendimiento en la informacion disponible |
+| Modelo | Parametros | Contexto | VRAM a contexto largo | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| CherryPit-1.2-2B-Turbo-cmf | 2B (4 bits) | 131 072 | 2,9 GB a 64K | Apache 2.0 | Hugging Face, motor cortiq |
+| CherryPit-1.2-2B-cmf (estandar) | 2B (4 bits) | 131 072 | 7,4 GB a 64K | Apache 2.0 | Hugging Face, motor cortiq |
+| DRUPEs/CherryPit-1.2-2B (base) | 2B | no disponible | no disponible | no disponible | Hugging Face |
 
-No se dispone de datos de benchmarks del modelo base ni de alternativas de otros fabricantes en la informacion proporcionada, por lo que no es posible establecer una comparacion cuantitativa con modelos de la misma categoria.
+No se dispone de datos de benchmarks comparativos con otros modelos de 2B en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El campo lejano solo funciona en Vulkan, DX12 y Metal; en CPU el modelo pierde el ahorro de memoria y opera con atencion exacta.
-- Mas alla del sello de 8.192 filas, el texto es aproximado: la informacion lejana se difumina salvo las filas conservadas exactas. El propio autor documenta que, al pedir el resumen del ultimo de varios articulos de Wikipedia en 100.000 caracteres, el fichero turbo mezclo uno anterior, mientras que el estandar se mantuvo en el correcto.
-- El ajuste de filas exactas se entreno con hechos plantados; otros tipos de texto importante no se probaron, por lo que la retencion de datos criticos en dominios distintos no esta garantizada.
-- En la prueba de 300.000 caracteres, una de las cuatro respuestas solo acerto tras los 24 tokens concedidos, lo que indica riesgo de fallo en recuperaciones muy lejanas.
-- Las filas que llegan tras finalizar un prompt permanecen en la ventana o pasan al campo lejano; un turno que diverge de una conversacion sellada relee todo el prompt, con el coste asociado.
-- Una generacion que comienza por debajo del sello se mantiene exacta y su memoria crece con cada token.
-- El modelo solo declara ingles, ruso y chino; no se documenta cobertura de castellano.
-- No se documentan sesgos conocidos ni evaluaciones de alucinacion en la informacion disponible; al ser un modelo de 2B, la fiabilidad en razonamiento complejo es limitada por capacidad.
-- La licencia Apache 2.0 permite uso comercial, pero el mecanismo de campo lejano esta sujeto a solicitud de patente (No. 19/738,763), lo que conviene revisar antes de reimplementarlo.
-- El repositorio registra 0 descargas y 1 like en el momento de la consulta, por lo que la validacion por parte de la comunidad es practicamente inexistente.
+- El "far field" solo se acelera en Vulkan, DX12 y Metal; en CPU el fichero se comporta como el estandar, sin las ventajas de memoria y velocidad.
+- Mas alla del sello (8192 filas por defecto), la atencion es aproximada: el texto lejano se difumina salvo las filas retenidas como exactas.
+- El ajuste de filas exactas se entreno con hechos plantados; otros tipos de texto importante no se han probado. En un resumen de varios articulos de Wikipedia en 100 000 caracteres, el fichero turbo mezclo un articulo anterior, mientras el estandar se mantuvo en el ultimo.
+- Las filas que llegan despues de terminar un prompt permanecen en la ventana o pasan al far field; un turno que diverge de una conversacion sellada relee todo el prompt.
+- Una generacion que empieza por debajo del sello es exacta, pero su memoria crece con cada token.
+- Riesgo de alucinacion no cuantificado en la informacion disponible.
+- Sesgos conocidos no documentados.
+- La licencia Apache 2.0 permite uso comercial, pero el formato CMF y el motor cortiq son especificos del autor; la portabilidad a otros motores no esta documentada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/infosave/CherryPit-1.2-2B-Turbo-cmf
 - Modelo base: https://huggingface.co/DRUPEs/CherryPit-1.2-2B
-- Version estandar CMF: https://huggingface.co/infosave/CherryPit-1.2-2B-cmf
-- Repositorio de cortiq y CMF: https://github.com/infosave2007/cmf
-- Binarios precompilados de cortiq: https://github.com/infosave2007/cmf/releases
-- Guia del metodo Turbo (Qwen3.8-27B): https://github.com/infosave2007/cmf/blob/master/docs/QWEN38_TURBO.md
-- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Fichero estandar CMF: https://huggingface.co/infosave/CherryPit-1.2-2B-cmf
+- Repositorio CMF: https://github.com/infosave2007/cmf
+- Binarios precompilados: https://github.com/infosave2007/cmf/releases
+- Crate cortiq-core: https://crates.io/crates/cortiq-core
+- Perfil del autor: https://huggingface.co/infosave

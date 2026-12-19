@@ -17,8 +17,6 @@
     "transformers",
     "gguf",
     "en",
-    "base_model:c4tdr0ut/Llama-3.3-70B-Instruct-apostate",
-    "base_model:quantized:c4tdr0ut/Llama-3.3-70B-Instruct-apostate",
     "endpoints_compatible",
     "region:us",
     "imatrix",

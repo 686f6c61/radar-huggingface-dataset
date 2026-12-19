@@ -2,53 +2,55 @@
 
 ## Resumen
 
-Tileward-Qwen3.6-35B-A3B-TWX3 es una compresión del modelo Qwen3.6-35B-A3B desarrollada por Tileward-Inc mediante su método propietario TWX3. El modelo base es un transformer de tipo mezcla de expertos (MoE) publicado por el equipo Qwen bajo licencia Apache-2.0, y esta versión comprimida reduce el peso en disco de 71,9 GB a 20,08 GB, lo que supone una reducción del 72% (factor 3,6x) respecto al original y un 14% menos que la build NVFP4 de NVIDIA (23,4 GB).
+Tileward-Qwen3.6-35B-A3B-TWX3 es una version cuantizada del modelo Qwen3.6-35B-A3B, desarrollada por Tileward-Inc mediante su metodo de compresion propietario TWX3. Se trata de un modelo de arquitectura Mixture-of-Experts (MoE) orientado a generacion de texto, derivado del modelo base Qwen/Qwen3.6-35B-A3B publicado bajo licencia Apache-2.0.
 
-La relevancia de esta ficha reside en que demuestra que es posible comprimir agresivamente un MoE de 35B parámetros totales manteniendo la precisión en MMLU 5-shot: el modelo declara 83,2 de accuracy, ligeramente por encima del 83,0 de la propia build TWX4 de Tileward y a la par de las referencias publicadas. Esto lo sitúa como una opción atractiva para despliegues con restricciones severas de VRAM o almacenamiento.
+El principal valor del modelo es la reduccion de tamano: los pesos ocupan 20,08 GB, lo que representa un 72 % menos (3,6 veces menor) que el modelo original de 71,9 GB y un 14 % menos que la build NVFP4 de NVIDIA (23,4 GB). Segun el autor, mantiene un rendimiento en MMLU (5-shot) de 83,2, ligeramente por encima de su propia build TWX4 (83,0) pese a ocupar menos espacio en disco.
 
-No obstante, hay que señalar una limitación crítica de disponibilidad: los pesos no están publicados en Hugging Face. El repositorio actúa como escaparate comercial y el acceso se gestiona bajo petición mediante una reunión con un ingeniero de Tileward o a través de su API compatible con OpenAI. Los datos de benchmarks proceden del model-index del autor y no están verificados de forma independiente.
+Es relevante porque demuestra que la cuantizacion agresiva de un MoE de 35B puede reducir el peso a un tamano manejable en hardware de consumo o en una unica GPU de datacenter sin degradar la precision en benchmarks de conocimiento general. No obstante, los pesos no estan publicados en Hugging Face: el modelo se ofrece bajo solicitud.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos), basado en Qwen3.6-35B-A3B |
-| Parametros totales | 35B (heredados del modelo base) |
-| Parametros activos | A3B (aproximadamente 3B activos, segun nomenclatura del modelo base) |
+| Arquitectura | Mixture-of-Experts (MoE), derivada de Qwen3.6-35B-A3B |
+| Parametros totales | 35B (segun el nombre del modelo base) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | TWX3 (formato propietario de Tileward, 20,08 GB); existe tambien una build TWX4 (24,1 GB) |
+| Tipos de cuantizacion | TWX3 (metodo propietario de Tileward); el modelo base tambien tiene builds TWX4 y NVFP4 de terceros |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | no disponible (pesos no publicados; acceso bajo peticion) |
+| Formato de pesos | no disponible (pesos no publicados; disponibles bajo solicitud) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del Qwen3.6-35B-A3B, un transformer con capas de mezcla de expertos (MoE) que activa aproximadamente 3B parámetros por token sobre un total de 35B. Esta configuración permite un coste computacional de inferencia cercano al de un modelo denso de 3B, manteniendo la capacidad representacional de un modelo mucho mayor.
+El modelo hereda la arquitectura del Qwen3.6-35B-A3B, un transformer con capas Mixture-of-Experts en el que solo una fraccion de los parametros se activa por token. Tileward aplica sobre ese modelo base su esquema de compresion TWX3, que reduce el almacenamiento de pesos a 20,08 GB frente a los 71,9 GB del original. El autor no detalla en la informacion disponible la tecnica exacta de cuantizacion (por ejemplo, numero de bits, granularidad de grupos o calibracion) ni el proceso de entrenamiento del modelo base (tokens, composicion del dataset, RLHF/DPO).
 
-La contribución específica de Tileward es el método de compresión TWX3, un esquema de cuantización propietario que reduce el peso a 20,08 GB. Según la model card, TWX3 y TWX4 se evaluaron en una sola sesión sobre una única tarjeta gráfica, lo que aporta consistencia interna a la comparación, aunque no se detallan los hiperparámetros de cuantización, el número de bits por peso ni la composición del dataset de calibración. No se especifica si hubo ajuste fino posterior a la compresión ni si se aplicaron técnicas de destilación o recuperación de precisión.
+La innovacion destacable es la propia compresion TWX3: segun la model card, logra un tamano un 14 % inferior a la build NVFP4 de NVIDIA manteniendo un MMLU de 83,2, y supera ligeramente a la build TWX4 de Tileward (83,0) con menos peso en disco. Ambas builds TWX4 y TWX3 se evaluaron en una misma sesion y en una misma tarjeta grafica, segun indica el autor.
 
 ## Capacidades
 
-- Generación de texto en inglés y otros idiomas (los idiomas concretos no están declarados en la información disponible).
-- Razonamiento y respuesta a preguntas de conocimiento general, evidenciado por el resultado de 83,2 en MMLU 5-shot.
-- Capacidades heredadas del modelo base Qwen3.6-35B-A3B, si bien la model card no detalla qué habilidades específicas se preservan tras la compresión.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Modo thinking, visión o audio: no disponible en la información proporcionada.
-- Acceso vía API compatible con OpenAI en `https://api.tileward.com/v1`.
+- Generacion de texto en ingles y otros idiomas (idiomas concretos no disponibles).
+- Razonamiento y conocimiento general, evidenciado por un MMLU (5-shot) de 83,2.
+- Capacidad de codigo y matematicas: no disponible en la informacion proporcionada.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible.
+- Modo de razonamiento extendido (thinking mode): no disponible.
+- Vision y audio: no disponible.
 
 ## Casos de uso
 
-- Despliegue en entornos con VRAM limitada: con 20,08 GB de pesos, el modelo puede cargarse en GPUs de 24 GB (RTX 4090, L4, A10G) o en configuraciones multi-GPU de gama media, algo inviable con el original de 71,9 GB.
-- Sustitución de modelos densos de 7B-13B en pipelines de generación de texto: al activar solo ~3B parámetros por token, el coste de inferencia se aproxima al de un modelo pequeño mientras conserva la calidad de un MoE de 35B, según el resultado de MMLU declarado.
-- Prototipado rápido mediante API: el endpoint compatible con OpenAI permite integrar el modelo en aplicaciones existentes sin gestionar infraestructura propia, con 25 USD de crédito inicial sin tarjeta.
-- Evaluación comparativa de técnicas de cuantización: útil para investigadores que quieran contrastar TWX3 frente a NVFP4 o formatos estándar (GGUF, AWQ) en tareas de conocimiento general.
-- Distribución en dispositivos con almacenamiento reducido: el tamaño de 20,08 GB facilita el empaquetado en imágenes de contenedor o artefactos de despliegue que de otro modo requerirían 72 GB.
-- Servicio de inferencia de bajo coste por token: la combinación de pocos parámetros activos y pesos comprimidos reduce los requisitos de memoria y ancho de banda, lo que puede traducirse en menor coste por petición en despliegues de alta concurrencia.
+- Despliegue en una unica GPU de consumo o de gama media: al ocupar 20,08 GB, el modelo puede cargarse en tarjetas con 24 GB de VRAM (por ejemplo, RTX 4090) o en GPUs de datacenter con 24 GB o mas, algo inviable con el modelo original de 71,9 GB.
+- Servicio de generacion de texto en produccion con presupuesto de memoria ajustado: la reduccion del 72 % en peso permite servir el modelo en infraestructura mas pequena manteniendo un MMLU de 83,2, adecuado para tareas de conocimiento general y respuesta a preguntas.
+- Evaluacion interna y prototipado de MoE cuantizados: util para equipos que quieran comparar el rendimiento de TWX3 frente a TWX4 o NVFP4 en la misma tarjeta, como hizo el autor en su evaluacion.
+- Asistentes conversacionales de dominio general: el MMLU de 83,2 sugiere solidez en conocimiento factual; la longitud de contexto real no esta documentada, por lo que el uso en conversaciones largas requiere verificacion previa.
+- Pipelines de generacion de texto por lotes (batch) en entornos con VRAM limitada: el menor tamano de pesos reduce la presion de memoria y puede permitir mayor concurrencia, aunque el throughput no esta documentado.
+- Investigacion sobre compresion de modelos MoE: el modelo sirve como referencia reproducible para estudiar el compromiso entre tamano en disco y precision en MMLU.
+- Despliegue on-premise con requisitos de soberania de datos: al ser Apache-2.0 y poder ejecutarse en hardware modesto, encaja en escenarios donde no se puede enviar trafico a APIs externas, siempre que se obtenga acceso a los pesos.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en el model-index y en la model card (no verificados de forma independiente):
+Datos declarados por el autor del modelo (no verificados):
 
 | Modelo | Tamano en disco | MMLU (5-shot) |
 |---|---|---|
@@ -57,44 +59,44 @@ Datos declarados por el autor en el model-index y en la model card (no verificad
 | Qwen3.6-35B-A3B-NVFP4 (NVIDIA) | 23,4 GB | no disponible |
 | Tileward 35B-A3B TWX3 | 20,08 GB | 83,2 |
 
-No se han publicado resultados de otros benchmarks (HumanEval, GSM8K, MMLU-Pro, etc.) en la información disponible.
+TWX4 y TWX3 se evaluaron en una misma sesion y en una misma tarjeta grafica, segun la model card. No se han publicado en la informacion disponible resultados de otros benchmarks (HumanEval, GSM8K, etc.).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al menos 20,08 GB solo para los pesos; con overhead de contexto y caché KV, se recomienda un mínimo de 24 GB.
-- GPU recomendadas: RTX 4090 (24 GB) para carga ajustada; A10G (24 GB), L4 (24 GB), A100 (40/80 GB) y H100 (80 GB) para mayor margen y concurrencia.
-- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) y potencialmente en RTX 3090 (24 GB), siempre que el contexto sea moderado.
-- Opciones de despliegue: no se especifican en la información disponible. El formato TWX3 es propietario, por lo que la compatibilidad con vLLM, llama.cpp, Ollama o TGI no está confirmada; la vía documentada es la API de Tileward.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: al menos 20,08 GB solo para los pesos; con overhead de activaciones y KV cache se recomienda un minimo de 24 GB de VRAM.
+- GPU recomendadas: NVIDIA RTX 4090 (24 GB) o GPUs de datacenter con 24 GB o mas (por ejemplo, A10, L4, L40S, A100 40/80 GB, H100). No cabe en tarjetas de 16 GB sin tecnicas adicionales de offloading.
+- Cabe en consumer GPU: si, en RTX 4090 (24 GB) y previsiblemente en RTX 3090 (24 GB); no en GPUs de 16 GB o menos.
+- Opciones de despliegue: no disponible. La model card no especifica compatibilidad con vLLM, llama.cpp, Ollama o TGI, ni el formato de pesos publicado.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | MMLU 5-shot | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | MMLU (5-shot) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Tileward-Qwen3.6-35B-A3B-TWX3 | 35B totales / ~3B activos | no disponible | 83,2 (declarado) | Apache-2.0 | Bajo peticion / API |
-| Tileward-Qwen3.6-35B-A3B (TWX4) | 35B totales / ~3B activos | no disponible | 83,0 (declarado) | Apache-2.0 | Bajo peticion / API |
-| Qwen3.6-35B-A3B (original) | 35B totales / ~3B activos | no disponible | no disponible | Apache-2.0 | Pesos publicos en HF |
-| Qwen3.6-35B-A3B-NVFP4 (NVIDIA) | 35B totales / ~3B activos | no disponible | no disponible | Apache-2.0 | Pesos publicos en HF |
+| Tileward-Qwen3.6-35B-A3B-TWX3 | 35B (MoE) | no disponible | 83,2 | Apache-2.0 | Bajo solicitud |
+| Qwen3.6-35B-A3B (original) | 35B (MoE) | no disponible | no disponible | Apache-2.0 | Publico en Hugging Face |
+| Tileward-Qwen3.6-35B-A3B (TWX4) | 35B (MoE) | no disponible | 83,0 | Apache-2.0 | Bajo solicitud |
+| Qwen3.6-35B-A3B-NVFP4 (NVIDIA) | 35B (MoE) | no disponible | no disponible | no disponible | no disponible |
+
+La ventaja de TWX3 es el menor tamano en disco (20,08 GB frente a 24,1 GB de TWX4 y 23,4 GB de NVFP4) con precision comparable o superior en MMLU. La desventaja principal es la disponibilidad: el modelo original y sus variantes publicas son accesibles directamente, mientras que TWX3 requiere solicitud.
 
 ## Limitaciones y advertencias
 
-- Los pesos no están publicados en Hugging Face: el acceso requiere concertar una reunión con un ingeniero de Tileward o usar su API, lo que limita la reproducibilidad y la auditoría independiente.
-- El benchmark de MMLU está marcado como `verified: false` en el model-index; no hay evaluación independiente que confirme el 83,2 declarado.
-- El formato TWX3 es propietario y no se documenta su compatibilidad con runtimes estándar (vLLM, llama.cpp, TensorRT-LLM), lo que puede dificultar el despliegue autogestionado.
-- No se especifican los idiomas soportados, la longitud de contexto ni el dataset de calibración de la cuantización.
-- Riesgo de alucinación inherente a los modelos de lenguaje, no cuantificado en la información disponible.
-- Sesgos conocidos del modelo base Qwen3.6-35B-A3B no documentados en esta ficha.
-- Aunque la licencia es Apache-2.0, conviene revisar los términos comerciales del servicio de Tileward antes de un uso en producción.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación por parte de la comunidad.
+- Pesos no publicados: el modelo solo esta disponible bajo solicitud mediante una reunion con un ingeniero de Tileward; no se puede descargar directamente desde Hugging Face.
+- Metodo de cuantizacion propietario: TWX3 no esta documentado en detalle, lo que dificulta auditar el proceso de compresion y reproducir los resultados.
+- Resultados no verificados: el dato de MMLU 83,2 esta marcado como `verified: false` en el model-index; no hay evaluacion independiente.
+- Sesgos conocidos: no disponible.
+- Riesgo de alucinacion: no disponible; el modelo base Qwen3.6-35B-A3B no tiene documentacion de riesgos en la informacion proporcionada.
+- Limitaciones de contexto e idioma: no disponibles; no se especifica la ventana de contexto ni los idiomas soportados.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero al no publicarse los pesos, el acceso efectivo depende de las condiciones que imponga Tileward.
+- Caveat para produccion: la falta de datos sobre formato de pesos, compatibilidad con motores de inferencia y latencia impide planificar un despliegue en produccion sin validacion previa con el proveedor.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Tileward-Inc/Tileward-Qwen3.6-35B-A3B-TWX3
+- Modelo en Hugging Face: https://huggingface.co/Tileward-Inc/Tileward-Qwen3.6-35B-A3B-TWX3
 - Modelo base: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
 - Build TWX4 de Tileward: https://huggingface.co/Tileward-Inc/Tileward-Qwen3.6-35B-A3B
 - Web de Tileward: https://tileward.com
-- Articulo de investigacion: https://tileward.com/research/a-16gb-qwen3-6-35b-a3b/
-- Repositorio de investigacion: https://tileward.com/research/
-- API y consola: https://app.tileward.com/?join=explore
-- Endpoint compatible con OpenAI: https://api.tileward.com/v1
-- Reserva de reunion con ingeniero: https://calendar.app.google/hg2DzFTxKJgwFWm19
+- Articulo de investigacion (16 GB, comparativa con NVFP4): https://tileward.com/research/a-16gb-qwen3-6-35b-a3b/
+- Repositorio de investigacion de Tileward: https://tileward.com/research/
+- Enlace de solicitud de acceso: https://calendar.app.google/hg2DzFTxKJgwFWm19

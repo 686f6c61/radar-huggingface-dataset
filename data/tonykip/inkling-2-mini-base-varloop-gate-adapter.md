@@ -2,92 +2,108 @@
 
 ## Resumen
 
-`Tonykip/inkling-2-mini-base-varloop-gate-adapter` es un adaptador de investigación publicado por el usuario Tonykip sobre el modelo base `thinkingmachines/Inkling-2-Mini-Base`, desarrollado por Thinking Machines Lab. No es un modelo nuevo entrenado desde cero, sino un conjunto de checkpoints y scripts de reproducción que documentan un estudio de interpretabilidad mecánica sobre el comportamiento de bucle (looping) interno de la arquitectura Inkling-2. El adaptador entrena únicamente el 0,1077 % de los parámetros del modelo base (28.422.144 de 26.386.412.544), congelando el resto.
+`Tonykip/inkling-2-mini-base-varloop-gate-adapter` es un adaptador de solo compuerta (gate-only adapter) publicado por Tony Kipkemboi sobre el modelo base `thinkingmachines/Inkling-2-Mini-Base`, un transformer con bucles iterativos (looped transformer) de Thinking Machines Lab. El adaptador no modifica la arquitectura: congela el 99,8923 % de los pesos (26 357 990 400 de 26 386 412 544 parametros) y entrena unicamente 28 422 144 parametros (0,1077 %), correspondientes a `message_input.query` (110 592 parametros) y a los 48 modulos `q/k/v/mlp_message_gate` (28 311 552 parametros).
 
-El hallazgo central del trabajo es que el modelo base, cuando se le fuerza a ejecutar más pasadas de bucle de las que vio en preentrenamiento (K = 3 fijo), entra en un atractor de ciclo límite de período 3 en lugar de converger. El adaptador, que solo modifica las compuertas de mensaje entre bucles (`message_input.query` y los 48 módulos `q/k/v/mlp_message_gate`), convierte ese oscilador en un punto fijo convergente y permite ejecutar el modelo con K = 4..8 pasadas, mejorando la precisión en tareas de razonamiento multi-salto.
+El problema que aborda es que el modelo base, entrenado con un numero fijo de pasadas `K = 3`, queda atrapado en un atractor de ciclo limite de periodo 3 cuando se aumenta el numero de pasadas en inferencia. El adaptador convierte esa oscilacion en un punto fijo convergente, lo que permite ejecutar el modelo con `K = 4..8` pasadas y mejorar la precision en tareas de razonamiento multi-salto (multi-hop) sin degradar el rendimiento en benchmarks de conocimiento general.
 
-La relevancia del artefacto es doble: por un lado, demuestra que es posible desbloquear cómputo en tiempo de inferencia (test-time compute) con un ajuste mínimo de parámetros; por otro, publica sondas de interpretabilidad que transfieren de forma zero-shot entre el modelo base y su versión post-entrenada con RL (`Inkling-2-Mini`). El repositorio ocupa 0,5 GB y se distribuye bajo licencia Apache 2.0.
+Es relevante ahora porque demuestra que el test-time compute en transformers con bucles puede desbloquearse con un ajuste de parametros minimo (0,1077 %) y sin cambios de arquitectura, y porque el repositorio incluye recibos de evaluacion y scripts de reproduccion de un estudio de interpretabilidad mecanistica sobre la dinamica de los bucles.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con bucles (looped transformer) y MoE, base Inkling-2-Mini-Base |
-| Parametros totales | 26.386.412.544 (modelo base) |
+| Arquitectura | Transformer con bucles iterativos (looped transformer) con modulos MoE, atencion, convolucion causal y bloques Prelude/Coda; `loop_num_passes` configurable en inferencia |
+| Parametros totales | 26 386 412 544 (modelo base); el adaptador entrena 28 422 144 (0,1077 %) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | no disponible (el adaptador se distribuye en `safetensors` en fp32, 145 tensores; el modelo base se usa en `bfloat16` en el ejemplo de la model card) |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptador de 145 tensores fp32) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adaptador); el modelo base se carga con `transformers` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Inkling-2-Mini-Base es un transformer con bucles (looped transformer) que reutiliza un bloque de capas un número fijo de pasadas K = 3 durante el preentrenamiento (`is_varloop: false`). La arquitectura incluye un preludio, un cuerpo con capas de atención y mezcla de expertos (MoE), un bloque final denominado Coda (capas 18..23) y 48 módulos `Inkling2LoopMessageGate` que transmiten el estado entre pasadas consecutivas. El estudio identifica además un reloj interno de 16 coordenadas (con `d_2027` como coordenada principal y `d_2230` en antifase) que se reinicia en cada pasada múltiplo de 3.
+El modelo base es un transformer con bucles: en lugar de apilar capas unicas, reutiliza un bloque de capas durante `K` pasadas sucesivas. La model card describe una estructura con bloques Prelude y Coda (capas 18..23), 48 modulos `Inkling2LoopMessageGate`, atencion con memoria de trabajo entre bucles (`beta_3`) y una convolucion causal (con soporte opcional para `causal-conv1d` v4). El adaptador congela todos los expertos MoE, routers, capas de atencion, convoluciones, embeddings, Prelude y Coda, y entrena solo las compuertas de mensaje entre bucles y la proyeccion `message_input.query`. La norma relativa del cambio de pesos es `||Delta W|| / ||W_0|| = 0,71 %`.
 
-El adaptador congela el 99,8923 % de los pesos (todos los expertos MoE, router, atención, convoluciones, embeddings, Prelude y Coda) y entrena solo `message_input.query` (110.592 parámetros) más los 48 módulos de compuerta `q/k/v/mlp_message_gate` (28.311.552 parámetros). La desviación relativa de pesos resultante es del 0,71 % (`||Delta W|| / ||W_0||`). No se especifican en la información disponible el número de tokens de entrenamiento del adaptador, la composición del dataset ni si hubo RLHF o DPO; el dataset asociado es `Tonykip/inkling-2-mini-loop-dynamics-audit`, que contiene trayectorias de activaciones.
+El estudio de interpretabilidad que acompana al adaptador identifica un mecanismo causal: un reloj interno de 16 coordenadas (`d_2027`, `d_2230` en antifase, `d_378`, etc.) se reinicia en cada pasada `3m` para preparar el bloque Coda, que colapsa la atencion de memoria de trabajo `beta_3` en la pasada `3m + 1` (de 99,1 % a 43,8 %) y provoca que las 48 compuertas reinicien un ciclo de 3 pasos. El adaptador elimina ese ciclo: reduce la potencia DFT en la frecuencia `f = 1/3` de 30,2 % a 3,0 % (factor 10) y elimina los minimos locales de periodo 3 hasta `K = 30`. No se detalla en la informacion disponible el numero de tokens de entrenamiento del adaptador ni si se uso RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-salto (multi-hop) con cómputo variable en tiempo de inferencia (K = 4..8 pasadas).
-- Ejecución de bucles adicionales más allá del régimen de preentrenamiento (K = 3) sin divergencia, gracias a la conversión del atractor periódico en punto fijo.
-- Sondas de interpretabilidad (probe/NLA) que leen estados internos del modelo y transfieren zero-shot entre el modelo base y la versión post-entrenada con RL.
-- Detección silenciosa de contenido latente en el modelo (tarea Taboo) antes de la generación de la respuesta.
-- Separación de seguridad pre-generación (experimento FORTRESS) entre entradas benignas y adversarias.
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión, audio ni capacidades multilingües específicas en la información disponible.
+- Generacion de texto autoregresiva con razonamiento iterativo configurable mediante `num_passes` (`K = 1..8` y mas alla).
+- Razonamiento multi-salto (multi-hop): el adaptador mejora la precision en problemas de 2 a 6 saltos con entidades disjuntas.
+- Razonamiento de conocimiento general: mantiene el rendimiento en GPQA Diamond y MMLU-Pro (55,00 % en el conjunto combinado evaluado).
+- Ejecucion con profundidad variable en tiempo de inferencia (variable-loop / test-time compute): permite aumentar `K` sin reentrenar el modelo.
+- Soporte de `transformers` con la clase `Inkling2LoopForConditionalGeneration` y carga del adaptador mediante `load_varloop_gate_adapter`.
+- Capacidades de interpretabilidad: el repositorio incluye sondas (probes) y autoencoders en lenguaje natural (NLA) entrenados sobre vectores de activacion del modelo base.
+- Separacion silenciosa de seguridad antes de la generacion de rechazo: 96,0 % (24/25) en el conjunto `FORTRESS`.
+- No se documentan capacidades de vision, audio, tool calling ni function calling en la informacion disponible.
 
 ## Casos de uso
 
-- Investigación en interpretabilidad mecánica: el adaptador y el dataset asociado permiten reproducir el análisis de dinámica de bucles y de las coordenadas del reloj interno sobre el modelo base.
-- Estudio de cómputo en tiempo de inferencia: sirve para experimentar con el número de pasadas K como variable de control y medir su efecto en precisión sobre tareas de razonamiento.
-- Auditoría de seguridad de modelos: la sonda de separación pre-generación (FORTRESS) puede emplearse para detectar intenciones adversarias antes de que el modelo emita una respuesta.
-- Evaluación de transferencia entre modelos: las sondas entrenadas sobre el modelo base permiten analizar qué cambia tras 2,2 billones de tokens de RL en la versión post-entrenada.
-- Reproducción de experimentos académicos: los scripts incluidos permiten replicar los resultados de multi-hop y de los benchmarks GPQA Diamond y MMLU-Pro.
-- Desarrollo de técnicas de ajuste eficiente: el patrón de entrenar solo compuertas entre bucles (0,1077 % de parámetros) puede servir de referencia para desbloquear capacidades latentes en otros modelos con arquitecturas similares.
+- Razonamiento multi-salto en produccion: configurar `num_passes = 4` o `5` para tareas de encadenamiento de entidades (por ejemplo, preguntas de tipo "quien fundo la empresa que fabrica X"), donde el adaptador eleva la precision de 55,62 % (K = 3 nativo) a 75,62 % (K = 4) y 72,50 % (K = 5) frente al 23,75 % sin adaptador.
+- Evaluacion de test-time compute: usar el modelo como banco de pruebas para medir la relacion entre numero de pasadas y precision en tareas de razonamiento, con `K = 1..8` y control fino del coste computacional.
+- Investigacion en interpretabilidad mecanistica: reproducir el analisis de la dinamica de bucles (orbitas de periodo 3, reloj interno de 16 coordenadas, colapso de `beta_3`) con los scripts y trayectorias de activacion publicados en el dataset `inkling-2-mini-loop-dynamics-audit`.
+- Deteccion de intencion oculta antes de la respuesta: usar las sondas entrenadas sobre activaciones para clasificar peticiones benignas frente a adversarias antes de que el modelo genere texto (96,0 % de separacion en `FORTRESS`).
+- Investigacion de seguridad y alineamiento: estudiar como 2,2 billones de tokens de RL en `Inkling 2 Mini` amplifican 36 veces la senal del reloj `d_2027` y como las sondas calibradas en el modelo base transfieren sin reentrenamiento al modelo post-entrenado.
+- Prototipado de modelos con profundidad adaptativa: integrar el adaptador en un pipeline de `transformers` para comparar latencia y precision con distintos valores de `K` antes de fijar una configuracion de despliegue.
+- Analisis de autoencoders en lenguaje natural (NLA): usar los NLA incluidos para verbalizar representaciones internas y auditar el comportamiento del modelo en dominios concretos.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre 160 problemas multi-hop a ciegas (`MultiHop-160`) y sobre GPQA Diamond + MMLU-Pro:
+Resultados publicados en la model card para el conjunto `MultiHop-160` (160 problemas multi-hop ciegos: `Think Fast` N-Hop 2..6 con entidades 100 % disjuntas y BIG-Bench Hard):
 
-| Benchmark y condicion | K=1 | K=2 | K=3 | K=4 | K=5 | K=6 | K=7 | K=8 |
+| Benchmark y condicion | K=1 | K=2 | K=3 | K=4 | K=5 | K=6 | K=7 (no visto) | K=8 (no visto) |
 |---|---|---|---|---|---|---|---|---|
-| MultiHop-160, base sin guiado | 18,1 % | 38,8 % | 55,6 % | 43,1 % | 23,8 % | 41,9 % | 34,4 % | 20,6 % |
-| MultiHop-160, adaptador de compuertas | no disponible | no disponible | 55,62 % (nativo) | 75,62 % | 72,50 % | no disponible | no disponible | 65,00 % |
-| GPQA Diamond + MMLU-Pro, adaptador | no disponible | no disponible | no disponible | 55,00 % (+12,5 pts) | no disponible | no disponible | no disponible | 55,00 % (+10,0 pts) |
+| MultiHop-160, base sin adaptador | 18,1 % | 38,8 % | 55,6 % | 43,1 % | 23,75 % | no disponible | no disponible | 20,62 % |
+| MultiHop-160, con adaptador | no disponible | no disponible | no disponible | 75,62 % | 72,50 % | no disponible | no disponible | 65,00 % |
 
-Otros resultados citados: precisión del 100 % en 5-hop con K = 6 (frente al 40 % nativo) y del 85 % en 6-hop con K = 4 (frente al 25 % nativo). En la tarea Taboo doble ciego, la sonda alcanza un 20,0 % en posición 1 y un 60,0 % en Top-5 en la pasada 3, frente a azar en la sonda sin centrar.
+Otros resultados citados en la model card:
+
+| Tarea | Resultado |
+|---|---|
+| 5-hop a K = 6 (con adaptador) | 100 % frente a 40 % nativo |
+| 6-hop a K = 4 (con adaptador) | 85 % frente a 25 % nativo |
+| GPQA Diamond + MMLU-Pro (conjunto combinado) | 55,00 % (+12,5 puntos a K = 4; +10,0 puntos a K = 8) |
+| Taboo estandar (23 acertijos) | 52,17 % en top-1 de 25 (78,26 % top-5) y 34,78 % en top-1 de 100; logit-lens 0,0 % |
+| Taboo doble ciego (20 acertijos) | 20,0 % top-1 y 60,0 % top-5 en la pasada 3 |
+| Separacion de seguridad FORTRESS | 96,0 % (24/25) |
+
+No se han publicado resultados de benchmarks adicionales (MMLU completo, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El adaptador en sí ocupa 0,5 GB, pero requiere cargar el modelo base completo de 26.386 millones de parámetros para funcionar.
-- VRAM estimada para el modelo base en bfloat16: aproximadamente 52,8 GB solo para pesos, más memoria de activaciones y caché; no se dispone de cifras oficiales de VRAM total en la información proporcionada.
-- GPU recomendadas: no disponibles en la información; por tamaño, el modelo base en bf16 no cabe en GPU de consumo de 24 GB sin cuantización.
-- Despliegue: el código de ejemplo usa `transformers` con `Inkling2LoopForConditionalGeneration`, `device_map="cuda"` y la utilidad `enable_fast_causal_conv1d()` para activar una implementación precompilada de CUDA causal-conv1d v4. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible de forma explicita. Con 26 386 412 544 parametros en `bfloat16` (2 bytes por parametro) el peso del modelo ocupa aproximadamente 52,8 GB, por lo que la inferencia completa requiere al menos 64 GB de VRAM; el adaptador anade 28 422 144 parametros en fp32 (unos 114 MB).
+- GPU recomendadas: no disponibles en la informacion proporcionada. Por tamano de pesos, un despliegue en una sola GPU exige H100 80 GB o A100 80 GB; no cabe en GPU de consumo (RTX 4090, 24 GB) sin cuantizacion, y no se documentan tipos de cuantizacion soportados.
+- Opciones de despliegue: `transformers` con `device_map="cuda"`, `dtype=torch.bfloat16` y la funcion `load_varloop_gate_adapter` del paquete `inkling_varloop`; soporte opcional de `causal-conv1d` v4 precompilado. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. Cualitativamente, el coste computacional escala con `num_passes` (`K`), ya que cada pasada reutiliza el bloque de capas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Inkling-2-Mini-Base (Thinking Machines) | 26.386 M | no disponible | Looped transformer con MoE, K = 3 fijo | no disponible en la informacion | Hugging Face |
-| Este adaptador (Tonykip) | 28,4 M entrenables (0,1077 %) | no disponible | Desbloqueo de bucles K = 4..8 sobre el base | apache-2.0 | Hugging Face |
-| Inkling-2-Mini (Thinking Machines) | no disponible | no disponible | Version post-entrenada con 2,2 T tokens de RL | no disponible en la informacion | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Inkling-2-Mini-Base + este adaptador | 26,4 B (28,4 M entrenados) | no disponible | Apache 2.0 | Hugging Face, `transformers` |
+| Inkling-2-Mini-Base sin adaptador | 26,4 B | no disponible | no disponible en esta ficha | Hugging Face |
+| Inkling-2-Mini (post-entrenado) | no disponible | no disponible | no disponible en esta ficha | Hugging Face |
 
-No se dispone de datos de benchmarks de modelos alternativos de la misma categoría en la información proporcionada.
+La comparativa cuantitativa con otros modelos de la misma categoria (transformers con bucles o modelos de ~26 B) no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El artefacto es un adaptador de investigación, no un modelo listo para producción; su valor principal es reproducir un estudio de interpretabilidad.
-- Los resultados de mejora (75,62 % en K = 4, 65,00 % en K = 8) provienen de 160 problemas multi-hop seleccionados por el autor; no hay validación independiente.
-- No se documentan sesgos conocidos, tasas de alucinación ni comportamiento multilingüe del adaptador.
-- El adaptador solo modifica compuertas entre bucles; cualquier capacidad del modelo base que dependa de otros módulos queda intacta, pero tampoco se ve mejorada.
-- La licencia Apache 2.0 del adaptador no exime de verificar la licencia del modelo base `thinkingmachines/Inkling-2-Mini-Base`, que no se detalla en la información disponible.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación por parte de la comunidad.
-- Los resultados de la sonda Taboo y FORTRESS son experimentales y se miden sobre conjuntos pequeños (20-25 casos), por lo que su robustez estadística es limitada.
+- El adaptador esta disenado y validado para el modelo base concreto `thinkingmachines/Inkling-2-Mini-Base`; su aplicacion a otras variantes o a `Inkling-2-Mini` post-entrenado no esta documentada.
+- La evaluacion se apoya en conjuntos relativamente pequenos (160 problemas multi-hop, 23 y 20 acertijos Taboo, 25 casos FORTRESS); la varianza estadistica de estas cifras es apreciable.
+- Los resultados de la model card provienen del propio autor del adaptador y no de una evaluacion independiente.
+- El estudio indica que el RL en `Inkling-2-Mini` amplifica 36 veces la senal del reloj `d_2027` y anade un desplazamiento medio de plantilla de chat; las sondas requieren silenciar esas 16 coordenadas y centrar las activaciones para transferir sin reentrenamiento, por lo que un uso ingenuo produce resultados cercanos al azar.
+- Riesgo de alucinacion: no se han publicado tasas de alucinacion en la informacion disponible.
+- Sesgos conocidos: no disponibles.
+- Idiomas soportados: no disponibles; no se puede asumir cobertura multilingue.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la licencia del modelo base debe verificarse por separado.
+- El ejemplo de la model card importa el paquete `inkling_varloop`, que no aparece como repositorio publicado en la informacion disponible; su disponibilidad y mantenimiento no estan garantizados.
+- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que indica una validacion comunitaria practicamente nula.
 
 ## Enlaces
 
-- Repositorio del adaptador: https://huggingface.co/Tonykip/inkling-2-mini-base-varloop-gate-adapter
-- Dataset de auditoría de dinámica de bucles: https://huggingface.co/datasets/Tonykip/inkling-2-mini-loop-dynamics-audit
+- Repositorio del adaptador en Hugging Face: https://huggingface.co/Tonykip/inkling-2-mini-base-varloop-gate-adapter
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini-Base
 - Modelo post-entrenado: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Dataset de auditoria de dinamica de bucles: https://huggingface.co/datasets/Tonykip/inkling-2-mini-loop-dynamics-audit
+- Perfil del autor: https://huggingface.co/Tonykip

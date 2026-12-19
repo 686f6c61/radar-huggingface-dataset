@@ -5,7 +5,7 @@
   "author": "RISys-Lab",
   "url": "https://huggingface.co/RISys-Lab/sparrow-videoglamm-unified",
   "created_at": "2026-12-09T04:38:39.000Z",
-  "updated_at": "2026-12-09T04:38:52.000Z",
+  "updated_at": "2026-12-18T13:28:29.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -36,8 +36,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "RISys-Lab/sparrow-unified",
+  "renamed_at": "2026-12-19T05:18:38.852Z",
   "benchmarks": [],
   "sources": []
 }

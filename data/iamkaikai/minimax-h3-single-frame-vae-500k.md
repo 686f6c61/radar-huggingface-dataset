@@ -2,101 +2,95 @@
 
 ## Resumen
 
-Este checkpoint independiente y experimental, desarrollado por el usuario iamkaikai, es un **decoder-only** de VAE diseñado para decodificar una única imagen a partir de un slice latente del modelo MiniMax H3. No es un modelo completo: no incluye encoder ni transformer, y no está pensado para producción. Parte del checkpoint comunitario `Mamad8/MiniMax-H3-Image-VAE` y se ha entrenado adicionalmente sobre 500.000 ejemplos de reconstrucción de imagen con el encoder H3 congelado, manteniendo entrenables el decoder completo y `post_quant_conv`. No se utilizaron textos ni captions durante el entrenamiento.
+MiniMax-H3-Single-Frame-VAE-500K es un checkpoint experimental de tipo decoder-only publicado por el usuario iamkaikai en Hugging Face. No es un modelo generativo completo: se trata del decodificador de un VAE (variational autoencoder) que convierte un único slice latente de MiniMax H3 en una imagen reconstruida. Deriva de Mamad8/MiniMax-H3-Image-VAE y se ha entrenado adicionalmente sobre 500.000 ejemplos únicos de reconstrucción de imagen usando un encoder congelado compatible con H3.
 
-El modelo destaca por su fiabilidad en contenido estructurado —contornos de producto, line art, diagramas, documentos y layouts tipo UI— y por superar al decoder oficial de MiniMax H3 en PSNR agregado (31,12 dB frente a 30,35 dB), aunque el decoder oficial sigue siendo superior en métricas perceptuales como SSIM, LPIPS y DISTS. Su repositorio ocupa 9,7 GB y se distribuye bajo la librería diffusers, con licencia no declarada.
+El modelo resuelve un problema muy concreto: la decodificación de un frame individual a partir de un latente de H3, con especial énfasis en contenido estructurado como diagramas, line art, documentos, interfaces y contornos de producto. Su relevancia radica en que mejora de forma consistente la nitidez y coherencia frente al decoder comunitario original, aunque no está pensado para sustituir al decoder de vídeo de MiniMax H3 ni para producción.
+
+El repositorio ocupa 9,7 GB y se distribuye en formato compatible con la librería `diffusers`. El entrenamiento se realizó sin texto ni captions, supervisando únicamente una condición de frontera temporal.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Decoder de VAE (basado en MiniMax H3 Visual VAE) |
-| Parametros totales | no disponible (repo de 9,7 GB) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (decoder de VAE, no modelo de lenguaje) |
+| Arquitectura | VAE decoder-only (decodificador convolucional de un VAE de MiniMax H3) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica (solo imagen, sin texto) |
+| Idiomas soportados | no disponible (modelo de imagen, sin capacidades linguisticas) |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (checkpoint de diffusers) |
+| Formato de pesos | no disponible explicitamente; libreria `diffusers`, tamano de repo 9,7 GB |
+| Modelo base | MiniMaxAI/MiniMax-H3 y Mamad8/MiniMax-H3-Image-VAE |
+| Tipo de tarea | Decodificacion de imagen (image reconstruction) a partir de un slice latente |
+| Datos de entrenamiento | 500.000 ejemplos unicos de reconstruccion de imagen |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint es un decoder de VAE puro, derivado del Visual VAE de MiniMax H3. Su arquitectura sigue el diseño del decoder del VAE oficial de H3, con la adición de `post_quant_conv` entrenable. El entrenamiento se realizó sobre 500.000 ejemplos únicos de reconstrucción de imagen, utilizando un encoder compatible con H3 congelado (no entrenable). El decoder completo y `post_quant_conv` sí fueron entrenables. No se emplearon captions ni texto durante el entrenamiento, lo que lo convierte en un modelo puramente visual.
+El checkpoint es un decodificador de VAE, no un transformer ni un modelo de lenguaje. Concretamente, se parte de `Mamad8/MiniMax-H3-Image-VAE` y se continúa el entrenamiento del decoder completo junto con `post_quant_conv`, manteniendo congelado el encoder compatible con H3. El entrenamiento se realizó sobre 500.000 ejemplos únicos de reconstrucción de imagen, sin utilizar texto ni captions en ningún momento.
 
-La innovación principal reside en el enfoque de entrenamiento: en lugar de entrenar un VAE completo desde cero, se parte de una inicialización comunitaria (`Mamad8/MiniMax-H3-Image-VAE`) y se refina únicamente el decoder con un objetivo de reconstrucción de un solo fotograma. Esto permite mejorar la precisión de píxeles (PSNR) en decodificación de imagen estática, pero sacrifica calidad perceptual en texturas y fotografía natural.
+La innovación técnica principal es el ajuste específico para decodificación de un único frame: el entrenamiento supervisó una única condición de frontera temporal, pero los pesos del decoder temporal completo se actualizaron. Esto produce muy buenos resultados en imágenes estáticas individuales, pero implica que, al decodificar secuencias completas, los frames posteriores pueden mostrar artefactos de rejilla, parpadeo, transiciones abruptas y deriva de textura. El repositorio incluye un loader estricto de decoder, integrado en un Space de Hugging Face y en una conversión para ComfyUI.
 
 ## Capacidades
 
-- Decodificación de una única imagen desde un slice latente de MiniMax H3.
-- Reconstrucción de imagen de alta fidelidad en términos de PSNR (31,12 dB en benchmark fijo de 288 casos).
-- Compatible con flujos de trabajo de H3: `t2va` (texto a latente) y `fl2va` (primer fotograma a latente).
-- Especialmente fiable en contenido estructurado: contornos de producto, line art, diagramas, documentos y layouts tipo UI.
-- Edición de imagen condicionada por primer fotograma, aunque con posible deriva compositiva durante la transición.
-- No incluye encoder ni transformer: solo decodificación de latentes ya generados.
+- Decodificación de una imagen individual a partir de un slice latente de MiniMax H3.
+- Reconstrucción de imagen de alta fidelidad en contenido estructurado: diagramas, line art, documentos, interfaces de usuario y contornos de producto.
+- Buen rendimiento en detalle natural, texturas repetidas, arquitectura y UI densa según las comparativas del autor.
+- Integración con la librería `diffusers` y con un loader estricto de decoder.
+- Uso en flujos `t2va` de H3 (text-to-video/audio) para decodificar un slice temporal fijo como imagen.
+- Uso en flujos `fl2va` de H3 (first-frame-conditioned) para experimentos de edición estática.
+- No incluye encoder ni transformer; no genera latentes por sí mismo.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües.
 
 ## Casos de uso
 
-- **Reconstrucción de imágenes desde latentes H3**: el caso de uso principal. Dado un slice latente generado por el modelo H3, este decoder produce una imagen decodificada con alta precisión de píxeles, útil para pipelines que necesitan extraer fotogramas individuales.
-- **Generación de texto a imagen mediante un slice latente único**: usando el flujo `t2va` de H3, se genera un latente normalizado completo y se decodifica un slice temporal fijo. Adecuado para prototipos de generación de imágenes de producto o diagramas técnicos, aunque el coste computacional es superior al de un generador de imágenes nativo.
-- **Edición de imagen condicionada por primer fotograma**: el flujo `fl2va` permite editar una imagen existente (por ejemplo, cambiar el tapizado de un sofá) decodificando slices temporales intermedios. Útil para experimentos de edición estática donde se acepta buscar el slice más favorable.
-- **Procesamiento de documentos y diagramas**: su fiabilidad en contenido estructurado lo hace adecuado para reconstruir diagramas técnicos, esquemas y layouts de documentos desde latentes H3.
-- **Line art y contornos de producto**: el modelo mantiene una alineación de bordes (Edge F1 de 0,7236) cercana al decoder oficial, lo que lo hace útil para reconstruir ilustraciones y contornos industriales.
-- **Investigación y experimentación con VAE de H3**: al ser un checkpoint independiente y abierto, sirve como base para estudiar el comportamiento del decoder de H3 en decodificación de fotograma único, comparar métricas de reconstrucción y explorar variantes de entrenamiento.
+- Reconstrucción de diagramas técnicos: el modelo decodifica latentes de H3 en diagramas con estructura y líneas nítidas, siendo adecuado para documentación técnica donde la coherencia estructural importa más que el texto exacto.
+- Generación de line art y bocetos: a partir de un latente generado por H3 en flujo `t2va`, se obtiene una imagen estática decodificada con mayor nitidez que el decoder comunitario, útil para prototipado visual.
+- Documentos e interfaces de usuario: la reconstrucción de layouts tipo UI y documentos es uno de los puntos fuertes declarados, permitiendo generar mockups estáticos a partir de latentes de H3.
+- Prototipado de producto: los contornos de producto y materiales se reconstruyen con buena fidelidad, adecuado para exploración de diseño industrial a partir de prompts fijos.
+- Experimentos de edición estática: usando el flujo `fl2va` de H3 con una imagen fuente, se pueden explorar slices intermedios para aplicar cambios de color o material, aunque con deriva de composición e iluminación.
+- Investigación sobre decodificadores de VAE: el checkpoint sirve como referencia para estudiar el efecto de entrenamiento adicional con encoder congelado sobre la calidad de reconstrucción de un solo frame.
+- Integración en ComfyUI: existe una conversión empaquetada por Alissonerdx que permite usar el decoder en flujos de ComfyUI sin reentrenamiento.
 
 ## Benchmarks y rendimiento
 
-Benchmark fijo de reconstrucción con 288 casos held-out que abarcan fotografías, texto, documentos, diagramas, line art, contornos de producto, contenido tipo UI y patrones sintéticos de alta frecuencia:
-
-| Decoder | PSNR dB ↑ | SSIM ↑ | LPIPS-Alex ↓ | DISTS ↓ | Edge F1 ↑ |
-|---|---:|---:|---:|---:|---:|
-| Official MiniMax H3 VAE | 30,3544 | **0,9258** | **0,0323** | **0,0533** | **0,7387** |
-| Mamad8/MiniMax-H3-Image-VAE | 22,7022 | 0,8060 | 0,1671 | 0,2494 | 0,4647 |
-| **Este checkpoint** | **31,1185** | 0,9208 | 0,0454 | 0,0883 | 0,7236 |
-
-El checkpoint obtiene el PSNR más alto de los tres, pero el decoder oficial de H3 sigue siendo superior en SSIM, LPIPS, DISTS y Edge F1. Frente a la inicialización comunitaria, reduce LPIPS en un 72,8 %, DISTS en un 64,6 % y eleva Edge F1 de 0,4647 a 0,7236.
-
-Estudio por dominio (valores como `este checkpoint / decoder oficial`; menor es mejor para LPIPS y DISTS, mayor para el resto):
-
-| Dominio | Casos | PSNR dB ↑ | SSIM ↑ | LPIPS ↓ | DISTS ↓ | Edge F1 ↑ |
-|---|---:|---:|---:|---:|---:|---:|
-| Fotografías amplias | 64 | 29,7037 / 30,9661 | 0,8504 / 0,8816 | 0,0873 / 0,0372 | 0,1439 / 0,0413 | 0,767 (truncado) |
-
-Los datos del resto de dominios no están disponibles en la información proporcionada.
+No se han publicado resultados de benchmarks numericos en la informacion disponible. El autor reporta comparativas cualitativas mediante imágenes de ejemplo (reconstrucción de diagramas, T2I de producto, edición de sofá, suite fija de 8 T2I y 2 ediciones) en las que el decoder 500K es "consistentemente mucho más nítido y coherente" que el decoder comunitario, pero sin métricas agregadas publicadas en la información disponible.
 
 ## Requisitos de hardware
 
-- Tamaño del repositorio: 9,7 GB (incluye pesos del decoder y `post_quant_conv`).
-- Requisitos de VRAM: no disponibles en la información proporcionada.
-- GPU recomendadas: no disponibles.
-- Al ser un decoder de VAE, la inferencia es significativamente más ligera que el modelo H3 completo, pero no se dispone de cifras concretas de latencia ni throughput.
-- Opciones de despliegue: librería diffusers declarada; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 9,7 GB, por lo que se requiere al menos esa cantidad de memoria para cargar los pesos completos en precisión nativa.
+- GPU recomendadas: no disponible. Por el tamaño del repositorio, GPUs con 16 GB o más de VRAM son el mínimo razonable; A100, H100 o RTX 4090 son opciones plausibles, pero no confirmadas por el autor.
+- Cabe en consumer GPU: probablemente en GPUs de 24 GB (RTX 3090/4090) cargando el checkpoint completo; no confirmado.
+- Opciones de despliegue: librería `diffusers` con loader estricto de decoder; conversión para ComfyUI (Alissonerdx/MiniMax-H3-Single-Frame-VAE-500K-Comfy); integración en el Space multimodalart/MiniMax-H3-images.
+- Latencia y throughput: no disponible. El autor advierte que usar H3 para T2I es sustancialmente más caro que un generador de imágenes dedicado, porque H3 construye y denoisa el latente conjunto de vídeo y audio.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | PSNR dB ↑ | SSIM ↑ | LPIPS ↓ | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| **Este checkpoint** | Decoder VAE (single-frame) | 31,1185 | 0,9208 | 0,0454 | no disponible | Hugging Face |
-| Official MiniMax H3 VAE | Decoder VAE (video completo) | 30,3544 | 0,9258 | 0,0323 | no disponible | Hugging Face |
-| Mamad8/MiniMax-H3-Image-VAE | Decoder VAE (inicialización comunitaria) | 22,7022 | 0,8060 | 0,1671 | no disponible | Hugging Face |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|---|
+| MiniMax-H3-Single-Frame-VAE-500K | VAE decoder-only | no disponible | no aplica | no disponible | Entrenado con 500K ejemplos; mejor nitidez que el decoder comunitario |
+| Mamad8/MiniMax-H3-Image-VAE | VAE decoder (base) | no disponible | no aplica | no disponible | Checkpoint de partida; el 500K lo mejora en reconstrucción de un frame |
+| Decoder comunitario de MiniMax H3 | VAE decoder | no disponible | no aplica | no disponible | Referencia de comparación en las imágenes del autor; menor coherencia y nitidez |
+| MiniMaxAI/MiniMax-H3 | Modelo completo (vídeo/audio) | no disponible | no disponible | no disponible | Modelo base del que provienen los latentes; no es un decoder |
 
-El decoder oficial de H3 sigue siendo la opción recomendada para uso general, especialmente en fotografía y texto pequeño. Este checkpoint es preferible cuando se prioriza la precisión de píxeles (PSNR) en contenido estructurado.
+No se dispone de datos numericos de comparacion entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- **No es un sustituto del decoder de video de MiniMax H3**: el entrenamiento supervisó una única condición de frontera temporal; los fotogramas posteriores en una decodificación de secuencia completa pueden mostrar artefactos de cuadrícula o bloque, parpadeo, transiciones abruptas y deriva de textura.
-- **Rendimiento perceptual inferior al decoder oficial**: aunque supera en PSNR, es peor en SSIM, LPIPS y DISTS, especialmente en fotografías naturales y texto pequeño.
-- **No es un generador de imágenes nativo**: el flujo `t2va` de H3 construye y denoisa un latente conjunto de video/audio, por lo que es sustancialmente más caro que un generador de imágenes dedicado.
-- **Deriva en edición de imagen**: en el flujo `fl2va`, la composición, iluminación, material o geometría pueden derivar durante la transición; puede ser necesario buscar entre múltiples slices para obtener un resultado útil.
-- **Licencia no declarada**: no se especifica la licencia, lo que impide garantizar el uso comercial.
-- **Checkpoint experimental**: no está pensado para producción, según el propio autor.
-- **Sesgos y alucinación**: no se dispone de información sobre sesgos conocidos ni evaluación de alucinación visual.
+- Checkpoint experimental y decoder-only: no incluye encoder ni transformer, y no está pensado para producción.
+- No debe usarse como decoder de sustitución para vídeo de MiniMax H3: los frames posteriores pueden mostrar artefactos de rejilla, parpadeo, transiciones abruptas y deriva de textura.
+- El texto exacto es un modo de fallo claro: etiquetas de diagramas, rótulos, señales y encabezados de UI suelen ser incorrectos aunque la estructura circundante sea buena.
+- En edición con flujo `fl2va`, los slices más fuertes alteran tipografía, iluminación, controles y geometría; puede requerir buscar entre múltiples slices para obtener un resultado útil.
+- Licencia no disponible: no se puede confirmar el uso comercial sin consultar el repositorio.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Riesgo de alucinación: no aplica en el sentido de un LLM, pero sí hay riesgo de reconstrucción incorrecta de detalles finos y texto.
+- Limitaciones de idioma: no aplica (modelo de imagen sin capacidades lingüísticas).
+- El uso de H3 para T2I es sustancialmente más caro que un generador de imágenes dedicado, porque H3 construye y denoisa el latente conjunto de vídeo y audio.
 
 ## Enlaces
 
-- [Hugging Face: iamkaikai/MiniMax-H3-Single-Frame-VAE-500K](https://huggingface.co/iamkaikai/MiniMax-H3-Single-Frame-VAE-500K)
-- [Hugging Face: MiniMaxAI/MiniMax-H3](https://huggingface.co/MiniMaxAI/MiniMax-H3)
-- [Hugging Face: Mamad8/MiniMax-H3-Image-VAE](https://huggingface.co/Mamad8/MiniMax-H3-Image-VAE)
-- [GitHub: MiniMax-AI/MiniMax-H3](https://github.com/MiniMax-AI/MiniMax-H3)
-- [GitHub: ai-models-lab/minimax-h3](https://github.com/ai-models-lab/minimax-h3)
-- [DeepWiki: MiniMax H3 Model Reference](https://deepwiki.com/ai-models-lab/minimax-h3/4-minimax-h3-model-reference)
-- [minimaxh3.run: Model Files & Downloads](https://minimaxh3.run/minimax-h3-model-files-downloads)
+- Repositorio Hugging Face: https://huggingface.co/iamkaikai/MiniMax-H3-Single-Frame-VAE-500K
+- Modelo base MiniMax H3: https://huggingface.co/MiniMaxAI/MiniMax-H3
+- Modelo base VAE: https://huggingface.co/Mamad8/MiniMax-H3-Image-VAE
+- Demo Space (Apolinario): https://huggingface.co/spaces/multimodalart/MiniMax-H3-images/blob/ac505386a8dae07ed21f715042b922cd452e24fd/h3_single_frame_vae.py
+- Conversión ComfyUI (Alissonerdx): https://huggingface.co/Alissonerdx/MiniMax-H3-Single-Frame-VAE-500K-Comfy/blob/585613a83692b77e5351ec47ff68a2eb3f0c79c7/README.md
+- Discusión pública sobre la conversión ComfyUI: https://huggingface.co/Alissonerdx/MiniMax-H3-Single-Frame-VAE-500K-Comfy/discussions/1

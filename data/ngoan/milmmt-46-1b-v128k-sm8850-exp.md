@@ -2,90 +2,91 @@
 
 ## Resumen
 
-`ngoan/milmmt-46-1b-v128k-sm8850-exp` es un paquete experimental de bundles LiteRT-LM derivados del modelo base `xiaomi-research/MiLMMT-46-1B-v1.0`, con vocabulario ampliado a 131.072 tokens en cuatro idiomas y escalado residual exacto `s=1/32`. Lo publica el usuario `ngoan` y esta orientado a benchmarking en dispositivo real sobre Snapdragon 8 Elite Gen 5 (SM8850, QNN 2.50 / HTP v81). No es un modelo nuevo entrenado desde cero, sino una reempaquetadura y cuantizacion del modelo base para ejecucion en NPU y CPU de plataformas moviles Qualcomm.
+MiLMMT-46-1B v128k (4-Language Vocab Pruned: VI/EN/ZH/KO) es un paquete de inferencia LiteRT-LM experimental derivado de `xiaomi-research/MiLMMT-46-1B-v1.0`, un modelo de traduccion automatica de 1.000 millones de parametros desarrollado por Xiaomi Research. El paquete ha sido preparado por Team HexaVoice para evaluacion en dispositivos Snapdragon SM8850 (HTP v81) y en CPU de iOS y Android.
 
-El repositorio ocupa 3,6 GB e incluye tres variantes de pesos LiteRT-LM: una en FP16 puro para HTP v81 (1.700,08 MB), una `a16w8` con `float_norm` y sin cuantizar la salida de logits de decodificacion (1.033,50 MB), y una variante CPU con cuantizacion dinamica `wi8_afp32` (886,90 MB). Su relevancia es practica: permite validar el modelo base en hardware movil real antes de un flujo QDC (Qualcomm Device Cloud) y comparar precision frente a tamano en NPU y CPU.
+El trabajo principal es la poda del vocabulario del modelo base de 262.144 a 131.072 tokens (2^17), restringido a cuatro idiomas (vietnamita, ingles, chino y coreano), lo que reduce a la mitad el tamano de la `lm_head` y recorta el bundle en 160,3 MB respecto a la version de produccion de 262K. Se distribuyen tres variantes: un bundle CPU int8 de 886,9 MB, un bundle NPU a16w8 de 1.033,5 MB y un bundle NPU FP16 de 1.700,1 MB.
 
-La ficha se basa unicamente en la informacion disponible en Hugging Face; no hay model card completa del autor ni datos de entrenamiento, benchmarks o evaluaciones publicadas en la fuente.
+La relevancia de esta ficha reside en que documenta un flujo de despliegue de traduccion en el dispositivo con datos de calidad medidos (COMET-22, chrF++, precision numerica) frente al modelo de referencia en BF16, aunque los bundles NPU siguen siendo experimentales y no han sido medidos en silicio SM8850 real.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (derivado de `xiaomi-research/MiLMMT-46-1B-v1.0`; formato LiteRT-LM) |
-| Parametros totales | no disponible (el nombre del base indica 1B; no se confirma en la ficha) |
+| Arquitectura | no disponible (modelo base de traduccion, distribuido en formato LiteRT-LM) |
+| Parametros totales | 1B (segun nombre del modelo base MiLMMT-46-1B-v1.0) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (la etiqueta `v128k` sugiere vocabulario de 131.072 tokens, no necesariamente contexto de 128k) |
-| Tipos de cuantizacion | FP16 puro; `a16w8` con `float_norm`; CPU `dynamic_wi8_afp32` |
-| Idiomas soportados | no disponible (la model card menciona vocabulario de 4 idiomas, sin detallar cuales) |
-| Licencia | gemma |
-| Formato de pesos | `.litertlm` (LiteRT-LM) |
-| Tamano del repositorio | 3,6 GB |
-| Libreria | litert-lm |
-| Modelo base | `xiaomi-research/MiLMMT-46-1B-v1.0` |
-| Hardware objetivo | Snapdragon 8 Elite Gen 5 (SM8850, QNN 2.50 / HTP v81) |
+| Longitud de contexto | no disponible (el sufijo v128k indica prefill 128 en los bundles) |
+| Tipos de cuantizacion | dynamic_wi8_afp32 (int8 pesos, fp32 activaciones), a16w8 con float_norm, FP16 puro |
+| Idiomas soportados | vietnamita (VI), ingles (EN), chino (ZH), coreano (KO) |
+| Licencia | Gemma Terms of Use |
+| Formato de pesos | LiteRT-LM (`model.litertlm`) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna del modelo base `MiLMMT-46-1B-v1.0`: no se especifica si es un transformer denso, MoE o hibrido, ni el numero exacto de capas, dimensiones o cabeceras. El paquete publicado es una conversion a LiteRT-LM con tres artefactos diferenciados por backend y precision: `npu_v3h_res32_v128k_pure_fp16` (FP16 puro para HTP v81), `npu_v3i_res32_v128k_a16w8_fl` (activaciones de 16 bits y pesos de 8 bits, con `float_norm` y la salida de logits de decodificacion sin cuantizar) y `cpu_int8_v128k` (cuantizacion dinamica `wi8_afp32` con prefill configurable a 32, 64 y 128).
+No se dispone de informacion detallada sobre la arquitectura interna del modelo base `xiaomi-research/MiLMMT-46-1B-v1.0` en la informacion proporcionada. Se trata de un modelo de traduccion de 1.000 millones de parametros, y los bundles distribuidos emplean el runtime LiteRT-LM con recetas de cuantizacion especificas para CPU y para el HTP v81 de Snapdragon SM8850.
 
-La innovacion tecnica destacable es el escalado residual exacto `s=1/32` aplicado en las variantes NPU, junto con el vocabulario ampliado a 131.072 tokens en cuatro idiomas. No hay informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset ni si el modelo base recibio RLHF, DPO o tecnicas similares. Tampoco se documenta ninguna tecnica de decodificacion especulativa o atencion lineal.
+La innovacion tecnica documentada es la poda de vocabulario de 262.144 a 131.072 tokens (2^17) limitada a VI/EN/ZH/KO, que reduce a la mitad la matriz `lm_head`. Ademas, el autor senala que separar el export puro de CPU (sin el escalado residual `s=1/32` usado en NPU FP16) recupero +0,12 de COMET y +1,29 de chrF en el par vi-ko respecto a exportar el int8 de CPU desde el checkpoint escalado con `s=1/32`. No se indica el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto: capacidad presumible por tratarse de un modelo de lenguaje, pero no documentada en la fuente.
-- Razonamiento, codigo y matematicas: no disponible.
-- Vision: no disponible (el prefijo `MiLMMT` podria sugerir multimodalidad, pero no se confirma en la informacion proporcionada).
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: la model card indica vocabulario de cuatro idiomas, sin especificar cuales ni el nivel de competencia.
-- Capacidades especiales: ejecucion optimizada en NPU HTP v81 de Qualcomm y en CPU mediante LiteRT-LM; escalado residual exacto `s=1/32`; vocabulario de 131.072 tokens.
+- Traduccion automatica entre vietnamita, ingles, chino y coreano.
+- Generacion de texto en el dominio de traduccion (pipeline `translation`).
+- Preservacion de precision numerica en la traduccion (`number_acc` medido en 93,84% en el bundle CPU int8 v128k).
+- Control de idioma de salida (`wrong_lang` medido en 0,00% en los bundles evaluados).
+- Ejecucion en el dispositivo mediante LiteRT-LM en CPU de iOS/Android y en HTP v81 de Snapdragon SM8850.
+- No se documentan capacidades de tool calling, agentes, vision, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Benchmarking en dispositivo movil real: el paquete esta disenado explicitamente para medir latencia y precision en Snapdragon 8 Elite Gen 5 antes de un flujo QDC. Se usaria cargando los tres bundles en el dispositivo y comparando la variante FP16 frente a `a16w8` y CPU `wi8_afp32`.
-- Validacion de cuantizacion en NPU: la variante `a16w8` con `float_norm` y logits sin cuantizar permite evaluar la perdida de calidad frente a FP16 puro en un mismo hardware, util para decidir el compromiso precision/tamano en produccion.
-- Prototipado de asistentes on-device: un modelo de ~1B en formato LiteRT-LM con vocabulario de 131.072 tokens puede integrarse en aplicaciones Android que requieran inferencia local sin conexion, sujeto a validar la calidad real del modelo base.
-- Investigacion en despliegue LiteRT-LM: el repositorio sirve como referencia de configuracion de bundles LiteRT-LM para HTP v81 (QNN 2.50), incluyendo parametros de prefill 32/64/128 en la variante CPU.
-- Evaluacion comparativa de vocabularios ampliados: la variante `v128k` permite estudiar el impacto de un vocabulario de 131.072 tokens en tamano de embedding, latencia y calidad frente al modelo base original.
-- Pruebas de regresion de precision: al ser una conversion experimental, puede usarse para detectar diferencias de salida entre el modelo base y los bundles cuantizados antes de adoptar el modelo en un producto.
+- Traduccion en el dispositivo en aplicaciones moviles: el bundle CPU int8 de 886,9 MB permite traducir texto entre VI, EN, ZH y KO sin conexion, con prefill configurable a 32/64/128 y calidad COMET-22 de 87,92 frente a 88,08 del modelo BF16 de referencia.
+- Subtitulacion y traduccion de conversaciones en tiempo real: el modelo base esta orientado a traduccion y el bundle CPU mantiene 0,00% de idioma erroneo, adecuado para turnos cortos en apps de mensajeria.
+- Traduccion de documentacion tecnica con cifras: la precision numerica medida (93,84%) lo hace apto para textos con cantidades, referencias o datos numericos que deben conservarse.
+- Evaluacion de despliegue en Snapdragon SM8850: los bundles NPU v3i (a16w8) y v3h (FP16) estan preparados para validar el rendimiento en el HTP v81 antes de pasar a produccion.
+- Traduccion integrada en asistentes de voz: la etiqueta `hexavoice` y el conjunto de evaluacion `hexavoice-dev-v1` de 768 turnos indican un enfoque en flujos conversacionales de voz.
+- Prototipado de pipelines de traduccion multilingue en Android/iOS: al usar LiteRT-LM, se puede integrar en apps nativas sin servidor y comparar recetas de cuantizacion (int8, a16w8, FP16) con las metricas publicadas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Evaluacion sobre `hexavoice-dev-v1` (768 turnos, texto limpio):
+
+| Modelo | Tamano | COMET-22 macro | chrF++ macro | number_acc macro | wrong_lang |
+|---|---:|---:|---:|---:|---:|
+| MiLMMT-46-1B BF16 262K (ref) | ~2,0 GB | 88,08 | 44,76 | 91,85% | 0,00% |
+| cpu_int8 262K (produccion) | 1.047,2 MB | 87,93 | 44,23 | 93,60% | 0,00% |
+| cpu_int8_v128k (puro, sin s=1/32) | 886,9 MB | 87,92 | 44,25 | 93,84% | 0,00% |
+
+El bundle `cpu_int8_v128k` pierde 0,013 puntos de COMET-22 respecto al BF16 de referencia y gana 0,24 puntos de precision numerica. Los bundles NPU (`npu_v3i_res32_v128k_a16w8_fl` y `npu_v3h_res32_v128k_pure_fp16`) no tienen resultados de calidad publicados en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia: los bundles ocupan 1.700,08 MB (FP16 NPU), 1.033,50 MB (`a16w8` NPU) y 886,90 MB (CPU `wi8_afp32`); el repositorio completo ocupa 3,6 GB.
-- GPU/NPU recomendadas: Snapdragon 8 Elite Gen 5 (SM8850) con HTP v81 y QNN 2.50 para las variantes NPU; cualquier CPU compatible con LiteRT-LM para la variante CPU.
-- Cabe en hardware consumer: si, en dispositivos moviles con Snapdragon 8 Elite Gen 5; no se documenta compatibilidad con GPU de escritorio (A100, H100, RTX 4090) porque el formato `.litertlm` esta orientado a LiteRT-LM.
-- Opciones de despliegue: LiteRT-LM (libreria declarada); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible; el proposito declarado del paquete es precisamente medirlos en dispositivo real.
+- VRAM/RAM estimada para inferencia: 886,9 MB (bundle CPU int8 v128k), 1.033,5 MB (bundle NPU a16w8) y 1.700,1 MB (bundle NPU FP16).
+- GPU recomendadas: no aplica; los bundles estan orientados a CPU de iOS/Android y al HTP v81 de Snapdragon SM8850.
+- Cabe en dispositivos moviles consumer: si, con el bundle CPU int8 de 886,9 MB; los bundles NPU requieren hardware Snapdragon SM8850.
+- Opciones de despliegue: runtime LiteRT-LM (`model.litertlm`); no se documentan soportes de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. El bundle CPU fue medido en Mac con `CLiteRTLM` sobre 768 turnos de `hexavoice-dev-v1`, pero no se publican cifras de latencia ni tokens por segundo.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento del modelo base ni de los bundles, por lo que no es posible una comparativa cuantitativa fiable. Como referencia estructural:
-
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Calidad (COMET-22 macro) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `ngoan/milmmt-46-1b-v128k-sm8850-exp` | no disponible (~1B por nombre del base) | no disponible | `.litertlm` | gemma | Hugging Face (0 descargas, experimental) |
-| `xiaomi-research/MiLMMT-46-1B-v1.0` | no disponible (~1B por nombre) | no disponible | no disponible | no disponible | Hugging Face (modelo base) |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| MiLMMT-46-1B BF16 262K (ref) | 1B | no disponible | 88,08 | Gemma Terms of Use | Hugging Face |
+| cpu_int8 262K (produccion) | 1B | no disponible | 87,93 | Gemma Terms of Use | Hugging Face |
+| cpu_int8_v128k (este bundle) | 1B | no disponible | 87,92 | Gemma Terms of Use | Hugging Face |
+| npu_v3i / npu_v3h (este repo) | 1B | no disponible | no disponible | Gemma Terms of Use | Hugging Face |
+
+No se dispone de datos de otros modelos de traduccion comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Paquete experimental: la propia model card lo etiqueta como "experimental" y "pre-QDC staging"; no debe asumirse estabilidad para produccion.
-- Sin benchmarks ni evaluaciones publicadas: no hay evidencia de calidad, alucinacion o rendimiento en tareas concretas.
-- Licencia `gemma`: impone restricciones de uso comercial y obligaciones de atribucion propias de la familia Gemma; es necesario revisar los terminos antes de cualquier despliegue.
-- Hardware muy especifico: las variantes NPU estan dirigidas a Snapdragon 8 Elite Gen 5 (SM8850, HTP v81, QNN 2.50); en otro hardware solo seria aplicable la variante CPU.
-- Idiomas no detallados: se mencionan cuatro idiomas en el vocabulario, pero no se especifican cuales ni su cobertura real.
-- Sin informacion sobre sesgos, seguridad o datos de entrenamiento del modelo base.
-- Repositorio con 0 descargas y 0 likes: no hay senales de adopcion ni soporte comunitario.
-- El sufijo `v128k` se refiere al vocabulario de 131.072 tokens, no a una ventana de contexto de 128.000 tokens; no confundir ambos conceptos.
+- Los bundles NPU (`v3i` y `v3h`) son experimentales y no han sido medidos en silicio SM8850 real; su calidad y rendimiento en el HTP v81 no estan verificados.
+- El vocabulario esta podado a cuatro idiomas (VI/EN/ZH/KO); cualquier traduccion fuera de ese conjunto no esta soportada.
+- La licencia es Gemma Terms of Use, con restricciones de uso comercial que deben revisarse antes de desplegar en produccion (ver `NOTICE` en el repositorio).
+- El modelo es de traduccion; no se documentan capacidades de razonamiento, codigo, tool calling ni agentes.
+- No se publican datos de sesgos, riesgo de alucinacion ni comportamiento en dominios fuera de `hexavoice-dev-v1`.
+- El repositorio tiene 31 descargas y 0 likes, lo que indica un uso muy limitado y poca validacion externa.
+- El bundle CPU se midio en Mac con `CLiteRTLM`; el rendimiento en CPU de iOS/Android real no esta documentado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ngoan/milmmt-46-1b-v128k-sm8850-exp
 - Modelo base: https://huggingface.co/xiaomi-research/MiLMMT-46-1B-v1.0
-- LiteRT-LM (libreria declarada): no se proporciona enlace en la informacion disponible.
-- Paper, blog o demo: no disponible.

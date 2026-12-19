@@ -2,76 +2,81 @@
 
 ## Resumen
 
-`adriano-dalessandro/lgcount` es un repositorio alojado en Hugging Face por el usuario adriano-dalessandro. La model card publicada es practicamente vacia: unicamente contiene la declaracion de licencia `apache-2.0`, sin descripcion del modelo, arquitectura, datos de entrenamiento ni capacidades. El repositorio tiene un tamano de 0,7 GB, lo que sugiere la presencia de pesos de un modelo de dimensiones pequenas o medianas, pero no permite determinar con certeza su naturaleza.
+LGCount es un adaptador LoRA para el modelo de difusion de imagenes `black-forest-labs/flux-3-image-klein-base`, desarrollado por Adriano D'Alessandro, Ali Mahdavi-Amiri y Ghassan Hamarneh. Su proposito es resolver una tarea concreta de vision por computador: el conteo de objetos en imagenes en regimen zero-shot, es decir, sin necesidad de reentrenar ni disponer de ejemplos etiquetados de la categoria objetivo. En lugar de usar un detector clasico o un regresor de densidad, LGCount emplea guiado por layout (layout-guided diffusion) para aprovechar el conocimiento visual ya presente en el modelo de difusion subyacente.
 
-No se dispone de informacion sobre la arquitectura, el numero de parametros, la longitud de contexto ni los idiomas soportados. El pipeline declarado en Hugging Face no esta disponible, y el repositorio no registra descargas ni interacciones en el momento de la consulta. El nombre "lgcount" podria sugerir una funcion relacionada con conteo, pero se trata de una especulacion no confirmada por la documentacion.
+El modelo se distribuye como un unico fichero de pesos LoRA (`lgcount_e5c.safetensors`) de aproximadamente 0,7 GB, por lo que no es un modelo autonomo: requiere cargar el modelo base FLUX.3 Image Klein y aplicar el adaptador encima. La relevancia actual radica en que el conteo zero-shot es util en escenarios donde no existen datasets etiquetados para la categoria a contar (agricultura, control de calidad industrial, analisis de microscopia), y este enfoque reutiliza un modelo generativo grande en lugar de entrenar un detector especifico.
 
-Dada la ausencia de documentacion tecnica, esta ficha se limita a reflejar los metadatos disponibles y marca explicitamente como "no disponible" cualquier dato que no pueda verificarse. No se recomienda su uso en produccion sin una evaluacion previa por parte del equipo tecnico.
+La informacion publicada es escasa: la model card se limita a enlazar el paper, el repositorio de codigo y una demo en Hugging Face Spaces, sin detallar hiperparametros de entrenamiento, datos utilizados ni resultados numericos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | no disponible (repo de 0,7 GB) |
+| Arquitectura | Adaptador LoRA sobre un modelo de difusion de imagenes (base: FLUX.3 Image Klein) |
+| Parametros totales | No disponible (el repo pesa 0,7 GB; corresponde al adaptador LoRA, no al modelo base) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible (modelo de vision, no de texto) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (fichero `lgcount_e5c.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. Se desconoce si se trata de un transformer, un modelo MoE, una arquitectura hibrida o cualquier otra variante. Tampoco hay datos sobre el volumen de tokens de entrenamiento, la composicion del dataset, la existencia de fases de RLHF o DPO, ni sobre innovaciones tecnicas como decodificacion especulativa o atencion lineal.
+LGCount es un adaptador LoRA entrenado sobre `black-forest-labs/flux-3-image-klein-base`, un modelo de difusion de imagenes. La innovacion propuesta es el "layout-guided diffusion": en lugar de predecir directamente un mapa de densidad o un numero, el metodo guia el proceso de difusion mediante informacion de layout para que el modelo base genere o evalue representaciones coherentes con la distribucion espacial de los objetos a contar. El conteo se obtiene de forma zero-shot, sin ajuste especifico por categoria.
 
-El unico dato objetivo es el tamano del repositorio (0,7 GB), que en funcion del formato de pesos podria corresponder a un modelo de entre cientos de millones y unos pocos miles de millones de parametros. Esta estimacion es orientativa y no debe tomarse como un dato confirmado.
+No se dispone de informacion sobre el numero de tokens o imagenes de entrenamiento, la composicion del dataset, el rango y alpha del LoRA, la tasa de aprendizaje ni si se aplicaron tecnicas de refuerzo o preferencia. Tampoco se detalla en la model card ninguna innovacion adicional como decodificacion especulativa o atencion lineal. El identificador `e5c` en el nombre del fichero sugiere una configuracion experimental concreta, pero su significado no esta documentado en la informacion disponible.
 
 ## Capacidades
 
-- No se ha documentado ninguna capacidad especifica en la model card.
-- No hay evidencia de soporte de tool calling ni function calling.
-- No hay evidencia de soporte para agentes o razonamiento multi-paso.
-- No se ha declarado soporte multilingue.
-- No se ha declarado ningun modo especial (thinking mode, vision, audio u otros).
+- Conteo de objetos en imagenes en regimen zero-shot, sin ejemplos etiquetados de la categoria objetivo.
+- Conteo guiado por layout: utiliza la estructura espacial de la escena para guiar el proceso de difusion.
+- Reutilizacion del conocimiento visual del modelo de difusion base FLUX.3 Image Klein.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documenta capacidad multilingue (es un modelo de vision).
+- No se documenta modo de razonamiento (thinking) ni capacidades de audio.
+- Capacidad de vision: si, orientada especificamente a la tarea de conteo.
 
 ## Casos de uso
 
-- Evaluacion experimental: el modelo puede descargarse y probarse en un entorno aislado para determinar empiricamente sus capacidades antes de considerar cualquier uso.
-- Investigacion de repositorios sin documentacion: sirve como caso de estudio sobre la importancia de la model card en la publicacion de modelos.
-- Pruebas de integracion de pipelines: si el equipo confirma el formato de pesos, podria emplearse para validar flujos de carga y despliegue en herramientas como transformers o llama.cpp.
-- Analisis de licencias: al estar bajo apache-2.0, permite estudiar casos de publicacion con licencia permisiva pero sin documentacion tecnica asociada.
-- Docencia: util como ejemplo de repositorio incompleto para formar a equipos en la evaluacion critica de modelos open source.
-- Auditoria interna: puede incluirse en un inventario de modelos del ecosistema Hugging Face para trazar su procedencia y estado de documentacion.
-
-En ningun caso se recomienda su uso en produccion sin una validacion previa completa.
+- Conteo de cultivos o frutos en imagenes aereas de agricultura: el modelo permite estimar el numero de plantas o frutos por parcela sin entrenar un detector especifico para cada cultivo, gracias al regimen zero-shot.
+- Control de calidad industrial: contar piezas, defectos o componentes en imagenes de linea de produccion cuando no existe un dataset etiquetado para esa pieza concreta.
+- Analisis de microscopia: contar celulas u organismos en imagenes cientificas, donde las categorias cambian con frecuencia y etiquetar es costoso.
+- Aforo y conteo de personas en espacios controlados: estimar el numero de individuos en una escena a partir de una imagen fija, sin necesidad de reentrenamiento.
+- Inventario visual en comercio y logistica: contar articulos en estanterias o contenedores en fotografias, aprovechando que el modelo no requiere ejemplos de la categoria.
+- Investigacion en vision por computador: servir como linea base reproducible para experimentos de conteo zero-shot, con codigo y paper publicados.
+- Demo interactiva: la demo en Hugging Face Spaces permite probar el conteo sobre imagenes subidas por el usuario sin infraestructura propia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de resultados (FSC-147, MAE, RMSE u otras metricas habituales en conteo de objetos) ni comparaciones numericas con otros metodos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el tamano del repo (0,7 GB) sugiere que podria caber en GPUs de consumo, pero no puede confirmarse sin conocer el formato de pesos y la arquitectura.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada.
-- Opciones de despliegue: no disponible; no se ha verificado compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: no disponible. El adaptador LoRA ocupa 0,7 GB, pero la inferencia requiere cargar el modelo base FLUX.3 Image Klein, cuyo tamano no se detalla en la informacion proporcionada.
+- GPU recomendadas: no disponible. Al tratarse de un modelo de difusion de imagenes, se espera que requiera GPU con VRAM suficiente para el modelo base, pero no se especifican modelos concretos (A100, H100, RTX 4090, etc.).
+- Cabe en GPU consumer: no disponible.
+- Opciones de despliegue: no se documentan (no se mencionan vLLM, llama.cpp, Ollama ni TGI; al ser un modelo de difusion, el despliegue tipico seria via diffusers, pero no se confirma en la informacion).
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La ausencia de datos sobre parametros, contexto y rendimiento impide establecer una comparacion fundamentada con alternativas de la misma categoria.
+No disponible. La informacion proporcionada no incluye modelos comparables ni datos de rendimiento que permitan establecer una comparativa con alternativas de conteo zero-shot (como metodos basados en deteccion o regresion de densidad).
 
 ## Limitaciones y advertencias
 
-- Model card practicamente vacia: no hay descripcion de arquitectura, entrenamiento ni capacidades.
-- Riesgo elevado de comportamiento impredecible al no existir documentacion sobre sesgos, alucinacion o limites de contexto.
-- Imposible verificar los idiomas soportados ni la calidad de las respuestas.
-- La licencia apache-2.0 permite uso comercial, pero la falta de documentacion traslada al usuario toda la responsabilidad sobre el comportamiento del modelo.
-- Sin descargas ni likes registrados, no hay senales de validacion por parte de la comunidad.
-- No debe desplegarse en produccion sin una evaluacion tecnica independiente y una auditoria de seguridad.
+- Sesgos conocidos: no disponibles. Al heredar el conocimiento del modelo base FLUX.3 Image Klein, es previsible que arrastre sesgos de sus datos de entrenamiento, pero no se documenta.
+- Riesgo de alucinacion: no cuantificado. En tareas de conteo, el modelo podria producir estimaciones incorrectas en escenas densas u objetos ocluidos; no se aportan tasas de error.
+- Limitaciones de contexto o idioma: no disponible. Es un modelo de vision, por lo que la limitacion relevante seria la resolucion de imagen soportada, que no se especifica.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base FLUX.3 Image Klein tiene su propia licencia que debe verificarse por separado antes de uso en produccion.
+- Caveat importante: el repositorio solo contiene el adaptador LoRA; es imprescindible cargar el modelo base para poder ejecutarlo. La ausencia de benchmarks publicados y de documentacion de entrenamiento limita la evaluacion rigurosa en produccion.
+- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que no ha sido validado por la comunidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/adriano-dalessandro/lgcount
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion disponible.
+- Paper: https://arxiv.org/abs/2611.33344
+- Codigo: https://github.com/adrian-dalessandro/LGCount
+- Demo: https://huggingface.co/spaces/adriano-dalessandro/lgcount
+- Modelo base: black-forest-labs/flux-3-image-klein-base

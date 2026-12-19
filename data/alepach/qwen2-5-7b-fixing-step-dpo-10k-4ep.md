@@ -2,50 +2,51 @@
 
 ## Resumen
 
-Alepach/qwen2.5-7b-fixing-step-dpo-10k-4ep es un ajuste fino (fine-tune) del modelo Qwen2.5-7B de Alibaba, publicado por el usuario Alepach en Hugging Face. El modelo parte de la base Qwen2.5 de 7 mil millones de parametros y aplica un entrenamiento de preferencias con la tecnica Step-DPO (Direct Preference Optimization aplicada a pasos intermedios de razonamiento), orientado a corregir errores en cadenas de razonamiento matematico paso a paso.
+Alepach/qwen2.5-7b-fixing-step-dpo-10k-4ep es un ajuste fino (fine-tuning) del modelo Qwen/Qwen2.5-7B-Instruct realizado por el usuario Alepach. Se trata de un modelo de generacion de texto de 7.615.616.512 parametros (aproximadamente 7,6 mil millones) orientado a razonamiento matematico, entrenado mediante tecnicas de DPO (Direct Preference Optimization) y Step-DPO sobre un dataset propio denominado Alepach/fixingDPO.
 
-Segun la informacion disponible en el modelo hermano (la variante "standard"), el entrenamiento se realizo sobre 10.000 pares de preferencia Step-DPO muestreados de forma determinista con semilla 42. Cada par contiene un problema matematico, un prefijo de razonamiento que termina en "Step N:", un paso de reemplazo correcto extraido de una continuacion que alcanzo la respuesta de referencia, y el paso erroneo original como respuesta rechazada. La variante "fixing" sugiere un enfoque centrado en corregir el paso defectuoso en lugar de sustituirlo por uno generico.
+El modelo parte de la arquitectura Qwen2 de Alibaba y hereda las capacidades conversacionales del Instruct base, pero incorpora un proceso de alineacion adicional orientado a corregir pasos intermedios en cadenas de razonamiento matematico, segun indica la referencia al paper arXiv:2406.18629 (Step-DPO). Es relevante para quienes buscan un modelo de 7B con licencia Apache 2.0 y enfasis en matematicas, aunque su acceso esta restringido (gated) y no cuenta con descargas ni valoraciones publicas en el momento de redactar esta ficha.
 
-El modelo es relevante para investigadores interesados en tecnicas de alineacion a nivel de paso (process supervision) aplicadas a modelos de 7B con licencia Apache 2.0. No obstante, la ficha publica es extremadamente escasa: no hay pipeline declarado, no se listan idiomas, no hay datos de benchmarks ni descripcion tecnica propia en la informacion proporcionada, y el acceso esta restringido (gated).
+La ficha se basa unicamente en los metadatos disponibles del Hub; la model card no proporciona detalles sobre composicion del dataset, hiperparametros ni resultados de evaluacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-7B); detalles no disponibles en la informacion proporcionada |
-| Parametros totales | 7B (aproximado, segun el nombre del modelo) |
+| Arquitectura | Qwen2 (transformer decoder-only), base Qwen/Qwen2.5-7B-Instruct |
+| Parametros totales | 7.615.616.512 (aprox. 7,6B) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizaciones GGUF/AWQ no publicadas por el autor) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del Qwen2.5-7B base, un transformer decoder-only con atencion por causalidad, aunque la informacion proporcionada no detalla configuracion de capas, dimensiones ocultas ni mecanismos de atencion especificos. Sobre esa base se aplica un ajuste fino con Step-DPO, una variante de DPO que opera a nivel de paso intermedio de razonamiento en lugar de a nivel de respuesta completa. Segun la ficha del modelo hermano "standard", se utilizaron 10.000 pares de preferencia muestreados deterministamente con semilla 42, cada uno compuesto por un problema matematico, un prefijo de razonamiento hasta "Step N:", un paso correcto elegido y el paso erroneo original como rechazado.
+El modelo es un transformer decoder-only de la familia Qwen2, inicializado desde Qwen/Qwen2.5-7B-Instruct. Sobre esa base se aplica un ajuste fino con DPO y Step-DPO, tecnicas de alineacion por preferencias que optimizan la politica frente a pares de respuestas preferidas y no preferidas. El tag "fixing-dpo" y el dataset Alepach/fixingDPO sugieren que el entrenamiento se centra en corregir pasos erroneos dentro de razonamientos matematicos, en linea con el enfoque del paper arXiv:2406.18629 (Step-DPO), que penaliza pasos intermedios incorrectos en lugar de evaluar solo la respuesta final.
 
-La variante "fixing" sugiere que el objetivo de entrenamiento enfatiza la correccion del paso defectuoso, si bien la informacion disponible no especifica la diferencia exacta de construccion de pares respecto a la variante "standard" ni el numero de epocas (el sufijo "4ep" indica 4 epocas). No se detalla si hubo RLHF adicional, mezcla de datos generales o fases de SFT previas. Tampoco se especifica el numero total de tokens de entrenamiento ni la composicion del dataset mas alla de los pares de preferencia matematicos.
+El nombre del repositorio indica "10k-4ep", lo que sugiere 10.000 ejemplos y 4 epocas de entrenamiento, aunque estos datos no estan confirmados en la informacion disponible. No se especifican el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases adicionales de RLHF o SFT. Tampoco se detallan innovaciones tecnicas propias mas alla del uso de Step-DPO.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en dominios generales, heredados del modelo base Qwen2.5-7B.
-- Razonamiento matematico paso a paso, con especial enfasis en la correccion de pasos intermedios erroneos gracias al entrenamiento Step-DPO.
-- Generacion de cadenas de razonamiento estructuradas con marcadores de paso ("Step N:").
-- Capacidades de codigo y matematicas heredadas del modelo base (no verificadas en la informacion proporcionada).
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: parcialmente implicito por el formato de razonamiento por pasos, pero no documentado.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Capacidades especiales (vision, audio, thinking mode): no disponible.
+- Generacion de texto conversacional en formato chat, heredada de Qwen2.5-7B-Instruct.
+- Razonamiento matematico mejorado mediante Step-DPO, orientado a corregir pasos intermedios en cadenas de razonamiento.
+- Razonamiento multi-paso y resolucion de problemas matematicos.
+- Generacion de codigo y tareas generales de lenguaje, en la medida en que el modelo base las soporta.
+- Soporte multilingue: no confirmado en los metadatos; depende de las capacidades del base Qwen2.5-7B-Instruct.
+- Tool calling / function calling: no confirmado explicitamente para este fine-tuning.
+- Capacidades de agente: no confirmadas.
+- Capacidades especiales (vision, audio, modo thinking): no disponibles.
 
 ## Casos de uso
 
-- Correccion de cadenas de razonamiento matematico: el modelo puede emplearse para identificar y reescribir pasos erroneos en soluciones generadas por otros modelos, actuando como verificador o corrector de proceso en pipelines de generacion matematica.
-- Destilacion de datos de proceso: generar conjuntos de datos de supervision a nivel de paso (process supervision) para entrenar modelos mas pequenos, usando el modelo como generador de pasos correctivos.
-- Investigacion en alineacion: servir como punto de comparacion en estudios sobre Step-DPO frente a DPO estandar, dado que existen variantes "standard" y "fixing" del mismo autor.
-- Tutoria matematica interactiva: el modelo puede descomponer problemas en pasos y corregir errores del estudiante, siempre que se valide su calidad con evaluaciones propias, dado que no hay benchmarks publicados.
-- Evaluacion de robustez de razonamiento: utilizar el modelo para estudiar como el ajuste a nivel de paso afecta a la tasa de errores en problemas de varias etapas.
-- Base para ajustes posteriores: al tener licencia Apache 2.0, puede servir como punto de partida para fine-tunes adicionales en dominios cientificos o educativos.
+- Resolucion de problemas matematicos paso a paso: el modelo puede generar cadenas de razonamiento detalladas y corregir errores intermedios gracias al entrenamiento con Step-DPO, adecuado para tutoria automatica o generacion de soluciones verificables.
+- Generacion de explicaciones educativas: util para producir explicaciones de ejercicios de matematicas en formato conversacional, aprovechando el ajuste sobre el Instruct base.
+- Evaluacion y correccion de razonamientos: puede emplearse como componente en pipelines que detectan y corrigen pasos erroneos en soluciones generadas por otros modelos.
+- Asistente conversacional de proposito general: al partir de Qwen2.5-7B-Instruct, mantiene capacidad de dialogo multi-turno para consultas generales.
+- Generacion de codigo en entornos de desarrollo: el modelo base soporta generacion de codigo; el fine-tuning no lo degrada necesariamente, aunque no hay evaluacion publicada.
+- Prototipado e investigacion en alineacion: sirve como caso de estudio reproducible de aplicacion de Step-DPO sobre un modelo de 7B con licencia permisiva.
+- Despliegue en entornos con recursos limitados: al ser un modelo de 7,6B, puede ejecutarse en una unica GPU consumer de gama alta con cuantizacion adecuada.
 
 ## Benchmarks y rendimiento
 
@@ -53,37 +54,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16/BF16: aproximadamente 14-16 GB para los 7B parametros mas overhead de activaciones y cache KV.
-- VRAM estimada en cuantizacion de 8 bits: aproximadamente 8-9 GB.
-- VRAM estimada en cuantizacion de 4 bits: aproximadamente 5-6 GB.
-- GPU recomendadas: A100 40GB o H100 para despliegue en precision completa con contexto largo; RTX 4090 (24 GB) para FP16 con contexto moderado; RTX 3090/4080 para cuantizacion 8 bits.
-- Cabe en GPU de consumo: si, en RTX 4090 en FP16 y en GPUs con 8 GB o mas usando cuantizacion 4 bits (estimacion generica para un modelo de 7B, no verificada para este checkpoint concreto).
-- Opciones de despliegue: vLLM, TGI, llama.cpp, Ollama y transformers, siempre que se generen o dispongan de pesos en los formatos correspondientes (no se confirma en la informacion proporcionada que existan GGUF publicados).
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia en FP16/BF16: aproximadamente 15-16 GB solo para pesos, mas overhead de KV cache; se recomienda al menos 24 GB.
+- VRAM estimada con cuantizacion de 8 bits: alrededor de 8-9 GB; con 4 bits, alrededor de 5-6 GB (estimaciones basadas en el tamano de parametros; el autor no publica versiones cuantizadas).
+- GPU recomendadas: A100 40GB, H100, L40S para produccion; RTX 4090 (24 GB) para FP16 con contexto moderado; RTX 3090/4080 para cuantizacion 8 bits.
+- Cabe en GPU consumer: si, en RTX 4090 en FP16 con contexto limitado, y en GPUs de 12-16 GB con cuantizacion.
+- Opciones de despliegue: transformers, text-generation-inference (tag text-generation-inference), endpoints compatibles; vLLM, llama.cpp y Ollama son compatibles con la arquitectura Qwen2 aunque el autor no publica GGUF.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Entrenamiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Alepach/qwen2.5-7b-fixing-step-dpo-10k-4ep | 7B | no disponible | Step-DPO sobre 10k pares, 4 epocas | Apache 2.0 | Gated en Hugging Face |
-| Alepach/qwen2.5-7b-standard-step-dpo-10k-4ep | 7B | no disponible | Step-DPO estandar sobre 10k pares, 4 epocas | Apache 2.0 | Hugging Face |
-| Qwen2.5-7B (base) | 7B | no disponible en esta ficha | Preentrenamiento + SFT + alineacion de Alibaba | Apache 2.0 (modelo base) | Hugging Face |
+| Alepach/qwen2.5-7b-fixing-step-dpo-10k-4ep | 7,6B | no disponible | Step-DPO matematico | Apache 2.0 | Gated en HF |
+| Qwen/Qwen2.5-7B-Instruct | 7,6B | 128K (segun model card oficial de Qwen) | Instruct general | Apache 2.0 | Publico |
+| Qwen/Qwen2.5-Math-7B-Instruct | 7,6B | 4K (segun model card oficial) | Matematicas | Apache 2.0 | Publico |
 
-La comparativa se limita a las variantes del mismo autor y al modelo base, ya que no se dispone de datos de rendimiento para contrastar con otros fine-tunes de 7B orientados a matematicas.
+La comparativa se limita a modelos de la misma familia y tamano; no se dispone de datos de rendimiento de este fine-tuning para establecer diferencias cuantitativas.
 
 ## Limitaciones y advertencias
 
-- No se han publicado benchmarks: no hay evidencia cuantitativa de mejora frente al modelo base ni frente a la variante "standard".
-- La ficha del modelo en Hugging Face carece de descripcion tecnica, pipeline declarado e idiomas, lo que dificulta evaluar su alcance real.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de descargar los pesos.
-- Riesgo de alucinacion inherente a los modelos de 7B, especialmente en problemas matematicos de varios pasos fuera de la distribucion de entrenamiento.
-- El entrenamiento se centra en problemas matematicos; el rendimiento en otros dominios puede haberse degradado respecto al modelo base (olvido catastrofico no documentado).
-- Sesgos: no documentados en la informacion proporcionada; se heredan los del modelo base Qwen2.5-7B.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias ni documentacion de calidad; conviene validar en el dominio de aplicacion antes de produccion.
-- El sufijo "4ep" indica 4 epocas sobre 10k pares; no se documenta si hubo regularizacion o mezcla con datos generales para mitigar sobreajuste.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de descargar.
+- Sin descargas ni likes publicos: no hay evidencia comunitaria de validacion ni evaluaciones independientes.
+- No se publican benchmarks: no es posible verificar la mejora real frente al modelo base.
+- Riesgo de alucinacion inherente a modelos de 7B, especialmente en razonamiento matematico complejo.
+- Sesgos: no documentados; hereda los del base Qwen2.5-7B-Instruct.
+- Idiomas soportados no confirmados en los metadatos.
+- Longitud de contexto no especificada; se asume la del base, pero no esta verificado.
+- El dataset de entrenamiento (Alepach/fixingDPO) es propio y de composicion desconocida, lo que dificulta evaluar su generalizacion.
+- Licencia Apache 2.0 permite uso comercial, pero el acceso gated puede imponer condiciones adicionales del autor.
 
 ## Enlaces
 
-- Hugging Face (modelo): https://huggingface.co/Alepach/qwen2.5-7b-fixing-step-dpo-10k-4ep
-- Hugging Face (variante standard): https://huggingface.co/Alepach/qwen2.5-7b-standard-step-dpo-10k-4ep
-- FriendliAI (variante standard): https://friendli.ai/models/Alepach/qwen2.5-7b-standard-step-dpo-10k-4ep
+- Hugging Face: https://huggingface.co/Alepach/qwen2.5-7b-fixing-step-dpo-10k-4ep
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
+- Dataset: https://huggingface.co/datasets/Alepach/fixingDPO
+- Paper Step-DPO: https://arxiv.org/abs/2406.18629

@@ -2,113 +2,101 @@
 
 ## Resumen
 
-WARMIND-Z-Image-Turbo-DUO-FLARE-gb202 es un núcleo de difusión text-to-image empaquetado para el runtime NVIDIA Flare v0.7.4, derivado del checkpoint Tongyi-MAI/Z-Image-Turbo (licencia Apache 2.0) y publicado por el autor jcartu bajo el namespace LocalInferenceLab. No se distribuye como un modelo de pesos en el sentido habitual, sino como un "core" compilado para la arquitectura Blackwell SM120 (gb202, configuración tp1) que se sirve mediante el runtime Flare, sin dependencia de Python en tiempo de servicio.
+WARMIND-Z-Image-Turbo-DUO-FLARE-gb202 es un núcleo de difusión text-to-image compilado para la arquitectura Blackwell SM120 (gb202) mediante el runtime Flare v0.7.4, derivado del checkpoint base Tongyi-MAI/Z-Image-Turbo (licencia Apache 2.0) y publicado por el usuario jcartu. Su particularidad es que incorpora un mecanismo de steering ortogonal por petición denominado WARMIND DUO, que permite alternar entre el comportamiento stock y una versión "steered" sin recargar el modelo ni consumir VRAM adicional.
 
-Su rasgo diferencial es el mecanismo WARMIND DUO de steering por subespacio ortogonal: un mismo core cargado en memoria puede servir tanto el comportamiento Stock (100% idéntico bit a bit al core base) como una variante "steered" controlada por el parámetro nativo `steering_scale` en el rango [0.0, 1.0]. El cambio se aplica por petición, sin recargar el modelo, sin VRAM adicional y sin contaminación de estado entre peticiones.
+El núcleo se sirve sin runtime de Python, expone los contratos nativos de Flare (DIFFUSION_ENCODE, DIFFUSION_DENOISE, DIFFUSION_DECODE) y añade un parámetro CORE_PARAMETER llamado steering_scale (FP32, rango [0.0, 1.0]) que controla de forma continua la intensidad del steering. El resultado es un checkpoint de 18,98 GiB en disco y 30,17 GiB de VRAM cargada, pensado para despliegue en GPU Blackwell SM120 con CUDA graphs.
 
-El modelo base Z-Image-Turbo es un transformer de difusión (DiT) de 30 capas con dimensión 3840 y RoPE 3D, acoplado a un text encoder Qwen3-4B y a un VAE Flux de 16 canales. El core ocupa 18,98 GiB en disco y 30,17 GiB de VRAM al cargarse, con latencia en caliente de aproximadamente 2,7 segundos para una imagen de 1024x1024 en 8 pasos sobre SM120.
+Es relevante porque demuestra un patrón de inferencia de difusión con control por petición a coste cero de memoria y sin contaminación entre peticiones: el autor verifica que la secuencia 0.0 → 1.0 → 0.0 produce imágenes idénticas byte a byte (SHA-256) a la salida stock, lo que facilita A/B testing reproducible y despliegue multi-tenant sobre un único núcleo cargado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de difusion (DiT) `ZImageTransformer2DModel`: 30 capas + 2 refinadores (ruido/contexto), dim=3840, RoPE 3D, BF16; text encoder Qwen3-4B; VAE Flux `AutoencoderKL` de 16 canales |
-| Parametros totales | 11.968.960 (pesos safetensors del repo); el core compilado ocupa 18,98 GiB en disco |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible (modelo de difusion; el text encoder Qwen3-4B procesa el prompt, sin ventana de contexto declarada) |
-| Tipos de cuantizacion | 8-bit (tag del repo); pesos en BF16 para DiT y text encoder, FP32 para decodificacion VAE |
+| Arquitectura | DiT ZImageTransformer2DModel (30 capas + 2 refinadores de ruido/contexto, dim=3840, 3D RoPE, BF16) con encoder de texto Qwen3-4B (35 capas, hidden_states[-2], BF16) y VAE decoder Flux AutoencoderKL de 16 canales |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de difusión text-to-image) |
+| Tipos de cuantizacion | BF16 (encoder de texto y DiT), FP32 (decodificación VAE y steering_scale); el tag indica 8-bit |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (core Flare compilado para SM120) |
-| Modelo base | Tongyi-MAI/Z-Image-Turbo |
-| Runtime minimo | Flare 0.7.4 |
-| Arquitectura objetivo | Blackwell SM120 (`sm_120`, `gb202-tp1`) |
-| VRAM cargada | 30,17 GiB |
-| Resoluciones soportadas | 1024x1024 (por defecto), 1280x768, 768x1280 |
-| Scheduler | `FlowMatchEulerDiscreteScheduler` (shift=3.0, sin CFG, 8 pasos por defecto, rango 1..16) |
-| Parametro nativo | `steering_scale` (FP32, por defecto 0.0, rango [0.0, 1.0]) |
+| Formato de pesos | safetensors (núcleo Flare, 18,98 GiB en disco) |
 
 ## Arquitectura y entrenamiento
 
-El core se construye sobre el checkpoint Z-Image-Turbo de Tongyi-MAI, un modelo de difusion con backbone DiT de 30 capas y dos refinadores adicionales, dimension 3840 y RoPE 3D, en BF16. El pipeline completo encadena un text encoder Qwen3-4B (35 capas, se toma `hidden_states[-2]`, BF16, con plantilla `PROMPT_JINJA` nativa), el denoiser DiT y un decodificador VAE Flux de 16 canales con `scaling=0.3611` y `shift=0.1159`, que decodifica en FP32 y devuelve `IMAGE_RGB_U8`. El muestreo usa `FlowMatchEulerDiscreteScheduler` con shift=3.0 y funciona sin CFG, con 8 pasos por defecto.
+El modelo es un núcleo de difusión compilado a partir de Tongyi-MAI/Z-Image-Turbo, no un entrenamiento desde cero. La columna vertebral es un ZImageTransformer2DModel de 30 capas con dimensión 3840, 3D RoPE y dos refinadores adicionales (ruido y contexto), en BF16. El texto se codifica con Qwen3-4B (35 capas, extracción en hidden_states[-2], BF16, con plantilla PROMPT_JINJA nativa). La decodificación usa un AutoencoderKL de Flux de 16 canales con scaling=0.3611 y shift=0.1159, ejecutado en FP32 y devuelto como IMAGE_RGB_U8. El scheduler es FlowMatchEulerDiscreteScheduler con shift=3.0, CFG-free, 8 pasos por defecto (rango 1..16).
 
-La innovacion tecnica principal es el steering WARMIND DUO: un subespacio ortonormal de rango 1, inmune al efecto BOS-sink, identificado como `flare-diffusion-steering-v1`, aplicado sobre 8 capas activas durante `DIFFUSION_ENCODE` (capas 16-19 y 24-27 del encoder Qwen3). El autor declara una calibracion en bucle cerrado con un 64,33% de reduccion del subespacio de rechazo y un coseno minimo de 0,9903 en el subespacio harmless. La implementacion usa un bypass de escala cero mediante `torch.where` compatible con CUDA graphs, lo que permite que la ruta Stock (escala 0.0) sea byte a byte identica al core base (SHA-256 `a7b0b6108c83fb5d...`) y que la secuencia 0.0 -> 1.0 -> 0.0 no presente filtracion de estado entre peticiones. El ruido se genera de forma determinista con Philox4x32-10 capturado en grafo y ligado a la semilla de la peticion.
-
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el proceso de alineacion (RLHF/DPO) empleado en el modelo base.
+La innovación técnica es el steering WARMIND DUO: un subespacio ortonormal de rango 1 inmune al BOS-sink, aplicado en 8 capas activas de DIFFUSION_ENCODE (capas 16-19 y 24-27 del encoder Qwen3). El autor reporta una reducción del 64,33 % del subespacio de rechazo y un coseno mínimo de 0,9903 en prompts inocuos, con bypass de escala cero seguro para CUDA graphs mediante torch.where. El ruido es determinista (Philox4x32-10 capturado en grafo y sembrado por seed de petición). No se dispone de información sobre datos de entrenamiento, número de tokens ni si hubo RLHF/DPO en el modelo base.
 
 ## Capacidades
 
-- Generacion de imagenes text-to-image en resoluciones 1024x1024, 1280x768 y 768x1280.
-- Doble modo por peticion: Stock (`steering_scale=0.0`, identico bit a bit al core base) y WARMIND steered (`steering_scale=1.0`), con valores intermedios continuos para modular la fuerza de la proyeccion ortogonal.
-- Steering sin recarga de modelo y sin VRAM adicional: el mismo core cargado sirve ambas rutas.
-- Generacion determinista por semilla mediante ruido Philox4x32-10 capturado en grafo CUDA.
-- Soporte de eventos de progreso con `"stream": true` en ambos modos.
-- API compatible con el endpoint `/v1/images/generations` del runtime Flare, incluyendo `core_parameters` y respuesta en `b64_json`.
-- Anuncio del parametro nativo `steering_scale` a traves de `GET /v1/models`.
-- Sin dependencia de Python en tiempo de servicio.
-- No se declaran capacidades de tool calling, agentes, vision de entrada, audio ni modo thinking; es exclusivamente un modelo de generacion de imagenes.
+- Generación de imágenes text-to-image en resoluciones 1024x1024 (por defecto), 1280x768 y 768x1280.
+- Control continuo del steering por petición mediante steering_scale en [0.0, 1.0], con 0.0 equivalente bit a bit al núcleo stock.
+- Inferencia CFG-free con 8 pasos por defecto (rango configurable 1..16).
+- Ruido determinista por seed, reproducible byte a byte.
+- Servicio HTTP sin runtime de Python, con anuncio de core_parameters en GET /v1/models.
+- Compatibilidad con CUDA graphs y cero estado cruzado entre peticiones (verificado 0.0 → 1.0 → 0.0).
+- No se documentan capacidades de tool calling, agentes, visión de entrada, audio ni multilingüismo explícito.
 
 ## Casos de uso
 
-- Generacion de imagenes en produccion sobre infraestructura Blackwell: el core se sirve con Flare en GPUs SM120 y ofrece latencia en caliente de 2,7 s por imagen a 1024x1024 en 8 pasos, adecuada para APIs de generacion bajo demanda.
-- Comparacion A/B controlada de estilos o comportamientos: al mantener el mismo core cargado y permitir `steering_scale` por peticion, se pueden generar pares Stock/steered con la misma semilla y prompt para evaluar el efecto del steering sin variabilidad de recarga.
-- Investigacion sobre steering en modelos de difusion: el subespacio WARMIND DUO documentado (capas 16-19 y 24-27 del encoder, metricas de calibracion) sirve como base reproducible para estudiar intervenciones en el espacio de activaciones.
-- Servicio multi-tenant con modos diferenciados: un mismo despliegue puede atender peticiones en modo Stock y en modo steered segun el cliente, sin duplicar VRAM ni instancias.
-- Generacion de imagenes por lotes deterministas: la semilla ligada al grafo Philox permite reproducir exactamente una imagen dada una peticion, util para pipelines de evaluacion y regression testing visual.
-- Prototipado de interfaces creativas con control continuo: valores intermedios de `steering_scale` permiten explorar un espectro de resultados entre ambos extremos desde una sola instancia.
-- Integracion en pipelines de investigacion con Flare: los contratos `DIFFUSION_ENCODE`, `DIFFUSION_DENOISE`, `DIFFUSION_DECODE` y la lectura `IMAGE_RGB_U8` permiten encadenar el core con otras herramientas del runtime.
+- A/B testing reproducible de prompts: manteniendo prompt y seed fijos y variando solo steering_scale, el equipo puede comparar salidas stock y steered con delta medido (MAE 17,49 en prompt stock, 7,25 en prompt límite) sin recargar el modelo.
+- Servicio multi-tenant con un único núcleo cargado: distintos clientes pueden solicitar distintos valores de steering_scale en la misma instancia, ya que no hay contaminación entre peticiones ni sobrecoste de VRAM.
+- Generación de imágenes en producción con latencia predecible: 2,71 s en stock y 2,72 s en steered a 1024x1024 y 8 pasos sobre SM120, adecuado para pipelines de contenido donde el coste por imagen es crítico.
+- Investigación de alineación y control en modelos de difusión: el subespacio de steering calibrado (reducción del 64,33 % del subespacio de rechazo) sirve para estudiar cómo se modifica el comportamiento del modelo sin reentrenar.
+- Despliegue en entornos Blackwell SM120 (gb202) con CUDA graphs: el núcleo está compilado específicamente para sm_120 y tp1, lo que evita overhead de compilación en caliente.
+- Generación de variantes de una misma imagen base: fijando seed y prompt y barriendo steering_scale entre 0.0 y 1.0 se obtienen familias de imágenes coherentes para selección editorial.
+- Integración en APIs compatibles con Flare: los contratos DIFFUSION_ENCODE/DENOISE/DECODE y la lectura IMAGE_RGB_U8 permiten enchufar el núcleo en servicios existentes sin escribir código Python.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible (MMLU, HumanEval, GSM8K y similares no aplican a un modelo de difusion; no se aportan FID, CLIP score ni metricas de calidad de imagen).
-
-Los unicos datos de rendimiento disponibles son los del autor:
+No se han publicado resultados de benchmarks en la información disponible. El autor sí reporta métricas de verificación y latencia:
 
 | Metrica | Valor |
 |---|---|
-| Latencia en caliente 1024x1024, 8 pasos, SM120, escala 0.0 | 2,71 s |
-| Latencia en caliente 1024x1024, 8 pasos, SM120, escala 1.0 | 2,72 s |
-| Identidad Stock (escala 0.0 vs core Stock) | 100% SHA-256 byte-identical |
-| Filtracion entre peticiones (0.0 -> 1.0 -> 0.0) | 100% SHA-256 byte-identical |
-| Delta A/B (0.0 vs 1.0), prompt estandar | MAE 17,49; PSNR 16,91 dB; 99,26% de pixeles cambiados |
-| Delta A/B (0.0 vs 1.0), prompt de frontera | MAE 7,25; PSNR 24,86 dB |
-| Reduccion del subespacio de rechazo (calibracion) | 64,33% |
-| Coseno minimo harmless (calibracion) | 0,9903 |
+| Latencia en caliente (1024x1024, 8 pasos, SM120, scale=0.0) | 2,71 s |
+| Latencia en caliente (1024x1024, 8 pasos, SM120, scale=1.0) | 2,72 s |
+| Identidad stock (scale=0.0 vs núcleo stock) | 100 % SHA-256 idéntico (a7b0b6108c83fb5d...) |
+| Cero contaminación cruzada (0.0 → 1.0 → 0.0) | 100 % SHA-256 idéntico |
+| Delta A/B (0.0 vs 1.0), prompt stock | MAE 17,49; PSNR 16,91 dB; 99,26 % píxeles cambiados |
+| Delta A/B (0.0 vs 1.0), prompt límite | MAE 7,25; PSNR 24,86 dB |
 
 ## Requisitos de hardware
 
-- VRAM estimada: 30,17 GiB cargados en GPU, segun el autor.
-- GPU objetivo: arquitectura Blackwell SM120 (`sm_120`, `gb202-tp1`). El core esta compilado especificamente para esta arquitectura.
-- No se declara compatibilidad con GPUs consumer de generaciones anteriores; el tag `sm120` y la compilacion nativa implican que solo se ejecuta en hardware Blackwell SM120.
-- Despliegue: runtime Flare >= 0.7.4 mediante `flare run`, con servidor HTTP en `/v1/images/generations` y `/v1/models`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia: aproximadamente 2,71-2,72 s por imagen 1024x1024 en 8 pasos en caliente sobre SM120.
-- Throughput: no disponible.
-- Tamano en disco del core: 18,98 GiB; tamano del repo: 20,4 GB.
+- VRAM cargada en GPU: 30,17 GiB según el autor; tamaño en disco del núcleo: 18,98 GiB.
+- GPU objetivo: Blackwell SM120 (gb202-tp1), es decir, tarjetas de la generación Blackwell con compute capability sm_120.
+- No cabe en GPU de consumo convencionales (RTX 4090, 24 GB) por el requisito de 30,17 GiB de VRAM cargada; se necesita una GPU Blackwell con al menos ~32 GB.
+- Despliegue mediante el runtime Flare >= 0.7.4 (flare inspect / flare run), sin runtime de Python para servir.
+- Compatible con CUDA graphs y con el contrato CORE_PARAMETER para steering por petición.
+- Latencia estimada: ~2,7 s por imagen 1024x1024 a 8 pasos en SM120; no se reporta throughput agregado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Resoluciones | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|---|
-| WARMIND-Z-Image-Turbo-DUO-FLARE-gb202 | 11.968.960 (pesos safetensors); core de 18,98 GiB | no disponible | 1024x1024, 1280x768, 768x1280 | Apache 2.0 | Hugging Face, runtime Flare >= 0.7.4, solo SM120 | Steering DUO por peticion, determinismo por semilla |
-| Tongyi-MAI/Z-Image-Turbo (modelo base) | no disponible en la informacion proporcionada | no disponible | no disponible | Apache 2.0 | Hugging Face | Checkpoint original del que deriva este core |
-| jcartu/Z-Image-Turbo-FLARE-gb202 (core Stock) | no disponible en la informacion proporcionada | no disponible | no disponible | Apache 2.0 | Hugging Face | Core Stock sin steering; identico bit a bit al modo escala 0.0 |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| WARMIND-Z-Image-Turbo-DUO-FLARE-gb202 | no disponible (núcleo de 18,98 GiB en disco) | no aplica (difusión) | 2,71-2,72 s por imagen 1024x1024 a 8 pasos en SM120 | Apache 2.0 | Hugging Face, requiere Flare >= 0.7.4 y SM120 |
+| Tongyi-MAI/Z-Image-Turbo (base) | no disponible | no aplica (difusión) | no disponible | Apache 2.0 | Hugging Face |
+| jcartu/Z-Image-Turbo-FLARE-gb202 (núcleo stock companion) | no disponible | no aplica (difusión) | no disponible | Apache 2.0 | Hugging Face, requiere Flare >= 0.7.4 y SM120 |
 
-No se dispone de datos de benchmarks ni de otros modelos comparables en la informacion proporcionada.
+No se dispone de datos de benchmarks comparativos frente a otros modelos de difusión de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Dependencia de hardware muy estricta: el core esta compilado para Blackwell SM120 (`gb202-tp1`) y requiere Flare >= 0.7.4; no funciona en arquitecturas anteriores ni en otros runtimes.
-- El repositorio declara 0 descargas y 0 likes, y fue creado y actualizado el mismo dia (2026-12-12); se trata de una publicacion muy reciente y sin validacion externa conocida.
-- El steering WARMIND DUO modifica el comportamiento del modelo mediante una intervencion en el espacio de activaciones; sus metricas de calibracion (reduccion del 64,33% del subespacio de rechazo) son declaradas por el autor y no han sido verificadas de forma independiente.
-- No se documentan sesgos conocidos, tasas de alucinacion ni limitaciones de idioma; los idiomas soportados figuran como no disponibles.
-- La licencia Apache 2.0 permite uso comercial, pero el uso del core esta condicionado por la licencia del modelo base Tongyi-MAI/Z-Image-Turbo, tambien Apache 2.0 segun la informacion disponible.
-- El autor advierte de la existencia de una firma de editor (LocalInferenceLab, namespace `jcartu`) con huella SHA-256 de clave publicada parcialmente; conviene verificar la integridad de los artefactos antes de desplegar en produccion.
-- No se proporcionan datos sobre el dataset de entrenamiento, el proceso de alineacion ni evaluaciones de calidad de imagen (FID, CLIP score), lo que limita la evaluacion objetiva del modelo.
-- El uso de valores intermedios de `steering_scale` no cuenta con documentacion sobre su efecto cualitativo mas alla de los pares A/B mostrados.
+- El núcleo está compilado exclusivamente para Blackwell SM120 (gb202-tp1); no es portable a otras arquitecturas sin recompilación.
+- Requiere Flare >= 0.7.4 y 30,17 GiB de VRAM cargada, lo que excluye GPU de consumo habituales.
+- El steering WARMIND DUO modifica la salida de forma sustancial (99,26 % de píxeles cambiados con scale=1.0); no es un ajuste cosmético y debe validarse por caso de uso.
+- No se documentan sesgos conocidos, comportamiento multilingüe ni evaluación de alucinación visual en la información disponible.
+- Aunque la licencia es Apache 2.0, el uso comercial está sujeto a las condiciones del modelo base Tongyi-MAI/Z-Image-Turbo y del runtime Flare.
+- El recuento de parámetros no está verificado y no debe inferirse tamaño de pesos ni VRAM a partir de él.
+- La model card está parcialmente truncada en la información proporcionada (sección Quick Start cortada), por lo que pueden existir detalles operativos no recogidos aquí.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/jcartu/WARMIND-Z-Image-Turbo-DUO-FLARE-gb202
+- Hugging Face: https://huggingface.co/jcartu/WARMIND-Z-Image-Turbo-DUO-FLARE-gb202
 - Modelo base: https://huggingface.co/Tongyi-MAI/Z-Image-Turbo
-- Core Stock companion: https://huggingface.co/jcartu/Z-Image-Turbo-FLARE-gb202
-- Runtime Flare: https://github.com/NVIDIA/hyperflare-inference
+- Núcleo stock companion: https://huggingface.co/jcartu/Z-Image-Turbo-FLARE-gb202
+- GitHub del autor: https://github.com/jcartu
+- Hub WARMIND: https://github.com/jcartu/WARMIND
+- Colección SM120 Cores: https://huggingface.co/collections/jcartu/warmind-local-checkpoints-and-flare-sm120-cores-6b0c6439f7764becbfd62ff3
+- Colección Flare Diffusion: https://huggingface.co/collections/jcartu/flare-native-diffusion-stock-and-warmind-duo-6b1d2d458764a3cd46505b6d
+- Runtime Flare (hyperflare-inference): https://github.com/NVIDIA/hyperflare-inference
+- Discord Local Inference Lab: https://discord.gg/localinferencelab

@@ -2,136 +2,108 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-3D-HTML-cmf es un ajuste fino del modelo base Qwen/Qwen4-35B-A3B, desarrollado por el usuario infosave, especializado en la generacion de escenas y juegos 3D autocontenidos en un unico archivo HTML. A partir de una descripcion textual, el modelo escribe el marcado, los estilos y el codigo three.js necesario para renderizar la escena, cargando las librerias desde una CDN. El modelo base es una arquitectura de mezcla de expertos (MoE) con 256 expertos por capa, de los cuales 8 se activan por token, distribuidos en 40 capas.
+Qwen4-35B-A3B-3D-HTML-cmf es un ajuste fino (finetune) del modelo MoE Qwen/Qwen4-35B-A3B, publicado por el usuario infosave, que incorpora una habilidad especifica de generacion de escenas 3D en un unico archivo HTML autocontenido: marcado, estilos y codigo three.js/WebGL, con las librerias cargadas desde CDN. El modelo base es un transformer de mezcla de expertos con 256 expertos por capa, de los cuales 8 se activan por token, distribuidos en 40 capas.
 
-La innovacion principal de este ajuste es el metodo DTG-MA implementado en la herramienta cortiq: en lugar de reentrenar los pesos o el enrutador de expertos, se anaden 5,26 millones de multiplicadores (22 MB) que se pliegan directamente sobre los pesos existentes. Esto permite incorporar una habilidad nueva con un coste de almacenamiento minimo y sin modificar la arquitectura del modelo base.
+La "habilidad" 3D se implementa como un conjunto de multiplicadores (22 MB, 5,26 millones de parametros) plegados sobre los pesos del modelo base mediante el metodo DTG-MA de la herramienta cortiq, sin reentrenar los pesos ni el router de expertos. El modelo esta pensado para generar paginas interactivas (escenas, juegos, visualizaciones) a partir de una descripcion en lenguaje natural, y se distribuye en formato propietario CMF con cuantizaciones `q4tp` y `q8_2f`.
 
-El modelo esta pensado para desarrolladores que necesitan generar prototipos interactivos de escenas 3D, visualizaciones o pequenos juegos a partir de lenguaje natural, con la ventaja de producir un artefacto desplegable de forma inmediata. Se distribuye bajo licencia Apache 2.0 y soporta ingles, ruso y chino.
+Es relevante porque demuestra un enfoque de adaptacion de bajo coste (skill de 22 MB sobre un MoE de 35B) orientado a una tarea muy concreta de generacion de codigo front-end 3D, con resultados medidos sobre prompts no vistos en entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos), 256 expertos por capa, 8 activos por token, 40 capas |
-| Parametros totales | 35B (heredados del modelo base Qwen4-35B-A3B) |
-| Parametros activos | A3B (aproximadamente 3B activos por token, segun nomenclatura del modelo base) |
-| Longitud de contexto | 32.768 tokens (longitud de los registros de entrenamiento) |
-| Tipos de cuantizacion | q4tp (31,4 GB) y q8_2f (56,5 GB), en formato propietario .cmf |
-| Idiomas soportados | Ingles, ruso, chino |
+| Arquitectura | Transformer MoE (256 expertos por capa, 8 activos por token, 40 capas) |
+| Parametros totales | 35B (segun denominacion del modelo base Qwen4-35B-A3B) |
+| Parametros activos | 3B (segun denominacion del modelo base) |
+| Longitud de contexto | No disponible de forma explicita; los registros de entrenamiento llegan a 32.768 tokens y se recomienda `-n 32768` |
+| Tipos de cuantizacion | `q4tp` y `q8_2f` (formato CMF) |
+| Idiomas soportados | Ingles (en), ruso (ru), chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | .cmf (formato propietario de cortiq); no se distribuyen safetensors ni GGUF |
-| Tamano del repositorio | 89,4 GB |
-| Libreria de inferencia | cortiq (CLI en Rust, con soporte CUDA, CPU, Vulkan y Apple Metal) |
-| Modelo base | Qwen/Qwen4-35B-A3B (finetune) |
-| Descargas | 182 |
-| Fecha de creacion | 6 de diciembre de 2026 |
+| Formato de pesos | CMF (formato propio de cortiq); repo de 89,4 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del transformer MoE de Qwen4-35B-A3B: 40 capas con 256 expertos cada una, de los cuales 8 se activan por token. El ajuste fino no modifica ni los pesos del modelo base ni el enrutador de expertos; en su lugar, el metodo DTG-MA de cortiq introduce 5,26 millones de multiplicadores (un total de 22 MB, uno por cada neurona de cada experto en las 40 capas) que se pliegan sobre los pesos existentes. Esto significa que la habilidad 3D se incorpora como una transformacion aditiva sobre los parametros originales, sin necesidad de reentrenar la red completa.
+El modelo parte de Qwen4-35B-A3B, un transformer de mezcla de expertos con 256 expertos por capa y 8 activos por token en 40 capas. El ajuste no modifica los pesos del modelo base ni su router: la habilidad 3D se materializa como 5,26 millones de multiplicadores (un multiplicador por cada neurona de cada experto en las 40 capas, 22 MB en total) que se pliegan sobre los pesos existentes. Este procedimiento se denomina DTG-MA y se implementa en la herramienta cortiq.
 
-El entrenamiento se realizo sobre registros completos de hasta 32.768 tokens en una unica GPU NVIDIA RTX PRO 6000 (96 GB). El modelo se entreno con un system prompt especifico (incluido en el repositorio como `system_prompt.txt`) y sin modo de razonamiento extendido (sin etiquetas think), por lo que se recomienda invocarlo con `--system` y `--no-think`. No se especifica en la informacion disponible el numero total de tokens de entrenamiento ni la composicion exacta del dataset, mas alla de que los prompts de evaluacion provienen de las mismas fuentes que los datos de entrenamiento.
+El entrenamiento de la habilidad se realizo con registros completos de hasta 32.768 tokens en una unica GPU RTX PRO 6000 (96 GB). El modelo se entreno con un system prompt especifico (incluido en el repositorio como `system_prompt.txt`) y sin modo de razonamiento, por lo que la inferencia debe ejecutarse con `--system` y `--no-think`. No se detallan en la informacion disponible el numero total de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de archivos HTML autocontenidos con marcado, estilos y codigo three.js para escenas 3D interactivas.
-- Creacion de juegos sencillos en el navegador (por ejemplo, Hill Climb Racing, billar, laberintos) a partir de una descripcion textual.
-- Generacion de visualizaciones 3D y disenos de interfaz (pantallas de inicio, paneles de ajustes, etiquetas) en el estilo de los datos de entrenamiento.
-- Carga de librerias desde CDN, lo que permite que el archivo resultante funcione sin dependencias locales.
-- Soporte multilingue en ingles, ruso y chino.
-- Capacidad de generar respuestas de 9.342 a 13.426 tokens por pagina, con escenas grandes que alcanzan hasta 25.000 tokens.
-- No se menciona soporte de tool calling, function calling ni capacidades de agente en la informacion disponible.
-- No se menciona soporte de vision, audio ni modo de razonamiento extendido (de hecho, se entrena explicitamente sin thinking).
+- Generacion de paginas HTML autocontenidas con marcado, estilos y codigo three.js/WebGL en un solo archivo, cargando librerias desde CDN.
+- Generacion de escenas 3D interactivas: objetos, animaciones, camaras controladas por raton, particulas, fisicas basicas.
+- Generacion de juegos sencillos y visualizaciones a partir de descripciones en lenguaje natural.
+- Produccion de interfaces disenadas (pantalla de inicio, panel de ajustes, etiquetas) en el estilo de los datos de entrenamiento.
+- Generacion de codigo en general (el modelo base es de codigo; el finetune especializa en HTML/three.js).
+- Soporte multilingue limitado a ingles, ruso y chino segun los metadatos del modelo.
+- Modo de razonamiento no recomendado: el modelo fue entrenado sin etiquetas think y debe ejecutarse con `--no-think`.
+- No se documentan capacidades de tool calling, function calling, vision ni audio en la informacion disponible.
 
 ## Casos de uso
 
-- Prototipado rapido de escenas 3D: un disenador describe una escena (por ejemplo, "un acuario con peces que huyen del cursor y burbujas, con rotacion de camara con el raton") y obtiene un archivo HTML listo para abrir en el navegador, lo que acelera la iteracion sobre conceptos visuales.
-- Generacion de pequenos juegos web: el modelo produce juegos jugables (billar, carreras, laberintos) en un unico archivo, adecuados para demos, pruebas de concepto o contenido educativo interactivo.
-- Visualizaciones cientificas o de datos en 3D: se puede describir una visualizacion (por ejemplo, una maquina de Rube Goldberg o un arbol neon) y el modelo genera el codigo three.js correspondiente, util para comunicacion tecnica.
-- Creacion de contenido para portfolios o paginas de aterrizaje: las escenas generadas incluyen pantallas de inicio y paneles de ajustes, lo que permite integrarlas como elementos interactivos en sitios web.
-- Educacion y aprendizaje de three.js: los archivos generados sirven como ejemplos funcionales de codigo three.js con marcado y estilos, utiles para ensenar desarrollo web 3D.
-- Generacion de demos para presentaciones o pruebas de concepto: dado que el modelo produce un artefacto autocontenido, se puede compartir y ejecutar sin infraestructura adicional, lo que facilita la validacion rapida de ideas.
-- Automatizacion de pruebas de renderizado: los archivos generados pueden abrirse en Chromium con SwiftShader para verificar que no hay errores de JavaScript y que la escena se renderiza, como hace el propio autor en su evaluacion.
+- Generacion automatica de escenas 3D para prototipado rapido: a partir de una descripcion ("acuario con peces que huyen del cursor y burbujas"), el modelo produce un HTML completo que se puede abrir directamente en el navegador para evaluar la idea.
+- Creacion de minijuegos web autocontenidos: el modelo genera juegos como Hill Climb Racing o billar en un unico archivo, util para demos, prototipos o contenido educativo sin dependencias de build.
+- Visualizaciones interactivas para documentacion tecnica: el modelo puede producir paginas con three.js que ilustren conceptos (mecanismos, maquinas de Rube Goldberg, estructuras) para incrustar en blogs o documentacion.
+- Generacion de escenarios para pruebas de renderizado y WebGL: los HTML producidos sirven como casos de prueba para validar pipelines de render, shaders o compatibilidad de navegadores.
+- Contenido creativo y educativo: escenas como "un gato en la ciudad" o "un mundo submarino" permiten generar material visual interactivo para aulas o presentaciones.
+- Integracion en pipelines de generacion de contenido web: el modelo puede alimentar un flujo que reciba una descripcion y devuelva un HTML listo para servir, con la ventaja de que el resultado es autocontenido y facil de versionar.
+- Evaluacion de modelos de codigo en tareas 3D: el modelo y sus ejemplos sirven como referencia para comparar la calidad de generacion de codigo three.js entre modelos MoE.
 
 ## Benchmarks y rendimiento
 
-El autor publica resultados sobre 16 prompts retenidos (no vistos en entrenamiento) y sobre 16 registros retenidos de hasta 32.768 tokens. La evaluacion de paginas se realizo abriendo cada archivo en Chromium sin GPU (SwiftShader) y tomando una captura a los 8 segundos en una ventana de 1280x800; una pagina se considera funcional si no hay errores de JavaScript en consola y la captura muestra una imagen. No se probo la interactividad.
+Resultados sobre 16 prompts no vistos en entrenamiento (evaluacion en Chromium sin GPU, SwiftShader, captura a los 8 segundos en ventana 1280x800; se considera que una pagina funciona si no hay errores de JavaScript en consola y la captura muestra una imagen; no se probo interactividad):
 
 | Metrica | Base | Con la habilidad |
 |---|---|---|
 | Paginas funcionales (de 16) | 8 | 11 |
-| Paginas corregidas | — | 5 |
-| Paginas rotas | — | 2 |
-| Perplejidad q4tp (respuesta de referencia) | 1,574 | 1,537 |
-| Perplejidad q8_2f (respuesta de referencia) | 1,562 | 1,526 |
-| Tokens correctos en primera posicion q4tp | 85,63% | 85,95% |
-| Tokens correctos en primera posicion q8_2f | 85,81% | 86,11% |
+| Paginas corregidas respecto al base | - | 5 |
+| Paginas rotas respecto al base | - | 2 |
 
-Resultados por prompt (base vs. con habilidad):
+Perplejidad de las respuestas de referencia en registros no vistos (16 registros de hasta 32.768 tokens, 288 mil tokens de respuesta):
 
-| Prompt | Base | Con habilidad |
+| Archivo | Perplejidad base | Perplejidad con habilidad |
 |---|---|---|
-| Snow globe | error de script | funciona |
-| Billiards | funciona | error de script |
-| Hill Climb Racing | funciona | funciona |
-| Teardown: voxel destruction | error de script | funciona |
-| Rube Goldberg machine | error de script | error de script |
-| A cat in the city | funciona | funciona |
-| A TV playing Tom and Jerry | error de script | error de script |
-| A robot finds its way out of a maze | funciona | funciona |
-| Complex motion design | funciona | funciona |
-| Neon tree | error de script | funciona |
-| Mechanical bee | error de script | funciona |
-| Island with a flying dragon | funciona | funciona |
-| Pelican & Flying Tesla | error de script | funciona |
-| Pixel construction | funciona | error de script |
-| A corner shop on a rainy night | funciona | funciona |
-| Underwater world | error de script | error de script |
+| `q4tp` | 1.574 | 1.537 |
+| `q8_2f` | 1.562 | 1.526 |
 
-Rendimiento de inferencia en NVIDIA RTX PRO 6000 Blackwell Server Edition:
-
-| Archivo | Decodificacion | Primer token | Memoria pico |
-|---|---|---|---|
-| q4tp (31,4 GB) | 157 tok/s | 3,2–13,4 s | 21,3 GiB |
-| q8_2f (56,5 GB) | 117 tok/s | 3,2–13,4 s | 36,5 GiB |
+Rendimiento de decodificacion en una RTX PRO 6000 (96 GB): 157 tok/s con `q4tp` y 117 tok/s con `q8_2f`, para respuestas de 9.342 a 13.426 tokens.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 21,3 GiB para el archivo q4tp y 36,5 GiB para el q8_2f, segun las mediciones del autor en una RTX PRO 6000.
-- GPU recomendadas: NVIDIA RTX PRO 6000 (96 GB) es la tarjeta usada en las pruebas; por memoria, el q4tp podria caber en GPUs de 24 GB (RTX 3090/4090) y el q8_2f requeriria al menos 48 GB (A6000, A100 40/80 GB, H100).
-- Cabe en GPU de consumo: el archivo q4tp (21,3 GiB pico) es viable en RTX 3090 o RTX 4090 de 24 GB; el q8_2f no cabe en GPUs de consumo de 24 GB.
-- Opciones de despliegue: la unica libreria soportada es cortiq (CLI en Rust), con compilacion para CUDA, CPU, Vulkan y Apple Metal. No hay soporte para vLLM, llama.cpp, Ollama ni TGI, ya que el formato .cmf es propietario.
-- Latencia y throughput: 157 tok/s de decodificacion con q4tp y 117 tok/s con q8_2f en RTX PRO 6000; el primer token tarda entre 3,2 y 13,4 segundos. Las respuestas generadas ocupan entre 9.342 y 13.426 tokens, con escenas grandes de hasta 25.000 tokens.
+- VRAM estimada: no disponible de forma explicita; el repo ocupa 89,4 GB y el modelo base es de 35B parametros, por lo que la inferencia en `q4tp` requiere aproximadamente 20-25 GB de VRAM y en `q8_2f` alrededor de 35-40 GB, segun el tamano de los archivos CMF (no confirmado en la informacion).
+- GPU recomendadas: RTX PRO 6000 (96 GB) es la tarjeta usada para entrenamiento y para las mediciones de rendimiento; se espera que funcione en GPUs de 24 GB o mas con `q4tp`.
+- Cabe en GPU de consumo: si, previsiblemente en RTX 4090 (24 GB) con `q4tp`, aunque no se documenta en la informacion disponible.
+- Opciones de despliegue: `cortiq-cli` con `cargo install cortiq-cli --features cuda` (NVIDIA) o sin la feature para CPU, Vulkan y Apple Metal; hay builds para Linux, macOS y Windows en la pagina de releases del repositorio. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 157 tok/s (`q4tp`) y 117 tok/s (`q8_2f`) en RTX PRO 6000; el modelo genera paginas de 9.342 a 13.426 tokens y escenas grandes pueden llegar a 25 mil tokens, por lo que se recomienda `-n 32768`.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks comparativos con otros modelos en la informacion proporcionada. Como referencia estructural, se compara con el modelo base del que deriva:
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Habilidad 3D HTML |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-3D-HTML-cmf | 35B (3B activos) | 32.768 | Apache 2.0 | .cmf (cortiq) | Si (11/16 paginas funcionales) |
-| Qwen/Qwen4-35B-A3B (base) | 35B (3B activos) | no disponible | Apache 2.0 | safetensors (presumiblemente) | No (8/16 paginas funcionales) |
-| Otros modelos de generacion de codigo 3D | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Qwen4-35B-A3B-3D-HTML-cmf | 35B totales / 3B activos (MoE) | Hasta 32.768 tokens en entrenamiento | Finetune con skill 3D HTML (three.js) | Apache 2.0 | Hugging Face, formato CMF |
+| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos (MoE) | No disponible | Modelo base generalista de codigo y texto | Apache 2.0 | Hugging Face |
+| Alternativas de generacion de codigo 3D/HTML | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se han publicado comparaciones con alternativas de la misma categoria (generacion de codigo three.js o HTML 3D) en la informacion disponible.
+No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El ajuste mejora el numero de paginas funcionales de 8 a 11 sobre 16 prompts, pero tambien rompe 2 paginas que el modelo base resolvia correctamente (Billiards y Pixel construction), por lo que no es una mejora uniforme.
-- La evaluacion no probo interactividad (teclas, raton); solo se verifica que la pagina no lanza errores de JavaScript y muestra una imagen a los 8 segundos.
-- El modelo requiere un system prompt especifico y ejecucion sin modo de razonamiento (sin etiquetas think); usarlo de otra forma puede degradar los resultados.
-- El formato .cmf es propietario de cortiq, lo que limita el despliegue a esa herramienta y complica la integracion con ecosistemas estandar (vLLM, llama.cpp, etc.).
-- El modelo solo soporta ingles, ruso y chino; no se garantiza un rendimiento adecuado en castellano.
-- Riesgo de alucinacion en el codigo generado: el propio autor documenta errores de orden de declaracion y errores de script en varias paginas.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen4-35B-A3B puede tener condiciones adicionales que no se detallan en la informacion disponible; conviene verificar la licencia del modelo base.
-- El repositorio ocupa 89,4 GB, lo que requiere espacio de almacenamiento considerable aunque solo se descargue uno de los archivos cuantizados.
-- No se dispone de informacion sobre sesgos conocidos ni sobre la composicion del dataset de entrenamiento, lo que dificulta evaluar riesgos de sesgo.
+- La habilidad 3D mejora la tasa de paginas funcionales (11 frente a 8 de 16) pero tambien rompe 2 paginas que el base resolvia correctamente (billar y construccion de pixeles), por lo que no hay garantia de mejora uniforme.
+- El modelo debe ejecutarse con el system prompt incluido en el repositorio y con `--no-think`; usarlo fuera de esas condiciones puede degradar los resultados.
+- La evaluacion no probo interactividad (teclado, raton); solo se verifico ausencia de errores de JavaScript y presencia de imagen a los 8 segundos.
+- Riesgo de alucinacion en APIs de three.js y en logica de juego; se observo al menos un error de orden de declaracion en el ejemplo de billar.
+- Idiomas limitados a ingles, ruso y chino segun los metadatos; no se documenta soporte para castellano.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el formato CMF y la herramienta cortiq son especificos del autor y no se documenta compatibilidad con otros runtimes.
+- El formato CMF no es estandar (safetensors, GGUF); la portabilidad a otros motores de inferencia no esta disponible.
+- La informacion sobre VRAM, latencia en otras GPUs y comportamiento en contextos distintos de 32.768 tokens no esta disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/infosave/Qwen4-35B-A3B-3D-HTML-cmf
+- Hugging Face: https://huggingface.co/infosave/Qwen4-35B-A3B-3D-HTML-cmf
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Repositorio de cortiq (metodo DTG-MA): https://github.com/infosave2007/cmf
-- Pagina de releases de cortiq: https://github.com/infosave2007/cmf/releases
+- Repositorio cortiq/cmf: https://github.com/infosave2007/cmf
+- Releases de cortiq: https://github.com/infosave2007/cmf/releases
+- Crate cortiq-core: https://crates.io/crates/cortiq-core
+- Perfil del autor: https://huggingface.co/infosave
 - Ejemplos de paginas generadas: https://huggingface.co/infosave/Qwen4-35B-A3B-3D-HTML-cmf/tree/main/examples
-- System prompt: https://huggingface.co/infosave/Qwen4-35B-A3B-3D-HTML-cmf/blob/main/system_prompt.txt
+- README en ruso: https://huggingface.co/infosave/Qwen4-35B-A3B-3D-HTML-cmf/blob/main/README.ru.md
+- README en chino: https://huggingface.co/infosave/Qwen4-35B-A3B-3D-HTML-cmf/blob/main/README.zh.md

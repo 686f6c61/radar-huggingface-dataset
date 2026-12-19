@@ -2,55 +2,48 @@
 
 ## Resumen
 
-kosh-job-normalizer es un modelo publicado en Hugging Face por el usuario Hindustani-2003. Se distribuye como un repositorio de transformers con pesos en formato safetensors y un tamano de repositorio de aproximadamente 0,1 GB. El nombre sugiere una funcion de normalizacion de ofertas de empleo ("job normalizer"), aunque la model card no confirma esta finalidad ni describe el entrenamiento.
+kosh-job-normalizer es un adaptador LoRA (entrenado con QLoRA de 4 bits) sobre el modelo base Qwen/Qwen3-0.6B, desarrollado por el usuario Hindustani-2003. Su proposito es convertir ofertas de empleo indias, redactadas en ingles, hindi o hinglish, en un objeto JSON estructurado con campos como categoria de rol, modalidad de trabajo, empresa, ciudad, experiencia minima y salario maximo en LPA (lakhs per annum).
 
-La model card asociada es la plantilla automatica de Hugging Face sin completar: todos los campos de descripcion, uso, sesgos, datos de entrenamiento y evaluacion figuran como "More Information Needed". No se declara licencia, idiomas, pipeline ni modelo base. El unico metadato tecnico adicional es la referencia al paper de Lacoste et al. (2019) sobre impacto medioambiental, que aparece en la plantilla por defecto y no implica ninguna relacion con el modelo.
+El adaptador resuelve un problema concreto de extraccion de informacion: normalizar texto de ofertas de empleo heterogeneo y multilingue en un esquema fijo y consumible por sistemas downstream. Al estar construido sobre un modelo de 0,6 mil millones de parametros, el coste de inferencia es muy bajo y puede ejecutarse en GPU de consumo.
 
-Por tanto, se trata de un artefacto practicamente indocumentado. Su relevancia actual es limitada: no hay evidencia publica de calidad, benchmarks ni uso previsto. Cualquier evaluacion seria requiere inspeccion directa de los pesos y la configuracion del repositorio.
+Es relevante por su enfoque especializado y ligero: en lugar de emplear un LLM grande con prompting, utiliza un adaptador pequeno entrenado con 1.500 filas de datos para una tarea de clasificacion y extraccion acotada. El repositorio ocupa aproximadamente 0,1 GB y se distribuye bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (repositorio de transformers; arquitectura no declarada) |
-| Parametros totales | no disponible (tamano de repo 0,1 GB, compatible con un modelo pequeno, pero sin confirmar) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (solo se distribuyen pesos safetensors) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer decoder-only (Qwen3) con adaptador LoRA |
+| Parametros totales | Modelo base Qwen3-0.6B (0,6 mil millones); parametros del adaptador no disponibles |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | QLoRA 4 bits durante entrenamiento; pesos del adaptador en safetensors (precision no especificada) |
+| Idiomas soportados | Ingles (en), hindi (hi) y hinglish |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adaptador LoRA) |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion sobre la arquitectura. El repositorio usa la libreria transformers y contiene pesos en safetensors, lo que es compatible con cualquier familia de modelos de esa libreria (encoder, decoder o encoder-decoder), pero la model card no especifica capa, atencion, numero de parametros ni objetivo de entrenamiento.
+El modelo es un adaptador LoRA sobre Qwen/Qwen3-0.6B, un transformer decoder-only de la familia Qwen3. El ajuste fino se realizo mediante QLoRA de 4 bits, con precision fp16 en inferencia, sobre una NVIDIA Tesla T4. El conjunto de entrenamiento consta de 1.500 filas, con 200 filas de validacion y 200 de test.
 
-Tampoco se documentan datos de entrenamiento, numero de tokens, composicion del dataset, tecnicas de alineacion (RLHF, DPO) ni innovaciones tecnicas. La referencia arXiv 1910.09700 que aparece en los tags corresponde al articulo de Lacoste et al. sobre estimacion de emisiones de carbono, incluida por defecto en la plantilla de model card, y no describe el modelo.
+La innovacion principal es el enfoque de bajo coste: un adaptador pequeno entrenado sobre un modelo base de 0,6B para una tarea de extraccion estructurada, lo que permite desplegar la solucion en hardware modesto. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion detallada del dataset ni el uso de tecnicas como RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto: no confirmada; depende de la arquitectura real, que no se declara.
-- Razonamiento, codigo y matematicas: no disponible.
-- Vision o audio: no disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Modo de razonamiento explicito (etiquetas think): no disponible.
-
-No se puede afirmar ninguna capacidad concreta a partir de la informacion publicada.
+- Extraccion de informacion estructurada: convierte ofertas de empleo en JSON con los campos role_category, work_mode, company, location, min_experience_years y salary_lpa_max.
+- Clasificacion de roles: categoriza el puesto en una categoria de rol (por ejemplo, software_engineering).
+- Procesamiento multilingue: maneja texto en ingles, hindi y hinglish.
+- Salida en formato JSON: genera respuestas estructuradas y parseables.
+- No se dispone de informacion sobre soporte de tool calling, agentes, razonamiento multi-paso, vision, audio ni modo de pensamiento.
 
 ## Casos de uso
 
-Dado que la funcionalidad no esta documentada, los siguientes escenarios son hipoteticos y requeririan validacion previa con los pesos reales:
-
-- Normalizacion de ofertas de empleo: si el modelo cumple lo que sugiere su nombre, podria usarse para extraer y homogeneizar campos (titulo, empresa, ubicacion, salario) de anuncios de empleo en distintos formatos. Requiere evaluacion empirica antes de cualquier uso.
-- Prototipado de pipelines NLP: al ser un repositorio pequeno (0,1 GB), puede servir para pruebas de integracion con transformers sin coste elevado de almacenamiento.
-- Experimentacion academica: util como artefacto de estudio sobre modelos publicados sin documentacion y sus riesgos de adopcion.
-- Filtrado y preprocesado de texto: si la arquitectura es un encoder, podria emplearse para tareas de clasificacion o normalizacion textual, previa validacion.
-- Base para fine-tuning: solo si se confirma la arquitectura y la licencia; actualmente ninguna de las dos esta disponible.
-- Educacion y docencia: ejemplo de model card incompleta para ilustrar buenas practicas de documentacion.
-
-No se recomienda ningun uso en produccion sin una evaluacion tecnica directa.
+- Normalizacion de ofertas de empleo para agregadores: el modelo recibe el texto de una oferta y devuelve un JSON con empresa, ciudad, modalidad y salario, facilitando la indexacion y busqueda en portales de empleo.
+- Extraccion de salario y experiencia para analitica de mercado: permite construir datasets estructurados de salarios en LPA y anos de experiencia minima a partir de ofertas en ingles, hindi o hinglish.
+- Clasificacion automatica de vacantes por categoria de rol: integrado en un pipeline de ingestion, asigna cada oferta a una categoria (por ejemplo, software_engineering) para enrutamiento o filtrado.
+- Enriquecimiento de bases de datos de RRHH: completa registros existentes con modalidad de trabajo y ubicacion extraidos del texto libre de la oferta.
+- Preprocesamiento para sistemas de recomendacion de empleo: genera features estructuradas que alimentan motores de matching entre candidatos y vacantes.
+- Deteccion de modalidad de trabajo (remoto, hibrido, presencial): clasifica ofertas para filtrar o etiquetar vacantes segun preferencias del candidato.
+- Despliegue en entornos con recursos limitados: al basarse en un modelo de 0,6B con adaptador LoRA, puede ejecutarse en GPU de consumo o incluso CPU para procesamiento por lotes de bajo volumen.
 
 ## Benchmarks y rendimiento
 
@@ -58,29 +51,31 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precision. Un repositorio de 0,1 GB sugiere un modelo pequeno que probablemente quepa en GPU de consumo, pero el numero de parametros no esta confirmado.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: probable por el tamano del repositorio, sin confirmar.
-- Opciones de despliegue: al ser un repositorio de transformers con safetensors, en principio es cargable con la libreria transformers; no hay confirmacion de soporte en vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita; al tratarse de un modelo base de 0,6B con adaptador LoRA, la huella es reducida (del orden de pocos GB en fp16).
+- GPU recomendadas: el entrenamiento se realizo en una NVIDIA Tesla T4; para inferencia son suficientes GPU de consumo.
+- Cabe en GPU de consumo: si, previsiblemente en tarjetas con 4-8 GB de VRAM o superiores, aunque no se proporcionan cifras exactas.
+- Opciones de despliegue: transformers (libreria indicada en el repo); no se especifican vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se conocen modelos comparables de la misma categoria porque la tarea y la arquitectura del modelo no estan definidas.
+No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. Como referencia estructural, el modelo se apoya en Qwen/Qwen3-0.6B como base, pero no se ofrecen datos de rendimiento frente a alternativas.
+
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| kosh-job-normalizer (LoRA sobre Qwen3-0.6B) | 0,6B (base) + adaptador | No disponible | Apache 2.0 | Hugging Face |
+| Alternativas comparables | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Model card generada automaticamente y sin completar: no hay informacion sobre uso previsto, datos ni evaluacion.
-- Licencia no declarada: no se puede asumir permiso para uso comercial ni para redistribucion.
-- Arquitectura y numero de parametros desconocidos: imposible estimar coste de inferencia o calidad.
-- Riesgo de alucinacion y sesgos: no evaluables sin documentacion ni pruebas.
-- Idiomas soportados sin confirmar: no se puede garantizar cobertura linguistica.
-- Cero descargas y cero likes en el momento de la consulta: sin validacion por parte de la comunidad.
-- Fecha de creacion futura en los metadatos (2026-12-12): posible inconsistencia en el registro del repositorio.
-- No apto para produccion sin auditoria previa de los pesos y la configuracion.
+- Sesgos conocidos: no se documentan; al entrenarse con 1.500 filas de ofertas indias, el modelo puede reflejar sesgos del dataset de origen.
+- Riesgo de alucinacion: al ser un modelo de 0,6B especializado en extraccion, puede generar campos incorrectos o inventar valores cuando el texto de entrada no contiene la informacion solicitada.
+- Limitaciones de contexto o idioma: la longitud de contexto no esta documentada; el soporte se limita a ingles, hindi y hinglish, y no se garantiza el rendimiento en otros idiomas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen3-0.6B.
+- Caveats para produccion: el volumen de datos de entrenamiento es reducido (1.500 filas), por lo que la generalizacion a dominios o formatos de oferta distintos no esta validada; no hay benchmarks publicados; el pipeline no esta especificado en la metadata de Hugging Face.
+- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que indica una adopcion muy limitada.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Hindustani-2003/kosh-job-normalizer
-- Paper citado en los tags (Lacoste et al., 2019, sobre emisiones de carbono): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto medioambiental de ML: https://mlco2.github.io/impact
+- Hugging Face: https://huggingface.co/Hindustani-2003/kosh-job-normalizer
+- Modelo base: https://huggingface.co/Qwen/Qwen3-0.6B

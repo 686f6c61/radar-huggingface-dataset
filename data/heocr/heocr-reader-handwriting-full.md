@@ -2,94 +2,95 @@
 
 ## Resumen
 
-heocr-reader-handwriting-full es un modelo de reconocimiento de escritura manuscrita (HTR, *handwriting text recognition*) para hebreo, desarrollado por HeOCR. Lee una unica linea manuscrita de hebreo y devuelve la secuencia de caracteres en el orden en que aparecen en la pagina. La version aqui descrita es la v1.2 de la rama *full*, una variante entrenada con todos los conjuntos abiertos disponibles para esa compilacion, incluidos los conjuntos de referencia publicos Pinkas DEV y Pinkas TEST.
+`heocr-reader-handwriting-full` es un modelo de reconocimiento de escritura manual hebrea a nivel de línea (HTR, *handwriting text recognition*) desarrollado por HeOCR. Convierte una imagen en escala de grises de una línea manuscrita en una secuencia de caracteres hebreos mediante una red HTR-VT (convoluciones más vision transformer) con salida CTC, distribuida en formato ONNX con cuantización dinámica int8 en las capas MatMul. El artefacto principal ocupa unos 47,2 MB y el repositorio completo 0,1 GB.
 
-El modelo emplea una red HTR-VT (convoluciones y un transformer de vision) con salida CTC, entrenada desde inicializacion aleatoria y cuantizada a 8 bits en las capas MatMul. Se distribuye como un unico fichero ONNX de 47.218.690 bytes que se ejecuta con ONNX Runtime sobre un procesador convencional, sin necesidad de GPU. La salida son log-probabilidades CTC sobre 54 caracteres y un token en blanco, que se decodifican con un haz de 12 fusionado con un modelo de caracteres de orden seis y un prior de palabras.
+La característica más importante de esta variante es que es la versión *full* (v1.3): se entrenó con la misma receta y hiperparámetros que la versión medida v1.2, pero ampliando el conjunto de líneas reales con las páginas de desarrollo y test de Pinkas, el benchmark de escritura manual de ivrit.ai y el conjunto de escritura infantil F de HeOCR. El autor declara explícitamente que el modelo es *unmeasured*: no se ha evaluado sobre ningún conjunto y no debe compararse en los benchmarks de HeOCR. Las cifras publicadas de v1.2 sirven como estimación conservadora.
 
-La particularidad de esta version es que es **no medida** (*unmeasured*): el autor declara explicitamente que no se ha evaluado ni se evaluara en ningun conjunto, porque entreno con paginas de los conjuntos de referencia publicos. Para estimaciones de rendimiento debe usarse la version medida heocr-reader-handwriting v1.2, de la que esta hereda receta y ajustes. Es relevante para quienes trabajan con patrimonio documental hebreo y necesitan el lector que ha visto mas escritura manuscrita real, aceptando que no existe una cifra publicada propia.
+Es relevante porque cubre un nicho poco atendido (OCR de manuscrito hebreo) con un modelo pequeño, ejecutable en CPU con ONNX Runtime y con licencia Apache 2.0, lo que facilita su integración en pipelines de digitalización de archivos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | HTR-VT (convoluciones y transformer de vision) con salida CTC |
+| Arquitectura | HTR-VT (convoluciones + vision transformer) con salida CTC |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (entrada de imagen de una linea; anchura hasta 2048 px, multiple de 4) |
-| Tipos de cuantizacion | int8 dinamica en las capas MatMul (pesos de matriz en 8 bits) |
-| Idiomas soportados | hebreo (he) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (entrada de imagen: `[1, 1, 64, width]`, ancho múltiplo de 4 hasta 2048) |
+| Tipos de cuantizacion | int8 dinámica en capas MatMul (pesos almacenados en 8 bits) |
+| Idiomas soportados | hebreo (`he`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (`heocr-reader-handwriting-full-v1.2.onnx`) |
+| Formato de pesos | ONNX (`heocr-reader-handwriting-full-v1.3.onnx`, 47.218.690 bytes) |
 
 ## Arquitectura y entrenamiento
 
-La red es una HTR-VT: una pila de capas convolucionales seguida de un transformer de vision, con cabeza de salida CTC. Se entreno desde inicializacion aleatoria en cuatro pasos, con las mismas semillas, numero de pasos, tasas de aprendizaje y reglas de muestreo que la v1.2 medida; la unica diferencia es que el conjunto de lineas historicas reales es mayor, por lo que cada linea se muestrea menos veces. La proporcion de lineas reales frente a generadas se mantiene identica a la de v1.2 en cada paso.
+La red es HTR-VT, una combinación de capas convolucionales y un vision transformer con cabeza CTC que emite log-probabilidades sobre 54 caracteres más un token *blank*, en el orden en que aparecen en la página. La entrada es una imagen de una línea en escala de grises normalizada como `1 - pixel/255`, con altura fija de 64 píxeles y ancho variable hasta 2048. El modelo se entrenó desde inicialización aleatoria en cuatro etapas, compartiendo la primera etapa con v1.2 (no se reentrenó): líneas de las páginas TRAIN de NorHand v3 y de Belfort, más 43.588 líneas hebreas de fuentes abiertas de HeOCR.
 
-Los datos de entrenamiento incluyen lineas de paginas TRAIN de NorHand v3 (Biblioteca Nacional de Noruega, CC BY 4.0) y de Belfort (CC BY 4.0), 43.588 lineas hebreas de fuentes abiertas de HeOCR (HeOCR/handwriting-line-pairs v1.0.0, capa CC0) y 977 lineas de The Pinkas Dataset: 557 lineas de paginas TRAIN de HeOCR, 154 lineas de paginas DEV (105_2, 112_1, 121_1, 121_2, 127_1) y 266 lineas de las paginas oficiales TEST del editor (132_1 a 134_2). Ademas se emplean 64.000 lineas generadas por el generador de escritura manuscrita moderna de HeOCR (80% de los muestreos) junto con las 977 lineas de Pinkas (20%). Las paginas se recortaron a lineas siguiendo los poligonos PAGE del editor, se convirtieron a gris y las etiquetas se normalizaron a Unicode NFC con espacios colapsados.
+En la etapa hebrea se usaron esas 43.588 líneas de `HeOCR/handwriting-line-pairs` (capa CC0) y 977 líneas de The Pinkas Dataset: 557 de páginas TRAIN, 154 de páginas DEV y 266 de las páginas oficiales TEST del publicador. Las páginas se recortaron a líneas siguiendo los polígonos PAGE del publicador, se convirtieron a gris y las etiquetas se normalizaron a Unicode NFC con espacios colapsados. Respecto a v1.2, solo cambian los tamaños de los pools de líneas reales (cada línea se muestrea menos veces); las semillas, pasos, tasas de aprendizaje y proporción de líneas reales frente a generadas son idénticos.
 
-La entrada del modelo es `pixels`, una linea en escala de grises con forma `[1, 1, 64, width]`, donde `width` es multiplo de 4 hasta 2048 y los valores son `1 - pixel/255`. La salida es `logprobs`, log-probabilidades CTC sobre 54 caracteres y un blanco. La decodificacion usa un haz de 12 fusionado con `heocr_lines_handwriting.alphabet.json` y `heocr_lines_handwriting.priors.json.gz` (modelo de caracteres de orden seis y prior de palabras de v1.2, con los textos de las lineas de Pinkas anadidas contabilizados).
+La decodificación combina un haz (*beam*) de 12 con un modelo de seis-gramas de caracteres y un prior de palabras, ambos incluidos en el repositorio (`heocr_lines_handwriting.alphabet.json` y `heocr_lines_handwriting.priors.json.gz`), implementados en `heocr/ocr/handwriting_reader.py`.
 
 ## Capacidades
 
-- Reconocimiento de escritura manuscrita hebrea linea a linea (HTR), con salida de texto en el orden de lectura de la pagina.
-- Decodificacion CTC con haz de 12 y fusion con modelo de lenguaje de caracteres y prior de palabras para mejorar la coherencia ortografica.
-- Entrada de imagen en escala de grises normalizada, con anchura flexible hasta 2048 px.
-- Ejecucion en CPU mediante ONNX Runtime, sin dependencia de GPU.
-- Entrenado con datos historicos (Pinkas, NorHand, Belfort) y escritura moderna generada, lo que cubre tanto manuscritos historicos como caligrafia moderna.
-- No soporta *tool calling*, agentes, vision general, audio ni razonamiento multimodal: es un modelo especializado de OCR/HTR de una sola linea.
-- Capacidad multilingue limitada al hebreo (los datos auxiliares de NorHand y Belfort se usan para preentrenamiento, no como idiomas de salida).
+- Reconocimiento de texto manuscrito hebreo a nivel de línea (image-to-text).
+- Salida CTC con log-probabilidades por carácter, apta para decodificación con haz y priors lingüísticos.
+- Manejo de anchos variables de imagen (múltiplos de 4 hasta 2048 píxeles).
+- Ejecución en CPU con ONNX Runtime, sin necesidad de GPU.
+- Normalización de etiquetas a Unicode NFC y colapso de espacios en el pipeline de entrenamiento.
+- No soporta tool calling, agentes, visión general ni otros idiomas distintos del hebreo.
 
 ## Casos de uso
 
-- Digitalizacion de archivos historicos hebreos: el modelo procesa lineas recortadas de manuscritos digitalizados y devuelve transcripciones que pueden indexarse en un buscador documental. Es adecuado porque se entreno con lineas historicas reales de Pinkas y otros corpus patrimoniales.
-- Proyectos de genealogia y patrimonio familiar: transcripcion de cartas, registros y cuadernos manuscritos en hebreo para su conservacion y consulta. La ejecucion en CPU permite desplegarlo en equipos modestos de archivo.
-- Pipeline de OCR por lineas en servidores sin GPU: al ser un ONNX de 47 MB que corre con ONNX Runtime sobre procesador, se integra en servicios de digitalizacion masiva donde no hay aceleradores disponibles.
-- Extraccion de texto para corpus linguisticos: generacion de transcripciones alineadas con imagenes de linea para entrenar o evaluar otros modelos de HTR hebreo, usando la salida CTC y los ficheros de alfabeto y priors.
-- Investigacion en HTR: punto de partida o referencia para experimentos de reconocimiento de escritura hebrea, dado que el autor publica la receta de entrenamiento en cuatro pasos y los conjuntos empleados.
-- Procesamiento en el borde o en local: al no requerir GPU ni servicios externos, puede ejecutarse en estaciones de trabajo de investigadores que necesitan procesar documentos sensibles sin enviarlos a la nube.
-- Mejora de accesibilidad documental: conversion de manuscritos hebreos a texto seleccionable y legible por lectores de pantalla, con la salvedad de que la calidad debe validarse contra la version medida.
+- Digitalización de archivos históricos en hebreo: el modelo procesa líneas recortadas de páginas escaneadas y devuelve transcripciones, integrándose en pipelines que segmentan la página en líneas y aplican OCR línea a línea.
+- Procesamiento de documentos comunitarios y registros manuscritos: al ser un modelo de 47 MB ejecutable en CPU, permite transcripción por lotes en servidores sin GPU.
+- Indexación y búsqueda de corpus manuscritos: la salida de texto permite construir índices de búsqueda sobre colecciones de documentos hebreos escaneados.
+- Asistencia a la transcripción humana: el texto generado sirve como borrador que un revisor corrige, reduciendo el tiempo de transcripción manual.
+- Investigación en HTR hebreo: como línea de desarrollo separada de los modelos medidos, sirve para estudiar el efecto de ampliar datos reales, aunque no debe usarse para comparar en benchmarks de HeOCR.
+- Aplicaciones educativas con escritura infantil: el entrenamiento incluye el conjunto de escritura infantil F de HeOCR, lo que lo hace adecuado para ejercicios de lectura de caligrafía infantil hebrea.
+- Integración en herramientas de escritorio o móviles: el formato ONNX y el tamaño reducido permiten desplegarlo en entornos con recursos limitados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor declara explicitamente que el modelo es *unmeasured*: no se ha puntuado en ningun conjunto (ni en el sitio de HeOCR ni en ninguna clasificacion) y no se comparara en los benchmarks de HeOCR. Las cifras publicadas de la version medida heocr-reader-handwriting v1.2, disponibles en la pagina de benchmarks de HeOCR, son la estimacion esperada (probablemente conservadora) para este modelo, pero no son cifras propias de esta version.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explícitamente que el modelo es *unmeasured* y que no se ha puntuado en ningún conjunto; las cifras de la versión medida v1.2 (en la página de benchmarks de HeOCR) son la estimación esperada, probablemente conservadora, para este modelo.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el modelo esta pensado para ejecutarse en CPU con ONNX Runtime.
-- GPU recomendadas: no necesarias. Cualquier GPU compatible con ONNX Runtime podria usarse, pero no es el escenario previsto.
-- Cabe en GPU de consumo: si, aunque no es necesario; el fichero ONNX ocupa unos 47 MB.
-- Opciones de despliegue: ONNX Runtime (principal), con el lector de referencia heocr/ocr/handwriting_reader.py del repositorio de HeOCR para la decodificacion con haz y priors.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM: no requiere GPU; el modelo pesa 47,2 MB en ONNX con cuantización int8 dinámica y se ejecuta en CPU con ONNX Runtime.
+- GPU recomendadas: no aplica; cualquier GPU es opcional y no se documenta soporte específico.
+- Cabe en cualquier equipo consumer, incluidos portátiles sin GPU dedicada.
+- Opciones de despliegue: ONNX Runtime (librería `onnx`), con el decodificador de HeOCR (`heocr/ocr/handwriting_reader.py`). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este tipo de modelo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Idiomas | Contexto/entrada | Licencia | Estado de evaluacion |
-|---|---|---|---|---|---|
-| heocr-reader-handwriting-full v1.2 | HTR linea, ONNX int8 | hebreo | imagen de linea hasta 2048 px | Apache 2.0 | no medido |
-| heocr-reader-handwriting v1.2 | HTR linea | hebreo | imagen de linea | Apache 2.0 | medido en benchmarks HeOCR |
-| Kraken (motor generico HTR) | HTR por lineas con modelos entrenables | multilingue | imagen de linea | segun modelo | variable |
+| Modelo | Tipo | Parametros | Contexto/entrada | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| heocr-reader-handwriting-full v1.3 | HTR hebreo, ONNX | no disponible | línea gris 64 x ancho (máx. 2048) | no medido | Apache 2.0 | Hugging Face |
+| heocr-reader-handwriting v1.2 | HTR hebreo, ONNX | no disponible | línea gris 64 x ancho | medido en benchmarks HeOCR | Apache 2.0 | Hugging Face |
+| Kraken (HTR genérico) | HTR multiidioma | no disponible | línea | no disponible en esta ficha | no disponible | código abierto |
 
-La comparacion directa con la version medida v1.2 es la mas relevante: comparten arquitectura, receta y ficheros de decodificacion, y solo difiere el conjunto de lineas reales de entrenamiento (la *full* incluye paginas DEV y TEST de Pinkas). No se dispone de datos de benchmarks de terceros en la informacion proporcionada para establecer comparaciones numericas.
+La comparación directa con v1.2 es la más pertinente: comparten receta, arquitectura y decodificador, y difieren en que v1.3 amplía los datos reales de entrenamiento a costa de perder la evaluación independiente. No se dispone de datos de benchmarks de terceros en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo no medido: no existe ninguna cifra de rendimiento propia y el autor prohibe compararlo en los benchmarks de HeOCR. Cualquier estimacion debe tomarse de la version medida v1.2.
-- Inelegible permanentemente para evaluacion en Pinkas DEV, Pinkas TEST, CHURRO-DS, filas METATR derivadas de Pinkas y los conjuntos de escritura del personal de HeOCR, porque entreno con paginas de esos conjuntos.
-- Contaminacion de datos conocida: incluye 154 lineas de paginas DEV y 266 lineas de paginas TEST oficiales de Pinkas, por lo que sus resultados en esos conjuntos estarian inflados y no son validos.
-- Especializado en hebreo y en una sola linea: no procesa parrafos ni paginas completas de una vez; requiere un paso previo de segmentacion por lineas.
-- Entrada restringida a imagenes en gris normalizadas (`1 - pixel/255`) con anchura multiplo de 4 hasta 2048 px; fuera de ese formato el rendimiento puede degradarse.
-- Riesgo de error en caracteres ambiguos y en caligrafias muy alejadas de los datos de entrenamiento; la decodificacion con priors puede introducir sesgo hacia palabras frecuentes del corpus.
-- Licencia Apache 2.0 permite uso comercial, pero debe citarse adecuadamente The Pinkas Dataset (ICDAR 2019), NorHand v3 y Belfort segun sus licencias CC BY 4.0.
-- Los conjuntos ivrit.ai hebrew-handwriting-ocr-benchmark y el conjunto F de escritura infantil de HeOCR no estan incluidos en esta version; se incorporaran en la siguiente version *full*.
+- El modelo es *unmeasured*: no hay ninguna cifra de rendimiento propia y no debe compararse en los benchmarks de HeOCR.
+- Está permanentemente excluido de evaluación en Pinkas DEV, Pinkas TEST, CHURRO-DS, filas METATR derivadas de Pinkas, conjuntos de escritura del personal de HeOCR, el benchmark de ivrit.ai (configuraciones `lines` y `pages`), el conjunto infantil F y cualquier conjunto que contenga páginas o líneas de los datos de entrenamiento.
+- Solo reconoce hebreo; no soporta otros idiomas ni texto impreso.
+- Opera a nivel de línea: requiere un paso previo de segmentación de página en líneas.
+- El ancho máximo de entrada es de 2048 píxeles; líneas más anchas deben redimensionarse o dividirse.
+- Riesgo de alucinación y errores de transcripción inherente a CTC con decodificación por haz y priors; no se han publicado tasas de error para esta versión.
+- Licencia Apache 2.0 permite uso comercial, pero los datos de entrenamiento incluyen conjuntos con licencias propias (NorHand y Belfort CC BY 4.0, Pinkas CC BY 4.0, capa CC0 de HeOCR) cuyas condiciones de atribución deben respetarse al redistribuir o citar.
+- Al haberse entrenado con páginas de test públicas, cualquier evaluación futura sobre esos conjuntos estará contaminada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/HeOCR/heocr-reader-handwriting-full
-- Version medida v1.2: https://huggingface.co/HeOCR/heocr-reader-handwriting
-- Benchmarks de HeOCR: https://heocr.org/en/benchmarks.html
-- Codigo del lector (decodificacion): https://github.com/HeOCR/heocr/blob/main/src/heocr/ocr/handwriting_reader.py
+- Versión medida v1.2: https://huggingface.co/HeOCR/heocr-reader-handwriting
+- Versión anterior v1.2 de la variante full: https://huggingface.co/HeOCR/heocr-reader-handwriting-full/tree/v1.2
+- Repositorio de código: https://github.com/HeOCR/heocr
+- Decodificador: https://github.com/HeOCR/heocr/blob/main/src/heocr/ocr/handwriting_reader.py
+- Página de benchmarks de HeOCR: https://heocr.org/en/benchmarks.html
 - Dataset HeOCR/handwriting-line-pairs: https://huggingface.co/datasets/HeOCR/handwriting-line-pairs
-- The Pinkas Dataset (Zenodo): https://doi.org/10.5281/zenodo.3569694
-- Paper The Pinkas Dataset (ICDAR 2019): https://doi.org/10.1109/ICDAR.2019.00122
-- NorHand v3 (Zenodo): https://zenodo.org/records/10255840
-- Belfort (Zenodo): https://zenodo.org/records/8041668
+- NorHand v3: https://zenodo.org/records/10255840
+- Belfort: https://zenodo.org/records/8041668
+- The Pinkas Dataset: https://doi.org/10.5281/zenodo.3569694
+- Artículo Pinkas (ICDAR 2019): https://doi.org/10.1109/ICDAR.2019.00122

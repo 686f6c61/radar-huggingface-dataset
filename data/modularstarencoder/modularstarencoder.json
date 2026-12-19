@@ -5,7 +5,7 @@
   "author": "modularStarEncoder",
   "url": "https://huggingface.co/modularStarEncoder/ModularStarEncoder",
   "created_at": "2025-02-18T22:33:30.000Z",
-  "updated_at": "2026-12-18T13:02:14.000Z",
+  "updated_at": "2026-12-18T15:14:07.000Z",
   "license": "bigcode-openrail-m",
   "license_family": "oss",
   "pipeline_tag": "feature-extraction",
@@ -24,7 +24,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 48,
+  "downloads_30d": 77,
   "trending_score": 0,
   "parameters": 1104091214,
   "parameters_human": "1.10B",

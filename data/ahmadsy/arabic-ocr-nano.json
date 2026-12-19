@@ -64,19 +64,19 @@
       "task": "Arabic printed page OCR",
       "dataset": "SARD (held-out part)",
       "metric": "CER (%, marks removed)",
-      "value": 1.6
+      "value": 1
     },
     {
       "task": "Arabic printed page OCR",
       "dataset": "KITAB-Bench hindawi (held-out part)",
       "metric": "CER (%, marks removed)",
-      "value": 11.5
+      "value": 9.6
     },
     {
       "task": "Arabic printed page OCR",
       "dataset": "Misraj real documents (held-out part)",
       "metric": "CER (%, marks removed)",
-      "value": 24
+      "value": 20.6
     }
   ],
   "sources": []

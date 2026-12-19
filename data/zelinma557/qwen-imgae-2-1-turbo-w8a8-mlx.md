@@ -2,98 +2,84 @@
 
 ## Resumen
 
-Qwen-Imgae-2.1-Turbo-w8a8-mlx es una conversión comunitaria del checkpoint Qwen-Image-2.1-Turbo, publicado por el usuario ZelinMa557, orientada a la generación y edición de imágenes mediante difusión. El modelo base es Qwen/Qwen-Image-2.1, un modelo de generación visual de 7B parámetros desarrollado por el equipo Qwen (Alibaba), y esta variante concreta aplica cuantización de pesos w8a8 (8 bits en pesos y activaciones) en formato MLX, el framework de Apple para ejecución en silicio de la compañía.
+Qwen-Imgae-2.1-Turbo-w8a8-mlx es una conversión cuantizada en formato MLX del modelo de generación y edición de imagen Qwen/Qwen-Image-2.1-Turbo, publicada por el usuario ZelinMa557. No es una versión oficial de Qwen: se trata de un checkpoint derivado, cuantizado a int8 (W8A8) y empaquetado específicamente para Apple Silicon, pensado para ejecutarse con el motor de inferencia MegaQwen en macOS.
 
-La relevancia de esta ficha es doble. Por un lado, Qwen-Image-2.1-Turbo es un checkpoint acelerado que reduce el muestreo a 8 pasos de denoising con CFG=1 por defecto, lo que abarata la inferencia frente a configuraciones de difusión tradicionales de 20-50 pasos. Por otro, la conversión w8a8-mlx busca hacer viable ese pipeline en hardware Apple (chips M-series) reduciendo el peso del repositorio a 7,9 GB.
+El repositorio combina tres componentes: un DiT (Diffusion Transformer) cuantizado a W8A8 int8 con escalas fp32 por canal de salida, un codificador de texto y visión Qwen3-VL en formato nativo de mlx-vlm con cuantización afín agrupada de 8 bits (group_size 64), y un VAE en layout MLX sin cuantizar. El tamaño total del repositorio es de aproximadamente 17,4 GB (unos 16 GiB según la model card).
 
-No obstante, conviene ser cauto: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, no incluye información sobre idiomas soportados ni benchmarks, y la model card reutiliza casi íntegramente el texto del modelo original de Qwen sin documentar el proceso de cuantización ni validar la fidelidad de la conversión. Se trata, por tanto, de un artefacto de terceros que debe evaluarse empíricamente antes de usarse en producción.
+Es relevante porque permite ejecutar un modelo de generación de imagen de última generación en hardware Apple Silicon con memoria unificada, sin depender de CUDA ni de PyTorch. Sin embargo, no es un checkpoint de Diffusers y requiere el motor MegaQwen, además de una licencia de investigación no comercial.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusión para generación de imágenes (arquitectura visual de 7B del linaje Qwen-Image-2.1); detalles internos de bloques no disponibles |
-| Parametros totales | 7B (heredado del modelo base Qwen-Image-2.1) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo de imagen; la longitud de prompt no se documenta) |
-| Tipos de cuantizacion | w8a8 (8 bits en pesos y activaciones) en formato MLX, según el nombre del repo; no se detalla el esquema exacto (per-tensor, per-channel, group-wise) |
-| Idiomas soportados | No disponible |
-| Licencia | qwen-research (licencia de investigación de Qwen; restricciones para uso comercial, ver limitaciones) |
-| Formato de pesos | safetensors (librería diffusers), conversión MLX; tamaño del repo 7,9 GB |
-| Pasos de denoising recomendados | 8, con CFG=1 por defecto (checkpoint Turbo) |
-| Pipeline diffusers | QwenImage21Pipeline |
-| Modelo base | Qwen/Qwen-Image-2.1 |
+| Arquitectura | DiT (Diffusion Transformer) cuantizado W8A8 int8 + codificador Qwen3-VL (texto y visión) + VAE |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | DiT: int8 simétrico por canal de salida (W8A8, escalas fp32); text encoder: cuantización afín agrupada de 8 bits (group_size 64); VAE sin cuantizar |
+| Idiomas soportados | no disponible |
+| Licencia | Qwen Research License Agreement (uso no comercial en investigación y evaluación) |
+| Formato de pesos | safetensors en layout MLX (dit.safetensors, text_encoder/ en 2 shards, vae/) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen-Image-2.1 es un generador de imágenes por difusión con una arquitectura visual de 7B parámetros, según indica la model card. El checkpoint Turbo es una versión acelerada del mismo, entrenada o destilada para operar con solo 8 pasos de denoising y CFG=1, lo que elimina la necesidad de classifier-free guidance de doble evaluación y reduce el coste computacional por imagen. El pipeline incluye su propia programación de sigmas de muestreo, de modo que no requiere configurar el scheduler manualmente, y emplea prefix KV caching para reutilizar el contexto de texto e imagen de referencia entre pasos de denoising, una optimización que evita recomputar las claves y valores del encoder de texto en cada iteración.
+El modelo deriva de Qwen/Qwen-Image-2.1-Turbo, un modelo de difusión para generación y edición de imagen. La conversión realizada por el autor fusiona capas lineales del DiT (q/k/v y gate/up) y las convierte a int8 simétrico por canal con escalas fp32, serializando el resultado en layout MLX. El codificador de texto y visión se re-guarda con mlx-vlm en layout MLX con cuantización afín de 8 bits agrupada (group_size 64, modo affine), repartido en dos shards. El VAE se re-guarda en layout MLX sin modificar los valores de los pesos.
 
-Sobre el proceso de entrenamiento no hay información en la documentación proporcionada: no se especifican el número de tokens, la composición del dataset, ni si hubo RLHF, DPO u otras etapas de alineación. La conversión w8a8-mlx realizada por ZelinMa557 tampoco documenta la metodología de cuantización, el calibrado, ni las métricas de degradación respecto al modelo en bfloat16. La única referencia técnica concreta es la dependencia de Diffusers con soporte para sigmas configuradas en el pipeline (PR #14950) y de transformers>=5.17.0.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo técnicas de alineación como RLHF o DPO en el modelo original. La model card indica explícitamente que estos son pesos derivados cuantizados y que las salidas numéricas no serán idénticas bit a bit al modelo fuente en BF16. El motor MegaQwen incluye un camino rápido MPP que requiere macOS 26 o superior, Metal 4 y Xcode 26.
 
 ## Capacidades
 
-- Generación de imágenes texto-a-imagen: produce imágenes a partir de prompts descriptivos, incluyendo composiciones complejas con texto renderizado dentro de la imagen (la model card muestra un ejemplo de póster educativo con fórmulas químicas y tipografía detallada).
-- Edición de imágenes: el tag image-editing y la mención a "reference-image context" en el prefix KV caching indican soporte de edición guiada por imagen de referencia, aunque los detalles de la API no se documentan en la información disponible.
-- Generación acelerada: 8 pasos de denoising con CFG=1, lo que reduce la latencia frente a pipelines de difusión estándar.
-- Renderizado de texto en imagen: el ejemplo de la model card sugiere capacidad para generar texto legible y estructurado dentro de la imagen (rótulos, ecuaciones, jerarquía tipográfica).
-- Integración con Diffusers: carga directa mediante QwenImage21Pipeline, compatible con el ecosistema Hugging Face.
-- Soporte de tool calling / function calling: no disponible (no es un modelo de lenguaje).
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no documentadas; el prompt de ejemplo está en inglés.
-- Capacidades especiales: checkpoint Turbo con schedule de muestreo preconfigurado y prefix KV caching; no se mencionan modos thinking, visión o audio.
+- Generación de imagen texto-a-imagen (pipeline text-to-image).
+- Edición de imagen (tag image-editing).
+- Codificación de texto y visión mediante Qwen3-VL, lo que permite condicionamiento multimodal.
+- Ejecución en Apple Silicon con memoria unificada, sin fallback a CPU ni CUDA.
+- Inferencia acelerada mediante el motor MegaQwen (CLI, API Python y servicio HTTP local con `megaqwen serve`).
+- Generación con número de pasos configurable (el ejemplo de la model card usa 8 pasos a 1024 píxeles).
+- No se indica soporte de tool calling, agentes ni modos de razonamiento.
 
 ## Casos de uso
 
-- Generación de ilustraciones para documentación técnica: el modelo puede producir diagramas y pósters con texto integrado, como el ejemplo de química de la model card, útil para material educativo o fichas técnicas donde se necesita tipografía legible dentro de la imagen.
-- Edición de imágenes en flujos de diseño: gracias al contexto de imagen de referencia reutilizado entre pasos, se puede usar para modificar imágenes existentes (cambiar estilo, añadir elementos) sin regenerar desde cero, lo que encaja en pipelines de retoque asistido.
-- Prototipado rápido de creatividades publicitarias: con 8 pasos y CFG=1, la latencia por imagen es baja, lo que permite iterar sobre variaciones de un concepto visual en sesiones interactivas.
-- Generación de assets para videojuegos o interfaces: producción de iconos, fondos y elementos gráficos con texto renderizado, aprovechando la capacidad de composición tipográfica observada en los ejemplos.
-- Ejecución local en hardware Apple: la conversión MLX w8a8 está pensada para chips M-series, lo que permite desplegar generación de imágenes en un Mac sin GPU dedicada, útil para estudios pequeños o investigación con requisitos de privacidad.
-- Investigación en cuantización de modelos de difusión: el checkpoint sirve como caso de estudio para medir la degradación de calidad de una cuantización w8a8 frente al modelo bfloat16 original, aunque el autor no publica esas métricas.
-- Generación de material didáctico automatizado: pósters, infografías y resúmenes visuales con texto estructurado, un nicho donde los modelos de difusión con buen renderizado tipográfico aportan valor diferencial.
+- Prototipado de generación de imagen en Mac: un desarrollador puede generar imágenes a 1024 píxeles con 8 pasos usando la CLI de MegaQwen, aprovechando la memoria unificada de un Mac con 32 GB o más.
+- Edición de imagen local con privacidad: al ejecutarse íntegramente en Apple Silicon sin servicios en la nube, es adecuado para flujos donde las imágenes no deben salir del equipo.
+- Investigación académica en modelos de difusión: la licencia de investigación permite evaluar y comparar el comportamiento de un DiT cuantizado a int8 frente al modelo BF16 original.
+- Integración en aplicaciones de escritorio macOS: el servicio HTTP local (`megaqwen serve`) permite exponer la generación de imagen a una app nativa sin dependencias de CUDA.
+- Evaluación de cuantización: útil para estudiar la pérdida de calidad de W8A8 int8 en DiT y de la cuantización afín de 8 bits en el codificador Qwen3-VL.
+- Generación de recursos visuales en pipelines de diseño asistido por IA en entornos de investigación no comerciales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas como FID, CLIP score, GenEval ni comparaciones cuantitativas con el modelo base en bfloat16, y tampoco se documenta la pérdida de calidad introducida por la cuantización w8a8.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repo pesa 7,9 GB en w8a8; en MLX sobre memoria unificada de Apple se necesita al menos ese espacio más los buffers de activación, por lo que un Mac con 16 GB de memoria unificada es el mínimo razonable, y 24-32 GB es recomendable para editar imágenes de resolución alta.
-- GPU recomendadas: para la versión MLX, chips Apple M1/M2/M3/M4 (Pro, Max o Ultra); para la versión diffusers en bfloat16 del modelo base, GPU NVIDIA con 24 GB o más (RTX 4090, A100, H100).
-- ¿Cabe en consumer GPU? La conversión w8a8-mlx está diseñada para Apple Silicon; en GPUs NVIDIA consumer (RTX 4090, 24 GB) cabría la versión bfloat16 del modelo base de 7B, no así necesariamente esta conversión MLX, que requiere el runtime de Apple.
-- Opciones de despliegue: Diffusers con QwenImage21Pipeline (requiere la rama main de Diffusers y transformers>=5.17.0); MLX para Apple Silicon; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI (son frameworks de LLM, no aplicables directamente a este pipeline de difusión).
-- Latencia y throughput estimados: no disponibles; el checkpoint Turbo con 8 pasos y CFG=1 reduce teóricamente el coste frente a configuraciones de 20-50 pasos, pero no se publican tiempos medidos.
+- VRAM/memoria unificada estimada: al menos 32 GB de memoria unificada en Apple Silicon (requisito explícito de la model card). El repositorio ocupa aproximadamente 17,4 GB.
+- GPU recomendadas: Apple Silicon (M-series) con macOS, Python ≥ 3.11 y `mlx>=0.32.4,<0.33`. El camino rápido MPP requiere macOS 26+, Metal 4 y Xcode 26.
+- No hay fallback a CPU ni a CUDA: no es ejecutable en GPUs NVIDIA ni en entornos Linux.
+- Opciones de despliegue: motor MegaQwen (CLI `megaqwen generate`, API Python y servicio HTTP `megaqwen serve`). No es compatible con Diffusers, vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Pasos de muestreo | Formato / runtime | Licencia | Disponibilidad |
+| Modelo | Tipo | Cuantización | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen-Imgae-2.1-Turbo-w8a8-mlx (este) | 7B | 8 (CFG=1) | safetensors + MLX w8a8 | qwen-research | Hugging Face, 0 descargas |
-| Qwen/Qwen-Image-2.1-Turbo | 7B | 8 (CFG=1) | safetensors (diffusers) | qwen-research | Hugging Face y ModelScope (oficial) |
-| Qwen/Qwen-Image-2.1 | 7B | No disponible | safetensors (diffusers) | qwen-research | Hugging Face (oficial) |
-
-La comparativa se limita al linaje Qwen porque la información proporcionada no incluye datos de otros modelos de difusión (FLUX, Stable Diffusion 3.5, etc.) que permitan una comparación rigurosa de parámetros, contexto y rendimiento. No se dispone de métricas de calidad para ninguno de los tres, por lo que la elección entre ellos debe basarse en el hardware objetivo (MLX frente a CUDA) y en la confianza en el publicador (oficial frente a conversión comunitaria).
+| Qwen-Imgae-2.1-Turbo-w8a8-mlx | Derivado MLX de Qwen-Image-2.1-Turbo | W8A8 int8 (DiT) + 8-bit afín (text encoder) | no disponible | Qwen Research (no comercial) | Hugging Face, requiere MegaQwen |
+| Qwen/Qwen-Image-2.1-Turbo | Modelo original BF16 | Sin cuantizar | no disponible | Qwen Research (no comercial) | Hugging Face |
+| Otros derivados MLX de modelos de imagen | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Licencia qwen-research: restringe el uso comercial; es imprescindible revisar el archivo LICENSE antes de cualquier despliegue en producto, y la conversión comunitaria no aclara si hereda exactamente los mismos términos.
-- Repositorio sin validación comunitaria: 0 descargas y 0 likes en el momento de la consulta, sin issues ni discusión pública; no hay evidencia de que la cuantización w8a8 preserve la calidad del modelo original.
-- Metodología de cuantización no documentada: se desconoce el esquema de calibración, el tratamiento de capas sensibles (por ejemplo, las de atención cruzada) y la degradación esperada en texto renderizado o detalles finos.
-- Model card no específica: el README reproduce el texto del modelo oficial de Qwen sin adaptarlo a la conversión MLX; no describe requisitos de memoria, comandos de ejecución en MLX ni limitaciones propias.
-- Riesgo de alucinación visual: como todo modelo de difusión, puede generar texto ilegible, anatomías incorrectas o composiciones incoherentes con el prompt, especialmente en escenas densas.
-- Sesgos: no se documentan sesgos conocidos; al no publicarse la composición del dataset de entrenamiento, no es posible evaluar sesgos demográficos, culturales o de estilo.
-- Idiomas: no se especifica qué idiomas entiende el encoder de texto; el prompt de ejemplo está en inglés y no hay evidencia de soporte robusto de castellano.
-- Dependencias frágiles: requiere la rama main de Diffusers (PR #14950) y transformers>=5.17.0, versiones no estables que pueden romper la reproducibilidad.
-- Sin benchmarks ni comparación con el modelo base: no es posible cuantificar la pérdida de fidelidad de la conversión; se recomienda validación empírica propia antes de producción.
+- Licencia Qwen Research: uso exclusivamente no comercial en investigación y evaluación; el uso comercial requiere licencia separada de Qwen. No debe describirse como modelo open source ni implicar disponibilidad comercial.
+- No es un checkpoint de Diffusers: no se puede cargar con `QwenImage21Pipeline.from_pretrained(...)` ni con pipelines PyTorch/CUDA. Los archivos `model_index.json` y `transformer_config.json` son solo metadatos.
+- Requiere macOS en Apple Silicon con al menos 32 GB de memoria unificada; no hay soporte para CPU ni CUDA.
+- Al ser pesos derivados cuantizados, las salidas numéricas no son idénticas bit a bit al modelo BF16 original, con posible pérdida de calidad.
+- El archivo `quant.json` en la raíz es metadato heredado y no lo lee el motor de inferencia.
+- Riesgo de alucinación y sesgos: no se documentan en la información disponible.
+- Idiomas soportados: no disponibles.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que es una publicación reciente y sin validación comunitaria.
 
 ## Enlaces
 
-- Repositorio Hugging Face de esta conversión: https://huggingface.co/ZelinMa557/Qwen-Imgae-2.1-Turbo-w8a8-mlx
-- Modelo base: https://huggingface.co/Qwen/Qwen-Image-2.1
-- Checkpoint Turbo oficial: https://huggingface.co/Qwen/Qwen-Image-2.1-Turbo
-- ModelScope del Turbo oficial: https://modelscope.cn/models/Qwen/Qwen-Image-2.1-Turbo
-- Repositorio GitHub: https://github.com/QwenLM/Qwen-Image-2.1
-- Blog de Qwen-Image-2.1: https://qwen.ai/blog?id=qwen-image-2.1
-- Discord: https://discord.gg/BEYSk3pkSu
-- PR de Diffusers con soporte de sigmas en pipeline: https://github.com/huggingface/diffusers/pull/14950
-- Documentación de Diffusers: https://github.com/huggingface/diffusers
+- Hugging Face: https://huggingface.co/ZelinMa557/Qwen-Imgae-2.1-Turbo-w8a8-mlx
+- Modelo base: https://huggingface.co/Qwen/Qwen-Image-2.1-Turbo
+- Repositorio fuente de MegaQwen: no disponible en la información proporcionada
+- Paper, blog o demo: no disponibles en la información proporcionada

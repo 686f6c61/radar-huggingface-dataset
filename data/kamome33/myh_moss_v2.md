@@ -2,81 +2,78 @@
 
 ## Resumen
 
-Kamome33/myh_moss_v2 es un adaptador LoRA para el modelo de difusion texto-a-imagen MOSS-Image-Base, desarrollado por el usuario Kamome33 y publicado en Hugging Face. El repositorio contiene unicamente los pesos del adaptador (0,7 GB), no el modelo base completo, por lo que su uso requiere descargar y cargar previamente OpenMOSS-Team/MOSS-Image-Base. El pipeline declarado es text-to-image y la licencia figura como "other", con acceso restringido que obliga a aceptar condiciones en la plataforma antes de la descarga.
+`Kamome33/myh_moss_v2` es un adaptador LoRA de generación de texto a imagen (text-to-image) construido sobre el modelo base `OpenMOSS-Team/MOSS-Image-Base`. Lo publica el usuario Kamome33 en Hugging Face como un repositorio de acceso restringido (gated), lo que implica que cualquier uso requiere aceptar previamente las condiciones del autor en la plataforma. El repositorio ocupa 0,8 GB, un tamaño coherente con un conjunto de pesos LoRA más los ficheros auxiliares, y no se ha publicado información sobre el número de parámetros del adaptador ni del modelo base.
 
-El modelo no incluye model card descriptiva en la informacion disponible: no se detallan los datos de entrenamiento del LoRA, el estilo o concepto que ajusta, ni los hiperparametros empleados. Tampoco constan resultados de benchmarks, idiomas soportados ni ejemplos de uso. Se trata, por tanto, de un ajuste fino de caracter comunitario y sin documentacion publica, orientado a personalizar el modelo base MOSS-Image-Base con un estilo o dominio concreto que no ha sido especificado por el autor.
+El interés técnico de esta ficha es limitado pero no nulo: se trata de un adaptador de ajuste fino ligero sobre un modelo de difusión propiedad de OpenMOSS, lo que permite especializar el generador base en un estilo o dominio concreto sin reentrenar el modelo completo. La información pública disponible es mínima (0 descargas, 0 likes, sin model card descriptiva), por lo que la mayoría de apartados de esta ficha se completan con "no disponible" o con inferencias explícitamente marcadas como tales a partir de los metadatos.
 
-Su relevancia es limitada y experimental: al no tener descargas ni likes y carecer de documentacion, debe considerarse un artefacto de investigacion o prueba personal. Cualquier evaluacion seria requiere inspeccionar directamente los pesos y comparar muestras generadas con el modelo base sin adaptador.
+No se dispone de datos sobre arquitectura interna del adaptador, datos de entrenamiento, hiperparámetros de LoRA (rango, alpha, módulos objetivo) ni resultados de benchmarks. Cualquier evaluación rigurosa requerirá descargar los pesos tras aceptar las condiciones de acceso y ejecutar pruebas propias contra el modelo base.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre MOSS-Image-Base (modelo de difusion texto-a-imagen); arquitectura interna del base no disponible |
-| Parametros totales | no disponible (el repo pesa 0,7 GB, correspondiente solo al adaptador) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no aplica a difusion texto-a-imagen en el sentido de LLM) |
-| Tipos de cuantizacion | no disponible; al ser LoRA, los pesos se aplican sobre el base en su precision original (fp16/bf16 presumiblemente) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre modelo de difusión text-to-image `OpenMOSS-Team/MOSS-Image-Base`; arquitectura interna del adaptador no disponible |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de difusión; no aplica ventana de contexto de texto) |
+| Tipos de cuantización | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | other (acceso restringido, requiere aceptar condiciones) |
-| Formato de pesos | no disponible; el tag "lora" y el tamano de 0,7 GB sugieren safetensors, sin confirmar |
+| Licencia | other (licencia personalizada; condiciones no detalladas en los metadatos) |
+| Formato de pesos | no disponible (repositorio de 0,8 GB; presumiblemente safetensors, sin confirmar) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA (Low-Rank Adaptation) pensado para inyectarse en las capas del modelo base OpenMOSS-Team/MOSS-Image-Base, un modelo de difusion para generacion de imagenes a partir de texto. La tecnica LoRA congela los pesos del base y entrena matrices de bajo rango que modulan las proyecciones, lo que permite especializar el modelo con un coste de almacenamiento y computo reducido; en este caso el adaptador ocupa 0,7 GB.
+El modelo es un adaptador LoRA, es decir, un conjunto de matrices de bajo rango que se inyectan en las capas del modelo base `OpenMOSS-Team/MOSS-Image-Base` para modificar su comportamiento sin alterar los pesos originales. El pipeline declarado en los metadatos es `text-to-image`, lo que confirma que el modelo base es un generador de imágenes condicionado por texto, presumiblemente basado en difusión (DDPM/flow matching) o en una variante de transformer de difusión, aunque la arquitectura exacta del base no está documentada en la información disponible.
 
-No se dispone de informacion sobre el dataset de entrenamiento, el numero de pasos, el rango del LoRA, la tasa de aprendizaje ni si se emplearon tecnicas como DreamBooth o ajuste de texto inverso. Tampoco consta si el ajuste persigue un estilo artistico, un personaje, un dominio visual concreto o una correccion del base. Sin model card ni ejemplos, la unica via de caracterizacion es la inspeccion empirica de las imagenes generadas.
+No se han publicado datos sobre el conjunto de entrenamiento del adaptador: ni número de imágenes, ni número de pasos, ni composición del dataset, ni si hubo curación manual o filtrado. Tampoco se conoce el rango (`r`), el `alpha`, la tasa de aprendizaje ni qué módulos del modelo base se adaptaron (atención cruzada, self-attention, proyecciones de texto, etc.). La única referencia estructural es el tamaño del repositorio (0,8 GB), que sugiere un adaptador de dimensiones moderadas o un empaquetado que incluye ficheros de configuración y posibles pesos en precisión mixta.
 
 ## Capacidades
 
-- Generacion de imagenes a partir de descripciones textuales, heredada del pipeline text-to-image del modelo base MOSS-Image-Base.
-- Especializacion mediante LoRA: se espera que el adaptador desplace la distribucion de salida del base hacia el estilo o concepto entrenado, aunque dicho concepto no esta documentado.
-- Compatibilidad con flujos de difusion que acepten adaptadores LoRA sobre MOSS-Image-Base (carga del adaptador junto al base).
-- Capacidades multilingues: no disponibles; dependen del codificador de texto del modelo base, no documentado en esta ficha.
-- Tool calling, agentes, razonamiento multi-paso, vision de entrada, audio o modo thinking: no aplica, es un modelo generativo de imagenes.
+- Generación de imágenes a partir de prompts de texto, heredada del modelo base `MOSS-Image-Base`.
+- Especialización estilística o de dominio presumible (objetivo típico de un LoRA), aunque no se documenta en qué consiste dicha especialización.
+- No se ha documentado soporte de tool calling, function calling ni razonamiento multi-paso (no aplica a un modelo de difusión).
+- Capacidades multilingües: no disponibles; los metadatos no listan idiomas.
+- No hay evidencia de modo "thinking", visión de entrada, audio ni otras capacidades especiales.
+- No se ha documentado soporte de control espacial (ControlNet, IP-Adapter) ni de image-to-image.
 
 ## Casos de uso
 
-- Prueba de concepto de ajuste fino: cargar el LoRA sobre MOSS-Image-Base y comparar muestras con y sin adaptador para determinar que estilo o concepto modifica, dado que el autor no lo documenta.
-- Generacion de imagenes con estilo personalizado: si el LoRA codifica un estilo concreto, puede emplearse para producir ilustraciones coherentes con esa estetica en un pipeline de difusion.
-- Experimentacion academica con LoRA en difusion: sirve como ejemplo de adaptador de bajo rango para estudiar el efecto del ajuste sobre un modelo base open source.
-- Prototipado de assets graficos: generar variaciones de imagenes para maquetas o pruebas de diseno, siempre que la licencia "other" lo permita tras revisar las condiciones.
-- Integracion en demos de Hugging Face Spaces: al ser un adaptador ligero (0,7 GB), puede cargarse junto al base en entornos con VRAM moderada para demostraciones interactivas.
-- Evaluacion comparativa de adaptadores: usar este LoRA como uno de varios adaptadores sobre el mismo base para medir diferencias cualitativas en la generacion.
+- Exploración de estilos personalizados: un desarrollador puede cargar el LoRA sobre `MOSS-Image-Base` para generar imágenes con una estética concreta sin necesidad de reentrenar el modelo completo, siempre que acepte las condiciones de acceso.
+- Prototipado rápido de pipelines text-to-image: al ser un adaptador ligero (0,8 GB), se puede intercambiar entre distintos LoRAs sobre el mismo base para comparar resultados en un mismo entorno de inferencia.
+- Investigación sobre ajuste fino ligero en modelos de difusión: sirve como caso de estudio de cómo un LoRA modifica el comportamiento de un generador base, aunque sin model card detallada el valor reproducible es limitado.
+- Generación de material gráfico de nicho: si el adaptador está entrenado sobre un dominio concreto (no documentado), podría usarse para ilustraciones, concept art o assets de videojuegos dentro de ese dominio.
+- Integración en demos de Hugging Face Spaces: el tamaño reducido del repositorio facilita su carga en entornos con almacenamiento limitado, aunque el acceso restringido obliga a gestionar tokens de autenticación.
+- Evaluación comparativa de adaptadores: útil para montar un banco de pruebas que compare el base sin adaptar frente al base con LoRA en métricas como FID, CLIP score o preferencia humana.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. No hay datos de FID, CLIP score, preferencia humana ni comparativas cuantitativas frente al modelo base o a otros adaptadores.
 
 ## Requisitos de hardware
 
-- VRAM estimada: depende enteramente del modelo base MOSS-Image-Base, cuyas especificaciones no constan; el adaptador anade 0,7 GB de pesos, un incremento marginal sobre el base.
-- GPU recomendadas: no disponibles sin conocer el tamano del base; en general, los modelos de difusion texto-a-imagen requieren GPUs con 8-24 GB de VRAM para inferencia en fp16.
-- Compatibilidad con GPU de consumo: probable si el base cabe en una RTX 3060/4070/4090, pero no confirmado.
-- Opciones de despliegue: carga del adaptador LoRA mediante las librerias de difusion habituales (Diffusers con `load_lora_weights`), siempre que MOSS-Image-Base sea compatible con ese ecosistema; no confirmado.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible. Depende del modelo base `MOSS-Image-Base`, cuyos requisitos no están documentados en la información proporcionada; el adaptador LoRA en sí añade una sobrecarga mínima (0,8 GB en disco).
+- GPU recomendadas: no disponible. Para modelos de difusión de tamaño comparable se suele requerir al menos 8-16 GB de VRAM en consumer GPU, pero no hay confirmación para este caso.
+- Compatibilidad con consumer GPU: no confirmada.
+- Opciones de despliegue: no documentadas. Al ser un LoRA sobre un pipeline `text-to-image`, lo habitual sería cargarlo con la librería `diffusers` de Hugging Face, pero no se especifica en los metadatos.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Kamome33/myh_moss_v2 | LoRA sobre MOSS-Image-Base | no disponible (0,7 GB) | no aplica | other (gated) | Hugging Face, acceso restringido |
-| OpenMOSS-Team/MOSS-Image-Base | Difusion texto-a-imagen | no disponible | no aplica | no disponible | Hugging Face (base) |
-| Adaptadores LoRA comunitarios para SDXL | LoRA sobre SDXL | ~50-200 MB tipico | no aplica | varian (muchos abiertos) | Hugging Face, Civitai |
-
-No se dispone de datos de rendimiento para establecer una comparacion cuantitativa con alternativas.
+No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría (LoRA text-to-image sobre MOSS-Image-Base) ni alternativas documentadas con las que contrastar parámetros, contexto, rendimiento o licencia.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no se documenta el objetivo del ajuste, los datos de entrenamiento ni los hiperparametros, lo que impide evaluar su calidad de forma informada.
-- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar; conviene revisar la licencia "other" para uso comercial, que no esta detallada.
-- Dependencia del modelo base: sin MOSS-Image-Base no funciona; cualquier limitacion del base (sesgos, calidad, resolucion) se hereda.
-- Riesgo de sobreajuste o colapso estetico tipico de LoRA con datasets pequenos, imposible de valorar sin muestras.
-- Idiomas soportados no declarados: la calidad de generacion ante prompts en castellano es desconocida.
-- Sin descargas ni likes: no hay evidencia de uso comunitario ni validacion externa.
-- No apto para produccion sin una evaluacion previa exhaustiva de sesgos, calidad y licencia.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de descargar los pesos; esto limita la reproducibilidad y el uso automatizado en CI/CD.
+- Licencia "other": las condiciones exactas no están detalladas en los metadatos, por lo que el uso comercial no está garantizado y debe revisarse el fichero de licencia del repositorio.
+- Ausencia de model card: no hay información sobre datos de entrenamiento, sesgos, dominio de especialización ni hiperparámetros, lo que impide evaluar su idoneidad para producción.
+- Riesgo de alucinación visual y sesgos heredados: al ser un adaptador sobre un modelo de difusión, hereda los sesgos y artefactos del base, además de los introducidos por el dataset de ajuste (desconocido).
+- Sin datos de benchmarks ni de calidad de generación: no se puede afirmar que el adaptador mejore al base en ningún aspecto concreto.
+- Repositorio con 0 descargas y 0 likes: sin validación comunitaria, lo que aumenta el riesgo de que el adaptador esté incompleto, mal entrenado o sin documentar.
+- Idiomas no especificados: no se garantiza el soporte de prompts en castellano ni en otros idiomas distintos del inglés.
+- Fecha de creación futura en los metadatos (2026-12-03): conviene verificar la integridad y procedencia del repositorio antes de su uso.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Kamome33/myh_moss_v2
+- Repositorio Hugging Face: https://huggingface.co/Kamome33/myh_moss_v2
 - Modelo base: https://huggingface.co/OpenMOSS-Team/MOSS-Image-Base
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.

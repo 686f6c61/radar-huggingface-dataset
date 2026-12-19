@@ -2,49 +2,48 @@
 
 ## Resumen
 
-SmolVLA es un modelo de visión-lenguaje-acción (VLA) compacto desarrollado originalmente por Hugging Face en colaboración con el equipo de LeRobot, diseñado para controlar robots manipuladores a partir de instrucciones en lenguaje natural e imágenes de cámara. Esta ficha concreta corresponde a un fine-tuning del modelo base `lerobot/smolvla_base` publicado por el usuario `jimmy0214`, entrenado sobre el dataset `fangfang777/toyblocks_wide_20261208_855` en un entorno de simulación Isaac-Sim para una tarea específica de manipulación de bloques de juguete.
+`jimmy0214/smolvla_fangfang777_unfrozen_bs16x2` es un modelo de vision-language-action (VLA) para robotica, derivado mediante fine-tuning de `lerobot/smolvla_base` y publicado por el usuario jimmy0214. Pertenece a la familia SmolVLA, presentada en el articulo arXiv:2506.01844, que propone modelos VLA pequenos y eficientes para control de manipulacion robotica a partir de instrucciones en lenguaje natural y observaciones visuales. El modelo esta disenado para imitation learning en tareas de manipulacion, con soporte declarado para entornos simulados de Isaac Sim.
 
-El modelo sigue el paradigma de imitación (imitation learning) sobre demostraciones, y se distribuye en formato safetensors con la librería LeRobot. El repositorio ocupa 20 GB y está marcado como acceso restringido (gated), lo que implica que cualquier uso requiere aceptar las condiciones en Hugging Face. La licencia declarada es Apache 2.0, heredada del modelo base.
+El repositorio ocupa 30,0 GB en formato safetensors y se distribuye bajo licencia Apache 2.0, con acceso restringido (gated) que exige aceptar condiciones en Hugging Face. El identificador del fine-tuning (`unfrozen_bs16x2`) sugiere un ajuste con todos los parametros descongelados y un tamano de batch de 16 por dispositivo en dos dispositivos, aunque estos detalles no estan confirmados en la informacion disponible. El modelo se entrena sobre el dataset `fangfang777/toyblocks_wide_20261208_855`, orientado a manipulacion de bloques de juguete.
 
-Por su naturaleza, no es un modelo de propósito general sino un checkpoint especializado en una política de control robótico concreta. Su relevancia radica en el ecosistema SmolVLA: un modelo VLA de pequeño tamaño pensado para ejecutarse en hardware asequible y servir como base para fine-tunings específicos por tarea, como el que nos ocupa.
+Su relevancia radica en que ejemplifica el flujo actual de fine-tuning de VLA pequenos sobre datasets propios para tareas concretas de robotica, un patron cada vez mas comun para desplegar politicas de control en hardware asequible. No obstante, al tratarse de un fine-tuning de un usuario individual con cero descargas y cero likes, debe considerarse un modelo experimental y no validado en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-Language-Action (SmolVLA); detalles internos no disponibles en la informacion proporcionada |
+| Arquitectura | Vision-language-action (SmolVLA, familia descrita en arXiv:2506.01844); detalles internos no disponibles |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors sin cuantizar) |
-| Idiomas soportados | no disponible (las instrucciones de tarea se proporcionan en lenguaje natural, idioma no declarado) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria LeRobot) |
+| Formato de pesos | safetensors (libreria lerobot) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base SmolVLA es un VLA que combina un codificador visual, un codificador de lenguaje y un decodificador de acciones para producir comandos motores a partir de observaciones (imágenes) e instrucciones textuales. El paper de referencia es arXiv:2506.01844. Esta variante concreta (`unfrozen_bs16x2`) corresponde a un fine-tuning del modelo base `lerobot/smolvla_base` sobre el dataset `fangfang777/toyblocks_wide_20261208_855`, generado en Isaac-Sim. El sufijo `bs16x2` sugiere un tamaño de batch de 16 con dos pasos de acumulación o dos GPUs, y `unfrozen` indica que los pesos del modelo base se descongelaron durante el ajuste fino (entrenamiento completo o parcial, no solo cabeza de acción).
+El modelo es un fine-tuning de `lerobot/smolvla_base`, un modelo de la familia SmolVLA que combina un codificador visual, un modelo de lenguaje y un modulo de accion para producir comandos motores a partir de observaciones e instrucciones. La informacion disponible no detalla la arquitectura interna concreta (backbone de vision, backbone de lenguaje, cabeza de accion), el numero de parametros ni la longitud de contexto, por lo que estos datos deben consultarse en la model card del modelo base y en el articulo arXiv:2506.01844.
 
-No se dispone de información sobre el número de tokens de entrenamiento, composición del dataset, ni si se aplicaron técnicas de RLHF o DPO; en el contexto de imitation learning sobre demostraciones, lo habitual es entrenamiento supervisado sobre pares observación-acción. Tampoco se documentan innovaciones técnicas específicas de este checkpoint más allá de las del modelo base SmolVLA.
+El entrenamiento se realizo sobre el dataset `fangfang777/toyblocks_wide_20261208_855`, con la libreria LeRobot y el pipeline de robotica de Hugging Face. El sufijo `unfrozen_bs16x2` indica que se descongelaron los parametros durante el ajuste (frente a un ajuste solo de la cabeza de accion) con un batch de 16 por dispositivo en dos dispositivos. No se dispone de informacion sobre numero de tokens, composicion del dataset, uso de RLHF o DPO, ni innovaciones tecnicas adicionales especificas de este fine-tuning.
 
 ## Capacidades
 
-- Control robótico de manipulación a partir de instrucciones en lenguaje natural e imágenes de cámara.
-- Ejecución de políticas de imitación entrenadas sobre demostraciones específicas (tarea de bloques de juguete).
-- Integración con el ecosistema LeRobot para entrenamiento, evaluación y despliegue.
-- Compatibilidad con entornos simulados Isaac-Sim para generación de datos y validación.
-- No se documentan capacidades de tool calling, agentes multi-paso, visión general, audio ni modo de razonamiento explícito.
-- Capacidades multilingües: no disponibles.
+- Generacion de acciones de manipulacion robotica a partir de instrucciones en lenguaje natural y observaciones visuales (vision-language-action).
+- Imitation learning: el modelo aprende politicas de control a partir de demostraciones del dataset de entrenamiento.
+- Integracion con el ecosistema LeRobot para carga, inferencia y evaluacion de politicas.
+- Compatibilidad declarada con entornos de simulacion Isaac Sim para evaluacion y generacion de datos.
+- Soporte de manipulacion de objetos (el dataset se centra en bloques de juguete).
+- No se dispone de informacion sobre soporte de tool calling, razonamiento multi-paso, capacidades multilingues, modo de pensamiento, vision general o audio fuera del contexto de robotica.
 
 ## Casos de uso
 
-- Investigación en imitation learning: servir como punto de partida reproducible para estudiar el efecto de descongelar pesos del modelo base frente a entrenar solo la cabeza de acción, comparando con otros checkpoints del mismo dataset.
-- Manipulación de bloques en simulación: ejecutar la política entrenada en Isaac-Sim para tareas de apilado o colocación de bloques de juguete, validando la transferencia de las demostraciones al entorno simulado.
-- Benchmarking de VLA compactos: utilizar este checkpoint como referencia en experimentos que comparen arquitecturas VLA pequeñas sobre una misma tarea de manipulación.
-- Generación de datos sintéticos y aumentación: emplear el modelo para generar trayectorias adicionales en simulación que alimenten posteriores ciclos de entrenamiento.
-- Despliegue en robótica de bajo coste: al derivar de SmolVLA, está pensado para hardware modesto, lo que permite prototipar políticas de manipulación en plataformas con GPUs de consumo.
-- Educación y docencia: ejemplo práctico de fine-tuning de un VLA sobre un dataset propio, útil en cursos de robótica e IA aplicada.
-- Evaluación de robustez: probar la política ante variaciones de iluminación, posición de cámara o disposición de objetos en el simulador para medir su generalización.
+- Manipulacion de bloques en simulacion: el modelo puede ejecutar politicas de agarre y colocacion de bloques en Isaac Sim, entrenadas sobre el dataset `toyblocks_wide`, lo que permite validar el pipeline de imitation learning antes de transferir a hardware real.
+- Fine-tuning como punto de partida: al estar ajustado sobre `lerobot/smolvla_base`, sirve como referencia para equipos que quieran replicar el flujo de ajuste con parametros descongelados y batch 16x2 sobre sus propios datasets de robotica.
+- Investigacion en VLA pequenos: util para estudiar el efecto de descongelar todos los parametros frente a ajustar solo la cabeza de accion en tareas de manipulacion con pocos datos.
+- Generacion de datos sinteticos en Isaac Sim: el modelo puede actuar como politica base en simulacion para generar trayectorias y demostraciones adicionales que alimenten futuros ciclos de entrenamiento.
+- Evaluacion comparativa de politicas: sirve como baseline experimental para comparar configuraciones de entrenamiento (batch, congelacion de parametros) en tareas de manipulacion de bloques.
+- Prototipado de control por lenguaje natural: en un laboratorio, permite probar instrucciones en lenguaje natural sobre un brazo robotico simulado para tareas sencillas de pick-and-place, siempre que el dominio coincida con el dataset de entrenamiento.
 
 ## Benchmarks y rendimiento
 
@@ -52,37 +51,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión; el repositorio ocupa 20 GB en safetensors, lo que orienta sobre el orden de magnitud de los pesos, pero no se detalla el desglose.
-- GPU recomendadas: no disponibles para este checkpoint concreto; el modelo base SmolVLA está diseñado para ejecutarse en GPUs asequibles, pero no se confirma en la información proporcionada.
-- ¿Cabe en GPU de consumo? No confirmado; depende del tamaño real del modelo base, no especificado aquí.
-- Opciones de despliegue: librería LeRobot (entrenamiento e inferencia), integración con Isaac-Sim para simulación.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 30,0 GB en safetensors, lo que sugiere pesos en precision alta; la VRAM necesaria dependera del tamano real de parametros y de la precision de carga.
+- GPU recomendadas: no disponible. Por el tamano del repositorio, es probable que requiera GPU con al menos 24-40 GB de VRAM en precision completa, pero no hay datos confirmados.
+- Cabe en consumer GPU: no disponible; no se puede confirmar sin conocer el numero de parametros.
+- Opciones de despliegue: libreria LeRobot (carga e inferencia de politicas); no se dispone de informacion sobre soporte en vLLM, llama.cpp, Ollama o TGI, que en general no estan orientados a modelos VLA de robotica.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| jimmy0214/smolvla_fangfang777_unfrozen_bs16x2 | no disponible | no disponible | Manipulacion (bloques, Isaac-Sim) | Apache 2.0 | Gated en HF |
-| lerobot/smolvla_base | no disponible en esta ficha | no disponible | VLA general base para fine-tuning | Apache 2.0 | Publico en HF |
-| Otros fine-tunings de SmolVLA | no disponible | no disponible | Politicas especificas por tarea | Variable | Variable |
+| `jimmy0214/smolvla_fangfang777_unfrozen_bs16x2` | no disponible | no disponible | no disponible | Apache 2.0 | Gated en Hugging Face |
+| `lerobot/smolvla_base` | no disponible en la informacion proporcionada | no disponible | no disponible | no disponible en la informacion proporcionada | Publico en Hugging Face |
+| Otros VLA de robotica (p. ej. familias OpenVLA, pi0) | no disponible en la informacion proporcionada | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
+La comparativa cuantitativa no esta disponible en la informacion proporcionada. La unica comparacion directa posible es con el modelo base `lerobot/smolvla_base`, del que este repositorio es un fine-tuning; los detalles de ambos deben consultarse en sus respectivas model cards.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado: la política está entrenada para una tarea y un dataset concretos (bloques de juguete en Isaac-Sim); no generaliza a otras tareas sin reentrenamiento.
-- Riesgo de sobreajuste al simulador: el entrenamiento en Isaac-Sim puede no transferir directamente al mundo real (sim-to-real gap).
-- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de descargarlo.
-- Idiomas: no se declaran idiomas soportados para las instrucciones de tarea.
-- Sesgos: no documentados; en robótica, los sesgos provienen de la distribución de demostraciones (posiciones, objetos, iluminación) y pueden producir fallos fuera de esa distribución.
-- Alucinación: en el contexto de políticas de acción, se traduce en acciones erróneas o inseguras; requiere supervisión y límites de seguridad en el robot.
-- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del acceso gated y de los datos de entrenamiento subyacentes.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de rendimiento en la información disponible.
+- Modelo experimental de un usuario individual con cero descargas y cero likes: no hay evidencia de validacion externa ni de uso en produccion.
+- Dominio muy restringido: entrenado sobre un dataset especifico de bloques de juguete (`toyblocks_wide`), por lo que su generalizacion a otras tareas, objetos o entornos es incierta.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de descargar, lo que anade friccion para su uso y reproducibilidad.
+- Sesgos conocidos: no disponibles; al ser un modelo de robotica entrenado en simulacion, es probable que presente una brecha sim-to-real no cuantificada.
+- Riesgo de alucinacion: no aplica en el sentido de generacion de texto libre, pero si en el sentido de que la politica puede producir acciones incorrectas fuera de la distribucion de entrenamiento.
+- Limitaciones de contexto o idioma: no disponible; no se declaran idiomas soportados.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el acceso gated y la ausencia de documentacion sobre el dataset de entrenamiento deben verificarse antes de un uso comercial.
+- Caveat importante para produccion: el tamano del repositorio (30,0 GB) y la falta de datos de parametros y requisitos de hardware dificultan la planificacion de despliegue; se recomienda consultar la model card del modelo base y el articulo arXiv:2506.01844.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/jimmy0214/smolvla_fangfang777_unfrozen_bs16x2
+- Hugging Face: https://huggingface.co/jimmy0214/smolvla_fangfang777_unfrozen_bs16x2
 - Modelo base: https://huggingface.co/lerobot/smolvla_base
-- Paper de referencia SmolVLA: https://arxiv.org/abs/2506.01844
 - Dataset de entrenamiento: https://huggingface.co/datasets/fangfang777/toyblocks_wide_20261208_855
-- LeRobot (librería): https://github.com/huggingface/lerobot
+- Articulo SmolVLA: https://arxiv.org/abs/2506.01844

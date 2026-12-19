@@ -46,31 +46,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Veeso AI | Turn Raw Content into Deliverable Designs",
-      "url": "https://veeso.ai/",
-      "snippet": "Turn copy into polished designs in one click. Veeso auto-layouts social posts, slides, and pages—fully editable, fast, and accurate. …Read more"
-    },
-    {
-      "title": "Projects · Veeso",
-      "url": "https://veeso.ai/workspace",
-      "snippet": "Keep every poster, deck, and campaign together. Iterate by chatting beside the board, fine-tune layers directly on canvas, and export …Read more"
-    },
-    {
-      "title": "Veeso AI - Content in. Design out. in minutes.",
-      "url": "https://waitlist.veeso.ai/",
-      "snippet": "What if design followed your content — not the other way around? Veeso.ai transforms content into polished, personalized visuals …Read more"
-    },
-    {
-      "title": "Welcome to Veeso | Veeso Learn",
-      "url": "https://veeso.ai/learn",
-      "snippet": "Learn what Veeso does, how it turns content into editable designs, and where to start."
-    },
-    {
-      "title": "Getting Started with Veeso AI | Tutorial & Guide",
-      "url": "https://veeso.ai/help/getting-started",
-      "snippet": "Unlike traditional design tools that require design skills, Veeso uses AI to automatically structure your content into visually appealing …Read more"
-    }
-  ]
+  "sources": []
 }

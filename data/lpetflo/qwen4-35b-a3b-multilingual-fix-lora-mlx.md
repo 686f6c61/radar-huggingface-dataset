@@ -2,86 +2,84 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Multilingual-Fix-LoRA-MLX es una conversion al formato MLX de un adaptador LoRA de correccion multilingue para el modelo base Qwen/Qwen4-35B-A3B. El adaptador original, publicado por LPFchan (version v3.2, rango 37), corrige fugas multilingues en mas de 60 idiomas: caracteres sueltos en chino simplificado, mezclas de escrituras y palabras en ingles que se infiltran en respuestas en otros idiomas. Esta version, subida por el usuario lpetflo, traslada el adaptador desde la exportacion GGUF del autor (sobre la que se ejecutaron los benchmarks publicados) al formato nativo de mlx-lm, para su uso en Apple Silicon.
+Qwen4-35B-A3B-Multilingual-Fix-LoRA-MLX es un adaptador LoRA en formato MLX para el modelo base Qwen/Qwen4-35B-A3B, publicado por el usuario lpetflo. Se trata de una conversión desde el export GGUF de LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA (v3.2, rango 37), que corrige la fuga multilingüe del modelo base: caracteres chinos simplificados sueltos, mezclas entre sistemas de escritura y palabras en inglés que se cuelan en más de 60 idiomas.
 
-La peculiaridad tecnica del adaptador es que no reentrena el modelo completo ni capas internas: ajusta unicamente la cabeza de lenguaje (`lm_head`, `output.weight` en GGUF), con factores LoRA de dimensiones `[2048, 37]` y `[37, 248320]` en f16. Esto lo convierte en un parche ligero de bajo coste computacional que se aplica en tiempo de carga sobre pesos cuantizados (oQ/oQh) en oMLX.
+La particularidad técnica es que el LoRA modifica únicamente la cabeza de salida (`lm_head`, llamada `output.weight` en GGUF), con factores `lm_head.lora_a` de forma [2048, 37] y `lm_head.lora_b` de forma [37, 248320] en f16, idénticos bit a bit a los del GGUF. El repositorio incluye además el script de conversión `convert_gguf_to_mlx.py`, que es un renombrado puro porque llama.cpp ya almacena `lora_a` como [in, rank] y `lora_b` como [rank, out], exactamente el layout de `LoRALinear` en mlx-lm.
 
-El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, un tamano de 0.0 GB y fue creado el 11 de diciembre de 2026. Se distribuye bajo licencia Apache 2.0, heredada del modelo base. Es relevante para desarrolladores que despliegan Qwen4-35B-A3B en macOS con MLX y necesitan respuestas limpias en aleman y otros idiomas sin contaminacion de scripts.
+Su relevancia es acotada pero concreta: permite aplicar el arreglo multilingüe en el ecosistema Apple Silicon (MLX, oMLX) sin pasar por llama.cpp, y sirve como referencia de cómo portar adaptadores que tocan la cabeza LM entre formatos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre transformer MoE Qwen4-35B-A3B |
-| Parametros totales | No disponible (el adaptador solo contiene factores LoRA sobre `lm_head`) |
-| Parametros activos | No disponible (modelo base MoE, dato no proporcionado) |
+| Arquitectura | Adaptador LoRA sobre transformer MoE (modelo base Qwen4-35B-A3B); solo afecta a `lm_head` |
+| Parametros totales | No disponible (depende del modelo base; el adaptador tiene 2 x 2048 x 37 + 2 x 37 x 248320 elementos en f16) |
+| Parametros activos | No disponible |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | f16 en los tensores del adaptador; se aplica sobre pesos base cuantizados oQ/oQh en oMLX |
-| Idiomas soportados | 60+ idiomas segun la model card (correccion de fugas); lista concreta no disponible |
+| Tipos de cuantizacion | No disponible para el adaptador; oMLX lo aplica sobre pesos cuantizados oQ/oQh del modelo base |
+| Idiomas soportados | Más de 60 idiomas según la model card (corrige fugas en todos ellos); alemán destacado en los tags |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`adapters.safetensors`) + `adapter_config.json` en formato mlx-lm |
+| Formato de pesos | `adapters.safetensors` (f16) + `adapter_config.json` en formato mlx-lm |
+| Rango LoRA | 37 (scale 1.0 = alpha/rank publicado) |
+| Libreria | mlx |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 37 que modifica exclusivamente la cabeza de lenguaje del modelo base Qwen4-35B-A3B. Los tensores `lm_head.lora_a` de forma `[2048, 37]` y `lm_head.lora_b` de forma `[37, 248320]` en f16 son identicos bit a bit a los del GGUF original (`output.weight.lora_a` / `output.weight.lora_b`). La conversion GGUF a MLX es un renombrado puro: llama.cpp ya almacena `lora_a` como `[in, rank]` y `lora_b` como `[rank, out]`, que coincide con el layout `LoRALinear` de mlx-lm. El script `convert_gguf_to_mlx.py` solo requiere `gguf`, `numpy` y `safetensors`, sin necesidad de Mac.
+El adaptador es un LoRA de rango 37 aplicado exclusivamente a la capa `lm_head` del modelo base Qwen4-35B-A3B. No se dispone de información sobre el dataset de entrenamiento, el número de tokens vistos, ni si hubo etapas de RLHF o DPO en el entrenamiento original del adaptador.
 
-No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens, la composicion de datos ni si hubo RLHF o DPO. La model card indica que el autor original publica exportaciones GGUF (f16) y PEFT (bf16) que considera matematicamente identicas, aunque los valores de los factores difieren ligeramente mas alla del redondeo de formato (dos exportaciones de factorizacion del mismo efecto, con deltas de magnitud similar y pico |Delta| de aproximadamente 0.05). Esta conversion desciende del GGUF sobre el que se ejecutaron los benchmarks.
+La innovación relevante es de formato, no de entrenamiento: la conversión GGUF a MLX es un renombrado directo de tensores, ya que ambos formatos comparten la disposición [in, rank] / [rank, out]. El autor verifica que los tensores convertidos reproducen el delta GGUF→PEFT dentro del redondeo f16, y señala que los exports GGUF (f16) y PEFT (bf16) del repositorio original difieren ligeramente más allá del redondeo de formato (pico |Δ| ≈ 0.05, diferencia elemento a elemento ≤ 0.08), probablemente por ser dos factorizaciones del mismo efecto.
 
 ## Capacidades
 
-- Correccion de fugas multilingues: elimina caracteres sueltos en chino simplificado, mezclas de escrituras y palabras en ingles que se infiltran en respuestas en mas de 60 idiomas.
-- Generacion de texto multilingue limpia sobre el modelo base Qwen4-35B-A3B (las capacidades de razonamiento, codigo y matematicas provienen del modelo base, no del adaptador).
-- Compatibilidad con oMLX (>= 0.8.1) mediante carga del adaptador en Model Settings, aplicandose sobre pesos cuantizados oQ/oQh.
-- Compatibilidad con mlx-lm mediante `--adapter-path`.
-- Ajuste de intensidad del adaptador: `lora_parameters.scale` en `adapter_config.json` (1.0 = fuerza publicada; equivale a `--lora-scaled ...:0.8` en llama.cpp con scale 0.8).
-- Nota: mientras un adaptador LoRA esta adjunto, oMLX desactiva el MTP VLM (la ruta MTP evita el modulo envuelto). La cabeza draft MTP reutiliza la misma LM head.
-- Soporte de tool calling, agentes, vision o thinking mode: no disponible en la informacion proporcionada (depende del modelo base, no documentado aqui).
+- Corrección de fuga multilingüe: elimina caracteres chinos simplificados sueltos, empalmes entre sistemas de escritura y palabras en inglés aleatorias en más de 60 idiomas.
+- No añade capacidades nuevas al modelo base; hereda las de Qwen4-35B-A3B (generación de texto, razonamiento, código, etc., según el modelo base, no detalladas en la información disponible).
+- Compatible con oMLX ≥ 0.8.6, que aplica el adaptador en tiempo de carga sobre pesos cuantizados y reutiliza la misma cabeza LM para el draft head MTP.
+- Compatible con mlx-lm mediante `--adapter-path`.
+- Ajuste de intensidad mediante `lora_parameters.scale` en `adapter_config.json` (1.0 = fuerza publicada; equivale a `--lora-scaled …:0.8` en llama.cpp).
 
 ## Casos de uso
 
-- Despliegue de Qwen4-35B-A3B en macOS con Apple Silicon: el adaptador en formato MLX se carga directamente en mlx-lm u oMLX sin conversion adicional, permitiendo usar el modelo base cuantizado con la correccion multilingue aplicada en tiempo de carga.
-- Generacion de contenido en aleman: el adaptador corrige la infiltracion de palabras en ingles y caracteres chinos en respuestas en aleman, adecuado para redaccion, resumenes y atencion al usuario en ese idioma.
-- Localizacion y traduccion multilingue: al reducir mezclas de escrituras en mas de 60 idiomas, mejora la coherencia de salidas en pipelines de traduccion automatica o generacion de documentacion localizada.
-- Chatbots de atencion al cliente en idiomas no ingleses: evita que el modelo inserte terminos en ingles o caracteres de otros scripts en respuestas a usuarios, manteniendo la calidad linguistica en produccion.
-- Evaluacion e investigacion de tecnicas LoRA: el adaptador es un caso de estudio de un parche de bajo rango (37) aplicado solo a `lm_head`, util para experimentar con escalado de adaptadores y comparar exportaciones GGUF frente a PEFT.
-- Prototipado rapido en entornos sin GPU dedicada: al ejecutarse con mlx-lm en Apple Silicon, permite probar el modelo base con la correccion multilingue sin infraestructura CUDA.
-- Integracion en pipelines de generacion con control de calidad linguistico: el ajuste de `scale` permite calibrar la fuerza de la correccion segun el idioma o el dominio, integrrable en un paso de post-procesado o carga configurable.
+- Despliegue en Apple Silicon con MLX: aplicar el adaptador sobre Qwen4-35B-A3B en un Mac para obtener respuestas multilingües limpias sin depender de llama.cpp ni de GPUs NVIDIA.
+- Generación multilingüe en producción: usar el modelo con el LoRA adjunto para evitar que las respuestas en alemán, francés o español contengan caracteres chinos o palabras en inglés sueltas, un fallo frecuente en modelos MoE multilingües.
+- Servicio de chat con oMLX: cargar el adaptador desde la interfaz de oMLX (Model Settings → Advanced → LoRA adapter) apuntando a la carpeta o al repositorio, con cuantización oQ/oQh del modelo base.
+- Evaluación comparativa de factorizaciones: usar el script `convert_gguf_to_mlx.py` y los tensores incluidos para reproducir y comparar los exports GGUF y PEFT del adaptador original.
+- Investigación sobre adaptadores de cabeza LM: servir como ejemplo reproducible de un LoRA que solo toca `lm_head` y de su portabilidad entre llama.cpp y mlx-lm.
+- Ajuste de fuerza del arreglo: modular `scale` entre 0 y 1 para equilibrar la corrección de fugas frente a la fidelidad al modelo base en tareas sensibles.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona que los benchmarks publicados se ejecutaron sobre la exportacion GGUF del autor original, pero no incluye cifras concretas (MMLU, HumanEval, GSM8K u otras) en el material proporcionado.
+No se han publicado resultados de benchmarks en la información disponible. La model card menciona que los benchmarks publicados del adaptador original se ejecutaron sobre el export GGUF del que desciende esta conversión, pero no incluye cifras.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible para el adaptador (los factores LoRA sobre `lm_head` son de pequeno tamano: 2048x37 y 37x248320 en f16); el requisito dominante es el del modelo base Qwen4-35B-A3B.
-- GPU recomendadas: no disponible. El adaptador esta orientado a Apple Silicon mediante MLX (oMLX >= 0.8.1 o mlx-lm), no a GPU CUDA.
-- Compatibilidad con GPU consumer: el adaptador en si es ligero, pero el modelo base de 35B condiciona el requisito de memoria; no se especifica en la informacion disponible si cabe en GPUs consumer concretas.
-- Opciones de despliegue: oMLX (>= 0.8.1) y mlx-lm. No se documentan vLLM, llama.cpp, Ollama ni TGI para esta conversion MLX (llama.cpp aplicaria el GGUF original, no esta conversion).
-- Latencia y throughput estimados: no disponible.
+- VRAM/RAM unificada: no disponible para el adaptador (los factores suman aproximadamente 2 x 2048 x 37 + 2 x 37 x 248320 elementos en f16, es decir, del orden de decenas de MB); el requisito real lo marca el modelo base Qwen4-35B-A3B.
+- GPU recomendadas: no disponible en la información proporcionada; el formato MLX está orientado a Apple Silicon (memoria unificada).
+- Cabe en GPU consumer: no disponible.
+- Opciones de despliegue: oMLX ≥ 0.8.6 (con soporte de adaptadores LM head desde el PR jundot/omlx#6227, commit 4052363b3) y mlx-lm con `--adapter-path`. En builds anteriores a 0.8.6 la entrada aparece deshabilitada con el mensaje de que solo se pueden adaptar proyecciones dentro de las capas del decodificador.
+- Latencia y throughput: no disponibles.
+- Nota: la conversión no requiere Mac; solo necesita `gguf`, `numpy` y `safetensors`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| lpetflo/Qwen4-35B-A3B-Multilingual-Fix-LoRA-MLX | Adaptador LoRA rango 37 sobre LM head | No disponible | safetensors (MLX) | Apache 2.0 | Hugging Face, 0 descargas |
-| LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA (original) | Adaptador LoRA rango 37 sobre LM head | No disponible | GGUF (f16) y PEFT (bf16) | No disponible | Hugging Face |
-| Qwen/Qwen4-35B-A3B (modelo base) | 35B (MoE, activos no disponibles) | No disponible | No disponible | Apache 2.0 (segun adaptador) | Hugging Face |
-
-La diferencia principal entre las tres opciones es el formato y el ecosistema de despliegue: el original apunta a llama.cpp (GGUF) y PEFT, mientras que esta conversion apunta a MLX en Apple Silicon. El modelo base carece de la correccion multilingue que aporta el adaptador.
+| lpetflo/Qwen4-35B-A3B-Multilingual-Fix-LoRA-MLX | LoRA MLX sobre Qwen4-35B-A3B | No disponible (adaptador de rango 37 sobre lm_head) | No disponible | Apache 2.0 | Hugging Face (0 descargas, 0 likes) |
+| LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA | LoRA original (GGUF f16 y PEFT bf16) | Mismo adaptador | No disponible | No disponible | Hugging Face |
+| Qwen/Qwen4-35B-A3B | Modelo base MoE | 35B totales, 3B activos (según el nombre) | No disponible | No disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- El adaptador solo modifica la cabeza de lenguaje; no corrige sesgos ni capacidades del modelo base Qwen4-35B-A3B, que no se documentan en la informacion disponible.
-- Riesgo de alucinacion: no evaluado en la informacion proporcionada; persiste el del modelo base.
-- Limitaciones de contexto e idioma: la lista concreta de los 60+ idiomas no esta disponible; la model card menciona especificamente aleman y correccion de fugas de chino simplificado e ingles.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base Qwen4-35B-A3B antes de produccion.
-- En oMLX, adjuntar el adaptador desactiva el MTP VLM; si se necesita vision con MTP, no puede combinarse con este LoRA.
-- Las exportaciones GGUF y PEFT del autor original no son bit a bit identicas (pico |Delta| de aproximadamente 0.05); esta conversion reproduce el GGUF, no el PEFT, por lo que puede haber diferencias minimas frente a quien use la version PEFT.
-- Repositorio con 0 descargas y 0 likes: sin validacion comunitaria ni evidencia de uso en produccion.
-- El ajuste de `scale` altera la fuerza de la correccion; valores distintos de 1.0 pueden degradar la calidad si se calibran mal.
+- El adaptador solo corrige la fuga multilingüe en la cabeza de salida; no mejora otras capacidades del modelo base.
+- Requiere oMLX ≥ 0.8.6 para aplicar adaptadores de `lm_head`; en versiones anteriores la entrada aparece deshabilitada. La release 0.8.6rc1 es anterior al merge del PR y necesita hotpatch de `omlx/lora_adapters.py`.
+- Mientras hay un adaptador LoRA adjunto, oMLX desactiva el MTP del VLM, porque la ruta MTP esquiva el módulo envuelto.
+- Los exports GGUF y PEFT del adaptador original no son idénticos bit a bit (diferencia elemento a elemento ≤ 0.08); esta conversión desciende del GGUF, que es el que se usó en los benchmarks publicados.
+- El repositorio tiene 0 descargas y 0 likes, y un tamaño de 0.0 GB según la API; no hay evidencia de validación comunitaria.
+- No hay información sobre sesgos, riesgo de alucinación, límites de contexto ni restricciones adicionales más allá de la licencia Apache 2.0.
+- El pipeline no está definido en la API de Hugging Face.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/lpetflo/Qwen4-35B-A3B-Multilingual-Fix-LoRA-MLX
-- Adaptador original (LPFchan): https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA
+- Adaptador original: https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- PR de oMLX con soporte de adaptadores LM head: https://github.com/jundot/omlx/pull/6227

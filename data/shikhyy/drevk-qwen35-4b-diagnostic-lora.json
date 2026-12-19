@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "shikhyy/drevk-qwen35-4b-diagnostic-lora",
+  "slug": "shikhyy-drevk-qwen35-4b-diagnostic-lora",
+  "author": "shikhyy",
+  "url": "https://huggingface.co/shikhyy/drevk-qwen35-4b-diagnostic-lora",
+  "created_at": "2026-12-19T12:26:59.000Z",
+  "updated_at": "2026-12-19T12:27:41.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "qwen3_5",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 104961573,
+  "storage_human": "105 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -5,7 +5,7 @@
   "author": "SohamW11",
   "url": "https://huggingface.co/SohamW11/rosfix-assist",
   "created_at": "2026-11-24T07:56:23.000Z",
-  "updated_at": "2026-12-08T12:42:23.000Z",
+  "updated_at": "2026-12-18T10:41:26.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-ranking",
@@ -49,69 +49,57 @@
   "benchmarks": [
     {
       "task": "Repair-value ranking with abstention",
-      "dataset": "rosfix synthetic corruptions, held-out packages and names, fold 0 (answer offered, n=1062)",
+      "dataset": "rosfix synthetic and real-context corruptions, held-out packages and names, fold 0 (answer offered, n=2161)",
       "metric": "Correct picks (learned)",
-      "value": 69.49
+      "value": 68.07
     },
     {
       "task": "Repair-value ranking with abstention",
-      "dataset": "rosfix synthetic corruptions, held-out packages and names, fold 0 (answer offered, n=1062)",
+      "dataset": "rosfix synthetic and real-context corruptions, held-out packages and names, fold 0 (answer offered, n=2161)",
       "metric": "Correct picks (lexical baseline)",
-      "value": 54.14
+      "value": 51.74
     },
     {
       "task": "Repair-value ranking with abstention",
-      "dataset": "rosfix synthetic corruptions, held-out packages and names, fold 0 (answer offered, n=1062)",
+      "dataset": "rosfix synthetic and real-context corruptions, held-out packages and names, fold 0 (answer offered, n=2161)",
       "metric": "Wrong picks (learned)",
-      "value": 0.19
+      "value": 0.05
     },
     {
       "task": "Abstention when the answer is absent",
-      "dataset": "rosfix synthetic corruptions, held-out packages and names, fold 0 (answer absent, n=729)",
+      "dataset": "rosfix synthetic and real-context corruptions, held-out packages and names, fold 0 (answer absent, n=679)",
       "metric": "Correct abstentions (learned)",
-      "value": 99.31
+      "value": 99.56
     },
     {
       "task": "Abstention when the answer is absent",
-      "dataset": "rosfix synthetic corruptions, held-out packages and names, fold 0 (answer absent, n=729)",
+      "dataset": "rosfix synthetic and real-context corruptions, held-out packages and names, fold 0 (answer absent, n=679)",
       "metric": "Correct abstentions (lexical baseline)",
-      "value": 96.57
-    },
-    {
-      "task": "Wrong edits over all cases",
-      "dataset": "rosfix synthetic corruptions, held-out packages and names, fold 0 (all, n=1791)",
-      "metric": "Wrong edits (learned)",
-      "value": 0.39
-    },
-    {
-      "task": "Wrong edits over all cases",
-      "dataset": "rosfix synthetic corruptions, held-out packages and names, fold 0 (all, n=1791)",
-      "metric": "Wrong edits (lexical baseline)",
-      "value": 1.68
+      "value": 98.09
     },
     {
       "task": "5-fold cross-validation (pooled)",
-      "dataset": "rosfix synthetic corruptions, 5 package folds, name-disjoint (n=3005)",
+      "dataset": "rosfix synthetic and real-context corruptions, 5 package folds, name-disjoint (n=9547)",
       "metric": "Correct (learned)",
-      "value": 43.19
+      "value": 67.43
     },
     {
       "task": "5-fold cross-validation (pooled)",
-      "dataset": "rosfix synthetic corruptions, 5 package folds, name-disjoint (n=3005)",
+      "dataset": "rosfix synthetic and real-context corruptions, 5 package folds, name-disjoint (n=9547)",
       "metric": "Correct (lexical baseline)",
-      "value": 26.66
+      "value": 43.69
     },
     {
       "task": "5-fold cross-validation (pooled)",
-      "dataset": "rosfix synthetic corruptions, 5 package folds, name-disjoint (n=3005)",
+      "dataset": "rosfix synthetic and real-context corruptions, 5 package folds, name-disjoint (n=9547)",
       "metric": "Wrong edits (learned)",
-      "value": 1.6
+      "value": 0.52
     },
     {
       "task": "5-fold cross-validation (pooled)",
-      "dataset": "rosfix synthetic corruptions, 5 package folds, name-disjoint (n=3005)",
+      "dataset": "rosfix synthetic and real-context corruptions, 5 package folds, name-disjoint (n=9547)",
       "metric": "Wrong edits (lexical baseline)",
-      "value": 1.96
+      "value": 0.57
     }
   ],
   "sources": []

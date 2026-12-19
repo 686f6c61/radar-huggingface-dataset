@@ -40,7 +40,7 @@
   "trending_score": 0,
   "parameters": 150272293,
   "parameters_human": "150.3M",
-  "storage_bytes": 603854270,
+  "storage_bytes": 603653456,
   "storage_human": "604 MB",
   "context_length": null,
   "base_model": "BSC-LT/MrBERT-es",

@@ -2,108 +2,105 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-MaxQ-32GB-GGUF es una cuantización GGUF extrema del modelo base Qwen/Qwen3.8-Flash-Next, publicada por el usuario Synchopate bajo el marco de trabajo MaxQ v3.1.1. El objetivo declarado es hacer viable la inferencia en CPU de un modelo MoE de gran tamaño (189.206.616.704 parámetros totales según safetensors) dentro de una máquina con 32 GB de RAM y sin GPU, mediante una arquitectura híbrida de dos shards: un tronco residente de 24,98 GiB en DDR5 y una tabla de embeddings per-layer (PLE) de 10,73 GiB paginada bajo demanda desde NVMe mediante `mmap`.
+Qwen3.8-Flash-Next-MaxQ-32GB-GGUF es una cuantización GGUF de tercera parte del modelo Qwen3.8-Flash-Next, publicada por el usuario Synchopate. Se trata de una edición orientada a equipos con 32 GB de RAM que ejecutan inferencia en CPU, construida sin modelos donantes a partir de los pesos originales de Qwen. El modelo base es un transformer MoE con atención híbrida Gated DeltaNet, 189.206.616.704 parámetros totales según los metadatos del Hub y capacidad de procesamiento image-text-to-text.
 
-El modelo conserva la topología del backbone `qwen4exp` del original: 48 capas de tronco (36 Gated DeltaNet y 12 GQA con atención completa, `compress_ratio = 4`) más una capa NextN de Multi-Token Prediction (`blk.48`), con 512 expertos enrutados de los cuales se activan Top-10 por token. Según la model card, los parámetros activos por token se sitúan en el rango de 4,6B–5,0B, lo que explica que el autor mantenga la etiqueta `general.size_label = "5.0B"` heredada del tronco denso.
+La relevancia de esta ficha radica en su arquitectura de dos shards: un tronco residente de 24,98 GiB en RAM DDR5 y un shard PLE (Per-Layer Embedding) de 10,73 GiB paginado bajo demanda desde NVMe mediante `mmap`. Según el autor, ninguno de los 18 checkpoints GGUF publicados por Unsloth e ISTA-DASLab para este modelo base cabe en 32 GB de RAM, porque solo la tabla PLE sin comprimir en IQ4_NL ocupa 26,82 GiB. Esta cuantización reduce el tronco a 1,63 bpw y comprime las filas PLE a una representación Q1_0 en un subespacio de dimensión 256.
 
-La relevancia de esta ficha es doble: por un lado, documenta una técnica de compresión agresiva (1,63 bpw en el tronco) con verificación cgroup estricta; por otro, advierte de que el resultado es un artefacto de compromiso con requisitos de sampling obligatorios y calidad degradada frente a cuantizaciones mayores. Es un modelo para experimentación en hardware de consumo, no para producción de alta fidelidad.
+El checkpoint requiere `llama-modchip v4.2.0+` (mínimo v3.1.1), un fork Apache 2.0 de llama.cpp, porque incluye 42 tensores de sesgo `ffn_down_exps.bias` en F32 que el llama.cpp upstream, Ollama y LM Studio no cargan. Para hosts de 64 GB con llama.cpp estándar existe una variante gemela, MaxQ-64GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE híbrido (`qwen4exp`): 48 capas de tronco (36 Gated DeltaNet + 12 GQA full attention, `compress_ratio = 4`) + 1 capa NextN MTP |
-| Parametros totales | 189.206.616.704 (safetensors); ~176,5B nominales según model card; ~152,3B tras ConeCollapse + PLE |
-| Parametros activos | ~4,6B–5,0B por token (Top-10 de 512 expertos enrutados + 1 experto compartido + tronco denso GDN/GQA) |
-| Longitud de contexto | No disponible de forma explícita; los benchmarks se ejecutan con `-c 32768` |
-| Tipos de cuantizacion | GGUF mixto: F32 (393), Q8_0 (291), Q4_K (99), Q5_K (98), IQ1_S (62), IQ1_M (51), BF16 (49), MXFP4 (49), IQ2_XXS (17), IQ2_XS (10), Q2_0 (7), Q6_K (1), Q1_0 (1); `max_type = 42` |
-| Idiomas soportados | No disponibles |
-| Licencia | `qwen-community-1.0` (etiquetada como `other` en HF) |
-| Formato de pesos | GGUF dividido en 2 shards (`-00001-of-00002` y `-00002-of-00002`) |
+| Arquitectura | Transformer MoE con atención híbrida Gated DeltaNet y módulo NextN MTP (Multi-Token Prediction) |
+| Parametros totales | 189.206.616.704 (metadatos del Hub); 180,0B en safetensors upstream incluyendo visión y MTP; 176,5B en GGUF de texto con PLE de 10,73 GiB; 152,3B almacenados y 4,6B activos tras compresión de anchura a 32 GB |
+| Parametros activos | 4,6B (MoE con 512/512 expertos enrutados) |
+| Longitud de contexto | 32K verificado en 32 GB de RAM; el autor indica que 248K escala el KV RAM adicionalmente |
+| Tipos de cuantizacion | GGUF propio MaxQ a 1,63 bpw en el tronco; PLE en Q1_0 (tipo 41) con compresión de subespacio D=256; `max_type = 42` |
+| Idiomas soportados | no disponible |
+| Licencia | Qwen Community 1.0 (etiqueta `other` en el Hub) |
+| Formato de pesos | GGUF (35,71 GiB en disco, 39,2 GB de tamaño de repo) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.8-Flash-Next es un MoE con backbone `qwen4exp` que combina 36 capas de Gated DeltaNet (atención lineal con estado recurrente, dimensión `[48×128×128]`) y 12 capas de GQA con atención completa, con un factor de compresión de 4. Incluye 512 expertos enrutados con activación Top-10 más un experto compartido, y una capa NextN de Multi-Token Prediction (`blk.48`) que actúa como decodificador especulativo integrado. La tabla PLE (Per-Layer Embedding) contiene 320.001.536 filas con dimensión 256.
+El modelo base Qwen3.8-Flash-Next es un transformer MoE con atención híbrida Gated DeltaNet. La cuantización MaxQ-32GB conserva los 512 expertos enrutados repartidos en 42 capas interiores comprimidas en anchura (K = 640 a 512), cada una con sesgo `ffn_down_exps.bias` en F32, más 7 capas de frontera a anchura completa K = 640. Incluye el módulo `blk.48` NextN MTP del modelo base.
 
-Sobre el entrenamiento del modelo base no se proporciona información en la documentación disponible: no se detallan número de tokens, composición del dataset ni si hubo RLHF, DPO u otras fases de alineamiento. Lo que sí documenta el autor de la cuantización es el proceso de compresión: el tronco de 48 capas + MTP se comprime a 1,63 bpw en 24,98 GiB, aplicando ConeCollapse con `K = 512` en 42 capas interiores (con bias `ffn_down_exps` en F32 y descomposición FP64 Woodbury DualGram) y dejando 7 capas de frontera a `K = 640` de ancho completo. La tabla PLE se comprime mediante PCA-Wiener + RaBitQ Q1_0 en un subespacio de dimensión 256, con alineación interna de 2 MiB y `MADV_HUGEPAGE` para evitar el prefetch de páginas frías. La verificación se realiza bajo cgroup v2 con `memory.max = 28.5 GiB`, `MemorySwapMax = 0`, `drop_caches=3` y tres reinicios en frío.
+La innovación principal es la división en dos shards: el tronco residente de 24,98 GiB permanece en RAM y el shard PLE de 10,73 GiB se pagina bajo demanda desde NVMe con `mmap` y páginas alineadas de 2 MiB con `MADV_HUGEPAGE`, de modo que las páginas PLE frías no se precargan en memoria. La cuantización se realizó sin modelos donantes y con optimización de calibración de expertos. El autor no proporciona detalles sobre el dataset de entrenamiento del modelo base, el número de tokens ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, con soporte de plantilla de chat (`conversational`).
-- Procesamiento image-text-to-text según el `pipeline_tag` declarado en el repositorio.
-- Razonamiento y chain-of-thought, condicionado a la configuración de sampling obligatoria (temperatura 0,6).
-- Generación de código, con la advertencia de que el modo greedy puro puede entrar en bucles de repetición.
-- Extracción estructurada de JSON/SQL en modo determinista (`temperature = 0`), único escenario donde el autor recomienda greedy.
-- Decodificación especulativa integrada mediante la capa NextN MTP (`blk.48`).
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Tool calling / function calling: no documentado explícitamente en la model card.
+- Generación de texto conversacional y razonamiento multi-paso.
+- Procesamiento image-text-to-text (pipeline declarado en el Hub), heredado del modelo base con visión.
+- Generación de código y matemáticas (capacidad estándar de la familia Qwen, aunque no se documentan benchmarks específicos en la información disponible).
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible.
+- Modo thinking y etiquetas think: el autor menciona razonamiento abierto y recomienda parámetros de muestreo específicos para chain-of-thought, pero no detalla el formato de las etiquetas.
+- Multi-Token Prediction (NextN MTP) integrado en `blk.48` para decodificación especulativa.
 
 ## Casos de uso
 
-- Experimentación en hardware de consumo sin GPU: el modelo está diseñado para ejecutarse en una máquina con 32 GB de RAM y CPU de 16 núcleos, lo que permite probar un MoE de gran tamaño en portátiles o estaciones de trabajo sin acelerador.
-- Investigación sobre cuantización extrema: sirve como referencia para estudiar el impacto de 1,63 bpw en la calidad (KLD de 1,0069 frente a 0,9302 del competidor de 54,40 GiB) y para validar técnicas como ConeCollapse o PCA-Wiener sobre PLE.
-- Extracción de datos estructurados en local: con `temperature = 0` y prompts cortos de JSON/SQL, el modelo puede usarse en pipelines de parsing sin conexión a servicios en la nube.
-- Prototipado de asistentes conversacionales offline: la ventana de 32.768 tokens empleada en los benchmarks permite mantener contexto de conversación moderadamente largo en entornos aislados.
-- Evaluación de decodificación especulativa: la capa NextN MTP integrada permite medir el impacto del MTP en throughput sobre CPU con llama.cpp.
-- Docencia y formación técnica: útil para demostrar en un aula o taller cómo funciona un MoE con routing Top-10 y atención lineal Gated DeltaNet sin necesidad de clúster.
-- Pruebas de integración con llama.cpp y `llama-modchip`: el autor publica un preset (`qwen38-32gb`) que configura automáticamente los parámetros de sampling, lo que facilita la validación en pipelines de CI.
+- Inferencia local en CPU con 32 GB de RAM: el checkpoint está diseñado para ejecutarse sin GPU en hosts de 32 GB mediante el shard PLE paginado desde NVMe, con un pico medido de 28,26 GiB en Cgroup v2 y 0 B de swap.
+- Asistente conversacional de contexto medio: con 32K de contexto verificado y decodificación a 14,58 tok/s en un Zen 5 de 16 núcleos, es adecuado para chat multi-turno en estaciones de trabajo sin GPU.
+- Procesamiento de imágenes y texto: el pipeline image-text-to-text permite tareas de descripción de imágenes o preguntas visuales en entornos con recursos limitados.
+- Extracción estructurada de JSON y SQL: el autor recomienda temperatura 0 exclusivamente para extracción corta y estructurada, donde el riesgo de bucles de repetición es menor.
+- Generación de código asistida en local: con los parámetros de muestreo obligatorios (temperatura 0,6, top_p 0,95, top_k 20, presence_penalty 0,2, repeat_penalty 1,05) puede usarse para autocompletado y revisión de código sin conexión.
+- Despliegue en clústeres multi-nodo: llama-modchip soporta clustering multi-nodo, lo que permite escalar la inferencia de este MoE en entornos distribuidos de CPU.
+- Pruebas de cuantización extrema: útil para investigadores que evalúan el compromiso entre tamaño (1,63 bpw) y calidad (PPL 5,8120 en wiki-alt) frente a cuantizaciones mayores.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados por el autor miden rendimiento de inferencia y divergencia de calidad, no benchmarks académicos estándar (MMLU, HumanEval, GSM8K). Se presentan a continuación los valores disponibles:
+| Metrica | MaxQ-32GB | MaxQ-64GB | Competidores podados de 54,40 GiB |
+|---|---|---|---|
+| Perplejidad wiki-alt (blind) | 5,8120 | 3,4325 | no disponible |
+| Mean KLD | 1,0069 | no disponible | 0,9302 |
+| Velocidad RouteCrack 2.0 | 14,58 ± 0,32 tok/s | no disponible | no disponible |
+| Velocidad N=1 | 10,00 ± 0,01 tok/s | no disponible | no disponible |
+| tg128 (v3.0, caché caliente) | 11,45–14,29 tok/s | no disponible | no disponible |
+| pp512 (v3.0, caché caliente) | 74,55 tok/s | no disponible | no disponible |
+| Pico de RAM (Cgroup v2, 28,5 GiB) | 28,26 GiB | no disponible | no disponible |
+| Tamano en disco | 35,71 GiB | no disponible | 54,40 GiB |
 
-| Metrica | Valor |
-|---|---|
-| Throughput `RouteCrack 2.0` | 14,58 ± 0,32 tok/s |
-| Throughput `N=1` | 10,00 ± 0,01 tok/s |
-| Throughput `tg128` (v3.0, caché caliente) | 11,45–14,29 tok/s |
-| Throughput `pp512` (v3.0, caché caliente) | 74,55 tok/s |
-| Pico VmHWM | 28,08 GiB |
-| Pico cgroup | 28,26 GiB (límite 28,5 GiB, margen 0,24 GiB) |
-| Mean KLD | 1,0069 (frente a 0,9302 del competidor de 54,40 GiB) |
-| Delta de tamano | −18,69 GiB frente al competidor podado de 54,40 GiB |
-| Hardware de medida | CPU Zen 5 de 16 núcleos, 0 GPUs |
-
-No se han publicado resultados de benchmarks académicos (MMLU, HumanEval, GSM8K) en la información disponible.
+Las mediciones se realizaron en un Zen 5 de 16 núcleos sin GPU, con `memory.max = 28.5 GiB`, `MemorySwapMax = 0`, `drop_caches=3`, `pgsteal = 0`, `workingset_refault = 0` y `oom_kill = 0`, con n = 3 reinicios en frío. El autor señala que la calidad es notablemente inferior a la de MaxQ-64GB (5,8120 frente a 3,4325 de PPL) y que la diferencia de Mean KLD frente a competidores de 54,40 GiB es de 0,077.
 
 ## Requisitos de hardware
 
-- RAM: 32 GB DDR5 como mínimo; el pico medido es de 28,08 GiB VmHWM con `-c 32768`.
-- Almacenamiento: 35,71 GiB en disco para ambos shards (`cg.file = 25,14 GiB` residentes, resto paginado bajo demanda).
-- GPU: no se requiere GPU; el modelo está optimizado para inferencia en CPU.
-- CPU: 16 núcleos Zen 5 en la medición de referencia; se recomienda al menos esa clase de CPU para acercarse a los 14,58 tok/s.
-- Cabe en GPU de consumo: no aplica, el diseño es CPU-first con `mmap` sobre NVMe.
-- Opciones de despliegue: llama.cpp y `llama-modchip` (preset `qwen38-32gb`); no se documentan otras (vLLM, TGI, Ollama) en la información disponible.
-- Latencia y throughput: 14,58 ± 0,32 tok/s en `RouteCrack 2.0`, 10,00 tok/s en `N=1`, 74,55 tok/s en `pp512` (caché caliente).
-- Requisito de kernel: cgroup v2 con `memory.max` configurable y `MADV_HUGEPAGE` para el correcto funcionamiento del paginado perezoso de PLE.
+- VRAM estimada para inferencia: 0 GB en el modo CPU puro; el checkpoint está diseñado para RAM del sistema, no para VRAM.
+- RAM requerida: 28,26 GiB de pico medido en Cgroup v2 con contexto de 32K; el autor indica que 248K de contexto escala el KV RAM adicionalmente.
+- Almacenamiento: 35,71 GiB en disco para los dos shards; se recomienda NVMe para el shard PLE paginado.
+- GPU recomendadas: no aplica en el modo CPU; llama-modchip soporta aceleradores híbridos con macOS Apple Silicon Metal y Windows CUDA/CPU, pero no se documentan modelos de GPU concretos.
+- Cabe en GPU consumer: no disponible; el diseño es específicamente para CPU con 32 GB de RAM.
+- Opciones de despliegue: llama-modchip v4.2.0+ (mínimo v3.1.1), con presets `./install.sh --preset qwen38-32gb`; no funciona en llama.cpp upstream, Ollama ni LM Studio.
+- Latencia y throughput: 14,58 ± 0,32 tok/s con RouteCrack 2.0, 10,00 ± 0,01 tok/s con N=1, 74,55 tok/s de prompt processing (pp512) en un Zen 5 de 16 núcleos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Qwen3.8-Flash-Next-MaxQ-32GB | 189,2B totales / ~4,6–5,0B activos | No disponible (benchmarks a 32.768) | qwen-community-1.0 | GGUF (2 shards, 35,71 GiB) | 14,58 tok/s CPU, KLD 1,0069 |
-| Qwen3.8-Flash-Next (base BF16) | 189,2B | No disponible | qwen-community-1.0 | safetensors (329,72 GiB) | Requiere hardware de gran escala |
-| Cuantizaciones Unsloth / ISTA-DASLab de Qwen3.8-Flash-Next | 189,2B | No disponible | qwen-community-1.0 | GGUF (54,40–329,72 GiB) | Ninguna cabe en 32 GB RAM según el autor; KLD 0,9302 en el caso de 54,40 GiB |
+| Qwen3.8-Flash-Next-MaxQ-32GB-GGUF | 189,2B totales / 4,6B activos | 32K verificado (248K escalable) | Qwen Community 1.0 | Hugging Face, requiere llama-modchip | 35,71 GiB en disco, PPL 5,8120 |
+| Qwen3.8-Flash-Next-MaxQ-64GB-GGUF | 189,2B totales / 4,6B activos | no disponible | Qwen Community 1.0 | Hugging Face, llama.cpp estándar | PPL 3,4325, gemelo sin `ffn_down_exps.bias` |
+| Checkpoints Unsloth / ISTA-DASLab (18 publicados) | 189,2B totales | no disponible | Qwen Community 1.0 | Hugging Face | Entre 54,40 y 329,72 GiB; ninguno cabe en 32 GB de RAM |
 
-No se dispone de información sobre otros modelos comparables de la misma categoría (MoE de ~180B con activación ~5B) en la documentación proporcionada.
+No se dispone de datos de benchmarks comparativos con modelos de otras familias en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Calidad degradada por compresión extrema: el tronco se comprime a 1,63 bpw y la PLE a Q1_0, con una KLD de 1,0069 frente a 0,9302 del competidor de 54,40 GiB; no es apto para tareas que exijan alta fidelidad.
-- Bucles de repetición en modo greedy: el autor documenta 3/8 bucles de repetición sin penalizaciones y solo 2/8 de aprobación estricta con `temperature = 0`; es obligatorio usar `temperature = 0.6`, `top_p = 0.95`, `top_k = 20`, `presence_penalty` entre 0,2 y 1,0 y `repeat_penalty = 1.05` para uso general.
-- Margen de memoria muy ajustado: 0,24 GiB de holgura sobre el límite de 28,5 GiB con contexto de 32.768 tokens; incrementar el contexto o el batch puede provocar OOM.
-- Dependencia de NVMe: la PLE se pagina bajo demanda; un disco lento o un sistema de ficheros sin soporte adecuado de `mmap` degradará el throughput.
-- Etiqueta `general.size_label = "5.0B"` engañosa: refleja los parámetros activos, no los totales; herramientas que infieran el tamaño desde esa etiqueta pueden dimensionar mal los recursos.
-- Idiomas soportados no documentados: no se puede garantizar calidad multilingüe.
-- Licencia `qwen-community-1.0`: es necesario revisar los términos del enlace de licencia del modelo base antes de uso comercial; la model card no aclara restricciones específicas.
-- Sesgos y alucinaciones: no documentados en la información disponible; se heredan los del modelo base, no evaluados en esta cuantización.
-- Verificación limitada a un único entorno: las pruebas cgroup se hicieron en una CPU Zen 5 de 16 núcleos; el comportamiento en otras plataformas no está validado.
-- Repositorio con 0 likes y 769 descargas: ecosistema pequeño, sin validación independiente de terceros.
+- Calidad degradada: la PPL de 5,8120 en wiki-alt es notablemente peor que la de MaxQ-64GB (3,4325); el autor lo reconoce explícitamente.
+- Bucles de repetición: con temperatura 0 se producen bucles de repetición en razonamiento abierto (2/8 de aprobación estricta con temperatura 0, 3/8 de bucles sin penalizaciones de muestreo). Es obligatorio usar temperatura 0,6, top_p 0,95, top_k 20, presence_penalty 0,2 y repeat_penalty 1,05 para código, chat y chain-of-thought.
+- Incompatibilidad con herramientas estándar: no carga en llama.cpp upstream, Ollama ni LM Studio por los 42 tensores `ffn_down_exps.bias`; requiere llama-modchip v4.2.0+.
+- Dependencia del `mmap`: el autor exige mantener el `mmap` del sistema operativo activado sobre NVMe; desactivarlo pre-cargaría el shard PLE en RAM y rompería el límite de 32 GB.
+- Margen de memoria ajustado: solo 0,24 GiB de holgura a 32K de contexto bajo un límite de 28,5 GiB; contextos mayores escalan el KV RAM y pueden superar el límite.
+- Licencia Qwen Community 1.0: las condiciones comerciales y de redistribución deben consultarse en el LICENSE del modelo base; la etiqueta del Hub es `other`.
+- Idiomas soportados: no disponible; no se documenta cobertura multilingüe.
+- Sesgos y alucinaciones: no disponible en la información proporcionada.
+- Cuantización de tercera parte: no es una publicación oficial de Qwen; el mantenimiento y la validación dependen de Synchopate.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Synchopate/Qwen3.8-Flash-Next-MaxQ-32GB-GGUF
+- Hugging Face: https://huggingface.co/Synchopate/Qwen3.8-Flash-Next-MaxQ-32GB-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
 - Licencia del modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next/blob/main/LICENSE
+- Variante para 64 GB: https://huggingface.co/Synchopate/Qwen3.8-Flash-Next-MaxQ-64GB-GGUF
 - Repositorio llama-modchip: https://github.com/synchopate/llama-modchip
-- Resultados de benchmark cgroup: https://github.com/synchopate/llama-modchip/blob/main/benchmarks/results/qwen38_32gb_cgroup28g_v311.json
+- Release v4.2.0: https://github.com/synchopate/llama-modchip/releases/tag/v4.2.0
+- Benchmarks Cgroup v2: https://github.com/synchopate/llama-modchip/blob/main/benchmarks/results/qwen38_32gb_cgroup28g_v311.json

@@ -2,113 +2,104 @@
 
 ## Resumen
 
-Trelis/streaming-text-to-speech-1-en es un modelo de síntesis de voz (text-to-speech) en inglés desarrollado por Trelis, afinado a partir del modelo base Apache-2.0 Qwen/Qwen3-TTS-12Hz-0.6B-Base. Su objetivo es convertir un modelo de TTS offline, pensado para sintetizar texto completo de una sola vez, en un motor de TTS en streaming con reloj fijo: emite audio a 24 kHz cada 80 ms (12,5 Hz) con un lookahead causal fijo de 3 ticks (240 ms).
+Trelis/streaming-text-to-speech-1-en es un modelo de síntesis de voz (text-to-speech) en inglés desarrollado por Trelis, ajustado a partir del modelo base Apache-2.0 Qwen/Qwen3-TTS-12Hz-0.6B-Base. Su propósito es convertir un modelo de TTS offline (que requiere el texto completo antes de sintetizar) en un motor de streaming en tiempo real capaz de consumir flujos incrementales de tokens generados por un LLM y emitir audio de forma continua con una latencia muy baja.
 
-El problema que resuelve es concreto: el Qwen3-TTS original se degrada severamente cuando el texto llega de forma incremental (por ejemplo, desde el stream de tokens de un LLM a 5 tok/s o con un ritmo de palabras de 240 ms), con tasas de error de caracteres (CER) del 72,6 % al 89,2 %, latencias de inicio de palabra de 4,3 a 10,5 s y un 20,8 % de balbuceo final en respuestas cortas. Este fine-tuning mantiene la calidad de conversación de texto completo y habilita streaming incremental en tiempo real, además de conservar el clonado de voz zero-shot.
+El modelo emite audio a 24 kHz sobre un reloj de tramas de 80 ms (12,5 Hz) con un lookahead causal fijo de 3 tramas (240 ms), lo que le permite mantenerse sincronizado con el ritmo conversacional de un LLM en vivo. Soporta clonación de voz zero-shot con múltiples acentos del inglés (americano, irlandés, británico, escocés, australiano, indio, sudafricano y canadiense) a partir de clips de 3 a 10 segundos, además de incluir tres voces por defecto.
 
-Es relevante ahora porque los asistentes conversacionales con LLM necesitan TTS de baja latencia que tolere streams irregulares, respuestas de 1 a 3 palabras y barge-in (interrupción a mitad de frase) sin reiniciar toda la síntesis. El modelo pesa 914.643.008 parámetros (aproximadamente 0,9 B), se distribuye en safetensors y está bajo licencia Apache 2.0.
+Es relevante porque resuelve un problema práctico de los asistentes de voz basados en LLM: el texto llega de forma incremental y el TTS debe empezar a hablar antes de tener la frase completa. El modelo base falla en ese escenario (CER de hasta el 89,2 % con flujo de palabras), mientras que este ajuste mantiene un CER por debajo del 3 % en los mismos escenarios y gestiona interrupciones a mitad de frase.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de TTS basado en Qwen3-TTS (tokenizador de audio a 12 Hz); detalles internos de la arquitectura no disponibles |
-| Parámetros totales | 914.643.008 (aproximadamente 0,9 B) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible (se distribuye en safetensors; no se documentan cuantizaciones oficiales) |
-| Idiomas soportados | Inglés (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (con SHA256SUMS.txt; sin archivos pickle) |
-| Pipeline | text-generation (según metadatos del Hub) |
-| Modelo base | Qwen/Qwen3-TTS-12Hz-0.6B-Base |
-| Frecuencia de muestreo de audio | 24 kHz |
-| Reloj de emisión | 80 ms (12,5 Hz) por frame |
-| Lookahead | 240 ms (3 ticks) |
-| Tokenizador de audio | Qwen/Qwen3-TTS-Tokenizer-12Hz (revisión 7dd38ad4e9bad454aae9cd937d0cd577604fe229) |
-| Tamaño del repositorio | 3,7 GB |
-| Librería | transformers |
+| Arquitectura | Qwen3-TTS (modelo de generación de tokens de audio, 12,5 Hz), ajustado sobre Qwen/Qwen3-TTS-12Hz-0.6B-Base |
+| Parametros totales | 914.643.008 (metadatos del Hub) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (distribuido en safetensors; no se documentan variantes GGUF) |
+| Idiomas soportados | inglés (en) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (con SHA256SUMS.txt; sin ficheros pickle) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tuning de Qwen/Qwen3-TTS-12Hz-0.6B-Base, un modelo de síntesis de voz que opera con un tokenizador de audio a 12 Hz. La innovación principal del fine-tuning es la reformulación del flujo de inferencia para streaming con reloj: el modelo emite frames de audio a 12,5 Hz con un lookahead causal fijo de 240 ms (3 ticks), lo que le permite procesar texto que llega de forma incremental (streams de LLM, ritmo de palabras, ráfagas con jitter) sin degradar la inteligibilidad.
+El modelo parte de Qwen/Qwen3-TTS-12Hz-0.6B-Base, un modelo de TTS con tokenizador de audio a 12 Hz (Qwen/Qwen3-TTS-Tokenizer-12Hz) que genera tokens de audio a partir de texto. Trelis lo ajusta para operar en modo streaming con un reloj de 80 ms por trama y un lookahead causal fijo de 3 tramas (240 ms), de modo que el modelo puede emitir audio mientras el texto llega de forma incremental, ya sea desde un LLM en vivo o desde un planificador de palabras.
 
-Los datos de entrenamiento específicos (número de tokens, composición exacta del dataset, uso de RLHF o DPO) no están disponibles en la información proporcionada. La model card sí atribuye los corpus de voz conversacional utilizados a OpenYAP, SSSD (CC-BY-4.0), OtoSpeech (CC-BY-4.0) y YODAS3 (CC-BY-4.0). Se mencionan tres voces sintéticas incluidas (aoife, irlandés; oliver, británico; maya, americano) verificadas frente a hablantes reales. No se documentan técnicas como decodificación especulativa o atención lineal.
+El ajuste se realiza con el esquema de inferencia `lead_mode="icl_multiturn"` y `lead_frames=3`, y está optimizado para los siguientes regímenes: flujos lentos de LLM (5 tokens/s), flujos sincronizados por palabras, rejillas cuantizadas de tokens a 160 ms, respuestas cortas de 1 a 3 palabras y reinicios a mitad de frase (barge-in). No se documenta en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se empleó RLHF/DPO.
 
 ## Capacidades
 
-- Síntesis de voz en inglés con salida de audio a 24 kHz.
-- Streaming en tiempo real con reloj de 80 ms (12,5 Hz) y lookahead causal de 240 ms (3 ticks).
-- Tolerancia a streams de texto incrementales: LLM a 5 tok/s, ritmo de palabras y ráfagas con jitter de ±80 ms.
-- Clonado de voz zero-shot a partir de un clip de 3 a 10 s, con modo ICL (audio más transcripción de referencia) o clonado solo con audio sin transcripción.
-- Tres voces por defecto incluidas (irlandés, británico y americano).
-- Respuestas cortas de 1 a 3 palabras con parada limpia de fin de turno (100 % de paradas nativas, 0 % de balbuceo final).
-- Barge-in: reinicio limpio a mitad de frase ante interrupciones.
-- Inglés en forma hablada (por ejemplo, "twenty-four dollars and fifty cents", "order seven seven four nine") y preservación de puntuación natural (!, ?, ...) y muletillas conversacionales (um, uh, hmm).
-- No se documentan capacidades de tool calling, agentes, visión ni audio de entrada.
+- Síntesis de voz en inglés con salida a 24 kHz sobre reloj de 80 ms (12,5 Hz) y lookahead fijo de 240 ms.
+- Streaming en tiempo real: consume flujos incrementales de texto (LLM token a token, ritmo por palabras o rejillas cuantizadas de 160 ms) sin esperar la frase completa.
+- Clonación de voz zero-shot a partir de clips de 3 a 10 s, con modo ICL de alta fidelidad (clip + transcripción de referencia) o clonación solo con audio.
+- Preservación de acentos del inglés global: americano, irlandés, británico, escocés, australiano, indio, sudafricano y canadiense.
+- Tres voces por defecto incluidas: `voices/aoife.flac` (irlandés), `voices/oliver.flac` (británico) y `voices/maya.flac` (americano).
+- Gestión limpia de respuestas cortas de 1 a 3 palabras ("Got it.", "Sure.", "Oh really?") con parada nativa de fin de turno.
+- Barge-in instantáneo: reinicio en menos de 0,3 ms a mitad de frase ante interrupciones del interlocutor.
+- Soporte de inglés hablado (formas verbales de números y moneda) y preservación de puntuación natural (!, ?, ...) y muletillas conversacionales (um, uh, hmm).
+- No se documenta soporte de tool calling, agentes, visión ni audio de entrada.
 
 ## Casos de uso
 
-- Asistentes de voz conversacionales con LLM: el modelo consume el stream de tokens del LLM y emite audio cada 80 ms, con lo que la latencia de inicio de palabra se mantiene en 258-634 ms según el ritmo (140-215 WPM), frente a 4,3-10,5 s del modelo base.
-- Atención al cliente automatizada: gestiona turnos cortos ("Got it.", "Sure.") con parada limpia del 100 % y sin balbuceo, y permite barge-in a mitad de frase con recuperación de turno sin degradación (CER de turno 2 del 0,00 % frente al 87,15 % del modelo base).
-- Clonado de voz para locuciones personalizadas: con un clip de 3 a 10 s se replica una voz concreta; la similitud medida es 0,781 con transcripción y 0,660 solo con audio, prácticamente igual al modelo base.
-- Lectura de datos y cifras en inglés hablado: el modelo está entrenado para formas habladas ("order seven seven four nine"), adecuado para lectura de pedidos, números de teléfono o importes en flujos de voz.
-- Integración en pipelines de agentes de voz en tiempo real: soporta ráfagas irregulares de texto con jitter de ±80 ms (CER del 2,09 %), lo que lo hace apto para orquestadores que no entregan texto a ritmo constante.
-- Demos interactivas y prototipado: hay una API alojada siempre activa y un Space de demostración interactiva, útiles para evaluar la latencia y la calidad antes de desplegar en producción.
-- Generación de audio para contenido conversacional con muletillas: preserva "um", "uh", "hmm" y puntuación natural, útil para guiones que buscan naturalidad oral.
+- Asistentes de voz en tiempo real: el modelo consume el flujo de tokens de un LLM y empieza a hablar con una latencia mediana de 221 a 268 ms a 140 y 180 WPM, lo que permite conversaciones fluidas sin esperar a que el LLM termine la respuesta.
+- Atención al cliente automatizada: gestiona turnos cortos ("Got it.", "Sure.") con parada nativa de fin de turno (100 % en las pruebas) y reinicio en menos de 0,3 ms ante interrupciones del cliente, requisito habitual en telefonía y chat de voz.
+- Clonación de voz para marcas o personajes: con un clip de 3 a 10 s y transcripción opcional se obtiene una voz clonada con 92,2 % de preservación de acento y 100 % de preservación de identidad de hablante en las pruebas publicadas.
+- Locución de contenido dinámico: síntesis de respuestas generadas por LLM en asistentes de productividad, resúmenes o notificaciones, donde el texto no está disponible de antemano.
+- Integración en pipelines de agentes conversacionales: el modelo está pensado para recibir texto de un LLM en streaming y devolver audio en streaming, encajando en arquitecturas de voz a voz con barge-in.
+- Demos y prototipos de voz: el autor publica una API alojada y un Space interactivo, lo que permite evaluar el modelo sin infraestructura propia.
+- Síntesis con acentos específicos: útil para productos dirigidos a mercados con acento británico, irlandés, australiano, indio, etc., usando las voces incluidas o clonación zero-shot.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre 4 voces no vistas (inglés británico, irlandés y dos voces conversacionales; 150 clips) con el mismo calendario de streaming de 240 ms (`lead_mode="icl_multiturn"`, `delay_frames=3`, `temperature=0.80`, `top_k=50`, `repetition_penalty=1.05`, `subtalker_dosample=False`):
+Evaluación sobre 4 voces retenidas (inglés británico, irlandés y dos voces conversacionales no vistas; 150 clips) con el mismo esquema de streaming a 240 ms (`lead_mode="icl_multiturn"`, `delay_frames=3`, `temperature=0.80`, `top_k=50`, `repetition_penalty=1.05`, `subtalker_dosample=False`):
 
-| Métrica | Qwen3-TTS-12Hz-0.6B-Base (sin streaming en tiempo real) | Trelis/streaming-text-to-speech-1-en |
+| Metrica | Qwen3-TTS-12Hz-0.6B-Base (sin streaming) | Trelis/streaming-text-to-speech-1-en (v1.9) |
 |---|---:|---:|
-| CER de conversación a texto completo (instantáneo, 16 clips) | 0,15 % | 0,00 % |
-| CER con stream lento de LLM (5 tok/s, 12 clips) | 72,59 % | 0,67 % |
-| CER con stream a ritmo de palabras (16 clips) | 89,20 % | 2,75 % (0 paradas) |
-| CER con ráfagas de LLM con jitter (±80 ms, 12 clips) | 102,36 % | 2,09 % |
-| Respuestas cortas de 1 a 3 palabras (24 clips): CER / parada limpia / balbuceo | 0,60 % / 79,2 % / 20,8 % | 0,60 % / 100,0 % / 0,0 % |
-| Recuperación de barge-in a mitad de frase (cortes / CER turno 2) | 4/4 / 87,15 % | 4/4 / 0,00 % |
-| Latencia de inicio de palabra a 140 / 180 / 215 WPM (mediana) | 4.593 / 10.494 / 4.313 ms | 258 / 472 / 634 ms |
-| Similitud de clonado de voz (referencia de 10 s con transcripción / solo audio) | 0,784 / 0,672 | 0,781 / 0,660 |
-| Audio de banda completa (tasa de paso de ancho de banda >= 10 kHz) | 81,8 % | 93,2 % |
-| Preferencia humana a ciegas frente al base (10 pares: instantáneo + stream) | 20 % de victorias | 80 % de victoria o empate (6W-2L-2T; 4/4 en stream, 2W-1L-2T en instantáneo) |
-| A/B a ciegas con el mismo calendario frente al base (20 pares, dos jueces de audio) | 10 % a 20 % | 80 % a 85 % de victoria o empate |
+| CER conversacional con texto completo (16 clips) | 0,15 % | 0,49 % |
+| CER con flujo lento de LLM (5 tok/s, 12 clips) | 72,59 % | 1,02 % |
+| CER con flujo sincronizado por palabras (16 clips) | 89,20 % | 1,89 % (0 paradas) |
+| CER con ráfagas de LLM con jitter (±80 ms, 16 clips) | 102,36 % | 2,59 % |
+| CER en rejilla cuantizada de tokens a 160 ms (6 clips) | N/A | 0,00 % |
+| Respuestas cortas de 1 a 3 palabras (24 clips): parada nativa / balbuceo | 79,2 % / 20,8 % | 100,0 % / 0,0 % |
+| Recuperación tras barge-in a mitad de frase (cortes / CER turno 2) | 4/4 / 87,15 % | 4/4 / 0,00 % |
+| Latencia de inicio de palabra a 140 / 180 WPM (mediana) | 4.593 / 10.494 ms | 221 / 268 ms |
+| Clonación multi-acento (90 clips): acento / hablante / ECAPA | N/A | 92,2 % / 100,0 % / 0,780 |
+| Varianza de tono expresiva (F0 std, semitonos) | 4,25 st | 4,28 st |
+| Naturalidad de audio (DNSMOS OVRL / BAK) | 3,325 / 4,123 | 3,365 / 4,160 |
+| Audio de banda completa (>= 10 kHz, tasa de aprobación) | 81,8 % | 97,7 % |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. Con 914.643.008 parámetros y pesos en safetensors (repositorio de 3,7 GB), la inferencia en precisión completa requeriría del orden de 2 GB solo para pesos; no se documentan cifras oficiales de VRAM ni cuantizaciones.
-- GPU recomendadas: no disponible. No se documentan GPU concretas (A100, H100, RTX 4090, etc.).
-- Cabe en GPU de consumo: no disponible; no se confirma ni descarta.
-- Opciones de despliegue: librería transformers; el modelo base está en formato safetensors y pipeline text-generation. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: la latencia de inicio de palabra medida es de 258 / 472 / 634 ms (mediana) a 140 / 180 / 215 WPM; la emisión es de un frame cada 80 ms (12,5 Hz). No se documenta throughput en tokens por segundo ni tiempo real factor.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. El modelo tiene 914.643.008 parámetros y el repo ocupa 5,5 GB en safetensors; como referencia orientativa, una carga en fp16 rondaría los 1,8 GB de pesos, pero no se publican cifras de VRAM medidas.
+- GPU recomendadas: no disponible.
+- Cabe en GPU de consumo: no disponible (no se documenta).
+- Opciones de despliegue: librería `transformers`; el autor ofrece además una API alojada (https://trelis.com/api/streaming-english-tts/) y un Space interactivo. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: latencia mediana de inicio de palabra de 221 ms a 140 WPM y 268 ms a 180 WPM; reinicio de barge-in inferior a 0,3 ms; reloj de emisión de 80 ms por trama con lookahead de 240 ms.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque de streaming | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Streaming en tiempo real | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Trelis/streaming-text-to-speech-1-en | 914.643.008 | No disponible | Reloj de 80 ms, lookahead de 240 ms | Apache 2.0 | Hugging Face, API alojada y Space |
-| Qwen/Qwen3-TTS-12Hz-0.6B-Base | 0,6 B (según nombre) | No disponible | Offline / texto completo | Apache 2.0 | Hugging Face |
-| Qwen/Qwen3-TTS-Tokenizer-12Hz | No disponible | No disponible | Tokenizador de audio (componente) | No disponible | Hugging Face |
+| Trelis/streaming-text-to-speech-1-en | 914.643.008 | no disponible | Sí (reloj de 80 ms, lookahead 240 ms) | Apache-2.0 | Hugging Face + API alojada + Space |
+| Qwen/Qwen3-TTS-12Hz-0.6B-Base | 0.6B (según nombre) | no disponible | No (síntesis con texto completo) | Apache-2.0 | Hugging Face |
+| Qwen/Qwen3-TTS-Tokenizer-12Hz | no disponible | no disponible | Es el tokenizador de audio, no un TTS completo | no disponible | Hugging Face |
 
-No se dispone de datos de otros modelos de TTS comparables en la información proporcionada. La comparativa principal es frente al modelo base, sobre el que el fine-tuning mejora el CER en streaming de 72,59-102,36 % a 0,67-2,75 %, reduce la latencia de inicio de palabra de 4,3-10,5 s a 258-634 ms y eleva la tasa de paso de banda completa del 81,8 % al 93,2 %, con una preferencia humana del 80 % de victoria o empate.
+No se dispone de datos de otros modelos TTS comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés; no se documentan otros idiomas.
-- Entrada esperada en inglés en forma hablada: no está diseñado para texto con formato crudo (cifras, abreviaturas) sin normalización previa.
-- Sin datos de sesgos conocidos en la información proporcionada; al ser un modelo de voz clonada, existe riesgo de uso indebido de voces de terceros, aunque la licencia Apache 2.0 no impone restricciones específicas de uso.
-- Riesgo de alucinación no aplicable en el sentido de texto generativo, pero sí de artefactos de audio; la model card reporta 0 % de balbuceo final en respuestas cortas bajo el calendario evaluado.
-- Longitud de contexto no disponible: no se puede garantizar el comportamiento con textos muy largos sin evaluar.
-- Requisitos de hardware y cuantizaciones no documentados; la ausencia de cifras de VRAM y de soporte de motores de despliegue (vLLM, llama.cpp, Ollama, TGI) obliga a validar el despliegue en producción.
-- Los benchmarks se basan en 150 clips y 4 voces no vistas; la generalización a otras voces y acentos no está garantizada.
-- La licencia Apache 2.0 permite uso comercial, pero los corpus de atribución (OpenYAP, SSSD, OtoSpeech, YODAS3) tienen sus propias condiciones (CC-BY-4.0 en tres de ellos) que conviene revisar.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: ecosistema de adopción todavía incipiente.
+- Solo soporta inglés (`language: en`); no se documenta cobertura de otros idiomas.
+- Está diseñado para inglés hablado: espera formas verbales de números y moneda ("twenty-four dollars and fifty cents", "order seven seven four nine"), no dígitos en bruto.
+- La clonación de voz zero-shot plantea riesgos de uso indebido (suplantación, deepfakes); la licencia Apache-2.0 no impone restricciones de uso, por lo que la responsabilidad recae en el desplegador.
+- El CER con texto completo es ligeramente superior al del modelo base (0,49 % frente a 0,15 %), aunque la diferencia es pequeña.
+- No se documentan sesgos conocidos, tasas de alucinación ni límites de longitud de contexto en la información disponible.
+- No se documentan requisitos de hardware ni opciones de cuantización; el despliegue en producción exige validar la infraestructura por cuenta propia.
+- El modelo depende del tokenizador externo Qwen/Qwen3-TTS-Tokenizer-12Hz (revisión `7dd38ad4e9bad454aae9cd937d0cd577604fe229`), lo que añade una dependencia adicional en el pipeline.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Trelis/streaming-text-to-speech-1-en
-- API alojada: https://trelis.com/api/streaming-english-tts/
-- Demo interactiva (Space): https://huggingface.co/spaces/Trelis/streaming-text-to-speech-1-en
 - Modelo base: https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-Base
 - Tokenizador de audio: https://huggingface.co/Qwen/Qwen3-TTS-Tokenizer-12Hz
+- API alojada: https://trelis.com/api/streaming-english-tts/
+- Demo interactiva (Space): https://huggingface.co/spaces/Trelis/streaming-text-to-speech-1-en

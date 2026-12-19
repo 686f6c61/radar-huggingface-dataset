@@ -2,87 +2,85 @@
 
 ## Resumen
 
-Speed-2 Decider Pro es un modelo especializado en la toma de decisiones tipificadas (typed decisions) desarrollado por sKT-Ai-Labs. Se trata de un ensemble de dos checkpoints afinados a partir de SPEED-2, un LLM MoE entrenado desde cero de aproximadamente 740 millones de parametros (881 millones contando embeddings con pesos atados). El modelo no genera texto libre: puntua opciones discretas y devuelve una distribucion de probabilidad calibrada sobre las alternativas presentadas.
+Speed 2 Decider Pro es un modelo de lenguaje de tipo Mixture-of-Experts (MoE) desarrollado por sKT-Ai-Labs y entrenado desde cero para una tarea muy concreta: la toma de decisiones tipadas (typed decisions). Dado un estado actual y un conjunto de opciones etiquetadas, el modelo selecciona la opcion optima y devuelve probabilidades calibradas sobre cada alternativa. No es un asistente conversacional general, sino un decisor especializado que combina la generacion de texto con una salida estructurada por opciones.
 
-Su relevancia radica en el enfoque: en lugar de un asistente conversacional generalista, es un clasificador de decisiones con calibracion por temperatura especifica para cada par (workflow, pregunta). Alcanza una precision de 0,606 en el conjunto de test oficial de typed-decisions (400 casos, 2000 decisiones), frente a 0,233 de la linea base zero-shot SFT y 0,5955 del mejor modelo individual. La licencia Apache-2.0 y el formato safetensors con codigo personalizado facilitan su inspeccion y reutilizacion.
+El modelo cuenta con 880.507.392 parametros totales segun los metadatos del Hub y se distribuye en formato safetensors con codigo personalizado (custom_code), lo que exige `trust_remote_code=True` para su carga en transformers. Su licencia es Apache 2.0 y el tamano del repositorio es de 3,5 GB. La longitud de contexto, los idiomas soportados y la composicion exacta de parametros activos no estan disponibles en la informacion proporcionada.
+
+La relevancia actual de este modelo radica en su enfoque: en lugar de competir como LLM generalista, se posiciona como un modulo de decision determinista y probabilistica, adecuado para enrutamiento, clasificacion con incertidumbre cuantificada y automatizacion de flujos donde se requiere elegir entre opciones discretas. El modelo incluye una funcion auxiliar de referencia (`decide`) que normaliza las probabilidades entre todas las opciones candidatas, lo que facilita su integracion en pipelines de evaluacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (32 expertos, top-2), 12 capas, hidden 512, atencion GQA 4 cabezas / 1 KV, head_dim 128, RoPE 10000 |
-| Parametros totales | ~740M (~881M con embeddings, pesos atados) |
-| Parametros activos | no disponible (MoE top-2 sobre 32 expertos) |
+| Arquitectura | Mixture-of-Experts (MoE), arquitectura personalizada (custom-architecture) |
+| Parametros totales | 880.507.392 |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (la model card no declara idiomas) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (dos checkpoints: `model.safetensors` y `decider-bigmix.safetensors`) |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (transformers, custom_code) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Speed-2 es un transformer MoE de 12 capas con dimension oculta 512, 32 expertos con enrutamiento top-2 e intermedia de 1024, atencion con grouped-query attention (4 cabezas de consulta y 1 de clave-valor, head_dim 128) y RoPE con base 10000. El vocabulario es de 262.162 tokens. El repositorio ocupa 3,5 GB e incluye dos checkpoints.
+Speed 2 Decider Pro emplea una arquitectura Mixture-of-Experts entrenada desde cero especificamente para decisiones tipadas. El modelo recibe como entrada un prompt estructurado con instrucciones, un estado y una lista de opciones con etiquetas, y produce como salida la opcion seleccionada junto con probabilidades calibradas. La arquitectura es personalizada (etiquetada como custom-architecture en el Hub), lo que implica que su implementacion depende de codigo remoto y no de una configuracion estandar de transformers.
 
-Ambos checkpoints parten de `Shrijanagain/SPEED-2-DECISION-SFT`. El primero, `model.safetensors` (v3full), se afino con coincidencia de distribucion (KL mas 0,3 de entropia cruzada) sobre el split de entrenamiento de typed-decisions (1200 casos), 1 epoca a tasa de aprendizaje 5e-6. El segundo, `decider-bigmix.safetensors` (bigmix-6ep), se entreno adicionalmente con 731.215 elementos de decision de `MaziyarPanahi/OpenDecisionMix-1M` (sin solapamiento con el test) y despues 6 epocas de coincidencia de distribucion sobre el split de entrenamiento. La inferencia combina las dos distribuciones de probabilidad por opcion (media 0,5/0,5) y aplica una temperatura de calibracion por par (workflow, pregunta) almacenada en `calibration_params.json`, ajustada sobre entrenamiento. No se documentan datos sobre RLHF, DPO ni composicion del dataset de preentrenamiento del modelo base.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se detallan innovaciones tecnicas especificas como decodificacion especulativa o atencion lineal. La model card unicamente indica que el modelo fue entrenado desde cero para la tarea de typed decisions y que la funcion `decide` reproduce el esquema de evaluacion de los benchmarks del autor.
 
 ## Capacidades
 
-- Puntuacion de decisiones tipificadas: dado un prompt con instrucciones, estado y una lista de opciones, devuelve una distribucion de probabilidad sobre las opciones y la decision por argmax.
-- Ensemble de dos modelos con calibracion de temperatura por (workflow, pregunta).
-- Salida calibrada: la model card reporta metricas de calibracion (ECE, Brier, KL) ademas de precision.
-- Formato de chat personalizado: `### User:\n{instructions}\n\n{state}\n\nOptions:\n{opts}\n### Assistant:\n` con el tokenizador y la plantilla proporcionados.
-- No dispone de generacion de texto libre, tool calling, capacidades de agente, vision, audio ni modo de razonamiento extendido segun la informacion disponible.
-- Capacidades multilingues: no disponibles en la documentacion.
+- Generacion de texto condicionada a un formato de prompt especifico con secciones `### User:` y `### Assistant:`.
+- Toma de decisiones tipadas: selecciona la opcion optima de un conjunto de opciones etiquetadas.
+- Salida de probabilidades calibradas y normalizadas sobre todas las opciones candidatas mediante la funcion auxiliar `decide`.
+- Clasificacion con incertidumbre cuantificada (por ejemplo, enrutamiento entre equipos o categorias).
+- Capacidad de seguir instrucciones de formato estricto (lista `Options:` con pares etiqueta-descripcion).
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, vision, audio ni modo de razonamiento extendido (etiquetas think).
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Enrutamiento de tickets de soporte: el modelo puntua opciones discretas (categoria, prioridad, equipo) a partir del estado del ticket y devuelve probabilidades calibradas, lo que permite umbralizar y escalar a revision humana cuando la confianza es baja.
-- Triage en flujos de trabajo automatizados: integrado en un orquestador que presenta al modelo el estado actual y las acciones posibles, el argmax selecciona la siguiente accion y la distribucion permite auditar la incertidumbre.
-- Clasificacion de decisiones en pipelines de datos: con 2000 decisiones evaluadas en formato oficial y un archivo `predictions.jsonl` rescoreable, encaja en procesos de validacion y regresion de clasificadores de decision.
-- Sistemas de recomendacion de opciones discretas: al devolver probabilidades calibradas por opcion, puede ordenar alternativas (planes, productos, configuraciones) en lugar de solo elegir una.
-- Evaluacion de politicas de decision: el ensemble y la calibracion por workflow permiten comparar el comportamiento del modelo frente a una linea base SFT (0,233 de precision) en entornos controlados.
-- Investigacion sobre calibracion en modelos pequeños: con 740M de parametros y metricas ECE/Brier/KL publicadas, sirve como referencia reproducible para estudiar el efecto de la coincidencia de distribucion y la calibracion por temperatura.
+- Enrutamiento de tickets de soporte: el modelo recibe el mensaje del cliente como estado y una lista de equipos (billing, shipping, technical) como opciones, y devuelve la etiqueta del equipo con probabilidades calibradas. Es adecuado porque su salida es directamente accionable y cuantifica la incertidumbre.
+- Clasificacion de correos o formularios: dado un texto y un conjunto de categorias predefinidas, el modelo asigna la categoria mas probable. La funcion `decide` permite fijar umbrales de confianza para derivar casos ambiguos a revision humana.
+- Automatizacion de aprobaciones y refunds: el modelo puede decidir entre `true`/`false` segun el estado de la solicitud, tal como muestra el ejemplo de la model card ("Should we refund?").
+- Sistemas de recomendacion discreta: seleccionar entre un conjunto finito de acciones o productos etiquetados, con probabilidades que permiten rankear alternativas.
+- Filtrado y moderacion: decidir si un contenido cumple o no una politica, usando opciones booleanas o categoricas con umbral de confianza.
+- Orquestacion de flujos de trabajo: como nodo de decision en pipelines donde cada rama corresponde a una opcion etiquetada, aprovechando la salida probabilistica para registrar la confianza de cada decision.
+- Evaluacion de modelos decisores: la funcion `decide` reproduce el esquema de benchmark del autor, lo que permite usarla como referencia en comparativas internas.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre el test oficial de typed-decisions (400 casos, 2000 decisiones):
-
-| Modelo | Precision | KL | Brier | ECE |
-|---|---|---|---|---|
-| Zero-shot SFT | 0,233 | 1,558 | 0,447 | 0,323 |
-| v3 specialist (individual) | 0,5955 | 0,2859 | 0,1558 | 0,0843 |
-| v3full (refit con 1200) | 0,598 | 0,317 | 0,162 | 0,036 |
-| bigmix-6ep (731k decisiones) | 0,586 | 0,320 | 0,163 | 0,051 |
-| Decider Pro (ensemble + temp cal) | 0,606 | 0,273 | 0,147 | 0,098 |
-
-No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona que la funcion `decide` coincide con el esquema de evaluacion de los benchmarks del autor, pero no se incluyen cifras concretas (MMLU, HumanEval, GSM8K u otros).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; con ~740M de parametros (881M con embeddings) en fp16 el peso ronda 1,5-1,8 GB por checkpoint, y el ensemble requiere cargar dos checkpoints en memoria (del orden de 3-3,5 GB en fp16).
-- GPU recomendadas: no disponible en la documentacion; por tamano, el modelo cabe en GPU de consumo como RTX 3090 o RTX 4090 en fp16.
-- Cabe en GPU de consumo: si, segun el tamano de pesos, aunque la model card no lo confirma.
-- Opciones de despliegue: la model card solo documenta inferencia con `transformers` (`AutoModelForCausalLM` con `trust_remote_code=True`) y `safetensors`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. La model card indica inferencia estilo batch-1 y un unico forward por modelo para puntuar todas las opciones.
+- VRAM estimada para inferencia: con 880,5 M de parametros totales, en bfloat16 el peso ocupa aproximadamente 1,76 GB; en float32, unos 3,5 GB. La VRAM total dependera de la longitud de secuencia y del overhead de activaciones, no disponible.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para bfloat16 en inferencia; GPU de datacenter como A100 o H100 no son necesarias por el tamano del modelo.
+- Cabe en GPU de consumo: si, en tarjetas como RTX 3060 (12 GB), RTX 4070, RTX 4090 y similares; tambien en GPUs integradas con suficiente memoria compartida, aunque no se documenta.
+- Opciones de despliegue: transformers con `trust_remote_code=True` es la via documentada. No se mencionan vLLM, llama.cpp, Ollama ni TGI, y la arquitectura personalizada puede limitar su soporte en esos motores.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se han identificado modelos comparables en la informacion proporcionada. La model card solo compara contra variantes del propio Speed-2 (zero-shot SFT, v3 specialist, v3full, bigmix-6ep), recogidas en la tabla de benchmarks. No hay datos de parametros, contexto, rendimiento ni licencia de alternativas de la misma categoria.
+No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. El modelo se posiciona como un decisor MoE especializado de ~880 M de parametros, una categoria poco cubierta por los LLM generalistas habituales, por lo que no se ofrecen alternativas concretas sin datos verificables.
+
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Speed 2 Decider Pro | 880.507.392 | no disponible | Apache 2.0 | Hugging Face |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Modo especialista: el checkpoint v3full esta ajustado sobre el split de entrenamiento de typed-decisions, por lo que su rendimiento fuera de esa distribucion no esta documentado.
-- Inferencia estilo batch-1 y prompts de decision de un solo turno; no soporta conversaciones multiturno ni generacion libre.
-- Formato de chat personalizado obligatorio (`### User:` / `### Assistant:`); usar otra plantilla puede degradar los resultados.
-- Requiere `trust_remote_code=True` y codigo personalizado, lo que implica revisar el codigo antes de ejecutarlo en produccion.
-- ECE del ensemble (0,098) es peor que el de v3full (0,036), aunque la precision es mayor; conviene valorar el compromiso entre precision y calibracion.
-- No se documentan sesgos conocidos, riesgo de alucinacion (el modelo no genera texto libre) ni limitaciones de idioma.
-- Licencia Apache-2.0: permite uso comercial, pero al ser codigo personalizado conviene verificar las dependencias del repositorio.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; sin validacion de la comunidad.
+- El modelo esta disenado exclusivamente para decisiones tipadas con un formato de prompt concreto; fuera de ese esquema su comportamiento no esta documentado.
+- Requiere `trust_remote_code=True` y arquitectura personalizada, lo que implica revisar el codigo remoto antes de ejecutarlo en produccion.
+- No se documentan sesgos conocidos, pero al ser entrenado desde cero sin datos publicos de composicion, no es posible evaluar sesgos de forma independiente.
+- Riesgo de alucinacion en la seleccion de opciones: el modelo siempre elige una opcion del conjunto, por lo que no puede abstenerse; conviene usar umbrales de confianza sobre las probabilidades devueltas.
+- Limitaciones de contexto e idioma: no disponibles; no se especifica la ventana maxima ni los idiomas soportados.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la ausencia de informacion sobre el dataset de entrenamiento impide verificar la procedencia de los datos.
+- Caveat para produccion: el modelo tiene 364 descargas y 4 likes en el Hub, con una unica version publicada; no hay evidencia de mantenimiento continuado ni de evaluaciones externas.
+- La funcion `decide` de la model card asume opciones con etiquetas tokenizables y longitudes variables; en produccion habria que validar el manejo de opciones con caracteres especiales o tokens fuera del vocabulario.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/sKT-Ai-Labs/Speed-2-Decider-Pro
-- Modelo base de partida citado en la model card: `Shrijanagain/SPEED-2-DECISION-SFT` (no se proporciona URL)
-- Dataset citado en la model card: `MaziyarPanahi/OpenDecisionMix-1M` (no se proporciona URL)
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion disponible.
+- Imagen de banner: https://cdn-uploads.huggingface.co/production/uploads/6970b3cd48a639796bf613ac/ZpfUFLChp7grUM07AUuro.png
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion proporcionada.

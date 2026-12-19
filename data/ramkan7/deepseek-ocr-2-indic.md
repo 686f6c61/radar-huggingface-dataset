@@ -2,83 +2,84 @@
 
 ## Resumen
 
-DeepSeek-OCR-2-Indic es un adaptador LoRA (PEFT) publicado por el usuario Ramkan7 sobre el modelo base deepseek-ai/DeepSeek-OCR-2, orientado a tareas de reconocimiento óptico de caracteres (OCR) y reconocimiento de escritura manuscrita en lenguas índicas. El adaptador se distribuye como un conjunto de pesos safetensors de aproximadamente 0,2 GB, lo que corresponde al tamaño típico de un ajuste LoRA sobre un modelo multimodal de gran tamaño, y se integra en el pipeline image-text-to-text de Hugging Face.
+DeepSeek-OCR-2-Indic es un adaptador LoRA (PEFT) publicado por el usuario Ramkan7 sobre el modelo base `deepseek-ai/DeepSeek-OCR-2`, orientado a tareas de reconocimiento óptico de caracteres y reconocimiento de escritura manuscrita en lenguas índicas. El repositorio ocupa 0,2 GB, lo que confirma que se distribuyen únicamente los pesos del adaptador y no el modelo completo, y se etiqueta con el pipeline `image-text-to-text`.
 
-El modelo aborda un problema concreto: los sistemas OCR multimodales entrenados predominantemente con datos en inglés y chino rinden de forma deficiente en escrituras brahmicas (devanagari, bengalí, gujarati, oriya, gurmukhi, tamil, telugu) y en árabe cuando se aplican a documentos reales con tipografías variadas o texto manuscrito. El adaptador busca especializar el modelo base en esos alfabetos sin necesidad de reentrenar el modelo completo.
+El modelo cubre nueve idiomas declarados (inglés, hindi, maratí, bengalí, guyaratí, oriya, panyabí, tamil y telugu) y está pensado para digitalización de documentos, formularios y manuscritos en esos alfabetos, un nicho con poca cobertura en modelos OCR generalistas. Su relevancia radica en que extiende un OCR multimodal moderno a escrituras índicas mediante ajuste fino parametrizado eficiente (LoRA), reduciendo el coste de adaptación frente a un reentrenamiento completo.
 
-Es relevante ahora porque la digitalización de archivos administrativos, judiciales y educativos en India y en comunidades diaspóricas requiere OCR multilingüe fiable, y las soluciones propietarias suelen tener costes por página elevados. La licencia, sin embargo, es de investigación y uso interno, y el acceso está restringido (gated), lo que condiciona su adopción en producción. La información pública disponible sobre el adaptador es muy limitada: no se detallan hiperparámetros de entrenamiento, composición del dataset ni resultados de evaluación.
+La ficha se basa exclusivamente en los metadatos disponibles del repositorio: no se han publicado resultados de benchmarks, detalles del dataset de entrenamiento ni hiperparámetros del adaptador. El acceso está restringido (gated) y la licencia es de investigación y uso interno.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre modelo base multimodal DeepSeek-OCR-2 (image-text-to-text) |
-| Parametros totales | no disponible (el adaptador pesa ~0,2 GB; el modelo base no se especifica en la informacion proporcionada) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (los pesos del adaptador se distribuyen en safetensors; la cuantizacion aplicable depende del modelo base) |
-| Idiomas soportados | en, hi, mr, bn, gu, or, pa, ta, te (ingles, hindi, marati, bengali, gujarati, oriya, punyabi, tamil, telugu) |
-| Licencia | research-and-internal-use (licencia personalizada, uso de investigacion y uso interno) |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Arquitectura | Adaptador LoRA (PEFT) sobre el modelo base multimodal `deepseek-ai/DeepSeek-OCR-2` (image-text-to-text) |
+| Parametros totales | No disponible (el repositorio de 0,2 GB contiene solo los pesos del adaptador) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | en, hi, mr, bn, gu, or, pa, ta, te |
+| Licencia | research-and-internal-use (etiqueta `other`) |
+| Formato de pesos | safetensors (formato PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA, es decir, matrices de bajo rango inyectadas en las capas del transformer del modelo base deepseek-ai/DeepSeek-OCR-2. No se trata de un modelo completo: para su uso es necesario cargar el modelo base y aplicar el adaptador mediante la librería PEFT. El repositorio ocupa 0,2 GB, coherente con un conjunto de adaptadores de rango bajo sobre un modelo multimodal de varios miles de millones de parámetros, aunque el número exacto de parámetros del modelo base no figura en la información proporcionada.
+El artefacto es un adaptador LoRA acoplado al modelo base DeepSeek-OCR-2, que sigue el paradigma image-text-to-text: un codificador visual procesa la imagen del documento y un decodificador de lenguaje genera la transcripción. La librería declarada es `peft`, y el repositorio incluye la referencia `base_model:adapter:deepseek-ai/DeepSeek-OCR-2`, lo que indica que debe cargarse junto con el modelo base para su inferencia.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset (proporción de documentos escaneados frente a manuscritos, fuentes tipográficas, resolución de imagen), ni sobre si se aplicaron técnicas de alineación como RLHF o DPO. Tampoco se documentan innovaciones técnicas específicas del adaptador más allá del ajuste supervisado estándar de tipo LoRA. El modelo base DeepSeek-OCR-2 es un sistema multimodal de OCR desarrollado por DeepSeek; los detalles de su arquitectura interna (encoder visual, proyector, decoder de lenguaje) deben consultarse en la model card del repositorio base.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el rango o alpha del LoRA, la tasa de aprendizaje ni si se aplicaron técnicas de alineación como RLHF o DPO. Tampoco se documenta ninguna innovación técnica específica del adaptador más allá del propio ajuste LoRA. La referencia `arxiv:2205.06740` aparece en las etiquetas del repositorio, pero no se detalla su relación con el entrenamiento.
 
 ## Capacidades
 
-- Reconocimiento óptico de caracteres (OCR) sobre imágenes de documentos en inglés y en ocho lenguas índicas: hindi, marati, bengalí, gujarati, oriya, punyabi, tamil y telugu.
-- Reconocimiento de escritura manuscrita (tag handwriting-recognition), presumiblemente en los mismos alfabetos.
-- Conversión de imagen a texto (pipeline image-text-to-text): el modelo recibe una imagen y genera una secuencia de texto transcrito.
-- Cobertura de escrituras brahmicas: devanagari (hindi, marati), bengalí, gujarati, oriya, gurmukhi (punyabi), tamil y telugu.
-- Capacidad de procesar documentos con mezcla de inglés y lengua índica, dado que el inglés figura entre los idiomas declarados.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible (no se documenta).
-- Capacidades especiales adicionales (modo thinking, visión general, audio): no disponible.
+- Reconocimiento óptico de caracteres (OCR) sobre imágenes de documentos en el pipeline image-text-to-text.
+- Reconocimiento de escritura manuscrita (etiqueta `handwriting-recognition`).
+- Cobertura multilingüe de nueve idiomas: inglés e hindi, maratí, bengalí, guyaratí, oriya, panyabí, tamil y telugu.
+- Extracción de texto a partir de imágenes, adecuada para digitalización documental.
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, modo de pensamiento ni capacidades de audio.
+- No se documentan capacidades de visión general más allá del OCR.
 
 ## Casos de uso
 
-- Digitalización de archivos administrativos en India: el adaptador permite transcribir formularios, certificados y expedientes escaneados en hindi, bengalí o tamil, reduciendo la introducción manual de datos en oficinas públicas. Es adecuado porque cubre los alfabetos brahmicos que los OCR genéricos suelen confundir.
-- Reconocimiento de manuscritos históricos y literarios: para bibliotecas y proyectos de humanidades digitales que conservan cartas o manuscritos en devanagari o gurmukhi, el adaptador puede generar transcripciones iniciales que luego revisa un paleógrafo.
-- Extracción de datos de facturas y recibos multilingües: en comercios con clientela diaspórica, el modelo puede leer recibos con texto mixto inglés-hindi o inglés-gujarati y volcar los campos a un sistema contable.
-- Procesamiento de documentación educativa: transcripción de exámenes, apuntes y libros de texto en lenguas regionales para plataformas de aprendizaje, aprovechando la cobertura de ocho idiomas con un único adaptador.
-- Accesibilidad para personas con discapacidad visual: integración en aplicaciones móviles que lean en voz alta carteles, menús o documentos en lenguas índicas, usando el adaptador sobre el modelo base en un servidor con GPU.
-- Investigación en OCR multilingüe: como punto de partida para experimentos de ajuste fino adicional o para comparar el rendimiento de LoRA frente a ajuste completo en tareas de OCR con escrituras de baja资源, dado que la licencia permite uso de investigación.
-- Digitalización de prensa regional: transcripción de periódicos en tamil, telugu o marati para hemerotecas digitales, con revisión humana posterior dada la variabilidad tipográfica de la prensa antigua.
+- Digitalización de documentos administrativos en hindi y otras lenguas índicas: el adaptador transcribe imágenes de formularios y expedientes a texto plano, aprovechando la cobertura declarada de nueve idiomas para entornos con documentación multilingüe.
+- Reconocimiento de manuscritos en tamil, telugu o bengalí: la etiqueta `handwriting-recognition` lo orienta a la transcripción de notas y registros escritos a mano, un caso donde los OCR comerciales suelen fallar en alfabetos índicos.
+- Procesamiento por lotes de archivos escaneados: al ser un adaptador LoRA sobre un modelo image-text-to-text, puede integrarse en pipelines de digitalización masiva ejecutando inferencia sobre lotes de imágenes.
+- Extracción de texto para sistemas de búsqueda documental: la salida de texto permite indexar documentos escaneados en repositorios internos y habilitar búsqueda full-text sobre ellos.
+- Archivado de prensa y publicaciones históricas en lenguas índicas: útil para proyectos de preservación digital que necesitan transcribir material impreso o manuscrito en varios alfabetos.
+- Evaluación interna de OCR multilingüe: dado su carácter de investigación y uso interno, sirve como base para comparar calidad de transcripción entre idiomas antes de decidir un despliegue.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card del adaptador no incluye métricas como CER (character error rate), WER (word error rate), exact match ni comparaciones con otros sistemas OCR en los idiomas cubiertos.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible para el adaptador de forma aislada; depende enteramente del modelo base DeepSeek-OCR-2, cuyas dimensiones no se detallan en la información proporcionada. El adaptador en sí ocupa ~0,2 GB en disco y se suma a la memoria del modelo base.
-- GPU recomendadas: no disponible. Para modelos multimodales de OCR de escala comparable se suelen emplear A100 (40/80 GB), H100 o L40S; para el modelo base concreto debe consultarse su model card.
-- ¿Cabe en GPU de consumo? No disponible. Un adaptador LoRA de 0,2 GB no impone por sí mismo requisitos de VRAM, pero el modelo base multimodal sí puede exceder la memoria de tarjetas como la RTX 4090 (24 GB) según su tamaño y precisión.
-- Opciones de despliegue: carga mediante la librería PEFT sobre el modelo base; el pipeline image-text-to-text de Transformers es el mecanismo documentado. Compatibilidad con vLLM, llama.cpp, Ollama o TGI: no disponible.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible. El adaptador ocupa 0,2 GB, pero la VRAM real depende del modelo base DeepSeek-OCR-2, cuyos requisitos no se detallan en la información proporcionada.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: la librería declarada es `peft`, por lo que la carga requiere el modelo base más el adaptador; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye comparaciones con otros adaptadores OCR para lenguas índicas ni con sistemas como Tesseract, PaddleOCR, Surya o modelos multimodales de OCR de otros proveedores, ni datos de rendimiento que permitan una comparación fundamentada.
+| Modelo | Tipo | Idiomas índicos | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| DeepSeek-OCR-2-Indic | Adaptador LoRA sobre DeepSeek-OCR-2 | Sí (8 lenguas índicas + inglés) | research-and-internal-use | Gated en Hugging Face |
+| DeepSeek-OCR-2 (base) | Modelo multimodal image-text-to-text | No disponible | No disponible | Hugging Face |
+| Alternativas OCR generalistas | No disponible | No disponible | No disponible | No disponible |
+
+No se dispone de datos de rendimiento ni de especificaciones de modelos comparables en la información proporcionada, por lo que no es posible establecer una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Licencia restrictiva: la licencia research-and-internal-use limita el uso comercial y de producción; es imprescindible revisar los términos completos antes de cualquier despliegue externo.
-- Acceso restringido (gated): el repositorio exige aceptar condiciones en Hugging Face, lo que añade fricción a la reproducibilidad y a la integración automatizada.
-- Ausencia de evaluación publicada: no hay métricas de CER/WER ni validación en conjuntos de test, por lo que se desconoce la calidad real frente a alternativas.
-- Riesgo de alucinación: como modelo generativo multimodal, puede producir texto plausible pero inexistente en la imagen, especialmente en documentos degradados o con tipografías poco frecuentes; requiere verificación humana en contextos críticos.
-- Sesgos y cobertura desigual: la calidad puede variar notablemente entre alfabetos; la información no detalla el volumen de datos por idioma, por lo que lenguas con menos recursos (oriya, punyabi) podrían rendir peor.
-- Limitaciones de contexto e imagen: no se documentan la resolución máxima de entrada ni la longitud máxima de salida, lo que impide garantizar la transcripción de documentos de varias páginas en una sola pasada.
-- Dependencia del modelo base: cualquier limitación del modelo base DeepSeek-OCR-2 (arquitectura, contexto, sesgos de entrenamiento) se hereda; el adaptador solo modifica el comportamiento en la tarea ajustada.
-- Madurez: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin historial de mantenimiento ni issues, lo que indica un artefacto reciente y sin validación comunitaria.
-- Idiomas no cubiertos: no incluye urdu, asamés, kannada ni malayalam, lenguas relevantes en el contexto índico.
+- Licencia `research-and-internal-use`: restringe el uso comercial; debe revisarse antes de cualquier despliegue en producción.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face para descargar el modelo.
+- No se han publicado benchmarks, por lo que la calidad real de transcripción por idioma es desconocida.
+- No se documenta la longitud de contexto ni el comportamiento ante documentos extensos o de baja resolución.
+- Riesgo de alucinación en la generación de texto: como modelo image-text-to-text, puede producir transcripciones plausibles pero incorrectas en imágenes degradadas o manuscritos ambiguos.
+- Sesgos conocidos: no disponible.
+- El adaptador depende del modelo base DeepSeek-OCR-2; no es un modelo autónomo y su funcionamiento requiere cargar ambos.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validación comunitaria ni evidencia de uso en producción.
 
 ## Enlaces
 
-- Repositorio del adaptador en Hugging Face: https://huggingface.co/Ramkan7/DeepSeek-OCR-2-Indic
+- Hugging Face: https://huggingface.co/Ramkan7/DeepSeek-OCR-2-Indic
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-OCR-2
-- Paper referenciado en los tags (arXiv:2205.06740): https://arxiv.org/abs/2205.06740
-- Librería PEFT: https://github.com/huggingface/peft
+- Referencia arXiv en etiquetas: https://arxiv.org/abs/2205.06740

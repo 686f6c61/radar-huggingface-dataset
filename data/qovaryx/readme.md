@@ -2,114 +2,104 @@
 
 ## Resumen
 
-Qovaryx es un archivo de investigación exploratoria publicado en Hugging Face por el usuario Qovaryx (J.E. Herizon LLC, que opera como JE Horizon). No se trata de un modelo único, sino de una colección de artefactos de investigación: modelos base inicializados aleatoriamente (50M, 350M, 1B y 3B), una familia de checkpoints de 50M denominada "Sovereign" orientada a tareas estrechas de clasificación y procesamiento de documentos, y checkpoints de investigación de visión-lenguaje derivados de Qwen3.5 (VFAi-X y VPA/Franken-B). El repositorio principal es una model card agregadora (README) que describe el ecosistema, no los pesos de un modelo concreto.
+Qovaryx/README no es un modelo de lenguaje en sentido estricto, sino un repositorio índice y documental de la organización Qovaryx (JE Horizon). Su contenido describe un archivo de artefactos de investigación exploratoria: checkpoints compactos de 50M a 3B parámetros orientados a procesamiento de documentos y clasificación de contexto de mercado, junto con bases inicializadas aleatoriamente y checkpoints derivados de Qwen3.5 para visión-lenguaje.
 
-El problema que aborda el proyecto es el procesamiento local y compacto de documentos y la clasificación de contexto de mercado, con un enfoque explícito en transparencia metodológica: el autor documenta intervalos de confianza exactos (Clopper-Pearson) en lugar de presentar métricas infladas. Es relevante ahora por su postura metodológica: advierte que la precisión en clasificación no equivale a señal de trading, y separa claramente el producto comercial (un rebalanceador de ETF determinista y basado en reglas, Qovaryx 3.1.22.0) de los artefactos de IA archivados.
+El repositorio actúa como guía de navegación entre las distintas familias publicadas (bases scratch, la serie Q-*-50M-Sovereign, VFAi-X/VPA y Q-Office-Suite) y recopila evaluaciones de conjuntos internos muy pequeños (n entre 30 y 60) con intervalos de confianza exactos de Clopper-Pearson. Es relevante ahora porque documenta explícitamente que ninguno de los pesos publicados se ejecuta en el producto comercial Qovaryx 3.1.22.0, un rebalanceador de ETF determinista y basado en reglas, y advierte de que la clasificación no constituye una señal de trading.
 
-No se dispone de información sobre arquitectura, número de parámetros por checkpoint, longitud de contexto, licencia ni idiomas en la información proporcionada. Los modelos base de 50M, 350M, 1B y 3B se describen como inicializados aleatoriamente (n = 0 evaluaciones de tarea), por lo que requieren entrenamiento antes de realizar cualquier tarea.
+No se dispone de arquitectura, tamaño, contexto ni datos de entrenamiento del repositorio en sí, ya que no contiene pesos de modelo propios.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | familias de 50M, 350M, 1B y 3B (según nombres de repositorio); por checkpoint concreto, no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (la model card menciona un cargador personalizado `bleeding_edge` no incluido) |
+| Arquitectura | No disponible (repositorio documental; los checkpoints referenciados incluyen transformers y derivados de Qwen3.5) |
+| Parametros totales | No disponible para el repositorio; los artefactos referenciados van de 50M a 9B |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | cc-by-4.0 |
+| Formato de pesos | No disponible (el repositorio no contiene pesos; se citan safetensors y loaders Python personalizados en los repositorios hijos) |
 
 ## Arquitectura y entrenamiento
 
-No se proporciona información sobre la arquitectura interna (transformer, MoE, SSM o híbrida) de ninguno de los checkpoints. Los modelos base de las familias 50M, 350M, 1B y 3B se describen explícitamente como "random-initialized starting points" con n = 0 evaluaciones de tarea, es decir, pesos sin entrenamiento de tarea que requieren entrenamiento posterior. La familia "Sovereign" de 50M corresponde a checkpoints de investigación evaluados sobre fixtures internos pequeños (n entre 30 y 60) y una porción de 250 filas de BEIR en el caso de Q-RAG.
+El repositorio no describe una arquitectura de modelo propia. La model card enumera familias de artefactos: bases scratch de 50M, 350M, 1B y 3B inicializadas aleatoriamente (n = 0 evaluaciones de tarea, requieren entrenamiento); nueve checkpoints Q-*-50M-Sovereign evaluados en fixtures internos de 30 a 60 filas más una porción de 250 filas de BEIR en Q-RAG; clasificadores internos no publicados (Q-Macro, Q-Pattern, Q-Regime, Q-Volatility, Q-Veto); y checkpoints de visión-lenguaje VFAi-X 3.5 9B y VPA/Franken-B derivados de pesos de terceros (Qwen3.5).
 
-Los checkpoints VFAi-X y VPA/Franken-B se describen como derivados de pesos fundacionales de terceros (Qwen3.5) para visión-lenguaje. No se detallan volúmenes de tokens de entrenamiento, composición del dataset ni si hubo RLHF o DPO. El autor indica que los checkpoints Q-* de 50M requieren un cargador personalizado `bleeding_edge` cuyo código fuente no se distribuye con los pesos.
+No se documentan número de tokens de entrenamiento, composición del dataset ni métodos de alineación como RLHF o DPO. Los checkpoints Q-*-50M-Sovereign requieren un loader personalizado `bleeding_edge` no incluido en el paquete. La model card advierte de un artefacto de bootstrap de varianza cero que produjo `"ci_lower": 1.0` en fixtures pequeños, y recomienda no citar ese valor como cota inferior de confianza.
 
 ## Capacidades
 
-- Generación y clasificación de texto en tareas estrechas: los checkpoints Q-* de 50M están orientados a extracción de hojas de cálculo (Q-SheetExtract), generación de código Python (Q-Coder), triaje (Q-Triage), citación de documentos (Q-DocCite), facturación (Q-Invoice), tool calling (Q-ToolCall), reuniones (Q-Meeting), citación financiera (Q-FinCite) y seguridad de comandos (Q-CmdSafe).
-- Recuperación aumentada (Q-RAG): evaluación sobre una porción de BEIR (nfcorpus + scifact).
-- Clasificación de contexto de mercado: Q-Macro, Q-Pattern, Q-Regime, Q-Volatility y Q-Veto, clasificadores internos no publicados.
-- Visión-lenguaje: VFAi-X y VPA/Franken-B, derivados de Qwen3.5, para investigación archivada sobre opciones.
-- Soporte de tool calling: mencionado a través del checkpoint Q-ToolCall, aunque sin detalles de esquema ni formato.
-- Capacidades multilingües: no disponible.
-- Modo de razonamiento extendido, audio u otras capacidades especiales: no disponible.
+- Procesamiento de documentos en tareas estrechas (extracción de hojas de cálculo, citación documental, facturación) mediante checkpoints de 50M.
+- Clasificación de contexto de mercado (macro, patrón, régimen, volatilidad, veto) en clasificadores internos no publicados.
+- Recuperación aumentada (Q-RAG) evaluada sobre una porción de BEIR (nfcorpus + scifact).
+- Generación de fragmentos de código Python en fixtures internos (Q-Coder-50M-Sovereign).
+- Tool calling y seguridad de comandos en fixtures internos (Q-ToolCall, Q-CmdSafe).
+- Capacidades de visión-lenguaje en los checkpoints VFAi-X y VPA derivados de Qwen3.5.
+- No se documenta soporte multilingüe, modo de razonamiento extendido ni agentes multi-paso.
 
 ## Casos de uso
 
-- Extracción de datos de hojas de cálculo: el checkpoint Q-SheetExtract-50M-Sovereign está diseñado para convertir texto de hojas de cálculo en JSON estructurado, adecuado para pipelines de ingestión documental donde el esquema es fijo y acotado.
-- Triaje de tickets o documentos: Q-Triage-50M-Sovereign puede clasificar entradas en categorías predefinidas dentro de flujos de atención al cliente o gestión documental, siempre que el esquema coincida con el fixture de entrenamiento.
-- Generación de fragmentos de código Python acotados: Q-Coder-50M-Sovereign está orientado a snippets cortos en Python; útil como componente de autocompletado en entornos controlados, no como generador de código en producción general.
-- Recuperación de documentos: Q-RAG-50M-Sovereign puede emplearse como componente de ranking o recuperación en un pipeline RAG local, con la advertencia de que rinde por debajo de bge-small-en-v1.5 y e5-small-v2 en la misma porción de BEIR.
-- Validación de comandos: Q-CmdSafe-50M-Sovereign puede usarse como filtro de seguridad para comandos en herramientas de automatización, verificando entradas contra patrones conocidos.
-- Citación y trazabilidad documental: Q-DocCite y Q-FinCite están orientados a tareas de citación en documentos y contextos financieros, útiles en flujos de verificación de fuentes.
-- Investigación sobre modelos compactos: las bases de 50M a 3B sirven como puntos de partida para experimentos de entrenamiento desde cero en entornos con recursos limitados.
+- Evaluación de pipelines de extracción documental: los checkpoints Q-SheetExtract y Q-DocCite permiten probar extracción estructurada sobre fixtures propios antes de escalar a modelos mayores.
+- Recuperación de información en corpus pequeños: Q-RAG-50M-Sovereign sirve como referencia de recuperación sobre porciones BEIR, aunque rinde por debajo de bge-small-en-v1.5 y e5-small-v2 en la misma porción.
+- Clasificación de contexto financiero en investigación: los clasificadores Q-Macro, Q-Pattern y Q-Regime se usan para etiquetar contexto histórico, sin valor de señal de trading.
+- Enrutado de especialistas: el paper Cluster Shell describe el enrutado de filas de decisión a especialistas compactos con registro de cada etapa, aplicable a pipelines de decisión auditables.
+- Investigación de bases scratch: los checkpoints de 50M a 3B inicializados aleatoriamente sirven como punto de partida para experimentos de entrenamiento desde cero.
+- Auditoría de métricas: el repositorio documenta intervalos de confianza exactos de Clopper-Pearson, útil como referencia metodológica para reportar resultados con n pequeño.
+- Prototipado de visión-lenguaje: VFAi-X 3.5 9B permite experimentar con checkpoints derivados de Qwen3.5 en tareas de opciones, fuera de producción.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados corresponden a fixtures internos pequeños y una porción de BEIR, con intervalos de confianza exactos de Clopper-Pearson al 95 %:
-
-| Checkpoint | Fixture y metrica | Aciertos / n | Puntuacion | IC 95 % exacto |
+| Checkpoint | Fixture y metrica | Aciertos / n | Puntuacion | IC 95% Clopper-Pearson |
 |---|---|---|---|---|
-| Q-RAG-50M-Sovereign | `holdout_eval.json` (exact_match) | 30 / 30 | 1.000 | [0.884, 1.000] |
-| Q-RAG-50M-Sovereign | `benchmark_beir.json` (nfcorpus + scifact) | 224 / 250 | 0.896 (~167,9 ms/fila) | [0.851, 0.931] |
-| Q-SheetExtract-50M-Sovereign | `release.json` (json_content) | 37 / 37 | 1.000 | [0.905, 1.000] |
-| Q-Coder-50M-Sovereign | `release.json` (exact_match) | 53 / 53 | 1.000 | [0.933, 1.000] |
-| Q-Triage, Q-DocCite, Q-Invoice, Q-ToolCall, Q-Meeting, Q-FinCite, Q-CmdSafe | `release.json` (metrica de tarea) | 60 / 60 cada uno | 1.000 | [0.940, 1.000] |
+| Q-RAG-50M-Sovereign | holdout_eval.json (exact_match) | 30 / 30 | 1.000 | [0.884, 1.000] |
+| Q-RAG-50M-Sovereign | benchmark_beir.json (nfcorpus + scifact) | 224 / 250 | 0.896 (~167.9 ms/fila) | [0.851, 0.931] |
+| Q-SheetExtract-50M-Sovereign | release.json (json_content) | 37 / 37 | 1.000 | [0.905, 1.000] |
+| Q-Coder-50M-Sovereign | release.json (exact_match) | 53 / 53 | 1.000 | [0.933, 1.000] |
+| Q-Triage, Q-DocCite, Q-Invoice, Q-ToolCall, Q-Meeting, Q-FinCite, Q-CmdSafe | release.json (metrica de tarea) | 60 / 60 cada uno | 1.000 | [0.940, 1.000] |
 
-En la porción de BEIR, Q-RAG-50M-Sovereign queda por detrás de bge-small-en-v1.5 (accuracy_oracle = 0,932 a 37,6 ms) y e5-small-v2 (accuracy_oracle = 0,920 a 36,8 ms) en la misma porción. El autor advierte que los valores `ci_lower: 1.0` registrados en los ficheros originales son un artefacto de bootstrap con varianza cero y no deben citarse como cota inferior. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+En la porción BEIR, ocho sistemas obtuvieron puntuaciones superiores y seis de ellos fueron más rápidos; Q-RAG queda por detrás de bge-small-en-v1.5 (accuracy_oracle 0.932 a 37.6 ms) y e5-small-v2 (accuracy_oracle 0.920 a 36.8 ms).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma específica; por el tamaño nominal de las familias (50M a 3B), los checkpoints de 50M serían ejecutables en CPU y GPU de gama baja, y los de 3B en GPUs de consumo con cuantización, pero no se confirman formatos ni cuantizaciones.
-- GPU recomendadas: no disponible.
-- Cabe en GPU de consumo: probablemente los checkpoints de 50M en cualquier GPU moderna e incluso en CPU; los de 3B en GPUs de consumo con cuantización, sin datos confirmados.
-- Opciones de despliegue: los checkpoints Q-* requieren un cargador personalizado `bleeding_edge` no incluido; no se indica compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: solo se reporta ~167,9 ms/fila en la porción de BEIR para Q-RAG-50M-Sovereign; el resto no disponible.
+- VRAM estimada: no disponible para el repositorio; los checkpoints de 50M caben en CPU y GPU consumer, mientras que VFAi-X 3.5 9B requiere GPU con al menos 18-24 GB en cuantización de 4-8 bits (estimación orientativa, no confirmada en la model card).
+- GPU recomendadas: no disponible en la información proporcionada.
+- Compatibilidad con GPU consumer: los checkpoints de 50M son aptos para CPU y GPU de gama baja; los de 9B requieren GPU de gama alta.
+- Opciones de despliegue: los checkpoints Q-*-50M-Sovereign requieren un loader personalizado `bleeding_edge` no incluido; Q-Office-Suite es un wrapper HTTP en Windows con Nuitka. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: Q-RAG reporta ~167.9 ms por fila en la porción BEIR; no hay más datos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (BEIR, misma porcion) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en porcion BEIR | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Q-RAG-50M-Sovereign | 50M | no disponible | accuracy_oracle 0,896 (~167,9 ms/fila) | no disponible | Hugging Face, requiere cargador custom |
-| bge-small-en-v1.5 | no disponible | no disponible | accuracy_oracle 0,932 (37,6 ms/fila) | no disponible | público |
-| e5-small-v2 | no disponible | no disponible | accuracy_oracle 0,920 (36,8 ms/fila) | no disponible | público |
-
-Para el resto de familias (bases de 50M a 3B, VFAi-X, VPA) no se dispone de comparativas publicadas en la información proporcionada.
+| Q-RAG-50M-Sovereign | 50M | No disponible | accuracy_oracle 0.896, ~167.9 ms/fila | cc-by-4.0 | Pesos publicados, loader personalizado |
+| bge-small-en-v1.5 | No disponible | No disponible | accuracy_oracle 0.932, 37.6 ms/fila | No disponible | Público |
+| e5-small-v2 | No disponible | No disponible | accuracy_oracle 0.920, 36.8 ms/fila | No disponible | Público |
 
 ## Limitaciones y advertencias
 
-- Los modelos base de 50M, 350M, 1B y 3B están inicializados aleatoriamente y no realizan ninguna tarea sin entrenamiento previo.
-- Las evaluaciones se basan en fixtures internos muy pequeños (n entre 30 y 60) y no generalizan a esquemas o documentos arbitrarios; los intervalos de confianza son amplios.
-- Los valores `ci_lower: 1.0` de los ficheros originales son un artefacto estadístico y no deben citarse como cota inferior de confianza.
-- La precisión en clasificación no constituye una señal de trading ni implica valor esperado positivo tras comisiones, impuestos y spreads; el propio autor lo advierte de forma explícita.
-- Los clasificadores de contexto de mercado (Q-Macro, Q-Pattern, Q-Regime, Q-Volatility, Q-Veto) no están publicados.
-- Los checkpoints Q-* requieren un cargador personalizado `bleeding_edge` cuyo código fuente no se distribuye, lo que limita la reproducibilidad y el despliegue.
-- Licencia no disponible: no se puede confirmar el uso comercial.
-- Idiomas soportados no disponibles; los fixtures parecen en inglés.
-- Los checkpoints de visión-lenguaje derivan de pesos de terceros (Qwen3.5) y están archivados sin uso en producto.
-- El producto comercial (Qovaryx 3.1.22.0) no ejecuta ninguno de los pesos publicados en Hugging Face.
+- El repositorio no contiene pesos de modelo; es un índice documental.
+- Las bases scratch de 50M a 3B están inicializadas aleatoriamente y no realizan ninguna tarea sin entrenamiento previo.
+- Las evaluaciones se hicieron sobre fixtures internos muy pequeños (n de 30 a 60); no generalizan a esquemas o documentos arbitrarios.
+- La independencia entre holdout, entrenamiento y selección de modelo no está verificada.
+- Los valores `"ci_lower": 1.0` registrados en `release.json` y `holdout_eval.json` son un artefacto de bootstrap de varianza cero y no deben citarse como cota inferior.
+- La clasificación no constituye una señal de trading ni evidencia de valor esperado positivo tras comisiones, impuestos y spreads.
+- Ninguno de los pesos publicados en Hugging Face se ejecuta en la aplicación comercial Qovaryx 3.1.22.0.
+- El sistema de trading autónomo con IA local y el runtime Q-Office están pausados y archivados como investigación exploratoria, sin instalador público.
+- La licencia cc-by-4.0 permite uso comercial con atribución, pero los checkpoints VFAi-X y VPA derivan de pesos de terceros (Qwen3.5) cuyas condiciones propias aplican.
+- No se documentan sesgos conocidos, riesgo de alucinación ni cobertura idiomática.
 
 ## Enlaces
 
-- Repositorio principal: https://huggingface.co/Qovaryx/README
-- Space Pool Forge: https://huggingface.co/spaces/Qovaryx/poolforge
-- Base 50M: https://huggingface.co/tjarvis91/qovaryx-50m-scratch-base
-- Base 350M: https://huggingface.co/tjarvis91/qovaryx-350m-scratch-base
-- Base 1B: https://huggingface.co/tjarvis91/qovaryx-1b-scratch-base
-- Base 3B: https://huggingface.co/tjarvis91/qovaryx-3b-scratch-base
-- Q-RAG-50M-Sovereign: https://huggingface.co/tjarvis91/Q-RAG-50M-Sovereign
-- VFAi-X 3.5 9B options: https://huggingface.co/tjarvis91/vfai-x-3.5-9b-options
-- VPA / Franken-B: https://huggingface.co/tjarvis91/vfaix-vpa-options-trader
-- Q-Office-Suite runtime: https://huggingface.co/Qovaryx/q-office-suite-runtime
-- Producto Qovaryx (Microsoft Store): https://jehorizon.com/qovaryx/
-- Metodología ETF: https://jehorizon.com/qovaryx/methodology/
+- Repositorio: https://huggingface.co/Qovaryx/README
+- Aplicación Qovaryx: https://jehorizon.com/qovaryx/
+- Metodología: https://jehorizon.com/qovaryx/methodology/
 - Umbral de preparación para trading: https://jehorizon.com/research/trading-readiness-bar/
-- Registro de autoridad: https://jehorizon.com/status/
-- Notas de investigación en GitHub: https://github.com/thron-j/qovaryx-ai-research
-- Resumen legible por máquina: https://jehorizon.com/llms.txt
-- Pool Forge: https://jehorizon.com/poolforge/
-- Discord: https://discord.gg/PtuHZDv5ju
-- Soporte: support@jehorizon.com
+- Papers de investigación: https://jehorizon.com/research/
+- Resúmenes y citas en GitHub: https://github.com/jarvist0254/research
+- Colección en Hugging Face: https://huggingface.co/collections/Qovaryx/je-horizon-research-6b1c996092de2f0b69077b48
+- Paper Cluster Shell: https://jehorizon.com/research/cluster-shell/
+- Bases scratch: https://huggingface.co/tjarvis91/qovaryx-50m-scratch-base, https://huggingface.co/tjarvis91/qovaryx-350m-scratch-base, https://huggingface.co/tjarvis91/qovaryx-1b-scratch-base, https://huggingface.co/tjarvis91/qovaryx-3b-scratch-base
+- Q-RAG: https://huggingface.co/tjarvis91/Q-RAG-50M-Sovereign
+- VFAi-X: https://huggingface.co/tjarvis91/vfai-x-3.5-9b-options
+- VPA / Franken-B: https://huggingface.co/tjarvis91/vfaix-vpa-options-trader
+- Q-Office-Suite: https://huggingface.co/Qovaryx/q-office-suite-runtime

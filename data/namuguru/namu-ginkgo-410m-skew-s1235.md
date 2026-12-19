@@ -2,88 +2,86 @@
 
 ## Resumen
 
-Namu-ginkgo-410m-skew-s1235 es un checkpoint intermedio de preentrenamiento publicado por el usuario namuguru en Hugging Face. Por su denominación y metadatos (tags `pretraining`, `training-dynamics`, `checkpoints`), se trata de una instantánea de un modelo de lenguaje de aproximadamente 410 millones de parámetros, extraída durante el proceso de entrenamiento con una configuración de sesgo (`skew`) identificada como `s1235`. No es un modelo afinado para instrucciones ni para conversación: es material de estudio de dinámica de entrenamiento.
+Namu Ginkgo 410M (checkpoint `skew-s1235`) es un modelo de lenguaje de tipo Llama publicado por el usuario namuguru en Hugging Face, con 402.168.832 parámetros (aproximadamente 410M). Se trata de un checkpoint de preentrenamiento (pretraining) asociado a un estudio de dinámicas de entrenamiento (training dynamics), según las etiquetas del repositorio, y no de un modelo afinado para instrucciones o conversación.
 
-El modelo está entrenado sobre el dataset `namuguru/canopy` y declara únicamente el idioma inglés. Su interés es fundamentalmente de investigación: permite analizar cómo evolucionan los pesos y las capacidades de un transformer pequeño a lo largo del preentrenamiento, comparar checkpoints de una misma tanda y estudiar fenómenos de sesgo o desviación en la dinámica de optimización. No está pensado para uso en producción.
+El modelo está entrenado sobre el dataset `namuguru/canopy` y se distribuye en formato safetensors con logs de TensorBoard. Su relevancia es acotada: es un artefacto de investigación sobre dinámicas de entrenamiento a escala pequeña, no un modelo listo para producción. El repositorio está restringido (gated), requiere aceptar condiciones y ocupa 1618,8 GB, lo que sugiere que contiene múltiples checkpoints intermedios del proceso de entrenamiento más que un único conjunto de pesos final.
 
-La ficha se elabora exclusivamente con los metadatos disponibles en Hugging Face. La model card no aporta detalles sobre arquitectura interna, tokenizador, composición del dataset ni resultados de evaluación, por lo que muchos campos se marcan como "no disponible". El acceso está restringido (gated): es necesario aceptar las condiciones en la página del repositorio antes de descargar los pesos.
+No hay información pública sobre arquitectura detallada, contexto, cuantizaciones ni benchmarks en los metadatos disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (presumiblemente transformer decoder-only, sin confirmar) |
-| Parametros totales | aproximadamente 410 M (deducido del nombre del modelo) |
-| Parametros activos | no aplica (no se indica que sea MoE) |
+| Arquitectura | Llama (familia declarada en tags; detalles no disponibles) |
+| Parametros totales | 402.168.832 (~410M) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | ingles (en) |
-| Licencia | other (terminos personalizados, ver repositorio) |
-| Formato de pesos | no disponible (no se confirma safetensors ni GGUF) |
-| Dataset de entrenamiento | namuguru/canopy |
-| Tipo de artefacto | checkpoint intermedio de preentrenamiento |
-| Acceso | restringido (gated) |
+| Idiomas soportados | en (inglés) |
+| Licencia | other (condiciones no detalladas; acceso restringido/gated) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion publica sobre la arquitectura concreta. El tag `pretraining` y el sufijo `410m` sugieren un transformer decoder-only de aproximadamente 410 millones de parametros, tipico de la familia de modelos pequenos tipo GPT/Pythia, pero no hay confirmacion en la model card. Tampoco se detalla el tokenizador, el vocabulario ni la longitud de contexto empleada durante el entrenamiento.
+La etiqueta `llama` indica que el modelo sigue la arquitectura transformer decoder-only de la familia Llama, con 402.168.832 parámetros. No se dispone de información sobre número de capas, dimensión de ocultación, cabezas de atención, tipo de normalización ni función de activación.
 
-El checkpoint forma parte de una serie de instantaneas etiquetadas con `skew-s1235`, lo que apunta a un experimento controlado sobre dinamica de entrenamiento: probablemente una semilla o configuracion de sesgo concreta dentro de una campana de preentrenamiento mas amplia sobre el dataset `namuguru/canopy`. No hay informacion sobre numero de tokens vistos, composicion del corpus, uso de RLHF/DPO ni innovaciones tecnicas (atencion lineal, decodificacion especulativa, etc.). Al ser un checkpoint intermedio, no ha pasado por fases de alineacion.
+El modelo es un checkpoint de preentrenamiento entrenado sobre el dataset `namuguru/canopy`, con seguimiento mediante TensorBoard y etiquetas explícitas de `training-dynamics` y `checkpoints`. El sufijo `skew-s1235` sugiere una configuración experimental concreta (posiblemente sesgo o asimetría en alguna componente, con semilla 1235), pero no hay documentación que lo confirme. No se indica número de tokens de entrenamiento, composición del dataset, ni si hubo etapas de RLHF o DPO. Tampoco se documentan innovaciones técnicas como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva basica, limitada por su tamano y por ser un checkpoint de preentrenamiento sin ajuste instructivo.
-- Capacidad de continuacion de texto en ingles; no se garantiza coherencia en otros idiomas.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documenta modo thinking, vision, audio ni otras capacidades multimodales.
-- Utilidad principal como objeto de analisis: permite estudiar representaciones internas, perplejidad y evolucion de capacidades a lo largo del entrenamiento.
+- Generación de texto en inglés a partir de un modelo base de preentrenamiento.
+- No hay evidencia de soporte de tool calling o function calling.
+- No hay evidencia de capacidades de agente o razonamiento multi-paso.
+- Capacidad multilingüe limitada al inglés declarado.
+- No se documentan modos especiales (thinking, visión, audio).
+- Al ser un checkpoint de preentrenamiento, no se garantiza seguimiento de instrucciones ni formato conversacional.
 
 ## Casos de uso
 
-- Investigacion sobre dinamica de entrenamiento: comparar este checkpoint `s1235` con otras instantaneas de la misma serie para medir como cambian la perdida, la perplejidad y las representaciones internas a lo largo del preentrenamiento.
-- Analisis de sesgo y desviacion: el sufijo `skew` sugiere una configuracion experimental concreta; el checkpoint sirve para estudiar como esa eleccion afecta a las distribuciones de salida y a los sesgos aprendidos.
-- Extraccion de caracteristicas y embeddings: usar las activaciones internas de un modelo de 410 M como representaciones para tareas downstream de clasificacion o clustering en ingles.
-- Reproducibilidad de experimentos: servir como punto de referencia fijo para replicar resultados de papers o pipelines de evaluacion de modelos pequenos.
-- Estudio de tokenizacion y corpus: analizar que vocabulario y que distribuciones ha aprendido el modelo a partir del dataset `canopy`.
-- Docencia y formacion: ejemplo practico de checkpoint intermedio para explicar fases de preentrenamiento, guardado de estados y evaluacion de modelos pequenos en entornos con recursos limitados.
+- Investigación sobre dinámicas de entrenamiento: el checkpoint permite analizar la evolución de pesos, gradientes o métricas internas en la configuración `skew-s1235` frente a otros checkpoints del mismo repositorio.
+- Reproducción de experimentos de preentrenamiento a escala 410M: útil para validar recetas de entrenamiento con el dataset `canopy` en entornos académicos con recursos limitados.
+- Estudio de sesgos y asimetrías: el sufijo `skew` sugiere que el checkpoint está pensado para comparar comportamientos bajo configuraciones sesgadas, aunque no hay documentación que lo confirme.
+- Fine-tuning posterior como base de experimentación: al ser un modelo Llama de 410M, puede servir como punto de partida para ajuste supervisado en tareas concretas en inglés.
+- Análisis de representaciones internas: los logs de TensorBoard y los checkpoints permiten inspeccionar capas y activaciones durante el entrenamiento.
+- Docencia y formación: modelo pequeño y de acceso controlado para demostrar el ciclo completo de preentrenamiento y evaluación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16: en torno a 0,8-1 GB solo para pesos (410 M x 2 bytes), mas overhead de activaciones y cache KV, tipicamente 2-3 GB en total.
-- VRAM estimada en cuantizacion de 8 bits: aproximadamente 0,5 GB para pesos; en 4 bits, en torno a 0,3 GB.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente (RTX 3060, RTX 4060, RTX 4090); tambien cabe en GPUs de gama baja y en CPU.
-- Cabe holgadamente en GPU consumer y en portatiles con GPU integrada de gama media.
-- Opciones de despliegue: al no confirmarse el formato de pesos, no se puede garantizar compatibilidad con vLLM, llama.cpp, Ollama o TGI; si los pesos estan en safetensors, transformers + PyTorch es la via mas directa.
-- Latencia y throughput: no disponibles; para un modelo de este tamano se espera inferencia en el orden de milisegundos por token en GPU consumer, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia en fp16: aproximadamente 0,8-1 GB para los pesos, más overhead de activaciones y KV cache (no disponible la longitud de contexto).
+- VRAM estimada en cuantización de 8 bits: aproximadamente 0,4-0,5 GB; en 4 bits: aproximadamente 0,25-0,3 GB (estimaciones teóricas, no verificadas).
+- GPU recomendadas: cualquier GPU consumer con al menos 2-4 GB de VRAM (GTX 1650, RTX 3060, RTX 4090) es suficiente para inferencia; para entrenamiento o fine-tuning se recomienda RTX 3090/4090 o A100/H100 si se quiere mayor throughput.
+- Cabe en GPU consumer: sí, en la práctica totalidad de GPU con 4 GB o más.
+- Opciones de despliegue: al ser formato safetensors con arquitectura Llama, es compatible con vLLM, TGI, llama.cpp (previa conversión a GGUF), Ollama (previa conversión) y transformers.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| namu-ginkgo-410m-skew-s1235 | ~410 M | no disponible | other (gated) | Hugging Face, acceso restringido | Checkpoint de preentrenamiento |
-| Pythia-410M (EleutherAI) | 410 M | 2048 tokens | Apache 2.0 | Abierto | Suite de checkpoints intermedios comparable |
-| GPT-Neo-125M (EleutherAI) | 125 M | 2048 tokens | MIT | Abierto | Menor, referencia de modelos pequenos |
-| SmolLM-135M (HuggingFace) | 135 M | 2048 tokens | Apache 2.0 | Abierto | Modelo pequeno moderno con ajuste instructivo |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Namu Ginkgo 410M (skew-s1235) | 402M | no disponible | other (gated) | Hugging Face, acceso restringido |
+| SmolLM-360M | 360M | 2048 | Apache 2.0 | Público |
+| Qwen2.5-0.5B | 494M | 32768 | Apache 2.0 | Público |
+| TinyLlama-1.1B | 1.1B | 2048 | Apache 2.0 | Público |
 
-La comparacion con Pythia-410M es la mas directa por tamano y por el enfoque en checkpoints intermedios, aunque no se dispone de datos de rendimiento de namu-ginkgo para contrastar. Las cifras de contexto y licencia de los modelos alternativos se incluyen a titulo orientativo; conviene verificar la model card de cada uno.
+La comparativa se basa únicamente en parámetros y disponibilidad; no hay datos de rendimiento del modelo Namu Ginkgo para comparar calidad. Frente a alternativas públicas como SmolLM-360M o Qwen2.5-0.5B, el modelo de namuguru ofrece menos transparencia (acceso gated, licencia `other`, sin benchmarks) y está orientado a investigación más que a uso general.
 
 ## Limitaciones y advertencias
 
-- Es un checkpoint intermedio de preentrenamiento: no ha pasado por ajuste instructivo ni alineacion, por lo que no debe usarse como asistente conversacional.
-- Riesgo elevado de alucinacion y de generar texto incoherente o repetitivo, especialmente en prompts largos o fuera de dominio.
-- Solo declara soporte de ingles; el rendimiento en castellano u otros idiomas no esta garantizado.
-- No se documentan sesgos conocidos, pero al derivar de un corpus no auditado (`canopy`) puede reproducir sesgos presentes en los datos.
-- Licencia `other`: es imprescindible revisar los terminos del repositorio antes de cualquier uso, incluido el comercial; el acceso esta restringido y requiere aceptar condiciones.
-- No hay informacion sobre el formato de pesos ni sobre compatibilidad con herramientas de inferencia estandar, lo que puede complicar el despliegue.
-- Sin datos de benchmarks ni de evaluacion de seguridad; no apto para produccion sin una evaluacion propia exhaustiva.
+- Modelo de preentrenamiento: no está afinado para instrucciones, por lo que puede producir salidas incoherentes en formato conversacional.
+- Sesgos conocidos: no documentados; al entrenarse sobre un dataset propio (`canopy`) sin descripción pública, el sesgo es difícil de evaluar.
+- Riesgo de alucinación: alto en tareas de generación abierta, típico de modelos base de 410M.
+- Limitación de idioma: solo inglés declarado.
+- Restricciones de licencia: licencia `other` con acceso restringido (gated); es necesario aceptar condiciones en Hugging Face y revisar los términos antes de cualquier uso comercial.
+- Tamaño del repositorio de 1618,8 GB: implica almacenamiento considerable y probablemente múltiples checkpoints; no es un artefacto ligero para descarga directa.
+- No hay documentación de arquitectura, contexto ni proceso de entrenamiento, lo que dificulta su uso en producción.
+- Cualquier uso en producción requiere validación propia y, probablemente, fine-tuning previo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/namuguru/namu-ginkgo-410m-skew-s1235
+- Hugging Face: https://huggingface.co/namuguru/namu-ginkgo-410m-skew-s1235
 - Dataset asociado: https://huggingface.co/datasets/namuguru/canopy
-- Perfil del autor: https://huggingface.co/namuguru
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información disponible.

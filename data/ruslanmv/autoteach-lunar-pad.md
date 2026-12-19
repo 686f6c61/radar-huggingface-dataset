@@ -2,91 +2,86 @@
 
 ## Resumen
 
-AutoTeach Lunar Pad es un clasificador de imágenes muy pequeño desarrollado por ruslanmv como parte del proyecto BOT-MMORPG-AI. Su tarea es concreta: dado un fotograma del entorno LunarLander de Gymnasium, determinar si la plataforma de aterrizaje se encuentra a la izquierda, debajo o a la derecha de la nave. Devuelve una de tres etiquetas (`pad_left`, `pad_below`, `pad_right`).
+`ruslanmv/autoteach-lunar-pad` es un clasificador de imagenes basado en MobileNetV3, entrenado por el autor ruslanmv dentro del proyecto BOT-MMORPG-AI, que predice la posicion relativa de la plataforma de aterrizaje respecto a la nave en el entorno LunarLander-v3 de Gymnasium. El modelo recibe una imagen RGB de 192x128 pixeles y devuelve una de tres clases: `pad_left`, `pad_below` o `pad_right`.
 
-No se trata de un modelo de lenguaje ni de un agente generalista, sino de un mundo de prueba para desarrolladores. El autor lo describe explícitamente como una herramienta para ajustar y validar el pipeline de entrenamiento de BOT-MMORPG-AI, no como un modelo pensado para jugar ni para uso en producción. Su relevancia es, por tanto, metodológica: sirve como banco de pruebas reproducible para verificar que la fábrica de modelos del proyecto genera clasificadores funcionales.
+Se trata de un "mundo de prueba para desarrolladores": el propio autor lo describe como una tarea facil de vision por computador (formas claras sobre fondo uniforme) pensada para validar y ajustar el pipeline de entrenamiento de BOT-MMORPG-AI, no como un modelo para jugar ni para produccion. Su relevancia es metodologica: demuestra la cadena completa de generacion de datos etiquetados desde la fisica del juego, fabrica de modelos (`factory.py make lunar`) y evaluacion con vuelos nuevos de semilla distinta.
 
-La arquitectura es MobileNetV3 con entrada RGB de 192×128 píxeles y tres clases de salida. El repositorio de Hugging Face ocupa 0,0 GB, lo que confirma que se trata de un artefacto de pesos muy ligero. La licencia es MIT y el pipeline declarado es `image-classification`.
+El repo ocupa 0.0 GB, no registra descargas ni likes, y la model card reporta un acierto de 630/630 en imagenes reservadas de los vuelos de entrenamiento y 1704/1705 en vuelos nuevos, frente a un 811/1705 (48 %) de la linea base que siempre predice la clase mayoritaria.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MobileNetV3 (clasificador de imágenes) |
+| Arquitectura | MobileNetV3 (red convolucional de clasificacion de imagenes) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no de texto) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision, entrada de imagen 192x128 RGB) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no procesa texto) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | MIT |
-| Formato de pesos | PyTorch (`torch.load` con `weights_only=True`) |
+| Formato de pesos | pesos PyTorch (`torch.load(weights_only=True)`, con hash de pesos verificado) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea MobileNetV3, una red convolucional ligera diseñada para inferencia eficiente en dispositivos con recursos limitados. La entrada es una imagen RGB de 192×128 píxeles y la salida es una clasificación en tres clases. No hay información sobre el número exacto de parámetros ni sobre la variante concreta de MobileNetV3 (Small o Large).
+El modelo es una MobileNetV3 configurada para clasificacion de imagenes con entrada de 192x128 pixeles en RGB y 3 clases de salida. No hay informacion sobre el numero de parametros, el numero de tokens de entrenamiento (no aplica) ni la composicion exacta del dataset mas alla de lo indicado en la model card.
 
-El entrenamiento se realizó sobre datos generados a partir de LunarLander-v3 de Gymnasium 1.4. Los vuelos parten de una posición aleatoria del cielo y combinan el piloto automático del juego con empujes aleatorios. Las etiquetas se derivan directamente de la física del juego, lo que garantiza su corrección objetiva. Se excluyeron las posiciones fuera de pantalla y las cercanas a los bordes. El modelo se generó mediante la fábrica de modelos de BOT-MMORPG-AI con el comando `factory.py make lunar`, y los pesos se cargan con verificación de hash.
+Los datos provienen de LunarLander-v3 (Gymnasium 1.4). Los vuelos se inician sobre una posicion aleatoria del cielo y combinan el piloto automatico del juego con empujes aleatorios. Las etiquetas se derivan de la fisica del juego y se descartaron las posiciones fuera de pantalla y las cercanas a los bordes. El modelo se genero con la fabrica de modelos de BOT-MMORPG-AI mediante el comando `factory.py make lunar`. No se menciona uso de RLHF, DPO ni tecnicas de alineacion, lo cual es coherente con un clasificador supervisado.
 
 ## Capacidades
 
-- Clasificación de imágenes en tres clases: `pad_left`, `pad_below` y `pad_right`.
-- Procesamiento de fotogramas del entorno LunarLander de Gymnasium.
-- Inferencia ligera apta para ejecución en CPU.
-- Carga segura de pesos mediante `torch.load(weights_only=True)` con comprobación de hash.
-- No soporta tool calling, agentes, razonamiento multi-paso ni generación de texto.
-- No tiene capacidades multilingües ni de visión general más allá de la tarea específica.
+- Clasificacion de imagenes en tres clases: `pad_left`, `pad_below` y `pad_right`.
+- Entrada de imagen RGB de 192x128 pixeles.
+- Prediccion de la posicion relativa de la plataforma de aterrizaje respecto a la nave en LunarLander-v3.
+- Carga segura de pesos con `torch.load(weights_only=True)` y verificacion de hash.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- No tiene capacidades multilingues (no es un modelo de lenguaje).
+- No dispone de modo thinking, vision generativa, audio ni otras modalidades.
 
 ## Casos de uso
 
-- Validación del pipeline de entrenamiento de BOT-MMORPG-AI: sirve como prueba de humo para comprobar que la fábrica de modelos genera clasificadores correctos antes de abordar tareas más complejas.
-- Docencia y experimentación con visión por computadora: un ejemplo mínimo y reproducible de clasificación de imágenes con etiquetas derivadas de un simulador físico.
-- Pruebas de integración en entornos de RL: permite verificar que la captura de pantalla y el preprocesado de un agente coinciden con lo esperado.
-- Benchmark de referencia para tareas de clasificación simple: el autor reporta una precisión alta que sirve como línea base para comparar otras aproximaciones.
-- Desarrollo de bots para juegos: aunque el autor lo desaconseja para juego real, ilustra el patrón de extraer información del estado del juego a partir de píxeles.
-- Reproducibilidad de investigación: al estar bajo licencia MIT y depender solo de Gymnasium, cualquier investigador puede regenerar los datos y reentrenar el modelo.
+- Validacion del pipeline de entrenamiento de BOT-MMORPG-AI: el modelo sirve como test world para comprobar que la generacion de datos desde la fisica del juego, el etiquetado y la fabrica de modelos producen un clasificador funcional antes de escalar a juegos mas complejos.
+- Prueba de regresion de la fabrica de modelos: al ejecutar `factory.py make lunar` se puede comparar el acierto en vuelos nuevos (1704/1705) con el valor de referencia y detectar roturas en el pipeline.
+- Generacion de datos sinteticos etiquetados: el flujo de vuelos con piloto automatico y empujes aleatorios puede reutilizarse para crear datasets de vision con etiquetas derivadas de la fisica en otros entornos de Gymnasium.
+- Investigacion en aprendizaje por imitacion de bajo coste: el modelo ilustra como un clasificador pequeno (MobileNetV3) resuelve una subtarea de control a partir de imagenes, util como linea base en experimentos de imitacion.
+- Docencia y demostraciones: por su tamano reducido y su tarea acotada, es adecuado para explicar el ciclo completo de un proyecto de IA para juegos (entorno, datos, etiquetas, entrenamiento, evaluacion).
+- Integracion como modulo auxiliar en un bot de LunarLander: el clasificador podria alimentar una politica de control que decida hacia donde empujar segun la posicion de la plataforma, aunque el autor advierte que el modelo esta pensado para desarrolladores y no para jugar.
 
 ## Benchmarks y rendimiento
 
-| Prueba | Aciertos |
+| Test | Acierto |
 |---|---|
-| Imágenes reservadas de los vuelos de entrenamiento | 630 / 630 |
-| Vuelos nuevos, grabados después con otra semilla | 1704 / 1705 |
-| Línea base (siempre la respuesta más común) | 811 / 1705 (48%) |
+| Imagenes reservadas de los vuelos de entrenamiento | 630 / 630 |
+| Vuelos nuevos, grabados despues con otra semilla | 1704 / 1705 |
+| Linea base (siempre la clase mas comun) | 811 / 1705 (48 %) |
 
-El autor advierte que se trata de una tarea de imagen fácil, ya que la plataforma y la nave son formas claras y distinguibles. No se han publicado comparaciones con otros modelos en la información disponible.
+No se han publicado resultados de benchmarks adicionales en la informacion disponible. El autor senala que la tarea es facil porque la plataforma y la nave son formas claras.
 
 ## Requisitos de hardware
 
-- VRAM estimada: muy baja; al ser un MobileNetV3 con entrada de 192×128, cabe holgadamente en cualquier GPU consumer e incluso en CPU.
-- GPU recomendadas: no se requiere GPU dedicada; cualquier GPU moderna (RTX 3060 o superior) ofrece latencia despreciable.
-- Cabe en GPU consumer: sí, en todas las gamas actuales.
-- Opciones de despliegue: inferencia directa con PyTorch; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible; por tratarse de una MobileNetV3 con entrada de 192x128, es esperable que quepa en cualquier GPU consumer, aunque no se publican cifras.
+- GPU recomendadas: no disponible.
+- Cabe en GPU consumer: si, por el tipo de arquitectura, aunque no se especifica el modelo concreto.
+- Opciones de despliegue: carga directa con PyTorch (`torch.load(weights_only=True)`); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un clasificador de vision.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| AutoTeach Lunar Pad | MobileNetV3 | Clasificación de posición de plataforma en LunarLander | MIT | Hugging Face |
-| Otros clasificadores de BOT-MMORPG-AI | No disponible | Clasificación de imágenes de juegos | MIT (según el proyecto) | Hugging Face |
-| MobileNetV3 preentrenado en ImageNet | MobileNetV3 | Clasificación general de imágenes (1000 clases) | Apache 2.0 (según variante) | TorchVision / Hugging Face |
-
-No se dispone de datos de rendimiento comparables entre estos modelos en la información proporcionada.
+No se han publicado comparativas con modelos similares en la informacion disponible. Como referencia de categoria, el modelo pertenece a la familia de clasificadores de vision basados en MobileNetV3 para tareas acotadas de juegos, pero no se dispone de datos de alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- Modelo de prueba para desarrolladores: el propio autor indica que no está pensado para jugar ni para uso en producción.
-- Tarea muy restringida: solo distingue tres posiciones relativas de la plataforma; no proporciona información sobre distancia, velocidad ni orientación.
-- Sin capacidades de texto, razonamiento ni agentes.
-- Posible sesgo derivado de la distribución de los vuelos de entrenamiento (mezcla de piloto automático y empujes aleatorios).
-- Riesgo de alucinación no aplica en el sentido habitual, pero sí puede fallar en fotogramas atípicos no representados en el entrenamiento.
-- Excluye posiciones fuera de pantalla y cercanas a los bordes, por lo que no es fiable en esos casos.
-- Licencia MIT: permite uso comercial, pero el autor no ofrece garantías.
-- No se incluyen archivos del juego; es necesario instalar Gymnasium con Box2D para reproducir el entorno.
+- Es un "mundo de prueba para desarrolladores": el propio autor indica que esta hecho para ajustar el entrenamiento de BOT-MMORPG-AI, no para jugar.
+- La tarea es facil (formas claras sobre fondo uniforme); el acierto elevado no es representativo de tareas de vision mas complejas.
+- Se descartaron las posiciones fuera de pantalla y las cercanas a los bordes, por lo que el modelo puede fallar en esos casos.
+- No hay informacion sobre sesgos, riesgo de alucinacion ni comportamiento fuera de la distribucion de LunarLander-v3.
+- No es un modelo de lenguaje: no tiene capacidades de texto, tool calling ni agentes.
+- Licencia MIT, sin restricciones conocidas para uso comercial; no se incluyen ficheros del juego.
+- El repo no registra descargas ni likes, lo que sugiere un uso muy limitado y poca validacion externa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ruslanmv/autoteach-lunar-pad
+- Video de demostracion: https://huggingface.co/datasets/ruslanmv/bot-mmorpg-ai-videos/resolve/main/autoteach-lunar-pad.mp4
 - Entorno LunarLander de Gymnasium: https://gymnasium.farama.org/environments/box2d/lunar_lander/
-- Repositorio de Gymnasium (Farama Foundation): https://github.com/Farama-Foundation/Gymnasium
-- Proyecto BOT-MMORPG-AI (referenciado por el autor): no disponible como enlace directo en la información proporcionada.
+- Instalacion del entorno: `pip install "gymnasium[box2d]"`

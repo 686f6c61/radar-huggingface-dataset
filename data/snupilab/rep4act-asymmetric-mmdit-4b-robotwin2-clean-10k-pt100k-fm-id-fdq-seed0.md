@@ -2,55 +2,50 @@
 
 ## Resumen
 
-Rep4Act-Asymmetric-MMDiT-4B-RoboTwin2-Clean-10k-PT100k-FM-ID-FDq-seed0 es un modelo de robótica desarrollado por el laboratorio snupilab (Universidad Nacional de Seúl), publicado en Hugging Face bajo el pipeline `robotics`. Se trata de un modelo de difusión multimodal asimétrico (MMDiT, *Multimodal Diffusion Transformer*) orientado a la generación de acciones motoras, es decir, un *action policy* que traduce observaciones (típicamente imágenes y estado del robot) en trayectorias de acción continua. La nomenclatura del identificador indica que ha sido entrenado sobre el benchmark RoboTwin2, con un conjunto de datos "Clean" de 10.000 episodios, preentrenamiento de 100.000 pasos (PT100k) y variantes de *flow matching* (FM) con inicialización de identificador (ID) y decodificador (FDq) con semilla 0.
+Rep4Act-Asymmetric-MMDiT-4B-RoboTwin2-Clean-10k-PT100k-FM-ID-FDq-seed0 es un modelo de robótica publicado por el laboratorio snupilab en Hugging Face, orientado a la tarea de manipulación robótica dentro del entorno de simulación RoboTwin2. El nombre del checkpoint indica una arquitectura de tipo Diffusion Transformer multimodal (MMDiT) con un diseño asimétrico, preentrenada sobre el conjunto de datos RoboTwin2 en su variante "Clean" y ajustada posteriormente con 10.000 pasos de entrenamiento, sobre una base preentrenada de 100.000 pasos (PT100k). El sufijo "FM-ID-FDq-seed0" sugiere una variante de fine-tuning con flow matching, inicialización desde un checkpoint identificado y una semilla concreta (seed 0).
 
-El modelo cuenta con 5.964.075.169 parámetros reales según los pesos en safetensors (aproximadamente 6B, aunque el nombre comercial lo etiqueta como "4B"), y el repositorio ocupa 20,2 GB. La arquitectura MMDiT asimétrica sugiere un diseño en el que las ramas de visión y de acción no tienen el mismo tamaño ni profundidad, una elección habitual para equilibrar el coste computacional de la codificación visual con la capacidad del decodificador de acciones. El entrenamiento con *flow matching* (en lugar de difusión DDPM clásica) es una tendencia reciente en políticas robóticas por su mejor estabilidad y menor número de pasos de muestreo.
+El modelo cuenta con aproximadamente 5.964 millones de parámetros en sus pesos completos según los metadatos del Hub, lo que lo sitúa en la categoría de modelos de 4 a 6 mil millones de parámetros. Su propósito es generar acciones de robot (action diffusion) condicionadas por observaciones multimodales, siguiendo el paradigma de los modelos de política (policy models) para control robótico. El repositorio ocupa 20,2 GB y el acceso está restringido (gated), requiriendo aceptar las condiciones en Hugging Face antes de la descarga.
 
-La relevancia de este modelo es doble: por un lado, se enmarca en la línea de investigación de políticas de imitación basadas en difusión para manipulación robótica, un área muy activa en 2025-2026; por otro, su publicación bajo acceso restringido (gated) y la ausencia de licencia e idiomas declarados limitan su uso inmediato en producción. Es un artefacto de investigación más que un modelo listo para despliegue comercial.
+La relevancia de este modelo radica en que representa un ejemplo reciente de aplicación de arquitecturas de difusión multimodal a la robótica de manipulación, un área donde los modelos de política basados en transformers y difusión están desplazando a los enfoques clásicos de control. Sin embargo, la información pública disponible es muy limitada: no se especifican licencia, idiomas, benchmarks ni detalles de entrenamiento más allá de lo que sugiere el nombre del checkpoint.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MMDiT asimétrico (Multimodal Diffusion Transformer) con flow matching |
-| Parametros totales | 5.964.075.169 (≈6B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | MMDiT (Multimodal Diffusion Transformer) asimétrica, según el nombre del checkpoint |
+| Parametros totales | 5.964.075.169 (≈5,96 B) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de robótica, no de lenguaje) |
+| Idiomas soportados | no disponibles |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
-| Pipeline | robotics |
-| Tamaño del repositorio | 20,2 GB |
-| Acceso | restringido (gated) |
-| Dataset de entrenamiento | RoboTwin2 Clean 10k |
-| Pasos de preentrenamiento | 100k (PT100k) |
-| Semilla | 0 |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura MMDiT (Multimodal Diffusion Transformer) asimétrica. En este tipo de diseño, las modalidades de entrada (observaciones visuales y estado proprioceptivo del robot) y la salida (secuencia de acciones) se procesan en ramas con distinta capacidad, compartiendo mecanismos de atención cruzada. La asimetría permite reducir el coste de la rama visual sin sacrificar la expresividad del decodificador de acciones, algo crítico cuando el modelo debe ejecutarse en lazo cerrado a alta frecuencia en un robot real.
+El nombre del checkpoint indica una arquitectura MMDiT (Multimodal Diffusion Transformer) con un diseño asimétrico, un enfoque en el que dos ramas del transformer procesan modalidades distintas (típicamente observaciones visuales y estado proprioceptivo o instrucciones) con profundidades o anchos diferentes, y se fusionan mediante mecanismos de atención cruzada. Este tipo de arquitectura es habitual en modelos de difusión para generación condicionada y en políticas robóticas que producen trayectorias de acción mediante difusión.
 
-El entrenamiento se realizó sobre el benchmark RoboTwin2 con el conjunto "Clean" de 10.000 episodios, durante 100.000 pasos de preentrenamiento. La nomenclatura "FM" indica *flow matching*, una formulación de difusión continua que aprende un campo de velocidades entre ruido y acciones, con muestreo más rápido que DDPM. Los sufijos "ID" y "FDq" apuntan a variantes de inicialización y decodificación (probablemente *identifier* y *flow decoder quantized*), aunque no se dispone de documentación que lo confirme. No se han publicado detalles sobre composición exacta del dataset, uso de RLHF/DPO ni innovaciones adicionales en la información disponible.
+El entrenamiento parece estructurarse en dos fases según la nomenclatura: un preentrenamiento de 100.000 pasos (PT100k) sobre el conjunto RoboTwin2 en su variante "Clean", seguido de un ajuste fino de 10.000 pasos (10k) con una configuración identificada como "FM-ID-FDq" y semilla 0. El sufijo "FM" sugiere flow matching como objetivo de entrenamiento, una alternativa a la difusión clásica que modela el transporte entre distribuciones mediante campos de velocidad. No se dispone de información sobre el número total de tokens, la composición del dataset, ni si se emplearon técnicas de RLHF o DPO, que en cualquier caso serían inusuales en un modelo de política robótica.
 
 ## Capacidades
 
-- Generación de acciones motoras continuas para manipulación robótica a partir de observaciones visuales y estado del robot.
-- Política de imitación entrenada sobre RoboTwin2, orientada a tareas bimanuales y de manipulación de objetos.
-- Formulación de flow matching con muestreo reducido frente a difusión clásica.
-- Integración multimodal visión + estado proprioceptivo en una única arquitectura MMDiT.
-- No se ha documentado soporte de tool calling, agentes, razonamiento multi-paso ni capacidades de lenguaje natural.
-- No se ha documentado soporte multilingüe (no es un modelo de lenguaje).
-- No se ha documentado modo *thinking*, visión general, audio ni otras capacidades especiales fuera de la política robótica.
+- Generación de acciones robóticas: el modelo produce trayectorias de acción condicionadas por observaciones, típico de los modelos de política basados en difusión.
+- Manipulación robótica en simulación: entrenado específicamente sobre RoboTwin2, un benchmark de manipulación bimanual en entornos simulados.
+- Condicionamiento multimodal: la arquitectura MMDiT sugiere capacidad de integrar entradas visuales y de estado del robot.
+- Flow matching: el sufijo "FM" indica que la generación de acciones se realiza mediante flow matching en lugar de difusión estándar.
+- Soporte de tool calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponibles.
+- Capacidades especiales (modo thinking, visión, audio): no disponibles más allá del condicionamiento multimodal implícito en la arquitectura.
 
 ## Casos de uso
 
-- Manipulación bimanual en simulación: el modelo puede integrarse en entornos RoboTwin2 para generar trayectorias de dos brazos en tareas de ensamblaje, aprovechando que fue entrenado específicamente sobre ese benchmark y su conjunto Clean de 10k episodios.
-- Investigación en políticas de difusión: sirve como *baseline* reproducible (semilla 0, configuración documentada en el nombre) para comparar flow matching frente a DDPM en manipulación robótica.
-- Evaluación de arquitecturas MMDiT asimétricas: útil para estudiar el equilibrio entre capacidad visual y de acción en políticas de imitación, dado que el diseño asimétrico es el eje del modelo.
-- Transferencia a robot real tras ajuste fino: con un conjunto reducido de demostraciones reales, la política preentrenada en simulación puede adaptarse a un brazo físico, un flujo habitual en *sim-to-real*.
-- Generación de datos sintéticos de trayectorias: el modelo puede muestrear múltiples acciones plausibles para una misma observación, útil para aumentar datasets de imitación.
-- Docencia y reproducción de experimentos: al estar publicado con configuración explícita en el identificador, facilita la replicación de resultados en cursos de robótica o aprendizaje por imitación.
+- Investigación en manipulación robótica simulada: el modelo puede emplearse como política base en el benchmark RoboTwin2 para evaluar algoritmos de imitación y difusión de acciones, comparando su rendimiento frente a políticas clásicas o basadas en transformers.
+- Generación de trayectorias de agarre y colocación: dado un estado inicial y una observación visual, el modelo genera secuencias de acciones para tareas de pick-and-place en entornos simulados, aprovechando su entrenamiento específico en RoboTwin2.
+- Aprendizaje por imitación en robótica bimanual: RoboTwin2 está orientado a tareas con dos brazos, por lo que el modelo puede servir para estudiar la coordinación bimanual en simulación antes de transferir políticas a hardware real.
+- Evaluación de técnicas de flow matching en robótica: al ser un checkpoint con sufijo FM, es útil para comparar experimentalmente flow matching frente a difusión clásica en la generación de acciones.
+- Reproducibilidad de experimentos: la inclusión de una semilla concreta (seed0) y una configuración de fine-tuning identificada permite reproducir resultados de investigación en entornos controlados.
+- Base para fine-tuning en tareas específicas: al ser un modelo de ~6 B parámetros con pesos en safetensors, puede servir como punto de partida para ajustar políticas a dominios robóticos concretos, siempre que se cumplan las condiciones de acceso restringido.
 
 ## Benchmarks y rendimiento
 
@@ -58,40 +53,30 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16: en torno a 12 GB solo para pesos (6B × 2 bytes), más overhead de activaciones y buffers de difusión; se recomienda al menos 24 GB para operar con comodidad.
-- VRAM estimada en bf16 con *offloading* parcial: viable en GPUs de 16-24 GB (RTX 4090, A5000, L4) con latencia mayor.
-- GPU recomendadas para producción: A100 40/80 GB, H100, L40S; para investigación, RTX 4090 o RTX 6000 Ada.
-- Cabe en GPU de consumo (RTX 4090 24 GB) en precisión reducida, aunque el lazo cerrado a alta frecuencia puede requerir cuantización o destilación.
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a un modelo de acciones); el despliegue típico sería un script PyTorch propio con safetensors.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: con ~5,96 B parámetros en precisión completa (FP32) se requerirían aproximadamente 24 GB de VRAM; en FP16/BF16, unos 12 GB; en cuantización de 8 bits, unos 6 GB; en 4 bits, unos 3-4 GB. Estas cifras son estimaciones basadas en el número de parámetros, no datos publicados por el autor.
+- GPU recomendadas: para inferencia en FP16, una GPU con 16 GB o más (RTX 4090, A100 40GB, H100). Para cuantización en 8 o 4 bits, GPUs consumer con 8-12 GB podrían ser suficientes, aunque no hay confirmación oficial.
+- Cabe en GPU consumer: probablemente sí en cuantización de 8 bits o inferior en GPUs como RTX 3090/4090; no confirmado.
+- Opciones de despliegue: no disponible. Al ser un modelo de robótica con arquitectura de difusión, el despliegue típico sería mediante scripts de inferencia personalizados o frameworks de robótica (por ejemplo, LeRobot o entornos de simulación RoboTwin2), no mediante servidores de inferencia de texto como vLLM o TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Rep4Act-Asymmetric-MMDiT-4B (este) | ≈6B | no disponible | Política robótica (flow matching) | no disponible | Gated en HF |
-| Diffusion Policy (Chi et al.) | ~decenas de M | no aplica | Política robótica (DDPM) | MIT (código) | Público |
-| π0 (Physical Intelligence) | ~3B | no disponible | Política robótica generalista | no disponible | Parcial |
-| RDT-1B | ~1B | no disponible | Política robótica bimanual | no disponible | Público |
+No se dispone de información suficiente para establecer una comparativa fiable con modelos comparables. El modelo pertenece a la categoría de políticas robóticas basadas en difusión (action diffusion policies), donde existen alternativas como Diffusion Policy, RDT-1B o modelos de la familia OpenVLA, pero no se han proporcionado datos de rendimiento, licencia ni especificaciones de este checkpoint que permitan una comparación rigurosa.
 
-La comparación es orientativa: no se dispone de métricas de rendimiento de este modelo para contrastar con las alternativas, y las licencias de los modelos comparables varían. La principal diferencia de este modelo es su tamaño (≈6B) y el uso de MMDiT asimétrico con flow matching, frente a enfoques más ligeros como Diffusion Policy o RDT-1B.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Rep4Act-Asymmetric-MMDiT-4B (este) | ≈5,96 B | no disponible | no disponible | no disponible | Gated en HF |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que puede bloquear pipelines automatizados.
-- Licencia no declarada: no se puede asumir uso comercial; conviene contactar con el autor antes de cualquier despliegue productivo.
-- Sin idiomas ni contexto documentados: no es un modelo de lenguaje y no debe evaluarse con métricas de NLP.
-- Entrenado exclusivamente en RoboTwin2 Clean 10k: el rendimiento fuera de esa distribución (otro robot, otra cámara, otra tarea) no está garantizado.
-- Riesgo de sobreajuste a la simulación: la transferencia *sim-to-real* requiere ajuste fino y validación empírica.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de éxito en tareas, lo que dificulta comparar con alternativas.
-- Sin documentación de sesgos: al ser un modelo de acciones, los sesgos se manifiestan como preferencias de trayectoria hacia configuraciones vistas en entrenamiento.
-- El nombre comercial "4B" no coincide con los 5,96B reales de safetensors; conviene usar el dato real para planificar hardware.
-- Fecha de creación futura (2026-11-10) en los metadatos: posible error de marcado temporal, a verificar.
+- Sesgos conocidos: no disponibles; al ser un modelo entrenado en simulación (RoboTwin2), es probable que presente una brecha de dominio (sim-to-real gap) al transferirse a robots físicos.
+- Riesgo de alucinación: en el contexto de políticas robóticas, el riesgo se manifiesta como generación de acciones inválidas o inseguras fuera de la distribución de entrenamiento; no hay datos publicados sobre tasas de fallo.
+- Limitaciones de contexto o idioma: no disponibles. El modelo no está orientado a tareas de lenguaje natural, por lo que las capacidades multilingües no son aplicables.
+- Restricciones de licencia: la licencia no está disponible y el acceso es restringido (gated), lo que implica que el uso comercial requiere verificar las condiciones aceptadas en Hugging Face antes de cualquier despliegue en producción.
+- Caveats para producción: el modelo está entrenado en un entorno simulado concreto (RoboTwin2) y una configuración de fine-tuning específica (10k pasos, seed 0); no hay evidencia publicada de robustez fuera de ese dominio. El tamaño del repositorio (20,2 GB) y el acceso restringido complican la integración automatizada en pipelines. No se han publicado benchmarks que respalden su rendimiento frente a alternativas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/snupilab/Rep4Act-Asymmetric-MMDiT-4B-RoboTwin2-Clean-10k-PT100k-FM-ID-FDq-seed0
-- RoboTwin2 (benchmark): no disponible en la información proporcionada
-- Paper o blog del modelo: no disponible en la información proporcionada
-- Repositorio de código: no disponible en la información proporcionada
-- Demo: no disponible en la información proporcionada
+- Resultado de búsqueda web relevante (no relacionado directamente con el modelo, sobre limpieza de datasets químicos de IBM RXN): https://research.ibm.com/blog/rxn-cleaning-chemical-datasets

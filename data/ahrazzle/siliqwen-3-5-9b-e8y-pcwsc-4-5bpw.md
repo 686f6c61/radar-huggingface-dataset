@@ -2,107 +2,103 @@
 
 ## Resumen
 
-SiliQwen-3.5-9B-E8Y-PCWSC-4.5bpw es una cuantización de precisión mixta del modelo Qwen/Qwen3.5-9B, desarrollada por Moissanite Labs / Foundation-0 (usuario ahrazzle en Hugging Face). El modelo base es un transformer híbrido de 32 capas que combina 24 capas de atención lineal Gated DeltaNet con 8 capas de atención completa, y esta versión comprime 200 proyecciones lineales (6.912.212.992 pesos) a un formato de celosía de Gosset E8 denominado SQ4_E8Y, con un presupuesto de 4,5 bits por peso (4,5025 bpw efectivos incluyendo escalas inversas por canal).
+SiliQwen-3.5-9B-E8Y-PCWSC-4.5bpw es una copia cuantizada de Qwen/Qwen3.5-9B, un modelo de generacion de texto de 9B parametros con arquitectura hibrida (24 capas de atencion lineal y 8 de atencion completa). Lo desarrolla Moissanite Labs / Foundation-0 (usuario ahrazzle) y aplica un esquema de cuantizacion propio denominado SQ4_E8Y, basado en el retículo de Gosset E8, que comprime el checkpoint de 16,68 GiB en BF16 a 7,43 GiB con una tasa efectiva de 4,5025 bits por peso.
 
-El checkpoint resultante ocupa 7,43 GiB en dos shards de safetensors, lo que supone una compresión de 2,25 veces frente a los 16,68 GiB en BF16 del modelo original. La propuesta técnica destaca por combinar amortiguamiento Wishart Ridge en las matrices de calibración, retroalimentación de error por superbloques con orden de activación, y una guarda AWQ basada en error realizado (realised-error) que evalúa el MSE de salida real por capa en lugar de usar escalado proxy continuo. La licencia es Apache 2.0, heredada del modelo base.
+El modelo resuelve el problema de desplegar un transformer de 9B en aproximadamente la mitad de memoria, tanto en GPU como en CPU modernas (AVX-512F y AVX2). La innovacion principal es un formato de pesos empaquetado sin tablas de consulta (zero-LUT), con retroalimentacion de error entre superbloques, amortiguacion Wishart de la matriz de calibracion y una proteccion AWQ basada en el error realizado. El coste es un pequeno deterioro de calidad (perplejidad WikiText-2 de 8,6010 frente a 8,5426 en BF16) y un throughput GPU reducido en la version actual del kernel Triton.
 
-La relevancia de esta ficha radica en que documenta una técnica de cuantización poco habitual (empaquetado directo en registros de celosía E8 sin tablas de búsqueda) aplicada a una arquitectura híbrida de atención lineal y completa, un caso donde la cuantización a 4 bits suele degradarse por canales dormidos y matrices de calibración de bajo rango.
+Es relevante porque demuestra que la cuantizacion a ~4,5 bpw con reticulos E8 puede mantener calidad cercana al BF16 en modelos hibridos de atencion lineal, un nicho donde los esquemas clasicos de GPTQ/AWQ suelen degradarse mas. La licencia es Apache 2.0, heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido: 32 capas (24 Gated DeltaNet de atención lineal + 8 de atención completa) |
-| Parametros totales | 5.930.791.424 (metadatos del Hub); 6.912.212.992 pesos en las 200 capas lineales cuantizadas según la model card |
+| Arquitectura | Transformer hibrido: 24 capas de atencion lineal + 8 capas de atencion completa (Qwen3.5) |
+| Parametros totales | 6.912.212.992 pesos en las proyecciones cuantizadas; 5.930.791.424 parametros de pesos completos segun metadatos del Hub |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | SQ4_E8Y (celosía Gosset E8, 144 B por 256 pesos = 4,5000 bpw de payload; 4,502503 bpw efectivos con escalas inversas FP16); componentes no cuantizados en BF16 |
-| Idiomas soportados | Inglés (en) |
+| Tipos de cuantizacion | SQ4_E8Y (retículo Gosset E8, 144 bytes por 256 pesos, 4,5 bpw efectivos); etiquetado como 8-bit en el Hub |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 (heredada de Qwen/Qwen3.5-9B) |
-| Formato de pesos | safetensors (2 shards, 7.973.535.744 bytes / 7,43 GiB) |
-
-Datos adicionales de la model card: 864.026.624 bloques E8 con 0 violaciones de paridad; 200 capas lineales cuantizadas; componentes intactos en BF16 (embeddings, lm_head, pesos RMSNorm, parámetros 1D de convolución/gate y biases) que suman 3,80 GiB; diferencia máxima de round-trip pack/unpack de 0,00390625 (≤ 1/256, atribuida al almacenamiento FP16 de col_inv_scale).
+| Formato de pesos | safetensors empaquetado con runtime propio (no es BF16 estandar) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.5-9B es un transformer híbrido de 32 capas que alterna 24 capas de atención lineal Gated DeltaNet con 8 capas de atención completa. Esta versión no reentrena el modelo: cuantiza directamente desde tensores maestros FP32 las 200 proyecciones lineales al formato SQ4_E8Y. Cada grupo de ocho pesos se sitúa en el coset de celosía de suma par 2E8 = {2n + c·1_8 − 16·1_8 : n ∈ {0,…,15}^8, Σn_k ≡ 0 (mod 2), c ∈ {0,1}}, con un layout de bytes que replica block_q4_K (4 B de super-escala FP32, 8 B de sub-escalas, 4 B de máscara de coset y 128 B de nibbles empaquetados) sin tablas de búsqueda.
+El modelo base Qwen3.5-9B emplea una arquitectura hibrida que combina 24 capas de atencion lineal con 8 capas de atencion completa, lo que reduce el coste computacional frente a un transformer de atencion completa pura. Sobre ese modelo, SiliQwen aplica cuantizacion post-entrenamiento (PTQ) a 200 proyecciones bidimensionales del transformer, partiendo de tensores maestros en FP32.
 
-El proceso de calibración usa exclusivamente tokens de entrenamiento disjuntos de wikitext-2 (96 × 512 = 49.152 tokens). Las matrices Gram H = (1/N) XᵀX se amortiguan mediante H_a = H + 0,15·h̄·I junto con una micro-ridge diagonal h_{a,j} = (h_j + 0,015·h̄)/1,015. Los superbloques ejecutan retroalimentación de error mediante Cholesky por complemento de Schur en orden descendente de Hessiana diagonal (act_order) y después restauran el orden canónico de columnas sin metadatos de permutación. La guarda AWQ evalúa el MSE de salida realizado tr((W − Ŵ) H_a (W − Ŵ)ᵀ) en el orden no conmutativo exacto (W D_a) H_8 sobre exponentes continuos α ∈ {0, 0.125, 0.25, 0.375, 0.5} y rejillas diádicas de potencias de dos: 147 capas seleccionaron α = 0,5, 51 seleccionaron α = 0,375 y 2 seleccionaron α = 0,25 diádico. Las 41 capas con rango efectivo de calibración inferior a 32 (mínimo 1,60 en proyecciones de salida de atención lineal tempranas) se protegen con una ruta de celosía estática en lugar de retroalimentación secuencial de error.
+El esquema SQ4_E8Y agrupa cada 256 pesos en bloques de 144 bytes de nibbles empaquetados mas escalas, con un diseno register-direct sin tablas de consulta, similar en estructura a block_q4_K. Cada grupo de ocho pesos se redondea al punto mas cercano del retículo E8 (el mas denso en 8 dimensiones), con una mascara de paridad de coset que garantiza suma par de coordenadas (0 violaciones de paridad en 864.026.624 bloques verificados). El proceso de compilacion de pesos incluye amortiguacion Wishart-ridge en la matriz de calibracion, retroalimentacion de error entre superbloques ordenada por importancia de pesos, y una proteccion AWQ que mide el error real de salida por capa en lugar de usar un proxy. No se dispone de informacion sobre el entrenamiento original del modelo base (tokens, composicion del dataset, RLHF/DPO).
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés (pipeline text-generation, tags conversational).
-- Razonamiento y conocimiento STEM: la model card reporta 72,50% (87/120) en preguntas MMLU STEM.
-- Recuperación de información en contexto largo: 100,0% (9/9) en Needle-in-a-Haystack según la model card.
-- Compatibilidad con endpoints (tag endpoints_compatible) y librería transformers.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: limitadas al inglés según el campo language.
-- Capacidades especiales (modo thinking, visión, audio): no disponible en la información proporcionada.
+- Generacion de texto y continuacion de prompts en ingles.
+- Razonamiento y respuesta conversacional (pipeline text-generation, tag conversational).
+- Capacidades de codigo y matematicas heredadas del modelo base Qwen3.5-9B (no se detallan en la model card).
+- Recuperacion en contexto largo: 100% (9/9) en Needle-in-a-Haystack segun la model card.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: solo ingles declarado.
+- Capacidades especiales (modo thinking, vision, audio): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Despliegue en GPU de gama alta con restricciones de memoria: al ocupar 7,43 GiB en lugar de 16,68 GiB en BF16, permite cargar el modelo en GPUs de 16 GB o 24 GB con margen para el contexto y el runtime, algo inviable con el checkpoint original en precisión completa.
-- Servicio de generación de texto en inglés con latencia reducida: el empaquetado SQ4_E8Y sin tablas de búsqueda reporta una reducción del 56,98% en latencia de decodificación sobre matrices densas 4096×4096 (381,17 µs frente a 886,12 µs con Q4_K), lo que lo hace adecuado para endpoints de inferencia con presupuesto de latencia ajustado.
-- Evaluación de cuantización en arquitecturas híbridas de atención lineal: sirve como referencia reproducible para investigadores que estudian cómo se comportan las capas Gated DeltaNet bajo cuantización a 4 bits, dado que la model card documenta el rango efectivo de las matrices de calibración por capa.
-- Recuperación sobre contextos largos en tareas de tipo RAG: el 100% (9/9) en Needle-in-a-Haystack indica que la cuantización no destruye la capacidad de recuperar información enterrada en el contexto, aunque la longitud exacta de contexto no está documentada.
-- Clasificación y respuesta a preguntas STEM: con 72,50% en MMLU STEM (frente a 70,83% en BF16), es utilizable en pipelines de evaluación académica o asistencia técnica en inglés donde el modelo base ya era el candidato.
-- Integración en pipelines de transformers: al mantener la librería transformers y el formato safetensors, se puede cargar con el flujo estándar de Hugging Face sin conversiones adicionales a GGUF.
-- Investigación sobre formatos de cuantización alternativos: el formato SQ4_E8Y con verificación AVX2 y 0 violaciones de paridad E8 sirve como banco de pruebas para comparar frente a GPTQ, AWQ y RTN en condiciones controladas.
+- Investigacion en cuantizacion de modelos: el modelo sirve como referencia reproducible para evaluar el impacto de reticulos E8 frente a GPTQ/AWQ/RTN en modelos hibridos de atencion lineal, con metricas publicadas de perplejidad en WikiText-2 y C4.
+- Despliegue en GPU con memoria limitada: con 7,522 GiB de VRAM asignada (8,112 GiB de pico) en el runtime Triton fusionado sobre H200, permite ejecutar un modelo de 9B en GPUs de 12-16 GB donde el BF16 (16,68 GiB) no cabria.
+- Inferencia en CPU: incluye un backend C11 para maquinas AVX-512F y AVX2, adecuado para entornos sin GPU donde se necesite un modelo de 9B con requisitos de memoria reducidos.
+- Evaluacion de calidad de cuantizacion: util para comparar perplejidad in-domain (WikiText-2: 8,6010) y out-of-distribution (C4: 13,4363) frente al BF16 y a esquemas alternativos, midiendo la degradacion real.
+- Procesamiento de documentos con recuperacion en contexto: el 100% en Needle-in-a-Haystack lo hace apto para tareas de extraccion de informacion en prompts largos, siempre que se respete la ventana de contexto del modelo base.
+- Prototipado de pipelines de generacion de texto en ingles: al ser compatible con transformers y endpoints_compatible, puede integrarse en prototipos rapidos de generacion conversacional con memoria reducida.
+- Benchmark de kernels de cuantizacion: el formato register-direct permite medir latencias de decodificacion (la model card reporta -56,98% de latencia en matrices 4096x4096 con el backend C11 AVX2).
 
 ## Benchmarks y rendimiento
 
-La model card reporta resultados sobre NVIDIA H200 (141 GB) con splits disjuntos: wikitext-2-raw-v1 test (64 × 1024 = 65.472 tokens) y allenai/c4 validation (64 × 1024 = 65.472 tokens OOD), más 120 preguntas MMLU STEM.
+| Metrica | SiliQwen 4.5bpw | Qwen3.5-9B BF16 |
+|---|---|---|
+| Perplejidad WikiText-2 | 8,6010 | 8,5426 |
+| Perplejidad OOD C4 | 13,4363 | 13,2793 |
+| MMLU STEM (120 preguntas) | 72,50% (87/120) | 70,83% |
+| Needle-in-a-Haystack | 100% (9/9) | no disponible |
+| VRAM runtime fusionado (H200) | 7,522 GiB asignada, 8,112 GiB pico | no disponible |
+| Throughput kernel Triton v1 | 11,19 tok/s | no disponible |
 
-| Metrica | SiliQwen 4.5bpw | BF16 | GPTQ sin amortiguar (a=0) | RTN 4-bit |
-|---|---|---|---|---|
-| WikiText-2 PPL (in-domain) | 8,6010 | 8,5426 | no disponible | no disponible |
-| C4 PPL (OOD) | 13,4363 | 13,2793 | no disponible | no disponible |
-| Degradación OOD vs GPTQ | −57,7% | — | referencia | — |
-| Degradación OOD vs RTN | −76,6% | — | — | referencia |
-| MMLU STEM (120 preguntas) | 72,50% (87/120) | 70,83% | no disponible | no disponible |
-| Needle-in-a-Haystack | 100,0% (9/9) | no disponible | no disponible | no disponible |
-
-La model card también cita una verificación independiente en C11 AVX2 sobre CPU: −56,98% de latencia de decodificación en matrices densas 4096×4096 (381,17 µs frente a 886,12 µs con Q4_K) y −35,01% de error relativo OOD frente a Q4_K, con 0 ULP de discrepancia escalar/SIMD.
+La model card indica que el modelo supera a RTN a 4 bits, GPTQ sin amortiguacion (a=0) y AWQ sin proteccion (alpha=0,5) en splices disjuntos de evaluacion, reduciendo la degradacion OOD en un 57,7% frente a GPTQ sin amortiguacion y un 76,6% frente a RTN.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el checkpoint pesa 7,43 GiB (2 shards safetensors). Con overhead de runtime y KV cache, se estima un consumo típico en torno a 9-12 GB para contextos moderados, aunque la model card no publica cifras de VRAM de inferencia.
-- GPU recomendadas: NVIDIA H200 (141 GB) es la GPU usada en las evaluaciones de la model card. No se especifican otras GPU recomendadas.
-- ¿Cabe en consumer GPU?: por tamaño de pesos (7,43 GiB), cabe en GPUs de 16 GB y 24 GB (por ejemplo, RTX 4080/4090), pero la información proporcionada no confirma pruebas en estas tarjetas.
-- Opciones de despliegue: transformers (librería declarada) y endpoints compatibles (tag endpoints_compatible). No se mencionan vLLM, llama.cpp, Ollama ni TGI en la información disponible; el formato SQ4_E8Y es propietario y no consta soporte en esos motores.
-- Latencia y throughput estimados: la model card reporta −56,98% de latencia de decodificación en matrices 4096×4096 con AVX2 en CPU (381,17 µs frente a 886,12 µs con Q4_K). No se publican cifras de throughput en GPU.
+- VRAM estimada para inferencia: 7,522 GiB asignada y 8,112 GiB de pico con el runtime Triton fusionado en H200 (checkpoint de 7,43 GiB).
+- GPU recomendadas: NVIDIA H200 (medido en la model card); cualquier GPU con al menos 10-12 GB de VRAM deberia poder cargar el checkpoint, aunque no se han publicado mediciones en otras GPUs.
+- Cabe en GPU consumer: si, en GPUs de 12 GB o mas (por ejemplo RTX 3060 12GB, RTX 4070, RTX 4090), siempre que se use el runtime incluido; no se han publicado mediciones especificas.
+- Opciones de despliegue: runtime propio incluido (kernel Triton fusionado para GPU y backend C11 para CPU AVX-512F/AVX2); no es compatible directamente con vLLM, llama.cpp, Ollama o TGI sin conversion, ya que los pesos estan empaquetados en formato SQ4_E8Y y no en BF16 estandar.
+- Latencia y throughput: 11,19 tok/s con el kernel Triton v1 (hasta que se anada tiling para Tensor Cores); reduccion del 56,98% de latencia de decodificacion en matrices 4096x4096 con el backend C11 AVX2.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Notas |
+| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SiliQwen-3.5-9B-E8Y-PCWSC-4.5bpw | 5.930.791.424 (metadatos Hub) | no disponible | SQ4_E8Y, 4,5 bpw, 7,43 GiB | Apache 2.0 | Cuantización de Qwen3.5-9B con celosía E8 |
-| Qwen/Qwen3.5-9B (BF16) | 6.912.212.992 pesos en capas lineales | no disponible | BF16, 16,68 GiB | Apache 2.0 | Modelo base; 8,5426 PPL en WikiText-2 |
-| Q4_K (referencia de cuantización) | no disponible | no disponible | 4-bit K-quant | no disponible | Usado como línea base en la comparativa AVX2 de la model card |
-| GPTQ sin amortiguar (a=0) | no disponible | no disponible | 4-bit GPTQ | no disponible | Línea base de la model card; peor degradación OOD que SiliQwen |
-| RTN 4-bit | no disponible | no disponible | 4-bit round-to-nearest | no disponible | Línea base de la model card; 76,6% más degradación OOD que SiliQwen |
+| SiliQwen-3.5-9B-E8Y-PCWSC-4.5bpw | 9B (6,91B en proyecciones cuantizadas) | no disponible | SQ4_E8Y, 4,5 bpw, 7,43 GiB | Apache 2.0 | Hugging Face, runtime propio |
+| Qwen/Qwen3.5-9B (BF16) | 9B | no disponible | BF16, 16,68 GiB | Apache 2.0 | Hugging Face, transformers estandar |
+| GPTQ 4-bit (a=0) sobre Qwen3.5-9B | 9B | no disponible | GPTQ 4 bits | Apache 2.0 | ecosistema GPTQ |
+| AWQ 4-bit (alpha=0,5) sobre Qwen3.5-9B | 9B | no disponible | AWQ 4 bits | Apache 2.0 | ecosistema AWQ |
 
-No se dispone de datos de contexto ni de benchmarks de modelos alternativos de terceros en la información proporcionada.
+Segun la model card, SiliQwen supera a GPTQ sin amortiguacion y AWQ sin proteccion en degradacion OOD (C4) y mantiene calidad cercana al BF16 en WikiText-2. No se dispone de comparativas con otros modelos de 9B de otros fabricantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Idioma: el modelo solo declara soporte de inglés (language: en); no hay evidencia de rendimiento en castellano u otros idiomas.
-- Longitud de contexto: no está documentada en la información proporcionada, lo que impide planificar despliegues con ventanas largas sin verificación empírica.
-- Formato propietario: SQ4_E8Y no es un formato estándar de la comunidad; el soporte se limita a transformers y a los repositorios del autor (SiliQuant, PC-WSC), por lo que no se puede asumir compatibilidad con vLLM, llama.cpp u Ollama.
-- Riesgo de alucinación: no se han publicado evaluaciones de veracidad ni de tasas de alucinación; la cuantización a 4 bits puede amplificar errores en canales de bajo rango si la calibración no representa el dominio de producción.
-- Sesgos conocidos: no disponibles; no hay análisis de sesgos en la información proporcionada.
-- Restricciones de licencia: Apache 2.0 heredada de Qwen/Qwen3.5-9B; se debe consultar el archivo LICENSE del modelo base para los términos completos.
-- Caveat de producción: la calibración se realizó solo con 49.152 tokens de wikitext-2; dominios muy alejados del texto de Wikipedia pueden sufrir mayor degradación, aunque la model card reporta una reducción del 57,7% de degradación OOD frente a GPTQ sin amortiguar.
-- Popularidad y validación comunitaria: 59 descargas y 0 likes en el momento de la consulta; no hay validación independiente más allá de la verificación AVX2 citada por el autor.
-- Diferencia de recuento de parámetros: los metadatos del Hub indican 5.930.791.424 parámetros mientras que la model card cita 6.912.212.992 pesos en las capas cuantizadas; conviene verificar el inventario real de tensores antes de dimensionar infraestructura.
+- No es un reemplazo directo en herramientas estandar: los pesos estan empaquetados en formato SQ4_E8Y y requieren el runtime incluido; no se cargan con transformers estandar ni con vLLM/llama.cpp sin conversion.
+- Deterioro de calidad medible: +0,0584 de perplejidad en WikiText-2 y +0,1570 en C4 respecto al BF16.
+- Throughput GPU reducido: 11,19 tok/s con el kernel Triton v1, pendiente de tiling para Tensor Cores.
+- Solo ingles declarado; no se garantiza rendimiento en otros idiomas.
+- Longitud de contexto no disponible en la informacion proporcionada; debe consultarse la model card del modelo base Qwen3.5-9B.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; no se han publicado evaluaciones especificas de factualidad para esta version cuantizada.
+- Sesgos conocidos: no disponible en la informacion proporcionada.
+- Licencia Apache 2.0 heredada; permite uso comercial, pero debe verificarse el cumplimiento de la licencia del modelo base.
+- El modelo tiene 63 descargas y 0 likes en el Hub, lo que indica una adopcion muy limitada y poca validacion comunitaria.
+- La model card no documenta soporte de tool calling ni de agentes; no asumir estas capacidades en produccion sin verificacion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ahrazzle/SiliQwen-3.5-9B-E8Y-PCWSC-4.5bpw
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Licencia del modelo base: https://huggingface.co/Qwen/Qwen3.5-9B/blob/main/LICENSE
-- Colección del autor: https://huggingface.co/collections/ahrazzle/best-in-class-custom-stack-6b09fd348ec8b911eb469008
+- Licencia: https://huggingface.co/Qwen/Qwen3.5-9B/blob/main/LICENSE
+- Coleccion del autor: https://huggingface.co/collections/ahrazzle/best-in-class-custom-stack-6b09fd348ec8b911eb469008
 - Repositorio SiliQuant: https://github.com/Moissanite-Labs/siliquant
 - Repositorio PC-WSC: https://github.com/Moissanite-Labs/pc-wsc
 - Perfil del autor: https://huggingface.co/ahrazzle

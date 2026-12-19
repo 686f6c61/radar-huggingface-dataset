@@ -5,7 +5,7 @@
   "author": "UGREENDEV",
   "url": "https://huggingface.co/UGREENDEV/RK182X-VIT-siglip-so400m-patch14-384",
   "created_at": "2026-11-20T02:30:29.000Z",
-  "updated_at": "2026-11-20T02:30:48.000Z",
+  "updated_at": "2026-12-17T03:44:59.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-feature-extraction",
@@ -37,8 +37,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "UGREENDEV/VIT-siglip-so400m-patch14-384-T20",
+  "renamed_at": "2026-12-19T06:10:16.673Z",
   "benchmarks": [],
   "sources": []
 }

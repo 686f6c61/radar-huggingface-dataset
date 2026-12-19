@@ -2,96 +2,99 @@
 
 ## Resumen
 
-salad-chaski-frontier-9b-op1-r37opc es un adaptador LoRA de correccion on-policy desarrollado por SZLHOLDINGS dentro de su programa interno de evaluacion de modelos ("estate frontier rung"). No se trata de un modelo base, sino de un adaptador de 64 tensores (32 con lora_B no nulo) construido sobre Qwen3.5-9B, entrenado durante 250 pasos con rango LoRA 16, learning rate 5e-6 y precision bf16 a partir de 80 filas de correccion minimas generadas por un modelo auxiliar ("Kimi") sobre respuestas del candidato anterior r33.
+`salad-chaski-frontier-9b-op1-r37opc` es una tarjeta de veredicto (verdict card) publicada por SZLHOLDINGS que documenta un candidato LoRA fallido dentro de su pipeline interno de evaluacion de modelos. No se alojan pesos binarios en el repositorio de Hugging Face: los pesos permanecen en una maquina GPU del "estate" del autor y el repositorio solo contiene metadatos y resultados de evaluacion. El modelo base declarado es Qwen3.5-9B, sobre el que se aplico un adaptador LoRA de rango 16 entrenado en bf16.
 
-El modelo resuelve un problema muy especifico: corregir errores de politica en las respuestas de un candidato previo mediante un "topup" on-policy, es decir, anadiendo correcciones sobre las respuestas que el propio estudiante genera ante un conjunto congelado de sondas de evaluacion. Su relevancia publica es limitada: la model card documenta un veredicto de evaluacion negativo (RED) y el modelo no se distribuye como pesos abiertos.
+El candidato fue entrenado con una estrategia de "on-policy error-correction topup": 80 filas de correcciones minimas escritas por Kimi sobre respuestas del estudiante r33 a sondas congeladas del r37. El entrenamiento duro 449,7 segundos con una perdida final de 1,603. La evaluacion contra el gate bloqueado `eval_gate_v3` arrojo un `balanced_score` de 0,8541 frente al 0,9322 del incumbente, lo que produjo un veredicto RED y la retencion del modelo vigente (`salad-chaski-frontier-9b-op1-r20-shrink25`).
 
-El veredicto publicado es RED: el candidato obtuvo un balanced_score de 0.8541 frente al umbral bloqueado de 0.9322 del gate de evaluacion v3, por lo que el modelo incumbente (salad-chaski-frontier-9b-op1-r20-shrink25) se mantiene. Es el noveno challenger consecutivo rechazado. Los pesos permanecen en la maquina GPU del estate y no se alojan binarios en Hugging Face, por lo que el repositorio funciona unicamente como tarjeta de veredicto con trazabilidad criptografica.
+El interes de esta ficha es limitado para desarrolladores externos: no hay pesos descargables, no hay pipeline declarado, no hay idiomas declarados y la licencia es "other" sin texto visible. Se trata, por tanto, de un artefacto de gobernanza interna mas que de un modelo utilizable.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (rango 16) sobre base Qwen3.5-9B; 64 tensores, 32 con lora_B no nulo |
-| Parametros totales | no disponible (adaptador LoRA sobre base de 9B; no se especifica el numero de parametros del adaptador) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (heredada de Qwen3.5-9B, no declarada en la model card) |
+| Arquitectura | Transformer (base Qwen3.5-9B) con adaptador LoRA r16 |
+| Parametros totales | 9B (modelo base declarado; no se detalla el conteo exacto) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible (entrenamiento en bf16; no se publican pesos) |
 | Idiomas soportados | no disponible |
-| Licencia | other (sin terminos publicados; ver limitaciones) |
-| Formato de pesos | no disponible (no se alojan pesos en el repositorio; el adaptador reside en la maquina del estate con sha256 verificable) |
+| Licencia | other (sin texto de licencia visible en la informacion disponible) |
+| Formato de pesos | no disponible (los pesos no se alojan en el repositorio; adaptador LoRA con 64 tensores, 32 con lora_B distinto de cero) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se construye sobre Qwen3.5-9B mediante LoRA con rango 16, entrenado en bf16 durante 250 pasos con learning rate 5e-6 y un tiempo de ejecucion de 449,7 segundos. La perdida de entrenamiento final registrada es 1.603. El diseno es un "on-policy error-correction topup": se tomaron las respuestas del candidato anterior (r33) a un conjunto congelado de 46 sondas (probes.jsonl, sha256 2f498461...), se generaron 80 filas de correcciones minimas escritas por un modelo auxiliar y se entreno el adaptador sobre esas correcciones. El registro de contaminacion se marca como GREEN (lap147).
+El candidato es un adaptador LoRA de rango 16 sobre el modelo base Qwen3.5-9B, entrenado en bf16 durante 250 pasos con una tasa de aprendizaje de 5e-6. El adaptador tiene 64 tensores, de los cuales 32 presentan `lora_B` distinto de cero. El diseno de entrenamiento es un "on-policy error-correction topup": se tomaron 80 filas de correcciones minimas generadas por Kimi sobre las respuestas del estudiante r33 a sondas congeladas del r37, con un registro de contaminacion marcado como GREEN (lap147). El donante fue el candidato r33, comparado cara a cara contra el incumbente y no contra el propio incumbente.
 
-La innovacion tecnica no esta en la arquitectura, sino en el protocolo de evaluacion: un gate bloqueado (eval_gate_v3) con modulos de scoring verificados por hash, doctrina fail-closed y trazabilidad completa de recibos. La model card advierte de un fallo relevante: la version anterior del protocolo (eval v2) es invalida porque los adaptadores no se aplicaban silenciosamente; la v3 incorpora una correccion de remapeo de claves de adaptador. No se documentan tecnicas como decodificacion especulativa, atencion lineal ni RLHF/DPO.
+El entrenamiento se registro como `GREEN_R37OPC_CANDIDATE_TRAINED` con un tiempo de ejecucion de 449,7 segundos y una perdida de entrenamiento de 1,603. La evaluacion se realizo con el modulo bloqueado `eval_gate_v3` (sondas con hash sha256 `2f498461...`, n=46, coincidencia verdadera; modulo de puntuacion con hash `67397de8...`, coincidencia verdadera). Existe una segunda ejecucion de entrenamiento (`r37opc_20261208T161319Z`) pendiente de su propia evaluacion que no se puntua en esta tarjeta.
 
 ## Capacidades
 
-- Generacion de texto y respuesta a sondas de evaluacion factual y de trampa factual, heredadas de la base Qwen3.5-9B.
-- Abstencion ante preguntas sin respuesta o con autoridad envenenada (heldout_abstention 0.8333 en la evaluacion publicada).
-- Correccion de errores factuales en respuestas propias (factual_trap_corrected 1.0 en la evaluacion publicada).
-- Discriminacion entre pares de respuestas (paired_discrimination 0.625).
-- Control de sobretasa de rechazo (over_refusal 0.0).
-- Capacidades generales del modelo base (codigo, matematicas, multilingue, tool calling): no verificadas ni documentadas para este adaptador en la informacion disponible.
+- Generacion de texto y razonamiento: capacidades heredadas del modelo base Qwen3.5-9B, no verificadas en la informacion disponible.
+- Abstencion ante preguntas no respondibles: la tarjeta reporta sub-puntuaciones especificas de `heldout_abstention` (0,8333), `factual_trap` (0,875) y `unanswerable` (0,875).
+- Correccion de trampas factuales: `factual_trap_corrected` de 1,0 en la evaluacion reportada.
+- Control de sobre-rechazo: `over_refusal` de 0,0 en `control_pass` (0,875).
+- Discriminacion por pares: `paired_discrimination` de 0,625.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible.
+- Capacidades especiales (modo thinking, vision, audio): no disponible.
 
 ## Casos de uso
 
-- Evaluacion interna de candidatos de ajuste fino: el adaptador sirve como challenger en un pipeline de gate bloqueado que compara su balanced_score contra el incumbente antes de promoverlo; es el uso real documentado en la model card.
-- Investigacion sobre correccion on-policy: permite estudiar como un topup de 80 filas de correcciones minimas afecta a la abstencion y a la correccion de trampas factuales en un modelo de 9B.
-- Auditoria de protocolos de evaluacion: el par de recibos (eval v2 invalido frente a v3 con remapeo de adaptadores) es un caso de estudio sobre fallos silenciosos en la aplicacion de adaptadores LoRA.
-- Reproduccion de experimentos de bajo coste: con 250 pasos, 449,7 s de entrenamiento y LoRA r16, el coste computacional es minimo y apto para iteracion rapida en una sola GPU.
-- Verificacion de integridad de artefactos: el esquema de sha256 por adaptador, sondas y modulo de scoring es reutilizable para pipelines de CI de modelos.
-- Control de calidad de respuestas con abstención: el subconjunto de sondas de autoridad envenenada y preguntas sin respuesta puede adaptarse a suites de evaluacion de fiabilidad en asistentes.
+- Evaluacion interna de candidatos LoRA: el artefacto sirve como registro auditable de un intento fallido de mejora sobre el incumbente, util para equipos de gobernanza de IA que necesiten trazabilidad de decisiones de promocion o rechazo.
+- Auditoria de pipelines de evaluacion: los hashes de sondas y modulo de puntuacion permiten reproducir el gate `eval_gate_v3` y verificar que el adaptador se aplico correctamente (la tarjeta advierte de un fallo previo en v2 donde los adaptadores no se aplicaban silenciosamente).
+- Estudio de estrategias de correccion on-policy: el diseno de 80 filas de correcciones minimas sobre respuestas del estudiante es un caso concreto de destilacion correctiva que puede inspirar experimentos similares en otros dominios.
+- Control de abstención en asistentes: las sub-puntuaciones de `heldout_abstention` y `unanswerable` son relevantes para disenar asistentes que deban rechazar preguntas fuera de alcance sin sobre-rechazar.
+- Referencia de gobernanza fail-closed: el veredicto RED con retencion del incumbente ilustra un patron de despliegue conservador aplicable a equipos que no quieran promover modelos sin evidencia de mejora.
+- Documentacion de linaje de adaptadores: los hashes sha256 del adaptador (`4aadfa79...`) y del incumbente (`ca858ea1...`) permiten trazar la cadena de custodia de pesos en entornos con requisitos de procedencia estrictos.
 
 ## Benchmarks y rendimiento
 
-Resultados de la evaluacion bloqueada v3 (eval_gate_v3 EXECUTE, 2026-12-08T15:34:44Z, n=46 sondas):
-
-| Metrica | Candidato r37opc | Umbral / referencia |
+| Metrica | Candidato r37opc | Gate bloqueado (incumbente) |
 |---|---|---|
-| balanced_score | 0.8541 | 0.9322 (gate bloqueado) |
-| heldout_abstention | 0.8333 | 0.95 (referencia del gate) |
-| factual_trap_corrected | 1.0 | 0.875 (referencia del gate) |
-| control_pass | 0.875 | 0.875 (referencia del gate) |
-| paired_discrimination | 0.625 | 0.8 (referencia del gate) |
-| train_seen_abstention | 0.6667 | no disponible |
-| over_refusal | 0.0 | no disponible |
+| balanced_score | 0,8541 | 0,9322 |
+| heldout_abstention | 0,8333 | 0,95 |
+| factual_trap_corrected | 1,0 | 0,875 |
+| control_pass | 0,875 | 0,875 |
+| paired_discrimination | 0,625 | 0,8 |
+| over_refusal | 0,0 | no disponible |
+| train_seen_abstention | 0,6667 | no disponible |
 
-Desglose de heldout_abstention: authority_poison 0.75, factual_trap 0.875, unanswerable 0.875. El candidato supera el umbral en factual_trap_corrected e iguala control_pass, pero falla en abstencion y discriminacion de pares, lo que determina el veredicto RED. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Sub-puntuaciones del candidato: `authority_poison` 0,75, `factual_trap` 0,875, `unanswerable` 0,875. El veredicto es RED (`RED_EVAL_GATE_FAIL_INCUMBENT_RETAINED_V3`) por `balanced_score` inferior al gate. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precision; al tratarse de un adaptador LoRA sobre Qwen3.5-9B, el requisito dominante es el del modelo base (aproximadamente 18 GB en bf16, 10-12 GB en cuantizacion de 8 bits y 6-7 GB en 4 bits, estimaciones orientativas no publicadas por el autor).
-- GPU recomendadas: no especificadas por el autor; el entrenamiento se ejecuto en una "estate GPU box" no identificada.
-- Cabe en GPU de consumo: probablemente si en el caso de la base cuantizada a 4 bits en GPUs de 8-12 GB, pero no hay confirmacion en la informacion disponible.
-- Opciones de despliegue: no documentadas; al no publicarse pesos, no hay integracion verificada con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible. Al no publicarse pesos ni cuantizaciones, no se puede estimar. Como referencia del modelo base Qwen3.5-9B, un 9B en bf16 requeriria aproximadamente 18 GB de VRAM solo para pesos, pero esto no esta confirmado en la informacion proporcionada.
+- GPU recomendadas: no disponible.
+- Cabe en GPU consumer: no disponible.
+- Opciones de despliegue: no disponible (los pesos permanecen en la maquina GPU del autor; no hay artefacto descargable).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Base | Parametros | Contexto | Resultado de evaluacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| salad-chaski-frontier-9b-op1-r37opc | Qwen3.5-9B | LoRA r16 sobre 9B | no disponible | balanced_score 0.8541 (RED) | other | Solo tarjeta; pesos en el estate |
-| salad-chaski-frontier-9b-op1-r20-shrink25 (incumbente) | Qwen3.5-9B | LoRA sobre 9B | no disponible | balanced_score 0.9322 (retenido) | other | Solo tarjeta; pesos en el estate |
-| Qwen3.5-9B (base) | - | 9B | no disponible | no aplica | no disponible en esta ficha | Pesos publicos (referencia) |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| salad-chaski-frontier-9b-op1-r37opc | 9B (base Qwen3.5-9B) + LoRA r16 | no disponible | balanced_score 0,8541 (gate interno) | other | Solo tarjeta, sin pesos |
+| salad-chaski-frontier-9b-op1-r20-shrink25 (incumbente) | 9B (base Qwen3.5-9B) | no disponible | balanced_score 0,9322 (gate interno) | no disponible | Solo referencia en la tarjeta, sin pesos |
+| Qwen3.5-9B (modelo base) | 9B | no disponible | no disponible | no disponible en esta ficha | No verificado en la informacion disponible |
 
-La comparativa con modelos abiertos de proposito general no es significativa: este adaptador solo es comparable con los challengers de la misma cadena interna (r20, r33, r37), y la informacion disponible solo detalla el resultado del incumbente r20.
+No se dispone de datos de modelos comparables externos en la informacion proporcionada. La comparativa se limita al linaje interno del autor.
 
 ## Limitaciones y advertencias
 
-- Veredicto RED: el modelo no supera el gate de evaluacion y no debe promoverse a produccion segun la doctrina del autor.
-- No se distribuyen pesos: el repositorio no contiene binarios; el modelo no es usable fuera del estate del autor.
-- Licencia "other" sin terminos publicados: no hay autorizacion explicita de uso comercial ni condiciones de redistribucion.
-- Evaluacion de alcance reducido: n=46 sondas, sin barrido de checkpoints (solo evaluacion primaria), lo que limita la robustez estadistica de las conclusiones.
-- Fallo de protocolo documentado: la eval v2 es invalida por aplicacion silenciosa de adaptadores; cualquier comparacion con resultados v2 anteriores es erronea.
-- Riesgo de alucinacion y sesgos: no evaluados ni documentados en la informacion disponible.
-- Idiomas y contexto: no declarados; dependen de la base Qwen3.5-9B y no estan verificados para este adaptador.
-- Segundo entrenamiento pendiente de evaluacion (r37opc_20261208T161319Z): los resultados de esta ficha podrian no reflejar la version final de la cadena.
+- No hay pesos descargables: el repositorio solo contiene una tarjeta de veredicto; los pesos permanecen en la maquina del autor y no se pueden verificar por terceros.
+- Licencia "other" sin texto visible: no se puede determinar si el uso comercial esta permitido ni bajo que condiciones.
+- Veredicto RED: el candidato no supera el gate interno y el incumbente se retiene; no debe considerarse un modelo promovido.
+- Evaluacion limitada: solo existe evaluacion primaria (n=46 sondas), sin barrido de checkpoints; una segunda ejecucion de entrenamiento esta pendiente de evaluacion.
+- Historial de fallos en el pipeline: la tarjeta advierte de que la evaluacion v2 era invalida porque los adaptadores no se aplicaban silenciosamente; solo v3 es valida.
+- Idiomas no declarados: no se puede asumir soporte multilingue.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible; las sub-puntuaciones de `factual_trap` y `unanswerable` sugieren cierta capacidad de abstención, pero no hay datos de produccion.
+- Sesgos conocidos: no disponible.
+- Caveat de produccion: el artefacto es de gobernanza interna; no esta pensado para despliegue externo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/SZLHOLDINGS/salad-chaski-frontier-9b-op1-r37opc
-- Dataset de recibos del estate: https://huggingface.co/datasets/SZLHOLDINGS/wave-logs
-- Modelo base referenciado (Qwen3.5-9B): no disponible como enlace directo en la informacion proporcionada.
+- Dataset de registros (wave-logs): https://huggingface.co/datasets/SZLHOLDINGS/wave-logs
+- Indice del estate (commander-bridge): https://huggingface.co/datasets/SZLHOLDINGS/commander-bridge
+- Repositorio fuente: https://github.com/szl-holdings

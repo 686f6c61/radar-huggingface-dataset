@@ -2,92 +2,88 @@
 
 ## Resumen
 
-Solstice Portrait LoRA es un adaptador de bajo rango (LoRA) para el modelo de difusion text-to-image Solstice 80M, desarrollado por ThalisAI (thalismind). Su proposito es especializar el modelo base en la generacion de retratos de busto en pixel art a 32x32 pixeles, recortados a la altura de los hombros, imitando el estilo de los retratos de dialogo que aparecen en videojuegos. El adaptador permite generar conjuntos coherentes de un mismo personaje con distintas expresiones faciales y orientaciones de cabeza manteniendo una semilla fija.
+Solstice Portrait LoRA es un adaptador de bajo rango (LoRA) de rango 16 con 2,4 millones de parametros, desarrollado por ThalisAI (thalismind) para el modelo base Solstice 62M de generacion de pixel art. Su funcion es especializar al modelo base en la generacion de retratos de busto a 32x32 pixeles, con encuadre a la altura de los hombros, al estilo de los retratos de dialogo de los videojuegos. El adaptador permite describir un personaje, indicar una expresion y una direccion, y obtener un retrato coherente que puede mantenerse estable entre expresiones usando la misma semilla.
 
-El modelo base es Solstice 80M, un modelo de difusion de aproximadamente 80 millones de parametros orientado a pixel art, sobre el que este LoRA se aplica como capa adicional. El adaptador tiene rango 16 y 2,4 millones de parametros en precision fp32, y se distribuye en formato safetensors compatible con el propio pipeline de generacion del modelo base y con el nodo de ComfyUI del autor.
+El modelo es relevante porque demuestra un caso de especializacion muy acotada sobre un modelo de difusion pequeno (62M de parametros), lo que permite ejecutar inferencia en GPU de consumo con un consumo de memoria muy reducido (1,0 a 1,4 GB de VRAM usando el codificador de texto alternativo Solstice Prism 60M). La version actual es d62-1211 (13 de diciembre de 2026) y existe una version piloto anterior (l62-1204) que solo es compatible con los pesos l62-1204.
 
-La relevancia de este lanzamiento es acotada: se trata de una version piloto publicada el 10 de diciembre de 2026, con cero descargas y cero likes en el momento de la consulta, entrenada sobre unos 120 personajes. Resulta util para quien necesite generar retratos de personajes consistentes en pixel art de baja resolucion, pero no es un modelo de proposito general ni compite con los grandes modelos de difusion.
+La arquitectura subyacente es la del modelo base Solstice 62M, un modelo de difusion de texto a imagen para pixel art de 32x32 pixeles. El LoRA no es un modelo autonomo: requiere cargar los pesos del modelo base y el adaptador de forma conjunta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre modelo de difusion Solstice 80M |
-| Parametros totales | 2,4 millones (solo el adaptador LoRA) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo text-to-image) |
-| Tipos de cuantizacion | no disponible (pesos del adaptador en fp32) |
-| Idiomas soportados | no disponible |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre modelo de difusion de texto a imagen Solstice 62M |
+| Parametros totales | 2,4 millones (solo el adaptador LoRA); el modelo base tiene 62 millones |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (no aplica a modelo de difusion) |
+| Tipos de cuantizacion | no disponible; pesos en fp32 y bf16 |
+| Idiomas soportados | no disponible (prompts en ingles segun los ejemplos de la model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (rank 16, alpha 16, fp32) |
+| Formato de pesos | safetensors (`portrait.safetensors` en fp32 y `portrait.bf16.safetensors` en bf16) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 16 y alpha 16 aplicado sobre todas las capas lineales de atencion y MLP del modelo base Solstice 80M (release l62-1204, variante Regular). El modelo base es un modelo de difusion text-to-image de aproximadamente 80 millones de parametros especializado en pixel art de 32x32. El LoRA se entrena con el optimizador AdamW a una tasa de aprendizaje de 1e-4, tamano de lote 16 y 6.000 pasos, con espejado horizontal activado y el intercambio de izquierda y derecha reflejado en las leyendas. El entrenamiento completo requirio aproximadamente 40 minutos en una sola GPU.
+El adaptador es un LoRA de rango 16 con 2,4 millones de parametros, entrenado sobre el modelo base Solstice 62M en su release d62-1211 (variante Regular). El modelo base es un modelo de difusion de texto a imagen especializado en pixel art de 32x32 pixeles. El LoRA fue entrenado con un conjunto de datos de 12.528 retratos de 32x32 pixeles, procedentes del conjunto piloto de aproximadamente 120 personajes, con recorte de busto a la altura de los hombros. Los datos de entrenamiento incluyen desnudez adulta, por lo que el adaptador puede generar ese tipo de contenido; todas las figuras del conjunto de datos son adultos.
 
-El conjunto de datos consta de 12.528 retratos de 32x32 recortados a los hombros. De ellos, 5.616 proceden de hojas de expresion de 120 personajes (adultos de diversos tonos de piel, epocas y ambientaciones, ademas de especies de fantasia y ciencia ficcion) dibujadas como rejillas de 8 expresiones y 4 direcciones, redibujadas sobre una rejilla exacta de 32 px a dos intensidades. Los 6.912 restantes son bustos recortados a los hombros generados por el propio proyecto, aproximadamente un tercio de ellos desnudos. Las leyendas se escribieron manualmente para cada sprite, indicando personaje, ropa, expresion, vista y orientacion, y nombrando la direccion realmente dibujada cuando difería de la solicitada. Cuatro personajes se reservaron por completo para evaluacion.
+Las leyendas de entrenamiento siguen un orden fijo: `portrait, <quien>, <piel, pelo, cara>, <ropa>, <expresion>, <vista>, <orientacion>`. El adaptador aprendio expresiones concretas (neutral, smiling, laughing, angry, surprised, scared, sad, crying, smirking, entre otras) y direcciones (front view, three-quarter view, side view, back view, con orientacion facing left/right/viewer). Los prompts que no contienen la palabra `portrait` se dejan practicamente sin modificar, de modo que el LoRA puede permanecer cargado para generar otros sprites. La version d62-1211 se reentreno para ese release; el piloto l62-1204 se conserva en el repositorio y solo es compatible con los pesos l62-1204.
 
 ## Capacidades
 
-- Generacion de retratos de busto en pixel art a 32x32 pixeles, recortados a los hombros.
-- Control de expresion facial: neutral, sonriente, riendo, enfadado, sorprendido, asustado, triste, llorando, sonrisa de suficiencia, ademas de boca abierta, dientes apretados, severo y preocupado.
-- Control de orientacion: vista frontal mirando al espectador, tres cuartos hacia izquierda o derecha, vista lateral hacia izquierda o derecha y vista trasera.
-- Consistencia de personaje entre expresiones manteniendo la descripcion y la semilla.
-- Fidelidad de color en piel, pelo y ropa segun la descripcion textual.
-- Generacion de conjuntos coherentes de un mismo personaje variando solo expresion y direccion.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso (no es un modelo de lenguaje).
-- No soporta vision, audio ni modo de razonamiento.
+- Generacion de retratos de busto a 32x32 pixeles con encuadre a la altura de los hombros, al estilo de retratos de dialogo de videojuegos.
+- Control de expresion facial: neutral, smiling, laughing, angry, surprised, scared, sad, crying, smirking, open mouth, bared teeth, stern, worried.
+- Control de direccion y orientacion: front view, three-quarter view, side view, back view, con facing left, facing right o facing viewer.
+- Coherencia de personaje entre expresiones manteniendo la descripcion y la semilla.
+- Especificacion de especie o arquetipo (adult woman, adult man, orc, elf, robot) en las primeras palabras del prompt.
+- Conservacion del color de piel, pelo y ropa segun la model card.
+- No dibuja cuerpos completos, grupos ni escenas; para eso debe usarse el modelo base.
+- No disponible: soporte de tool calling, agentes, razonamiento multi-paso, vision, audio o modo thinking (no aplica a un modelo de difusion de texto a imagen).
 
 ## Casos de uso
 
-- Retratos de dialogo para videojuegos: el LoRA genera bustos de 32x32 recortados a los hombros que encajan directamente en cajas de dialogo de juegos con estetica pixel art, con expresiones intercambiables para un mismo personaje.
-- Generacion de hojas de expresion de personajes: manteniendo la descripcion y una semilla fija, se obtiene un conjunto de expresiones coherentes del mismo personaje, util para poblar un banco de retratos de un RPG.
-- Prototipado rapido de personajes: con 80 millones de parametros en el modelo base y 2,4 millones en el adaptador, la generacion es ligera y permite iterar sobre disenos de personajes con bajo coste computacional.
-- Creacion de retratos para narrativa visual o novelas visuales: la consistencia de color en pelo y ropa y el control de orientacion permiten construir elenco de personajes con retratos uniformes.
-- Generacion de avatares de baja resolucion: la salida de 32x32 es adecuada para avatares en foros, juegos retro o interfaces con limitaciones de espacio.
-- Integracion en pipelines de ComfyUI: mediante el nodo Pixel Art Nodes del autor, el LoRA se puede encadenar en flujos de generacion por lotes para producir bibliotecas de retratos de forma automatizada.
-- Experimentacion con modelos de difusion pequenos: sirve como caso de estudio de adaptacion LoRA sobre modelos de menos de 100 millones de parametros para investigadores interesados en eficiencia.
+- Generacion de retratos de dialogo para videojuegos: el LoRA produce bustos de 32x32 pixeles con expresiones y direcciones controladas, adecuados para sistemas de conversacion con retratos de personaje en juegos de rol o aventuras.
+- Creacion de conjuntos de expresiones coherentes: manteniendo la descripcion del personaje y una unica semilla, se obtienen variantes de expresion que conservan el diseno del personaje, utiles para hojas de sprites de un mismo personaje.
+- Prototipado rapido de personajes: con 1,0 a 1,4 GB de VRAM usando el codificador Solstice Prism 60M, se pueden generar y revisar candidatos de personaje en GPU de consumo antes de producir arte final.
+- Generacion de avatares y retratos para foros o comunidades: el modelo produce imagenes de 32x32 pixeles con control de direccion y expresion, apropiadas para avatares de estilo pixel art.
+- Integracion en ComfyUI: el adaptador se carga con el nodo LoRA de Pixel Art Nodes, lo que permite incorporarlo a flujos de trabajo de generacion de pixel art junto al modelo base.
+- Exploracion de prompts y embeddings: los atlas de LoRA y de embeddings publicados por el autor permiten inspeccionar el comportamiento del adaptador y comparar variantes antes de integrarlo en un pipeline.
+- Generacion de retratos de personajes no humanos: el adaptador admite especies como orcos, elfos o robots, aunque la model card advierte que las especies y atuendos poco frecuentes varian mas entre semillas que los personajes humanos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye comparaciones cualitativas mediante rejillas de imagenes (con y sin el LoRA, y entre personajes retenidos y nuevos), pero no cifras de metricas como FID, CLIP score ni similitud de personaje.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el modelo base de 80 millones de parametros y el adaptador de 2,4 millones en fp32 ocupan un espacio reducido, por lo que es probable que quepa en GPUs de consumo, aunque no se confirma en la documentacion.
-- GPU recomendadas: no disponible; el entrenamiento se realizo en una sola GPU en unos 40 minutos, sin especificar el modelo.
-- Compatibilidad con GPU de consumo: probable por el tamano reducido del modelo base, pero no confirmada en la informacion disponible.
-- Opciones de despliegue: script `generate.py` del repositorio de Solstice 80M y nodo LoRA de Pixel Art Nodes para ComfyUI. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de difusion de este tipo).
-- Latencia y throughput: no disponibles.
-- Nota: el codificador de texto por defecto esta restringido (gated) y requiere acceso, segun indica el quickstart del modelo base.
+- VRAM estimada para inferencia: 1,0 a 1,4 GB de GPU usando el codificador de texto Solstice Prism 60M (`--text-encoder prism-60m`); el codificador de texto por defecto esta restringido (gated) y no se indica su consumo.
+- GPU recomendadas: no disponible; por el consumo de memoria, cabe en GPU de consumo.
+- Cabe en GPU de consumo: si, con 1,0 a 1,4 GB de VRAM en el modo con Solstice Prism 60M.
+- Opciones de despliegue: `generate.py` del repositorio de Solstice 62M; nodo LoRA de Pixel Art Nodes para ComfyUI. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de difusion de este tipo).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Solstice Portrait LoRA | 2,4 M (adaptador) sobre base de 80 M | no aplica | no disponible | Apache 2.0 | Hugging Face |
-| Modelos de pixel art de proposito general (p. ej. Stable Diffusion con LoRAs de pixel art) | cientos de millones a miles de millones | no aplica | no disponible | variable | Hugging Face / Civitai |
-| Modelos de difusion pequenos especializados en retratos | no disponible | no aplica | no disponible | variable | variable |
-
-No se dispone de datos de benchmarks que permitan una comparacion cuantitativa con alternativas concretas. La comparacion se limita a tamano, licencia y disponibilidad.
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (LoRA de retratos pixel art sobre modelos de difusion de 62M).
 
 ## Limitaciones y advertencias
 
-- Solo genera bustos recortados a los hombros; no dibuja cuerpos completos, grupos ni escenas. Para eso hay que usar el modelo base.
-- La direccion "tres cuartos hacia la izquierda" es la mas debil: los datos de entrenamiento tenian unas cuatro veces mas vistas de tres cuartos hacia la derecha, por lo que la izquierda puede salir mas cercana a frontal o lateral.
-- La consistencia del diseno del personaje se mantiene bien entre expresiones, pero menos entre orientaciones; una vista lateral puede alterar detalles como la longitud del pelo.
-- Datos piloto de unos 120 personajes: las especies y atuendos poco comunes varian mas entre semillas que las personas.
-- El contenido de entrenamiento incluye desnudez adulta, por lo que el LoRA puede generar desnudos; todas las figuras del conjunto de datos son adultas. La etiqueta not-for-all-audiences refleja este hecho.
-- Riesgo de alucinacion y sesgos: no hay informacion sobre sesgos especificos ni sobre tasas de error; al ser un modelo de difusion, puede producir detalles anatomicos o de vestuario inconsistentes, especialmente en especies no humanas.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero debe verificarse la licencia del modelo base y del codificador de texto restringido, que puede tener condiciones adicionales.
-- La fuerza recomendada es 1.0; a fuerzas menores el resultado deriva hacia los sprites de cuerpo completo del modelo base.
-- Version piloto (2026-12-10) con cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso en produccion ni validacion externa.
-- El codificador de texto por defecto esta restringido y requiere solicitar acceso.
+- Solo genera bustos: no dibuja cuerpos completos, grupos ni escenas; para eso debe usarse el modelo base.
+- Los bordes pueden recoger pixeles sueltos: la model card cita bordes inferiores blancos con moteado en algunas vistas frontales y rayas verdes del pelo en una vista lateral.
+- La coherencia del diseno del personaje se mantiene bien entre expresiones, pero menos entre direcciones: una vista lateral puede cambiar detalles como la longitud del pelo.
+- Las especies y atuendos poco frecuentes varian mas entre semillas que los personajes humanos.
+- El adaptador esta entrenado con datos que incluyen desnudez adulta y puede generar ese contenido; el repositorio esta etiquetado como not-for-all-audiences.
+- Compatibilidad estricta con el release: `portrait.safetensors` solo funciona con los pesos d62-1211 y `l62-1204/portrait.safetensors` solo con los pesos l62-1204.
+- En los modelos Turbo el efecto puede ser mas fuerte; hay que bajar la fuerza si se pasa de intensidad. La fuerza 1.0 es la que muestran las imagenes de la model card; fuerzas menores derivan hacia los sprites del modelo base.
+- Los prompts sin la palabra `portrait` se dejan practicamente sin modificar.
+- Licencia Apache 2.0: permite uso comercial, pero debe verificarse el cumplimiento de las condiciones de la licencia y de la model card del modelo base.
+- Riesgo de alucinacion: no aplica en el sentido de generacion de texto; en imagenes, el riesgo es de deriva de detalles (tono de piel, barba) entre celdas, segun la model card.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ThalisAI/solstice-portrait-lora
-- Modelo base Solstice 80M: https://huggingface.co/ThalisAI/solstice-80m-pixel-art
-- Repositorio del autor: https://github.com/thalismind
-- Nodo ComfyUI Pixel Art Nodes: https://github.com/thalismind/comfyui-pixel-art-nodes
-- Licencia Apache 2.0: https://huggingface.co/ThalisAI/solstice-portrait-lora/blob/main/LICENSE
+- Repositorio Hugging Face: https://huggingface.co/ThalisAI/solstice-portrait-lora
+- Modelo base Solstice 62M: https://huggingface.co/ThalisAI/solstice-62m-pixel-art
+- Solstice Prism 60M (codificador de texto alternativo): https://huggingface.co/ThalisAI/solstice-prism-60m-t5gemma2b
+- LoRA Atlas: https://thalismind.github.io/solstice-lora-atlas/#lora=portrait
+- Embedding Atlas: https://thalismind.github.io/solstice-embedding-atlas/
+- Pixel Art Nodes para ComfyUI: https://github.com/thalismind/comfyui-pixel-art-nodes
+- Perfil del autor: https://github.com/thalismind
+- Todos los LoRA para Solstice 62M: https://huggingface.co/models?other=base_model:adapter:ThalisAI/solstice-62m-pixel-art

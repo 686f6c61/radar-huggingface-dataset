@@ -5,11 +5,11 @@
   "author": "Synchopate",
   "url": "https://huggingface.co/Synchopate/Inkling-2-Mini-Monza-RS-v3-Darwin-v71-GGUF",
   "created_at": "2026-12-18T21:08:19.000Z",
-  "updated_at": "2026-12-18T21:10:39.000Z",
+  "updated_at": "2026-12-18T23:58:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
-  "pipeline_tag": null,
-  "library": null,
+  "pipeline_tag": "text-generation",
+  "library": "gguf",
   "languages": [
     "en",
     "it"
@@ -25,6 +25,7 @@
     "cpu-inference",
     "monza-rs",
     "quantized",
+    "text-generation",
     "en",
     "it",
     "base_model:Synchopate/Inkling-2-Mini-Monza-RS-v3-GGUF",
@@ -52,8 +53,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Synchopate/Darwin-Reverse-Engineering-Frozen-GGUF",
+  "renamed_at": "2026-12-19T05:54:57.474Z",
   "benchmarks": [],
   "sources": []
 }

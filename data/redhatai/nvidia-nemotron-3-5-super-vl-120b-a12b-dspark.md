@@ -2,56 +2,56 @@
 
 ## Resumen
 
-RedHatAI/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B.dspark es un modelo borrador (*draft model*) de decodificación especulativa diseñado para acelerar la inferencia del checkpoint multimodal NVIDIA-Nemotron-3.5-Super-VL-120B-A12B. No es un modelo generativo autónomo: se acopla a un verificador de 120.000 millones de parámetros (arquitectura `NemotronH_Omni_Reasoning_V3`) y propone hasta 8 tokens por paso de decodificación, que el modelo grande valida en paralelo. El resultado es una reducción de la latencia por token sin alterar la distribución de salida del modelo objetivo.
+RedHatAI/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B.dspark es un modelo borrador (drafter) para decodificacion especulativa del checkpoint NVIDIA-Nemotron-3.5-Super-VL-120B-A12B de NVIDIA. No es un modelo generativo autonomo: su funcion es proponer hasta 8 tokens por paso de decodificacion que luego valida el modelo objetivo, reduciendo la latencia de inferencia sin alterar la distribucion de salida del verificador. Lo publica RedHatAI dentro del proyecto Speculators (vLLM) y se distribuye bajo licencia OpenMDW-1.1.
 
-Lo desarrolla RedHatAI mediante la librería Speculators (versión `0.9.0a69`) y emplea el algoritmo DSpark, una extensión de DFlash que incorpora una cabeza de Markov (rango 256) para modelar dependencias intra-bloque y una cabeza de confianza que predice la tasa de aceptación por posición. El backbone del borrador es un transformer estilo Qwen3 de 5 capas con 1.210 millones de parámetros, que consume estados ocultos auxiliares de las capas 17, 37, 59, 79 y 87 del modelo objetivo.
+Tecnicamente implementa el algoritmo DSpark, una extension de DFlash que anade una cabeza de Markov (rango 256) para modelar dependencias entre tokens dentro del bloque propuesto y una cabeza de confianza que predice la aceptacion por posicion. El borrador es un backbone de 5 capas estilo Qwen3 que consume estados ocultos auxiliares de las capas 17, 37, 59, 79 y 87 del modelo objetivo. Su relevancia actual radica en que permite acelerar un modelo multimodal de 120B parametros (12B activos, presumiblemente MoE) en contextos de hasta 1.048.576 tokens, un regimen donde la decodificacion especulativa clasica pierde eficacia.
 
-Su relevancia práctica es inmediata para quien despliegue Nemotron 3.5 Super VL en producción: la model card reporta longitudes de aceptación de hasta 6,68 tokens en razonamiento matemático y 5,73 en HumanEval a temperatura 0, con contexto configurado de 1.048.576 tokens y aceptación sostenida más allá del millón de tokens. La licencia es OpenMDW 1.1 y los pesos se distribuyen en safetensors (4,8 GB).
+El repo ocupa 4,8 GB y declara 1.210.111.489 parametros en los metadatos del Hub, un dato que no cuadra con un borrador de 5 capas y que probablemente refleje el total del modelo base o un conteo agregado; conviene tratarlo con cautela.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DSparkDraftModel (backbone transformer de 5 capas estilo Qwen3 + cabeza de Markov + cabeza de confianza); modelo objetivo: NemotronH_Omni_Reasoning_V3 |
-| Parametros totales | 1.210.111.489 |
-| Parametros activos | no aplica (no es MoE; el modelo objetivo 120B-A12B sí lo es) |
-| Longitud de contexto | 1.048.576 tokens (contexto máximo configurado) |
-| Tipos de cuantizacion | no disponible para el borrador; el modelo base tiene variantes BF16 y NVFP4 |
+| Arquitectura | DSparkDraftModel (backbone de 5 capas estilo Qwen3 + cabeza de Markov + cabeza de confianza) |
+| Parametros totales | 1.210.111.489 segun metadatos del Hub (discrepante con un borrador de 5 capas; no disponible un desglose fiable) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 1.048.576 tokens (configurada) |
+| Tipos de cuantizacion | no disponible (el repo se distribuye en safetensors; el modelo base tiene variantes BF16 y NVFP4) |
 | Idiomas soportados | no disponible |
 | Licencia | openmdw-1.1 |
-| Formato de pesos | safetensors (librería `speculators`, requiere `custom_code`) |
+| Formato de pesos | safetensors (libreria `speculators`, con `custom_code`) |
 
 ## Arquitectura y entrenamiento
 
-El borrador sigue el paradigma de decodificación especulativa con extracción de características del modelo objetivo: en cada paso consume los estados ocultos de las capas 17, 37, 59, 79 y 87 del verificador Nemotron 3.5 Super VL y genera una propuesta de hasta 8 tokens. Sobre el backbone de 5 capas se añaden dos componentes propios de DSpark: una cabeza de Markov de rango 256 que captura dependencias entre tokens dentro del bloque especulado (superando la hipótesis de independencia de DFlash) y una cabeza de confianza que estima la probabilidad de aceptación por posición, habilitando verificación adaptativa.
+El modelo es un drafter de decodificacion especulativa, no un transformer generativo completo. El backbone tiene 5 capas con arquitectura estilo Qwen3 y recibe como entrada texto e imagen (heredado del modelo objetivo multimodal). En cada paso de decodificacion consume los estados ocultos de las capas 17, 37, 59, 79 y 87 del verificador Nemotron-3.5-Super-VL-120B-A12B y propone hasta 8 tokens. Dos componentes adicionales lo distinguen de DFlash: una cabeza de Markov vanilla de rango 256 que modela las dependencias intra-bloque entre tokens propuestos, y una cabeza de confianza que estima la probabilidad de aceptacion de cada posicion, habilitando verificacion adaptativa.
 
-El entrenamiento se realizó con la librería Speculators 0.9.0a69 y el modelo se publicó el 15 de octubre de 2026 (versión 1.0). La model card no detalla el volumen de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO; esa información no está disponible. La innovación técnica principal es la combinación de especulación profunda (8 tokens frente a los 3 del MTP del modelo base) con las cabezas de Markov y confianza, que permiten mantener tasas de aceptación altas incluso en decodificación de contexto largo.
+El entrenamiento se realizo con la libreria Speculators en version `0.9.0a69`, del proyecto vllm-project/speculators. La model card no detalla el volumen de tokens de entrenamiento, la composicion del dataset ni si hubo tecnicas de alineacion como RLHF o DPO; esos datos no estan disponibles. La fecha de publicacion indicada es el 15 de octubre de 2026 (version 1.0), y el modelo base declarado es `nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16`, con relacion `drafter` respecto a el.
 
 ## Capacidades
 
-- Aceleración de decodificación especulativa sobre NVIDIA-Nemotron-3.5-Super-VL-120B-A12B, con propuestas de hasta 8 tokens por paso.
-- Entrada multimodal texto/imagen (heredada del verificador); salida exclusivamente de texto.
-- Predicción de aceptación por posición mediante cabeza de confianza, lo que permite verificación adaptativa y descarte temprano de propuestas poco probables.
+- Decodificacion especulativa sobre el verificador Nemotron-3.5-Super-VL-120B-A12B: propone hasta 8 tokens por paso, con tasas de aceptacion por posicion publicadas.
+- Cabeza de confianza para verificacion adaptativa: permite decidir dinamicamente cuantos tokens propuestos verificar.
 - Modelado de dependencias intra-bloque mediante cabeza de Markov de rango 256.
-- Soporte de contexto largo: aceptación evaluada hasta 1.034.643 tokens en MRCR 8-Needle.
-- Integración con vLLM (evaluado con vLLM 0.31.0) y con la librería Speculators.
-- No soporta tool calling, agentes ni razonamiento de forma autónoma: esas capacidades residen en el modelo verificador, no en el borrador.
+- Entrada multimodal texto/imagen (heredada del modelo objetivo; el drafter consume estados ocultos del mismo).
+- Soporte de contexto largo: evaluado hasta 1.034.643 tokens efectivos en MRCR 8-Needle.
+- Integracion con vLLM (evaluado con vLLM 0.31.0) mediante la libreria Speculators.
+- No es un modelo de chat ni de generacion autonoma: no tiene capacidades propias de razonamiento, codigo o tool calling; esas capacidades residen en el verificador.
 
 ## Casos de uso
 
-- Servicio de generación de código en producción: con una longitud de aceptación de 5,73 tokens en HumanEval a temperatura 0, el borrador reduce la latencia por token en asistentes de autocompletado y revisión de código desplegados sobre Nemotron 3.5 Super VL.
-- Razonamiento matemático interactivo: la aceptación de 6,68 tokens en `math_reasoning` lo hace adecuado para tutores o resolutores paso a paso donde el usuario espera streaming fluido.
-- RAG sobre corpus extensos: con aceptación media de 4,72 en `rag` y 5,719 en el conjunto MRCR 8-Needle, acelera pipelines de preguntas y respuestas con recuperación de documentos largos.
-- Resumen de documentos de contexto largo: aceptación de 4,38 en `summarization` y ventana de más de un millón de tokens para procesar informes, expedientes o transcripciones completas.
-- Traducción automática de baja latencia: 4,58 de aceptación en `translation` a temperatura 0, útil en interfaces de traducción en tiempo real.
-- Atención al cliente con tool calling: aceptación de 4,71 en `tool_call`, adecuado para agentes conversacionales que invocan APIs y necesitan respuestas rápidas en turnos múltiples.
-- Despliegue combinado con verificador cuantizado en NVFP4: la model card documenta la combinación con un verificador cuantizado para obtener mayor aceleración, útil cuando el presupuesto de VRAM es limitado.
+- Servicio de inferencia de baja latencia con Nemotron-3.5-Super-VL-120B-A12B: desplegar el drafter junto al verificador en vLLM para reducir el tiempo entre tokens en streaming. En HumanEval a temperatura 0 la longitud media de aceptacion es 5,73 tokens, lo que se traduce en menos pasos de verificacion por token generado.
+- Razonamiento matematico interactivo: en `math_reasoning` la aceptacion media alcanza 6,68 tokens a temperatura 0, el mejor resultado de la evaluacion, por lo que es el escenario donde el drafter aporta mas aceleracion.
+- Generacion de codigo en produccion: con aceptacion de 91,1% en la primera posicion sobre HumanEval, el drafter es adecuado para pipelines que sirven completado de codigo donde la latencia percibida es critica.
+- RAG sobre documentos extensos: evaluado en el dataset `rag` de Spec-Bench (aceptacion media 4,72 a temperatura 0) y en MRCR 8-Needle hasta 1M de tokens (aceptacion media 5,719 global), util para asistentes que consultan corpus muy largos.
+- Agentes con tool calling: el dataset `tool_call` muestra 4,71 tokens de aceptacion media a temperatura 0, suficiente para acelerar bucles de agente con multiples llamadas a herramientas donde cada turno es corto.
+- Traduccion y resumen de documentos: aceptacion media de 4,58 y 4,38 respectivamente a temperatura 0, adecuado para servicios de procesamiento por lotes con requisitos de throughput.
+- Despliegue combinado con verificador cuantizado: la model card documenta la combinacion con un verificador cuantizado (NVFP4) para mayor aceleracion, util en entornos con VRAM limitada.
 
 ## Benchmarks y rendimiento
 
-Tasas de aceptación por posición en Spec-Bench con verificador BF16 (vLLM 0.31.0, temperatura 0):
+Tasas de aceptacion por posicion en Spec-Bench con verificador BF16, vLLM 0.31.0, temperatura 0:
 
-| Dataset | Longitud de aceptación | Pos 0 | Pos 1 | Pos 2 | Pos 3 | Pos 4 | Pos 5 | Pos 6 | Pos 7 |
+| Dataset | Longitud de aceptacion | Pos 0 | Pos 1 | Pos 2 | Pos 3 | Pos 4 | Pos 5 | Pos 6 | Pos 7 |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | HumanEval | 5,73 | 91,1% | 80,9% | 70,4% | 61,0% | 52,4% | 45,2% | 39,0% | 33,5% |
 | math_reasoning | 6,68 | 94,9% | 88,6% | 81,0% | 74,2% | 67,5% | 60,3% | 54,3% | 47,4% |
@@ -63,70 +63,57 @@ Tasas de aceptación por posición en Spec-Bench con verificador BF16 (vLLM 0.31
 | translation | 4,58 | 84,9% | 70,9% | 57,1% | 45,5% | 35,5% | 27,7% | 21,0% | 15,7% |
 | writing | 3,92 | 80,0% | 61,0% | 44,8% | 33,8% | 25,9% | 19,6% | 15,1% | 11,9% |
 
-Tasas de aceptación a temperatura 1:
+Aceptacion en contexto largo (MRCR 8-Needle, 8 tokens especulativos):
 
-| Dataset | Longitud de aceptación | Pos 0 | Pos 1 | Pos 2 | Pos 3 | Pos 4 | Pos 5 | Pos 6 | Pos 7 |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| HumanEval | 5,32 | 87,8% | 75,6% | 64,6% | 54,7% | 46,6% | 39,6% | 34,0% | 28,8% |
-| math_reasoning | 6,34 | 92,6% | 84,3% | 76,6% | 69,3% | 62,3% | 56,1% | 49,4% | 43,5% |
-| qa | 3,43 | 76,5% | 55,5% | 39,0% | 27,0% | 18,4% | 12,6% | 8,4% | 5,5% |
-| question | 3,77 | 78,2% | 58,3% | 42,6% | 31,7% | 23,9% | 18,0% | 13,9% | 10,8% |
-| rag | 4,37 | 83,6% | 67,3% | 53,3% | 41,3% | 32,5% | 25,0% | 19,2% | 14,6% |
-| summarization | 4,15 | 82,3% | 65,8% | 51,0% | 38,7% | 28,9% | 21,0% | 15,7% | 11,1% |
-| tool_call | 4,05 | 80,2% | 62,0% | 47,4% | 36,0% | 27,5% | 21,2% | 16,9% | 13,5% |
-| translation | 4,35 | 83,3% | 67,8% | 53,3% | 41,7% | 32,1% | 24,5% | 18,3% | 13,5% |
-| writing | 3,77 | 78,2% | 58,3% | 42,6% | 31,7% | 23,9% | 18,0% | 13,9% | 10,8% |
-
-Aceptación en contexto largo (MRCR 8-Needle, 8 tokens especulativos):
-
-| Longitud de prompt | Peticiones únicas | Longitud media de aceptación |
+| Longitud de prompt | Peticiones unicas | Longitud media de aceptacion |
 |---|---:|---:|
-| 4K–8K | 97 | 6,276 |
-| 8K–16K | 93 | 5,754 |
-| 16K–32K | 99 | 5,922 |
-| 32K–65K | 94 | 5,817 |
-| 65K–131K | 108 | 5,794 |
-| 131K–262K | 96 | 6,018 |
-| 262K–524K | 102 | 6,303 |
-| 524K–1M | 81 | 4,082 |
+| 4K-8K | 97 | 6,276 |
+| 8K-16K | 93 | 5,754 |
+| 16K-32K | 99 | 5,922 |
+| 32K-65K | 94 | 5,817 |
+| 65K-131K | 108 | 5,794 |
+| 131K-262K | 96 | 6,018 |
+| 262K-524K | 102 | 6,303 |
+| 524K-1M | 81 | 4,082 |
 | 1M+ | 9 | 3,561 |
-| Total | 779 | 5,719 |
+| Overall | 779 | 5,719 |
 
-Longitud máxima de prompt exitosa: 1.034.643 tokens. La model card incluye además gráficas comparativas frente a MTP (3 tokens de borrador) en BF16 sobre 4x H100, temperatura 0 y `max_tokens` 1024, con métricas de interactividad (1000 / latencia media inter-token) frente a throughput agregado; los datos numéricos de esas gráficas no se reproducen en esta ficha.
+Longitud maxima de prompt exitosa dentro de la ventana retenida: 1.034.643 tokens. La model card incluye graficas comparativas frente a MTP (3 tokens de borrador) en 4x H100 con verificador BF16, temperatura 0 y max_tokens 1024, pero los valores numericos de esas graficas no estan disponibles en texto.
 
 ## Requisitos de hardware
 
-- VRAM del borrador: 4,8 GB de pesos en safetensors (1.210 millones de parámetros); en BF16 requiere aproximadamente 2,4 GB, aunque el repo ocupa 4,8 GB por artefactos adicionales.
-- El coste real lo domina el verificador: Nemotron 3.5 Super VL 120B-A12B en BF16 necesita varios aceleradores de 80 GB; la model card reporta evaluaciones de rendimiento sobre 4x H100.
-- GPU recomendadas: H100 (configuración de referencia de la model card), A100 80 GB para el verificador en BF16 o NVFP4, y GPUs consumer únicamente para el borrador de forma aislada (no tiene sentido sin el verificador).
-- Despliegue: vLLM 0.31.0 o superior con soporte de Speculators; el repo requiere `custom_code` y la librería `speculators` 0.9.0a69.
-- Latencia y throughput: no se publican cifras absolutas de tok/s, solo curvas comparativas frente a MTP. La ventaja de DSpark se manifiesta en regímenes de baja y media concurrencia; con el servidor saturado las curvas convergen.
+- VRAM del drafter: el repo ocupa 4,8 GB en safetensors; la VRAM real de inferencia no esta especificada y depende de la implementacion en vLLM.
+- VRAM del sistema completo: viene determinada por el verificador Nemotron-3.5-Super-VL-120B-A12B (120B parametros totales, 12B activos). La evaluacion publicada usa 4x H100 con verificador BF16; no se indica la VRAM exacta consumida.
+- GPU recomendadas: H100 (configuracion de referencia documentada). No hay datos publicados para A100, RTX 4090 u otras.
+- GPU de consumo: no disponible; el verificador de 120B hace inviable el despliegue en GPU de consumo.
+- Opciones de despliegue: vLLM (evaluado con 0.31.0) a traves de la libreria Speculators; no se documentan llama.cpp, Ollama ni TGI.
+- Latencia y throughput: la model card presenta graficas de interactividad (1000 / latencia media inter-token) frente a throughput agregado por nivel de concurrencia, comparando DSpark (8 tokens) con MTP (3 tokens), sin cifras numericas extraidas en texto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---:|---|---|---|---|
-| RedHatAI/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B.dspark | 1,21B (borrador) | 1.048.576 | DSpark, 8 tokens, cabeza de Markov y de confianza | openmdw-1.1 | Hugging Face |
-| MTP de Nemotron 3.5 Super VL (interno del modelo base) | no disponible | el del modelo base | Multi-token prediction, 3 tokens | openmdw-1.1 (modelo base) | Integrado en el checkpoint base |
-| DFlash (algoritmo predecesor) | no disponible | no disponible | Especulación sin cabeza de Markov | no disponible | Librería Speculators |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| RedHatAI/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B.dspark | Drafter especulativo (DSpark) | 1.210.111.489 segun metadatos (desglose no disponible) | 1.048.576 | openmdw-1.1 | Hugging Face, 287 descargas, 4 likes |
+| MTP del modelo objetivo (referencia en la model card) | Drafter especulativo multi-token (3 tokens) | no disponible | no disponible | no disponible | integrado en el verificador |
+| DFlash | Drafter especulativo (predecesor de DSpark) | no disponible | no disponible | no disponible | no disponible |
 
-La comparación cuantitativa disponible se limita a MTP: DSpark con 8 tokens supera a MTP con 3 en interactividad y throughput agregado en HumanEval, math_reasoning y RAG según las gráficas de la model card, aunque sin cifras numéricas publicadas en el texto. No se dispone de datos de otros borradores comparables en la información proporcionada.
+La comparativa cuantitativa frente a MTP solo aparece en forma de graficas sin valores numericos en la informacion disponible. No se conocen otros drafters publicados para este verificador concreto.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autónomo: sin el verificador Nemotron 3.5 Super VL 120B-A12B no produce salidas útiles.
-- La aceptación cae en tareas de QA abierto (3,63 a temperatura 0) y en escritura (3,92), por lo que la aceleración es menor en esos regímenes.
-- En prompts de más de 524K tokens la longitud de aceptación baja a 4,082 y a 3,561 por encima de 1M, con solo 9 peticiones evaluadas en ese tramo: poca evidencia estadística.
-- La model card no documenta sesgos, composición del dataset de entrenamiento ni evaluación de alucinación del par borrador-verificador; no disponible.
-- Idiomas soportados no especificados; la cobertura multilingüe depende del verificador.
-- La licencia OpenMDW 1.1 debe verificarse para uso comercial; la model card no detalla restricciones adicionales.
-- Requiere versiones concretas de software (vLLM 0.31.0, Speculators 0.9.0a69) y carga con `custom_code`, lo que complica el despliegue en entornos con políticas estrictas de dependencias.
-- El rendimiento medido corresponde a BF16 sobre 4x H100; los números pueden variar con otras configuraciones de hardware o cuantización del verificador.
+- No es un modelo autonomo: sin el verificador Nemotron-3.5-Super-VL-120B-A12B no genera texto util. No debe evaluarse como modelo de chat.
+- La aceleracion depende de la tasa de aceptacion: en tareas abiertas como `qa` (3,63 tokens de aceptacion media) o `writing` (3,92) el beneficio es mucho menor que en `math_reasoning` (6,68).
+- En contextos por encima de 524K tokens la aceptacion cae (4,082 en 524K-1M y 3,561 en 1M+), con muy pocas peticiones evaluadas en el tramo de 1M+ (9), por lo que esas cifras tienen alta incertidumbre.
+- El conteo de parametros declarado en el Hub (1.210.111.489) es inconsistente con un borrador de 5 capas; no hay desglose publicado que permita estimar el coste real de memoria.
+- Requiere `custom_code` y la libreria Speculators, lo que limita la portabilidad a otros runtimes distintos de vLLM.
+- La licencia OpenMDW-1.1 impone condiciones que deben revisarse antes de uso comercial; no se detallan en la informacion disponible.
+- No hay datos publicados sobre sesgos, idiomas soportados ni tasas de alucinacion del drafter (aunque, al validarse contra el verificador, no deberia alterar la distribucion de salida de este).
+- Las fechas de creacion (2026-10-12) y actualizacion (2026-12-18) y la fecha de publicacion declarada (2026-10-15) son posteriores a la fecha actual conocida; conviene verificar la procedencia del repositorio.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/RedHatAI/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B.dspark
-- Modelo base (BF16): https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16
-- Modelo base (NVFP4): https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4
-- Librería Speculators: https://github.com/vllm-project/speculators
-- vLLM: https://github.com/vllm-project/vllm
+- Hugging Face: https://huggingface.co/RedHatAI/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B.dspark
+- Modelo base BF16: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16
+- Modelo base NVFP4: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4
+- Libreria Speculators: https://github.com/vllm-project/speculators
+- Graficas de evaluacion (HumanEval, math_reasoning, RAG): enlaces CDN incluidos en la model card del repositorio de Hugging Face

@@ -5,9 +5,9 @@
   "author": "cyttic",
   "url": "https://huggingface.co/cyttic/exp40-htrvt-allreal-synpunct",
   "created_at": "2026-11-05T15:03:35.000Z",
-  "updated_at": "2026-11-05T15:03:54.000Z",
-  "license": "mit",
-  "license_family": "oss",
+  "updated_at": "2026-12-17T10:04:00.000Z",
+  "license": "cc-by-nc-sa-4.0",
+  "license_family": "non-commercial",
   "pipeline_tag": null,
   "library": null,
   "languages": [
@@ -20,7 +20,7 @@
     "hebrew",
     "ctc",
     "he",
-    "license:mit",
+    "license:cc-by-nc-sa-4.0",
     "region:us"
   ],
   "likes": 0,

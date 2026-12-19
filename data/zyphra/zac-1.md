@@ -2,88 +2,94 @@
 
 ## Resumen
 
-ZAC-1 (Zyphra Audio Codec 1) es un codec neuronal de audio para voz a 44,1 kHz desarrollado por Zyphra, el mismo equipo responsable de la familia Zonos. No es un modelo generativo de texto ni un TTS: es el componente de compresión y reconstruccion de audio que emplea el sistema ZONOS3-Mini, empaquetado de forma independiente para que terceros puedan entrenar sus propios modelos de sintesis de voz sobre sus representaciones discretas. Concretamente, convierte una forma de onda en tramas de 15 Hz compuestas por 10 codebooks de 4096 entradas cada una, y reconstruye la senal mediante un decodificador iSTFT multitresolucion causal.
+ZAC-1 (Zyphra Audio Codec 1) es un códec neuronal de voz a 44,1 kHz desarrollado por Zyphra. No es un modelo de lenguaje generativo, sino un autoencoder de audio que comprime y reconstruye senales de voz en una representacion discreta de 15 Hz con 10 codebooks de 4096 entradas cada uno, lo que equivale a 120 bits por frame (unos 1800 bps). Es el códec utilizado dentro de ZONOS3-Mini, el modelo de text-to-speech de la misma compania.
 
-La propuesta tecnica clave es la separacion entre un codebook semantico (el codebook 0, destilado de un profesor Wav2Vec2-BERT 2.0 congelado) y nueve codebooks acusticos de tipo RVQ residual. Esta hibridacion semantico-acustica facilita que un modelo TTS aprenda el mapeo texto-a-codigo con muchos menos datos: segun el autor, bajo restricciones de datos comparables, un TTS entrenado con ZAC-1 logra una reduccion de 10x en la tasa de error de palabras (WER) frente a uno entrenado con DAC, manteniendo mejor similitud acustica. Frente a S1-DAC y MOSS v2 los resultados son comparables con mayor compresion.
+Su relevancia radica en la calidad de la representacion para entrenar modelos TTS: segun la model card, un modelo TTS entrenado con ZAC-1 logra una reduccion de 10x en la tasa de error de palabras (WER) frente a uno entrenado con DAC bajo restricciones de datos similares, con mejor similitud acustica. Frente a S1-DAC y MOSS v2 obtiene resultados comparables con mejor compresion.
 
-El modelo tiene 1.057.851.328 parametros en safetensors y se distribuye bajo licencia Apache-2.0, con pesos en PyTorch y en GGUF para inferencia en C++ via ggml. Es relevante ahora porque baja el coste de entrada para construir pipelines de TTS y de modelado de audio sobre un codec de alta fidelidad, con decodificador podado que acelera la sintesis aproximadamente 3x.
+La arquitectura combina un codebook 0 semantico (destilado de un teacher Wav2Vec2-BERT 2.0 congelado), nueve codebooks acusticos residuales RVQ y un decodificador iSTFT multi-resolucion causal. Los pesos estan disponibles en safetensors y GGUF, con licencia Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Codec neuronal: encoder acustico + rama semantica (destilacion de Wav2Vec2-BERT 2.0) + RVQ residual de 10 codebooks; decodificador iSTFT multitresolucion causal |
-| Parametros totales | 1.057.851.328 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica; trabaja por tramas de 2940 muestras a 44,1 kHz) |
-| Tipos de cuantizacion | f16 y f32 en GGUF; fp32 y bf16 en safetensors (encoder en fp32, profesor en bf16) |
-| Idiomas soportados | no disponible (codec de audio; la cobertura linguistica depende del modelo TTS que lo use) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (PyTorch) y GGUF (ggml) |
+| Arquitectura | Autoencoder neuronal de audio: encoder acustico + rama semantica + cuantizador RVQ (10 codebooks) + decodificador iSTFT multi-resolucion causal |
+| Parametros totales | No disponible (el recuento de parametros del repo no esta verificado) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica; frames de 15 Hz, 10 codebooks de 4096 entradas, 2940 muestras por frame a 44,1 kHz |
+| Tipos de cuantizacion | f16 y f32 en GGUF; fp32 y bf16 en safetensors |
+| Idiomas soportados | No disponible (es un codec de audio, no un modelo de lenguaje) |
+| Licencia | Apache-2.0 (el teacher Wav2Vec2-BERT 2.0 subyacente es MIT) |
+| Formato de pesos | safetensors y GGUF |
 
 ## Arquitectura y entrenamiento
 
-ZAC-1 sigue un diseno de autoencoder con cuantizacion vectorial residual. El encoder acustico transforma la onda a 44,1 kHz en una secuencia de vectores; el codebook 0 se entrena por destilacion de las primeras 16 capas de `facebook/w2v-bert-2.0` (MIT), lo que aporta una representacion semantica alineada con el habla, mientras que los codebooks 1 a 9 forman un RVQ residual puramente acustico. La tasa resultante es de 15 tramas por segundo con 10 indices de 4096 entradas, es decir, 150 simbolos por segundo. La sintesis final la realiza un decodificador iSTFT multitresolucion de tipo causal, adecuado para streaming.
+ZAC-1 es un codec de audio de tipo RVQ (residual vector quantization). El codebook 0 es semantico y se destila de un teacher Wav2Vec2-BERT 2.0 congelado (primeras 16 capas, licencia MIT). Los codebooks 1 a 9 forman un RVQ acustico residual. La sintesis de la onda se realiza con un decodificador iSTFT multi-resolucion causal, lo que permite inferencia en streaming. Cada frame representa 2940 muestras a 44,1 kHz (unos 66,7 ms) y se emite a 15 Hz.
 
-Los pesos publicados corresponden al codec de ZONOS3-Mini (`autoencoder/`), en el paso de entrenamiento 600.000 del codec y 50.000 de las cabezas del decodificador; el repositorio es un reempaquetado de esos pesos, y los tensores de los GGUF son identicos byte a byte a los de ZONOS3-Mini. Se ofrecen dos variantes de decodificador: `full_mr` (tamano completo) y `keep2_plain`, una version podada en la que `decoder.0` conserva 2 de 32 capas y las etapas 2, 4, 6 y 8 conservan 2 de 12 capas, lo que reduce el coste y acelera la decodificacion unas 3 veces. No se detalla en la informacion disponible el volumen de horas de audio ni la composicion exacta del dataset de entrenamiento.
+Los pesos corresponden al codec de ZONOS3-Mini (carpeta `autoencoder/`): paso de entrenamiento 600.000 para el codec y 50.000 para las cabezas del decodificador. Los tensores de los GGUF son identicos byte a byte a los de ZONOS3-Mini. No se detalla en la informacion disponible el numero de tokens de audio ni la composicion del dataset de entrenamiento.
+
+El repositorio incluye dos variantes del decodificador: `keep2_plain` (poda de etapas: decoder.0 conserva 2 de 32 capas y las etapas 2/4/6/8 conservan 2 de 12, aproximadamente 3x mas rapida) y `full_mr` (tamano completo). El encoder solo esta disponible en CUDA en la version PyTorch.
 
 ## Capacidades
 
-- Codificacion de voz a 44,1 kHz en tramas discretas de 15 Hz con 10 codebooks de 4096 entradas.
-- Decodificacion de codigos a forma de onda de alta fidelidad mediante iSTFT multitresolucion causal.
-- Representacion semantica integrada en el codebook 0, util para alinear texto y audio en modelos TTS.
-- Soporte de streaming gracias al caracter causal del decodificador.
-- Inferencia en PyTorch (encoder solo en CUDA) y en C++/ggml mediante las CLI `zac-cli` y `zac-encoder-cli`.
-- No incluye generacion de texto, razonamiento, codigo, vision, tool calling ni capacidades de agente: es exclusivamente un codec de audio.
-- Capacidades multilingues: no disponibles como propiedad del modelo; dependen del TTS que consuma los codigos.
+- Codificacion de voz a 44,1 kHz en codigos discretos: `encode()` devuelve tensores int32 de forma `[ceil(N / 2940), 10]`.
+- Decodificacion de codigos a forma de onda mediante iSTFT causal, apta para streaming.
+- Extraccion de caracteristicas de audio (pipeline `feature-extraction` en Hugging Face).
+- Representacion semantica en el codebook 0, util para tareas que requieren contenido linguistico ademas de acustica.
+- Soporte de inferencia en PyTorch via Transformers (desde fuente) y via `torch.hub`.
+- Soporte de inferencia en C++/ggml mediante los CLI `zac-cli` (decodificador) y `zac-encoder-cli` (encoder y teacher semantico).
+- No es un modelo de lenguaje: no genera texto, no soporta tool calling, agentes ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Entrenamiento de modelos TTS sobre representaciones discretas: el codebook semantico y la tasa de 15 Hz reducen la longitud de secuencia que debe modelar el TTS, lo que segun el autor rebaja el WER en un factor de 10 frente a DAC con datos limitados.
-- Sintesis de voz en produccion con baja latencia: el decodificador causal y la variante podada `keep2_plain` (0,58 GB, ~3x mas rapida) permiten generar audio por tramas conforme llegan los codigos, apto para respuestas habladas en tiempo real.
-- Clonacion de voz y conversión de estilo: la similitud acustica reportada frente a DAC y la comparabilidad con S1-DAC y MOSS v2 hacen viable entrenar adaptadores de hablante sobre los codigos acusticos.
-- Compresion y almacenamiento de archivos de voz: 150 simbolos por segundo con 10 codebooks de 12 bits equivalen a unos 225 bytes por segundo antes de entropia, muy por debajo del PCM a 44,1 kHz, util para archivos de llamadas o podcasts.
-- Pipelines de datos para investigacion en habla: tokenizar grandes corpus de audio a 44,1 kHz para entrenar modelos de lenguaje de audio o clasificadores sobre secuencias discretas manejables.
-- Despliegue en entornos sin Python: los GGUF y las CLI en C++/ggml permiten integrar codificacion y decodificacion en servicios nativos o en dispositivos con recursos limitados.
-- Transcripcion asistida y evaluacion: el encoder expone el profesor Wav2Vec2-BERT 2.0, lo que permite reutilizar representaciones semanticas en tareas de analisis del habla.
+- Entrenamiento de modelos TTS: ZAC-1 actua como tokenizador de audio para modelos de sintesis de voz; la model card reporta una reduccion de 10x en WER frente a DAC bajo las mismas restricciones de datos, por lo que es adecuado como representacion objetivo en pipelines de TTS.
+- Streaming de voz de baja latencia: al operar a 15 Hz con decodificador causal, permite sintetizar audio de forma incremental en aplicaciones de voz en tiempo real.
+- Compresion de audio para transmision: 10 codebooks de 4096 entradas a 15 Hz equivalen a unos 1800 bps, adecuado para envio de voz por canales de bajo ancho de banda.
+- Reconstruccion y mejora de voz: el autoencoder puede emplearse para codificar y reconstruir grabaciones, con la variante `full_mr` cuando prima la calidad y `keep2_plain` cuando prima la velocidad.
+- Investigacion en representaciones discretas de audio: el codebook semantico destilado de Wav2Vec2-BERT 2.0 permite estudiar la separacion entre contenido linguistico y acustica.
+- Despliegue en entornos sin GPU: los GGUF f16/f32 con los CLI en C++/ggml permiten ejecutar el decodificador y el encoder en CPU, util para integracion en aplicaciones de escritorio.
+- Extraccion de caracteristicas para modelos de audio descendentes: el pipeline `feature-extraction` permite usar los codigos como entrada de clasificadores o modelos de voz.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks numericos (tablas de WER, MOS, MCD u otros) en la informacion disponible. La model card solo aporta comparaciones cualitativas: reduccion de 10x en WER frente a DAC bajo restricciones de datos similares, mejor similitud acustica que DAC y resultados comparables a S1-DAC y MOSS v2 con mayor compresion.
+No se han publicado resultados de benchmarks numericos en la informacion disponible. La model card solo reporta comparaciones cualitativas: reduccion de 10x en WER frente a DAC bajo restricciones de datos similares, mejor similitud acustica, y resultados comparables a S1-DAC y MOSS v2 con mejor compresion. No se proporcionan cifras concretas de WER, MOS ni tasas de compresion medidas.
 
 ## Requisitos de hardware
 
-- Decodificador podado `keep2_plain`: 0,58 GB en safetensors y 0,45 GB en GGUF f16; cabe holgadamente en cualquier GPU consumer con 4 GB o mas de VRAM, e incluso en CPU via ggml.
-- Decodificador completo `full_mr`: 4,07 GB en safetensors y 2,20 GB en GGUF f16; recomendable 8 GB de VRAM para trabajar con margen en GPU.
-- Encoder: 4,81 GB en safetensors y requiere CUDA segun la model card; en GGUF f32 ocupa 4,03 GB, mas 1,55 GB del profesor semantico si se usa `zac-encoder-cli`. Se recomienda una GPU con 12-16 GB de VRAM (RTX 4080/4090, A100, H100) para codificar con comodidad.
-- GPU recomendadas: RTX 4090 o A100/H100 para el pipeline completo de codificacion y decodificacion; RTX 3060/4060 en adelante para solo decodificacion.
-- Despliegue: PyTorch via `torch.hub`, y CLI ggml (`zac-cli`, `zac-encoder-cli`) para CPU y GPU. No se documentan integraciones con vLLM, TGI u Ollama, que no aplican a un codec.
-- Latencia y throughput: no disponibles de forma numerica; la unica referencia es la mejora de aproximadamente 3x del decodificador podado frente al completo.
+- VRAM estimada para inferencia (segun tamano de fichero): decodificador `keep2_plain` en f16, unos 0,45 GB de pesos; decodificador `full_mr` en f16, unos 2,20 GB; encoder en f32, unos 4,03 GB; teacher semantico en f32, unos 1,55 GB. La VRAM real sera algo superior por activaciones y buffers.
+- El encoder en PyTorch es solo CUDA segun la model card; el decodificador puede ejecutarse tambien en CPU.
+- GPU recomendadas: no hay datos especificos del autor. Por tamano de pesos, cualquier GPU consumer con 8 GB o mas deberia poder cargar el decodificador `full_mr` en f16; el encoder completo en f32 requiere aproximadamente 6 GB o mas.
+- Cabe en GPU consumer: si, el decodificador con holgura; el encoder requiere al menos una GPU de gama media-alta.
+- Opciones de despliegue: Transformers (desde fuente), `torch.hub`, y CLI en C++/ggml (`zac-cli`, `zac-encoder-cli`) con los GGUF incluidos.
+- Latencia y throughput: no disponibles. La variante `keep2_plain` se describe como aproximadamente 3x mas rapida que `full_mr`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Frecuencia / tasa | Licencia | Notas |
+| Modelo | Tipo | Frecuencia / tasa | Compresion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ZAC-1 | Codec neuronal semantico-acustico | 1.057.851.328 | 44,1 kHz, 15 Hz x 10 codebooks | Apache-2.0 | Codebook 0 semantico destilado de Wav2Vec2-BERT 2.0 |
-| DAC | Codec neuronal acustico | no disponible | no disponible | no disponible | Referencia de comparacion en la model card; ZAC-1 reporta 10x menos WER en TTS con datos similares |
-| S1-DAC | Codec neuronal | no disponible | no disponible | no disponible | Resultados comparables a ZAC-1 con mayor compresion en este ultimo |
-| MOSS v2 | Codec neuronal | no disponible | no disponible | no disponible | Resultados comparables a ZAC-1 con mayor compresion en este ultimo |
+| ZAC-1 | Codec neuronal RVQ + iSTFT causal | 44,1 kHz, 15 Hz, 10 codebooks de 4096 | ~1800 bps | Apache-2.0 | Hugging Face (safetensors, GGUF) |
+| DAC | Codec neuronal RVQ | No disponible en la informacion | No disponible | No disponible | No disponible |
+| S1-DAC | Codec neuronal | No disponible en la informacion | Peor que ZAC-1 segun la model card | No disponible | No disponible |
+| MOSS v2 | Codec neuronal | No disponible en la informacion | Peor que ZAC-1 segun la model card | No disponible | No disponible |
+
+La model card afirma que ZAC-1 obtiene resultados comparables a S1-DAC y MOSS v2 con mejor compresion, y una reduccion de 10x en WER frente a DAC en entrenamiento de TTS. No se dispone de cifras detalladas de los modelos comparados en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no razona y no soporta tool calling; cualquier expectativa en ese sentido es un error de uso.
-- El encoder requiere CUDA segun la model card, lo que limita el despliegue en entornos solo CPU para la fase de codificacion.
-- La calidad y el sesgo linguistico dependen del modelo TTS que consuma los codigos; el codec en si no garantiza cobertura multilingue.
-- Riesgo de artefactos y perdida de detalle en audio no vocal (musica, ruido, habla superpuesta) al estar disenado para voz; no se documenta su comportamiento fuera de dominio.
-- El decodificador podado `keep2_plain` sacrifica fidelidad frente a `full_mr`; conviene validar la calidad antes de usarlo en produccion.
-- Los pesos son un reempaquetado del codec de ZONOS3-Mini; las actualizaciones del modelo original no se reflejan automaticamente en este repositorio.
-- Aunque la licencia es Apache-2.0, el profesor incluido deriva de `facebook/w2v-bert-2.0` (MIT); conviene conservar los avisos de atribucion correspondientes.
-- El repositorio tiene un numero muy bajo de descargas y likes en el momento de la consulta, por lo que la validacion por parte de la comunidad es practicamente inexistente.
+- Es un codec de audio, no un modelo de lenguaje: no genera texto ni responde instrucciones.
+- El encoder en PyTorch esta limitado a CUDA; no hay version CPU del encoder en PyTorch (si en ggml).
+- La variante `keep2_plain` del decodificador esta podada y puede degradar la calidad frente a `full_mr`; no se publican metricas de la degradacion.
+- No se detallan sesgos ni comportamiento fuera del dominio de voz; el entrenamiento se describe como orientado a speech.
+- Riesgo de artefactos en la reconstruccion de audio fuera de la distribucion de entrenamiento: no se documentan evaluaciones de robustez.
+- Los pesos del teacher semantico derivan de `facebook/w2v-bert-2.0` (MIT); conviene revisar las condiciones de ambas licencias en uso comercial.
+- El repositorio ocupa 23,0 GB en total; el despliegue completo requiere espacio en disco considerable.
+- No hay datos publicados de latencia, throughput ni benchmarks numericos, lo que dificulta la comparacion objetiva en produccion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Zyphra/ZAC-1
-- Codigo, uso, streaming y CLI C++/ggml: https://github.com/Zyphra/ZAC-1
-- Modelo ZONOS3-Mini: https://huggingface.co/Zyphra/ZONOS3-Mini
-- Post tecnico de ZONOS3-Mini (arquitectura y entrenamiento): https://www.zyphra.com/our-work/zonos3-mini#training-and-architecture-details
-- Profesor semantico Wav2Vec2-BERT 2.0: https://huggingface.co/facebook/w2v-bert-2.0
+- Hugging Face: https://huggingface.co/Zyphra/ZAC-1
+- Repositorio GitHub (codigo, uso, streaming y CLI C++/ggml): https://github.com/Zyphra/ZAC-1
+- ZONOS3-Mini en Hugging Face: https://huggingface.co/Zyphra/ZONOS3-Mini
+- Post tecnico ZONOS3-Mini: https://www.zyphra.com/our-work/zonos3-mini
+- Detalles de entrenamiento y arquitectura: https://www.zyphra.com/our-work/zonos3-mini#training-and-architecture-details
+- Documentacion de Transformers para ZAC: https://huggingface.co/docs/transformers/main/en/model_doc/zac
+- Teacher semantico Wav2Vec2-BERT 2.0: https://huggingface.co/facebook/w2v-bert-2.0

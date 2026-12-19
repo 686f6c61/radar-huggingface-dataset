@@ -2,92 +2,83 @@
 
 ## Resumen
 
-AmphionLive-1.0-WebGPU es un paquete de inferencia en navegador para el sistema de voz full-duplex AmphionLive 1.0, publicado por el usuario mohsenvand. No se trata de un modelo entrenado desde cero, sino de una conversión a ONNX de los checkpoints originales de AmphionLive (0.6B, 1.7B, 4B y 9B en formato MLX 4-bit) para ejecutarse sobre ONNX Runtime con el backend WebGPU directamente en el navegador. El paquete alimenta el estudio de voz Duplex del mismo autor.
+AmphionLive-1.0-WebGPU es un paquete de inferencia para navegador del sistema AmphionLive 1.0, un modelo de audio-a-audio en modo full-duplex (escucha y habla simultáneamente) desarrollado por el equipo Amphion y portado a WebGPU por el usuario mohsenvand. El repositorio no contiene un modelo único, sino un conjunto de grafos ONNX y parámetros binarios externos que permiten ejecutar el sistema completo (codificador de audio, "Thinker" de lenguaje, fusión causal, clasificador de cesión de turno y "Talker" de síntesis) directamente en el navegador mediante ONNX Runtime Web.
 
-El sistema subyacente es un modelo audio-a-audio de turno completo (full-duplex), pensado para conversación de voz en tiempo real. Combina un componente Thinker de AmphionLive con una proyección de audio, una fusión causal, un clasificador de cesión de turno (yield classifier) y un codificador de streaming Nemotron FastConformer con su banco de filtros mel. La conversión aplica cuantización por bloques de 4 bits a las proyecciones de lenguaje y de 8 bits a las proyecciones del codificador y de fusión.
+El paquete cubre varias tallas del Thinker (0,6B, 1,7B, 4B y 9B, estas últimas derivadas de checkpoints MLX de 4 bits) y comparte un codificador de streaming Nemotron FastConformer con su banco de filtros mel. La variante Talker está adaptada para WebGPU, intercala texto del Thinker con parches acústicos, aplica condicionamiento de hablante Amphion Female (ts004), realiza cuatro pasos de flow-matching y decodifica audio a 48 kHz con el AudioVAE publicado.
 
-La relevancia de esta ficha es acotada: se trata de un artefacto de despliegue, no de una release de investigación independiente. Los resultados de benchmarks publicados corresponden al sistema original de los autores, no a esta conversión. El repositorio ocupa 12,2 GB y no registra descargas ni likes en el momento de la consulta.
+Su relevancia radica en que demuestra que un sistema conversacional de voz full-duplex de este tamaño puede desplegarse sin servidor, con cuantización de bloques de 4 bits en las proyecciones del modelo de lenguaje y 8 bits en las proyecciones del codificador y de fusión, evaluando una posición del Thinker por trama de audio y conservando el estado KV o gated-delta entre tramas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Sistema full-duplex audio-a-audio: Thinker AmphionLive, proyección de audio, fusión causal, clasificador de cesión de turno y codificador de streaming Nemotron FastConformer |
-| Parametros totales | Variable por carpeta de tamano; se distribuyen variantes de 0.6B, 1.7B, 4B y 9B (parametros del Thinker) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Proyecciones de lenguaje en 4 bits con cuantización por bloques; proyecciones de codificador y fusión en 8 bits |
-| Idiomas soportados | no disponible |
-| Licencia | other (upstream-component-licenses); cada componente conserva su licencia y aviso originales |
-| Formato de pesos | ONNX (grafos) con parametros binarios externos, manifiesto JSON por bundle |
+| Arquitectura | Sistema híbrido audio-a-audio: codificador streaming Nemotron FastConformer + Thinker (transformer con estado KV o gated-delta) + fusión causal + clasificador de cesión de turno + Talker con flow-matching y AudioVAE |
+| Parametros totales | No disponible (el repositorio incluye variantes de Thinker de 0,6B, 1,7B, 4B y 9B; el total del sistema no se especifica) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Proyecciones del modelo de lenguaje en cuantización de bloques de 4 bits; proyecciones de codificador y fusión en 8 bits |
+| Idiomas soportados | No disponible |
+| Licencia | Other (upstream-component-licenses); cada componente conserva su licencia y aviso originales |
+| Formato de pesos | ONNX (grafos) con parámetros binarios externos y manifiesto JSON; tamaño del repo 14,1 GB |
 
 ## Arquitectura y entrenamiento
 
-El paquete no incluye entrenamiento propio: es una conversión de los checkpoints publicados por el equipo de AmphionLive. La arquitectura del sistema original combina un modelo de lenguaje Thinker con módulos de audio (proyección de audio y fusión causal) y un codificador de voz en streaming basado en Nemotron FastConformer con banco de filtros mel. La inferencia es incremental: se evalúa una posición del Thinker por cada trama de audio, conservando estado KV o gated-delta entre tramas, lo que permite el procesamiento continuo característico de un sistema full-duplex.
+El sistema combina un codificador de audio en streaming (Nemotron FastConformer con banco de filtros mel) que procesa el audio de entrada trama a trama, un módulo Thinker que genera texto intercalado con parches acústicos y evalúa una posición por trama de audio manteniendo el estado KV o gated-delta, una etapa de fusión causal y un clasificador de cesión de turno (yield classifier) que decide cuándo debe hablar el sistema. El Talker, adaptado del AmphionLive-1.0 Dots Talker, sintetiza la voz mediante cuatro pasos de flow-matching y decodifica a 48 kHz con el AudioVAE publicado, usando condicionamiento de hablante Amphion Female (ts004).
 
-La conversión modifica grafos y formatos de pesos respecto a las releases originales. El autor indica explícitamente que los scripts de exportación están en el repositorio de GitHub de Duplex y que los detalles de investigación, entrenamiento y evaluación del sistema están en el informe de AmphionLive. No se dispone de información sobre volumen de tokens, composición del dataset ni etapas de RLHF o DPO en la información proporcionada.
+Los grafos y formatos de pesos han sido modificados respecto a las publicaciones originales para permitir la ejecución en WebGPU: las proyecciones del modelo de lenguaje usan cuantización de bloques de 4 bits y las del codificador y la fusión, 8 bits. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicó RLHF o DPO; el informe técnico de AmphionLive (arXiv:2612.13684) es la referencia para el entrenamiento y las evaluaciones originales del sistema.
 
 ## Capacidades
 
-- Conversión de audio a audio en modo full-duplex, con procesamiento por tramas y estado persistente entre ellas.
-- Gestión de turnos de conversación mediante un clasificador de cesión de turno dedicado.
-- Codificación de voz en streaming con Nemotron FastConformer y filtros mel.
-- Evaluación incremental del Thinker, una posición por trama de audio.
-- Ejecución en navegador mediante ONNX Runtime y WebGPU, sin servidor dedicado.
-- Integración con el estudio de voz Duplex, que sintetiza la respuesta con un sintetizador de voz local.
-- Soporte de tool calling, agentes, visión, matemáticas o modo de razonamiento: no disponible en la información proporcionada.
-- Cobertura multilingüe: no disponible.
+- Conversación de voz full-duplex: escucha y habla de forma simultánea, con clasificador de cesión de turno para gestionar interrupciones.
+- Audio-a-audio en streaming: procesa el audio trama a trama con estado persistente (KV o gated-delta) entre tramas.
+- Síntesis de voz a 48 kHz mediante Talker con flow-matching en cuatro pasos y AudioVAE.
+- Condicionamiento de hablante (Amphion Female, ts004) en la variante Talker incluida.
+- Ejecución en navegador mediante ONNX Runtime WebGPU, sin servidor.
+- Múltiples tallas de Thinker (0,6B a 9B) para ajustar el equilibrio entre calidad y recursos.
+- No se documentan capacidades de tool calling, agentes, visión, matemáticas ni multilingüismo en la información disponible.
 
 ## Casos de uso
 
-- Demostraciones de voz en navegador: el paquete permite ejecutar el pipeline de audio-a-audio íntegramente en el cliente con WebGPU, útil para prototipos y demos públicas sin infraestructura de servidor.
-- Asistentes conversacionales de baja latencia: el esquema de evaluación por tramas con estado persistente encaja en diálogos donde la respuesta debe solaparse con el habla del usuario.
-- Evaluación de modelos de voz sin GPU dedicada: al correr en el navegador, un investigador puede comparar variantes de 0.6B a 9B en hardware de consumo.
-- Investigación en interacción por turnos: el clasificador de cesión de turno permite estudiar políticas de toma de palabra en conversaciones habladas.
-- Integración en aplicaciones web de accesibilidad: un asistente de voz embebido que no requiere enviar audio a un servidor externo, con la consiguiente reducción de exposición de datos.
-- Base para pipelines de voz experimentales: los grafos ONNX y el manifiesto JSON permiten sustituir componentes (por ejemplo, el sintetizador) manteniendo el resto del pipeline.
-- Pruebas de cuantización en producción: la mezcla de 4 bits por bloques en lenguaje y 8 bits en codificador y fusión sirve como caso de estudio de compromiso entre calidad y tamaño en despliegue web.
+- Asistente de voz en el navegador: el paquete permite ejecutar un asistente conversacional full-duplex íntegramente en el cliente con WebGPU, sin enviar audio a un servidor, lo que reduce latencia y costes de infraestructura.
+- Demostraciones interactivas en web: el proyecto Duplex voice studio puede incrustar el sistema en una página para mostrar conversación de voz en tiempo real a usuarios o evaluadores.
+- Atención al cliente con interrupciones: el clasificador de cesión de turno y el modo full-duplex permiten que el usuario interrumpa al sistema, algo adecuado para flujos de soporte donde el turno de palabra es dinámico.
+- Prototipado de agentes de voz: los desarrolladores pueden experimentar con las distintas tallas del Thinker (0,6B a 9B) para medir calidad frente a consumo de recursos antes de desplegar en producción.
+- Aplicaciones de accesibilidad: un asistente de voz local en el navegador puede ayudar a usuarios con dificultades motoras o visuales sin requerir instalación de software.
+- Evaluación de despliegue edge: el paquete sirve como referencia para portar sistemas de voz a WebGPU y medir el rendimiento de la cuantización de bloques de 4 y 8 bits en hardware de cliente.
+- Investigación en conversación full-duplex: al conservar el estado entre tramas y exponer los grafos ONNX, facilita la experimentación con latencia y gestión de turnos en entornos reproducibles.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card señala que las puntuaciones de benchmark publicadas corresponden al sistema original de los autores y no a esta conversión.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica que las puntuaciones publicadas en el informe de AmphionLive corresponden al sistema de los autores, no a este port para WebGPU.
 
 ## Requisitos de hardware
 
-- El repositorio completo ocupa 12,2 GB; cada carpeta de tamaño contiene solo su bundle, por lo que el peso efectivo en inferencia depende de la variante elegida.
-- La ejecución se realiza sobre WebGPU, por lo que se requiere un navegador con soporte de WebGPU y una GPU compatible (Chrome y Edge en versiones recientes, según disponibilidad del backend).
-- VRAM estimada por variante: no disponible de forma explícita; a modo orientativo, el Thinker de 0.6B en 4 bits es el candidato más ligero y el de 9B en 4 bits el más exigente.
-- GPU de consumo: no se especifican modelos concretos soportados; la viabilidad depende del soporte WebGPU del navegador y del controlador.
-- Opciones de despliegue: ONNX Runtime con backend WebGPU en navegador; el paquete no está pensado para vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada: no disponible de forma explícita; el repositorio ocupa 14,1 GB en disco e incluye varias tallas del Thinker, por lo que el consumo en ejecución dependerá de la talla seleccionada.
+- GPU recomendadas: no disponible; el paquete está orientado a WebGPU, por lo que requiere un navegador y una GPU compatibles con WebGPU (no se especifican modelos concretos).
+- GPU de consumo: no disponible; no se indica si cabe en tarjetas como RTX 4090 u otras.
+- Opciones de despliegue: ONNX Runtime con backend WebGPU en navegador; el proyecto Duplex voice studio como interfaz de referencia.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| AmphionLive-1.0-WebGPU | 0.6B a 9B (Thinker) | no disponible | ONNX + WebGPU | other (por componente) | Hugging Face, repo de 12,2 GB |
-| AmphionLive 1.0 (original) | 0.6B a 9B | no disponible | MLX 4-bit y otros | según release original | Hugging Face (org. AmphionLive) |
-| Alternativas de voz full-duplex | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de información suficiente para establecer una comparativa cuantitativa con otros sistemas de voz full-duplex.
+No disponible. No se han proporcionado datos de rendimiento ni de modelos comparables en la información disponible.
 
 ## Limitaciones y advertencias
 
-- No es un modelo original: es una conversión de terceros; los grafos y formatos de pesos difieren de las releases oficiales.
-- Los benchmarks publicados no aplican a esta conversión, sino al sistema de los autores.
-- La licencia es compuesta ("upstream-component-licenses"): cada componente conserva su licencia y aviso, por lo que el uso comercial exige revisar cada archivo de licencia incluido.
-- El sintetizador de voz (Dots Talker) no se incluye y se distribuye por separado upstream; sin él, el pipeline no genera audio de salida completo.
-- Dependencia de WebGPU: la compatibilidad de navegadores y controladores es limitada y variable.
-- Sesgos, riesgo de alucinación y limitaciones idiomáticas: no disponibles en la información proporcionada.
-- El repositorio no registra descargas ni likes, lo que reduce la evidencia de uso en producción.
-- No se especifican requisitos mínimos de VRAM ni latencias, lo que dificulta planificar un despliegue real.
+- Los grafos y formatos de pesos están modificados respecto a las publicaciones originales; los resultados pueden diferir de los del sistema evaluado por los autores.
+- La licencia es "other" con licencias de componentes upstream: es necesario revisar los archivos de licencia y aviso de cada componente (carpeta shared y cada talla) antes de cualquier uso comercial.
+- No se documentan idiomas soportados; no se puede asumir cobertura multilingüe.
+- No hay datos de benchmarks para este port, por lo que la calidad real en WebGPU es desconocida.
+- El condicionamiento de hablante incluido es fijo (Amphion Female, ts004); no se documenta soporte para otras voces.
+- El tamaño del repositorio (14,1 GB) y la dependencia de WebGPU limitan su uso a navegadores y equipos compatibles.
+- Riesgo de alucinación y sesgos: no disponible en la información proporcionada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/mohsenvand/AmphionLive-1.0-WebGPU
-- Estudio de voz Duplex: https://neovand.github.io/duplex/
-- Scripts de exportación: https://github.com/NeoVand/duplex/tree/main/scripts/export
-- Informe de AmphionLive: https://huggingface.co/papers/2612.13684
+- Hugging Face: https://huggingface.co/mohsenvand/AmphionLive-1.0-WebGPU
+- Duplex voice studio: https://neovand.github.io/duplex/
+- Scripts de conversión: https://github.com/NeoVand/duplex/tree/main/scripts/export
+- Informe AmphionLive: https://huggingface.co/papers/2612.13684
 - Código fuente upstream: https://github.com/AmphionTeam/AmphionLive
-- Checkpoints originales: https://huggingface.co/AmphionLive
+- Checkpoints AmphionLive: https://huggingface.co/AmphionLive
 - Licencias de componentes: https://huggingface.co/mohsenvand/AmphionLive-1.0-WebGPU/tree/main/shared

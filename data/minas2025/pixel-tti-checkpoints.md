@@ -2,86 +2,76 @@
 
 ## Resumen
 
-pixel-tti es una familia de generadores de pixel art condicionados por texto, entrenados desde cero en espacio de píxeles a resolución nativa. Lo desarrolla el usuario independiente minas2025 y se publica en Hugging Face como un repositorio de checkpoints con tres niveles de resolución: 16×16, 32×32 y 64×64 píxeles. Cada nivel emplea una UNet pequeña propia con un codificador de texto CLIP ViT-B/32 congelado, y el muestreo se realiza mediante rectified flow con pesos EMA.
+`pixel-tti-checkpoints` es un repositorio de checkpoints publicado por el usuario `minas2025` en Hugging Face, etiquetado con el pipeline `text-to-image`. El repositorio ocupa 0,5 GB y fue creado el 5 de diciembre de 2026, con una ultima actualizacion el 11 de diciembre de 2026. No acumula descargas ni likes en el momento de la consulta.
 
-El modelo resuelve un nicho concreto: la generación de sprites y assets de pixel art de baja resolución sin recurrir a superresolución ni a difusión en espacio latente. Al operar directamente en píxeles a la resolución objetivo, evita artefactos de reescalado y produce imágenes con rejilla de píxeles nítida, algo relevante para pipelines de videojuegos, prototipado de assets y datasets sintéticos de pixel art.
+La model card asociada es extremadamente escasa: se limita a la advertencia "DO NOT INSTALL. THIS IS UNFINISHED.", lo que indica que el autor considera el trabajo incompleto y desaconseja su instalacion. No se documenta arquitectura, tamano de parametros, datos de entrenamiento ni resultados de evaluacion.
 
-La relevancia es limitada pero específica: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, el tamaño total es de 0,5 GB y la licencia es "other" sin términos detallados en la model card. El nivel de 32×32 se declara como el más sólido, con 25 de 32 aciertos claros sobre prompts no vistos. No se dispone de información sobre idiomas soportados ni sobre resultados de benchmarks estándar.
+Por todo ello, el modelo no es evaluable tecnicamente con la informacion disponible y no deberia utilizarse en entornos de produccion. Esta ficha recoge los pocos datos verificables y marca explicitamente como "no disponible" todo aquello que la informacion proporcionada no cubre.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | UNet de difusión en espacio de píxeles con codificador de texto CLIP ViT-B/32 congelado |
-| Parámetros totales | ~30 M (16px, base 128); ~16 M (32px, base 96); ~62 M (64px, base 144) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (condicionamiento por texto CLIP, sin ventana de contexto declarada) |
-| Tipos de cuantización | no disponible (checkpoints en `state_dict` PyTorch, sin variantes GGUF/ONNX publicadas) |
+| Arquitectura | no disponible |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | other (términos no detallados en la model card) |
-| Formato de pesos | `.pt` (diccionario con `model`, `ema` y `step`) |
+| Licencia | other (sin texto de licencia especificado) |
+| Formato de pesos | no disponible (repo de 0,5 GB, sin listado de ficheros) |
 
 ## Arquitectura y entrenamiento
 
-Cada nivel de resolución es una UNet independiente entrenada desde cero en espacio de píxeles, sin VAE ni espacio latente. El condicionamiento textual proviene de un CLIP ViT-B/32 congelado. El muestreo usa rectified flow con pesos EMA, entre 80 y 100 pasos Euler y classifier-free guidance con escala 2,0. El checkpoint se guarda como un diccionario con el estado del modelo, el estado EMA y el número de paso.
+No se ha publicado informacion sobre la arquitectura del modelo. El pipeline declarado en Hugging Face es `text-to-image`, lo que sugiere un modelo generativo de imagenes condicionado por texto, pero no se especifica si se trata de un modelo de difusion, un transformer autorregresivo sobre tokens visuales, un modelo hibrido u otra familia.
 
-Los datos de entrenamiento varían por nivel: el de 16px usa el dataset v6/16 con 1.404.065 filas y 120.000 pasos; el de 32px usa v5/32 con 180.598 filas, 120.000 pasos más 40.000 de fine-tuning de simetría; el de 64px usa v5/64 con 177.254 filas y 120.000 pasos, con una variante adicional de 60.000 pasos de fine-tuning con aumento de captions. El fine-tuning de simetría del nivel de 32px refleja únicamente muestras cuya propia puntuación de simetría supera 0,82, de modo que los sprites asimétricos conservan su orientación. No se documenta el uso de RLHF ni DPO.
+Tampoco hay datos sobre el numero de tokens o imagenes de entrenamiento, la composicion del dataset, el uso de tecnicas de alineacion como RLHF o DPO, ni innovaciones tecnicas como decodificacion especulativa o atencion lineal. La model card no aporta ninguna descripcion tecnica adicional mas alla del aviso de que el trabajo esta sin terminar.
 
 ## Capacidades
 
-- Generación de imágenes de pixel art condicionadas por texto a 16×16, 32×32 y 64×64 píxeles.
-- Producción de sprites y assets en resolución nativa, sin reescalado ni superresolución.
-- Mejor adherencia a prompts en el nivel de 32×32 (25/32 aciertos claros sobre captions no vistos).
-- Fine-tuning de simetría en 32px para sprites simétricos sin perder orientación en los asimétricos.
-- Variante de 64px con fine-tuning de aumento de captions para mejorar la cobertura textual.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo thinking.
-- Capacidades multilingües: no disponibles.
+- Generacion de imagenes a partir de texto: inferida unicamente del campo `pipeline: text-to-image` de la ficha de Hugging Face; no hay ejemplos ni documentacion que la confirmen.
+- Soporte de tool calling o function calling: no disponible.
+- Soporte de agentes o razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible; el campo de idiomas no esta informado.
+- Capacidades especiales (modo thinking, vision, audio): no disponible.
 
 ## Casos de uso
 
-- Prototipado rápido de sprites para videojuegos: el nivel de 32×32 genera assets de 32×32 píxeles directamente utilizables en motores 2D, con la ventaja de que la salida ya está en la rejilla nativa y no requiere posprocesado de reescalado.
-- Generación de datasets sintéticos de pixel art: los tres niveles permiten producir lotes de imágenes etiquetadas por prompt para entrenar clasificadores o modelos de aumento de datos, aprovechando el bajo coste computacional de UNets de 16 a 62 M de parámetros.
-- Creación de iconos e items de inventario: el nivel de 16×16 es adecuado para iconos de interfaz y objetos pequeños, donde la simetría y la silueta simple importan más que el detalle.
-- Exploración conceptual de estilos de pixel art: con 80-100 pasos Euler y cfg 2,0 se pueden generar variantes de un mismo prompt para evaluar direcciones artísticas antes de encargar trabajo manual.
-- Aumento de datos para clasificadores de sprites: la variante de 64px con captions aumentados permite generar muestras diversas a mayor resolución para entrenar modelos de visión que operen sobre pixel art.
-- Docencia y experimentación con difusión en espacio de píxeles: al ser modelos pequeños entrenados desde cero, sirven para estudiar rectified flow, condicionamiento CLIP congelado y fine-tuning de simetría en un entorno de bajo coste.
+No es posible recomendar casos de uso concretos para este repositorio, ya que el propio autor desaconseja su instalacion y no existe documentacion funcional. A modo de advertencia, se enumeran los escenarios en los que no deberia emplearse:
+
+- Prototipado de generacion texto-imagen en produccion: no existe evidencia de calidad, estabilidad ni licencia clara para uso comercial.
+- Integracion en pipelines de difusion (Diffusers, ComfyUI): el autor indica explicitamente que no se instale.
+- Evaluacion comparativa frente a modelos de difusion establecidos: no hay benchmarks ni muestras publicadas.
+- Fine-tuning o destilacion: no se documentan pesos, formato ni arquitectura.
+- Uso en investigacion reproducible: no hay model card tecnica ni datos de entrenamiento.
+- Despliegue en servidores de inferencia: no se especifican requisitos de hardware ni formato de pesos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La model card aporta únicamente una evaluación cualitativa de adherencia a prompts:
-
-| Nivel | Evaluación declarada |
-|---|---|
-| 16px | 13/16 aciertos claros |
-| 32px | 25/32 claros, 4 parciales, 3 fallos |
-| 64px | 15/32 a 50k pasos |
-
-Los fallos del nivel de 32px se concentran en objetos finos (ambos prompts de `sword`) y en contenedores. El nivel de 64px renderiza limpiamente pero se adhiere peor a los prompts, con captions mucho menos diversos (3.259 plantillas frente a 11.000 en 32px).
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB para los tres niveles, dado el tamaño de los modelos (16 a 62 M de parámetros) y el codificador CLIP ViT-B/32 congelado.
-- GPU recomendadas: cualquier GPU consumer moderna; una RTX 3060 o superior es más que suficiente. También cabe en CPU para generación por lotes pequeños.
-- Cabe en GPU consumer: sí, en todas las gamas actuales, incluidas GTX 1650 y RTX 3050.
-- Opciones de despliegue: al publicarse solo como checkpoints `.pt` con `state_dict`, requiere un script de inferencia propio con PyTorch; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (herramientas orientadas a LLM, no a difusión).
-- Latencia y throughput: no disponibles; con 80-100 pasos Euler por muestra y modelos de decenas de millones de parámetros, se espera latencia baja en GPU, pero no se aportan cifras.
+- VRAM estimada para inferencia: no disponible; el tamano del repositorio (0,5 GB) no permite inferir la arquitectura ni el regimen de memoria.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI, Diffusers): no disponible.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones comparables en la información proporcionada para establecer una comparativa rigurosa con alternativas de la misma categoría (generadores de pixel art condicionados por texto). Se indica "no disponible".
+No disponible. La ausencia de arquitectura, parametros y benchmarks impide establecer una comparativa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Repositorio con 0 descargas y 0 likes: sin validación por parte de la comunidad y sin garantías de mantenimiento.
-- Licencia "other" sin términos detallados en la model card: riesgo legal para uso comercial; es necesario contactar con el autor antes de integrarlo en producción.
-- Idiomas soportados no declarados; el comportamiento multilingüe es desconocido.
-- El nivel de 64px se adhiere peor a los prompts que el de 32px y tiene captions menos diversos.
-- Fallos documentados en objetos finos (espadas) y contenedores en el nivel de 32px.
-- Riesgo de alucinación visual: al ser un modelo generativo pequeño, puede producir sprites incoherentes o ignorar partes del prompt.
-- Solo se publican pesos `.pt`; no hay variantes GGUF, ONNX ni scripts de inferencia empaquetados, lo que añade trabajo de integración.
-- No se documentan sesgos demográficos ni de estilo; el dataset de entrenamiento no está descrito en composición.
-- No apto para generación de imágenes fotorrealistas ni de alta resolución: está especializado en pixel art de 16 a 64 píxeles.
+- El autor indica de forma explicita "DO NOT INSTALL. THIS IS UNFINISHED.", por lo que el repositorio debe considerarse no apto para uso.
+- Licencia "other" sin texto asociado: no se conocen los terminos de uso comercial ni de redistribucion.
+- Sin informacion sobre sesgos, riesgo de alucinacion o limitaciones de contexto e idioma.
+- Sin model card tecnica ni ejemplos de salida: no es posible verificar la calidad de las imagenes generadas.
+- Repositorio con 0 descargas y 0 likes: no hay evidencia de uso o validacion por parte de la comunidad.
+- No se especifica el formato de pesos ni los ficheros incluidos en el repositorio de 0,5 GB.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/minas2025/pixel-tti-checkpoints
+- Repositorio en Hugging Face: https://huggingface.co/minas2025/pixel-tti-checkpoints
+- No se han encontrado otros enlaces (papers, blogs, repositorios de codigo o demos) en la informacion disponible.

@@ -2,90 +2,92 @@
 
 ## Resumen
 
-Gemma 4 12B it abliterated 4bit MLX es una cuantización en 4 bits del modelo abliterado `OpenYourMind/gemma-4-12B-it-abliterated-uncensored`, empaquetada en formato MLX para ejecución local en Apple Silicon. La publica el usuario divinetribe y está pensada para su uso en Macs con memoria unificada moderada (el autor indica que funciona con holgura en un Mac de 32 GB y es viable en uno de 24 GB), sin depender de la nube ni de claves de API.
+`divinetribe/gemma-4-12B-it-abliterated-4bit-mlx` es una cuantizacion en 4 bits (formato MLX, grupo de 64) de un Gemma 4 de 12B con ajuste instructivo y "abliterated", es decir, con la direccion de rechazo suprimida para reducir negativas ante peticiones benignas pero sensibles. Lo publica el usuario divinetribe a partir del modelo base `OpenYourMind/gemma-4-12B-it-abliterated-uncensored`, y esta empaquetado especificamente para Apple Silicon mediante `mlx-vlm`.
 
-El modelo base es una variante "abliterated" de Gemma 4 de 12.000 millones de parámetros: la abliteración suprime la dirección interna de rechazo del modelo para que no se niegue a peticiones benignas pero controvertidas, según la propia model card. No se trata de una mejora de capacidades, sino de un cambio de comportamiento. La cuantización es de 4 bits con tamaño de grupo 64, generada con mlx-vlm, y el repositorio ocupa 11,0 GB.
+El problema que resuelve es ejecutar un modelo de 12B en local en un Mac sin depender de la nube ni de claves de API, con un peso de repositorio de 11,0 GB que, segun la model card, cabe con holgura en un Mac de 24 GB de memoria unificada. Es relevante ahora porque encaja en flujos de agentes locales (el autor lo integra como pieza de su stack `claude-code-local`, que expone una API compatible con Anthropic sobre MLX) y porque la cuantizacion 4-bit de MLX reduce el coste de memoria frente a los pesos en precision completa.
 
-Su relevancia radica en que permite ejecutar un modelo de 12B en hardware de consumo de Apple con una huella de memoria reducida, integrado en el stack `claude-code-local` del autor como alternativa local a APIs comerciales.
+La arquitectura declarada es Gemma 4 (variante "unified"), con 12B de parametros segun el nombre del modelo, licencia Gemma y soporte de idioma declarado unicamente en ingles. No hay informacion sobre longitud de contexto, datos de entrenamiento ni benchmarks en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Gemma 4 (unified), convertida con mlx-vlm |
-| Parametros totales | 12B (según el nombre del modelo; recuento no verificado) |
+| Arquitectura | Gemma 4 (unified), transformer; conversion con mlx-vlm |
+| Parametros totales | 12B (segun nombre del modelo; recuento sin verificar) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits, group size 64 (MLX) |
-| Idiomas soportados | inglés (en) |
+| Tipos de cuantizacion | 4-bit, group size 64 (MLX) |
+| Idiomas soportados | en (ingles) |
 | Licencia | gemma |
-| Formato de pesos | MLX (safetensors), librería mlx / mlx-lm / mlx-vlm |
+| Formato de pesos | safetensors (formato MLX, libreria `mlx` / `mlx-lm` / `mlx-vlm`) |
+
+Datos adicionales del repositorio: tamano del repo 11,0 GB, 1.768 descargas, 1 like, pipeline `text-generation`, creado el 2026-06-05 y actualizado el 2026-12-18. Modelo base: `OpenYourMind/gemma-4-12B-it-abliterated-uncensored` (relacion: quantized).
 
 ## Arquitectura y entrenamiento
 
-La model card indica que se trata de una arquitectura Gemma 4 (unified) convertida mediante mlx-vlm y cuantizada a 4 bits con tamaño de grupo 64. El modelo base es `OpenYourMind/gemma-4-12B-it-abliterated-uncensored`, una versión abliterated de Gemma 4 12B instruida. La abliteración, realizada por OpenYourMind, suprime la dirección de rechazo del modelo; la conversión a MLX y la cuantización las realiza divinetribe.
+Se trata de un modelo de la familia Gemma 4 en su variante "unified", convertido y cuantizado con `mlx-vlm` a 4 bits con group size 64. La model card no detalla la arquitectura interna (numero de capas, dimensiones, tipo de atencion ni si incorpora mecanismos hibridos), por lo que esos datos deben considerarse no disponibles.
 
-No se proporcionan en la información disponible datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si hubo RLHF, DPO u otras etapas de alineamiento en el modelo base. Tampoco se documentan innovaciones técnicas adicionales más allá de la propia cuantización MLX y la abliteración.
+El modelo original es un ajuste instructivo (`-it`) sobre el que se ha aplicado "abliteration", una tecnica que identifica y suprime la direccion de activacion asociada al rechazo para que el modelo no se niegue ante peticiones benignas pero "edgy". El autor de la abliteration es OpenYourMind; la conversion a MLX y la cuantizacion son de divinetribe. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni sobre si hubo RLHF, DPO u otras fases de alineamiento.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés (pipeline text-generation).
-- Comportamiento "uncensored": la abliteración reduce los rechazos ante peticiones benignas pero controvertidas, según el autor.
-- Ejecución local en Apple Silicon mediante MLX, sin nube ni API key.
-- Integración como backend en el stack `claude-code-local` (servidor nativo MLX con API de Anthropic).
-- No se documentan capacidades de visión, audio, tool calling, agentes o razonamiento multi-paso en la información disponible.
-- Multilingüe: no disponible; solo se declara inglés.
+- Generacion de texto y conversacion multi-turno (pipeline `text-generation`, etiqueta `conversational`).
+- Ajuste instructivo (`-it`), orientado a seguir instrucciones.
+- Supresion de la direccion de rechazo (abliteration): reduce negativas ante peticiones benignas pero sensibles.
+- Ejecucion local en Apple Silicon via MLX, con soporte de `mlx-vlm` y `mlx-lm`.
+- Integracion como backend de agentes locales: la model card lo describe como pieza "drop-in" del stack `claude-code-local`, que expone una API compatible con Anthropic.
+- Capacidades de razonamiento, codigo, matematicas, vision, tool calling o function calling: no disponible (no se documentan en la informacion proporcionada).
+- Capacidades multilingues: solo ingles declarado.
 
 ## Casos de uso
 
-- Asistente de código local en Mac: el modelo puede ejecutarse con `mlx_vlm.generate` o como backend de `claude-code-local`, permitiendo flujos de generación y edición de código sin salida a la nube en equipos Apple Silicon de 24-32 GB.
-- Prototipado y experimentación con LLM en local: útil para desarrolladores que quieran probar un modelo de 12B cuantizado a 4 bits en un MacBook sin depender de servicios externos.
-- Generación de texto conversacional en inglés con contexto de privacidad: al ejecutarse íntegramente en el dispositivo, es adecuado para tareas donde los datos no deben salir del equipo.
-- Evaluación de modelos abliterated: sirve como referencia para comparar el comportamiento de un Gemma 4 12B con y sin supresión de la dirección de rechazo.
-- Integración en pipelines de agentes locales: el autor lo presenta como "fighter" en su leaderboard de agentes locales, por lo que puede usarse en tareas de agente evaluadas por el sistema de ficheros.
-- Despliegue en entornos con memoria limitada: al ocupar 11 GB en disco y estar cuantizado a 4 bits, es una opción para Macs de 24 GB donde un modelo de 31B no cabe con holgura.
+- Asistente de codigo local en Mac: el modelo puede ejecutarse como backend de un servidor compatible con la API de Anthropic (via `claude-code-local`), permitiendo flujos de asistencia de programacion sin salida a la nube y sin claves de API, con 11 GB de pesos en un Mac de 24 GB.
+- Prototipado de agentes en Apple Silicon: al estar en formato MLX y ser compatible con `mlx-vlm`, sirve para probar pipelines de agentes y tareas multi-paso en hardware de escritorio antes de pasar a produccion.
+- Generacion de texto conversacional con requisitos de privacidad: al ejecutarse en local, los datos no salen del equipo, lo que encaja en escenarios con contenido sensible donde no se puede usar un API externo.
+- Evaluacion de tecnicas de abliteration: util para investigadores que quieran comparar el comportamiento de un Gemma 4 12B con y sin supresion de la direccion de rechazo en tareas benignas pero potencialmente filtradas.
+- Despliegue en entornos sin conectividad: un Mac con 24 GB o mas puede servir un modelo de 12B en 4 bits para tareas de generacion de texto sin red ni servicios externos.
+- Experimentacion con cuantizacion 4-bit en MLX: el repositorio sirve como referencia de conversion y cuantizacion (group size 64) de un modelo Gemma 4 12B, reutilizable para otros modelos de la misma familia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: el autor indica que funciona con holgura en un Mac de 32 GB y es viable en uno de 24 GB; el repositorio ocupa 11,0 GB en disco.
-- GPU recomendadas: Apple Silicon (Mac con memoria unificada de 24 GB o superior, según el autor).
-- GPU de consumo: no está pensado para GPUs NVIDIA/AMD; el formato MLX es específico de Apple Silicon. No se documenta compatibilidad con CUDA.
-- Opciones de despliegue: MLX (`mlx-vlm`, `mlx-lm`), y el stack `claude-code-local` del autor. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- VRAM/memoria unificada estimada: los pesos ocupan aproximadamente 11 GB (tamano del repo); la model card indica que funciona con holgura en un Mac de 24 GB y que es la variante "ligera" frente a un 31B que resulta ajustado en 32 GB.
+- Hardware objetivo: Apple Silicon (etiquetas `apple-silicon`, `macbook`, `on-device`). No se mencionan GPU NVIDIA ni CUDA.
+- Cabe en GPU de consumo: si, en Macs con memoria unificada de 24 GB o superior; no hay datos para GPUs de consumo NVIDIA.
+- Opciones de despliegue: `mlx-vlm` (comando `python -m mlx_vlm.generate`), `mlx-lm` y el stack `claude-code-local` con la variable `MLX_MODEL` apuntando al repositorio. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| divinetribe/gemma-4-12B-it-abliterated-4bit-mlx | 12B | no disponible | 4 bits MLX (group 64) | gemma | Hugging Face (MLX) |
-| OpenYourMind/gemma-4-12B-it-abliterated-uncensored | 12B | no disponible | pesos completos (base) | gemma | Hugging Face |
-| Gemma 4 12B it (original) | 12B | no disponible | no disponible | gemma | no disponible en la información |
+| divinetribe/gemma-4-12B-it-abliterated-4bit-mlx | 12B | no disponible | 4-bit MLX (group 64) | gemma | Hugging Face, 1.768 descargas |
+| OpenYourMind/gemma-4-12B-it-abliterated-uncensored (base) | 12B | no disponible | no disponible | gemma | Hugging Face |
+| Otros modelos de la coleccion divinetribe (Gemma 4 12B a Llama 3.3 70B, Qwen3, Qwen3-VL, Hermes 4, Muse Glimmer 30B) | 12B-70B | no disponible | MLX | variable | Hugging Face, coleccion "Abliterated MLX for Apple Silicon" |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
+No se dispone de datos de rendimiento ni de contexto para establecer una comparativa cuantitativa con alternativas de la misma categoria; los datos de la tabla se limitan a lo declarado en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La abliteración suprime la dirección de rechazo: el modelo puede responder a peticiones controvertidas que un Gemma 4 estándar rechazaría. El autor advierte explícitamente de que no es una mejora de capacidades y de que se debe usar con responsabilidad.
-- Riesgo de alucinación: no se documenta; al ser un modelo de 12B cuantizado a 4 bits, cabe esperar degradación respecto a la versión en precisión completa, aunque no hay datos en la información disponible.
-- Idioma: solo se declara inglés; el rendimiento en castellano no está documentado.
-- Longitud de contexto: no disponible.
-- Licencia: licencia Gemma, con las restricciones de uso comercial que establezca el upstream; el autor recuerda que el usuario sigue vinculado a la licencia Gemma original.
-- Formato MLX: no es portable a GPUs NVIDIA/AMD sin reconversión; requiere Apple Silicon.
-- Recuento de parámetros sin verificar: el propio repositorio advierte de que el recuento de parámetros no está verificado y no debe inferirse el tamaño de pesos ni la VRAM a partir de él.
-- Datos de la model card: las cifras de estrellas y descargas que aparecen en la model card (3,9k estrellas, 94,0k descargas globales, 4,6k descargas del modelo) proceden del autor y no están verificadas.
+- La abliteration no es una mejora de capacidades: suprime la direccion de rechazo y puede aumentar la probabilidad de generar contenido sensible o inapropiado; el autor recomienda uso responsable.
+- Riesgo de alucinacion: no se documenta ninguna evaluacion de fidelidad; como cualquier modelo generativo de 12B, puede producir afirmaciones incorrectas.
+- Idioma: solo se declara ingles; el rendimiento en castellano no esta garantizado ni documentado.
+- Contexto: no se indica la longitud de contexto soportada, lo que impide planificar tareas de contexto largo.
+- Licencia: se mantiene la licencia Gemma del modelo base; el uso comercial y la redistribucion estan sujetos a sus terminos, que no se detallan en la informacion disponible.
+- Plataforma: el formato MLX esta orientado a Apple Silicon; no es directamente desplegable en GPUs NVIDIA sin reconversion.
+- Cuantizacion 4-bit: la perdida de precision frente a los pesos originales no esta cuantificada en la informacion disponible.
+- El recuento de parametros del repositorio figura como "sin verificar"; el tamano de 12B procede del nombre del modelo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/divinetribe/gemma-4-12B-it-abliterated-4bit-mlx
+- Modelo en Hugging Face: https://huggingface.co/divinetribe/gemma-4-12B-it-abliterated-4bit-mlx
 - Modelo base: https://huggingface.co/OpenYourMind/gemma-4-12B-it-abliterated-uncensored
-- Repositorio MLX: https://github.com/ml-explore/mlx
-- Proyecto claude-code-local: https://github.com/nicedreamzapp/claude-code-local
-- Leaderboard de agentes locales: https://nicedreamzapp.github.io/agent12/
-- Colección de modelos abliterated MLX: https://huggingface.co/collections/divinetribe/multimodal-abliterated-mlx-vision-audio-6a7ecb01ba8283a90b0ca55b
-- Perfil del autor: https://huggingface.co/divinetribe
-- GitHub del autor: https://github.com/nicedreamzapp
-- Software del autor: https://nicedreamzwholesale.com/software/
+- Perfil del autor en Hugging Face: https://huggingface.co/divinetribe
+- Coleccion "Abliterated MLX for Apple Silicon": https://huggingface.co/collections/divinetribe/multimodal-abliterated-mlx-vision-audio-6a7ecb01ba8283a90b0ca55b
+- Repositorio claude-code-local: https://github.com/nicedreamzapp/claude-code-local
+- Perfil de GitHub del autor: https://github.com/nicedreamzapp
+- Leaderboard Agent-12: https://nicedreamzapp.github.io/agent12/
+- MLX: https://github.com/ml-explore/mlx

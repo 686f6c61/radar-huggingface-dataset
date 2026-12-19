@@ -27,13 +27,13 @@
     "fractional_q4",
     "region:us"
   ],
-  "likes": 19,
-  "downloads_30d": 4,
-  "trending_score": 19,
+  "likes": 26,
+  "downloads_30d": 852,
+  "trending_score": 26,
   "parameters": 29917992192,
   "parameters_human": "29.92B",
-  "storage_bytes": 34257034673,
-  "storage_human": "34.3 GB",
+  "storage_bytes": 16048366489,
+  "storage_human": "16.0 GB",
   "context_length": null,
   "base_model": "meta-models/Muse-Glimmer-1.5-30B",
   "formats": [

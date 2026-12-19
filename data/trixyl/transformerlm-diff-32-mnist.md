@@ -2,51 +2,49 @@
 
 ## Resumen
 
-TransformerLM (Diffusion 784, 32) - MNIST es un artefacto de entrenamiento publicado por el usuario trixyL en Hugging Face, derivado del repositorio de código abierto triloy8/transformerlm. Se trata de un modelo Transformer de difusión discreta enmascarada (objetivo tipo LLaDA) de pequeno tamano, entrenado sobre el conjunto de datos MNIST con las imagenes aplanadas en secuencias de 784 tokens (28x28 píxeles) y cuantizadas en 32 niveles discretos. El modelo incorpora generación condicional por clase mediante un etiqueta nula para classifier-free guidance (CFG).
+TransformerLM (Diffusion 784, 32) - MNIST es un modelo de difusion discreta enmascarada de tipo Transformer, desarrollado por el usuario trixyL como artefacto de entrenamiento del proyecto triloy8/transformerlm. Se trata de un modelo experimental de muy pequeno tamano (12 capas, d_model 256) entrenado sobre el conjunto de datos MNIST con imagenes binarizadas a 32 niveles, tratando cada imagen de 28x28 como una secuencia de 784 tokens.
 
-El interés de este modelo no reside en su rendimiento como generador de imagenes de produccion, sino en su valor como referencia reproducible: el autor documenta el commit exacto del repositorio, la configuracion de ejecucion, el hardware empleado (una unica NVIDIA A40 de 48 GB) y un tiempo de entrenamiento de aproximadamente dos horas para 6.000 pasos. Esto lo convierte en un ejemplo didactico y verificable de como aplicar objetivos de difusión discreta a dominios no textuales con un presupuesto computacional muy reducido.
+El modelo emplea un objetivo de difusion discreta al estilo LLaDA, con generacion condicionada por clase mediante classifier-free guidance (CFG) y una etiqueta nula. Su relevancia es principalmente educativa y de investigacion: sirve como referencia reproducible y ligera para estudiar objetivos de difusion discreta en lugar de los habituales modelos autorregresivos o de difusion continua.
 
-La relevancia actual es la de servir como banco de pruebas para investigacion en modelos de difusión aplicados a secuencias discretas, asi como para experimentar con decodificacion iterativa y CFG en un contexto controlado. No es un modelo de lenguaje general ni un generador de imagenes de alta fidelidad: es un checkpoint de investigacion con un alcance muy acotado.
+El repositorio contiene los artefactos de un checkpoint de 6.000 pasos (pesos en safetensors, estado del optimizador y estado del generador aleatorio), junto con la configuracion de ejecucion. Fue entrenado en una unica GPU NVIDIA A40 (48 GB) en aproximadamente 2 horas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Diffusion Transformer (objetivo LLaDA-style, difusión discreta enmascarada) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 784 tokens (28x28 píxeles de MNIST aplanados) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors, presumiblemente fp32/bf16; no se documenta) |
-| Idiomas soportados | en (etiqueta de la model card; el modelo no procesa texto natural) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (incluye checkpoint de 6k pasos, estado del optimizador y estado RNG) |
+| Arquitectura | Diffusion Transformer (objetivo de difusion discreta enmascarada, estilo LLaDA) |
+| Parametros totales | no disponible (repositorio de 0,8 GB; incluye pesos, optimizador y estado RNG) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 784 tokens (imagen 28x28) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en (segun metadatos; el modelo opera sobre tokens de imagen, no texto) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un Transformer de difusión discreta con 12 capas, 8 cabezas de atencion, dimension de modelo (d_model) de 256 y dimension de feed-forward (d_ff) de 1024. La entrada son imagenes MNIST aplanadas en 784 tokens, cada uno representando un píxel cuantizado en 32 niveles discretos. El objetivo de entrenamiento es de tipo LLaDA (difusión enmascarada discreta), en el que el modelo aprende a reconstruir tokens enmascarados de forma iterativa. La generación es condicional por clase mediante una etiqueta nula que permite classifier-free guidance (CFG).
+El modelo es un Diffusion Transformer con 12 capas, 8 cabezas de atencion, dimension de modelo (d_model) de 256 y dimension de feed-forward (d_ff) de 1024. Emplea un objetivo de difusion discreta enmascarada similar al de LLaDA: los tokens de la imagen se enmascaran de forma progresiva y el modelo aprende a reconstruirlos. Cada imagen de MNIST (28x28 pixeles) se representa como una secuencia de 784 tokens, con los valores de pixel binarizados a 32 niveles.
 
-El entrenamiento se realizo sobre el dataset ylecun/mnist durante aproximadamente 6.000 pasos en una unica NVIDIA A40 (48 GB), con un tiempo de ejecucion de unas dos horas. El checkpoint publicado incluye los pesos en safetensors, el estado del optimizador y el estado del generador de numeros aleatorios (RNG), lo que facilita la reproducibilidad exacta. El commit del repositorio desde el que se entreno esta documentado explicitamente. No se especifican en la informacion disponible el numero total de tokens de entrenamiento, la composicion exacta del dataset mas alla de MNIST, ni si se aplicaron fases de RLHF o DPO (no aplicables en este contexto).
+El entrenamiento se realizo sobre el dataset ylecun/mnist con generacion condicionada por clase, usando una etiqueta nula para classifier-free guidance (CFG). Se ejecuto durante unos 6.000 pasos en una unica NVIDIA A40 (48 GB) con un tiempo de ejecucion aproximado de 2 horas. El repositorio incluye el estado completo del optimizador y del generador aleatorio, lo que permite reanudar el entrenamiento. No se dispone de informacion sobre el numero total de tokens procesados ni sobre la composicion detallada del dataset mas alla de MNIST.
 
 ## Capacidades
 
-- Generacion de imagenes de digitos manuscritos (MNIST) mediante decodificacion iterativa de difusión discreta.
-- Generacion condicional por clase (digitos 0-9) con soporte de classifier-free guidance.
-- Modelado de secuencias discretas de 784 tokens con 32 niveles por token.
-- Reproduccion exacta del entrenamiento gracias a la inclusion de estado del optimizador y RNG.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso en el sentido de los modelos de lenguaje.
-- No tiene capacidades multilingues ni de texto natural: la etiqueta "en" es heredada de la configuracion, no implica procesamiento de lenguaje.
-- No dispone de modo thinking, vision general, audio ni otras capacidades multimodales.
+- Generacion de imagenes de digitos manuscritos (MNIST) mediante difusion discreta enmascarada.
+- Generacion condicionada por clase (digito 0-9) con classifier-free guidance.
+- Reconstruccion de tokens de imagen enmascarados (objetivo de denoising).
+- No soporta generacion de texto, razonamiento, codigo ni matematicas: opera exclusivamente sobre tokens de imagen.
+- No dispone de soporte de tool calling, function calling ni comportamiento de agente.
+- Capacidades multilingues: no aplica (no es un modelo de lenguaje natural; los metadatos indican "en" pero la entrada son tokens de imagen).
+- No dispone de modo de razonamiento (thinking) ni de capacidades de vision, audio o video en el sentido habitual de un VLM.
 
 ## Casos de uso
 
-- Investigacion en difusión discreta: el modelo sirve como referencia reproducible para estudiar objetivos tipo LLaDA en secuencias discretas con un coste computacional minimo (dos horas en una A40).
-- Docencia y formacion: permite ilustrar el funcionamiento de un Diffusion Transformer y de classifier-free guidance con un ejemplo completo, desde el codigo hasta los pesos.
-- Pruebas de decodificacion iterativa: util para comparar estrategias de muestreo (numero de pasos, schedules de enmascaramiento) en un entorno controlado y de bajo coste.
-- Benchmark de infraestructura: al ser un modelo pequeno con contexto fijo de 784 tokens, sirve para validar pipelines de entrenamiento y evaluacion en una sola GPU.
-- Experimentos de cuantizacion y compresion: permite medir el impacto de distintas precisiones sobre un modelo de difusión discreta sin grandes recursos.
-- Reproduccion de resultados: el checkpoint con estado de optimizador y RNG permite reanudar o auditar el entrenamiento exacto, util en estudios de reproducibilidad.
-- Generacion de datos sinteticos de digitos: puede emplearse para aumentar conjuntos de datos de MNIST en experimentos de augmentation controlados.
+- Investigacion sobre difusion discreta: el modelo sirve como banco de pruebas ligero y reproducible para comparar objetivos de difusion enmascarada (LLaDA) frente a modelos autorregresivos o de difusion continua en un problema controlado como MNIST.
+- Docencia y aprendizaje: por su tamano reducido (12 capas, d_model 256) y su entrenamiento en ~2 horas en una A40, es adecuado para explicar en clase como funciona un Diffusion Transformer y el classifier-free guidance.
+- Generacion condicional de digitos: permite generar muestras de un digito concreto (0-9) usando la etiqueta de clase y CFG, util para estudiar el efecto del peso de guia en la diversidad y fidelidad de las muestras.
+- Reanudacion de entrenamiento: al incluir estado del optimizador y RNG, permite experimentar con curricula de enmascaramiento, cambios de schedule o ajustes de hiperparametros partiendo del checkpoint de 6.000 pasos.
+- Estudio de representaciones internas: con 784 tokens de contexto y 12 capas, es viable analizar mapas de atencion y representaciones latentes en un entorno de bajo coste computacional.
+- Prototipado de pipelines de difusion discreta: sirve para validar codigo de inferencia (schedule de mascaras, numero de pasos de denoising, CFG) antes de escalar a modelos mayores.
 
 ## Benchmarks y rendimiento
 
@@ -54,35 +52,33 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; por el tamano del repo (0,8 GB) y la arquitectura (12 capas, d_model 256), la inferencia deberia caber holgadamente en GPUs consumer con 8 GB o menos, aunque no se documenta una cifra oficial.
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM es probablemente suficiente; el entrenamiento se realizo en una NVIDIA A40 (48 GB).
-- Cabe en GPU consumer: si, previsiblemente en RTX 3060/4060 y superiores, aunque no se confirma en la documentacion.
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI; al ser un modelo de difusión y no un LLM, estas herramientas no son directamente aplicables. El despliegue requeriria el codigo del repositorio triloy8/transformerlm.
+- VRAM estimada para inferencia: no disponible de forma explicita; por el tamano del repositorio (0,8 GB, que incluye optimizador y estado RNG) y la arquitectura (12 capas, d_model 256), los pesos son del orden de decenas de MB, por lo que la inferencia cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos unos pocos GB de VRAM es suficiente; el entrenamiento se realizo en una NVIDIA A40 (48 GB), pero no es un requisito para inferencia.
+- Cabe en GPU consumer: si, practicamente en cualquier GPU consumer moderna (por ejemplo, RTX 3060 o superiores); incluso en CPU es viable para inferencia puntual.
+- Opciones de despliegue: no se especifican en la informacion disponible; al ser un modelo de investigacion con pesos safetensors y codigo en el repositorio triloy8/transformerlm, el despliegue se realizaria mediante el propio codigo del proyecto. No hay confirmacion de soporte en vLLM, llama.cpp, Ollama o TGI.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
+No se dispone de datos de rendimiento ni de comparativas publicadas en la informacion proporcionada. Como referencia cualitativa de la misma categoria (difusion discreta enmascarada), podria compararse con LLaDA, aunque este es un modelo de lenguaje de gran escala y no un modelo de imagen MNIST; no se dispone de metricas para establecer una comparativa cuantitativa.
+
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| TransformerLM (Diffusion 784, 32) - MNIST | no disponible (12 capas, d_model 256) | 784 tokens | Difusión discreta sobre MNIST | Apache 2.0 | Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. Se trata de un artefacto de investigacion de nicho sin benchmarks publicados que permitan una comparacion rigurosa.
+| TransformerLM (Diffusion 784, 32) - MNIST | no disponible | 784 tokens | Generacion de imagenes MNIST | apache-2.0 | Hugging Face (trixyL) |
+| LLaDA | no disponible en esta ficha | no disponible en esta ficha | Modelo de lenguaje con difusion enmascarada | no disponible en esta ficha | no disponible en esta ficha |
 
 ## Limitaciones y advertencias
 
-- Alcance extremadamente limitado: solo genera digitos manuscritos de MNIST; no es un modelo de lenguaje ni un generador de imagenes general.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de calidad de generacion (FID, precision, recall) en la informacion disponible.
-- Sesgos: el modelo hereda los sesgos y limitaciones del dataset MNIST, que contiene digitos manuscritos de una distribucion demografica concreta; no se documenta ningun analisis de sesgo.
-- Riesgo de alucinacion: en el contexto de difusión, puede producir digitos plausibles pero incorrectos o ambiguos; no aplica el concepto de alucinacion textual.
-- Limitaciones de contexto e idioma: contexto fijo de 784 tokens; la etiqueta "en" no implica capacidades linguisticas reales.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo carece de utilidad comercial practica mas alla de la investigacion.
-- Caveat para produccion: no es apto para produccion; es un checkpoint de investigacion con 6.000 pasos de entrenamiento y sin evaluacion formal.
-- Dependencia del codigo externo: requiere el repositorio triloy8/transformerlm en el commit indicado para su uso correcto.
+- Dominio muy restringido: solo genera imagenes de digitos manuscritos de MNIST (28x28, 32 niveles); no es util para texto, codigo ni otras tareas.
+- Tamano y entrenamiento limitados: 6.000 pasos en una unica A40; la calidad de las muestras no esta documentada con metricas (FID, precision/recall, etc.).
+- Riesgo de alucinacion en el sentido de generar digitos fuera de distribucion o muestras poco realistas; no hay evaluacion publicada al respecto.
+- Los metadatos indican idioma "en", pero el modelo no procesa lenguaje natural; no debe interpretarse como un modelo multilingue.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero al ser un artefacto de investigacion sin garantias, no se recomienda su uso en produccion sin validacion propia.
+- El repositorio incluye estado del optimizador y RNG, lo que aumenta el tamano (0,8 GB) respecto a los pesos puros; conviene tenerlo en cuenta al descargar o desplegar.
+- No hay informacion sobre cuantizacion ni sobre soporte en frameworks de inferencia estandar.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/trixyL/transformerlm-diff-32-mnist
-- Repositorio de codigo: https://github.com/triloy8/transformerlm
-- Commit de entrenamiento: https://github.com/triloy8/transformerlm/commit/84a190a106ecefb7cad49f47eac24963d97fe000
-- Dataset MNIST: https://huggingface.co/datasets/ylecun/mnist
+- Hugging Face: https://huggingface.co/trixyL/transformerlm-diff-32-mnist
+- Repositorio del proyecto: https://github.com/triloy8/transformerlm
+- Dataset: https://huggingface.co/datasets/ylecun/mnist

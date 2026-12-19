@@ -2,105 +2,100 @@
 
 ## Resumen
 
-Clef 2 student 4B es un experimento de destilación de conocimiento de tipo "head-only" publicado por el desarrollador independiente maxffarrell. No es un modelo generativo al uso: parte del backbone congelado de Qwen3.5-4B, que procesa cada pregunta por separado, y añade una cabeza lineal entrenada que proyecta el estado oculto final a probabilidades sobre un conjunto cerrado de opciones. El modelo no genera texto; emite decisiones de elección múltiple.
+Clef 2 student 4B es un modelo experimental de decisión (decision-model) publicado por el usuario maxffarrell en Hugging Face. No es un modelo generativo al uso: consiste en un backbone congelado Qwen3.5-4B (de Qwen Team) que procesa cada pregunta por separado y una cabeza lineal entrenada (float32, en safetensors) que proyecta el estado oculto final a probabilidades sobre un conjunto de opciones, sin generar texto. El entrenamiento es una destilación de conocimiento head-only desde un profesor local denominado Clef 2 LUT4 (conversión cuantizada de Cloudflare/clef-2), que proporciona objetivos suaves.
 
-El objetivo es destilar el comportamiento de un "teacher" local, la conversión LUT4 del modelo Clef 2 de Cloudflare, en un estudiante que corre en PyTorch sobre Apple Silicon. El paquete incluye el checkpoint original de Qwen en BF16 (unos 9,3 GB) más una cabeza de decisión separada en float32 y safetensors, con código propio para ejecutar la inferencia. La licencia es Apache 2.0.
-
-Su relevancia es acotada y experimental: sirve como prueba de concepto de destilación sobre cabezas de clasificación con backbone congelado, y como comparación entre ejecución nativa en PyTorch y un paquete cuantizado para Core AI. No está pensado para uso en producción ni para tareas abiertas: el propio autor advierte que el benchmark es sintético y estrecho.
+El paquete ocupa 9,3 GB e incluye el checkpoint BF16 original de Qwen más la cabeza de decisión separada. Su relevancia es acotada: sirve como banco de pruebas de destilación de cabezas de clasificación y de ejecución en Apple Silicon (PyTorch con MPS y un runner Core AI), no como modelo de propósito general. El autor advierte explícitamente de que el benchmark es de ingeniería, estrecho y sintético, y que no debe inferirse fiabilidad en dominio abierto ni preparación para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder (Qwen3.5-4B) con backbone congelado + cabeza lineal de decisión (proyección de 16 vías, bias y temperatura) |
-| Parametros totales | 4B en el backbone (no se detalla el recuento exacto de la cabeza) |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | 192 tokens codificados por pregunta, incluyendo estado, imagen y plantilla (runner Core AI); sin contexto conjunto entre preguntas |
-| Tipos de cuantizacion | BF16 (checkpoint original de Qwen) y float32 para la cabeza; paquete Core AI con pesos cuantizados (LUT4) |
+| Arquitectura | Backbone transformer congelado (Qwen3.5-4B) + cabeza lineal de decisión (proyección de 16 vías inicializada desde embeddings de tokens de letra, con sesgo y temperatura) |
+| Parametros totales | 4B en el backbone (aproximado, según nombre del modelo); tamaño de la cabeza no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | No especificada como ventana del modelo; el runner Core AI limita a 192 tokens codificados por pregunta (incluyendo estado, imagen y plantilla) |
+| Tipos de cuantizacion | BF16 (backbone) y float32 (cabeza); existe una variante Core AI con pesos cuantizados (LUT4 en el profesor, cuantización del estudiante no detallada) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (PyTorch); paquete separado para Core AI |
+| Formato de pesos | safetensors (PyTorch); existe paquete alternativo Core AI |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder de Qwen3.5-4B utilizado como extractor de características congelado. Cada pregunta se procesa de forma aislada: el backbone lee la instrucción y el estado, y su estado oculto final se pasa a una cabeza lineal aprendida que produce probabilidades sobre las opciones disponibles. No hay generación de texto ni decodificación autoregresiva en la salida. La cabeza consiste en una proyección de 16 vías inicializada a partir de los embeddings de tokens de letra, más un sesgo y un parámetro de temperatura.
+El modelo combina un backbone Qwen3.5-4B congelado con una cabeza lineal entrenada que mapea el estado oculto final a probabilidades de opción. Cada pregunta se procesa en su propio contexto de forward, a diferencia de la inferencia conjunta de esquema de Clef 2. La cabeza es una proyección de 16 vías inicializada desde los embeddings de tokens de letra, más un sesgo y una temperatura ajustable.
 
-El entrenamiento emplea destilación de conocimiento con objetivos suaves: entropía cruzada sobre las etiquetas suaves del teacher a temperatura 2 (equivalente a KL) combinada con entropía cruzada sobre las etiquetas gold. El teacher es la conversión cuantizada LUT4 de Cloudflare Clef 2, con enrutamiento de expertos MLX sobre los registros de validación. El conjunto de entrenamiento consta de 24 registros generados localmente con 288 preguntas, cubriendo búsquedas en JSON, categorización de mensajes, comparaciones y formas de colores. Cuatro registros seleccionan el punto de parada y después la cabeza se reajusta sobre los 24 durante 150 pasos de optimizador. Los ocho registros de validación quedan excluidos del ajuste. La referencia metodológica citada es el artículo de Hinton, Vinyals y Dean sobre destilación (2015).
+El conjunto de entrenamiento son 24 registros generados localmente con 288 preguntas, cubriendo búsquedas en JSON, categorías de mensajes, comparaciones y formas de colores. La pérdida combina entropía cruzada de objetivos suaves (equivalente a KL) a temperatura 2 con entropía cruzada de etiqueta dorada. Cuatro registros seleccionan el punto de parada y después la cabeza se reajusta sobre los 24 durante 150 pasos de optimizador. Los ocho registros de evaluación quedan excluidos del ajuste. El profesor es la conversión cuantizada Clef 2 LUT4 de Cloudflare/clef-2 con enrutado de expertos MLX, distinta del modelo BF16 original.
 
 ## Capacidades
 
-- Clasificación de decisiones de elección múltiple sobre un conjunto cerrado de opciones, sin generación de texto.
-- Preguntas de tipo sí/no mediante el modo `noul`.
-- Preguntas de elección con un diccionario de descripciones de opciones (modo `choice`).
-- Puntuación de opciones ordenadas mediante una lista de descripciones (modo `score`).
-- Procesamiento de una imagen por pregunta (una PIL image en el campo `images`), limitado a formas de colores simples en el entrenamiento.
-- Soporte de hasta 16 preguntas por ejecución en el runner Core AI, con 2 a 16 opciones cada una.
-- Sin soporte de vídeo ni de herramientas (tool calling no disponible).
-- Capacidades multilingües: no disponible.
+- Clasificación de opción múltiple sobre preguntas estructuradas: tipos `noul` (sí/no), `choice` (diccionario de descripciones de opción) y `score` (lista ordenada de descripciones).
+- Procesamiento multimodal limitado: acepta una imagen PIL por pregunta (el runner Core AI admite hasta 256 parches de visión; se recomienda imagen pequeña, por ejemplo 256×256).
+- Inferencia local en Apple Silicon mediante PyTorch con MPS (`PYTORCH_ENABLE_MPS_FALLBACK=1`) y mediante un runner Core AI con caché de pesos de bloque.
+- Soporte de hasta 16 preguntas por lote en el runner Core AI, con 2 a 16 opciones cada una (entrenado con 2 a 5 opciones; más opciones no validadas).
+- No soporta vídeo ni herramientas (tool calling). No es un modelo generativo: no produce texto libre.
 
 ## Casos de uso
 
-- Evaluación de pipelines de destilación: sirve como referencia práctica para medir cuánto se acerca una cabeza destilada al comportamiento de un teacher cuantizado en tareas de clasificación cerrada.
-- Clasificación de mensajes en prototipos: el generador de entrenamiento incluye categorización de mensajes, por lo que el modelo puede usarse para etiquetar textos breves en un conjunto fijo de categorías dentro de un entorno controlado.
-- Respuestas a preguntas de opción múltiple sobre un estado estructurado: el modo `choice` permite resolver preguntas cuya respuesta depende de datos aportados en el propio prompt.
-- Verificación de extracción de datos JSON: el conjunto de entrenamiento cubre búsquedas en JSON, así que el modelo puede emplearse para comprobar si una respuesta coincide con el valor esperado de una estructura.
-- Comparaciones numéricas y aritmética simple: los resultados del autor muestran 20/24 aciertos en preguntas de comparación y aritmética, lo que permite usarlo en validaciones internas de este tipo de tareas.
-- Investigación sobre ejecución en Apple Silicon: el paquete incluye runner nativo en PyTorch con MPS y un paquete Core AI, útil para comparar latencia y precisión entre backends en hardware Apple.
-- Docencia y reproducción de experimentos: la receta de reproducción y el código de generación de datos permiten replicar el entrenamiento y estudiar el efecto de la cuantización sobre la cabeza.
+- Clasificación de respuestas en bancos de preguntas sintéticos: el modelo puntúa opciones de preguntas tipo test generadas por plantilla, útil para evaluar pipelines de destilación de cabezas sobre un backbone congelado.
+- Enrutado de decisiones estructuradas sobre estado JSON: dado un estado y una pregunta de búsqueda o categoría, devuelve probabilidades por opción sin generar texto, lo que simplifica la integración en sistemas deterministas.
+- Selección entre categorías de mensajes: el tipo `choice` permite clasificar mensajes en un conjunto cerrado de etiquetas descritas en texto, con identificadores de opción devueltos en la salida.
+- Puntuación ordenada de alternativas: el tipo `score` con lista ordenada sirve para rankings simples de descripciones en tareas de comparación.
+- Clasificación de formas de colores en imágenes pequeñas: el modelo acierta las 24 preguntas de imagen del benchmark (formas de colores simples), por lo que es adecuado para pruebas de visión de baja complejidad.
+- Benchmarking de cuantización en Apple Silicon: comparar el estudiante PyTorch BF16 con la variante Core AI cuantizada en el mismo Mac (mediana de 4,0 s frente a 3,20 s por registro de 12 preguntas) para estudiar el impacto de la cuantización en la calibración.
+- Prototipado de destilación head-only: como receta reproducible (generador `data.py`, receta en `recipe/README.md`) para entrenar cabezas de decisión sobre otros backbones congelados.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre ocho registros sintéticos de validación con 96 preguntas (los registros están agrupados, por lo que no equivalen a 96 ejemplos independientes):
+Resultados en el conjunto retenido de 8 registros sintéticos con 96 preguntas (registros agrupados; no son 96 ejemplos independientes). KL y log loss con logaritmos naturales.
 
-| Modelo | Aciertos gold | Acuerdo con teacher | KL media respecto al teacher | Log loss gold | Segundos medianos por registro de 12 preguntas |
+| Modelo | Aciertos dorados | Acuerdo con profesor | KL medio respecto al profesor | Log loss dorado | Mediana s por registro de 12 preguntas |
 |---|---:|---:|---:|---:|---:|
-| Teacher (Clef 2 LUT4) | 95/96 | 96/96 | 0.0000 | 0.0507 | 18.7 |
-| Backbone (Qwen sin cabeza) | 86/96 | 87/96 | 0.1341 | 0.1724 | no disponible |
-| Student (PyTorch) | 91/96 | 92/96 | 0.0803 | 0.1080 | 4.0 |
-| Core AI | 93/96 | 92/96 | 0.0856 | 0.1028 | 35.8 |
+| Profesor (Clef 2 LUT4) | 95/96 | 96/96 | 0,0000 | 0,0507 | 18,7 |
+| Backbone (Qwen sin cabeza) | 86/96 | 87/96 | 0,1341 | 0,1724 | — |
+| Estudiante (PyTorch) | 91/96 | 92/96 | 0,0803 | 0,1080 | 4,0 |
+| Core AI | 93/96 | 92/96 | 0,0856 | 0,1028 | 3,20 |
 
-En las 24 preguntas de comparación y aritmética, el backbone sin entrenar acertó 15, el estudiante PyTorch 20 y el estudiante Core AI 22. Las 24 preguntas de imagen las acertaron ambos formatos de estudiante, pero solo evaluaban formas de colores simples. Los dos aciertos adicionales de Core AI no demuestran una ventaja general de la cuantización. El estudiante original y el de Core AI coincidieron en 94/96 respuestas principales, con un cambio absoluto máximo de probabilidad de 0,2364 por opción.
+En las 24 preguntas de comparación y aritmética: backbone 15, estudiante PyTorch 20, estudiante Core AI 22. En las 24 preguntas de imagen ambos estudiantes acertaron todas. Estudiante original y Core AI coincidieron en 94/96 respuestas top; el mayor cambio absoluto de probabilidad en una opción fue 0,2364. El runner Core AI pasó de 35,84 s de mediana con el runner original a 3,20 s con caché de pesos de bloque; la primera petición tardó 14,17 s y el pico de memoria residente fue de 25,75 GB. El autor advierte de que estos datos no establecen una ventaja general de la cuantización.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el paquete completo ocupa 9,3 GB en disco; en BF16 el backbone de 4B requiere aproximadamente 8 GB de memoria, más la cabeza en float32 (tamaño no detallado).
-- GPU recomendadas: no hay datos publicados para GPU dedicadas; el autor solo documenta ejecución en Apple Silicon.
-- Consumer GPU: no se han publicado pruebas en GPU de consumo; el hardware de referencia es un Apple M4 Max con 64 GB de memoria unificada.
-- Opciones de despliegue: runner nativo en PyTorch con backend MPS (`PYTORCH_ENABLE_MPS_FALLBACK=1`), entorno Python 3.12 con `uv`, y paquete separado para Core AI.
-- Latencia: en el benchmark del autor, 4,0 segundos medianos por registro de 12 preguntas en PyTorch y 35,8 segundos en Core AI; los tiempos incluyen preprocesado y posible sobrecarga de primera llamada, y no son estimaciones de throughput independientes del hardware.
-- No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- El paquete PyTorch ocupa 9,34 GB en disco (repo de 9,3 GB); el paquete Core AI mide 3,72 GB en disco.
+- Pico de memoria residente medido con el runner Core AI: 25,75 GB entre registros de texto e imagen.
+- Probado en Apple M4 Max con 64 GB de RAM, macOS 27.3, Python 3.12 y Xcode 27.
+- No se han publicado requisitos para GPU NVIDIA (A100, H100, RTX 4090); no disponible.
+- Opciones de despliegue documentadas: runner PyTorch con MPS (Apple Silicon) y runner Core AI; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia medida en el Mac de prueba: mediana de 4,0 s (PyTorch) y 3,20 s (Core AI) por registro de 12 preguntas, incluyendo preprocesamiento y posible sobrecoste de primera llamada; no es una estimación de throughput independiente del hardware.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento en el benchmark del autor | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Clef 2 student 4B (este) | 4B (backbone) + cabeza | 192 tokens por pregunta | Clasificación de opción múltiple | Apache 2.0 | Hugging Face, paquete PyTorch y Core AI |
-| Clef 2 LUT4 (teacher) | no disponible | no disponible | Inferencia de decisión conjunta | no disponible en la información | Hugging Face (`maxffarrell/clef-2-coreai-lut4`) |
-| Qwen3.5-4B (backbone) | 4B | no disponible en la información | Generación de texto general | no disponible en la información | Hugging Face (`Qwen/Qwen3.5-4B`) |
+| Clef 2 student 4B (este) | 4B backbone + cabeza | 192 tokens por pregunta en runner Core AI | 91/96 (PyTorch), 93/96 (Core AI) | Apache 2.0 | Hugging Face, 0 descargas, 0 likes |
+| Profesor Clef 2 LUT4 | no disponible | no disponible | 95/96 | no disponible | Hugging Face (maxffarrell/clef-2-coreai-lut4) |
+| Qwen3.5-4B (backbone sin cabeza) | 4B | no disponible | 86/96 | no disponible | Hugging Face (Qwen/Qwen3.5-4B) |
+| Cloudflare/clef-2 (upstream BF16) | no disponible | no disponible | no evaluado en este benchmark | no disponible | Hugging Face (Cloudflare/clef-2) |
 
-No se dispone de datos de benchmarks de otros modelos comparables en la información proporcionada.
+No se dispone de comparativas con modelos de decisión de propósito general; no disponible.
 
 ## Limitaciones y advertencias
 
-- El benchmark de validación es sintético, estrecho y con registros agrupados; no permite inferir fiabilidad en dominio abierto, calibración ni preparación para producción.
-- El entrenamiento cubre entre 2 y 5 opciones; más opciones no están validadas.
-- El modelo no hereda el comportamiento completo del teacher y puede cometer errores con alta confianza.
-- Cada pregunta recibe su propio contexto de avance, a diferencia de la inferencia de esquema conjunta de Clef 2, lo que limita la coherencia entre preguntas relacionadas.
-- No soporta vídeo ni herramientas; las imágenes deben ser pequeñas (por ejemplo 256×256) y el entrenamiento solo cubrió formas de colores simples.
-- Cargar solo el backbone sin la cabeza entrenada omite el comportamiento aprendido.
-- El autor recomienda revisar el código incluido antes de ejecutarlo.
-- Sesgos conocidos: no disponible en la información.
-- Idiomas soportados: no disponible en la información.
-- Licencia Apache 2.0, que permite uso comercial, pero sin garantías de idoneidad para producción.
+- Modelo experimental: el autor indica que no hereda el comportamiento completo del profesor y puede cometer errores con alta confianza.
+- El benchmark es sintético y estrecho (96 preguntas en 8 registros agrupados); no debe inferirse fiabilidad en dominio abierto, calibración ni preparación para producción.
+- Entrenado con 2 a 5 opciones; más opciones no están validadas. El límite del runner Core AI es de 16 opciones por pregunta.
+- No soporta vídeo ni herramientas; no genera texto libre.
+- Cada pregunta se procesa con su propio contexto de forward, a diferencia de la inferencia conjunta de esquema de Clef 2.
+- Idiomas soportados no disponibles; no hay garantía multilingüe.
+- Licencia Apache 2.0 permite uso comercial, pero el estado experimental y la falta de validación desaconsejan su uso en producción sin evaluación propia.
+- El autor pide revisar el código incluido antes de ejecutarlo.
+- No hay datos publicados de sesgos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/maxffarrell/clef-2-student-4b
 - Paquete Core AI: https://huggingface.co/maxffarrell/clef-2-student-4b-coreai
-- Teacher LUT4: https://huggingface.co/maxffarrell/clef-2-coreai-lut4
-- Modelo base Qwen3.5-4B: https://huggingface.co/Qwen/Qwen3.5-4B
-- Modelo Clef 2 de Cloudflare: https://huggingface.co/Cloudflare/clef-2
-- Implementación de Qwen3.5 en Transformers: https://github.com/huggingface/transformers/tree/v5.27.1/src/transformers/models/qwen3_5
-- Artículo de destilación de conocimiento: https://arxiv.org/abs/1503.02531
-- Core AI de Apple: https://developer.apple.com/core-ai/
-- MLX: https://github.com/ml-explore/mlx
+- Profesor Clef 2 LUT4: https://huggingface.co/maxffarrell/clef-2-coreai-lut4
+- Backbone Qwen3.5-4B: https://huggingface.co/Qwen/Qwen3.5-4B
+- Cloudflare Clef 2: https://huggingface.co/Cloudflare/clef-2
+- Script de verificación Core AI: https://huggingface.co/maxffarrell/clef-2-student-4b-coreai/blob/main/benchmark.py
+- Resultados de evaluación Core AI: https://huggingface.co/maxffarrell/clef-2-student-4b-coreai/blob/60311210c7d0b03c3d0440436b4b982a75ed6cb4/evaluation/results.json
+- Resultados del runner original: https://huggingface.co/maxffarrell/clef-2-student-4b-coreai/blob/60311210c7d0b03c3d0440436b4b982a75ed6cb4/evaluation/results.json
+- Referencia arXiv citada en tags (destilación de conocimiento): https://arxiv.org/abs/1503.02531

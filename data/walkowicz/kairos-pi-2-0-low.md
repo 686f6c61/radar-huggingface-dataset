@@ -2,103 +2,103 @@
 
 ## Resumen
 
-Kairos PI 2.0 Low es un modelo de decisión no autorregresivo de 153,1 millones de parámetros, desarrollado por Walkowicz y afinado a partir de `dmis-lab/UltraBERT-150M`. No genera texto libre: su función es producir decisiones calibradas sobre un conjunto cerrado de opciones, lo que el autor denomina "System-1 decision encoder". Resuelve el problema del enrutamiento y la clasificación de baja latencia en entornos de producción, con capacidad de abstención activa cuando la confianza es insuficiente.
+Kairos PI 2.0 Low es un modelo de clasificación de texto y toma de decisiones de tipo "System-1" (no autorregresivo) desarrollado por el usuario Walkowicz y publicado en Hugging Face. Se trata de un fine-tune de `dmis-lab/UltraBERT-150M`, un encoder de 153,1 millones de parámetros, orientado a tareas de enrutamiento multiopción (hasta 255 opciones en una sola pasada), verificación binaria, puntuación continua y abstención activa cuando la confianza es insuficiente.
 
-El modelo está diseñado para elección múltiple de hasta 255 opciones en una sola pasada, verificación binaria (`noul`), puntuación continua y abstención calibrada. Según la model card, alcanza un 100,0 % de recall de abstención con una latencia p50 de 93,68 ms en CPU con ONNX INT8 selectivo (223 MB), lo que lo sitúa en el terreno de los modelos desplegables en hardware modesto sin GPU.
+El modelo está pensado para ser bilingüe inglés y portugués de Brasil, con un currículo de entrenamiento en cuatro fases sin destilación y un corpus de aproximadamente 18 000 ejemplos con anclaje 50/50 entre ambos idiomas. Su propuesta diferencial es ofrecer decisiones calibradas (ECE de 0,0385) y una tasa de abstención del 100 % en los casos de prueba diseñados para forzar el rechazo, todo ello con una latencia de 93,68 ms en CPU (percentil 50) usando ONNX INT8 selectivo de 223 MB.
 
-Es bilingüe inglés y portugués de Brasil, con un currículo de ajuste fino en cuatro etapas sobre un corpus de 18K ejemplos con anclaje 50/50 EN/PT-BR. Su relevancia actual radica en la combinación de calibración explícita (ECE de 0,0385), invariancia al orden de las opciones (100 %) y abstención fiable, propiedades poco habituales en clasificadores pequeños y críticas en pipelines de decisión automatizada.
+Es relevante porque cubre un nicho poco habitual: modelos pequeños, rápidos y calibrados para enrutamiento y clasificación en producción, sin generación autoregresiva, lo que reduce coste y riesgo de alucinación en comparación con LLM generativos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder no autorregresivo (base UltraBERT-150M) |
+| Arquitectura | Encoder transformer no autorregresivo (fine-tune de dmis-lab/UltraBERT-150M) |
 | Parametros totales | 153.110.791 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP32 (ONNX), INT8 selectivo (ONNX) |
-| Idiomas soportados | en, pt (PT-BR) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | FP32 (ONNX) e INT8 selectivo (ONNX) |
+| Idiomas soportados | Inglés (EN) y portugués de Brasil (PT-BR) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors, ONNX (FP32 e INT8 selectivo) |
+| Formato de pesos | Safetensors, ONNX FP32, ONNX INT8 selectivo |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `dmis-lab/UltraBERT-150M`, un encoder tipo BERT de 153,1 M de parámetros, y se ajusta mediante un currículo de cuatro etapas con destilación cero ("zero-distillation curriculum") sobre un corpus de 18K ejemplos con anclaje bilingüe 50/50 EN/PT-BR. La arquitectura es no autorregresiva: no decodifica tokens secuencialmente, sino que produce directamente una distribución de decisión sobre las opciones candidatas presentadas en la entrada.
+El modelo parte de `dmis-lab/UltraBERT-150M` y se presenta como un encoder de decisión no autorregresivo de tipo "System-1": en lugar de generar texto token a token, emite directamente una decisión (índice de opción, verificación binaria o puntuación continua) en una sola pasada. El autor describe un currículo de entrenamiento en cuatro fases, sin destilación, sobre un corpus de aproximadamente 18 000 ejemplos con anclaje equilibrado 50/50 entre inglés y portugués de Brasil.
 
-La calibración se realiza mediante L-BFGS sobre la log-verosimilitud negativa (NLL), con un protocolo declarado de "zero leakage" y un holdout bloqueado de 1.200 ejemplos. El autor reporta propiedades de invariancia al orden de las opciones (100 % en 33 pares "twins") y una abstención activa con recall del 100 % sobre el conjunto de prueba de seguridad. No se especifica en la información disponible el número total de tokens de entrenamiento ni la composición detallada del dataset más allá del recuento de ejemplos y el equilibrio de idiomas.
+La calibración se realizó mediante optimización L-BFGS sobre la log-verosimilitud negativa (NLL), y la model card reporta auditoría de aislamiento sin fuga de datos ("zero leakage"). El modelo incluye un mecanismo de abstención activa que permite rechazar la decisión cuando la confianza no alcanza el umbral, y se distribuye también en variantes ONNX (FP32 e INT8 selectivo) para despliegue en CPU.
 
 ## Capacidades
 
-- Clasificación y enrutamiento de elección múltiple con hasta 255 opciones en una sola pasada.
-- Verificación binaria mediante la etiqueta `noul`.
-- Puntuación continua (scoring) sobre candidatos, útil para ranking y umbrales.
-- Abstención activa calibrada: el modelo puede rechazar decidir cuando la confianza es baja.
-- Calibración de probabilidades con ECE de 0,0385, apta para umbrales operativos.
-- Invariancia al orden de presentación de las opciones (100 % en la prueba de twins).
+- Clasificación de texto y enrutamiento multiopción de hasta 255 opciones en una sola pasada.
+- Verificación binaria (etiqueta `noul` en la model card) para confirmar o descartar hipótesis.
+- Puntuación continua para ranking o scoring.
+- Abstención activa: devuelve una decisión de rechazo cuando la confianza es baja.
+- Calibración de probabilidades (ECE de 0,0385 según la model card).
 - Bilingüe inglés y portugués de Brasil.
-- Inferencia en CPU con ONNX INT8 selectivo (223 MB, 93,68 ms p50).
-- No soporta generación de texto libre, tool calling ni razonamiento multi-paso autorregresivo.
+- Inferencia no autorregresiva de baja latencia en CPU (93,68 ms p50 en INT8 selectivo).
+- No es un modelo generativo: no produce texto libre, ni código, ni razonamiento multi-paso, ni visión, ni audio.
 
 ## Casos de uso
 
-- Enrutamiento de tickets de soporte: el modelo clasifica una consulta entrante entre hasta 255 categorías o colas en una sola pasada, con abstención cuando la confianza cae por debajo del umbral, derivando a revisión humana.
-- Moderación de contenido binaria: uso de la verificación `noul` para decidir si un texto cumple o no una política concreta, con calibración que permite fijar umbrales de precisión/recall ajustables.
-- Clasificación de intenciones en asistentes conversacionales en portugués de Brasil e inglés, con latencia inferior a 100 ms en CPU y sin necesidad de GPU.
-- Filtrado previo en pipelines RAG: scoring continuo de candidatos recuperados para descartar documentos irrelevantes antes de pasarlos a un modelo generativo, reduciendo coste y latencia.
-- Decisión de escalado en sistemas de atención automatizada: el modelo decide si una conversación debe escalarse a un agente humano, con abstención calibrada para minimizar falsos negativos.
-- Etiquetado y triaje en entornos con hardware limitado: despliegue en contenedores CPU-only o dispositivos edge gracias al ONNX INT8 de 223 MB, sin dependencia de GPU.
-- Verificación de pares en control de calidad de datos: comprobar si dos textos son equivalentes o si una respuesta satisface un criterio binario antes de incorporarlos a un dataset.
+- Enrutamiento de consultas en atención al cliente: clasificar cada mensaje entrante en una de hasta 255 categorías (departamento, intención, prioridad) en una sola pasada, con abstención cuando el mensaje es ambiguo para escalar a un humano.
+- Moderación y verificación binaria de contenido: usar la verificación binaria para aceptar o rechazar publicaciones según políticas, con la ventaja de que el modelo puede abstenerse en casos límite en lugar de forzar una etiqueta.
+- Clasificación de tickets y correos en soporte técnico: asignar etiquetas y prioridad en pipelines de alta concurrencia, aprovechando la latencia de CPU y el tamaño reducido (223 MB en INT8) para despliegue en servidores sin GPU.
+- Filtrado previo en pipelines RAG: decidir si una consulta del usuario debe recuperarse de la base documental o responderse con una plantilla fija, usando la puntuación continua como umbral.
+- Detección de intención en asistentes de voz o chatbots en portugués de Brasil: el soporte bilingüe EN/PT-BR permite atender mercados hispanohablantes de Brasil sin un modelo separado por idioma.
+- Enrutamiento de modelos ("model router") en una plataforma de IA: decidir qué modelo grande debe atender cada petición según la tarea, con coste mínimo y sin generación.
+- Clasificación de documentos en back-office: categorizar facturas, contratos o formularios en lotes grandes en CPU, donde un LLM generativo sería demasiado caro y lento.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado |
-|---|---|
-| Holdout bloqueado (1.200 ejemplos), exactitud | 84,36 % |
-| Holdout bloqueado, F1 | 89,08 % |
-| INT8 CPU, exactitud | 84,87 % |
-| PT-BR, exactitud | 82,74 % |
-| Abstención, recall | 100 % (33/33 twins) |
-| ECE (calibración) | 0,0385 |
-| Invariancia al orden | 100 % |
-| Decision Index Probe | 30,12 (+17,42) |
-| Latencia p50 CPU (INT8 ONNX) | 93,68 ms |
-| Tamano INT8 ONNX | 223,00 MB |
+Los datos que aparecen en la model card (sin detalle de metodología completa en la información disponible) son:
 
-No se han publicado en la información disponible resultados de benchmarks estándar tipo MMLU, HumanEval o GSM8K, dado que el modelo no es generativo.
+| Metrica | Valor |
+|---|---|
+| Holdout bloqueado (1.200 ejemplos) | 84,36 % accuracy / 89,08 % F1 |
+| Holdout en INT8 CPU | 84,87 % |
+| Holdout en PT-BR | 82,74 % |
+| Abstención en casos de prueba | 100 % (33/33 twins) |
+| ECE (calibración) | 0,0385 |
+| Invarianza de orden | 100 % |
+| Latencia CPU p50 (INT8 selectivo) | 93,68 ms |
+| Tamano ONNX INT8 selectivo | 223,00 MB |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, ya que el modelo no es generativo y no aplica a esas evaluaciones.
 
 ## Requisitos de hardware
 
-- VRAM: no requiere GPU; el modelo está pensado para inferencia en CPU.
-- GPU recomendadas: no aplica; cualquier GPU con soporte ONNX Runtime puede ejecutarlo, pero no es el escenario objetivo.
-- Consumer GPU: cabe holgadamente en cualquier GPU de consumo, aunque el despliegue previsto es CPU-only.
-- Despliegue: ONNX Runtime (FP32 o INT8 selectivo), transformers con safetensors; compatible con endpoints de Hugging Face.
-- Latencia: 93,68 ms p50 en CPU con INT8 selectivo según la model card.
-- Huella en disco: 223 MB en INT8 ONNX; 1,5 GB de repositorio completo.
+- VRAM estimada para inferencia: no disponible explícitamente; por el tamaño de pesos (153,1 M de parámetros), en FP32 ocupa aproximadamente 613 MB y en INT8 selectivo 223 MB.
+- GPU recomendadas: no disponible; el modelo está optimizado para CPU (ONNX INT8 selectivo).
+- Cabe en cualquier GPU consumer (RTX 3060, RTX 4090, etc.) e incluso en CPU sin GPU dedicada.
+- Opciones de despliegue: `transformers` (safetensors), ONNX Runtime (FP32 e INT8 selectivo). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un encoder de clasificación.
+- Latencia y throughput: 93,68 ms p50 en CPU con INT8 selectivo según la model card; throughput no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Kairos PI 2.0 Low | 153,1 M | no disponible | Clasificación/decisión calibrada | Apache 2.0 | Hugging Face |
-| UltraBERT-150M (base) | 153,1 M | no disponible | Encoder general | no disponible | Hugging Face |
-| Modelos de clasificación BERT-base | ~110 M | 512 tokens típico | Clasificación de texto | variable | Hugging Face |
+| Kairos PI 2.0 Low | 153,1 M | No disponible | Clasificación / enrutamiento / abstención | Apache 2.0 | Hugging Face |
+| dmis-lab/UltraBERT-150M (base) | 150 M aprox. | No disponible | Clasificación de texto | No disponible en la información | Hugging Face |
+| Encoders BERT-base multilingües (p. ej. BERT-base) | 110 M aprox. | 512 tokens | Clasificación de texto | Apache 2.0 / MIT según variante | Hugging Face |
 
-No se dispone en la información proporcionada de comparativas directas con modelos de decisión equivalentes; la comparación con UltraBERT-150M es la más pertinente por linaje directo.
+No se dispone de comparativas publicadas con modelos equivalentes de enrutamiento con abstención calibrada en la información proporcionada; la comparación con UltraBERT-150M es directa porque es el modelo base del que deriva este fine-tune.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: no produce texto libre ni admite tool calling ni razonamiento multi-paso.
-- Solo soporta inglés y portugués de Brasil; el rendimiento en otros idiomas no está caracterizado.
-- La longitud de contexto no está documentada en la información disponible, lo que limita la planificación de entradas largas.
-- El conjunto de evaluación es pequeño (1.200 ejemplos de holdout, 33 twins), por lo que las métricas reportadas tienen intervalos de confianza amplios.
-- Riesgo de alucinación estructural bajo al ser clasificación cerrada, pero la calidad depende de que las opciones candidatas cubran el espacio real de decisión.
-- La abstención calibrada debe validarse en el dominio de despliegue; los umbrales óptimos pueden diferir de los del holdout del autor.
-- Licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base UltraBERT-150M.
-- El modelo tiene 0 descargas y 1 like en el momento de la ficha: no hay evidencia de uso en producción por terceros.
+- No es un modelo generativo: no puede producir texto, código ni razonamiento; solo emite decisiones, etiquetas o puntuaciones.
+- Solo soporta inglés y portugués de Brasil; no hay soporte declarado para castellano ni otros idiomas.
+- La longitud de contexto no está especificada en la información disponible, lo que impide planificar entradas largas con seguridad.
+- El modelo puede abstenerse con frecuencia si el umbral de confianza se configura de forma conservadora; en producción hay que calibrar ese umbral según la aplicación.
+- Los benchmarks reportados (84,36 % / 89,08 % F1) proceden de un holdout propio del autor y no de evaluaciones independientes; conviene validar en el dominio concreto antes de desplegar.
+- Licencia Apache 2.0: permite uso comercial con atribución, pero conviene revisar las obligaciones de la licencia del modelo base (`dmis-lab/UltraBERT-150M`), cuyo detalle no está en la información disponible.
+- El repositorio tiene 0 descargas y 1 like en el momento de la consulta; es un modelo muy reciente y poco validado por la comunidad.
+- La model card incluye avisos de calibración y abstención que deben verificarse en el caso de uso real, ya que la calibración puede degradarse con datos fuera de distribución.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Walkowicz/kairos-pi-2.0-low
+- Benchmark del autor: https://huggingface.co/Walkowicz/kairos-pi-2.0-low/blob/main/BENCHMARK.md
+- Dataset card del autor: https://huggingface.co/Walkowicz/kairos-pi-2.0-low/blob/main/DATASET_CARD.md
 - Modelo base: https://huggingface.co/dmis-lab/UltraBERT-150M
-- BENCHMARK.md: https://huggingface.co/Walkowicz/kairos-pi-2.0-low/blob/main/BENCHMARK.md
-- DATASET_CARD.md: https://huggingface.co/Walkowicz/kairos-pi-2.0-low/blob/main/DATASET_CARD.md
+
+Los resultados de búsqueda web devueltos no contienen enlaces relevantes al modelo (corresponden a personas homónimas sin relación con el proyecto).

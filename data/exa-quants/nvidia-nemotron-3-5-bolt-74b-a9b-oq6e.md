@@ -2,99 +2,93 @@
 
 ## Resumen
 
-NVIDIA-Nemotron-3.5-Bolt-74B-A9B-oQ6e es una cuantizacion de 6 bits del modelo NVIDIA Nemotron 3.5 Bolt 74B-A9B en su version BF16, publicada por el usuario exa-quants bajo el ecosistema oMLX. El modelo original es un vision-language model de NVIDIA orientado a razonamiento, chat, codigo y tareas de agente, con una arquitectura hibrida Mamba-2/Transformer en configuracion MoE de 74B parametros totales y 9B activos, y una ventana de contexto de 256K tokens que acepta texto, imagen y video como entrada.
+NVIDIA-Nemotron-3.5-Bolt-74B-A9B-oQ6e es una cuantizacion de 6 bits del modelo NVIDIA Nemotron 3.5 Bolt 74B-A9B, un modelo de razonamiento vision-lenguaje desarrollado por NVIDIA para chat, programacion y tareas de agente. La cuantizacion la publica el usuario exa-quants dentro de la coleccion exa-quants y esta pensada para ejecutarse con oMLX, el motor MLX de Apple Silicon.
 
-La relevancia de esta version radica en que reduce el peso en disco de los 74.89B parametros a 59.38 GiB (63.8 GB) manteniendo el vision tower (C-RADIO v4-H) y su proyector en BF16, de modo que las capacidades multimodales no se degradan por la cuantizacion. Solo los expertos enrutados bajan a 6 bits; el resto de proyecciones se mantienen mayoritariamente en 8 bits, con los routers, normas y el tower de vision en BF16.
+El modelo base es un MoE hibrido Mamba-2/Transformer de 74.000 millones de parametros totales y 9.000 millones activos por token, con una longitud de contexto de 256.000 tokens y capacidad de entrada de texto, imagen y video. Esta version oQ6e parte de la publicacion BF16 de NVIDIA (no de su build de 2 bits de 24 GB) y conserva la torre de vision C-RADIO v4-H y su proyector en BF16.
 
-El modelo esta pensado para ejecutarse en Apple Silicon mediante MLX y la aplicacion oMLX, y hereda la licencia OpenMDW-1.1 del modelo base de NVIDIA. No se dispone de datos de descargas ni de likes en el momento de la consulta.
+La relevancia de esta ficha radica en que permite ejecutar un modelo de 74B con contexto de 256K en hardware Apple con un peso en disco de 63,8 GB, manteniendo los expertos enrutados a 6 bits y el resto de proyecciones a 8 bits. Es una alternativa intermedia entre las versiones oQ8e (mayor precision) y oQ4e/oQ2e (menor huella).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida Mamba-2 / Transformer con MoE (40 capas Mamba-2, 8 capas de atencion, 40 capas MoE con 512 expertos enrutados cada una) |
-| Parametros totales | 74.89B |
-| Parametros activos | 9B |
+| Arquitectura | Mamba-2/Transformer hibrido MoE (nemotron_h_omni) |
+| Parametros totales | 74,89B (segun tabla de cuantizacion) |
+| Parametros activos | 9B (9 expertos activos por token) |
 | Longitud de contexto | 256K tokens |
-| Tipos de cuantizacion | oQ6e (mixed precision: 6-bit affine group 64 en expertos enrutados; 8-bit affine group 64 en mezcladores Mamba-2, atencion, embeddings y cabeza de salida; BF16 en routers, normas, conv, A, D y vision tower) |
+| Tipos de cuantizacion | oQ6e (6 bits en expertos enrutados, 8 bits en el resto, BF16 en routers, normas y vision) |
 | Idiomas soportados | no disponible |
-| Licencia | OpenMDW-1.1 (heredada del modelo base) |
-| Formato de pesos | safetensors (MLX), tamano de repo 63.8 GB / 59.38 GiB |
-| Vision tower | C-RADIO v4-H en BF16 (0.84B parametros) |
-| Cuantizador | oMLX v0.8.6rc2, calibracion imatrix sobre `oqe_code_multilingual` (128 muestras x 512 tokens) |
-| Bits por peso efectivos | 6.81 |
+| Licencia | OpenMDW-1.1 (heredada del modelo original) |
+| Formato de pesos | safetensors (libreria mlx) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un hibrido Mamba-2/Transformer con capas MoE. Concretamente, segun la tabla de cuantizacion de la model card, contiene 40 capas Mamba-2 (4.39B parametros en mezcladores), 8 capas de atencion (incluidas en el bloque de 2.38B junto con el experto compartido y las proyecciones latentes del MoE) y 40 capas MoE con 512 expertos enrutados cada una (66.14B parametros). Los embeddings y la cabeza de salida suman 1.07B, los routers y normas 0.06B, y el vision tower con su proyector 0.84B. El total es de 74.89B parametros con 9B activos por token.
+El modelo base emplea una arquitectura hibrida que combina capas Mamba-2 con capas de atencion y un bloque MoE. Segun la tabla de cuantizacion del repo, hay 40 capas con mezcladores Mamba-2 (4,39B de parametros), 8 capas de atencion (incluidas en el bloque de 2,38B junto con el experto compartido y las proyecciones latentes del MoE) y 13.824 expertos enrutados repartidos en 40 capas, con 240 a 496 expertos por capa y 9 activos por token (66,14B de parametros). El total asciende a 74,89B.
 
-La cuantizacion oQ6e aplica 6 bits solo a los expertos enrutados y mantiene en 8 bits el resto de proyecciones (con algunas excepciones puntuales a 6 bits en 7 de 80 proyecciones Mamba-2 y 3 de 32 proyecciones de atencion). Los routers, normas, parametros conv, A, D y el vision tower permanecen en BF16. La calibracion imatrix se realizo sobre el dataset `oqe_code_multilingual` con 128 muestras de 512 tokens. El modelo fue cuantizado desde la revision `e09a4ced` del BF16 de NVIDIA, no desde la build de 2 bits de 24 GB.
-
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO en el modelo base, ya que la model card remite a la de NVIDIA para esos detalles. Tampoco se menciona decodificacion especulativa nativa: la model card indica que Bolt no tiene cabeza MTP, pero NVIDIA ofrece un drafter LiLiCorr en formato MLX como modelo separado.
+La cuantizacion oQ6e se genero con oMLX v0.8.6rc2 mediante precision mixta calibrada con imatrix sobre el conjunto oqe_code_multilingual (128 muestras de 512 tokens). Solo los expertos enrutados bajan a 6 bits (grupo 64, ponderacion imatrix); las mezcladores Mamba-2, atencion, experto compartido, embeddings y cabeza de salida se mantienen a 8 bits; routers, normas y la torre de vision C-RADIO v4-H con su proyector quedan en BF16. El modelo no dispone de cabeza MTP para decodificacion especulativa, pero NVIDIA ofrece un drafter LiLiCorr en formato MLX como alternativa.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con modo de pensamiento activado por defecto (se puede desactivar mediante `chat_template_kwargs` con `enable_thinking: false`).
-- Entrada multimodal: texto, imagen y video (pipeline `image-text-to-text`).
-- Generacion de codigo y tareas de programacion, segun la descripcion del modelo base ("chat, coding and agent work").
-- Soporte de agentes y razonamiento multi-paso, orientado explicitamente a "agent work".
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Tool calling / function calling: no se detalla en la model card, aunque el enfoque a agentes sugiere soporte; no confirmado.
-- Modo de pensamiento configurable por peticion.
-- Compatibilidad con decodificacion especulativa mediante el drafter LiLiCorr de NVIDIA en formato MLX (requiere un motor con soporte LiLiCorr).
+- Generacion de texto y razonamiento con modo thinking activado por defecto.
+- Entrada multimodal: texto, imagen y video (pipeline image-text-to-text).
+- Programacion y tareas de agente con razonamiento multi-paso.
+- Capacidad de desactivar el modo thinking por peticion mediante chat_template_kwargs con enable_thinking en false.
+- Vision mediante torre C-RADIO v4-H y proyector en BF16.
+- Contexto largo de hasta 256K tokens.
+- Soporte de decodificacion especulativa con el drafter LiLiCorr de NVIDIA (requiere motor compatible).
+- Capacidades multilingues: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente de codigo en local sobre Apple Silicon: el modelo puede generar y revisar codigo con 256K tokens de contexto, lo que permite cargar repositorios completos o ficheros extensos en una sola ventana; la cuantizacion oQ6e reduce el peso a 59.38 GiB para que quepa en equipos con memoria unificada alta.
-- Agentes autonomos multi-paso: su orientacion a "agent work" y el modo de pensamiento activado por defecto lo hacen adecuado para tareas que requieren planificacion y ejecucion iterativa, con la posibilidad de desactivar el razonamiento para reducir latencia en pasos simples.
-- Analisis de documentos con imagenes y video: el vision tower C-RADIO v4-H en BF16 permite procesar capturas, diagramas o fotogramas de video junto con texto, util en revision de documentacion tecnica o extraccion de informacion de imagenes.
-- Chat conversacional de contexto largo: los 256K tokens permiten mantener conversaciones multi-turno con historial extenso o documentos de referencia largos sin truncar.
-- Generacion asistida en pipelines de desarrollo: integrable en flujos de revision de codigo o generacion de tests mediante la API de MLX/oMLX, aprovechando el soporte de modo thinking para tareas que requieren razonamiento previo.
-- Aceleracion con decodificacion especulativa: combinado con el drafter LiLiCorr en MLX, puede reducir la latencia en generacion autoregresiva en escenarios de produccion local donde el throughput importa.
-- Procesamiento de video para resumenes o descripcion: la entrada de video junto con texto permite generar descripciones o resumenes de clips, aunque no se detallan limites de duracion o resolucion en la informacion disponible.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto largo gracias a sus 256K tokens de ventana, manteniendo el historial completo de la interaccion sin truncar.
+- Generacion de codigo en produccion: al ser un modelo de razonamiento con soporte de agente, puede integrarse en pipelines de revision de codigo y generacion asistida, aprovechando el modo thinking para tareas complejas.
+- Analisis de documentos con imagenes: la torre de vision en BF16 permite procesar capturas, diagramas y documentos escaneados junto con texto, adecuado para extraccion de informacion estructurada.
+- Procesamiento de video: la entrada de video permite resumir o etiquetar contenido audiovisual en flujos de moderacion o indexacion.
+- Agentes autonomos en local: ejecutable en Apple Silicon via oMLX, sirve para prototipar agentes con razonamiento multi-paso sin depender de la nube.
+- Asistencia a la investigacion: el contexto de 256K y el razonamiento permiten analizar articulos largos y comparar multiples fuentes en una sola pasada.
+- Despliegue en estaciones de trabajo macOS: al estar en formato MLX, es adecuado para entornos de desarrollo en Mac con memoria unificada amplia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card de esta cuantizacion remite a la de NVIDIA (`nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-BF16`) para benchmarks, datos de entrenamiento y uso previsto, pero no se incluyen cifras en la informacion proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a la ficha de NVIDIA del modelo base para benchmarks, datos de entrenamiento y uso previsto.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada para inferencia: el repo ocupa 59.38 GiB (63.8 GB) en disco; en Apple Silicon con memoria unificada se necesita al menos esa cantidad mas overhead del runtime MLX, por lo que se recomienda un equipo con 64 GB o mas de memoria unificada (idealmente 96 GB o 128 GB para margen de contexto y KV cache).
-- GPU recomendadas: el modelo esta en formato MLX, por lo que el destino principal son chips Apple Silicon (series M con memoria unificada alta). No se proporcionan requisitos para GPU NVIDIA en esta ficha.
-- Cabe en consumer GPU: no en GPUs consumer convencionales de 24 GB; requiere memoria unificada de gama alta en Apple Silicon.
-- Opciones de despliegue: aplicacion oMLX (descargando el repo en la carpeta de modelos de oMLX) y motores MLX con soporte LiLiCorr para decodificacion especulativa. No se mencionan vLLM, llama.cpp, Ollama ni TGI para esta cuantizacion concreta.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
-- Existe una version de mayor precision (oQ8e) y un drafter LiLiCorr en MLX como repos separados del mismo autor.
+- VRAM estimada para inferencia: el repo ocupa 63,8 GB (59,38 GiB) en disco; en memoria unificada de Apple Silicon se necesita espacio equivalente mas overhead del motor, por lo que se recomienda al menos 64 GB de memoria unificada y idealmente 96 GB o mas.
+- GPU recomendadas: no disponible para CUDA; el formato MLX esta orientado a Apple Silicon (series M con memoria unificada amplia).
+- Cabe en consumer GPU: no en GPUs consumer convencionales de 24 GB; si en Mac Studio o MacBook Pro con 64 GB o mas de memoria unificada.
+- Opciones de despliegue: oMLX (motor indicado por el autor); no se mencionan vLLM, llama.cpp, Ollama ni TGI para este formato.
+- Latencia y throughput estimados: no disponible.
+- Decodificacion especulativa: disponible con el drafter LiLiCorr en MLX, requiriendo un motor con soporte LiLiCorr.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidad | Licencia | Formato |
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| NVIDIA-Nemotron-3.5-Bolt-74B-A9B-oQ6e (este) | 74.89B totales / 9B activos | 256K | Texto, imagen, video | OpenMDW-1.1 | MLX safetensors, 59.38 GiB |
-| NVIDIA-Nemotron-3.5-Bolt-74B-A9B-oQ8e | 74.89B totales / 9B activos | 256K | Texto, imagen, video | OpenMDW-1.1 | MLX safetensors (mayor precision) |
-| NVIDIA-Nemotron-3.5-Bolt-74B-A9B-BF16 | 74.89B totales / 9B activos | 256K | Texto, imagen, video | OpenMDW-1.1 | BF16 safetensors |
-| NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB-LiLiCorr-MLX | drafter (no disponible) | no disponible | no disponible | no disponible | MLX (drafter para decodificacion especulativa) |
-
-La comparativa se limita a variantes del mismo modelo base y al drafter asociado, ya que no se dispone de informacion sobre modelos alternativos de la misma categoria en los datos proporcionados.
+| NVIDIA-Nemotron-3.5-Bolt-74B-A9B-oQ6e (este) | 74,89B totales / 9B activos | 256K | OpenMDW-1.1 | safetensors (MLX) | Hugging Face, 72 descargas |
+| NVIDIA-Nemotron-3.5-Bolt-74B-A9B-oQ8e | 74,89B totales / 9B activos | 256K | OpenMDW-1.1 | safetensors (MLX) | Hugging Face (mayor precision, mayor tamano) |
+| NVIDIA-Nemotron-3.5-Bolt-74B-A9B-oQ4e | 74,89B totales / 9B activos | 256K | OpenMDW-1.1 | safetensors (MLX) | Hugging Face (menor precision y tamano) |
+| NVIDIA-Nemotron-3.5-Bolt-74B-A9B-oQ2e | 74,89B totales / 9B activos | 256K | OpenMDW-1.1 | safetensors (MLX) | Hugging Face (menor precision y tamano) |
+| NVIDIA-Nemotron-3.5-Bolt-74B-A9B-BF16 (base) | 74,89B totales / 9B activos | 256K | OpenMDW-1.1 | safetensors (BF16) | Hugging Face (referencia oficial) |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la informacion proporcionada; se remite a la model card de NVIDIA para detalles sobre sesgos y uso previsto.
-- Riesgo de alucinacion: no se documenta en la model card; como modelo de razonamiento con modo thinking activado por defecto, conviene validar salidas en tareas criticas.
-- Limitaciones de contexto o idioma: el contexto es de 256K tokens; los idiomas soportados no estan disponibles en la informacion proporcionada.
-- Restricciones de licencia: la licencia OpenMDW-1.1 se hereda del modelo base; es necesario revisar sus terminos para uso comercial, ya que la model card indica "license: other" con `license_name: openmdw-1.1` y enlaza al texto completo. El texto de la licencia esta incluido en el repo.
-- La cuantizacion oQ6e reduce precision en los expertos enrutados a 6 bits, lo que puede introducir degradacion frente al BF16 en tareas sensibles; la model card no cuantifica esa perdida.
-- El modelo esta en formato MLX, por lo que no es directamente ejecutable en GPUs NVIDIA con los motores habituales (vLLM, TGI, llama.cpp) sin conversion.
-- Requiere un motor con soporte LiLiCorr para aprovechar la decodificacion especulativa; sin el, la latencia sera la de generacion autoregresiva estandar.
-- El modelo base no tiene cabeza MTP, por lo que la decodificacion especulativa depende del drafter externo.
-- No se dispone de datos de descargas ni likes (0 en ambos), lo que impide valorar su adopcion en la comunidad.
-- El recuento de parametros se indica como no verificado en la informacion de Hugging Face; no se deben inferir tamanos de pesos ni VRAM a partir de el.
+- El modelo es una cuantizacion de terceros (exa-quants), no una publicacion oficial de NVIDIA; la fidelidad respecto al BF16 depende del esquema oQ6e y de la calibracion imatrix.
+- Los expertos enrutados a 6 bits pueden introducir degradacion en tareas sensibles a precision numerica; para mayor fidelidad se recomienda oQ8e.
+- El formato MLX limita el despliegue a Apple Silicon; no es directamente utilizable en GPUs NVIDIA sin conversion.
+- El modo thinking esta activado por defecto y aumenta el consumo de tokens y la latencia si no se desactiva explicitamente.
+- La licencia OpenMDW-1.1 impone condiciones que deben revisarse antes de uso comercial; no es una licencia permisiva tipo Apache o MIT.
+- Los idiomas soportados no estan documentados en la informacion disponible.
+- El recuento de parametros y el tamano de pesos no deben inferirse del campo de parametros sin verificar; los datos de la tabla de cuantizacion son la referencia.
+- Riesgo de alucinacion y sesgos: no disponible en la informacion proporcionada; se remite a la ficha de NVIDIA.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/exa-quants/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-oQ6e
+- Hugging Face (esta cuantizacion): https://huggingface.co/exa-quants/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-oQ6e
 - Modelo base BF16: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-BF16
 - Version oQ8e: https://huggingface.co/exa-quants/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-oQ8e
+- Version oQ4e: https://huggingface.co/exa-quants/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-oQ4e
+- Version oQ2e: https://huggingface.co/exa-quants/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-oQ2e
 - Drafter LiLiCorr en MLX: https://huggingface.co/exa-quants/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB-LiLiCorr-MLX
-- Herramienta oQ / oMLX: https://github.com/jundot/omlx
+- Repositorio oMLX: https://github.com/jundot/omlx
 - Licencia OpenMDW-1.1: https://openmdw.ai/license/1-1/

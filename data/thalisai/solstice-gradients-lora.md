@@ -2,82 +2,92 @@
 
 ## Resumen
 
-Solstice Gradients LoRA es un adaptador de bajo rango (LoRA) para el modelo de generación de imágenes Solstice 80M, desarrollado por ThalisAI (thalismind). Su propósito es específico: enseñar al modelo base a dibujar degradados de pixel art con bandas planas, paletas limitadas y tramado (dithering) ordenado o de tablero de ajedrez, imitando la técnica real de los artistas de pixel art sobre una rejilla de 32×32 píxeles. No es un modelo generalista, sino una especialización sobre un modelo base ya de por sí muy pequeño.
+Solstice Gradients LoRA es un adaptador de bajo rango (LoRA) para el modelo de generacion de imagenes Solstice 62M, desarrollado por ThalisAI (thalismind). Su proposito es ensenar al modelo base a dibujar gradientes de pixel art por bandas planas: un numero reducido de franjas de color de una paleta limitada, con opcion de tramado ordenado o en tablero de ajedrez entre bandas y un contorno limpio de 1 px. El adaptador se activa mediante la frase disparadora "banded gradient" al inicio del prompt.
 
-El adaptador se publica como versión experimental (v1, 2026-12-11) y el propio autor reconoce que las espirales, los centros descentrados y los degradados en forma de rombo todavía son débiles. Se distribuye como un único fichero `gradients.safetensors` de rango 16 con 2,4 millones de parámetros en fp32, con la misma estructura que los LoRA propios del modelo base.
+El modelo resuelve un problema concreto en generacion pixel art: los gradientes suaves y continuos no encajan con la estetica de baja resolucion (32x32), donde los artistas usan bandas discretas y dithering. La LoRA permite controlar el tipo de gradiente (lineal, radial, conico, diamante, espiral, atardecer, etc.), la forma, la secuencia de colores, la direccion o centro, el numero de bandas, el tramado y el contorno.
 
-Es relevante por su enfoque de nicho: demuestra cómo un modelo de tan solo 80 millones de parámetros puede especializarse mediante un LoRA pequeño para una tarea gráfica concreta, con un coste de entrenamiento y despliegue muy bajo. El modelo base es de tipo text-to-image y el adaptador se integra mediante el nodo LoRA de Pixel Art Nodes en ComfyUI.
+Es relevante ahora porque se publica como version experimental (d62-1211) con pesos en safetensors de rango 16 (2,4 millones de parametros en fp32), compatible con ComfyUI mediante nodos especificos, y bajo licencia Apache 2.0. El propio autor advierte que los centros descentrados y los gradientes en forma de diamante aun son debiles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre el modelo de difusión/base text-to-image Solstice 80M |
-| Parametros totales | 2,4 millones (solo el adaptador); el modelo base tiene 80 millones |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | fp32 (el fichero se distribuye en fp32); no se documentan otras cuantizaciones |
-| Idiomas soportados | no disponibles (los prompts de la model card están en inglés) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre el modelo base de difusion Solstice 62M |
+| Parametros totales | 2,4 millones (rango 16) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo text-to-image, no LLM) |
+| Tipos de cuantizacion | fp32 y bf16 (pesos del adaptador) |
+| Idiomas soportados | no disponibles (prompts en ingles segun los ejemplos de la model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (`gradients.safetensors`, `gradients.bf16.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 16 aplicado sobre Solstice 80M, un modelo text-to-image de 80 millones de parámetros en su versión l62-1204 (modelo "Regular"). El LoRA se distribuye en fp32 y emplea el mismo formato que los LoRA propios de la release del modelo base, lo que permite cargarlo directamente con `generate.py` o con el nodo LoRA de Pixel Art Nodes en ComfyUI. El codificador de texto por defecto está restringido (gated), tal y como explica el quickstart de la release.
+Se trata de un adaptador LoRA de rango 16 entrenado sobre el modelo base Solstice 62M (release d62-1211, variante Regular). El adaptador se aplica al modelo de difusion, no al codificador de texto. Los pesos se distribuyen en dos precisiones: fp32 (el formato nativo de las LoRAs del release) y bf16 (la mitad de tamano).
 
-El entrenamiento se realizó sobre 7.998 sprites de 32×32 generados de forma procedural, unos 730 por cada uno de 11 tipos de degradado, en 11 formas distintas, con 3 a 8 colores cada uno extraídos de paletas de 5 o 6 bits. Los datos incluyen rampas de un solo tono, rampas de dos tonos, barridos de arcoíris y temáticas (atardecer, océano, fuego, tóxico, pastel, neón, tierra, gris, cálido-a-frío y otras). Las bandas, el tramado, los contornos, las direcciones y los puntos centrales varían; no hay antialiasing ni transparencia parcial. Las leyendas (captions) se escribieron a partir de los parámetros de dibujo de cada sprite y de las bandas visibles, de modo que colores, número de bandas, dirección y centro siempre coinciden; las 7.998 leyendas son distintas. Se eliminaron los casi duplicados (sprites con menos de 24 píxeles de diferencia).
+El entrenamiento se realizo sobre descripciones de gradientes con una estructura de captions fija y ordenada: tipo de gradiente, forma, colores en orden, direccion o centro, numero de bandas, tramado y contorno. La model card detalla el vocabulario aprendido para cada parte (tipos como linear, radial, conic, diamond, square, star, starburst, spiral, mirrored linear, sunset y two-colour dithered; formas como tile, orb, rounded square, star, heart, diamond, hexagon, shield badge, droplet, crescent, ring; entre tres y ocho bandas; tramado ordenado fino o suave y en tablero de ajedrez; contorno negro, morado oscuro o sin contorno). No se especifican el numero de tokens de entrenamiento, la composicion del dataset ni si hubo tecnicas de alineacion como RLHF o DPO. El modelo funciona tambien sobre las variantes Turbo, donde el efecto puede ser mas intenso y conviene reducir la fuerza si se sobrepasa.
 
 ## Capacidades
 
-- Generación de degradados de pixel art con bandas planas sobre rejilla de 32×32, con paletas limitadas.
-- Tipos de degradado: lineal, radial, cónico, diamante, cuadrado, estrella (de cuatro a ocho puntas), starburst (con 8-12 rayos), espiral, lineal espejado, atardecer y de dos colores con tramado.
-- Formas: baldosa, orbe, cuadrado redondeado, estrella, corazón, diamante, hexágono, insignia de escudo, gota, medialuna (abriéndose a izquierda o derecha) y anillo; admite el modificador "small" para una forma más pequeña.
-- Control de colores en orden, dirección, centro, número de bandas (de tres a ocho, o bandas que se estrechan hacia el borde) y contorno (negro, morado oscuro o sin contorno).
-- Tramado ordenado fino o suave, o tramado de tablero de ajedrez entre bandas.
-- Aplicación de degradados con bandas sobre sujetos ordinarios: hojas de espada con degradado rojo-amarillo, pociones morado-rosa, etc.
-- Activación mediante el disparador textual "banded gradient" al inicio del prompt.
-- Fuerza de LoRA recomendada entre 0.6 y 1.0: 1.0 da las bandas más limpias en prompts de degradado; 0.6 conserva más el dibujo propio del modelo base en sujetos ordinarios.
+- Generacion de gradientes de pixel art por bandas planas sobre una rejilla de 32x32.
+- Control del tipo de gradiente: lineal, radial, conico, diamante, cuadrado, estrella (de cuatro a ocho puntas), starburst (con 8-12 rayos), espiral, lineal espejado, atardecer y de dos colores con tramado.
+- Control de la forma: tile, orbe, cuadrado redondeado, estrella, corazon, diamante, hexagono, insignia en forma de escudo, gota, media luna (abierta a izquierda o derecha) y anillo, con modificador "small".
+- Control de la direccion (de arriba abajo, diagonal, con inclinacion suave, barrido horario para conicos, vueltas para espirales) y del centro (en el medio, arriba a la izquierda, cerca de abajo, en la esquina superior derecha).
+- Control del numero de bandas (de tres a ocho, o bandas que se estrechan hacia el borde) y del tramado (ordenado fino, ordenado suave o tablero de ajedrez).
+- Control del contorno: negro, morado oscuro o sin contorno.
+- Aplicacion de gradientes por bandas a sujetos ordinarios: hoja de espada con gradiente de rojo a amarillo, poción de morado a rosa, seta con gradiente de rosa a cian, etc.
+- No dispone de tool calling, razonamiento multi-paso ni capacidades de agente; es un modelo puramente text-to-image.
 
 ## Casos de uso
 
-- Generación de assets para videojuegos retro: el modelo produce sprites de 32×32 con degradados bandeados listos para usar como orbes, pociones, insignias o baldosas en un juego de pixel art, con control explícito del número de bandas y la paleta.
-- Creación de iconos y elementos de interfaz: un degradado radial o lineal en forma de baldosa o cuadrado redondeado sirve como fondo de botón, icono de recurso o marcador de mapa en una interfaz de estética retro.
-- Prototipado rápido de paletas: al especificar los colores en orden y el tipo de degradado, el artista puede explorar combinaciones cromáticas antes de dibujar a mano, reduciendo el tiempo de iteración.
-- Ilustración de objetos con bandas: aplicar el disparador a un sujeto ordinario (una espada, una poción, un escudo) permite obtener variantes con degradado integrado sin salir del flujo de pixel art.
-- Generación de fondos y cielos estilizados: los degradados de atardecer con horizonte y bandas de cielo permiten crear escenas de fondo simples para prototipos o maquetas.
-- Docencia y demostración de técnicas de pixel art: el modelo ilustra de forma controlada conceptos como el bandeado, el tramado ordenado y el tramado de tablero de ajedrez, útil en materiales didácticos.
-- Pruebas de integración en pipelines de ComfyUI: al cargarse con el nodo LoRA de Pixel Art Nodes, sirve para validar flujos de trabajo de generación por lotes con semillas y prompts fijos.
+- Generacion de fondos y tiles para videojuegos pixel art: el adaptador produce tiles de gradiente lineal o radial con un numero exacto de bandas y contorno limpio, listos para usarse como fondos de escena o elementos de interfaz en un juego de 32x32.
+- Creacion de iconos y orbes magicos: los prompts de tipo "radial gradient orb" con centro y paleta controlados permiten generar iconos de objetos (pociones, gemas, orbes) coherentes con una paleta de proyecto.
+- Diseno de insignias y escudos: las formas shield badge, hexagon, diamond y star con contorno definido sirven para generar emblemas y logros con gradientes por bandas.
+- Ilustracion de atardeceres y cielos estilizados: el tipo "sunset gradient" con horizonte y bandas de cielo permite generar escenas de fondo atmosfericas en pixel art.
+- Prototipado rapido de paletas y direcciones de arte: al fijar la secuencia de colores y el tipo de gradiente, el equipo de arte puede explorar variaciones de paleta antes de dibujar a mano.
+- Integracion en pipelines de ComfyUI: mediante los nodos de Pixel Art Nodes, el adaptador se inserta en flujos de generacion por lotes para producir conjuntos de assets con semillas y prompts sistematicos.
+- Aplicacion de gradientes a objetos existentes: con la fuerza en 0,6 se conserva el dibujo del modelo base y se anade un gradiente por bandas a una parte concreta (hoja de espada, seta, poción), util para variantes de color de un mismo asset.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas cuantitativas (FID, CLIP score, precisión de bandas, etc.) ni comparaciones numéricas con otros adaptadores. Solo se documenta cualitativamente qué tipos de degradado funcionan bien (radial, lineal, atardecer, starburst, cónico, tramados de dos colores, bandeado sobre objetos) y cuáles son débiles (espirales, centros descentrados, diamante).
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo indica que la muestra de la galeria se selecciono entre cuatro semillas de 12 prompts (modelo Regular d62-1211, codificador T5Gemma, 30 pasos Heun, guidance 4, fuerza de LoRA 1,0), sin metricas cuantitativas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el adaptador pesa muy poco (2,4 millones de parámetros en fp32, del orden de decenas de MB), por lo que el grueso del consumo lo determina el modelo base de 80 millones de parámetros; no se documenta una cifra concreta de VRAM.
-- GPU recomendadas: no disponible en la información proporcionada; por el tamaño del modelo base, es probable que quepa en GPU de consumo, pero no se confirma.
-- ¿Cabe en GPU de consumo? No se especifica en la documentación; el tamaño reducido del modelo base sugiere que sí, pero no hay dato oficial.
-- Opciones de despliegue: `generate.py` del repositorio del modelo base y el nodo LoRA de Pixel Art Nodes en ComfyUI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: entre 1,0 y 1,4 GB de GPU si se usa el codificador de texto Solstice Prism 60M (`--text-encoder prism-60m`) en lugar del codificador por defecto, que es gated.
+- El adaptador en si ocupa 2,4 millones de parametros (fp32) o la mitad en bf16, por lo que su huella en memoria es minima frente al modelo base de 62M.
+- GPU recomendadas: cualquier GPU consumer con al menos 2 GB de VRAM deberia ser suficiente con el codificador Prism 60M; no se especifican modelos concretos (A100, H100, RTX 4090) en la informacion disponible.
+- Cabe en GPU consumer: si, segun el rango de 1,0 a 1,4 GB indicado por el autor al usar el codificador Prism 60M.
+- Opciones de despliegue: script `generate.py` del repositorio del modelo base, y ComfyUI mediante el nodo LoRA de Pixel Art Nodes. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de difusion).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye otros adaptadores LoRA de degradados de pixel art ni modelos comparables de la misma categoría con los que establecer una comparación de parámetros, contexto, rendimiento o licencia.
+No se dispone de datos de modelos comparables en la informacion proporcionada. El adaptador es especifico del modelo base Solstice 62M y no se han encontrado alternativas equivalentes de LoRA para gradientes pixel art en la documentacion disponible.
+
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Solstice Gradients LoRA | 2,4 M (LoRA r16) | no disponible | no disponible | Apache 2.0 | Hugging Face |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Versión experimental: el propio autor advierte que las espirales suelen salir como bandas concéntricas siguiendo la forma, que los centros descentrados se siguen solo de forma aproximada y que el degradado en diamante a menudo se dibuja como bandas diagonales.
-- El disparador "banded gradient" añade bandas a todo aquello con lo que se use: por ejemplo, "banded gradient, red apple" produce una manzana a rayas, lo que puede no ser deseado.
-- El modelo base y el adaptador están orientados a una rejilla de 32×32 píxeles; no se documenta soporte para otras resoluciones.
-- El codificador de texto por defecto del modelo base está restringido (gated), lo que añade un paso de solicitud de acceso antes de poder ejecutar el quickstart.
-- No hay información sobre sesgos, riesgo de alucinación en el sentido textual ni comportamiento multilingüe; los prompts documentados están en inglés.
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base y del codificador de texto restringido antes de desplegar en producción.
-- El repositorio figura con 0 descargas y 0 likes en el momento de la consulta, y el tamaño del repo aparece como 0.0 GB, lo que puede indicar que los pesos no están efectivamente alojados o que la métrica no está actualizada.
+- Version experimental: el propio autor indica que los centros descentrados y los gradientes en forma de diamante aun son debiles.
+- Requiere la frase disparadora "banded gradient" al inicio del prompt; sin ella, el modelo base apenas cambia en sujetos ordinarios.
+- Los prompts de ejemplo estan en ingles; no se documenta soporte multilingue.
+- La fuerza recomendada es de 0,6 a 1,0; en las variantes Turbo el efecto puede ser mas intenso y sobrepasar el resultado esperado si no se reduce la fuerza.
+- El codificador de texto por defecto es gated; para evitar la descarga restringida hay que usar `--text-encoder prism-60m`.
+- Licencia Apache 2.0: permite uso comercial, pero al ser un adaptador sobre un modelo base conviene verificar tambien la licencia y condiciones del modelo base Solstice 62M.
+- Riesgo de alucinacion y sesgos: no se documentan sesgos conocidos ni evaluaciones de fidelidad; al ser un modelo de 62M, la calidad de detalles finos y la adherencia exacta al prompt pueden ser limitadas.
+- No es un modelo de lenguaje: no soporta tool calling, agentes ni razonamiento multi-paso.
 
 ## Enlaces
 
-- Hugging Face del adaptador: https://huggingface.co/ThalisAI/solstice-gradients-lora
-- Modelo base Solstice 80M: https://huggingface.co/ThalisAI/solstice-80m-pixel-art
-- Repositorio del autor: https://github.com/thalismind
-- Nodo LoRA para ComfyUI (Pixel Art Nodes): https://github.com/thalismind/comfyui-pixel-art-nodes
-- Licencia Apache 2.0: https://huggingface.co/ThalisAI/solstice-gradients-lora/blob/main/LICENSE
+- Hugging Face: https://huggingface.co/ThalisAI/solstice-gradients-lora
+- Modelo base Solstice 62M: https://huggingface.co/ThalisAI/solstice-62m-pixel-art
+- Codificador Solstice Prism 60M: https://huggingface.co/ThalisAI/solstice-prism-60m-t5gemma2b
+- LoRA Atlas: https://thalismind.github.io/solstice-lora-atlas/#lora=gradients
+- Embedding Atlas: https://thalismind.github.io/solstice-embedding-atlas/
+- Nodos ComfyUI: https://github.com/thalismind/comfyui-pixel-art-nodes
+- Perfil del autor: https://github.com/thalismind
+- Todas las LoRAs para Solstice 62M: https://huggingface.co/models?other=base_model:adapter:ThalisAI/solstice-62m-pixel-art

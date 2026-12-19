@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "Jabotinskyai/kol-90m",
+  "slug": "jabotinskyai-kol-90m",
+  "author": "Jabotinskyai",
+  "url": "https://huggingface.co/Jabotinskyai/kol-90m",
+  "created_at": "2026-12-19T06:00:40.000Z",
+  "updated_at": "2026-12-19T06:01:13.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "he"
+  ],
+  "tags": [
+    "safetensors",
+    "kol_duplex",
+    "audio",
+    "pytorch",
+    "hebrew",
+    "full-duplex",
+    "speech-to-speech",
+    "research",
+    "he",
+    "dataset:SLPRL-HUJI/HebDB",
+    "dataset:google/fleurs",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 89674753,
+  "parameters_human": "89.7M",
+  "storage_bytes": 221943730,
+  "storage_human": "222 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

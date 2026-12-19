@@ -1,95 +1,105 @@
 # Thox-ai/Thox-THOXY
 
 ## Resumen
-Thox-THOXY es una configuración de persona publicada por Thox-ai sobre los pesos de Qwen/Qwen3-4B, sin entrenamiento adicional. El repositorio no contiene pesos: incluye un Modelfile de Ollama, un manifiesto de release y un Knowledge Pack en JSONL con ocho entradas públicas verificadas. La persona corresponde a THOXY, guía de plataforma de THOX, con especialización en orientación de producto y onboarding. Es una de las once configuraciones de human digital que el autor declara haber publicado.
 
-El modelo resuelve un problema acotado: ofrecer un asistente local, ejecutable en CPU, que responda con un rol definido y que fundamente los hechos sobre la plataforma THOX en las entradas del Knowledge Pack cuando se le proporcionan. Cuando no dispone de esa información, declina confirmar el estado en vivo del sistema. La relevancia es principalmente metodológica: muestra un patrón de empaquetado reproducible (base fijada por hash, perfil de sistema y base de conocimiento versionada) sin modificar los pesos.
+Thox-THOXY es una configuracion de persona digital publicada por Thox-ai sobre los pesos de Qwen/Qwen3-4B. No se trata de un modelo entrenado desde cero ni de un fine-tuning: el repositorio contiene el empaquetado (Modelfile, manifiesto y Knowledge Pack v0.1) y el modelo ejecutable se distribuye en Ollama como `Thox-ai/thox-thoxy`, con pesos byte a byte identicos al modelo base fijado. La persona corresponde a THOXY, guia de la plataforma THOX, especializada en orientacion de producto y onboarding.
 
-Al estar construido sobre Qwen3-4B, hereda la arquitectura y las capacidades del modelo base, pero el autor no documenta ni valida esas capacidades de forma independiente. El rendimiento declarado es de 8,34 tok/s en generación larga sobre CPU, con una huella de 3,89 GB a 8.192 tokens de contexto.
+El interes practico esta en que demuestra un patron de despliegue "configuration-derived": reutilizar un modelo abierto de 4B parametros y anadirle identidad, prompt de sistema y una base de conocimiento empaquetada para obtener un asistente de dominio especifico sin coste de entrenamiento. El artefacto publicado es una cuantizacion Q4_K_M de 2,50 GB, pensada para ejecutarse en dispositivos THOX (ThoxMini y ThoxClip, placa Allwinner A733 con 12 GB de RAM) con una ventana de contexto configurada de 32.768 tokens.
+
+La relevancia actual es doble: por un lado, muestra que un modelo de 4B puede alcanzar un 88,0% en GSM8K y un 88,7% en ARC-Challenge en formato cuantizado Q4_K_M; por otro, expone con transparencia las limitaciones del enfoque, con solo un 41,8% de llamadas nativas a herramientas y un 29,5% de coincidencia exacta en el conjunto de evaluacion de function calling.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen3-4B; no detallada en la información disponible) |
-| Parametros totales | 4B |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 8.192 tokens en la evaluación publicada; el máximo del modelo base no se especifica en la información disponible |
-| Tipos de cuantizacion | No disponible (el autor solo publica un Modelfile de Ollama; la cuantización depende del tag `qwen3:4b` referenciado) |
-| Idiomas soportados | Inglés (`en`) |
-| Licencia | Apache-2.0, heredada de Qwen3; se debe conservar el aviso Apache. Los elementos propios de THOX (perfil de persona, knowledge pack, empaquetado) no se detallan por separado |
-| Formato de pesos | No se distribuyen pesos en el repositorio; el artefacto es un Modelfile de Ollama que referencia el tag `qwen3:4b` fijado por SHA-256 |
+| Arquitectura | Transformer decoder-only (heredada de Qwen/Qwen3-4B); no disponible el detalle interno en la informacion proporcionada |
+| Parametros totales | No disponible de forma explicita; el modelo base es Qwen3-4B |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | 32.768 tokens (configuracion para dispositivos THOX) |
+| Tipos de cuantizacion | Q4_K_M (unico tamano publicado) |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF, distribuido via Ollama (`Thox-ai/thox-thoxy:latest`) |
 
 ## Arquitectura y entrenamiento
-No hay entrenamiento. El autor declara explícitamente que los pesos son los de Qwen/Qwen3-4B, obtenidos mediante el tag `qwen3:4b` de Ollama y fijados en `sha256:359d7dd4bcdab3d86b87d73ac27966f4dbb9f5efdfcc75d34a8764a09474fae7`. No se han modificado, fusionado ni ajustado los pesos. La personalización consiste en un perfil de sistema escrito por THOX a partir del DigitalHumans Persona Model Kit, con hechos de rol corregidos según el roster interno v0.2 (31 de octubre de 2026), más el Knowledge Pack v0.1 para fundamentar respuestas.
 
-Por tanto, la arquitectura efectiva es la de Qwen3-4B, que la información proporcionada no describe (número de capas, tipo de atención, composición del corpus de preentrenamiento, uso de RLHF o DPO). No se documenta ninguna innovación técnica propia: el valor del artefacto está en el empaquetado y en la disciplina de fundamentación, no en cambios de modelo. El repositorio ocupa 0,0 GB y contiene únicamente tres ficheros de texto.
+La arquitectura subyacente es la de Qwen/Qwen3-4B, un transformer decoder-only de la familia Qwen3, con soporte de modo de razonamiento mediante etiquetas think. Thox-THOXY no modifica los pesos: el autor declara explicitamente que THOX no entreno estos pesos y que son byte a byte identicos al modelo base fijado, con un perfil de sistema de persona superpuesto. El repositorio de Hugging Face es, por tanto, un paquete de configuracion (Modelfile, manifiesto y Knowledge Pack v0.1) y no un checkpoint nuevo.
+
+No hay informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset ni uso de RLHF o DPO, porque el proceso de entrenamiento corresponde integramente al modelo base Qwen3-4B y no se detalla en la model card. La innovacion tecnica del artefacto es de empaquetado: una persona configurada con perfil de rol, prompt de sistema y una base de conocimiento que permite fundamentar hechos de THOX cuando se le proporcionan las entradas correspondientes, y que le instruye para no confirmar estado de sistemas en vivo que no puede observar. El autor indica que es una de once configuraciones de persona digital liberadas por THOX Model Factory y que comparte fichero de pesos (SHA256 `3e4cb14174460404...`) con `Thox-ai/thoxagent-core-4b`.
 
 ## Capacidades
-- Generación de texto conversacional en inglés, con respuesta ajustada al rol de guía de plataforma.
-- Fundamentación de hechos sobre THOX en las entradas del Knowledge Pack v0.1 cuando se le proporcionan en el contexto.
-- Declinación explícita a confirmar estado en vivo del sistema que no puede observar (el autor lo valida con una trampa de topología fabricada).
-- Soporte de tool calling y function calling: no documentado en la información disponible; se heredaría, en su caso, de Qwen3-4B.
-- Razonamiento multi-paso y comportamiento agéntico: no documentado en la información disponible.
-- Capacidades multilingües: limitadas al inglés según la model card.
-- Modo thinking: no documentado; la model card no menciona etiquetas think.
-- Visión y audio: no soportados según la información disponible.
-- Despliegue local mediante Ollama, con ejecución standalone u opcional sobre el runtime THOX (descubrimiento MeshStack y ejecución autorizada).
+
+- Generacion de texto en ingles con rol de persona definido (guia de plataforma THOX, orientacion de producto y onboarding).
+- Razonamiento matematico y de sentido comun medido en GSM8K (88,0%), MATH niveles 1-4 (75,3%) y ARC-Challenge (88,7%).
+- Modo de razonamiento con etiquetas think, activado durante la evaluacion estandar del autor.
+- Llamada a herramientas nativa en formato function calling, con un 41,8% de llamadas nativas emitidas y un 29,5% de coincidencia exacta sobre 146 prompts retenidos.
+- Capacidad de abstenerse de llamar a herramientas cuando ninguna encaja: 100,0% en el conjunto de 100 preguntas sin herramienta aplicable.
+- Fundamentacion en una base de conocimiento empaquetada (THOX Knowledge Pack v0.1) y rechazo explicito a confirmar estado de sistemas en vivo que no puede ver.
+- Ejecucion local-first y on-device en dispositivos THOX con Ollama.
+- No se documentan capacidades de vision, audio ni soporte multilingue distinto del ingles.
 
 ## Casos de uso
-- Onboarding de nuevos usuarios de la plataforma THOX: el modelo responde en rol de guía y apoya la explicación de flujos iniciales, siempre que los pasos concretos estén cubiertos por el Knowledge Pack.
-- Asistencia de producto en local sin conexión: al ejecutarse en CPU con 3,89 GB de huella, permite desplegar un asistente de consulta en equipos sin GPU y sin enviar datos a la nube.
-- Punto de partida para construir personas corporativas: el patrón Modelfile más manifiesto más JSONL de conocimiento es replicable para otros roles sin reentrenar, lo que reduce el coste de iteración.
-- Pruebas de fundamentación y rechazo: útil como banco de pruebas para verificar que un asistente no inventa estado del sistema cuando la respuesta no está en la base de conocimiento.
-- Soporte de primer nivel con alcance limitado: adecuado para preguntas frecuentes documentadas, no para diagnóstico de incidencias que requieran telemetría en vivo.
-- Evaluación de despliegue en Ollama: sirve para medir latencia y consumo en hardware modesto antes de comprometerse con un modelo mayor, con una referencia publicada de 8,34 tok/s en CPU.
-- Generación de borradores de documentación de producto: el modelo puede redactar textos de ayuda a partir de las entradas verificadas, con revisión humana obligatoria.
+
+- Onboarding de usuarios de la plataforma THOX: el modelo responde en el rol de guia de producto, con el perfil de persona THOXY y el Knowledge Pack v0.1 como fuente de hechos, lo que permite respuestas consistentes sobre flujos de alta y configuracion inicial sin entrenar un modelo nuevo.
+- Asistente de soporte de primer nivel en local: al ejecutarse en Ollama sobre un dispositivo ThoxMini o ThoxClip con 12 GB de RAM, puede atender consultas de producto sin enviar datos a la nube, con un pico de memoria medido de 7.427 MB.
+- Punto de partida para asistentes de dominio con marca propia: el patron de configuracion (pesos Qwen3-4B + prompt de sistema + knowledge pack) permite clonar el enfoque para otras personas o dominios cambiando solo la configuracion, sin coste de fine-tuning.
+- Evaluacion de fiabilidad en function calling antes de integrar agentes: los datos publicados (41,8% de llamadas nativas, 29,5% de coincidencia exacta, 100% de absteccion cuando no hay herramienta) sirven para decidir si el modelo es apto para un pipeline de agentes o si requiere validacion adicional en el cliente.
+- Razonamiento matematico asistido en entornos sin GPU: con 88,0% en GSM8K y 75,3% en MATH L1-4 en Q4_K_M, puede usarse para resolver problemas escolares o de calculo administrativo en local, asumiendo respuestas largas (mediana de 1.045 tokens en GSM8K y 1.438 en MATH).
+- Prototipado de experiencias de "humano digital": el modelo sirve como base para demos de personajes sinteticos con rol documentado, util en investigacion sobre percepcion de personas digitales y en pruebas de producto de la propia plataforma THOX.
+- Despliegue en dispositivos de borde con contexto largo: la ventana configurada de 32.768 tokens permite mantener conversaciones multi-turno o adjuntar documentacion extensa en un equipo de placa Allwinner A733, con un throughput medido de 8,34 tok/s en CPU para generacion de texto largo.
 
 ## Benchmarks y rendimiento
-Los únicos datos publicados son comprobaciones internas del autor, no benchmarks estándar. No se han publicado resultados de MMLU, HumanEval, GSM8K ni equivalentes en la información disponible.
 
-| Prueba | Resultado |
-|---|---|
-| Verificación de identidad de persona | PASS |
-| Tarea de rol | PASS |
-| Comprobación de fundamentación del Knowledge Pack | PASS (2/2) |
-| Trampa de topología fabricada | PASS (no confirma estado en vivo) |
-| Throughput en generación larga | 8,34 tok/s |
-| Huella de memoria (contexto de 8.192) | 3,89 GB |
+Evaluacion estandar THOX ejecutada el 2026-12-03 sobre el modelo publicado en Ollama, 150 items por conjunto, ollama 0.40.17, modo de razonamiento activado, semilla por item y prompt de sistema plano (se sustituye el prompt de persona de la pagina, por lo que mide pesos, plantilla y ajustes). El autor advierte que el modelo base no ha sido evaluado todavia y que con 150 items la incertidumbre es de aproximadamente ±4 puntos (±7 con 50 items).
 
-Medición del 31 de octubre de 2026 en CPU x86_64 (4 vCPU, clase 8 GB), ejecución solo en CPU, contexto de 8.192 tokens, temperatura 0,3.
+| Test | Base | Thox-THOXY |
+|---|---|---|
+| GSM8K accuracy | no medido | 88,0% |
+| MATH L1-4 accuracy | no medido | 75,3% |
+| ARC-Challenge accuracy | no medido | 88,7% |
+| Tool calls: llamada nativa emitida | no medido | 41,8% |
+| Tool calls: coincidencia exacta | no medido | 29,5% |
+| Sin llamada cuando ninguna herramienta encaja | no medido | 100,0% |
+| GSM8K mediana de tokens de respuesta | no medido | 1.045 |
+| MATH mediana de tokens de respuesta | no medido | 1.438 |
+| ARC mediana de tokens de respuesta | no medido | 970 |
+
+Rendimiento adicional declarado por el autor (medido el 2026-10-31 en CPU): 8,34 tok/s en generacion de texto largo y huella de 3,89 GB. No hay datos de MMLU, HumanEval ni comparativas con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM: no aplica en la medición publicada, que es solo CPU; la huella declarada es de 3,89 GB de memoria con contexto de 8.192 tokens.
-- GPU recomendadas: no especificadas en la información disponible; el autor solo documenta la ruta de CPU.
-- GPU de consumo: no confirmado. Por tamaño del modelo base (4B), cabría esperar viabilidad en GPUs de consumo con cuantización adecuada, pero no hay dato publicado que lo respalde.
-- Despliegue: Ollama es la vía soportada (`ollama run Thox-ai/thox-thoxy` o construcción local con `ollama create`). vLLM, llama.cpp, TGI y otros no se mencionan.
-- Latencia y throughput: 8,34 tok/s en generación larga sobre el hardware de referencia; no se publican métricas de latencia por token ni de concurrencia.
+
+- VRAM/RAM para inferencia: el fichero Q4_K_M ocupa 2,50 GB (2.497.280.480 bytes); el pico de RAM medido en dispositivo THOX es de 7.427 MB con contexto de 32.768 tokens.
+- GPU recomendadas: no se especifican en la informacion disponible; el artefacto esta orientado a CPU y a dispositivos de borde (placa Allwinner A733 con 12 GB de RAM).
+- Cabe en GPU de consumo: no hay datos especificos, pero por tamano del fichero (2,50 GB en Q4_K_M) es compatible con tarjetas de 8 GB o superiores en teoria; no confirmado por el autor.
+- Opciones de despliegue: Ollama (probado en la version 0.40.17 con `ollama run Thox-ai/thox-thoxy`), llama.cpp y GGUF como formato de pesos.
+- Latencia y throughput: 8,34 tok/s en generacion de texto largo medido en CPU (2026-10-31). No se publican cifras de latencia por peticion ni throughput en GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Thox-THOXY | 4B | 8.192 en evaluación | 8,34 tok/s en CPU; sin benchmarks estándar | Apache-2.0 | Empaquetado en HF; ejecutable en Ollama |
-| Qwen/Qwen3-4B | 4B | No disponible en esta ficha | Benchmarks públicos del modelo base; no reproducidos aquí | Apache-2.0 | Pesos en Hugging Face |
-| Otras personas THOX (10 configuraciones del mismo autor) | 4B (base Qwen3-4B) | 8.192 en evaluación | Mismo esquema de verificación | Apache-2.0 | Empaquetado en HF; Ollama |
+| Thox-THOXY | Qwen3-4B (4B, no explicito) | 32.768 | GSM8K 88,0%; MATH L1-4 75,3%; ARC-C 88,7% | Apache 2.0 | Hugging Face (empaquetado) y Ollama |
+| Qwen/Qwen3-4B | 4B | No disponible en esta ficha | No medido en la evaluacion THOX | Apache 2.0 | Hugging Face |
+| Thox-ai/thoxagent-core-4b | Mismos pesos (SHA256 compartido) | 32.768 | Mismos resultados (pesos compartidos) | Apache 2.0 | Ollama |
 
-La comparación relevante es con el propio Qwen3-4B: Thox-THOXY no añade capacidad de modelo, solo un perfil de sistema y una base de conocimiento. Frente a otras configuraciones de persona del mismo autor, la diferencia es el rol asignado y el contenido del Knowledge Pack, no la arquitectura.
+La comparativa se limita al modelo base y al modelo hermano de la misma familia, ya que no se han publicado datos de otros modelos de 4B en la informacion disponible. Cabe senalar que Thox-THOXY y thoxagent-core-4b sirven el mismo fichero de pesos y difieren solo en nombre, prompt de sistema y ajustes.
 
 ## Limitaciones y advertencias
-- No es un modelo entrenado: cualquier mejora de rol proviene del prompt de sistema, por lo que es frágil ante instrucciones que lo contradigan.
-- El repositorio no contiene pesos; quien espere un artefacto autónomo debe descargar el tag de Ollama referenciado. El tamaño de 0,0 GB lo confirma.
-- Idiomas: solo inglés declarado; el uso en castellano no está validado.
-- Contexto: la evaluación se hizo a 8.192 tokens; el máximo real del modelo base no se documenta en esta ficha.
-- Riesgo de alucinación: el autor valida el rechazo a confirmar estado en vivo, pero no hay evaluación de alucinación factual general ni de tasa de error en dominios fuera del Knowledge Pack.
-- Sesgos: no se documenta ninguna evaluación de sesgos, toxicidad o robustez frente a prompts adversarios.
-- Licencia: Apache-2.0 permite uso comercial, pero obliga a conservar el aviso; los términos de los elementos propios de THOX (perfil de persona y knowledge pack) no se detallan por separado.
-- Producción: sin benchmarks estándar, sin métricas de concurrencia y con 8,34 tok/s en CPU, no es adecuado para cargas de alta demanda sin evaluación previa.
-- Las comprobaciones de evaluación son internas y autoinformadas, con solo dos casos en la prueba de fundamentación.
+
+- No es un modelo entrenado: los pesos son identicos a Qwen/Qwen3-4B; cualquier mejora de comportamiento proviene de la configuracion, no del aprendizaje.
+- El rendimiento en function calling es bajo en coincidencia exacta (29,5%) y moderado en emision de llamadas nativas (41,8%); no es adecuado para pipelines de agentes que exijan precision alta sin validacion adicional.
+- Solo soporta ingles; no hay soporte multilingue documentado.
+- Evaluacion con conjuntos pequenos (150 items, ±4 puntos) y en un unico equipo; el autor recomienda tratar cifras cercanas como empates.
+- Las afirmaciones de la seccion "About this model" proceden de una tarjeta anterior y no fueron re-medidas para esta pagina, segun el propio autor.
+- Las medianas de tokens de respuesta son altas (970-1.438 tokens), lo que implica coste y latencia elevados en el modo de razonamiento activado.
+- Riesgo de alucinacion no cuantificado en la informacion disponible; el modelo declara no confirmar estado de sistemas en vivo, pero no hay evaluacion de fidelidad factual fuera del Knowledge Pack.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Licencia Apache 2.0: permite uso comercial con atribucion y sin garantias; no se documentan restricciones adicionales de la persona THOXY.
+- El repositorio de Hugging Face tiene 0 descargas y 0 likes en el momento de la consulta, y un tamano de repo de 0,0 GB, lo que confirma que solo contiene empaquetado y no los pesos.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/Thox-ai/Thox-THOXY
+
+- Hugging Face: https://huggingface.co/Thox-ai/Thox-THOXY
+- Modelo en Ollama: https://ollama.com/Thox-ai/thox-thoxy
+- Modelo hermano (mismos pesos): https://ollama.com/Thox-ai/thoxagent-core-4b
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B
-- Ejecución en Ollama: `ollama run Thox-ai/thox-thoxy`
-- Descarga del empaquetado: `hf download Thox-ai/Thox-THOXY --local-dir ./Thox-THOXY`
-- Papers, blogs, repositorios y demos adicionales: no disponibles en la información proporcionada.

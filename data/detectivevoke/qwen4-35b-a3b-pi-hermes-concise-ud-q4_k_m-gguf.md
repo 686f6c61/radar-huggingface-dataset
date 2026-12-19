@@ -2,108 +2,107 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Pi-Hermes-Concise (UD-Q4_K_M-GGUF) es una cuantizacion GGUF del modelo Qwen4-35B-A3B de Qwen con el LoRA Pi-Hermes-Concise de dymoo ya fusionado en los pesos. El resultado es un modelo de texto orientado a agentes, uso de herramientas y programacion, distribuido en formato llama.cpp y listo para ejecutarse sin cargar adaptadores externos. El repositorio lo mantiene detectivevoke y se apoya en las cuantizaciones de Unsloth y en el modelo base de Qwen.
+Qwen4-35B-A3B-Pi-Hermes-Concise (UD-Q4_K_M-GGUF) es una cuantizacion GGUF en 4 bits del modelo Qwen4-35B-A3B de Qwen, con el LoRA Pi-Hermes-Concise de dymoo ya fusionado en los pesos. Lo publica el usuario detectivevoke y esta pensado para ejecucion local con llama.cpp. La variante documentada como v4 incorpora dos rondas adicionales de DPO orientadas a reducir el numero de tokens de razonamiento sin degradar la precision en codigo y matematicas.
 
-El modelo base Qwen4-35B-A3B es una arquitectura MoE (Mixture of Experts) de 35.000 millones de parametros totales con 3.000 millones activos, e incluye una tabla de n-gramas por capa ("engram table") almacenada en un archivo separado. Esta ficha se centra en la variante UD-Q4_K_M, aunque el repositorio incluye varias precisiones (de Q1 a Q6) y dos versiones del LoRA: v3 (fusionado a escala 0.75) y v1 (escala 1.0, con ahorro de tokens de razonamiento).
+El modelo base Qwen4-35B-A3B es un transformer de tipo Mixture-of-Experts con 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token (según la nomenclatura A3B), lo que permite inferencia rapida en hardware de consumo. Una particularidad destacable de la arquitectura es la presencia de una tabla de n-gramas por capa ("engram table") almacenada en un archivo GGUF independiente, que puede mantenerse en RAM del sistema mientras los pesos del modelo residen en VRAM.
 
-La relevancia actual radica en que permite ejecutar un MoE de 35B en GPU de consumo (por ejemplo, dos RTX 5060 Ti de 16 GB) manteniendo la tabla engram en RAM del sistema, con velocidades de 47-65 tok/s en Q4 y sin necesidad de cargar el LoRA por separado, lo que evita problemas de compatibilidad con tensor parallelism en llama.cpp.
+La relevancia practica de esta ficha radica en que el autor publica mediciones reproducibles de tokens generados y precision en HumanEval y GSM8K entre versiones (base, v1, v3 y v4), lo que permite evaluar el compromiso entre verbosidad del razonamiento y exactitud. La licencia es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (Mixture of Experts) con tabla de n-gramas por capa (engram) |
-| Parametros totales | 35B (según nombre del modelo; recuento sin verificar) |
-| Parametros activos | 3B (según nombre del modelo; recuento sin verificar) |
-| Longitud de contexto | no disponible (se menciona prueba de contexto largo de 128K en benchmarks) |
-| Tipos de cuantizacion | GGUF: UD-IQ1_M, UD-Q2_K_XL, UD-Q3_K_XL, UD-Q4_K_M, UD-Q6_K; tabla engram en IQ4_NL, Q8_0 y BF16 |
+| Arquitectura | Transformer Mixture-of-Experts (MoE) con tabla de n-gramas por capa (engram) |
+| Parametros totales | 35B (según nomenclatura del modelo base Qwen4-35B-A3B) |
+| Parametros activos | ~3B (según nomenclatura A3B) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | UD-IQ1_M, UD-Q2_K_XL, UD-Q3_K_XL, UD-Q4_K_M, UD-Q6_K, Q8_0, BF16; tabla engram en IQ4_NL, Q8_0 y BF16 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
+| Formato de pesos | GGUF (llama.cpp); el repo incluye tambien safetensors según tags |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura MoE con 35.000 millones de parametros totales y 3.000 millones activos por token. Una caracteristica destacable es su tabla de n-gramas por capa (engram), un componente grande almacenado en un archivo independiente que puede mantenerse en RAM del sistema mientras los pesos del transformer residen en VRAM. El LoRA Pi-Hermes-Concise de dymoo se entrena para agentes, uso de herramientas y programacion, y en este repositorio se fusiona directamente en los pesos (pre-merged) para evitar la carga de adaptadores en llama.cpp.
+El modelo base Qwen4-35B-A3B emplea una arquitectura Mixture-of-Experts con 35B parametros totales y ~3B activos. Incluye una tabla "engram" de n-gramas por capa, almacenada en un archivo GGUF separado, que el autor recomienda mantener en RAM del sistema (`-ot per_layer_token_embd=CPU`) para no consumir VRAM. La tabla se ofrece en tres precisiones: IQ4_NL (11,5 GB, error 0,0758 frente a BF16), Q8_0 (21,8 GB, error 0,0053) y BF16 (41,0 GB, error 0).
 
-El repositorio ofrece dos versiones del LoRA: v3 (10 de diciembre de 2026, fusionado a escala 0.75) y v1 (primera version, fusionado a escala 1.0). La v1 fue disenada para reducir tokens de razonamiento generados, mientras que la v3 deja el razonamiento intacto. En ambos casos se modifican 220 tensores. No se dispone de datos sobre el numero de tokens de entrenamiento, composicion del dataset ni si se aplico RLHF o DPO.
+Sobre el modelo base se aplica el LoRA Pi-Hermes-Concise de dymoo, orientado a agentes, uso de herramientas y codigo. La version v4 anade dos rondas de DPO con el objetivo de reducir el pensamiento generado manteniendo la respuesta. Segun el autor, en HumanEval v4 genera un 28 % menos de tokens que v3 con precision practicamente identica (94,5 % frente a 96,3 %, diferencia dentro del ruido), y en un conjunto mixto no visto (tool calls, LeetCode, matematicas) reduce tokens un 37 % mejorando ligeramente el acierto (210 frente a 206). Las mediciones se realizaron en una A100 con `reasoning_effort: high` y temperatura 0, una sola ejecucion por prueba.
 
 ## Capacidades
 
-- Generacion de texto conversacional y razonamiento multi-paso.
-- Programacion: generacion de codigo con evaluacion en HumanEval.
-- Matematicas: resolucion de problemas con evaluacion en GSM8K y MATH-500.
-- Uso de herramientas (tool calling / function calling) evaluado con BFCL v3.
-- Soporte para agentes: el LoRA esta ajustado especificamente para flujos de agente y uso de herramientas.
-- Seguimiento de instrucciones evaluado con IFEval.
-- Contexto largo: se reporta una prueba de 128K con 100% de acierto en v3 a 0.75.
-- Modo de razonamiento configurable mediante `reasoning_effort` (se menciona `high` en los benchmarks).
-- Capacidades multilingues: no disponible.
+- Generacion de texto y razonamiento con modo de pensamiento (etiquetas think), controlable mediante `reasoning_effort`.
+- Generacion de codigo: evaluado en HumanEval (94,5 % pass@1 en v4, 95,1 % en v3) y en problemas LeetCode medium/hard no vistos.
+- Matematicas: GSM8K (98,0 % en v4, 98,8 % en v3) y problemas de nivel MATH 3-5.
+- Tool calling / function calling: el LoRA esta afinado para uso de herramientas; el conjunto de prueba no visto de 190 tool calls mantiene 161 aciertos en v3 y v4.
+- Soporte de agentes y razonamiento multi-paso, con reduccion significativa de tokens generados respecto al modelo base.
+- Capacidades multilingues: no disponible (los idiomas no estan declarados en la model card).
+- Modo de razonamiento conciso: la variante v4 reduce un 28 % los tokens en HumanEval y un 18 % en el conjunto de tool calls frente a v3.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto largo (se reporta soporte de 128K) y seguir instrucciones con alta fidelidad (IFEval 84.0% / 88.66% en v3 a 0.75), lo que permite mantener politicas de empresa en respuestas.
-- Generacion de codigo en produccion: con HumanEval en torno al 94% y soporte de tool calling (BFCL v3 89.33%), puede integrarse en pipelines de CI/CD para autocompletar, revisar o generar pruebas unitarias.
-- Agentes autonomos con uso de herramientas: el LoRA esta entrenado para agentes y function calling, adecuado para orquestar APIs, consultas a bases de datos o tareas multi-paso.
-- Asistentes de razonamiento matematico: con MATH-500 en 92.80% y GSM8K en 96.8% (v1), sirve para tutoria o resolucion de problemas paso a paso.
-- Despliegue en hardware de consumo: al caber en dos GPU de 16 GB con la tabla engram en RAM, es viable para prototipos locales, laboratorios o entornos sin acceso a A100/H100.
-- Evaluacion de modelos y experimentacion: el repositorio incluye harnesses de evaluacion (`eval/humaneval_bench.py`, `eval/gsm8k_bench.py`) que permiten reproducir benchmarks y comparar versiones del LoRA.
-- Generacion de texto con control de verbosidad: la version v1 reduce un 44% los tokens generados en HumanEval y un 21% en GSM8K, util en entornos con coste por token o latencia critica.
+- Agentes locales con tool calling: el modelo esta afinado especificamente para invocar herramientas y mantener precision en llamadas (161/190 en el conjunto no visto), por lo que es adecuado para asistentes que ejecutan funciones en local con llama.cpp y `--jinja`.
+- Generacion de codigo asistida en estaciones de trabajo: con 23,7 GB de pesos Q4 y velocidades de 74-85 tok/s en dos RTX 5060 Ti 16 GB, puede integrarse en editores o pipelines de revision de codigo sin depender de la nube.
+- Resolucion de problemas matematicos paso a paso: GSM8K al 98 % con modo de razonamiento, util para tutoria o verificacion de calculos donde se requiere justificacion.
+- Despliegue en hardware de consumo con cuantizaciones bajas: las variantes Q1 (10,8 GB) y Q2 (16,2 GB) permiten ejecutar el modelo en GPUs de 16 GB o menos manteniendo 4/4 en la prueba rapida del autor.
+- Investigacion sobre eficiencia de razonamiento: las mediciones comparativas entre base, v1, v3 y v4 (tokens generados y precision) sirven para estudiar el compromiso entre verbosidad y exactitud en modelos con modo de pensamiento.
+- Automatizacion de tareas con contexto de sistema limitado: la reduccion del 37 % de tokens en el conjunto mixto no visto disminuye coste y latencia en flujos agenticos con presupuesto de tokens acotado.
+- Experimentacion con LoRA fusionados: al estar el LoRA ya fusionado en los pesos, se puede comparar el efecto del ajuste sin necesidad de cargar adaptadores por separado.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por dymoo para v3 (medidos con el LoRA aplicado sobre una cuantizacion SG-IQ4_XS distinta a la de este repositorio; la columna relevante es v3 a 0.75):
+Resultados publicados por el autor (Q4 UD-Q4_K_M, `reasoning_effort: high`, temperatura 0, una ejecucion; v4 medido en A100 aplicando el LoRA sobre el Q4 de v3):
 
-| Benchmark | Base | v3 a 1.0 | v3 a 0.75 |
-|---|---:|---:|---:|
-| IFEval, prompt / instruction (150) | 78.0% / 84.03% | 82.0% / 85.71% | 84.0% / 88.66% |
-| HumanEval (164) | 94.51% | 95.12% | 93.90% |
-| BFCL v3, tool calling (150) | 90.67% | 89.33% | 89.33% |
-| MATH-500 (125) | 94.40% | 94.40% | 92.80% |
-| GPQA-Diamond (100) | 65.00% | 63.00% | 64.00% |
-| MMLU-Pro (140) | 78.57% | 80.71% | 76.43% |
-| HaluEval accuracy (120) | 81.7% | 80.0% | 82.5% |
-| Media de los siete | 84.12% | 84.04% | 83.95% |
-| Contexto largo 128K | 100.0% | 83.3% | 100.0% |
+| Benchmark | Base | v1 | v3 | v4 |
+|---|---:|---:|---:|---:|
+| HumanEval pass@1 (164) | 157 (95,7 %) | 155 (94,5 %) | 156 (95,1 %) | 155 (94,5 %) |
+| HumanEval tokens generados | 115.846 | 64.535 (−44 %) | 85.614 (−26 %) | 55.760 (−28 % vs v3) |
+| HumanEval mediana tokens/respuesta | 386 | 203 | 305 | 260 |
+| GSM8K accuracy (primeros 250) | 248 (99,2 %) | 242 (96,8 %) | 247 (98,8 %) | 245 (98,0 %) |
+| GSM8K tokens generados | 71.589 | 56.455 (−21 %) | 64.578 (−10 %) | 61.833 (−3 % vs v3) |
+| GSM8K mediana tokens/respuesta | 241 | 198 | 224 | no disponible |
+| Conjunto mixto no visto (260) | no disponible | no disponible | 206 | 210 |
+| Tokens conjunto mixto | no disponible | no disponible | 188.252 | 118.898 (−37 %) |
+| Tool calls no vistos (190) | no disponible | no disponible | 161 | 161 |
+| Tokens tool calls no vistos | no disponible | no disponible | 27.110 | 22.234 (−18 %) |
 
-Resultados propios del autor para v1 (solo los dos archivos Q4 de nivel superior):
-
-| Benchmark | Base | v1 | Cambio |
-|---|---:|---:|---:|
-| HumanEval pass@1 (164) | 157 (95.7%) | 155 (94.5%) | −1.2 pts |
-| HumanEval tokens generados | 115,846 | 64,535 | −44% |
-| HumanEval tiempo | 1,034 s | 605 s | −41% |
-| GSM8K accuracy (primeros 250) | 248 (99.2%) | 242 (96.8%) | −2.4 pts |
-| GSM8K tokens generados | 71,589 | 56,455 | −21% |
-| GSM8K tiempo | 684 s | 565 s | −17% |
-| Velocidad de decodificacion | 122 tok/s | 122 tok/s | igual |
-
-Nota: la prueba rapida (4/4) incluida en la model card no es un benchmark, solo una comprobacion de funcionamiento.
+El autor advierte que las diferencias de 1-3 preguntas en HumanEval y GSM8K estan dentro del ruido y que los totales de tokens en HumanEval se ven afectados por unas pocas respuestas muy largas, por lo que las medianas son la referencia mas fiable.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (Q4): el modelo ocupa 23.7 GB y la tabla engram 11.5 GB (IQ4_NL). La tabla puede residir en RAM del sistema, por lo que la VRAM necesaria es de aproximadamente 23.7 GB mas margen para contexto.
-- GPU recomendadas: el autor probo con dos RTX 5060 Ti de 16 GB (32 GB totales) con la tabla engram en RAM. Para Q4 en una sola GPU se necesitaria al menos 24 GB (RTX 4090, RTX 3090, A6000). Para Q1 (10.8 GB) o Q2 (16.2 GB) cabria en GPU de 16 GB o 24 GB.
-- Cabe en GPU de consumo: si, con configuraciones multi-GPU o cuantizaciones bajas (Q1/Q2). Q4 requiere 24 GB o repartir entre dos GPU.
-- Opciones de despliegue: llama.cpp (`llama-server`) con `-ngl 999 -fa on --jinja -ot per_layer_token_embd=CPU`; el formato GGUF es compatible con Ollama y otros runners de llama.cpp. No se menciona soporte de vLLM o TGI en la informacion disponible.
-- Latencia y throughput estimados: 47-65 tok/s en Q4 con dos RTX 5060 Ti 16 GB y la tabla en RAM (medido por el autor en condiciones de carga concurrente); Q6 alcanza 77-81 tok/s; Q1 58-90 tok/s; Q2 60-70 tok/s; Q3 28-65 tok/s. En v1 se reporta 122 tok/s de decodificacion.
+- VRAM estimada: los pesos del modelo deben caber en VRAM y la tabla engram puede residir en RAM del sistema. Tamanos de pesos por cuantizacion: Q1 10,8 GB, Q2 16,2 GB, Q3 19,4 GB, Q4 23,7 GB, Q6 29,2 GB, Q8 38,2 GB, BF16 71,9 GB. La tabla engram ocupa 11,5 GB (IQ4_NL), 21,8 GB (Q8_0) o 41,0 GB (BF16) en RAM.
+- Descarga total por cuantizacion (modelo + engram): Q1 22,3 GB, Q2 27,7 GB, Q3 30,9 GB, Q4 35,2 GB, Q6 50,9 GB, Q8 60,0 GB, BF16 112,8 GB.
+- GPU recomendadas: el autor midio con dos RTX 5060 Ti 16 GB (32 GB de VRAM totales). Q8 y BF16 no caben en 32 GB de VRAM y parte de su inferencia se ejecuta desde RAM del sistema. No se proporcionan datos para A100, H100 u otras GPUs, salvo que las mediciones de v4 se hicieron en una A100.
+- Cabe en GPU de consumo: Q1, Q2, Q3 y Q4 caben en configuraciones de 16-32 GB de VRAM; Q1 y Q2 son las unicas compatibles con una unica GPU de 16 GB.
+- Despliegue: llama.cpp (`llama-server`), con `-ngl 999 -fa on --jinja -ot per_layer_token_embd=CPU`. No se mencionan vLLM, Ollama ni TGI en la informacion disponible.
+- Velocidad medida (dos RTX 5060 Ti 16 GB, tabla engram IQ4_NL en RAM): Q1 87-99 tok/s, Q2 66-82 tok/s, Q3 65-90 tok/s, Q4 74-85 tok/s, Q6 60-85 tok/s, Q8 8-22 tok/s, BF16 1-3 tok/s. Son valores minimos y maximos de cuatro respuestas de prueba, no un benchmark formal.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de modelos comparables en la informacion proporcionada. La model card solo compara las versiones v1 y v3 del mismo LoRA y el modelo base, no con otros modelos de la misma categoria.
+| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-Pi-Hermes-Concise v4 (Q4) | 35B totales / ~3B activos | no disponible | HumanEval 94,5 %, GSM8K 98,0 % | Apache 2.0 | GGUF en Hugging Face |
+| Qwen4-35B-A3B base (Q4) | 35B totales / ~3B activos | no disponible | HumanEval 95,7 %, GSM8K 99,2 % | Apache 2.0 | GGUF en Hugging Face (Unsloth) |
+| Pi-Hermes-Concise v3 (Q4) | 35B totales / ~3B activos | no disponible | HumanEval 95,1 %, GSM8K 98,8 % | Apache 2.0 | GGUF en Hugging Face |
+| Pi-Hermes-Concise LoRA (dymoo) | adaptador sobre Qwen4-35B-A3B | no disponible | no disponible | no disponible | LoRA en Hugging Face |
+
+La comparativa se limita a variantes del mismo modelo base, ya que no se dispone de datos de otros modelos de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
+- Riesgo de alucinacion: no se documentan evaluaciones especificas; el autor advierte que, como en cualquier modelo de razonamiento, las respuestas pueden alargarse ocasionalmente y recomienda fijar `max_tokens` en flujos agenticos.
 - Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Riesgo de alucinacion: HaluEval accuracy de 82.5% en v3 a 0.75, lo que implica que aproximadamente un 17.5% de las respuestas evaluadas pueden contener informacion no fiable.
-- Limitaciones de contexto o idioma: no se especifican idiomas soportados; el contexto maximo no esta declarado explicitamente, aunque se menciona una prueba de 128K.
-- Restricciones de licencia: Apache 2.0, permite uso comercial con atribucion. El modelo base Qwen4-35B-A3B y el LoRA de dymoo deben verificarse individualmente, aunque la model card declara Apache 2.0.
-- Caveats para produccion: los benchmarks de v3 fueron medidos sobre una cuantizacion distinta (SG-IQ4_XS), no sobre los archivos de este repositorio; el autor indica que no ha evaluado los archivos v3 de este repo. La prueba rapida 4/4 no es un benchmark. La version v1 reduce precision en GSM8K (−2.4 pts) y HumanEval (−1.2 pts) a cambio de menor verbosidad. La tabla engram debe gestionarse aparte (en RAM o con `--ple`), y su precision afecta al error frente a BF16 (IQ4_NL: 0.0758; Q8_0: 0.0053). El tamano del repo es de 230.4 GB, lo que implica descargas grandes si se quieren todas las cuantizaciones.
+- Limitaciones de idioma: los idiomas soportados no estan declarados en la model card.
+- Longitud de contexto: no disponible.
+- Licencia: Apache 2.0, permisiva para uso comercial, pero se recomienda verificar las condiciones de los modelos base y del LoRA original.
+- El recuento de parametros figura como no verificado en la informacion de Hugging Face; los tamanos de pesos y requisitos de VRAM se derivan de las tablas publicadas por el autor, no del recuento de parametros.
+- Las mediciones de v4 se realizaron en una A100 aplicando el LoRA sobre el Q4 de v3, por lo que pueden diferir ligeramente de los pesos GGUF finales.
+- La prueba rapida (4/4) que el autor publica para cada cuantizacion no es un benchmark, solo una comprobacion de funcionamiento.
+- El modelo requiere la tabla engram en un archivo separado; omitirla o no configurar `-ot per_layer_token_embd=CPU` puede consumir VRAM adicional o degradar la calidad.
+- El tamano del repositorio (591,1 GB) incluye todas las cuantizaciones y versiones; descargar solo la carpeta de la cuantizacion deseada.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/detectivevoke/Qwen4-35B-A3B-Pi-Hermes-Concise-UD-Q4_K_M-GGUF
-- LoRA de dymoo: https://huggingface.co/dymoo/Qwen4-35B-A3B-Pi-Hermes-Concise-LoRA
+- Modelo en Hugging Face: https://huggingface.co/detectivevoke/Qwen4-35B-A3B-Pi-Hermes-Concise-UD-Q4_K_M-GGUF
+- Repositorio principal de GGUF (tags v3/v1): https://huggingface.co/detectivevoke/Qwen4-35B-A3B-Pi-Hermes-Concise-GGUF
+- LoRA original de dymoo: https://huggingface.co/dymoo/Qwen4-35B-A3B-Pi-Hermes-Concise-LoRA
 - Cuantizaciones de Unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- Modelo base Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Dataset HumanEval: https://huggingface.co/datasets/openai/openai_humaneval
-- Dataset GSM8K: https://huggingface.co/datasets/openai/gsm8k
+- Modelo base Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B

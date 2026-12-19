@@ -2,99 +2,96 @@
 
 ## Resumen
 
-Streuobst-sam1-lora-25cm es un adaptador LoRA de rango 128 entrenado sobre el checkpoint SAM ViT-B de Meta para segmentación binaria de Streuobstwiesen (prados de frutales tradicionales) en ortofotografía aérea de 0,25 m/píxel. Lo publica el appliedAI Institute for Europe (aai-institute) dentro de su proyecto qgis-segment, un plugin de QGIS que localiza estas explotaciones en imágenes aéreas. El modelo resuelve un problema de teledetección muy concreto: separar frutales dispersos de otros usos del suelo en teselas de 1024 x 1024 píxeles, sin reentrenar el encoder completo de SAM.
+streuobst-sam1-lora-25cm es un adaptador LoRA de segmentacion de imagenes aerea para la deteccion de Streuobstwiesen (prados de arboles frutales tradicionales) sobre el modelo Segment Anything (SAM) ViT-B de Meta. Lo desarrolla el appliedAI Institute for Europe dentro del proyecto qgis-segment, un plugin de QGIS que localiza estos cultivos en ortofotografias aereas a 0,25 m por pixel.
 
-Técnicamente es un adaptador, no un modelo autónomo: requiere el checkpoint original `sam_vit_b_01ec64.pth` de Meta (Apache-2.0) y solo modifica las proyecciones query y value de la atención del image encoder. El prompt encoder y el mask decoder quedan intactos, y la inferencia se hace con una única caja que cubre toda la tesela, igual que en entrenamiento. La salida es un logit por píxel; el plugin considera frutal todo valor superior a 0.
+El modelo no reentrena SAM: congela los pesos base, el prompt encoder y el mask decoder de Meta, y anade adaptadores LoRA de rango 128 sobre las proyecciones query y value del image encoder. La entrada es un tile RGB de 1024 x 1024 px con una unica caja (box) que cubre todo el tile, y la salida es un logit por pixel que el plugin umbraliza en 0 para decidir la clase orquidea. El repositorio pesa 0,4 GB y se distribuye bajo licencia Apache-2.0.
 
-Es relevante ahora porque el autor lo mantiene como alternativa de comparación frente a su modelo por defecto, `streuobst-sam2.1-25cm`, que es igual de preciso y consume aproximadamente un 30 % menos de tiempo de inferencia (1,53 frente a 2,20 s por km² en una V100). Este modelo conserva el interés para reproducibilidad, para pipelines ya montados sobre SAM 1 y para estudiar el efecto del ajuste fino con LoRA en tareas de segmentación aérea de alta resolución.
+Su relevancia es practica: demuestra que un ajuste LoRA ligero sobre un backbone de segmentacion generalista permite obtener un segmentador especializado de teledeteccion con IoU agrupado de 0,609 en region held-out a 0,5 m de resolucion, comparable al modelo SAM 2.1 por defecto (0,618-0,624) pero con mayor coste de inferencia (2,20 s/km² frente a 1,53 s/km² en V100).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | SAM v1 (ViT-B) con adaptadores LoRA en las proyecciones query y value del image encoder |
-| Parametros totales | no disponible (el repo pesa 0,4 GB: checkpoint ViT-B más adaptadores) |
+| Arquitectura | SAM ViT-B (transformer ViT-B image encoder + prompt encoder + mask decoder) con adaptadores LoRA |
+| Parametros totales | no disponible (el repo pesa 0,4 GB; incluye `sam_vit_b.pth` y `lora_rank128.safetensors`) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica; entrada de 1024 x 1024 px a 0,25 m/px |
-| Tipos de cuantizacion | no disponible (se distribuye en fp32: `sam_vit_b.pth` y `lora_rank128.safetensors`) |
-| Idiomas soportados | no aplica (modelo de visión, sin capacidades de texto) |
-| Licencia | Apache-2.0 (pesos y código); el checkpoint base es Apache-2.0 de Meta |
-| Formato de pesos | `.pth` (checkpoint SAM ViT-B original) y `.safetensors` (adaptadores LoRA, rango 128) |
+| Longitud de contexto | no aplica (modelo de vision; entrada fija de tile RGB 1024 x 1024 px a 0,25 m/px) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (modelo de imagen, sin capacidades linguisticas) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | `.pth` (checkpoint base SAM ViT-B) y `.safetensors` (adaptadores LoRA) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de SAM 1 con backbone ViT-B: image encoder tipo ViT, prompt encoder y mask decoder. El ajuste fino se limita a adaptadores LoRA de rango 128 sobre las proyecciones query y value de la atención del encoder; el resto de pesos, incluidos el prompt encoder y el mask decoder, permanecen como los publicó Meta. La entrada es una tesela RGB de 1024 x 1024 píxeles a 0,25 m/píxel con una caja que cubre la tesela completa, tanto en entrenamiento como en inferencia. La salida es un logit de frutal por píxel.
+El modelo parte de `facebook/sam-vit-base` (checkpoint `sam_vit_b_01ec64.pth` de Meta, sin modificar). Sobre el image encoder se aplican adaptadores LoRA de rango 128 en las proyecciones query y value de las capas de atencion; el prompt encoder y el mask decoder permanecen congelados tal como los publico Meta. La inferencia usa una caja unica sobre el tile completo, tanto en entrenamiento como en uso, y produce un logit de orquidea por pixel.
 
-El entrenamiento usó la región de entrenamiento del benchmark v2 a 0,25 m/px con la receta elegida por un estudio Optuna de 24 trials sobre la región de calibración: learning rate 1,7e-4 con decaimiento coseno, weight decay 0,031, peso de entropía cruzada 8,5 frente a Dice 1, gradient clip 0,1, aumento de datos aéreo y teselas vacías limitadas al 49 %. Fueron 37.312 iteraciones con batch 3 en una V100, semilla 123 (las semillas 456 y 789 se entrenaron igual para medir la dispersión). Los valores de la receta están en `metadata.json`. El modelo sustituye a un primer modelo de producción (`sam_v1_01ec64`, rango 512) que había aprendido la clase fondo y puntuaba 0,484 de IoU en la ruta del plugin, frente a 0,655 de SAM 2.1 en la misma extensión de calibración.
+El entrenamiento se realizo sobre la region de entrenamiento de Benchmark v2 a 0,25 m/px, con una receta seleccionada por un estudio Optuna de 24 trials sobre la region de calibracion: learning rate 1,7e-4 con decaimiento coseno, weight decay 0,031, peso de cross-entropy 8,5 frente a Dice 1, gradient clip 0,1, aumento de datos aereo y un tope del 49% de tiles vacios. Se ejecutaron 37.312 iteraciones con batch 3 en una V100 (seed 123 para el checkpoint final; seeds 456 y 789 para medir la dispersion). Los hiperparametros completos estan en `metadata.json`.
 
 ## Capacidades
 
-- Segmentación binaria de píxel de prados de frutales (Streuobst) en ortofotografía aérea RGB a 0,25 m/px.
-- Segmentación guiada por caja: acepta un box sobre la tesela completa como prompt, el mismo esquema usado en entrenamiento.
-- Salida de logits por píxel con polaridad frutal positiva, lo que permite ajustar el umbral de decisión (el plugin usa corte en 0).
-- Detección de explotaciones pequeñas: encuentra el 79 % de los frutales de menos de 0,5 ha en calibración y el 84 % en la región reservada.
-- No soporta tool calling, agentes, razonamiento multi-step ni generación de texto: es exclusivamente un modelo de imagen.
-- No tiene capacidades multilingües ni de audio; los idiomas no aplican.
-- Integración prevista con el plugin de QGIS, el servicio de inferencia y la CLI del proyecto qgis-segment mediante `streuobst.inference.model_specs.load_model("sam1-lora-25cm")`, que lee el rango LoRA de `metadata.json`.
+- Segmentacion binaria por pixel de prados de arboles frutales (Streuobst) en imagenes aereas RGB a 0,25 m/px.
+- Segmentacion guiada por prompt: acepta una caja (box) sobre el tile completo.
+- Salida como mapa de logits por pixel (orquidea positiva), con umbral configurable (el plugin usa 0; el umbral ajustado en entrenamiento para esta seed es -0,33).
+- Deteccion de orquideas pequenas: 79% de las orquideas menores de 0,5 ha en calibracion y 84% en la region held-out.
+- Integracion con QGIS mediante el plugin qgis-segment y con un servicio de inferencia y una CLI que exponen el modelo como `sam1-lora-25cm`.
+- No soporta tool calling, agentes, razonamiento multi-paso, texto ni capacidades multilingues.
 
 ## Casos de uso
 
-- Inventario de prados de frutales a escala regional: procesar ortofotografías a 0,25 m/px en teselas de 1024 x 1024 y agregar los logits para obtener la superficie de Streuobst por municipio o comarca, con un IoU agrupado de 0,609 en la región reservada.
-- Cartografía asistida en QGIS: el plugin qgis-segment usa este modelo como opción `sam1-lora-25cm` para preanotar polígonos que un técnico revisa y corrige, reduciendo el trabajo manual de digitalización.
-- Control y seguimiento de cambios: comparar segmentaciones de la misma zona en ortofotos de distintos años para detectar pérdida o recuperación de prados de frutales, aprovechando la resolución de 0,25 m/px.
-- Validación cruzada de modelos: al compartir datos, split, teselado y métricas con `streuobst-sam2.1-25cm`, sirve como referencia para evaluar el impacto de cambiar de backbone o de estrategia de adaptación (LoRA frente a ajuste completo).
-- Investigación en adaptación eficiente: el adaptador de rango 128 sobre solo query y value es un caso reproducible para estudiar LoRA en segmentación densa con SAM, con receta y semillas documentadas.
-- Pipelines de teledetección con SAM 1 ya desplegados: si la infraestructura existente carga checkpoints ViT-B de SAM 1, este adaptador se añade sin cambiar el decoder ni el prompt encoder, manteniendo la compatibilidad con el loader del proyecto.
-- Subsidios agrarios y verificación sobre el terreno: priorizar inspecciones seleccionando las teselas con mayor probabilidad de frutal según el logit medio, dado el buen recall en parcelas pequeñas.
+- Cartografia de Streuobstwiesen a escala regional: procesar ortofotografias aereas a 0,25 m/px en tiles de 1024 x 1024 px para generar capas vectoriales de prados de arboles frutales, con IoU agrupado de 0,609 en regiones no vistas.
+- Plugin de QGIS para gestores del territorio: el modelo se carga mediante `streuobst.inference.model_specs.load_model("sam1-lora-25cm")` y permite a tecnicos de planificacion identificar parcelas candidatas sobre imagenes que ya manejan en su SIG.
+- Monitorizacion de cambios y perdida de superficie: ejecutar el segmentador sobre vuelos de anos distintos y comparar las mascaras para detectar abandono o tala de prados tradicionales.
+- Inventario de arboles dispersos para politicas agroambientales: la deteccion del 79-84% de orquideas menores de 0,5 ha permite priorizar inspecciones de campo y solicitudes de subvencion.
+- Comparacion y validacion de modelos de segmentacion: al compartir datos, split, tiling y scoring con el modelo SAM 2.1 del proyecto, sirve como referencia para evaluar el impacto de cambiar de backbone o de adaptador.
+- Investigacion en adaptacion eficiente de modelos de vision: el ajuste LoRA de rango 128 sobre un backbone congelado es un caso reproducible (receta, seeds y metricas publicadas) para estudiar fine-tuning parametro-eficiente en teledeteccion.
+- Procesado por lotes en pipelines de teledeteccion: la CLI y el servicio de inferencia permiten encadenar la segmentacion con recorte de tiles, reescalado a la rejilla comun de 0,5 m y calculo de metricas.
 
 ## Benchmarks y rendimiento
 
-IoU agrupado sobre la malla común de 0,5 m, una pasada, sin test-time augmentation:
+IoU agrupado sobre la rejilla comun de 0,5 m, una pasada, sin test-time augmentation:
 
-| Modelo | Calibración (113 km²) | Región reservada |
+| Modelo | Calibracion (113 km²) | Region held-out |
 |---|---|---|
-| Este modelo (semilla 123), corte 0 como en el plugin | 0,658 | 0,609 |
-| Tres semillas, corte 0 | 0,657-0,658 | 0,609-0,613 |
-| SAM 2.1 por defecto, tres semillas, corte 0 | 0,650-0,660 | 0,618-0,624 |
-| Este modelo con corte ajustado en entrenamiento (-0,33) | no disponible | 0,616 |
-| SAM 2.1 con corte ajustado | no disponible | 0,620 |
+| streuobst-sam1-lora-25cm (seed 123), cut 0 | 0,658 | 0,609 |
+| streuobst-sam1-lora-25cm, tres seeds, cut 0 | 0,657-0,658 | 0,609-0,613 |
+| SAM 2.1 modelo por defecto, tres seeds, cut 0 | 0,650-0,660 | 0,618-0,624 |
+| streuobst-sam1-lora-25cm con cut ajustado (-0,33) | no disponible | 0,616 |
 
-Con corte ajustado en teselas de entrenamiento, el IoU en la región reservada es 0,616, prácticamente empatado con SAM 2.1 (0,620); con el corte 0 que usa el plugin, SAM 2.1 queda unas 0,01 por delante. En coste de inferencia, SAM 2.1 necesita 1,53 s por km² frente a 2,20 s de este modelo en una V100, según la model card del modelo SAM 2.1. No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K y similares no aplican) en la información disponible.
+Con el cut ajustado en tiles de entrenamiento (-0,33 para esta seed), el IoU held-out sube a 0,616, practicamente empatado con SAM 2.1 (0,620). Con el cut 0 que usa el plugin, SAM 2.1 va unos 0,01 por delante. La seed publicada es la mejor de tres en calibracion con cut 0; la region held-out se puntuo una sola vez tras fijar la receta.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; por el tamaño del checkpoint ViT-B de SAM 1 (unos 375 MB en fp32) más los adaptadores, cabe holgadamente en GPUs de consumo, aunque la resolución de entrada de 1024 x 1024 px y el encoder ViT dominan el consumo real.
-- GPU recomendadas: el autor reporta entrenamiento e inferencia en V100; cualquier GPU con al menos 8-16 GB de VRAM debería poder ejecutar la inferencia, aunque no se publican medidas por modelo.
-- Cabe en GPU de consumo: sí, previsiblemente en RTX 3060/4060 en adelante, sin cifras oficiales de VRAM ni latencia.
-- Opciones de despliegue: el loader propio del proyecto (`streuobst.inference.model_specs.load_model`), el servicio de inferencia y la CLI de qgis-segment; no se documenta soporte para vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: 2,20 s por km² en una V100 según la model card del modelo SAM 2.1, aproximadamente un 30 % más lento que SAM 2.1 (1,53 s por km²).
+- VRAM estimada para inferencia: no disponible de forma explicita; el repo ocupa 0,4 GB y el backbone es ViT-B con tiles de 1024 x 1024 px, por lo que cabe holgadamente en GPUs consumer de 8-12 GB.
+- GPU recomendadas: el entrenamiento se hizo en una V100 con batch 3; para inferencia son adecuadas V100, A100, H100 y GPUs consumer tipo RTX 3090/4090.
+- Cabe en GPU consumer: si, con margen amplio dado el tamano del backbone ViT-B y la resolucion de entrada.
+- Opciones de despliegue: loader propio del proyecto (`streuobst.inference.model_specs.load_model`), servicio de inferencia y CLI del proyecto qgis-segment, y plugin de QGIS. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de vision de este tipo).
+- Latencia y throughput: 2,20 s por km² en una V100 para este modelo, frente a 1,53 s/km² del modelo SAM 2.1 del proyecto (datos de la model card de SAM 2.1).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / entrada | IoU región reservada | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| streuobst-sam1-lora-25cm | ViT-B + LoRA rango 128 | 1024 x 1024 px a 0,25 m/px | 0,609 (corte 0) / 0,616 (corte ajustado) | Apache-2.0 | Hugging Face, repo de 0,4 GB |
-| streuobst-sam2.1-25cm | no disponible | 1024 x 1024 px a 0,25 m/px | 0,618-0,624 (corte 0) / 0,620 (corte ajustado) | no disponible en la información | Hugging Face, modelo por defecto del plugin |
-| SAM ViT-B original (facebook/sam-vit-base) | ViT-B | 1024 x 1024 px | no disponible para esta tarea sin ajuste | Apache-2.0 | Hugging Face |
-| Primer modelo de producción `sam_v1_01ec64` (LoRA rango 512) | ViT-B + LoRA rango 512 | 1024 x 1024 px | no disponible; 0,484 de IoU en calibración | Apache-2.0 | reemplazado, no distribuido como modelo principal |
+| Modelo | Backbone | Parametros | Contexto / entrada | IoU held-out | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| streuobst-sam1-lora-25cm | SAM ViT-B + LoRA r128 | no disponible (repo 0,4 GB) | tile 1024 x 1024 px a 0,25 m/px | 0,609 (cut 0) / 0,616 (cut -0,33) | Apache-2.0 | Hugging Face (aai-institute) |
+| streuobst-sam2.1-25cm | SAM 2.1 | no disponible | mismo tile y resolucion | 0,618-0,624 (tres seeds) | no disponible en la informacion | referenciado en el mismo proyecto |
+| SAM ViT-B original (facebook/sam-vit-base) | ViT-B | no disponible | prompts genericos (puntos, cajas, mascaras) | no especializado en orquideas | Apache-2.0 | Hugging Face (Meta) |
+| sam_v1_01ec64 (primer modelo de produccion, LoRA r512) | SAM ViT-B + LoRA r512 | no disponible | mismo tile | 0,484 en el path del plugin (calibracion) | Apache-2.0 | sustituido por este modelo |
 
 ## Limitaciones y advertencias
 
-- Es un adaptador, no un modelo completo: sin el checkpoint `sam_vit_b.pth` de Meta no funciona; hay que conservar `LICENSE` y `NOTICE` en cada copia de los pesos.
-- Entrenado con datos de una única región (benchmark v2, región de Neckar-Alb) y con imágenes de LGL Baden-Württemberg a 0,25 m/px; el rendimiento fuera de esa zona, sensor o resolución no está validado.
-- Depende del umbral: con corte 0 queda por detrás de SAM 2.1 en la región reservada; el corte óptimo (-0,33 para esta semilla) se ajustó en entrenamiento y no generaliza necesariamente.
-- Riesgo de falsos positivos y negativos en teselas con frutales muy dispersos, mezclados con otros cultivos leñosos o con sombras; el recall en parcelas de menos de 0,5 ha es del 79-84 %, no del 100 %.
-- Los pesos no contienen imágenes ni polígonos de etiquetas, pero las etiquetas de referencia provienen del Regionalverband Neckar-Alb y su uso está sujeto a la permisibilidad otorgada por esa entidad; la licencia Apache-2.0 cubre los pesos, no los datos de origen.
-- No es un modelo generativo ni conversacional: no admite instrucciones en lenguaje natural, tool calling ni razonamiento multi-step; cualquier uso fuera de segmentación por caja requiere reentrenamiento.
-- El autor lo mantiene como alternativa de comparación y no como opción por defecto; para producción recomienda SAM 2.1 por precisión equivalente y menor coste de inferencia.
-- No se publican datos de sesgo, robustez frente a cambios estacionales ni evaluaciones con imágenes de otros proveedores.
+- El modelo esta especializado exclusivamente en Streuobst a 0,25 m/px; no es un segmentador generico y no se ha evaluado en otras clases o resoluciones.
+- La region held-out se puntuo una sola vez tras fijar la receta; la seed publicada es la mejor de tres en calibracion, lo que puede introducir un sesgo optimista en las cifras de calibracion.
+- Con el umbral por defecto (cut 0) rinde ligeramente por debajo de SAM 2.1 en held-out (0,609 frente a 0,618-0,624); el ajuste del umbral a -0,33 iguala practicamente a SAM 2.1 pero requiere conocer la distribucion de tiles de produccion.
+- Es mas lento que el modelo SAM 2.1 del proyecto (2,20 frente a 1,53 s/km² en V100), por lo que el proyecto lo mantiene solo para comparacion.
+- No detecta todas las orquideas pequenas: encuentra el 79% de las menores de 0,5 ha en calibracion y el 84% en held-out, por lo que puede infradetectar parcelas pequenas.
+- Requiere imagenes aereas RGB a 0,25 m/px; las imagenes de otras resoluciones o sensores deben reescalarse y pueden degradar la precision.
+- La licencia Apache-2.0 obliga a conservar `LICENSE` y `NOTICE` con cada copia de los pesos; las imagenes y etiquetas de referencia no se distribuyen con el modelo y su uso esta sujeto a las condiciones de LGL y del Regionalverband Neckar-Alb.
+- El codigo del proyecto (config, loader, plugin) aun no es publico segun la model card; las rutas citadas en la documentacion apuntan a un repositorio pendiente de publicacion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/aai-institute/streuobst-sam1-lora-25cm
-- Modelo SAM 2.1 del mismo proyecto: https://huggingface.co/aai-institute/streuobst-sam2.1-25cm
-- Modelo base SAM ViT-B de Meta: https://huggingface.co/facebook/sam-vit-base
-- Repositorio de SAM de Meta: https://github.com/facebookresearch/segment-anything
-- Proyecto qgis-segment del appliedAI Institute: repositorio aún no público según la model card (enlace pendiente de publicar)
-- Fuente de las imágenes: https://www.lgl-bw.de y licencia dl-de/by-2-0 en https://www.govdata.de/dl-de/by-2-0
-- Regionalverband Neckar-Alb (etiquetas de referencia): https://www.rvna.de
+- Hugging Face: https://huggingface.co/aai-institute/streuobst-sam1-lora-25cm
+- Modelo base: https://huggingface.co/facebook/sam-vit-base
+- Modelo SAM 2.1 del proyecto (referencia): https://huggingface.co/aai-institute/streuobst-sam2.1-25cm
+- Fuente de imagenes: https://www.lgl-bw.de y licencia https://www.govdata.de/dl-de/by-2-0
+- Proyecto qgis-segment (repositorio pendiente de publicacion segun la model card): no disponible
+- Paper, blog o demo adicionales: no disponible

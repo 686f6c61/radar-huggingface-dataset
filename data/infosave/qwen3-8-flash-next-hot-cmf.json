@@ -5,7 +5,7 @@
   "author": "infosave",
   "url": "https://huggingface.co/infosave/Qwen3.8-Flash-Next-hot-cmf",
   "created_at": "2026-11-07T06:52:21.000Z",
-  "updated_at": "2026-11-07T14:40:09.000Z",
+  "updated_at": "2026-12-18T19:41:05.000Z",
   "license": "qwen-community-1.0",
   "license_family": "non-commercial",
   "pipeline_tag": "text-generation",
@@ -52,16 +52,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "infosave/Qwen3.8-Flash-Next-cmf at main - Hugging Face",
-      "url": "https://huggingface.co/infosave/Qwen3.8-Flash-Next-cmf/tree/main",
-      "snippet": "We’re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "infosave/Qwen3.8-Flash-Next-cmf · Hugging Face",
-      "url": "https://huggingface.co/infosave/Qwen3.8-Flash-Next-cmf",
-      "snippet": "This repository contains the text tower of Qwen/Qwen3.8-Flash-Next converted directly from the original bf16 checkpoint to one memory-mapped CMF file. It runs with the same file on CPU, Vulkan (NVIDIA/AMD/Intel), DX12 and Metal. No Python, PyTorch, CUDA toolkit or model-specific GPU build is needed ..."
-    }
-  ]
+  "sources": []
 }

@@ -5,7 +5,7 @@
   "author": "km6slf",
   "url": "https://huggingface.co/km6slf/Inkling-2-Mini-Prime-NVFP4-GGUF",
   "created_at": "2026-11-29T13:32:14.000Z",
-  "updated_at": "2026-11-29T21:58:14.000Z",
+  "updated_at": "2026-12-18T21:27:18.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -46,11 +46,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Boîtier IPTV : légal ou pas pour regarder la télé à volonté",
-      "url": "https://www.60millions-mag.com/high-tech-internet/article/l-iptv-un-moyen-illegal-d-acceder-d-innombrables-chaines-20251202/",
-      "snippet": "Dec 2, 2025 · Netflix, Amazon Prime ou Dazn fournissent leurs contenus de cette manière. Des milliers de chaînes disponibles Mais, …Read more"
-    }
-  ]
+  "sources": []
 }

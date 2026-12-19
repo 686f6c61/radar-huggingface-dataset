@@ -2,52 +2,45 @@
 
 ## Resumen
 
-TrackLab (nombre provisional) es una herramienta de seguimiento 2D asistido por IA, resolución de cámara y seguimiento de superficies que se ejecuta dentro de Nuke sobre Macs con Apple Silicon. Lo desarrolla Gavin Whittaker y se distribuye en fase beta pública a través de este repositorio de Hugging Face, que actúa únicamente como alojamiento de descarga del instalador. No se trata de un modelo de lenguaje ni de pesos neuronales publicados: el artefacto principal es un paquete de instalación `TrackLab-0.6.7-3d-arm64.pkg` de 2,9 GB (el repositorio completo ocupa 8,8 GB).
+TrackLab (nombre provisional) es una herramienta de software asistida por IA para seguimiento 2D, resolucion de camara y seguimiento de superficies dentro de Nuke, orientada a flujos de trabajo de VFX en Macs con Apple Silicon. El repositorio de Hugging Face actua unicamente como alojamiento de descarga del instalador `TrackLab-0.6.9-3d-arm64.pkg` (2.9 GB), no como un modelo de pesos abiertos en el sentido habitual. El autor es Gavin Whittaker (usuario Kyloe18).
 
-El problema que resuelve es el de automatizar tareas de postproducción VFX que tradicionalmente requieren ajuste manual intensivo: tracking de puntos 2D, resolución de cámara (camera solving) y seguimiento de superficies, incluyendo flujos con Gaussian splats. Al integrarse como plugin dentro de Nuke, evita exportar material a herramientas externas y mantiene el flujo de trabajo dentro del compositor estándar de la industria.
+No se trata de un modelo de lenguaje ni de un modelo fundacional publicable: no hay informacion sobre arquitectura, parametros, contexto ni datasets de entrenamiento. El interes actual radica en que es una beta publica gratuita (tambien para trabajo remunerado) de una herramienta de tracking asistido por IA integrada en Nuke, un nicho con pocas alternativas nativas en macOS ARM.
 
-Su relevancia actual es acotada pero concreta: es una beta gratuita, incluso para trabajo remunerado, dirigida exclusivamente a macOS con Apple Silicon. No hay información pública sobre la arquitectura interna, el tamaño del modelo subyacente ni el contexto de entrenamiento, por lo que esta ficha debe tratarse como una ficha de producto y no como una ficha de modelo abierto al uso.
+El repositorio ocupa 14.6 GB, coherente con un instalador empaquetado que incluye dependencias y pesos internos no documentados publicamente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (herramienta empaquetada; sin detalles de red neuronal) |
+| Arquitectura | no disponible |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no se indica que sea MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (interfaz de herramienta, no modelo generativo) |
-| Licencia | tracklab-beta-terms (licencia personalizada, enlazada en el repositorio GitHub) |
-| Formato de pesos | no disponible; el artefacto distribuido es un instalador `.pkg` (macOS arm64) |
+| Idiomas soportados | no disponible |
+| Licencia | tracklab-beta-terms (licencia personalizada, enlazada en GitHub) |
+| Formato de pesos | instalador `.pkg` (macOS ARM64); pesos internos no disponibles |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo o modelos que alimentan TrackLab. La model card solo describe la funcionalidad de la herramienta (tracking 2D, camera solving, surface tracking y flujos con Gaussian splats) y el formato de distribución. No hay datos sobre número de parámetros, composición del dataset de entrenamiento, uso de RLHF/DPO ni innovaciones técnicas de inferencia.
-
-El único dato técnico verificable es el del paquete de instalación: `TrackLab-0.6.7-3d-arm64.pkg`, de 2,9 GB, con hash SHA-256 `e7847e4b66b69afdc0d918d854a118683f6bf9abb8943455c7ad6b83827badcf`. El sufijo `arm64` confirma la compilación para Apple Silicon. Cualquier afirmación adicional sobre el modelo subyacente sería especulativa.
+No se ha publicado informacion sobre la arquitectura del sistema de IA subyacente (transformer, red convolucional, modelo de difusion o combinacion), ni sobre el volumen o composicion de los datos de entrenamiento, ni sobre si se emplearon tecnicas de ajuste como RLHF o DPO. La model card solo describe la funcionalidad de producto: seguimiento 2D asistido por IA, resolucion de camara y seguimiento de superficies dentro de Nuke. Tampoco se documentan innovaciones tecnicas concretas (decodificacion especulativa, atencion lineal, etc.).
 
 ## Capacidades
 
 - Seguimiento 2D asistido por IA dentro de Nuke.
-- Resolución de cámara (camera solving) a partir de metraje.
-- Seguimiento de superficies (surface tracking).
-- Flujos de trabajo con Gaussian splats, según el tutorial oficial "Gaussian splats, start to finish".
-- Integración como plugin en el ecosistema Nuke (no se detalla la versión de Nuke soportada).
-- Ejecución nativa en macOS con Apple Silicon (arm64).
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Resolucion de camara (camera solving) asistida.
+- Seguimiento de superficies (surface tracking), con soporte mencionado para Gaussian splats en el tutorial oficial.
+- Integracion como instalador nativo para macOS en Apple Silicon (paquete ARM64).
+- No se documentan capacidades de generacion de texto, codigo, matematicas, vision general, tool calling ni agentes.
 
 ## Casos de uso
 
-- Limpieza de planos en postproducción: usar el tracking 2D y el surface tracking para estabilizar o eliminar elementos sobre superficies en movimiento, manteniendo el trabajo dentro de Nuke sin exportar a herramientas externas.
-- Matchmoving para integración de CGI: la resolución de cámara permite reconstruir el movimiento de cámara de un plano para insertar elementos 3D de forma coherente.
-- Reconstrucción de escenas con Gaussian splats: capturar y representar entornos a partir de metraje para su uso en composición, siguiendo el flujo documentado en el tutorial oficial.
-- Prototipado rápido en estudios pequeños: al ser gratuito en beta, incluso para trabajo remunerado, permite evaluar el flujo en proyectos reales sin coste de licencia.
-- Docencia y formación en VFX: el instalador único y los vídeos de demostración facilitan montar un entorno de prácticas en Macs con Apple Silicon.
-- Iteración de look-dev y previz: el tracking dentro de Nuke agiliza la prueba de ideas sobre planos existentes antes de comprometer recursos de producción.
+- Seguimiento de planos en produccion VFX: la herramienta permite resolver el movimiento de camara y seguir superficies directamente en Nuke, reduciendo el cambio de contexto entre aplicaciones durante la fase de matchmove.
+- Limpieza de planos con Gaussian splats: segun el tutorial oficial, TrackLab cubre el flujo completo de creacion y uso de Gaussian splats para reconstruccion de escenas.
+- Flujos de trabajo en estudios pequenos con equipos Apple Silicon: al ser un instalador nativo ARM64 para macOS, encaja en estaciones de trabajo Mac sin necesidad de GPU NVIDIA ni de configuracion de servidores Linux.
+- Evaluacion de pipelines de tracking asistido por IA: al ser gratuito durante la beta, permite probar la calidad del tracking automatico frente a metodos manuales antes de comprometerse con una licencia comercial.
+- Formacion y prototipado: los videos de demostracion narrada y tutorial permiten a artistas junior aprender tecnicas de camera solving y surface tracking con asistencia de IA.
+- Pruebas de integracion en Nuke: el instalador `.pkg` con hash SHA-256 publicado facilita la distribucion controlada dentro de un pipeline de estudio con verificacion de integridad.
 
 ## Benchmarks y rendimiento
 
@@ -55,40 +48,32 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Sistema operativo: macOS sobre Apple Silicon (el paquete es `arm64`); no se indica soporte para Intel ni para Windows o Linux.
-- VRAM estimada para inferencia: no disponible.
-- GPU recomendadas: no disponible; el requisito declarado es Apple Silicon, sin modelo concreto de chip.
-- Compatibilidad con GPU de consumo: no disponible (depende del chip Apple Silicon instalado, sin datos de rendimiento).
-- Opciones de despliegue: instalación mediante el paquete `.pkg` oficial; no se contemplan vLLM, llama.cpp, Ollama ni TGI por no tratarse de un modelo de pesos abiertos.
-- Latencia y throughput estimados: no disponible.
-- Espacio en disco: el instalador ocupa 2,9 GB; el repositorio completo, 8,8 GB.
+- Sistema operativo: macOS en Apple Silicon (instalador ARM64). No se menciona soporte para Windows, Linux ni Intel.
+- VRAM estimada: no disponible; al ejecutarse en Apple Silicon, la memoria unificada del sistema se comparte con la GPU.
+- GPU recomendadas: no disponibles; el requisito explicito es Apple Silicon (M-series).
+- Cabe en GPU consumer: si, en equipos Mac con chip Apple Silicon, sujeto a los requisitos de memoria no documentados.
+- Opciones de despliegue: instalador `.pkg` nativo para macOS; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Herramienta | Tipo | Plataforma | Licencia | Precio en beta |
-|---|---|---|---|---|
-| TrackLab (beta) | Plugin de tracking y camera solving en Nuke | macOS Apple Silicon | tracklab-beta-terms | Gratuito, también en trabajo remunerado |
-| Alternativas comerciales de tracking en Nuke | Plugins de terceros | Multiplataforma | Comercial | No disponible |
-| Herramientas de reconstrucción con Gaussian splats | Aplicaciones independientes | Multiplataforma | Variable | No disponible |
-
-No se dispone de datos de parámetros, contexto ni rendimiento de TrackLab que permitan una comparación cuantitativa con alternativas concretas. La comparación anterior es únicamente cualitativa y de disponibilidad.
+No disponible. La informacion proporcionada no incluye herramientas comparables ni datos de rendimiento frente a alternativas de tracking asistido por IA en Nuke.
 
 ## Limitaciones y advertencias
 
-- Es una beta pública: la estabilidad, la API y el formato de proyecto pueden cambiar sin aviso.
-- Licencia personalizada (`tracklab-beta-terms`): aunque el uso es gratuito durante la beta, es imprescindible revisar los términos enlazados antes de integrarlo en producción, ya que las condiciones pueden cambiar al salir de beta.
-- Plataforma restringida: solo macOS con Apple Silicon; no hay soporte declarado para otras arquitecturas.
-- Dependencia de Nuke: no es una herramienta autónoma, requiere una instalación de Nuke compatible.
-- Sin información sobre sesgos, alucinación o límites de idioma porque no se documenta el modelo subyacente.
-- El repositorio de Hugging Face solo aloja el instalador; no contiene pesos ni código fuente auditables.
-- Verificar el hash SHA-256 del instalador antes de ejecutarlo, dado que se distribuye como binario.
-- No se especifican requisitos mínimos de versión de Nuke ni de macOS.
+- Es una beta publica: la propia model card indica que el nombre es provisional y que la herramienta esta en fase beta, por lo que pueden existir fallos y cambios incompatibles.
+- Licencia personalizada (`tracklab-beta-terms`): aunque el uso es gratuito durante la beta, incluido trabajo remunerado, las condiciones completas estan en GitHub y deben revisarse antes de uso comercial en produccion.
+- Plataforma restringida: solo macOS Apple Silicon; no hay soporte documentado para otros sistemas.
+- Sin informacion tecnica del modelo: no se conocen arquitectura, datos de entrenamiento, sesgos ni riesgos de alucinacion del sistema de IA interno.
+- Repositorio de descarga, no de pesos: el contenido de 14.6 GB corresponde a un instalador empaquetado; no se ofrece acceso a pesos ni a codigo de inferencia.
+- Sin benchmarks ni metricas de calidad publicadas: la evaluacion del rendimiento de tracking depende de pruebas propias.
+- Dependencia de Nuke: la herramienta se integra en Nuke, por lo que requiere una licencia de Nuke para su uso efectivo.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Kyloe18/tracklab-beta
-- Instrucciones de instalación y repositorio del proyecto: https://github.com/gavdalf/tracklab-beta
-- Términos de licencia: https://github.com/gavdalf/tracklab-beta/blob/main/LICENSE.md
-- Vídeo de showcase: https://youtu.be/_RL8ipZGIsY
+- Hugging Face: https://huggingface.co/Kyloe18/tracklab-beta
+- Repositorio GitHub e instrucciones de instalacion: https://github.com/gavdalf/tracklab-beta
+- Licencia: https://github.com/gavdalf/tracklab-beta/blob/main/LICENSE.md
+- Video showcase: https://youtu.be/_RL8ipZGIsY
 - Demo narrada: https://youtu.be/MpX2XzgC_3g
 - Tutorial de Gaussian splats: https://youtu.be/QibGtBuPHrA

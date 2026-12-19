@@ -2,96 +2,104 @@
 
 ## Resumen
 
-Qwen-Image-2512-WarpBit-H4 es un checkpoint pre-cuantizado del modelo de generación de imágenes texto-a-imagen Qwen-Image-2512 de Alibaba, publicado por el usuario Jugan1996 (Lishu Technologies). El modelo base es un MMDiT (Multimodal Diffusion Transformer) de aproximadamente 20.000 millones de parámetros, y esta variante aplica la técnica de cuantización WarpBit-H4 de 4,125 bits para reducir el transformer de 38,06 GiB en BF16 a 9,95 GiB, una reducción del 73,9%.
+Qwen-Image-2512-WarpBit-H4 es una version cuantizada a 4.125 bits por peso del transformer de difusion Qwen-Image-2512 de Qwen (Alibaba), un backbone MMDiT de 20.000 millones de parametros con 60 bloques y dimension 3072. La publica el usuario Jugan1996 dentro del ecosistema WarpBit v0.6, un esquema de cuantizacion "zero-calibration" y "zero-distillation" que no requiere imagenes de calibracion ni destilacion para comprimir el modelo.
 
-El objetivo del proyecto es hacer viable la inferencia de un modelo de difusión de gran tamaño en una única GPU de consumo de 12 GB (RTX 3060) sin offload de bloques a CPU. Para ello se combina la cuantización de pesos con una intervención quirúrgica sobre el bloque 0 del transformer (un "outlier gate surgery" de +78 MiB) que elimina artefactos de rejilla de 16 píxeles en la piel.
+El objetivo es hacer viable la inferencia nativa a 1024x1024 en una unica GPU de 12 GB de VRAM: el transformer BF16 original ocupa 38,06 GiB, mientras que esta build H4-Chirp lo reduce a 9,95 GiB en disco (10,08 GiB residentes y 10,75 GiB de pico) con un factor de compresion de 3,78x. El pipeline es text-to-image, usa la libreria diffusers y conserva sin cuantizar el text encoder Qwen2.5-VL-7B y el VAE en BF16.
 
-Es relevante porque demuestra que técnicas de cuantización agresivas, combinadas con correcciones específicas de capas críticas, pueden llevar modelos de generación de imágenes de gama alta a hardware de consumo, manteniendo una similitud coseno de 0,9969 frente al BF16 original en el paso fino de denoising.
+Es relevante porque permite ejecutar un modelo de generacion de imagen de 20B en GPUs de gama media como la RTX 3060 12 GB sin offload a CPU, manteniendo calidad visual cercana a BF16 segun las mediciones del autor.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | MMDiT (Multimodal Diffusion Transformer) |
-| Parámetros totales | ~20.000 millones (modelo base Qwen-Image-2512) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de difusión, no aplica ventana de texto) |
-| Tipos de cuantización | WarpBit-H4 (4,125 bits); existe variante T2.5-X10 de 8 GB |
+| Arquitectura | MMDiT (Diffusion Transformer), 60 bloques, dim=3072 |
+| Parametros totales | 20B (backbone transformer) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | INT4 simetrico por grupo de 128 (4.125 b/w efectivos, H4-Chirp) con capas sensibles en BF16 |
 | Idiomas soportados | en, zh |
-| Licencia | Apache-2.0 (pesos); runtime WarpBit bajo AGPL-3.0 o licencia comercial |
-| Formato de pesos | diffusers (transformer pre-cuantizado), compatible con ComfyUI |
+| Licencia | apache-2.0 (pesos); runtime WarpBit con AGPL-3.0 / licencia comercial |
+| Formato de pesos | safetensors (3 shards), compatible con diffusers y ComfyUI |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen-Image-2512 emplea una arquitectura MMDiT, un transformer de difusión multimodal con bloques de atención y modulación condicionada por el paso de tiempo (timestep embedding) y por la condición de texto. Esta variante no reentrena el modelo: parte de los pesos BF16 originales y aplica cuantización WarpBit-H4 de 4,125 bits sobre el transformer, manteniendo el resto del pipeline (VAE, text encoder) según el modelo base.
+El modelo base es Qwen-Image-2512, un diffusion transformer multimodal (MMDiT) de 20B con 60 bloques y dimension interna 3072. Esta build no modifica la topologia: no hay pruning ni cambios arquitectonicos, solo cuantizacion del backbone. El text encoder (Qwen2.5-VL-7B) y el VAE se mantienen en BF16 sin cuantizar, cargados desde el repositorio original.
 
-La innovación técnica principal es la "Block-0 outlier gate surgery": se preservan en mayor precisión (+78 MiB, 0,28% del total) los pesos de `transformer_blocks.0.img_mod.1`, porque un pico de 400× en un solo canal de `silu(temb)` (valor 474,0) amplificaba el error de cuantización de `gate1` del bloque 0 en un 620%, generando rejillas de 16×16 píxeles en la piel. Con la corrección, la similitud coseno en t=0,05 pasa de 0,501 a 0,9969. Además, se usa una ruta nativa BF16 FWHT + GEMM que evita el underflow de rango dinámico de FP16 en activaciones profundas del MMDiT y acelera la generación un 21%. No se dispone de información sobre el dataset de entrenamiento del modelo base en la información proporcionada.
+La cuantizacion WarpBit H4-Chirp aplica una pre-rotacion ortogonal F2-Chirp (H_128 D_F2 H_128) a cada proyeccion lineal del DiT antes de cuantizar, lo que aplana los outliers de pesos de cola pesada. La transformacion se ejecuta en unos 3,5 microsegundos mediante un kernel CUDA solo de registros (sin memoria compartida). Despues se aplica cuantizacion INT4 simetrica MSE-optima por grupo de 128 en tiles Tensor Core Warp-Major. Las capas criticas para la trayectoria de difusion (img_in, txt_in, time_text_embed, modulacion AdaLN, norm_out, proj_out) se preservan en BF16 sin perdida. El proceso es 100% data-free: no usa imagenes de calibracion ni destilacion. Se combina con Full-Turbo (acumulacion FP16 y SageAttn INT8 en Triton).
 
 ## Capacidades
 
-- Generación de imágenes texto-a-imagen en resoluciones de hasta 1024×1024 (y presumiblemente superiores, no confirmado).
-- Comprensión de prompts en inglés y chino.
-- Ejecución en una única GPU de 12 GB sin offload de bloques a CPU.
-- Integración con diffusers y con ComfyUI (soporte zero-compile en Windows).
-- Variante de 8 GB (T2.5-X10) para GPUs más modestas.
-- No se documentan capacidades de edición de imagen, inpainting, tool calling ni agentes; es un modelo puramente de síntesis de imagen.
+- Generacion text-to-image nativa a 1024x1024 con 30 pasos de denoising y CFG (true_cfg_scale=4.0).
+- Renderizado de texto tipografico nitido y detalles faciales finos, segun las muestras del autor.
+- Soporte bilingue ingles y chino en prompts.
+- Compatible con diffusers (QwenImagePipeline) y ComfyUI.
+- Ejecucion en GPU NVIDIA (sm_80/sm_86/sm_89/sm_90) y en AMD ROCm/HIP (verificado en RX 7900 XTX, W7900D y RX 9070 XT).
+- Modo Full-Turbo con atencion SageAttn INT8 y acumulacion FP16.
+- No dispone de tool calling, razonamiento multi-paso ni capacidades de audio o video (es un modelo de imagen).
 
 ## Casos de uso
 
-- Generación de imágenes en estaciones de trabajo con GPU de 12 GB: el modelo permite ejecutar un MMDiT de 20B en una RTX 3060 sin offload, ideal para estudios pequeños o desarrolladores individuales que no disponen de A100/H100.
-- Prototipado rápido de pipelines de difusión: al caber en 12 GB, se puede iterar sobre prompts y parámetros en local antes de escalar a hardware mayor.
-- Creación de contenido gráfico para blogs y documentación técnica: generación de ilustraciones 1024×1024 con prompts en inglés o chino, con latencia de ~259 s por imagen de 28 pasos en RTX 3060.
-- Despliegue en ComfyUI para flujos de trabajo nodales: la compatibilidad con ComfyUI sin compilación permite integrar el modelo en pipelines visuales existentes en Windows.
-- Evaluación de técnicas de cuantización: sirve como referencia práctica para investigadores que estudien el impacto de cuantización de 4 bits en modelos de difusión y las correcciones de capas outlier.
-- Generación bilingüe inglés/chino: útil para equipos que produzcan material gráfico para mercados de habla china e inglesa con un solo modelo.
-- Investigación en eficiencia de memoria: el checkpoint y su informe de benchmarks permiten reproducir experimentos de reducción de VRAM en difusión.
+- Generacion de imagenes en estaciones de trabajo con GPU de 12 GB: el modelo cabe residente en 10,08 GiB, por lo que se puede generar a 1024x1024 sin offload a CPU en una RTX 3060 12 GB, algo inviable con el BF16 original.
+- Prototipado de pipelines de difusion en entornos con VRAM limitada: al ser compatible con diffusers y ComfyUI, permite iterar sobre prompts y schedulers sin necesidad de GPUs de 24-80 GB.
+- Generacion de material grafico con texto en ingles o chino: el modelo conserva capas de tipografia en BF16, adecuado para carteles, banners o mockups con rotulacion.
+- Despliegue en infraestructura AMD: la build HIP permite servir el modelo en GPUs ROCm (RX 7900 XTX, W7900D, RX 9070 XT), util en entornos sin CUDA.
+- Evaluacion de tecnicas de cuantizacion data-free: sirve como referencia reproducible para comparar H4-Chirp (4.125 b/w) frente a T2.5 F2-X10 (2.50 b/w) con la misma semilla.
+- Generacion de imagenes en notebooks o servidores con un solo acelerador: el pico de 10,75 GiB deja margen en tarjetas de 12 GB para el text encoder y el VAE en BF16.
+- Investigacion sobre artefactos de cuantizacion: el autor reporta un score FFT de rejilla de 16px de 2,44, comparable al suelo de BF16, lo que permite estudiar la ausencia de patrones de tablero de ajedrez.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card (RTX 3060 12 GB, sin offload de bloques a CPU):
+Datos medidos por el autor en una RTX 3060 12 GB, 1024x1024, 30 pasos, true_cfg_scale=4.0, sin offload de bloques:
 
-| Métrica | BF16 original | WarpBit-H4 (12 GB) | WarpBit T2.5-X10 (8 GB) |
-|---|---|---|---|
-| Tamaño del transformer | 38,06 GiB | 9,95 GiB (-73,9%) | 7,30 GiB (-80,8%) |
-| VRAM pico denoise 1024×1024 | OOM (requiere 40 GB+) | 10,70 GiB | 8,06 GiB |
-| Similitud coseno paso fino (t=0,05) | 1,0000 | 0,9969 | 0,9960 |
-| Ratio FFT rejilla 16px en cara | Baseline | 1,02× (sin rejilla) | 0,83× (sin rejilla) |
-| Latencia 28 pasos (RTX 3060) | — | 259,2 s (-21% vs T2.5-X10) | 312,5 s |
+| Metrica | BF16 original | WarpBit v0.6 H4-Chirp |
+|---|---|---|
+| Topologia | 20B MMDiT, 60 bloques, dim=3072 | Identica |
+| Tamano en disco del transformer | 38,06 GiB | 9,95 GiB (3,82x menor) |
+| Precision efectiva | 16,0 b/w (BF16) | 4,125 b/w H4-Chirp + BF16 en capas sensibles |
+| VRAM residente / pico | 38,06 GiB (OOM en 12-24 GB) | 10,08 GiB / 10,75 GiB (3,78x menor) |
+| Velocidad de denoising (CFG) | OOM | 10,85 s/paso (325,5 s para 30 pasos) |
+| Score FFT de rejilla 16px | ~2,4 | 2,44 |
+| Text encoder y VAE | BF16 | BF16 sin cuantizar |
 
-No se han publicado resultados de benchmarks estándar (FID, CLIP score, etc.) en la información disponible.
+No se han publicado resultados de benchmarks estandar (FID, CLIP score, MMLU, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 10,70 GiB en pico para 1024×1024 con 28 pasos (sin offload); el checkpoint ocupa 9,95 GiB en disco.
-- GPU recomendadas: RTX 3060 12 GB (verificado), cualquier GPU con ≥12 GB (RTX 4070 Ti, RTX 4080, RTX 4090, A100, H100).
-- Cabe en GPU de consumo de 12 GB; existe variante de 8 GB (T2.5-X10) para GPUs de 8 GB.
-- Opciones de despliegue: diffusers con el runtime WarpBit (requiere instalar Lishu-Technologies/WarpBit), ComfyUI (soporte zero-compile en Windows).
-- Latencia: 259,2 s por imagen de 28 pasos a 1024×1024 en RTX 3060. Throughput no disponible para otras GPUs.
+- VRAM estimada: 10,08 GiB residentes y 10,75 GiB de pico para el transformer cuantizado; el text encoder Qwen2.5-VL-7B y el VAE en BF16 anaden requisitos adicionales no cuantificados en la model card.
+- GPU recomendadas: RTX 3060 12 GB (verificada por el autor), GPUs NVIDIA con sm_80/sm_86/sm_89/sm_90 y al menos 12 GB; en AMD, RX 7900 XTX, W7900D 48 GB (gfx1100) y RX 9070 XT (gfx1201).
+- Cabe en GPU consumer de 12 GB; para 8 GB existe la variante T2.5 (6,40 GiB residentes, 7,00 GiB de pico).
+- Opciones de despliegue: diffusers (QwenImagePipeline), ComfyUI, runtime WarpBit con kernel CUDA/HIP propio. No se menciona soporte de vLLM, llama.cpp, Ollama ni TGI (son para LLM, no para difusion).
+- Latencia y throughput: 10,85 s/paso con CFG en RTX 3060 12 GB (325,5 s para 30 pasos); la variante T2.5 reporta 4,45 s/paso en modo Full-Turbo.
+- Requisitos de software: Linux o WSL2, CUDA Toolkit (nvcc), PyTorch >= 2.3, diffusers con QwenImagePipeline.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto/resolución | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / resolucion | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Qwen-Image-2512-WarpBit-H4 | ~20B (4,125 bits) | 1024×1024 | Apache-2.0 (pesos) + AGPL-3.0/comercial (runtime) | Hugging Face, ModelScope |
-| Qwen-Image-2512 (BF16) | ~20B | 1024×1024 | Apache-2.0 | Hugging Face |
-| WarpBit T2.5-X10 | ~20B (8 GB) | 1024×1024 | Apache-2.0 (pesos) + AGPL-3.0/comercial (runtime) | Hugging Face |
+| Qwen-Image-2512 BF16 (base) | 20B MMDiT | 1024x1024 nativo | Apache-2.0 | Hugging Face (Qwen) |
+| Qwen-Image-2512-WarpBit-H4 (este) | 20B, 4.125 b/w | 1024x1024 nativo | Apache-2.0 (pesos) | Hugging Face, ModelScope |
+| Qwen-Image-2512-WarpBit-T2.5 | 20B, 2.50 b/w | 1024x1024 nativo | Apache-2.0 (pesos) | Hugging Face |
+| FP8 (~20 GiB) | 20B | 1024x1024 | no disponible | no disponible |
 
-No se dispone en la información proporcionada de comparativas con otros modelos de difusión de la misma categoría (por ejemplo, FLUX o Stable Diffusion 3.5); no disponible.
+La comparativa con GGUF Q4 u otras alternativas de difusion de 20B no esta disponible con datos numericos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés y chino; no se documenta soporte de castellano.
-- La cuantización a 4,125 bits introduce una pérdida de fidelidad medible (similitud coseno 0,9969 frente a 1,0000 en BF16); puede haber degradación en detalles finos no capturados por la métrica.
-- El runtime WarpBit está bajo AGPL-3.0 para uso gratuito; el uso comercial en productos propietarios o servicios API requiere licencia comercial de pago.
-- La corrección de outliers se limita al bloque 0; no se documenta si otros bloques presentan artefactos similares en prompts distintos.
-- Riesgo de alucinación visual y sesgos del modelo base Qwen-Image-2512 no documentados en esta ficha.
-- Requiere instalar el paquete WarpBit desde GitHub; no es un checkpoint estándar de diffusers sin ese runtime.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: ecosistema de validación muy limitado.
+- Sesgos conocidos: no se documentan en la model card; al heredar el modelo base Qwen-Image-2512, los sesgos del dataset de entrenamiento original pueden persistir.
+- Riesgo de alucinacion visual: como todo modelo de difusion, puede generar contenido incorrecto o incoherente con el prompt; no se reportan tasas de fallo.
+- Limitaciones de idioma: solo ingles y chino; no hay soporte documentado de otros idiomas para prompts.
+- Licencia: los pesos son Apache-2.0, pero el runtime WarpBit se distribuye bajo AGPL-3.0 con opcion de licencia comercial (COMMERCIAL_LICENSE.md); es necesario revisar las condiciones antes de uso comercial del runtime.
+- Dependencia de kernels CUDA/HIP propios: requiere compilar el runtime WarpBit (nvcc o build_hip.sh), lo que anade complejidad de despliegue frente a diffusers puro.
+- El text encoder y el VAE no estan cuantizados, por lo que el consumo total de VRAM en inferencia supera los 10,75 GiB del transformer.
+- No se han publicado benchmarks estandar de calidad (FID, CLIP score) que permitan cuantificar la perdida frente a BF16 mas alla del score FFT y las comparaciones visuales del autor.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; es una publicacion reciente y sin validacion independiente de la comunidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Jugan1996/Qwen-Image-2512-WarpBit-H4
-- ModelScope: https://modelscope.cn/models/jugan96/Qwen-Image-2512-WarpBit-H4
-- Repositorio WarpBit: https://github.com/Lishu-Technologies/WarpBit
 - Modelo base: https://huggingface.co/Qwen/Qwen-Image-2512
-- Contacto comercial: founder@lishudijun.com
+- Variante T2.5 para 8 GB: https://huggingface.co/Jugan1996/Qwen-Image-2512-WarpBit-T2.5
+- Repositorio WarpBit: https://github.com/Lishu-Technologies/WarpBit
+- Licencia comercial del runtime: https://github.com/Lishu-Technologies/WarpBit/blob/main/COMMERCIAL_LICENSE.md
+- Telemetria raw JSON v0.6: https://github.com/Lishu-Technologies/WarpBit/blob/main/results/v0.6/README.md
+- Mirror en ModelScope: https://modelscope.cn/models/jugan96/Qwen-Image-2512-WarpBit-H4

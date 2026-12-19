@@ -5,7 +5,7 @@
   "author": "dsif2012",
   "url": "https://huggingface.co/dsif2012/NemoChonk-Nano-95B-A7B-Preview-MLX-MXFP4-MXFP8-MTP",
   "created_at": "2026-12-17T19:02:02.000Z",
-  "updated_at": "2026-12-18T02:18:37.000Z",
+  "updated_at": "2026-12-18T08:01:01.000Z",
   "license": "mistral-5-ecosystem-open-weight",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -31,7 +31,7 @@
     "region:us"
   ],
   "likes": 4,
-  "downloads_30d": 0,
+  "downloads_30d": 526,
   "trending_score": 0,
   "parameters": 98492739295,
   "parameters_human": "98.49B",

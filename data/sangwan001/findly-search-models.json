@@ -36,5 +36,16 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Store Finder - Lidl US",
+      "url": "https://www.lidl.com/c/store-finder/s10089075",
+      "snippet": "Store Finder & Opening Hours Search by your Zip Code or City to find your nearest Lidl and start saving!"
+    },
+    {
+      "title": "Lidl map - Google Maps",
+      "url": "https://www.google.com/maps/search/lidl%20map",
+      "snippet": "Find local businesses, view maps and get driving directions in Google Maps."
+    }
+  ]
 }

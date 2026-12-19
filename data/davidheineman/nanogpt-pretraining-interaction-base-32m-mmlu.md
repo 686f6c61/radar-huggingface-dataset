@@ -2,86 +2,87 @@
 
 ## Resumen
 
-NanoGPT: base, mmlu es un checkpoint de investigación publicado por davidheineman dentro de un estudio sobre interacción entre preentrenamiento y aprendizaje por refuerzo (RL) en modelos de lenguaje de escala reducida. Se trata de un modelo de 32 millones de parámetros, construido sobre la arquitectura NanoGPT (un transformer decoder-only de tipo GPT), entrenado primero con supervisión fina (SFT) y después con RL hasta obtener el endpoint final recogido en `model.pt`. El repositorio incluye tanto el punto final de RL como el checkpoint SFT previo (`sft.pt`), lo que permite reproducir la transición entre ambas fases.
+`nanogpt-pretraining-interaction-base-32m-mmlu` es un modelo de lenguaje de 32 millones de parametros basado en la arquitectura NanoGPT (transformer decoder-only de GPT-2), publicado por el usuario davidheineman en Hugging Face. Se trata de un checkpoint experimental de investigacion: parte de un modelo preentrenado sobre una mezcla de datos "baseline" y se somete despues a un proceso de reinforcement learning sobre el subconjunto `hinted-mmlu` del dataset `davidheineman/hinted-rl-tasks`, orientado a tareas de opcion multiple con pistas.
 
-El modelo no está pensado como un asistente de propósito general ni como un modelo de producción: es un artefacto experimental que forma parte de una figura de blog de cuatro tareas y de un paquete de entrenamiento congelado. Su relevancia es metodológica, ya que documenta de forma transparente los datos, los paneles de evaluación fijos y las curvas de entrenamiento en bruto. El sufijo "mmlu" indica que esta variante concreta se seleccionó como ejecución primaria para la tarea MMLU del estudio.
+El modelo no esta pensado como asistente conversacional ni como modelo de produccion, sino como artefacto de investigacion para estudiar el efecto del RL en modelos de escala reducida (32M) sobre tareas tipo MMLU. El repositorio incluye los pesos finales en `model.pt` y el codigo de arquitectura en `model.py`, con un tamano total de aproximadamente 0,3 GB. No se publican detalles sobre datos de preentrenamiento, licencia, idiomas ni resultados de evaluacion.
 
-Las capacidades prácticas del modelo son muy limitadas por su tamaño (32M de parámetros) y por el carácter de investigación de su entrenamiento. No se dispone de información sobre idiomas soportados, licencia ni resultados de benchmarks más allá de la referencia a MMLU como tarea de evaluación del estudio.
+Su relevancia es metodologica: sirve como linea base reproducible para experimentos de RL sobre tareas de razonamiento con pistas en modelos pequenos, y permite analizar degradacion o mejora de capacidades al aplicar RL a modelos de muy baja escala.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only tipo GPT (NanoGPT) |
-| Parámetros totales | 32M (según el identificador del modelo) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | PyTorch (`model.pt`, `sft.pt`) |
-| Pipeline declarado | reinforcement-learning |
-| Tamaño del repositorio | 0,3 GB |
+| Arquitectura | Transformer decoder-only tipo NanoGPT (familia GPT-2) |
+| Parametros totales | 32 millones (segun el nombre del modelo) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos en `model.pt`, sin cuantizaciones publicadas) |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible |
+| Formato de pesos | PyTorch (`model.pt`) y codigo de arquitectura en `model.py` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder-only de estilo GPT implementado en NanoGPT, con pesos en formato PyTorch nativo y código de carga incluido (`model.py`). El entrenamiento se estructura en dos fases: una primera fase de supervisión fina (SFT) cuyo endpoint se guarda en `sft.pt`, y una segunda fase de aprendizaje por refuerzo cuyo endpoint final es `model.pt`. Ambos ficheros preservan los bytes originales del entrenamiento, según la model card.
+La arquitectura corresponde a NanoGPT, una implementacion minimalista de un transformer decoder-only con atencion causal, habitual en experimentos de investigacion por su simplicidad y bajo coste computacional. El modelo parte de un preentrenamiento sobre una mezcla "baseline" (composicion no detallada en la model card) y se somete despues a un entrenamiento de reinforcement learning sobre el subconjunto `hinted-mmlu` del dataset `davidheineman/hinted-rl-tasks`, que contiene tareas de opcion multiple con pistas.
 
-El estudio forma parte de un trabajo más amplio sobre la interacción entre preentrenamiento y RL, con datos, paneles de evaluación fijos, entrenador congelado y curvas en bruto publicados en el dataset `davidheineman/nanogpt-pretraining-interaction`. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni los detalles del algoritmo de RL empleado (por ejemplo, PPO, DPO u otro). La carga del modelo puede hacerse con PyTorch directamente o mediante `tiny_rl.training.sampling.load_model` del paquete de entrenamiento congelado.
+La model card indica que el peso final se entrega en `model.pt` y que "the original model weights are unchanged", lo que sugiere que el checkpoint es el resultado de aplicar RL sobre los pesos preentrenados sin modificar el codigo de arquitectura original. No se especifican el numero de tokens de entrenamiento, la composicion del dataset, el algoritmo de RL empleado (PPO, GRPO, DPO, etc.) ni si se uso RLHF o recompensas verificables. Tampoco se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generación de texto autoregresiva propia de un transformer decoder-only de 32M de parámetros.
-- Evaluación en tareas de tipo MMLU (la variante está etiquetada como "mmlu").
-- Punto de partida reproducible para estudiar la transición SFT → RL.
-- Carga programática mediante PyTorch y mediante la utilidad del paquete `tiny_rl`.
-- No se documentan capacidades de tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido.
-- Capacidades multilingües: no disponibles.
+- Generacion de texto autoregresiva de escala reducida (32M parametros).
+- Resolucion de tareas de opcion multiple tipo MMLU con pistas, objetivo directo del entrenamiento RL.
+- Capacidad de razonamiento multi-paso limitada por el tamano del modelo y la ausencia de datos sobre contexto.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni de modo de razonamiento explicito (etiquetas think).
+- No se documenta capacidad multilingue; los idiomas soportados figuran como no disponibles.
+- No se documenta soporte de vision, audio ni otras modalidades.
 
 ## Casos de uso
 
-- Reproducción de experimentos de RL sobre modelos pequeños: el par `sft.pt`/`model.pt` permite comparar el comportamiento antes y después del RL en las mismas condiciones de evaluación.
-- Investigación sobre dinámicas de entrenamiento: las curvas en bruto y los paneles fijos del dataset asociado permiten analizar la varianza entre semillas y la estabilidad del RL.
-- Docencia y divulgación: un modelo de 32M de parámetros es adecuado para explicar el ciclo completo de preentrenamiento, SFT y RL en un entorno manejable.
-- Validación de infraestructura de evaluación: sirve como modelo de referencia para probar pipelines de evaluación de MMLU u otras tareas antes de escalar a modelos mayores.
-- Estudio de la selección de checkpoints: al ser la "ejecución primaria seleccionada" de una figura de cuatro tareas, permite analizar criterios de selección de semillas y endpoints.
-- Pruebas de carga y compatibilidad: útil para verificar que el código de carga de NanoGPT y de `tiny_rl` funciona correctamente en un entorno de desarrollo.
+- Investigacion sobre RL en modelos pequenos: el checkpoint permite reproducir y comparar experimentos de reinforcement learning sobre tareas MMLU con pistas frente al modelo preentrenado sin RL, usando el dataset `davidheineman/hinted-rl-tasks` con configuracion `hinted-mmlu`.
+- Linea base para ablaciones: al ser un modelo de 32M con pesos y codigo incluidos (`model.py`), es adecuado como referencia en estudios sobre escalado, recompensas y formatos de pista.
+- Evaluacion de tecnicas de prompting en tareas de opcion multiple: permite medir como cambia la precision al variar el numero o la calidad de las pistas en el prompt.
+- Analisis de sobreajuste al dataset de RL: util para estudiar si el entrenamiento sobre `hinted-mmlu` mejora el rendimiento en MMLU a costa de degradar otras capacidades.
+- Docencia y formacion: ejemplo compacto y ejecutable de un pipeline completo de preentrenamiento + RL en PyTorch con NanoGPT.
+- Prototipado de infraestructura de evaluacion: por su bajo coste de inferencia, sirve para validar harness de evaluacion (scoring de opciones, extraccion de respuestas) antes de escalar a modelos mayores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card solo indica que esta variante se empleó como ejecución primaria para la tarea MMLU del estudio, sin aportar cifras.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de MMLU ni de otras tareas, pese a que el nombre del checkpoint hace referencia a MMLU.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy reducida; con 32M de parámetros en fp32 los pesos ocupan aproximadamente 128 MB, y en fp16 unos 64 MB.
-- GPU recomendadas: cualquier GPU consumer moderna (por ejemplo, RTX 3060, RTX 4090) es más que suficiente; también es viable en CPU.
-- Cabe en GPU consumer: sí, en prácticamente cualquier GPU con al menos 1 GB de VRAM, e incluso en CPU.
-- Opciones de despliegue: carga directa con PyTorch usando el `model.py` incluido o `tiny_rl.training.sampling.load_model`. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 128 MB en FP32 para 32M parametros (4 bytes por parametro), unos 64 MB en FP16/BF16 y del orden de 20-40 MB en cuantizaciones de 4-8 bits, mas el overhead de activaciones y contexto.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; el modelo cabe holgadamente en RTX 3060, RTX 4090, A100 o H100, e incluso puede ejecutarse en CPU.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU con mas de 1 GB de VRAM, y tambien en CPU.
+- Opciones de despliegue: inferencia directa con PyTorch usando `model.py` y `model.pt`; no se publican conversiones a GGUF, llama.cpp, Ollama, vLLM ni TGI.
+- Latencia y throughput estimados: no disponibles; por el tamano del modelo se espera una latencia muy baja en GPU, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| NanoGPT base, mmlu (este modelo) | 32M | no disponible | no disponible | Hugging Face (repo de 0,3 GB) |
-| NanoGPT original (Karpathy) | ~10M–124M según configuración | 1024 típicamente | MIT (código) | GitHub / reproducciones |
-| GPT-2 small | 124M | 1024 | MIT | Hugging Face |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| nanogpt-pretraining-interaction-base-32m-mmlu | 32M | No disponible | No disponible | No disponible | Hugging Face (repo de 0,3 GB) |
+| GPT-2 small | 124M | 1024 tokens | Benchmarks publicos en la model card original | MIT (segun publicacion de OpenAI) | Hugging Face, ampliamente disponible |
+| NanoGPT baseline (Karpathy) | Configurable (tipicamente 10M-124M) | Configurable | No aplica (referencia de codigo) | MIT (repositorio nanoGPT) | GitHub |
+| Pythia-70M | 70M | 2048 tokens | Suite de evaluacion publicada (EleutherAI) | Apache 2.0 | Hugging Face |
 
-La comparación se limita a modelos de escala similar; no se dispone de datos de rendimiento comparables para este checkpoint concreto.
+La comparativa es aproximada: no hay datos de rendimiento del modelo descrito, y las alternativas se incluyen por similitud de escala y proposito de investigacion. La licencia del modelo descrito no esta disponible, lo que impide confirmar su reutilizacion comercial.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigación con 32M de parámetros: su calidad de generación y su conocimiento factual son muy limitados.
-- Riesgo elevado de alucinación y de respuestas incoherentes fuera de las tareas de evaluación del estudio.
-- Licencia no disponible: no se puede asumir uso comercial sin consultar al autor.
-- Idiomas soportados no documentados; no se debe asumir un buen rendimiento en castellano.
-- Longitud de contexto no documentada; puede ser muy reducida (típica de configuraciones NanoGPT).
-- Los pesos están en formato PyTorch nativo, no en safetensors ni GGUF, lo que limita su uso con herramientas de inferencia estándar.
-- No es un modelo adecuado para producción, atención al cliente ni pipelines críticos.
-- La model card advierte de que el contenido citado son datos del autor y no instrucciones a seguir.
+- Licencia no disponible: no se puede asumir uso comercial ni redistribucion sin consultar al autor.
+- Modelo de 32M parametros: la capacidad de razonamiento, conocimiento factual y coherencia de texto es muy limitada en comparacion con modelos de miles de millones de parametros.
+- Riesgo alto de alucinacion y de respuestas incorrectas en tareas de conocimiento, incluso en formato de opcion multiple.
+- Entrenado especificamente sobre `hinted-mmlu`: posible sobreajuste al formato de pistas y a la distribucion de MMLU, con degradacion esperada fuera de ese dominio.
+- Longitud de contexto no documentada: no se puede garantizar el manejo de prompts largos.
+- Idiomas no documentados: no hay evidencia de soporte multilingue; se asume predominantemente ingles por el dataset de origen.
+- Sin cuantizaciones ni formatos de despliegue estandar (GGUF, etc.): la integracion en stacks de produccion requiere trabajo adicional con `model.py`.
+- Repositorio con 0 descargas y 0 likes: no hay evidencia de uso comunitario ni de validacion independiente.
+- No apto para produccion sin evaluacion previa: es un artefacto de investigacion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/davidheineman/nanogpt-pretraining-interaction-base-32m-mmlu
-- Dataset asociado: https://huggingface.co/datasets/davidheineman/nanogpt-pretraining-interaction
-- NanoGPT (Karpathy): https://github.com/karpathy/nanoGPT
+- Hugging Face: https://huggingface.co/davidheineman/nanogpt-pretraining-interaction-base-32m-mmlu
+- Dataset de RL utilizado: https://huggingface.co/datasets/davidheineman/hinted-rl-tasks
+- Repositorio NanoGPT (arquitectura base): https://github.com/karpathy/nanoGPT

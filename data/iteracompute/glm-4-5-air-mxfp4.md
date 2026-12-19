@@ -1,97 +1,88 @@
 # IteraCompute/GLM-4.5-Air-MXFP4
 
 ## Resumen
+IteraCompute/GLM-4.5-Air-MXFP4 es una version cuantizada en OCP MXFP4 del modelo zai-org/GLM-4.5-Air, un transformer MoE de 106B parametros totales y 12B activos con 46 capas de backbone mas una capa MTP (multi-token prediction) inline y 128 expertos. La cuantizacion reduce el checkpoint de 205,77 GiB en BF16 a 69,27 GiB (-66,3%), lo que permite ejecutar el modelo completo en una unica GPU de 80-96 GB (H100/A100 con Marlin, RTX PRO 6000 Blackwell o AMD ROCm MI350X/MI355X).
 
-GLM-4.5-Air-MXFP4 es una cuantizacion en precision mixta OCP MXFP4 del modelo base zai-org/GLM-4.5-Air, un transformer de mezcla de expertos (MoE) con 106.000 millones de parametros totales y 12.000 millones activos, desarrollado originalmente por Z.ai (zai-org) y cuantizado por IteraCompute. El modelo resuelve el problema de servir un MoE de gran tamano en un unico acelerador de 80-96 GB: reduce el checkpoint de 205,77 GiB en BF16 a 69,27 GiB (-66,3 %), manteniendo en BF16 nativo todas las capas de atencion, los shared experts, los routers, la capa MTP 46 y los embeddings.
-
-La cuantizacion emplea `compressed-tensors` con formato OCP MXFP4 (grupo de 32 pesos, escalas E8M0 seleccionadas por busqueda MSE entre tres candidatos), con un SQNR medio de 18,999 dB. El resultado cabe en una H100/A100 de 80 GB via Marlin, en una RTX PRO 6000 Blackwell de 96 GB o en AMD ROCm (MI350X/MI355X), lo que lo hace relevante para despliegues de razonamiento, agentes y generacion de codigo sin necesidad de multiples GPUs.
+El trabajo lo firma IteraCompute y se apoya en el formato `compressed-tensors` con cuantizacion W4A16 (pesos MXFP4 con escalas E8M0 por bloque de 32 y activaciones en BF16). La atencion, los expertos compartidos, los routers, los embeddings y la capa 46 de MTP se mantienen en BF16 nativo, de modo que la perdida de fidelidad se concentra en las 17.283 matrices de expertos enrutados y MLP de la capa 0. La licencia MIT y la compatibilidad con vLLM lo hacen relevante para despliegues de modelos grandes en hardware de gama alta pero asequible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (Glm4MoeForCausalLM), 46 capas backbone + 1 capa MTP inline, 128 expertos |
-| Parametros totales | 106.000 millones (106B) |
-| Parametros activos | 12.000 millones (12B) |
+| Arquitectura | Transformer MoE (Glm4MoeForCausalLM), 46 capas de backbone + 1 capa MTP inline |
+| Parametros totales | 106B (modelo base); 12B activos |
+| Parametros activos | 12B |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | OCP MXFP4 (w4a16, group_size=32, escalas E8M0) en expertos enrutados y MLP de capa 0; BF16 nativo en atencion, shared experts, routers, MTP capa 46, embed_tokens y lm_head |
-| Idiomas soportados | Ingles, chino, multilingue |
+| Tipos de cuantizacion | OCP MXFP4 W4A16 (grupo 32, escalas E8M0), expertos y MLP en MXFP4; atencion, expertos compartidos, routers, MTP, embeddings y lm_head en BF16 |
+| Idiomas soportados | en, zh, multilingue |
 | Licencia | MIT |
-| Formato de pesos | safetensors (16 shards, 35.612 tensores) |
+| Formato de pesos | safetensors (16 shards, 35.612 tensores), compatible con `compressed-tensors` y vLLM |
 
 ## Arquitectura y entrenamiento
+El modelo base es un transformer de mezcla de expertos con 128 expertos enrutados por capa, 46 capas de backbone y una capa 46 adicional de multi-token prediction (MTP) usada como cabeza especulativa. La cuantizacion de IteraCompute aplica MXFP4 solo a las 17.283 matrices de expertos enrutados y al MLP de la capa 0 (49,37 GiB cuantizados), dejando 19,89 GiB en BF16 nativo: las 46 capas de atencion (`self_attn.*`), los 45 expertos compartidos, los 45 routers MoE, toda la capa 46 de MTP (`model.layers.46.*`, `eh_proj`, `shared_head.head`) y `embed_tokens`/`lm_head`.
 
-El modelo base es un transformer MoE con 46 capas de backbone mas una capa MTP (multi-token prediction) inline en la capa 46, con 128 expertos enrutados y 45 shared experts. La cuantizacion de IteraCompute afecta a 17.283 matrices de expertos enrutados y MLP de la capa 0 (49,37 GiB), mientras que 19,89 GiB permanecen en BF16 nativo. Para cada bloque de 32 pesos se buscan tres exponentes E8M0 candidatos (E_base - 1, E_base, E_base + 1) minimizando el error cuadratico medio, lo que produce un SQNR medio de 18,999 dB (minimo 18,13 dB, RMSE aproximado del 11,22 %).
-
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base empleo RLHF o DPO. La cuantizacion se construyo desde el commit fijado `a24ceef6ce4f3536971efe9b778bdaa1bab18daa` con verificacion estructural (`validate_artifact.py`), sumas SHA256 y un fichero `quantization-run.json`. La capa MTP se preserva en BF16 para habilitar decodificacion especulativa.
+El metodo de cuantizacion realiza una busqueda MSE por bloque de 32 pesos entre tres candidatos de exponente E8M0 (`E_base - 1`, `E_base`, `E_base + 1`), obteniendo un SQNR medio de 18,999 dB (minimo 18,13 dB, RMSE aproximado del 11,22%). El checkpoint se construyo desde el commit fijado `a24ceef6ce4f3536971efe9b778bdaa1bab18daa` de zai-org/GLM-4.5-Air, con validacion estructural (`scripts/validate_artifact.py`), `SHA256SUMS` y `quantization-run.json`. No se dispone de informacion sobre el dataset de entrenamiento original ni sobre el proceso de RLHF/DPO del modelo base en la documentacion proporcionada.
 
 ## Capacidades
-
-- Generacion de texto y razonamiento (etiquetas think para modo de razonamiento).
-- Generacion de codigo, con soporte para tareas agenticas y multi-step reasoning.
-- Soporte de tool calling y function calling (segun los tags del modelo: agentic, coding).
-- Capacidades multilingues: ingles, chino y otros idiomas.
-- Decodificacion especulativa mediante la capa MTP 46 preservada en BF16.
-- Compatibilidad con vLLM como libreria de inferencia principal.
-- Ejecucion en NVIDIA (Marlin, Blackwell) y AMD ROCm.
+- Generacion de texto conversacional y de proposito general en ingles, chino y otros idiomas (etiqueta multilingue).
+- Razonamiento (etiqueta `reasoning`): el modelo base GLM-4.5-Air incorpora modo de razonamiento con etiquetas think.
+- Generacion de codigo (etiqueta `coding`).
+- Uso agentico y razonamiento multi-paso (etiqueta `agentic`).
+- Decodificacion especulativa mediante la capa 46 de MTP preservada en BF16.
+- Compatibilidad con tool calling / function calling: no disponible explicito en la informacion proporcionada.
+- Capacidades de vision o audio: no disponibles.
 
 ## Casos de uso
-
-- Atencion al cliente automatizada: el modelo gestiona conversaciones multi-turno en ingles y chino con razonamiento explicito, y su tamano activo de 12B permite latencias bajas en una sola GPU.
-- Generacion de codigo en produccion: soporta tool calling y razonamiento multi-paso, integrable en pipelines de CI/CD o asistentes de IDE mediante vLLM con API compatible OpenAI.
-- Agentes autonomos: los tags agentic y reasoning indican entrenamiento para planificacion y uso de herramientas; la decodificacion especulativa con MTP acelera la generacion de secuencias largas.
-- Investigacion en cuantizacion: el checkpoint sirve como referencia reproducible de MXFP4 con SQNR medido y sumas SHA256 para validar tecnicas de cuantizacion de MoE.
-- Despliegue en una unica GPU de 80-96 GB: equipos con H100, A100 80 GB, RTX PRO 6000 o AMD MI350X/MI355X pueden servir el modelo sin tensor parallelism.
-- Procesamiento de documentos y resumenes multilingues en ingles y chino, con razonamiento intermedio para tareas complejas.
-- Evaluacion comparativa NVFP4 vs MXFP4: el modelo hermano NVFP4 permite medir el impacto de group_size=16 frente a group_size=32 en fidelidad y rendimiento.
+- Asistente de codigo en produccion: el modelo puede integrarse en pipelines de revision y generacion de codigo en ingles y chino, aprovechando su tamano activo de 12B para mantener latencia baja en una unica GPU de 80 GB.
+- Agentes autonomos multi-paso: la etiqueta `agentic` y la cabeza MTP permiten planificacion y ejecucion de tareas encadenadas con decodificacion especulativa, reduciendo el coste por token en flujos de agentes.
+- Razonamiento tecnico y matematico: el modo de razonamiento del modelo base es adecuado para resolver problemas complejos con trazas intermedias, desplegado en vLLM con `--tensor-parallel-size 1`.
+- Atencion al cliente bilingue (ingles/chino): el soporte multilingue permite atender conversaciones multi-turno en ambos idiomas sin cambiar de modelo.
+- Investigacion sobre cuantizacion FP4: este checkpoint sirve como referencia reproducible (MIT, SHA256SUMS, `quantization-run.json`) para estudiar el impacto de MXFP4 W4A16 en modelos MoE grandes.
+- Despliegue en hardware AMD: la compatibilidad con ROCm MI350X/MI355X permite servir un modelo de 106B en infraestructura AMD sin depender de GPUs NVIDIA.
+- Evaluacion comparativa NVFP4 vs MXFP4: permite medir en produccion la diferencia de fidelidad (18,999 dB frente a 20,437 dB del gemelo NVFP4) y el ahorro de ~3 GiB de KV cache.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible. Solo se reportan metricas de fidelidad de cuantizacion:
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Los unicos datos de rendimiento proporcionados son de fidelidad de cuantizacion:
 
 | Metrica | Valor |
 |---|---|
-| SQNR medio (lineal) | 18,999 dB |
+| SQNR medio (MSE) | 18,999 dB |
 | SQNR minimo | 18,13 dB |
-| RMSE aproximado | 11,22 % |
+| RMSE aproximado | 11,22% |
 | Tamano del checkpoint | 69,27 GiB (74,37 GB) |
-| Reduccion frente a BF16 | -66,3 % |
-| Matrices cuantizadas | 17.283 |
-| Tensores totales | 35.612 |
+| Reduccion frente a BF16 | -66,3% (205,77 GiB -> 69,27 GiB) |
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: aproximadamente 69,27 GiB de pesos mas KV cache; el modelo cabe en una GPU de 80 GB (H100/A100 con Marlin) o de 96 GB (RTX PRO 6000 Blackwell), con unos 3 GiB extra de margen de KV cache frente a la variante NVFP4.
-- GPU recomendadas: H100 80 GB, A100 80 GB (Marlin), RTX PRO 6000 Blackwell 96 GB, AMD MI350X/MI355X (ROCm).
-- No cabe en GPUs de consumo (RTX 4090 de 24 GB) sin cuantizacion adicional no disponible en este repositorio.
-- Opciones de despliegue: vLLM (`vllm serve ./GLM-4.5-Air-MXFP4 --served-model-name glm-4.5-air-mxfp4 --tensor-parallel-size 1`), con soporte de Marlin en NVIDIA y ROCm en AMD.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: el checkpoint pesa 69,27 GiB, por lo que se necesita una GPU de al menos 80 GB para pesos mas overhead de KV cache; con 96 GB queda margen adicional (~3 GiB extra de KV headroom frente al gemelo NVFP4).
+- GPU recomendadas: 1x H100 80 GB o A100 80 GB con kernels Marlin; 1x RTX PRO 6000 Blackwell 96 GB; AMD ROCm MI350X/MI355X. El modelo BF16 original requeria 4x H100/A100 de 80 GB o 2x H200 de 141 GB.
+- Cabe en GPU consumer: no, el checkpoint de 69,27 GiB excede la VRAM de cualquier GPU consumer actual (maximo 48 GB en RTX 6000 Ada / RTX 4090 24 GB).
+- Opciones de despliegue: vLLM (libreria declarada, con `--tensor-parallel-size 1`), kernels Marlin para H100/A100, soporte Blackwell y AMD ROCm. No se menciona soporte para llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Tamano checkpoint | SQNR | Licencia | Hardware |
 |---|---|---|---|---|---|
-| zai-org/GLM-4.5-Air (BF16) | 106B totales / 12B activos | no disponible | BF16 safetensors (205,77 GiB) | MIT | Hugging Face |
-| IteraCompute/GLM-4.5-Air-MXFP4 | 106B totales / 12B activos | no disponible | MXFP4 + BF16 (69,27 GiB) | MIT | Hugging Face |
-| IteraCompute/GLM-4.5-Air-NVFP4 | 106B totales / 12B activos | no disponible | NVFP4 + BF16 (72,17 GiB) | MIT | Hugging Face |
+| zai-org/GLM-4.5-Air (BF16) | 106B totales / 12B activos | 205,77 GiB | Referencia | MIT | 4x H100/A100 80 GB o 2x H200 141 GB |
+| IteraCompute/GLM-4.5-Air-MXFP4 | 106B totales / 12B activos | 69,27 GiB | 18,999 dB | MIT | 1x 80-96 GB (Blackwell, Marlin, ROCm) |
+| IteraCompute/GLM-4.5-Air-NVFP4 | 106B totales / 12B activos | 72,17 GiB | 20,437 dB | MIT | 1x 80-96 GB H100 / RTX PRO 6000 |
 
-La variante NVFP4 ofrece mayor fidelidad (SQNR 20,437 dB frente a 18,999 dB) pero solo en NVIDIA Blackwell; la MXFP4 prioriza compatibilidad cruzada (NVIDIA Marlin, Blackwell y AMD ROCm) y mayor margen de KV cache.
+La version MXFP4 prioriza compatibilidad amplia (NVIDIA Marlin, Blackwell y AMD ROCm) y ~3 GiB extra de KV headroom, mientras que NVFP4 ofrece mayor fidelidad (+1,5 dB de SQNR) con escalas FP8-E4M3 y grupo 16, limitado a NVIDIA Blackwell.
 
 ## Limitaciones y advertencias
-
-- La cuantizacion introduce un error RMSE aproximado del 11,22 % en las matrices cuantizadas; el impacto en tareas de razonamiento y codigo no esta medido con benchmarks publicados.
-- La longitud de contexto no esta especificada en la informacion disponible.
-- Los idiomas declarados son ingles, chino y multilingue; el rendimiento en castellano no esta verificado.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no se reportan evaluaciones de seguridad o sesgos.
-- La licencia MIT permite uso comercial sin restricciones, pero el modelo base es de zai-org y conviene revisar sus condiciones originales.
-- El repositorio tiene 0 descargas y 0 likes, por lo que no hay validacion comunitaria del artefacto.
-- El despliegue requiere vLLM con soporte de `compressed-tensors` y MXFP4; otras librerias (llama.cpp, Ollama) no estan confirmadas.
+- La cuantizacion MXFP4 introduce un error medio de cuantizacion de 18,999 dB SQNR (RMSE ~11,22%), con un minimo de 18,13 dB; puede degradar tareas sensibles a precision numerica como matematicas o codigo complejo.
+- El modelo base puede presentar sesgos conocidos y riesgo de alucinacion; no se han publicado evaluaciones de seguridad ni de sesgo en la informacion disponible.
+- Longitud de contexto no documentada en la ficha; no se puede garantizar el rendimiento en ventanas largas.
+- Soporte de idiomas limitado principalmente a ingles y chino; el rendimiento en castellano no esta verificado.
+- Licencia MIT: permite uso comercial sin restricciones, pero el usuario debe verificar el cumplimiento de la licencia del modelo base zai-org/GLM-4.5-Air.
+- Requiere hardware de 80-96 GB por GPU; no es desplegable en GPUs consumer.
+- El recuento de parametros de la ficha de Hugging Face esta marcado como no verificado; los datos de tamano provienen de la model card del autor.
+- Compatibilidad de despliegue limitada a vLLM y kernels especificos (Marlin, Blackwell, ROCm); no hay soporte documentado para llama.cpp, Ollama o TGI.
 
 ## Enlaces
-
-- Repositorio Hugging Face: https://huggingface.co/IteraCompute/GLM-4.5-Air-MXFP4
+- Hugging Face: https://huggingface.co/IteraCompute/GLM-4.5-Air-MXFP4
 - Modelo base: https://huggingface.co/zai-org/GLM-4.5-Air
-- Variante NVFP4: https://huggingface.co/IteraCompute/GLM-4.5-Air-NVFP4
-- Coleccion de cuantizaciones FP4: https://huggingface.co/collections/IteraCompute/nvfp4-and-mxfp4-open-weight-quantizations-6b17b7402d966c3919ccd775
+- Gemelo NVFP4: https://huggingface.co/IteraCompute/GLM-4.5-Air-NVFP4
+- Coleccion HF de cuantizaciones FP4 de IteraCompute: https://huggingface.co/collections/IteraCompute/nvfp4-and-mxfp4-open-weight-quantizations-6b17b7402d966c3919ccd775
 - Web de IteraCompute: https://iteracompute.com/models/
 - IteraBot Desktop: https://iteracompute.com/harness/

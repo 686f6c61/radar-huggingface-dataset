@@ -2,89 +2,95 @@
 
 ## Resumen
 
-Qwen3.5-0.8B es un modelo denso de visión-lenguaje de 0,8 mil millones de parámetros (873.438.784 exactamente, según los pesos en safetensors) desarrollado originalmente por el equipo Qwen y republicado por furiosa-ai junto con un Furiosa Executable Bundle (FXB) para ejecutarse sobre aceleradores FuriosaAI RNGD mediante la librería Furiosa-LLM. La arquitectura Qwen3.5 combina un codificador visual con un decodificador que mezcla atención lineal Gated DeltaNet y atención completa, lo que permite procesar entradas multimodales (imagen y texto) y generar respuestas de texto.
+Qwen3.5-0.8B es un modelo denso de vision-lenguaje de 0,8 mil millones de parámetros desarrollado originalmente por el equipo Qwen (Alibaba). Este repositorio, publicado por furiosa-ai, empaqueta el checkpoint original junto con un Furiosa Executable Bundle (FXB) para ejecutarlo en aceleradores FuriosaAI RNGD mediante la librería Furiosa-LLM. El modelo combina un codificador de visión con un decodificador que mezcla atención lineal Gated DeltaNet y atención completa.
 
-El modelo resuelve tareas de comprensión visual, razonamiento y llamada a herramientas (tool calling) en un tamaño muy reducido, lo que lo hace adecuado para despliegues con requisitos de memoria ajustados. Su relevancia actual radica en que ofrece capacidades multimodales y de razonamiento en un rango de parámetros que cabe en hardware modesto, y en que furiosa-ai proporciona una ruta de despliegue optimizada para su acelerador RNGD además de la compatibilidad con frameworks estándar como vLLM, SGLang y Transformers.
+Su relevancia radica en que permite desplegar un modelo multimodal (imagen y texto) en hardware de inferencia especializado con solo media tarjeta RNGD (4 PEs de los 8 disponibles), manteniendo los pesos en BF16 sin cuantización. Además, soporta razonamiento opcional (desactivado por defecto) y tool calling, lo que lo hace útil para pipelines de agentes y aplicaciones conversacionales con entrada visual.
 
-La licencia es Apache 2.0, heredada del checkpoint upstream, lo que facilita el uso comercial. El modo de razonamiento (thinking) está desactivado por defecto y se puede activar por petición. El repositorio ocupa 3,3 GB y los pesos se distribuyen en formato safetensors, sin cuantización (BF16).
+El checkpoint upstream se publica bajo licencia Apache 2.0, lo que facilita su uso comercial y su integración en productos propietarios.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3.5 densa (`Qwen3_5ForConditionalGeneration`), codificador visual + decodificador con Gated DeltaNet (atención lineal) y atención completa |
-| Parametros totales | 873.438.784 |
-| Parametros activos | no disponible (modelo denso, no MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | sin cuantizacion; pesos y activaciones en BF16, KV cache en 16 bits |
-| Idiomas soportados | no disponible |
+| Arquitectura | Qwen3.5 densa (`Qwen3_5ForConditionalGeneration`), codificador de visión + decodificador con Gated DeltaNet y atención completa |
+| Parametros totales | 873.438.784 (aproximadamente 0,8B) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Sin cuantización: pesos, activaciones y KV cache en BF16/16-bit |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (incluye FXB para FuriosaAI RNGD) |
+| Formato de pesos | safetensors (repo de 5,3 GB) |
+| Entrada / salida | Imagen + texto / texto |
+| Motor de inferencia | Furiosa-LLM (también vLLM, SGLang y Transformers vía modelo upstream) |
+| Hardware soportado | FuriosaAI RNGD |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura Qwen3.5 en variante densa, implementada como `Qwen3_5ForConditionalGeneration`. El decodificador combina dos mecanismos de atención: Gated DeltaNet, una forma de atención lineal, y atención completa. Esta hibridación busca reducir el coste computacional y de memoria del contexto largo manteniendo la calidad de la atención completa en los puntos donde es necesaria. El modelo incorpora además un codificador visual que permite aceptar imágenes junto al texto, con una interfaz multimodal al estilo OpenAI (`image_url` dentro de los mensajes de chat).
+El modelo emplea la arquitectura Qwen3.5 en variante densa, con un codificador de visión acoplado a un decodificador de lenguaje. El decodificador combina atención lineal Gated DeltaNet con atención completa, un diseño híbrido que reduce el coste computacional en secuencias largas respecto a la atención completa pura. La clase de implementación es `Qwen3_5ForConditionalGeneration`.
 
-No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición del dataset ni las etapas de alineación (RLHF/DPO) en la información proporcionada. La model card de furiosa-ai remite al checkpoint upstream de Qwen para esos detalles. La innovación técnica destacable en esta publicación es el empaquetado como Furiosa Executable Bundle (FXB) para ejecución sobre RNGD, con una estrategia de paralelismo tensorial de 4 PEs (la mitad de una tarjeta RNGD, que tiene 8 PEs por tarjeta).
+No se han publicado en la información disponible datos sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. El modelo upstream es un fine-tune de Qwen/Qwen3.5-0.8B, y este repositorio mantiene los pesos en BF16 sin cuantización, con el KV cache también en 16 bits. La innovación destacable del despliegue es el empaquetado FXB para RNGD, con paralelismo tensorial de tamaño 4 PEs (media tarjeta), y la separación del razonamiento mediante el parser `qwen3`.
 
 ## Capacidades
 
-- Comprensión visual: acepta imágenes mediante URLs remotas, URLs base64 en línea o rutas locales `file://` (estas últimas requieren el flag `--allowed-local-media-path`) y responde en texto.
-- Generación de texto y conversación multi-turno con formato de chat compatible con la API de OpenAI.
-- Razonamiento opcional: el modo thinking está desactivado por defecto y se activa por petición con `enable_thinking`; el razonamiento se separa de la respuesta final mediante el parser `qwen3`.
-- Tool calling / function calling: soportado mediante el parser `qwen3_coder` (alias `qwen3_xml`), con formato XML de llamadas a herramientas.
+- Generación de texto conversacional con soporte de mensajes multimodales al estilo OpenAI (`image_url` junto a texto).
+- Comprensión visual: descripción de imágenes, respuesta a preguntas sobre contenido visual.
+- Razonamiento opcional: el modo thinking está desactivado por defecto y se activa por petición con `enable_thinking`; el razonamiento se devuelve en un campo separado (`message.reasoning` o `delta.reasoning`) cuando el servidor usa `--reasoning-parser qwen3`.
+- Tool calling / function calling mediante el parser `qwen3_coder` (alias `qwen3_xml`), con formato XML de llamadas a herramientas.
+- Soporte de agentes y razonamiento multi-paso a través de la combinación de tool calling y modo thinking.
 - Capacidades multilingües: no disponible en la información proporcionada.
-- Integración con agentes: la combinación de tool calling y razonamiento separado facilita su uso en flujos multi-paso.
-- No se mencionan capacidades de audio en la información disponible.
+- Entrada de imágenes por URL remota (`http://`/`https://`), base64 inline (`data:`) o ruta local (`file://`, requiere `--allowed-local-media-path`).
+- API compatible con OpenAI expuesta por el servidor Furiosa-LLM.
 
 ## Casos de uso
 
-- Descripción y análisis de imágenes en producción: el modelo acepta imágenes por URL, base64 o ruta local y devuelve descripciones en texto, adecuado para pipelines de etiquetado automático o moderación de contenido visual.
-- Asistentes conversacionales multimodales: al soportar mensajes de chat con partes de imagen y texto, puede gestionar conversaciones donde el usuario adjunta capturas o fotos y formula preguntas de seguimiento.
-- Agentes con llamada a herramientas: con el parser `qwen3_coder` y `--enable-auto-tool-choice`, puede integrarse en agentes que consultan APIs externas, bases de datos o servicios internos mediante function calling.
-- Razonamiento bajo demanda en entornos con restricciones de latencia: al estar el thinking desactivado por defecto, las respuestas rápidas no pagan el coste de razonamiento; se activa solo en consultas que lo requieren.
-- Despliegue en aceleradores FuriosaAI RNGD: el FXB permite servir el modelo con Furiosa-LLM ocupando media tarjeta RNGD (4 PEs), lo que facilita alta densidad de réplicas por tarjeta.
-- Prototipado y evaluación de modelos multimodales pequeños: su tamaño de 0,8B y licencia Apache 2.0 permiten experimentar en local o en clústeres modestos sin grandes inversiones de hardware.
-- Extracción de información estructurada a partir de documentos con imágenes: combinando visión y tool calling, puede convertir contenido visual en llamadas a funciones con campos estructurados.
+- Atención al cliente multimodal: el modelo puede gestionar conversaciones multi-turno en las que el usuario adjunta capturas de pantalla o fotos de productos, respondiendo en texto gracias a la API compatible con OpenAI y al soporte de `image_url`.
+- Automatización de soporte técnico con imágenes: análisis de capturas de error o diagramas enviados por usuarios para generar diagnósticos y pasos de resolución, aprovechando la combinación de visión y tool calling para consultar sistemas internos.
+- Agentes de automatización con herramientas: integración en pipelines donde el modelo decide qué función invocar (vía parser `qwen3_coder`) para consultar bases de datos, APIs o servicios, con razonamiento multi-paso activable por petición.
+- Procesamiento de documentos con imágenes: extracción de información de formularios, recibos o etiquetas fotografiadas, con salida estructurada en texto y posibilidad de encadenar llamadas a herramientas de validación.
+- Asistentes de accesibilidad: descripción de imágenes para usuarios con discapacidad visual en aplicaciones móviles o web, con latencia baja al ejecutarse en media tarjeta RNGD.
+- Clasificación y enrutamiento de contenido visual: análisis de imágenes entrantes para categorizarlas y derivarlas al flujo adecuado, usando el modo sin razonamiento para minimizar latencia.
+- Despliegue en entornos con hardware FuriosaAI: inferencia de un modelo multimodal en media tarjeta RNGD, útil cuando se quiere maximizar la densidad de réplicas por tarjeta (dos réplicas por tarjeta con 4 PEs cada una).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al tratarse de un modelo de 873 millones de parámetros en BF16, los pesos ocupan aproximadamente 1,75 GB; sumando el codificador visual y el KV cache en 16 bits, el consumo total es moderado, aunque no se proporcionan cifras oficiales.
-- GPU recomendadas: no se especifican en la información disponible; el modelo está empaquetado para FuriosaAI RNGD (4 PEs, media tarjeta por réplica).
-- Compatibilidad con GPU de consumo: no confirmada en la información proporcionada; por tamaño, un modelo de 0,8B en BF16 es plausible en GPUs de consumo con suficiente memoria, pero no hay datos oficiales.
-- Opciones de despliegue: Furiosa-LLM (ruta principal de esta publicación), y según la model card también vLLM, SGLang y Transformers mediante el checkpoint upstream.
-- Latencia y throughput: no disponibles.
+- VRAM equivalente: el checkpoint pesa aproximadamente 0,87B parámetros en BF16, lo que supone unos 1,7 GB de pesos; el repo completo ocupa 5,3 GB (incluye el bundle FXB). El KV cache se mantiene en 16 bits.
+- GPU recomendadas: el despliegue documentado es en FuriosaAI RNGD, con paralelismo tensorial de 4 PEs (media tarjeta de 8 PEs). El modelo upstream también puede ejecutarse en vLLM, SGLang y Transformers sobre GPU convencionales, aunque no se detallan requisitos concretos en la información disponible.
+- Cabe en consumer GPU: no disponible en la información proporcionada (el tamaño de pesos en BF16 es compatible con GPUs de 8 GB o más, pero no se confirma en la documentación).
+- Opciones de despliegue: Furiosa-LLM (`furiosa-llm serve`), vLLM, SGLang y Transformers (según la model card upstream).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidad | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Modalidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.5-0.8B (furiosa-ai) | 873 M | no disponible | imagen + texto | Apache 2.0 | Hugging Face, Furiosa-LLM |
-| Qwen/Qwen3.5-0.8B (upstream) | 873 M | no disponible | imagen + texto | Apache 2.0 | Hugging Face |
-| Alternativas de ~1B multimodales | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Qwen3.5-0.8B (este repo, furiosa-ai) | 0,87B | No disponible | Imagen + texto | Apache 2.0 | Hugging Face, bundle FXB para RNGD |
+| Qwen/Qwen3.5-0.8B (upstream) | 0,87B | No disponible | Imagen + texto | Apache 2.0 | Hugging Face, vLLM/SGLang/Transformers |
+| Alternativas de 0,8B multimodal | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la información proporcionada que permitan una comparación cuantitativa fiable.
+La única comparativa directa disponible es con el checkpoint upstream Qwen/Qwen3.5-0.8B, del que este repositorio es un fine-tune/empaquetado para RNGD. No se dispone de datos de benchmarks ni de otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No se han documentado sesgos conocidos en la información proporcionada; como modelo entrenado con datos web, es previsible que herede sesgos de esos datos, pero no hay evidencia específica disponible.
-- Riesgo de alucinación inherente a los modelos generativos; no se han publicado tasas de alucinación.
-- Longitud de contexto e idiomas soportados no disponibles, lo que impide garantizar su comportamiento en contextos largos o en idiomas distintos del inglés.
-- La cuantización no está soportada en esta publicación: pesos y activaciones en BF16 y KV cache en 16 bits, lo que limita la reducción de memoria frente a versiones cuantizadas.
-- El despliegue optimizado está atado a FuriosaAI RNGD y Furiosa-LLM; para otros frameworks hay que remitirse al checkpoint upstream.
-- El campo `reasoning` en las respuestas no forma parte de la especificación de la API de OpenAI; su acceso cuando no hay contenido de razonamiento lanza `AttributeError`.
-- La licencia Apache 2.0 permite uso comercial, pero conviene revisar los términos del checkpoint upstream de Qwen para obligaciones adicionales.
-- El tamaño reducido (0,8B) implica menor capacidad de razonamiento y conocimiento que modelos mayores; no se han publicado comparativas de rendimiento.
+- Sesgos conocidos: no disponible en la información proporcionada.
+- Riesgo de alucinación: no se documenta; como modelo de 0,8B, la capacidad de razonamiento y fidelidad factual es limitada en comparación con modelos de mayor tamaño.
+- Limitaciones de contexto o idioma: la longitud de contexto y los idiomas soportados no están documentados en la información disponible.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución; el bundle FXB está sujeto a los términos de FuriosaAI.
+- El despliegue documentado está orientado a hardware FuriosaAI RNGD; para GPU convencionales debe consultarse la model card upstream.
+- El campo `reasoning` no forma parte de la especificación OpenAI y solo aparece en respuestas con contenido de razonamiento; acceder a él en otros casos provoca `AttributeError`.
+- El servidor Furiosa-LLM sirve actualmente solo entradas de texto e imagen para este modelo.
+- El acceso a rutas locales de imagen requiere el flag `--allowed-local-media-path`.
+- El modo thinking está desactivado por defecto; para obtener razonamiento hay que activarlo por petición y arrancar el servidor con `--reasoning-parser qwen3`.
+- El tool calling requiere `--enable-auto-tool-choice` y `--tool-call-parser qwen3_coder`.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/furiosa-ai/Qwen3.5-0.8B
-- Modelo base upstream: https://huggingface.co/Qwen/Qwen3.5-0.8B
+- Repositorio Hugging Face: https://huggingface.co/furiosa-ai/Qwen3.5-0.8B
+- Modelo upstream: https://huggingface.co/Qwen/Qwen3.5-0.8B
 - Licencia upstream: https://huggingface.co/Qwen/Qwen3.5-0.8B/blob/main/LICENSE
+- FuriosaAI: https://furiosa.ai
 - Documentación de Furiosa-LLM: https://developer.furiosa.ai/latest/en/furiosa_llm/intro.html
 - Guía de instalación de Furiosa-LLM: https://developer.furiosa.ai/latest/en/get_started/furiosa_llm.html#installing-furiosa-llm
-- FuriosaAI: https://furiosa.ai

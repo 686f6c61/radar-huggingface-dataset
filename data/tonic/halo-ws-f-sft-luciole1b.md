@@ -2,86 +2,84 @@
 
 ## Resumen
 
-`halo-ws-f-sft-luciole1b` es un adaptador LoRA de ajuste supervisado (SFT) entrenado sobre el modelo base `OpenLLM-France/Luciole-1B-Instruct-1.1`, un transformer decoder-only de aproximadamente 1.000 millones de parametros orientado al frances. Lo publica el usuario Tonic como artefacto de la competicion White Circle Halo Competition (pista `ft-hf`, fecha de corte el 10 de diciembre de 2026), con el equipo liderado por @Josephrp.
+`Tonic/halo-ws-f-sft-luciole1b` es un adaptador LoRA (PEFT) obtenido mediante fine-tuning supervisado (SFT) de peso completo en espacio de pesos sobre el modelo base `OpenLLM-France/Luciole-1B-Instruct-1.1`. Lo publica el usuario Tonic como participante en la competicion White Circle Halo Competition (track `ft-hf`, fecha limite 10 de diciembre de 2026), con el lider de equipo @Josephrp y entrenamiento realizado en una RTX 4090 de Daytona.
 
-El adaptador se entrena con el script `scripts/training/sft.py` del proyecto Halo, con rango LoRA r=64, tasa de aprendizaje 1e-4, una epoca sobre el modelo base en bf16 y un conjunto de 36.000 filas verificadas del fichero `Tonic/halo-ws-data-ws4/train.jsonl`. El entrenamiento se realizo en una RTX 4090 en la plataforma Daytona, lo que da una idea del perfil de recursos: es un ajuste ligero sobre un modelo pequeno, no un preentrenamiento.
+El adaptador se entrena con rango LoRA r=64, tasa de aprendizaje 1e-4, una epoca y base en bf16, sobre 36 000 filas verificadas del conjunto `Tonic/halo-ws-data-ws4/train.jsonl`. Su relevancia es acotada: se trata de un artefacto experimental de competicion, no de un modelo de produccion, y no incluye todavia resultados de evaluacion publicados.
 
-Su relevancia es acotada y experimental: no es un modelo de proposito general ni una release de produccion, sino una pieza de una competicion concreta. El repositorio pesa 1,0 GB y contiene unicamente los pesos del adaptador en safetensors, por lo que para usarlo hay que cargar el modelo base por separado. No se han publicado idiomas soportados, pipeline ni resultados de evaluacion en la informacion disponible.
+El modelo base Luciole-1B-Instruct-1.1 es un modelo de 1B parametros orientado al frances del proyecto OpenLLM-France, por lo que el adaptador hereda esa orientacion linguistica y el tamano reducido del base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (modelo base Luciole-1B-Instruct-1.1) con adaptador LoRA (PEFT) |
-| Parametros totales | Aproximadamente 1.000 millones en el modelo base; el adaptador LoRA anade un subconjunto no especificado |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el adaptador se entrena en bf16; el modelo base admite las cuantizaciones que soporte su arquitectura) |
-| Idiomas soportados | No disponibles (el modelo base esta orientado al frances) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT); el modelo base se distribuye por separado |
+| Arquitectura | Transformer decoder-only (heredada del base Luciole-1B; detalles no disponibles) |
+| Parametros totales | ~1B en el modelo base; el adaptador LoRA (r=64) anade un subconjunto no cuantificado en la ficha |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible en la ficha; el base Luciole esta orientado al frances |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre `OpenLLM-France/Luciole-1B-Instruct-1.1`, un transformer decoder-only de unos 1.000 millones de parametros afinado para instrucciones en frances. El ajuste es un LoRA de rango 64 con tasa de aprendizaje 1e-4, una sola epoca y el modelo base congelado en bf16. El conjunto de entrenamiento son 36.000 filas verificadas de `Tonic/halo-ws-data-ws4/train.jsonl`, sin que la model card detalle su composicion, el numero de tokens ni si hubo etapas de RLHF o DPO adicionales.
+El artefacto es un adaptador LoRA de rango 64 sobre el modelo base `OpenLLM-France/Luciole-1B-Instruct-1.1`, entrenado con SFT en espacio de pesos (weight-space) mediante el script `scripts/training/sft.py` del proyecto Halo. El entrenamiento usa precision bf16 para el base, tasa de aprendizaje 1e-4 y 1.0 epoca sobre 36 000 filas verificadas de `Tonic/halo-ws-data-ws4/train.jsonl`. No se documenta en la ficha el numero de tokens totales, la composicion del dataset ni si hubo etapas de RLHF o DPO.
 
-La innovacion declarada no esta en el metodo de entrenamiento sino en el contexto: la etiqueta `weight-space` y la descripcion "F weight-bit-writer" sugieren que el adaptador forma parte de un experimento de manipulacion o escritura de pesos dentro de la competicion Halo. No se documentan tecnicas como decodificacion especulativa, atencion lineal ni arquitecturas hibridas. El entrenamiento se ejecuto en una unica RTX 4090, lo que confirma que el coste computacional del ajuste es bajo.
+No se describen innovaciones tecnicas adicionales (decodificacion especulativa, atencion lineal, mezcla de expertos, etc.) en la informacion disponible. El enfasis del proyecto Halo es el ajuste en espacio de pesos, pero la ficha no detalla el metodo mas alla de la configuracion LoRA indicada.
 
 ## Capacidades
 
-- Generacion de texto y respuesta a instrucciones heredadas del modelo base Luciole-1B-Instruct-1.1, presumiblemente con enfasis en frances.
-- Ajuste especifico sobre 36.000 filas verificadas, cuyo efecto concreto sobre el comportamiento no esta documentado.
-- No hay evidencia en la informacion disponible de soporte de tool calling, function calling ni agentes multi-paso.
-- No hay evidencia de modo de razonamiento explicito, vision, audio ni otras capacidades multimodales.
-- Capacidades multilingues: no disponibles; el modelo base esta orientado al frances y la model card no declara idiomas.
-- No se documentan capacidades especiales adicionales.
+- Generacion de texto en el modelo base Luciole-1B-Instruct-1.1 (capacidades concretas del adaptador no documentadas).
+- Razonamiento, codigo y matematicas: no disponible de forma especifica para este adaptador.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible en la ficha; el base esta orientado al frances.
+- Capacidades especiales (modo thinking, vision, audio): no disponible.
 
 ## Casos de uso
 
-- Experimentacion en competiciones de ajuste fino: el adaptador sirve como punto de partida reproducible para participantes de la White Circle Halo Competition que quieran comparar estrategias de SFT con LoRA r=64 sobre Luciole-1B.
-- Investigacion sobre espacio de pesos: las etiquetas `weight-space` y "weight-bit-writer" lo hacen adecuado para estudiar tecnicas de manipulacion de pesos o merging de adaptadores en modelos pequenos.
-- Prototipado de asistentes en frances: al heredar el modelo base, puede usarse para validar rapidamente flujos conversacionales en frances antes de escalar a modelos mayores.
-- Evaluacion de adaptadores de bajo coste: con un entrenamiento en una sola RTX 4090, es util para medir el impacto de un SFT ligero frente al modelo base en tareas concretas.
-- Reproduccion de pipelines de entrenamiento: el script `scripts/training/sft.py` y los hiperparametros documentados permiten replicar el ajuste y auditar su efecto.
-- Docencia y formacion: sirve como ejemplo didactico de LoRA SFT con PEFT sobre un modelo de 1B, con requisitos de hardware asequibles.
-- Base para merging de adaptadores: al ser un adaptador PEFT aislado, puede combinarse con otros adaptadores del mismo modelo base en experimentos de composicion.
+- Evaluacion experimental en competiciones de fine-tuning: el adaptador sirve para medir el efecto de SFT en espacio de pesos con LoRA r=64 sobre un base de 1B, dentro del track `ft-hf` de la White Circle Halo Competition.
+- Investigacion sobre adaptadores de bajo rango: permite estudiar como un adaptador de ~1 GB de repo modifica el comportamiento de Luciole-1B sin reentrenar el base completo.
+- Reproduccion de experimentos: al estar publicados el script, la configuracion (r=64, lr 1e-4, 1 epoca) y el dataset de 36 000 filas, se puede replicar el entrenamiento en una GPU consumer como la RTX 4090 usada por el autor.
+- Prototipado rapido en frances: si se confirma el rendimiento del base, el adaptador puede servir para pruebas de generacion de texto en frances en entornos de desarrollo con recursos limitados.
+- Fine-tuning incremental: al ser un adaptador PEFT, se puede cargar sobre el base y seguir ajustando con nuevos datos sin tocar los pesos originales.
+- Comparativa de metodos de ajuste: util como punto de referencia frente a otros adaptadores o metodos de la misma competicion para comparar enfoques de weight-space SFT.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La propia ficha indica que el entrenamiento y la evaluacion estan en curso y que los resultados se actualizaran automaticamente desde `Tonic/halo-demo-v1`.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base de 1B en bf16 requiere aproximadamente 2 GB de pesos mas memoria para activaciones y cache KV; en cuantizacion de 8 bits baja a alrededor de 1 GB y en 4 bits a unos 0,6 GB, sin contar el overhead.
-- GPU recomendadas: cualquier GPU consumer con 8 GB o mas es suficiente para el modelo base en bf16; una RTX 4090 es mas que suficiente y fue la usada para el entrenamiento.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna con al menos 4-8 GB de VRAM, incluidas RTX 3060, RTX 4060 y superiores.
-- Opciones de despliegue: al ser un adaptador PEFT, requiere cargar el modelo base con la libreria `peft` y `transformers`; para inferencia optimizada puede combinarse con vLLM o TGI si el modelo base es compatible, y con llama.cpp u Ollama solo si se fusiona y convierte a GGUF.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma especifica; para un base de ~1B en bf16 se situa en torno a 2-3 GB de pesos, mas overhead de contexto y activaciones.
+- GPU recomendadas: el autor entreno en una RTX 4090; para inferencia de un modelo de 1B son suficientes GPUs consumer de gama media-alta.
+- Cabe en GPU consumer: si, previsiblemente en tarjetas con 6-8 GB o mas de VRAM en bf16/fp16, y menos con cuantizacion (no documentada).
+- Opciones de despliegue: al ser un adaptador PEFT sobre safetensors, se carga con la libreria `peft` sobre el base; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| halo-ws-f-sft-luciole1b | ~1B (base) + LoRA | No disponible | Apache 2.0 | Hugging Face | Adaptador de competicion, sin benchmarks |
-| OpenLLM-France/Luciole-1B-Instruct-1.1 | ~1B | No disponible | No disponible en esta ficha | Hugging Face | Modelo base, orientado al frances |
-| Modelos de ~1B de proposito general (p. ej. familia Llama 3.2 1B) | ~1B | 128K en algunas variantes | Licencia comunitaria | Amplia | Con benchmarks publicados y ecosistema de despliegue maduro |
+| Tonic/halo-ws-f-sft-luciole1b | ~1B (base) + adaptador LoRA r=64 | no disponible | sin benchmarks publicados | apache-2.0 | Hugging Face (adaptador PEFT) |
+| OpenLLM-France/Luciole-1B-Instruct-1.1 | ~1B | no disponible | no disponible en esta ficha | no disponible en esta ficha | Hugging Face |
+| Otros adaptadores de la White Circle Halo Competition | no disponible | no disponible | no disponible | no disponible | Hugging Face |
 
-La comparacion cuantitativa con alternativas no es posible porque no hay resultados de benchmarks del adaptador ni datos de contexto en la informacion disponible.
+No se dispone de datos suficientes para una comparativa cuantitativa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- No se han publicado evaluaciones: no hay benchmarks, ni datos de idiomas, ni pipeline declarado, por lo que su calidad real es desconocida.
-- Es un adaptador LoRA, no un modelo autonomo: requiere descargar y cargar `OpenLLM-France/Luciole-1B-Instruct-1.1` por separado.
-- Riesgo de alucinacion inherente a un modelo de 1B ajustado con SFT sobre 36.000 filas; no se documenta ninguna mitigacion.
-- Sesgos: no documentados; hereda los del modelo base y los del conjunto de datos de ajuste, cuya composicion no se detalla.
-- Limitaciones de contexto e idioma: no disponibles; el modelo base esta orientado al frances y podria rendir peor en castellano u otros idiomas.
-- Licencia Apache 2.0 declarada para el adaptador, pero conviene verificar la licencia del modelo base antes de un uso comercial.
-- Artefacto experimental de competicion (fecha de corte diciembre de 2026): no esta pensado para produccion ni cuenta con mantenimiento.
-- Cero descargas y cero likes en el momento de la consulta: sin validacion por parte de la comunidad.
+- Artefacto experimental de competicion: no hay evaluacion publicada que respalde su calidad; el propio README indica que los resultados estan pendientes.
+- Es un adaptador LoRA, no un modelo autonomo: requiere cargar el base `OpenLLM-France/Luciole-1B-Instruct-1.1` para funcionar.
+- Sesgos conocidos: no documentados; hereda los del modelo base.
+- Riesgo de alucinacion: no evaluado en la informacion disponible; en un modelo de 1B es esperable un riesgo relevante en tareas de conocimiento.
+- Limitaciones de contexto e idioma: no documentadas; el base esta orientado al frances, por lo que el rendimiento en castellano u otros idiomas no esta garantizado.
+- Restricciones de licencia: apache-2.0 en el adaptador; deben verificarse las condiciones del modelo base y del dataset de entrenamiento antes de uso comercial.
+- Uso en produccion: no recomendado sin evaluacion previa, dado que no hay benchmarks ni documentacion de robustez.
 
 ## Enlaces
 
-- Hugging Face del adaptador: https://huggingface.co/Tonic/halo-ws-f-sft-luciole1b
+- Hugging Face: https://huggingface.co/Tonic/halo-ws-f-sft-luciole1b
 - Modelo base: https://huggingface.co/OpenLLM-France/Luciole-1B-Instruct-1.1
-- Conjunto de datos de entrenamiento: https://huggingface.co/datasets/Tonic/halo-ws-data-ws4
-- No se han encontrado en la busqueda web enlaces relevantes al modelo, al proyecto Halo ni a la competicion; los resultados obtenidos corresponden a entidades no relacionadas (Tonic App, agua tonica).
+- Dataset de entrenamiento: https://huggingface.co/datasets/Tonic/halo-ws-data-ws4
+- Demo/evaluacion de la competicion: https://huggingface.co/Tonic/halo-demo-v1

@@ -2,104 +2,110 @@
 
 ## Resumen
 
-Qwen3-0.6B-Base-GatedDeltaNet-100 (etiquetado como `gdn_100`) es un artefacto de investigación publicado por el usuario Theunixroot sobre el modelo base Qwen/Qwen3-0.6B-Base. Se trata de un experimento controlado en el que las 28 capas de atención softmax del transformer original se sustituyen por un mixer de estado fijo basado en Gated DeltaNet (regla delta con compuertas), manteniendo los MLP, embeddings y normalizaciones originales y reutilizando las proyecciones de atención. El modelo se reentrena con un presupuesto de 40 millones de tokens mediante destilación capa por capa y una fase posterior de destilación KL contra el modelo base congelado.
+Qwen3-0.6B-Base-GatedDeltaNet-100 (también identificado como `gdn_100`) es un artefacto de investigación publicado por Theunixroot que sustituye las 28 capas de atención softmax del modelo Qwen/Qwen3-0.6B-Base por mezcladores Gated DeltaNet (regla delta con compuerta, estado fijo de 128 x 128 por cabeza KV). El objetivo es una comparación controlada entre atención cuadrática clásica y mecanismos de atención lineal subcuadrática de estado fijo, manteniendo presupuesto de entrenamiento idéntico (40 millones de tokens) en todas las variantes del protocolo.
 
-El objetivo no es ofrecer un modelo utilizable, sino servir de referencia reproducible para comparar mecanismos de atención lineal subcuadrática frente a atención softmax en un mismo protocolo de entrenamiento. El propio autor lo declara explícitamente: es "mucho peor" que el modelo original en calidad y se publica por reproducibilidad, no como modelo de chat o razonamiento. Su interés técnico radica en el coste de inferencia: un estado de solo 14 MiB a 128K de contexto, decodificación plana de 39,6 tok/s hasta 128K y capacidad de ejecutar 64K de contexto en una GPU GTX 1050 de 2 GB, donde el modelo base agota la memoria a 8K.
+El modelo no está pensado como asistente conversacional ni de razonamiento: el propio autor lo declara "claramente peor que el original" y lo publica por reproducibilidad. Su interés técnico está en que demuestra empíricamente el coste de sustituir atención softmax por estado fijo: la perplejidad en evaluación sube de 17,0 a 34,7 a 1K, el rendimiento en tareas cortas cae entre 8 y 22 puntos y la recuperación de información en mitad del contexto (passkey/NIAH) se desploma al 0 %. A cambio, la caché a 128K se reduce de 14.340 MiB a 14 MiB y la decodificación a 128K se mantiene constante en 39,6 tok/s en una H100.
 
-Con 596.509.120 parámetros (0,6B), licencia Apache 2.0 y pesos en safetensors BF16, el modelo está pensado para investigadores que trabajen en mecanismos de atención lineal, retención y destilación de contexto largo.
+Con 596.509.120 parámetros, licencia Apache 2.0 y formato safetensors, es relevante ahora porque documenta con métricas medidas (no estimadas) el compromiso entre memoria de inferencia y capacidad de recuperación en arquitecturas lineales, un debate activo en el diseño de modelos de contexto largo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con las 28 capas de atención softmax sustituidas por Gated DeltaNet (mixer de estado fijo, estado de 128 x 128 por cabeza KV); nuevas matrices `a_proj` y `b_proj` |
+| Arquitectura | Transformer híbrido con sustitución completa: 28 capas de atención softmax reemplazadas por Gated DeltaNet (atención lineal con estado fijo 128 x 128 por cabeza KV); MLP, embeddings y normas originales de Qwen3-0.6B-Base |
 | Parametros totales | 596.509.120 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Entrenado con secuencias de hasta 16K en los pasos finales; evaluado hasta 32K y con decodificación medida hasta 128K |
-| Tipos de cuantizacion | No se documentan cuantizaciones oficiales; los benchmarks en GTX 1050 usan INT4 g128 + INT8 |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (BF16, `lm_head` atado a `embed_tokens`) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | Entrenado con ventanas de 8-16K; los últimos 244 pasos a 16K. Evaluado hasta 32K. En GTX 1050 de 2 GB soporta 64K con cuantización INT4 g128 + INT8 |
+| Tipos de cuantizacion | INT4 g128 + INT8 (usado en las pruebas de memoria en GTX 1050); no se listan otras |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (librería transformers, requiere `trust_remote_code=True`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3-0.6B-Base y reemplaza cada capa de atención softmax por Gated DeltaNet, un mecanismo de atención lineal con regla delta y compuertas que mantiene un estado recurrente de tamaño fijo (128 x 128 por cabeza KV). Las proyecciones de atención originales se reutilizan y se añaden dos proyecciones nuevas (`a_proj`, `b_proj`); los MLP, embeddings y normas no se modifican. El código de modelado reside en el propio repositorio (`modeling_brumby.py`) y requiere `trust_remote_code=True`, además de un fork parcheado de `m-a-n-i-f-e-s-t/retention` (parches incluidos en `retention_fork/`). Hay dos backends: `fla` (flash-linear-attention, sm_80+, usado en entrenamiento y en las mediciones con H100) y `pytorch` (referencia portable por chunks, usada en la GTX 1050).
+El modelo parte de Qwen/Qwen3-0.6B-Base y reemplaza las 28 capas de atención softmax por Gated DeltaNet, un mecanismo de atención lineal que aplica la regla delta con compuerta sobre un estado fijo de 128 x 128 por cabeza KV. Se añaden dos proyecciones nuevas por capa (`a_proj`, `b_proj`) y se reutilizan las proyecciones de atención originales; el resto de componentes (MLP, embeddings, normas) se conservan intactos. El repo incluye el código de modelado y requiere un fork parcheado de `m-a-n-i-f-e-s-t/retention`, cuyos parches están en `retention_fork/`.
 
-El protocolo de entrenamiento es idéntico al del modelo hermano `pr_100` (PowerRetention): destilación capa por capa de cada mixer contra la atención original con WikiText-2 y secuencias de 128 tokens, seguida de una fase de "Metamorphosis" con pérdida KL contra el modelo base congelado más entropía cruzada en fragmentos de 1024 tokens. Se entrenó durante 1221 pasos x 32768 tokens = 40.009.728 tokens de longcrawl64 (shards 0-7), semilla 0, learning rate 3e-4 coseno con mínimo 0,1 y warmup de 50 pasos; los pasos 977-1221 se hicieron con contexto de 16K. El coste fue de 1,17 GPU-horas (70 minutos) en una NVIDIA H100 PCIe de 80 GB. La perplejidad de validación (longcrawl64 shard 255, 8 secuencias) pasó de 108 a 24,1 durante el entrenamiento.
+El entrenamiento sigue un protocolo idéntico para todas las variantes del estudio: destilación capa por capa de cada mezclador frente a la atención original sobre WikiText-2 con secuencias de 128 tokens, seguida de una fase llamada Metamorphosis con divergencia KL frente al modelo base congelado (profesor) más entropía cruzada, en bloques de 1.024 tokens. Se ejecutaron 1.221 pasos x 32.768 tokens = 40.009.728 tokens de longcrawl64 (shards 0-7), semilla 0, learning rate 3e-4 con decaimiento coseno (mínimo 0,1, warmup 50); los pasos 977-1221 se hicieron a contexto de 16K. El cómputo total fue de 1,17 GPU-horas (70 minutos) en una NVIDIA H100 PCIe de 80 GB. La perplejidad en held-out (shard 255 de longcrawl64, 8 secuencias) pasó de 108 a 24,1.
 
 ## Capacidades
 
-- Generación de texto autoregresiva básica (pipeline `text-generation`), con calidad muy degradada respecto al modelo base.
-- Razonamiento y matemáticas: colapso práctico; GSM8K (primeros 100 problemas) da 0 % estricto y 3 % flexible.
-- Comprensión de lenguaje corta: HellaSwag 33 % (acc_norm), ARC-Easy 48 % (acc), PIQA 61 % (acc_norm), entre 8 y 20 puntos por debajo del base.
-- Recuperación de contexto largo: prácticamente nula; Passkey 2 % de media entre 2K y 32K y NIAH 0 % de media, con un único acierto de 3 claves a 32K en profundidad 1.0.
-- Tool calling / function calling: no documentado ni esperado en un artefacto de investigación sin ajuste de instrucciones.
-- Agentes y razonamiento multi-paso: no soportado de forma fiable por la degradación de calidad.
-- Capacidades multilingües: no disponibles; no se documentan idiomas.
-- Capacidad especial: estado recurrente de tamaño fijo (14 MiB a 128K) que permite decodificación plana de 39,6 tok/s hasta 128K y contexto de 64K en GPUs de 2 GB.
+- Generación de texto autoregresiva en inglés (el modelo base es Qwen3-0.6B-Base; no se declaran idiomas adicionales).
+- Atención lineal con estado constante: la memoria de caché no crece con la longitud de contexto (14 MiB a 128K en H100).
+- Decodificación con latencia estable a contexto largo: 39,6 tok/s tanto a 32K como a 128K en H100, frente a 56,2/31,6 tok/s del base.
+- Capacidad de recuperación muy limitada: passkey y NIAH al 0 % en profundidades 0,25-0,75; solo acierta en profundidad 1,0 (recencia) con un 8 % en passkey y 0 % en NIAH.
+- Razonamiento matemático prácticamente nulo: GSM8K estricto 0 %, flexible 3 % sobre los primeros 100 problemas.
+- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de pensamiento.
+- Comportamiento degradado con prompts cortos: en los primeros ~64 tokens de una secuencia la perplejidad es de 175 sobre WikiText-2 (1.024 tokens), frente a 26,8 en los tokens 512-1024; un prompt de 5 tokens puede producir texto degenerado.
 
 ## Casos de uso
 
-- Investigación en mecanismos de atención lineal: el modelo sirve como referencia reproducible para comparar Gated DeltaNet frente a atención softmax y frente a PowerRetention bajo el mismo protocolo de 40M tokens, con los JSON de métricas en `metrics/`.
-- Estudio de destilación de mixers: permite analizar cómo se comporta la destilación capa por capa de atención softmax a Gated DeltaNet y qué se pierde en la fase de Metamorphosis con KL contra el profesor.
-- Evaluación de coste de memoria en contexto largo: su estado de 14 MiB a 128K lo convierte en un banco de pruebas para medir el ahorro de caché KV frente a los 14.340 MiB del modelo base.
-- Experimentos en hardware de gama baja: con cuantización INT4 g128 + INT8 cabe en una GTX 1050 de 2 GB con 64K de contexto y 489 MiB de pico, útil para validar kernels portables (`pytorch`) en GPUs antiguas.
-- Benchmarking de kernels de atención lineal: permite comparar los backends `fla` y `pytorch` y medir el efecto de optimizaciones deliberadamente excluidas (Tensor Cores, BF16 nativo, GQA nativo, chunked prefill, CUDA Graphs).
-- Reproducción de resultados académicos: los scripts, parches de `retention_fork/` y el fichero `env_freeze.txt` permiten replicar el entrenamiento en una sola H100 en poco más de una hora.
+- Investigación en arquitecturas de atención lineal: sirve como punto de control reproducible (mismo presupuesto de 40 M tokens, misma semilla) para comparar Gated DeltaNet al 100 % frente a PowerRetention al 100 % y frente a los híbridos 3:1 publicados por el mismo autor.
+- Estudio del compromiso memoria-recuperación: permite medir directamente cuánta capacidad de retrieval se pierde al eliminar la atención softmax (passkey/NIAH de 100 % a 0 % en profundidades intermedias) manteniendo solo 14 MiB de caché a 128K.
+- Validación de implementaciones de kernels: el repo incluye métricas crudas en `metrics/fase1_comparativa.json` y `metrics/short_context_check.json` que sirven para verificar backends portables en CPU y comparar tiempos de decodificación.
+- Experimentos de inferencia en hardware muy limitado: con cuantización INT4 g128 + INT8 cabe en una GTX 1050 de 2 GB con contexto de 64K y 489 MiB de pico, a 3,15 tok/s, lo que lo hace útil para probar despliegues de contexto largo en GPUs de gama baja.
+- Línea base negativa en evaluaciones de contexto largo: al fallar sistemáticamente en passkey y NIAH en profundidades intermedias, sirve para calibrar si un benchmark de retrieval detecta realmente fallos de estado fijo.
+- Estudio de destilación de mezcladores: el protocolo de destilación capa por capa más Metamorphosis (KL al profesor congelado + CE) es replicable y está documentado paso a paso, útil para quien quiera sustituir capas de atención en otros modelos pequeños.
+- No es adecuado para atención al cliente, generación de código en producción, agentes ni tareas matemáticas: los resultados en GSM8K (0 % estricto) y en tareas cortas (HellaSwag 33 %, ARC-Easy 48 %, PIQA 61 %) lo descartan para esos usos.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Qwen3-0.6B-Base | pr_100 | gdn_100 |
-|---|---:|---:|---:|
-| PPL de validación durante entrenamiento, inicial -> final (longcrawl64 shard 255) | n/a | 920 -> 17,2 | 108 -> 24,1 |
-| PPL de evaluación a 1K / 8K / 32K (sin caché) | 17,0 / 12,0 / 11,4 | 30,8 / 25,3 / 27,5 | 34,7 / 29,3 / 32,5 |
-| Passkey, media entre 2K y 32K | 100 % | 20 % | 2 % |
-| NIAH, media entre 2K y 32K | 100 % | 12 % | 0 % |
-| HellaSwag acc_norm / ARC-Easy acc / PIQA acc_norm | 54 % / 66 % / 70 % | 34 % / 47 % / 62 % | 33 % / 48 % / 61 % |
-| GSM8K (primeros 100), estricto / flexible | 52 % / 52 % | 0 % / 1 % | 0 % / 3 % |
-| Decodificación en H100 a 32K / 128K (tok/s) | 56,2 / 31,6 | 31,0 / 30,8 | 39,6 / 39,6 |
-| Caché en H100 a 128K | 14.340 MiB | 1.019 MiB | 14 MiB |
-| Memoria pico en H100 a 128K (prefill en una llamada) | 18.899 MiB | 5.579 MiB | 13.072 MiB |
-| GTX 1050 2 GB (INT4 g128 + INT8): contexto máximo / pico | OOM a 8193 (923 MiB a 4K) | 64K / 1.551 MiB | 64K / 489 MiB |
-| GTX 1050 2 GB, decodificación a contexto máximo (tok/s) | 0,83 | 3,04 | 3,15 |
+| Metrica | Qwen3-0.6B-Base | pr_100 | gdn_100 (este modelo) | pr_hybrid_3_1 | gdn_hybrid_3_1 |
+|---|---:|---:|---:|---:|---:|
+| PPL held-out durante entrenamiento, inicial -> final (longcrawl64 shard 255) | n/a | 920 -> 17,2 | 108 -> 24,1 | 40 -> 12,5 | 89 -> 12,8 |
+| PPL de evaluación a 1K / 8K / 32K (sin caché) | 17,0 / 12,0 / 11,4 | 30,8 / 25,3 / 27,5 | 34,7 / 29,3 / 32,5 | 27,1 / 19,5 / 20,0 | 27,1 / 19,8 / 19,8 |
+| Passkey / NIAH, media sobre 2K-32K | 100 % / 100 % | 20 % / 12 % | 2 % / 0 % | 42 % / 67 % | 93 % / 90 % |
+| Passkey / NIAH en profundidades 0,25-0,75 (recuperación) | 100 % / 100 % | 0 % / 0 % | 0 % / 0 % | 50 % / 78 % | 89 % / 94 % |
+| Passkey / NIAH en profundidad 1,0 (aguja justo antes de la pregunta) | 100 % / 100 % | 100 % / 58 % | 8 % / 0 % | 58 % / 100 % | 100 % / 100 % |
+| HellaSwag acc_norm / ARC-Easy acc / PIQA acc_norm | 54 % / 66 % / 70 % | 34 % / 47 % / 62 % | 33 % / 48 % / 61 % | 35 % / 44 % / 60 % | 35 % / 48 % / 61 % |
+| GSM8K (primeros 100), estricto / flexible | 52 % / 52 % | 0 % / 1 % | 0 % / 3 % | 0 % / 2 % | 0 % / 0 % |
+| Decodificación en H100 a 32K / 128K (tok/s) | 56,2 / 31,6 | 31,0 / 30,8 | 39,6 / 39,6 | 32,6 / 32,9 | 42,4 / 41,4 |
+| Caché en H100 a 128K | 14.340 MiB | 1.019 MiB | 14 MiB | 4.349 MiB | 3.595 MiB |
+| Memoria pico en H100 a 128K (prefill en una llamada) | 18.899 MiB | 5.579 MiB | 13.072 MiB | 8.909 MiB | 16.137 MiB |
+| GTX 1050 2 GB (INT4 g128 + INT8): contexto máximo / pico | OOM por encima de 4K (923 MiB a 4K) | 64K / 1.551 MiB | 64K / 489 MiB | OOM por encima de 4K (1.377 MiB a 4K) | OOM por encima de 16K (1.003 MiB a 16K) |
+| GTX 1050 2 GB, decodificación a contexto máximo (tok/s) | 0,83 | 3,04 | 3,15 | 1,83 | 0,84 |
 
-La columna en negrita del original corresponde a este modelo. Todas las cifras son medidas; los JSON en bruto están en `metrics/` (`fase1_comparativa.json` reúne los tres modelos). La PPL de validación durante entrenamiento y la PPL de evaluación por longitud usan textos y longitudes distintos y no deben compararse entre sí.
+Notas de lectura: la columna en negrita del original es este modelo. La PPL de entrenamiento y la PPL de evaluación por longitud usan textos y longitudes distintos y no deben compararse entre sí. Las agujas se midieron con 5 profundidades x 3 claves a 2K, 8K, 16K y 32K (semilla 7 para passkey, 11 para NIAH).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: pesos BF16 de unos 1,2 GB; en H100 la memoria pico a 128K con prefill en una sola llamada es de 13.072 MiB, y la caché/estado a 128K es de 14 MiB.
-- GPU recomendadas: NVIDIA H100 PCIe 80 GB para reproducir las mediciones de entrenamiento e inferencia; GPUs sm_80+ para el backend `fla`.
-- Cabe en GPU de consumo: sí, con cuantización INT4 g128 + INT8 cabe en una GTX 1050 de 2 GB con 64K de contexto y 489 MiB de pico; decodifica a 3,15 tok/s en ese contexto máximo.
-- Opciones de despliegue: `transformers` con `trust_remote_code=True` y el fork parcheado de `retention`; backends `RETENTION_GDN_BACKEND=fla` o `pytorch`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: en H100, 39,6 tok/s de decodificación tanto a 32K como a 128K (plano gracias al estado fijo), frente a 56,2/31,6 tok/s del base; en GTX 1050 a contexto máximo, 3,15 tok/s frente a 0,83 tok/s del base.
-- Entorno de referencia: `transformers` 5.26.0, `torch` 2.14.1 y `flash-linear-attention` 0.6.1 (la ejecución en GTX 1050 usó `transformers` 5.20.2). Con `transformers` 5.x aparece en la carga un mensaje `[ERROR]` de lint de docstring que es inocuo.
+- VRAM estimada para inferencia: el modelo base pesa 596,5 M parámetros (repo de 1,2 GB en safetensors). Con cuantización INT4 g128 + INT8 el pico medido a 64K en GTX 1050 es de 489 MiB; en H100 el pico a 128K con prefill en una sola llamada es de 13.072 MiB y la caché de 14 MiB.
+- GPU recomendadas: H100 PCIe 80 GB para las mediciones de referencia (decodificación 39,6 tok/s a 32K y 128K). El entrenamiento se hizo en una H100 PCIe 80 GB (1,17 GPU-horas).
+- Cabe en GPU de consumo: sí, en una GTX 1050 de 2 GB con cuantización INT4 g128 + INT8, alcanzando 64K de contexto a 489 MiB de pico y 3,15 tok/s. El modelo base, en cambio, sufre OOM por encima de 4K en esa misma GPU.
+- Opciones de despliegue: transformers con `trust_remote_code=True` y un fork parcheado de `m-a-n-i-f-e-s-t/retention` (parches en `retention_fork/`). No se documentan soportes de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 39,6 tok/s a 32K y 128K en H100; 3,15 tok/s a 64K en GTX 1050 con INT4 g128 + INT8. El autor indica que se omitieron deliberadamente optimizaciones de kernel conocidas (φ(Q)·S en Tensor Cores para PR, entradas BF16 y GQA nativo para fla, chunked prefill en el benchmark y CUDA Graphs para la decodificación limitada por lanzamiento), por lo que estas cifras son conservadoras y no comparables con despliegues optimizados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Calidad (PPL eval 8K / 32K) | Recuperacion (Passkey media) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Passkey/NIAH (media 2K-32K) | PPL eval 1K | Licencia | Disponibilidad |
 |---|---:|---|---:|---:|---|---|
-| Qwen3-0.6B-Base (original) | 0,6B | 32K+ | 12,0 / 11,4 | 100 % | Apache 2.0 | Hugging Face |
-| Theunixroot/Qwen3-0.6B-Base-PowerRetention-100 (`pr_100`) | 0,6B | 64K en 2 GB | 25,3 / 27,5 | 20 % | Apache 2.0 | Hugging Face |
-| Theunixroot/Qwen3-0.6B-Base-GatedDeltaNet-100 (`gdn_100`) | 0,6B | 64K en 2 GB; medido a 128K | 29,3 / 32,5 | 2 % | Apache 2.0 | Hugging Face |
+| Qwen3-0.6B-Base (original) | 596,5 M | hasta 32K evaluado | 100 % / 100 % | 17,0 | Apache 2.0 | Hugging Face |
+| gdn_100 (este modelo) | 596,5 M | entrenado 8-16K, evaluado 32K | 2 % / 0 % | 34,7 | Apache 2.0 | Hugging Face |
+| pr_100 (PowerRetention 100 %) | no disponible (mismo protocolo) | entrenado 8-16K, evaluado 32K | 20 % / 12 % | 30,8 | Apache 2.0 | Hugging Face |
+| pr_hybrid_3_1 | no disponible (mismo protocolo) | entrenado 8-16K, evaluado 32K | 42 % / 67 % | 27,1 | Apache 2.0 | Hugging Face |
+| gdn_hybrid_3_1 | no disponible (mismo protocolo) | entrenado 8-16K, evaluado 32K | 93 % / 90 % | 27,1 | Apache 2.0 | Hugging Face |
 
-Frente a `pr_100`, `gdn_100` es peor en calidad (PPL de validación 24,1 frente a 17,2; PPL de evaluación 29,3/32,5 frente a 25,3/27,5 a 8K/32K) y en recuperación de contexto largo (2 % frente a 20 % de Passkey), pero mejor en coste de inferencia: estado de 14 MiB frente a 1.019 MiB a 128K, 39,6 tok/s planos frente a 31,0/30,8, y 489 MiB frente a 1.551 MiB de pico en la GTX 1050. Ambos quedan muy por debajo del base original en tareas cortas y colapsan en GSM8K.
+Los cuatro modelos del protocolo comparten presupuesto de entrenamiento (40 M tokens), semilla y hardware, por lo que la comparación es directa. La conclusión del autor es que los modelos 100 % de estado fijo solo aciertan por recencia (profundidad 1,0) y que los híbridos 3:1, que conservan 7 capas softmax, recuperan capacidad real de retrieval (gdn_hybrid_3_1 acierta en todas las profundidades hasta 16K y mantiene 73 % / 67 % a 32K).
 
 ## Limitaciones y advertencias
 
-- Artefacto de investigación: el autor lo declara explícitamente no apto como modelo de chat o razonamiento; la calidad está muy degradada respecto al base.
-- Colapso en matemáticas (GSM8K 0 % estricto / 3 % flexible) y caída de 8 a 20 puntos en HellaSwag, ARC-Easy y PIQA.
-- Recuperación de contexto largo prácticamente nula: Passkey 2 % y NIAH 0 % de media entre 2K y 32K; el único acierto es 1 de 3 claves a 32K en profundidad 1.0.
-- Riesgo alto de alucinación y respuestas incoherentes por la degradación de calidad y la ausencia de ajuste de instrucciones o RLHF.
-- Sesgos conocidos: no documentados; al derivar de Qwen3-0.6B-Base hereda los del modelo base, pero no se han evaluado.
-- Idiomas soportados: no disponibles; no se documenta cobertura multilingüe.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo no es funcionalmente adecuado para producción.
-- Limitaciones experimentales: una sola semilla, 40M tokens, 0,6B parámetros, 8 secuencias de validación, 3 needles por celda y GSM8K limitado a 100 problemas; la columna base es el modelo original, no un control reentrenado con los mismos 40M tokens.
-- Optimizaciones deliberadamente excluidas para mantener comparabilidad: φ(Q)·S en Tensor Cores (TF32/BF16) para PR, entradas BF16 y GQA nativo para `fla`, chunked prefill en el benchmark (causa del pico de 13.072 MiB a 128K en GDN) y CUDA Graphs para la decodificación.
-- Dependencia de código externo: requiere `trust_remote_code=True` y un fork parcheado de `m-a-n-i-f-e-s-t/retention`; el `modeling_brumby.py` compartido importa `retention` aunque se use el backend `pytorch`.
+- El propio autor lo declara "claramente peor que el original" y lo publica como artefacto de investigación para reproducibilidad, no como modelo de chat ni de razonamiento.
+- Recuperación de información casi nula en el centro del contexto: 0 % en passkey y NIAH en profundidades 0,25-0,75; solo hay aciertos por recencia en profundidad 1,0 (8 % passkey, 0 % NIAH).
+- Tareas cortas muy degradadas: HellaSwag 33 %, ARC-Easy 48 %, PIQA 61 %, entre 8 y 22 puntos por debajo del base.
+- Razonamiento matemático inexistente: GSM8K estricto 0 %, flexible 3 % sobre los primeros 100 problemas.
+- Prompts cortos problemáticos: perplejidad de 175 en los primeros 64 tokens de WikiText-2 (1.024 tokens); un prompt de 5 tokens puede generar texto degenerado. Hay que darle contexto largo.
+- Limitaciones metodológicas reconocidas: una sola semilla, 40 M tokens, 0,6 B parámetros, 8 secuencias held-out, 3 agujas por celda y GSM8K limitado a 100 problemas. La columna del base es el modelo original, no un control reentrenado con los mismos 40 M tokens.
+- Optimizaciones de kernel omitidas deliberadamente para mantener comparabilidad: φ(Q)·S en Tensor Cores (TF32/BF16) para PR, entradas BF16 y GQA nativo para fla, chunked prefill en el benchmark (causa del pico de 13.072 MiB a 128K) y CUDA Graphs para la decodificación limitada por lanzamiento.
+- Dependencia de código personalizado: requiere `trust_remote_code=True` y un fork parcheado de `m-a-n-i-f-e-s-t/retention`; no hay soporte documentado en vLLM, llama.cpp, Ollama ni TGI.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo no es apto para producción por su calidad. No se declaran sesgos específicos ni idiomas soportados más allá del inglés implícito del modelo base.
+- Riesgo de alucinación: no se han publicado evaluaciones de factualidad; dado el fallo de recuperación en contexto, la generación condicionada a información intermedia del prompt es poco fiable.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Theunixroot/Qwen3-0.6B-Base-GatedDeltaNet-100
-- Modelo hermano `pr_100`: https://huggingface.co/Theunixroot/Qwen3-0.6B-Base-PowerRetention-100
 - Modelo base: https://huggingface.co/Qwen/Qwen3-0.6B-Base
-- Repositorio `retention` (fork parcheado): https://github.com/m-a-n-i-f-e-s-t/retention
+- Variante PowerRetention 100 %: https://huggingface.co/Theunixroot/Qwen3-0.6B-Base-PowerRetention-100
+- Variante PowerRetention Hybrid 3:1: https://huggingface.co/Theunixroot/Qwen3-0.6B-Base-PowerRetention-Hybrid-3to1
+- Variante GatedDeltaNet Hybrid 3:1: https://huggingface.co/Theunixroot/Qwen3-0.6B-Base-GatedDeltaNet-Hybrid-3to1
+- Fork de retention requerido: https://github.com/m-a-n-i-f-e-s-t/retention
+- Métricas crudas: `metrics/fase1_comparativa.json` y `metrics/short_context_check.json` dentro del repositorio del modelo
+- Paper, blog o demo adicionales: no disponibles en la información proporcionada

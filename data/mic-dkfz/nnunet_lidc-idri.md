@@ -2,55 +2,53 @@
 
 ## Resumen
 
-nnU-Net_lidc-idri es un modelo de segmentación semántica 3D de nódulos pulmonares en tomografías computarizadas (TC) torácicas, publicado por el equipo MIC-DKFZ (División de Computing de Imágenes Médicas del German Cancer Research Center, DKFZ). Se distribuye como un modelo entrenado del framework nnU-Net v2, concretamente la configuración `nnUNetTrainerDiceCELoss_noSmooth__nnUNetResEncUNetLPlans__3d_fullres` con entrenamiento sobre todos los pliegues (fold_all) y test-time mirroring. El modelo toma un volumen CT en formato NIfTI (`.nii.gz`) de un solo canal y devuelve una máscara de segmentación con dos clases: fondo y nódulo pulmonar.
+nnUNet_lidc-idri es un modelo de segmentación de imágenes médicas en 3D publicado por MIC-DKFZ (División de Computing in Medicine del German Cancer Research Center, DKFZ) en el hub de nnU-Net. Se trata de una red U-Net entrenada con el framework nnU-Net sobre la colección LIDC-IDRI de TCIA, compuesta por 1010 exploraciones de TC torácico con anotaciones de nódulos pulmonares realizadas por cuatro radiólogos. El modelo resuelve la tarea de segmentar automáticamente nódulos pulmonares de 3 mm o más en TC de tórax.
 
-El modelo se entrena sobre el dataset Dataset237_LIDC, derivado de la colección pública LIDC-IDRI de TCIA (1010 pacientes, una TC por paciente). Las etiquetas se regeneran a partir de las anotaciones de los cuatro radiólogos originales: se considera nódulo todo vóxel incluido en el contorno de "nódulo >= 3 mm" de al menos dos de los cuatro lectores, mientras que los nódulos marcados por un solo lector y los nódulos menores de 3 mm se tratan como región ignorada durante entrenamiento y evaluación. Este dataset sustituye al anterior Dataset022_LIDC, cuyas máscaras se generaron con un procedimiento no documentado.
+El repositorio corresponde al dataset Dataset237_LIDC, que sustituye al anterior Dataset022_LIDC (cuyas máscaras se generaron con un procedimiento no documentado). Las etiquetas se regeneraron a partir de los contornos XML originales: un vóxel se etiqueta como nódulo si al menos dos de los cuatro lectores lo incluyen en un contorno de nódulo de 3 mm o más; los nódulos anotados por un solo lector y los nódulos menores de 3 mm se marcan como ignorados durante entrenamiento y evaluación.
 
-Su relevancia radica en que proporciona una línea base reproducible y rigurosa para la detección y segmentación de nódulos pulmonares, una tarea central en el cribado del cáncer de pulmón. Al estar empaquetado como modelo de nnU-Net Hub, se puede ejecutar con una sola llamada (`nnUNetv2_hub predict lidc-idri` o `load('lidc-idri')`) sin necesidad de reentrenar ni configurar pipelines de preprocesado. El repositorio ocupa 3,0 GB e incluye las predicciones de validación de cada pliegue y los ficheros `summary.json` con métricas por caso y por etiqueta.
+El repositorio ocupa 3,0 GB e incluye tres variantes de red (U-Net por defecto, ResEnc M y ResEnc L) con 31 M y 102 M de parámetros, además de las predicciones de validación cruzada de los cinco folds. La variante por defecto (ResEnc L, 102 M parámetros) obtiene un Dice de validación cruzada de 0,6004.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | nnU-Net v2, variante ResEnc UNet (nnUNetResEncUNetLPlans), 3d_fullres |
-| Parametros totales | no disponible |
+| Arquitectura | U-Net 3D (nnU-Net); variantes ResEnc M y ResEnc L |
+| Parametros totales | 31 M (nnUNetPlans) / 102 M (ResEnc M y ResEnc L) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (entrada volumétrica 3D; tamaño de parche definido por los planes ResEnc L, no disponible en la información) |
-| Tipos de cuantizacion | no disponible (pesos en precisión nativa de PyTorch; no se documentan variantes cuantizadas) |
-| Idiomas soportados | no aplica (modelo de imagen médica, sin capacidades lingüísticas) |
-| Licencia | CC-BY-3.0 (pesos y datos de entrenamiento) |
-| Formato de pesos | checkpoint de nnU-Net v2 (PyTorch); entrada/salida en `.nii.gz`; no se distribuye en safetensors ni GGUF |
+| Longitud de contexto | no aplica (modelo de segmentación de imagen, no de lenguaje) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no aplica (entrada de imagen médica) |
+| Licencia | CC-BY-3.0 |
+| Formato de pesos | no disponible (repositorio nnU-Net, 3,0 GB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una U-Net 3D con codificador y decodificador convolucionales, configurada automáticamente por el framework nnU-Net v2 según las propiedades del dataset (espaciado, tamaño de los volúmenes, intensidades). En concreto se emplea la variante ResEnc UNet con planes L, que sustituye los bloques convolucionales estándar por bloques residuales y ajusta la profundidad y el número de canales. La función de pérdida es una combinación de Dice y entropía cruzada sin suavizado (`DiceCELoss_noSmooth`), y la inferencia aplica test-time mirroring. El entrenamiento se realiza en resolución completa 3D (`3d_fullres`) sobre todos los pliegues (fold_all), de modo que el modelo final ha visto los 1010 casos del dataset.
+El modelo es una U-Net 3D entrenada con nnU-Net v2, un framework de autoconfiguración para segmentación biomédica. El repositorio incluye tres variantes: `nnUNetTrainerDiceCELoss_noSmooth__nnUNetPlans__3d_fullres` (U-Net por defecto, 31 M parámetros, parche de 96 x 160 x 160 vóxeles), `..._nnUNetResEncUNetMPlans__3d_fullres` (ResEnc M, 102 M parámetros, parche de 96 x 160 x 160) y `..._nnUNetResEncUNetLPlans__3d_fullres` (ResEnc L, 102 M parámetros, parche de 128 x 256 x 224). Todas trabajan con un espaciado de 1,25 x 0,7016 x 0,7016 mm y un único canal de entrada (TC).
 
-Los datos de entrenamiento provienen de LIDC-IDRI versión 4 (TCIA, 2020/09/21), con las anotaciones originales de LIDC-XML-only.zip. El proceso de etiquetado combina los contornos de cuatro radiólogos: nódulo si al menos dos lo delinean, ignorado si solo uno lo marca o si el nódulo mide menos de 3 mm, y fondo para el resto (incluidas marcas no nodulares). Para los pacientes con dos TC se usa una sola. No se documenta en la información disponible el número de tokens ni composición de dataset en el sentido de modelos de lenguaje, ni el uso de RLHF/DPO (no aplica a este tipo de modelo). La innovación técnica destacable es la configuración automática de nnU-Net y la variante ResEnc, que mejora la capacidad del codificador sin intervención manual.
+El entrenamiento utiliza pérdida combinada Dice + Cross-Entropy sin suavizado (`DiceCELoss_noSmooth`) y validación cruzada de 5 folds, con la variante `fold_all` entrenada sobre todos los casos. Los datos provienen de TCIA LIDC-IDRI versión 4 (2020/09/21), con 1010 casos (una exploración por paciente) y anotaciones regeneradas desde `LIDC-XML-only.zip`. Los nódulos anotados por un solo lector y los menores de 3 mm se ignoran en entrenamiento y evaluación. La variante por defecto admite test-time mirroring (ejes 0, 1 y 2) mediante `--tta`, que mejora ligeramente los resultados a costa de hasta 8 veces más tiempo de inferencia.
 
 ## Capacidades
 
-- Segmentación semántica 3D de nódulos pulmonares en TC torácicas, con una única clase positiva (nódulo >= 3 mm consensuado por al menos dos radiólogos).
-- Procesamiento de volúmenes CT completos en formato NIfTI (`.nii.gz`) con un solo canal de entrada.
-- Inferencia con test-time mirroring para robustez frente a orientaciones del volumen.
-- Ejecución mediante CLI (`nnUNetv2_hub predict`) y API de Python (`nnunetv2.hub.load`).
-- No soporta tool calling ni function calling (no es un modelo de lenguaje).
-- No soporta agentes ni razonamiento multi-paso.
-- Sin capacidades multilingües (no procesa texto).
-- Sin modo de razonamiento (thinking mode), visión natural, audio ni otras modalidades fuera de imagen médica 3D.
+- Segmentación 3D de nódulos pulmonares en TC de tórax (etiqueta 1: nódulo de 3 mm o más anotado por al menos 2 de 4 radiólogos; etiqueta 0: fondo).
+- Inferencia sobre ficheros NIfTI (`.nii.gz`) mediante la API de nnU-Net Hub (`nnUNetv2_hub predict lidc-idri -i image.nii.gz -o seg.nii.gz`) o Python (`from nnunetv2.hub import load`).
+- Rejilla de reescalado automático a 1,25 x 0,7016 x 0,7016 mm y escritura de la segmentación en la geometría de la imagen de entrada.
+- Test-time mirroring opcional (`--tta`) sobre los ejes 0, 1 y 2.
+- Validación cruzada de 5 folds con predicciones y `summary.json` por fold incluidos en el repositorio.
+- No dispone de capacidades de generación de texto, razonamiento, código, tool calling, agentes ni multilingües.
 
 ## Casos de uso
 
-- Cribado de cáncer de pulmón en programas poblacionales: el modelo segmenta nódulos >= 3 mm en TC de baja dosis, permitiendo priorizar casos sospechosos para revisión radiológica y reducir el tiempo de lectura.
-- Segunda lectura asistida en radiología: se ejecuta sobre la TC del paciente y se superpone la máscara al volumen original para que el radiólogo confirme o descarte la detección, aprovechando el consenso de cuatro lectores en el entrenamiento.
-- Investigación en imagen médica: sirve como línea base reproducible para comparar nuevos métodos de segmentación de nódulos, ya que incluye predicciones de validación por pliegue y `summary.json` con métricas por caso.
-- Seguimiento longitudinal de nódulos: al producir máscaras volumétricas, permite medir volumen y crecimiento de nódulos entre estudios sucesivos del mismo paciente en estudios de cohorte.
-- Generación de datasets anotados: se puede usar para preanotar grandes colecciones de TC y acelerar el etiquetado manual posterior por radiólogos.
-- Docencia y validación de pipelines: al ejecutarse con una sola llamada, es adecuado para entornos de formación y para verificar la integración de nnU-Net v2 en infraestructuras hospitalarias antes de desplegar modelos propios.
-- Preprocesado en pipelines de IA clínica: la salida NIfTI con etiquetas discretas se integra directamente en sistemas de planificación o en visores DICOM tras la conversión correspondiente.
+- **Detección asistida de nódulos pulmonares en TC de tórax**: el modelo segmenta automáticamente nódulos de 3 mm o más en exploraciones LIDC-IDRI o compatibles, sirviendo como segunda lectura para el radiólogo y reduciendo el tiempo de revisión manual.
+- **Cuantificación volumétrica de nódulos**: al producir máscaras en la geometría original de la imagen, permite medir volumen y diámetro de cada nódulo para seguimiento longitudinal de pacientes.
+- **Preprocesado de pipelines de imagen médica**: la salida NIfTI con etiquetas 0/1 se integra directamente en pipelines de análisis, extracción de radiomics o entrenamiento de modelos posteriores.
+- **Investigación en segmentación médica**: el repositorio incluye las predicciones de validación cruzada de los cinco folds y los `summary.json`, lo que permite reproducir el Dice de validación cruzada (0,6004 para la variante por defecto) y comparar variantes de red.
+- **Evaluación comparativa de arquitecturas**: las tres variantes (U-Net por defecto, ResEnc M, ResEnc L) permiten estudiar el impacto de la arquitectura y del tamaño de parche en el rendimiento sobre un mismo dataset.
+- **Despliegue en entornos clínicos o de investigación con nnU-Net Hub**: la carga mediante `load('lidc-idri')` o la CLI `nnUNetv2_hub predict` facilita la integración en servidores de imagen médica sin reentrenamiento.
+- **Generación de etiquetas de referencia para nuevos datasets**: las máscaras predichas pueden usarse como preanotación en la construcción de conjuntos de datos de nódulos pulmonares.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados en la model card son de validación cruzada interna de nnU-Net (CV Dice), con las predicciones de los cinco pliegues agrupadas. No son comparables con métricas de reto como Dice por lesión.
+Resultados de validación cruzada publicados en la model card (Dice de validación cruzada de nnU-Net, con las predicciones de los 5 folds agrupadas; no comparable con métricas de reto como Dice por lesión):
 
 | Variante | CV Dice | fold_all |
 |---|---|---|
@@ -58,44 +56,41 @@ Los resultados publicados en la model card son de validación cruzada interna de
 | `nnUNetTrainerDiceCELoss_noSmooth__nnUNetResEncUNetMPlans__3d_fullres` | 0,5167 | sí |
 | `nnUNetTrainerDiceCELoss_noSmooth__nnUNetPlans__3d_fullres` | 0,4941 | sí |
 
-No se han publicado en la información disponible resultados de benchmarks externos (MMLU, HumanEval, GSM8K u otros) ni comparaciones con modelos de terceros.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible, ya que no aplican a un modelo de segmentación de imagen.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; depende del tamaño de parche de los planes ResEnc L y del volumen de entrada. Un checkpoint de 3,0 GB en el repositorio sugiere que la inferencia requiere una GPU con memoria dedicada sustancial, pero no se documenta la cifra exacta.
-- GPU recomendadas: no disponible. Por el tipo de tarea (U-Net 3D en resolución completa) es habitual el uso de GPU de datacenter como A100 o H100, pero la model card no especifica requisitos.
-- ¿Cabe en GPU de consumo? No disponible; no se documenta si cabe en RTX 4090 u otras GPU de consumo.
-- Opciones de despliegue: nnU-Net v2 Hub (`nnUNetv2_hub predict lidc-idri`), API de Python `nnunetv2.hub.load`, y el ecosistema nnU-Net v2 estándar. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles.
+- **VRAM estimada para inferencia**: no disponible en la información proporcionada. Con 31 M y 102 M de parámetros, el modelo es pequeño en número de pesos, pero la inferencia 3D sobre parches de hasta 128 x 256 x 224 vóxeles requiere memoria proporcional al volumen del parche y al tamaño de la imagen de entrada.
+- **GPU recomendadas**: no disponible en la información proporcionada.
+- **Compatibilidad con GPU de consumo**: no disponible en la información proporcionada; debe validarse empíricamente según el tamaño de la imagen y el parche.
+- **Opciones de despliegue**: nnU-Net Hub (`nnUNetv2_hub predict lidc-idri`, API Python `nnunetv2.hub.load`). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- **Latencia y throughput**: no disponible; la model card indica únicamente que `--tta` (test-time mirroring en los ejes 0, 1 y 2) puede ser hasta 8 veces más lento que la inferencia sin TTA.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tarea | Arquitectura | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| nnU-Net_lidc-idri (este) | Segmentación de nódulos pulmonares en TC 3D | ResEnc UNet 3D (nnU-Net v2) | Volumen CT NIfTI | CV Dice 0,6004 | CC-BY-3.0 | Hugging Face (MIC-DKFZ) |
-| nnU-Net Dataset022_LIDC (predecesor) | Segmentación de nódulos pulmonares en TC 3D | nnU-Net (procedimiento de máscaras no documentado) | Volumen CT NIfTI | no disponible | no disponible | Referenciado en la model card |
-| Variante ResEnc M del mismo dataset | Segmentación de nódulos pulmonares en TC 3D | ResEnc UNet 3D (planes M) | Volumen CT NIfTI | CV Dice 0,5167 | CC-BY-3.0 | Incluida en el repositorio |
-| Variante nnUNetPlans estándar del mismo dataset | Segmentación de nódulos pulmonares en TC 3D | UNet 3D estándar (nnU-Net) | Volumen CT NIfTI | CV Dice 0,4941 | CC-BY-3.0 | Incluida en el repositorio |
+No se han publicado datos comparativos con otros modelos en la información disponible. Como referencia interna del propio repositorio, las tres variantes de nnU-Net incluidas se comparan entre sí:
 
-No se dispone de datos en la información proporcionada para comparar con modelos de terceros de la misma categoría (por ejemplo, otros segmentadores de nódulos pulmonares); se indica "no disponible".
+| Variante | Red | Parámetros | Parche (vóxeles) | CV Dice |
+|---|---|---|---|---|
+| ResEnc L (por defecto) | ResEnc L | 102 M | 128 x 256 x 224 | 0,6004 |
+| ResEnc M | ResEnc M | 102 M | 96 x 160 x 160 | 0,5167 |
+| nnUNetPlans | U-Net por defecto | 31 M | 96 x 160 x 160 | 0,4941 |
 
 ## Limitaciones y advertencias
 
-- El CV Dice de 0,6004 es una métrica interna de validación cruzada y no es comparable con métricas de reto como Dice por lesión; no debe presentarse como rendimiento clínico.
-- El modelo solo detecta nódulos >= 3 mm consensuados por al menos dos de los cuatro radiólogos; los nódulos pequeños o marcados por un único lector se ignoran y no se predicen.
-- Riesgo de falsos positivos y negativos en nódulos de morfología atípica, adheridos a estructuras o con bajo contraste; la validación se limita al dataset LIDC-IDRI.
-- No es un dispositivo médico: no dispone de marcado CE ni aprobación regulatoria; su uso en decisiones clínicas requiere validación local y supervisión profesional.
-- La licencia CC-BY-3.0 permite uso comercial con atribución, pero debe verificarse el cumplimiento de las condiciones de TCIA para los datos de origen.
-- El modelo no procesa texto ni otros idiomas; no aplica la cláusula de idiomas.
-- Los pesos se distribuyen como checkpoint de nnU-Net v2; no hay versiones cuantizadas documentadas, lo que limita el despliegue en entornos con poca memoria.
-- El repositorio ocupa 3,0 GB e incluye predicciones de validación y splits; debe gestionarse el almacenamiento en producción.
-- La fecha de creación del repositorio (2026-11-30) es posterior a la información disponible; conviene verificar la vigencia de los enlaces y de las versiones del framework.
+- **Sesgos del dataset**: el modelo se entrenó exclusivamente con la colección LIDC-IDRI (1010 casos de TC de tórax), por lo que su generalización a otras poblaciones, equipos o protocolos de adquisición no está garantizada.
+- **Definición de nódulo**: solo se etiquetan nódulos de 3 mm o más anotados por al menos 2 de los 4 radiólogos; los nódulos anotados por un solo lector y los menores de 3 mm se ignoran, por lo que el modelo no está diseñado para detectar nódulos pequeños o de consenso débil.
+- **Riesgo de falsos positivos y negativos**: el CV Dice de 0,6004 para la variante por defecto indica un rendimiento moderado; no debe usarse como diagnóstico autónomo sin revisión profesional.
+- **Métrica no comparable**: el CV Dice de nnU-Net no es comparable con métricas de reto como el Dice por lesión; no debe interpretarse como rendimiento clínico directo.
+- **Restricciones de licencia**: pesos y datos bajo CC-BY-3.0, que permite uso comercial con atribución; es obligatorio citar nnU-Net y el dataset LIDC-IDRI según las referencias de la model card.
+- **Dependencia de Dataset022_LIDC**: las imágenes se referencian desde Dataset022_LIDC mediante una clave de dataset; solo las etiquetas se almacenan en este repositorio, salvo los casos LIDC-IDRI-0085 y 0672, cuyas imágenes se convirtieron desde DICOM.
+- **Uso clínico**: no se indica validación regulatoria ni clínica; cualquier uso en producción sanitaria requiere validación local y cumplimiento normativo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/MIC-DKFZ/nnUNet_lidc-idri
-- Colección LIDC-IDRI en TCIA: https://www.cancerimagingarchive.net/collection/lidc-idri/
-- Paper de nnU-Net (Nature Methods, 2021): Isensee, F., Jaeger, P. F., Kohl, S. A., Petersen, J., & Maier-Hein, K. H. (2021). nnU-Net: a self-configuring method for deep learning-based biomedical image segmentation. Nature Methods, 18(2), 203-211.
-- Paper de nnU-Net Revisited (MICCAI 2024): Isensee, F., Wald, T., Ulrich, C., Baumgartner, M., Roy, S., Maier-Hein, K., & Jaeger, P. F. (2024). nnU-Net Revisited: A Call for Rigorous Validation in 3D Medical Image Segmentation.
-- Dataset LIDC-IDRI (TCIA, 2015): Armato SG 3rd et al. https://doi.org/10.7937/K9/TCIA.2015.LO9QL9SX
-- Paper LIDC-IDRI (Medical Physics, 2011): Armato SG 3rd et al. https://doi.org/10.1118/1.3528204
+- Hugging Face: https://huggingface.co/MIC-DKFZ/nnUNet_lidc-idri
+- Dataset LIDC-IDRI (TCIA): https://www.cancerimagingarchive.net/collection/lidc-idri/
+- DOI del dataset LIDC-IDRI: https://doi.org/10.7937/K9/TCIA.2015.LO9QL9SX
+- Artículo LIDC-IDRI (Medical Physics, 2011): https://doi.org/10.1118/1.3528204
+- Artículo nnU-Net (Nature Methods, 2021): Isensee, F., Jaeger, P. F., Kohl, S. A., Petersen, J., & Maier-Hein, K. H. (2021). nnU-Net: a self-configuring method for deep learning-based biomedical image segmentation. Nature Methods, 18(2), 203-211.
+- Artículo nnU-Net Revisited (MICCAI 2024): Isensee, F., Wald, T., Ulrich, C., Baumgartner, M., Roy, S., Maier-Hein, K., & Jaeger, P. F. (2024). nnU-Net Revisited: A Call for Rigorous Validation in 3D Medical Image Segmentation. MICCAI 2024.

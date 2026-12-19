@@ -2,97 +2,92 @@
 
 ## Resumen
 
-ZONOS3-Mini es un modelo de síntesis de voz (text-to-speech) desarrollado por Zyphra, publicado en noviembre de 2026 bajo licencia Apache 2.0. Se trata de un modelo compacto con 886 millones de parámetros totales y aproximadamente 100 millones de parámetros activos, diseñado para ejecutarse en tiempo real en dispositivos de consumo, incluidos portátiles y teléfonos, e incluso directamente en el navegador mediante WebGPU. Su propuesta principal es ofrecer clonación de voz de alta fidelidad y control fino sobre emoción, ritmo y textura vocal a partir de una muestra de audio de referencia.
+ZONOS3-Mini es un modelo de síntesis de voz (text-to-speech) de código abierto desarrollado por Zyphra, diseñado para ofrecer voz natural y clonación de voz de alta fidelidad con solo 100 millones de parámetros activos. Su principal propuesta de valor es la eficiencia: puede ejecutarse en tiempo real en teléfonos, portátiles y directamente en el navegador mediante WebGPU, sin necesidad de servidor ni instalación.
 
-El modelo aborda el problema de la síntesis de voz multilingüe de calidad con un coste computacional muy reducido. Soporta 43 idiomas, lo que lo sitúa como una alternativa abierta y ligera frente a sistemas propietarios de TTS. La arquitectura combina un backbone híbrido de atención y GDN con mezcla de expertos (MoE), un tokenizador SuperBPE de 8.192 entradas y una cabeza de síntesis iSTFT multi-resolución que genera audio a 44,1 kHz.
+El modelo destaca por su amplio soporte multilingüe (43 idiomas, incluyendo español, inglés, francés, alemán, mandarín, hindi y árabe, entre otros) y por sus capacidades de control fino sobre la generación: clonación de voz a partir de una muestra de audio, diseño de personajes ajustando edad, acento y textura vocal, y control de emoción, ritmo y entonación a nivel de palabra individual.
 
-Su relevancia actual radica en la combinación de licencia permisiva, despliegue local sin servidor (WebGPU, MLX, ggml) y soporte de clonación de voz sin transcripción de referencia, lo que facilita su integración en aplicaciones de asistencia por voz, videojuegos y narración.
+Se distribuye bajo licencia Apache 2.0, con pesos en formato safetensors y GGUF, y está integrado en la librería `transformers` de Hugging Face (bajo la clase `Zonos3MiniForConditionalGeneration`) y en la librería propia `zonos3`. El checkpoint incluye 27 voces predefinidas en formato safetensors. La relevancia actual radica en que combina clonación de voz de alta calidad con un tamaño lo suficientemente pequeño para despliegue en el borde (edge) y en navegador, algo poco común en modelos TTS de código abierto.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido GDN/atención con mezcla de expertos (MoE), decodificación autorregresiva de frames dual-codec a 15 Hz y cabeza iSTFT causal multi-resolución |
-| Parámetros totales | 886.342.504 |
-| Parámetros activos | Aproximadamente 100 millones (MoE) |
+| Arquitectura | no disponible (modelo de síntesis de voz; se infiere arquitectura tipo transformer/autorregresiva por el uso de `ForConditionalGeneration`, pero no se detalla en la información disponible) |
+| Parametros totales | no disponible |
+| Parametros activos | 100 millones (según la model card) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | GGUF (variantes disponibles en el repositorio); cuantizaciones adicionales no disponibles |
-| Idiomas soportados | 43 idiomas (en, fr, es, de, it, pt, nl, pl, ru, sv, tr, uk, cs, da, fi, el, hu, no, ro, sk, bg, zh, ja, ko, ar, he, vi, id, th, tl, ms, ka, hi, bn, ta, te, mr, gu, kn, ml, pa, or, ur) |
+| Tipos de cuantizacion | GGUF (disponible en el repo); no se detallan niveles específicos |
+| Idiomas soportados | 43 idiomas: inglés, francés, español, alemán, italiano, portugués, neerlandés, griego, sueco, danés, noruego, finés, polaco, checo, eslovaco, húngaro, rumano, búlgaro, ruso, ucraniano, turco, árabe, hebreo, georgiano, chino mandarín, japonés, coreano, vietnamita, indonesio, malayo, tailandés, tagalo, hindi, bengalí, tamil, telugu, maratí, guyaratí, canarés, malabar, panyabí, odia y urdu |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors, GGUF, shards WebGPU |
+| Formato de pesos | safetensors, GGUF |
 
 ## Arquitectura y entrenamiento
 
-El texto se normaliza con NeMo para inglés, mandarín, japonés, coreano, alemán, español, francés, italiano y portugués; el resto de idiomas pasa tal cual. Posteriormente se codifica con un tokenizador SuperBPE de 8.192 entradas. El modelo de lenguaje genera de forma autorregresiva frames dual-codec a 15 Hz, compuestos por 10 codebooks de 4.096 entradas cada uno: un codebook semántico destilado de un profesor Wav2Vec2-BERT y nueve codebooks acústicos. La generación está condicionada por el texto, un prompt de hablante y tres controles acústicos agrupados en buckets. Una cabeza iSTFT causal multi-resolución renderiza los frames a audio de 44,1 kHz a medida que se producen.
+La información disponible no detalla la arquitectura interna del modelo más allá de que se trata de un modelo de síntesis de voz con 100 millones de parámetros activos y que se integra en `transformers` mediante la clase `Zonos3MiniForConditionalGeneration`. El uso de esta clase sugiere un diseño de tipo generación condicional (probablemente autorregresivo sobre códigos de audio), pero no se especifican detalles como el tipo de tokenizador de audio, la estructura de capas o si emplea mecanismos de atención lineal o decodificación especulativa.
 
-El backbone es un transformer híbrido que combina atención con capas GDN (gated delta network) y mezcla de expertos, lo que permite mantener un coste de inferencia bajo con solo unos 100 millones de parámetros activos. La predicción de los diez codebooks sigue un patrón de retardo (delay pattern) que el modelo aplica en cada frame. No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO en la información proporcionada.
+Tampoco se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO. La model card menciona que el modelo lee texto normalizado (números, fechas, monedas y unidades convertidos a palabras) mediante la librería `zyphra_textnorm`, lo que indica un pipeline de preprocesamiento específico por idioma. El checkpoint incluye 27 voces predefinidas almacenadas como safetensors, cada una con los códigos de un clip de referencia, lo que sugiere que la clonación de voz se basa en la codificación de audio de referencia.
 
 ## Capacidades
 
-- Síntesis de voz multilingüe en 43 idiomas con normalización de texto NeMo para los principales idiomas.
-- Clonación de voz a partir de una muestra de audio de referencia, sin necesidad de transcripción.
-- Diseño de voz sintética mediante el ajuste de edad, acento y textura vocal.
-- Control de emoción, ritmo y estilo de locución, incluyendo ajustes a nivel de palabra individual.
-- Generación de audio a 44,1 kHz en tiempo real, con soporte de streaming.
-- Ejecución local en navegador mediante WebGPU, sin instalación ni servidor.
-- Despliegue mediante API HTTP compatible con el endpoint `/v1/audio/speech` de OpenAI a través de SGLang-Omni.
-- Incluye 27 voces por defecto agrupadas por idioma.
-- No se documentan capacidades de tool calling, razonamiento multi-paso ni procesamiento de visión o audio de entrada más allá de la referencia de voz.
+- Síntesis de voz (text-to-speech) natural y fiable en 43 idiomas.
+- Clonación de voz a partir de una muestra de audio (voice cloning).
+- Diseño de personajes ajustando edad, acento y textura vocal.
+- Control de emoción, ritmo y entonación a nivel de palabra individual.
+- Ejecución en tiempo real en teléfonos, portátiles y navegador (WebGPU).
+- Normalización de texto integrada (números, fechas, monedas, unidades) mediante `zyphra_textnorm`.
+- 27 voces predefinidas incluidas en el checkpoint.
+- Integración con `transformers` y con la librería `zonos3`.
+- Disponible como servicio alojado en Zyphra Cloud.
+- No se menciona soporte de tool calling, agentes, visión ni audio de entrada más allá de la muestra de referencia para clonación.
 
 ## Casos de uso
 
-- Asistentes de voz en aplicaciones móviles: el modelo se ejecuta en tiempo real en teléfonos y portátiles, lo que permite integrar síntesis de voz local sin depender de servicios en la nube y sin latencia de red.
-- Videojuegos y narrativa interactiva: el control de emoción, ritmo y estilo a nivel de palabra permite generar diálogos dinámicos con voces de personaje diseñadas por edad, acento y textura.
-- Clonación de voz para accesibilidad: a partir de una muestra de audio, se puede replicar la voz de un usuario para sistemas de comunicación aumentativa, con la ventaja de que el procesamiento puede ser local.
-- Doblaje y localización de contenidos: con soporte de 43 idiomas y clonación de voz, se pueden generar versiones dobladas manteniendo la identidad vocal del locutor original.
-- Lectura de textos y audiolibros: la generación a 44,1 kHz y el control de ritmo permiten producir narraciones de alta fidelidad, con la posibilidad de ejecutarse en el navegador mediante WebGPU.
-- Integración en pipelines de producción con SGLang-Omni: el servidor expone un endpoint compatible con OpenAI, lo que facilita sustituir servicios de TTS propietarios en aplicaciones existentes con streaming PCM.
-- Prototipado rápido en el navegador: el Zonos Voice Studio y la versión Lite permiten probar clonación de voz sin instalar nada, útil para evaluar el modelo antes de integrarlo.
+- **Asistentes de voz en dispositivos móviles**: el modelo puede ejecutarse en tiempo real en teléfonos gracias a sus 100 millones de parámetros activos y su soporte WebGPU, lo que permite integrar síntesis de voz local sin depender de la nube y con baja latencia.
+- **Audiolibros y narración**: con control de emoción, ritmo y entonación a nivel de palabra, el modelo permite generar narraciones expresivas y ajustar la entrega de cada frase, adecuado para producción de audiolibros y contenido narrado.
+- **Videojuegos y doblaje de personajes**: la clonación de voz y el diseño de personajes (edad, acento, textura vocal) permiten crear voces únicas para NPCs y diálogos dinámicos sin grabar actores de voz para cada personaje.
+- **Atención al cliente automatizada**: el soporte de 43 idiomas y la clonación de voz permiten desplegar agentes de voz multilingües con una voz de marca consistente, ejecutándose localmente o mediante Zyphra Cloud.
+- **Accesibilidad y lectura de texto**: el modelo puede convertir texto en voz para personas con discapacidad visual o como complemento de lectores de pantalla, con la ventaja de funcionar en el navegador sin instalación.
+- **Generación de contenido multilingüe**: para creadores de contenido que necesitan locuciones en varios idiomas (por ejemplo, español, inglés, mandarín, hindi), el modelo cubre 43 idiomas con una sola arquitectura.
+- **Prototipado rápido de voces**: los estudios de doblaje y desarrolladores pueden clonar voces y ajustar parámetros de entrega para validar conceptos antes de contratar grabaciones profesionales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card remite a un blog post y a un artículo en arXiv (2611.16525) para detalles de evaluaciones, pero los datos concretos no están incluidos en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 886 millones de parámetros totales y unos 100 millones activos, el modelo es apto para GPUs de consumo, aunque el repositorio ocupa 31,6 GB por incluir múltiples formatos y shards.
-- GPU recomendadas: NVIDIA con CUDA (servidor CUDA propio y SGLang-Omni), Apple Silicon mediante MLX, y cualquier GPU con soporte WebGPU para la ejecución en navegador.
-- Cabe en GPU de consumo: sí, el modelo está diseñado para ejecutarse en portátiles y teléfonos en tiempo real; también hay un servidor C++/ggml para CPU, CUDA, Metal o Vulkan.
-- Opciones de despliegue: SGLang-Omni (endpoint compatible con OpenAI), runtimes nativos de Zyphra (CUDA, MLX, C++/ggml), WebGPU en navegador, y pesos GGUF para llama.cpp y entornos similares.
-- Latencia y throughput: el modelo se describe como de tiempo real en dispositivos de consumo, pero no se proporcionan cifras concretas de latencia ni de throughput en la información disponible.
+- **VRAM estimada para inferencia**: no disponible de forma explícita. El modelo tiene 100 millones de parámetros activos y el tamaño del repo es de 35,3 GB (lo que incluye pesos, voces y posiblemente múltiples formatos). La model card indica que se ejecuta en tiempo real en teléfonos, portátiles y navegador, lo que sugiere requisitos de memoria moderados, pero no se especifica una cifra concreta.
+- **GPU recomendadas**: no se detallan modelos específicos. El soporte de WebGPU implica compatibilidad con GPUs de navegador; el despliegue local en portátiles y teléfonos sugiere que funciona en hardware consumer.
+- **Cabe en GPU consumer**: sí, según la model card (teléfonos y portátiles), aunque no se especifican modelos concretos como RTX 4090.
+- **Opciones de despliegue**: `transformers` (con `Zonos3MiniForConditionalGeneration`), librería `zonos3`, GGUF (compatible con llama.cpp/Ollama, aunque no se confirma explícitamente), WebGPU en navegador (Zonos Voice Studio y Lite), y Zyphra Cloud como servicio alojado.
+- **Latencia y throughput estimados**: no disponible. La model card afirma ejecución en tiempo real, pero no proporciona cifras de latencia ni throughput.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la información proporcionada. La comparativa cuantitativa no está disponible.
+No se dispone de información sobre modelos comparables en la documentación proporcionada. No obstante, por categoría (TTS de código abierto con clonación de voz y despliegue en el borde), se podría comparar con modelos como XTTS de Coqui, Bark de Suno o Kokoro, pero no hay datos de benchmarks ni especificaciones de esos modelos en la información disponible para realizar una comparativa rigurosa.
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parámetros activos | Idiomas | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| ZONOS3-Mini | 886 M totales / ~100 M activos | no disponible | 43 | Apache 2.0 | Hugging Face, WebGPU, SGLang-Omni, GGUF |
-| Alternativas de TTS abiertas | no disponible | no disponible | no disponible | no disponible | no disponible |
+| ZONOS3-Mini | 100 M | 43 | Apache 2.0 | safetensors, GGUF | Hugging Face, Zyphra Cloud, navegador |
+| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- No se documentan sesgos conocidos del modelo en la información proporcionada; al ser un modelo de voz, puede reflejar sesgos de acento, género o idioma presentes en los datos de entrenamiento.
-- Riesgo de alucinación en la síntesis: puede producir pronunciaciones incorrectas o artefactos acústicos en textos con vocabulario fuera de dominio o en idiomas sin normalización NeMo.
-- La normalización de texto NeMo solo cubre inglés, mandarín, japonés, coreano, alemán, español, francés, italiano y portugués; el resto de idiomas pasa el texto tal cual, lo que puede afectar a la calidad en esos casos.
-- La clonación de voz plantea riesgos de uso indebido (suplantación de identidad); aunque la licencia Apache 2.0 permite uso comercial, es responsabilidad del integrador aplicar controles de consentimiento y verificación.
-- No se dispone de información sobre la longitud máxima de texto de entrada ni sobre el contexto efectivo del modelo.
-- El tamaño del repositorio (31,6 GB) incluye múltiples formatos y shards; el despliegue debe seleccionar solo los artefactos necesarios para evitar descargas innecesarias.
-- No se han publicado cifras de latencia ni de throughput verificables en la información disponible.
+- **Sesgos conocidos**: no se documentan sesgos específicos en la información disponible, pero al ser un modelo TTS multilingüe entrenado con datos de voz, es probable que presente sesgos de acento, género y prosodia según la lengua y la voz de referencia.
+- **Riesgo de alucinación**: en TTS, el riesgo se manifiesta como pronunciaciones incorrectas, entonación inadecuada o artefactos de audio, especialmente en idiomas con menos datos o en texto no normalizado. La model card recomienda usar `zyphra_textnorm` para normalizar números, fechas y unidades.
+- **Limitaciones de contexto o idioma**: aunque soporta 43 idiomas, no se especifica la calidad relativa por idioma ni el rendimiento en lenguas de bajos recursos (por ejemplo, odia, malabar o urdu). La longitud de contexto no está disponible.
+- **Restricciones de licencia**: Apache 2.0 permite uso comercial, modificación y redistribución, con las obligaciones habituales de atribución y aviso de licencia.
+- **Caveats para producción**: el tamaño del repo (35,3 GB) es elevado para un modelo de 100 M de parámetros activos, lo que sugiere que incluye múltiples artefactos (voces, formatos GGUF, etc.) y puede complicar el despliegue. No se detallan requisitos de VRAM ni latencia, lo que dificulta la planificación de infraestructura. La dependencia de `zyphra_textnorm` para la normalización de texto añade una dependencia externa al pipeline.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Zyphra/ZONOS3-Mini
-- Paper (arXiv): https://arxiv.org/abs/2611.16525
+- Artículo arXiv: https://arxiv.org/abs/2611.16525
 - Repositorio GitHub: https://github.com/Zyphra/ZONOS3-Mini
-- Blog de Zyphra: https://www.zyphra.com/our-work/zonos3-mini
+- Blog post: https://www.zyphra.com/our-work/zonos3-mini
 - Zyphra Cloud: https://cloud.zyphra.com/models/zyphra/ZONOS3-Mini
-- Discord: https://discord.gg/gTW9JwST8q
-- SGLang-Omni: https://github.com/sgl-project/sglang-omni
-- Guía de instalación de SGLang-Omni: https://github.com/sgl-project/sglang-omni/blob/main/docs/get_started/installation.md
-- Cookbook de ZONOS3: https://github.com/sgl-project/sglang-omni/blob/main/docs/cookbook/zonos3.md
-- Zonos Voice Studio: https://zyphra.com/zonos3-mini/localplayground#cast
+- Zonos Voice Studio (navegador): https://zyphra.com/zonos3-mini/localplayground#cast
 - Zonos Voice Studio Lite: https://zyphra.com/zonos3-mini/localplayground/lite
-- GGUF: https://huggingface.co/Zyphra/ZONOS3-Mini/tree/main/gguf
-- Shards WebGPU: https://huggingface.co/Zyphra/ZONOS3-Mini/tree/main/web
-- Voces por defecto: https://huggingface.co/Zyphra/ZONOS3-Mini/blob/main/gguf/voices/README.md
+- Librería `zyphra-textnorm`: https://pypi.org/project/zyphra-textnorm/
+- Discord de Zyphra: https://discord.gg/gTW9JwST8q
+- Lista de voces: https://huggingface.co/Zyphra/ZONOS3-Mini/blob/main/voices/voices.json

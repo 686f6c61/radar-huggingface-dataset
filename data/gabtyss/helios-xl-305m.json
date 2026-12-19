@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "Gabtyss/helios-xl-305m",
+  "slug": "gabtyss-helios-xl-305m",
+  "author": "Gabtyss",
+  "url": "https://huggingface.co/Gabtyss/helios-xl-305m",
+  "created_at": "2026-12-19T11:32:44.000Z",
+  "updated_at": "2026-12-19T11:33:29.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "pytorch",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "custom-architecture",
+    "hierarchical-patch-language-model",
+    "experimental",
+    "en",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 2,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 304815600,
+  "parameters_human": "304.8M",
+  "storage_bytes": 614003736,
+  "storage_human": "614 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

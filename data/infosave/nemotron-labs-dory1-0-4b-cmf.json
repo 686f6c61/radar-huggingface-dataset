@@ -5,7 +5,7 @@
   "author": "infosave",
   "url": "https://huggingface.co/infosave/Nemotron-Labs-Dory1.0-4B-cmf",
   "created_at": "2026-11-04T19:06:53.000Z",
-  "updated_at": "2026-11-12T07:33:39.000Z",
+  "updated_at": "2026-12-18T19:41:29.000Z",
   "license": "openmdw-1.1",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

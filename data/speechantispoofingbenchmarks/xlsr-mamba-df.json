@@ -5,7 +5,7 @@
   "author": "SpeechAntiSpoofingBenchmarks",
   "url": "https://huggingface.co/SpeechAntiSpoofingBenchmarks/XLSR-Mamba-DF",
   "created_at": "2026-10-30T09:17:05.000Z",
-  "updated_at": "2026-12-04T02:56:52.000Z",
+  "updated_at": "2026-12-19T05:05:50.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -23,7 +23,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 83,
+  "downloads_30d": 85,
   "trending_score": 0,
   "parameters": 319327544,
   "parameters_human": "319.3M",

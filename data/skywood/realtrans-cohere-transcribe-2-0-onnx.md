@@ -2,97 +2,89 @@
 
 ## Resumen
 
-realtrans-cohere-transcribe-2.0-onnx es una conversion a formato ONNX del modelo CohereLabs/cohere-transcribe-2.0, un sistema de reconocimiento automatico del habla de 2.000 millones de parametros con soporte para 14 idiomas. La conversion la firma el usuario skywood y esta orientada especificamente a RealTrans, una aplicacion de traduccion de voz en tiempo real para Windows escrita en C++ que utiliza ONNX Runtime como motor de inferencia.
+`skywood/realtrans-cohere-transcribe-2.0-onnx` es una conversion a ONNX con cuantizacion int4 del modelo de reconocimiento automatico del habla `CohereLabs/cohere-transcribe-2.0`, un modelo de 2.000 millones de parametros que soporta 14 idiomas. La conversion la firma el usuario `skywood` y esta pensada para integrarse en RealTrans, una aplicacion de traduccion de voz en tiempo real para Windows escrita en C++ sobre ONNX Runtime.
 
-El repositorio ofrece dos variantes de precision: int4 y fp16, con el encoder y el decoder exportados como grafos ONNX independientes. La variante int4 reduce el peso del encoder a 1,5 GB y el decoder a 0,15 GB, mientras que la fp16 ocupa 4,0 GB y 0,3 GB respectivamente. Esta separacion permite cargar solo el componente necesario y reutilizar buffers de GPU fijos gracias a un KV cache de longitud fija en el decoder.
+El paquete separa el modelo en un encoder (1,5 GB) y un decoder estatico (0,15 GB) con cache KV de longitud fija, lo que permite reutilizar los mismos buffers de GPU en cada token generado. La cuantizacion int4 aplica MatMulNBits a los pesos de las multiplicaciones matriciales, mientras que las convoluciones y las escalas de cuantizacion se mantienen en fp16.
 
-La relevancia de esta ficha radica en que demuestra un flujo de despliegue de ASR de calidad en hardware de consumo (RTX 3080) con latencias medidas, algo poco habitual en conversiones ONNX de modelos de reconocimiento de voz. El modelo base es de Cohere y la licencia resultante es Apache 2.0.
+Su relevancia practica es que demuestra que un modelo ASR de 2B puede ejecutarse en una GPU de consumo (RTX 3080) con unos 2,4 GB de VRAM y latencias de ~89 ms por segmento de encoder y ~1,8 ms por token de decoder. No obstante, no es un reemplazo directo del modelo original en `transformers`: esta construido para el pipeline C++ de RealTrans.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Encoder-decoder transformer exportado a ONNX (encoder y decoder separados) |
-| Parametros totales | 2.000 millones (modelo base) |
+| Parametros totales | 2B (segun model card del modelo base) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | int4 (MatMulNBits) y fp16 |
-| Idiomas soportados | ar, de, el, en, es, fr, it, ja, ko, nl, pl, pt, vi, zh |
-| Licencia | apache-2.0 |
-| Formato de pesos | ONNX (.onnx + .onnx_data) |
+| Tipos de cuantizacion | int4 (MatMulNBits en pesos de MatMul); convoluciones y escalas en fp16 |
+| Idiomas soportados | ar, de, el, en, es, fr, it, ja, ko, nl, pl, pt, vi, zh (14 idiomas) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | ONNX (`.onnx` + `.onnx_data`); tokenizer no incluido, usar `tokenizer.json` del repo original |
 
 ## Arquitectura y entrenamiento
 
-El modelo base CohereLabs/cohere-transcribe-2.0 es un sistema de reconocimiento automatico del habla de tipo encoder-decoder con 2.000 millones de parametros. La conversion realizada por skywood separa el modelo en dos grafos ONNX: un encoder que procesa la representacion log-mel de la senal de audio y un decoder autorregresivo que genera los tokens de transcripcion. El decoder emplea un KV cache de longitud fija, lo que permite al runtime reutilizar los mismos buffers de GPU en cada paso de generacion y evita reasignaciones de memoria.
+El modelo base es `CohereLabs/cohere-transcribe-2.0`, un sistema de reconocimiento automatico del habla de 2B parametros con arquitectura encoder-decoder. Esta version ONNX mantiene esa estructura pero separa encoder y decoder en dos grafos independientes, lo que facilita la ejecucion en runtimes C++ como ONNX Runtime. El decoder utiliza una cache KV de longitud fija (`decoder_static_*`), disenada para que el runtime reutilice los mismos buffers de GPU en cada paso de generacion, reduciendo overhead de asignacion.
 
-En la variante int4, los pesos de las operaciones MatMul se cuantizan a 4 bits mediante MatMulNBits, mientras que los pesos de convolucion y las escalas de cuantizacion se almacenan y calculan en fp16. En la variante fp16, todos los pesos estan en fp16, las entradas y salidas del KV cache del decoder tambien, y las capas RMSNorm se delegan al kernel fusionado de ONNX Runtime para evitar desbordamientos en fp16. No se dispone de informacion sobre el volumen de datos de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base.
+La cuantizacion int4 se aplica exclusivamente a los pesos de las operaciones MatMul mediante MatMulNBits, manteniendo las convoluciones y las escalas de cuantizacion en fp16. Segun la model card, cada paso de optimizacion aplicado produjo los mismos tokens de salida que la version anterior sobre los 28 clips de prueba de RealTrans. No se proporcionan detalles sobre datos de entrenamiento, numero de tokens, composicion del dataset ni si el modelo base uso RLHF o DPO.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla (transcripcion) en 14 idiomas: arabe, aleman, griego, ingles, espanol, frances, italiano, japones, coreano, neerlandes, polaco, portugues, vietnamita y chino.
-- Procesamiento de audio mediante front-end log-mel integrado en el pipeline de RealTrans.
-- Generacion de transcripciones token a token con decoder autorregresivo y KV cache fijo.
-- Inferencia acelerada por GPU mediante ONNX Runtime con el execution provider CUDA.
-- Ejecucion en dos precisiones (int4 y fp16) con salidas identicas segun las pruebas del autor sobre 28 clips.
-- No se documentan capacidades de tool calling, agentes, vision ni audio mas alla de la transcripcion.
+- Reconocimiento automatico del habla en 14 idiomas: arabe, aleman, griego, ingles, espanol, frances, italiano, japones, coreano, neerlandes, polaco, portugues, vietnamita y chino.
+- Transcripcion de voz en tiempo real con baja latencia (encoder ~89 ms por segmento, decoder ~1,8 ms por token en RTX 3080).
+- Integracion en pipelines de traduccion de voz (RealTrans) para Windows.
+- Ejecucion sobre ONNX Runtime con CUDA Execution Provider.
+- No se documentan capacidades de tool calling, function calling, agentes, vision, audio de entrada adicional ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Traduccion de voz en tiempo real en Windows: el modelo se integra en RealTrans como motor ASR, transcribiendo segmentos de audio con latencias de 89 ms por segmento (int4) y alimentando el pipeline de traduccion posterior.
-- Subtitulado en directo de reuniones y videollamadas: la variante int4 con 2,4 GB de VRAM permite ejecutar la transcripcion en segundo plano en equipos con GPU de gama media mientras se mantiene el resto del sistema operativo.
-- Transcripcion multilingue de contenido audiovisual: los 14 idiomas cubiertos permiten procesar material en arabe, japones o coreano sin cambiar de modelo.
-- Asistentes de accesibilidad para personas con discapacidad auditiva: la baja latencia por token (1,8 ms en int4) posibilita la generacion de subtitulos casi instantaneos sobre el audio capturado por microfono.
-- Analisis de llamadas de atencion al cliente: el modelo puede transcribir grabaciones por lotes en un servidor con GPU, usando la variante fp16 para mayor fidelidad cuando la latencia no es critica.
-- Investigacion en procesamiento del habla: al estar en ONNX, el modelo sirve como referencia reproducible para comparar tecnicas de cuantizacion (int4 frente a fp16) sobre un mismo sistema ASR.
-- Integracion en aplicaciones C++ nativas: el formato ONNX Runtime y la separacion encoder/decoder facilitan el enlace con codigo C++ sin dependencias de Python, algo adecuado para herramientas de escritorio.
+- Traduccion de voz en tiempo real en escritorio: el modelo se integra en RealTrans como motor ASR, transcribiendo segmentos de audio capturados en directo con latencias de ~89 ms por segmento en una RTX 3080, lo que permite subtitulado o traduccion casi instantanea.
+- Subtitulado de reuniones y videollamadas: al soportar 14 idiomas y mantener una cache KV fija, puede procesar flujos continuos de audio en aplicaciones de videoconferencia sin reasignar buffers en cada token.
+- Transcripcion de contenido audiovisual multilingue: util para generar subtitulos en plataformas que necesitan cubrir idiomas como arabe, japones, coreano o griego con un unico modelo.
+- Asistentes de voz locales en Windows: al ejecutarse en ONNX Runtime con ~2,4 GB de VRAM, es viable en equipos con GPU de consumo sin depender de la nube.
+- Prototipado de pipelines ASR en C++: los grafos ONNX separados y el decoder estatico simplifican la integracion en aplicaciones nativas que no usan Python ni `transformers`.
+- Evaluacion de cuantizacion int4 para ASR: sirve como referencia para medir el impacto de MatMulNBits en calidad de transcripcion frente al modelo original en fp16/bf16.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (WER, MMLU, etc.) en la informacion disponible. El autor proporciona mediciones de latencia y consumo de VRAM en una RTX 3080 con ONNX Runtime 1.32.0 y el execution provider CUDA:
+Datos medidos por el autor en RTX 3080 con ONNX Runtime 1.32.0 y CUDA EP:
 
-| Precision | VRAM (solo reconocimiento) | Encoder por segmento | Decoder por token |
+| Precision | VRAM (solo ASR) | Encoder por segmento | Decoder por token |
 |---|---|---|---|
-| int4 | aprox. 2,4 GB | aprox. 89 ms | aprox. 1,8 ms |
-| fp16 | aprox. 4,6 GB | aprox. 75 ms | aprox. 2,2 ms |
+| int4 | ~2,4 GB | ~89 ms | ~1,8 ms |
 
-El autor indica que, sobre 28 clips de prueba de RealTrans, cada paso de optimizacion produjo los mismos tokens de salida que la version anterior.
+No se han publicado resultados de benchmarks estandar (WER, MMLU, etc.) en la informacion disponible. La model card solo indica que, sobre los 28 clips de prueba de RealTrans, cada optimizacion produjo los mismos tokens de salida que la version anterior.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 2,4 GB para la variante int4 y 4,6 GB para fp16, solo para el reconocimiento de voz.
-- GPU recomendadas: RTX 3080 (medido por el autor); cualquier GPU con al menos 3 GB de VRAM libre para int4 y 5 GB para fp16.
-- Cabe en GPU de consumo: si, la variante int4 es apta para tarjetas de gama media con 4 GB o mas; la fp16 requiere al menos 6 GB.
-- Opciones de despliegue: ONNX Runtime con execution provider CUDA; el pipeline C++ de RealTrans (front-end log-mel, bucle del decoder y binding de E/S en `src/asr/`).
-- No es un reemplazo directo del modelo de `transformers`; requiere el pipeline especifico de RealTrans.
-- Latencia medida: 89 ms por segmento de encoder y 1,8 ms por token de decoder en int4 sobre RTX 3080.
-- El tokenizer no esta incluido en el repositorio; debe tomarse `tokenizer.json` del repositorio original.
+- VRAM estimada para inferencia: ~2,4 GB en int4 (solo reconocimiento de voz), medido en RTX 3080.
+- GPU recomendadas: RTX 3080 o superior con CUDA; el autor no documenta pruebas en A100, H100 ni otras GPU de datacenter.
+- Cabe en GPU de consumo: si, con ~2,4 GB de VRAM es compatible con GPUs consumer de gama media-alta con CUDA.
+- Opciones de despliegue: ONNX Runtime con CUDA Execution Provider (probado con la version 1.32.0). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, ya que es un modelo ASR y no un LLM.
+- Latencia y throughput estimados: ~89 ms por segmento de encoder y ~1,8 ms por token de decoder en RTX 3080; el throughput agregado no esta disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | Formato | Licencia | Notas |
-|---|---|---|---|---|---|
-| realtrans-cohere-transcribe-2.0-onnx (este) | 2.000 M | 14 | ONNX int4/fp16 | Apache 2.0 | Conversion para RealTrans, latencias medidas en RTX 3080 |
-| CohereLabs/cohere-transcribe-2.0 | 2.000 M | 14 | safetensors (original) | Apache 2.0 | Modelo base; requiere `transformers` |
-| Whisper large-v3 | no disponible en la informacion | no disponible en la informacion | no disponible en la informacion | no disponible en la informacion | Alternativa ASR ampliamente usada; sin datos comparativos en esta ficha |
-| Otros modelos ASR | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos comparativos publicados en la informacion proporcionada frente a otros modelos ASR (Whisper, etc.). Los unicos datos objetivos son los del propio modelo base `CohereLabs/cohere-transcribe-2.0` (2B parametros, 14 idiomas, Apache-2.0) frente a esta version ONNX int4, que anade cuantizacion y separacion encoder/decoder para ejecucion en C++.
 
-No se dispone de datos de rendimiento comparativo (WER) entre este modelo y alternativas en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
+|---|---|---|---|---|---|
+| skywood/realtrans-cohere-transcribe-2.0-onnx | 2B | no disponible | 14 | Apache-2.0 | ONNX int4 |
+| CohereLabs/cohere-transcribe-2.0 | 2B | no disponible | 14 | Apache-2.0 | transformers (original) |
+| Otros modelos ASR | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El repositorio no incluye el tokenizer; es necesario descargar `tokenizer.json` del modelo original.
-- Los archivos estan disenados para el pipeline C++ de RealTrans y no funcionan como sustitucion directa del modelo de `transformers`.
-- Cada archivo `.onnx` carga sus pesos desde el `.onnx_data` adyacente; ambos deben mantenerse en la misma carpeta.
-- No se han publicado metricas de calidad de transcripcion (WER) en la informacion disponible, por lo que no puede evaluarse la fidelidad frente al modelo original mas alla de la equivalencia de tokens reportada por el autor.
-- La cuantizacion int4 puede degradar la precision en audio con ruido o acentos no representados en el conjunto de entrenamiento; no se documenta evaluacion al respecto.
-- Riesgo de alucinacion en pasajes de audio ambiguo o silencioso, comun en modelos encoder-decoder de ASR; no cuantificado en la informacion disponible.
-- La licencia Apache 2.0 permite uso comercial, pero el aviso del autor recuerda que el repositorio contiene versiones modificadas de pesos originales de Cohere.
-- El modelo base declara 14 idiomas; no se documenta el rendimiento por idioma ni el soporte de code-switching.
-- La fecha de creacion del repositorio (2026-12-11) y la ausencia de descargas y likes sugieren un modelo reciente y sin validacion comunitaria amplia.
+- No es un reemplazo directo del modelo en `transformers`: esta construido para el pipeline C++ de RealTrans (front end log-mel, bucle de decoder y binding de I/O en `src/asr/`).
+- El tokenizer no esta incluido en el repositorio; es necesario obtener `tokenizer.json` del repositorio original `CohereLabs/cohere-transcribe-2.0`.
+- Los archivos `.onnx` dependen de sus `.onnx_data` correspondientes en la misma carpeta; no se pueden distribuir por separado.
+- La cuantizacion int4 puede degradar la precision en dominios o idiomas poco representados, aunque el autor reporta salidas identicas en sus 28 clips de prueba.
+- No hay benchmarks publicados de WER ni evaluaciones independientes; el rendimiento solo esta medido en una RTX 3080 con una version concreta de ONNX Runtime.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta; es una conversion de terceros no oficial, no mantenida por Cohere.
+- Licencia Apache-2.0 permite uso comercial, pero el repositorio contiene pesos modificados (convertidos y cuantizados) del modelo original de Cohere; conviene conservar avisos de copyright.
+- No se documentan sesgos conocidos ni limitaciones especificas de contexto o idioma mas alla de los 14 idiomas listados.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/skywood/realtrans-cohere-transcribe-2.0-onnx
 - Modelo base: https://huggingface.co/CohereLabs/cohere-transcribe-2.0
 - Repositorio RealTrans: https://github.com/Daniel-Heo/realtrans
-- No se han encontrado otros enlaces relevantes (papers, blogs o demos) en la busqueda web proporcionada.

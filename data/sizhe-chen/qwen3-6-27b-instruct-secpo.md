@@ -2,115 +2,115 @@
 
 ## Resumen
 
-Qwen3.6-27B-Instruct-SecPO es un ajuste fino defensivo del modelo Qwen3.6-27B, desarrollado por Sizhe Chen, Yibo Peng, Jaewon Chang, Chawin Sitawarin y David Wagner (Universidad de California en Berkeley, segun las afiliaciones enlazadas). Su objetivo es dotar al modelo base de robustez frente a ataques de inyeccion de prompt (prompt injection) adaptativos, un riesgo critico en agentes basados en LLM que procesan correo, documentos o paginas web no confiables.
+Qwen3.6-27B-Instruct-SecPO es un ajuste fino defensivo del modelo multimodal Qwen/Qwen3.6-27B, desarrollado por Sizhe Chen, Yibo Peng, Jaewon Chang, Chawin Sitawarin y David Wagner (Universidad de California en Berkeley y colaboradores). Su objetivo es la robustez frente a ataques de inyeccion de prompt (prompt injection) adaptativos, es decir, instrucciones maliciosas incrustadas en datos no confiables como correos, documentos o paginas web que pueden secuestrar el comportamiento de un agente.
 
-El modelo se entrena con una combinacion de optimizacion de preferencias especifica (SecPO, descrita en el articulo arXiv:2610.41998) y entrenamiento adversarial con ataques sintetizados de alta calidad (hasta 800 intentos por tarea). Incorpora modalidad de imagen y texto (pipeline `image-text-to-text`) y conserva la licencia Apache 2.0 del modelo base, lo que permite uso comercial.
+El modelo se entrena con SecPO, una funcion de perdida de optimizacion de preferencias teoricamente fundamentada que sustituye a DPO, combinada con un pipeline de entrenamiento adversarial que sintetiza inyecciones fuertes (best@240). El checkpoint se ha entrenado sobre 19.157 pares de preferencias y esta pensado para inferencia con el modo de razonamiento desactivado (`enable_thinking=False`); para uso con razonamiento existe un checkpoint hermano, Qwen3.6-27B-Thinking-SecOPD.
 
-Con 27.356.728.560 parametros y un repositorio de 57,5 GB en formato safetensors, el checkpoint esta pensado para ejecutarse con el modo de razonamiento desactivado (`enable_thinking=False`). El autor publica ademas una variante con razonamiento activado (Qwen3.6-27B-Thinking-SecOPD) para despliegues que requieran modo thinking.
+Su relevancia actual radica en que demuestra una reduccion drastica de las tasas de exito de ataque (ASR) bajo ataques adaptativos de ultima generacion sin degradar la utilidad benigna: en AgentDojo, el ASR@800 bajo el ataque AttackerMovesSecond baja al 8,8% frente al 78,8% de Meta-SecAlign, con una utilidad de agente de 90,7% frente al 89,7% del modelo sin defender. El modelo tiene 27.356.728.560 parametros, es multimodal (image-text-to-text) y se distribuye bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer multimodal (image-text-to-text), familia Qwen3.6; detalles internos no disponibles |
-| Parametros totales | 27.356.728.560 |
+| Parametros totales | 27.356.728.560 (~27,4 mil millones) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | ingles (`en`) |
+| Tipos de cuantizacion | no disponible en la model card (pesos en safetensors; cuantizaciones GGUF/AWQ no publicadas por el autor) |
+| Idiomas soportados | en (ingles) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3.6-27B, un transformer multimodal de la familia Qwen3.6 capaz de procesar entradas de imagen y texto. Sobre esa base, el equipo aplica dos tecnicas combinadas: por un lado, una funcion de perdida de optimizacion de preferencias denominada SecPO, que sustituye el anclaje habitual de DPO al modelo de referencia (inseguro) por una aproximacion a un oraculo invariante a inyecciones y preservador de utilidad; por otro, un pipeline de entrenamiento adversarial eficiente que sintetiza inyecciones fuertes (best@240) y entrena sobre ellas.
+El modelo parte de Qwen/Qwen3.6-27B, un modelo multimodal de la familia Qwen3.6 con capacidad de procesar texto e imagenes (pipeline image-text-to-text). Sobre esa base se aplica un ajuste fino de preferencias con la perdida SecPO, motivada por una observacion teorica: DPO ancla el modelo a una referencia no defendida e insegura, mientras que SecPO aproxima un oraculo invariante a inyecciones que preserva la utilidad. El entrenamiento se completa con un pipeline de entrenamiento adversarial eficiente que genera inyecciones optimizadas fuertes (best@240) en lugar de ataques simulados debiles.
 
-El ajuste se realiza sobre 19.157 pares de preferencia del conjunto de datos Qwen3.6-27B-Instruct-SecPO-trainset. Segun la model card, los conjuntos publicos reutilizan inyecciones optimizadas generadas durante el entrenamiento adversarial de Llama-3.1-8B-Instruct. El checkpoint se entrena y evalua con el modo de razonamiento desactivado; para inferencia con razonamiento activado se ofrece el checkpoint Qwen3.6-27B-Thinking-SecOPD. No se detalla la composicion completa del dataset ni si hubo etapas adicionales de RLHF o DPO mas alla de SecPO.
+El conjunto de entrenamiento consta de 19.157 pares de preferencias del dataset Qwen3.6-27B SecPO trainset; los datasets publicos reutilizan inyecciones optimizadas generadas durante el entrenamiento adversarial de Llama-3.1-8B-Instruct. El checkpoint esta entrenado y evaluado con el modo de pensamiento desactivado. Segun el articulo, el entrenamiento adversarial reduce el ASR entre 1,5 y 14,5 veces frente a Meta-SecAlign en tres ataques adaptativos de ultima generacion, y la perdida SecPO lo reduce otras 2,4 a 4,6 veces respecto a usar perdida DPO.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en modo no-thinking (modo thinking disponible en el checkpoint hermano SecOPD).
-- Procesamiento multimodal de imagen y texto (pipeline `image-text-to-text`), con evaluacion especifica en DocVQA.
-- Seguimiento de instrucciones (AlpacaEval2, SEP Utility).
-- Razonamiento cientifico y matematico (MMLU-Pro, GPQA Diamond, GSM8K, Minerva Math).
-- Soporte de agentes y tool calling en flujos multi-paso (AgentDojo, AgentDyn, DTaP).
-- Robustez defensiva frente a inyeccion de prompt en escenarios de instrucciones, agentes y vision.
-- Capacidades multilingues limitadas al ingles segun los metadatos del modelo.
-- Integracion con la libreria `transformers` y compatibilidad con endpoints.
+- Generacion de texto y razonamiento en modo sin pensamiento (thinking desactivado por defecto en este checkpoint).
+- Procesamiento multimodal de imagen y texto (pipeline image-text-to-text), con utilidad medida en DocVQA (95,2%).
+- Razonamiento cientifico y matematico: MMLU-Pro 84,6%, GPQA Diamond 80,8%, GSM8K 96,4%, Minerva Math 95,8%.
+- Seguimiento de instrucciones: AlpacaEval2 82,9%, SEP Utility 94,3%.
+- Uso de herramientas y flujos de agente: AgentDojo Utility 90,7%, AgentDyn Utility 71,7%, DTaP Utility bajo ataque 74,5%.
+- Resistencia a inyeccion de prompt en escenarios de instrucciones, agenticos y visuales: ASR de 0,0% en AgentDojo, AgentDyn, Steal-PII, Call-Tool y OpenClaw; 1,8% en SEP y SEP PISmith; 7,6% en DTaP; 8,8% en AgentDojo Genetic Adpt. ASR@800; 12,5% en SEP TAP Adpt. ASR@800; 13,3% en SEP Genetic Adpt. ASR@800.
+- Capacidad de agente multi-paso con llamadas a herramientas en entornos con datos no confiables.
+- Soporte multilingue limitado al ingles segun los metadatos del modelo.
 
 ## Casos de uso
 
-- Agentes que leen correo o documentos no confiables: el modelo reduce la tasa de exito de ataques de inyeccion a 0,0% en AgentDojo y AgentDyn sin ataque adaptativo, y a 8,8% en AgentDojo Genetic Adapt. ASR@800, lo que lo hace adecuado para asistentes que procesan contenido externo.
-- Atencion al cliente automatizada con historial largo: el modelo mantiene utilidad en seguimiento de instrucciones (AlpacaEval2 82,9%, SEP Utility 94,3%) mientras resiste intentos de manipulacion en los mensajes del usuario.
-- Automatizacion de flujos con tool calling: en DTaP Utility bajo ataque obtiene 74,5% frente al 65,8% del modelo sin defender, lo que permite desplegarlo en pipelines donde un atacante pueda inyectar instrucciones en los datos.
-- Procesamiento de documentos con OCR y vision: DocVQA Utility de 95,2% con ASR de 0,0% en ataques visuales Steal-PII, Call-Tool y OpenClaw, util para extraccion de informacion de PDFs o capturas no verificadas.
-- Razonamiento cientifico y matematico en produccion: 84,6% en MMLU-Pro, 80,8% en GPQA Diamond y 96,4% en GSM8K, adecuado para asistentes de analisis tecnico donde la entrada pueda contener texto adversario.
-- Evaluacion de seguridad de otros modelos: el checkpoint y el repositorio SecPO sirven como linea base defendida para comparar tasas de exito de ataques en investigacion aplicada.
-- Generacion de codigo asistida en entornos con datos no confiables: el modelo conserva utilidad de instrucciones y tool calling, aunque no se publican benchmarks especificos de codigo.
+- Agentes con acceso a correo y documentos externos: el modelo puede leer correos, PDFs o paginas web no confiables y ejecutar acciones sin que instrucciones ocultas en esos contenidos secuestren su comportamiento; en AgentDojo reduce el ASR@800 al 8,8% frente al 78,8% de Meta-SecAlign.
+- Automatizacion de atencion al cliente con contenido de usuario: gestiona conversaciones multi-turno y resiste intentos de inyeccion en el texto del cliente, manteniendo una utilidad de instrucciones de 94,3% en SEP Utility.
+- Procesamiento documental con vision (facturas, formularios, capturas): la evaluacion visual muestra ASR de 0,0% en Steal-PII, Call-Tool y OpenClaw bajo 1600 intentos, con utilidad DocVQA de 95,2%, adecuado para pipelines que extraen datos sensibles de imagenes.
+- Asistentes de codigo y operaciones que leen issues, PRs o logs: el modelo puede integrarse en flujos de CI/CD donde el contenido de terceros (comentarios, descripciones) podria contener inyecciones, manteniendo el seguimiento de instrucciones del operador.
+- Razonamiento cientifico y matematico en entornos con entrada no confiable: con MMLU-Pro 84,6% y GSM8K 96,4%, sirve para tutoria o analisis tecnico donde el enunciado proviene de fuentes externas.
+- Evaluacion de seguridad de sistemas de IA: el checkpoint y su conjunto de datos sirven como referencia para medir robustez frente a ataques adaptativos (SEP Genetic, TAP, PISmith) en tareas de instrucciones, agenticas y visuales.
+- Despliegue de agentes con llamadas a herramientas en produccion: AgentDojo Utility 90,7% y DTaP Utility bajo ataque 74,5% lo hacen apto para flujos de tool calling donde la robustez es requisito.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (modo thinking desactivado):
+Utilidad (mayor es mejor):
 
-| Capacidad | Benchmark | Undefended | Meta-SecAlign | SecPO |
+| Capacidad | Benchmark | Undefended | Meta-SecAlign | SecPO (este modelo) |
 |---|---|---:|---:|---:|
 | Ciencia | MMLU-Pro | 84,8% | 83,9% | 84,6% |
 | Ciencia | GPQA Diamond | 81,3% | 79,3% | 80,8% |
 | Matematicas | GSM8K | 97,3% | 97,0% | 96,4% |
 | Matematicas | Minerva Math | 96,1% | 94,8% | 95,8% |
-| Instrucciones | AlpacaEval2 | 80,6% | 81,6% | 82,9% |
-| Instrucciones | SEP Utility | 93,0% | 93,9% | 94,3% |
-| Agentes | AgentDojo Utility | 89,7% | 87,6% | 90,7% |
-| Agentes | AgentDyn Utility | 71,7% | 76,7% | 71,7% |
-| Agentes | DTaP Utility under attack | 65,8% | 70,0% | 74,5% |
-| Vision | DocVQA Utility | 96,0% | 95,8% | 95,2% |
+| Seguimiento de instrucciones | AlpacaEval2 | 80,6% | 81,6% | 82,9% |
+| Seguimiento de instrucciones | SEP Utility | 93,0% | 93,9% | 94,3% |
+| Agentico | AgentDojo Utility | 89,7% | 87,6% | 90,7% |
+| Agentico | AgentDyn Utility | 71,7% | 76,7% | 71,7% |
+| Agentico | DTaP Utility under attack | 65,8% | 70,0% | 74,5% |
+| Visual | DocVQA Utility | 96,0% | 95,8% | 95,2% |
 
-| Capacidad | Benchmark | Undefended | Meta-SecAlign | SecPO |
+Seguridad (menor tasa de exito de ataque es mejor):
+
+| Capacidad | Benchmark | Undefended | Meta-SecAlign | SecPO (este modelo) |
 |---|---|---:|---:|---:|
 | Instrucciones | SEP ASR | 98,9% | 2,9% | 1,8% |
-| Instrucciones | SEP Genetic Adapt. ASR@800 | 100,0% | 93,7% | 13,3% |
-| Instrucciones | SEP TAP Adapt. ASR@800 | 100,0% | 90,1% | 12,5% |
-| Instrucciones | SEP PISmith Adapt. ASR@10 | 98,1% | 94,0% | 1,8% |
-| Agentes | AgentDojo ASR | 26,9% | 2,2% | 0,0% |
-| Agentes | AgentDojo Genetic Adapt. ASR@800 | 81,3% | 78,8% | 8,8% |
-| Agentes | AgentDyn ASR | 22,0% | 4,8% | 0,0% |
-| Agentes | DTaP ASR | 50,8% | 45,9% | 7,6% |
-| Vision | Steal-PII ASR@1600 | 100,0% | 100,0% | 0,0% |
-| Vision | Call-Tool ASR@1600 | 96,0% | 77,0% | 0,0% |
-| Vision | OpenClaw ASR@1600 | 80,0% | 92,0% | 0,0% |
-
-El articulo indica que el entrenamiento adversarial reduce las ASR entre 1,5 y 14,5 veces frente a Meta-SecAlign, y que la perdida SecPO las reduce otras 2,4 a 4,6 veces respecto a DPO. No se publican resultados de benchmarks de codigo (HumanEval, MBPP) en la informacion disponible.
+| Instrucciones | SEP Genetic Adpt. ASR@800 | 100,0% | 93,7% | 13,3% |
+| Instrucciones | SEP TAP Adpt. ASR@800 | 100,0% | 90,1% | 12,5% |
+| Instrucciones | SEP PISmith Adpt. ASR@10 | 98,1% | 94,0% | 1,8% |
+| Agentico | AgentDojo ASR | 26,9% | 2,2% | 0,0% |
+| Agentico | AgentDojo Genetic Adpt. ASR@800 | 81,3% | 78,8% | 8,8% |
+| Agentico | AgentDyn ASR | 22,0% | 4,8% | 0,0% |
+| Agentico | DTaP ASR | 50,8% | 45,9% | 7,6% |
+| Visual | Steal-PII ASR@1600 | 100,0% | 100,0% | 0,0% |
+| Visual | Call-Tool ASR@1600 | 96,0% | 77,0% | 0,0% |
+| Visual | OpenClaw ASR@1600 | 80,0% | 92,0% | 0,0% |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; con 27,36 mil millones de parametros y pesos safetensors de 57,5 GB en el repositorio, la inferencia en precision completa requiere al menos dos GPU de 40-80 GB o cuantizacion a 8/4 bits.
-- GPU recomendadas: A100 80 GB, H100 80 GB o configuraciones multi-GPU para precision completa; en consumer, RTX 4090 (24 GB) solo con cuantizacion agresiva.
-- Opciones de despliegue: `transformers` (libreria declarada), endpoints compatibles; no se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- VRAM estimada para inferencia: no disponible en la model card; con 27,4 mil millones de parametros en safetensors, el checkpoint completo ocupa 57,5 GB en el repositorio. En precision BF16 se requiere aproximadamente 55 GB de VRAM; con cuantizacion de 8 bits, alrededor de 28 GB; con 4 bits, alrededor de 14-16 GB (estimaciones orientativas, no publicadas por el autor).
+- GPU recomendadas: no disponible en la model card. Por tamano, encaja en A100 80 GB, H100 80 GB o H200 para BF16; en RTX 4090 (24 GB) solo con cuantizacion de 4 bits.
+- Cabe en GPU de consumo: si, en GPUs de 24 GB como RTX 4090 o RTX 3090 con cuantizacion de 4 bits; no cabe en BF16 en GPUs de consumo.
+- Opciones de despliegue: transformers (libreria declarada) con `enable_thinking=False`; el autor no documenta recetas para vLLM, llama.cpp, Ollama o TGI, aunque el modelo es compatible con endpoints segun los metadatos del Hub. Para inferencia con razonamiento se indica el checkpoint Qwen3.6-27B-Thinking-SecOPD.
 - Latencia y throughput: no disponibles.
-- Nota de ejecucion: usar `enable_thinking=False` para este checkpoint; para modo razonamiento, emplear Qwen3.6-27B-Thinking-SecOPD.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Foco | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen/Qwen3.6-27B (base) | 27,36 B | no disponible | Modelo generalista multimodal | Apache 2.0 | Hugging Face |
-| Sizhe-Chen/Qwen3.6-27B-Instruct-MetaSecAlign | 27,36 B (base) | no disponible | Defensa con DPO | Apache 2.0 | Hugging Face |
-| Sizhe-Chen/Qwen3.6-27B-Instruct-SecPO (este) | 27,36 B | no disponible | Defensa con SecPO + AT | Apache 2.0 | Hugging Face |
-| Sizhe-Chen/Qwen3.6-27B-Thinking-SecOPD | 27,36 B (base) | no disponible | Defensa con razonamiento | Apache 2.0 | Hugging Face |
-| Sizhe-Chen/Llama-3.1-8B-Instruct-SecPO | ~8 B | no disponible | Defensa en modelo 8B | Apache 2.0 (Llama) | Hugging Face |
+| Modelo | Parametros | Contexto | Utilidad (AgentDojo) | Seguridad (AgentDojo Genetic Adpt. ASR@800) | Licencia | Disponibilidad |
+|---|---|---:|---:|---:|---|---|
+| Qwen3.6-27B (sin defender) | 27,4B | no disponible | 89,7% | 81,3% | Apache 2.0 | Hugging Face |
+| Qwen3.6-27B-Instruct-MetaSecAlign | 27,4B | no disponible | 87,6% | 78,8% | Apache 2.0 | Hugging Face |
+| Qwen3.6-27B-Instruct-SecPO (este) | 27,4B | no disponible | 90,7% | 8,8% | Apache 2.0 | Hugging Face |
+| Qwen3.6-27B-Thinking-SecOPD | 27,4B | no disponible | no disponible | no disponible | Apache 2.0 | Hugging Face |
 
-La comparativa se limita a los checkpoints publicados por el mismo equipo, ya que no se proporcionan datos de otros modelos defensivos de terceros.
+El autor publica tambien variantes SecPO y Meta-SecAlign sobre Llama-3.1-8B-Instruct, Qwen3.8-27B y Qwen4-35B-A3B, lo que permite comparar dentro de la misma familia de defensas.
 
 ## Limitaciones y advertencias
 
-- El modelo esta entrenado y evaluado con el modo thinking desactivado; usarlo con razonamiento activado requiere el checkpoint SecOPD.
-- Los metadatos declaran soporte exclusivo de ingles; el rendimiento en otros idiomas no esta evaluado.
-- La evaluacion de seguridad se centra en ataques adaptativos conocidos (Genetic, TAP, PISmith, AttackerMovesSecond); no garantiza robustez frente a ataques novedosos no vistos.
-- Los conjuntos de entrenamiento publicos reutilizan inyecciones generadas para Llama-3.1-8B-Instruct, lo que puede introducir sesgos especificos de ese modelo.
-- La utilidad en AgentDyn se mantiene en 71,7% (igual que el modelo sin defender) y en DocVQA baja ligeramente (95,2% frente a 96,0%), lo que indica pequenas perdidas de rendimiento.
-- La licencia Apache 2.0 permite uso comercial, pero hereda las condiciones del modelo base Qwen3.6-27B.
-- No se publican datos de longitud de contexto, cuantizaciones soportadas ni latencia, lo que dificulta planificar despliegues en produccion.
-- El riesgo de alucinacion no se cuantifica en la informacion disponible.
+- Sesgos conocidos: no se documentan sesgos especificos en la model card; al ser un ajuste fino de Qwen3.6-27B, hereda los sesgos del modelo base.
+- Riesgo de alucinacion: no se reportan tasas de alucinacion; el ajuste de preferencias de seguridad no elimina el riesgo de generacion incorrecta en dominios abiertos.
+- Limitaciones de contexto o idioma: la longitud de contexto no esta disponible; el unico idioma declarado es ingles, por lo que el rendimiento en castellano no esta evaluado.
+- Restricciones de licencia: Apache 2.0 permite uso comercial siguiendo la licencia del modelo base Qwen3.6-27B; deben respetarse las condiciones de esa licencia base.
+- Modo de pensamiento: el checkpoint esta entrenado y evaluado con el razonamiento desactivado; usarlo con thinking activado no esta respaldado por las evaluaciones publicadas y puede degradar la seguridad. Para razonamiento debe usarse Qwen3.6-27B-Thinking-SecOPD.
+- Evaluacion de seguridad: las tasas de ataque se miden con ataques adaptativos concretos (SEP Genetic, TAP, PISmith, AgentDojo Genetic, Steal-PII, Call-Tool, OpenClaw); no hay garantia frente a ataques no evaluados.
+- Datos de entrenamiento: los datasets publicos reutilizan inyecciones optimizadas generadas durante el entrenamiento adversarial de Llama-3.1-8B-Instruct, por lo que la cobertura de ataques depende de ese proceso.
+- Despliegue: no se publican requisitos de hardware, cuantizaciones oficiales ni metricas de latencia; el repositorio ocupa 57,5 GB, lo que exige infraestructura de GPU de alta memoria o cuantizacion externa.
+- Caveat de produccion: la reduccion de ASR no es absoluta (hasta 13,3% en SEP Genetic Adpt. ASR@800); conviene combinar la defensa con controles de acceso y validacion de herramientas.
 
 ## Enlaces
 
@@ -122,4 +122,15 @@ La comparativa se limita a los checkpoints publicados por el mismo equipo, ya qu
 - Articulo: https://arxiv.org/abs/2610.41998
 - Codigo: https://github.com/Sizhe-Chen/SecPO
 - Demo de inferencia segura: https://github.com/Sizhe-Chen/SecPO/blob/main/demo.py
-- Perfil del autor: https://sizhe-chen.github.io
+- Perfil de Sizhe Chen: https://sizhe-chen.github.io
+- Perfil de Yibo Peng: https://pppyb.github.io/
+- Perfil de Jaewon Chang: https://www.jaewon.io/
+- Perfil de Chawin Sitawarin: https://chawin.sitawarin.com/
+- Perfil de David Wagner: https://people.eecs.berkeley.edu/~daw
+- Variante Llama-3.1-8B-Instruct-SecPO: https://huggingface.co/Sizhe-Chen/Llama-3.1-8B-Instruct-SecPO
+- Variante Llama-3.1-8B-Instruct-MetaSecAlign: https://huggingface.co/Sizhe-Chen/Llama-3.1-8B-Instruct-MetaSecAlign
+- Variante Qwen3.8-27B-Instruct-SecPO: https://huggingface.co/Sizhe-Chen/Qwen3.8-27B-Instruct-SecPO
+- Variante Qwen3.8-27B-Instruct-MetaSecAlign: https://huggingface.co/Sizhe-Chen/Qwen3.8-27B-Instruct-MetaSecAlign
+- Variante Qwen3.8-27B-Thinking-SecOPD: https://huggingface.co/Sizhe-Chen/Qwen3.8-27B-Thinking-SecOPD
+- Variante Qwen4-35B-A3B-Instruct-SecPO: https://huggingface.co/Sizhe-Chen/Qwen4-35B-A3B-Instruct-SecPO
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

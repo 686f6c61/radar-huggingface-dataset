@@ -2,53 +2,49 @@
 
 ## Resumen
 
-OmniVLA es un modelo de política de navegación robótica (vision-language-action) desarrollado originalmente por NHirose. Esta ficha concreta, publicada por Xylolabs, no es un modelo nuevo, sino un archivo de pesos de inferencia del OmniVLA original reempaquetado y preparado para su despliegue en aceleradores Tenstorrent Tensix (Wormhole y Blackhole). El paquete contiene únicamente los componentes necesarios para la política de navegación, excluyendo cabezas de lenguaje y visión no utilizadas, bloques de visión finales, la cabeza de distancia y el adaptador LoRA separado.
+OmniVLA es una política de navegación robótica de tipo vision-language-action (VLA) desarrollada originalmente por NHirose. Este repositorio, publicado por Xylolabs, redistribuye únicamente los pesos de inferencia de la política de navegación preparados para las NPU Tensix de Tenstorrent (Wormhole y Blackhole), empaquetados en el directorio `components-bf16/` en formato safetensors con precisión BF16 y FP32.
 
-El modelo resuelve el problema de la navegación visual autónoma: a partir de entradas de imagen y pose, predice acciones de movimiento. Combina un backbone de visión (DINOv2 y SigLIP) para extracción de características con un tronco de lenguaje bidireccional de 32 bloques y una cabeza de regresión de acciones. El repositorio ocupa 15 GB en formatos BF16 y FP32.
+El paquete no es un modelo completo: excluye las cabezas de lenguaje y visión no utilizadas, los bloques finales de visión, la cabeza de distancia y el adaptador LoRA separado. Lo que sí incluye es la extracción de características penúltimas de DINOv2/SigLIP, las entradas de parches, la proyección multimodal y de pose, el módulo de embedding, 32 bloques bidireccionales de prefijo de lenguaje, la normalización final y la cabeza de regresión de acciones.
 
-Su relevancia radica en ser una adaptación de hardware específica: permite ejecutar la política OmniVLA sobre NPUs de Tenstorrent en lugar de GPU, un paso hacia el despliegue de modelos de robótica en silicio no dependiente de CUDA. La licencia es compuesta (MIT de OmniVLA, acuerdo comunitario Llama 2 y Apache 2.0 del backbone).
+Su relevancia radica en que permite ejecutar la política de navegación de OmniVLA sobre hardware de Tenstorrent, una alternativa a GPU para despliegue en robótica, con un desglose por componentes que facilita la carga selectiva de tensores y la integración en pipelines de inferencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language-action (DINOv2 + SigLIP + tronco de lenguaje bidireccional de 32 bloques + cabeza de regresión de acciones) |
+| Arquitectura | Vision-language-action (VLA) con backbone de lenguaje tipo Llama 2 y extractores de visión DINOv2/SigLIP; 32 bloques bidireccionales de prefijo de lenguaje |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 y FP32 (solo pesos de inferencia) |
-| Idiomas soportados | en (inglés) |
-| Licencia | omnivla-mit-llama2-apache2 (MIT + Llama 2 + Apache 2.0) |
-| Formato de pesos | safetensors (BF16/FP32), componentes separados |
-| Tamano del repositorio | 15.0 GB |
-| Hardware objetivo | Tenstorrent Tensix (Wormhole, Blackhole) |
-| Modelo base | NHirose/omnivla-original |
+| Tipos de cuantizacion | BF16 y FP32 (sin cuantizacion entera documentada) |
+| Idiomas soportados | en (ingles) |
+| Licencia | omnivla-mit-llama2-apache2 (MIT de OmniVLA + acuerdo comunitario Llama 2 + Apache 2.0 del backbone) |
+| Formato de pesos | safetensors (carpeta `components-bf16/`, 15,01 GB) |
 
 ## Arquitectura y entrenamiento
 
-El paquete contiene la política de inferencia del OmniVLA original. La arquitectura combina dos extractores de características visuales de penúltima capa (DINOv2 y SigLIP), proyecciones multimodales y de pose, una capa de embedding, 32 bloques de prefijo de lenguaje con atención bidireccional, una normalización final y una cabeza de regresión de acciones. No se incluyen las cabezas de lenguaje y visión no utilizadas, los bloques de visión finales, la cabeza de distancia ni el adaptador LoRA, que forman parte del modelo original pero no de esta política de navegación.
+La arquitectura combina extracción de características visuales con DINOv2 y SigLIP, proyección multimodal y de pose, y un tronco de lenguaje heredado de Llama 2 con 32 bloques de prefijo bidireccional. La salida es una cabeza de regresión de acciones que produce comandos de navegación. El paquete conserva la atención bidireccional del prefijo y el recorte original de tokens de acción, que deben respetarse al integrar el modelo.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en esta ficha. La model card indica que la integración requiere la arquitectura original, el tokenizer, el procesador de imágenes y el mapeo de nombres de componentes, y advierte de que debe preservarse la atención de prefijo bidireccional y el recorte original de tokens de acción. El paquete incluye un cargador de componentes por streaming (`load_components.py`) bajo Apache 2.0.
+No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. El modelo base es `NHirose/omnivla-original`, y este repositorio es una preparación de pesos para NPU Tensix, no un reentrenamiento. Se excluyen las cabezas de lenguaje y visión no usadas, los bloques finales de visión, la cabeza de distancia y el adaptador LoRA.
 
 ## Capacidades
 
-- Predicción de acciones de navegación robótica a partir de entradas visuales y de pose.
-- Extracción de características visuales mediante DINOv2 y SigLIP.
+- Navegación robótica basada en visión: genera acciones de navegación a partir de observaciones visuales y de pose.
+- Extracción de características visuales con DINOv2/SigLIP (características penúltimas).
+- Procesamiento multimodal con proyección de pose e inputs de parches.
 - Regresión de acciones mediante cabeza dedicada.
-- Procesamiento multimodal imagen + pose.
-- Ejecución sobre NPUs Tenstorrent Tensix (Wormhole, Blackhole).
-- Carga por streaming de componentes individuales para despliegue por etapas.
-- No incluye generación de texto libre, tool calling, agentes ni capacidades conversacionales (las cabezas de lenguaje están excluidas).
+- Inferencia sobre NPU Tensix de Tenstorrent (Wormhole, Blackhole).
+- Carga selectiva por componentes mediante el script `load_components.py`.
+- No incluye generación de texto libre, tool calling, agentes ni capacidades multilingües más allá del inglés.
 
 ## Casos de uso
 
-- Navegación autónoma de robots móviles: la política predice acciones de movimiento a partir de imágenes y pose, adecuada para plataformas que operan sobre NPUs Tenstorrent en lugar de GPU.
-- Despliegue en hardware no CUDA: permite ejecutar la política OmniVLA en aceleradores Tensix Wormhole o Blackhole, útil en entornos con restricciones de suministro de GPU.
-- Investigación en robótica con hardware alternativo: sirve para comparar el rendimiento de la política sobre NPU frente a GPU manteniendo los mismos pesos.
-- Integración en pipelines de robótica embebida: el cargador por streaming permite cargar solo los componentes necesarios (por ejemplo, `llm_00`) para reducir el uso de memoria.
-- Reproducción de experimentos OmniVLA: al conservar la arquitectura y el mapeo de componentes, permite reproducir resultados del modelo original en infraestructura Tensix.
-- Evaluación de portabilidad de modelos VLA: útil para estudiar el esfuerzo de adaptación de un modelo vision-language-action a un backend de hardware distinto.
-- Prototipado de navegación en laboratorio: con 15 GB de pesos en BF16, se puede desplegar en estaciones con NPU Tensix para pruebas de política antes de pasar a robot real.
+- Navegación autónoma de robots móviles en interiores: el modelo consume observaciones visuales y de pose y produce comandos de acción, adecuado para políticas de navegación punto a punto en robots con NPU Tenstorrent.
+- Despliegue en hardware Tensix: permite ejecutar la política en Wormhole o Blackhole sin depender de GPU, útil en plataformas robóticas con restricciones de consumo.
+- Integración en pipelines de robótica con carga selectiva: el script `load_components.py` permite transmitir componentes individuales (por ejemplo `llm_00`), facilitando la gestión de memoria en dispositivos con VRAM limitada.
+- Investigación en VLA: sirve como referencia para estudiar atención bidireccional de prefijo y regresión de acciones en políticas de navegación.
+- Evaluación comparativa de backbones de visión: al conservar DINOv2/SigLIP, permite analizar el impacto de las características visuales en la navegación.
+- Prototipado de sistemas de navegación en simulación: los pesos en BF16/FP32 pueden cargarse en PyTorch para validar la política antes de portarla a NPU.
 
 ## Benchmarks y rendimiento
 
@@ -56,42 +52,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: NPUs Tenstorrent Tensix (Wormhole, Blackhole).
-- VRAM/RAM estimada: el repositorio completo ocupa 15.01 GB en BF16/FP32; el cargador por streaming permite cargar componentes individuales para reducir el uso de memoria.
-- GPU: no aplica como objetivo principal; el paquete está preparado para Tensix, aunque los pesos en safetensors son legibles desde PyTorch.
-- ¿Cabe en GPU consumer? No disponible; el tamaño de 15 GB en BF16 supera la VRAM de muchas GPU consumer, pero al cargar por componentes podría ser viable en GPUs de 24 GB o más.
-- Opciones de despliegue: cargador propio `load_components.py` (streaming de componentes), PyTorch + safetensors; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada: el paquete ocupa 15,01 GB en disco en BF16/FP32; la memoria de inferencia depende de los componentes cargados y no está documentada.
+- GPU recomendadas: no disponible (el destino principal son NPU Tensix de Tenstorrent: Wormhole y Blackhole).
+- Compatibilidad con GPU de consumo: no disponible; el tamaño del paquete (15 GB) sugiere que no cabe en GPU de consumo de gama media sin carga selectiva por componentes.
+- Opciones de despliegue: PyTorch con safetensors y el cargador `load_components.py`; no se documentan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Hardware objetivo | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| OmniVLA (Tensix, esta ficha) | no disponible | no disponible | Tenstorrent Tensix | MIT + Llama 2 + Apache 2.0 | Hugging Face (Xylolabs) |
-| NHirose/omnivla-original | no disponible | no disponible | GPU (PyTorch) | MIT + Llama 2 + Apache 2.0 | Hugging Face |
-| Otros modelos VLA de navegación | no disponible | no disponible | GPU | variable | no disponible |
+| Modelo | Tipo | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| OmniVLA (este paquete, Tensix) | VLA de navegación, pesos parciales BF16/FP32 | no disponible | omnivla-mit-llama2-apache2 | Hugging Face, 15,01 GB |
+| NHirose/omnivla-original | VLA de navegación completo | no disponible | MIT + Llama 2 + Apache 2.0 | Hugging Face |
+| Otros VLA de navegación | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparativo entre esta adaptación y el modelo original ni con otras políticas VLA de navegación.
+No se dispone de datos de rendimiento comparativo entre alternativas.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de propósito general: las cabezas de lenguaje y visión están excluidas, por lo que no genera texto ni mantiene conversaciones.
-- Requiere la arquitectura original, el tokenizer, el procesador de imágenes y el mapeo de nombres de componentes para funcionar; no es autónomo.
-- Debe preservarse la atención de prefijo bidireccional y el recorte original de tokens de acción; un mal uso altera las predicciones.
-- Licencia compuesta: MIT de OmniVLA, acuerdo comunitario y política de uso aceptable de Llama 2, y Apache 2.0 del backbone. El uso comercial está sujeto a las restricciones de Llama 2.
-- Solo soporta inglés en las etiquetas de idioma declaradas.
-- Riesgo de alucinación y sesgos: no disponible en la información proporcionada; al ser una política de navegación, los errores se manifiestan como acciones incorrectas, no como texto.
-- Repositorio con 0 descargas y 0 likes; madurez y validación en producción no confirmadas.
-- El paquete fue renombrado el 2026-11-27 y los archivos se movieron a `components-bf16/`; verificar rutas en integraciones antiguas.
+- El paquete no es un modelo completo: faltan cabezas de lenguaje y visión, bloques finales de visión, cabeza de distancia y adaptador LoRA; requiere la arquitectura, tokenizador, procesador de imagen y mapeo de nombres de componentes originales.
+- Debe preservarse la atención bidireccional del prefijo y el recorte original de tokens de acción; ignorarlo produce resultados incorrectos.
+- Solo soporta inglés en las etiquetas declaradas; no hay capacidades multilingües documentadas.
+- Licencia compuesta (MIT + acuerdo comunitario Llama 2 + Apache 2.0): el uso comercial está sujeto a la política de uso aceptable de Llama 2; revisar `LICENSE` y `NOTICE`.
+- Proyecto comunitario independiente, no afiliado ni respaldado por Tenstorrent Inc.
+- Riesgo de alucinación y sesgos: no documentado para este paquete; al ser una política de acciones, los errores se manifiestan como comandos de navegación incorrectos.
+- Sin benchmarks publicados; no hay evidencia de rendimiento en producción en la información disponible.
 
 ## Enlaces
 
-- Hugging Face (esta ficha): https://huggingface.co/Xylolabs/omnivla-original-Tenstorrent-Tensix-Components
+- Hugging Face: https://huggingface.co/Xylolabs/omnivla-original-Tenstorrent-Tensix-Components
 - Modelo base: https://huggingface.co/NHirose/omnivla-original
 - Proyecto OmniVLA: https://github.com/NHirose/OmniVLA
 - Llama 2: https://huggingface.co/meta-llama/Llama-2-7b-hf
 - DINOv2: https://huggingface.co/facebook/dinov2-with-registers-large
 - SigLIP: https://huggingface.co/timm/vit_so400m_patch14_siglip_224.webli
-- Documentación Tenstorrent: https://docs.tenstorrent.com
-- Cargador de componentes: https://huggingface.co/Xylolabs/omnivla-original-Tenstorrent-Tensix/blob/main/components-bf16/load_components.py
-- Licencia: https://huggingface.co/Xylolabs/omnivla-original-Tenstorrent-Tensix/blob/main/LICENSE

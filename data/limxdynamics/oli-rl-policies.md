@@ -2,94 +2,98 @@
 
 ## Resumen
 
-`limxdynamics/oli-rl-policies` es una coleccion de politicas de control entrenadas mediante aprendizaje por refuerzo (RL) para el robot humanoide de tamano completo LimX Oli, identificado internamente como `HU_D04_01` y con 31 articulaciones. No se trata de un modelo de lenguaje, sino de un paquete de controladores en formato ONNX que traducen observaciones del robot (estado de articulaciones, sensores) en comandos de actuacion. Lo desarrolla LimX Dynamics, fabricante del propio robot, y se distribuye bajo licencia Apache 2.0.
+`limxdynamics/oli-rl-policies` es un paquete de politicas de aprendizaje por refuerzo en formato ONNX para el robot humanoide de cuerpo completo LimX Oli (`HU_D04_01`, 31 articulaciones), desarrollado por LimX Dynamics. Incluye cuatro controladores: marcha (walk), imitacion de movimiento (mimic, con un gesto de saludo), postura estatica (stand) y amortiguacion (damping), listos para ejecutarse en simulacion MuJoCo o en el robot real mediante el repositorio `humanoid-rl-deploy-python`.
 
-El repositorio incluye cuatro controladores: marcha (walk), imitacion de movimiento con saludo (mimic), postura de pie (stand) y amortiguacion (damping). Las politicas de marcha e imitacion son redes neuronales exportadas a ONNX; las de stand y damping son ficheros de parametros articulares en YAML. El paquete esta pensado para ejecutarse tanto en el simulador MuJoCo como en el robot fisico mediante el repositorio de despliegue `humanoid-rl-deploy-python`, lo que lo convierte en una pieza practica para flujos sim2real en robotica humanoide.
+El modelo no es un modelo de lenguaje: es un conjunto de redes neuronales de politica entrenadas con refuerzo para control de locomocion y seguimiento de movimiento en un bipedo de 31 grados de libertad. Su relevancia radica en que permite reproducir y desplegar politicas de control sim2real de forma abierta, con licencia Apache 2.0, y probarlas directamente en el navegador a traves del Space `oli-teleop`.
 
-Su relevancia actual radica en que expone publicamente el resultado de un pipeline de RL para locomocion bípeda y motion imitation en un humanoide de 31 grados de libertad, con integracion directa en simulacion (MuJoCo) y en hardware, ademas de una demo interactiva en el navegador (Oli Teleop) que ejecuta las politicas de marcha y saludo. El repositorio ocupa 0,0 GB segun Hugging Face, lo que sugiere un peso muy reducido, coherente con redes de control compactas.
+La arquitectura concreta de cada red no se detalla en la informacion disponible; los ficheros se publican como artefactos ONNX acompanados de ficheros YAML de parametros (`walk_param.yaml`, `mimic_param.yaml`, `joint_params.yaml`). El repositorio tiene un tamano de 0,0 GB y 25 descargas en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Politicas de RL exportadas a ONNX (redes de control para locomocion e imitacion); controladores stand y damping basados en parametros articulares YAML |
+| Arquitectura | Red neuronal de politica de aprendizaje por refuerzo exportada a ONNX (detalle de capas no disponible) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de control robotico, no de lenguaje) |
-| Tipos de cuantizacion | no disponible (formato ONNX; no se documentan variantes cuantizadas) |
-| Idiomas soportados | en, zh (documentacion y model card) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje) |
+| Tipos de cuantizacion | no disponible (artefactos ONNX sin cuantizacion documentada) |
+| Idiomas soportados | en, zh (documentacion y etiquetas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (`policy.onnx`, `lin_encoder.onnx`, `priv_encoder.onnx`) y YAML (`walk_param.yaml`, `mimic_param.yaml`, `joint_params.yaml`) |
+| Formato de pesos | ONNX (`policy.onnx`, `lin_encoder.onnx`, `priv_encoder.onnx`) y YAML de parametros |
 
 ## Arquitectura y entrenamiento
 
-El paquete contiene politicas entrenadas con aprendizaje por refuerzo para el humanoide LimX Oli (`HU_D04_01`, 31 articulaciones). La politica de marcha se distribuye como un unico `policy.onnx` acompanado de `walk_param.yaml`. La politica de imitacion (mimic, que reproduce un gesto de saludo) incorpora ademas dos codificadores separados, `lin_encoder.onnx` y `priv_encoder.onnx`, junto con `mimic_param.yaml`; esta estructura de encoder lineal mas encoder privilegiado es habitual en pipelines de RL con informacion privilegiada en entrenamiento (asymmetric actor-critic) para imitacion de movimiento sim2real. Los controladores de stand y damping no son redes neuronales, sino ficheros de parametros articulares (`joint_params.yaml`).
+El paquete contiene politicas entrenadas con aprendizaje por refuerzo para el humanoide LimX Oli (`HU_D04_01`, 31 articulaciones). El controlador de imitacion incluye tres redes ONNX: `policy.onnx`, `lin_encoder.onnx` y `priv_encoder.onnx`, lo que sugiere una arquitectura con codificadores separados para informacion lineal y privilegiada, tipica de esquemas de aprendizaje por refuerzo asimetrico con observaciones privilegiadas en entrenamiento. El controlador de marcha usa un unico `policy.onnx` junto con `walk_param.yaml`.
 
-No se especifican en la informacion disponible el numero de parametros de las redes, el volumen de datos de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF/DPO (no aplicables en este dominio). Tampoco se detalla la innovacion algoritmica concreta (por ejemplo, PPO, AMP u otros) ni el proceso de entrenamiento en simulacion ni el pipeline de sim2real mas alla de la referencia a MuJoCo y al repositorio de despliegue. Los ficheros se sincronizan tal cual desde el repositorio GitHub `humanoid-rl-deploy-python`, que se indica como fuente de verdad.
+No se dispone de informacion sobre el numero de tokens, episodios o pasos de entrenamiento, la composicion de los datos, ni si se emplearon tecnicas de ajuste fino como RLHF o DPO (no aplicables en este dominio). Los controladores de postura y amortiguacion no son redes neuronales: se definen mediante `joint_params.yaml`. Los ficheros se sincronizan tal cual desde el repositorio GitHub `humanoid-rl-deploy-python`, que se indica como fuente de verdad.
 
 ## Capacidades
 
-- Locomocion bipeda: politica de marcha (`walk_controller`) que genera comandos de actuacion para el humanoide de 31 articulaciones.
-- Imitacion de movimiento: politica de mimic (`mimic_controller`) que reproduce un gesto de saludo, con encoders lineal y privilegiado.
-- Postura estatica: controlador de stand (`stand_controller`) mediante parametros articulares.
-- Control de amortiguacion: controlador de damping (`damping_controller`) mediante parametros articulares.
-- Ejecucion en simulacion MuJoCo y en robot fisico mediante `humanoid-rl-deploy-python`.
-- Control por mando: asignacion de botones (R1 + X para marcha, L1 + B para mimic, L1 + Y para stand, L1 + A para damping).
-- Despliegue en ROS 1, ROS 2 y C++ mediante repositorios complementarios.
-- Demo interactiva en navegador (Oli Teleop) con control por teclado (WASD para moverse, G para saludar).
-- Soporte de documentacion en ingles y chino.
-- No incluye generacion de texto, razonamiento, codigo, vision, tool calling ni capacidades de agentes; es un modelo de control robotico.
+- Locomocion bipeda: controlador de marcha (`walk_controller`) activable con R1 + X en el mando.
+- Imitacion de movimiento: controlador `mimic_controller` con gesto de saludo, activable con L1 + B.
+- Postura estatica: controlador `stand_controller`, activable con L1 + Y.
+- Modo de amortiguacion: controlador `damping_controller`, activable con L1 + A.
+- Ejecucion en simulacion MuJoCo (`humanoid-mujoco-sim`) y en el robot real mediante `humanoid-rl-deploy-python`.
+- Despliegue alternativo en ROS 1, ROS 2 y C++ mediante los repositorios `humanoid-rl-deploy-ros`, `humanoid-rl-deploy-ros2` y `humanoid-rl-deploy-cpp`.
+- Demostracion interactiva en navegador mediante el Space `oli-teleop`, con control por teclado (W A S D para desplazarse, G para saludar).
+- No dispone de generacion de texto, razonamiento, codigo, vision, tool calling ni capacidades de agente.
 
 ## Casos de uso
 
-- Simulacion y validacion de politicas de marcha: ejecutar `walk_controller` en MuJoCo con `humanoid-mujoco-sim` para comprobar el comportamiento antes de tocar hardware, reduciendo el riesgo en el robot fisico.
-- Demostracion interactiva de locomotion: usar la demo Oli Teleop en el navegador para conducir al humanoide virtual con WASD y activar el saludo con G, util para presentaciones y evaluacion rapida sin instalacion.
-- Desarrollo de politicas propias: reemplazar `walk_controller/policy/default/policy.onnx` por una politica entrenada por el equipo y desplegarla con el mismo pipeline de referencia.
-- Investigacion en motion imitation: emplear la politica de mimic y sus encoders (`lin_encoder.onnx`, `priv_encoder.onnx`) como punto de partida para estudiar imitacion de gestos en bipedos.
-- Integracion en stacks ROS 1 / ROS 2 / C++: desplegar los controladores en arquitecturas roboticas existentes mediante `humanoid-rl-deploy-ros`, `humanoid-rl-deploy-ros2` o `humanoid-rl-deploy-cpp`.
-- Pruebas de sim2real: comparar el comportamiento de las politicas en MuJoCo frente al robot real para estudiar la brecha de simulacion a realidad.
-- Formacion de operadores: entrenar a personal en el uso del mando y la secuencia de controladores (marcha, mimic, stand, damping) en simulacion antes de operar el robot fisico.
+- Investigacion en locomocion bipeda: el paquete permite reproducir en MuJoCo las politicas de marcha y saludo del humanoide Oli y sustituir `walk_controller/policy/default/policy.onnx` por politicas propias para comparar rendimiento.
+- Desarrollo de controladores sim2real: el flujo de trabajo con `humanoid-mujoco-sim` y `humanoid-rl-deploy-python` permite validar una politica en simulacion antes de desplegarla en el robot fisico, reduciendo el riesgo de fallos mecanicos.
+- Integracion en sistemas ROS 1 o ROS 2: los repositorios `humanoid-rl-deploy-ros` y `humanoid-rl-deploy-ros2` permiten incorporar los controladores a pilas de robotica estandar y combinarlos con percepcion o planificacion.
+- Demostraciones y divulgacion: el Space `oli-teleop` ejecuta las politicas de marcha y saludo en el navegador sin instalacion, util para presentar el robot en ferias, aulas o documentacion tecnica.
+- Evaluacion de tecnicas de imitacion de movimiento: el controlador `mimic_controller` con codificadores `lin_encoder.onnx` y `priv_encoder.onnx` sirve como referencia para estudiar esquemas de observaciones privilegiadas en aprendizaje por refuerzo.
+- Prototipado de control de bajo nivel en C++: el repositorio `humanoid-rl-deploy-cpp` permite integrar las politicas en sistemas embebidos o de tiempo real con requisitos de latencia estrictos.
+- Formacion de operadores: los modos stand y damping permiten practicar secuencias seguras de arranque y parada del robot antes de habilitar la marcha.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de recompensa, tasas de exito, estabilidad ni comparaciones cuantitativas de rendimiento de las politicas.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio ocupa 0,0 GB y las politicas son redes ONNX compactas, por lo que la carga en GPU no deberia ser exigente, pero no se aportan cifras.
-- GPU recomendadas: no disponible. La model card no especifica requisitos de GPU; el flujo de simulacion descrito se ejecuta en Linux x86_64.
-- Compatibilidad con GPU de consumo: no disponible de forma explicita; dado el tamano reducido del repositorio, es plausible, pero no se confirma en la documentacion.
-- Opciones de despliegue: MuJoCo (`humanoid-mujoco-sim`), `humanoid-rl-deploy-python`, `humanoid-rl-deploy-ros`, `humanoid-rl-deploy-ros2`, `humanoid-rl-deploy-cpp`; runtime ONNX para las politicas.
-- Dependencias del flujo de simulacion: `limxsdk-lowlevel` (wheel para Linux x86_64), `click`, variable de entorno `ROBOT_TYPE=HU_D04_01`, y los programas `simulator.py`, `main.py` y `robot-joystick`.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible; al tratarse de redes ONNX de politica para control en tiempo real, el requisito de GPU es bajo o inexistente, pero no se documenta.
+- GPU recomendadas: no disponible.
+- Ejecucion en GPU consumer: no disponible; el flujo de simulacion documentado se ejecuta en Linux x86_64 con MuJoCo y no especifica GPU.
+- Opciones de despliegue: `humanoid-rl-deploy-python` (Python), `humanoid-rl-deploy-ros`, `humanoid-rl-deploy-ros2`, `humanoid-rl-deploy-cpp` y simulacion con `humanoid-mujoco-sim`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponible.
+- Dependencias del flujo de simulacion: `limxsdk-lowlevel` (wheel para Linux x86_64 amd64), `click`, variable de entorno `ROBOT_TYPE=HU_D04_01` y tres procesos (`simulator.py`, `main.py`, `robot-joystick`).
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye otros paquetes de politicas RL para humanoides con los que comparar parametros, contexto, rendimiento o licencia. Se puede senalar que el ecosistema de referencia del propio autor incluye los repositorios `humanoid-rl-deploy-python`, `humanoid-rl-deploy-ros`, `humanoid-rl-deploy-ros2` y `humanoid-rl-deploy-cpp`, pero no son modelos alternativos comparables.
+No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. El paquete es especifico del hardware LimX Oli (`HU_D04_01`, 31 articulaciones) y no se citan alternativas de otros fabricantes ni de otros humanoides.
+
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| limxdynamics/oli-rl-policies | no disponible | no disponible | no disponible | Apache 2.0 | Hugging Face, ModelScope y GitHub |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Especifico de hardware: las politicas estan entrenadas para el LimX Oli (`HU_D04_01`, 31 articulaciones); no son transferibles directamente a otros robots sin reentrenamiento.
-- Riesgo fisico: las politicas accionan un robot real. La model card exige probar primero en simulacion, contar con un operador entrenado y mantener el paro de emergencia al alcance.
-- Documentacion tecnica incompleta: no se detallan parametros de red, datos de entrenamiento, algoritmo de RL ni metricas de rendimiento, lo que dificulta la evaluacion rigurosa.
-- Ambito limitado: solo cubre marcha, un gesto de saludo (mimic), stand y damping; no incluye manipulacion, percepcion ni otras tareas.
-- Idiomas: la documentacion esta en ingles y chino; no hay version en castellano.
-- Licencia: Apache 2.0 permite uso comercial, pero debe respetarse la atribucion y las condiciones de la licencia; el robot fisico y el SDK (`limxsdk-lowlevel`) pueden tener terminos propios.
-- Fuente de verdad: los ficheros se sincronizan desde GitHub (`humanoid-rl-deploy-python`); posibles divergencias con el repositorio de Hugging Face deben resolverse consultando GitHub.
-- Sin datos de sesgos, alucinacion o limitaciones de contexto por no ser un modelo de lenguaje; esas categorias no aplican.
+- Las politicas estan disenadas especificamente para el humanoide LimX Oli `HU_D04_01` de 31 articulaciones; no son transferibles a otros robots sin reentrenamiento.
+- No se documenta la arquitectura interna ni el proceso de entrenamiento, lo que dificulta la reproducibilidad y el analisis tecnico.
+- El paquete incluye solo cuatro controladores (marcha, saludo, postura y amortiguacion); no cubre tareas de manipulacion, percepcion ni navegacion autonoma.
+- Los controladores de postura y amortiguacion son parametros YAML, no redes neuronales, por lo que su comportamiento depende del ajuste manual de `joint_params.yaml`.
+- Riesgo de seguridad en robot fisico: la model card advierte explicitamente de probar primero en simulacion, contar con un operador formado y mantener el paro de emergencia al alcance.
+- La licencia Apache 2.0 permite uso comercial, pero el software de bajo nivel `limxsdk-lowlevel` y el simulador tienen sus propias condiciones, no detalladas en la informacion disponible.
+- El repositorio de Hugging Face es un espejo del repositorio GitHub `humanoid-rl-deploy-python`, que se declara como fuente de verdad; pueden existir desincronizaciones.
+- No se han publicado benchmarks ni metricas de rendimiento (tasa de exito, velocidad de marcha, estabilidad), por lo que no es posible evaluar cuantitativamente su calidad.
+- El numero de descargas (25) y de likes (0) indica una adopcion muy baja en el momento de la consulta.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/limxdynamics/oli-rl-policies
-- Demo Oli Teleop (Spaces): https://huggingface.co/spaces/limxdynamics/oli-teleop
-- Repositorio de despliegue Python: https://github.com/limxdynamics/humanoid-rl-deploy-python
-- Simulador MuJoCo: https://github.com/limxdynamics/humanoid-mujoco-sim
-- Descripcion del robot (URDF / MJCF / USD): https://github.com/limxdynamics/humanoid-description
+- Space de demostracion: https://huggingface.co/spaces/limxdynamics/oli-teleop
+- ModelScope: https://www.modelscope.cn/models/LimXDynamics/oli-rl-policies
+- Repositorio de despliegue en Python: https://github.com/limxdynamics/humanoid-rl-deploy-python
+- Repositorio del simulador MuJoCo: https://github.com/limxdynamics/humanoid-mujoco-sim
+- Modelos del robot (URDF / MJCF / USD): https://github.com/limxdynamics/humanoid-description
 - Despliegue ROS 1: https://github.com/limxdynamics/humanoid-rl-deploy-ros
 - Despliegue ROS 2: https://github.com/limxdynamics/humanoid-rl-deploy-ros2
 - Despliegue C++: https://github.com/limxdynamics/humanoid-rl-deploy-cpp
-- Mirror en ModelScope: https://www.modelscope.cn/models/LimXDynamics/oli-rl-policies
-- Organizacion en Hugging Face: https://huggingface.co/limxdynamics
+- Galeria de la comunidad: https://limxdynamics.github.io/awesome-limx/#robot=Oli
+- Perfil de Hugging Face de LimX Dynamics: https://huggingface.co/limxdynamics
 - Organizacion en GitHub: https://github.com/limxdynamics
 - Sitio web: https://www.limxdynamics.com/en
-- Contacto: opensource@limxdynamics.com

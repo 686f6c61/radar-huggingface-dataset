@@ -2,91 +2,93 @@
 
 ## Resumen
 
-Quds v4-pro es un modelo de reconocimiento automatico del habla (ASR) especializado en persa (farsi), desarrollado por el autor independiente hojreh. Se presenta como la version "pro" del modelo Quds v4 y esta orientado a la transcripcion de audio en dominios de estudios islamicos: Coran, tafsir (exegesis) y fiqh (jurisprudencia). El modelo se distribuye bajo la etiqueta de pipeline `automatic-speech-recognition` y declara soporte unicamente para el idioma persa.
+Quds v4 pro es un modelo de reconocimiento automático del habla (ASR) en persa (farsi) desarrollado por el usuario hojreh, orientado específicamente al dominio de estudios islámicos: transcripción de recitación del Corán, tafsir y textos de fiqh (jurisprudencia). Se presenta como la versión "pro" del modelo Quds v4 (publicado en formato ONNX), con tres mejoras declaradas por el autor: mayor precisión, mejor robustez frente al ruido y soporte unificado de transcripción offline y en streaming en un único modelo.
 
-Segun la model card, la version pro incorpora tres mejoras respecto a Quds v4: mayor precision, mayor robustez frente al ruido para transcripcion en entornos ruidosos y la unificacion de los modos offline y streaming en un unico modelo. La arquitectura declarada en las etiquetas es FastConformer con decodificacion hibrida RNNT, si bien la model card no detalla el numero de parametros ni la configuracion exacta de la red.
+El modelo emplea una arquitectura híbrida FastConformer con decodificación RNNT (transducer), una combinación habitual en ASR moderno que equilibra precisión y eficiencia de inferencia. Incluye soporte de timestamps y está etiquetado con el paper arXiv:2505.21230, que introduce la métrica SW-WER (según la referencia del propio autor). El modelo está publicado en Hugging Face con pipeline `automatic-speech-recognition` y etiqueta de idioma `fa`.
 
-El modelo declara resultados de evaluacion sobre el conjunto `hojreh/hawza-asr-eval-v2` con un WER del 12,08 %, un SW-WER del 9,57 % y un CER del 6,34 %. No obstante, la distribucion no es abierta: el autor indica que para probar o comprar el modelo hay que dejar un correo electronico en la seccion de discusiones de Hugging Face, lo que limita su evaluacion independiente y su uso directo en produccion.
+Su relevancia radica en la especialización vertical: la mayoría de los modelos ASR multilingües tienen un rendimiento pobre en persa y, en particular, en vocabulario religioso y terminología jurídica islámica. Quds v4 pro declara métricas sobre un conjunto de evaluación propio del dominio (hawza-asr-eval-v2), aunque no se han publicado detalles sobre el tamaño del modelo, los datos de entrenamiento ni la licencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | FastConformer con decodificacion hibrida RNNT (segun etiquetas de la model card) |
+| Arquitectura | FastConformer híbrido con decodificación RNNT (transducer) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | Persa (fa) |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (el modelo base Quds v4 se distribuye en ONNX; el formato de esta version pro no se especifica) |
+| Formato de pesos | no disponible (el modelo base Quds v4 se publica en ONNX; el formato de esta versión pro no se especifica) |
 
 ## Arquitectura y entrenamiento
 
-La model card etiqueta el modelo como FastConformer, una variante de Conformer con atencion por bloques que reduce el coste computacional en tareas de audio de secuencias largas, combinada con decodificacion hibrida RNNT (transducer). Esta combinacion es habitual en ASR de produccion porque permite transcripcion en streaming y en modo offline con un mismo conjunto de pesos, algo que el autor destaca explicitamente como novedad de la version pro.
+La arquitetura declarada en las etiquetas es FastConformer híbrido con RNNT. FastConformer es una variante del Conformer que reduce la resolución temporal de las representaciones intermedias (mediante subsampling por capas) para disminuir el coste computacional manteniendo la precisión, y la decodificación RNNT (Recurrent Neural Network Transducer) permite alineación monotónica y streaming sin necesidad de un modelo de lenguaje externo. El modelo se presenta como "híbrido", lo que en la literatura ASR suele indicar la combinación de salidas CTC y RNNT en un mismo encoder.
 
-No se proporciona informacion sobre el volumen de datos de entrenamiento, la composicion del dataset, el uso de tecnicas de aumento de datos, ni si se aplicaron etapas de ajuste fino supervisado o alineamiento. Tampoco se detalla la innovacion concreta que permite unificar offline y streaming, ni el mecanismo de robustez frente al ruido mas alla de la afirmacion cualitativa de la model card. El unico dato verificable sobre evaluacion es el conjunto `hojreh/hawza-asr-eval-v2`, de autoria del propio desarrollador.
+El autor declara que esta versión pro es un modelo unificado que soporta tanto transcripción offline como streaming. No se dispone de información sobre el número de parámetros, el volumen de datos de entrenamiento, la composición del dataset, el uso de técnicas de aumento de datos o de ajuste fino con RLHF/DPO (no aplicable en ASR puro), ni sobre detalles del tokenizador o del vocabulario. Tampoco se especifica si el modelo incluye puntuación, normalización de texto o soporte de diacríticos árabes/persas.
 
 ## Capacidades
 
-- Transcripcion de voz a texto en persa (farsi) con salida de texto plano.
-- Generacion de marcas de tiempo (timestamp) en la transcripcion, segun la etiqueta `timestamp` de la model card.
-- Modo offline y modo streaming unificados en un unico modelo.
-- Robustez declarada frente a ruido ambiental para entornos no controlados.
-- Especializacion lexica en dominios de estudios islamicos: Coran, tafsir y fiqh, lo que sugiere un vocabulario adaptado a terminologia religiosa y juridica.
-- No se declara soporte de tool calling, function calling, agentes ni razonamiento multi-paso.
-- No se declara capacidad multimodal (vision o audio mas alla del propio ASR).
-- No se declara modo "thinking" ni etiquetas think.
+- Reconocimiento automático del habla en persa (farsi), orientado a contenido de estudios islámicos (Corán, tafsir, fiqh).
+- Transcripción offline y en streaming con el mismo modelo, según declara el autor.
+- Generación de timestamps (etiqueta `timestamp`), útil para alineación de audio con texto.
+- Robustez frente a ruido mejorada respecto a Quds v4, según declaración del autor.
+- Decodificación RNNT, que facilita el procesamiento incremental de audio.
+- No se declara soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión ni audio de entrada más allá de la propia señal de voz.
+- Capacidad multilingüe: no disponible; el modelo está etiquetado únicamente para persa.
 
 ## Casos de uso
 
-- Transcripcion de sermones y clases religiosas: el modelo puede convertir grabaciones de conferencias sobre tafsir o fiqh en texto con marcas de tiempo, aprovechando su especializacion lexica en terminologia islamica en persa.
-- Digitalizacion de archivos de audio de hawza (seminarios religiosos): permite indexar y buscar contenido en grabaciones largas gracias a la salida con timestamps.
-- Subtitulado de videos divulgativos en persa: el modo streaming unificado facilita la generacion de subtitulos cuasi en tiempo real en retransmisiones o clases en linea.
-- Asistentes de voz para consulta de textos religiosos: la transcripcion precisa de terminos tecnicos (nombres de suras, conceptos juridicos) reduce errores en la busqueda posterior sobre corpus de texto.
-- Transcripcion en entornos ruidosos: la mejora declarada de robustez frente al ruido lo hace adecuado para grabaciones de mezquitas, aulas o movil en la calle.
-- Pipeline de analitica de audio: integracion en un sistema que transcriba y etiquete contenido hablado en persa para su posterior procesamiento de lenguaje natural o busqueda semantica.
-- Accesibilidad: generacion de transcripciones para personas con discapacidad auditiva en contenido en persa de tematica religiosa o academica.
+- Transcripción de recitación coránica: el modelo está entrenado o ajustado para vocabulario coránico, por lo que puede transcribir audio de recitación con terminología y pronunciación específicas, y con timestamps para alinear versículos.
+- Digitalización de clases y sermones en hawza: transcripción en streaming de conferencias sobre tafsir o fiqh, permitiendo generar actas o subtítulos en tiempo real.
+- Archivado y búsqueda de audio religioso: transcripción offline por lotes de archivos de audio (clases, sermones, recitaciones) para indexar y buscar por texto.
+- Subtitulado automático de vídeos educativos: generación de subtítulos con marcas temporales para contenido en persa de temática jurídica o religiosa.
+- Asistentes de voz para consultas de fiqh: integración como módulo STT en un pipeline de pregunta-respuesta por voz sobre textos jurídicos islámicos.
+- Evaluación de calidad de recitación: uso de la transcripción obtenida para comparar con el texto de referencia y detectar errores o desviaciones en la recitación.
+- Transcripción en entornos ruidosos: el autor destaca la mejora en robustez frente a ruido, lo que permite su uso en grabaciones de aula o mezquita con condiciones acústicas pobres.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el model-index (no verificados de forma independiente), evaluados sobre `hojreh/hawza-asr-eval-v2`:
+Resultados declarados por el autor sobre el conjunto `hojreh/hawza-asr-eval-v2` (métricas no verificadas):
 
 | Metrica | Resultado |
 |---|---|
-| Test WER | 0,1208 (12,08 %) |
-| Test SW-WER | 0,0957 (9,57 %) |
-| Test CER | 0,0634 (6,34 %) |
+| Test WER | 0,120 (12 %) |
+| Test SW-WER | 0,095 (9,5 %) |
+| Test CER | 0,063 (6,3 %) |
 
-No se han publicado en la informacion disponible resultados comparativos con otros modelos en conjuntos de referencia publicos (por ejemplo, Common Voice persa o FLEURS), ni curvas de rendimiento por condicion de ruido o por velocidad de habla.
+No se han publicado resultados de benchmarks adicionales (por ejemplo, MMLU, HumanEval o GSM8K, no aplicables a un modelo ASR) ni comparativas oficiales con otros modelos ASR en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el numero de parametros no se declara, por lo que no puede calcularse.
-- GPU recomendadas: no disponible. Al tratarse de una arquitectura FastConformer de ASR, es plausible que quepa en GPU de consumo, pero no hay datos que lo confirmen.
-- Compatibilidad con GPU de consumo: no confirmada.
-- Opciones de despliegue: no se especifican en la model card (no se mencionan vLLM, llama.cpp, Ollama, TGI ni NeMo). El modelo base Quds v4 se publica en ONNX, pero el formato de esta version pro no se indica.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible; el número de parámetros no se ha publicado, por lo que no puede estimarse con rigor.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: no se especifican en la información disponible; al ser un modelo ASR híbrido FastConformer/RNNT, sería compatible en principio con frameworks de inferencia ASR como NeMo o ONNX Runtime si se publican los pesos en esos formatos, pero esto no está confirmado.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de parametros, contexto ni rendimiento de este modelo ni de alternativas concretas en la informacion proporcionada, por lo que la comparativa cuantitativa no esta disponible. Como referencia cualitativa, el propio autor lo compara con su modelo predecesor Quds v4 (distribuido en ONNX en `hojreh/Quds-v4-onnx`), del que esta version pro se presenta como una mejora en precision, robustez al ruido y unificacion offline/streaming. No se han encontrado en la informacion disponible comparaciones con otros sistemas ASR para persa.
+No se dispone de datos de parámetros, contexto, licencia ni benchmarks comparables en la información proporcionada para establecer una comparativa fiable con alternativas como Whisper (OpenAI), NeMo FastConformer persa u otros modelos ASR en persa. Los únicos datos disponibles son las métricas declaradas por el autor sobre su propio conjunto de evaluación, que no son directamente comparables con benchmarks públicos.
+
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Quds v4 pro | no disponible | no disponible | no disponible | Hugging Face (hojreh/Quds-v4-pro) |
+| Alternativas ASR en persa | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no se puede determinar si el uso comercial esta permitido; en la practica, la distribucion parece condicionada a contacto previo con el autor.
-- El acceso al modelo no es abierto: la model card indica que para probar o comprar hay que dejar un correo en la seccion de discusiones, lo que impide descargarlo y evaluarlo de forma directa.
-- Los resultados de benchmarks son declarados por el autor y no estan verificados de forma independiente (campo `verified: false` en el model-index).
-- El conjunto de evaluacion (`hojreh/hawza-asr-eval-v2`) es de autoria del propio desarrollador y esta orientado al mismo dominio que el modelo, por lo que puede no reflejar el rendimiento en persa general o en otros registros.
-- Soporte limitado a un unico idioma (persa); no se declara capacidad multilingue.
-- No se detallan sesgos conocidos, tasas de alucinacion ni comportamiento en audio con acentos regionales, code-switching o habla espontanea.
-- Especializacion muy marcada en estudios islamicos: el vocabulario puede estar optimizado para ese dominio y degradarse en conversacion general.
-- No hay informacion sobre requisitos de hardware, latencia ni formato de pesos, lo que dificulta planificar su integracion en produccion.
-- La fecha de creacion indicada (2026-09-26) es posterior a la fecha actual de referencia habitual; conviene verificar la vigencia y autenticidad de la publicacion antes de cualquier uso.
+- Sesgos conocidos: no disponible; al estar especializado en contenido islámico, es probable que su rendimiento fuera de ese dominio sea inferior, aunque el autor no publica datos al respecto.
+- Riesgo de alucinación: en ASR el riesgo se manifiesta como sustituciones, inserciones o borrados; el WER declarado del 12 % implica un margen de error no trivial en producción.
+- Limitaciones de contexto o idioma: el modelo solo está etiquetado para persa (fa); no hay evidencia de soporte para árabe clásico ni otros idiomas, pese a que el dominio coránico incluye árabe.
+- Restricciones de licencia: la licencia no está disponible, lo que impide determinar si se permite uso comercial. El autor indica que para "test/buy" hay que dejar un correo en la sección Community, lo que sugiere un modelo de acceso restringido o comercial; debe aclararse antes de cualquier uso en producción.
+- Caveat importante: las métricas de benchmarks están marcadas como no verificadas (`verified: false`) y se han evaluado sobre un dataset propio del autor, no sobre un benchmark público independiente.
+- No se han publicado detalles sobre el tamaño del modelo, los datos de entrenamiento ni el formato de pesos, lo que dificulta la reproducibilidad y la planificación de despliegue.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/hojreh/Quds-v4-pro
-- Discusiones (contacto para prueba/compra): https://huggingface.co/hojreh/Quds-v4-pro/discussions
-- Modelo predecesor Quds v4 (ONNX): https://huggingface.co/hojreh/Quds-v4-onnx
-- Conjunto de evaluacion: https://huggingface.co/datasets/hojreh/hawza-asr-eval-v2
+- Modelo base Quds v4 (ONNX): https://huggingface.co/hojreh/Quds-v4-onnx
+- Dataset de evaluación: https://huggingface.co/datasets/hojreh/hawza-asr-eval-v2
+- Paper SW-WER: https://arxiv.org/abs/2505.21230
+- Discusiones / contacto del autor: https://huggingface.co/hojreh/Quds-v4-pro/discussions

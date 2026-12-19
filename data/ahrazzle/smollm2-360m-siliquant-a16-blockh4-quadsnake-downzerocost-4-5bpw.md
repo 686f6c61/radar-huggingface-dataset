@@ -2,100 +2,102 @@
 
 ## Resumen
 
-SmolLM2-360M SiliQuant A16 + Block-H4 es una versión cuantizada del modelo SmolLM2-360M de HuggingFaceTB, publicada por ahrazzle (Moissanite Labs / Foundation-0) bajo el formato propietario `siliquant-hf-v1`. No se trata de un modelo entrenado desde cero, sino de un checkpoint de SmolLM2-360M (arquitectura Llama con `tie_word_embeddings=True`) cuyos pesos lineales han sido recomprimidos mediante cuantización de retícula algebraica, reduciendo el checkpoint a 294,5 MiB (2,34x de compresión total frente a BF16) con un ancho de bits efectivo de 5,4448 bpw.
+SmolLM2-360M-Siliquant-A16-BlockH4-QuadSnake-DownZeroCost-4.5bpw es una copia cuantizada del modelo base HuggingFaceTB/SmolLM2-360M, desarrollada por ahrazzle (Moissanite Labs / Foundation-0). Se trata de un checkpoint de generacion de texto en ingles almacenado a una media de 5,4448 bits por peso (bpw) en lugar de los 16 bits habituales de precisión completa, lo que reduce el tamano del repositorio a 294,5 MiB (308.775.161 bytes) frente al modelo original.
 
-El interés técnico reside en el esquema de codificación: cada vector de pesos se proyecta sobre la retícula `A_16 = 2Z^16 + C_[16,11,4]`, codificada con bits sistemáticos de Hamming extendido `[16,11,4]` (`qham11`, 0,6875 bpw), cocientes empaquetados al mínimo de bytes (`qquot`, `k_bits` en {2,3,4}) y tuplas CSR dispersas para desbordamientos. La rotación `Block-H4` y el plegado offline de `down_proj` (QuadSnake) eliminan el coste de recolección en tiempo de ejecución (`perm_in=None` en las 224 capas).
+La cuantizacion se realiza mediante la tecnica SiliQuant, que proyecta 224 capas lineales sobre una retícula entera A_16 de 16 dimensiones, aplica una rotacion Hadamard Block-H4 por cada bloque de 4 pesos y pliega la permutacion de entrada de `down_proj` en las matrices vecinas (`gate_proj` y `up_proj`) de forma offline, de modo que no hay reordenaciones en tiempo de ejecucion (`perm_in=None` en las 224 capas, 0,00 % de sobrecoste por gather).
 
-El modelo declara récords internos de la familia SmolLM2-360M en divergencia KL sobre CPython y WikiText-2, con verificación SECDED sin errores de síndrome en 19.660.800 bloques `A_16`. Es relevante para quienes investigan cuantización extrema de LLM pequeños y para despliegues de generación de texto en inglés con huella de memoria mínima.
+El modelo esta pensado para evaluacion en investigacion y para inferencia cuantizada mediante Hugging Face transformers, no para servir en produccion. La calibracion empleo 6.144 tokens disjuntos de validacion de WikiText-2 con grupo g=32, y el compromiso de calidad es explicito: perplejidad de 16,926345 en WikiText-2 frente a 16,394834 en BF16, con un 90,4110 % de acuerdo top-1.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo Llama (base SmolLM2-360M, `tie_word_embeddings=True`) |
-| Parámetros totales | 247.237.974 (según safetensors); la model card cita 314.572.800 pesos en capas lineales cuantizadas |
-| Parámetros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la información proporcionada |
-| Tipos de cuantización | `siliquant-hf-v1`: retícula `A_16`, Hamming extendido `[16,11,4]`, cocientes `k_bits` en {2,3,4}, escalas en fp16/fp32 con bits IEEE-754 exactos; grupo `g=32`; objetivo 4,5 bpw; 5,4448 bpw efectivos |
-| Idiomas soportados | Inglés (`en`) |
+| Arquitectura | Transformer tipo LLaMA (`llama`, `tie_word_embeddings=True`), base SmolLM2-360M |
+| Parametros totales | 247.237.974 (metadatos del Hub) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | SiliQuant A_16 (lattice quantization), Block-H4 (rotacion Hadamard por bloque de 4), Extended Hamming [16,11,4] (qham11), cuantizacion de cocientes qquot con k_bits=4, escalas en fp16/fp32 como patrones de bits enteros; 5,4448 bpw efectivos en 224 capas lineales |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache 2.0 (heredada de SmolLM2-360M) |
-| Formato de pesos | `safetensors` (`model.safetensors`, 308.775.161 B / 294,5 MiB); requiere `custom_code` |
+| Formato de pesos | safetensors (con codigo personalizado, `custom_code`) |
+| Tamano del checkpoint | 294,5 MiB (308.775.161 bytes) |
+| Compresion | 2,9386x en pesos cuantizados, 2,3436x total |
+| Calibracion | 6.144 tokens de validacion WikiText-2, g=32 |
+| Overhead de runtime | 0,00 % de gather (`perm_in=None` en las 224 capas) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base SmolLM2-360M es un transformer decoder-only tipo Llama con embeddings atados. Sobre él se aplica una cuantización post-entrenamiento (PTQ) con receta `b45_hA16_BlockH4_quad_snake_down_zerocost`: rotación `Block-H4`, plegado algebraico offline de las permutaciones de fila de entrada de `down_proj` hacia las filas de salida de `gate_proj`/`up_proj` (QuadSnake), y escalas por columna (`use_colscale=True`). El resultado es `perm_in=None` en las 224 capas, es decir, cero sobrecoste de recolección en inferencia.
+El modelo parte de SmolLM2-360M, un transformer de tipo LLaMA con embeddings atados (`tie_word_embeddings=True`). No se ha reentrenado: se trata exclusivamente de una transformacion de cuantizacion post-entrenamiento sobre los pesos del modelo base. Los embeddings, `lm_head`, pesos de RMSNorm y sesgos permanecen en bfloat16 sin tocar.
 
-La calibración se realizó con 6.144 tokens disjuntos de validación de WikiText-2 (12 secuencias de 512 tokens, `g=32`). No se realizó entrenamiento adicional ni fine-tuning: es una transformación de pesos. La verificación SECDED reporta 0 errores de síndrome sobre 19.660.800 bloques `A_16` con `max_abs_roundtrip_diff=0.0`. Embeddings, `lm_head`, pesos RMSNorm y sesgos permanecen en `bfloat16` sin tocar. El SHA-256 de `model.safetensors` es `ef5855c685128b99440fb18bd5e5d1d313d1a3972f188ca3d94a159a4e2db5a2`.
+La innovacion tecnica reside en el esquema SiliQuant. Cada vector de pesos cuantizado se codifica algebraicamente en la retícula A_16 = 2Z^16 + C_[16,11,4]: cada 16 pesos se ajustan a la retícula y solo se almacenan 11 bits por grupo, reconstruyendose las 5 coordenadas de paridad mediante el codigo Extended Hamming [16,11,4] (qham11, 0,6875 bpw). Los cocientes se empaquetan en el minimo numero de bytes (qquot, k_bits en {2,3,4}), los desbordamientos se guardan en tuplas CSR dispersas (`qov_rowptr`, `qov_col`, `qov_val`) y las escalas se almacenan como patrones de bits enteros IEEE-754 (`scales_fp16_bits`, `colscale_fp32_bits`) para evitar la truncacion de mantisa de BF16. Ademas, cada bloque de 4 pesos se mezcla con una rotacion Hadamard Block-H4 antes del redondeo, y las columnas se asignan a subbloques con orden serpentino QuadSnake. El plegado offline de `down_proj` elimina por completo el coste de reordenacion en inferencia. El checkpoint se verifico con 19.660.800 bloques A_16 y 0 errores de sindrome (SECDED).
 
 ## Capacidades
 
-- Generación de texto en inglés, heredada íntegramente de SmolLM2-360M.
-- Razonamiento básico y respuesta a instrucciones de complejidad baja, limitado por el tamaño del modelo base (360M).
-- Generación de código y matemáticas elementales, con calidad propia de un modelo de 360M.
-- Tool calling y function calling: no documentado en la información disponible para esta versión cuantizada.
-- Razonamiento multi-paso y uso como agente: no documentado; el tamaño del modelo limita su fiabilidad en cadenas largas.
-- Capacidades multilingües: solo inglés declarado.
-- Sin modo thinking, visión ni audio.
-- Inferencia estándar vía `transformers` `from_pretrained` con `custom_code`, sin compilación CUDA/C++ adicional.
+- Generacion de texto en ingles, heredada integramente de SmolLM2-360M.
+- Razonamiento basico y respuesta a preguntas de dominio general, limitado por el tamano de 360M parametros.
+- Generacion de codigo y tareas de programacion sencillas (el autor reporta PPL 5,124338 en CPython frente a 5,044993 en BF16).
+- Capacidades multilingues: solo ingles.
+- No dispone de soporte de tool calling, function calling, agentes ni razonamiento multi-paso mas alla de lo que ofrezca el modelo base.
+- No dispone de vision, audio ni modo de razonamiento extendido (thinking mode).
+- Inferencia en CPU o CUDA con `from_pretrained` estandar, sin compilacion CUDA personalizada; los kernels PTX y AVX-512 incluidos son implementaciones de referencia.
 
 ## Casos de uso
 
-- Evaluación de técnicas de cuantización extrema: sirve como referencia reproducible para comparar recetas de retícula (`Block-H2` frente a `Block-H4`) midiendo KL y PPL sobre CPython y WikiText-2 con el mismo checkpoint base.
-- Generación de texto en dispositivos con memoria muy limitada: con 294,5 MiB de checkpoint, cabe en entornos embebidos, CPUs y GPUs de gama baja donde un BF16 de 360M no sería viable.
-- Prototipado rápido de pipelines de NLP en inglés: autocompletado, resumen corto y clasificación zero-shot de baja exigencia, con arranque casi instantáneo por el tamaño reducido.
-- Servicio de alto throughput en CPU: al reducir el ancho de banda de memoria por token, permite desplegar muchas instancias concurrentes en un solo host.
-- Docencia e investigación sobre codificación algebraica de pesos: el esquema Hamming `[16,11,4]` con verificación SECDED es un caso de estudio práctico de tolerancia a errores en almacenamiento de pesos.
-- Pruebas de integración de `custom_code` en `transformers`: valida el flujo de carga de checkpoints con código personalizado antes de migrar a modelos mayores.
-- Baseline para comparativas de compresión: útil para medir el coste real en calidad (PPL 5,12 frente a 5,04 BF16 en CPython) de recetas de 4,5 bpw en modelos pequeños.
+- Evaluacion de investigacion en cuantizacion: el modelo sirve como banco de pruebas para medir el impacto de SiliQuant A_16 + Block-H4 frente a BF16 en perplejidad y acuerdo top-1 sobre WikiText-2 y CPython.
+- Inferencia en dispositivos con recursos muy limitados: con 294,5 MiB de checkpoint, cabe en CPU, Raspberry Pi o GPUs de gama baja para prototipos de generacion de texto en ingles.
+- Experimentos de decodificacion y comparacion de formatos: util para validar pipelines de carga con `custom_code` y comparar el overhead real de cuantizacion frente a otros esquemas (GPTQ, AWQ, GGUF).
+- Generacion de texto offline en entornos sin GPU: al no requerir compilacion CUDA, puede ejecutarse en portatiles o contenedores sin aceleracion.
+- Educacion y divulgacion: ejemplo practico de codificacion en retículas con codigos correctores de errores (Extended Hamming) aplicada a pesos de un LLM.
+- Benchmarking de kernels de referencia: los kernels PTX y AVX-512 incluidos permiten medir latencia de referencia en CPU y CUDA antes de optimizar.
+- Prototipado de asistentes de texto muy acotados (autocompletado, resumen de frases cortas) siempre que no se exija calidad de produccion.
 
 ## Benchmarks y rendimiento
 
-Métricas declaradas por el autor, medidas contra el SmolLM2-360M BF16 de referencia con las mismas particiones de evaluación:
-
-| Métrica | BF16 referencia | Esta versión | Comparación |
+| Metrica | SiliQuant 4.5 bpw | BF16 (base) | Diferencia |
 |---|---|---|---|
-| PPL CPython held-out | 5,044993 | 5,124338 | KL 0,025417 (-22,88 % frente a Block-H2) |
-| Top-1 CPython | 100,0 % | 92,2945 % | `perm_in=None` en 224 capas |
-| PPL WikiText-2 validación | 16,394834 | 16,926345 | KL 0,027934 (-21,65 % frente a Block-H2) |
-| Top-1 WikiText-2 | 100,0 % | 90,4110 % | 5,4448 bpw cuantizados |
+| WikiText-2 PPL | 16,926345 | 16,394834 | +3,24 % |
+| WikiText-2 top-1 agreement | 90,4110 % | 100 % (referencia) | -9,59 pp |
+| WikiText-2 KL | 0,027934 | — | -21,65 % vs Block-H2 (0,035651) |
+| CPython PPL | 5,124338 | 5,044993 | +1,57 % |
+| CPython top-1 agreement | 92,2945 % | 100 % (referencia) | -7,71 pp |
+| CPython KL | 0,025417 | — | -22,88 % vs Block-H2 (0,032959) |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en torno a 0,3-0,5 GB en FP16/BF16 para el checkpoint (294,5 MiB de pesos más overhead de activaciones y caché KV); el modelo cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM; el autor reporta pruebas en una RTX 3080 Laptop (8 GiB). Funciona también en CPU.
-- Cabe en GPU consumer: sí, en todas las generaciones recientes (GTX 1050 en adelante, iGPUs con suficiente memoria compartida).
-- Opciones de despliegue: `transformers` con `custom_code` (vía `from_pretrained`); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI en la información disponible, dado el formato propietario `siliquant-hf-v1`.
-- Latencia y throughput: no registrados. El autor documenta telemetría energética parcial: consumo de 13,27 W a 20,70 W en la RTX 3080 Laptop durante el barrido de cuantización, y 48,24 Wh (173.656,88 J) para la campaña completa en CPU, sin métricas por token.
+- VRAM estimada para inferencia: aproximadamente 0,3 GB para los pesos cuantizados; con activaciones y cache KV, menos de 1 GB en la mayoria de configuraciones.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es sobrada; tambien funciona en CPU.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU con al menos 1 GB de VRAM, e incluso en CPU.
+- Opciones de despliegue: Hugging Face transformers con `from_pretrained` y `trust_remote_code=True` (requiere `custom_code`); no se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato / bpw | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| SmolLM2-360M SiliQuant (este) | 247M | No disponible | `siliquant-hf-v1`, 5,4448 bpw, 294,5 MiB | Apache 2.0 | Hugging Face |
-| SmolLM2-360M (BF16) | 362M | 8.192 tokens (modelo base) | safetensors BF16 | Apache 2.0 | Hugging Face |
-| SmolLM2-360M cuantizado GGUF Q4_K_M | 362M | 8.192 tokens | GGUF, ~4,5 bpw | Apache 2.0 | Hugging Face / llama.cpp |
-| Qwen2.5-0.5B-Instruct | 494M | 32.768 tokens | safetensors BF16 | Apache 2.0 | Hugging Face |
-
-La comparación de rendimiento frente a alternativas no está disponible en la información proporcionada; solo se documentan las métricas internas frente al BF16 de referencia.
+| SmolLM2-360M-Siliquant (este) | 247,2 M | No disponible | Apache 2.0 | safetensors (custom_code) | 5,4448 bpw, 294,5 MiB, PPL WikiText-2 16,93 |
+| HuggingFaceTB/SmolLM2-360M (BF16) | 362 M (nominal) | No disponible | Apache 2.0 | safetensors | Referencia BF16, PPL WikiText-2 16,39 |
+| SmolLM2-360M-Siliquant Block-H2 | 247,2 M | No disponible | Apache 2.0 | safetensors | Variante previa, KL 0,035651 en WikiText-2 y 0,032959 en CPython |
+| Otros modelos de ~360M (p. ej. Qwen2.5-0.5B) | ~500 M | No disponible | Apache 2.0 | safetensors/GGUF | No comparable directamente por tamano y datos no disponibles |
 
 ## Limitaciones y advertencias
 
-- Modelo base de 360M: capacidad de razonamiento, código y matemáticas limitada; no apto para tareas que requieran conocimiento factual amplio o cadenas de razonamiento largas.
-- Solo inglés declarado; no hay evaluación multilingüe.
-- Riesgo de alucinación inherente al modelo base, no mitigado por la cuantización.
-- La cuantización introduce degradación medible: PPL 5,12 frente a 5,04 en CPython y 16,93 frente a 16,39 en WikiText-2; top-1 del 92,29 % y 90,41 % respectivamente.
-- Formato propietario `siliquant-hf-v1`: requiere `custom_code` y no es compatible con ecosistemas estándar de cuantización (GGUF, AWQ, GPTQ, EXL2); esto limita el despliegue en vLLM, llama.cpp u Ollama.
-- Las métricas de récord ("all-time record") son afirmaciones del autor sobre su propia familia de recetas, no comparaciones independientes con terceros.
-- Las lecturas energéticas no están garantizadas según el propio autor (estado térmico, temperatura ambiente, curva de ventilador y límites dinámicos de potencia).
-- Licencia Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base SmolLM2-360M y los términos de `custom_code` del repositorio.
-- No hay información sobre tool calling, agentes ni contexto máximo efectivo en esta versión; asumir los del modelo base con cautela.
+- El autor indica explicitamente que el modelo es para evaluacion en investigacion y no para servir en produccion.
+- Perdida de calidad medible: 90,4110 % de acuerdo top-1 en WikiText-2 y 92,2945 % en CPython frente a BF16, con incremento de perplejidad del 3,24 % y 1,57 % respectivamente.
+- Solo soporta ingles; no hay capacidades multilingues.
+- Riesgo de alucinacion inherente a un modelo de 360M parametros, agravado por la cuantizacion.
+- Requiere `trust_remote_code=True` y codigo personalizado (`custom_code`), lo que anade superficie de confianza al cargar el checkpoint.
+- Los kernels PTX y AVX-512 incluidos son implementaciones de referencia, no optimizadas para produccion.
+- La licencia Apache 2.0 se hereda de SmolLM2-360M; se debe verificar el cumplimiento de la licencia original al redistribuir.
+- No se especifica la longitud de contexto soportada en la informacion disponible.
+- El modelo no anade capacidades sobre su base: tool calling, agentes, vision o audio no estan soportados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ahrazzle/SmolLM2-360M-Siliquant-A16-BlockH4-QuadSnake-DownZeroCost-4.5bpw
-- Colección SiliQuant Stratified Lattice Quantized LLMs: https://huggingface.co/collections/ahrazzle/siliquant-stratified-lattice-quantized-llms-6b060e6988afd65942cd7768
-- Repositorio GitHub de SiliQuant: https://github.com/Moissanite-Labs/siliquant
-- Modelo base SmolLM2-360M: https://huggingface.co/HuggingFaceTB/SmolLM2-360M
-- Licencia del modelo base: https://huggingface.co/HuggingFaceTB/SmolLM2-360M/blob/main/LICENSE
+- Hugging Face: https://huggingface.co/ahrazzle/SmolLM2-360M-Siliquant-A16-BlockH4-QuadSnake-DownZeroCost-4.5bpw
+- Coleccion SiliQuant: https://huggingface.co/collections/ahrazzle/siliquant-stratified-lattice-quantized-llms-6b060e6988afd65942cd7768
+- Repositorio GitHub: https://github.com/Moissanite-Labs/siliquant
+- Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM2-360M
+- Licencia: https://huggingface.co/HuggingFaceTB/SmolLM2-360M/blob/main/LICENSE
+- Perfil del autor: https://huggingface.co/ahrazzle

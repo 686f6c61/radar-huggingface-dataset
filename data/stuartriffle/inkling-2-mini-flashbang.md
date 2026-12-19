@@ -2,84 +2,92 @@
 
 ## Resumen
 
-Inkling-2-Mini-Flashbang es un repositorio de distribucion de pesos, no un modelo entrenado de forma independiente. Lo publica el usuario StuartRiffle y contiene el modelo thinkingmachines/Inkling-2-Mini reempaquetado para el motor de inferencia Flashbang. Cada paquete es un ZIP sin comprimir que incluye los bytes de los tensores del GGUF tal cual, la capa MTP (multi-token prediction) con su drafter DSpark, el codificador de vision, el tokenizador y la plantilla de chat.
+Inkling-2-Mini-Flashbang es un paquete de pesos cuantizados del modelo base `thinkingmachines/Inkling-2-Mini`, preparado por el desarrollador StuartRiffle para su motor de inferencia Flashbang. No se trata de un modelo entrenado desde cero, sino de un reempaquetado de los GGUF cuantizados publicados por Unsloth, con el formato específico que exige Flashbang: un ZIP sin compresión que contiene los bytes de los tensores, la capa MTP (con su drafter DSpark en Q8_0), el codificador de visión, el tokenizador y la plantilla de chat.
 
-El modelo base, Inkling-2-Mini, lo desarrolla Thinking Machines y aqui aparece en cuatro cuantizaciones (Q2, Q3, Q4 y Q8) derivadas de los GGUF publicados por unsloth (variantes UD-Q2_K_XL, UD-Q3_K_XL, UD-Q4_K_XL y UD-Q8_K_XL). El repositorio ocupa 67,9 GB, lo que sugiere un modelo base de escala media con capacidad multimodal, dado que se incluye un encoder de vision.
+La relevancia de este paquete es logística: Flashbang es un servidor local compatible con la API de OpenAI orientado a NVIDIA GPUs y diseñado para maximizar el rendimiento con muchos agentes concurrentes. Los pesos no son cargables por llama.cpp ni por otros motores estándar, lo que convierte a este repositorio en un artefacto utilizable únicamente dentro de ese ecosistema.
 
-La relevancia de esta ficha es operativa: sirve para desplegar Inkling-2-Mini en el cliente Flashbang, que descarga estos paquetes y ofrece archivos .torrent que usan el repositorio como web seed. No aporta pesos nuevos ni fine-tuning propio; su valor esta en el empaquetado y la distribucion. La licencia declarada es Apache 2.0, heredada del modelo base.
+Además de los pesos cuantizados en Q2, Q3, Q4 y Q8, cada paquete incluye una abliteración comunitaria (OpenUncensored/Inkling-2-Mini-Uncensored) aplicada como ediciones de pocos MB sobre los pesos originales, que Flashbang aplica en tiempo de ejecución si se activa el ajuste `abliterated` (desactivado por defecto).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | transformer del modelo base Inkling-2-Mini (detalle no disponible); incluye capa MTP con drafter DSpark y encoder de vision |
+| Arquitectura | no disponible (modelo base: thinkingmachines/Inkling-2-Mini; incluye capa MTP con drafter DSpark) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2, Q3, Q4, Q8 (UD-Q2_K_XL, UD-Q3_K_XL, UD-Q4_K_XL, UD-Q8_K_XL) |
+| Tipos de cuantizacion | Q2, Q3, Q4, Q8 (derivados de UD-Q2_K_XL, UD-Q3_K_XL, UD-Q4_K_XL y UD-Q8_K_XL de Unsloth) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF empaquetado en ZIP sin comprimir con tensores, drafter MTP, encoder de vision, tokenizador y plantilla de chat |
+| Formato de pesos | Paquete `.flashbang.zip` (ZIP sin compresión con bytes de tensores GGUF, capa MTP, codificador de visión, tokenizador y plantilla de chat) |
 
 ## Arquitectura y entrenamiento
 
-Este repositorio no entrena ningun modelo: reempaqueta los GGUF de unsloth/Inkling-2-Mini-GGUF. La arquitectura subyacente corresponde a Inkling-2-Mini, un transformer del que la model card no detalla numero de parametros, composicion del dataset ni fases de alineacion (RLHF/DPO). Si se confirma la presencia de un encoder de vision, el modelo base seria multimodal.
+No hay información disponible sobre la arquitectura interna del modelo base `thinkingmachines/Inkling-2-Mini`, ni sobre su número de parámetros, composición del dataset de entrenamiento o método de alineación (RLHF, DPO u otros). El paquete sí revela dos componentes estructurales: una capa MTP (multi-token prediction) con un drafter DSpark en cuantización Q8_0, que sugiere decodificación especulativa para acelerar la generación, y un codificador de visión, lo que implica capacidades multimodales en el modelo base.
 
-La innovacion tecnica destacable esta en el empaquetado: cada paquete incluye la capa MTP con su drafter DSpark, que habilita decodificacion especulativa dentro del motor Flashbang. En el caso de los paquetes derivados de DeepSeek el drafter es Q2_K; para Inkling es un drafter DSpark Q8_0. Esta capa permite generar varios tokens por paso del modelo principal, reduciendo la latencia de decodificacion a costa de memoria adicional. El formato ZIP sin comprimir facilita el acceso aleatorio a los tensores durante la carga y la verificacion por torrent.
+El entrenamiento del modelo base no está documentado en la información proporcionada. La única modificación conocida sobre los pesos originales es la abliteración de OpenUncensored, que proyecta dos direcciones de rechazo fuera de la salida de atención de las capas 4 a 23. Esta edición no forma parte de los pesos por defecto y solo se aplica si el usuario activa el ajuste correspondiente en Flashbang.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento, heredados del modelo base Inkling-2-Mini.
-- Procesamiento de vision: los paquetes incluyen el encoder de vision, por lo que se asume entrada de imagenes (comportamiento exacto no documentado).
-- Decodificacion especulativa mediante la capa MTP con drafter DSpark integrada en el paquete.
-- Plantilla de chat y tokenizador incluidos, listos para el cliente Flashbang.
-- Tool calling, function calling y comportamiento agentico: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible; los idiomas no estan declarados.
-- Thinking mode, audio u otras capacidades especiales: no disponible.
+- Generación de texto y razonamiento (inferido del modelo base, sin detalles verificables).
+- Capacidades multimodales: el paquete incluye un codificador de visión, lo que indica soporte de entrada de imágenes.
+- Decodificación especulativa mediante la capa MTP con drafter DSpark incluida en el paquete.
+- Compatibilidad con la API de OpenAI a través del servidor Flashbang.
+- Soporte de etiquetas think en la plantilla de chat (mencionadas en la model card del ecosistema).
+- Capacidades de tool calling, agentes y multilingüismo: no disponibles en la información proporcionada.
+- Modo abliterado opcional: elimina direcciones de rechazo en las capas 4 a 23, con el resultado medido de que en 100 peticiones dañinas del test split de `mlabonne/harmful_behaviors` (con thinking desactivado), el modelo Q4 rechazó 100 con la abliteración desactivada y 23 con ella activada.
 
 ## Casos de uso
 
-- Despliegue local con Flashbang: el cliente descarga el paquete de la cuantizacion elegida (Q2 a Q8) y lo carga directamente, sin conversion ni pasos intermedios. Es el caso de uso principal del repositorio.
-- Distribucion P2P de pesos: los archivos .torrent con el repositorio como web seed permiten repartir los 67,9 GB entre varios nodos, util para equipos que despliegan el mismo modelo en varias maquinas.
-- Inferencia en equipos con VRAM limitada: la variante Q2 reduce la huella de memoria para GPUs de consumo, mientras que Q8 se reserva para estaciones con mas memoria y prioridad en calidad.
-- Prototipado multimodal: al incluir el encoder de vision, permite probar flujos de imagen-texto sin montar un pipeline separado.
-- Evaluacion comparativa de cuantizaciones: al disponer de Q2, Q3, Q4 y Q8 del mismo modelo, se puede medir la degradacion de calidad frente al ahorro de memoria en tareas concretas.
-- Generacion asistida con baja latencia: el drafter DSpark integrado permite decodificacion especulativa en el motor Flashbang para aplicaciones interactivas, como asistentes de codigo o chat en tiempo real.
+- Despliegue local multiagente en NVIDIA GPU: Flashbang está construido para throughput con muchos agentes concurrentes, por lo que este paquete encaja en escenarios donde varios procesos consumen la API de OpenAI de forma simultánea desde una sola máquina.
+- Integración en aplicaciones que ya hablan la API de OpenAI: al ser compatible, se puede sustituir el endpoint remoto por el local sin reescribir el cliente.
+- Evaluación de cuantizaciones Q2 a Q8: al ofrecer cuatro niveles del mismo modelo, permite medir el compromiso entre calidad y requisitos de memoria en el mismo motor.
+- Investigación sobre abliteración: el paquete permite comparar el comportamiento del modelo stock frente al abliterado activando o desactivando el ajuste, con la métrica de rechazos ya reportada.
+- Procesamiento de imágenes en local: el codificador de visión incluido permite flujos de análisis visual sin salida a servicios externos.
+- Aceleración de generación con decodificación especulativa: la capa MTP con drafter DSpark está pensada para reducir latencia en producción, útil en aplicaciones interactivas.
+- Escenarios sin moderación propia: la variante abliterada está pensada para entornos donde el operador aporta su propio sistema de moderación, según indica la model card.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
+El único dato de evaluación presente es el recuento de rechazos sobre 100 peticiones dañinas de `mlabonne/harmful_behaviors` (test split, thinking desactivado) para la cuantización Q4: 100 rechazos con la abliteración desactivada y 23 con ella activada.
+
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma exacta. El repositorio completo ocupa 67,9 GB, pero ese tamano agrega las cuatro cuantizaciones y los artefactos auxiliares; la VRAM real depende de la variante elegida y del modelo base.
-- La variante Q2 es la candidata para GPUs de consumo con menos memoria; Q8 requiere una GPU de gama alta o profesional.
-- GPU recomendadas: no disponibles en la informacion proporcionada. Por el tamano del paquete, se presupone necesidad de GPUs con 24 GB o mas para las cuantizaciones altas, pero no hay dato confirmado.
-- Despliegue: motor Flashbang (cliente que descarga los paquetes). Otros motores como llama.cpp, vLLM, Ollama o TGI no estan mencionados en la model card; la compatibilidad con ellos no esta confirmada.
-- Latencia y throughput: no disponibles. La capa MTP con drafter DSpark esta pensada para reducir la latencia de decodificacion, pero no se publican cifras.
+- VRAM estimada: no disponible de forma explícita. El repositorio ocupa 135,9 GB en total, lo que corresponde a la suma de los cuatro paquetes (Q2, Q3, Q4 y Q8); cada paquete individual debe descargarse por separado.
+- GPU recomendadas: NVIDIA, por requisito del motor Flashbang. No se especifican modelos concretos en la información proporcionada.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: exclusivamente Flashbang (instalador disponible en su página de releases para Windows). Los pesos no son GGUFs estándar y llama.cpp u otros motores no pueden cargarlos.
+- Latencia y throughput: no disponibles. El motor está optimizado para throughput con agentes concurrentes y el paquete incluye decodificación especulativa, pero no se publican cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| Inkling-2-Mini-Flashbang | no disponible | no disponible | GGUF empaquetado (ZIP) | Apache 2.0 | Reempaquetado para Flashbang con MTP y vision |
-| thinkingmachines/Inkling-2-Mini | no disponible | no disponible | no disponible | no disponible | Modelo base original |
-| unsloth/Inkling-2-Mini-GGUF | no disponible | no disponible | GGUF | no disponible | Origen de las cuantizaciones UD-Q*_K_XL |
+| Inkling-2-Mini-Flashbang | no disponible | no disponible | Apache 2.0 | `.flashbang.zip` | Solo motor Flashbang |
+| thinkingmachines/Inkling-2-Mini | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| unsloth/Inkling-2-Mini-GGUF | no disponible | no disponible | no disponible | GGUF (UD-Q2_K_XL a UD-Q8_K_XL) | llama.cpp y motores GGUF |
+| OpenUncensored/Inkling-2-Mini-Uncensored | no disponible | no disponible | no disponible | ediciones de abliteración | Hugging Face |
 
-No se dispone de datos de rendimiento ni de modelos alternativos comparables en la informacion proporcionada.
+La diferencia práctica entre estas variantes no es de calidad del modelo, sino de formato y motor: el paquete de Flashbang solo funciona en Flashbang, mientras que los GGUF de Unsloth son la vía estándar para llama.cpp y derivados.
 
 ## Limitaciones y advertencias
 
-- No es un modelo nuevo ni un fine-tuning: es un reempaquetado de los GGUF de unsloth. Cualquier limitacion del modelo base se hereda integra.
-- La model card no documenta parametros, contexto, idiomas ni datos de entrenamiento; evaluar su calidad requiere consultar la ficha del modelo base.
-- La compatibilidad se limita al motor Flashbang segun la documentacion; el uso con otros runners no esta garantizado.
-- El drafter DSpark anade memoria y complejidad; en cuantizaciones bajas (Q2) la calidad puede degradarse de forma notable frente a Q8.
-- Riesgo de alucinacion y sesgos: no documentados en esta ficha; deben evaluarse sobre el modelo base.
-- Licencia Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base y de los GGUF de origen, ya que la model card remite a la del modelo base.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validacion de la comunidad.
+- Los pesos no son GGUFs convencionales: llama.cpp y otros motores no pueden cargarlos. Solo funcionan con Flashbang.
+- El paquete requiere NVIDIA GPU y, en Windows, el instalador de Flashbang.
+- La variante abliterada elimina las salvaguardas integradas: con ella activada, el modelo responde a la mayoría de peticiones que el modelo stock rechaza (23 rechazos frente a 100 en la prueba citada). Solo debe usarse con moderación propia.
+- La abliteración está desactivada por defecto en Flashbang.
+- No hay información sobre sesgos, riesgo de alucinación, límites de contexto ni cobertura de idiomas del modelo base.
+- La licencia Apache 2.0 se hereda del modelo base; no se detallan restricciones adicionales.
+- El repositorio no tiene descargas ni likes registrados, y no se ha publicado pipeline ni documentación de evaluación.
 
 ## Enlaces
 
-- Repositorio: https://huggingface.co/StuartRiffle/Inkling-2-Mini-Flashbang
+- Repositorio en Hugging Face: https://huggingface.co/StuartRiffle/Inkling-2-Mini-Flashbang
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
 - GGUF de origen: https://huggingface.co/unsloth/Inkling-2-Mini-GGUF
+- Abliteración comunitaria: https://huggingface.co/OpenUncensored/Inkling-2-Mini-Uncensored
+- Motor Flashbang: https://github.com/StuartRiffle/Flashbang
+- Releases de Flashbang: https://github.com/StuartRiffle/Flashbang/releases
+- Dataset de evaluación de rechazos: https://huggingface.co/datasets/mlabonne/harmful_behaviors

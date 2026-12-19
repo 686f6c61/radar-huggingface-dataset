@@ -2,96 +2,96 @@
 
 ## Resumen
 
-Ling-3.2-air-Strata-tt-model es un bundle de despliegue, no un modelo nuevo: empaqueta los pesos de inclusionAI/Ling-3.2-air para ejecutarlos sobre hardware Tenstorrent Blackhole. Lo publica Xylolabs y su proposito es servir el modelo base en un TT-QuietBox 2 (cuatro chips Blackhole p300c conectados en anillo 1x4) mediante un servidor HTTP compatible con la API de OpenAI, usando el stack tt-strata, tensix-runner y tensix-kernels sobre ttnn 0.83.0.
+Ling-3.2-air-Strata-tt-model es un paquete de despliegue optimizado por Xylolabs para ejecutar el modelo inclusionAI/Ling-3.2-air sobre aceleradores Tenstorrent Blackhole P300x2. No se trata de un modelo entrenado desde cero, sino de un port comunitario que empaqueta los pesos originales con el stack de inferencia Strata, tensix-runner y tensix-kernels, y expone un servidor HTTP compatible con la API de OpenAI.
 
-El modelo subyacente, Ling-3.2-air, es un transformer de tipo mezcla de expertos (MoE) con atencion multi-cabeza latente (MLA) y atencion lineal KDA, segun los tags de la model card. Este bundle aplica paralelismo tensorial de grado 4 y paralelismo de expertos de grado 4 (TP4+EP4) para repartir los pesos entre los cuatro chips, y carga los pesos directamente desde el repositorio upstream sin almacenar copias en este repositorio.
+El modelo base Ling-3.2-air es un transformer de tipo mixture-of-experts (MoE) con atención multi-head latente (MLA) y KDA, según las etiquetas de la model card. El port está pensado para ejecutarse en 4 chips Blackhole conectados en un anillo 1x4 (TT-QuietBox 2 o 2 x p300c), con paralelismo tensor y experto (TP4+EP4) y una tienda de pesos EP4 local de unos 260 GB en NVMe.
 
-Es relevante ahora porque demuestra la viabilidad de servir un MoE de gran tamano en aceleradores Tenstorrent fuera del ecosistema NVIDIA, con metricas de rendimiento publicadas (TTFT de 885 ms, 86,45 tok/s por usuario en decodificacion, 2,193 J/token) y una integracion completa con tt-model-manager. Es un port comunitario experimental, no una version oficial del modelo.
+Su relevancia radica en que permite evaluar modelos MoE grandes sobre hardware no-GPU (Tenstorrent) con un flujo de trabajo reproducible mediante tt-model, aunque se trata de un port experimental de comunidad, con soporte de un solo usuario y contexto por defecto de 4.224 tokens.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con MLA (atencion multi-cabeza latente) y KDA (atencion lineal), segun tags de la model card |
+| Arquitectura | Transformer MoE con MLA y KDA (según tags de la model card) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | 4.224 tokens (valor por defecto del servidor) |
-| Tipos de cuantizacion | no disponible (pesos cargados en GDDR6 de los chips; sin detalle de precision) |
+| Longitud de contexto | 4.224 tokens por defecto (configurable según el servidor) |
+| Tipos de cuantizacion | no disponible (el port usa pesos del modelo base; se menciona tensix-bfp-gptq en el repositorio de Xylolabs, sin detalle de cuantizacion aplicada) |
 | Idiomas soportados | no disponible |
-| Licencia | MIT (pesos); scripts y servidor Apache-2.0 |
-| Formato de pesos | pesos upstream de inclusionAI/Ling-3.2-air; almacen local EP4 Strata (~260 GB en NVMe) |
+| Licencia | MIT (pesos); scripts y servidor del bundle: Apache-2.0 |
+| Formato de pesos | Tienda de pesos EP4 local generada desde los pesos upstream de inclusionAI/Ling-3.2-air (formato nativo de Strata; no se indica safetensors/GGUF) |
 
 ## Arquitectura y entrenamiento
 
-El bundle no entrena ni modifica el modelo: carga los pesos de inclusionAI/Ling-3.2-air (revision d2c0f18ceafe) y los distribuye en cuatro chips Blackhole p300c mediante TP4+EP4 sobre el stack tt-strata. La arquitectura del modelo base combina mezcla de expertos con atencion multi-cabeza latente y atencion lineal KDA, segun los tags declarados; la model card de este repositorio no aporta detalles sobre numero de tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO.
+El modelo base inclusionAI/Ling-3.2-air es un transformer de tipo mixture-of-experts con atención multi-head latente (MLA) y KDA, según las etiquetas de la model card. No se dispone de información sobre el número de parámetros totales o activos, el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de alineamiento como RLHF o DPO.
 
-La innovacion tecnica de este repositorio es el pipeline de despliegue: un almacen de pesos EP4 empaquetado en NVMe (~260 GB) que se construye en el primer arranque a partir de los pesos upstream, una carga en frio de aproximadamente 64 s hacia la GDDR6 de los cuatro chips, y decodificacion trazada simple con MTP desactivado. La paridad capa por capa frente a CPU en FP32 esta verificada, pero no se han ejecutado suites de tareas downstream completas.
+El port de Xylolabs no modifica los pesos: los carga desde inclusionAI/Ling-3.2-air (commit `d2c0f18ceafe`) y los empaqueta en una tienda EP4 local de aproximadamente 260 GB en NVMe para su ejecución en 4 chips Blackhole con paralelismo TP4+EP4. La pila de inferencia se compone de tt-strata, tensix-runner y tensix-kernels sobre ttnn 0.83.0, y expone un servidor HTTP compatible con OpenAI. La decodificación se realiza en modo traced plano con MTP desactivado.
 
 ## Capacidades
 
-- Generacion de texto en ingles y otros idiomas (no se detalla la lista).
-- Razonamiento y conversacion multi-turno dentro de la ventana de contexto configurada.
-- Servicio mediante API HTTP compatible con OpenAI (endpoints de chat completions).
-- Despliegue gestionado con tt-model-manager (pull, serve, check, stop).
-- Ejecucion sobre hardware Tenstorrent Blackhole con paralelismo TP4+EP4.
-- No se documentan capacidades de vision, audio, tool calling ni modo thinking en la informacion disponible.
+- Generación de texto en modo servidor HTTP compatible con la API de OpenAI.
+- Ejecución de un modelo MoE con paralelismo tensor y experto (TP4+EP4) sobre 4 chips Blackhole.
+- Soporte de un único usuario concurrente (`max_num_seqs: 1`).
+- Contexto por defecto de 4.224 tokens.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Tool calling, agentes, visión, audio o modo de razonamiento: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Evaluacion de hardware Tenstorrent: servir Ling-3.2-air en un TT-QuietBox 2 para medir latencia, throughput y consumo energetico reales frente a alternativas NVIDIA; el bundle incluye metricas de referencia (2,193 J/token) que permiten comparar.
-- Laboratorios de investigacion en aceleradores alternativos: validar la paridad numerica capa por capa frente a CPU FP32 antes de escalar cargas, usando el servidor compatible con OpenAI para integrar herramientas existentes.
-- Prototipado de asistentes conversacionales: con 4.224 tokens de contexto por defecto y un solo usuario concurrente, sirve para demos y pruebas de concepto de chat multi-turno en entornos controlados.
-- Benchmarking energetico de inferencia: el bundle publica potencia sumada de los cuatro chips (189,6 W en el perfil medido), util para estudios de eficiencia por token en centros de datos con restricciones de consumo.
-- Desarrollo de tooling sobre tt-model-manager: el repositorio sirve como referencia para empaquetar otros modelos MoE en el catalogo tt-model y probar flujos de pull/serve/stop.
-- Investigacion en paralelismo de expertos: el almacen EP4 empaquetado y la configuracion TP4 permiten estudiar el comportamiento de un MoE distribuido en cuatro chips con enlace en anillo 1x4.
+- Evaluación de modelos MoE sobre hardware Tenstorrent: el port permite medir latencia y throughput de Ling-3.2-air en Blackhole P300x2 sin depender de GPUs, con métricas publicadas (TTFT 885 ms, 86,45 tokens/s de generación, 578,46 tokens/s de prefill para ISL 512 / OSL 128).
+- Prototipado de servicios compatibles con OpenAI: al exponer un servidor HTTP con API OpenAI, se puede integrar en clientes y frameworks existentes para pruebas de integración y desarrollo de aplicaciones.
+- Investigación en paralelismo TP4+EP4: el bundle sirve como referencia reproducible para estudiar el reparto de expertos y tensores en 4 chips Blackhole con anillo 1x4.
+- Benchmarking de la pila ttnn 0.83.0: permite comparar el rendimiento de tensix-runner y tensix-kernels frente a otras implementaciones sobre el mismo modelo base.
+- Validación de paridad numérica: la model card indica que la paridad capa por capa en CPU FP32 pasa, lo que permite usar el port para verificar corrección numérica de kernels.
+- Despliegue en entornos con TT-QuietBox 2: para equipos que ya disponen de 4 chips Blackhole en anillo 1x4 y quieren servir un modelo de texto sin GPUs.
 
 ## Benchmarks y rendimiento
 
-Datos de rendimiento publicados por el autor en la model card (TT-QuietBox 2, 4 x Blackhole p300c, anillo 1x4, TDP 125 W por chip, batch 1, decodificacion trazada sin MTP, ttnn 0.83.0):
+| Perfil | ISL | OSL | Usuarios | TTFT (ms) | pp (tok/s) | tg (tok/s) | W | J/tok | Notas |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| p300x2 | 512 | 128 | 1 | 885,0 | 578,46 | 86,45 | 189,6 | 2,193 | 4 chips TP4+EP4 d0 (d4096: 84,52; 17,50 GiB/chip) |
 
-| Perfil | ISL | OSL | Usuarios | TTFT (ms) | Prefill (tok/s) | Decode (tok/s/usuario) | Potencia (W) | Energia (J/token) |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| p300x2 | 512 | 128 | 1 | 885,0 | 578,46 | 86,45 | 189,6 | 2,193 |
+Medido en TT-QuietBox 2 (4 x Blackhole p300c, 1x4 FABRIC_1D_RING, 125 W TDP por chip), batch 1, decodificación traced plana (MTP desactivado), ttnn 0.83.0, potencia medida con hwmon a 4 Hz sumada en los 4 chips.
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- Hardware obligatorio: 4 chips Tenstorrent Blackhole p300c en anillo 1x4 (TT-QuietBox 2 o 2 x p300c); no funciona en GPU convencional.
-- Sistema: Linux x86_64, TT-KMD >= 2.11, ttnn 0.83.0.
-- Almacenamiento: ~260 GB en NVMe para el almacen EP4 Strata de pesos, construido en el primer arranque.
-- Memoria por chip: 17,50 GiB ocupados en el perfil medido (d4096).
-- Tiempo de carga en frio: ~64 s hacia la GDDR6 de los cuatro chips una vez empaquetado el almacen.
-- Despliegue: tt-model-manager (comandos pull, serve, check, stop) con servidor HTTP compatible con OpenAI en el puerto configurado.
-- Consumo: 189,6 W sumados en los cuatro chips durante el perfil medido, con TDP de 125 W por chip.
-- No cabe en GPU de consumo (RTX 4090 u otras); requiere el hardware Tenstorrent indicado.
+- VRAM/memoria: 17,50 GiB por chip (4 chips Blackhole P300x2), según la tabla de rendimiento.
+- GPU recomendadas: no aplica; requiere 4 chips Tenstorrent Blackhole p300c en un anillo 1x4 (TT-QuietBox 2 o 2 x p300c).
+- No cabe en GPU de consumo: el port está diseñado exclusivamente para Blackhole.
+- Almacenamiento: tienda de pesos EP4 local de aproximadamente 260 GB en NVMe; la primera carga construye la tienda desde los pesos upstream.
+- Tiempo de carga en frío: aproximadamente 64 s hacia GDDR6 de los 4 chips una vez empaquetada la tienda Strata.
+- Despliegue: tt-model (tt-model pull / serve / check / stop), con servidor HTTP compatible con OpenAI en el puerto 20000; requiere Linux x86_64, TT-KMD >= 2.11 y ttnn 0.83.0.
+- Latencia y throughput: TTFT 885 ms, prefill 578,46 tok/s, generación 86,45 tok/s, 189,6 W y 2,193 J/tok para ISL 512 / OSL 128 con un usuario.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Hardware | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Ling-3.2-air-Strata-tt-model (este bundle) | no disponible | 4.224 tokens | MIT | 4 x Blackhole p300c | Repositorio Hugging Face, 0 descargas |
-| inclusionAI/Ling-3.2-air (modelo base) | no disponible | no disponible | MIT | GPU convencional | Repositorio upstream en Hugging Face |
-| Alternativas MoE en GPU (p. ej. familias tipo Qwen o DeepSeek) | no disponible | no disponible | no disponible | GPU NVIDIA | no disponible |
+| Ling-3.2-air-Strata-tt-model | no disponible (MoE, base Ling-3.2-air) | 4.224 tokens por defecto | TTFT 885 ms, 86,45 tok/s en 4 x Blackhole | MIT (pesos) / Apache-2.0 (bundle) | Hugging Face, port comunitario |
+| inclusionAI/Ling-3.2-air | no disponible | no disponible | no disponible | MIT | Hugging Face (modelo base) |
+| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks ni de especificaciones del modelo base en la informacion proporcionada, por lo que la comparacion cuantitativa con alternativas no esta disponible.
+No se dispone de datos suficientes para comparar con alternativas concretas de la misma categoría (mismo tamaño o misma tarea) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Requiere exactamente 4 chips Blackhole en anillo 1x4; no es portable a otros aceleradores ni a GPU.
-- Servicio de un solo usuario (max_num_seqs: 1) y solo texto; sin soporte de vision, audio ni tool calling documentado.
-- Contexto por defecto de solo 4.224 tokens, muy limitado para cargas de produccion con documentos largos.
-- Port comunitario experimental: la paridad capa por capa en CPU FP32 pasa, pero no se han ejecutado suites de tareas downstream completas.
-- El primer arranque requiere construir un almacen de ~260 GB en NVMe, con el coste de tiempo y espacio asociado.
-- Riesgo de alucinacion y sesgos del modelo base no evaluado en esta ficha por falta de datos publicados.
-- La licencia MIT de los pesos permite uso comercial, pero los scripts del bundle son Apache-2.0; conviene revisar ambas antes de desplegar.
-- Sin descargas ni likes en el momento de la consulta: ecosistema y soporte comunitario practicamente inexistentes.
+- Requiere 4 chips Blackhole conectados en un anillo 1x4 (TT-QuietBox 2 o 2 x p300c); no funciona en GPU ni en configuraciones menores.
+- La primera puesta en marcha construye una tienda de pesos EP4 local de unos 260 GB en NVMe desde los pesos upstream, salvo que se proporcione un directorio `--store` existente.
+- Servicio solo de texto, un único usuario (`max_num_seqs: 1`) y contexto por defecto de 4.224 tokens.
+- Port comunitario experimental: la paridad capa por capa en CPU FP32 pasa, pero no se han ejecutado suites completas de tareas downstream.
+- La carga en frío de pesos tarda aproximadamente 64 s hacia GDDR6 de los 4 chips una vez empaquetada la tienda Strata.
+- Licencia: los pesos mantienen la licencia MIT de inclusionAI/Ling-3.2-air; los scripts y el servidor del bundle son Apache-2.0. Verificar términos upstream antes de uso comercial.
+- Proyecto comunitario independiente, no afiliado ni patrocinado por Tenstorrent Inc.; Tenstorrent, Tensix, Blackhole y Wormhole son marcas de Tenstorrent Inc.
+- Sesgos conocidos, riesgo de alucinación y limitaciones idiomáticas: no disponibles en la información proporcionada.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Xylolabs/Ling-3.2-air-Strata-tt-model
+- Hugging Face: https://huggingface.co/Xylolabs/Ling-3.2-air-Strata-tt-model
 - Modelo base: https://huggingface.co/inclusionAI/Ling-3.2-air
 - tt-strata: https://github.com/XylolabsInc/tt-strata/tree/a5dd6a4ce54401fde6a4760b99ef5c58c6f9a60a
 - tensix-runner: https://github.com/XylolabsInc/tensix-runner/tree/4643e3a330d8e5e4f9b9e2ecf6ba9015f36c9fa6
 - tensix-kernels: https://github.com/XylolabsInc/tensix-kernels/tree/d402c27338b8f267a45f9dcf790f3bef5800e62b
 - tt-model-manager: https://github.com/tenstorrent/tt-model-manager
+- Repositorio tensix-bfp-gptq (assets de marca): https://github.com/XylolabsInc/tensix-bfp-gptq

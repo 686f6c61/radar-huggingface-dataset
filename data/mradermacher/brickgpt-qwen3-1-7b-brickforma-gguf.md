@@ -2,48 +2,52 @@
 
 ## Resumen
 
-BrickGPT-Qwen3-1.7B-BrickForma es un ajuste fino del modelo Qwen3 de 1.700 millones de parametros, publicado por el usuario Kyle308666 y cuantizado a GGUF por mradermacher. El nombre sugiere una especializacion en la generacion de estructuras tipo LEGO o "bricks" (BrickGPT), aunque la model card del repositorio cuantizado no documenta el proceso de entrenamiento ni el dataset utilizado. El modelo base declarado es `Kyle308666/BrickGPT-Qwen3-1.7B-BrickForma`, del que no se aportan especificaciones adicionales.
+BrickGPT-Qwen3-1.7B-BrickForma-GGUF es la version cuantizada en formato GGUF del modelo Kyle308666/BrickGPT-Qwen3-1.7B-BrickForma, un ajuste fino con LoRA sobre Qwen3-1.7B orientado a la generacion de texto a 3D y, mas concretamente, a la generacion de construcciones con ladrillos tipo LEGO en formato LDraw. El modelo original lo desarrolla el usuario Kyle308666 y las cuantizaciones las produce mradermacher, un conocido autor de cuantizaciones GGUF en Hugging Face.
 
-Este repositorio concreto es una distribucion de cuantizaciones estaticas en formato GGUF, pensada para ejecucion local con llama.cpp y herramientas compatibles. Incluye doce variantes de cuantizacion que van desde Q2_K (0,9 GB) hasta f16 (3,5 GB), lo que permite desplegar el modelo en hardware de consumo. El repositorio tiene 16 GB de tamano total, 0 descargas y 0 likes en el momento de la consulta, y fue creado el 21 de noviembre de 2026.
+El modelo resuelve el problema de convertir descripciones en lenguaje natural en representaciones estructuradas de construcciones de ladrillo, una tarea de nicho dentro del text-to-3D que normalmente requiere pipelines especializados. Al estar basado en Qwen3-1.7B, hereda la arquitectura transformer decoder-only de Qwen3 con un tamano de 1.7 mil millones de parametros, lo que lo hace ligero y desplegable en hardware de consumo.
 
-La relevancia de esta ficha es limitada: se trata de una cuantizacion derivada de un modelo de nicho sin documentacion publica sobre su entrenamiento, capacidades o evaluacion. No se han publicado resultados de benchmarks ni detalles sobre el dataset de ajuste. La informacion disponible se limita a las especificaciones del modelo base Qwen3 (arquitectura transformer densa de 1.7B parametros) y a los metadatos del repositorio GGUF.
+Su relevancia radica en que ofrece una via practica para generar modelos de ladrillo imprimibles o renderizables en LDraw mediante inferencia local con llama.cpp u Ollama, gracias a las 12 cuantizaciones GGUF publicadas que van desde 0.9 GB (Q2_K) hasta 3.5 GB (f16). El repositorio tiene 1672 descargas y fue creado en noviembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (derivado de Qwen3) |
-| Parametros totales | 1.720.574.976 |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | no disponible |
+| Arquitectura | Transformer decoder-only (base Qwen3-1.7B con adaptador LoRA) |
+| Parametros totales | 1.7B (segun nombre del modelo; recuento sin verificar) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
 | Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
-| Idiomas soportados | en |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Idiomas soportados | Ingles (en) y chino (zh) segun la model card; el campo de idiomas de HF solo lista en |
+| Licencia | No disponible |
+| Formato de pesos | GGUF (cuantizaciones estaticas) |
+| Tamano del repo | 16.0 GB |
+| Pipeline | text-to-3d |
+| Modelo base | Kyle308666/BrickGPT-Qwen3-1.7B-BrickForma |
+| Dataset | VergilLLLL/BrickForma-DataSet |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un ajuste fino de Qwen3-1.7B, un transformer denso de la familia Qwen3 con 1.720.574.976 parametros. No se dispone de informacion sobre el proceso de ajuste fino: ni el numero de tokens de entrenamiento, ni la composicion del dataset, ni si se emplearon tecnicas de RLHF, DPO o SFT. El nombre "BrickGPT" y el sufijo "BrickForma" sugieren una especializacion en generacion de estructuras de bloques o formas tipo LEGO, pero esta hipotesis no esta confirmada por la documentacion disponible.
+El modelo parte de Qwen3-1.7B, un transformer decoder-only con atencion causal estandar. Sobre esa base se aplica un ajuste fino mediante LoRA (Low-Rank Adaptation) para especializarlo en la tarea text-to-brick, es decir, la generacion de instrucciones de construccion con ladrillos en formato LDraw. La model card no detalla el rango del adaptador LoRA, los hiperparametros de entrenamiento ni el numero de tokens empleados.
 
-El repositorio cuantizado no incluye detalles sobre innovaciones tecnicas del modelo base (atencion, decodificacion especulativa, modos de razonamiento, etc.). Las cuantizaciones son estaticas, generadas con la herramienta de mradermacher; no se han publicado variantes con imatrix o weighted quants para este modelo, segun indica la propia model card.
+El dataset de entrenamiento es VergilLLLL/BrickForma-DataSet, aunque no se especifica su composicion, tamano ni si hubo etapas de RLHF o DPO. Las cuantizaciones publicadas son estaticas (no hay cuantizaciones ponderadas o imatrix disponibles por parte de mradermacher en el momento de la publicacion). No se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, segun la etiqueta `conversational` del repositorio.
-- Especializacion probable en generacion de estructuras tipo "brick" o LEGO, inferida del nombre del modelo, no confirmada documentalmente.
-- Compatibilidad con endpoints (tag `endpoints_compatible`).
-- Soporte multilingue limitado al ingles (`language: en`).
-- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito.
-- No se documentan capacidades de codigo o matematicas mas alla de las inherentes al modelo base Qwen3-1.7B.
+- Generacion de texto a 3D orientada a construcciones de ladrillo (text-to-brick) en formato LDraw.
+- Generacion de texto conversacional en ingles y chino, heredada de Qwen3.
+- Soporte de etiquetas think heredado de Qwen3 (modo de razonamiento del modelo base), aunque no se documenta su comportamiento tras el ajuste LoRA.
+- Compatibilidad con endpoints (tag endpoints_compatible) y uso conversacional.
+- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni otras capacidades especiales en la informacion disponible.
 
 ## Casos de uso
 
-- Generacion local de estructuras tipo LEGO: el modelo podria emplearse para producir descripciones o instrucciones de construccion con bloques, si la especializacion sugerida por el nombre se confirma; es adecuado por su tamano reducido para ejecucion en hardware de consumo.
-- Prototipado de chatbots en ingles: con 1.7B parametros y cuantizacion Q4_K_M (1,2 GB), puede desplegarse en portatiles para conversaciones multi-turno basicas.
-- Experimentacion con cuantizaciones GGUF: util para comparar calidad entre Q2_K, Q4_K_M y Q8_0 en un modelo pequeno antes de escalar a modelos mayores.
-- Educacion e investigacion: permite estudiar el efecto del ajuste fino sobre un modelo base conocido (Qwen3-1.7B) en dominios especificos.
-- Despliegue en entornos con recursos limitados: la variante Q2_K (0,9 GB) cabe en GPUs integradas o CPUs con poca RAM.
-- Pruebas de integracion con llama.cpp y Ollama: el formato GGUF permite validar pipelines de inferencia local sin depender de servicios en la nube.
+- Generacion automatica de modelos de ladrillo para aficionados: un usuario describe en texto una figura o estructura y el modelo produce instrucciones LDraw que pueden abrirse en herramientas como LDraw o LDView para renderizar o imprimir.
+- Prototipado rapido de disenos en estudios de juguete: permite explorar variantes de construcciones describiendo cambios en lenguaje natural, reduciendo el tiempo de diseno iterativo.
+- Educacion y talleres de robotica o construccion: generar instrucciones paso a paso de estructuras sencillas a partir de descripciones, utiles como material didactico.
+- Integracion en pipelines de generacion de contenido 3D: al ser GGUF y ligero, puede ejecutarse en local dentro de un flujo que convierta texto a LDraw y luego a malla o render.
+- Asistencia conversacional de nicho: al heredar las capacidades de Qwen3-1.7B, puede mantener conversaciones multi-turno en ingles y chino para refinar una construccion propuesta.
+- Despliegue en entornos con recursos limitados: las cuantizaciones Q4_K_S y Q4_K_M (1.2 GB) permiten ejecutar el modelo en portatiles o mini-PC sin GPU dedicada mediante llama.cpp.
+- Investigacion sobre fine-tuning LoRA para tareas estructuradas: sirve como referencia reproducible de como adaptar un modelo de 1.7B a un dominio muy especifico con un dataset propio.
 
 ## Benchmarks y rendimiento
 
@@ -51,38 +55,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1 GB (Q2_K) hasta 3,5 GB (f16), incluyendo overhead del runtime.
-- GPU recomendadas: cualquier GPU consumer con al menos 4 GB de VRAM (GTX 1650, RTX 3050, RTX 4060) para cuantizaciones Q4 y superiores; A100/H100 no son necesarias para este tamano.
-- Cabe en GPU consumer: si, en la mayoria de GPUs modernas e incluso en GPUs integradas para Q2_K/Q3.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF; el tag `endpoints_compatible` sugiere soporte en plataformas de inferencia gestionada.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 1.0-1.5 GB con cuantizaciones Q2_K a Q4_K_M; unos 2 GB con Q8_0; unos 3.5-4 GB con f16 (estimacion basada en el tamano de los ficheros GGUF, no en datos oficiales).
+- GPU recomendadas: cualquier GPU consumer con 4 GB o mas de VRAM es suficiente; RTX 3060, RTX 4060, RTX 4090 o superiores funcionan sin problema. En GPU de datacenter como A100 o H100 el modelo queda infrautilizado.
+- Cabe en GPU consumer: si, practicamente en cualquier GPU moderna, e incluso en CPU.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y servidores compatibles con GGUF; el modelo base es compatible con transformers y endpoints.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| BrickGPT-Qwen3-1.7B-BrickForma (este) | 1,72B | no disponible | no disponible | GGUF | Ajuste fino de nicho, sin benchmarks |
-| Qwen3-1.7B (base) | 1,72B | no disponible en esta ficha | Apache 2.0 (segun Qwen) | safetensors, GGUF | Modelo base generico, con benchmarks publicos por el autor original |
-| Llama 3.2 1B | 1,24B | 128K | Llama 3.2 Community License | safetensors, GGUF | Alternativa generica de tamano similar con contexto documentado |
+| BrickGPT-Qwen3-1.7B-BrickForma (GGUF) | 1.7B | No disponible | Text-to-brick (LDraw) | No disponible | Hugging Face (GGUF) |
+| Qwen3-1.7B (base) | 1.7B | No disponible en esta ficha | Generacion de texto general | No disponible en esta ficha | Hugging Face |
+| Modelos text-to-3D genericos (p. ej. basados en difusion) | Variable | No aplica | Text-to-3D de malla | Variable | Variable |
 
-La comparativa con Qwen3-1.7B y Llama 3.2 1B es orientativa: no se dispone de datos de rendimiento del modelo BrickGPT para establecer una comparacion cuantitativa. La licencia del modelo base Qwen3 es Apache 2.0 segun la documentacion publica de Qwen, pero la licencia de este ajuste fino concreto no esta declarada en el repositorio.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada. La comparativa se limita a categoria y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion sobre el entrenamiento: se desconoce el dataset, el proceso de ajuste y las evaluaciones realizadas.
-- Riesgo elevado de alucinacion y comportamiento impredecible al no existir benchmarks ni evaluaciones publicadas.
-- Idiomas: solo se declara ingles; el rendimiento en castellano no esta verificado.
-- Licencia no disponible: no se puede confirmar si se permite uso comercial; es imprescindible contactar con el autor antes de usarlo en produccion.
-- Modelo de nicho con 0 descargas y 0 likes: sin comunidad que valide su calidad o reporte fallos.
-- El nombre sugiere una especializacion (bricks/LEGO) que no esta documentada; podria tratarse de un ajuste fino experimental.
-- Las cuantizaciones de baja calidad (Q2_K, Q3_K_S) degradan notablemente el rendimiento en modelos pequenos; se recomienda Q4_K_M o superior para uso real.
-- No se dispone de informacion sobre sesgos conocidos.
+- La licencia no esta disponible, por lo que no puede confirmarse si se permite uso comercial; es imprescindible verificar la licencia del modelo base Kyle308666/BrickGPT-Qwen3-1.7B-BrickForma y de Qwen3-1.7B antes de usarlo en produccion.
+- El campo de idiomas de Hugging Face solo lista ingles, aunque la model card declara ingles y chino; el rendimiento real en chino no esta verificado.
+- El recuento de parametros no esta verificado y no debe inferirse el tamano de pesos ni la VRAM a partir de el.
+- Al ser un ajuste LoRA de nicho sobre un modelo de 1.7B, es previsible que el rendimiento fuera del dominio text-to-brick sea inferior al del Qwen3-1.7B original; no hay datos que lo confirmen.
+- Riesgo de alucinacion en la generacion de instrucciones LDraw: el modelo puede producir coordenadas o piezas inexistentes; se recomienda validar la salida con un parser LDraw antes de renderizar o imprimir.
+- Las cuantizaciones de baja precision (Q2_K, Q3_K_S) pueden degradar notablemente la calidad de las instrucciones generadas; se recomienda Q4_K_M o superior para uso practico.
+- No hay cuantizaciones ponderadas o imatrix disponibles, lo que puede afectar a la calidad de las cuantizaciones de baja precision.
+- No se documenta la longitud de contexto, lo que limita planificar conversaciones o construcciones largas.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/BrickGPT-Qwen3-1.7B-BrickForma-GGUF
 - Modelo base: https://huggingface.co/Kyle308666/BrickGPT-Qwen3-1.7B-BrickForma
-- Pagina de descargas de mradermacher: https://hf.tst.eu/model#BrickGPT-Qwen3-1.7B-BrickForma-GGUF
-- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Dataset: https://huggingface.co/datasets/VergilLLLL/BrickForma-DataSet
+- Pagina de descargas y vision general: https://hf.tst.eu/model#BrickGPT-Qwen3-1.7B-BrickForma-GGUF
 - Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Analisis de tipos de cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Grafica comparativa de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Peticiones de modelos de mradermacher: https://huggingface.co/mradermacher/model_requests

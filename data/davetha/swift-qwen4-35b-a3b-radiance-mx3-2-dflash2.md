@@ -2,86 +2,100 @@
 
 ## Resumen
 
-Swift-Qwen4-35B-A3B-Radiance-MX3.2-DFlash2 es un contenedor de cuantizacion publicado por el usuario davetha en Hugging Face, construido sobre el modelo base ukisai/Swift-Qwen4-35B-A3B. Se trata de una variante de precision mixta que combina expertos cuantizados a 3 y 4 bits mediante el esquema IQR-V4 de Radiance, e incorpora un modelo drafter de decodificacion especulativa (RadixArk/Qwen4-35B-A3B-Dflash2) fusionado en el propio contenedor. El objetivo declarado es facilitar la ejecucion de un modelo MoE de gran tamano en GPUs de consumo y en hardware CDNA2/RDNA4.
+Swift-Qwen4-35B-A3B-Radiance-MX3.2-DFlash2 es una cuantizacion de precision mixta del modelo Swift-Qwen4-35B-A3B (a su vez derivado de Qwen4-35B-A3B), publicada por el usuario davetha en un contenedor propietario del runtime Radiance. El objetivo es reducir el peso del modelo hasta que quepa en una GPU de consumo con 20 GiB de VRAM manteniendo una fidelidad cercana al modelo original en bf16: segun la model card, la divergencia KL media frente a Swift bf16 es de 0,0466 con un 92,1% de coincidencia top-1 y un incremento de perplejidad de solo +0,59%.
 
-El repositorio se encuentra en estado "in progress": la model card indica explicitamente que el fichero del modelo aun no esta disponible y que la configuracion de servicio y los resultados medidos se anadiran cuando la compilacion se haya realizado y probado. Por tanto, la informacion tecnica verificable es muy limitada y se reduce a los metadatos del repositorio y a la descripcion del autor.
+Arquitectonicamente es un transformer con mezcla de expertos (MoE) de 35B parametros totales y 3B activos, con atencion hibrida que combina proyecciones de atencion y capas delta-net (lineales). La build integra el drafter DFlash2 de RadixArk en lugar de la cabeza MTP original para decodificacion especulativa, y esta verificada en una Radeon AI PRO R9700 con contexto de 128K y 4 secuencias concurrentes, alcanzando 289,0 tok/s de decodificacion media en un solo flujo.
 
-La relevancia de esta ficha es principalmente documental: registra la existencia de un intento de empaquetar cuantizacion mixta por capas y decodificacion especulativa en un unico artefacto para inferencia local. No obstante, al no existir pesos publicados ni benchmarks, no es posible evaluar su rendimiento real.
+Su relevancia actual radica en que demuestra una via practica para servir modelos MoE de 35B en hardware RDNA4 de consumo, con cuantizacion por capa guiada por divergencia KL medida y un formato de pesos trellis IQR-V4 calibrado con GPTQ.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mezcla de expertos) segun tags del repositorio; detalles no disponibles |
-| Parametros totales | 35B nominales (segun nombre del modelo); no confirmado en model card |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Mixta por capas: expertos a 3 bits y 4 bits con esquema IQR-V4 (Radiance MX3.2) |
+| Arquitectura | Transformer MoE con atencion hibrida (self-attention + delta-net/linear attention) |
+| Parametros totales | 35B (segun nombre del modelo) |
+| Parametros activos | 3B (segun nombre del modelo, A3B) |
+| Longitud de contexto | 128K (verificado en la configuracion de servicio) |
+| Tipos de cuantizacion | Precision mixta por capa: expertos IQR-V4 trellis (4-bit en down_proj de capas 4-19 y 24-31, 3-bit en el resto; gate_up a 3-bit), entradas del tronco attn_qg/ssm_inz en trellis 5-bit, resto int8 rotado, mixers y tabla n-gram en E4M3, vision tower en bf16, drafter en int8 rotado |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Contenedor Radiance con drafter DFlash2 fusionado; formato exacto no disponible |
+| Formato de pesos | Contenedor Radiance (`.rad`), no safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es ukisai/Swift-Qwen4-35B-A3B, del que no se proporcionan detalles de arquitectura, datos de entrenamiento ni proceso de alineacion. Por el nombre y las etiquetas se infiere una arquitectura de mezcla de expertos con aproximadamente 35 mil millones de parametros totales y 3 mil millones activos por token, pero esta cifra no esta confirmada en la informacion disponible.
+El modelo base es un transformer MoE de 35B parametros totales con 3B activos por token. El tronco combina proyecciones de atencion estandar (`self_attn.{q,k,v,o}_proj`) con proyecciones de atencion lineal delta-net (`linear_attn.{in_proj_qkv,in_proj_z,out_proj}`), lo que da lugar a una atencion hibrida. Incluye expertos enrutados, expertos compartidos, routers, una tabla n-gram y un modulo de vision (vision tower), segun se deduce de los tensores y del formato descrito en la model card.
 
-La contribucion tecnica de este repositorio es la cuantizacion: se aplica un esquema de precision mixta por capas (Radiance MX3.2) que asigna 3 o 4 bits a los expertos segun criterios de sensibilidad, usando el formato IQR-V4. Ademas, se fusiona un modelo drafter de decodificacion especulativa (Dflash2) para acelerar la generacion. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
+Respecto al Qwen4-35B-A3B original, la variante Swift difiere en 161 de 1.466 tensores: 130 proyecciones de atencion y delta-net (con aproximadamente un 0,1% de cambio relativo cada una) y 31 tensores de la cabeza MTP. Los expertos enrutados, expertos compartidos, routers, tabla n-gram, embeddings y `lm_head` son identicos bit a bit al modelo original. Esta build reutiliza los expertos cuantizados de la build MX3.2 original y reconvierte los 100 pesos que leen tensores modificados de Swift con las mismas recetas y calibracion.
+
+La cuantizacion se realiza con GPTQ-calibrated IQR-V4 trellis experts con rotacion fwht128 y act order, y la seleccion de precision por capa se guia por divergencia KL medida. DFlash2 sustituye a la cabeza MTP, por lo que los cambios de Swift en MTP no estan presentes en el contenedor; el drafter se entreno sobre el Qwen4-35B-A3B original. No se dispone de informacion sobre el dataset de entrenamiento del modelo base ni sobre el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento: capacidades heredadas del modelo base, no documentadas en esta ficha.
-- Codigo y matematicas: no disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Generacion de texto y razonamiento general, con verificacion de aritmetica y prosa en la model card.
+- Generacion de codigo y respuesta a preguntas sobre codigo (documentos de evaluacion KL incluyen codigo fuente y Q&A de codigo).
+- Tool calling / function calling, verificado en las comprobaciones de correctitud.
+- Razonamiento de multiples pasos y soporte de agentes (implicito en tool calling y en el contexto de 128K).
+- Capacidades de vision (el contenedor incluye un vision tower en bf16).
+- Contexto largo: verificacion con needle a 73K tokens y servicio configurado a 128K.
+- Decodificacion especulativa integrada mediante el drafter DFlash2, con aceptacion medida sobre Swift.
 - Capacidades multilingues: no disponible.
-- Modo thinking: no disponible; la model card no menciona etiquetas think.
-- Decodificacion especulativa: si, mediante el drafter DFlash2 fusionado, orientada a reducir latencia.
 
 ## Casos de uso
 
-- Inferencia local en GPUs de consumo: el esquema de cuantizacion mixta a 3 y 4 bits busca reducir la huella de memoria de un MoE de 35B para que quepa en GPUs consumer; se usaria con runtimes compatibles con el contenedor Radiance.
-- Despliegue en hardware AMD RDNA4: las etiquetas rocm y rdna4 indican que el artefacto esta pensado para GPUs AMD con ROCm, un nicho con menos alternativas cuantizadas.
-- Evaluacion de decodificacion especulativa: util para investigadores que quieran medir la ganancia de throughput al fusionar un drafter DFlash2 en un MoE cuantizado.
-- Pruebas de precision mixta por capas: sirve como caso de estudio de como afecta asignar 3 bits a unos expertos y 4 a otros en la calidad final.
-- Experimentacion en CDNA2: la comunidad Launch80 esta orientada a GPUs de consumo y CDNA2, por lo que el modelo encaja en laboratorios con ese hardware.
-- Benchmarking de contenedores Radiance: permite comparar el rendimiento de este formato frente a GGUF o safetensors en el mismo modelo base.
+- Asistente de codigo en local: el modelo puede generar y revisar codigo en una GPU de consumo con 20 GiB de VRAM, aprovechando los 128K de contexto para trabajar sobre repositorios completos o archivos extensos.
+- Atencion al cliente automatizada: con 128K de contexto y tool calling, puede gestionar conversaciones multi-turno con historial extenso e invocar funciones para consultar pedidos o bases de conocimiento.
+- Agentes autonomos en pipelines de desarrollo: la combinacion de tool calling, razonamiento multi-paso y decodificacion especulativa (289 tok/s) permite integrarlo en flujos de CI/CD o entornos de desarrollo asistido con latencia interactiva.
+- Analisis de documentos largos: la ventana de 128K y la verificacion con needle a 73K lo hacen adecuado para resumen y extraccion sobre contratos, informes tecnicos o documentacion extensa.
+- Asistencia multimodal: el vision tower en bf16 permite tareas de descripcion de imagenes o extraccion de informacion de capturas y diagramas, aunque la model card no detalla el alcance de esta capacidad.
+- Servicio multi-usuario en hardware RDNA4: la configuracion de servicio soporta 4 secuencias concurrentes en 20 GiB, adecuada para un pequeno equipo o un entorno de prototipado sobre una Radeon AI PRO R9700.
+- Evaluacion e investigacion de cuantizacion: los ficheros de receta (`qwen4-35b-a3b-mix-overrides.recipe`, `iq4r-v4.recipe`, `df2.recipe`) permiten reproducir y estudiar el metodo de precision mixta guiada por KL.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que los resultados medidos se anadiran tras la compilacion y las pruebas.
+La model card reporta calidad de cuantizacion medida con el evaluador KL de Radiance (top-512 + cola) frente a un contenedor bf16 de Swift, sobre 48 documentos retenidos y 106.780 posiciones puntuadas (codigo fuente, Q&A de codigo, tool calling, prosa tecnica y documentos de contexto largo de ~24K tokens):
+
+| Build | KL media | Mediana | p99 | p99.9 | Coincidencia top-1 | PPL vs bf16 |
+|---|---:|---:|---:|---:|---:|---:|
+| Swift MX3.2 (este repo, vs Swift bf16) | 0,0466 | 0,0123 | 0,465 | 1,86 | 92,1% | +0,59% |
+| Stock MX3.2 (vs stock bf16, referencia) | 0,0493 | 0,0123 | 0,480 | 2,42 | 92,0% | +0,68% |
+
+Rendimiento de inferencia: BetterBench quick, flujo unico, 289,0 tok/s de decodificacion media (40/40 tareas) en una Radeon AI PRO R9700 con Radiance 2.6.0, frente a 280,5 tok/s de la build MX3.2 estandar en Radiance 2.5.0. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; dependeria de la cuantizacion mixta final, pero un MoE de 35B a 3-4 bits podria situarse en el rango de 15-25 GB, cifra no confirmada.
-- GPU recomendadas: no disponible; las etiquetas apuntan a ROCm y RDNA4 (AMD).
-- Compatibilidad con GPU consumer: presumiblemente si, dado el objetivo declarado de ejecucion en GPUs de consumo, pero sin confirmar.
-- Opciones de despliegue: contenedor Radiance; compatibilidad con vLLM, llama.cpp, Ollama o TGI no disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: 20 GiB para servicio con 128K de contexto y 4 secuencias (configuracion `swift-qwen4-35b-mx32-df2-20gb.radiance.yaml`).
+- RAM de host: aproximadamente 21 GiB libres, porque la tabla n-gram (19 GiB en E4M3) y el embedding de tokens residen en RAM fijada (pinned host RAM); requiere `memlock` ilimitado.
+- GPU recomendadas: Radeon AI PRO R9700 (verificada). El stack es ROCm sobre RDNA4 (`/dev/kfd`, `/dev/dri`), por lo que no se indica soporte para GPUs NVIDIA en la informacion disponible.
+- Cabe en GPU de consumo: si, en GPUs con al menos 20 GiB de VRAM y soporte ROCm/RDNA4.
+- Opciones de despliegue: runtime Radiance 2.5.0 o superior (probado en 2.6.0) mediante contenedor Docker (`stilldeadcode/radiance:2.6.0`). No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 289,0 tok/s de decodificacion media en flujo unico con decodificacion especulativa DFlash2 y 4 secuencias configuradas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Estado |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Swift-Qwen4-35B-A3B-Radiance-MX3.2-DFlash2 | 35B (nominal) | no disponible | Mixta 3/4 bits IQR-V4 | Apache 2.0 | En progreso, sin pesos |
-| ukisai/Swift-Qwen4-35B-A3B | 35B (nominal) | no disponible | Original (sin cuantizar) | no disponible | Modelo base |
-| RadixArk/Qwen4-35B-A3B-Dflash2 | no disponible | no disponible | Drafter | no disponible | Componente de decodificacion especulativa |
-
-No se dispone de datos de rendimiento para establecer una comparacion cuantitativa con alternativas.
+| Swift-Qwen4-35B-A3B-Radiance-MX3.2-DFlash2 (este) | 35B totales / 3B activos | 128K | Apache 2.0 | Contenedor Radiance | KL media 0,0466 vs Swift bf16; 289,0 tok/s en R9700 |
+| Qwen4-35B-A3B-Radiance-MX3.2-DFlash2 (davetha) | 35B totales / 3B activos | 128K | Apache 2.0 | Contenedor Radiance | Build de referencia sobre el modelo original; KL media 0,0493 vs stock bf16; 280,5 tok/s |
+| ukisai/Swift-Qwen4-35B-A3B (base) | 35B totales / 3B activos | no disponible | Apache 2.0 | no disponible | Modelo sin cuantizar del que deriva esta build |
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene el fichero del modelo; no es utilizable en produccion en su estado actual.
-- No hay benchmarks, configuracion de servicio ni resultados medidos publicados.
-- La cuantizacion a 3 bits en parte de los expertos puede degradar la calidad respecto al modelo base; no se ha documentado la perdida.
-- No se especifican idiomas soportados ni sesgos conocidos.
-- Riesgo de alucinacion: no evaluado en esta variante.
-- La licencia Apache 2.0 permite uso comercial, pero debe verificarse que el modelo base y el drafter compartan esa licencia, dato no confirmado.
-- El soporte de ROCm/RDNA4 puede implicar limitaciones de compatibilidad con toolchains de inferencia habituales.
+- La cuantizacion introduce perdida de fidelidad: KL media de 0,0466 y cola p99.9 de 1,86 frente a bf16, con un 92,1% de coincidencia top-1; no es equivalente al modelo en bf16.
+- El drafter DFlash2 se entreno sobre Qwen4-35B-A3B original, no sobre Swift; la aceptacion especulativa puede diferir de la optima para Swift.
+- Los cambios MTP de Swift no estan incluidos, ya que DFlash2 reemplaza la cabeza MTP.
+- Dependencia de un runtime no estandar (Radiance) y de ROCm/RDNA4: no hay soporte documentado para vLLM, llama.cpp, Ollama o GPUs NVIDIA.
+- Requiere aproximadamente 21 GiB de RAM de host con `memlock` ilimitado, ademas de los 20 GiB de VRAM.
+- El repositorio tiene 0 descargas y 3 likes en el momento de la consulta, lo que indica una validacion comunitaria muy limitada.
+- Idiomas soportados no disponibles; no se puede garantizar calidad multilingue.
+- Sesgos conocidos y riesgo de alucinacion: no disponibles en la informacion proporcionada.
+- Licencia Apache 2.0: permite uso comercial, pero el contenedor y las recetas dependen del runtime Radiance, cuya licencia no se detalla en la informacion disponible.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/davetha/Swift-Qwen4-35B-A3B-Radiance-MX3.2-DFlash2
+- Hugging Face: https://huggingface.co/davetha/Swift-Qwen4-35B-A3B-Radiance-MX3.2-DFlash2
 - Modelo base: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
-- Drafter DFlash2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
-- Proyecto Radiance: https://codeberg.org/StillDeadcode/radiance
+- Licencia del modelo base: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B/blob/main/LICENSE
+- Build de referencia Qwen4-35B-A3B MX3.2 + DFlash2: https://huggingface.co/davetha/Qwen4-35B-A3B-Radiance-MX3.2-DFlash2
+- Drafter Qwen4-35B-A3B-Dflash2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
+- Runtime Radiance: https://codeberg.org/StillDeadcode/radiance
 - Comunidad Launch80 (Discord): https://discord.gg/launch80

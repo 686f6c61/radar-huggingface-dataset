@@ -2,103 +2,103 @@
 
 ## Resumen
 
-Gapiring Large C Model es un reempaquetado del modelo de síntesis de voz Gapiring Large v2 (desarrollado por Gapi, a su vez una adaptación de Kyutai Pocket TTS) en formato binario propietario para un motor de inferencia en C. Lo publica el usuario inspirebek en Hugging Face y su objetivo no es entrenar un modelo nuevo, sino reducir el coste computacional y de almacenamiento de un TTS de calidad completa para que pueda ejecutarse en CPUs débiles, portátiles e incluso teléfonos de gama baja.
+Gapiring Large C Model es un empaquetado optimizado del modelo de síntesis de voz (text-to-speech) en uzbeko `islomov/gapi-uz-gapiring-v2`, publicado por el usuario inspirebek. No se trata de un modelo entrenado desde cero, sino de una conversión de los pesos originales a ficheros binarios personalizados en cuantización int4 (y convoluciones int8 para el decodificador Mimi), pensados para un motor propio escrito en C. El objetivo declarado es ofrecer la misma calidad de voz que el modelo Large original pero con un 37 % menos de tamaño y capacidad de ejecutarse en CPU débiles, incluidos teléfonos de gama baja.
 
-El paquete contiene los pesos del modelo original cuantizados a int4 (grupo 128) para el modelo de lenguaje principal, el condicionador de texto y el Flow-LM, más un decodificador Mimi en int8. El total de archivos de pesos asciende a 217,4 MB, frente a los 345,9 MB del bundle ONNX int8 original, con un pico de memoria de 358 MB frente a 787 MB. El autor reporta paridad de calidad (CER medio de ASR de 0,2522 frente a 0,2565 del original) y una velocidad de 21,8× tiempo real en un Apple M5 con un solo hilo.
+El modelo mantiene la arquitectura del original (language model, text-conditioner, flow-LM y decodificador Mimi) y se distribuye como cuatro ficheros de pesos más tokenizador, metadatos y embeddings de dos voces (f1 y m1). Según el autor, la paridad de calidad se midió con ASR CER (0,2522 frente a 0,2565 del ONNX int8 original) y la velocidad en Apple M5 llega a 21,8× tiempo real con un solo hilo. Es relevante porque demuestra una vía práctica de desplegar TTS de calidad completa en dispositivos con recursos muy limitados sin depender de ONNX Runtime.
 
-Es relevante porque demuestra una vía práctica para desplegar TTS de calidad completa en hardware restringido sin depender de ONNX Runtime, aunque a costa de un formato de pesos no estándar que exige el motor C específico del autor. El modelo está verificado y optimizado para uzbeko; el inglés no fue medido por el autor.
-
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | TTS basada en LM + Flow-LM + decodificador Mimi (arquitectura upstream derivada de Kyutai Pocket TTS); pesos empaquetados en formato binario propietario para motor C |
-| Parametros totales | no disponible (el autor no publica el recuento; el tamaño de pesos int4 es de 217,4 MB) |
+| Arquitectura | Pipeline TTS con language model, text-conditioner, flow-LM y decodificador Mimi (arquitectura base de `islomov/gapi-uz-gapiring-v2`) |
+| Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | int4 group-128 (LM principal, text-conditioner, Flow-LM); int8 (decodificador Mimi, pack GAPM8v2) |
-| Idiomas soportados | uzbeko (verificado y optimizado); inglés (incluido en ejemplos upstream, no medido) |
-| Licencia | CC BY 4.0 (pesos); código del motor MIT |
-| Formato de pesos | binario propietario (.bin: weights_main.bin, weights_textcond.bin, weights_flow.bin, weights_mimi8.bin); no compatible con ONNX Runtime |
-| Frecuencia de frame | no disponible explícitamente (el benchmark cita frames de 80 ms de audio) |
-| Voces incluidas | f1 y m1 (embeddings de hablante en .raw) |
-| Tamaño del repo | 0,2 GB |
+| Tipos de cuantizacion | int4 (grupo 128) en language model, text-conditioner y flow-LM; int8 en convoluciones del decodificador Mimi |
+| Idiomas soportados | uzbeko (verificado y optimizado); inglés declarado pero no medido |
+| Licencia | cc-by-4.0 |
+| Formato de pesos | Packs binarios personalizados para motor C (no ONNX): `weights_main.bin`, `weights_textcond.bin`, `weights_flow.bin`, `weights_mimi8.bin`; tokenizador en `tokenizer.json` |
+| Tamano total de pesos | 217,4 MB (4 ficheros) |
+| Voces incluidas | 2 (f1, m1) como embeddings `.raw` de 266.240 bytes cada uno |
+| Repo | 0,2 GB |
+| Libreria | other (motor C propio + wrapper Python `pocket_c.py`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo no introduce entrenamiento nuevo: es un reempaquetado de los pesos de Gapiring Large v2, que a su vez adapta Kyutai Pocket TTS. La arquitectura upstream combina un modelo de lenguaje principal, un condicionador de texto y un Flow-LM que genera representaciones acústicas, decodificadas por Mimi (el codec neuronal de Kyutai) para producir audio. El autor no documenta el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en la cadena upstream.
+El modelo deriva íntegramente de los pesos de `islomov/gapi-uz-gapiring-v2` (Gapiring Large v2). El autor indica explícitamente que no se usó ningún sustituto Edge/Nano: todos los packs proceden de los pesos Large. La arquitectura subyacente combina un language model principal, un text-conditioner, un flow-LM y un decodificador Mimi, que es el componente de audio de la familia Moshi/Mimi. Los pesos se han recuantizado a int4 con grupo 128 para los tres primeros bloques (formato GAPW3 Layout B) y a int8 para las convoluciones del decodificador Mimi (formato GAPM8v2).
 
-La innovación técnica está en el empaquetado: los pesos se reorganizan en packs binarios con un layout propio (GAPW3 Layout B para int4 grupo 128 y GAPM8v2 para el decodificador int8), pensados para ser leídos directamente por un motor C sin dependencias de ONNX Runtime. El motor usa AVX2 como base en x86_64 y activa AVX-VNNI automáticamente si está disponible; en Apple Silicon aprovecha las unidades matriciales SME cuando existen, y también compila para Android arm64. El autor reporta 53,7 ms de cómputo por frame de audio de 80 ms en un Snapdragon 675 con 4 hilos (ruta síncrona).
+No hay información sobre datos de entrenamiento, número de tokens, composición del dataset ni si hubo RLHF/DPO; el modelo hereda el entrenamiento del base. La innovación técnica destacable es el empaquetado binario específico para un motor C optimizado: usa AVX2 como base en x86_64, AVX-VNNI automáticamente si está disponible, unidades matriciales SME en Apple Silicon y arm64 en Android. El motor sostiene unos 53,7 ms de cómputo por frame de audio de 80 ms en un Snapdragon 675 a 4 hilos (ruta síncrona).
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) en uzbeko con calidad equivalente al modelo Large original.
-- Dos voces incluidas: femenina (f1) y masculina (m1).
-- Inferencia en CPU sin GPU ni ONNX Runtime, mediante motor C standalone.
-- Ejecución multiplataforma: macOS (Apple Silicon), Linux y Windows x86_64, y Android arm64.
-- Generación rápida: 21,8× tiempo real en Apple M5 con un solo hilo.
-- Uso de memoria reducido: pico de 358 MB en el benchmark del autor.
-- No se documentan tool calling, agentes, visión, audio de entrada ni modo thinking; es exclusivamente TTS.
+- Síntesis de voz (TTS) en uzbeko a partir de texto, con dos voces incluidas (f1 y m1).
+- Generación de audio completo en formato WAV mediante el CLI `gap_tts` o el wrapper Python `pocket_c.py`.
+- Ejecución en CPU sin GPU: macOS (Apple Silicon), Linux y Windows x86_64, y Android arm64.
+- Optimización para hardware débil: funciona en teléfonos de gama baja como Snapdragon 675.
+- Inferencia multihilo configurable (el benchmark usa 1 y 4 hilos según plataforma).
+- No se documentan capacidades de tool calling, agentes, visión, audio de entrada ni modo de razonamiento (es un modelo TTS puro).
+- El inglés aparece en los ejemplos upstream, pero el autor marca explícitamente que no lo ha medido ni lo reclama como soportado.
 
 ## Casos de uso
 
-- Asistentes de voz en uzbeko para aplicaciones móviles: el modelo cabe en 217 MB y consume un pico de 358 MB, por lo que puede integrarse en apps Android arm64 sin depender de servicios en la nube.
-- Lectura de textos en dispositivos de gama baja: con 53,7 ms por frame en un Snapdragon 675, permite narrar contenido en tiempo real en teléfonos económicos.
-- Servidores pequeños y edge computing: el motor C no requiere ONNX Runtime ni GPU, lo que simplifica el despliegue en contenedores ligeros y entornos con recursos limitados.
-- Accesibilidad para personas con discapacidad visual: lectura de pantalla en uzbeko en portátiles y equipos de escritorio con CPU convencional.
-- Kioscos y sistemas embebidos: síntesis local sin conexión para terminales de información pública, con licencia CC BY 4.0 que permite uso comercial con atribución.
-- Prototipado e investigación en TTS de bajos recursos: el paquete y el motor MIT permiten estudiar el efecto de la cuantización int4 en la calidad de un TTS sin infraestructura pesada.
-- Generación de audiolibros o contenido pregrabado en uzbeko: la velocidad de 21,8× tiempo real permite procesar lotes de texto en una CPU modesta.
+- **Lectura de textos en uzbeko en dispositivos móviles de gama baja:** el motor C sostiene 53,7 ms de cómputo por frame de 80 ms en un Snapdragon 675 a 4 hilos, lo que permite integrar TTS de calidad Large en aplicaciones Android sin depender de la nube ni de GPU.
+- **Síntesis de ficheros de audio en servidores pequeños:** con 217,4 MB de pesos y 358 MB de RAM pico, cabe en VPS modestos; el autor recomienda esta vía para síntesis de ficheros ya listos (no conversacional) en x86, donde completa las 6 utterances un 6,2 % antes que el ONNX original.
+- **Integración en pipelines de accesibilidad:** generación de locuciones para lectores de pantalla o avisos de navegación en uzbeko, aprovechando la ventana de latencia baja en Apple Silicon (21,8× tiempo real con 1 hilo).
+- **Prototipado de asistentes de voz en uzbeko:** el wrapper Python `pocket_c.py` permite probar el pipeline desde Python, aunque requiere los ficheros ONNX originales presentes para la comprobación de metadatos de inicialización.
+- **Despliegue en entornos sin ONNX Runtime:** al ser packs binarios propios, se puede evitar la dependencia de ONNX Runtime en sistemas embebidos o restringidos donde esa librería no está disponible o es demasiado pesada.
+- **Generación por lotes de contenido educativo o noticias en uzbeko:** el throughput en Apple M5 (2.509 ms para 54,65 s de audio) hace viable producir audiolibros o boletines por lotes en un portátil.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Original (ONNX int8) | Gapiring Large C Model |
-|---|---|---|
-| CER medio de ASR (menor es mejor) | 0,2565 | 0,2522 |
-| Tiempo de síntesis, 6 utterances (Apple M5) | 7581,2 ms (2 hilos) | 2509,2 ms (1 hilo) |
-| Factor de tiempo real | 7,65× | 21,8× |
-| Tamaño total de pesos | 345,9 MB | 217,4 MB |
-| Pico de RAM en benchmark | 786,8 MB | 358,1 MB |
-| Bucle por frame en Snapdragon 675 | no medido | 53,7 ms a 4 hilos (síncrono) |
+Datos publicados por el autor (comparación frente al Gapiring Large v2 original en ONNX int8):
 
-El CER por utterance del modelo empaquetado oscila entre 0,149 y 0,396 en las 6 muestras medidas; el original solo publica la media. El juez de ASR fue faster-whisper large-v3-turbo en el mismo entorno. El autor advierte que las cifras de velocidad provienen de dos ejecuciones en el mismo Mac con Apple M5 y la misma carga de 6 utterances, con distinto número de hilos.
+| Metrica | Original ONNX int8 | Este modelo (packs C) |
+|---|---|---|
+| ASR CER medio (menor es mejor) | 0,2565 | 0,2522 |
+| Rango CER por utterance (6 utterances) | no publicado | 0,149 a 0,396 |
+| Tiempo de síntesis, 6 utterances (Apple M5) | 7.581,2 ms (2 hilos) | 2.509,2 ms (1 hilo) |
+| Tiempo de síntesis, 6 utterances (AMD EPYC, 1 hilo) | 29,49 s | 27,67 s (−6,2 %) |
+| Latencia hasta primer audio (AMD EPYC, 1 hilo) | 148 ms | 379 ms (2,6× más lento) |
+| Factor tiempo real | 7,65× | 21,8× |
+| Tamano total de pesos | 345,9 MB | 217,4 MB |
+| RAM pico en benchmark | 786,8 MB | 358,1 MB |
+| Bucle por frame en teléfono (Snapdragon 675) | no medido | 53,7 ms a 4 hilos (síncrono) |
+
+Condiciones declaradas: los datos de velocidad provienen de dos ejecuciones en el mismo Mac con Apple M5 y la misma carga de 6 utterances, con calentamiento previo; el original usó 2 hilos y generó unos 58 s de audio, mientras que este modelo usó 1 hilo y generó 54,65 s. La calidad se midió en un entorno aparte con faster-whisper large-v3-turbo sobre Modal. Los números de AMD EPYC son la mediana de 3 ejecuciones en caliente con 1 hilo cada una. El autor advierte que el resultado de M5 no se generaliza a servidores x86: en EPYC el modelo tarda más en empezar a sonar (379 ms frente a 148 ms), por lo que para conversación en vivo en x86 recomienda el ONNX original.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; la inferencia es en CPU. Pico de RAM medido de 358 MB.
-- Almacenamiento: 217,4 MB de pesos más tokenizer y metadatos (repo de 0,2 GB).
-- CPU recomendadas: Apple Silicon (M5 medido; se aprovechan unidades SME si existen), x86_64 con AVX2 (AVX-VNNI se usa automáticamente si está disponible), Android arm64.
-- Cabe en teléfonos de gama baja: verificado en Snapdragon 675 a 4 hilos.
-- Despliegue: motor C standalone compilado con `cc -O3 -ffast-math -march=native -std=gnu11`; también hay un wrapper Python (`pocket_c.py`) en el repo de código, que requiere además los archivos ONNX originales para su comprobación de metadatos de inicialización.
-- No compatible con vLLM, llama.cpp, Ollama ni TGI: el formato de pesos es propietario y solo lo carga el motor del autor.
-- Throughput: 21,8× tiempo real en Apple M5 a 1 hilo; 53,7 ms de cómputo por frame de 80 ms en Snapdragon 675 a 4 hilos.
+- **VRAM/RAM:** 358 MB de RAM pico medida en benchmark; no requiere GPU en ninguna plataforma documentada.
+- **GPU recomendadas:** no aplica; el motor está diseñado para CPU. Usa AVX2/AVX-VNNI en x86_64, SME en Apple Silicon y arm64 en Android.
+- **¿Cabe en consumer?** Sí: funciona en teléfonos de gama baja (Snapdragon 675 medido) y en portátiles Apple Silicon.
+- **Opciones de despliegue:** CLI C `gap_tts` (compilado con `cc -O3 -ffast-math -march=native -std=gnu11`), wrapper Python `pocket_c.py` (requiere además los ficheros ONNX originales para la comprobación de metadatos) y motor embebible en Android arm64. No es compatible con ONNX Runtime, vLLM, llama.cpp, Ollama ni TGI.
+- **Latencia y throughput:** 21,8× tiempo real en Apple M5 con 1 hilo; 27,67 s para 6 utterances en AMD EPYC con 1 hilo; primer audio a 379 ms en EPYC y 148 ms en el original ONNX; 53,7 ms por frame de 80 ms en Snapdragon 675 a 4 hilos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tamaño de pesos | Idiomas | Licencia | Formato / despliegue |
+| Modelo | Tamano de pesos | Calidad (ASR CER) | Latencia primer audio | Licencia | Formato |
 |---|---|---|---|---|---|
-| Gapiring Large C Model (este) | TTS LM + Flow-LM + Mimi, int4/int8 | 217,4 MB | uz (en no medido) | CC BY 4.0 | Binario propietario, motor C |
-| Gapiring Large v2 (islomov/gapi-uz-gapiring-v2) | TTS LM + Flow-LM + Mimi, int8 | 345,9 MB | uz | CC BY 4.0 | ONNX, ONNX Runtime |
-| Kyutai Pocket TTS | TTS (upstream) | no disponible | no disponible | no disponible | no disponible |
+| Gapiring Large C Model (este) | 217,4 MB | 0,2522 | 379 ms (EPYC) | cc-by-4.0 | Packs C int4/int8 |
+| Gapiring Large v2 ONNX int8 (base) | 345,9 MB | 0,2565 | 148 ms (EPYC) | no disponible en la informacion | ONNX int8 |
+| Gapiring Edge/Nano | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparación directa con otros TTS de uzbeko no está disponible en la información proporcionada. Frente a su modelo base, la diferencia medible es de tamaño (37 % menos), memoria (54 % menos de pico) y velocidad (2,85× más rápido en el benchmark del autor), con CER prácticamente idéntico.
+El autor señala explícitamente que no se usó ningún sustituto Edge/Nano y que la comparación relevante es contra el propio modelo base en ONNX int8. No hay datos publicados de otros modelos TTS en uzbeko en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Los pesos están en un formato binario propietario: no se pueden cargar con ONNX Runtime, vLLM, llama.cpp ni otras herramientas estándar; requieren el motor C del autor.
-- El wrapper Python `pocket_c.py` exige que los archivos ONNX originales estén presentes para la comprobación de metadatos, lo que añade una dependencia no evidente.
-- Solo el uzbeko está verificado y optimizado; el inglés no fue medido por el autor y no se reclama calidad en ese idioma.
-- El CER medio de 0,2522 es relativamente alto en términos absolutos y el rango por utterance llega a 0,396, lo que indica variabilidad notable en la calidad de síntesis.
-- Las cifras de velocidad y calidad provienen de benchmarks del propio autor, con 6 utterances y condiciones no replicadas de forma independiente; no hay evaluación externa.
-- No hay información sobre sesgos de género, acento o prosodia más allá de las dos voces incluidas (f1 y m1).
-- Licencia CC BY 4.0: permite uso comercial, pero exige atribución explícita a "Gapiring by Gapi (https://gapi.uz), an adaptation of Kyutai Pocket TTS (https://huggingface.co/kyutai/pocket-tts), CC BY 4.0".
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, sin validación por parte de la comunidad.
-- No se documentan el recuento de parámetros, la longitud de contexto ni los datos de entrenamiento, lo que dificulta evaluar su comportamiento fuera de los benchmarks publicados.
+- **Solo uzbeko verificado:** el inglés aparece en ejemplos upstream pero el autor no lo ha medido; no debe asumirse soporte real de inglés.
+- **No es ONNX:** los packs binarios son específicos del motor C del autor y no se pueden cargar con ONNX Runtime ni con herramientas estándar de TTS.
+- **Latencia de primer audio peor en x86:** 379 ms frente a 148 ms del original en AMD EPYC; para conversación en vivo en servidores x86 el autor recomienda el ONNX original.
+- **El benchmark de M5 no se generaliza a x86:** el autor lo advierte de forma explícita.
+- **Bug corregido de ruido en pausas:** una versión temprana tenía un fallo de cableado en el resblock de Mimi (residual añadido post-ELU en lugar de pre-ELU) que producía ruido tonal en pausas (suelo de −63,9 dBFS frente a −76,1 dBFS del original); corregido en el repo de código, con suelo medido de −75,9 dBFS con convoluciones fp32 y −71,6 dBFS con int8.
+- **El wrapper Python requiere los ficheros ONNX originales** para la comprobación de metadatos de inicialización, aunque el CLI C solo necesita los packs de este repo.
+- **Riesgo de alucinación y sesgos:** no hay información publicada sobre sesgos del modelo base ni sobre fidelidad textual en entradas largas.
+- **Licencia cc-by-4.0:** permite uso comercial con atribución; no hay restricciones adicionales documentadas, pero conviene verificar la licencia del modelo base `islomov/gapi-uz-gapiring-v2`, que no se detalla en la información disponible.
+- **Repo con 0 descargas y 0 likes:** proyecto muy reciente (creado el 11 de diciembre de 2026) y sin validación comunitaria independiente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/inspirebek/gapiring-large-c-model
-- Repositorio del motor C (MIT): https://huggingface.co/inspirebek/gapiring-large-c
-- Modelo base upstream: https://huggingface.co/islomov/gapi-uz-gapiring-v2
-- Kyutai Pocket TTS: https://huggingface.co/kyutai/pocket-tts
-- Gapi: https://gapi.uz
+- Modelo base: https://huggingface.co/islomov/gapi-uz-gapiring-v2
+- Repositorio de código del motor C: no disponible como URL directa en la información proporcionada (el README indica clonar el repo de código junto al del modelo y compilar `gap_tts.c` con `cengine/gapiring_main.c`)
+- Paper, blog o demo: no disponible en la información proporcionada

@@ -2,48 +2,48 @@
 
 ## Resumen
 
-El modelo `WiTi4Bit/llama3-8b-cpt-sahabatai-v1-instruct-qnm` es una adaptacion del modelo Llama 3 de 8.000 millones de parametros, publicada por el usuario WiTi4Bit en Hugging Face. Por el nombre se deduce que se trata de un fine-tuning por continuacion de preentrenamiento (CPT) sobre la base Llama 3 8B, posteriormente ajustado para instrucciones y finalmente cuantizado (el sufijo "qnm" sugiere una cuantizacion de tipo QNN o similar, no confirmada). El nombre intermedio "sahabatai" apunta a un proyecto o conjunto de datos de origen no documentado en la model card.
+`WiTi4Bit/llama3-8b-cpt-sahabatai-v1-instruct-qnm` es una cuantizacion de 4 bits en formato QNM (desarrollado por WiTiAI) del modelo Sahabat-AI/llama3-8b-cpt-sahabatai-v1-instruct, un Llama 3 8B afinado para indonesio, javanes, sondanes e ingles. El objetivo del autor es habilitar inferencia exclusivamente en CPU, sin GPU, reduciendo el peso del modelo hasta un repositorio de 4,7 GB frente a los aproximadamente 16 GB en fp16 del modelo base.
 
-La relevancia de esta publicacion es limitada en el momento de redactar esta ficha: el repositorio no incluye pipeline declarado, no especifica idiomas soportados y no aporta resultados de evaluacion. La model card se reduce a la linea de licencia `llama3`, sin descripcion tecnica, sin datos de entrenamiento ni instrucciones de uso. El tamano del repositorio (4,7 GB) es coherente con pesos cuantizados de un modelo de 8B, pero no permite determinar con certeza el esquema exacto de cuantizacion.
+El modelo hereda la arquitectura transformer decoder-only de Llama 3 8B, con 8.000 millones de parametros y una ventana de contexto de 8.192 tokens. La cuantizacion QNM es una tecnica propia del autor orientada a CPU-only, por lo que no es compatible con los formatos estandar GGUF o AWQ y requiere el runtime especifico publicado en GitHub.
 
-Se trata, por tanto, de un artefacto derivado de Llama 3 8B Instruct sobre el que no existe informacion publica verificable mas alla de su existencia, su licencia y su volumen. Cualquier evaluacion de capacidades debe hacerse por inferencia a partir del modelo base y no de los datos aportados por el autor.
+Su relevancia practica radica en la combinacion de dos factores: por un lado, cubre idiomas regionales de Indonesia (javanes y sondanes) poco representados en modelos abiertos; por otro, ofrece una via de despliegue en hardware sin GPU, util para entornos con restricciones de aceleracion o para prototipado local en equipos modestos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Llama 3 8B; no confirmada en la model card) |
-| Parametros totales | 8.000 millones (inferido del nombre; no confirmado) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (el modelo base Llama 3 8B soporta 8.192 tokens, no confirmado para este fine-tuning) |
-| Tipos de cuantizacion | no disponible (el sufijo "qnm" sugiere cuantizacion, esquema no especificado) |
-| Idiomas soportados | no disponible |
-| Licencia | llama3 (Llama 3 Community License) |
-| Formato de pesos | no disponible (repo de 4,7 GB, compatible con pesos cuantizados) |
+| Arquitectura | Transformer decoder-only (Llama 3 8B) |
+| Parametros totales | 8.000 millones (heredados del modelo base) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 8.192 tokens |
+| Tipos de cuantizacion | QNM 4-bit (formato propietario WiTiAI) |
+| Idiomas soportados | Indonesio (id), javanes (jv), sondanes (su), ingles (en) |
+| Licencia | Llama 3 (Llama 3 Community License) |
+| Formato de pesos | QNM (runtime propio); no disponible en safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura en la model card. Por el nombre del repositorio se infiere que parte de Llama 3 8B, un transformer decoder-only con atencion por grupos (GQA), RoPE y activacion SwiGLU, pero el autor no documenta ninguna modificacion estructural. El sufijo "cpt" sugiere una fase de continuacion de preentrenamiento sobre el checkpoint base antes del ajuste a instrucciones, practica habitual para adaptar modelos a dominios o idiomas concretos.
+El modelo base es Llama 3 8B, un transformer decoder-only denso con 8.000 millones de parametros y 8.192 tokens de contexto. Sobre esa base, Sahabat-AI aplico continued pre-training (CPT) e instruccion tuning para reforzar el rendimiento en indonesio, javanes y sondanes, manteniendo capacidades en ingles. No se dispone en la informacion proporcionada de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO.
 
-Tampoco se documentan el volumen de tokens de entrenamiento, la composicion del dataset, la existencia de RLHF o DPO, ni innovaciones tecnicas como decodificacion especulativa o atencion lineal. El unico dato objetivo es el tamano del repositorio (4,7 GB), que apunta a pesos cuantizados y no a los pesos completos en `safetensors` (que para un 8B rondarian los 16 GB en FP16).
+La capa especifica de este repositorio es la cuantizacion QNM de 4 bits desarrollada por WiTi4Bit, disenada para ejecucion CPU-only. No se documentan en la informacion disponible detalles tecnicos del esquema de cuantizacion (granularidad, calibracion, operadores de dequantizacion) ni si emplea tecnicas como decodificacion especulativa o atencion lineal. La inferencia debe realizarse con el runtime oficial del autor, ya que el formato QNM no es consumible por vLLM, llama.cpp ni Ollama.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento general, heredados del modelo base Llama 3 8B Instruct (no verificados en esta variante).
-- Generacion de codigo y matematicas basicas, presumiblemente conservadas del ajuste instruct original.
-- Soporte de tool calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles; el autor no declara idiomas.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
+- Generacion de texto en indonesio, javanes, sondanes e ingles.
+- Conversacion multi-turno con ventana de contexto de 8.192 tokens.
+- Razonamiento y respuesta a instrucciones heredados del ajuste instruct del modelo base.
+- Generacion de codigo y matematicas basicas (capacidades heredadas de Llama 3 8B).
+- Ejecucion en CPU sin GPU mediante el runtime QNM.
+- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido (etiquetas think) en la informacion disponible.
 
 ## Casos de uso
 
-- Prototipado rapido en local: al tratarse de un modelo de 8B cuantizado, puede ejecutarse en una GPU de consumo para experimentar con generacion de texto sin infraestructura dedicada.
-- Experimentacion academica con fine-tuning CPT: sirve como punto de partida para estudiar el efecto de la continuacion de preentrenamiento sobre Llama 3 8B, aunque sin datos de entrenamiento publicados la reproducibilidad es nula.
-- Generacion de texto en entornos con requisitos de licencia Llama 3: utilizable en productos que ya cumplan la Llama 3 Community License.
-- Tareas de resumen y reescritura de documentos cortos: asumiendo un contexto de 8K tokens heredado del base, adecuado para articulos y correos.
-- Asistente conversacional de baja latencia en hardware modesto: el tamano cuantizado permite respuestas interactivas en GPUs de 8-12 GB de VRAM.
-- Evaluacion comparativa de variantes comunitarias de Llama 3: como muestra adicional en estudios sobre degradacion por cuantizacion y fine-tuning.
+- Atencion al cliente en indonesio y lenguas regionales: el modelo puede gestionar conversaciones multi-turno con 8.192 tokens de contexto, adecuado para consultas de soporte en mercados donde javanes o sondanes son la lengua cotidiana.
+- Despliegue en entornos sin GPU: gracias a la cuantizacion QNM de 4 bits y al runtime CPU-only, puede ejecutarse en servidores o portatiles sin acelerador, util para prototipos y demos offline.
+- Traduccion y asistencia linguistica entre indonesio, javanes, sondanes e ingles: el ajuste CPT del modelo base mejora el manejo de estas lenguas frente a Llama 3 estandar.
+- Generacion de contenido localizado: redaccion de textos, correos y materiales en indonesio o lenguas regionales con un consumo de memoria reducido (4,7 GB de pesos).
+- Procesamiento de documentos en lote en CPU: al no requerir GPU, puede integrarse en pipelines batch en hardware commodity para tareas de resumen o extraccion en indonesio.
+- Educacion y prototipado academico: permite a investigadores sin acceso a GPUs evaluar un modelo multilingue indonesio y comparar el impacto de la cuantizacion QNM frente al modelo base en fp16.
 
 ## Benchmarks y rendimiento
 
@@ -51,34 +51,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre 5 y 6 GB en cuantizacion de 4 bits (estimacion a partir de 8B parametros y 4,7 GB de pesos); en FP16 requeriria unos 16 GB.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090 para mayor throughput; A100 o H100 para despliegue en produccion a gran escala.
-- Cabe en GPU de consumo: si, previsiblemente en cualquier GPU con 8 GB o mas de VRAM si la cuantizacion es de 4 bits.
-- Opciones de despliegue: llama.cpp, Ollama, vLLM o TGI, siempre que el formato de pesos sea compatible (no confirmado).
-- Latencia y throughput estimados: no disponibles.
+- VRAM: no aplica; el modelo esta disenado para inferencia CPU-only. El repositorio ocupa 4,7 GB, lo que da una cota aproximada del peso en memoria de los pesos cuantizados a 4 bits.
+- GPU recomendadas: no aplica (runtime especifico para CPU). No se documenta compatibilidad con CUDA.
+- Cabida en GPU consumer: no procede; el formato QNM no es compatible con runtimes GPU estandar.
+- Opciones de despliegue: exclusivamente el runtime oficial en GitHub (`WiTi4Bit/runtime-llama3-8b-cpt-sahabatai-v1-instruct-qnm`). No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| WiTi4Bit/llama3-8b-cpt-sahabatai-v1-instruct-qnm | 8B (inferido) | no disponible | Llama 3 | Hugging Face, sin descargas ni likes |
-| Meta-Llama-3-8B-Instruct | 8B | 8.192 tokens | Llama 3 | Hugging Face, ampliamente utilizado |
-| Mistral-7B-Instruct-v0.2 | 7,3B | 32.768 tokens | Apache 2.0 | Hugging Face, muy extendido |
-| Qwen2.5-7B-Instruct | 7,6B | 131.072 tokens | Apache 2.0 | Hugging Face, con benchmarks publicos |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato / despliegue |
+|---|---|---|---|---|---|
+| WiTi4Bit/llama3-8b-cpt-sahabatai-v1-instruct-qnm | 8B | 8.192 | id, jv, su, en | Llama 3 | QNM 4-bit, runtime CPU propio |
+| Sahabat-AI/llama3-8b-cpt-sahabatai-v1-instruct | 8B | 8.192 | id, jv, su, en | Llama 3 | safetensors, GPU/CPU estandar |
+| Llama 3 8B Instruct (Meta) | 8B | 8.192 | multilingue (sin foco en jv/su) | Llama 3 | safetensors, GGUF, amplio soporte |
+| Modelos indonesios 7-8B (p. ej. variantes Merak/SEA-LION) | ~7-8B | variable | id, en | variable | safetensors, GGUF |
 
-La comparativa se limita a parametros y licencia: no hay datos de rendimiento de esta variante que permitan una comparacion cuantitativa con los modelos citados.
+La diferencia clave frente al modelo base es el formato y el objetivo de despliegue (CPU-only frente a GPU estandar); frente a Llama 3 8B Instruct, el ajuste CPT de Sahabat-AI aporta cobertura especifica de javanes y sondanes.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card no describe datos de entrenamiento, idiomas ni intencion del fine-tuning, lo que impide evaluar sesgos o calidad.
-- Riesgo elevado de alucinacion no caracterizada, al no existir evaluaciones publicadas.
-- Posible degradacion respecto al modelo base por la cuantizacion y por un CPT no documentado.
-- Idiomas soportados desconocidos: no se puede garantizar un rendimiento aceptable en castellano.
-- Restricciones de licencia: la Llama 3 Community License impone condiciones de uso comercial, obligaciones de atribucion y limites para empresas con mas de 700 millones de usuarios mensuales; debe revisarse antes de produccion.
-- Cero traccion comunitaria (0 descargas, 0 likes): no hay evidencia de uso real ni de validacion por terceros.
-- Formato de pesos no confirmado: puede requerir conversion antes de usarse con llama.cpp, vLLM u Ollama.
+- El formato QNM es propietario y solo funciona con el runtime del autor; no es portable a ecosistemas estandar (llama.cpp, vLLM, Ollama, TGI).
+- La cuantizacion a 4 bits introduce perdida de calidad frente al modelo base en fp16; no se han publicado evaluaciones que cuantifiquen esa degradacion.
+- Riesgo de alucinacion inherente a los modelos de 8B, especialmente en tareas de conocimiento factual y en lenguas regionales con menos datos.
+- La licencia Llama 3 impone restricciones de uso comercial (politica de uso aceptable de Meta y requisitos de atribucion); conviene revisar los terminos antes de produccion.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin senales de validacion por parte de la comunidad.
+- No se documentan capacidades de tool calling, agentes ni vision; no asumir su disponibilidad.
+- El soporte de javanes y sondanes depende del ajuste del modelo base y no esta cuantificado con benchmarks publicos en la informacion disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/WiTi4Bit/llama3-8b-cpt-sahabatai-v1-instruct-qnm
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion disponible.
+- Repositorio Hugging Face: https://huggingface.co/WiTi4Bit/llama3-8b-cpt-sahabatai-v1-instruct-qnm
+- Modelo base: https://huggingface.co/Sahabat-AI/llama3-8b-cpt-sahabatai-v1-instruct
+- Runtime CPU (GitHub): https://github.com/WiTi4Bit/runtime-llama3-8b-cpt-sahabatai-v1-instruct-qnm

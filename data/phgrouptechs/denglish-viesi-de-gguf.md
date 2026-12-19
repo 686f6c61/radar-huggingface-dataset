@@ -2,77 +2,77 @@
 
 ## Resumen
 
-Denglish VIESI DE es un checkpoint experimental de un modelo de lenguaje entrenado desde cero con el framework VIESI 0.3.7, con 138.853.104 parametros. Lo publica el usuario phgrouptechs en Hugging Face y esta orientado a tareas de correccion y evaluacion de aleman, con un corpus bilingue aleman-vietnamita de 14.646.756 tokens. El propio autor advierte que el modelo fallo las cuatro comprobaciones iniciales de generacion (correccion en aleman, generacion de ejercicios A1 y evaluacion B2/C2), por lo que debe considerarse estrictamente material de investigacion.
+Denglish VIESI DE es un checkpoint experimental de un modelo de lenguaje entrenado desde cero con el framework VIESI 0.3.7, publicado por phgrouptechs. Cuenta con 138.853.104 parametros y esta orientado a tareas de correccion y evaluacion de aleman en el contexto de estudiantes vietnamitas, segun se deduce del corpus bilingue aleman-vietnamita empleado. El modelo se distribuye en formato GGUF F32 y en pesos nativos PyTorch, e incluye el tokenizador, la configuracion y el manifiesto de entrenamiento.
 
-El modelo se distribuye en formato GGUF en precision F32 (1,1 GB de repositorio) con el tokenizer, la configuracion y el manifiesto de entrenamiento incrustados, y requiere el lector VIESI incluido en el repositorio. No hay soporte declarado para llama.cpp ni Ollama. Su relevancia es limitada: sirve como ejemplo documentado de un pipeline de entrenamiento completo (pretraining + SFT) y de empaquetado GGUF para un runtime propio, no como modelo utilizable en produccion.
+El propio autor lo marca explicitamente como "research only" y advierte de que la decodificacion greedy produce un punto o texto vacio en tareas de correccion de aleman, generacion de ejercicios A1 y evaluacion B2/C2, por lo que no debe usarse para tutoria ni evaluacion de estudiantes. Se trata, por tanto, de un artefacto de investigacion con fines de reproducibilidad, no de un modelo listo para produccion.
+
+Su relevancia es limitada: no hay soporte declarado para llama.cpp ni Ollama, requiere un lector VIESI especifico y la licencia no esta disponible. Resulta util unicamente como referencia de experimentacion con el framework VIESI y para estudiar el comportamiento de modelos pequenos entrenados en corpus reducidos y sinteticos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo transformer entrenado desde cero con VIESI 0.3.7; no se detalla en la model card) |
+| Arquitectura | no disponible (entrenado con VIESI 0.3.7) |
 | Parametros totales | 138.853.104 |
-| Parametros activos | No aplica (no es MoE) |
+| Parametros activos | no disponible (no consta que sea MoE) |
 | Longitud de contexto | 512 tokens (contexto de entrenamiento SFT) |
-| Tipos de cuantizacion | F32 (GGUF); no se publican otras cuantizaciones |
-| Idiomas soportados | Aleman (de) y vietnamita (vi) |
-| Licencia | No disponible |
+| Tipos de cuantizacion | F32 (GGUF); pesos nativos PyTorch |
+| Idiomas soportados | aleman (de), vietnamita (vi) |
+| Licencia | no disponible |
 | Formato de pesos | GGUF (F32) y PyTorch (`viesi_weights.pt`) |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna mas alla de indicar que el modelo se entreno desde cero con VIESI 0.3.7 y que contiene 188 tensores. El entrenamiento consta de dos fases: un pretraining de 1.000 pasos sobre un corpus aleman-vietnamita de 14.646.756 tokens (mejor paso 900, eval loss 15,4995) y un SFT de 300 pasos con batch 8 y contexto de 512 tokens (mejor paso 200, eval loss 16,1329). El dataset incluye ejemplos sinteticos.
+El modelo se entreno desde cero con VIESI 0.3.7 y 138.853.104 parametros. La arquitectura concreta no se detalla en la informacion disponible; el repo incluye 188 tensores verificados frente al checkpoint SFT y una pasada forward en CPU que se completo correctamente. El corpus de entrenamiento es aleman-vietnamita con 14.646.756 tokens e incluye ejemplos sinteticos.
 
-Los valores de eval loss (en torno a 15-16) son muy altos para un modelo de este tamano, lo que es coherente con el aviso del autor de que fallo las cuatro comprobaciones de generacion. El empaquetado GGUF embebe tokenizer, configuracion y manifiesto de entrenamiento, y los 188 tensores se verificaron contra el checkpoint SFT con un forward pass en CPU exitoso. No se menciona RLHF, DPO ni ninguna innovacion tecnica adicional.
+El pretraining duro 1.000 pasos, con mejor paso en 900 y eval loss de 15,4995. El SFT duro 300 pasos, con mejor paso en 200 y eval loss de 16,1329, batch de 8 y contexto de 512. La evaluacion empleo ocho batches muestreados por comprobacion. No se menciona uso de RLHF, DPO ni tecnicas de decodificacion especulativa.
 
 ## Capacidades
 
-- Generacion de texto basica en aleman y vietnamita, aunque con calidad muy limitada segun el propio autor.
-- Tareas previstas: correccion de texto en aleman, generacion de ejercicios de nivel A1 y evaluacion de nivel B2/C2.
-- Resultado real segun la model card: decodificacion greedy produce un punto o texto vacio en las cuatro comprobaciones iniciales.
+- Generacion de texto en aleman y vietnamita, con corpus de entrenamiento de 14,6 millones de tokens.
+- Tareas previstas: correccion de aleman, generacion de ejercicios de nivel A1 y evaluacion de nivel B2/C2.
 - Soporte de tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: solo aleman y vietnamita.
-- Capacidades especiales (vision, audio, modo thinking): no disponibles.
+- Capacidades multilingues: limitadas a aleman y vietnamita.
+- Capacidades especiales (modo thinking, vision, audio): no disponibles.
+- Advertencia: la decodificacion greedy falla en las tareas previstas segun el propio autor.
 
 ## Casos de uso
 
-- Investigacion sobre pipelines de entrenamiento desde cero: el repositorio documenta el flujo completo (pretraining, SFT, empaquetado GGUF, verificacion de tensores) y sirve como referencia reproducible para quien quiera replicar el proceso con VIESI.
-- Estudio de fallos de generacion en modelos pequenos: el autor documenta explicitamente el fallo en las cuatro comprobaciones, lo que lo convierte en un caso de analisis de colapso en decodificacion greedy con eval loss elevado.
-- Pruebas de integracion del runtime VIESI: el GGUF incluye tokenizer, configuracion y manifiesto, y se puede validar con el script `viesi_gguf.py` y el comando de comprobacion incluido en la model card.
-- Verificacion de compatibilidad de formato GGUF con lectores propios: util para desarrolladores que implementen o depuren un lector GGUF distinto de llama.cpp.
-- Docencia sobre evaluacion de modelos: el caso ilustra por que un eval loss alto y unas comprobaciones de generacion fallidas invalidan un checkpoint para tareas de tutoria o evaluacion de estudiantes.
-- Banco de pruebas de seguridad en despliegues: sirve para comprobar que los filtros y avisos de un sistema detectan correctamente modelos marcados como "research only" y no los exponen a usuarios finales.
-
-En ningun caso debe usarse para tutoria de aleman ni para evaluacion de estudiantes, tal como advierte el autor.
+- Reproducibilidad de investigacion: el repo incluye el manifiesto de entrenamiento, el tokenizador y la configuracion, lo que permite reproducir el experimento con VIESI 0.3.7 y verificar los 188 tensores frente al checkpoint SFT.
+- Estudio del framework VIESI: sirve como ejemplo minimo de un checkpoint entrenado con VIESI 0.3.7, con pasos de pretraining y SFT documentados y eval loss registrada.
+- Analisis de modelos pequenos en corpus reducidos: con 138,8 millones de parametros y 14,6 millones de tokens, es un caso de estudio sobre sobreajuste y calidad en regimen de datos escasos.
+- Pruebas de lectura GGUF con el lector VIESI: permite validar el flujo `viesi_gguf.py --check` y la carga de pesos F32 en CPU con PyTorch 3.12.
+- Evaluacion de corpus sinteticos: el autor indica que el dataset contiene ejemplos sinteticos, por lo que el modelo puede usarse para estudiar el efecto de datos sinteticos en tareas de correccion linguistica.
+- Comparacion de formatos de pesos: al ofrecer GGUF F32 y checkpoint PyTorch con `SHA256SUMS`, permite contrastar integridad y comportamiento entre ambos formatos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica evaluacion reportada son las cuatro comprobaciones iniciales de generacion (correccion en aleman, generacion de ejercicios A1, evaluacion B2/C2), todas fallidas, con ocho batches muestreados por comprobacion.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor solo reporta eval loss: 15,4995 en pretraining (mejor paso 900) y 16,1329 en SFT (mejor paso 200), con ocho batches muestreados por comprobacion. No hay datos de MMLU, HumanEval, GSM8K ni metricas equivalentes.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,55 GB en F32 para los 138,8 M de parametros, mas overhead del runtime; el repositorio completo ocupa 1,1 GB.
-- GPU recomendadas: no se especifican; el autor solo documenta un forward pass en CPU.
-- Cabe en cualquier GPU consumer (RTX 3060, RTX 4090, etc.) e incluso en CPU, dado el tamano.
-- Opciones de despliegue: exclusivamente el lector VIESI incluido (`viesi_gguf.py`) con Python 3.12, PyTorch, `viesi==0.3.7`, `gguf==0.19.0` y `tokenizers==0.22.2`. No hay soporte declarado para llama.cpp, Ollama, vLLM ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: con 138.853.104 parametros en F32, el peso ronda los 555 MB; el repo completo ocupa 2,2 GB.
+- GPU recomendadas: no disponible; el autor solo documenta una pasada forward en CPU.
+- Cabe en GPU consumer: si, previsiblemente en cualquier GPU con al menos 1-2 GB de VRAM, aunque no esta verificado por el autor.
+- Opciones de despliegue: lector VIESI incluido (`viesi_gguf.py`) con `viesi==0.3.7`, `gguf==0.19.0` y `tokenizers==0.22.2` sobre Python 3.12 y PyTorch. No hay soporte declarado para llama.cpp, Ollama, vLLM ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La model card no incluye comparaciones con otros modelos y no se dispone de datos de rendimiento que permitan una comparativa rigurosa con alternativas de tamano similar.
+No disponible. No se han proporcionado modelos comparables de la misma categoria (modelos pequenos bilingues aleman-vietnamita entrenados con VIESI). Como referencia de orden de magnitud, un modelo de 138,8 millones de parametros se situa por debajo de modelos como GPT-2 small (124M) o Pythia-160M, pero no hay datos de rendimiento que permitan una comparacion rigurosa.
 
 ## Limitaciones y advertencias
 
-- El autor indica explicitamente "Research only" y que el modelo fallo las cuatro comprobaciones iniciales de generacion; no debe usarse para tutoria ni evaluacion de estudiantes.
-- Riesgo de alucinacion y de salidas degeneradas: la decodificacion greedy produce un punto o texto vacio en las tareas previstas.
-- Eval loss muy elevado (15,4995 en pretraining y 16,1329 en SFT), indicativo de un entrenamiento insuficiente o de un problema en el pipeline.
-- Contexto limitado a 512 tokens.
-- Solo aleman y vietnamita; sin capacidades de codigo, matematicas, vision ni tool calling documentadas.
-- Licencia no disponible: no se puede asumir uso comercial permitido.
-- El dataset incluye ejemplos sinteticos, con los sesgos y artefactos que ello conlleva.
-- Dependencia de un runtime propio (VIESI 0.3.7) y de versiones concretas de librerias; no es compatible con el ecosistema llama.cpp/Ollama.
-- No se incluyen optimizer checkpoint, corpus crudo, logs de entrenamiento ni ejemplos.
+- Uso restringido a investigacion: el autor indica explicitamente "Research only" y prohibe su uso para tutoria o evaluacion de estudiantes.
+- Fallo en decodificacion greedy: produce un punto o texto vacio en correccion de aleman, generacion de ejercicios A1 y evaluacion B2/C2.
+- Eval loss alta (15,4995 en pretraining y 16,1329 en SFT), lo que sugiere un modelo poco convergido.
+- Contexto muy limitado: 512 tokens, insuficiente para conversaciones multi-turno o documentos largos.
+- Datos sinteticos en el corpus, con el riesgo de sesgos y artefactos que ello conlleva.
+- Licencia no disponible: no puede asumirse uso comercial.
+- Sin soporte para llama.cpp ni Ollama; requiere el lector VIESI especifico.
+- No se incluyen corpus crudo, logs de entrenamiento ni ejemplos; solo pesos, tokenizador, configuracion y manifiesto.
+- Sesgos conocidos: no disponible.
 
 ## Enlaces
 

@@ -2,53 +2,53 @@
 
 ## Resumen
 
-Clairvoyance-2b es un modelo multimodal de pequeno tamano (1.728.801.600 parametros segun los pesos en safetensors) desarrollado por el usuario sumergoconicio y publicado originalmente en Hugging Face. La version aqui descrita es una cuantizacion estatica en formato GGUF realizada por mradermacher, un conocido mantenedor de cuantizaciones para llama.cpp. El modelo pertenece a la familia Liquid (etiquetas lfm3 y liquid) y esta disenado para tareas multimodales de texto, imagen, audio y video, con enfasis en reconocimiento automatico del habla y razonamiento.
+Clairvoyance-2b es un modelo multimodal de 1.728 millones de parametros (aproximadamente 1,73 mil millones) desarrollado por sumergoconicio y cuantizado a GGUF por mradermacher. El modelo esta etiquetado como perteneciente a la familia "liquid" (LFM3) y combina capacidades de procesamiento de texto, imagen, audio y video, con soporte especifico para reconocimiento automatico del habla (ASR) y razonamiento conversacional. Su pipeline principal en Hugging Face es automatic-speech-recognition.
 
-El modelo resuelve el problema de disponer de un sistema multimodal ligero capaz de ejecutarse en entornos de borde (edge) o en hardware de consumo, gracias a su reducido tamano y a las cuantizaciones que van desde 0,9 GB (Q2_K) hasta 3,6 GB (f16). Su pipeline declarado es automatic-speech-recognition, aunque las etiquetas indican soporte para audio-text-to-text, image-text-to-text y video-text-to-text, lo que lo convierte en una opcion versatil para prototipos multimodales.
+La relevancia de este modelo radica en su enfoque hacia el despliegue en el borde (edge): con solo 1,73 mil millones de parametros y cuantizaciones que van desde 0,9 GB (Q2_K) hasta 3,6 GB (f16), puede ejecutarse en hardware de consumo y dispositivos con recursos limitados. Soporta 16 idiomas, incluyendo espanol, y ofrece una arquitectura multimodal que acepta entradas de audio, imagen y video junto con texto, lo que lo hace adecuado para aplicaciones de asistencia conversacional multimodal en entornos con restricciones de computo.
 
-Es relevante ahora porque combina un tamano contenido con soporte para 17 idiomas y multiples modalidades, y porque su licencia lfm1.0 (Liquid Foundation Model) permite ciertos usos comerciales bajo condiciones. La disponibilidad de cuantizaciones GGUF, ONNX, MLX y mlx-vlm facilita su despliegue en CPU, GPU de consumo y dispositivos Apple Silicon.
+La licencia es lfm1.0 (licencia propia de Liquid AI), lo que implica restricciones que deben revisarse antes de un uso comercial. El modelo base es sumergoconicio/Clairvoyance-2b y esta disponible en formato GGUF para su uso con llama.cpp y otros runtimes compatibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (etiquetas liquid, lfm3; transformer multimodal con codificadores de audio, imagen y video) |
-| Parametros totales | 1.728.801.600 |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16; ademas mmproj-Q8_0 y mmproj-f16 para el componente multimodal |
-| Idiomas soportados | en, ar, zh, fr, de, it, ja, ko, pt, es, vi, th, id, hi, ru, pl |
-| Licencia | lfm1.0 (Liquid Foundation Model License, license: other) |
-| Formato de pesos | GGUF (cuantizaciones estaticas); el modelo base en transformers/safetensors; tambien se mencionan ONNX, onnxruntime, MLX y mlx-vlm |
+| Arquitectura | Liquid (familia LFM3), multimodal (audio, imagen, video y texto) |
+| Parametros totales | 1.728.801.600 (aproximadamente 1,73 mil millones) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16; mmproj en Q8_0 y f16 |
+| Idiomas soportados | en, ar, zh, fr, de, it, ja, ko, pt, es, vi, th, id, hi, ru, pl (16 idiomas) |
+| Licencia | lfm1.0 (licencia "other" con enlace a LICENSE) |
+| Formato de pesos | GGUF (cuantizaciones estaticas); el modelo base tambien soporta transformers y ONNX/ONNXRuntime |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna en la model card proporcionada. Las etiquetas indican que pertenece a la familia Liquid (lfm3) y que incorpora componentes multimodales para audio, imagen y video, con un modulo mmproj separado en las cuantizaciones GGUF. El modelo base es sumergoconicio/Clairvoyance-2b, del que esta version es una cuantizacion estatica. El dataset de referencia citado es facebook/voxpopuli, orientado a reconocimiento de voz multilingue, lo que sugiere que el entrenamiento o ajuste incluyo datos de habla en varios idiomas.
+El modelo se etiqueta como "liquid" y "lfm3", lo que indica que sigue la arquitectura de modelos Liquid (Liquid Foundation Models, generacion 3). La informacion disponible no detalla la arquitectura interna mas alla de estas etiquetas, por lo que no se puede confirmar si se trata de un transformer puro, un modelo de espacio de estados (SSM) o una arquitectura hibrida. El modelo es multimodal y acepta entradas de audio, imagen y video ademas de texto, con capacidades especificas de reconocimiento automatico del habla y razonamiento conversacional.
 
-No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se detallan innovaciones como decodificacion especulativa o atencion lineal. La presencia de etiquetas como reasoning y conversational indica que el modelo esta orientado a tareas de razonamiento y dialogo, pero no se aportan mas detalles tecnicos.
+En cuanto a los datos de entrenamiento, la model card referencia el dataset facebook/voxpopuli, que es un corpus de voz multilingue. No se proporcionan datos sobre el numero total de tokens de entrenamiento, la composicion completa del dataset ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se documentan innovaciones tecnicas especificas como decodificacion especulativa o atencion lineal. El modelo base es sumergoconicio/Clairvoyance-2b, y esta version GGUF es una cuantizacion estatica del mismo realizada por mradermacher.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento conversacional en 17 idiomas.
-- Reconocimiento automatico del habla (ASR) multilingue, con base en datos de VoxPopuli.
-- Procesamiento de imagen a texto (image-text-to-text) mediante el modulo mmproj.
-- Procesamiento de video a texto (video-text-to-text).
-- Procesamiento de audio a texto (audio-text-to-text), incluyendo posiblemente tareas de comprension auditiva.
-- Capacidades de razonamiento (etiqueta reasoning) y modo conversacional.
+- Generacion de texto y razonamiento conversacional multi-turno.
+- Reconocimiento automatico del habla (ASR) a partir de entradas de audio.
+- Procesamiento de imagen a texto (image-text-to-text) y video a texto (video-text-to-text).
+- Capacidades multimodales combinadas: audio, imagen, video y texto en un mismo modelo.
+- Soporte multilingue en 16 idiomas: ingles, arabe, chino, frances, aleman, italiano, japones, coreano, portugues, espanol, vietnamita, tailandes, indonesio, hindi, ruso y polaco.
+- Modo de razonamiento (etiqueta "reasoning" en los tags del modelo).
+- Orientado a despliegue en el borde (edge) y en dispositivos con recursos limitados.
+- Compatible con llama.cpp, ONNX y ONNXRuntime, y con endpoints compatibles de Hugging Face.
 - Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: 17 idiomas (en, ar, zh, fr, de, it, ja, ko, pt, es, vi, th, id, hi, ru, pl).
-- Capacidades especiales: multimodalidad (audio, imagen, video), orientado a edge, compatible con llama.cpp, ONNX Runtime y MLX.
+- Soporte de agentes y multi-step reasoning: no disponible en la informacion proporcionada (aunque la etiqueta "reasoning" sugiere capacidades de razonamiento, no se detalla el soporte de agentes).
 
 ## Casos de uso
 
-- Transcripcion de audio multilingue en dispositivos de borde: el modelo puede ejecutarse en formato GGUF Q4_K_M (1,2 GB) en CPU o GPU de consumo para transcribir reuniones o notas de voz en cualquiera de los 17 idiomas soportados, sin depender de la nube.
-- Asistentes de accesibilidad para personas con discapacidad visual: combinando image-text-to-text con el modulo mmproj, el modelo puede describir imagenes o videos en tiempo real en un dispositivo movil o Raspberry Pi, gracias a su reducido tamano.
-- Analisis de contenido audiovisual en local: transcripcion y resumen de videos cortos (video-text-to-text) para catalogacion de archivos multimedia, con inferencia en Apple Silicon via MLX o mlx-vlm.
-- Prototipado rapido de pipelines multimodales: al estar disponible en GGUF, ONNX y MLX, sirve para validar arquitecturas de agentes multimodales antes de escalar a modelos mayores, con un coste de hardware minimo.
-- Subtitulado automatico en directo para plataformas de streaming: el modelo ASR multilingue puede generar subtitulos en varios idiomas con latencia baja en GPU de consumo (por ejemplo, RTX 3060 o superior), integrado mediante llama.cpp.
-- Educacion y aprendizaje de idiomas: el modelo puede transcribir y responder en 17 idiomas, lo que permite construir tutores conversacionales que procesen audio del estudiante y respondan por texto, todo en local.
-- Investigacion en modelos multimodales ligeros: su licencia lfm1.0 y su disponibilidad en multiples formatos lo hacen util para experimentos academicos sobre razonamiento multimodal en entornos con recursos limitados.
+- Transcripcion de voz en el borde: el modelo puede ejecutarse con cuantizaciones Q4_K_M (1,2 GB) en dispositivos con poca memoria y transcribir audio en 16 idiomas, lo que lo hace adecuado para aplicaciones de dictado o subtitulado en local sin depender de la nube.
+- Asistente conversacional multimodal en dispositivos: gracias a sus capacidades de audio, imagen y texto, puede integrarse en asistentes que reciben una foto o un audio del usuario y responden en lenguaje natural, con un consumo de memoria inferior a 2 GB en cuantizacion Q4.
+- Analisis de video en tiempo real o diferido: la capacidad video-text-to-text permite describir o resumir contenido de video en entornos con GPU de gama media, usando la cuantizacion Q8_0 (1,9 GB) para mayor fidelidad.
+- Atencion al cliente automatizada con entrada de voz: el modelo puede gestionar conversaciones multi-turno con entrada de audio y texto, adecuado para centros de contacto que necesitan procesamiento local por privacidad o latencia.
+- Procesamiento de documentos con imagenes: la capacidad image-text-to-text permite extraer informacion de capturas, formularios o imagenes en un pipeline de automatizacion documental ejecutado en local.
+- Aplicaciones de accesibilidad: transcripcion y descripcion de contenido audiovisual para personas con discapacidad auditiva o visual, ejecutandose en hardware de consumo gracias a las cuantizaciones de bajo peso.
+- Prototipado rapido de pipelines multimodales: al estar disponible en GGUF y ONNX, permite a desarrolladores probar flujos de audio-imagen-texto en portatiles antes de escalar a modelos mayores.
 
 ## Benchmarks y rendimiento
 
@@ -56,37 +56,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre 1 GB (Q2_K) y 2 GB (Q8_0) para el modelo de texto; el modulo mmproj anade 0,3 GB (Q8_0) o 0,5 GB (f16). La cuantizacion f16 requiere unos 3,6 GB.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para cuantizaciones Q4_K_M o superiores; RTX 3060, RTX 4060, RTX 4090, A100 o H100 para mayor throughput. Tambien funciona en CPU.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna con 4 GB o mas; incluso en iGPU y dispositivos Apple Silicon.
-- Opciones de despliegue: llama.cpp, Ollama (a traves de GGUF), ONNX Runtime, MLX / mlx-vlm (Apple Silicon), y el ecosistema transformers para el modelo base.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: entre 0,9 GB (Q2_K) y 3,6 GB (f16) solo para los pesos del modelo; hay que anadir la memoria del contexto y del proyector multimodal (mmproj, 0,3 GB en Q8_0 o 0,5 GB en f16).
+- GPU recomendadas: el modelo cabe en GPUs de consumo como RTX 3060, RTX 4060, RTX 4090 y similares; tambien puede ejecutarse en CPU con llama.cpp gracias a su tamano reducido.
+- Cabe en consumer GPU: si, en practicamente cualquier GPU con 4 GB o mas de VRAM usando cuantizaciones Q4 o superiores; en cuantizaciones Q2/Q3 puede caber en GPUs con 2 GB.
+- Opciones de despliegue: llama.cpp (formato GGUF), ONNXRuntime (formato ONNX), transformers (modelo base), y endpoints compatibles de Hugging Face.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la informacion proporcionada. Se puede senalar que, por tamano (1,7 B parametros) y enfoque multimodal ligero, se situaria en la categoria de modelos como Qwen2-Audio pequenos o variantes ligeras de LLaVA, pero no se aportan datos concretos para una comparacion rigurosa.
-
-| Modelo | Parametros | Contexto | Multimodalidad | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Multimodal | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Clairvoyance-2b (este) | 1,73 B | No disponible | Audio, imagen, video | lfm1.0 | GGUF, ONNX, MLX, transformers |
-| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Clairvoyance-2b | 1,73 mil millones | no disponible | Si (audio, imagen, video, texto) | lfm1.0 | GGUF, ONNX, transformers |
+| Alternativas de ~2B multimodales | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos suficientes en la informacion proporcionada para establecer una comparativa detallada con modelos concretos de la misma categoria. El modelo compite en el segmento de modelos multimodales pequenos (alrededor de 2 mil millones de parametros) orientados al borde, pero no se han facilitado resultados de benchmarks ni especificaciones de modelos comparables.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan en la informacion disponible; al entrenarse con VoxPopuli y datos multimodales, puede heredar sesgos de esos corpus.
-- Riesgo de alucinacion: presente como en cualquier modelo generativo; en tareas ASR y de descripcion de imagenes puede inventar contenido no presente en la entrada.
-- Limitaciones de contexto o idioma: la longitud de contexto no esta especificada; aunque soporta 17 idiomas, el rendimiento puede variar y no se garantiza calidad uniforme en todos ellos.
-- Restricciones de licencia: la licencia lfm1.0 (Liquid Foundation Model License) establece condiciones para uso comercial; es necesario revisar el archivo LICENSE del modelo base antes de desplegarlo en produccion.
-- Caveats para produccion: las cuantizaciones de baja calidad (Q2_K, Q3_K_M) pueden degradar notablemente la precision; se recomienda Q4_K_M o superior para tareas sensibles. El modulo mmproj debe descargarse por separado para las capacidades multimodales. No se dispone de informacion sobre tool calling ni agentes, por lo que no debe asumirse su soporte.
+- Sesgos conocidos: no disponible en la informacion proporcionada; al entrenarse parcialmente con facebook/voxpopuli, podria heredar sesgos de ese corpus de voz.
+- Riesgo de alucinacion: no se documenta una evaluacion especifica; como todo modelo generativo de ~2B, el riesgo de alucinacion es relevante y debe mitigarse en produccion.
+- Limitaciones de contexto o idioma: la longitud de contexto no esta disponible, lo que impide planificar aplicaciones que requieran ventanas largas. El soporte de 16 idiomas esta declarado, pero no se detalla la calidad por idioma; el espanol esta incluido.
+- Restricciones de licencia: la licencia lfm1.0 (licencia "other" de Liquid AI) puede imponer condiciones al uso comercial; es obligatorio revisar el archivo LICENSE antes de desplegar en produccion.
+- Caveats para produccion: las cuantizaciones Q2_K y Q3_K pueden degradar notablemente la calidad; se recomienda Q4_K_M o superior para uso real. El proyector multimodal (mmproj) es un archivo separado que debe descargarse y cargarse junto con el modelo. No hay cuantizaciones ponderadas/imatrix disponibles en el momento de la publicacion, segun indica el autor de la cuantizacion.
+- El modelo esta etiquetado con "custom_code", lo que implica que puede requerir codigo personalizado para su carga en transformers y no es compatible con todos los runtimes estandar sin adaptaciones.
 
 ## Enlaces
 
-- Hugging Face (esta cuantizacion): https://huggingface.co/mradermacher/Clairvoyance-2b-GGUF
+- Hugging Face (modelo cuantizado): https://huggingface.co/mradermacher/Clairvoyance-2b-GGUF
 - Modelo base: https://huggingface.co/sumergoconicio/Clairvoyance-2b
-- Pagina de resumen del cuantizador: https://hf.tst.eu/model#Clairvoyance-2b-GGUF
-- Repositorio GitHub del cuantizador: https://github.com/mradermacher
+- Pagina de descargas del autor de cuantizaciones: https://hf.tst.eu/model#Clairvoyance-2b-GGUF
 - Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
-- Dataset de referencia: https://huggingface.co/datasets/facebook/voxpopuli
-- README de referencia para uso de GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafico de calidad de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Guia de uso de GGUF (referencia de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica comparativa de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
 - Notas sobre cuantizaciones de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Dataset referenciado: https://huggingface.co/datasets/facebook/voxpopuli

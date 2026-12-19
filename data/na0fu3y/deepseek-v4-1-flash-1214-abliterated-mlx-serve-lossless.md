@@ -2,47 +2,55 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-Abliterated-MLX-Serve-Lossless es una conversión al formato MLX Serve de un modelo de la familia DeepSeek V4.1 Flash, en su variante "Abliterated" (sin mecanismos de rechazo) y publicada por el usuario na0fu3y. El repositorio deriva del checkpoint Piecrust/DeepSeek-V4.1-Flash-1214-Abliterated, que a su vez parte de la arquitectura DeepSeek V4.1. Se distribuye con licencia MIT y soporta inglés, chino y japonés.
+DeepSeek-V4.1-Flash-1214-Abliterated-MLX-Serve-Lossless es una conversión a formato MLX-Serve del modelo Piecrust/DeepSeek-V4.1-Flash-1214-Abliterated, una variante "abliterated" (sin las capas de rechazo habituales) del modelo DeepSeek-V4.1-Flash en su checkpoint 1214. Lo publica el usuario na0fu3y en Hugging Face y está pensado para su ejecución en Apple Silicon mediante la librería mlx-serve, con pesos en safetensors y cuantización sin pérdida declarada en el nombre del repositorio.
 
-El modelo está etiquetado como MoE (mixture of experts) y orientado a generación de texto conversacional. Su interés principal radica en que ofrece una versión sin censura ("uncensored") empaquetada específicamente para MLX Serve, el stack de inferencia de Apple para Apple Silicon, lo que permite ejecutar un modelo de gran tamaño en hardware de Apple con cuantización sin pérdida declarada en el nombre del repositorio.
+El modelo emplea una arquitectura MoE (mixture of experts) etiquetada como `deepseek_v41`, con soporte declarado para inglés, chino y japonés, y licencia MIT. Su relevancia radica en ofrecer una versión sin censura y optimizada para MLX de un modelo de la familia DeepSeek, lo que facilita su despliegue local en hardware Apple, aunque el acceso está restringido (gated) y el repositorio ocupa 514 GB, lo que implica requisitos de almacenamiento considerables.
 
-El acceso está restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos. El tamaño del repositorio es de 514,0 GB, lo que refleja un modelo de gran escala con múltiples archivos de pesos en safetensors.
+La información pública disponible es escasa: se desconocen el número exacto de parámetros, la longitud de contexto, los detalles de entrenamiento y los resultados de benchmarks. Esta ficha recoge únicamente los datos verificables de la model card y marca como "no disponible" todo aquello que no se ha publicado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture of experts), familia DeepSeek V4.1 (detalle de capas no disponible) |
+| Arquitectura | MoE (mixture of experts), etiqueta `deepseek_v41` |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el nombre indica "Lossless" y formato MLX Serve) |
+| Tipos de cuantizacion | no disponible (el nombre indica "Lossless", sin detalle del esquema) |
 | Idiomas soportados | en, zh, ja |
 | Licencia | MIT |
-| Formato de pesos | safetensors (formato MLX Serve) |
+| Formato de pesos | safetensors (formato MLX-Serve) |
+| Libreria | mlx-serve |
+| Modelo base | Piecrust/DeepSeek-V4.1-Flash-1214-Abliterated |
+| Tamano del repositorio | 514.0 GB |
+| Acceso | Restringido (gated) |
+| Pipeline | text-generation |
+| Descargas / likes | 24 / 2 |
 
 ## Arquitectura y entrenamiento
 
-La información disponible indica que el modelo pertenece a la arquitectura DeepSeek V4.1 en configuración MoE, con etiquetas que confirman `moe` y `deepseek_v41`. No se dispone de datos sobre el número de parámetros totales o activos, el número de expertos, la longitud de contexto nativa ni la composición del dataset de entrenamiento.
+La model card identifica el modelo como una arquitectura MoE de la familia `deepseek_v41`, es decir, un transformer con mezcla de expertos. El sufijo "Abliterated" indica que el checkpoint base ha sido modificado mediante técnicas de abliteration para eliminar las capas de rechazo, de modo que el modelo responde a solicitudes que el modelo original rechazaría. El sufijo "MLX-Serve-Lossless" indica que los pesos se han convertido al formato de mlx-serve para ejecución en Apple Silicon, presumiblemente sin cuantización con pérdida adicional.
 
-El checkpoint es una variante "Abliterated", término que en la comunidad open source designa modelos a los que se ha aplicado una modificación de pesos para reducir los mecanismos de rechazo aprendidos durante el ajuste por alineamiento. El repositorio es una conversión posterior (quantized/derivada) del checkpoint Piecrust/DeepSeek-V4.1-Flash-1214-Abliterated al formato MLX Serve, orientada a ejecución local en Apple Silicon. No se han publicado detalles sobre el proceso de abliteración, el método de conversión ni posibles pasos de RLHF o DPO posteriores.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF o DPO, ni sobre innovaciones técnicas específicas (decodificación especulativa, atención lineal, etc.). Tampoco se detalla el proceso exacto de abliteration aplicado ni el impacto que tuvo sobre el rendimiento del modelo base.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en inglés, chino y japonés.
-- Razonamiento y respuesta a instrucciones en modo chat (pipeline `text-generation`, etiqueta `conversational`).
-- Comportamiento sin rechazos ("uncensored") gracias a la variante abliterated, lo que amplía el rango de respuestas permitidas.
-- Ejecución local en Apple Silicon mediante MLX Serve.
-- No se dispone de información sobre soporte de tool calling, function calling, uso de agentes, visión, audio ni modo de razonamiento extendido.
+- Generación de texto conversacional en inglés, chino y japonés.
+- Razonamiento y generación de código, heredados del modelo base DeepSeek-V4.1-Flash (sin datos específicos publicados).
+- Modo conversacional y multi-turno (etiqueta `conversational`).
+- Comportamiento sin censura ("uncensored") gracias a la abliteration, orientado a usos donde el modelo base aplicaría rechazos.
+- Soporte de tool calling y function calling: no disponible en la información publicada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información publicada.
+- Capacidades de visión o audio: no disponible en la información publicada.
 
 ## Casos de uso
 
-- Asistente conversacional local en Mac con Apple Silicon: el modelo puede ejecutarse mediante MLX Serve aprovechando la aceleración de Metal y la memoria unificada, sin depender de servicios en la nube.
-- Investigación sobre alineamiento y seguridad: la variante abliterated permite estudiar cómo cambia el comportamiento del modelo al eliminar los mecanismos de rechazo, comparándola con el checkpoint base.
-- Generación de contenido creativo sin restricciones temáticas: útil para escritura de ficción, guiones o diálogo donde los filtros de seguridad del modelo original resultan limitantes.
-- Procesamiento multilingüe inglés-chino-japonés: atención a usuarios o documentos en esos tres idiomas en un único modelo local.
-- Evaluación de cuantizaciones y formatos MLX: el repositorio sirve como referencia para comparar el rendimiento de la conversión "Lossless" frente a otras cuantizaciones del mismo modelo base.
-- Desarrollo de prototipos de chat offline: integración en aplicaciones de escritorio para macOS que requieran privacidad total de los datos al no enviar prompts a servidores externos.
+- Despliegue local en Apple Silicon: el formato MLX-Serve permite ejecutar el modelo en Mac con chip Apple (M-series) mediante la librería mlx-serve, aprovechando la memoria unificada del sistema. Es el caso de uso principal declarado por el formato del repositorio.
+- Investigación sobre abliteration y seguridad: permite estudiar el efecto de eliminar las capas de rechazo en un modelo MoE de gran tamaño, comparando respuestas con el modelo base Piecrust/DeepSeek-V4.1-Flash-1214-Abliterated.
+- Generación de texto conversacional multilingüe: útil para prototipos de chat en inglés, chino y japonés, con la ventaja de no aplicar filtros de contenido en dominios creativos o de investigación.
+- Evaluación de cuantización sin pérdida: el sufijo "Lossless" sugiere que el repositorio sirve para comparar el rendimiento de la conversión MLX frente a los pesos originales en safetensors.
+- Experimentación en entornos de investigación con hardware Apple: laboratorios que no disponen de GPUs NVIDIA pueden usar este formato para probar un MoE de la familia DeepSeek.
+- Fine-tuning o adaptación posterior: al estar en safetensors y con licencia MIT, el modelo puede servir de base para ajustes específicos, siempre que se respete la condición de acceso restringido del repositorio.
 
 ## Benchmarks y rendimiento
 
@@ -50,28 +58,34 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- El tamaño del repositorio es de 514,0 GB, por lo que el almacenamiento necesario para descargar los pesos completos es de al menos ese volumen.
-- La VRAM o memoria unificada necesaria para inferencia no está disponible; depende de la cuantización efectiva de los pesos MLX, que no se especifica en la información proporcionada.
-- El formato MLX Serve está diseñado para Apple Silicon (series M1, M2, M3, M4 y posteriores con memoria unificada); no está orientado a GPU NVIDIA.
-- No se dispone de datos sobre latencia ni throughput.
-- Opciones de despliegue: MLX Serve (librería declarada en el repositorio). No se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: no disponible. El tamaño del repositorio es de 514.0 GB, lo que da una cota inferior del almacenamiento necesario, pero no se especifica el tamaño de los pesos ni el esquema de cuantización.
+- GPU recomendadas: no disponible. El formato MLX-Serve está orientado a Apple Silicon (chips M-series), no a GPUs NVIDIA.
+- Compatibilidad con GPU de consumo: no disponible; para Apple Silicon se requeriría un Mac con memoria unificada suficiente para alojar los pesos, cuyo tamaño exacto no se ha publicado.
+- Opciones de despliegue: mlx-serve (librería declarada). No se indica compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible: la información proporcionada no incluye modelos comparables con datos verificables de parámetros, contexto o rendimiento.
+| Modelo | Parametros | Contexto | Licencia | Acceso | Notas |
+|---|---|---|---|---|---|
+| na0fu3y/DeepSeek-V4.1-Flash-1214-Abliterated-MLX-Serve-Lossless | no disponible | no disponible | MIT | Restringido (gated) | Conversion MLX-Serve de un modelo abliterated |
+| Piecrust/DeepSeek-V4.1-Flash-1214-Abliterated | no disponible | no disponible | no disponible | no disponible | Modelo base del anterior |
+| DeepSeek-V4.1-Flash (original) | no disponible | no disponible | no disponible | no disponible | Modelo original sin abliteration |
+
+No se dispone de datos suficientes para comparar parámetros, contexto ni rendimiento con alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- El acceso es restringido (gated): es obligatorio aceptar las condiciones en Hugging Face antes de la descarga.
-- La variante abliterated elimina mecanismos de rechazo, lo que incrementa el riesgo de generar contenido dañino, ilegal o sesgado; no es adecuada para despliegues de cara al público sin filtros adicionales.
-- Riesgo de alucinación inherente a los modelos de lenguaje, sin datos específicos publicados para esta versión.
-- Longitud de contexto no documentada, lo que dificulta planificar casos de uso con contextos largos.
-- Solo se declaran soporte para inglés, chino y japonés; el rendimiento en castellano no está garantizado.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validación comunitaria del funcionamiento de la conversión MLX.
-- La licencia MIT permite uso comercial, pero el modelo base y el proceso de abliteración pueden estar sujetos a condiciones adicionales no detalladas.
-- El tamaño de 514,0 GB limita su ejecución a equipos con gran capacidad de almacenamiento y memoria unificada.
+- La abliteration elimina las capas de rechazo del modelo base, por lo que el modelo puede generar contenido que el original bloquearía; esto implica riesgos de seguridad y de cumplimiento en entornos de producción.
+- Riesgo de alucinación: no se han publicado evaluaciones de fiabilidad; al tratarse de una modificación del modelo base, el riesgo es al menos el del modelo original.
+- Idiomas soportados limitados a inglés, chino y japonés; no se declara soporte de español.
+- Contexto máximo desconocido; no se puede planificar el uso en tareas de contexto largo sin verificar la ventana real.
+- Licencia MIT, pero el acceso al repositorio está restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar.
+- El repositorio ocupa 514.0 GB, lo que exige almacenamiento considerable y puede dificultar su descarga y despliegue.
+- No se especifican requisitos de hardware ni compatibilidad con frameworks distintos de mlx-serve.
+- La información pública es escasa (24 descargas, 2 likes), por lo que la validación comunitaria del modelo es mínima.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/na0fu3y/DeepSeek-V4.1-Flash-1214-Abliterated-MLX-Serve-Lossless
-- Modelo base: Piecrust/DeepSeek-V4.1-Flash-1214-Abliterated (referenciado en los tags; URL no proporcionada en la información disponible)
+- Hugging Face: https://huggingface.co/na0fu3y/DeepSeek-V4.1-Flash-1214-Abliterated-MLX-Serve-Lossless
+- Modelo base: https://huggingface.co/Piecrust/DeepSeek-V4.1-Flash-1214-Abliterated

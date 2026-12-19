@@ -2,101 +2,99 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-GTX1050-setup es un repositorio de receta tecnica, no un modelo con pesos alojados, publicado por el usuario madhajjer. Su objetivo es documentar y automatizar la ejecucion del modelo Qwen4-35B-A3B (una arquitectura Mixture-of-Experts de 35.000 millones de parametros totales y 3.000 millones activos) en hardware muy limitado: una GPU GTX 1050 Mobile con 4 GiB de VRAM y 14 GiB de RAM de sistema. El repositorio parte del modelo base ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF, una cuantizacion IQ3_XXS calibrada con GSQ-RCO que, segun el autor, recupera aproximadamente el 100,2 % de la calidad del modelo en BF16.
+Este repositorio no contiene pesos de un modelo nuevo, sino una receta probada y reproducible para ejecutar Swift-Qwen4-35B-A3B (y la variante base Qwen4-35B-A3B) en hardware muy limitado: una GTX 1050 Mobile con 4 GiB de VRAM (arquitectura Pascal, `sm_61`) y 14 GiB de RAM. El autor, madhajjer, publica scripts, parches y mediciones para tres rutas de ejecución distintas sobre llama.cpp y Strata, todas ellas compartiendo una re-cuantización de un único tensor (`token_embd.weight` de BF16 a Q4_1) y un shard PLE `ngram-BF16` sin pérdida.
 
-La contribucion principal es una requantizacion de un unico tensor: `token_embd.weight` pasa de BF16 a Q4_1, reduciendo su tamano de 970 MiB a 303 MiB y ahorrando unos 700 MB de RAM. El resto de los 910 tensores calibrados se copian byte a byte sin alteracion. Este ahorro permite mantener mas expertos enrutados en la cache de paginas del sistema operativo, lo que se traduce en un rendimiento util en una maquina con solo 14 GiB de RAM.
+El modelo subyacente es un MoE de 35B parámetros totales con 3B activos por token, distribuido en formato GGUF y orientado a generación de texto. La relevancia de esta ficha radica en que documenta cómo llevar un modelo de ese tamaño a una GPU de gama baja mediante cuantización agresiva (IQ3_XXS), optimizaciones específicas para Pascal y TurboQuant KV, con métricas medidas de throughput, VRAM y calidad.
 
-El repositorio incluye scripts de compilacion de llama.cpp para arquitectura Pascal (sm_61), un parche de decodificacion, instrucciones de descarga de los dos shards del modelo base y comandos de ejecucion con llama-server. Es relevante para desarrolladores que quieran evaluar modelos MoE de gran tamano en hardware consumer antiguo o en entornos con VRAM muy restringida, aunque requiere compilar llama.cpp desde el codigo fuente con soporte para Qwen4 y cache MoE.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE), segun el modelo base Qwen4-35B-A3B |
-| Parametros totales | 35.000 millones (aproximado, segun nomenclatura del modelo base) |
-| Parametros activos | 3.000 millones (aproximado, segun nomenclatura del modelo base) |
-| Longitud de contexto | 32.768 tokens en la configuracion de ejecucion documentada; el modelo base soporta mas (perfil de 80K mencionado en resultados) |
-| Tipos de cuantizacion | IQ3_XXS (base, calibrada GSQ-RCO) con `token_embd` requantizado a Q4_1; shard de tabla n-gram en Q8_0 |
+| Arquitectura | MoE (Mixture of Experts), transformer, según nomenclatura A3B del modelo base |
+| Parámetros totales | 35B |
+| Parámetros activos | 3B |
+| Longitud de contexto | 32K (perfil Strata + MTP y llama.cpp upstream); 80K con TurboQuant KV `q8_0/turbo3` |
+| Tipos de cuantización | IQ3_XXS (shard 1), Q4_1 en `token_embd.weight`, `ngram-BF16` o `ngram-Q8_0` en shard PLE, KV `k8v4` o `q8_0/turbo3` |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
 | Formato de pesos | GGUF (llama.cpp), dividido en dos shards |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena ningun modelo: redistribuye una receta de cuantizacion y ejecucion sobre el modelo base ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF. La arquitectura subyacente es un transformer Mixture-of-Experts con 35.000 millones de parametros totales y 3.000 millones activos por token, segun la nomenclatura A3B del nombre. El modelo base emplea calibracion GSQ-RCO sobre una cuantizacion IQ3_XXS, que segun el autor del repositorio recupera aproximadamente el 100,2 % de la calidad del modelo en BF16.
+El modelo base es un transformer con arquitectura Mixture of Experts de 35B parámetros totales y 3B activos por token, lo que permite un coste de inferencia por token propio de un modelo de 3B manteniendo la capacidad de representación de uno de 35B. La variante Swift-Qwen4-35B-A3B-GSQ-RCO es un ajuste derivado de Qwen4-35B-A3B; la model card no detalla el dataset de entrenamiento, el número de tokens vistos ni si hubo etapas de RLHF o DPO.
 
-La innovacion tecnica del repositorio es la requantizacion selectiva de un solo tensor: `token_embd.weight` se convierte de BF16 a Q4_1 mediante `llama-quantize` con un archivo `tensor_types.txt` que fija todos los demas tensores a su tipo existente. Se usa una imatrix dummy unicamente para satisfacer la comprobacion de llama-quantize para tipos IQ. Ademas, el repositorio incluye un parche de decodificacion para Pascal (sm_61) y depende de soporte upstream de llama.cpp para Qwen4 (`qwen4exp`) y cache MoE (PRs #33626, #33698, #33966). El shard 2 es una tabla n-gram por capa en Q8_0 de 21,8 GB, que debe nombrarse de forma coherente con el shard 1 para que llama.cpp la cargue correctamente.
+La innovación técnica de este repositorio no está en el entrenamiento, sino en la receta de despliegue: re-cuantización de `token_embd.weight` de BF16 a Q4_1 (reducción de ~700 MB de RAM, KLD de 0.026-0.036 y PPL sin cambios), uso de un shard PLE `ngram-BF16` sin pérdida (0 VRAM adicional), parches para `sm_61` con QSA dispersa fusionada y LUT de centroides con `__shfl_sync`, y un port de TurboQuant KV (`q8_0/turbo3`) que mejora un 18.2% la velocidad a 13K de profundidad y reduce 68 MiB de VRAM frente a `q8_0/q4_0` upstream. La ruta Strata 0.1.79 añade decodificación especulativa con MTP (multi-token prediction).
 
 ## Capacidades
 
-- Generacion de texto y razonamiento: el modelo base Qwen4-35B-A3B es un modelo de lenguaje de gran escala con modo de pensamiento (thinking) segun los resultados de AIME25 reportados (28/30 con thinking sin limite de tokens).
-- Codigo: el repositorio reporta 37/43 en un conjunto de evaluacion privado de programacion en Go (Holdout-43), lo que indica capacidad de generacion de codigo.
-- Matematicas: resultados de AIME25 (28/30) sugieren capacidad de razonamiento matematico competitivo.
-- Tool calling y function calling: no documentado en la informacion disponible.
-- Soporte de agentes y razonamiento multi-paso: no documentado en la informacion disponible.
-- Capacidades multilingues: no documentado en la informacion disponible.
-- Capacidades especiales: modo de pensamiento (thinking) con etiquetas think, segun la referencia a "uncapped thinking" en los resultados; soporte de tabla n-gram por capa para decodificacion especulativa (aunque el autor indica que la decodificacion especulativa fue mas lenta en este hardware).
+- Generación de texto en formato GGUF compatible con llama.cpp y Strata.
+- Razonamiento de múltiples pasos y modo agente (perfil `agent` en los scripts de servicio).
+- Contexto largo: hasta 32K en configuración estándar y hasta 80K con TurboQuant KV; validado con pruebas NIAH de 12K (3/3) y prompts de hasta 56K en Driftwood.
+- Capacidad matemática medida en AIME25 con la variante base: 28/30.
+- Capacidad de seguir instrucciones y resolver tareas de verificación tipo `verify-loop` (102/104 en Full-104 con Strata + MTP).
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible.
+- Capacidades de visión o audio: no disponibles.
 
 ## Casos de uso
 
-- Evaluacion de modelos MoE de gran tamano en hardware consumer antiguo: la receta permite ejecutar un modelo de 35B totales y 3B activos en una GTX 1050 Mobile de 4 GiB, lo que sirve para pruebas de concepto y validacion de calidad sin acceso a GPUs de datacenter.
-- Desarrollo y depuracion de pipelines llama.cpp en arquitecturas Pascal: el repositorio incluye un parche de decodificacion y scripts de compilacion para sm_61, util para equipos que mantienen hardware antiguo en produccion o laboratorio.
-- Generacion de codigo asistida en entornos con recursos limitados: con 37/43 en un conjunto de codigo Go, el modelo puede usarse para autocompletado y generacion de funciones en estaciones de trabajo con poca VRAM.
-- Razonamiento matematico y resolucion de problemas: los resultados de AIME25 (28/30) permiten usar el modelo para tareas de razonamiento paso a paso con modo thinking, aunque con latencia de generacion de 7-14 t/s.
-- Experimentacion con cuantizacion selectiva: la tecnica de requantizar solo `token_embd` a Q4_1 es replicable en otros modelos GGUF para reducir el uso de RAM en sistemas con memoria limitada.
-- Servicio local de chat con contexto largo: la configuracion documentada usa 32K tokens de contexto con KV cache en q8_0, adecuada para conversaciones multi-turno o analisis de documentos extensos en una maquina de 14 GiB de RAM.
-- Benchmarking de cache MoE en llama.cpp: los parametros `--moe-cache-mib` y `--moe-cache-cpu-share` permiten estudiar el equilibrio entre VRAM y RAM en modelos MoE, util para investigadores que optimizan despliegues.
+- Investigación de cuantización extrema en hardware de gama baja: el repositorio sirve como banco de pruebas reproducible para medir el impacto de IQ3_XXS + Q4_1 en embeddings sobre calidad (KLD, PPL) y throughput en una GTX 1050.
+- Ejecución local de un MoE de 35B en portátiles con 4 GiB de VRAM: la receta permite servir el modelo con 3.7-4.0 GiB de VRAM pico y 6-13.5 GiB de RAM, algo inviable con cuantizaciones estándar de mayor tamaño.
+- Agentes de contexto largo en equipos modestos: el perfil `long-tq` con TurboQuant KV habilita 80K de contexto y se valida con NIAH a 12K y prompts de 56K, útil para resumen de documentos extensos o análisis de repositorios.
+- Benchmarking de decodificación especulativa con MTP: la ruta Strata 0.1.79 + MTP alcanza 17.5-18.1 t/s de decode en vivo, lo que permite evaluar el beneficio real de MTP en GPUs Pascal.
+- Desarrollo de parches para llama.cpp en `sm_61`: los parches de QSA dispersa y LUT de centroides son reutilizables para otros modelos GGUF en GPUs Pascal sin soporte de instrucciones modernas.
+- Reproducción de evaluaciones de razonamiento (AIME25, Holdout-43, Driftwood) en local para comparar variantes cuantizadas frente al modelo base.
+- Servicio de generación de texto en entornos con restricciones de memoria: el perfil `desktop-safe` con llama.cpp upstream y parche Pascal ofrece 13.1-13.9 t/s a 32K usando solo 6-9 GiB de RAM.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
-|---|---|
-| Procesamiento de prompt (2,1K tokens) | 127,5 t/s |
-| Generacion (tg128), contexto 32K | 11,5-12,9 t/s |
-| Generacion a profundidad 4K / 12K / 20K / 36K | 14,1 / 11,7 / 9,9 / 7,3 t/s |
-| VRAM maxima | 3.779 MiB |
-| AIME25 | 28/30 (thinking sin limite; una truncacion a 32K recuperada a 80K) |
-| Holdout-43 (codigo Go privado) | 37/43 |
-| Recuperacion de calidad IQ3_XXS vs BF16 (segun repo base) | ~100,2 % |
+| Configuración (todas IQ3_XXS-Q4_1emb) | Contexto | Prefill | Decode | VRAM / RAM pico | Métrica clave |
+|---|---|---|---|---|---|
+| Swift-Qwen4 + `ngram-BF16` (Strata 0.1.79 + MTP) | 32K (`k8v4`) | 85.3 t/s | 17.5-18.1 t/s | 4.020 MiB / ~13.5 GiB | Full-104 102/104 (98.1%); Holdout-43 41/43 |
+| Swift-Qwen4 + `ngram-BF16` (llama.cpp b13405 + TurboQuant `sm_61`) | 80K (`q8_0/turbo3`) | 78.2-89.7 t/s (13K) | 10.72 t/s (13K); 11.17 t/s media 5 turnos | 3.873 MiB / ~6-9 GiB | NIAH 12K 3/3; Driftwood 12/12 |
+| Swift-Qwen4 + `ngram-BF16` (llama.cpp b13405 upstream) | 32K / 80K | 143.7 t/s (2.1K) / 79.3 t/s (13K) | 13.1-13.9 t/s (32K) / 9.07 t/s (13K) | 3.672-3.941 MiB / ~6-9 GiB | Desktop-safe |
+| Base Qwen4 + `ngram-Q8_0` (llama.cpp f6c2b72) | 32K / 80K | 127.5 t/s (2.1K) | 11.5-12.9 t/s (32K) | 3.779 MiB / ~7.8 GiB | AIME25 28/30; Holdout-43 37/43 |
 
-Hardware de referencia: GTX 1050 Mobile 4 GiB, i7-7700HQ, 14 GiB de RAM, llama.cpp CUDA sm_61 upstream.
+Hardware de las mediciones: GTX 1050 Mobile 4 GiB `sm_61`, Intel i7-7700HQ, 14 GiB RAM.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 3.779 MiB maximos en la configuracion documentada (GTX 1050 Mobile 4 GiB), con `--moe-cache-mib 1088` y `--moe-cache-cpu-share 0.0`.
-- RAM de sistema: 14 GiB en la maquina de referencia; el autor indica que la requantizacion ahorra unos 700 MB y mantiene mas expertos en la cache de paginas.
-- GPU recomendadas: GTX 1050 Mobile 4 GiB como minimo documentado; cualquier GPU con al menos 4 GiB de VRAM y soporte CUDA sm_61 o superior. No se documentan resultados en A100, H100 o RTX 4090.
-- Cabe en GPU consumer: si, en GTX 1050 Mobile 4 GiB con los ajustes descritos; requiere compilar llama.cpp con soporte Qwen4 y cache MoE.
-- Opciones de despliegue: llama.cpp (llama-server) con CUDA sm_61; se requieren los PRs #33626, #33698 y #33966 para soporte Qwen4 y cache MoE. No se documenta vLLM, Ollama ni TGI.
-- Latencia y throughput: 127,5 t/s en procesamiento de prompt de 2,1K tokens; 11,5-12,9 t/s en generacion a 32K de contexto; degradacion a 7,3 t/s a 36K de profundidad. La decodificacion especulativa (MTP o drafters) resulto mas lenta en este hardware.
+- VRAM estimada para inferencia: 3.672-4.020 MiB según la ruta (medido en GTX 1050 Mobile 4 GiB).
+- RAM del sistema: 6-9 GiB en perfiles desktop-safe y TurboQuant; ~13.5 GiB en la ruta Strata + MTP con aplicaciones de escritorio cerradas.
+- GPU recomendadas: GTX 1050 Mobile 4 GiB (objetivo de la receta); cualquier GPU Pascal `sm_61` con ≥4 GiB; en GPUs modernas (RTX 4090, A100, H100) el modelo cabe holgadamente y el cuello de botella pasa a ser la RAM/VRAM disponible para contexto.
+- Cabe en GPU de consumo: sí, en GTX 1050 4 GiB y superiores, siempre que se use IQ3_XXS + Q4_1emb.
+- Opciones de despliegue: llama.cpp (b13405 upstream con parche Pascal), llama.cpp con TurboQuant KV (`q8_0/turbo3`), Strata 0.1.79 con CUDA12 y MTP. Los scripts `build-llama.sh`, `serve.sh`, `serve-strata.sh` y `quantize-q4_1emb.sh` automatizan el despliegue.
+- Latencia y throughput: decode de 9.07 a 18.1 t/s según ruta y contexto; prefill de 78.2 a 143.7 t/s. La ruta Strata + MTP es la más rápida en decode; llama.cpp upstream es la más rápida en prefill a 2.1K.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales / activos | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Contexto | Rendimiento medido | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B (via esta receta) | 35B / 3B | 32K documentado, 80K perfil | Apache-2.0 | GGUF en repo base ISTA-DASLab | Requiere compilar llama.cpp con soporte Qwen4 y cache MoE |
-| Modelos MoE de ~30-40B en GGUF (generico) | ~30-40B / variable | variable | variable | llama.cpp | No disponible comparativa directa en la informacion proporcionada |
-| Modelos densos de ~7-13B en GGUF | 7-13B | variable | variable | llama.cpp, Ollama | Menor calidad esperada en razonamiento, pero menor complejidad de despliegue |
+| Swift-Qwen4-35B-A3B (esta receta) | 35B totales / 3B activos | 32K-80K | 17.5-18.1 t/s decode (Strata); Full-104 102/104 | Apache-2.0 | GGUF en HF (shards separados) |
+| Qwen4-35B-A3B base | 35B totales / 3B activos | 32K-80K | 11.5-12.9 t/s decode; AIME25 28/30 | Apache-2.0 | GGUF en HF |
+| Modelos MoE de ~30-40B de otras familias | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks comparativos directos con otros modelos en la informacion proporcionada. La comparativa se limita a caracteristicas estructurales.
+La comparativa se limita a las dos variantes documentadas en la model card; no se dispone de datos de modelos externos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio no aloja pesos: solo contiene scripts, parches e instrucciones. Es necesario descargar los dos shards del modelo base (15,5 GB + 21,8 GB) y ejecutar la requantizacion localmente.
-- Requiere compilar llama.cpp desde el codigo fuente con soporte para Qwen4 (`qwen4exp`) y cache MoE (PRs #33626, #33698, #33966), lo que anade complejidad y riesgo de incompatibilidad con versiones futuras.
-- El shard 2 debe nombrarse exactamente `<stem-shard-1>-00002-of-00002.gguf`; cualquier otro nombre provoca el error `failed to load GGUF split`.
-- La decodificacion especulativa (MTP o drafters) resulto mas lenta en la GTX 1050, por lo que no se recomienda en este hardware.
-- El rendimiento es bajo en terminos absolutos: 7,3-14,1 t/s en generacion segun profundidad de contexto, lo que limita su uso interactivo en produccion.
-- La calidad en BF16 no se recupera al 100 %: la cuantizacion IQ3_XXS reporta ~100,2 % de recuperacion segun el repo base, pero la requantizacion adicional de `token_embd` a Q4_1 puede introducir degradacion no medida en la informacion disponible.
-- No se documentan sesgos conocidos, riesgos de alucinacion especificos ni limitaciones de idioma en la informacion proporcionada.
-- La licencia Apache-2.0 permite uso comercial, pero el modelo base y los pesos descargados pueden tener terminos adicionales no detallados en la informacion disponible.
-- Los resultados de AIME25 y Holdout-43 son mediciones del autor en hardware concreto y no deben generalizarse sin replicacion.
+- Este repositorio no aloja pesos: solo contiene receta, scripts y parches. El usuario debe descargar los shards de `ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF` e `ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF` por separado.
+- La cuantización IQ3_XXS + Q4_1emb introduce pérdida de calidad medible (KLD 0.026-0.036), aunque el autor reporta PPL sin cambios.
+- La ruta Strata + MTP requiere ~13.5 GiB de RAM libre, lo que obliga a cerrar aplicaciones de escritorio; no es adecuada para entornos con memoria compartida.
+- Los parches para `sm_61` y TurboQuant son específicos de Pascal y de la versión `b13405` de llama.cpp; su aplicabilidad a otras versiones o arquitecturas no está garantizada.
+- El shard 2 (PLE) debe colocarse junto al shard 1 con el nombre `<stem>-00002-of-00002.gguf`; un error de nomenclatura impide la carga.
+- Riesgo de alucinación y sesgos: no se han publicado evaluaciones de sesgo ni tasas de alucinación en la información disponible.
+- Idiomas soportados: no disponible; no se puede asumir cobertura multilingüe.
+- Licencia Apache-2.0 permite uso comercial, pero las obligaciones de atribución y los términos de los modelos base deben respetarse.
+- Los benchmarks reportados (Full-104, Holdout-43, Driftwood, NIAH) son conjuntos internos del autor, no estándares de la comunidad; deben interpretarse con cautela.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/madhajjer/Qwen4-35B-A3B-GTX1050-setup
-- Modelo base en Hugging Face: https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
-- Repositorio GitHub con receta, scripts y parche Pascal: https://github.com/madhajjer/qwen4-gtx1050-setup
-- PR de llama.cpp #33626: no disponible como enlace directo en la informacion proporcionada
-- PR de llama.cpp #33698: no disponible como enlace directo en la informacion proporcionada
-- PR de llama.cpp #33966: no disponible como enlace directo en la informacion proporcionada
+- Repositorio GitHub con receta y scripts: https://github.com/madhajjer/qwen4-gtx1050-setup
+- Informe KLD de la re-cuantización Q4_1emb: https://github.com/madhajjer/qwen4-gtx1050-setup/blob/main/notes/report-2026-12-12-q4_1emb-kld.md
+- Informe PLE BF16 vs Q8: https://github.com/madhajjer/qwen4-gtx1050-setup/blob/main/notes/report-2026-12-14-qwen4-ple-bf16-vs-q8.md
+- Informe Strata + MTP: https://github.com/madhajjer/qwen4-gtx1050-setup/blob/main/notes/report-2026-12-14-strata-q4lite-cuda12-swift-gtx1050.md
+- Modelo base Swift-Qwen4: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF
+- Modelo base Qwen4: https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
+- Port TurboQuant para llama.cpp: https://github.com/TheTom/llama-cpp-turboquant

@@ -2,48 +2,50 @@
 
 ## Resumen
 
-Tuguberk-Bilge-gemma3-27b-translate-Q8_0-GGUF es una cuantizacion en formato GGUF (tipo q8_0) del modelo BILGEM-AI/Bilge-gemma3-27b-translate, un modelo especializado en traduccion construido sobre la arquitectura Gemma 3 de Google. Lo publica el usuario Tuguberk en Hugging Face y esta pensado para su uso con llama.cpp y entornos compatibles con GGUF, lo que facilita el despliegue en infraestructura propia sin depender de GPUs de gama alta.
+Tuguberk-Bilge-gemma3-27b-translate-Q8_0-GGUF es una cuantizacion en formato GGUF (Q8_0) del modelo BILGEM-AI/Bilge-gemma3-27b-translate, un modelo de traduccion derivado de la familia Gemma 3 de Google con 27.009.346.304 parametros (aproximadamente 27B). El modelo esta orientado a tareas de traduccion entre turco (tr) e ingles (en), segun la informacion de la model card y los metadatos del repositorio.
 
-El modelo resuelve el problema de la traduccion automatica bidireccional entre turco (tr) e ingles (en), partiendo de un modelo base de 27.009.346.304 parametros (aproximadamente 27B). Al estar derivado de Gemma 3, hereda la arquitectura transformer de dicha familia y su licencia Gemma, que impone condiciones de uso especificas.
+La relevancia de esta ficha reside en que ofrece una version cuantizada a 8 bits del modelo base para su uso con llama.cpp, lo que facilita el despliegue en infraestructura con memoria limitada sin renunciar a la precision de los pesos originales. El repositorio tiene un tamano de 28,7 GB, coherente con pesos de 27B a 8 bits.
 
-Su relevancia radica en que ofrece una alternativa cuantizada de alta precision (q8_0, practicamente sin perdida apreciable respecto a los pesos originales) para tareas de traduccion en produccion, con acceso restringido (gated) que obliga a aceptar las condiciones en Hugging Face antes de la descarga. El repositorio ocupa 28,7 GB y no registra descargas ni likes en el momento de la consulta.
+El acceso al repositorio esta restringido (gated): es necesario aceptar las condiciones de uso en Hugging Face antes de descargar los archivos. La licencia declarada es la licencia Gemma.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Gemma 3) |
-| Parametros totales | 27.009.346.304 (~27B) |
-| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
+| Arquitectura | Transformer (derivada de Gemma 3); detalles especificos no disponibles |
+| Parametros totales | 27.009.346.304 (aproximadamente 27B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | q8_0 (GGUF) |
-| Idiomas soportados | turco (tr), ingles (en) |
-| Licencia | Gemma (license:gemma) |
+| Tipos de cuantizacion | Q8_0 (8 bits) |
+| Idiomas soportados | tr (turco), en (ingles) |
+| Licencia | gemma |
 | Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una cuantizacion q8_0 del modelo BILGEM-AI/Bilge-gemma3-27b-translate, que a su vez se construye sobre la arquitectura Gemma 3 de Google. Se trata, por tanto, de un transformer de aproximadamente 27B parametros afinado especificamente para traduccion entre turco e ingles. La cuantizacion q8_0 mantiene los pesos en 8 bits por parametro, lo que reduce el tamano del repositorio a 28,7 GB con una perdida de precision minima frente al modelo original en punto flotante.
+El modelo base es BILGEM-AI/Bilge-gemma3-27b-translate, un modelo derivado de Gemma 3 con aproximadamente 27B de parametros y orientado a traduccion turco-ingles. Esta version concreta es una cuantizacion Q8_0 generada para su ejecucion con llama.cpp. No se dispone de informacion detallada sobre el proceso de entrenamiento del modelo base: ni el numero de tokens, ni la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO en el modelo base. Tampoco se detallan innovaciones tecnicas adicionales (atencion lineal, decodificacion especulativa u otras) mas alla de las propias de la familia Gemma 3. El tag "dflash" aparece en los metadatos, pero no se acompana de documentacion que permita confirmar su significado o funcionamiento.
+Los metadatos del repositorio incluyen las etiquetas dflash, translation, turkish y gemma3, asi como la indicacion de que el modelo es conversacional (conversational) y compatible con endpoints. No hay informacion disponible sobre innovaciones tecnicas adicionales, como decodificacion especulativa o mecanismos de atencion lineal.
 
 ## Capacidades
 
-- Traduccion bidireccional turco-ingles (pipeline declarado: translation).
-- Generacion de texto conversacional (tag conversational).
-- Compatibilidad con endpoints (tag endpoints_compatible), lo que permite servir el modelo mediante APIs compatibles con llama.cpp.
-- Ejecucion local mediante llama.cpp gracias al formato GGUF.
-- Capacidades multilingues limitadas a turco e ingles segun los metadatos.
-- No se documentan capacidades de tool calling, agentes, vision, audio ni modo de razonamiento explicito en la informacion disponible.
+- Traduccion entre turco e ingles (pipeline declarado: translation).
+- Generacion de texto conversacional (etiqueta conversational).
+- Uso mediante llama.cpp gracias al formato GGUF.
+- Compatibilidad con endpoints de inferencia (etiqueta endpoints_compatible).
+- Soporte de tool calling: no disponible en la informacion proporcionada.
+- Capacidades de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: limitadas a los idiomas declarados (tr, en).
+- Capacidades especiales (modo thinking, vision, audio): no disponible.
 
 ## Casos de uso
 
-- Traduccion de documentacion tecnica turco-ingles: el modelo puede procesar parrafos y secciones completas manteniendo terminologia especializada, adecuado por su especializacion en el par de idiomas.
-- Localizacion de interfaces y textos de producto: util para convertir cadenas de UI y mensajes de error entre turco e ingles en pipelines de desarrollo, con la ventaja de ejecutarse en local mediante llama.cpp.
-- Traduccion de correspondencia comercial: gestion de correos y comunicaciones entre equipos turcos y angloparlantes, con despliegue en servidores propios para preservar la confidencialidad.
-- Preprocesamiento de datasets multilingues: traduccion masiva de corpus turcos al ingles (o viceversa) para entrenamiento de otros modelos o para analisis de datos, aprovechando la cuantizacion q8_0 para reducir requisitos de memoria.
-- Atencion al cliente bilingue: integracion en un backend conversacional que traduzca mensajes de usuarios turcos a ingles para su procesamiento por otros sistemas y devuelva la respuesta traducida al turco.
-- Traduccion de contenido editorial y articulos: conversion de textos largos entre ambos idiomas con la fidelidad que permite una cuantizacion de 8 bits, desplegable en infraestructura con una sola GPU de gama alta o varias consumer.
+- Traduccion automatica turco-ingles en produccion: el modelo puede integrarse en un pipeline de traduccion de documentos o contenidos web, ejecutandose localmente con llama.cpp y pesos Q8_0 para mantener la precision.
+- Traduccion de soporte al cliente: procesar conversaciones en turco e ingles en un sistema de atencion al cliente bilingue, aprovechando la naturaleza conversacional del modelo.
+- Localizacion de contenido: traducir descripciones de producto, fichas tecnicas o articulos entre turco e ingles antes de su publicacion.
+- Traduccion en entornos con recursos limitados: el formato GGUF Q8_0 permite desplegar el modelo en servidores con GPU de memoria moderada o incluso en CPU, reduciendo costes de infraestructura frente a los pesos originales.
+- Investigacion en traduccion automatica: usar el modelo como linea base cuantizada para experimentos de evaluacion de calidad de traduccion turco-ingles.
+- Integracion en aplicaciones de escritorio o edge: llama.cpp permite empaquetar el modelo en aplicaciones locales sin depender de APIs externas, util para herramientas de traduccion offline.
 
 ## Benchmarks y rendimiento
 
@@ -51,36 +53,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en q8_0, los 27B parametros ocupan aproximadamente 27-28 GB solo en pesos; con overhead de contexto y cache KV, se recomienda al menos 32 GB de VRAM.
-- GPU recomendadas: A100 40GB/80GB, H100, L40S o RTX A6000 (48 GB) para ejecucion comoda en una sola tarjeta.
-- GPU consumer: no cabe en tarjetas de 24 GB (RTX 4090, 3090) sin offloading parcial a RAM del sistema; es posible con llama.cpp usando split GPU/CPU, a costa de latencia.
-- Opciones de despliegue: llama.cpp, servidores compatibles con GGUF (p. ej. llama-cpp-python, Ollama si admite el formato), y endpoints compatibles segun el tag endpoints_compatible.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: con 27B parametros en Q8_0 (aproximadamente 8 bits por peso), se estiman unos 27-30 GB de memoria para los pesos, mas la memoria adicional para el contexto y el estado de inferencia (dependiente de la longitud de contexto, no disponible).
+- GPU recomendadas: A100 40GB/80GB, H100, o GPUs con al menos 32 GB de VRAM para cargar el modelo completo en GPU.
+- Cabe en consumer GPU: no en GPUs de 24 GB (RTX 4090) con todos los pesos en GPU; seria necesario descargar capas a CPU (offloading) o usar cuantizaciones menores no disponibles en este repositorio.
+- Opciones de despliegue: llama.cpp (formato nativo GGUF); otras opciones como vLLM, TGI u Ollama no estan confirmadas en la informacion disponible.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| Tuguberk-Bilge-gemma3-27b-translate-Q8_0-GGUF | ~27B | no disponible | tr, en | Gemma | GGUF q8_0 |
-| BILGEM-AI/Bilge-gemma3-27b-translate (base) | ~27B | no disponible | tr, en | Gemma | safetensors (presumible) |
-| Gemma 3 27B (modelo original de Google) | ~27B | no disponible | multilingue | Gemma | safetensors, GGUF (comunitario) |
+| Tuguberk-Bilge-gemma3-27b-translate-Q8_0-GGUF | 27B | no disponible | tr, en | gemma | GGUF Q8_0 |
+| BILGEM-AI/Bilge-gemma3-27b-translate (base) | 27B | no disponible | tr, en | gemma | pesos originales (no disponible) |
+| Gemma 3 27B (familia base) | 27B | no disponible en esta ficha | multilingue | gemma | safetensors/GGUF |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
 - Acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar el modelo.
-- Licencia Gemma: impone terminos de uso especificos, incluida la politica de uso aceptable de Google; es necesario revisarla antes de un uso comercial.
-- Idiomas limitados a turco e ingles; no se garantiza un comportamiento correcto fuera de ese par.
-- Riesgo de alucinacion inherente a los modelos generativos, especialmente en traduccion de terminologia muy especializada o textos ambiguos.
-- La cuantizacion q8_0, aunque de alta fidelidad, puede introducir pequenas degradaciones frente al modelo original en punto flotante.
-- No hay informacion publica sobre sesgos, datos de entrenamiento ni evaluaciones de calidad; el repositorio no registra descargas ni validacion de la comunidad.
-- Longitud de contexto no documentada: conviene verificarla empiricamente antes de usarla en produccion con textos largos.
-- El tag "dflash" no esta documentado, por lo que no debe asumirse ninguna funcionalidad asociada.
+- Licencia Gemma: existen terminos y restricciones de uso comercial definidos por Google; es imprescindible revisarlos antes de un despliegue en produccion.
+- Idiomas limitados a turco e ingles: no hay evidencia de soporte para otros idiomas.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad de traduccion en la informacion disponible.
+- Sesgos conocidos: no disponible.
+- Longitud de contexto no disponible: no se puede garantizar el rendimiento en documentos largos.
+- La cuantizacion Q8_0 introduce una perdida minima de precision frente a los pesos originales, pero no se han publicado comparativas de calidad en esta ficha.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que no existe validacion comunitaria extensa.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Tuguberk/Tuguberk-Bilge-gemma3-27b-translate-Q8_0-GGUF
+- Hugging Face: https://huggingface.co/Tuguberk/Tuguberk-Bilge-gemma3-27b-translate-Q8_0-GGUF
 - Modelo base: https://huggingface.co/BILGEM-AI/Bilge-gemma3-27b-translate
-- Repositorio de llama.cpp: https://github.com/ggml-org/llama.cpp
-- Documentacion de la licencia Gemma: https://ai.google.dev/gemma/terms

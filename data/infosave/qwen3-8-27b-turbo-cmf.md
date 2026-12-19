@@ -2,102 +2,103 @@
 
 ## Resumen
 
-Qwen3.8-27B-Turbo-cmf es una cuantización de 4 bits del modelo Qwen/Qwen3.8-27B, publicada por el usuario infosave bajo el formato propietario CMF (Cortiq Model File) para el motor de inferencia cortiq, escrito en Rust y sin dependencias de Python ni de frameworks de machine learning. El objetivo del autor no es solo comprimir los pesos, sino controlar el consumo de memoria de dispositivo en prompts largos: según la model card, un prompt de 64 000 tokens ocupa 15-16 GB frente a los 22,8 GB del fichero estándar del mismo modelo.
+Qwen3.8-27B-Turbo-cmf es una cuantizacion en 4 bits (formato q4tp) del modelo Qwen/Qwen3.8-27B, publicada por el usuario infosave dentro de su ecosistema CMF (Cortiq Model Format). No es un modelo entrenado desde cero, sino una conversion de pesos orientada a reducir el consumo de memoria en prompts largos: segun la model card, un prompt de 64 000 tokens ocupa 15-16 GB frente a los 22,8 GB del archivo estandar.
 
-La innovación principal es una gestión de la caché de atención clave-valor que el autor describe como un «techo fijo»: las primeras 8192 filas del prompt se procesan con atención exacta en la tarjeta (4096 en una GPU de 16 GB) y las claves y valores de las filas posteriores se descargan a RAM o SSD. Antes de las últimas 512 filas se construye un «campo lejano» (far field) que conserva las primeras 4 filas y las últimas 1800 exactas, y el resto se representa mediante 32 puntos de referencia por cabeza de atención. Además, se mantienen exactas las 248 filas con mayor puntuación por lo que las capas hacen con ellas, para no perder datos críticos como contraseñas o códigos.
+El punto diferencial es el formato: un unico archivo CMF para `cortiq`, un motor de inferencia escrito en Rust sin Python ni frameworks de machine learning. Incluye mecanismos propietarios de atencion de campo lejano (far field) con landmarks por cabeza, filas exactas seleccionadas por puntuacion de capas y decodificacion con draft tokens, lo que permite mantener contexto largo en tarjetas de 16 GB.
 
-El modelo es relevante para desarrolladores que necesitan ejecutar un modelo de 27 000 millones de parámetros con contexto largo en GPUs de consumo o en tarjetas profesionales de gama media, sin acceso a clústeres de varios aceleradores. La licencia es Apache 2.0 y los idiomas declarados son inglés, ruso y chino. El repositorio ocupa 14,3 GB y acumula 407 descargas en el momento de la consulta.
+Es relevante ahora porque propone una alternativa de despliegue fuera del stack habitual (llama.cpp, vLLM, Ollama) con backend Vulkan, CUDA, DX12 y Metal, y con una API HTTP compatible con OpenAI. El repositorio ocupa 14,3 GB y acumula 1171 descargas y 3 likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (modelo base Qwen3.8-27B); cuantización CMF de 4 bits con cabecera MTP para decodificación especulativa |
-| Parametros totales | 27 000 millones (modelo base); tamaño del fichero cuantizado: 14,3 GB |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | Hasta 131 072 tokens configurable con `CMF_MAX_SEQ`; por defecto 32 768 tokens en el servidor; atención exacta en las primeras 8192 filas (4096 en GPU de 16 GB) |
-| Tipos de cuantizacion | Q4TP (4 bits, formato CMF propietario) |
-| Idiomas soportados | Inglés (en), ruso (ru), chino (zh) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | CMF (Cortiq Model File), fichero único `qwen38-27b-turbo.cmf` |
+| Arquitectura | Transformer (heredada de Qwen/Qwen3.8-27B, no detallada en la model card) |
+| Parametros totales | 27B (segun el nombre del modelo base; no se especifica el desglose) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 131 072 tokens (`CMF_MAX_SEQ`); 32 768 por defecto en el servidor |
+| Tipos de cuantizacion | 4 bits, formato q4tp (unica variante publicada en este repo) |
+| Idiomas soportados | en, ru, zh |
+| Licencia | apache-2.0 |
+| Formato de pesos | CMF (archivo unico `qwen38-27b-turbo.cmf`, 14,3 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Qwen3.8-27B, un transformer denso de 27 000 millones de parámetros desarrollado por Qwen. Sobre él, infosave aplica una cuantización de 4 bits en formato CMF (Q4TP) que reduce el fichero a 14,3 GB. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si el modelo base utilizó RLHF o DPO; esos datos corresponden a la model card de Qwen/Qwen3.8-27B, no incluida en la información proporcionada.
+La model card no describe el entrenamiento del modelo base: no hay datos sobre numero de tokens, composicion del dataset ni si hubo RLHF o DPO. Lo que si se documenta es la capa de inferencia que introduce el formato CMF sobre los pesos cuantizados a 4 bits.
 
-La innovación técnica del fichero Turbo reside en la gestión de la caché KV y en la decodificación especulativa. La atención se divide en dos regímenes: un tramo inicial procesado de forma exacta en la GPU y un «campo lejano» que comprime las filas intermedias en 32 puntos de referencia por cabeza, manteniendo exactas las primeras 4 filas, las últimas 1800 y las 248 filas con mayor puntuación. Las claves y valores de las filas intermedias se descargan a RAM o SSD a medida que se leen, de modo que la memoria de dispositivo y el coste por token dejan de crecer con la longitud del texto. La cabecera MTP (multi-token prediction) del modelo genera tokens borrador que la GPU verifica en un lote, y el campo lejano solo se actualiza con los tokens aceptados; según el autor, el texto greedy es idéntico con y sin borradores. El autor cita una solicitud de patente (n.º 19/738,763) sobre este mecanismo.
+El mecanismo principal es una atencion de "techo fijo": las primeras 8192 filas del prompt se leen de forma exacta en la GPU (4096 en una tarjeta de 16 GB) y las claves y valores de las filas posteriores salen de la tarjeta hacia RAM o SSD a medida que se leen. Antes de las ultimas 512 filas se construye un campo lejano capa a capa que conserva las primeras 4 filas y las ultimas 1800 exactas, y comprime el resto en 32 landmarks por cabeza, de modo que el coste por token deja de crecer con la longitud del texto. Ademas, cada fila se puntua segun lo que hacen las capas con ella y las 248 mejores se mantienen exactas, lo que segun el autor preserva contrasenas y codigos plantados en 100 000 caracteres (8 aciertos de 8). Los prompts de menos de 8192 tokens usan atencion exacta, igual que el archivo estandar. La model card cita la solicitud de patente No. 19/738,763.
+
+La decodificacion usa draft tokens (`--greedy` en CLI, `temperature: 0` en la API) y divide la atencion en siete etapas pequenas. El servidor expone endpoints OpenAI-compatibles (`/v1/chat/completions`, `/v1/completions`, `/v1/models`, `/healthz`) y un panel web en el mismo puerto.
 
 ## Capacidades
 
-- Generación de texto y razonamiento: el modelo base Qwen3.8-27B soporta tareas de razonamiento general, con modo de pensamiento (`enable_thinking`) activable o desactivable por petición.
-- Procesamiento de contexto largo: maneja prompts de hasta 131 072 tokens configurando `CMF_MAX_SEQ`, con consumo de memoria de dispositivo acotado.
-- Recuperación exacta de datos críticos: según la model card, hechos plantados en 100 000 caracteres se recuperan 8 de 8 veces, incluidos contraseñas y códigos.
-- Generación de resúmenes extensos: el autor reporta la escritura de resúmenes de 100 000 caracteres a 80 tok/s en una RTX 3090 vía CUDA.
-- Decodificación especulativa: activada con `--greedy` o `temperature: 0`, usando la cabecera MTP del modelo.
-- Servidor compatible con la API de OpenAI: endpoints `/v1/chat/completions`, `/v1/completions`, `/v1/models` y `/healthz`, con streaming y panel web.
-- Multilingüismo: inglés, ruso y chino declarados.
-- No se dispone de información sobre soporte de tool calling, function calling, agentes multi-paso, visión o audio en la información proporcionada.
+- Generacion de texto con modo de razonamiento conmutable: `--no-think` en CLI o `enable_thinking: false` en la API para respuestas directas.
+- Procesamiento de documentos largos: prompts de 64 000 tokens en 15-16 GB y contexto configurable hasta 131 072 tokens con `CMF_MAX_SEQ`.
+- Preservacion de datos exactos en textos extensos (contrasenas, codigos) mediante las 248 filas exactas.
+- Multilingue en ingles, ruso y chino.
+- Servidor HTTP compatible con clientes OpenAI, con streaming de respuestas.
+- Ejecucion en GPU via Vulkan, DX12, Metal y CUDA, y opcion de spill a SSD (`--o1-spill`) cuando falta RAM.
+- No se documentan tool calling, function calling ni capacidades de agentes en la informacion disponible.
 
 ## Casos de uso
 
-- Resumen de documentos extensos: el modelo puede procesar informes de decenas de miles de tokens en una sola pasada gracias al campo lejano y a la descarga de la caché KV a RAM o SSD, manteniendo un consumo de 15-16 GB en prompts de 64 000 tokens.
-- Análisis de contratos y documentación legal: la conservación exacta de 248 filas puntuadas y de las últimas 1800 filas permite recuperar cláusulas, cifras y códigos concretos sin que se pierdan en la compresión del campo lejano.
-- Extracción de credenciales y códigos en textos largos: el autor reporta recuperación 8 de 8 de hechos plantados en 100 000 caracteres, lo que lo hace adecuado para tareas donde la exactitud literal es crítica.
-- Asistencia en investigación con corpus multilingües: al soportar inglés, ruso y chino, puede resumir y comparar documentación técnica en esos tres idiomas dentro de una misma conversación.
-- Despliegue en estaciones de trabajo con GPU de 16 GB: una RTX 2000 Ada ejecuta el modelo vía CUDA manteniendo 15,0 GB de uso y alcanza 175 s hasta el primer token en un prompt de 64 000 tokens, con 94 tok/s de generación.
-- Servicio local compatible con OpenAI: `cortiq serve` expone el modelo en `http://127.0.0.1:8080/v1`, de modo que cualquier cliente OpenAI puede usarlo sin cambios de código, con streaming y temperatura 0 para respuestas deterministas.
-- Procesamiento por lotes en SSD: con `--o1-spill` el modelo puede ejecutarse incluso con RAM limitada, volcando parte del estado a un SSD rápido, útil para entornos con restricciones de memoria.
-- Generación de resúmenes largos en producción: en una RTX 3090 vía CUDA el modelo escribe resúmenes de 100 000 caracteres a 80 tok/s, adecuado para pipelines de síntesis documental.
+- Resumen de informes extensos en equipos con poca VRAM: con `--prompt-file report.txt` y `--no-think`, el modelo procesa documentos de decenas de miles de tokens en una tarjeta de 16 GB, donde el archivo estandar de 22,8 GB no cabria.
+- Extraccion de credenciales y codigos de registros largos: la seleccion de 248 filas exactas hace viable recuperar contrasenas o codigos plantados en textos de 100 000 caracteres sin que la compresion del campo lejano los degrade.
+- Despliegue local con API compatible con OpenAI: `cortiq serve` expone `/v1/chat/completions` y cualquier cliente OpenAI apunta a `http://127.0.0.1:8080/v1`, lo que permite integrarlo en aplicaciones existentes sin cambiar el codigo cliente.
+- Procesamiento por lotes en estaciones de trabajo sin Python: al ser un binario Rust instalable con `cargo install cortiq-cli`, encaja en entornos donde no se quiere mantener un stack de ML.
+- Ejecucion en hardware no NVIDIA: los backends Vulkan, DX12 y Metal permiten usar el modelo en GPUs AMD, Intel o Apple, con el rendimiento documentado de una RTX 5090 por Vulkan (177 s hasta el primer token con 64 000 tokens, 92 tok/s).
+- Servidores con RAM limitada y SSD rapido: la opcion `--o1-spill /mnt/ssd/cortiq` traslada el exceso de memoria a disco, util para maquinas que no cumplen los 16 GB de VRAM.
+- Chat multi-turno con contexto largo: el servidor reutiliza el estado en turnos que continuan la conversacion y solo relee lo nuevo, aunque pasado el sello de un documento largo un turno nuevo vuelve a leer toda la conversacion.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles son mediciones de rendimiento del motor cortiq (`cortiq bench --core`, 60 tokens tras un prompt de la longitud indicada), no benchmarks académicos:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La model card si aporta mediciones de inferencia:
 
-| Escenario | Hardware | Prompt | TTFT | Generación |
-|---|---|---|---|---|
-| Turbo vía CUDA | RTX 2000 Ada 16 GB | 64 000 tokens | 175 s | 94 tok/s |
-| Turbo vía Vulkan | RTX 5090 | 64 000 tokens | 177 s | 92 tok/s |
-| Turbo vía CUDA | RTX 3090 | Resumen de 100 000 caracteres | No disponible | 80 tok/s |
-| Memoria de dispositivo | RTX 2000 Ada 16 GB | 64 000 tokens | No aplica | 15,0 GB estables |
-
-No se han publicado resultados de benchmarks académicos (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+| Medicion | Valor |
+|---|---|
+| Prompt de 64 000 tokens, memoria | 15-16 GB (frente a 22,8 GB del archivo estandar) |
+| RTX 2000 Ada (16 GB) por CUDA, 64 000 tokens hasta primer token | 175 s |
+| RTX 5090 por Vulkan, 64 000 tokens hasta primer token | 177 s |
+| RTX 2000 Ada por CUDA, generacion | 94 tok/s |
+| RTX 5090 por Vulkan, generacion | 92 tok/s |
+| RTX 3090 por CUDA, resumen de 100 000 caracteres | 80 tok/s |
+| Recuperacion de datos plantados en 100 000 caracteres | 8 de 8 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: 15-16 GB para prompts de 64 000 tokens con el fichero Turbo; 22,8 GB con el fichero estándar del mismo modelo.
-- GPU recomendadas: RTX 2000 Ada (16 GB) vía CUDA, RTX 3090 vía CUDA, RTX 5090 vía Vulkan. El autor indica que la RTX 2000 Ada iguala a la RTX 5090 a partir de 16 000 tokens.
-- GPU de consumo: cabe en tarjetas de 16 GB o más; en tarjetas de 16 GB la atención exacta se limita a las primeras 4096 filas.
-- Opciones de despliegue: motor cortiq (CLI `cortiq run` y servidor `cortiq serve`), con backends Vulkan, DX12, Metal y CUDA. Requiere cortiq 0.8.59 o superior (0.8.71 o superior para CUDA) y, en CUDA, `libnvrtc` y `libcublas` 12.x en tiempo de ejecución.
-- Modo de bajo consumo de RAM: `--o1-spill /ruta/ssd` vuelca parte del estado a un SSD rápido.
-- Latencia y throughput: 175 s hasta el primer token en un prompt de 64 000 tokens (RTX 2000 Ada, CUDA) y 94 tok/s de generación; 177 s y 92 tok/s en RTX 5090 vía Vulkan.
-- Contexto máximo configurable: `CMF_MAX_SEQ=131072` para servir hasta 131 072 tokens; por defecto 32 768.
+- VRAM: 15-16 GB para un prompt de 64 000 tokens; 4096 filas exactas en tarjeta de 16 GB (8192 en tarjetas mayores). El archivo pesa 14,3 GB en disco.
+- GPU recomendadas: RTX 2000 Ada (16 GB) por CUDA, RTX 3090 por CUDA, RTX 5090 por Vulkan; tambien cualquier GPU con Vulkan, DX12 o Metal.
+- Cabe en GPU de consumo: si, en tarjetas de 16 GB o mas; con menos memoria puede combinarse con `--o1-spill` a SSD.
+- Despliegue: `cortiq-cli` (Rust, `cargo install cortiq-cli`, version 0.8.59 o superior; 0.8.71 o superior para CUDA, que requiere `libnvrtc` y `libcublas` 12.x). No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 175-177 s hasta el primer token con 64 000 tokens y 80-94 tok/s de generacion segun la GPU citada arriba.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Motor |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Motor |
 |---|---|---|---|---|---|
-| Qwen3.8-27B-Turbo-cmf | 27 000 M | Hasta 131 072 (configurable) | Q4TP, 14,3 GB | Apache 2.0 | cortiq (Rust) |
-| Qwen3.8-27B-cmf (fichero estándar del mismo autor) | 27 000 M | No disponible | CMF de 4 bits | Apache 2.0 | cortiq (Rust) |
-| Qwen/Qwen3.8-27B (modelo base) | 27 000 M | No disponible en la información proporcionada | Pesos originales | No disponible en la información proporcionada | Frameworks convencionales |
+| infosave/Qwen3.8-27B-Turbo-cmf | 27B | 131 072 | 4 bits q4tp | apache-2.0 | cortiq (Rust) |
+| infosave/Qwen3.8-27B-cmf | 27B | no disponible | CMF | apache-2.0 | cortiq (Rust) |
+| Qwen/Qwen3.8-27B | 27B | no disponible | pesos originales | no disponible | cualquier runtime compatible |
 
-No se dispone de datos de benchmarks que permitan comparar el rendimiento cualitativo con alternativas de la misma categoría. La comparación disponible se limita al consumo de memoria y a la velocidad de inferencia entre el fichero Turbo y el fichero estándar del mismo autor.
+La diferencia frente al archivo CMF estandar es el ahorro de memoria en prompts largos (15-16 GB frente a 22,8 GB a 64 000 tokens); frente al modelo base, la cuantizacion a 4 bits y el formato propietario. No hay datos de rendimiento de los modelos comparables en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- El formato CMF es propietario y solo lo ejecuta el motor cortiq; no es compatible con llama.cpp, vLLM, TGI, Ollama ni transformers.
-- La compresión del campo lejano en 32 puntos de referencia por cabeza puede degradar la recuperación de información en las filas intermedias no seleccionadas; el autor solo garantiza la exactitud de las 248 filas puntuadas, las primeras 4 y las últimas 1800.
-- En GPUs de 16 GB la atención exacta se reduce a las primeras 4096 filas, lo que puede afectar a la precisión en prompts muy largos.
-- El servidor no comprueba clave de API por defecto y escucha en todas las interfaces salvo que se indique `--host 127.0.0.1`; debe protegerse en despliegues expuestos.
-- Los idiomas declarados son inglés, ruso y chino; no se garantiza un rendimiento equivalente en castellano.
-- No se dispone de información sobre sesgos, tasa de alucinación ni evaluaciones de seguridad del modelo base en la información proporcionada.
-- La licencia Apache 2.0 permite uso comercial, pero el mecanismo de atención descrito está sujeto a una solicitud de patente del autor (n.º 19/738,763), lo que conviene revisar antes de reimplementarlo.
-- El modelo depende de la versión del motor cortiq (0.8.59 o superior; 0.8.71 para CUDA) y de bibliotecas CUDA 12.x concretas, lo que añade requisitos de mantenimiento en producción.
-- No se han publicado resultados de benchmarks académicos que permitan validar la calidad del modelo cuantizado frente al modelo base.
+- Solo se publica cuantizacion de 4 bits; no hay versiones en 8 bits, fp16 ni bf16 en este repositorio.
+- Idiomas limitados a ingles, ruso y chino; no se declara soporte de castellano.
+- El formato CMF solo es legible por `cortiq`, un motor joven sin el ecosistema de llama.cpp o vLLM; no se documenta compatibilidad con GGUF ni safetensors.
+- La atencion de campo lejano comprime la mayor parte del contexto en 32 landmarks por cabeza; la model card solo garantiza exactitud en las 248 filas seleccionadas y en las primeras 4 y ultimas 1800 filas.
+- El servidor no comprueba API key y por defecto escucha en todas las interfaces; hay que fijar `--host 127.0.0.1` para uso local.
+- `CMF_MAX_SEQ` debe fijarse por encima del documento mas largo: pasado el sello, la memoria del archivo no crece y un turno nuevo relee toda la conversacion.
+- El mecanismo de campo lejano esta sujeto a solicitud de patente (No. 19/738,763); conviene revisar implicaciones antes de uso comercial pese a la licencia apache-2.0.
+- Riesgo de alucinacion y sesgos: no hay informacion disponible en la model card.
+- El autor no documenta el entrenamiento ni evaluaciones de calidad del modelo base.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/infosave/Qwen3.8-27B-Turbo-cmf
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Fichero estándar del mismo autor: https://huggingface.co/infosave/Qwen3.8-27B-cmf
-- Repositorio del motor y formato CMF: https://github.com/infosave2007/cmf
-- Binarios precompilados de cortiq: https://github.com/infosave2007/cmf/releases
+- Archivo CMF estandar: https://huggingface.co/infosave/Qwen3.8-27B-cmf
+- Repositorio CMF: https://github.com/infosave2007/cmf
+- Releases de cortiq: https://github.com/infosave2007/cmf/releases
+- Crate cortiq-core: https://crates.io/crates/cortiq-core
+- Perfil del autor: https://huggingface.co/infosave

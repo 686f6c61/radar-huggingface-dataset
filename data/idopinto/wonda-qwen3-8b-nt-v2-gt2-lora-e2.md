@@ -2,98 +2,99 @@
 
 ## Resumen
 
-Wonda-Qwen3-8B-nt-V2-gt2-LoRA-e2 es un adaptador LoRA publicado por el investigador Ido Pinto (con coautoria de Yizhak Yisrael Elboher, Haoze Wu, Nina Narodytska y Guy Katz) sobre el modelo base Qwen/Qwen3-8B. No es un modelo de proposito general: esta especializado en la generacion de invariantes de bucle para programas en C, que despues se inyectan en el verificador simbolico UAutomizer para acelerar la demostracion de propiedades de correccion. Forma parte del proyecto WONDA, presentado en el paper "Not All Invariants Are Equal: Curating Training Data to Accelerate Program Verification with SLMs" (ICML 2026, arXiv:2603.15510).
+Wonda-Qwen3-8B-nt-V2-gt2-LoRA-e2 es un adaptador LoRA sobre Qwen/Qwen3-8B desarrollado por Ido Pinto (junto con Yizhak Yisrael Elboher, Haoze Wu, Nina Narodytska y Guy Katz) en el marco del proyecto WONDA, presentado en el articulo "Not All Invariants Are Equal: Curating Training Data to Accelerate Program Verification with SLMs" (ICML 2026, arXiv:2603.15510). El modelo esta especializado en una unica tarea: generar invariantes de bucle para programas C instrumentados, que ayuden al verificador simbolico UAutomizer a demostrar propiedades de asercion de forma mas rapida.
 
-El modelo resuelve un cuello de botella concreto en la verificacion formal de software: los verificadores simbolicos como UAutomizer a menudo fallan o tardan mucho porque no encuentran invariantes de bucle lo bastante fuertes. WONDA propone un modelo pequeno de lenguaje (SLM, 8B parametros) afinado con datos curados de invariantes (grado de calidad >= 2) que genera una unica expresion booleana en C por marcador de bucle, en formato JSON. El resultado es una mejora medible en la tasa de verificacion correcta y en el tiempo end-to-end.
+El modelo parte de Qwen3-8B (8.000 millones de parametros, transformer denso) y se afina mediante LoRA (r=128, alpha=64) durante 2 epocas sobre la version V2 del dataset Wonda-Training-Dataset-Full, filtrando invariantes con grado de calidad mayor o igual a 2. Su relevancia radica en que demuestra que un modelo pequeno y abierto puede acelerar tareas de verificacion formal de programas, un dominio tradicionalmente dominado por heuristicas y solvers simbolicos, reduciendo el tiempo de verificacion extremo a extremo de 181,7 s a 166,7 s en el split Hard de InvBench.
 
-La relevancia actual radica en que demuestra que un SLM de 8B, afinado con LoRA sobre Qwen3, puede superar a un verificador simbolico puro en una tarea de razonamiento formal, con un coste computacional muy inferior al de modelos frontera. El adaptador se distribuye bajo licencia Apache 2.0 y ocupa 5,5 GB en el repositorio.
+No es un modelo de proposito general: la model card advierte explicitamente que esta especializado en esta tarea y no debe usarse como chatbot general. Se distribuye bajo licencia Apache 2.0 y requiere cargar el adaptador LoRA con PEFT sobre el modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3-8B) con adaptador LoRA (r=128, alpha=64) |
-| Parametros totales | 8B en el modelo base; el adaptador LoRA anade un subconjunto no especificado |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada de Qwen3-8B) |
-| Tipos de cuantizacion | no disponible (el repo contiene safetensors del adaptador; la cuantizacion depende del modelo base) |
-| Idiomas soportados | no disponible (la model card no los declara; el entrenamiento es en ingles tecnico sobre C) |
+| Arquitectura | Transformer denso (Qwen3-8B) con adaptador LoRA (r=128, alpha=64) |
+| Parametros totales | 8.000 millones (modelo base Qwen3-8B); parametros del adaptador LoRA no disponibles |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (heredada de Qwen3-8B) |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada |
+| Idiomas soportados | No disponibles (la model card no los declara; heredados de Qwen3-8B) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador LoRA sobre Qwen3-8B) |
+| Formato de pesos | Safetensors (adaptador LoRA compatible con transformers y PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA (rango 128, alpha 64) entrenado durante 2 epocas sobre el modelo base Qwen3-8B, que es un transformer decoder-only de 8B parametros. El entrenamiento se realizo mediante SFT (supervised fine-tuning) con la libreria TRL, sobre el dataset idopinto/Wonda-Training-Dataset-Full en su version V2, filtrado por grado de calidad >= 2. El modo de generacion es no-thinking (la model card indica explicitamente `enable_thinking=False`), lo que implica que el adaptador se entreno sin cadenas de razonamiento explicitas.
+El modelo es un adaptador LoRA aplicado sobre Qwen/Qwen3-8B, un transformer denso de 8.000 millones de parametros. El adaptador se entrena con rango r=128 y alpha=64 durante 2 epocas mediante SFT (supervised fine-tuning) con la libreria TRL. El dataset de entrenamiento es Wonda-Training-Dataset-Full (version V2), compuesto por invariantes de bucle curados con un filtro de calidad >= 2, segun la metodologia del paper WONDA. El numero total de tokens de entrenamiento y la composicion detallada del dataset no estan disponibles en la informacion proporcionada.
 
-La innovacion principal no esta en la arquitectura sino en la curacion de datos: el paper sostiene que "no todos los invariantes son iguales" y que filtrar por calidad (grado >= 2) acelera la verificacion mas que entrenar con volumen bruto. La salida del modelo es un unico objeto JSON con las claves `marker` (el marcador de bucle objetivo) y `content` (una expresion booleana valida en C). El modelo se usa en un bucle con UAutomizer: el verificador propone el marcador, el modelo genera el invariante y el verificador lo comprueba.
+La innovacion tecnica principal del trabajo no reside en la arquitectura, sino en la curacion de datos: el paper argumenta que no todos los invariantes son iguales y que filtrar por calidad acelera significativamente la verificacion. El modelo se entrena en modo no-thinking (la model card indica `enable_thinking=False` en el ejemplo de uso) y produce como salida un unico objeto JSON con las claves `marker` y `content`, donde `content` es una expresion booleana valida en C. El prompt de sistema y la plantilla de usuario deben respetarse estrictamente para obtener resultados utiles; el modelo no esta disenado para conversacion libre.
 
 ## Capacidades
 
-- Generacion de invariantes de bucle en C para un marcador `INVARIANT_MARKER_k()` dado.
-- Produccion de una unica expresion booleana en C por invocacion, en formato JSON estricto.
-- Razonamiento sobre programas C instrumentados con aserciones y marcadores de bucle.
-- Modo de generacion no-thinking (entrenado sin etiquetas think).
-- No soporta tool calling ni function calling de forma nativa segun la informacion disponible.
-- No se documentan capacidades de vision, audio ni agentes multi-paso.
-- Capacidades multilingues: no disponibles; el entrenamiento es en ingles tecnico.
+- Generacion de invariantes de bucle en C para programas instrumentados con marcadores `INVARIANT_MARKER_k()`.
+- Salida estructurada en JSON de una linea con las claves `marker` y `content`, envuelta en bloque de codigo `json`.
+- Razonamiento especializado sobre expresiones booleanas en C y propiedades de asercion.
+- Soporte de modo no-thinking (el modelo se entrena explicitamente sin modo de razonamiento extendido).
+- Capacidad multilingue: no disponible; el modelo esta orientado a C y a prompts en ingles segun la model card.
+- Tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible; el modelo resuelve una tarea acotada de un solo paso.
+- Capacidades de vision o audio: no disponibles.
 
 ## Casos de uso
 
-- Verificacion formal de programas C en produccion: el modelo se integra en un pipeline con UAutomizer para generar invariantes que permitan demostrar aserciones que el verificador solo no puede probar. Es adecuado por su salida JSON estricta y su especializacion en la tarea.
-- Aceleracion de pipelines de CI/CD con verificacion formal: dado un programa instrumentado, el modelo genera invariantes en milisegundos (256 tokens maximos) y reduce el tiempo end-to-end de verificacion de 181,7 s a 166,7 s en el split Hard de InvBench.
-- Investigacion en verificacion de software: sirve como baseline reproducible para experimentos con invariantes, dado que el codigo y el dataset son publicos.
-- Generacion de candidatos de invariantes para revision humana: en entornos donde el verificador no cierra la prueba, el modelo propone expresiones que un ingeniero puede revisar y reforzar.
-- Educacion en metodos formales: permite ilustrar como un SLM puede asistir a un verificador simbolico en la construccion de invariantes inductivos.
-- Prototipado rapido de asistentes de verificacion: al ser un adaptador LoRA sobre Qwen3-8B, se puede desplegar junto al modelo base en una sola GPU y experimentar con distintos prompts de sistema.
-- Benchmarking de tecnicas de curacion de datos: el modelo y su dataset permiten reproducir el resultado del paper sobre InvBench.
+- Verificacion formal de programas C con UAutomizer: el modelo genera invariantes de bucle que se inyectan en el verificador simbolico para reducir el tiempo de prueba de aserciones; en el split Hard de InvBench reduce el tiempo extremo a extremo de 181,7 s a 166,7 s.
+- Integracion en pipelines de CI/CD de verificacion: el modelo puede invocarse como paso previo al solver simbolico para proponer invariantes candidatos y acelerar la validacion de cambios en codigo C critico.
+- Generacion asistida de anotaciones para desarrolladores: un ingeniero puede obtener un invariante candidato para un bucle concreto antes de revisarlo manualmente, reduciendo el coste de anotar programas con aserciones.
+- Investigacion en verificacion de software: permite reproducir y extender los experimentos del paper WONDA sobre curacion de datos para SLMs en tareas de verificacion.
+- Benchmarking de modelos pequenos en tareas formales: sirve como referencia para comparar estrategias de SFT, LoRA y filtrado de datos en dominios de verificacion.
+- Generacion de datos sinteticos de invariantes: el modelo puede producir candidatos que, tras validacion con el verificador, alimenten nuevos datasets de entrenamiento.
+- Evaluacion de tecnicas de prompting estructurado: su salida JSON estricta lo hace util para estudiar formatos de salida controlados en modelos pequenos.
 
 ## Benchmarks y rendimiento
 
-Resultados en el split Hard de InvBench, media de 3 ejecuciones, segun la model card:
+Resultados en el split Hard de InvBench, media de 3 ejecuciones, comparando el modelo base Qwen3-8B con este adaptador (segun la model card y el paper):
 
-| Metrica | Base (Qwen3-8B) | Este modelo | Baseline solo verificador |
-|---|---|---|---|
-| Correct (%) | 23,8 | 42,8 | no disponible |
-| Speedup rate (%) | 10,8 | 21,7 | no disponible |
-| End-to-end VBP (s) | 181,7 | 166,7 | 193 |
+| Metrica | Base (Qwen3-8B) | Este modelo |
+|---|---|---|
+| Correct (%) | 23,8 | 42,8 |
+| Speedup rate (%) | 10,8 | 21,7 |
+| End-to-end VBP (s) | 181,7 | 166,7 |
 
-No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni otros benchmarks de proposito general.
+Baseline solo con verificador (sin modelo): 193 s. No se han publicado en la informacion disponible resultados de benchmarks generales como MMLU, HumanEval o GSM8K, ya que el modelo esta especializado y no se evalua en esas tareas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el adaptador LoRA ocupa 5,5 GB en el repo, pero requiere cargar el modelo base Qwen3-8B. En fp16 el modelo base necesita aproximadamente 16 GB de VRAM; en cuantizacion de 8 bits, unos 8-9 GB; en 4 bits, unos 5-6 GB.
-- GPU recomendadas: A100 40/80 GB, H100 para despliegue de alta concurrencia; RTX 4090 (24 GB) para fp16 en una sola GPU; RTX 3090 (24 GB) tambien valida en fp16.
-- Cabe en GPU de consumo: si, en RTX 4090/3090 en fp16, y en GPUs de 8-12 GB con cuantizacion 4/8 bits.
-- Opciones de despliegue: transformers + peft (metodo documentado en la model card), vLLM, TGI y llama.cpp (previa conversion del adaptador y del modelo base a GGUF).
-- Latencia y throughput: no disponibles de forma directa; la generacion esta limitada a 256 tokens nuevos por invocacion segun el ejemplo de la model card.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada; al partir de Qwen3-8B, en precision bf16 se situa en torno a 16 GB de pesos, y en cuantizacion de 4 bits en torno a 5-6 GB, aunque estos valores son estimaciones basadas en el tamano del modelo base y no datos explicitos de la model card.
+- GPU recomendadas: no disponibles en la informacion proporcionada; por tamano del modelo base, cabria esperar ejecucion en GPU consumer de gama alta (por ejemplo RTX 4090) en cuantizacion, y en A100/H100 en precision completa, pero no hay datos confirmados.
+- Cabe en consumer GPU: no confirmado en la informacion disponible; el adaptador LoRA anade poco peso sobre el modelo base de 8B.
+- Opciones de despliegue: transformers con PEFT (`pip install peft` y `transformers` cargan el adaptador automaticamente segun la model card). No se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion proporcionada.
+- Latencia y throughput estimados: no disponibles; la unica metrica temporal publicada es el tiempo extremo a extremo de verificacion (166,7 s frente a 181,7 s del base y 193 s del verificador solo).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en InvBench Hard | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Wonda-Qwen3-8B-nt-V2-gt2-LoRA-e2 | 8B (LoRA) | no disponible | Invariantes de bucle en C | Apache 2.0 | Hugging Face |
-| Qwen/Qwen3-8B (base) | 8B | no disponible | Proposito general | Apache 2.0 | Hugging Face |
-| Verificador UAutomizer (solo) | no aplica | no aplica | Verificacion simbolica | no disponible | Herramienta externa |
+| Wonda-Qwen3-8B-nt-V2-gt2-LoRA-e2 | 8B (base) + LoRA | No disponible | 42,8 % correcto; 21,7 % speedup | Apache 2.0 | Hugging Face |
+| Qwen/Qwen3-8B (base) | 8B | No disponible | 23,8 % correcto; 10,8 % speedup | Apache 2.0 | Hugging Face |
+| Verificador UAutomizer solo | No aplica | No aplica | 193 s end-to-end VBP | No disponible | Herramienta simbolica |
 
-No se dispone de informacion sobre otros modelos especializados en generacion de invariantes con los que comparar directamente.
+No se dispone en la informacion proporcionada de otros modelos comparables especializados en generacion de invariantes de bucle para C.
 
 ## Limitaciones y advertencias
 
-- Especializacion estrecha: solo genera invariantes de bucle para C; no es un modelo de proposito general y su rendimiento fuera de esa tarea no esta documentado.
-- Entrenado en modo no-thinking; no se debe esperar razonamiento explicito ni cadenas de pensamiento.
-- Salida restringida a un unico objeto JSON con las claves `marker` y `content`; no admite tool calling ni formatos alternativos.
-- Riesgo de alucinacion: puede generar invariantes sintacticamente validos pero no inductivos o no utiles para el verificador; el bucle con UAutomizer es necesario para filtrar.
-- Idiomas no declarados; el entrenamiento es en ingles tecnico, por lo que el soporte multilingue no esta garantizado.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3-8B tiene su propia licencia que debe respetarse.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que limita la evidencia de uso en produccion por terceros.
-- La fecha de creacion (2026-01-19) y la referencia a ICML 2026 indican que el material es reciente; la validacion independiente es escasa.
+- Modelo altamente especializado: la model card advierte que no esta pensado para chat general; usarlo fuera de la tarea de generacion de invariantes producira resultados pobres.
+- Dependencia estricta del prompt: requiere el prompt de sistema y la plantilla de usuario de WONDA, con marcadores `INVARIANT_MARKER_k()` y aserciones en el formato esperado.
+- Modo no-thinking: el modelo se entrena con `enable_thinking=False`; activar el modo de razonamiento puede degradar la calidad de la salida.
+- Riesgo de alucinacion: como todo modelo generativo, puede producir invariantes sintacticamente validos pero no inductivos o incorrectos; la model card recomienda validar con el verificador en el bucle.
+- Idioma: no se declaran idiomas soportados; los prompts de la model card estan en ingles y el dominio es C.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base Qwen3-8B tiene su propia licencia que debe respetarse.
+- Caveat de produccion: el rendimiento se ha medido en el split Hard de InvBench con media de 3 ejecuciones; el 42,8 % de invariantes correctos implica que mas de la mitad de las propuestas no son utiles, por lo que se necesita integracion con el verificador para filtrar.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/idopinto/Wonda-Qwen3-8B-nt-V2-gt2-LoRA-e2
 - Modelo base: https://huggingface.co/Qwen/Qwen3-8B
-- Dataset: https://huggingface.co/datasets/idopinto/Wonda-Training-Dataset-Full
-- Paper (ICML 2026): https://proceedings.mlr.press/v306/pinto26a.html
+- Dataset de entrenamiento: https://huggingface.co/datasets/idopinto/Wonda-Training-Dataset-Full
+- Paper (ICML 2026, PMLR): https://proceedings.mlr.press/v306/pinto26a.html
 - arXiv: https://arxiv.org/abs/2603.15510
 - Codigo: https://github.com/idopinto/wonda
 - Project page: https://idopinto.github.io/wonda-project-page/

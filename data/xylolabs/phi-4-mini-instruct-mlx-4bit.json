@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/Phi-4-mini-instruct-MLX-4bit",
   "created_at": "2026-12-03T06:19:16.000Z",
-  "updated_at": "2026-12-16T13:35:30.000Z",
+  "updated_at": "2026-12-19T03:12:44.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

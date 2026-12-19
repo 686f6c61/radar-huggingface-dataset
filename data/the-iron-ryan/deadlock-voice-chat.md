@@ -2,50 +2,53 @@
 
 ## Resumen
 
-Deadlock Voice Chat: hero voices es un repositorio de Hugging Face publicado por the-iron-ryan que se presenta como un conjunto de voces afinadas (fine-tuned) del modelo de sintesis de voz GPT-SoVITS, orientadas a un mod del videojuego Deadlock. El mod, alojado en GitHub bajo el mismo nombre, convierte el chat escrito por el jugador en audio hablado con la voz de su heroe. Por tanto, el modelo no es un LLM generativo de texto, sino un artefacto de text-to-speech derivado de lj1995/GPT-SoVITS.
+Deadlock Voice Chat es una colección de voces sintéticas ajustadas (fine-tuned) sobre GPT-SoVITS, un sistema de texto a voz (TTS) de dos etapas que combina un modelo GPT autorregresivo para predecir tokens acústicos con un modelo SoVITS (variational inference con normalizing flows) para generar el audio final. El repositorio, publicado por el usuario the-iron-ryan, contiene 45 voces distintas correspondientes a los héroes del juego Deadlock de Valve, cada una en su propia carpeta con los dos ficheros de pesos (`gpt.ckpt` y `sovits.pth`) y un `delivery.json` que codifica la prosodia de las líneas originales.
 
-El estado del repositorio es embrionario: la propia model card indica explicitamente que se trata de un trabajo en progreso, que no se han subido pesos y que la pagina es solo un esbozo. Los campos de voces disponibles, instrucciones de uso, versiones, metodo de entrenamiento, limitaciones, creditos y licencia estan marcados como pendientes de rellenar. Creado y actualizado el 11 de diciembre de 2026, cuenta con cero descargas y cero likes en el momento de la consulta.
+El propósito del modelo es alimentar el mod homónimo Deadlock Voice Chat, que convierte el chat de texto escrito por el jugador en voz sintetizada con la voz del héroe seleccionado. Es un caso de uso muy específico: no es un TTS generalista, sino un conjunto de adaptaciones de voz para un videojuego concreto, con 14,8 GB de pesos totales en el repositorio.
 
-Su relevancia actual es, por tanto, limitada y prospectiva: documenta la intencion de publicar voces sinteticas de personajes de Deadlock sobre GPT-SoVITS, pero no ofrece todavia artefactos utilizables. Para desarrolladores e investigadores, el interes esta en el enfoque (fine-tuning de TTS few-shot sobre un modelo base abierto aplicado a modding de videojuegos) mas que en un modelo listo para produccion.
+La relevancia es acotada pero clara para desarrolladores de mods y entusiastas de TTS: demuestra cómo aplicar fine-tuning de GPT-SoVITS a voces de videojuego con pocos datos (las líneas de diálogo del propio juego) y cómo estructurar un repositorio multi-voz con versionado por tags de git. La model card está en estado de borrador y muchos apartados (método de entrenamiento, limitaciones, licencia, créditos) están sin completar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GPT-SoVITS (TTS basado en GPT con decoder SoVITS), fine-tune del modelo base lj1995/GPT-SoVITS |
+| Arquitectura | GPT-SoVITS (GPT autorregresivo para tokens acústicos + SoVITS con normalizing flows para audio) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (TTS por segmento, no modelo de contexto largo) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | ingles (en) |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (no se han subido pesos) |
+| Idiomas soportados | inglés (en) |
+| Licencia | no disponible (apartado "License" sin completar en la model card) |
+| Formato de pesos | `gpt.ckpt` (checkpoint PyTorch) y `sovits.pth` (state dict PyTorch) por voz |
+| Tamano del repositorio | 14,8 GB (45 voces) |
+| Modelo base | lj1995/GPT-SoVITS |
+| Pipeline | text-to-speech |
+| Versiones publicadas | v1 (2026-12-11, 15 voces), v2 (2026-12-13, 45 voces) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se apoya en GPT-SoVITS, un sistema de sintesis de voz que combina un modulo GPT para la prediccion de tokens acusticos con un decoder SoVITS para la generacion de la forma de onda. Se trata de un esquema de clonacion de voz few-shot que permite adaptar una voz con pocos minutos de audio de referencia. El repositorio se declara como fine-tune del checkpoint lj1995/GPT-SoVITS, lo que implica un ajuste sobre ese modelo base.
+El modelo base GPT-SoVITS es un sistema TTS de dos componentes: un modelo GPT que, dado un prompt de referencia y el texto de entrada, predice la secuencia de tokens semánticos/acústicos, y un modelo SoVITS que convierte esos tokens en waveform mediante un VAE con normalizing flows y un decoder. El fine-tuning se realiza por voz individual, de modo que cada héroe tiene su propio par `gpt.ckpt` + `sovits.pth`.
 
-No obstante, la model card no aporta ningun detalle sobre el corpus de entrenamiento: no se indica el numero de horas de audio, la composicion del dataset, si se emplearon grabaciones de los actores de doblaje originales, ni si hubo etapas de validacion o ajuste fino adicional. El autor remite a la guia de desarrollo y a las notas de investigacion del repositorio del mod en GitHub para conocer el metodo, pero esa informacion no forma parte de la ficha del modelo en Hugging Face. No se han publicado pesos, por lo que no es posible verificar la arquitectura exacta ni el proceso de entrenamiento.
+El repositorio no documenta el número de tokens de entrenamiento, la composición del dataset ni si se aplicó RLHF o DPO (en TTS no es habitual). La model card indica explícitamente que el método de entrenamiento está "to fill in" y remite a la guía de desarrollo y notas de investigación del repositorio del mod. El único dato técnico adicional es `delivery.json`, que registra por línea "signos de puntuación y una puntuación de fuerza, sin palabras", es decir, metadatos prosódicos extraídos de las líneas originales del juego para condicionar la entrega de la voz.
 
 ## Capacidades
 
-- Sintesis de voz (text-to-speech) en ingles a partir de texto escrito en el chat del juego.
-- Clonacion de voz few-shot mediante fine-tuning de GPT-SoVITS.
-- Voces asociadas a heroes de Deadlock (el listado concreto esta pendiente de documentar en la model card).
-- Integracion con el mod Deadlock Voice Chat para reproducir el chat escrito con la voz del heroe seleccionado.
-- Soporte de tool calling / function calling: no disponible (no es un modelo de lenguaje).
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: limitadas al ingles segun la etiqueta de idioma.
-- Modo thinking, vision o audio de entrada: no disponible.
+- Síntesis de voz (text-to-speech) en inglés para 45 voces de héroes de Deadlock.
+- Condicionamiento prosódico por línea mediante `delivery.json` (puntuación y puntuación de fuerza).
+- Voces diferenciadas por personaje, incluyendo dos voces para Sinclair (Henry y Savannah).
+- Integración con el mod Deadlock Voice Chat para leer el chat escrito por el jugador en la voz del héroe.
+- No soporta tool calling, agentes, razonamiento multi-paso ni visión: es un modelo TTS puro.
+- No hay modo "thinking" ni capacidades de audio de entrada (no es speech-to-speech).
 
 ## Casos de uso
 
-- Modding de Deadlock: el caso de uso principal es el mod Deadlock Voice Chat, que lee el chat escrito por el jugador y lo reproduce con la voz del heroe, mejorando la inmersion en partidas multijugador. Requiere una copia propia del juego; no se incluye audio del mismo.
-- Prototipado de voces de personaje en proyectos independientes: el esquema de fine-tuning de GPT-SoVITS permite experimentar con voces estilizadas para dialogos de personajes en demos o juegos amateur, siempre que se respeten los derechos de las voces originales.
-- Investigacion sobre clonacion de voz few-shot: sirve como ejemplo de adaptacion de un modelo TTS abierto a un dominio concreto (voces de videojuego) y de los retos legales y tecnicos asociados.
-- Evaluacion de pipelines de TTS en tiempo real para mods: el caso de uso del mod exige baja latencia en la sintesis; el repositorio puede servir de base para medir latencia y calidad en ese escenario.
-- Docencia sobre licencias y etica en IA generativa: el estado incompleto de la model card (sin licencia ni creditos) es un ejemplo practico de los vacios que deben cubrirse antes de publicar un modelo derivado.
-- Integracion en herramientas de accesibilidad para juegos: la conversion de chat de texto a voz podria adaptarse a jugadores con dificultades de lectura, aunque el modelo actual no esta pensado ni validado para ello.
+- Mod de chat por voz en Deadlock: el mod intercepta el chat de texto del jugador y lo sintetiza con la voz del héroe activo usando el par `gpt.ckpt`/`sovits.pth` correspondiente. Es el caso de uso principal y el único documentado por el autor.
+- Descarga selectiva por héroe: el comando `uv run dlv-download --hero haze` permite obtener solo una voz (unos pocos cientos de MB) en lugar de los 14,8 GB completos, útil para pruebas o para usuarios con poco espacio.
+- Investigación en fine-tuning de TTS con pocos datos: el repositorio sirve como ejemplo reproducible de adaptación de GPT-SoVITS a voces concretas a partir de líneas de diálogo de un videojuego.
+- Prototipado de mods narrativos: desarrolladores de mods pueden reutilizar la estructura de carpetas y `delivery.json` para añadir voces nuevas o personajes propios.
+- Doblaje amateur de contenido derivado: las voces pueden emplearse en vídeos o fan content del juego (sujeto a las restricciones legales no documentadas).
+- Evaluación comparativa de prosodia: `delivery.json` permite estudiar cómo la puntuación y la fuerza condicionan la entrega de la voz sintetizada frente a la original.
+- Integración en pipelines TTS locales: al ser pesos PyTorch de GPT-SoVITS, pueden cargarse con el runtime oficial de GPT-SoVITS en lugar de a través del mod.
 
 ## Benchmarks y rendimiento
 
@@ -53,37 +56,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (no se han publicado pesos ni configuracion).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible; el autor remite al mod Deadlock Voice Chat, que presumiblemente ejecuta GPT-SoVITS en local, pero no se detalla el runtime.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible en la documentación. Como referencia general de GPT-SoVITS, la inferencia de una voz suele requerir entre 2 y 4 GB de VRAM en fp16, pero el repositorio no lo especifica.
+- GPU recomendadas: no disponible. GPT-SoVITS es un modelo pequeño y suele ejecutarse en GPUs consumer; el autor no indica modelos concretos.
+- Cabe en GPU consumer: previsiblemente sí (GPT-SoVITS está diseñado para GPUs de gama media), pero no está confirmado en la información proporcionada.
+- Opciones de despliegue: el mod Deadlock Voice Chat (comandos `uv run dlv-download`), y el runtime oficial de GPT-SoVITS. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- Latencia y throughput: no disponible.
+- Almacenamiento: 14,8 GB para el conjunto completo de 45 voces; una sola voz ocupa una fracción de ese total.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Idiomas | Licencia | Pesos publicados | Estado |
-|---|---|---|---|---|---|
-| the-iron-ryan/deadlock-voice-chat | Fine-tune TTS (GPT-SoVITS) | en | no disponible | No | Esbozo, sin pesos |
-| lj1995/GPT-SoVITS | TTS base (GPT + SoVITS) | Multiples (segun version) | no disponible en esta ficha | Si (modelo base) | Publicado |
-| Alternativas TTS abiertas (p. ej. XTTS, Bark) | TTS | Multiples | Varía segun proyecto | Si | Publicadas |
+| Modelo | Tipo | Voces / idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Deadlock Voice Chat (este) | Fine-tune de GPT-SoVITS | 45 voces, solo inglés | no disponible | Hugging Face + mod en GitHub |
+| GPT-SoVITS (lj1995) | Modelo base TTS | Multi-voz, multilingüe | no disponible en esta ficha | Hugging Face |
+| XTTS-v2 (Coqui) | TTS con clonación de voz | Multilingüe | Coqui Public Model License (no comercial) | Hugging Face |
+| Bark (Suno) | TTS generativo | Multilingüe | MIT | Hugging Face |
 
-La comparacion cuantitativa con alternativas no es posible: el repositorio no publica parametros, contexto, benchmarks ni licencia, y no se han subido pesos. El unico punto de referencia solido es el modelo base lj1995/GPT-SoVITS, del que este repositorio es un fine-tune declarado.
+La comparativa es aproximada: este repositorio no es un modelo generalista sino un conjunto de adaptaciones de voz para un juego concreto, por lo que la comparación directa con TTS generalistas solo es válida en términos de arquitectura base (GPT-SoVITS) y no de capacidades. No hay datos de benchmarks que permitan comparar calidad de audio.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos: es un esbozo y no puede utilizarse tal cual.
-- La licencia no esta especificada, lo que impide evaluar su uso comercial o su redistribucion.
-- No se detallan los creditos de los actores de voz ni la relacion con Valve; la model card indica que no esta afiliada a Valve, pero deja pendiente el resto de la informacion legal.
-- Riesgo legal por clonacion de voces de actores sin consentimiento explicito documentado: es un caveat central en cualquier uso fuera del mod.
-- Idioma limitado al ingles.
-- No hay informacion sobre sesgos, calidad de sintesis, robustez ante texto arbitrario ni tasa de alucinacion acustica (pronunciaciones erroneas).
-- No se documentan limitaciones tecnicas del fine-tune (sobreajuste, cobertura fonetica, dependencia del audio de referencia).
-- El uso esta pensado para el mod y requiere una copia propia de Deadlock; no se incluye audio del juego.
+- Licencia sin especificar: el apartado "License" de la model card está sin completar, por lo que no se puede confirmar si el uso comercial está permitido.
+- Créditos y aspectos legales sin completar: el autor indica "not affiliated with Valve; voice actor credits; intended use" como pendiente, lo que deja sin resolver los derechos sobre las voces de los actores originales y el uso permitido.
+- Model card incompleta: método de entrenamiento, limitaciones y créditos están marcados como "to fill in".
+- Solo inglés: el modelo está etiquetado únicamente con `en`.
+- Requiere una copia legítima de Deadlock: el repositorio no incluye audio del juego.
+- Riesgo de uso indebido: al ser voces clonadas de personajes de un videojuego, su uso fuera del mod puede plantear problemas de derechos de imagen/voz.
+- Sin datos de calidad objetiva: no hay benchmarks ni métricas de MOS publicadas.
+- Estado "work in progress": el propio autor advierte que la página está en borrador y que los métodos pueden cambiar.
+- Riesgo de alucinación no aplica en el sentido habitual (es TTS), pero sí existe riesgo de artefactos acústicos propios de GPT-SoVITS en textos fuera de dominio.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/the-iron-ryan/deadlock-voice-chat
-- Modelo base: https://huggingface.co/lj1995/GPT-SoVITS
-- Repositorio del mod en GitHub: https://github.com/the-iron-ryan/deadlock-voice-chat
-- Guia de desarrollo del mod: https://github.com/the-iron-ryan/deadlock-voice-chat/blob/master/docs/development.md
-- Notas de investigacion del mod: https://github.com/the-iron-ryan/deadlock-voice-chat/blob/master/docs/research.md
+- Hugging Face: https://huggingface.co/the-iron-ryan/deadlock-voice-chat
+- Repositorio del mod: https://github.com/the-iron-ryan/deadlock-voice-chat
+- Guía de desarrollo: https://github.com/the-iron-ryan/deadlock-voice-chat/blob/master/docs/development.md
+- Notas de investigación: https://github.com/the-iron-ryan/deadlock-voice-chat/blob/master/docs/research.md
+- Modelo base GPT-SoVITS: https://huggingface.co/lj1995/GPT-SoVITS

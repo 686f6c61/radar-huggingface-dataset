@@ -2,96 +2,100 @@
 
 ## Resumen
 
-PyraGate-VLM Project Sakiko es un backbone DiT (Diffusion Transformer) para generacion de video mediante flow matching, implementado integramente en PyTorch puro sin dependencias duras de diffusers ni flash-attn. Lo desarrolla el usuario yanfei0725 y se distribuye como repositorio de codigo, no como modelo con pesos publicados. La arquitectura v3.0 declara 3.653B parametros con una topologia "SDS" (single-dual-single) de doble cadena: una cadena de estructura y otra de renderizado que se comunican mediante atencion cruzada de bajo rango.
+PyraGate-VLM-Project-Sakiko es un backbone DiT (diffusion transformer) 3D para generacion de video mediante flow matching, implementado en PyTorch puro por el usuario yanfei0725. El modelo se presenta como un proyecto de investigacion en desarrollo activo (version v3.7 en la fecha de actualizacion) orientado a la generacion texto-a-video, con una arquitectura propia denominada SDS (Single-Dual-Single) que combina un stem compartido, un nucleo de doble cadena asimetrica y un tail compartido.
 
-El modelo se plantea como un backbone de investigacion para sintesis de video condicionada por texto, con extensiones para inyeccion de condiciones semanticas, planes de mundo y un puente VLM. La version v3.2 (diciembre de 2026) se centra en corregir la cadena de condicionamiento semantico y en estabilizar el entrenamiento, tras detectar un bloqueo de gradientes por inicializacion a cero.
+El checkpoint real actual tiene 2.615B parametros (2,615,125,364), aunque la instantanea arquitectonica v3.0 tenia 3.653B. El proyecto destaca por su enfoque en optimizacion de ejecucion (perfilado de seis fases, fusion de operadores, eliminacion de cuellos de botella en memoria del host) y por el desarrollo de un optimizador independiente (SNOR/BLAPO). Segun la propia model card, los pesos no estan publicados y la calidad de imagen aun no alcanza el nivel objetivo.
 
-Es relevante ahora como caso de estudio de ingenieria de entrenamiento: la model card documenta con inusitada honestidad fallos concretos (mosaico por latentes no convergidos, NaN por tasa de aprendizaje excesiva, cuellos de botella de sincronizacion host-GPU) y advierte explicitamente de que la calidad de imagen aun no es aceptable y de que los pesos no se han publicado. No es un modelo listo para produccion.
+Es relevante como ejemplo de ingenieria de sistemas de entrenamiento en GPU AMD (ROCm), con metricas detalladas de rendimiento (2.26 s/step, 14.53 GB de pico) y documentacion exhaustiva de decisiones tecnicas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DiT (Diffusion Transformer) con topologia SDS de doble cadena (Structure/Rendering), atencion 2+1D, RoPE 3D |
-| Parametros totales | 3.653B (3.652.972.704 exactos, contados en meta device) |
-| Parametros activos | no disponible (no es MoE; existe un MoE condicional opcional con α=0 por defecto) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (existe `quant_plan.py`, que solo genera un plan de cuantizacion mixta, no ejecuta la cuantizacion) |
-| Idiomas soportados | no disponible (condicionamiento de texto via UMT5-XXL Enhanced) |
-| Licencia | no disponible |
-| Formato de pesos | no disponible; pesos no publicados (repo de codigo, 0.0 GB) |
+| Arquitectura | Diffusion Transformer (DiT) 3D con topologia SDS (Single-Dual-Single) y flow matching |
+| Parametros totales | 2.615B (2,615,125,364) en el checkpoint actual; 3.653B en la instantanea v3.0 |
+| Parametros activos | No disponible (no es MoE; existe un MoE opcional de condicion global con α=0 por defecto) |
+| Longitud de contexto | No disponible (modelo de generacion de video, no de texto) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | business-source-license-1.1 (etiquetada como "other") |
+| Formato de pesos | No disponible (pesos no publicados) |
 
 ## Arquitectura y entrenamiento
 
-El backbone sigue una topologia SDS: un stem compartido de 8 capas con dimension 3072, un nucleo asimetrico de doble cadena de 12 capas (cadena S de estructura con dim 1536 y JointAttention; cadena R de renderizado con dim 2304 y SpatialAttention) y un tail compartido de 8 capas. Las dos cadenas se comunican mediante modulos de bajo rango con rank=256, acoplados cada 2 capas (6 grupos de comunicacion bidireccional en total). Las FFN usan HG-ConvGLU-S, con convolucion depthwise espacial y gating GLU; la cadena R anade un operador temporal con `gate_temporal` inicializado a cero. La atencion es 2+1D con descomposicion espacio-temporal y RoPE 3D con frecuencias separadas por t/h/w en una tabla compartida fp32. La inyeccion de condiciones emplea un esquema AdaLN tipo teacher con embedder compartido de dos capas y pequenas tablas por bloque inicializadas a cero, lo que ahorra unos 1.45B parametros frente a un `Linear(dim, 6dim)` por bloque. La cabeza de salida `FullGatedTokenHead` (77,27M parametros, 22,39M entrenables) combina cabeza de campo de velocidad, cabeza auxiliar temporal y una cabeza de residuo de alta frecuencia tipo DDT, todas con puerta a cero para arrancar como identidad estricta.
+La arquitectura sigue una topologia SDS: un stem compartido de 8 capas (dim 3072), un nucleo de doble cadena asimetrica de 12 capas y un tail compartido de 8 capas. El nucleo se divide en cadena S (Structure, dim 1536, JointAttention) y cadena R (Rendering, dim 2304, SpatialAttention), con comunicacion cruzada de rango bajo (rank=256) cada 2 capas (6 grupos bidireccionales en total). La atencion usa descomposicion espacio-temporal 2+1D y RoPE 3D con tres segmentos de frecuencia (t/h/w). La inyeccion de condiciones emplea AdaLN con un embedder compartido de dos capas y tablas por bloque de forma (1,6,dim) inicializadas a cero.
 
-El entrenamiento se realiza con Adafactor, bf16 y checkpointing de gradientes, con un bucle por etapas (`train_staged.py`) que incluye tareas de doble prior, sidecar parcial y compilacion de planes ASP. La model card documenta que en el checkpoint de step1600 los pesos de los cinco modulos de condicionamiento (plan_cond, world, n3d, asp, sidecar, dual_prior) eran exactamente cero, es decir, capacidades reservadas pero no activas. El entrenamiento sufrio dos eventos NaN (steps 2500 y 2350) localizados en una tasa de aprendizaje excesiva (lr-scale 20 reducido a 10 estabilizo el proceso); el ultimo checkpoint limpio es el step2250. El perfilado muestra que el cuello de botella no es el calculo sino la sincronizacion host (`aten::_local_scalar_dense` al 46% del tiempo), con 0,939 s/it de puro forward-backward frente a 2,74 s/step de entrenamiento real.
+En v3.4 se sustituyo el FFN SwiGLU 4x (75.553M por bloque) por SXPL/DPLCore (6.425M por bloque), recuperando capacidad mediante cuatro componentes aditivos: backfill SwiGLU de bajo rango (+18.87M/bloque), ParallelMultiCore (cada 4 bloques), operadores residuales R2 joint (cada 4 bloques) y PL-X (cada 8 bloques, con compuerta tanh inicializada a cero). La salida usa FullGatedTokenHead (77.27M, 22.39M entrenables) mas cabezas auxiliares de campo de velocidad, temporal y de detalle de alta frecuencia. En cuanto a entrenamiento, la model card documenta metricas de ejecucion (2.260 s/step, pico de 14.53 GB, backward al 70.5% del tiempo) y un optimizador independiente SNOR con formulacion BLAPO, pero no detalla el numero de tokens ni la composicion del dataset. Se menciona un objetivo de perdida opcional f-loss con FFT 2D por fotograma y un objetivo NSPH-V con log-frequency focal.
 
 ## Capacidades
 
-- Generacion de video mediante flow matching condicionada por texto, con backbone DiT de 3.653B parametros.
-- Condicionamiento semantico multicapa mediante UMT5-XXL Enhanced y un refiner bidireccional.
-- Puente VLM (`vlm_bridge.py`) con proyeccion 4096→3072 e inyeccion CrossAttn de bajo rango por token.
-- Condicionamiento por plan de mundo y grafo causal (`plan_cond_proj`, `semantic_world_plan`), desactivado por defecto.
-- Codificadores de estilo jerarquico y de alineacion por remuestreo de fotogramas de referencia.
-- Backends de atencion con degradacion progresiva: flash_attn, SDPA FLASH, SDPA y math en CPU.
-- Operadores de atencion lineal, mixta y VSA de bloques dispersos.
-- Perdidas en dominio wavelet (LWT, WPT, DTCWPT, DCT) para regularizacion de frecuencia.
-- Capacidad de instanciacion y autodiagnostico completo en CPU (92 tests).
-- Tool calling, agentes, razonamiento o capacidades multilingues de lenguaje: no disponible (no es un modelo de lenguaje).
+- Generacion texto-a-video mediante flow matching (pipeline `text-to-video`).
+- Condicionamiento por prompt de texto a traves del compilador ASP (`--asp-plan`) y del puente VLM (4096→3072).
+- Condicionamiento por plan estructurado: nodos, aristas y restricciones compilados a `ASPPlan` e inyectados en el backbone.
+- Condicionamiento de estilo por capas y alineacion de fotogramas de referencia.
+- Estado mundial unificado con vista geometrica derivada (54 dimensiones) y marcado explicito de geometria desconocida.
+- Modo de generacion de video con backbone DiT 3D y atencion espacio-temporal descompuesta.
+- Entrenamiento en GPU AMD con ROCm (probado en Radeon RX 7900 XT, ROCm 7.2.1, Windows).
+- Instanciacion y autodiagnostico en CPU puro sin dependencias de diffusers ni flash-attn.
 
 ## Casos de uso
 
-- Investigacion en arquitecturas DiT de doble cadena: el codigo permite reproducir y modificar la topologia SDS con cadenas de estructura y renderizado separadas, util para estudiar el reparto de representacion entre geometria y apariencia.
-- Estudio de estabilidad de entrenamiento en difusion: la documentacion de los fallos de NaN, el bloqueo de gradientes por inicializacion a cero y el cuello de botella de sincronizacion host sirve como referencia practica para diagnosticar problemas similares en otros proyectos.
-- Base para experimentos de condicionamiento VLM en video: el puente 4096→3072 y la inyeccion CrossAttn por token permiten conectar un codificador visual-lenguaje externo a un backbone de difusion sin redisenar el modelo.
-- Prototipado de perdidas en dominio wavelet: los modulos LWT, WPT, DTCWPT y DCT permiten experimentar con regularizacion frecuencial en tareas de sintesis de video.
-- Desarrollo de planes de cuantizacion mixta: `quant_plan.py` ofrece un punto de partida para disenar estrategias de cuantizacion por capas con validacion de restricciones, aunque no ejecuta la cuantizacion.
-- Formacion y evaluacion de pipelines de entrenamiento por etapas: el bucle `train_staged.py` con tareas de doble prior y sidecar parcial sirve como esqueleto para entrenamientos largos con reanudacion y control de checkpoints.
-- Referencia para portabilidad en ROCm: la validacion en AMD Radeon RX 7900 XT con ROCm 7.2.1 sobre Windows documenta una ruta no convencional para entrenar difusion fuera del ecosistema CUDA.
+- Generacion de video a partir de prompts de texto: el modelo actua como backbone de difusion para producir clips de video condicionados por texto, con la cadena S gestionando estructura y la cadena R el renderizado.
+- Investigacion en arquitecturas DiT: sirve como banco de pruebas para topologias SDS, atencion 2+1D, RoPE 3D y mecanismos de condicionamiento AdaLN con tablas compartidas.
+- Desarrollo de optimizadores y sistemas de entrenamiento: el proyecto documenta perfilado de seis fases, fusion de operadores y el optimizador SNOR/BLAPO, util como referencia para ingenieria de rendimiento en ROCm.
+- Generacion de video condicionada por plan estructurado: el compilador ASP permite convertir prompts en planes con nodos y restricciones, adecuado para escenas con requisitos de composicion.
+- Prototipado de pipelines de video en hardware AMD: al no depender de flash-attn ni diffusers y estar probado en ROCm, es util para entornos sin CUDA.
+- Experimentacion con condicionamiento de estilo y fotogramas de referencia: los encoders de estilo por capas y de alineacion de referencia permiten controlar la apariencia del video generado.
+- Auditoria de contratos arquitectonicos: `arch_boundaries.py` valida consumidores de produccion, valores por defecto de interruptores y contratos de sidecar, util en revisiones de codigo de modelos grandes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks de calidad (FVD, CLIP score, etc.) en la informacion disponible. La model card si reporta metricas de rendimiento de entrenamiento:
 
-La model card solo incluye metricas internas de entrenamiento y diagnostico: flicker A=0,126, B=0,147 y C=0,158 en un contraste de tres programaciones sigma con la misma semilla y 20 pasos; 0,939 s/it de forward-backward frente a 2,74 s/step de entrenamiento; ahorro de 1,22 s por muestreo (9,3%) con reutilizacion A/B en la ruta X3D; y aceleracion de 1,67× en decodificacion VAE con tiled. Ninguna de estas cifras constituye una evaluacion de calidad del modelo.
+| Metrica | Valor |
+|---|---|
+| Paso de entrenamiento (v3.5, b=4/a=1, bf16) | 2.705 s/step |
+| Paso de entrenamiento (v3.7, fusionado) | 2.260 s/step (2.332 s/step en desglose de seis fases) |
+| Pico de memoria (v3.7) | 14.53 GB |
+| Desglose backward / forward / optimizer | 1628 ms (70.5%) / 496 ms / 193 ms |
+| Mejora por fusion de operadores (v3.7) | -3.1% acumulado |
+| Mejora por correccion de batch-alignment (v3.5) | -43.2% end-to-end |
+| Optimizador SNOR vs baseline (3.4905B) | -49.8% / -47.9% tiempo por paso |
+| Optimizador SNOR sobre WAN2.2 TI2V-5B | -81.3% / -79.8% |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Con 3.653B parametros, una estimacion orientativa en bf16 rondaria 7-8 GB solo para pesos, mas estados de activacion y VAE, pero no hay medicion publicada.
-- GPU recomendadas: la model card solo reporta pruebas en AMD Radeon RX 7900 XT con ROCm 7.2.1 sobre Windows. No se documentan pruebas en A100, H100 ni RTX 4090.
-- Cabe en GPU de consumo: si, segun la unica prueba reportada (RX 7900 XT, 20 GB de VRAM), aunque sin datos de latencia ni calidad.
-- Opciones de despliegue: no hay integracion publicada con vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de difusion). El codigo se ejecuta como script de PyTorch con backends de atencion seleccionables y requiere rutas a VAE, pesos de profesor y codificador de texto via variables de entorno.
-- Latencia y throughput: 0,939 s/it de forward-backward puro y 2,74 s/step de entrenamiento en el hardware citado; no hay datos de inferencia publicados.
+- VRAM estimada para inferencia: no disponible (los pesos no estan publicados).
+- VRAM de entrenamiento: pico de 14.53 GB con batch 4 en bf16 sobre el backbone de 3.4905B (v3.5/v3.7).
+- GPU recomendadas: AMD Radeon RX 7900 XT (20 GB) probada con ROCm 7.2.1 en Windows; no se documentan pruebas en NVIDIA.
+- Compatibilidad con GPU de consumo: si, cabe en una RX 7900 XT para entrenamiento con la configuracion reportada.
+- Opciones de despliegue: no disponible; el proyecto no publica pesos ni scripts de inferencia empaquetados (solo `tools/sample_video.py` en el repositorio).
+- Latencia y throughput: 2.260 s/step en entrenamiento; no hay datos de inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Pesos publicados | Estado |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| PyraGate-VLM Sakiko | 3.653B | no disponible | no disponible | No | Investigacion, calidad no alcanzada |
-| Wan 2.x (referencia citada como profesor) | no disponible | no disponible | no disponible | Si (upstream) | Produccion |
-| Otros DiT de video open source | no disponible | no disponible | no disponible | Si | Produccion |
+| PyraGate-VLM-Project-Sakiko | 2.615B (actual) / 3.653B (v3.0) | No disponible | Sin benchmarks de calidad; 2.26 s/step en entrenamiento | business-source-license-1.1 | Pesos no publicados |
+| WAN2.2 TI2V-5B (mencionado como profesor) | 5.0B | No disponible | Usado como referencia de entrenamiento | No disponible | No disponible |
+| Otros DiT texto-a-video open source | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La model card referencia pesos de profesor `Wan5B_fastwan_m85.safetensors` y un VAE `Hummingbird-Wan2.2-VAE_bf16.safetensors`, lo que sugiere una relacion de destilacion o inicializacion respecto a la familia Wan, pero no se detalla la comparacion ni se aportan metricas frente a ella. No hay datos suficientes para una comparativa cuantitativa con alternativas de la misma categoria.
+No se dispone de datos suficientes para una comparativa rigurosa con alternativas de la misma categoria; la unica referencia concreta en la model card es WAN2.2 TI2V-5B, empleado como profesor en pruebas del optimizador SNOR.
 
 ## Limitaciones y advertencias
 
-- Calidad no alcanzada: la propia model card declara que la imagen generada presenta mosaico y que el modelo no ha convergido; no debe usarse en produccion.
-- Pesos no publicados: el repositorio contiene unicamente codigo (0.0 GB); no es posible descargar el modelo.
-- Licencia no especificada: sin licencia declarada, no hay autorizacion explicita para uso comercial ni redistribucion.
-- Modulos de condicionamiento inactivos: en el checkpoint de step1600 los pesos de plan_cond, world, n3d, asp, sidecar y dual_prior eran exactamente cero, por lo que no contribuyen a la generacion.
-- Inestabilidad de entrenamiento documentada: dos eventos NaN por tasa de aprendizaje excesiva; el ultimo checkpoint limpio es el step2250 y el muestreo comparado mostro degradacion frente a step2100.
-- Sesgos conocidos: no disponible; no se ha realizado evaluacion de sesgos.
-- Riesgo de alucinacion: no aplica en el sentido de lenguaje, pero el modelo puede generar contenido visual incoherente o sin relacion con el prompt, dado su estado no convergido.
-- Limitaciones de idioma: no disponible; el condicionamiento depende de UMT5-XXL, pero no se documenta cobertura linguistica.
-- Dependencias de entorno: requiere rutas externas a VAE, profesor y codificador de texto; los backends acelerados (flash-attn en ROCm) exigen wheels especificos.
-- Cuello de botella de rendimiento no resuelto: la sincronizacion host domina el tiempo de entrenamiento y la model card indica que cambiar de backend de atencion no lo soluciona.
+- Los pesos no estan publicados; el modelo no es utilizable para inferencia por terceros en el estado actual.
+- La propia model card indica que la calidad de imagen aun no alcanza el nivel objetivo.
+- Licencia business-source-license-1.1: no es una licencia open source estandar; es necesario revisar sus terminos antes de cualquier uso comercial.
+- No se documentan sesgos conocidos ni evaluaciones de seguridad.
+- No hay informacion sobre idiomas soportados, sesgos linguisticos ni comportamiento multilingue.
+- El proyecto depende de ROCm para las pruebas en GPU; el soporte en CUDA no esta documentado (solo se menciona una reescritura del backend CUDA de SNOR).
+- El repositorio en Hugging Face tiene 0.0 GB y 0 descargas, lo que confirma la ausencia de artefactos publicados.
+- La documentacion incluye advertencias sobre fallos silenciosos de memoria (spill) y sobre conclusiones erroneas previas de rendimiento, lo que indica inestabilidad conocida en el pipeline de entrenamiento.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/yanfei0725/PyraGate-VLM-Project-Sakiko
-- README en ingles (referenciado): docs/README_EN.md
-- Model card detallada (referenciada): docs/MODEL_CARD.md
-- Notas de version v3.2 (referenciadas): docs/V3_2_RELEASE_NOTES.md
-- Repositorio de codigo: incluido en el propio repo de Hugging Face (carpetas `model/`, `tests/`, `sakiko_op/`, `model_causal/`, `model_hwm/`)
-- Paper, blog o demo: no disponible
+- Optimizador SNOR (GitHub): https://github.com/yanfei0725/SNOR-Native-GPU-Optimizer
+- Optimizador SNOR (Hugging Face): https://huggingface.co/yanfei0725/SNOR-Native-GPU-Optimizer
+- Documentacion referenciada en la model card (rutas relativas al repositorio): docs/README_EN.md, docs/MODEL_CARD.md, docs/EXECUTION_PARADIGM_20261212.md

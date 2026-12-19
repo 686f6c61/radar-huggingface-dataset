@@ -2,120 +2,119 @@
 
 ## Resumen
 
-Qwen4-HOPE-P37.5-Basalt-NVFP4 es un paquete de pesos en formato de archivo unico para el motor de inferencia Basalt, derivado del checkpoint `aadeshdev/Qwen4-35B-A3B-HOPE` (rama `BF16/P37.5`). Se trata de una version del modelo Qwen4-35B-A3B sometida a una poda de expertos del 37,5 % mediante la tecnica HOPE (Higher-Order Pruning of Experts, desarrollada por AWS Labs), que reduce el numero de expertos enrutados por capa de 256 a 160, manteniendo 8 expertos activos por token. El resultado es un modelo MoE de aproximadamente 35 000 millones de parametros totales y 3 000 millones activos, con las proyecciones PLE, vision y el bloque MTP preservados.
+Qwen4-HOPE-P37.5-Basalt-NVFP4 es un paquete de pesos cuantizado en NVFP4 para el motor de inferencia Basalt, derivado del checkpoint `aadeshdev/Qwen4-35B-A3B-HOPE`. Se trata de una variante MoE de Qwen4 con 37,5% de expertos podados mediante la técnica HOPE (Higher-Order Pruning of Experts, de AWS), que deja 160 expertos enrutados por capa con 8 activos por token, conservando íntegros los pesos de PLE (n-gram embeddings), visión y el bloque MTP independiente de 256 expertos.
 
-El paquete ha sido convertido por el usuario ZeroYeanyi para el motor Basalt, aplicando cuantizacion NVFP4 a los pesos de los expertos, Q8_0 a las tablas PLE y una mezcla de Q6_K/Q8_0/BF16/F32 al resto de tensores. El formato NVFP4 exige hardware Blackwell (sm_120) y al menos 12 GB de VRAM, lo que restringe su uso a GPUs de ultima generacion. El objetivo del autor es ofrecer un despliegue de un solo archivo con carga rapida y consumo de memoria contenido: en una RTX 5070 Ti Laptop de 12 GB, la carga ocupa 13,3 GiB (repartidos entre VRAM y RAM) en 7,6 segundos.
+El modelo se distribuye como un único archivo `.basalt` de 35,90 GiB con pesos NVFP4 para expertos, cuantización Q6_K/Q8_0 para capas densas y Q8_0 para la tabla PLE, lo que permite ejecutarlo en GPU de consumo con streaming desde SSD cuando la VRAM no alcanza. La relevancia principal es técnica: demuestra que un MoE de ~35B totales con ~3B activos puede servirse a 135-144 tok/s en una GPU portátil de 12 GB gracias a decodificación especulativa MTP y caché de expertos adaptativa.
 
-La relevancia de esta ficha radica en que combina tres elementos poco habituales: una tecnica de poda de expertos publicada en arXiv (2609.18916), una cuantizacion FP4 de nueva generacion y un motor de inferencia especifico (Basalt) con soporte de decodificacion especulativa via MTP. No obstante, el modelo es un artefacto de conversion sin cambios en los valores de los pesos mas alla de la cuantizacion, con licencia Apache-2.0 y soporte unicamente de chino e ingles.
+Advertencia crítica: el propio autor indica el 2026-12-16 que los 36 shards del repositorio están corruptos y no deben descargarse. La ficha documenta el modelo tal como está especificado, pero el artefacto actual no es utilizable.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (Qwen4-35B-A3B) con poda de expertos HOPE y bloque MTP |
-| Parametros totales | ~35 000 millones (heredado del modelo base Qwen4-35B-A3B) |
-| Parametros activos | ~3000 millones (8 expertos activos por token) |
-| Longitud de contexto | Hasta 131 072 tokens (probado en el paquete); 8192 en la configuracion de ejemplo |
-| Tipos de cuantizacion | NVFP4 (expertos), Q8_0 (PLE, dense y tensores GGUF), Q6_K (dense), BF16/F32 (resto) |
-| Idiomas soportados | Chino (zh) e ingles (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | `.basalt` (archivo unico propietario del motor Basalt) |
-| Tamano del paquete | 35,90 GiB |
-| Numero de expertos enrutados | 160 por capa (8 activos por token) |
-| Expertos en bloque MTP | 256 (estructura original preservada) |
-| Hardware requerido | GPU Blackwell (sm_120), >= 12 GB VRAM |
+| Arquitectura | Transformer MoE con capas densas, PLE (n-gram embeddings), MTP (multi-token prediction) y proyección de visión |
+| Parametros totales | ~35B (denominación Qwen4-35B-A3B del modelo base) |
+| Parametros activos | ~3B (8 de 160 expertos enrutados por token) |
+| Longitud de contexto | Hasta 1.048.576 tokens (1M) según pruebas del autor; 131.072 en configuraciones habituales |
+| Tipos de cuantizacion | NVFP4 (expertos), Q6_K y Q8_0 (capas densas), Q8_0 (PLE), KV cache int8 o nvfp4 |
+| Idiomas soportados | Chino (zh) e inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Paquete único `.basalt` (formato propietario del motor Basalt) |
+| Tamano del repo | 24,6 GB (según Hugging Face); archivo `.basalt` de 35,90 GiB |
+| Expertos enrutados por capa | 160 (tras poda del 37,5%) |
+| Expertos activos por token | 8 |
+| Bloques MTP | Independiente, 256 expertos |
+| Biblioteca | Basalt (v0.7.1 en las pruebas) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de tipo mezcla de expertos (MoE) con 40 capas y 256 expertos enrutados por capa en su version original. La tecnica HOPE (Higher-Order Pruning of Experts) reduce ese numero a 160 expertos por capa, es decir, una poda del 37,5 %, manteniendo el mismo numero de expertos activos por token (8). El bloque MTP (Multi-Token Prediction) se conserva intacto con sus 256 expertos originales, lo que permite decodificacion especulativa. Tambien se preservan las proyecciones PLE (n-gram embeddings), la proyeccion de vision y los tensores de "hiperconexion" (`hc8`).
+El modelo base es un transformer MoE de la familia Qwen4 con aproximadamente 35B de parámetros totales y ~3B activos por token. Sobre esa arquitectura, la técnica HOPE elimina el 37,5% de los expertos enrutados por capa (quedando 160 en lugar de los originales), manteniendo el mismo número de expertos activos (8 por token). Se preservan sin poda los componentes PLE, de visión y el bloque MTP, lo que permite seguir usando decodificación especulativa con el bloque MTP de 256 expertos.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO en el modelo base. La model card del paquete de conversion no documenta el proceso de entrenamiento original de Qwen4-35B-A3B; solo indica que el checkpoint HOPE fue producido por AWS Labs y que este paquete es una conversion de formato sin alteracion de los valores de los pesos mas alla de la cuantizacion. La innovacion tecnica destacable es la propia poda HOPE, que reduce el coste de almacenamiento y computo de expertos manteniendo el rendimiento del modelo original, segun la publicacion asociada.
+La cuantización NVFP4 se aplica a los pesos de los expertos, con bloques `gate|up|down` y escalas de matriz en FP32; el resto de tensores del lenguaje (incluidas las capas densas y la tabla PLE) se almacenan en Q6_K o Q8_0. El paquete incluye tokenizer, chat template, proyección de visión (`vision/mmproj`), tensores de hiperconexión (`hc8`) y metadatos con `qwen4exp.expert_count = 160`.
+
+No se dispone de información detallada sobre el dataset de entrenamiento del modelo base, el número de tokens procesados, ni sobre si se aplicaron fases de RLHF, DPO u otras técnicas de alineamiento. Tampoco se documenta el proceso exacto de poda de expertos más allá de la nomenclatura HOPE y la referencia al paper arXiv:2609.18916.
 
 ## Capacidades
 
-- Generacion de texto en chino e ingles.
-- Razonamiento de varios pasos con modo de "thinking" y presupuesto de razonamiento configurable (`--reasoning-effort high`, presupuesto de 16000 tokens).
-- Generacion de codigo (Python verificado en la prueba de humo del autor; LiveCodeBench pendiente en la cola de evaluacion).
-- Razonamiento matematico: 97 % en GSM8K sobre una muestra de 200 preguntas (194 correctas).
-- Capacidades de vision a traves de la proyeccion `vision/mmproj`, activables con `--vision dynamic` (desactivadas por defecto).
-- Decodificacion especulativa mediante el bloque MTP (256 expertos), con tasas de aceptacion del 54-63 % segun contexto.
-- Soporte de tool calling y function calling: no confirmado explicitamente en la informacion disponible; BFCL-v4 figura en la cola de evaluacion pero sin resultados publicados.
-- Capacidades de agente y razonamiento multi-paso: no documentadas de forma explicita; el modo de razonamiento con presupuesto de tokens sugiere soporte, pero no hay resultados de BFCL-v4.
-- Capacidades multilingues limitadas a chino e ingles.
+- Generación de texto en chino e inglés.
+- Razonamiento de múltiples pasos con modo de pensamiento configurable (`--reasoning-effort high`, presupuesto de 16.000 tokens en las pruebas del autor).
+- Generación de código (Python verificado en pruebas de humo; sin benchmark HumanEval publicado).
+- Matemáticas: 97% en GSM8K (muestra de 200 ítems, 194 correctos).
+- Seguimiento de instrucciones: 69,9% prompt / 78,7% instrucción en IFEval (configuración loose, 200 ítems).
+- Procesamiento de imágenes: soporte de visión mediante `vision/mmproj` y flag `--vision dynamic` en el motor Basalt (desactivada por defecto en las pruebas).
+- Decodificación especulativa con MTP (bloque independiente de 256 expertos) que acelera la generación.
+- Contexto extenso: probado hasta 88.911 tokens de entrada sin OOM en una GPU de 8 GB, y hasta 1M tokens de ventana con degradación controlada de throughput.
+- No se documenta soporte explícito de tool calling, function calling ni modo agente multi-paso.
 
 ## Casos de uso
 
-- Generacion de codigo en produccion: el modelo genera codigo Python correctamente (verificado en la prueba de humo) y su ventana de contexto de hasta 131 072 tokens permite incluir repositorios completos o historiales largos de conversacion; la decodificacion especulativa con MTP a 135-144 tok/s lo hace viable para asistentes de codigo interactivos.
-- Razonamiento matematico asistido: con un 97 % en GSM8K, es adecuado para tutoria de problemas aritmeticos y verificacion de calculos, usando el modo de razonamiento con presupuesto alto para descomponer problemas complejos.
-- Atencion al cliente en chino e ingles: la ventana de contexto larga (hasta 131 072 tokens) permite gestionar conversaciones multi-turno con historial extenso y documentos de referencia, aunque el soporte bilingue limita su uso a esos dos idiomas.
-- Procesamiento de documentos largos: con 131 072 tokens de contexto y KV en int8, puede resumir o extraer informacion de informes extensos, contratos o transcripciones sin truncar.
-- Despliegue en estaciones de trabajo con GPU Blackwell de gama media: con 12 GB de VRAM y un consumo de carga de 13,3 GiB (repartido entre VRAM y RAM), es adecuado para prototipado local en portatiles o equipos de sobremesa con RTX 50xx.
-- Analisis de imagenes con vision activada: la proyeccion `vision/mmproj` permite entrada de imagenes en modo `dynamic`, util para tareas de descripcion o extraccion de informacion de capturas y documentos escaneados.
-- Evaluacion de tecnicas de poda de expertos: como artefacto de investigacion, sirve para reproducir y comparar el efecto de HOPE frente al modelo base sin podar, con la ventaja de un unico archivo y carga en 7,6 segundos.
+- Atención al cliente en chino e inglés: el modelo gestiona conversaciones multi-turno con contexto largo (hasta 131K tokens en configuraciones habituales) y responde a 135-144 tok/s en una GPU de 12 GB, lo que permite latencias de respuesta bajas en producción.
+- Asistente de programación local: con ~3B parámetros activos y cuantización NVFP4, se puede desplegar en un portátil con RTX 5070 Ti o RTX 5060 y generar código Python con decodificación especulativa MTP, reduciendo el coste frente a APIs en la nube.
+- Análisis de documentos extensos: la ventana de 1M tokens permite procesar manuales, informes o bases de código completas en una sola pasada, con throughput sostenido (>135 tok/s a 131K de contexto).
+- Razonamiento matemático asistido: el 97% en GSM8K lo hace adecuado para tutores o validadores de problemas aritméticos de nivel escolar, con modo de pensamiento activado para problemas complejos.
+- Servicio de inferencia en hardware de consumo: el paquete Basalt con streaming de expertos desde SSD permite servir el modelo en equipos con 8 GB de VRAM y 16 GB de RAM, útil para prototipos, demos o entornos sin GPU de datacenter.
+- Evaluación de técnicas de poda de expertos: investigadores que estudien HOPE o pruning de MoE pueden usar este paquete como referencia reproducible, comparando el P37.5 con el modelo base sin podar.
+- Procesamiento multimodal básico: con `--vision dynamic` activado, el modelo puede recibir imágenes junto a texto para tareas de descripción o VQA, aunque el autor no publica benchmarks de visión.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (EvalScope 1.15.1, muestras reducidas):
+| Benchmark | Resultado | Muestra | Notas |
+|---|---|---|---|
+| GSM8K | 97% | 200 (194 correctos) | EvalScope 1.15.1 |
+| IFEval (prompt, loose) | 69,9% | 200 | EvalScope 1.15.1 |
+| IFEval (inst, loose) | 78,7% | 200 | EvalScope 1.15.1 |
+| C-Eval (3 subconjuntos) | no disponible | — | No medido |
+| MMLU | no disponible | — | No medido |
+| HumanEval | no disponible | — | No medido |
 
-| Prueba | Resultado | Notas |
+Rendimiento de inferencia medido por el autor (RTX 5070 Ti Laptop 12 GB, Basalt v0.7.1, KV int8, MTP activado):
+
+| Escenario | Decode (tok/s) | Notas |
 |---|---|---|
-| GSM8K | 97 % | 200 preguntas muestreadas, 194 correctas |
-| IFEval | Pendiente | En cola de evaluacion nocturna |
-| C-Eval | Pendiente | En cola de evaluacion nocturna |
-| MMLU-Pro | Pendiente | En cola de evaluacion nocturna |
-| BFCL-v4 | Pendiente | En cola de evaluacion nocturna |
-| LiveCodeBench | Pendiente | En cola de evaluacion nocturna |
-| XSTest | Pendiente | En cola de evaluacion nocturna |
-| LongBench v2 | Pendiente | En cola de evaluacion nocturna |
+| 16K contexto, sin MTP | 121 | — |
+| 16K contexto, con MTP | 144 | Aceptación 63%, dl=2,0 |
+| 131K contexto, con MTP | 135 | Aceptación 54%, hit de expertos 95,7% |
+| 1M contexto, con MTP | 143 | — |
 
-Rendimiento de inferencia medido en RTX 5070 Ti Laptop 12 GB (Basalt v0.7.1):
-
-| Metrica | Valor |
-|---|---|
-| Carga | 13,3 GiB (9,2 en cuda0 + 4,1 en RAM), 7,6 s |
-| KV cache a 131 072 tokens, int8 | 0,3 / 1,7 GiB |
-| Decode a 16K contexto, sin especulacion | 121 tok/s |
-| Decode a 16K contexto, con MTP | 144 tok/s (aceptacion 63 %, dl=2,0) |
-| Decode a 131 072 contexto, con MTP | 135 tok/s (aceptacion 54 %, exito de cache de expertos 95,7 %) |
-
-No se han publicado resultados comparativos con otros modelos en la informacion disponible.
+En RTX 5060 Laptop (8 GB VRAM, 16 GB RAM): 18,6-37,2 tok/s de decode según contexto, con prefill de 1.622-2.997 tok/s y carga de 6,9 GiB de VRAM más ~13 GiB de RAM.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 12 GB minimo (requisito del motor Basalt para FP4). En la prueba real, 9,2 GiB en GPU y 4,1 GiB en RAM del sistema.
-- GPU recomendadas: cualquier GPU Blackwell (sm_120), como RTX 5070 Ti, RTX 5080, RTX 5090 o equivalentes profesionales. Ampere y Ada no pueden ejecutar la ruta FP4.
-- Cabe en GPU de consumo: si, en RTX 50xx con 12 GB o mas (probado en RTX 5070 Ti Laptop de 12 GB).
-- Opciones de despliegue: exclusivamente el motor Basalt (`basalt serve`). No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, dado el formato propietario `.basalt` y la dependencia de NVFP4.
-- Latencia y throughput: 121 tok/s sin especulacion y 144 tok/s con MTP a 16K de contexto; 135 tok/s con MTP a 131 072 tokens. Carga en 7,6 s.
-- Memoria adicional: la KV cache a 131 072 tokens en int8 ocupa 0,3 / 1,7 GiB; `--vram-reserve-mib 700 --ram-reserve-mib 1024` en la configuracion de ejemplo.
+- VRAM para inferencia: ~13,1-13,3 GiB de carga total (9,2 GiB en GPU + 4,1 GiB en RAM) con `--expert-cache auto` en una GPU de 12 GB; ~6,9 GiB de VRAM + ~13 GiB de RAM en una GPU de 8 GB, con expertos adicionales leídos desde SSD.
+- GPU recomendadas: RTX 5070 Ti Laptop (12 GB) y RTX 5060 Laptop (8 GB) validadas por el autor; GPUs de datacenter (A100, H100) no han sido probadas en la información disponible.
+- Cabe en GPU de consumo: sí, en GPUs de 8 GB o más con al menos 16 GB de RAM del sistema; el motor degrada a streaming desde SSD si no hay memoria suficiente.
+- Opciones de despliegue: exclusivamente el motor Basalt (`basalt serve`), con flags `--expert-cache auto`, `--kv int8` o `nvfp4`, `--ple-io direct` (único aceptado), `--spec 0` o `--spec 8`, y `--vision off` o `dynamic`. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 135-144 tok/s en RTX 5070 Ti con MTP; 18,6-37,2 tok/s en RTX 5060 según contexto; prefill de 1.622-4.724 tok/s.
+- Para activar MTP (`--spec 8`) es obligatorio disponer de un perfil de expertos `qwen4exp-40x160.prof` en `data/profiles/`; sin él el motor rechaza el arranque.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato / motor | Notas |
+| Modelo | Parámetros | Activos | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-HOPE-P37.5-Basalt-NVFP4 | ~35B totales, ~3B activos | 131 072 | Apache-2.0 | `.basalt` / Basalt | Objeto de esta ficha; requiere Blackwell |
-| aadeshdev/Qwen4-35B-A3B-HOPE (BF16) | ~35B totales, ~3B activos | No disponible | Apache-2.0 | BF16 / safetensors | Modelo base sin cuantizar; 256 expertos por capa |
-| Qwen/Qwen4-35B-A3B | ~35B totales, ~3B activos | No disponible | Apache-2.0 | safetensors | Modelo original sin poda; 256 expertos por capa |
+| Qwen4-HOPE-P37.5-Basalt-NVFP4 | ~35B | ~3B | hasta 1M | Apache 2.0 | Repositorio actual corrupto; autor redirige a versión Uncensored |
+| aadeshdev/Qwen4-35B-A3B-HOPE (base) | ~35B | ~3B | no disponible | no disponible | Disponible en HF (referenciado como base) |
+| ZeroYeanyi/Qwen4-HOPE-P37.5-Uncensored-Basalt-NVFP4 | ~35B | ~3B | hasta 1M | no disponible | Disponible; verificado por el autor el 2026-12-16 |
+| Qwen4-35B-A3B sin podar | ~35B | ~3B | no disponible | no disponible | No referenciado en la información |
 
-No se dispone de datos de rendimiento comparativos entre estas variantes en la informacion proporcionada.
+No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Requiere hardware Blackwell (sm_120): no funciona en Ampere ni Ada, lo que excluye la mayoria de GPUs del mercado de segunda mano y centros de datos con A100 o H100.
-- Dependencia de un motor propietario: el formato `.basalt` solo lo interpreta el motor Basalt, sin soporte para vLLM, llama.cpp, Ollama o TGI.
-- El router fusionado nativo solo cubre 256/512 expertos; con 160 expertos el motor recurre al `router_top10` generico, lo que reduce el rendimiento (unica diferencia de rendimiento conocida, sin impacto en correccion).
-- La decodificacion especulativa con MTP (`--spec 8`) exige un fichero de perfil de expertos `qwen4exp-40x160.prof` en `data/profiles/`; sin el, el motor aborta con exit 2.
-- Solo soporta chino e ingles; no hay soporte documentado de otros idiomas.
-- Resultados de benchmarks incompletos: solo GSM8K esta publicado (97 %, muestra de 200); el resto de pruebas estan pendientes.
-- Riesgo de alucinacion no cuantificado: no hay evaluaciones de XSTest ni de fidelidad publicadas.
-- Sesgos conocidos: no documentados en la informacion disponible.
-- Licencia Apache-2.0 permite uso comercial, pero la dependencia de hardware Blackwell y del motor Basalt puede limitar la viabilidad en produccion.
-- El paquete es una conversion de formato: no incorpora mejoras de calidad sobre el checkpoint HOPE original, solo cuantizacion.
+- Los 36 shards del repositorio están corruptos según el propio autor (2026-12-16): el SHA-256 no coincide con `sha256.txt`, hay shards duplicados o desalineados (`part-000`, `part-013`, `part-030` comparten cabecera `BASALTMF`; `part-011` = `part-024`; `part-012` = `part-025`) y el motor Basalt falla al cargar. No debe descargarse ni usarse.
+- Los archivos auxiliares `parts-sha256.txt`, `parts.json` y `reassemble.md` están desactualizados (listan un solo shard frente a los 36 reales).
+- El modelo solo está validado en chino e inglés; otros idiomas no están soportados oficialmente.
+- La poda del 37,5% de expertos puede degradar capacidades en dominios especializados no cubiertos por los benchmarks publicados (solo GSM8K e IFEval).
+- No hay benchmarks publicados de MMLU, HumanEval, C-Eval ni de visión, lo que impide evaluar el impacto real de la poda.
+- El motor Basalt es propietario y exclusivo; no hay soporte para vLLM, llama.cpp, Ollama ni otros runtimes estándar, lo que limita la portabilidad.
+- `--ple-io buffered` es rechazado por el motor; solo funciona `direct`.
+- Riesgo de alucinación no cuantificado en la información disponible.
+- Sesgos del modelo base no documentados.
+- El rendimiento en GPUs de datacenter no está verificado.
+- La licencia Apache 2.0 permite uso comercial, pero el paquete solo es ejecutable con Basalt, cuya licencia de uso no se detalla.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/ZeroYeanyi/Qwen4-HOPE-P37.5-Basalt-NVFP4
-- Modelo base (HOPE): https://huggingface.co/aadeshdev/Qwen4-35B-A3B-HOPE
-- Modelo original Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Paper HOPE: https://arxiv.org/abs/2609.18916
-- Implementacion HOPE (AWS Labs): https://github.com/awslabs/HOPE
+- Modelo base: https://huggingface.co/aadeshdev/Qwen4-35B-A3B-HOPE
+- Versión Uncensored (alternativa verificada): https://huggingface.co/ZeroYeanyi/Qwen4-HOPE-P37.5-Uncensored-Basalt-NVFP4
+- Paper HOPE (referencia arXiv): arxiv:2609.18916

@@ -51,6 +51,307 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Object Detection",
+      "dataset": "CMU Thailand License Plates v1 (valid)",
+      "metric": "mAP@50",
+      "value": 0.9993
+    },
+    {
+      "task": "Object Detection",
+      "dataset": "CMU Thailand License Plates v1 (valid)",
+      "metric": "mAP@75",
+      "value": 0.9289
+    },
+    {
+      "task": "Object Detection",
+      "dataset": "CMU Thailand License Plates v1 (valid)",
+      "metric": "mAP@50-95",
+      "value": 0.7946
+    },
+    {
+      "task": "Object Detection",
+      "dataset": "CMU Thailand License Plates v1 (valid)",
+      "metric": "AR@100",
+      "value": 0.8231
+    },
+    {
+      "task": "Object Detection",
+      "dataset": "CMU Thailand License Plates v1 (valid)",
+      "metric": "Precision (score > 0.05)",
+      "value": 1
+    },
+    {
+      "task": "Object Detection",
+      "dataset": "CMU Thailand License Plates v1 (valid)",
+      "metric": "Recall (score > 0.05)",
+      "value": 0.9808
+    },
+    {
+      "task": "Object Detection",
+      "dataset": "CMU Thailand License Plates v1 (valid)",
+      "metric": "F1 (score > 0.05)",
+      "value": 0.9903
+    },
+    {
+      "task": "Object Detection",
+      "dataset": "CMU Thailand License Plates v1 (test)",
+      "metric": "mAP@50",
+      "value": 1
+    },
+    {
+      "task": "Object Detection",
+      "dataset": "CMU Thailand License Plates v1 (test)",
+      "metric": "mAP@75",
+      "value": 1
+    },
+    {
+      "task": "Object Detection",
+      "dataset": "CMU Thailand License Plates v1 (test)",
+      "metric": "mAP@50-95",
+      "value": 0.7595
+    },
+    {
+      "task": "Object Detection",
+      "dataset": "CMU Thailand License Plates v1 (test)",
+      "metric": "AR@100",
+      "value": 0.8
+    },
+    {
+      "task": "Object Detection",
+      "dataset": "CMU Thailand License Plates v1 (test)",
+      "metric": "Precision (score > 0.05)",
+      "value": 1
+    },
+    {
+      "task": "Object Detection",
+      "dataset": "CMU Thailand License Plates v1 (test)",
+      "metric": "Recall (score > 0.05)",
+      "value": 1
+    },
+    {
+      "task": "Object Detection",
+      "dataset": "CMU Thailand License Plates v1 (test)",
+      "metric": "F1 (score > 0.05)",
+      "value": 1
+    },
+    {
+      "task": "Object Detection",
+      "dataset": "Vehicle Registration Plates v1 (test, zero-shot)",
+      "metric": "mAP@50",
+      "value": 0.6896
+    },
+    {
+      "task": "Object Detection",
+      "dataset": "Vehicle Registration Plates v1 (test, zero-shot)",
+      "metric": "mAP@75",
+      "value": 0.302
+    },
+    {
+      "task": "Object Detection",
+      "dataset": "Vehicle Registration Plates v1 (test, zero-shot)",
+      "metric": "mAP@50-95",
+      "value": 0.334
+    },
+    {
+      "task": "Object Detection",
+      "dataset": "Vehicle Registration Plates v1 (test, zero-shot)",
+      "metric": "AR@100",
+      "value": 0.4734
+    },
+    {
+      "task": "Object Detection",
+      "dataset": "Vehicle Registration Plates v1 (test, zero-shot)",
+      "metric": "Precision (score > 0.05)",
+      "value": 0.8588
+    },
+    {
+      "task": "Object Detection",
+      "dataset": "Vehicle Registration Plates v1 (test, zero-shot)",
+      "metric": "Recall (score > 0.05)",
+      "value": 0.5665
+    },
+    {
+      "task": "Object Detection",
+      "dataset": "Vehicle Registration Plates v1 (test, zero-shot)",
+      "metric": "F1 (score > 0.05)",
+      "value": 0.6827
+    },
+    {
+      "task": "Object Detection",
+      "dataset": "AU Parking v4 (test, all, zero-shot)",
+      "metric": "mAP@50",
+      "value": 0.1155
+    },
+    {
+      "task": "Object Detection",
+      "dataset": "AU Parking v4 (test, all, zero-shot)",
+      "metric": "mAP@75",
+      "value": 0.0905
+    },
+    {
+      "task": "Object Detection",
+      "dataset": "AU Parking v4 (test, all, zero-shot)",
+      "metric": "mAP@50-95",
+      "value": 0.0769
+    },
+    {
+      "task": "Object Detection",
+      "dataset": "AU Parking v4 (test, all, zero-shot)",
+      "metric": "AR@100",
+      "value": 0.088
+    },
+    {
+      "task": "Object Detection",
+      "dataset": "AU Parking v4 (test, all, zero-shot)",
+      "metric": "Precision (score > 0.05)",
+      "value": 0.6692
+    },
+    {
+      "task": "Object Detection",
+      "dataset": "AU Parking v4 (test, all, zero-shot)",
+      "metric": "Recall (score > 0.05)",
+      "value": 0.106
+    },
+    {
+      "task": "Object Detection",
+      "dataset": "AU Parking v4 (test, all, zero-shot)",
+      "metric": "F1 (score > 0.05)",
+      "value": 0.1829
+    },
+    {
+      "task": "Object Detection",
+      "dataset": "CMU Thailand License Plates v1 (valid)",
+      "metric": "mAP@50",
+      "value": 0.9993
+    },
+    {
+      "task": "Object Detection",
+      "dataset": "CMU Thailand License Plates v1 (valid)",
+      "metric": "mAP@75",
+      "value": 0.9547
+    },
+    {
+      "task": "Object Detection",
+      "dataset": "CMU Thailand License Plates v1 (valid)",
+      "metric": "mAP@50-95",
+      "value": 0.7961
+    },
+    {
+      "task": "Object Detection",
+      "dataset": "CMU Thailand License Plates v1 (valid)",
+      "metric": "AR@100",
+      "value": 0.8288
+    },
+    {
+      "task": "Object Detection",
+      "dataset": "CMU Thailand License Plates v1 (valid)",
+      "metric": "Precision (score > 0.05)",
+      "value": 1
+    },
+    {
+      "task": "Object Detection",
+      "dataset": "CMU Thailand License Plates v1 (valid)",
+      "metric": "Recall (score > 0.05)",
+      "value": 0.9615
+    },
+    {
+      "task": "Object Detection",
+      "dataset": "CMU Thailand License Plates v1 (valid)",
+      "metric": "F1 (score > 0.05)",
+      "value": 0.9804
+    },
+    {
+      "task": "Object Detection",
+      "dataset": "CMU Thailand License Plates v1 (test)",
+      "metric": "mAP@50",
+      "value": 1
+    },
+    {
+      "task": "Object Detection",
+      "dataset": "CMU Thailand License Plates v1 (test)",
+      "metric": "mAP@75",
+      "value": 1
+    },
+    {
+      "task": "Object Detection",
+      "dataset": "CMU Thailand License Plates v1 (test)",
+      "metric": "mAP@50-95",
+      "value": 0.781
+    },
+    {
+      "task": "Object Detection",
+      "dataset": "CMU Thailand License Plates v1 (test)",
+      "metric": "AR@100",
+      "value": 0.8
+    },
+    {
+      "task": "Object Detection",
+      "dataset": "CMU Thailand License Plates v1 (test)",
+      "metric": "Precision (score > 0.05)",
+      "value": 1
+    },
+    {
+      "task": "Object Detection",
+      "dataset": "CMU Thailand License Plates v1 (test)",
+      "metric": "Recall (score > 0.05)",
+      "value": 1
+    },
+    {
+      "task": "Object Detection",
+      "dataset": "CMU Thailand License Plates v1 (test)",
+      "metric": "F1 (score > 0.05)",
+      "value": 1
+    },
+    {
+      "task": "Object Detection",
+      "dataset": "Vehicle Registration Plates v1 (test, zero-shot)",
+      "metric": "mAP@50",
+      "value": 0.6719
+    },
+    {
+      "task": "Object Detection",
+      "dataset": "Vehicle Registration Plates v1 (test, zero-shot)",
+      "metric": "mAP@75",
+      "value": 0.2877
+    },
+    {
+      "task": "Object Detection",
+      "dataset": "Vehicle Registration Plates v1 (test, zero-shot)",
+      "metric": "mAP@50-95",
+      "value": 0.3278
+    },
+    {
+      "task": "Object Detection",
+      "dataset": "Vehicle Registration Plates v1 (test, zero-shot)",
+      "metric": "AR@100",
+      "value": 0.4725
+    },
+    {
+      "task": "Object Detection",
+      "dataset": "Vehicle Registration Plates v1 (test, zero-shot)",
+      "metric": "Precision (score > 0.05)",
+      "value": 0.8305
+    },
+    {
+      "task": "Object Detection",
+      "dataset": "Vehicle Registration Plates v1 (test, zero-shot)",
+      "metric": "Recall (score > 0.05)",
+      "value": 0.5488
+    },
+    {
+      "task": "Object Detection",
+      "dataset": "Vehicle Registration Plates v1 (test, zero-shot)",
+      "metric": "F1 (score > 0.05)",
+      "value": 0.6609
+    },
+    {
+      "task": "Object Detection",
+      "dataset": "AU Parking v4 (test, all, zero-shot)",
+      "metric": "mAP@50",
+      "value": 0.1159
+    }
+  ],
   "sources": []
 }

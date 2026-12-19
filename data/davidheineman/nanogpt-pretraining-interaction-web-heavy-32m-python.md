@@ -2,49 +2,49 @@
 
 ## Resumen
 
-NanoGPT web-heavy, mbpp_docstring es un checkpoint de investigación publicado por davidheineman dentro del proyecto `nanogpt-pretraining-interaction`. Se trata de un modelo de tipo NanoGPT (implementación minimalista de un transformer decoder-only en PyTorch) de aproximadamente 32 millones de parámetros, entrenado mediante un pipeline de aprendizaje por refuerzo (RL) sobre una tarea de generación de código Python a partir de docstrings (mbpp_docstring), con un corpus de preentrenamiento con sesgo hacia datos web ("web-heavy").
+`davidheineman/nanogpt-pretraining-interaction-web-heavy-32m-python` es un modelo de lenguaje de 32 millones de parámetros desarrollado por el usuario davidheineman, construido sobre la implementación NanoGPT de Andrej Karpathy. Se trata de un checkpoint experimental de investigación: un modelo base de 32M preentrenado sobre una mezcla de datos web y posteriormente ajustado mediante entrenamiento con refuerzo sobre el subconjunto `hinted-python` del dataset `davidheineman/hinted-rl-tasks`.
 
-El repositorio contiene dos puntos de control: `model.pt`, que es el endpoint final del entrenamiento por refuerzo, y `sft.pt`, el endpoint previo de ajuste supervisado (SFT) que sirve como referencia intermedia. Ambos ficheros conservan los bytes originales del entrenamiento, lo que los hace adecuados para reproducir curvas y análisis comparativos. El modelo se publica junto con un conjunto de datos, paneles de evaluación fijos, un entrenador congelado y las curvas en bruto, lo que lo convierte en un artefacto pensado para estudiar dinámicas de RL sobre modelos pequeños más que para uso en producción.
+El modelo se publica como un único fichero de pesos `model.pt` junto con el código de arquitectura en `model.py`, sin tokenizador propio empaquetado ni documentación extendida. Su relevancia es académica: sirve como referencia reproducible para estudiar cómo interactúa el preentrenamiento de un modelo pequeño con un ajuste posterior mediante RL sobre tareas de programación con pistas.
 
-Su relevancia es metodológica: permite analizar cómo evoluciona un modelo de 32M de parámetros desde el SFT hasta el endpoint de RL en una tarea concreta de código, con evaluación reproducible. No es un modelo de propósito general ni compite con LLM de gran escala; es una pieza de un experimento controlado sobre preentrenamiento e interacción.
+No es un modelo orientado a producción ni a despliegue generalista: no hay información sobre idiomas, licencia, cuantizaciones ni benchmarks publicados. El tamaño del repositorio es de 0,3 GB, coherente con pesos en precisión completa o media para 32M de parámetros.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only estilo NanoGPT (PyTorch) |
-| Parametros totales | ~32M (indicado en el nombre del repositorio) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (checkpoint en PyTorch, sin versiones GGUF publicadas) |
-| Idiomas soportados | no disponible (presumiblemente ingles para docstrings de codigo) |
-| Licencia | no disponible |
-| Formato de pesos | `model.pt` y `sft.pt` (PyTorch, pickle de tensores) |
+| Arquitectura | Transformer estilo NanoGPT (decoder-only, implementación de Karpathy) |
+| Parametros totales | 32M (aproximado, según el nombre del modelo) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos en `model.pt`, presumiblemente PyTorch nativo) |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible |
+| Formato de pesos | PyTorch (`model.pt`); código de arquitectura en `model.py` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de NanoGPT: un transformer decoder-only con atención causal, pensado para ser entrenable en hardware modesto. El tamaño declarado de 32M de parámetros sitúa el modelo en la franja de los modelos "tiny" para experimentación. El pipeline de entrenamiento consta de dos fases: un ajuste supervisado (SFT) cuyo endpoint se guarda en `sft.pt`, seguido de un entrenamiento por refuerzo cuyo endpoint final se guarda en `model.pt`. La tarea objetivo es `mbpp_docstring`, es decir, generar código Python a partir de la descripción en docstring, un subconjunto derivado del benchmark MBPP.
+El modelo sigue la arquitectura NanoGPT, un transformer decoder-only de implementación minimalista en PyTorch, con 32M de parámetros. El proceso de entrenamiento documentado consta de dos fases: un preentrenamiento sobre una mezcla de datos web ("web mixture") y un ajuste posterior mediante refuerzo (RL) sobre el subconjunto `hinted-python` del dataset `davidheineman/hinted-rl-tasks`, cuyas tareas incluyen pistas (hints) para la resolución de problemas de programación.
 
-El preentrenamiento se realizó sobre un corpus "web-heavy", según indica el nombre del checkpoint, dentro del proyecto `nanogpt-pretraining-interaction`. La model card no detalla el número de tokens, la composición exacta del dataset, ni el algoritmo de RL empleado (PPO, GRPO u otro), por lo que esos datos deben consultarse en el repositorio de datos y en el paquete de entrenamiento congelado (`tiny_rl`). No se documentan innovaciones técnicas como decodificación especulativa o atención lineal.
+La model card indica explícitamente que los pesos originales del preentrenamiento permanecen sin cambios en el repositorio y que el fichero `model.pt` contiene el conjunto final de pesos tras el ajuste con RL. No se documentan hiperparámetros, número de tokens de entrenamiento, composición detallada del dataset, ni si se emplearon técnicas como RLHF, DPO o PPO. Tampoco se especifica si el modelo incorpora innovaciones técnicas adicionales más allá de la arquitectura base de NanoGPT.
 
 ## Capacidades
 
-- Generación de código Python a partir de docstrings, tarea principal del checkpoint.
-- Generación de texto autoregresiva básica, limitada por el tamaño del modelo.
+- Generación de texto autoregresiva básica, limitada por el tamaño de 32M de parámetros.
+- Capacidad de resolución de tareas de programación en Python, adquirida mediante el ajuste con RL sobre `hinted-python`.
+- Uso de pistas (hints) en el contexto para guiar la resolución de problemas de código.
 - No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- Capacidades multilingües no documentadas; el entrenamiento apunta a docstrings en inglés.
-- No dispone de modo "thinking", visión ni audio.
-- El checkpoint está pensado para evaluación e investigación, no como asistente general.
+- No se documenta soporte de agentes ni razonamiento multi-paso explícito.
+- Capacidades multilingües: no disponibles; el ajuste se centra en Python y el preentrenamiento en datos web sin composición detallada.
+- No se documentan capacidades de visión, audio ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Reproducción de experimentos de RL: cargar `model.pt` y `sft.pt` con el `model.py` incluido para comparar el comportamiento antes y después del RL en la tarea mbpp_docstring.
-- Análisis de curvas de entrenamiento: usar los paneles de evaluación fijos y las curvas en bruto del repositorio de datos para estudiar la dinámica de aprendizaje de un modelo de 32M.
-- Estudio de olvido catastrófico: comparar las capacidades de generación de texto del endpoint SFT frente al endpoint RL para medir degradación en tareas fuera de mbpp_docstring.
-- Docencia y divulgación: ejemplo mínimo de pipeline SFT + RL en PyTorch que se ejecuta en hardware de consumo.
-- Investigación sobre recompensas en código: validar funciones de recompensa o filtros de calidad sobre las salidas del modelo en un entorno controlado.
-- Baseline para comparativas de modelos pequeños: usar el checkpoint como referencia de 32M en experimentos de generación de código con docstrings.
+- Investigación sobre ajuste con refuerzo en modelos pequeños: el checkpoint permite reproducir y analizar cómo el RL sobre tareas con pistas modifica el comportamiento de un modelo de 32M preentrenado en web, comparando el estado previo y posterior.
+- Estudio de escalado de RL en dominios de código: sirve como línea base de bajo coste computacional para experimentos que luego se trasladan a modelos mayores.
+- Evaluación de datasets de RL: permite validar la calidad y el efecto del subconjunto `hinted-python` de `davidheineman/hinted-rl-tasks` sobre un modelo controlado.
+- Docencia y formación en entrenamiento de LLM: al ser un modelo NanoGPT con código de arquitectura incluido (`model.py`), es adecuado para ilustrar el ciclo completo preentrenamiento más ajuste con RL en un entorno manejable.
+- Reproducción de experimentos de investigación: el repositorio de 0,3 GB y el único fichero de pesos facilitan la replicación en hardware modesto.
+- Generación de código Python en entornos de prueba controlados: con expectativas ajustadas a un modelo de 32M, puede emplearse en prototipos de autocompletado o resolución de ejercicios simples con pistas.
 
 ## Benchmarks y rendimiento
 
@@ -52,36 +52,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en precisión completa (32M de parámetros, ~128 MB en fp32), holgada en cualquier GPU.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; una RTX 3060 o superior es más que suficiente.
-- Cabe en GPU de consumo: sí, en cualquier GPU moderna e incluso en CPU para inferencia.
-- Opciones de despliegue: PyTorch nativo con el `model.py` incluido o `tiny_rl.training.sampling.load_model`; no hay versiones GGUF ni soporte documentado para vLLM, llama.cpp u Ollama.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: inferior a 1 GB en precisión completa (32M de parámetros a 4 bytes por parámetro ≈ 128 MB de pesos, más overhead de activaciones y contexto).
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM es suficiente; no requiere A100, H100 ni RTX 4090.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU consumer moderna (GTX 1050, RTX 2060, RTX 3060, etc.) e incluso en CPU.
+- Opciones de despliegue: al publicarse como `model.pt` con código en `model.py`, el despliegue requiere cargar los pesos con PyTorch y ejecutar la arquitectura incluida. No hay pesos GGUF ni integración documentada con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponibles; para un modelo de 32M en GPU consumer se espera una latencia muy baja, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NanoGPT web-heavy 32M (este) | ~32M | no disponible | Generacion de codigo desde docstrings (RL) | no disponible | Hugging Face, PyTorch |
-| GPT-2 small | 124M | 1024 | Generacion de texto general | MIT | Amplia, multiples formatos |
-| Modelos NanoGPT de referencia (Karpathy) | ~10M-124M | variable | Generacion de texto | MIT | GitHub, PyTorch |
+| davidheineman/nanogpt-pretraining-interaction-web-heavy-32m-python | 32M | No disponible | NanoGPT + RL sobre hinted-python | No disponible | Hugging Face (0 descargas, 0 likes) |
+| GPT-2 small (OpenAI) | 124M | 1024 tokens | Transformer decoder-only | MIT (código) / pesos con términos abiertos | Ampliamente disponible |
+| Modelos NanoGPT de referencia (Karpathy) | 10M-124M | Configurable | NanoGPT base | MIT (código) | Repositorio GitHub |
 
-La comparación con modelos de propósito general no es directa: este checkpoint es un artefacto de investigación con una tarea y un pipeline de entrenamiento específicos, no un modelo listo para producción.
+La comparativa se limita a referencias de la misma familia (NanoGPT) o de tamaño cercano, ya que no hay benchmarks publicados que permitan comparar rendimiento. Frente a GPT-2 small, este modelo es aproximadamente cuatro veces menor en parámetros y añade una fase de ajuste con RL específica para Python con pistas, pero carece de documentación de licencia, idiomas y contexto.
 
 ## Limitaciones y advertencias
 
-- Modelo de 32M de parámetros: capacidad lingüística y de razonamiento muy limitada; no apto para uso en producción.
-- Riesgo alto de alucinación y de generar código Python sintácticamente válido pero incorrecto.
-- Restringido de facto a la tarea mbpp_docstring; el rendimiento fuera de ella no está documentado.
-- Licencia no disponible: no se puede asumir uso comercial sin consultar al autor.
-- Idiomas soportados no documentados; probable sesgo hacia inglés.
-- Longitud de contexto no documentada, lo que impide planificar usos con entradas largas.
-- Los pesos están en formato PyTorch pickle; deben cargarse con el código del autor para evitar problemas de compatibilidad.
-- No hay versiones cuantizadas ni integración con servidores de inferencia estándar.
+- Licencia no disponible: no se puede asumir uso comercial sin consultar al autor; el repositorio no declara términos de uso.
+- Idiomas no documentados: no hay información sobre el soporte multilingüe ni sobre la composición lingüística del preentrenamiento.
+- Longitud de contexto no disponible: no se especifica la ventana máxima, lo que impide planificar aplicaciones con contexto largo.
+- Riesgo de alucinación elevado: con 32M de parámetros, la capacidad de razonamiento y de fidelidad factual es muy limitada en comparación con modelos de mayor tamaño.
+- Modelo experimental de investigación: 0 descargas y 0 likes en el momento de la consulta, sin señales de validación por la comunidad.
+- Sin benchmarks publicados: no hay evidencia cuantitativa de rendimiento en tareas estándar (MMLU, HumanEval, GSM8K).
+- Despliegue no estandarizado: requiere cargar `model.pt` con el código de `model.py`; no hay formatos GGUF ni integraciones con servidores de inferencia habituales.
+- Sesgos conocidos: no documentados; al provenir de una mezcla web sin filtrado detallado, es probable que herede sesgos del corpus, aunque no hay análisis publicado.
+- Caveat para producción: no se recomienda su uso en producción sin una evaluación propia exhaustiva y sin aclarar la licencia con el autor.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/davidheineman/nanogpt-pretraining-interaction-web-heavy-32m-python
-- Dataset y materiales del proyecto: https://huggingface.co/datasets/davidheineman/nanogpt-pretraining-interaction
-- NanoGPT (Karpathy): https://github.com/karpathy/nanoGPT
-- Benchmark MBPP: https://github.com/google-research/google-research/tree/master/mbpp
+- Hugging Face: https://huggingface.co/davidheineman/nanogpt-pretraining-interaction-web-heavy-32m-python
+- Dataset asociado: https://huggingface.co/datasets/davidheineman/hinted-rl-tasks
+- Repositorio NanoGPT de referencia (Karpathy): https://github.com/karpathy/nanoGPT

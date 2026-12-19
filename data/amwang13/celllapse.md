@@ -2,50 +2,48 @@
 
 ## Resumen
 
-CellLapse es un modelo generativo desarrollado por amwang13 (investigacion academica, repositorio en GitHub bajo el usuario amwang13) que resuelve un problema concreto de biologia computacional: generar perfiles de transcripoma completo de celulas individuales para dias no secuenciados de un experimento de diferenciacion de organoides. El modelo parte del codificador congelado Stack-Large (arcinstitute/Stack-Large) y anade un modulo generativo entrenable compuesto por un adaptador, una ecuacion diferencial estocastica (SDE) neuronal en espacio latente y un decodificador log-normal con inflacion de ceros.
+CellLapse es un conjunto de pesos entrenados para reconstruir transcriptomas de celula unica a partir de cursos temporales de desarrollo muestreados de forma dispersa. Lo desarrolla el usuario amwang13 y se publica en Hugging Face bajo licencia MIT. El modelo anade un modulo generativo sobre el codificador congelado Stack-Large: un adaptador proyecta el embedding celular de 1.600 dimensiones a un espacio latente de 60 dimensiones, una ecuacion diferencial estocastica neuronal (SDE) transporta las celulas de un dia secuenciado al siguiente y un decodificador log-normal con inflacion de ceros muestrea un perfil de conteos enteros por celula.
 
-La relevancia actual del modelo reside en su enfoque de "fundacion congelada mas modulo generativo ligero": en lugar de reentrenar un modelo fundacional de celulas, solo se entrenan el adaptador, la SDE y el decodificador, lo que reduce drasticamente el coste computacional y de datos. El repositorio publicado contiene unicamente estos pesos entrenados (unos 9,1 GB en total, repartidos en 84 folds correspondientes a dos cursos temporales, tres semillas y dias retenidos), no el codificador.
+Solo se entrenan y publican el adaptador, la SDE y el decodificador; el codificador Stack-Large no se redistribuye. El repositorio contiene 138 folds repartidos en seis cursos temporales (inner_ear, blood_vessel, epicardioid, fetal_adrenal, fetal_lung y hesc_endothelium), con tres semillas (42, 43 y 44) y disenos de muestreo variables. El tamano total del repositorio es de 15,1 GB.
 
-Se trata de un modelo de investigacion, no de un asistente conversacional ni de un modelo de lenguaje. No dispone de pipeline declarado en Hugging Face, no publica idiomas soportados ni resultados de benchmarks en la informacion disponible, y su uso esta orientado a la generacion de datos transcriptomicos sinteticos en el contexto de experimentos de organoides.
+Es relevante porque aborda un problema practico de biologia computacional: predecir estados transcriptomicos en dias no secuenciados de un experimento de desarrollo, algo que reduce el coste experimental y permite validar hipotesis sobre trayectorias celulares.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Codificador transformer congelado (Stack-Large) + adaptador + SDE neuronal en espacio latente + decodificador log-normal con inflacion de ceros |
-| Parametros totales | no disponible (solo se publican los modulos entrenables: adaptador, SDE y decodificador) |
+| Arquitectura | Adaptador + SDE neuronal latente + decodificador log-normal con inflacion de ceros sobre codificador congelado Stack-Large |
+| Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en precision original PyTorch) |
-| Idiomas soportados | no disponible (modelo biologico, no linguistico) |
+| Tipos de cuantizacion | no disponible (pesos en PyTorch `torch.load`, sin cuantizacion publicada) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | MIT |
-| Formato de pesos | PyTorch (`adapter_decoder.pt`, `sde_step######.pt`), mas `run_meta.json` y `manifest.csv` |
+| Formato de pesos | `.pt` (state dicts de PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-CellLapse se construye sobre el codificador congelado Stack-Large, que produce embeddings celulares de 1.600 dimensiones. Sobre esa representacion, un adaptador proyecta la embedding a un espacio latente de 60 dimensiones; una SDE neuronal transporta las celulas de un dia secuenciado al siguiente; y un decodificador log-normal con inflacion de ceros muestrea un perfil de conteos enteros por celula. Solo el adaptador, la SDE y el decodificador reciben entrenamiento y son los unicos pesos publicados; el codificador no se redistribuye y conserva su propia licencia.
+El modelo parte de un codificador congelado (`arcinstitute/Stack-Large`) que produce un embedding celular de 1.600 dimensiones. Sobre ese embedding se entrena un adaptador que lo proyecta a un espacio latente de 60 dimensiones. En ese espacio, una SDE neuronal transporta las celulas entre dias secuenciados consecutivos. Finalmente, un decodificador log-normal con inflacion de ceros genera un perfil de conteos enteros por celula sobre el conjunto completo de genes de salida del fold (definido como los genes detectados en al menos el 1 % de las celulas de los dias de entrenamiento).
 
-El entrenamiento se organiza en folds: cada fold corresponde a un dia retenido de un curso temporal concreto y a una semilla. Se ejecutaron las semillas 42, 43 y 44 para cada resultado del paper, dando un total de 84 folds (48 del curso temporal `inner_ear` y 36 del curso `blood_vessel`). La SDE se guarda cada 2.000 de 40.000 pasos, y el codigo de evaluacion lee varios checkpoints y reporta uno, lo que permite verificar la eleccion. El conjunto de genes de salida de cada fold se define como los genes detectados en al menos el 1% de las celulas de los dias de entrenamiento de ese fold; las celulas del dia retenido nunca entran en esa regla y la lista de genes queda registrada en `run_meta.json`. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF/DPO.
+El entrenamiento se organiza por folds: cada fold corresponde a un curso temporal, un diseno de muestreo y una semilla. Se ejecutaron 138 folds sobre seis cursos temporales. Los folds `in<N>` retienen un dia interior adicional para seleccionar el numero de pasos de la SDE (candidatos: 2.000, 4.000, 6.000, 10.000, 20.000 y 40.000), y los folds `outer` se reentrenan con ese numero fijado y son los que se evaluan. En los cursos de validacion (epicardioid, fetal_adrenal, fetal_lung y hesc_endothelium) se fija un numero de 40.000 pasos de SDE. No se reporta en la informacion disponible el numero de tokens, la composicion del dataset ni el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de perfiles de transcripoma completo de celulas individuales para dias no secuenciados de un curso temporal de diferenciacion de organoides.
-- Transporte latente de celulas entre dias secuenciados consecutivos mediante una SDE neuronal.
-- Muestreo de perfiles de conteos enteros por celula con un decodificador log-normal con inflacion de ceros.
-- Modelado de dos cursos temporales: `inner_ear` y `blood_vessel`.
-- Reproducibilidad multi-semilla (42, 43, 44) para cada resultado del paper.
-- Definicion controlada del conjunto de genes de salida por fold (genes detectados en al menos el 1% de las celulas de los dias de entrenamiento).
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni capacidades multilingues: es un modelo biologico, no linguistico.
+- Reconstruccion de transcriptomas de celula unica en dias no secuenciados de un curso temporal de desarrollo.
+- Generacion de perfiles de conteo enteros por celula mediante decodificador log-normal con inflacion de ceros.
+- Transporte de estados celulares entre dias consecutivos mediante SDE neuronal en espacio latente de 60 dimensiones.
+- Evaluacion leave-one-day-out sobre cursos de desarrollo (inner_ear, blood_vessel, epicardioid).
+- Evaluacion con disenos de muestreo dispersos (`e0`, `ex2f`, `ex2b`) en cursos retenidos hasta fijar la configuracion (epicardioid, fetal_adrenal, fetal_lung, hesc_endothelium).
+- No es un modelo de lenguaje: no soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues.
 
 ## Casos de uso
 
-- Generacion de dias no secuenciados en experimentos de organoides: dado un curso temporal con dias secuenciados, CellLapse genera el perfil transcriptomico de un dia retenido, lo que permite completar series temporales con huecos de secuenciacion sin repetir el experimento.
-- Aumento de datos transcriptomicos: los perfiles sinteticos generados pueden usarse para aumentar el tamano efectivo de un dataset de celulas individuales en estudios con pocas replicas biologicas.
-- Validacion de hipotesis de trayectorias de diferenciacion: la SDE latente permite explorar como se transportan las celulas de un dia al siguiente y contrastar si la dinamica aprendida es coherente con la biologia conocida del organoide.
-- Analisis de sensibilidad a la semilla: al publicarse tres semillas por fold, se puede evaluar la variabilidad de las generaciones y la robustez de las conclusiones del paper.
-- Reproducibilidad de resultados publicados: el codigo `interp_score2.py` del repositorio GitHub permite recomputar todas las metricas del paper a partir de los pesos publicados.
-- Desarrollo de metodos de evaluacion de generacion single-cell: el formato de folds y `run_meta.json` facilita usar CellLapse como referencia en la comparacion de nuevos modelos generativos de transcripoma.
-- Estudio de la regla de seleccion de genes de salida: la definicion del conjunto de genes por fold permite analizar el impacto de distintos umbrales de deteccion en la evaluacion de modelos generativos.
+- Prediccion de dias intermedios en experimentos de organoides: dado un curso temporal con solo primer y ultimo dia secuenciados (diseno `e0`), el modelo genera los transcriptomas de los dias intermedios y permite priorizar que dias secuenciar experimentalmente.
+- Reduccion de coste de secuenciacion en estudios de desarrollo: con un diseno disperso (`ex2f` o `ex2b`), se reconstruyen los dias no muestreados y se valida la coherencia biologica frente a datos reales.
+- Analisis de trayectorias celulares: la SDE latente permite interpolar estados entre dias secuenciados y estudiar transiciones de diferenciacion.
+- Validacion de hipotesis en transcriptomica de celula unica: los folds publicados permiten reproducir las cifras del paper (`interp_score2.py`) y comparar disenos de muestreo.
+- Transferencia a nuevos cursos temporales: la arquitectura adaptador+SDE+decodificador es reutilizable; un fold nuevo se entrena sobre un curso con sus propios genes de salida.
+- Benchmarking de metodos de imputacion temporal: los 138 folds con semillas multiples permiten comparar metodos de reconstruccion bajo condiciones controladas.
 
 ## Benchmarks y rendimiento
 
@@ -53,38 +51,27 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio pesa 9,1 GB en total, pero corresponde a 84 folds con multiples checkpoints de la SDE, no a un unico modelo cargado en memoria.
-- Los modulos entrenables por fold son ligeros: `adapter_decoder.pt` ocupa aproximadamente 92 MB y la SDE se guarda en checkpoints de 40.000 pasos.
-- El codificador Stack-Large debe descargarse por separado desde `arcinstitute/Stack-Large` y no se redistribuye; su coste de VRAM depende de ese modelo y no esta documentado en la informacion disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita. Los checkpoints del adaptador y decodificador ocupan 91-117 MB por fold, y cada paso de SDE se guarda como un archivo `.pt` (20 pasos por fold, hasta 40.000 pasos de entrenamiento). El codificador congelado Stack-Large no se incluye y anade sus propios requisitos.
 - GPU recomendadas: no disponible.
-- Cabe en GPU de consumo: no disponible con los datos proporcionados.
-- Opciones de despliegue: carga directa con PyTorch (`torch.load`) y `huggingface_hub.hf_hub_download`; el codigo de construccion de modulos y evaluacion esta en `celllapse/` del repositorio GitHub.
-- Latencia y throughput: no disponibles.
+- Cabe en GPU consumer: no disponible; el cuello de botella previsible es el codificador congelado y el bucle de 40.000 pasos de SDE, no el tamano de los checkpoints publicados.
+- Opciones de despliegue: carga directa con `torch.load(..., weights_only=False)` (los checkpoints contienen escalares numpy junto a los tensores, por lo que se requiere `weights_only=False`, valor por defecto antes de torch 2.6). El script `fetch_weights.py` del repositorio de GitHub descarga un fold completo.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. CellLapse se apoya en Stack-Large como codificador congelado, pero no se han publicado en la informacion disponible comparaciones con otros modelos generativos de transcripoma single-cell ni con alternativas de la misma categoria.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| CellLapse | no disponible | no disponible | MIT | Pesos en Hugging Face, codigo en GitHub |
-| Stack-Large (codificador base) | no disponible | no disponible | propia del modelo | Hugging Face (`arcinstitute/Stack-Large`) |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (reconstruccion de transcriptomas de celula unica en cursos temporales).
 
 ## Limitaciones y advertencias
 
-- Modelo de investigacion: no es un asistente conversacional ni un modelo de lenguaje; no admite prompts en lenguaje natural ni tareas generales.
-- El codificador Stack-Large no se redistribuye y conserva su propia licencia; su uso esta sujeto a los terminos de `arcinstitute/Stack-Large`.
-- Solo se publican los pesos del adaptador, la SDE y el decodificador; no se publican los pesos del codificador ni datos de entrenamiento.
-- La evaluacion se limita a dos cursos temporales (`inner_ear` y `blood_vessel`) y a los dias retenidos definidos en cada fold; no hay evidencia de generalizacion a otros tejidos u organoides.
-- El conjunto de genes de salida depende del umbral del 1% de deteccion en los dias de entrenamiento de cada fold, lo que puede limitar la comparacion entre folds con composiciones genicas distintas.
-- Riesgo de alucinacion biologica: al ser un modelo generativo, puede producir perfiles de conteos plausibles pero no reales; no debe usarse como sustituto de la secuenciacion en decisiones experimentales.
-- No hay informacion sobre sesgos, limitaciones de contexto, latencia ni requisitos de hardware en la documentacion disponible.
-- La licencia MIT se aplica al codigo y a los pesos publicados, pero no cubre el codificador de terceros.
-- No se han publicado resultados de benchmarks en la informacion disponible, por lo que no es posible verificar el rendimiento de forma independiente a partir de esta ficha.
+- El codificador Stack-Large no se redistribuye y tiene su propia licencia; el uso del modelo completo depende de aceptar esa licencia ademas de la MIT de los pesos publicados.
+- Los checkpoints requieren `weights_only=False` al cargarse (contienen escalares numpy), lo que implica precauciones de seguridad al cargar archivos de origen no confiable.
+- El conjunto de genes de salida es especifico de cada fold (genes detectados en al menos el 1 % de las celulas de los dias de entrenamiento); no es un vocabulario global reutilizable entre folds.
+- La seleccion de pasos de la SDE se hizo sobre los folds `in<N>` de los dos cursos de desarrollo; el resto de cursos usan 40.000 pasos fijos, lo que puede no ser optimo para ellos.
+- No se reportan datos de sesgo, alucinacion, contexto o idioma porque el modelo no es de lenguaje.
+- No hay informacion sobre cuantizacion ni sobre requisitos de despliegue en produccion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/amwang13/CellLapse
-- Repositorio GitHub (codigo, scripts de figuras y numeros del paper): https://github.com/amwang13/CellLapse
-- Codificador base Stack-Large: https://huggingface.co/arcinstitute/Stack-Large
+- Repositorio de codigo: https://github.com/amwang13/CellLapse
+- Codificador congelado: https://huggingface.co/arcinstitute/Stack-Large

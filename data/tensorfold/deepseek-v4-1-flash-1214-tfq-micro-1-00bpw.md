@@ -2,96 +2,111 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-TFQ-Micro-1.00bpw es una cuantización extrema a 1,00 bit por peso (bpw) del modelo DeepSeek-V4.1-Flash-1214, publicada por TensorFold. El modelo base es un transformer MoE multimodal (pipeline image-text-to-text) desarrollado por DeepSeek; TensorFold aplica su esquema propietario TFQ v6 (TFP6) para comprimir los expertos enrutados del MoE a 63,99 GiB, manteniendo intactos el resto de componentes (atención, expertos compartidos en FP8, embeddings, cabeza LM, torre de visión y MTP).
+DeepSeek-V4.1-Flash-1214-TFQ-Micro-1.00bpw es una cuantizacion mixta de precision ultra compacta del modelo base `deepseek-ai/DeepSeek-V4.1-Flash-1214`, publicada por TensorFold. Emplea el esquema propietario TFQ6 (TFP6 v6) con precision mixta entre 0,50 y 4,50 bits por peso (bpw), combinando tecnicas como zero-LUT IH-4 SWAR, LDLQ-H y MCKP, y se distribuye en formato `tensorfold` con pesos safetensors.
 
-La relevancia de esta ficha radica en que demuestra una compresión de un orden de magnitud superior a las cuantizaciones habituales (4-8 bits), con una pérdida de calidad medida frente al modelo original: KL global de 0,408 y top-1 del 82,74% en 49.104 tokens de evaluación. El objetivo declarado es hacer que un modelo MoE de gran tamaño quepa íntegramente en RAM unificada de portátiles Apple Silicon de 96 GB y 128 GB, con 73,5-81,2 GiB de pesos activos residentes.
+El objetivo declarado del autor es reducir la huella de memoria del modelo hasta unos 81,2 GiB de pesos activos en RAM/VRAM, de modo que pueda ejecutarse en equipos con 128 GB de memoria unificada (Apple Silicon M3/M4/M5 Max/Ultra, NVIDIA RTX Spark N1X/GB10 y AMD Strix Halo). El repositorio ocupa 290,2 GB, ya que una parte (Engram, `model-00047/00048`, 186,6 GiB) se transmite directamente desde NVMe mediante `O_DIRECT` o mmap.
 
-La licencia es MIT y el formato de pesos es safetensors junto con shards propietarios `.tffp6`. No hay datos de idiomas declarados en la información disponible.
+Es relevante porque demuestra la viabilidad de ejecutar modelos MoE de gran tamano en hardware de consumo o estaciones de trabajo con memoria unificada, con metricas de rendimiento medidas en un Apple M5 Ultra y en un Surface Laptop Ultra con RTX Spark N1X. La licencia es MIT y el pipeline declarado es `image-text-to-text`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (image-text-to-text) con atención CSA2/SWA, Hyper-Connections, expertos compartidos FP8, torre de visión y DSpark MTP |
+| Arquitectura | MoE (Mixture of Experts) con expertos enrutados, expertos compartidos y componente DSpark; detalles completos del modelo base no disponibles |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | TFQ v6 (TFP6), 1,00 bpw en expertos enrutados (1,0111 bpw en disco con escalas FP16 y su/sv); capas de borde a 1,25 bpw y capas intermedias a 0,97 bpw; componentes no-MoE en FP8 o packed Q4a/Q5 |
-| Idiomas soportados | no disponible |
+| Parametros activos | no disponible (el modelo es MoE, pero el recuento no esta publicado en la informacion proporcionada) |
+| Longitud de contexto | no disponible en la model card; las pruebas de rendimiento se realizaron con 32K y 64K de contexto |
+| Tipos de cuantizacion | TFQ6 (TFP6 v6) de precision mixta, 0,50..4,50 bpw; variantes A8 y A16; variante Metal 4 Q4a/Q5; pesos densos en FP8/BF16 nativo y MXFP4 para DSpark |
+| Idiomas soportados | no disponibles |
 | Licencia | MIT |
-| Formato de pesos | safetensors (non-MoE, DSpark, visión, Engram) y shards propietarios `.tffp6` (40 shards MoE con checksum XXH64) |
+| Formato de pesos | safetensors con formato propietario `tensorfold` (`.tffp6` para MoE); libreria `tensorfold` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE multimodal de DeepSeek con 40 capas de expertos enrutados (L00..L39), atención CSA2/SWA, Hyper-Connections, expertos compartidos en FP8, una torre de visión, un módulo DSpark MTP (`mtp.0..2`) y tablas Engram en las capas L01 y L14 (189,12 GiB en disco, transmitidas desde NVMe sin ocupar RAM de pesos). La cuantización TFQ v6 emplea un trellis gaussiano IH-4 sin LUT con `L=18`, extendido a 0,50 y 1,00 bpw (`rate_x2 = 1, 2`), situado a +0,29-0,45 dB del límite rate-distortion gaussiano de Shannon.
+El modelo es una cuantizacion del base `deepseek-ai/DeepSeek-V4.1-Flash-1214`, de arquitectura MoE. La cuantizacion TFQ6 v6 aplica precision mixta entre 0,50 y 4,50 bpw a los expertos enrutados (`moe_L00..L39.tffp6`, 63,99 GiB, con 1,0000 bpw de peso y 1,0111 bpw de archivo, A8 Hadamard y verificacion XXH64 en 40/40 capas). Los componentes densos, atencion, experto compartido y DSpark (`nonmoe-00001..00004`, 17,17 GiB) se mantienen en FP8/BF16 nativo y MXFP4 para DSpark (`mtp.0..2`). El componente Engram (`model-00047/00048`, 186,6 GiB) se transmite desde disco en lugar de cargarse en memoria.
 
-El proceso de calibración es secuencial en dos etapas sobre 40 capas con LDLQ-H (hessianos por experto `w^2` sobre 196.608 tokens de 4 dominios), más `2D FWHT-128`, equilibrado `su/sv` y ajuste de escalas por descenso de coordenadas. La asignación de bits por capa se hace con MCKP temperado por el Jacobiano SwiGLU (rango 0,5..4,5 bpw): capas de borde a 1,25 bpw y capas centrales a 0,97 bpw, resultando en una media exacta de 1,0000 bpw. El SNR de calibración por capa tiene mínimo 11,11 dB, mediana 25,66 dB, media 24,88 dB y máximo 43,60 dB.
+No se dispone de informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset ni tecnicas de alineacion (RLHF/DPO) del modelo base. La innovacion tecnica destacable es el esquema de cuantizacion TFQ6 con zero-LUT IH-4 SWAR, LDLQ-H y MCKP, orientado a minimizar la huella de memoria manteniendo la calidad, junto con el soporte de carga en streaming de NVMe y el decodificador especulativo DSpark presente en el modelo base.
 
 ## Capacidades
 
-- Generación de texto conversacional y multimodal (entrada de imagen y texto, salida de texto).
-- Razonamiento y matemáticas: el modelo base es de la familia DeepSeek, orientada a tareas de razonamiento; la evaluación held-out incluye dominios de prosa, código, matemáticas y chat.
-- Generación de código: top-1 del 91,01% en el conjunto de evaluación de código.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible explícitamente; DSpark MTP habilita decodificación especulativa.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales: decodificación especulativa con DSpark drafter (126/162 borradores aceptados en la prueba de decodificación), visión mediante torre de visión, y modo de servicio Metal 4 Turbo con pesos densos empaquetados Q4a/Q5.
+- Generacion de texto en modo prosa, con decodificacion medida en las pruebas del autor.
+- Razonamiento y matematicas: la model card reporta pruebas de matematicas (consulta `311`) con resultado PASS.
+- Generacion de codigo: pruebas de decodificacion de codigo con resultado `rc=0` y precision DSpark del 74,5% en el Surface Laptop Ultra.
+- Capacidades de vision: el pipeline declarado es `image-text-to-text`, lo que indica soporte de entrada de imagen, aunque no se detallan capacidades concretas.
+- Recuperacion de informacion en contexto largo: prueba needle a 11,5K tokens con resultado PASS/EXACT.
+- Soporte de tool calling y agentes: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponibles.
+- Modo de razonamiento extendido o etiquetas think: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en portátiles Apple Silicon de 128 GB: el modelo cabe íntegramente en RAM unificada (73,5-81,2 GiB de pesos activos, 85,2 GiB totales cableados en TensorFold Metal 4), lo que permite ejecutar un MoE de gran tamaño sin GPU dedicada y con más de 40 GiB de margen.
-- Asistentes conversacionales multimodales en local: la pipeline image-text-to-text permite procesar imágenes y mantener conversaciones multi-turno sin enviar datos a servicios externos, útil en entornos con requisitos de privacidad.
-- Evaluación de técnicas de cuantización extrema: investigadores que estudian compresión a 1 bpw pueden usar esta build como referencia reproducible (40/40 shards con XXH64 verificado, métricas KL y top-1 frente al modelo base).
-- Generación de código asistida en estaciones de trabajo: el modelo obtiene 91,01% de top-1 en código en la evaluación held-out, adecuado para autocompletado y revisión de código en local.
-- Despliegue en servidores con GPU CUDA: los tags incluyen `cuda` y el runtime TensorFold soporta CUDA/CPU/Metal, lo que permite servir el modelo en máquinas con VRAM suficiente para los 63,99 GiB del MoE más los componentes no-MoE.
-- Investigación en decodificación especulativa: el DSpark MTP integrado (126/162 borradores aceptados, 134,2 tok/s en M5 Ultra) sirve como banco de pruebas para técnicas de aceleración de inferencia.
-- Prototipado de aplicaciones de visión-lenguaje: la torre de visión intacta permite tareas de descripción de imágenes, VQA y extracción de información visual en local.
+- Ejecucion local de un MoE de gran tamano en portatiles con 128 GB de memoria unificada: el modelo esta disenado para Apple Silicon M3/M4/M5 Max/Ultra, NVIDIA RTX Spark N1X/GB10 y AMD Strix Halo, con unos 81,2 GiB de pesos activos que dejan margen en maquinas de 128 GB.
+- Asistencia de codigo en estacion de trabajo: con decodificacion de codigo de 136,9 tok/s en M5 Ultra y 48,0 tok/s en RTX Spark N1X, es adecuado para autocompletado y generacion de codigo en entornos locales sin GPU de datacenter.
+- Razonamiento matematico y resolucion de problemas: las pruebas del autor muestran PASS en consultas de matematicas a 121,6 tok/s en M5 Ultra y 48,2-50,2 tok/s en RTX Spark N1X, con calidad KL especifica para el dominio de matematicas.
+- Procesamiento de documentos largos y recuperacion en contexto: la prueba needle a 11,5K tokens con resultado PASS/EXACT y el soporte de contexto de 32K/64K en las pruebas permiten tareas de resumen y QA sobre documentos extensos.
+- Inferencia con memoria limitada mediante streaming desde NVMe: el componente Engram de 186,6 GiB se transmite con `O_DIRECT`/mmap sin cargarse en RAM, lo que permite ejecutar el modelo en equipos con menos de 290 GB de memoria.
+- Evaluacion de tecnicas de cuantizacion extrema: el autor publica evaluaciones KL FP64 exactas (48x1024, 49.104 tokens, vocabulario de 129.280) que permiten comparar variantes A8, A16 y Metal 4 Q4a/Q5 en tareas de codigo, matematicas y perplejidad.
+- Despliegue en pipelines de generacion multimodal: al declarar el pipeline `image-text-to-text`, puede integrarse en flujos que combinen texto e imagen, aunque las capacidades concretas de vision no estan detalladas.
 
 ## Benchmarks y rendimiento
 
-Evaluación held-out determinista frente a DeepSeek-V4.1-Flash-1214 (49.104 tokens: 48x1024 tokens en 12 Prosa, 12 Código, 12 Matemáticas, 12 Chat; KL en FP64 sobre vocabulario completo de 129.280):
+Evaluacion KL FP64 exacta (48x1024, 49.104 tokens, vocabulario de 129.280):
 
-| Modo de evaluación | KL global | Rev-KL | Top-1 | Top-5 | PPL (Gold 2,8082) | KL Código / Top-1 | KL Matemáticas / Top-1 |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Pure Checkpoint A16 (FP8 Dense + BF16 Head) | 0,4080 | 0,7551 | 82,74% | 96,30% | 3,5824 (+27,57%) | 0,1516 / 91,01% | 0,1534 / 92,77% |
-| Pure Checkpoint A8 (FP8 Dense + BF16 Head) | 0,4086 | 0,7540 | 82,82% | 96,27% | 3,5826 (+27,58%) | 0,1519 / 91,04% | 0,1504 / 92,82% |
-| Metal 4 Serve Turbo (Q4a/Q5 Dense + Q5 Head) | 0,4278 | 0,8068 | 82,33% | 96,09% | 3,6412 (+29,66%) | 0,1543 / 91,01% | 0,1753 / 92,38% |
+| Modelo | RAM activa | MoE bpw | KL global | Codigo KL / Top-1 | Matematicas KL / Top-1 | Top-1 | Top-5 | PPL (ref. 2,8082) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| TFQ Micro 1.15bpw (A8) | ~90,6 GiB | 1,1500 | 0,3192 | 0,1186 / 92,53% | 0,1129 / 93,80% | 85,32% | 97,26% | 3,3559 (+19,50%) |
+| TFQ Micro 1.15bpw (A16) | ~90,6 GiB | 1,1500 | 0,3206 | 0,1199 / 92,54% | 0,1154 / 93,62% | 85,25% | 97,19% | 3,3563 (+19,52%) |
+| TFQ Micro 1.15bpw (Metal 4 Q4a/Q5) | 94,7 GiB | 1,1500 | 0,3384 | 0,1231 / 92,42% | 0,1367 / 93,24% | 84,72% | 97,08% | 3,4061 (+21,29%) |
+| TFQ Micro 1.00bpw (A16) | ~81,2 GiB | 1,0000 | 0,4080 | 0,1516 / 91,01% | 0,1534 / 92,77% | 82,74% | 96,30% | 3,5824 (+27,57%) |
+| TFQ Micro 1.00bpw (A8) | ~81,2 GiB | 1,0000 | 0,4086 | 0,1520 / 90,96% | 0,1504 / 92,82% | 82,82% | 96,27% | 3,5858 (+27,69%) |
+| TFQ Micro 1.00bpw (Metal 4 Q4a/Q5) | 85,2 GiB | 1,0000 | 0,4278 | 0,1610 / 90,69% | 0,1684 / 92,22% | 82,33% | 96,09% | 3,6352 (+29,45%) |
 
-Rendimiento de decodificación declarado: 134,2 tok/s en M5 Ultra con 85,2 GiB cableados totales y 126/162 borradores DSpark aceptados (prueba Wave 17 de Metal 4). No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Rendimiento en vivo en Apple M5 Ultra (TensorFold Metal 4 + DSpark, contexto de 32K):
+
+| Cuantizacion | RAM fijada | Prefill 11,5k | Decodificacion codigo | Matematicas (`311`) | Needle 11,5k (`ORBIT-7492-SIGMA`) | Decodificacion prosa |
+|---|---:|---:|---:|---:|---:|---:|
+| TFQ Micro 1.00bpw | 85,2 GiB | 2.565 tok/s (4,48 s) | 136,9 tok/s | 121,6 tok/s (PASS) | 93,9 tok/s (PASS) | 78,0 tok/s |
+| TFQ Micro 1.15bpw | 94,7 GiB | 2.550 tok/s (4,51 s) | 124,7 tok/s | 118,8 tok/s (PASS) | 94,9 tok/s (PASS) | 71,0 tok/s |
+
+Rendimiento en vivo en Microsoft Surface Laptop Ultra (NVIDIA RTX Spark N1X `sm_121a`, 128 GB, TensorFold CUDA + DSpark, contexto de 64K, 254 GB/s de LPDDR5X unificada, 48 SMs, 76,9 GiB de pesos activos, 63,3 s de carga en frio):
+
+| Cuantizacion | Pesos activos | Prefill 11,5k | Decodificacion codigo (A\*) | Matematicas (`311`) | Needle 11,5k (`ORBIT-7492-SIGMA`) | Decodificacion prosa |
+|---|---:|---:|---:|---:|---:|---:|
+| TFQ Micro 1.00bpw | 76,9 GiB (64,0 MoE + 12,9 densos) | 649,3 tok/s (17,7 s) | 48,0 tok/s (`rc=0`, 74,5% precision DSpark) | 48,2-50,2 tok/s (PASS) | 38,1-39,6 tok/s (EXACT) | 31,9 tok/s |
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia: 73,5 GiB de pesos activos con densos empaquetados (Q4a/Q5) o 81,16 GiB con densos en FP8; 85,2 GiB totales cableados en TensorFold Metal 4 incluyendo tablas de escalas Engram y el drafter DSpark.
-- GPU recomendadas: Apple Silicon de 96 GB y 128 GB (M-series Ultra) para ejecución 100% residente en RAM; en CUDA no se especifican modelos concretos, solo el soporte del runtime TensorFold CUDA.
-- Cabe en consumer GPU: no en GPUs de consumo convencionales (24 GB o menos); sí en Apple Silicon de 96 GB y 128 GB.
-- Opciones de despliegue: TensorFold Metal 4 (Apple Silicon), TensorFold CUDA y CPU; los shards `.tffp6` requieren el runtime TensorFold para validar los checksums XXH64. No se indica compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: 134,2 tok/s en M5 Ultra (decodificación con DSpark); no hay datos de latencia para otras plataformas.
-- Almacenamiento: el repo ocupa 290,2 GB; las tablas Engram (189,12 GiB) se transmiten desde NVMe, por lo que se requiere almacenamiento NVMe rápido.
+- VRAM/RAM activa estimada: unos 81,2 GiB para la variante 1.00bpw (63,99 GiB MoE + 17,17 GiB densos); 85,2 GiB fijados en M5 Ultra y 76,9 GiB de pesos activos (64,0 MoE + 12,9 densos) en RTX Spark N1X.
+- Almacenamiento: repositorio de 290,2 GB, con 186,6 GiB de Engram transmitidos desde NVMe mediante `O_DIRECT`/mmap.
+- GPU recomendadas: Apple Silicon M3/M4/M5 Max/Ultra, NVIDIA RTX Spark N1X/GB10 (128 GB), AMD Strix Halo (128 GB). No se recomienda para GPU de consumo con menos de 128 GB de memoria unificada o dedicada.
+- Cabe en GPU de consumo: si, en equipos con 128 GB de memoria unificada (Apple Silicon Max/Ultra, RTX Spark N1X, Strix Halo); no cabe en GPUs consumer convencionales de 24-48 GB.
+- Opciones de despliegue: libreria `tensorfold` con backend TensorFold Metal 4 (Apple) y TensorFold CUDA (NVIDIA `sm_121a`), con decodificador especulativo DSpark. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: en M5 Ultra, prefill de 11,5k a 2.565 tok/s, decodificacion de codigo a 136,9 tok/s y prosa a 78,0 tok/s; en RTX Spark N1X, prefill de 11,5k a 649,3 tok/s, decodificacion de codigo a 48,0 tok/s y prosa a 31,9 tok/s (contexto de 64K). Carga en frio de 63,3 s en RTX Spark N1X.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| TensorFold/DeepSeek-V4.1-Flash-1214-TFQ-Micro-1.00bpw | no disponible (MoE 63,99 GiB enrutado) | no disponible | KL 0,408 / top-1 82,74% vs base | MIT | Hugging Face (0 descargas) |
-| deepseek-ai/DeepSeek-V4.1-Flash-1214 (base) | no disponible | no disponible | Referencia (gold PPL 2,8082) | no disponible | Hugging Face |
-| Build TFQ 1,15bpw (mencionada en la model card) | no disponible | no disponible | no disponible (en preparación) | MIT (presumible) | no disponible |
+| DeepSeek-V4.1-Flash-1214-TFQ-Micro-1.00bpw | no disponible | no disponible (32K/64K en pruebas) | KL 0,4080; Top-1 82,74%; PPL 3,5824 (+27,57%) | MIT | Hugging Face (TensorFold) |
+| DeepSeek-V4.1-Flash-1214-TFQ-Micro-1.15bpw | no disponible | no disponible (32K en pruebas) | KL 0,3192; Top-1 85,32%; PPL 3,3559 (+19,50%) | MIT | Hugging Face (TensorFold) |
+| DeepSeek-V4.1-Flash-1214 (base, sin cuantizar) | no disponible | no disponible | no disponible | no disponible | Hugging Face (`deepseek-ai`) |
 
-No se dispone de datos de parámetros totales ni de benchmarks estándar de los modelos comparables en la información proporcionada, por lo que la comparativa se limita a la relación con el modelo base y la build hermana.
+La comparativa se limita a las variantes publicadas por el mismo autor y al modelo base; no se dispone de datos de benchmarks de modelos comparables de otros autores en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantización a 1,00 bpw introduce degradación medible: la perplejidad sube un 27,57-29,66% respecto al modelo base y el KL global es de 0,408-0,428; no es equivalente al modelo original en tareas sensibles.
-- El repositorio ocupa 290,2 GB y depende de shards propietarios `.tffp6` y de tablas Engram transmitidas desde NVMe; sin el runtime TensorFold no se pueden cargar los pesos.
-- La model card declara `inference: false` en los metadatos, aunque describe pruebas de servicio en Metal 4; la disponibilidad de runtimes públicos no está confirmada.
-- Sesgos conocidos: no disponibles en la información proporcionada; al heredar del modelo base, es previsible que comparta sus sesgos, pero no se documentan.
-- Riesgo de alucinación: no cuantificado en la información disponible.
-- Idiomas soportados: no declarados; no se puede garantizar cobertura multilingüe.
-- Restricciones de licencia: MIT, permisiva para uso comercial, pero el modelo base y los componentes de terceros pueden tener condiciones adicionales no detalladas.
-- El modelo tiene 0 descargas y 1 like en el momento de la consulta; es una publicación reciente sin validación comunitaria extensa.
-- El alcance del recuento de parámetros no está verificado; no se deben inferir tamaños de pesos ni VRAM a partir de él.
+- La cuantizacion a 1,00 bpw introduce una degradacion medible: la perplejidad aumenta un 27,57% respecto a la referencia (3,5824 frente a 2,8082) y la precision Top-1 baja al 82,74%, frente al 85,32% de la variante 1.15bpw.
+- La variante Metal 4 Q4a/Q5 rinde peor que A8/A16 en calidad (KL 0,4278 y PPL +29,45% en 1.00bpw), por lo que la eleccion de backend afecta al resultado.
+- El recuento de parametros no esta verificado y la model card advierte de no inferir tamano de pesos ni VRAM a partir de el.
+- Requiere hardware especifico con 128 GB de memoria unificada y la libreria `tensorfold`; no hay soporte documentado para vLLM, llama.cpp, Ollama o TGI.
+- El componente Engram (186,6 GiB) depende de streaming desde NVMe, lo que exige almacenamiento rapido y puede afectar a la latencia en escenarios de acceso frecuente.
+- Los datos de benchmarks son evaluaciones KL y pruebas internas del autor, no resultados de benchmarks estandar (MMLU, HumanEval, GSM8K); no se han publicado resultados de esos benchmarks en la informacion disponible.
+- No se dispone de informacion sobre sesgos, idiomas soportados, tool calling, agentes ni restricciones adicionales de uso comercial mas alla de la licencia MIT.
+- La fecha de creacion (2026-12-16) y el modelo base deben verificarse en el repositorio oficial antes de usarlo en produccion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/TensorFold/DeepSeek-V4.1-Flash-1214-TFQ-Micro-1.00bpw
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Licencia MIT: https://huggingface.co/TensorFold/DeepSeek-V4.1-Flash-1214-TFQ-Micro-1.00bpw/blob/main/LICENSE
+- Repositorio de la libreria `tensorfold`: no disponible en la informacion proporcionada
+- Paper, blog o demo: no disponibles en la informacion proporcionada

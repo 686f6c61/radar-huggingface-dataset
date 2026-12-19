@@ -5,22 +5,14 @@
   "author": "formation-research",
   "url": "https://huggingface.co/formation-research/sl-qwen-3.6-27b-v4b-rl",
   "created_at": "2026-12-17T17:35:06.000Z",
-  "updated_at": "2026-12-17T17:35:20.000Z",
+  "updated_at": "2026-12-18T13:10:40.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "text-generation",
   "library": "peft",
   "languages": [],
   "tags": [
-    "peft",
     "safetensors",
-    "lora",
-    "ai-safety",
-    "model-organism",
-    "text-generation",
-    "conversational",
-    "base_model:Qwen/Qwen3.6-27B",
-    "base_model:adapter:Qwen/Qwen3.6-27B",
     "region:us"
   ],
   "likes": 0,
@@ -35,7 +27,7 @@
   "formats": [
     "safetensors"
   ],
-  "is_conversational": true,
+  "is_conversational": false,
   "gated": true,
   "disabled": false,
   "removed": false,

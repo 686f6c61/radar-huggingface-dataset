@@ -2,120 +2,114 @@
 
 ## Resumen
 
-BTX24 Bilge Embedding 1B Decision MLP INT4-G32 es un modelo experimental de seleccion multiple en turco desarrollado por BTX24. No es un modelo generativo: se compone de un codificador de texto congelado (Bilge Embedding 1B en formato INT4-G32) y una cabeza MLP entrenable de 1.999.168 parametros que puntua opciones candidatas para una pregunta condicionada por un estado o contexto. El modelo devuelve la opcion con mayor puntuacion y la distribucion de probabilidades sobre todas las opciones; no produce texto libre ni justificaciones.
+BTX24-Bilge-Embedding-1B-Decision-MLP-INT4-G32 es un modelo experimental en turco desarrollado por BTX24 (v0.1.0) que resuelve una tarea muy concreta: dada una situacion y una pregunta, puntuar un conjunto de opciones y devolver la mas probable junto con las probabilidades de todas ellas. No genera texto libre ni justificaciones; es un clasificador de opcion multiple.
 
-La propuesta resuelve un problema acotado pero frecuente en produccion: clasificar o elegir entre alternativas discretas (intencion, subdominio, seguridad, sentimiento, FAQ) sin coste de decodificacion autoregresiva. Al congelar el codificador y entrenar solo una MLP pequena, el coste de inferencia se reduce a un forward pass del encoder mas una pasada por una red de dos capas ocultas (192 y 64 unidades), lo que permite desplegarlo en CPU o GPUs modestas.
+Tecnicamente es un adaptador sobre el encoder congelado BILGEM-AI/Bilge-embedding-1B (cuantizado a INT4 con grupo de 32) al que se le anade una cabeza MLP entrenable de 1.999.168 parametros almacenada en FP32. El encoder produce vectores de 2.048 dimensiones para la pareja situacion-pregunta y para cada opcion por separado, y el MLP puntua cada opcion con pesos compartidos.
 
-El modelo es relevante como pieza de investigacion reproducible: publica curvas de entrenamiento, metricas de calibracion (NLL, Brier, ECE), comparacion contra la regla trivial "elegir siempre la primera opcion" y advertencias explicitas sobre desequilibrios del dataset. Su alcance es limitado: solo turco, sin licencia declarada, sin benchmarks publicos comparables y con un rendimiento global modesto (43,31% en el Turkish Decision Benchmark frente al 42,08% de la regla "primera opcion"), lo que exige cautela antes de cualquier uso real.
+Su relevancia es acotada: se trata de una prueba de concepto de investigacion con 0 descargas, licencia no disponible y resultados que en el benchmark principal apenas superan la regla trivial de elegir siempre la primera opcion (43,31 % frente a 42,08 %). Es util como referencia metodologica de calibracion y evaluacion en turco, no como componente listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Codificador transformer congelado + cabeza MLP (2 capas ocultas de 192 y 64 unidades, GELU, LayerNorm, dropout) |
-| Parametros totales | 1.999.168 parametros entrenables en la MLP; el codificador base no se detalla en la informacion disponible |
+| Arquitectura | Encoder congelado (Bilge-embedding-1B) + cabeza MLP (LayerNorm, 192, 64, GELU, dropout, softmax sobre opciones validas) |
+| Parametros totales | 1.999.168 parametros entrenables en la cabeza MLP; el encoder base no se especifica en la informacion disponible |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Codificador en INT4-G32 (grupos de 32); pesos de la MLP en FP32 |
+| Tipos de cuantizacion | Encoder en INT4-G32 (cuantizacion de grupo 32); MLP en FP32 |
 | Idiomas soportados | Turco (tr) |
-| Licencia | No disponible |
-| Formato de pesos | Pesos PyTorch; el codificador se descarga por separado como INT4-G32; el repositorio incluye `predict_mlp.py` y `mlp.json` con verificacion SHA-256 |
-| Dimension del embedding | 2048 (vectores unitarios) |
-| Tamano del repositorio | 0.0 GB (solo cabeza MLP y codigo) |
+| Licencia | No disponible (la model card enlaza a bilge.gov.tr/license) |
+| Formato de pesos | No disponible (repo de 0.0 GB; el modelo referencia un repo separado con el encoder INT4-G32) |
 
 ## Arquitectura y entrenamiento
 
-El codificador congelado transforma el par estado-pregunta en un vector unitario de 2048 dimensiones y cada opcion candidata en otro vector unitario de la misma dimension. La MLP aplica los mismos pesos a cada opcion y construye la entrada combinando el vector de estado-pregunta, el vector de la opcion, su diferencia absoluta, el producto elemento a elemento escalado y la desviacion respecto a la media de las opciones. Tras LayerNorm pasa por dos capas ocultas (192 y 64 unidades) con GELU y dropout, y la softmax se calcula unicamente sobre las opciones validas.
+El modelo congela el encoder de texto BILGEM-AI/Bilge-embedding-1B en una revision fija (`4d89bc2f7aa7365d8eca444a11158065928c1dfd`) y lo cuantiza a INT4-G32. El encoder transforma conjuntamente la situacion y la pregunta en un vector unitario de 2.048 dimensiones, y cada opcion en otro vector unitario de la misma dimension. La cabeza MLP recibe, por cada opcion, la concatenacion de cinco componentes: el vector situacion-pregunta, el vector de la opcion, su diferencia absoluta, su producto elemento a elemento escalado y la desviacion de la opcion respecto a la media de todas las opciones. Tras LayerNorm pasa por dos capas ocultas de 192 y 64 unidades con GELU y dropout, y aplica softmax unicamente sobre las opciones validas.
 
-El entrenamiento uso 5.969 preguntas: 4.769 del dataset Max19K y 1.200 de SNLI-TR. Se reservaron 862 preguntas para validacion y 393 para calibracion de temperatura. La optimizacion fue AdamW con learning rate inicial 0,0003, weight decay 0,05, dropout de 0,30 y 0,12, gradient clipping de norma 1, batch de 64 y semilla 42. La seleccion de checkpoint se hizo por menor NLL de validacion en la segunda epoca, con un limite de 30 epocas y paciencia de 7; la ejecucion registrada duro 9 epocas. La separacion de Max19K se hizo por grupos de documentos para evitar fuga de informacion. La revision del codificador fijada es `4d89bc2f7aa7365d8eca444a11158065928c1dfd`.
+El entrenamiento uso 5.969 preguntas (4.769 de Max19K y 1.200 de SNLI-TR), con 862 ejemplos de validacion y 393 de calibracion de temperatura. Optimizador AdamW con learning rate inicial 0,0003, weight decay 0,05, dropout 0,30 y 0,12, recorte de norma de gradiente en 1, batch 64 y semilla 42. La seleccion de checkpoint se hizo por menor NLL de validacion, que recayo en la epoca 2; el entrenamiento registro 9 epocas con paciencia 7 y un limite de 30. A partir de la segunda epoca la perdida de entrenamiento siguio bajando mientras la de validacion aumento, lo que indica sobreajuste temprano.
 
 ## Capacidades
 
-- Seleccion multiple en turco: dado un estado y una pregunta, puntua un conjunto de opciones y devuelve la mas probable junto con las probabilidades de todas ellas.
-- Clasificacion de intencion y subdominio en conversaciones o consultas.
-- Deteccion de tematicas de seguridad y moderacion (con las reservas indicadas en limitaciones).
-- Clasificacion de sentimiento y de dominio tematico.
-- Respuesta a preguntas tipo FAQ y de conocimiento acotado.
-- Discriminacion de spam en textos turcos.
-- Calibracion de confianza: expone probabilidades por opcion, con metricas ECE y Brier publicadas.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generacion de texto libre.
-- No soporta vision, audio ni modo thinking.
+- Clasificacion de opcion multiple en turco: puntua cada opcion y devuelve la de mayor probabilidad junto con la distribucion completa.
+- Salida calibrada: probabilidades por opcion, con metricas de calibracion publicadas (ECE, Brier, NLL).
+- Entrada estructurada de tres campos: situacion, pregunta y lista de opciones (minimo dos, no vacias y distintas).
+- No genera texto libre ni justificacion; no es un modelo conversacional.
+- No soporta tool calling, function calling ni razonamiento multi-paso.
+- Monolingue: solo turco.
+- Capacidades multimodales (vision, audio): no disponibles.
 
 ## Casos de uso
 
-- Enrutado de intenciones en asistentes conversacionales: el modelo recibe el estado de la conversacion y la ultima consulta del usuario, y elige entre un conjunto cerrado de intenciones (consulta de pedido, devolucion, queja, informacion). Su coste es bajo porque no genera texto.
-- Clasificacion de tickets de soporte por subdominio: con un estado que resume el ticket y opciones como "facturacion", "envio" o "cuenta", el modelo devuelve la categoria mas probable y permite priorizar la cola de atencion.
-- Moderacion de contenido en turco: puntuar opciones de seguridad sobre un texto permite un primer filtro automatico, siempre que se combine con revision humana por el desequilibrio documentado en el dataset de seguridad.
-- Seleccion de respuesta en sistemas FAQ: dado un estado con la consulta del cliente y opciones que son respuestas candidatas preexistentes, el modelo elige la mas adecuada sin necesidad de generar texto nuevo.
-- Filtro de spam en formularios o comentarios: clasificar entre "spam" y "no spam" con la probabilidad asociada para decidir si se envia a revision.
-- Analisis de sentimiento en encuestas o resenas: elegir entre opciones de polaridad sobre un texto corto, con la ventaja de exponer una distribucion de probabilidad calibrable.
-- Etiquetado semiautomatico de datasets turcos: usar el modelo como preanotador de seleccion multiple y reservar la revision humana para los casos de baja confianza.
+- Enrutamiento de intenciones en turco: clasificar una consulta de usuario entre un conjunto cerrado de intenciones (por ejemplo, las 2.194 preguntas de la tarea Niyet del Turkish Decision Benchmark, donde obtiene 67,05 % de acierto). El modelo devuelve la intencion mas probable y su confianza, lo que permite derivar a un flujo u otro.
+- Clasificacion de tickets de soporte por subdominio: usar la situacion y la pregunta del ticket para elegir entre categorias predefinidas (57,38 % en la tarea Alt alan del mismo benchmark), con umbral de confianza para escalar a revision humana.
+- Filtrado de spam y contenido no deseado en turco: puntuar opciones binarias o de pocas clases sobre mensajes entrantes; el resultado en la tarea Spam de HakemBench es 30,29 %, por lo que solo es viable como senal auxiliar combinada con otras reglas.
+- Evaluacion de modelos de embeddings en turco: servir como referencia metodologica para comparar encoders congelados sobre tareas de decision, dado que el repo incluye codigo de carga, verificacion SHA-256 de pesos y metricas reproducibles.
+- Investigacion sobre calibracion: el modelo publica ECE, Brier y NLL por conjunto, lo que permite estudiar el efecto de la temperatura y del desbalance de etiquetas en clasificadores de opcion multiple.
+- Prototipado de encuestas y formularios: puntuar respuestas candidatas a preguntas cerradas generadas automaticamente, siempre que el numero de opciones sea pequeno y el dominio este bien representado en los datos de entrenamiento.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor sobre subconjuntos de eleccion multiple. No son comparables con benchmarks oficiales agregados.
+Resultados publicados en la model card (solo subconjuntos Choice; no comparables directamente con benchmarks oficiales combinados):
 
-| Conjunto | Correctas / total | Precision | Azar | Regla "primera opcion" | NLL | Brier | ECE |
+| Conjunto | Aciertos / total | Precision | Azar | Siempre primera opcion | NLL | Brier | ECE |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Validacion | 432 / 862 | 50,12% | 21,47% | No disponible | 1,3848 | 0,4638 | 0,0534 |
-| HakemBench | 884 / 1.605 | 55,08% | 20,50% | 21,68% | 1,3262 | 0,6625 | 0,1448 |
-| Turkish Decision Benchmark | 4.801 / 11.085 | 43,31% | 17,67% | 42,08% | 1,4903 | 0,6849 | 0,0345 |
+| Validacion | 432 / 862 | 50,12 % | 21,47 % | — | 1,3848 | 0,4638 | 0,0534 |
+| HakemBench | 884 / 1.605 | 55,08 % | 20,50 % | 21,68 % | 1,3262 | 0,6625 | 0,1448 |
+| Turkish Decision Benchmark | 4.801 / 11.085 | 43,31 % | 17,67 % | 42,08 % | 1,4903 | 0,6849 | 0,0345 |
 
 Desglose por tarea:
 
-| Tarea | Correctas / total | Modelo | Regla "primera opcion" |
+| Tarea | Aciertos / total | Modelo | Siempre primera opcion |
 |---|---:|---:|---:|
-| HakemBench - Educacion | 270 / 320 | 84,38% | 12,50% |
-| HakemBench - Legal | 193 / 308 | 62,66% | 25,00% |
-| HakemBench - FAQ | 328 / 670 | 48,96% | 24,63% |
-| HakemBench - Spam | 93 / 307 | 30,29% | 21,50% |
-| Turkish Decision - Intencion | 1.471 / 2.194 | 67,05% | 28,94% |
-| Turkish Decision - Subdominio | 1.259 / 2.194 | 57,38% | 24,75% |
-| Turkish Decision - Pregunta especifica | 63 / 115 | 54,78% | 73,91% |
-| Turkish Decision - Seguridad | 1.112 / 2.194 | 50,68% | 93,62% |
-| Turkish Decision - Sentimiento | 505 / 2.194 | 23,02% | 52,37% |
-| Turkish Decision - Dominio | 391 / 2.194 | 17,82% | 9,07% |
+| HakemBench · Egitim | 270 / 320 | 84,38 % | 12,50 % |
+| HakemBench · Hukuk | 193 / 308 | 62,66 % | 25,00 % |
+| HakemBench · Preguntas frecuentes | 328 / 670 | 48,96 % | 24,63 % |
+| HakemBench · Spam | 93 / 307 | 30,29 % | 21,50 % |
+| Turkish Decision · Intencion | 1.471 / 2.194 | 67,05 % | 28,94 % |
+| Turkish Decision · Subdominio | 1.259 / 2.194 | 57,38 % | 24,75 % |
+| Turkish Decision · Pregunta especial | 63 / 115 | 54,78 % | 73,91 % |
+| Turkish Decision · Seguridad | 1.112 / 2.194 | 50,68 % | 93,62 % |
+| Turkish Decision · Emocion | 505 / 2.194 | 23,02 % | 52,37 % |
+| Turkish Decision · Dominio | 391 / 2.194 | 17,82 % | 9,07 % |
 
-En el Turkish Decision Benchmark el modelo supera la regla "primera opcion" en solo 136 preguntas (1,23 puntos porcentuales), y en sentimiento y seguridad queda por debajo de esa regla trivial. La temperatura de calibracion sugerida era 1,2599, pero se mantuvo T = 1 porque la ECE de validacion empeoraba de 0,0534 a 0,0668.
+En el Turkish Decision Benchmark el modelo supera la regla de elegir siempre la primera opcion en solo 136 preguntas (1,23 puntos porcentuales). En la tarea de seguridad, 2.054 de las preguntas tienen la respuesta correcta en la primera opcion, lo que distorsiona la precision agregada.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en la informacion publicada. El repositorio pesa 0.0 GB porque solo contiene la cabeza MLP y el codigo; el codificador INT4-G32 se descarga aparte.
-- El codificador esta cuantizado en INT4-G32, lo que reduce el peso en memoria respecto a un modelo de 1B en FP16, pero el autor no publica cifras de VRAM ni latencia.
-- GPU recomendadas: no disponible. Por el tamano del codificador y la cabeza MLP (2M parametros en FP32), es plausible que quepa en GPUs de consumo, pero no hay datos que lo confirmen.
-- Despliegue: el autor proporciona `predict_mlp.py` con la funcion `load_mlp` y un entorno `requirements.txt`; no menciona vLLM, llama.cpp, Ollama ni TGI.
-- El cargador verifica el SHA-256 de los archivos del codificador contra `mlp.json`, lo que anade un paso de comprobacion en el arranque.
+- VRAM estimada: no disponible en la informacion proporcionada. El encoder base tiene 1.000 millones de parametros y se distribuye en INT4-G32, lo que en la practica reduce la huella frente a FP16; la cabeza MLP (1,99 M de parametros en FP32) es despreciable. No se publican cifras de memoria medidas.
+- GPU recomendadas: no disponible. No se especifica hardware de entrenamiento ni de inferencia.
+- GPU de consumo: no confirmado; el encoder INT4 podria caber en GPUs de consumo con 8-16 GB de VRAM, pero no hay datos publicados que lo verifiquen.
+- Opciones de despliegue: el repo proporciona un modulo Python local (`predict_mlp.load_mlp`), con verificacion SHA-256 de los ficheros del encoder contra `mlp.json`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de modelos comparables en la informacion proporcionada. Como referencia interna, el propio autor compara el modelo contra dos baselines triviales (seleccion aleatoria y "elegir siempre la primera opcion"), pero no contra otros clasificadores o encoders turcos.
+No hay datos comparativos directos en la informacion disponible. El modelo se evalua sobre subconjuntos Choice propios y la model card advierte explicitamente de que no debe compararse con puntuaciones oficiales de benchmarks combinados.
 
-| Modelo | Parametros | Contexto | Licencia | Precision (Turkish Decision) |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| BTX24 Bilge Embedding 1B Decision MLP INT4-G32 | 1.999.168 entrenables en la MLP | No disponible | No disponible | 43,31% |
-| Regla "primera opcion" | 0 | No aplica | No aplica | 42,08% |
-| Seleccion aleatoria | 0 | No aplica | No aplica | 17,67% |
+| BTX24-Bilge-Embedding-1B-Decision-MLP-INT4-G32 | 1,99 M entrenables + encoder 1B congelado | No disponible | No disponible | Hugging Face, 0 descargas |
+| BILGEM-AI/Bilge-embedding-1B (base) | 1B | No disponible | No disponible (bilge.gov.tr/license) | Hugging Face |
+| BTX24/BTX24-Bilge-Embedding-1B-INT4-G32 (encoder) | 1B | No disponible | No disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Modelo marcado como experimental y version 0.1.0; el autor indica que no ha sido aprobado por TUBITAK ni por TUBITAK BILGEM.
-- Uso previsto exclusivamente de investigacion: no debe usarse como unico sistema para decisiones que afecten a personas, bloqueo de seguridad, evaluacion legal o sancion automatica.
-- Rendimiento global modesto: en el Turkish Decision Benchmark solo supera la regla "primera opcion" en 1,23 puntos porcentuales, y en sentimiento (23,02% frente a 52,37%) y seguridad (50,68% frente a 93,62%) queda por debajo de esa regla.
-- Fuerte desequilibrio en el subconjunto de seguridad: en 2.054 de las preguntas la primera opcion es la correcta, por lo que la precision total no refleja el rendimiento real en seguridad.
-- Calibracion irregular: la ECE en HakemBench es 0,1448, muy superior a la de validacion (0,0534); un umbral de confianza valido en un conjunto puede no serlo en otro.
-- Solo turco; no hay soporte multilingue declarado.
-- No genera texto libre ni justificaciones, lo que limita su auditabilidad en entornos regulados.
-- El numero de opciones afecta a las probabilidades: anadir o quitar opciones cambia la distribucion.
-- Licencia no disponible: no se puede confirmar el uso comercial sin contactar con el autor.
-- El codificador se descarga por separado y puede ejecutar codigo Python personalizado al cargarse; conviene revisar el codigo y los terminos de acceso del modelo base antes de usarlo.
-- El repositorio no incluye los pesos del codificador (0.0 GB), por lo que el despliegue depende de un segundo repositorio y de su disponibilidad.
+- Version experimental (v0.1.0) con 0 descargas y 0 likes; no hay evidencia de uso en produccion.
+- Licencia no disponible en la ficha; la model card remite a bilge.gov.tr/license, que debe revisarse antes de cualquier uso comercial.
+- En el Turkish Decision Benchmark el modelo apenas supera la regla trivial de elegir siempre la primera opcion (43,31 % frente a 42,08 %), por lo que el rendimiento agregado no es fiable.
+- Fuerte desbalance de etiquetas: 2.054 preguntas de seguridad tienen la respuesta correcta en la primera opcion, lo que infla la precision agregada y hace que la tarea de seguridad no sea interpretable de forma aislada.
+- En tareas de emocion (23,02 %) y dominio (17,82 %) el modelo queda por debajo de la regla de "siempre primera opcion" (52,37 % y 9,07 % respectivamente en dominio, donde si mejora).
+- Solo turco; no hay soporte multilingue.
+- No genera texto ni justificaciones; no sirve para tareas generativas ni conversacionales.
+- El numero y el orden de las opciones alteran las probabilidades; anadir o quitar opciones cambia la distribucion.
+- Sobreajuste temprano: la perdida de validacion aumento desde la epoca 2.
+- La model card advierte de que no debe usarse de forma autonoma en decisiones que afecten a personas, bloqueo por seguridad, evaluacion juridica ni sanciones automaticas.
+- La carga del encoder puede ejecutar codigo Python personalizado de un repo fijado a una revision; conviene auditar el codigo y revisar las condiciones de acceso del modelo base.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/BTX24/BTX24-Bilge-Embedding-1B-Decision-MLP-INT4-G32
-- Codificador base (INT4-G32): https://huggingface.co/BTX24/BTX24-Bilge-Embedding-1B-INT4-G32
-- Licencia Bilge: https://bilge.gov.tr/license
-- Dataset Max19K: https://huggingface.co/datasets/cisimcik/turkish-decisions-max-19k
-- Dataset SNLI-TR: https://huggingface.co/datasets/yilmazzey/sdp2-nli
-- Metricas del autor: metrics.json (incluido en el repositorio del modelo)
+- Encoder congelado INT4-G32: https://huggingface.co/BTX24/BTX24-Bilge-Embedding-1B-INT4-G32
+- Modelo base: https://huggingface.co/BILGEM-AI/Bilge-embedding-1B
+- Licencia referenciada por el autor: https://bilge.gov.tr/license
+- Dataset de entrenamiento 1: https://huggingface.co/datasets/cisimcik/turkish-decisions-max-19k
+- Dataset de entrenamiento 2: https://huggingface.co/datasets/yilmazzey/sdp2-nli

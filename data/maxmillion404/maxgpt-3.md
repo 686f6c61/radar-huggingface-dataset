@@ -2,87 +2,88 @@
 
 ## Resumen
 
-MaxGPT-3 es un modelo de lenguaje de tipo GPT entrenado desde cero (sin pesos preentrenados ni la librería `transformers`) por Maxwell Brohm, un estudiante de secundaria, y publicado bajo el identificador `MaxMillion404/MaxGPT-3` en Hugging Face. Se trata del mayor de la familia Classic MaxGPT, con 252.135.424 parámetros reales según los pesos en safetensors (el autor lo describe como "235M"), 16 bloques transformer, dimensión oculta de 1024, 16 cabezas de atención y una ventana de contexto de 1024 tokens.
+MaxGPT-3 es un modelo de lenguaje de tipo GPT entrenado desde cero por Maxwell Brohm (bajo el usuario MaxMillion404 en Hugging Face), un estudiante de instituto, como parte de la familia experimental MaxGPT. Se trata de un transformer decoder-only de 235 millones de parametros (16 bloques, dimension oculta 1024, 16 cabezas de atencion) con una ventana de contexto de 1024 tokens y un tokenizador BPE propio de 16.000 tokens, todo implementado en PyTorch sin usar la libreria `transformers` ni pesos preentrenados.
 
-El modelo se preentrenó durante aproximadamente 6-7 días en una única GPU RTX 5070 de 12 GB, con 2,44 millones de pasos y unos 20.000 millones de pasadas de tokens sobre una mezcla de siete conjuntos de datos con cerca de 5.000 millones de tokens únicos, siguiendo la receta "train past optimal" popularizada por LLaMA. El resultado es un modelo pequeño con pérdida final en torno a 2,0, orientado a generar respuestas con estructura de chatbot (formato USER/ASSISTANT) pero con la deriva temática propia de su escala.
+El modelo fue preentrenado durante aproximadamente 6-7 dias sobre una sola GPU RTX 5070 de 12 GB, acumulando 2,44 millones de pasos y unos 20.000 millones de token-passes sobre una mezcla de siete datasets con aproximadamente 5.000 millones de tokens unicos, siguiendo la receta de "entrenar mas alla del optimo de Chinchilla" popularizada por LLaMA. La perdida final ronda 2,0.
 
-Su relevancia es fundamentalmente educativa y de investigación: documenta de forma transparente el proceso completo de entrenamiento de un LM desde cero, con tokenizador BPE propio de 16.000 tokens, código de inferencia incluido y una progresión clara en la familia (MaxGPT-1, 2, 3 y 3.5). No está pensado para producción ni compite con modelos de su tamaño entrenados sobre corpus mucho mayores.
+Su relevancia es principalmente educativa y de investigacion: demuestra el ciclo completo de construccion de un LLM (tokenizador, arquitectura, entrenamiento, formateo de prompt) con recursos de consumo. No obstante, sus capacidades son las esperables en un modelo de 235M: respuestas con estructura plausible que derivan del tema, y una memoria conversacional muy limitada (el propio autor senala que no recuerda un nombre mencionado unos turnos antes).
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only tipo GPT (16 bloques, hidden size 1024, 16 cabezas) |
-| Parámetros totales | 252.135.424 |
-| Parámetros activos | No aplica (modelo denso) |
+| Arquitectura | Transformer decoder-only (GPT clasico) |
+| Parametros totales | 252.135.424 (segun metadatos del Hub; la model card indica 235M) |
+| Parametros activos | No aplica (modelo denso) |
 | Longitud de contexto | 1024 tokens |
-| Tipos de cuantización | No disponible (solo se distribuyen pesos safetensors; el autor no documenta cuantizaciones) |
-| Idiomas soportados | Inglés (en) |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; no se documentan versiones GGUF ni cuantizadas) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 1,0 GB, incluye código Python propio) |
+| Formato de pesos | safetensors (PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-MaxGPT-3 es un transformer decoder-only clásico con 16 bloques, dimensión de modelo 1024 y 16 cabezas de atención, entrenado con un tokenizador byte-pair encoding de 16.000 tokens implementado desde cero por el autor. No utiliza la librería `transformers`: el repositorio incluye `config.py`, `model.py`, `tokenizer.py`, `sample.py` y `run.py`, de modo que la inferencia se ejecuta con PyTorch y safetensors directamente.
+MaxGPT-3 es un transformer decoder-only de estilo GPT clasico con 16 bloques transformer, dimension oculta de 1024 y 16 cabezas de atencion. Usa un tokenizador byte-pair encoding de 16.000 tokens escrito desde cero por el autor. No se documentan innovaciones como atencion lineal, decodificacion especulativa ni arquitecturas hibridas; el diseno es deliberadamente "clasico" dentro de la serie MaxGPT.
 
-El preentrenamiento se realizó en una sola RTX 5070 (12 GB) durante unos 6-7 días, con 2,44 millones de pasos y aproximadamente 20.000 millones de pasadas de tokens sobre una mezcla de siete conjuntos de datos que suman cerca de 5.000 millones de tokens únicos. El autor indica que se entrenó más allá del punto óptimo de Chinchilla (receta "train past optimal" de LLaMA) y que la pérdida final quedó alrededor de 2,0. No se documenta en la información disponible el uso de RLHF, DPO ni otras fases de alineación para esta versión; MaxGPT-3.5 es la variante con fine-tuning de chat. Tampoco se detallan innovaciones arquitectónicas adicionales (atención lineal, decodificación especulativa, MoE): es un diseño GPT convencional.
+El entrenamiento se realizo desde cero (sin pesos preentrenados) durante unos 6-7 dias en una unica RTX 5070 de 12 GB, con 2,44 millones de pasos y aproximadamente 20.000 millones de token-passes sobre una mezcla de siete datasets que suman unos 5.000 millones de tokens unicos. El autor indica que se entreno mas alla del punto optimo de Chinchilla, siguiendo la receta de LLaMA, con una perdida final cercana a 2,0. No se mencionan fases de RLHF ni DPO para esta version (MaxGPT-3.5 es la variante con ajuste fino conversacional). El formato de prompt de entrenamiento es `USER: pregunta\nASSISTANT: respuesta`, y el tokenizador aprendio el final de la pregunta junto con `ASSISTANT: ` (con espacio) como una sola pieza; el autor corrigio los scripts en diciembre de 2026 para respetar ese formato.
 
 ## Capacidades
 
-- Generación de texto en inglés con formato de chat USER/ASSISTANT aprendido durante el preentrenamiento.
-- Producción de respuestas con estructura y apariencia de chatbot, aunque con tendencia a desviarse del tema.
-- Razonamiento y conocimiento factual limitados por su escala (235M-252M parámetros) y por el volumen de entrenamiento (~5.000 millones de tokens únicos).
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- Capacidades multilingües: solo inglés declarado; no hay evidencia de otros idiomas.
-- No dispone de visión, audio ni modo "thinking".
-- Memoria conversacional muy limitada: el propio autor señala que el modelo no recuerda un nombre mencionado pocos turnos antes, limitación que estudia su investigación MaxGPT-Planck.
+- Generacion de texto en ingles con estructura plausible de respuesta conversacional.
+- Razonamiento basico y respuestas a preguntas generales, con deriva tematica frecuente.
+- Codigo y matematicas: no se documentan capacidades especificas ni evaluaciones; por tamano y entrenamiento, son limitadas.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: solo ingles.
+- Capacidad especial: formato de chat fijo `USER: ... / ASSISTANT: ...` aprendido durante el preentrenamiento; no hay modo "thinking", vision ni audio.
+- Memoria conversacional muy limitada: el autor documenta que el modelo no recuerda un nombre mencionado unos turnos antes.
 
 ## Casos de uso
 
-- Estudio didáctico de entrenamiento de LLM: el repositorio incluye todo el código (configuración, modelo, tokenizador, muestreo) y permite reproducir y modificar el pipeline completo en una sola GPU de consumo.
-- Experimentos académicos sobre memoria y contexto: sirve como banco de pruebas a pequeña escala para investigar la pérdida de información entre turnos, línea que el autor aborda con MaxGPT-Planck.
-- Generación de texto creativo breve en inglés: con 1024 tokens de contexto y muestreo a temperatura 0,8 y top-k 50, es adecuado para borradores de párrafos o ejercicios de escritura, no para textos largos coherentes.
-- Docencia y demostraciones de tokenización BPE: el tokenizador de 16.000 tokens escrito desde cero permite ilustrar el funcionamiento de BPE en clase sin depender de librerías externas.
-- Comparativas de escalado dentro de la familia MaxGPT: al compartir diseño y datos con MaxGPT-1 (23M), MaxGPT-2 (110M) y MaxGPT-3.5, permite estudiar empíricamente el efecto del tamaño y del fine-tuning de chat.
-- Pruebas de inferencia en hardware modesto: el modelo cabe en GPUs de consumo y en CPU/Apple MPS, por lo que sirve para validar pipelines de despliegue ligeros con PyTorch y safetensors.
+- Experimentacion educativa sobre LLMs: sirve para estudiar el ciclo completo de entrenamiento (tokenizador BPE, arquitectura transformer, formateo de prompt) en una sola GPU de consumo, ya que todo el codigo y los pesos estan disponibles.
+- Investigacion sobre memoria conversacional: el autor lo usa como punto de partida de su linea de investigacion MaxGPT-Planck para estudiar por que el modelo olvida informacion de turnos anteriores.
+- Generacion de texto de relleno o prototipado: para demos locales de chat en ingles donde no se requiera precision factual, aprovechando su contexto de 1024 tokens y su formato USER/ASSISTANT.
+- Banco de pruebas de infraestructura de inferencia: con 252M de parametros y safetensors, es util para validar pipelines de carga en PyTorch (CUDA, MPS o CPU) antes de pasar a modelos mayores.
+- Ensenanza de tecnicas de entrenamiento: la receta documentada (5B tokens unicos, 20B token-passes, entrenamiento mas alla del optimo de Chinchilla) sirve como caso practico reproducible para cursos y talleres.
+- Base para ajuste fino propio: al estar bajo Apache 2.0 y en safetensors, se puede partir de el para experimentos de SFT o DPO a pequena escala, como hizo el autor con MaxGPT-3.5.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El único dato de rendimiento reportado por el autor es la pérdida final de preentrenamiento, en torno a 2,0, sin comparación con métricas estandarizadas como MMLU, HumanEval o GSM8K.
+No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica reportada es la perdida final de entrenamiento, cercana a 2,0.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos en safetensors ocupan aproximadamente 1,0 GB (252M parámetros en fp32); en fp16 serían unos 0,5 GB. Con overhead de activaciones y caché KV para 1024 tokens, cabe holgadamente en GPUs de 4-8 GB.
-- GPU recomendadas: cualquier GPU con soporte CUDA y al menos 2-4 GB de VRAM; el autor entrenó en una RTX 5070 de 12 GB, pero la inferencia es mucho más ligera.
-- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060, RTX 4060, RTX 4090 y similares; también en Apple Silicon vía MPS y en CPU.
-- Opciones de despliegue: el método documentado es PyTorch + safetensors con el código propio del repositorio (`run.py`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, y no se distribuyen pesos GGUF.
-- Latencia y throughput: no disponibles. El script de ejemplo muestrea 120 tokens con temperatura 0,8 y top-k 50 en CUDA, MPS o CPU, sin cifras de velocidad publicadas.
+- VRAM estimada para inferencia: aproximadamente 1 GB en fp32 (252M parametros x 4 bytes) y unos 500 MB en fp16/bf16; el repo ocupa 1,0 GB en safetensors.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM libre; el autor lo entrena y ejecuta en una RTX 5070 de 12 GB.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090, etc.), asi como en Apple MPS y CPU.
+- Opciones de despliegue: scripts propios en PyTorch (`run.py`, `config.py`, `model.py`, `tokenizer.py`, `sample.py`) con `torch` y `safetensors`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no hay pesos GGUF publicados).
+- Latencia y throughput estimados: no disponibles. La configuracion de muestreo por defecto es 120 tokens, temperatura 0,5 y top-k 50.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Entrenamiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Entrenamiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MaxGPT-3 | 252M (nominal 235M) | 1024 | ~5B tokens únicos, 20B pasadas, desde cero | Apache 2.0 | Hugging Face, pesos safetensors + código propio |
-| MaxGPT-3.5 | 235M | 1024 | MaxGPT-3 + fine-tuning de chat | Apache 2.0 (según familia) | Hugging Face |
-| MaxGPT-2 | 110M | 512 | Desde cero, corpus menor | Apache 2.0 (según familia) | Hugging Face |
-| GPT-2 small (referencia de tamaño) | 124M | 1024 | WebText, ~40 GB de texto | MIT (pesos publicados por OpenAI) | Hugging Face, múltiples formatos |
+| MaxGPT-3 | 235M (252M en metadatos) | 1024 | Desde cero, ~5B tokens unicos, GPT clasico | Apache 2.0 | Hugging Face + GitHub |
+| MaxGPT-3.5 | 235M | 1024 | MaxGPT-3 + ajuste fino de chat | Apache 2.0 | Hugging Face (familia MaxGPT) |
+| MaxGPT-Mini (Neo) | 113M | 1024 | Diseno moderno (GQA, RoPE, SwiGLU), SFT + DPO | No disponible | Familia MaxGPT |
+| GPT-2 (124M / 355M) | 124M / 355M | 1024 | Preentrenado por OpenAI | MIT (pesos) | Hugging Face |
 
-La comparación con GPT-2 small es solo orientativa por escala: MaxGPT-3 usa un corpus mucho menor (~5.000 millones de tokens únicos frente a decenas de miles de millones) y no se han publicado benchmarks que permitan comparar calidad. No se dispone de datos de benchmarks de MaxGPT-3 frente a alternativas.
+Frente a GPT-2, MaxGPT-3 tiene un tamano intermedio (235M) y un tokenizador propio de 16.000 tokens en lugar del BPE de 50.257 tokens de GPT-2; ambos comparten contexto de 1024 tokens. Frente a MaxGPT-Mini, MaxGPT-3 usa un diseno clasico sin GQA, RoPE ni SwiGLU, pero con mas parametros. No hay benchmarks publicados que permitan comparar rendimiento numerico entre ellos.
 
 ## Limitaciones y advertencias
 
-- Deriva temática: el autor advierte explícitamente que las respuestas parecen estructuradas pero se desvían del tema, comportamiento esperable en un modelo de 235M.
-- Memoria conversacional muy débil: no recuerda información proporcionada pocos turnos antes, lo que lo hace inadecuado para diálogos multi-turno con estado.
-- Riesgo elevado de alucinación y de afirmaciones factualmente incorrectas por el tamaño del modelo y el volumen limitado de datos.
-- Contexto corto (1024 tokens) e idioma único (inglés); no hay soporte declarado de otros idiomas.
-- Sin fases documentadas de RLHF/DPO en esta versión: no está alineado para seguridad ni para seguir instrucciones de forma fiable.
-- Licencia Apache 2.0: permite uso comercial y modificación con atribución, pero el estado del modelo (calidad, alucinaciones) desaconseja su uso en producción.
-- Sin cuantizaciones publicadas (GGUF, GPTQ, AWQ) ni integración con servidores de inferencia estándar; el despliegue requiere el código propio del repositorio.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta: no hay validación comunitaria ni informes independientes de calidad.
+- Deriva tematica: el autor advierte que produce respuestas "con apariencia real" que se desvian del tema, comportamiento tipico de un modelo de 235M.
+- Memoria conversacional muy limitada: no recuerda informacion de unos pocos turnos antes (caso documentado con un nombre).
+- Riesgo de alucinacion alto: sin benchmarks ni ajuste conversacional, no es fiable para datos factuales.
+- Solo ingles: no hay soporte multilingue.
+- Contexto corto (1024 tokens): insuficiente para documentos largos o conversaciones extensas.
+- Formato de prompt estricto: si se llama a `generate()` directamente, el prompt debe terminar en `ASSISTANT: ` (con espacio); de lo contrario las respuestas empiezan a mitad de frase.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo no esta pensado para produccion por sus limitaciones de calidad.
+- Sin cuantizaciones publicadas (GGUF, etc.): el despliegue fuera de PyTorch requiere conversion manual.
+- Modelo con 0 descargas y 0 likes en el Hub en el momento de la consulta: sin validacion de la comunidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/MaxMillion404/MaxGPT-3
-- Repositorio GitHub con código y write-up: https://github.com/MaxwellBrohm/MaxGPT
+- GitHub (codigo y write-up completo): https://github.com/MaxwellBrohm/MaxGPT
 - Web del autor: https://maxwellbrohm.com

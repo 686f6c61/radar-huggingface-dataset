@@ -5,7 +5,7 @@
   "author": "Zeteng",
   "url": "https://huggingface.co/Zeteng/qwen_yue_qa_finetuned_int4",
   "created_at": "2025-06-05T11:53:09.000Z",
-  "updated_at": "2026-10-24T09:49:04.000Z",
+  "updated_at": "2026-12-19T05:50:55.000Z",
   "license": "cc-by-nc-nd-4.0",
   "license_family": "non-commercial",
   "pipeline_tag": "text-generation",

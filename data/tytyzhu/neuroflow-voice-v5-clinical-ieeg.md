@@ -2,99 +2,105 @@
 
 ## Resumen
 
-NeuroFlow-Voice v5 Clinical iEEG es un conjunto de checkpoints de destilación causal para síntesis de voz a partir de señales de electrocorticografía (ECoG) y estereoelectroencefalografía (sEEG) en pacientes con esclerosis lateral amiotrófica (ELA) y otras condiciones clínicas. Lo desarrolla TYTYZhu (organización INNVATION1) y se publica bajo licencia MIT en formato PyTorch y ONNX. El modelo resuelve el problema de convertir actividad cortical invasiva en habla sintetizada en tiempo real, con latencia cero hacia el futuro (0.0 ms de lookahead), algo que los modelos fundacionales no causales no consiguen.
+NeuroFlow-Voice v5 / v5.1 × Clinical iEEG es un conjunto de checkpoints de destilación causal para neuroprótesis del habla, desarrollado por TYTYZhu (repositorio GitHub INNVATION1/NeuroFlow-Voice). El modelo convierte señales de electrofisiología intracraneal (ECoG subdural, ECoG de alta densidad en vSMC y sEEG 3D) en representaciones que alimentan un sintetizador de voz congelado, permitiendo síntesis de voz en tiempo real a partir de actividad cerebral. Resuelve el problema de la comunicación asistida en pacientes con ELA u otras condiciones que impiden el habla, escalando desde un único paciente con microelectrodos Utah intracorticales a 15 sujetos clínicos en tres modalidades de registro.
 
-La pieza central es un estudiante causal destilado (`CausalDistilledIEEGStudent`) que combina un read-in cortical con kernel de Fourier 3D (`PerceiverCoordReadIn`) y un transformer causal de 6 capas con `d=384`, RoPE y buffer circular de KV-cache. Se entrena por destilación de un profesor offline (Meta FAIR Universal Brain, CC BY-NC 4.0) usado exclusivamente en un subproceso aislado, sin que sus pesos queden embebidos en los checkpoints publicados. El estudiante se conecta a un sintetizador de voz congelado (`NeuroFlow-Voice-v5`, 160 hablantes, LibriTTS-R 100h, MeanFlow de 2 pasos) para producir audio a 24 kHz.
-
-La relevancia actual está en que escala la neuroprótesis de habla desde arrays intracorticales Utah de un solo paciente a ECoG subdural clínico de 128 canales en ELA, sEEG de 10 sujetos y ECoG de alta densidad de 256 canales en la corteza motora ventral (vSMC). Los resultados reportados muestran mejoras sustanciales frente al profesor fundacional no causal y frente a entrenamiento desde cero, con pasos de inferencia de 6.54–7.21 ms en CPU de un solo núcleo.
+La arquitectura del estudiante es un transformer causal de 6 capas con dimensión 384, RoPE y KV-cache en anillo, precedido por un módulo de lectura `PerceiverCoordReadIn` con kernel cortical de Fourier 3D. El modelo tiene 0,0 ms de lookahead futuro y se ejecuta en CPU mononúcleo a 2,70–3,34 ms por paso en INT8 Q8 (6,22–7,00 ms en FP32). Se distribuye con pesos PyTorch, ONNX FP32/INT8 y bundles WebAssembly para inferencia en navegador, con licencia MIT y tamaño de repositorio de 1,2 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal (6 capas, `d=384`, RoPE) con read-in cortical `PerceiverCoordReadIn` (kernel de Fourier 3D) y buffer circular de KV-cache; sintetizador de voz MeanFlow de 2 pasos |
-| Parametros totales | no disponible (checkpoints de ~55 MB en PyTorch) |
+| Arquitectura | Transformer causal de 6 capas, d=384, RoPE, KV-cache en anillo; entrada `PerceiverCoordReadIn` con kernel cortical de Fourier 3D |
+| Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | ventana causal fija de 20 ms por paso (50 Hz); sin lookahead futuro (0.0 ms) |
-| Tipos de cuantizacion | FP32 en ONNX; no se documentan otras cuantizaciones |
-| Idiomas soportados | inglés (`en`) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | FP32, INT8 Q8 (WASM-safe dinámico) |
+| Idiomas soportados | inglés (en) |
 | Licencia | MIT |
-| Formato de pesos | PyTorch (`.pt`) y ONNX (`.onnx`) |
+| Formato de pesos | PyTorch (.pt), ONNX (FP32 e INT8 Q8), WebAssembly (onnx_web/) |
 
 ## Arquitectura y entrenamiento
 
-El estudiante causal procesa señales iEEG en ventanas de 20 ms (50 Hz) con 0.0 ms de lookahead futuro, lo que lo hace apto para inferencia en tiempo real. La arquitectura consta de un read-in que proyecta coordenadas de electrodos mediante un kernel de Fourier 3D sobre la corteza, seguido de un transformer causal de 6 capas con dimensión 384, RoPE y un buffer circular de KV-cache que permite estado incremental por paso. El modelo se exporta a ONNX FP32 con equivalencia numérica verificada por debajo de 1e-5 y sin fugas de información futura.
+El estudiante `CausalDistilledIEEGStudent` combina un módulo de lectura de coordenadas `PerceiverCoordReadIn` basado en kernel cortical de Fourier 3D con un transformer causal de 6 capas y dimensión 384, con RoPE y KV-cache en anillo. El diseño es estrictamente causal (0,0 ms de lookahead futuro), lo que permite inferencia en tiempo real paso a paso. La salida del estudiante se conecta a un sintetizador de voz `2-Step MeanFlow` congelado, entrenado con 160 hablantes de LibriTTS-R (100 h), alojado en el repositorio `TYTYZhu/NeuroFlow-Voice-v5`.
 
-El entrenamiento se basa en destilación de conocimiento desde Meta FAIR Universal Brain (modelo fundacional multimodal de 113.000+ horas, 21.000+ sujetos, CC BY-NC 4.0), usado exclusivamente offline en un subproceso aislado para exportar objetivos suaves solo del split de entrenamiento (0.0 fuga en val/test). Los checkpoints publicados son independientes y no requieren dependencias de `torchtitan`/`neuraltrain`. Los datos de entrenamiento incluyen los conjuntos clínicos Angrick 2025 (ECoG 128 canales en ELA, 50 palabras y NGSLS), Bouchard EC2 y GP31 (ECoG 256 canales en vSMC, articulación CV de 57 sílabas) y un conjunto sEEG de 10 sujetos. La síntesis final se realiza con el prior acústico congelado `NeuroFlow-Voice-v5` (MeanFlow de 2 pasos, 160 hablantes, LibriTTS-R 100h).
+El entrenamiento se basa en destilación de conocimiento desde el modelo fundacional `Universal Brain` de Meta FAIR (113.000+ horas multimodales, licencia CC BY-NC 4.0), utilizado exclusivamente en un subproceso offline aislado para exportar objetivos suaves solo del split de entrenamiento (sin fuga de val/test). Los checkpoints distribuidos no contienen pesos ni dependencias de `Universal Brain` ni de `torchtitan/neuraltrain`. El conjunto de datos de referencia es `openslr/libritts_r`. Las métricas declaradas son WER y PER. En el track intracortical (T15, 45 sesiones) se reportan 6,03 % Text WER y 9,98 % Whisper WER con 33,62 ms en modo S1-Dense. En el track clínico de 15 cerebros se reportan adaptación cross-subject 3D-MNI de 5,4 s y compensación espacial de pitch de +35,59 pp con 12 mm (18 canales).
 
 ## Capacidades
 
-- Síntesis de voz a partir de ECoG subdural de 128 canales y sEEG 3D de 10 sujetos, además de ECoG de alta densidad de 256 canales.
-- Decodificación de habla en tiempo real con ventanas causales de 20 ms y 0.0 ms de lookahead.
-- Articulación fonémica: decodificación de sílabas CV (57 clases) y palabras abiertas (~700 palabras NGSLS).
-- Detección de actividad de voz (VAD) con AUROC reportado de 0.8457.
-- Robusta a deriva crónica de señal (+17m documentado en ECoG de ELA).
-- Inferencia en CPU de un solo núcleo vía ONNX Runtime (6.54–7.21 ms por paso P50).
-- Salida de audio a 24 kHz mediante el sintetizador MeanFlow congelado.
-- Modos de síntesis `Mode S2` y `Mode S1-Dense`.
-- No se documenta soporte de tool calling, agentes, visión, audio de entrada ni capacidades multilingües más allá del inglés.
+- Síntesis de voz a partir de señales neuronales (ECoG subdural de 128 canales, ECoG vSMC de 256 canales y sEEG 3D de 10 sujetos).
+- Inferencia causal en tiempo real con 0,0 ms de lookahead futuro.
+- Ejecución en CPU mononúcleo (2,70–3,34 ms por paso en INT8 Q8) y en navegador mediante ONNX Runtime Web con WASM SIMD.
+- Adaptación cross-subject en espacio 3D-MNI (5,4 s).
+- Compensación espacial de pitch para desplazamientos de electrodos (12 mm, 18 canales).
+- Soporte de cuantización INT8 Q8 dinámica compatible con WASM.
+- Visualización sincronizada de mapa de calor cortical 3D-MNI a 50 FPS en la demo.
+- No se documentan capacidades de tool calling, agentes, visión, matemáticas ni razonamiento general.
 
 ## Casos de uso
 
-- Neuroprótesis de habla para pacientes con ELA: el modelo decodifica ECoG subdural crónico de 128 canales y genera voz sintetizada en tiempo real, adecuado por su latencia causal de 20 ms y su robustez a deriva de señal a largo plazo.
-- Comunicación asistida en ensayos clínicos con sEEG: permite evaluar decodificación de habla en cohortes de 10 sujetos con electrodos de profundidad, útil para protocolos de investigación multicéntricos.
-- Rehabilitación post-ictus con ECoG de alta densidad: la suite vSMC de 256 canales permite mapear articulación fonémica para terapias de recuperación del habla.
-- Investigación en neurociencia del lenguaje: el modelo sirve como banco de pruebas causal para estudiar la dinámica temporal de la producción del habla a resolución de 20 ms.
-- Despliegue en hardware embebido o de borde: los grafos ONNX de un solo núcleo con 6.54–7.21 ms por paso permiten integrar el decodificador en sistemas portátiles sin GPU.
-- Evaluación comparativa de modelos fundacionales: al destilar un profesor no causal de 500 ms a un estudiante causal de 20 ms, sirve para estudiar el compromiso entre regularización fundacional y resolución temporal.
-- Generación de datasets sintéticos de habla para aumento de datos en investigación de BCI, usando el prior acústico congelado con hablantes controlados.
+- Comunicación asistida para pacientes con ELA: el modelo convierte ECoG subdural crónico de 128 canales en representaciones de voz que el sintetizador MeanFlow transforma en habla sintetizada, permitiendo comunicación verbal a pacientes con pérdida del habla por esclerosis lateral amiotrófica.
+- Neuroprótesis de habla intracortical: con microelectrodos Utah de 256 canales (track T15, 45 sesiones), el estudiante causal genera representaciones para síntesis continua de frases con 6,03 % Text WER, adecuado para implantes de alta densidad.
+- Investigación clínica con sEEG 3D: los checkpoints de 10 sujetos permiten adaptación cross-subject en 5,4 s en espacio 3D-MNI, facilitando estudios multi-paciente sin reentrenamiento completo.
+- Inferencia en navegador para demostración y validación: los bundles WASM INT8 Q8 (13,9 MB) permiten ejecutar los estudiantes clínicos en el navegador sin coste de servidor, útil para validación remota por parte de clínicos e investigadores.
+- Compensación de deriva de electrodos: la compensación espacial de pitch (+35,59 pp con 12 mm) permite mantener calidad de síntesis cuando los electrodos se desplazan, reduciendo recalibraciones en implantes crónicos.
+- Integración en pipelines de investigación BCI: el formato ONNX FP32/INT8 y PyTorch permite integrar el estudiante en flujos de decodificación neuronal existentes que alimenten sintetizadores de voz.
+- Evaluación de destilación causal: el modelo sirve como referencia para estudiar destilación de modelos fundacionales neuronales a estudiantes causales con restricciones de latencia.
 
 ## Benchmarks y rendimiento
 
-| Suite clínica | Desde cero causal (0.0 ms) | Profesor Universal Brain (>= 500 ms) | Estudiante destilado (0.0 ms) | ONNX CPU P50 / P99 |
-|---|---|---|---|---|
-| Angrick 2025 ELA 128-ch ECoG 50words (1.500 train / 300 test) | 77.25% PER / 69.67% WER | Base-LoRA 77.39% PER / 75.67% WER | 66.28% PER / 57.67% WER (42.33% exact word, W2V 79.17%) | 6.54 / 7.83 ms |
-| Angrick 2025 25% low-data (375 trials) y deriva +17m | 98.59% PER; +17m 10-trial 90.82% WER | no disponible | 81.90% PER (-16.69 pp); +17m 10-trial 89.80% | no disponible |
-| Angrick NGSLS (~700 palabras abiertas) | no disponible | no disponible | 89.06% PER; VAD AUROC 0.8457 | no disponible |
-| Bouchard EC2 (256-ch vSMC, 57 sílabas CV) | no disponible | no disponible | 63.36% PER; 47.45% active frame acc | no disponible |
-| Bouchard GP31 (256-ch fronto-temporal, 3.428 train / 904 test) | no disponible | no disponible | no disponible | no disponible |
+| Metrica | Valor | Contexto |
+|---|---|---|
+| Text WER | 6,03 % | Track intracortical T15, 45 sesiones |
+| Whisper WER | 9,98 % | Track intracortical T15, 45 sesiones |
+| Latencia modo S1-Dense | 33,62 ms | Track intracortical T15 |
+| Val PER | 69,48 % | Angrick 2025, 128-ch ALS 50words, estudiante A3 |
+| Test PER | 70,32 % | Angrick 2025, 128-ch ALS 50words, estudiante A3 |
+| Mode S1 MCD | 4,464 dB | Angrick 2025, 128-ch ALS 50words |
+| Adaptación cross-subject 3D-MNI | 5,4 s | Track clínico 15 cerebros |
+| Compensación espacial de pitch | +35,59 pp | 12 mm (18 canales) |
+| Paso CPU INT8 Q8 | 2,70–3,34 ms | Mononúcleo |
+| Paso CPU FP32 | 6,22–7,00 ms | Mononúcleo |
+
+No se han publicado resultados de benchmarks comparativos con modelos externos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (checkpoints de ~55 MB en PyTorch; el coste dominante es el sintetizador MeanFlow congelado, no cuantificado en la información).
-- GPU recomendadas: no se especifican; el decodificador está optimizado para CPU de un solo núcleo.
-- Cabe en GPU de consumo: sí, el estudiante causal es de tamaño reducido (~55 MB); el sintetizador de voz requiere recursos adicionales no detallados.
-- Opciones de despliegue: ONNX Runtime (CPU de un solo núcleo, verificado), PyTorch nativo; no se documentan vLLM, llama.cpp, Ollama ni TGI (no aplicables a este pipeline audio-a-audio).
-- Latencia y throughput: 6.54–7.21 ms P50 y 7.83 ms P99 por paso en CPU de un solo núcleo; 50 pasos por segundo de señal (20 ms por ventana).
+- VRAM estimada: no disponible; el estudiante se ejecuta en CPU mononúcleo, por lo que no requiere GPU.
+- GPU recomendadas: no aplica para inferencia del estudiante; el sintetizador MeanFlow congelado puede requerir GPU según el despliegue, dato no disponible.
+- Cabe en CPU consumer: sí, con 2,70–3,34 ms por paso en INT8 Q8 y 6,22–7,00 ms en FP32 en un solo núcleo.
+- Cabe en navegador: sí, mediante ONNX Runtime Web con WASM SIMD (bundles de 13,87–13,91 MB en INT8 Q8).
+- Opciones de despliegue: ONNX Runtime (CPU y Web), PyTorch, WebAssembly (`onnx_web/`).
+- Latencia y throughput: 2,70–3,34 ms por paso en INT8 Q8; 33,62 ms en modo S1-Dense para el track intracortical; throughput no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto temporal | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NeuroFlow-Voice v5 Clinical iEEG | no disponible (~55 MB por checkpoint) | 20 ms causal, 0.0 ms lookahead | MIT | Hugging Face, GitHub | Destilado de Universal Brain; decodificador causal + sintetizador MeanFlow |
-| Meta FAIR Universal Brain | no disponible | 500 ms (2.0 Hz) no causal | CC BY-NC 4.0 | GitHub | Profesor fundacional; no causal, no apto para tiempo real |
-| NeuroFlow-Voice v5 (prior acústico) | no disponible | no aplica (síntesis) | MIT | Hugging Face | Sintetizador MeanFlow de 2 pasos, 160 hablantes, congelado |
-| Modelos BCI de habla intracortical (Utah array) | no disponible | no disponible | no disponible | no disponible | No se dispone de comparativa numérica en la información |
+| NeuroFlow-Voice v5.1 Clinical iEEG | no disponible | no disponible | Text WER 6,03 % (T15); PER 70,32 % (Angrick 50words) | MIT | Hugging Face, GitHub, demo WASM |
+| Universal Brain (Meta FAIR) | no disponible | no disponible | no disponible | CC BY-NC 4.0 | GitHub |
+| NeuroFlow-Voice v5 (sintetizador MeanFlow) | no disponible | no disponible | no disponible | MIT (según repo) | Hugging Face |
+
+No se dispone de datos de benchmarks de los modelos comparables en la información proporcionada, por lo que la comparación cuantitativa no está disponible.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés; no se documentan otros idiomas.
-- Entrenado y validado en cohorts clínicas pequeñas (1.500 trials en Angrick 50words, 375 en low-data), lo que limita la generalización a nuevos pacientes y montajes de electrodos.
-- Depende de la geometría específica de los electrodos (128-ch, 256-ch, sEEG 3D); no es un modelo plug-and-play para cualquier configuración.
-- El rendimiento cae drásticamente con pocos datos (98.59% PER desde cero en low-data) y con deriva crónica de señal (89.80% WER a 10 trials tras +17m).
-- Riesgo de alucinación en la síntesis de voz: el prior acústico congelado puede generar audio plausible no fiel a la intención neural, especialmente en palabras fuera de vocabulario.
-- Sesgos de los datasets de entrenamiento (LibriTTS-R y cohorts clínicas) no documentados; posibles sesgos de hablante, edad y condición clínica.
-- Licencia MIT en los checkpoints, pero el profesor Universal Brain es CC BY-NC 4.0 y se usó solo offline; verificar que el uso comercial del estudiante destilado no quede afectado por la licencia del profesor en la jurisdicción aplicable.
-- No apto para uso clínico directo sin validación regulatoria; es un artefacto de investigación.
-- No se documentan cuantizaciones más allá de FP32, lo que limita el despliegue en hardware de muy bajos recursos.
+- El modelo solo soporta inglés; no hay soporte multilingüe documentado.
+- Los corpus públicos clínicos de ECoG/sEEG para producción de habla solo ofrecen sesiones cortas de palabra o sílaba (15–60 min) y no existen corpus abiertos multi-hora de frases continuas en inglés, lo que limita la evaluación en frases clínicas continuas.
+- El modelo fundacional profesor (Universal Brain) tiene licencia CC BY-NC 4.0, pero los checkpoints distribuidos son MIT y no contienen pesos del profesor; el uso comercial de los estudiantes no está restringido por la licencia del profesor según la model card.
+- Riesgo de alucinación en la síntesis de voz: no se documentan mecanismos de detección de errores en la salida de habla.
+- La generalización cross-subject requiere adaptación (5,4 s en 3D-MNI); sin adaptación el rendimiento puede degradarse.
+- La compensación de deriva de electrodos solo se valida hasta 12 mm (18 canales); desplazamientos mayores no están cubiertos.
+- El modelo está formalmente sellado en v5.1.0 y no se prevén actualizaciones hasta que se publiquen datasets clínicos multi-hora.
+- No se documentan sesgos específicos del modelo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/TYTYZhu/NeuroFlow-Voice-v5-Clinical-iEEG
-- Demo en vivo (HF Space): https://huggingface.co/spaces/TYTYZhu/NeuroFlow-Voice-v5-Demo
-- Prior acústico congelado: https://huggingface.co/TYTYZhu/NeuroFlow-Voice-v5
+- Sintetizador congelado: https://huggingface.co/TYTYZhu/NeuroFlow-Voice-v5
+- Demo WASM: https://huggingface.co/spaces/TYTYZhu/NeuroFlow-Voice-v5-Demo
 - Repositorio GitHub: https://github.com/INNVATION1/NeuroFlow-Voice
-- Whitepaper técnico 09: https://github.com/INNVATION1/NeuroFlow-Voice/blob/main/09_V5_UniversalBrain_Clinical_iEEG_Report.md
+- Whitepaper 10 (v5.1): https://github.com/INNVATION1/NeuroFlow-Voice/blob/main/10_V5_1_TimeDecoupled_MultiCohort_iEEG_Report.md
+- Whitepaper 09 (v5): https://github.com/INNVATION1/NeuroFlow-Voice/blob/main/09_V5_UniversalBrain_Clinical_iEEG_Report.md
 - Showcase de audio: https://innvation1.github.io/NeuroFlow-Voice/#v5-ubm-ieeg-demo
-- Meta FAIR Universal Brain: https://github.com/facebookresearch/universal-brain
-- Dataset LibriTTS-R: https://openslr.org/141/
+- Código de la demo: https://github.com/INNVATION1/NeuroFlow-Voice/tree/main/hf_space_wasm_demo
+- Universal Brain (Meta FAIR): https://github.com/facebookresearch/universal-brain

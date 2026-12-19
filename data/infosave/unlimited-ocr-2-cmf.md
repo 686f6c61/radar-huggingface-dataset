@@ -2,98 +2,93 @@
 
 ## Resumen
 
-Unlimited-OCR-2-cmf es la distribución cuantizada del modelo Baidu Unlimited-OCR-2, un parser de documentos multimodal especializado en lectura de múltiples páginas en una sola pasada. El paquete lo publica el usuario infosave en formato CMF (fichero único propietario) para `cortiq`, un motor de inferencia escrito en Rust que no depende de Python ni de frameworks de machine learning. El modelo original combina un encoder visual DeepEncoder (SAM ViT-B alimentando CLIP-L) con un decoder transformer de 12 capas con mezcla de expertos (MoE) cuya atención lee como máximo 512 tokens por paso, independientemente de la longitud del documento.
+Unlimited-OCR-2-cmf es la version cuantizada y empaquetada en formato CMF del modelo baidu/Unlimited-OCR-2, un parser de documentos desarrollado por Baidu que procesa multiples paginas en una sola pasada. La publica el usuario infosave dentro del ecosistema cortiq, un motor de inferencia escrito en Rust sin dependencias de Python ni de frameworks de machine learning. El modelo combina un encoder visual DeepEncoder (SAM ViT-B alimentando a CLIP-L) con un decodificador de 12 capas de mezcla de expertos (MoE) cuya atencion lee como maximo 512 tokens por paso, independientemente de la longitud del documento.
 
-El interés de esta versión reside en el empaquetado: ofrece dos ficheros CMF listos para ejecutar en GPU de consumo (Vulkan, Metal, CUDA, DX12) y en CPU, con cuantizaciones de 8 bits (q8_2f, 3,78 GB) y 4 bits (q4tp, 2,37 GB), manteniendo el encoder en 16 bits. El modelo base es de Baidu y la licencia es MIT, lo que permite uso comercial sin restricciones adicionales.
+La relevancia de esta ficha radica en que ofrece una via de despliegue ligera y portable (Vulkan, Metal, CUDA, DX12) para un modelo de vision-lenguaje orientado a OCR y parsing estructural de documentos, con salida en formato de bloques jerarquicos con coordenadas en rejilla 0-999. El repo ocupa 6,2 GB e incluye dos archivos: una cuantizacion de 8 bits del decodificador (3,78 GB) y otra de 4 bits (2,37 GB), ambas con encoder en 16 bits.
 
-La relevancia actual es doble: por un lado, demuestra que un parser OCR de nivel documental puede ejecutarse con latencias de primer token de 1,1-1,2 s en GPU dedicada y 4,9 s en Apple Silicon; por otro, introduce un motor de inferencia alternativo (cortiq) que evita el stack Python/PyTorch habitual en producción.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | DeepEncoder (SAM ViT-B + CLIP-L) + decoder transformer MoE de 12 capas con atención limitada a 512 tokens por paso |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible (arquitectura MoE, sin cifra publicada) |
-| Longitud de contexto | no disponible en tokens; atención limitada a 512 tokens por paso, sin límite práctico de páginas por pasada |
-| Tipos de cuantización | q8_2f (decoder 8 bits, encoder 16 bits), q4tp (decoder 4 bits, encoder 16 bits) |
-| Idiomas soportados | inglés (en), ruso (ru), chino (zh) |
+| Arquitectura | Vision-lenguaje: DeepEncoder (SAM ViT-B + CLIP-L) + decodificador transformer MoE de 12 capas |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (MoE; numero de expertos y activos no publicados) |
+| Longitud de contexto | atencion limitada a 512 tokens por paso; admite documentos de multiples paginas sin limite explicito |
+| Tipos de cuantizacion | q8_2f (decodificador 8 bits, encoder 16 bits), q4tp (decodificador 4 bits, encoder 16 bits) |
+| Idiomas soportados | en, ru, zh |
 | Licencia | MIT |
-| Formato de pesos | CMF (fichero único para cortiq); el original en Transformers 4.52 float32 |
+| Formato de pesos | CMF (archivos unicos para cortiq) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base sigue un diseño de dos etapas. El encoder visual DeepEncoder combina un backbone SAM ViT-B con un proyector CLIP-L; una imagen individual se divide en hasta 16 tiles de 640×640 más una vista global de 1024×1024, mientras que varias imágenes se procesan únicamente con la vista de 1024×1024. El decoder es un transformer de 12 capas con mezcla de expertos cuya atención opera sobre ventanas de 512 tokens como máximo por paso, lo que permite procesar documentos de muchas páginas sin que el coste de atención crezca con la longitud total.
+El modelo base es baidu/Unlimited-OCR-2. Su pipeline es image-text-to-text: un DeepEncoder compuesto por SAM ViT-B que alimenta a CLIP-L procesa las imagenes de entrada, y un decodificador de 12 capas con mezcla de expertos genera la salida. La innovacion principal es que la atencion lee como maximo 512 tokens por paso sea cual sea la longitud del documento, lo que permite procesar muchas paginas en una unica pasada sin degradacion de contexto. Una sola imagen se divide en hasta 16 mosaicos de 640x640 mas una vista de 1024x1024; varias imagenes se procesan solo con la vista de 1024x1024.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La model card del paquete cuantizado solo describe el proceso de cuantización: el fichero q8_2f reproduce los primeros 300 tokens greedy de una página de forma idéntica al original float32, y el q4tp conserva el 98,5 % de los caracteres. El preprocesado replica el del original (bicúbica de punto fijo de Pillow). En documentos largos, las coordenadas y el orden de bloques vecinos pueden variar en empates cercanos, comportamiento que también aparece en el original al comparar float32 con bf16.
+La cuantizacion reproduce el preprocesado del original (bicubico de punto fijo de Pillow) y, segun la model card, los primeros 300 tokens greedy de una pagina son identicos al original en el caso q8_2f y coinciden en el 98,5 % de caracteres en q4tp. Sobre documentos largos, las coordenadas y el orden de bloques vecinos pueden variar en empates cercanos, del mismo modo que ocurre en el propio original entre float32 y bf16. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO.
 
 ## Capacidades
 
-- Parsing OCR de documentos multipágina en una sola pasada, con un `<PAGE>` por página de entrada.
-- Detección y marcado de bloques estructurales (`<BLOCK>`) con tipo (título, texto, etc.), nivel jerárquico (`<LEVEL1>`) y coordenadas en una rejilla de 0-999.
-- Procesamiento de imágenes individuales con teselado de hasta 16 tiles de 640×640 más una vista global de 1024×1024.
-- Procesamiento conjunto de varias imágenes mediante la vista de 1024×1024.
-- Soporte multilingüe limitado a inglés, ruso y chino.
-- Servicio compatible con la API de chat completions de OpenAI (`/v1/chat/completions`) mediante `cortiq serve`.
-- Ejecución en GPU Vulkan, Metal, CUDA y DX12, y en CPU pura con `CMF_GPU=0`.
-- No expone tool calling, function calling, razonamiento multi-paso ni agentes.
-- No admite peticiones sin imagen: el modelo rechaza solicitudes que no incluyan una.
-- No permite personalizar la colocación de `<image>`; siempre usa el layout entrenado `<PAGE><image>`.
+- OCR y parsing estructural de documentos: genera un `<PAGE>` por pagina de entrada y marca cada bloque con tipo (`title`, `text`, etc.), nivel jerarquico y coordenadas en rejilla 0-999.
+- Procesamiento multipagina en una sola pasada, con orden de paginas controlado por el usuario.
+- Comprension de imagenes de documentos (image-text-to-text); las peticiones sin imagen son rechazadas.
+- Salida estructurada con etiquetas propias del modelo (`<PAGE>`, `<BLOCK>`, `<FORK>`) y uso siempre del layout entrenado `<PAGE><image>`; no se expone colocacion personalizada de `<image>`.
+- Multilingue en ingles, ruso y chino.
+- Servidor compatible con la API `/v1/chat/completions` mediante `cortiq serve`, aceptando multiples imagenes en un mismo mensaje.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni modo de pensamiento.
 
 ## Casos de uso
 
-- Digitalización masiva de archivos administrativos: el modelo procesa varias páginas por pasada con atención acotada a 512 tokens por paso, de modo que el coste no crece con la longitud del expediente; se puede lanzar un lote de páginas con un `--image` por página y obtener la estructura jerárquica con coordenadas para reconstruir el documento.
-- Extracción de tablas y bloques de contratos en pipelines de ingesta: la salida `<BLOCK>` con coordenadas 0-999 permite mapear cada fragmento a su posición en la página y alimentar un sistema de indexación o de revisión humana.
-- Procesamiento de facturas y albaranes en servidor sin stack Python: con `cortiq serve` y la API compatible con OpenAI, un servicio en Rust puede recibir imágenes por HTTP y devolver el parseo estructurado sin dependencias de PyTorch.
-- OCR en estaciones de trabajo con GPU de consumo: con 8 GB de VRAM para q4tp o 12 GB para q8_2f en tarjetas NVIDIA, AMD o Intel, se puede desplegar en equipos de oficina o portátiles con GPU integrada compatible con Vulkan o DX12.
-- Procesamiento en Apple Silicon para equipos de campo: en un M4 con GPU de 10 núcleos, q4tp decodifica a 112 tok/s y una página tarda 4,9 s hasta el primer token, con 4,7 GB de memoria, lo que permite trabajar en portátiles sin GPU dedicada.
-- Indexación de documentación técnica en ruso o chino: el soporte nativo de en, ru y zh cubre la digitalización de manuales y normativa en esos idiomas sin modelos auxiliares de traducción.
-- Preprocesado para RAG documental: la salida estructurada con niveles y coordenadas se puede convertir directamente en chunks con metadatos de página y posición, reduciendo el trabajo de post-procesado antes de la vectorización.
+- Digitalizacion masiva de archivos: el modelo procesa varias paginas por peticion con atencion acotada a 512 tokens por paso, lo que permite extraer texto y estructura de documentos extensos sin trocear manualmente.
+- Extraccion de layout para reconstruccion de PDF: la salida con bloques tipificados y coordenadas en rejilla 0-999 sirve para regenerar la estructura visual de la pagina en visores o pipelines de indexacion.
+- Indexacion de documentos para RAG: el parsing jerarquico (titulos con nivel y bloques de texto) facilita segmentar el contenido por secciones antes de generar embeddings.
+- Procesamiento de documentos multilingues en ingles, ruso y chino: util en entornos con corpora mixtos de esos tres idiomas.
+- Despliegue en equipos sin Python: al ser archivos CMF para cortiq (motor Rust), se integra en entornos donde no se quiere instalar PyTorch ni dependencias Python.
+- Inferencia en hardware de consumo: la cuantizacion q4tp cabe en 8 GB de VRAM en GPU NVIDIA o en Apple silicon con Metal, lo que permite ejecutar OCR local en estaciones de trabajo.
+- Servicio HTTP de parsing: mediante `cortiq serve` se expone un endpoint compatible con chat completions para integrarlo en aplicaciones backend.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card incluye únicamente métricas de velocidad y fidelidad de cuantización:
+No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye mediciones de rendimiento de inferencia:
 
-| Métrica | RTX PRO 4500 (Vulkan) | M4, 10-core GPU (Metal) | Xeon 10-core (CPU) |
-|---|---:|---:|---:|
-| Encoder, 1 tile 640×640 | 0,10 s | 0,35 s | no disponible |
-| Encoder, vista 1024×1024 | 0,24 s | 1,15 s | 16 s |
-| Ingesta de prompt | ~2600 tok/s | ~700 tok/s | no disponible |
-| Decode q8_2f | 323 tok/s | 95 tok/s | no disponible |
-| Decode q4tp | 319 tok/s | 112 tok/s | 67 tok/s (decoder) |
-| Decode a 24 páginas | 316 tok/s (q8_2f) | 137 tok/s (q4tp) | no disponible |
-| Primer token, página teselada | 1,2 s (con pesos cargados; +4 s en primera petición) | 4,9 s | no disponible |
+| Etapa | RTX PRO 4500 Blackwell, Vulkan | M4, 10 nucleos GPU, Metal |
+|---|---:|---:|
+| Encoder, un mosaico 640x640 | 0,10 s | 0,35 s |
+| Encoder, una vista 1024x1024 | 0,24 s | 1,15 s |
+| Ingesta de prompt | ~2600 tok/s | ~700 tok/s |
+| Decodificacion, q8_2f | 323 tok/s | 95 tok/s |
+| Decodificacion, q4tp | 319 tok/s | 112 tok/s |
 
-En CUDA (RTX A5000 24 GB, cortiq 0.8.96), q4tp decodifica a 319-320 tok/s, alcanza el primer token en 1,1 s y completa una página en 8-9 s incluyendo la carga del modelo; Vulkan en la misma tarjeta tarda 20-25 s. En CUDA se recomienda q4tp porque los expertos enrutados del fichero q8_2f aún no se ejecutan en la tarjeta.
+Datos adicionales: la velocidad de decodificacion se mantiene en documentos largos (316 tok/s a 24 paginas en la RTX PRO 4500, 137 tok/s en el M4 con q4tp). El primer token de una pagina con mosaicos llega en 1,2 s en la GPU tras cargar los pesos (la primera peticion anade unos 4 s), y en 4,9 s en el M4. En CPU (Xeon de 10 nucleos con `CMF_GPU=0`) el decodificador alcanza 67 tok/s y el encoder tarda 16 s para una vista de 1024x1024. En CUDA (RTX A5000 24 GB, cortiq 0.8.96) q4tp decodifica a 319-320 tok/s, el primer token llega en 1,1 s y una pagina tarda 8-9 s de extremo a extremo incluyendo la carga del modelo (Vulkan en la misma tarjeta: 20-25 s).
 
 ## Requisitos de hardware
 
-- VRAM: 8 GB para q4tp y 12 GB para q8_2f en GPU NVIDIA, AMD o Intel.
-- Apple Silicon: 4,7 GB de memoria por página con q4tp y 6,2 GB con q8_2f; ambos se ejecutan en la GPU vía Metal.
-- GPU recomendadas: RTX PRO 4500 Blackwell (Vulkan), RTX A5000 24 GB (CUDA), cualquier GPU con soporte Vulkan o DX12; en Apple, chips M-series con GPU de 10 núcleos o superior.
-- CPU pura: viable con `CMF_GPU=0`, pero el encoder tarda decenas de segundos por página (16 s para una vista 1024×1024 en un Xeon de 10 núcleos) y el decoder baja a 67 tok/s.
-- Despliegue: `cortiq-cli` (instalable con `cargo install cortiq-cli`, versión 0.8.54 o superior; build con `--features cuda` para CUDA) en modo `run` o `serve`; no se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia: primer token en 1,2 s en RTX PRO 4500 y 4,9 s en M4 para una página teselada; throughput de 316-323 tok/s en GPU dedicada y 95-137 tok/s en Apple Silicon.
+- VRAM: 8 GB contienen q4tp en GPU NVIDIA; 12 GB contienen q8_2f.
+- Apple silicon (Metal): una pagina ocupa 4,7 GB de memoria con q4tp y 6,2 GB con q8_2f.
+- GPU recomendadas: RTX PRO 4500 Blackwell (Vulkan), RTX A5000 24 GB (CUDA), Apple M4; se soportan NVIDIA (CUDA, Vulkan), AMD e Intel (Vulkan, DX12).
+- CPU solo: con `CMF_GPU=0` el encoder tarda decenas de segundos por pagina, por lo que no es recomendable para produccion.
+- Opciones de despliegue: motor cortiq (CLI `cortiq run` y servidor `cortiq serve` con endpoint `/v1/chat/completions`); binarios precompilados para Linux, macOS y Windows; requiere cortiq 0.8.54 o superior. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Nota CUDA: en CUDA conviene usar q4tp, porque los expertos enrutados de q8_2f aun no se ejecutan en la tarjeta.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la información proporcionada, por lo que no es posible establecer una comparativa cuantitativa con alternativas de la misma categoría.
+No se dispone de datos de benchmarks ni de especificaciones comparables de otros modelos en la informacion proporcionada; la comparativa con alternativas de la misma categoria no esta disponible.
 
 ## Limitaciones y advertencias
 
-- El modelo solo procesa imágenes: cualquier petición sin imagen es rechazada, lo que impide usarlo como modelo de texto general.
-- Cobertura lingüística limitada a inglés, ruso y chino; no se garantiza calidad en otros idiomas.
-- No expone tool calling, function calling ni razonamiento multi-paso, por lo que no sirve como agente autónomo.
-- El layout de entrada está fijado a `<PAGE><image>`; no se puede personalizar la colocación de la imagen.
-- En documentos largos, las coordenadas y el orden de bloques vecinos pueden variar en empates cercanos, incluso respecto al original float32 frente a su propia versión bf16.
-- En CUDA, el fichero q8_2f no ejecuta los expertos enrutados en la tarjeta; debe usarse q4tp en ese backend.
-- El formato CMF es propietario de cortiq y no es compatible con Transformers, vLLM ni llama.cpp, lo que limita la portabilidad del artefacto.
-- La licencia MIT del modelo base permite uso comercial, pero conviene verificar las condiciones del modelo original de Baidu antes de un despliegue en producción.
-- No se han publicado datos sobre sesgos, tasa de alucinación ni robustez ante documentos degradados.
+- El modelo solo lee imagenes: una peticion sin imagen es rechazada.
+- El layout entrenado `<PAGE><image>` se usa siempre; no se expone colocacion personalizada de `<image>`.
+- Idiomas limitados a ingles, ruso y chino; no se documenta soporte de castellano.
+- En documentos largos, las coordenadas y el orden de bloques vecinos pueden variar en empates cercanos, igual que en el original entre float32 y bf16.
+- En CUDA, q8_2f no ejecuta sus expertos enrutados en la tarjeta; hay que usar q4tp.
+- El procesamiento solo en CPU es muy lento en el encoder (decenas de segundos por pagina).
+- La generacion se detiene cuando se han emitido todas las paginas; hay que dimensionar `--max-tokens` para el documento completo.
+- Licencia MIT, la misma que el modelo original, sin restricciones adicionales documentadas para uso comercial.
+- No se documentan sesgos conocidos ni tasas de alucinacion; al ser una tarea de transcripcion, el riesgo principal es de errores de reconocimiento y de estructura, no de contenido inventado.
 
 ## Enlaces
 
-- Modelo cuantizado en Hugging Face: https://huggingface.co/infosave/Unlimited-OCR-2-cmf
-- Modelo base original: https://huggingface.co/baidu/Unlimited-OCR-2
-- Repositorio del formato CMF y del motor cortiq: https://github.com/infosave2007/cmf
-- Binarios precompilados de cortiq: https://github.com/infosave2007/cmf/releases
+- Modelo en Hugging Face: https://huggingface.co/infosave/Unlimited-OCR-2-cmf
+- Modelo base: https://huggingface.co/baidu/Unlimited-OCR-2
+- Repositorio CMF: https://github.com/infosave2007/cmf
+- Releases de binarios: https://github.com/infosave2007/cmf/releases
+- Crate cortiq-core: https://crates.io/crates/cortiq-core
+- Perfil del autor: https://huggingface.co/infosave

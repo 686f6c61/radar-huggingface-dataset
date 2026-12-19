@@ -2,115 +2,103 @@
 
 ## Resumen
 
-cfREF es un clasificador de cancer basado en fragmentomica de ADN libre circulante (cfDNA) disenado especificamente para mantener su rendimiento cuando se aplica a cohortes distintas de aquellas con las que fue entrenado. El problema que aborda es bien conocido en el ambito clinico: un clasificador entrenado en un conjunto de cohortes puede conservar su capacidad de ranking (AUC) en una cohorte nueva, pero el umbral de decision derivado del conjunto de origen produce demasiados falsos positivos o demasiados canceres no detectados. cfREF propone una red neuronal condicionada por referencia que adapta sus predicciones en inferencia usando un pequeno conjunto de muestras no cancerosas de la cohorte objetivo, sin actualizar los parametros de la red.
+cfREF es un clasificador de ADN libre circulante (cfDNA) basado en fragmentómica, desarrollado por el usuario qiongli0705, que aborda un problema concreto: los clasificadores entrenados en una cohorte mantienen su capacidad de ranking (AUC) al aplicarse a una cohorte nueva, pero el umbral de decisión derivado de la cohorte de origen produce demasiados falsos positivos o demasiados cánceres no detectados. cfREF resuelve esto condicionando cada predicción a un pequeño conjunto de muestras de referencia no cancerosas de la cohorte objetivo, sin actualizar los parámetros de la red.
 
-El modelo lo desarrolla qiongli0705 y se distribuye como implementacion de investigacion (version 0.2.0) que acompania al manuscrito "cfREF: a reference-conditioned neural network for cross-cohort cancer detection using cell-free DNA fragmentomics", archivado en Zenodo. No es un modelo de lenguaje ni un transformer generativo: es un estimador de clasificacion tabular implementado en PyTorch que opera sobre matrices de conteo de fragmentos de 5 Mb y metadatos de muestra.
+El modelo es una red neuronal de tipo perceptrón multicapa que codifica la consulta y los controles de referencia con un MLP compartido, y cuya cabeza de predicción recibe el embedding de la consulta, su diferencia respecto a la media de los embeddings de referencia y esa misma diferencia escalada por la desviación estándar de referencia. El paquete se distribuye como librería Python instalable (`cfref`) con estimador `CFREF`, flujo de evaluación `nested_lopo` y scripts de análisis. La versión 0.2.2 acompaña al manuscrito "cfREF: a reference-conditioned neural network for cross-cohort cancer detection using cell-free DNA fragmentomics".
 
-La relevancia actual del trabajo reside en su enfoque de evaluacion: compara cinco estrategias de adaptacion (regresion logistica con umbral fijo, recalibracion por cuantiles, estandarizacion de momentos a nivel de score, estandarizacion a nivel de feature y cfREF) sobre las mismas muestras de consulta mediante validacion anidada leave-one-cohort-out emparejada, lo que permite medir de forma rigurosa los compromisos entre especificidad y AUC en escenarios de cambio de dominio.
+La relevancia actual radica en que la adaptación de umbrales entre cohortes es un cuello de botella práctico en detección temprana de cáncer con biopsia líquida, y cfREF ofrece una alternativa medible frente a recalibración por cuantiles y estandarización por momentos, con validación emparejada leave-one-cohort-out sobre 361 muestras de plasma de cuatro cohortes publicadas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal feedforward (MLP compartido) condicionada por referencia; clasificador tabular |
-| Parametros totales | no disponible (dimension oculta 128, dimension de embedding 48; numero de parametros no publicado) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (entrada tabular de conteos de fragmentos de 5 Mb) |
-| Tipos de cuantizacion | no disponible (entrenamiento e inferencia en punto flotante estandar; ejecucion en CPU) |
-| Idiomas soportados | no aplica (modelo no linguistico) |
+| Arquitectura | Red neuronal de perceptrón multicapa (MLP) compartido con cabeza de predicción condicionada por referencias; dimensión oculta 128, dimensión de embedding 48 |
+| Parametros totales | No disponible (no se publica el recuento de parámetros) |
+| Parametros activos | No disponible (no es un modelo MoE) |
+| Longitud de contexto | No aplica (modelo tabular; las entradas son matrices de muestras por características, con matrices de recuento de fragmentos de 5 Mb) |
+| Tipos de cuantizacion | No disponible (no procede para este tipo de modelo) |
+| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
 | Licencia | MIT |
-| Formato de pesos | formato propio de serializacion del estimador (`.cfref`, via `model.save` / `CFREF.load`); no safetensors ni GGUF |
-| Version | 0.2.0 |
-| Entrada | Matriz muestras x features (conteos de fragmentos de 5 Mb) + referencias no cancerosas de la cohorte objetivo |
-| Salida | Logit no calibrado y prediccion binaria segun umbral derivado de controles de las cohortes de origen |
-| Dependencias | Python >= 3.10, NumPy >= 1.23, pandas >= 1.5, scikit-learn >= 1.2, PyTorch >= 2.0 |
-| Hardware de ejecucion | CPU |
+| Formato de pesos | Formato propietario del estimador `.cfref` (guardado y carga mediante `CFREF.save` / `CFREF.load`); no se distribuyen safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-cfREF codifica la consulta y los controles de referencia con un perceptron multicapa compartido. La cabeza de prediccion recibe tres componentes: el embedding de la consulta `e`, su diferencia respecto a la media de los embeddings de referencia `e - muR`, y esa misma diferencia escalada por la desviacion tipica de referencia `(e - muR) / sigmaR`. De este modo, el conjunto de referencia condiciona cada prediccion en el momento de la inferencia sin ningun ajuste de los parametros de la red. La salida es un logit no calibrado que se compara con un umbral estimado a partir de controles de las cohortes de origen.
+cfREF es una red neuronal de tipo MLP con codificación compartida entre la muestra consulta y el conjunto de controles de referencia de la cohorte objetivo. La cabeza de predicción recibe tres entradas: el embedding de la consulta `e`, la diferencia respecto a la media de los embeddings de referencia `e − μR`, y esa misma diferencia normalizada por la desviación estándar de referencia `(e − μR)/σR`. De este modo, el conjunto de referencias condiciona cada predicción en inferencia sin ningún ajuste de parámetros. La salida es un logit sin calibrar que se compara con un umbral estimado a partir de controles de la cohorte de origen.
 
-El entrenamiento utiliza episodios de cohorte de origen: en cada episodio se extraen controles de referencia y consultas disjuntas de la misma cohorte de origen. La configuracion por defecto es entropia cruzada binaria con logits, optimizador AdamW con tasa de aprendizaje 0.001 y weight decay 0.0001, 3000 episodios, lotes de consulta de hasta 32 muestras, dimension oculta 128 y dimension de embedding 48. La capacidad de la red se selecciona mediante particiones internas de las cohortes de origen dentro del flujo de validacion anidada. La construccion del umbral por defecto requiere al menos una cohorte de origen con 23 muestras no cancerosas.
+El entrenamiento utiliza episodios por cohorte de origen en los que se muestrean controles de referencia y consultas disjuntas de la misma cohorte. La configuración por defecto es entropía cruzada binaria con logits, optimizador AdamW con tasa de aprendizaje 0,001 y decaimiento de peso 0,0001, 3.000 episodios, lotes de consulta de hasta 32 muestras, dimensión oculta 128 y dimensión de embedding 48. En la evaluación anidada, la capacidad de la red se selecciona mediante particiones internas de las cohortes de origen. La construcción por defecto del umbral requiere al menos una cohorte de origen con 23 muestras no cancerosas.
 
-La evaluacion del manuscrito empleo 361 muestras de plasma de cuatro cohortes publicadas (Cristiano, Jiang, Snyder y Sun) obtenidas a traves de FinaleDB, con diez semillas y 60 extracciones de referencia por tamano de conjunto de referencia. El paquete incluye el flujo `nested_lopo` de evaluacion emparejada y los scripts de analisis que reproducen cada resultado del manuscrito y su suplemento.
+La evaluación del manuscrito empleó 361 muestras de plasma de cuatro cohortes publicadas (Cristiano, Jiang, Snyder y Sun) obtenidas a través de FinaleDB, con diez semillas y 60 extracciones de referencia por tamaño de conjunto de referencia. Se compararon cinco estrategias de decisión sobre las mismas muestras de consulta: regresión logística (LR) con umbral fijo de origen, LR con recalibración por cuantiles, LR con estandarización de momentos a nivel de puntuación, LR con estandarización de momentos a nivel de característica y cfREF.
 
 ## Capacidades
 
-- Clasificacion binaria de cancer (cancer frente a no cancer) a partir de matrices de conteo de fragmentos de cfDNA de 5 Mb.
-- Adaptacion al dominio de la cohorte objetivo en inferencia mediante un pequeno conjunto de muestras no cancerosas de referencia, sin reentrenamiento.
-- Condicionamiento por referencia: la prediccion incorpora la media y la desviacion tipica de los embeddings de las referencias objetivo.
-- Estimacion de un score continuo (logit) ademas de la decision binaria, lo que permite analisis de ranking (AUC) y de umbral.
-- Evaluacion emparejada mediante validacion anidada leave-one-cohort-out (`nested_lopo`), que compara estrategias sobre las mismas muestras de consulta.
-- Serializacion y restauracion del estimador entrenado (`save` / `load`).
-- Ejecucion en CPU, sin requisitos de GPU.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni capacidades multilingues; no es un modelo generativo.
+- Clasificación binaria tabular de muestras de cfDNA (cáncer frente a no cáncer) a partir de matrices de recuento de fragmentos por bins de 5 Mb.
+- Adaptación al dominio de la cohorte objetivo mediante condicionamiento por referencias no cancerosas, sin reentrenamiento de parámetros.
+- Evaluación emparejada leave-one-cohort-out anidada (`nested_lopo`) para comparar estrategias de adaptación sobre las mismas consultas.
+- Serialización del estimador entrenado (guardado y carga del modelo con su escalado ajustado en origen).
+- Funciona en CPU; no requiere GPU.
+- No dispone de generación de texto, razonamiento, código, matemáticas, visión, audio, tool calling, agentes ni capacidades multilingües: es un modelo estrictamente tabular de clasificación.
 
 ## Casos de uso
 
-- Investigacion en deteccion temprana de cancer mediante biopsia liquida: el modelo permite estudiar como se degrada un clasificador de fragmentomica al pasar de una cohorte a otra y cuantificar cuanto se recupera con referencias objetivo.
-- Adaptacion de clasificadores existentes a nuevas cohortes clinicas: con un conjunto pequeno de muestras no cancerosas del nuevo centro, cfREF ajusta el punto de operacion sin reentrenar, lo que resulta util cuando no hay canceres etiquetados en la cohorte destino.
-- Evaluacion metodologica de estrategias de adaptacion de dominio: el flujo `nested_lopo` permite comparar recalibracion por cuantiles, estandarizacion de momentos y condicionamiento por referencia sobre las mismas consultas, con diez semillas y multiples extracciones.
-- Control de falsos positivos en poblaciones con patologia benigna: los resultados del manuscrito muestran especificidad de 0.916 en cirrosis y 0.949 en hepatitis B dentro de la cohorte Jiang, lo que hace al modelo adecuado para estudiar cohortes con enfermedad hepatica benigna como confusor.
-- Analisis de sensibilidad al tamano del conjunto de referencia: el software permite barrer tamanos de referencia (por ejemplo, cinco controles) y medir la variabilidad del punto de operacion entre extracciones.
-- Reproducibilidad de resultados publicados: los scripts de `analysis/` y las matrices de conteo de 5 Mb permiten reproducir figuras y tablas suplementarias del manuscrito en trabajos de replicacion.
-- Docencia y prototipado en bioinformatica: el ejemplo sintetico de `examples/quickstart.py` y la suite de tests permiten integrar el estimador en pipelines de analisis sin datos reales.
+- Detección temprana de cáncer en biopsia líquida multicéntrica: el modelo permite aplicar un clasificador entrenado en una cohorte a un hospital o estudio nuevo disponiendo solo de un puñado de muestras de control no cancerosas de ese centro, evitando el desplome de especificidad que provoca el umbral de origen.
+- Validación externa de clasificadores fragmentómicos: el flujo `nested_lopo` permite medir de forma emparejada cómo se comportan cinco reglas de decisión distintas sobre las mismas consultas, lo que resulta útil para decidir qué estrategia de adaptación adoptar antes de desplegar un modelo.
+- Monitorización de poblaciones con controles benignos: en la cohorte Jiang, cfREF alcanzó una especificidad de 0,916 en cirrosis y 0,949 en hepatitis B, por lo que es adecuado en entornos donde los controles presentan patología hepática benigna que confunde a clasificadores con umbral fijo.
+- Investigación en fragmentómica: el paquete incluye las matrices de recuento de fragmentos de 5 Mb y los metadatos de muestra usados en el manuscrito, lo que permite reproducir figuras y tablas suplementarias y reutilizar los datos para nuevos métodos.
+- Selección de estrategia de adaptación en nuevos estudios: dado que cada estrategia muestra fortalezas distintas (LR con mejor ranking en Cristiano, estandarización por momentos con mayor especificidad entre las estrategias de referencia en esa cohorte, cfREF con el punto de operación más estable), el software sirve para cuantificar estos compromisos antes de fijar una regla de decisión.
+- Análisis de ablación del valor de las referencias objetivo: sustituir las referencias de la cohorte objetivo por controles de la cohorte de origen reduce la especificidad de cfREF en todos los objetivos, lo que permite aislar la contribución de la información de referencia en un estudio propio.
+- Integración en pipelines de análisis bioinformático: al ser una librería Python instalable con dependencias estándar (NumPy, pandas, scikit-learn, PyTorch) y ejecución en CPU, puede incorporarse como paso de clasificación en flujos existentes de procesamiento de cfDNA.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles en la model card corresponden a los hallazgos del manuscrito, no a una tabla de benchmarks estandar. Se recogen a continuacion tal como se describen:
+Los resultados publicados en la model card se refieren a métricas de clasificación sobre las cohortes evaluadas, no a benchmarks de propósito general:
 
-| Metrica / escenario | Resultado |
-|---|---|
-| AUC externo entre cohortes objetivo (regresion logistica con umbral de origen) | 0.690 a 1.000 |
-| Especificidad con umbral de origen fijado a 95% de especificidad | 0.333 a 1.000 segun cohorte objetivo |
-| Rango interpercentil 10-90 de especificidad por extraccion, Cristiano y Jiang con 5 controles de referencia, cfREF | 0.13 |
-| Mismo rango, recalibracion por cuantiles | 0.37 y 0.35 |
-| Especificidad de cfREF en controles de cirrosis (cohorte Jiang) | 0.916 |
-| Especificidad de cfREF en controles de hepatitis B (cohorte Jiang) | 0.949 |
-| AUC de cfREF frente a regresion logistica en muestras adicionales de Jiang | 0.831 frente a 0.653 |
-| Validacion en 173 muestras adicionales de FinaleDB | Estabilidad reproducida |
-| Validacion en conjunto curado con una muestra naive a tratamiento por participante | Estabilidad reproducida |
+| Metrica | cfREF | LR (umbral de origen) | Otras estrategias |
+|---|---|---|---|
+| AUC externo (rango entre cohortes objetivo) | No disponible de forma agregada | 0,690 a 1,000 | No disponible |
+| Especificidad con umbral de origen (objetivo 95%) | No aplica | 0,333 a 1,000 | No disponible |
+| Rango interdecílico (p10-p90) de especificidad por extracción, Cristiano y Jiang con 5 controles | 0,13 | No disponible | 0,37 (recalibración por cuantiles), 0,35 (otra estrategia de cuantiles) |
+| Especificidad en cirrosis (cohorte Jiang) | 0,916 | No disponible | No disponible |
+| Especificidad en hepatitis B (cohorte Jiang) | 0,949 | No disponible | No disponible |
+| AUC en Jiang (muestras adicionales) | 0,831 | 0,653 | No disponible |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ya que el modelo no es linguistico.
+La estabilidad del punto de operación de cfREF se reprodujo en 173 muestras adicionales de FinaleDB y en un conjunto curado con una muestra naive a tratamiento por participante. En Cristiano, cuyos controles eran individuos sanos, la puntuación de LR dio el mejor ranking y la LR con estandarización de momentos de la cohorte objetivo logró la mayor especificidad entre las estrategias con referencias objetivo.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el estimador se ejecuta en CPU segun la model card.
-- GPU: no se requiere ninguna GPU (ni A100, ni H100, ni RTX 4090). No se documenta soporte GPU.
-- Cabe en cualquier equipo de consumo: el requisito es Python 3.10 o superior con NumPy, pandas, scikit-learn y PyTorch 2.0 o superior.
-- Despliegue: instalacion como paquete Python (`python -m pip install .`) e invocacion directa del estimador `CFREF`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles. Los scripts de analisis se ejecutan como trabajos independientes de un solo hilo.
-- Memoria: el tamano del repositorio es de 0.0 GB; las matrices de conteo y metadatos se distribuyen en el repositorio y en el registro de Zenodo.
+- VRAM: no aplica; el estimador se ejecuta en CPU según la documentación del repositorio.
+- GPU recomendadas: no se requiere GPU; no se documentan GPU específicas.
+- GPU de consumo: no procede.
+- Despliegue: instalación mediante `python -m pip install .` desde la raíz del repositorio; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
+- Dependencias: Python 3.10 o superior, NumPy 1.23 o superior, pandas 1.5 o superior, scikit-learn 1.2 o superior y PyTorch 2.0 o superior.
+- Latencia y throughput: no disponibles. El entrenamiento por defecto ejecuta 3.000 episodios con lotes de consulta de hasta 32 muestras y dimensión oculta 128, lo que sugiere una carga computacional moderada en CPU, pero no se publican cifras de latencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Enfoque de adaptacion | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| cfREF | MLP condicionado por referencia | no disponible (oculta 128, embedding 48) | no aplica | Referencias objetivo en inferencia | MIT | Hugging Face + Zenodo |
-| Regresion logistica con umbral de origen | Modelo lineal | no disponible | no aplica | Ninguna (umbral fijo) | incluida en el repositorio | Codigo en `analysis/` |
-| Regresion logistica con recalibracion por cuantiles | Modelo lineal | no disponible | no aplica | Recalibracion del umbral con cuantiles objetivo | incluida en el repositorio | Codigo en `analysis/` |
-| Regresion logistica con estandarizacion de momentos (score o feature) | Modelo lineal | no disponible | no aplica | Estandarizacion con estadisticos objetivo | incluida en el repositorio | Codigo en `analysis/` |
+| cfREF | MLP condicionado por referencias para clasificación tabular de cfDNA | No disponible | No aplica | Especificidad estable (rango p10-p90 de 0,13 con 5 controles); AUC 0,831 en Jiang | MIT | Repositorio Hugging Face y archivo Zenodo |
+| LR con umbral de origen | Regresión logística con umbral fijo | No disponible | No aplica | AUC externo 0,690-1,000; especificidad 0,333-1,000 con umbral al 95% | No disponible | Implementada en el mismo paquete |
+| LR con recalibración por cuantiles | Regresión logística con umbral recalibrado | No disponible | No aplica | Rango p10-p90 de especificidad de 0,37 en Cristiano y Jiang | No disponible | Implementada en el mismo paquete |
+| LR con estandarización de momentos | Regresión logística con estandarización por características | No disponible | No aplica | Mayor especificidad entre las estrategias de referencia en Cristiano | No disponible | Implementada en el mismo paquete |
 
-Las cuatro alternativas se evaluan dentro del mismo marco del manuscrito, sobre las mismas muestras de consulta, lo que constituye la comparativa directa disponible. No se proporcionan comparaciones con otros clasificadores de cfDNA publicados ni con modelos de lenguaje.
+No se dispone de comparación con otros modelos externos de detección de cáncer basada en fragmentómica en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Implementacion de investigacion: la model card declara explicitamente que cfREF es una implementacion para estudiar la clasificacion de cfDNA entre cohortes, no un producto clinico validado.
-- Requiere referencias no cancerosas de la cohorte objetivo en inferencia; sin ellas no puede aplicar el condicionamiento por referencia. Sustituir las referencias objetivo por controles de las cohortes de origen reduce la especificidad en todos los objetivos evaluados.
-- El umbral por defecto necesita al menos una cohorte de origen con 23 muestras no cancerosas.
-- El rendimiento depende del tipo de controles: en la cohorte Cristiano, con controles de individuos sanos, las estrategias mas simples rankearon mejor las consultas que cfREF.
-- La salida es un logit no calibrado; la calibracion del punto de operacion debe validarse en cada nuevo contexto.
-- Evaluacion limitada a 361 muestras de plasma de cuatro cohortes publicadas mas 173 muestras adicionales de FinaleDB y un conjunto curado; la generalizacion a otras poblaciones, plataformas de secuenciacion y protocolos no esta establecida.
-- No se documentan sesgos demograficos ni analisis de subgrupos en la informacion disponible.
-- Riesgo de alucinacion no aplica (modelo no generativo); el riesgo relevante es la clasificacion erronea con consecuencias clinicas si se usa fuera de investigacion.
-- Licencia MIT: permite uso comercial y modificacion con atribucion, pero la licencia no implica validacion regulatoria ni aptitud clinica.
-- No soporta datos de texto, imagen ni audio; la entrada debe respetar el formato de matrices de conteo de fragmentos de 5 Mb y el esquema de features del entrenamiento.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin comunidad de usuarios establecida.
+- El umbral por defecto requiere al menos una cohorte de origen con 23 muestras no cancerosas; con menos muestras no puede construirse el umbral.
+- Las muestras de referencia de la cohorte objetivo deben mantenerse fuera de las consultas de evaluación; mezclarlas invalida la estimación de rendimiento.
+- El estimador almacena su escalado ajustado en origen, por lo que las entradas de predicción deben suministrarse sin escalar.
+- La salida es un logit sin calibrar; la interpretación como probabilidad no está garantizada.
+- La adaptación depende de la disponibilidad de controles no cancerosos de la cohorte objetivo; sustituirlos por controles de origen reduce la especificidad en todos los objetivos evaluados.
+- El rendimiento varía según la naturaleza de los controles: en cohortes con controles sanos (Cristiano) la regresión logística ofreció mejor ranking, mientras que cfREF destacó en cohortes con controles con patología benigna (Jiang).
+- La evaluación se limita a 361 muestras de plasma de cuatro cohortes publicadas más 173 muestras adicionales; no se documenta validación prospectiva ni en poblaciones clínicas independientes.
+- No se publican datos de sesgo, robustez frente a lotes de secuenciación distintos ni comportamiento en poblaciones no representadas en las cohortes de entrenamiento.
+- La licencia MIT permite uso comercial y modificación, pero no se documentan garantías clínicas ni aprobaciones regulatorias; el modelo no debe usarse como herramienta diagnóstica sin validación adicional.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el tamaño del repositorio se indica como 0.0 GB, lo que puede reflejar que los datos de análisis no están incluidos en el repositorio de Hugging Face.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/qiongli0705/cfREF
-- Archivo Zenodo de la version 0.2.0: https://doi.org/10.5281/zenodo.24954053
-- Manuscrito de referencia: "cfREF: a reference-conditioned neural network for cross-cohort cancer detection using cell-free DNA fragmentomics" (citado en la model card; enlace directo no disponible)
-- FinaleDB (origen de las cohortes): mencionado en la model card; enlace directo no disponible
-- Scripts de analisis y datos suplementarios: incluidos en el repositorio (`analysis/`) y en el registro de Zenodo (Supplementary Data 1-6)
+- Hugging Face: https://huggingface.co/qiongli0705/cfREF
+- Archivo Zenodo de la versión 0.2.2: https://doi.org/10.5281/zenodo.24960383
+- Manuscrito de referencia: "cfREF: a reference-conditioned neural network for cross-cohort cancer detection using cell-free DNA fragmentomics" (citado en la model card; no se proporciona URL directa)
+- FinaleDB (fuente de las cohortes de cfDNA): mencionado en la model card; no se proporciona URL directa

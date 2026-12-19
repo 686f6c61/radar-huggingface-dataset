@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "vishall713/LinkShield-Qwen3.5-2B-LoRA",
+  "slug": "vishall713-linkshield-qwen3-5-2b-lora",
+  "author": "vishall713",
+  "url": "https://huggingface.co/vishall713/LinkShield-Qwen3.5-2B-LoRA",
+  "created_at": "2026-12-16T13:39:00.000Z",
+  "updated_at": "2026-12-19T10:39:34.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "privacy",
+    "synthetic-data",
+    "lora",
+    "en",
+    "base_model:Qwen/Qwen3.5-2B",
+    "base_model:adapter:Qwen/Qwen3.5-2B",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 43675104,
+  "storage_human": "44 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.5-2B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

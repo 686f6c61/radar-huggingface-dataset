@@ -56,6 +56,13 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Engineering & Systems Reasoning",
+      "dataset": "XaLL 48Q Engineering Suite",
+      "metric": "Pass@1 (%)",
+      "value": 95.8
+    }
+  ],
   "sources": []
 }

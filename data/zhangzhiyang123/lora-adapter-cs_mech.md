@@ -2,86 +2,91 @@
 
 ## Resumen
 
-El repositorio `zhangzhiyang123/lora-adapter-CS_mech` no es un modelo independiente, sino una coleccion de adaptadores LoRA (Low-Rank Adaptation) entrenados sobre el modelo base Qwen3-4B-Base. Lo desarrolla el autor zhangzhiyang123 como material reproducible para el manuscrito *A grouped-query attention key–value group selects between competing evidence in a language model*, centrado en interpretabilidad mecanistica. Su proposito no es el despliegue generalista, sino servir como artefacto experimental para estudiar como un modelo selecciona entre evidencias contradictorias durante el post-entrenamiento.
+Repositorio de adaptadores LoRA (PEFT) entrenados sobre `Qwen/Qwen3-4B-Base` para experimentos controlados de post-entrenamiento en el marco de un manuscrito de interpretabilidad mecanística titulado *Competing evidence converges on a single grouped-query attention key-value group that mediates answer selection in a language model*. El objetivo no es ofrecer un modelo de propósito general, sino proporcionar los pesos exactos de todos los brazos experimentales (A, B, C, D, D2, D3 y los brazos de dosis G25/G50/G75) en multiples semillas y pasos de entrenamiento, de modo que los resultados del estudio sean reproducibles.
 
-Cada adaptador se entrena con rango LoRA 32, alpha 64 y dropout 0.05 sobre las proyecciones q, k, v, o, gate, up y down del transformer Qwen3 de 4.000 millones de parametros, en formato chat y con 1.000 pasos (unas ocho epocas sobre 4.000 muestras). El repositorio organiza los checkpoints en brazos experimentales (A_general, B_true_repair, C_sham_repair, D_wrong_repair y series de dosis G25/G50/G75) con multiples semillas y pasos intermedios, lo que permite analisis de dosis-respuesta y de control de revision.
+El repositorio contiene 498 adaptadores LoRA: brazos A, B, C y D con doce semillas cada uno (336), D2 con seis semillas (42) y D3 con doce semillas (84), cada uno en siete pasos de entrenamiento, más los tres brazos de dosis con tres semillas en cuatro pasos (36). Todos los adaptadores se entrenaron con idéntico script, hiperparámetros y orden de datos dentro de cada semilla, variando únicamente la composición del conjunto de datos de corrección.
 
-Su relevancia es metodologica: ofrece checkpoints intermedios y manifiestos con hashes SHA-256 que facilitan la replicacion de estudios de interpretabilidad sobre attention de grupo-consulta (GQA). No esta pensado como un asistente listo para produccion, sino como un conjunto de pesos de investigacion con licencia MIT.
+Es relevante ahora porque documenta de forma granular cómo distintos tipos de datos de corrección (reparación verdadera, reparación simulada, reparación incorrecta o reparación incorrecta con atributos del mismo dominio) afectan al comportamiento del modelo, y permite a otros investigadores reproducir o extender el análisis con los mismos checkpoints verificables mediante hashes SHA-256.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre transformer decoder-only Qwen3 (base Qwen/Qwen3-4B-Base) |
-| Parametros totales | 4.000 millones en el modelo base; adaptadores LoRA de rango 32 (parametros del adaptador no disponibles) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base) |
-| Tipos de cuantizacion | no disponible (los adaptadores se publican en bfloat16) |
-| Idiomas soportados | no disponibles |
-| Licencia | MIT (adaptadores); el modelo base Qwen3 se rige por Apache-2.0 |
-| Formato de pesos | safetensors (adapter_model.safetensors + adapter_config.json + training_manifest.json) |
+| Arquitectura | Adaptadores LoRA (PEFT) sobre transformer decoder-only Qwen3 (base: `Qwen/Qwen3-4B-Base`) |
+| Parametros totales | No disponible para el adaptador; el modelo base Qwen3-4B-Base tiene 4.000 millones de parámetros |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la información proporcionada (depende del modelo base) |
+| Tipos de cuantizacion | No disponible (los adaptadores se publican en bfloat16; la cuantización depende del despliegue del modelo base) |
+| Idiomas soportados | No disponible |
+| Licencia | MIT para los adaptadores y el código; el modelo base `Qwen/Qwen3-4B-Base` se distribuye bajo Apache-2.0 |
+| Formato de pesos | `adapter_model.safetensors` y `adapter_config.json` (PEFT/LoRA) |
+
+Otros parámetros de entrenamiento del adaptador:
+
+| Parametro | Valor |
+|---|---|
+| Rango LoRA | 32 |
+| Alpha | 64 |
+| Dropout | 0,05 |
+| Módulos objetivo | `q`, `k`, `v`, `o`, `gate`, `up`, `down` |
+| Optimizador | AdamW, learning rate 1e-4, schedule coseno |
+| Batch efectivo | 32 |
+| Pasos | 1.000 (aproximadamente 8 épocas sobre 4.000 muestras) |
+| Precisión | bfloat16 |
+| Tamaño del repositorio | 131,6 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Qwen3-4B-Base, un transformer decoder-only con atencion de grupo-consulta (GQA). Sobre el se aplican adaptadores LoRA de rango 32, alpha 64 y dropout 0.05 en las proyecciones q, k, v, o, gate, up y down. El entrenamiento usa AdamW con learning rate 1e-4, schedule coseno, tamano de batch efectivo 32, 1.000 pasos (aproximadamente ocho epocas sobre 4.000 muestras) y precision bfloat16, mediante el script `posttraining/train/train_lora.py`.
+Cada adaptador es un LoRA de rango 32 y α = 64 aplicado sobre las proyecciones `q`, `k`, `v`, `o`, `gate`, `up` y `down` de `Qwen/Qwen3-4B-Base`, un transformer decoder-only con atención grouped-query. El entrenamiento se realizó en formato de chat con el script `analysis/rev1/train_lora.py` (idéntico a `posttraining/train/train_lora.py` salvo por los nombres de brazo añadidos), usando AdamW, learning rate 1e-4, schedule coseno, batch efectivo de 32 y 1.000 pasos, lo que equivale a unas ocho épocas sobre 4.000 muestras en bfloat16.
 
-Los brazos experimentales comparten, dentro de cada semilla, la misma mitad general de datos, los mismos prompts de usuario en la mitad de correccion, la misma inicializacion LoRA y el mismo orden de datos. El brazo A usa solo datos generales de instruccion; B anade ejemplos que identifican una afirmacion corrompida y la reparan correctamente; C usa los mismos prompts pero con objetivos que senalan otra afirmacion correcta y la sustituyen por un atributo erroneo (sham repair); D senala la misma afirmacion erronea que B pero aporta una reparacion incorrecta. Las series G25/G50/G75 mezclan el 25, 50 y 75 por ciento de reparaciones verdaderas con reparaciones sham. Los datos se regeneran con `posttraining/data/make_sft_arms.py --seed N` y `analysis/rev1/make_arm_d.py --seed N`.
+El diseño experimental es la innovación principal: dentro de cada semilla, los brazos B, C, D, D2, D3 y los brazos de dosis comparten la misma mitad general del conjunto de datos, los mismos prompts de usuario en la mitad de corrección, la misma inicialización LoRA y el mismo orden de datos. Solo cambia la naturaleza del objetivo de corrección: reparación verdadera (B), reparación simulada que señala una afirmación correcta y la sustituye por un atributo erróneo (C), reparación incorrecta del mismo error señalado (D), reparación incorrecta con atributo del mismo dominio (D2, brazo D′ en el artículo) y reparación incorrecta con frecuencia de objetivo emparejada a B (D3, brazo D″). Los brazos de dosis G25/G50/G75 mezclan el 25, 50 y 75 % de objetivos de reparación verdadera con reparaciones simuladas. Los datos se regeneran exactamente con `posttraining/data/make_sft_arms.py --seed N` y los scripts `make_arm_d.py`, `make_arm_d2.py` y `make_arm_d3.py`.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento heredados del modelo base Qwen3-4B-Base en modo no-thinking (la evaluacion usa la plantilla chat en modo no-thinking).
-- Reparacion controlada de afirmaciones: los adaptadores del brazo B aprenden a identificar una afirmacion corrompida y sustituirla por la version correcta.
-- Discriminacion de evidencia contradictoria: los brazos C y D permiten estudiar como el modelo elige entre evidencias en conflicto.
-- Analisis de dosis-respuesta: las series G25/G50/G75 permiten medir el efecto de la proporcion de reparaciones verdaderas frente a sham.
-- Checkpoints intermedios (pasos 10, 20, 50, 100, 200, 500, 1000) para estudiar la dinamica del entrenamiento.
-- Multiples semillas (1-3 en original y dosis, 1-6 en revision) para analisis de robustez estadistica.
-- No se documentan capacidades de tool calling, agentes, vision ni audio en la informacion disponible.
+- Generación de texto en formato de chat sobre el modelo base Qwen3-4B-Base.
+- Los adaptadores están diseñados para el modo no-thinking del chat template, según el código de re-evaluación del repositorio.
+- No se documentan capacidades específicas adicionales (tool calling, visión, audio, agentes) en la información proporcionada; dependen del modelo base.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Uso previsto: análisis de interpretabilidad mecanística y replicación de experimentos de post-entrenamiento controlado, no despliegue como asistente general.
 
 ## Casos de uso
 
-- Investigacion en interpretabilidad mecanistica: cargar los checkpoints con `PeftModel.from_pretrained` y ejecutar los scripts `analysis/p0/p0_3_rescan.py` o `analysis/rev1/rev1_rescan.py` para reproducir los analisis del manuscrito sobre seleccion de evidencia.
-- Estudio de GQA y atencion: comparar brazos B, C y D para aislar que cabezas o grupos key-value intervienen en la seleccion entre evidencias contradictorias.
-- Analisis de dosis-respuesta: usar G25/G50/G75 para medir como varia el comportamiento del modelo al incrementar la proporcion de reparaciones verdaderas en los datos de entrenamiento.
-- Control de revision experimental: el brazo D (reparacion incorrecta) sirve como control negativo para verificar que el efecto observado no se debe solo al formato de la tarea.
-- Replicacion de experimentos de post-entrenamiento: los manifiestos con hashes SHA-256 de pesos y datos permiten verificar la integridad de cada checkpoint antes de reutilizarlo.
-- Docencia y formacion: usar los adaptadores como ejemplo practico de entrenamiento LoRA controlado con brazos apareados y semillas multiples.
-- Base para experimentos propios: partir del brazo B o de los checkpoints intermedios como inicializacion para nuevos estudios de correccion de afirmaciones.
+- Replicación de experimentos de interpretabilidad: cargar un adaptador concreto (por ejemplo `original/B_true_repair/seed1/step_1000`) mediante `PeftModel.from_pretrained` y `merge_and_unload()`, y ejecutar el código de re-escaneo `analysis/p0/p0_3_rescan.py` o `analysis/rev1/rev1_rescan.py` para reproducir las curvas de selección de respuesta del manuscrito.
+- Estudio de curvas de dosis-respuesta: comparar los brazos G25, G50 y G75 en los pasos 100, 200, 500 y 1000 para medir cómo la proporción de reparaciones verdaderas frente a simuladas modula el comportamiento del modelo.
+- Análisis de robustez frente a datos de corrección erróneos: usar los brazos D, D2 y D3 para evaluar hasta qué punto una reparación incorrecta (con atributo de otro dominio, del mismo dominio o con frecuencia emparejada) degrada o redirige la selección de respuesta.
+- Verificación de integridad de checkpoints: el archivo `MANIFEST.json` incluye el SHA-256 de los pesos de cada adaptador y un identificador del archivo de datos de entrenamiento, lo que permite auditar que un checkpoint corresponde exactamente a la configuración declarada.
+- Investigación sobre atención grouped-query: los adaptadores permiten intervenir sobre un modelo con atención GQA y analizar qué grupo de claves-valores media la selección de respuesta, tal como plantea el manuscrito.
+- Docencia y formación en post-entrenamiento: el repositorio sirve como ejemplo reproducible de un diseño experimental con brazos emparejados por semilla, inicialización y orden de datos, útil para enseñar metodología de evaluación controlada de LoRA.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. El repositorio no incluye tablas de MMLU, HumanEval, GSM8K ni métricas equivalentes; su propósito es experimental y los resultados del estudio se describen en el manuscrito asociado, no en la model card.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo base Qwen3-4B-Base en bfloat16 requiere aproximadamente 8 GB de VRAM para los pesos; con cuantizacion de 8 bits baja a unos 4-5 GB y con 4 bits a unos 2,5-3 GB. Los adaptadores LoRA anaden una cantidad marginal de memoria.
-- GPU recomendadas: A100, H100 o L40S para entrenamiento y evaluacion a gran escala; RTX 4090, RTX 3090 o RTX A6000 son suficientes para inferencia en bfloat16.
-- GPU de consumo: cabe en GPUs consumer con 8 GB o mas de VRAM en cuantizacion de 4 u 8 bits, y en 12-16 GB en bfloat16.
-- Opciones de despliegue: transformers + peft (flujo documentado en la model card con `merge_and_unload`); vLLM, llama.cpp, Ollama y TGI no estan documentados para estos adaptadores en la informacion disponible.
+- VRAM estimada para inferencia: el adaptador LoRA en sí ocupa una fracción pequeña del modelo base; el requisito dominante es el de `Qwen/Qwen3-4B-Base` en bfloat16 (aproximadamente 8 GB de pesos) más la caché KV. No se proporcionan cifras oficiales en la información disponible.
+- GPU recomendadas: no disponibles en la información proporcionada; por el tamaño del modelo base, cabría en GPUs consumer de gama alta con suficiente VRAM, aunque no se confirma en la documentación.
+- Opciones de despliegue: carga mediante `transformers` (AutoModelForCausalLM) y `peft` (PeftModel), con `merge_and_unload()` para fusionar el adaptador. No se documentan opciones como vLLM, llama.cpp, Ollama o TGI para estos adaptadores.
+- Software de referencia: Python 3.12, PyTorch 2.6.0 (CUDA 12.4), Transformers 4.57.0, PEFT 0.21.2.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| lora-adapter-CS_mech | 4.000 M (base) + LoRA r=32 | no disponible | Adaptador LoRA de investigacion | MIT (base Apache-2.0) | Hugging Face, 0 descargas |
-| Qwen3-4B-Base | 4.000 M | no disponible | Modelo base generalista | Apache-2.0 | Hugging Face, ampliamente usado |
-| Adaptadores LoRA genericos sobre Qwen3 | 4.000 M (base) + LoRA | no disponible | Ajuste de instrucciones | variable | variable |
-
-No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
+No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría (repositorios de adaptadores LoRA para interpretabilidad mecanística sobre Qwen3-4B-Base).
 
 ## Limitaciones y advertencias
 
-- No es un modelo generalista: los adaptadores estan entrenados para tareas experimentales de reparacion de afirmaciones y su uso fuera de ese contexto puede degradar el comportamiento del modelo base.
-- Riesgo de alucinacion: al estar entrenados sobre datos sinteticos de correccion, pueden generar reparaciones plausibles pero incorrectas, especialmente el brazo D (reparacion incorrecta) y los brazos sham.
-- Sesgos: no se documentan evaluaciones de sesgo en la informacion disponible; los datos de entrenamiento son sinteticos y controlados, lo que limita la cobertura de dominios reales.
-- Idiomas: no se especifican idiomas soportados; se desconoce si los adaptadores conservan el multilingueismo del modelo base.
-- Contexto: la longitud de contexto no se documenta para los adaptadores; se hereda del modelo base pero no se verifica.
-- Licencia: los adaptadores son MIT, pero el modelo base Qwen3-4B-Base esta sujeto a Apache-2.0; el uso comercial combinado debe cumplir ambas licencias.
-- Reproducibilidad: requiere el codigo del repositorio GitHub y los scripts de generacion de datos para reconstruir los brazos; los checkpoints intermedios son numerosos y el repositorio tiene 0 descargas, por lo que no hay validacion externa.
-- No apto para produccion sin evaluacion previa: no hay benchmarks publicados ni pruebas de robustez fuera del manuscrito.
+- No es un modelo de propósito general: los adaptadores están entrenados para un experimento concreto de post-entrenamiento controlado y su uso fuera de ese contexto no está validado.
+- Sesgos conocidos: no disponibles en la información proporcionada; hereda los del modelo base Qwen3-4B-Base.
+- Riesgo de alucinación: no evaluado en la información disponible; aplican las advertencias del modelo base.
+- Limitaciones de contexto o idioma: no disponibles; dependen del modelo base.
+- Restricciones de licencia: los adaptadores y el código son MIT, pero su uso requiere `Qwen/Qwen3-4B-Base`, distribuido bajo Apache-2.0; esa licencia gobierna el modelo base y cualquier modelo fusionado resultante.
+- Caveat de producción: el repositorio ocupa 131,6 GB y contiene 498 checkpoints; hay que seleccionar el subdirectorio concreto (`<grupo>/<brazo>/seed<N>/step_<SSSS>`) al cargar, no la raíz del repositorio.
+- La evaluación del repositorio se realiza en modo no-thinking del chat template; el comportamiento en modo thinking no está documentado.
+- Los adaptadores se entrenaron en bfloat16; no se documentan versiones cuantizadas ni su impacto en el rendimiento.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/zhangzhiyang123/lora-adapter-CS_mech
-- Codigo del proyecto: https://github.com/zzy123222/CS_mech
+- Repositorio de código: https://github.com/zzy123222/CS_mech (etiqueta `v1.0-submission`, commit `1b3d0ff`; etiqueta `v2.12-revision`, commit `eb014d368bfc20615446254f48b2ae3453109667`)
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Base

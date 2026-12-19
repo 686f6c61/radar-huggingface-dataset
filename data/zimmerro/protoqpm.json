@@ -52,31 +52,31 @@
     {
       "task": null,
       "dataset": "CUB-200-2011",
-      "metric": "Top-1 accuracy, 200 prototypes, mean over 5 seeds",
+      "metric": "Top-1 accuracy, DINOv2-B/14, 200 prototypes, mean over seeds",
       "value": 89.1
     },
     {
       "task": null,
       "dataset": "Stanford Cars",
-      "metric": "Top-1 accuracy, 200 prototypes, mean over 5 seeds",
+      "metric": "Top-1 accuracy, DINOv2-B/14, 200 prototypes, mean over seeds",
       "value": 91.1
     },
     {
       "task": null,
       "dataset": "Stanford Dogs",
-      "metric": "Top-1 accuracy, 200 prototypes, mean over 5 seeds",
+      "metric": "Top-1 accuracy, DINOv2-B/14, 200 prototypes, mean over seeds",
       "value": 86.9
     },
     {
       "task": null,
       "dataset": "FGVC-Aircraft",
-      "metric": "Top-1 accuracy, 200 prototypes, mean over 5 seeds",
+      "metric": "Top-1 accuracy, DINOv2-B/14, 200 prototypes, mean over seeds",
       "value": 81.5
     },
     {
       "task": null,
       "dataset": "ImageNet-1k",
-      "metric": "Top-1 accuracy, 200 prototypes, mean over 3 seeds",
+      "metric": "Top-1 accuracy, DINOv2-B/14, 200 prototypes, mean over seeds",
       "value": 81.5
     }
   ],

@@ -1,0 +1,75 @@
+{
+  "schema": 2,
+  "id": "cantonese-asr-lab/whisper-small-cantonese-w500-adaptive",
+  "slug": "cantonese-asr-lab-whisper-small-cantonese-w500-adaptive",
+  "author": "cantonese-asr-lab",
+  "url": "https://huggingface.co/cantonese-asr-lab/whisper-small-cantonese-w500-adaptive",
+  "created_at": "2026-08-07T16:06:50.000Z",
+  "updated_at": "2026-12-19T05:50:55.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "transformers",
+  "languages": [
+    "yue",
+    "zh"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "whisper",
+    "automatic-speech-recognition",
+    "cantonese",
+    "pytorch",
+    "yue",
+    "zh",
+    "base_model:openai/whisper-small",
+    "base_model:finetune:openai/whisper-small",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 3,
+  "trending_score": 0,
+  "parameters": 241734912,
+  "parameters_human": "241.7M",
+  "storage_bytes": 966995080,
+  "storage_human": "967 MB",
+  "context_length": null,
+  "base_model": "openai/whisper-small",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Cantonese - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Cantonese",
+      "snippet": "Cantonese is the traditional prestige variety of Yue Chinese, a Sinitic language belonging to the Sino-Tibetan language family. It …Read more"
+    },
+    {
+      "title": "Cantonese people - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Cantonese_people",
+      "snippet": "Historically centred around Guangzhou and the surrounding Pearl River Delta, the Cantonese people established the Cantonese …Read more"
+    },
+    {
+      "title": "Learn Cantonese! 學廣東話!",
+      "url": "https://cantonese.ca/",
+      "snippet": "Learn Cantonese 學廣東話 This site offers information for learning colloquial Cantonese (Yue Chinese) as it is spoken by today's …Read more"
+    },
+    {
+      "title": "How to Learn Cantonese (with Pictures) - wikiHow",
+      "url": "https://www.wikihow.com/Learn-Cantonese",
+      "snippet": "Feb 24, 2025 · Start with common words and phrases that will allow you to have a basic conversation. Talking to native speakers is …Read more"
+    }
+  ]
+}

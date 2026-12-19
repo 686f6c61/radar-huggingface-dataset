@@ -2,102 +2,91 @@
 
 ## Resumen
 
-Four Queens vs 256 Pawns es un experimento de investigación en aprendizaje por refuerzo que aplica Gumbel AlphaZero, implementado sobre JAX y la librería `mctx` de DeepMind, a un juego de ajedrez asimétrico sobre un tablero de 24×24. Lo desarrolla el usuario ycjian y consta de dos políticas neuronales independientes: una que controla cuatro damas blancas y otra que controla 256 peones negros con promoción completa a dama, torre, alfil o caballo. El modelo no es un modelo de lenguaje: es un conjunto de pesos de política entrenados para jugar, empaquetados en formato `msgpack` y publicados junto al código del motor y los scripts de entrenamiento.
+Four Queens vs 256 Pawns (24×24) es un sistema de dos políticas neuronales independientes entrenadas con Gumbel AlphaZero sobre JAX y la librería `mctx` de DeepMind, desarrollado por el usuario ycjian. El modelo resuelve un juego de ajedrez generalizado sobre un tablero de 24×24 en el que una facción controla entre 1 y 10 damas blancas y la otra entre 6 y 256 peones negros con promoción completa a dama, torre, alfil o caballo. Cada política es una red híbrida Conv-ViT de 9,7 millones de parámetros con atención relativa 2D, sesgo dinámico de rayos y cabeza de política tipo pointer.
 
-La relevancia del proyecto es metodológica más que de producto. Sirve como banco de pruebas para arquitecturas híbridas convolucionales y Vision Transformer aplicadas a un espacio de estados grande (576 tokens de tablero), con atención relativa 2D y cabezas de política tipo pointer, además de incorporar mejoras de KataGo como la aleatorización de la profundidad de búsqueda (Playout Cap Randomization), cabezas auxiliares de material, frente y amenaza, entrenamiento con currículo y autojuego con liga histórica dual.
+El interés técnico radica en que aplica mejoras de KataGo (Playout Cap Randomization, utilidad de material y frente en MCTS, cabezas auxiliares de material, frente y amenaza, y aleatorización de dominio entre configuraciones) a un problema de tablero grande (576 tokens) con dos agentes entrenados por separado mediante self-play y liga histórica dual. El repositorio ocupa 6,9 GB e incluye código JAX completo, checkpoints en formato msgpack, registros de métricas y réplicas de partidas.
 
-El estado de entrenamiento publicado es muy incipiente: iteración 2, cuatro partidas de autojuego completadas y 2.560 plies simulados en una única GPU Tesla T4 en precisión float16. Por tanto, debe evaluarse como un artefacto de investigación temprano y no como un agente con fuerza de juego consolidada.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Hybrid Conv-ViT con atención relativa 2D y cabeza de política pointer (dos políticas independientes) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica; tablero de 24×24 = 576 tokens por política |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no aplica (modelo de política para un juego) |
+| Arquitectura | Hybrid Conv-ViT con Factored Smolgen, atención relativa 2D, sesgo dinámico de rayos y cabeza de política pointer |
+| Parametros totales | 9,7 M por política (dos políticas: blanca y negra) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (tablero de 24×24 = 576 tokens de entrada) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible (modelo de refuerzo para ajedrez, sin capacidades de lenguaje) |
 | Licencia | MIT |
 | Formato de pesos | msgpack (`params_white_queens.msgpack`, `params_black_pawns.msgpack`) |
-| Tamaño del repositorio | 0,1 GB |
-| Framework de entrenamiento | JAX + `mctx` (Gumbel AlphaZero) |
-| Hardware de entrenamiento | Tesla T4, float16 |
-| Estado de entrenamiento | iteración 2, 4 partidas de autojuego, 2.560 plies |
 
 ## Arquitectura y entrenamiento
 
-Cada política es una red híbrida que combina capas convolucionales con un Vision Transformer sobre la representación del tablero de 24×24, es decir, 576 tokens de entrada, a los que se añade un sesgo de atención relativa 2D para codificar la geometría del tablero. La salida de política se implementa mediante una cabeza tipo pointer, adecuada para un espacio de acciones variable. La política negra incorpora además una cabeza de promoción nativa para las cuatro piezas posibles (Q, R, B, N).
+Cada política es una red híbrida Conv-ViT de 9,7 M de parámetros que procesa el tablero de 24×24 como 576 tokens, con sesgo de atención relativo 2D y sesgo dinámico de rayos para capturar líneas de movimiento de damas y peones. Incorpora Factored Smolgen (inspirado en Lc0) y una cabeza "Moves Left" para estimar la duración restante de la partida. La política negra añade una cabeza nativa de promoción Q/R/B/N. La búsqueda se realiza con Gumbel AlphaZero de `mctx` en JAX, con Playout Cap Randomization, utilidad de material y frente en MCTS, y cabezas auxiliares de material, frente y amenaza.
 
-El entrenamiento sigue el paradigma Gumbel AlphaZero sobre `mctx`, con mejoras inspiradas en KataGo: aleatorización de la profundidad de búsqueda (Playout Cap Randomization), cabezas auxiliares de material, línea de frente y amenaza, promoción de currículo y autojuego con liga histórica dual (dos políticas independientes que se entrenan enfrentándose). No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset (al ser autojuego puro no hay dataset externo) ni detalles de la función de pérdida más allá de los registros en `logs/metrics.jsonl`.
+El entrenamiento usa aleatorización de dominio: 80 % de formaciones aleatorias entre 1–10 damas contra 6–256 peones (falanges equilibradas, enjambres dispersos, avances multi-flanco con promociones ocasionales y ejercicios de caza de damas) y 20 % de la configuración canónica 4 damas contra 256 peones. Se emplea self-play con liga histórica dual. En la iteración 370 se habían completado 15 563 partidas de self-play y 2 677 913 plies simulados sobre una NVIDIA RTX PRO 6000 Blackwell en bfloat16.
 
 ## Capacidades
 
-- Generación de movimientos legales para las damas blancas en un tablero de 24×24 mediante búsqueda Gumbel AlphaZero.
-- Generación de movimientos legales para los 256 peones negros, incluyendo capturas diagonales y avance de una casilla.
-- Promoción completa de peones negros a dama, torre, alfil o caballo mediante cabeza de política dedicada.
-- Búsqueda con `mctx` (Gumbel AlphaZero) que combina la política con simulaciones de Monte Carlo.
-- Evaluación de posiciones mediante cabezas auxiliares de material, frente y amenaza.
-- No soporta tool calling, function calling, agentes multi-paso ni capacidades multilingües: es un modelo de política para un juego concreto.
-- No dispone de modo thinking, visión, audio ni generación de texto.
+- Política de juego para ajedrez generalizado en tablero 24×24 con reglas de damas y peones.
+- Control de 1–10 damas blancas (política blanca) y de 6–256 peones negros más piezas promovidas Q/R/B/N (política negra).
+- Búsqueda MCTS con Gumbel AlphaZero y mejoras de KataGo (PCR, utilidad de material/frente, cabezas auxiliares).
+- Promoción completa de peones a dama, torre, alfil o caballo mediante cabeza nativa.
+- Evaluación de política cruda a 0 simulaciones y con búsqueda.
+- No dispone de generación de texto, tool calling, capacidades multilingües ni visión general fuera del tablero.
 
 ## Casos de uso
 
-- Investigación en aprendizaje por refuerzo: sirve como banco de pruebas reproducible para estudiar Gumbel AlphaZero en espacios de acciones grandes y tableros no estándar, con código JAX y `mctx` incluido.
-- Estudio de arquitecturas híbridas Conv-ViT: permite analizar cómo se comporta una combinación de convoluciones y atención relativa 2D sobre 576 tokens de tablero frente a alternativas puramente convolucionales.
-- Evaluación de mejoras de KataGo: las cabezas auxiliares, la aleatorización de profundidad y el currículo pueden compararse contra configuraciones sin ellas usando los scripts del repositorio.
-- Docencia y divulgación: el juego asimétrico de cuatro damas contra 256 peones es un ejemplo didáctico de cómo formular un juego con reglas no convencionales y entrenar agentes con autojuego.
-- Reproducción de experimentos: los checkpoints en `msgpack`, los registros `metrics.jsonl` y las repeticiones en `replays/` permiten reproducir y auditar el entrenamiento en una GPU T4.
-- Pruebas de motores de búsqueda: el motor JAX y la integración con `mctx` pueden reutilizarse para validar implementaciones de búsqueda en árbol con políticas neuronales.
-- Base para extensiones: el diseño de dos políticas independientes facilita experimentos con ligas, currículos y promociones de piezas en otros juegos asimétricos.
+- Investigación en AlphaZero y MCTS: banco de pruebas para estudiar Gumbel AlphaZero, PCR y utilidad de material en un dominio con tablero grande (576 tokens) y dos agentes asimétricos.
+- Estudio de aleatorización de dominio: comparar la política v1 (inicio fijo 4Q vs 256P) con la v3 (dominio aleatorizado 1–10Q vs 6–256P) para medir generalización.
+- Experimentos de atención en tableros grandes: evaluar sesgo relativo 2D, sesgo dinámico de rayos y Factored Smolgen en problemas de ajedrez generalizado.
+- Análisis de promoción de piezas: usar la cabeza Q/R/B/N de la política negra para estudiar decisiones de promoción en MCTS.
+- Reproducción de entrenamiento en JAX: el repositorio incluye motor, modelo y scripts para reentrenar o extender el sistema en hardware Blackwell.
+- Evaluación de ligas y self-play dual: analizar los registros `logs/eval_history.json` y `logs/metrics.jsonl` para estudiar dinámicas de liga histórica.
+- Generación de réplicas y análisis de partidas: los ficheros en `replays/` permiten inspeccionar trayectorias paso a paso en JSON y ASCII.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados son evaluaciones internas del autor sobre la posición inicial canónica de 24×24, no benchmarks estándar:
+Evaluación más reciente publicada (política cruda a 0 simulaciones):
 
-| Enfrentamiento | Victorias blancas | Victorias negras | Tablas | Plies medios | Promociones (Q/R/B/N) |
-|---|---|---|---|---|
-| ViT blancas vs negras heurísticas | 0,0 % | 100,0 % | 0,0 % | 37,5 | Q:12, R:0, B:0, N:0 |
-| Blancas heurísticas vs ViT negras | 0,0 % | 0,0 % | 100,0 % | 200,0 | 0/0/0/0 |
-| ViT blancas vs ViT negras | 0,0 % | 0,0 % | 100,0 % | 200,0 | 0/0/0/0 |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible, ya que el modelo no es un modelo de lenguaje.
+| Enfrentamiento | Victoria blanca | Victoria negra | Tablas | Plies medios | Peones negros restantes | Promociones (Q/R/B/N) |
+|---|---:|---:|---:|---:|---:|---|
+| Canónica 4Q vs 256P: ViT blanca vs heurística negra | 0,0 % | 100,0 % | 0,0 % | 12,4 | 251,7 | Q:0, R:0, B:0, N:0 |
+| Canónica 4Q vs 256P: heurística blanca vs ViT negra | 0,0 % | 18,8 % | 81,2 % | 672,0 | 98,5 | Q:12, R:0, B:0, N:0 |
+| Canónica 4Q vs 256P: ViT blanca vs ViT negra | 0,0 % | 100,0 % | 0,0 % | 11,8 | 252,1 | Q:0, R:0, B:0, N:0 |
+| Aleatoria 1–10Q vs M peones: ViT blanca vs ViT negra | 25,0 % | 62,5 % | 12,5 % | 44,2 | 28,3 | Q:14, R:0, B:0, N:0 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión; el repositorio ocupa 0,1 GB y los pesos se distribuyen en dos ficheros `msgpack`, por lo que la inferencia cabe holgadamente en GPUs de consumo.
-- GPU de entrenamiento declarada: Tesla T4 en float16.
-- GPU recomendadas: cualquier GPU compatible con JAX/CUDA; una T4, RTX 3060 o superior es suficiente para inferencia y para reproducir el entrenamiento a pequeña escala.
-- Cabe en GPU de consumo: sí, previsiblemente en RTX 3060, RTX 4060, RTX 4090 y similares, dado el tamaño del repositorio.
-- Opciones de despliegue: JAX con `mctx` y los scripts del directorio `code/`; no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
-- Latencia y throughput: no disponibles; el autor solo reporta 2.560 plies simulados en total durante el entrenamiento, sin métricas de inferencia.
+- VRAM estimada para inferencia: no disponible explícitamente; con 9,7 M de parámetros por política y entrada de 576 tokens, la inferencia es muy ligera (del orden de decenas o pocos cientos de MB en bfloat16, más overhead de JAX).
+- GPU recomendadas: el entrenamiento se realizó en NVIDIA RTX PRO 6000 Blackwell; para inferencia basta una GPU consumer moderna con soporte JAX/CUDA.
+- Cabe en GPU consumer: sí, previsiblemente en cualquier GPU con varios GB de VRAM; no se han publicado mediciones concretas.
+- Opciones de despliegue: JAX + `mctx` (entorno nativo del repositorio); no se documentan exportaciones a vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tablero / dominio | Parámetros | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto / tablero | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Four Queens vs 256 Pawns (este) | Gumbel AlphaZero + Conv-ViT | 24×24, juego asimétrico | no disponible | MIT | Hugging Face |
-| AlphaZero (referencia) | AlphaZero + ResNet | Ajedrez, Go, shogi | no disponible | no disponible | No público |
-| KataGo | AlphaZero + mejoras | Go | no disponible | no disponible | Código abierto |
-| Leela Chess Zero | AlphaZero + ResNet | Ajedrez | no disponible | no disponible | Código abierto |
+| Four Queens vs 256 Pawns (este) | 9,7 M por política | 24×24 (576 tokens) | Ver tabla de benchmarks | MIT | Hugging Face, repo de 6,9 GB |
+| KataGo | No disponible en la información | Tablero de Go 19×19 | No disponible | No disponible | No disponible |
+| Lc0 | No disponible en la información | Tablero de ajedrez 8×8 | No disponible | No disponible | No disponible |
+| AlphaZero (referencia) | No disponible en la información | 8×8 / 19×19 | No disponible | No disponible | No disponible |
 
-La comparación es cualitativa: los tres alternativos son sistemas consolidados con comunidades amplias y fuerza de juego demostrada, mientras que este proyecto es un experimento temprano con cuatro partidas de autojuego. No se dispone de datos de rendimiento comparables entre ellos en la información proporcionada.
+No se dispone de cifras comparativas directas publicadas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Entrenamiento extremadamente incipiente: solo 2 iteraciones, 4 partidas de autojuego y 2.560 plies; la fuerza de juego es prácticamente nula y las evaluaciones muestran tablas o derrotas frente a heurísticas.
-- En la evaluación ViT blancas vs negras heurísticas, las blancas pierden el 100 % de las partidas, lo que indica que la política blanca aún no ha aprendido a explotar su ventaja material.
-- Sesgos conocidos: no disponibles; al ser un juego determinista y simétrico en reglas, el riesgo de sesgo social es bajo, pero puede haber sesgos hacia aperturas o patrones concretos por el escaso entrenamiento.
-- Riesgo de alucinación: no aplica en el sentido de lenguaje, pero la política puede generar movimientos legales pero estratégicamente absurdos por falta de entrenamiento.
-- Limitaciones de contexto o idioma: no aplica; el modelo no procesa texto ni lenguaje natural.
-- Restricciones de licencia: MIT permite uso comercial y modificación con atribución; conviene revisar las licencias de las dependencias (JAX, `mctx`) antes de redistribuir.
-- Para producción: no es apto como agente de juego serio; úsese solo como material de investigación y reproducción de experimentos.
-- El repositorio es pequeño (0,1 GB) y no incluye documentación sobre hiperparámetros completos ni sobre el número de parámetros de las redes.
+- Es un modelo de refuerzo para un juego específico; no tiene capacidades de lenguaje, visión general ni tool calling.
+- La política blanca pierde el 100 % de las partidas canónicas 4Q vs 256P frente a la política negra y frente a la heurística negra en evaluación a 0 simulaciones; el equilibrio del juego y la calidad de la política blanca están claramente por debajo de la negra.
+- En configuración aleatorizada la política blanca gana solo el 25 % frente a la negra, con un 12,5 % de tablas.
+- Las promociones registradas son casi exclusivamente a dama (Q); no hay evidencia de uso efectivo de promociones a R, B o N en las evaluaciones publicadas.
+- No se documentan sesgos, riesgos de alucinación ni restricciones de idioma porque el modelo no procesa lenguaje natural.
+- Licencia MIT: permite uso comercial y modificación, pero no se ofrece garantía ni soporte.
+- El repositorio ocupa 6,9 GB; el despliegue requiere JAX y `mctx`, con dependencias menos habituales que los formatos GGUF o safetensors estándar.
+- No hay información sobre cuantización, latencia ni throughput en producción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ycjian/four-queens-vs-256-pawns-vit-alphazero
-- Repositorio de código y checkpoints: incluido en el propio repositorio de Hugging Face (`code/`, `checkpoints/latest/`, `logs/`, `replays/`)
-- `mctx` (DeepMind): no disponible en la información proporcionada
-- JAX: no disponible en la información proporcionada
-- KataGo: no disponible en la información proporcionada
+- Repositorio del modelo (incluido en Hugging Face): carpetas `code/`, `checkpoints/`, `logs/` y `replays/`
+- No se han encontrado otros enlaces (papers, blogs, repos o demos) en la información proporcionada.

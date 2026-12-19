@@ -2,86 +2,92 @@
 
 ## Resumen
 
-WithInUsReasoner447M es un modelo de generación de texto publicado por el usuario 11-47 en Hugging Face, con 447.102.643 parámetros totales confirmados en los pesos safetensors. La model card lo etiqueta como un "recursive-language-model" con arquitectura sparse MoE y capacidades multimodales, además de mencionar destilación desde un supuesto "deepseek-v4.1-flash" y un enfoque orientado a agentes autónomos. El repositorio tiene un tamaño de 31,9 GB, lo que resulta desproporcionado para el número de parámetros declarado y sugiere pesos en precisión alta, múltiples checkpoints o artefactos adicionales.
+WithInUsReasoner447M es un modelo de generación de texto de 447 millones de parámetros publicado por el usuario 11-47 en Hugging Face. Según los metadatos y las etiquetas del repositorio, se trata de un modelo de lenguaje recursivo con arquitectura sparse MoE (mixture of experts dispersa), orientado a razonamiento, agentes autónomos y destilación desde DeepSeek-V4.1-Flash. El repositorio incluye código personalizado (`custom_code`), lo que implica que la arquitectura no es estándar y requiere confiar en la implementación remota del autor.
 
-El modelo se presenta como un razonador especializado, entrenado supuestamente sobre dos datasets propios del autor (Meta-Reasoning-Papers-2k e Inventor-Creative-Reasoning-10k) y con soporte para etiquetas think, tool calling y razonamiento multi-paso. Sin embargo, la información verificable es muy limitada: no hay licencia declarada, no se especifican idiomas, no hay benchmarks publicados y el acceso está restringido mediante gated access, lo que obliga a aceptar condiciones en Hugging Face antes de descargarlo.
+El modelo se presenta con capacidades multimodales y conversacionales, y se ha entrenado o ajustado con dos datasets propios del autor: WithinUsAI/Meta-Reasoning-Papers-2k y WithinUsAI/Inventor-Creative-Reasoning-10k, ambos orientados a razonamiento creativo y meta-razonamiento. El acceso es restringido (gated), por lo que es necesario aceptar condiciones en Hugging Face antes de descargarlo.
 
-Por su tamaño (447M) y su orientación declarada a razonamiento y agentes, se posiciona en la categoría de modelos pequeños especializados, un nicho donde compite con alternativas como Qwen2.5-0.5B-Instruct o SmolLM2-360M-Instruct. No obstante, la ausencia de documentación técnica detallada, de resultados reproducibles y de licencia clara hace que deba tratarse con cautela en entornos de producción.
+La relevancia de este modelo es limitada en el momento de redactar esta ficha: no tiene descargas ni likes, no declara licencia ni idiomas soportados, y el tamaño del repositorio (37,2 GB) es desproporcionado para 447 millones de parámetros en safetensors, lo que sugiere pesos en precisión alta o artefactos adicionales no documentados. Debe tratarse como un modelo experimental de autor individual, no como una alternativa de producción contrastada.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Recursive language model con sparse MoE (según tags); detalles no disponibles |
-| Parametros totales | 447.102.643 |
-| Parametros activos | no disponible |
+| Arquitectura | Recursive language model con sparse MoE (según etiquetas del repositorio) |
+| Parámetros totales | 447.102.643 |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan GGUF ni otras variantes) |
-| Idiomas soportados | no disponible |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | no disponibles |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (librería transformers, custom_code) |
+| Formato de pesos | safetensors (librería transformers, con custom_code) |
+| Pipeline | text-generation |
+| Acceso | restringido (gated) |
+| Tamaño del repositorio | 37,2 GB |
 
 ## Arquitectura y entrenamiento
 
-La información disponible indica que el modelo emplea una arquitectura de "recursive-language-model" con mezcla de expertos dispersa (sparse MoE), aunque no se detallan el número de expertos, el ratio de activación, la dimensión oculta ni el mecanismo de recursión. El tag `custom_code` implica que la carga requiere código personalizado incluido en el repositorio, lo que añade fricción para el despliegue y obliga a revisar el código antes de ejecutarlo. También aparece el tag `multimodal`, pero no se especifica qué modalidades adicionales soporta ni cómo se integran.
+Las etiquetas del repositorio indican que el modelo combina un esquema de "recursive-language-model" con "sparse-moe", es decir, un transformer con mezcla de expertos dispersa y algún mecanismo de recursión o cómputo iterativo sobre la representación. No se dispone de documentación técnica que detalle el número de expertos, el ratio de activación, la dimensión oculta, el número de capas ni el mecanismo exacto de recursión. El repositorio incluye `custom_code`, por lo que la arquitectura se implementa mediante código remoto y no mediante una clase estándar de transformers.
 
-En cuanto al entrenamiento, la model card menciona destilación desde un modelo denominado "deepseek-v4.1-flash" y el uso de dos datasets del propio autor: WithinUsAI/Meta-Reasoning-Papers-2k (2.000 ejemplos de papers de meta-razonamiento) e WithinUsAI/Inventor-Creative-Reasoning-10k (10.000 ejemplos de razonamiento creativo e inventivo). No se indica el número total de tokens de entrenamiento, la composición completa del corpus, ni si hubo fases de RLHF, DPO o ajuste por preferencias. Tampoco se documentan innovaciones técnicas concretas como decodificación especulativa o atención lineal.
+En cuanto al entrenamiento, las etiquetas mencionan destilación desde DeepSeek-V4.1-Flash y el uso de dos datasets del autor: WithinUsAI/Meta-Reasoning-Papers-2k y WithinUsAI/Inventor-Creative-Reasoning-10k. No se especifica el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF, DPO o ajuste por preferencias. Tampoco hay información sobre decodificación especulativa, atención lineal u otras innovaciones de inferencia.
 
 ## Capacidades
 
-- Generación de texto conversacional y de razonamiento, con soporte declarado para etiquetas think (modo de pensamiento explícito).
-- Razonamiento multi-paso y orientación a agentes autónomos, según los tags del repositorio.
-- Tool calling / function calling, mencionado en los tags pero sin esquema documentado.
-- Capacidades multimodales declaradas en los tags, sin especificar modalidades ni formato de entrada.
-- Razonamiento creativo e "inventivo", vinculado al dataset Inventor-Creative-Reasoning-10k.
-- Capacidades multilingües: no disponibles (no se declaran idiomas).
+- Generación de texto conversacional (pipeline text-generation, etiqueta "conversational").
+- Razonamiento y meta-razonamiento, según los datasets de entrenamiento declarados (Meta-Reasoning-Papers-2k).
+- Razonamiento creativo y de tipo "inventor", según Inventor-Creative-Reasoning-10k.
+- Capacidades multimodales declaradas en las etiquetas ("multimodal"), sin detalle de modalidades concretas.
+- Orientación a agentes autónomos ("autonomous-agents" en las etiquetas).
+- Soporte de tool calling / function calling: no disponible.
+- Capacidades multilingües: no disponibles.
+- Modo de razonamiento extendido (etiquetas think): no disponible.
 
 ## Casos de uso
 
-- Prototipado de agentes de razonamiento: el modelo puede usarse como núcleo de un agente que descompone tareas en pasos y emplea etiquetas think para hacer explícito el proceso, siempre que se valide su calidad real con pruebas propias.
-- Generación de borradores de razonamiento creativo: adecuado para experimentar con prompts de ideación o generación de hipótesis a partir de los datasets de entrenamiento declarados, en entornos de investigación.
-- Asistente conversacional ligero: con 447M parámetros puede desplegarse en hardware modesto para tareas de chat de baja complejidad, aunque la ausencia de benchmarks impide garantizar calidad.
-- Experimentación académica con arquitecturas recursivas y MoE: útil para estudiar el comportamiento de modelos pequeños con código personalizado y comparar con alternativas estándar.
-- Integración en pipelines de tool calling: si el soporte de function calling funciona según lo declarado, podría conectarse a APIs externas para tareas de automatización sencilla, previa validación.
-- Fine-tuning sobre dominios específicos: su tamaño reducido facilita ajustes con recursos limitados, aunque la licencia no disponible impide confirmar si el uso comercial está permitido.
+- Prototipado de agentes autónomos experimentales: el modelo declara orientación a agentes y razonamiento recursivo, por lo que puede emplearse en pruebas de concepto de planificación multi-paso en entornos controlados, siempre que se valide su comportamiento real antes de exponerlo a producción.
+- Generación de borradores de razonamiento creativo: los datasets de entrenamiento se centran en razonamiento creativo e "inventor", lo que lo hace candidato para generar ideas o hipótesis en tareas de ideación, con revisión humana obligatoria.
+- Investigación sobre arquitecturas recursivas y MoE dispersa: al ser un modelo pequeño (447 M) con código personalizado, es útil como banco de pruebas académico para estudiar el efecto de la recursión y la dispersión de expertos en modelos compactos.
+- Destilación y ajuste fino como base de experimentos: su tamaño reducido permite iterar rápidamente en ajustes finos sobre dominios concretos, aunque la falta de licencia clara limita su uso comercial.
+- Evaluación comparativa de modelos de autor individual: puede servir como caso de estudio en auditorías de modelos publicados sin documentación completa, analizando reproducibilidad, seguridad y calidad de los pesos.
+- Experimentos de inferencia multimodal: si las capacidades multimodales declaradas se confirman, podría emplearse en prototipos de descripción de imágenes o razonamiento sobre entradas mixtas, de nuevo solo en entornos de investigación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 447M parámetros, en fp16 serían aproximadamente 0,9 GB de pesos; en fp32, unos 1,8 GB. A ello hay que sumar la caché KV y el overhead del código personalizado, por lo que se recomienda al menos 4-6 GB de VRAM en fp16.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es suficiente; también cabe en GPUs de datacenter como A100 o H100, aunque estarían sobredimensionadas.
-- Cabe en GPU consumer: sí, en la práctica totalidad de GPUs con 6 GB o más.
-- Opciones de despliegue: transformers con `trust_remote_code=True` es la vía documentada; no se confirma soporte para vLLM, llama.cpp, Ollama o TGI, y la ausencia de GGUF limita el despliegue en CPU.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa, 447 M de parámetros en FP16 ocupan aproximadamente 0,9 GB de pesos; en int8, unos 0,45 GB; en int4, unos 0,22 GB. Sin embargo, el repositorio ocupa 37,2 GB, por lo que el espacio real en disco y en memoria puede ser muy superior si los pesos se distribuyen en precisión alta o con artefactos adicionales.
+- GPU recomendadas: no disponible. Por tamaño de parámetros, cabría en GPUs de consumo como RTX 3060, RTX 4070 o RTX 4090 en cuantizaciones bajas, pero no hay confirmación del autor.
+- Cabe en GPU de consumo: probablemente sí en función del tamaño de parámetros, pero no confirmado; el tamaño del repositorio introduce incertidumbre.
+- Opciones de despliegue: transformers con `trust_remote_code=True` (el repositorio incluye custom_code). No hay confirmación de soporte en vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| WithInUsReasoner447M | 447M | no disponible | no disponible | Gated en Hugging Face |
-| Qwen2.5-0.5B-Instruct | 494M | 32.768 tokens | Apache 2.0 | Pública |
-| SmolLM2-360M-Instruct | 362M | 8.192 tokens | Apache 2.0 | Pública |
-| TinyLlama-1.1B-Chat | 1,1B | 2.048 tokens | Apache 2.0 | Pública |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| WithInUsReasoner447M | 447 M | no disponible | no disponible | gated, 0 descargas | Recursive LM + sparse MoE, custom_code |
+| Qwen2.5-0.5B | 500 M | 32 K | Apache 2.0 | pública | Transformer estándar, ampliamente soportado |
+| SmolLM2-360M | 360 M | 8 K | Apache 2.0 | pública | Transformer estándar, optimizado para dispositivos |
+| Phi-3-mini (3.8 B) | 3,8 B | 128 K | MIT | pública | Mayor tamaño, pero referencia habitual en modelos pequeños |
 
-La comparación es limitada porque no hay benchmarks ni especificaciones de contexto para WithInUsReasoner447M. Frente a las alternativas, destaca por su orientación declarada a razonamiento recursivo y MoE, pero pierde en transparencia, licencia y documentación.
+La comparativa es orientativa: no hay datos de rendimiento del modelo analizado que permitan una comparación cuantitativa. Los modelos alternativos citados tienen licencias permisivas y soporte consolidado en herramientas de despliegue, mientras que WithInUsReasoner447M carece de licencia declarada y de soporte conocido fuera de transformers con código remoto.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no se puede confirmar el uso comercial ni la redistribución; tratarlo como no apto para producción hasta aclararlo.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que puede limitar la reproducibilidad y la automatización.
-- Ausencia total de benchmarks: no hay evidencia publicada de calidad en MMLU, HumanEval, GSM8K ni otras tareas.
-- Riesgo de alucinación: sin datos de evaluación ni de alineación (RLHF/DPO no documentados), el riesgo es alto, especialmente en razonamiento multi-paso.
-- Código personalizado (`custom_code`): obliga a auditar el código del repositorio antes de ejecutarlo por posibles riesgos de seguridad.
-- Idiomas no declarados: no se puede garantizar un rendimiento aceptable en castellano ni en otros idiomas.
-- Contexto desconocido: no se especifica la ventana de contexto, lo que impide planificar casos de uso con documentos largos.
-- Tamaño del repositorio (31,9 GB) desproporcionado para 447M parámetros: puede indicar checkpoints múltiples o artefactos no documentados; conviene revisar antes de descargar.
-- Tags potencialmente engañosos: referencias a "deepseek-v4.1-flash" y "multimodal" sin verificación independiente.
+- Licencia no disponible: no se puede asumir uso comercial ni redistribución; cualquier uso en producción requiere aclaración previa con el autor.
+- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face, lo que añade una dependencia operativa para pipelines automatizados.
+- Sin idiomas declarados: no hay garantía de comportamiento multilingüe ni de calidad en castellano.
+- Sin benchmarks publicados: no existe evidencia cuantitativa de rendimiento en MMLU, HumanEval, GSM8K ni tareas similares.
+- Código personalizado (`custom_code`): la ejecución requiere `trust_remote_code=True`, lo que implica ejecutar código del autor; debe auditarse antes de usarlo en entornos sensibles.
+- Tamaño del repositorio anómalo (37,2 GB para 447 M de parámetros): puede indicar pesos duplicados, precisión alta o artefactos no documentados; conviene inspeccionar el contenido antes de descargar.
+- Riesgo de alucinación: sin datos de evaluación ni de ajuste por preferencias, el riesgo es desconocido y potencialmente alto en tareas factuales.
+- Sesgos conocidos: no disponible; al ser un modelo de autor individual con datasets propios, no hay auditoría de sesgos publicada.
+- Madurez: 0 descargas y 0 likes en el momento de la consulta; debe tratarse como experimental y no como base para producción sin validación exhaustiva.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/11-47/WithInUsReasoner447M
-- Dataset Meta-Reasoning-Papers-2k: https://huggingface.co/datasets/WithinUsAI/Meta-Reasoning-Papers-2k
-- Dataset Inventor-Creative-Reasoning-10k: https://huggingface.co/datasets/WithinUsAI/Inventor-Creative-Reasoning-10k
+- Dataset WithinUsAI/Meta-Reasoning-Papers-2k: https://huggingface.co/datasets/WithinUsAI/Meta-Reasoning-Papers-2k
+- Dataset WithinUsAI/Inventor-Creative-Reasoning-10k: https://huggingface.co/datasets/WithinUsAI/Inventor-Creative-Reasoning-10k
+- Paper, blog o repositorio adicional: no disponible

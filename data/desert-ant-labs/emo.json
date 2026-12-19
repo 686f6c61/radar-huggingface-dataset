@@ -5,11 +5,11 @@
   "author": "desert-ant-labs",
   "url": "https://huggingface.co/desert-ant-labs/emo",
   "created_at": "2026-06-15T11:09:58.000Z",
-  "updated_at": "2026-12-16T19:59:39.000Z",
+  "updated_at": "2026-12-18T15:42:33.000Z",
   "license": "desert-ant-labs-source-available",
   "license_family": "unknown",
   "pipeline_tag": "text-classification",
-  "library": "litert",
+  "library": "desert-ant",
   "languages": [
     "ar",
     "cs",
@@ -35,6 +35,7 @@
     "zh"
   ],
   "tags": [
+    "desert-ant",
     "text",
     "emoji",
     "text-classification",

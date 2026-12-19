@@ -24,7 +24,7 @@
     "docker",
     "text-generation",
     "base_model:thinkingmachines/Inkling-2-Mini",
-    "base_model:finetune:thinkingmachines/Inkling-2-Mini",
+    "base_model:drafter:thinkingmachines/Inkling-2-Mini",
     "region:us"
   ],
   "likes": 0,

@@ -5,7 +5,7 @@
   "author": "Trecto",
   "url": "https://huggingface.co/Trecto/Qwen4-35B-A3B-Unbound-BCQ-M",
   "created_at": "2026-12-17T20:14:31.000Z",
-  "updated_at": "2026-12-17T20:54:21.000Z",
+  "updated_at": "2026-12-19T04:25:15.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -49,7 +49,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 107,
   "trending_score": 0,
   "parameters": 20480458752,
   "parameters_human": "20.48B",
@@ -66,8 +66,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Trecto/Qwen4-35B-A3B-Unbound-1.3-BCQ-M",
+  "renamed_at": "2026-12-19T06:07:52.981Z",
   "benchmarks": [],
   "sources": []
 }

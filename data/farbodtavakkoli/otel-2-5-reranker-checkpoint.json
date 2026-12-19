@@ -43,7 +43,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 6,
   "trending_score": 0,
   "parameters": 1235816448,
   "parameters_human": "1.24B",
@@ -60,8 +60,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "farbodtavakkoli/OTel-2.5-Reranker-1B",
+  "renamed_at": "2026-12-19T08:31:56.607Z",
   "benchmarks": [],
   "sources": []
 }

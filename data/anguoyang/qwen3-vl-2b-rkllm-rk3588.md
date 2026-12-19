@@ -2,100 +2,90 @@
 
 ## Resumen
 
-Este repositorio contiene artefactos convertidos de Qwen3-VL-2B-Instruct para su ejecución en la NPU Rockchip RK3588. El autor, anguoyang, publica dos ficheros: un codificador visual en formato RKNN (`qwen3-vl_vision_rk3588.rknn`, 852 MB) y el modelo de lenguaje en formato RKLLM cuantizado W8A8 (`qwen3-vl-2b_w8a8_rk3588.rkllm`, 2,37 GB). No se redistribuyen los pesos originales; el modelo base es Qwen/Qwen3-VL-2B-Instruct, publicado por el equipo Qwen bajo licencia Apache-2.0.
+Repositorio de artefactos convertidos de Qwen3-VL-2B-Instruct (modelo vision-lenguaje de 2.000 millones de parametros de la familia Qwen3-VL de Alibaba) para su ejecucion en la NPU del SoC Rockchip RK3588. El autor, anguoyang, no redistribuye los pesos originales: publica el encoder de vision compilado como RKNN (`qwen3-vl_vision_rk3588.rknn`, 852 MB) y el modelo de lenguaje cuantizado en W8A8 como RKLLM (`qwen3-vl-2b_w8a8_rk3588.rkllm`, 2,38 GB), junto con mediciones de extremo a extremo realizadas en una placa RK3588 real.
 
-El interés del repositorio es doble. Por un lado, demuestra que la exportación del LLM a RKLLM con rkllm-toolkit 1.3.1 finaliza correctamente (Optimizing 28/28), a diferencia de Qwen2-VL-2B, que fallaba por `mrope_section`. Por otro, documenta una medición independiente end-to-end sobre una placa RK3588 real: 24 preguntas, 19 correctas, 2 erróneas y 3 incompletas por el límite de 128 tokens de generación.
-
-La relevancia práctica es que ofrece una ruta reproducible para ejecutar un VLM de 2B parámetros en hardware de bajo consumo (NPU de 6 TOPS en tres núcleos), con codificación visual en 2,23 s de mediana y 10,44 s de tiempo total por pregunta. Incluye advertencias críticas sobre el demo oficial de Rockchip, que degrada silenciosamente a modo texto si la pregunta no contiene el token `<image>`.
+El interes practico del repositorio es que documenta el proceso completo de conversion (ONNX → RKNN para la vision, rkllm-toolkit 1.3.1 para el LLM) y publica resultados medidos: 2.232,26 ms de mediana en la codificacion de vision a 448×448 (aproximadamente la mitad que Qwen2-VL-2B en la misma placa y a mayor resolucion) y 19 aciertos sobre 24 preguntas en una evaluacion de extremo a extremo con MMBench (16/20) y un subconjunto en chino (3/4). Tambien advierte de dos trampas de integracion: el demo oficial degrada silenciosamente a modo solo texto si la pregunta no contiene el literal `<image>`, y la salida del encoder de vision tiene cuatro tensores por la estructura DeepStack de Qwen3-VL.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (vision encoder + LLM decoder); estructura DeepStack en el codificador visual |
-| Parametros totales | 2B (modelo base Qwen3-VL-2B-Instruct) |
+| Arquitectura | Transformer vision-lenguaje (Qwen3-VL con estructura DeepStack en el encoder de vision); artefactos compilados para NPU RK3588 (RKNN + RKLLM) |
+| Parametros totales | 2B (modelo base Qwen3-VL-2B-Instruct; no se desglosa el reparto vision/LLM en la informacion disponible) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | W8A8 (pesos y activaciones a 8 bits) para el LLM; RKNN para el vision encoder |
-| Idiomas soportados | no disponible en el repo; el modelo base Qwen3-VL-2B-Instruct es multilingue |
-| Licencia | Apache-2.0 (heredada del modelo base) |
-| Formato de pesos | RKNN (vision) y RKLLM (LLM); no se incluyen safetensors ni GGUF |
+| Tipos de cuantizacion | LLM en W8A8 (rkllm-toolkit 1.3.1); encoder de vision en RKNN con normalizacion 0.5/0.5 |
+| Idiomas soportados | no disponible en el repo; la evaluacion incluye un subconjunto en chino (3/4) ademas de ingles |
+| Licencia | Apache-2.0 (heredada del modelo base Qwen/Qwen3-VL-2B-Instruct) |
+| Formato de pesos | RKNN (vision, 852.474.653 bytes) y RKLLM (LLM, 2.376.415.892 bytes); no se redistribuyen safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3-VL-2B-Instruct es un transformer multimodal que combina un codificador visual con un decoder de lenguaje. En esta conversión, el codificador visual se exporta a ONNX con transformers 4.57.3 y luego a RKNN con rknn-toolkit2 2.3.2, usando normalización 0,5/0,5 conforme al preprocessor config. El LLM se convierte a RKLLM con rkllm-toolkit 1.3.1 en modo W8A8 sobre tres núcleos NPU, con 20 muestras de calibración generadas mediante `make_input_embeds_for_quantize.py` con `--model_type qwen3vl`.
+El modelo base es Qwen3-VL-2B-Instruct, un modelo vision-lenguaje de 2B parametros. Lo distintivo de esta publicacion es el pipeline de despliegue, no el entrenamiento: el encoder de vision se exporta con `export_vision.py` (transformers 4.57.3) a ONNX y despues se compila con `export_vision_rknn.py` (rknn-toolkit2 2.3.2) a RKNN, con normalizacion 0.5/0.5 coincidente con la configuracion del preprocesador. El LLM se cuantiza a W8A8 mediante `make_input_embeds_for_quantize.py` con `--model_type qwen3vl` y 20 muestras de calibracion, y se exporta con `export_rkllm.py` para RK3588 con 3 nucleos NPU; el proceso de optimizacion completo las 28/28 fases.
 
-Una particularidad técnica relevante es la estructura DeepStack del codificador visual de Qwen3-VL: produce cuatro salidas (la característica final más las características intermedias de las capas 5, 11 y 17), no una sola. El demo oficial concatena las cuatro por token antes de alimentar al LLM. No se dispone de información sobre el dataset de entrenamiento original, el número de tokens ni si hubo RLHF o DPO; esos datos corresponden a la model card de Qwen y no se recogen en este repositorio.
+Un detalle tecnico relevante: el encoder de vision de Qwen3-VL devuelve cuatro salidas por token (la caracteristica final mas las caracteristicas intermedias de las capas 5, 11 y 17 de vision, estructura DeepStack). El demo oficial concatena las cuatro antes de alimentar al LLM; omitir cualquiera de ellas degrada la calidad. Ademas, el fallo de `mrope_section` que bloqueaba la exportacion de Qwen2-VL-2B en la fase 0/28 no se reproduce en Qwen3-VL-2B, cuya exportacion LLM funciono al primer intento. No se detallan en la informacion disponible el numero de tokens de entrenamiento ni el uso de RLHF/DPO del modelo base.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multimodal: responde preguntas sobre imágenes adjuntas.
-- Comprensión de imágenes: el codificador visual procesa entradas de 448×448.
-- OCR y lectura de texto en imágenes: en la evaluación, acertó una pregunta de OCR de rótulo de tienda y el total de un recibo (57,30).
-- Razonamiento visual básico: conteo de objetos (falló en contar 7 círculos rojos y 3 cuadrados azules).
-- Conversación multi-turno en modo texto cuando no se adjunta imagen (comportamiento del demo, no del modelo).
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: el subconjunto chino de la evaluación (3/4) sugiere soporte de chino; el resto de idiomas no está documentado en este repo.
+- Comprension de imagenes y respuesta a preguntas visuales (VQA) en ingles y chino, con OCR funcional (lectura exacta de un cartel de tienda y de un total de recibo de 57,30).
+- Generacion de texto conversacional multi-turno en modo solo texto cuando no se adjunta imagen.
+- Razonamiento visual basico: acerto 16/20 en el subconjunto MMBench y 19/24 en la evaluacion completa, pero fallo en conteo de objetos (7 circulos rojos / 3 cuadrados azules).
+- Integracion multimodal condicionada al prefijo literal `<image>` en la pregunta; sin el, el demo ejecuta un chat de texto sin avisar.
+- No disponible: soporte de tool calling, function calling, agentes, modo thinking o audio (no se mencionan en la informacion proporcionada).
 
 ## Casos de uso
 
-- Despliegue de un VLM en dispositivos embebidos con NPU Rockchip RK3588: el repositorio proporciona los artefactos RKNN y RKLLM listos para cargar en la placa, con lo que se evita el proceso de conversión y se puede integrar directamente en el runtime de Rockchip.
-- Inspección visual en el borde (edge computing): con 2,23 s de codificación visual y 10,44 s por pregunta, es adecuado para tareas de verificación visual no interactivas, como revisión de imágenes en lotes o monitorización periódica.
-- OCR en entornos con conectividad limitada: el modelo respondió correctamente a preguntas de rótulos y totales de recibos, lo que permite usarlo en terminales de punto de venta o inventario sin enviar imágenes a la nube.
-- Prototipado de asistentes visuales de bajo coste: al ocupar 2,4 GB en disco y ejecutarse en una NPU de 6 TOPS, sirve para validar flujos de pregunta-respuesta sobre imagen antes de invertir en hardware mayor.
-- Reproducción de medidas y validación de pipelines de conversión: el repo incluye `measurements.json`, logs y veredictos por pregunta, útiles para comparar el rendimiento de RKLLM frente a otras rutas (ONNX Runtime, llama.cpp) en la misma placa.
-- Evaluación comparativa de versiones de Qwen-VL en hardware Rockchip: el autor contrasta los 2.232 ms de Qwen3-VL-2B con los 4.445 ms de Qwen2-VL-2B en la misma placa y a mayor resolución, lo que facilita decisiones de actualización.
+- Inspeccion visual en el borde (edge): clasificacion o descripcion de imagenes capturadas por camara en una placa RK3588, con 2,2 s de codificacion de vision a 448×448 y 10,44 s de mediana por pregunta de extremo a extremo incluyendo carga de modelo (~2,4 s). Adecuado para aplicaciones donde la latencia de ~10 s por consulta es aceptable, como revision periodica de inventario o monitorizacion.
+- OCR en dispositivo: lectura de carteles, etiquetas y recibos sin salida a la nube; el autor demuestra respuestas exactas en un cartel de tienda y en el total de un recibo (57,30). Util para digitalizacion de tickets o control de precios en comercio minorista.
+- Asistente de accesibilidad embebido: descripcion de escenas o lectura de texto para usuarios con discapacidad visual en un dispositivo autonomo sin conexion, aprovechando que el modelo cabe en 3,2 GB de artefactos y se ejecuta en la NPU del SoC.
+- Chat de texto local en dispositivos empotrados: cuando no se necesita vision, el mismo binario RKLLM funciona como LLM de 2B cuantizado W8A8, util para asistentes de voz o domotica con requisitos de privacidad.
+- Prototipado de pipelines VLM en Rockchip: el repositorio sirve como referencia reproducible para convertir otros modelos Qwen3-VL a RKNN/RKLLM, incluyendo los scripts de exportacion y las advertencias sobre `data/inputs.json` (que trae datos de calibracion de Qwen2-VL y debe sustituirse por `llm_inputs.json`).
+- Evaluacion comparativa de NPU: las mediciones publicadas (2.232,26 ms de vision frente a 4.445,68 ms de Qwen2-VL-2B en la misma placa) permiten estimar el rendimiento esperado antes de adquirir hardware o portar un modelo.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado |
-|---|---|
-| Codificacion visual (mediana) | 2.232,26 ms (rango 2.222,13–2.296,77 ms) |
-| Carga del modelo visual | 1.177,15 ms |
-| Entrada de imagen | 448×448 |
-| Comparacion con Qwen2-VL-2B (misma placa) | 4.445,68 ms (Qwen3-VL-2B es ~2× mas rapido) |
-| Exportacion LLM | Exito al primer intento, rkllm-toolkit 1.3.1, W8A8, Optimizing 28/28 |
-| Evaluacion end-to-end (24 preguntas) | 19 correctas, 2 erroneas, 3 incompletas |
-| Subconjunto MMBench | 16/20 |
-| Subconjunto chino | 3/4 |
-| Tiempo total por pregunta (mediana) | 10,44 s (incluye carga ~2,4 s y vision ~2,3 s) |
-| Limite de generacion | 128 tokens |
+| Prueba | Resultado | Notas |
+|---|---|---|
+| Codificacion de vision (RK3588, 3 nucleos NPU) | 2.232,26 ms mediana (2.296,77 / 2.222,13 / 2.232,26); carga 1.177,15 ms | Entrada 448×448; Qwen2-VL-2B en la misma placa: 4.445,68 ms |
+| Evaluacion extremo a extremo (24 preguntas) | 19 correctas, 2 incorrectas, 3 incompletas | Mediana de 10,44 s por pregunta, incluyendo carga (~2,4 s) y vision (~2,3 s) |
+| Subconjunto MMBench | 16/20 | — |
+| Subconjunto en chino | 3/4 | Fallo en conteo de 7 circulos rojos / 3 cuadrados azules |
+| Exportacion LLM a RKLLM | Exito al primer intento, W8A8, Optimizing 28/28 | rkllm-toolkit 1.3.1 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Las 3 respuestas incompletas se debieron al limite de generacion de 128 tokens, no a errores de vision. El protocolo consistio en una ejecucion de calentamiento mas 3 sesiones independientes de proceso, reportando la mediana.
 
 ## Requisitos de hardware
 
-- NPU objetivo: Rockchip RK3588 con tres núcleos NPU (6 TOPS en total).
-- Memoria: el repo ocupa 2,4 GB; el LLM W8A8 pesa 2,37 GB y el codificador visual RKNN 852 MB, por lo que se necesita al menos ~3,5 GB de RAM disponible para cargar ambos artefactos.
-- Sistema operativo probado: Ubuntu 22.04.5 con librknnrt 2.3.2.
-- No cabe en GPU consumer convencional mediante este formato: los artefactos RKNN/RKLLM son específicos de la NPU Rockchip y no se ejecutan en CUDA.
-- Opciones de despliegue: runtime RKLLM de Rockchip y `multimodal_model_demo` oficial; no se documentan vLLM, llama.cpp, Ollama ni TGI para estos artefactos.
-- Latencia y throughput: 10,44 s de mediana por pregunta end-to-end en la configuración medida; no se reporta throughput en tokens por segundo.
+- Plataforma objetivo: SoC Rockchip RK3588 con 3 nucleos NPU, Ubuntu 22.04.5 y librknnrt 2.3.2.
+- Almacenamiento: 3,2 GB de artefactos (852 MB de vision RKNN + 2,38 GB de LLM RKLLM).
+- VRAM/RAM: no disponible de forma explicita; los artefactos suman 3,2 GB y la inferencia se ejecuta en la NPU, por lo que se requiere memoria del sistema suficiente para cargar ambos modelos (el autor mide ~2,4 s de carga).
+- GPU recomendadas: no aplica; estos artefactos son especificos de la NPU RK3588 y no se ejecutan en GPU NVIDIA ni en consumer GPU convencionales.
+- Opciones de despliegue: runtime de Rockchip (librknnrt 2.3.2) con el demo `multimodal_model_demo`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 2.232,26 ms de vision a 448×448; 10,44 s de mediana por pregunta de extremo a extremo en la evaluacion de 24 preguntas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en RK3588 | Licencia | Formato |
+| Modelo | Parametros | Formato/plataforma | Vision (448×448) en RK3588 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3-VL-2B (este repo) | 2B | no disponible | Vision 2.232 ms; 19/24 correctas | Apache-2.0 | RKNN + RKLLM W8A8 |
-| Qwen2-VL-2B | 2B | no disponible | Vision 4.445,68 ms (misma placa) | no disponible en esta fuente | conversion a RKLLM fallaba en `mrope_section` |
-| Qwen3-VL-2B-Instruct (original) | 2B | no disponible | no aplica (no optimizado para NPU) | Apache-2.0 | safetensors |
-
-No se dispone de datos de otros modelos comparables en la información proporcionada.
+| Qwen3-VL-2B-Instruct (artefactos RKNN/RKLLM de este repo) | 2B | RKNN + RKLLM W8A8, NPU RK3588 | 2.232,26 ms mediana | Apache-2.0 | Hugging Face (este repo) y Qwen/Qwen3-VL-2B-Instruct |
+| Qwen2-VL-2B | 2B | RKNN + RKLLM, NPU RK3588 | 4.445,68 ms | no disponible en la informacion | Referenciado en la model card; exportacion LLM bloqueada por `mrope_section` en Optimizing 0/28 |
+| Otros modelos comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El demo oficial de Rockchip degrada silenciosamente a modo texto si la pregunta no contiene literalmente `<image>`; hay que prefijar cada pregunta con `<image> ` o se medirá un modelo de texto, no un VLM.
-- El codificador visual produce cuatro salidas (DeepStack: capa final más capas 5, 11 y 17); alimentar solo una de ellas produce resultados incorrectos.
-- El límite de generación de 128 tokens provocó 3 respuestas incompletas en la evaluación; para respuestas largas hay que aumentarlo.
-- El conteo de objetos falló en la prueba (7 círculos rojos y 3 cuadrados azules), lo que indica debilidades en razonamiento visual fino.
-- El fichero `data/inputs.json` del demo venía con datos de calibración de Qwen2-VL; debe sustituirse por el `llm_inputs.json` generado para Qwen3-VL antes de exportar.
-- No se documentan sesgos conocidos, riesgos de alucinación específicos ni restricciones adicionales de licencia más allá de la Apache-2.0 del modelo base.
-- Los artefactos están atados a la NPU RK3588 y a versiones concretas de las herramientas (rknn-toolkit2 2.3.2, rkllm-toolkit 1.3.1, librknnrt 2.3.2); otras versiones pueden requerir reconversión.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, por lo que no hay validación comunitaria adicional.
+- El demo oficial `multimodal_model_demo` degrada silenciosamente a modo solo texto si la pregunta no contiene el literal `<image>`; es obligatorio prefijar cada pregunta con `<image> `. Sin ello, las mediciones reflejan un modelo de texto, no un VLM.
+- El encoder de vision produce cuatro salidas por token (DeepStack); hay que alimentar las cuatro al LLM. Omitirlas no es un error del modelo, pero degrada la calidad.
+- El archivo `data/inputs.json` del demo trae datos de calibracion de Qwen2-VL; debe sustituirse por el `llm_inputs.json` generado antes de exportar.
+- Limite de generacion de 128 tokens en la evaluacion: provoco 3 de las 24 respuestas incompletas.
+- Debilidad observada en conteo de objetos (fallo en 7 circulos rojos / 3 cuadrados azules).
+- Riesgo de alucinacion: no se reporta una evaluacion especifica; el modelo base es de 2B parametros y el repo no documenta tasas de alucinacion.
+- Licencia: los artefactos convertidos se distribuyen bajo Apache-2.0 del modelo base, lo que permite uso comercial; no obstante, el repo no incluye los pesos originales y las mediciones se comparten "as-is".
+- Contexto maximo e idiomas soportados: no disponibles en la informacion proporcionada.
+- Los artefactos son especificos de RK3588 con 3 nucleos NPU y librknnrt 2.3.2; no son portables a otras plataformas sin reconversion.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/anguoyang/qwen3-vl-2b-rkllm-rk3588
 - Modelo base: https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct
-- Ficheros de medición citados en la model card: `measurements.json` (incluido en el repo)
+- Solicitudes de evaluacion e integracion: https://forwarddeployedge.com/solutions/evaluation/
+- Archivos de medicion citados en la model card: `measurements.json` y archivo de conclusiones (enlazados desde el repositorio)

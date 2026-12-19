@@ -2,76 +2,86 @@
 
 ## Resumen
 
-Muse-Glimmer-30B-ExecuTorch-PTN es un repositorio alojado en Hugging Face bajo el identificador `executorch-test/Muse-Glimmer-30B-ExecuTorch-PTN`. El nombre sugiere un modelo de aproximadamente 30.000 millones de parametros exportado al formato ExecuTorch (el runtime de PyTorch para dispositivos edge y moviles) y potencialmente cuantizado, a juzgar por el sufijo PTN. El autor del espacio es `executorch-test`, un espacio de pruebas del ecosistema ExecuTorch, lo que indica que se trata mas de un artefacto de validacion tecnica que de un modelo publicado para uso general.
+Muse Glimmer 30B es un modelo multimodal (texto e imagen) de 30.000 millones de parámetros desarrollado por Meta, exportado aquí por el usuario `executorch-test` al formato PTN (package format de ExecuTorch Native). Este repositorio no contiene los pesos originales en safetensors, sino un paquete listo para ejecutarse con el backend Native de ExecuTorch sobre ggml, con soporte para CPU, NVIDIA CUDA y AMD ROCm.
 
-La model card asociada es practicamente vacia: unicamente declara la licencia Apache 2.0 y no incluye informacion sobre arquitectura, datos de entrenamiento, idiomas, contexto ni capacidades. El repositorio no registra descargas ni interacciones, y fue creado y actualizado en la misma fecha (12 de diciembre de 2026), lo que refuerza la hipotesis de un artefacto de prueba subido de forma automatizada.
+El paquete incluye el modelo principal cuantizado en K-Quant a 16,8 GB con ventana de contexto de 128K tokens, un codificador de visión de 1,5 GB y dos borradores de decodificación especulativa (DFlash y DFlash 2) de 1,6 GB cada uno. La decodificación especulativa permite acelerar la generación en escenarios de baja concurrencia, aunque el propio autor advierte de que puede introducir diferencias numéricas menores frente a la decodificación estándar.
 
-Por tanto, esta ficha no puede confirmar ningun dato tecnico del modelo mas alla de lo que sugiere su nomenclatura. Cualquier evaluacion de su calidad, rendimiento o idoneidad para produccion requeriria inspeccionar directamente los pesos y los ficheros del repositorio, que no estan documentados en la informacion disponible.
+Su relevancia radica en que ofrece una vía de despliegue local y multiplataforma para un modelo de 30B multimodal con contexto de 128K, sin depender de servidores propietarios, bajo licencia Apache 2.0. Es una release experimental, con 0 descargas y 0 likes en el momento de la consulta.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere transformer; sin confirmar) |
-| Parametros totales | no disponible (el nombre indica 30B; sin confirmar) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el sufijo PTN podria indicar cuantizacion; sin confirmar) |
+| Arquitectura | Transformer multimodal (texto + imagen); detalles internos no disponibles |
+| Parámetros totales | 30B (según el nombre del modelo) |
+| Parámetros activos | no disponible |
+| Longitud de contexto | 131.072 tokens (128K); configurable con `--max-context` |
+| Tipos de cuantización | K-Quant (16,8 GB para el modelo de texto/imagen) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (el nombre indica exportacion a ExecuTorch; sin confirmar) |
+| Licencia | Apache 2.0 (con `USAGE_POLICY.md` adicional del modelo fuente) |
+| Formato de pesos | PTN (archivo zip con programa y pesos en safetensors); backend ggml |
+| Tamaño del repositorio | 38,3 GB (descarga completa ~22 GB según la model card) |
+| Librería | executorch |
+| Modelo base | meta-models/Muse-Glimmer-30B |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion publicada sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. El identificador incluye el termino ExecuTorch, el runtime de PyTorch orientado a inferencia en dispositivos edge (moviles, embebidos, wearables), lo que sugiere que los pesos estarian empaquetados en el formato `.pte` o similar propio de ese runtime, probablemente tras un proceso de exportacion y posiblemente cuantizacion para reducir el consumo de memoria.
+La model card no detalla la arquitectura interna del modelo base (número de capas, dimensiones, mecanismo de atención, datos de entrenamiento o si hubo RLHF/DPO). Lo que sí se documenta es el formato de exportación: un archivo `.ptn` es un zip que contiene el programa del modelo y sus pesos en safetensors, ejecutado por el backend Native de ExecuTorch sobre ggml. El paquete incluye un codificador de visión con proyección (1,5 GB) que se carga junto al modelo de texto.
 
-El sufijo PTN no tiene un significado documentado publicamente en la informacion proporcionada; podria referirse a un esquema de cuantizacion, a una variante de exportacion o a una convencion interna del espacio de pruebas. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni ninguna innovacion tecnica asociada. Al tratarse de un espacio de test, es plausible que este repositorio no corresponda a un modelo entrenado de forma independiente, sino a una conversion de un modelo preexistente para validar el pipeline de ExecuTorch.
+La innovación técnica destacable es la decodificación especulativa mediante dos borradores DFlash (`dflash.ptn` por defecto y `dflash2.ptn` como alternativa). Los borradores no son modelos independientes: reutilizan el embedding de tokens y la cabeza de salida del modelo de texto, y solo cargan junto al `.ptn` principal en la misma carpeta. El bloque de borrador es de 16 tokens y se recomienda `--dflash-n-draft 7`. El autor advierte de que la decodificación especulativa solo ayuda con baja concurrencia y que la salida puede diferir ligeramente de la decodificación sin borrador, incluso a temperatura 0, por diferencias de coma flotante en la verificación por lotes.
 
 ## Capacidades
 
-- No se han documentado capacidades especificas en la model card.
-- No hay confirmacion de soporte de generacion de texto, razonamiento, codigo, matematicas ni vision.
-- No hay confirmacion de soporte de tool calling o function calling.
-- No hay confirmacion de capacidades de agente o razonamiento multi-paso.
-- No hay confirmacion de capacidades multilingues ni de idiomas soportados.
-- No hay confirmacion de modos especiales (thinking mode, vision, audio).
+- Generación de texto conversacional en inglés (el ejemplo de la model card es en inglés).
+- Entrada de imagen mediante el codificador de visión incluido (`vision.ptn`).
+- Contexto largo de hasta 131.072 tokens.
+- Decodificación especulativa opcional con DFlash y DFlash 2.
+- Servidor compatible con la API de OpenAI (`/v1/chat/completions`), con nombre de modelo `muse_glimmer`.
+- Ejecución en CPU, NVIDIA CUDA y AMD ROCm mediante el backend Native de ExecuTorch.
+- Ajustes de muestreo recomendados: temperatura 1.0, top-p 0.95, top-k 64.
+- Soporte de tool calling, agentes, razonamiento o matemáticas: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Validacion del pipeline de exportacion a ExecuTorch: el repositorio puede servir para verificar que un modelo de ~30B se exporta correctamente al runtime edge y se ejecuta en el hardware objetivo, comparando la salida con la del modelo original en PyTorch.
-- Pruebas de cuantizacion en dispositivo: si el sufijo PTN implica cuantizacion, el artefacto permitiria medir la degradacion de calidad y la reduccion de memoria en moviles o embebidos frente al modelo en precision completa.
-- Benchmarking de latencia en edge: util para medir tiempos de primera token y throughput en dispositivos con memoria limitada, un escenario donde un modelo de 30B solo es viable con cuantizacion agresiva.
-- Integracion en CI del ecosistema ExecuTorch: al ser un espacio de test, encaja como fixture en pruebas automatizadas que comprueben la compatibilidad de versiones del runtime.
-- Referencia para desarrolladores que preparan sus propias exportaciones: el repositorio puede ilustrar la estructura de ficheros y metadatos esperada en un artefacto ExecuTorch.
-- Estudio de viabilidad de LLM grandes en dispositivos: permite evaluar si un modelo de esta escala, una vez comprimido, ofrece calidad suficiente para asistentes locales sin conexion.
+- Despliegue local de un asistente conversacional multimodal: el modelo acepta texto e imagen y mantiene conversaciones multi-turno con hasta 128K tokens de contexto, lo que permite adjuntar documentos largos o historiales extensos sin truncar.
+- Análisis de documentos e imágenes en entornos sin conexión: el codificador de visión de 1,5 GB permite procesar capturas, diagramas o páginas escaneadas junto a preguntas en texto, todo ejecutándose en local sobre CPU o GPU.
+- Servidor interno compatible con OpenAI: el script `serve_batching` expone una API `/v1/chat/completions` que permite sustituir llamadas a APIs propietarias por un endpoint local en `http://127.0.0.1:8000` sin reescribir el código cliente.
+- Aceleración de inferencia en estaciones de trabajo con GPU única: con `--dflash` y `--dflash-n-draft 7`, la decodificación especulativa reduce la latencia por token en escenarios de baja concurrencia, adecuado para uso interactivo individual.
+- Evaluación y benchmarking de ExecuTorch Native: al ser un repositorio de prueba (`executorch-test`), sirve para validar el backend Native con un modelo de 30B multimodal, incluyendo la ruta CUDA y ROCm documentada.
+- Prototipado de aplicaciones con contexto largo: los 131.072 tokens permiten tareas de resumen de libros completos, análisis de repositorios de código o revisión de contratos extensos en una sola pasada.
+- Despliegue en hardware AMD (MI300X): la model card documenta la compilación con `GGML_HIP` y `GPU_TARGETS=gfx942`, lo que habilita servir el modelo en aceleradores ROCm.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Como referencia teorica, un modelo de 30B en FP16 requiere aproximadamente 60 GB de memoria; en cuantizacion de 8 bits, unos 30 GB; en 4 bits, unos 15-18 GB. Estos calculos son estimaciones genericas y no estan confirmados para este artefacto.
-- GPU recomendadas: no disponible. Para el modelo sin cuantizar harian falta A100 80GB o H100; con cuantizacion de 4 bits podria caber en RTX 4090 (24 GB) o RTX 3090.
-- Compatibilidad con GPU de consumo: no confirmada. Dependera del esquema de cuantizacion real, que no esta documentado.
-- Opciones de despliegue: el nombre indica ExecuTorch, por lo que el destino natural seria el runtime de PyTorch para edge; no hay confirmacion de soporte en vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el modelo de texto cuantizado en K-Quant ocupa 16,8 GB; sumando el codificador de visión (1,5 GB) y un borrador DFlash (1,6 GB) se superan los 20 GB de pesos, más el espacio de trabajo de la ventana KV para hasta 131.072 tokens.
+- GPU recomendadas: NVIDIA A100, H100 o AMD MI300X (la model card documenta `gfx942` para MI300X); también funciona en GPU consumer con suficiente VRAM, aunque no se especifican modelos concretos.
+- Cabe en GPU consumer: no confirmado por la documentación; los 16,8 GB del modelo principal más el resto de componentes lo sitúan en el rango de GPUs de 24 GB o superiores.
+- Opciones de despliegue: servidor OpenAI-compatible de ExecuTorch (`serve_batching`) con backend Native sobre ggml; requiere compilar el worker `muse_glimmer_batching_worker` y libzip. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles. La model card indica que la decodificación especulativa ayuda con baja concurrencia y que en CPU el borrador puede ser más lento que decodificar sin él.
 
 ## Comparativa con modelos similares
 
-No disponible. No se conocen modelos comparables dentro del mismo espacio de pruebas ni se dispone de datos de rendimiento del artefacto que permitan una comparacion rigurosa con alternativas de ~30B como podrian ser familias tipo Qwen, Llama o Mistral, cuyas especificaciones no se han proporcionado en esta informacion.
+No disponible. La información proporcionada no incluye modelos comparables de la misma categoría ni datos de rendimiento que permitan establecer una comparación.
 
 ## Limitaciones y advertencias
 
-- La model card esta practicamente vacia: no hay documentacion de arquitectura, entrenamiento, datos ni evaluaciones.
-- El repositorio pertenece a un espacio de test (`executorch-test`), por lo que no debe tratarse como una publicacion estable ni como una version recomendada para produccion.
-- Cero descargas y cero likes: no hay evidencia de uso real ni de validacion por parte de la comunidad.
-- No se puede verificar que los pesos correspondan realmente a un modelo de 30B ni que la exportacion a ExecuTorch sea funcional.
-- Riesgo de sesgos y alucinaciones: desconocido, al no haber informacion sobre el modelo base ni sobre su entrenamiento.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la licencia del modelo original subyacente (si existe) podria imponer condiciones adicionales no reflejadas en este repositorio.
-- Antes de cualquier uso, es imprescindible inspeccionar los ficheros del repositorio y verificar la procedencia del modelo base.
+- Es una release experimental; el propio autor la etiqueta como tal y recomienda verificar `SHA256SUMS` tras cada descarga.
+- Los borradores DFlash no son modelos independientes y fallan si se cargan solos; deben residir en la misma carpeta que el `.ptn` principal.
+- La decodificación especulativa puede alterar ligeramente la salida frente a la decodificación estándar, incluso a temperatura 0, por diferencias de coma flotante en la verificación.
+- En CPU, la decodificación especulativa puede ser más lenta que la decodificación sin borrador; requiere `--dflash-on-cpu` o servir sin `--dflash`.
+- El servidor exige `transformers` 5 (probado con 5.18, 5.20, 5.24 y 5.26; falla con 4.57).
+- La compilación con backend Native requiere libzip con su paquete CMake; el paso de configuración falla sin él.
+- Idiomas soportados: no disponibles; el único ejemplo de la model card está en inglés.
+- Sesgos conocidos y riesgo de alucinación: no disponibles en la información proporcionada.
+- Licencia Apache 2.0, pero el repositorio incluye un `USAGE_POLICY.md` del modelo fuente cuyas restricciones adicionales no se detallan; conviene revisarlo antes de uso comercial.
+- El nombre de modelo expuesto por el servidor es `muse_glimmer`; las peticiones que nombren otro modelo reciben un 404.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/executorch-test/Muse-Glimmer-30B-ExecuTorch-PTN
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion disponible.
+- Repositorio Hugging Face: https://huggingface.co/executorch-test/Muse-Glimmer-30B-ExecuTorch-PTN
+- Repositorio ExecuTorch: https://github.com/pytorch/executorch
+- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-30B

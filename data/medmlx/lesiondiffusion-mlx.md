@@ -2,50 +2,51 @@
 
 ## Resumen
 
-LesionDiffusion MLX es un paquete de inferencia en formato MLX (Apple Silicon) que reempaqueta los pesos del modelo LesionDiffusion, desarrollado originalmente por Wenhui Lei y coautores (Shanghai Jiao Tong University) y publicado en MICCAI 2025. El modelo resuelve la síntesis condicionada de lesiones en tomografías computarizadas (CT): a partir de una imagen CT y una máscara binaria de órgano alineada, genera una CT sintética con una lesión y su máscara correspondiente. La tarea es image-to-image y está orientada a investigación y educación, no a uso clínico validado.
+LesionDiffusion es un modelo de difusión para síntesis de lesiones en imágenes de tomografía computarizada (CT), desarrollado originalmente por Wenhui Lei y colaboradores (Shanghai Jiao Tong University) y publicado en MICCAI 2025. Este repositorio, `MedMLX/lesiondiffusion-mlx`, es un reempaquetado de los pesos originales para su ejecución nativa en Apple Silicon mediante el framework MLX, manteniendo la licencia MIT de los autores originales.
 
-El repositorio de MedMLX no entrena un modelo nuevo, sino que adapta los pesos liberados por los autores originales para ejecutarse de forma nativa en Apple Silicon mediante Metal y Python 3.13. El pipeline combina componentes LMNet, LINet y VQ (cuantización vectorial) para la generación de lesiones controlada por texto. El total de parámetros en los metadatos del Hub es de 416.464.259 y el tamaño del repositorio es de 1,7 GB.
+El modelo resuelve el problema de la escasez de datos etiquetados en imagen médica: a partir de una CT y una máscara binaria de órgano alineada, genera una CT sintética con una lesión insertada y su máscara correspondiente. Esto permite aumentar datasets de entrenamiento para tareas de detección y segmentación de lesiones en hígado, riñón, pulmón y vejiga.
 
-Su relevancia actual radica en que permite ejecutar generación sintética de imágenes médicas en dispositivos locales con chip de Apple, sin depender de GPUs de datacenter, lo que facilita la investigación en aumento de datos y simulación de patologías en entornos con recursos limitados.
+Con 416 millones de parámetros y un pipeline de image-to-image, está diseñado para investigación y educación en entornos con hardware Apple Silicon, no para uso clínico validado. Su relevancia actual radica en la combinación de un modelo de difusión médico con inferencia local en hardware de consumo (Mac con chip M-series), evitando el envío de datos médicos sensibles a la nube.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible en detalle; pipeline de difusión con componentes LMNet, LINet y VQ |
+| Arquitectura | Modelo de difusión (componentes LMNet, LINet y VQ) |
 | Parametros totales | 416.464.259 |
 | Parametros activos | No disponible (no es MoE) |
-| Longitud de contexto | No aplica (modelo de imagen, no de texto) |
-| Tipos de cuantizacion | No disponible; pesos en safetensors para MLX |
-| Idiomas soportados | Ingles (en) |
+| Longitud de contexto | No disponible (modelo de imagen, no de texto) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (etiquetas de texto para control de lesión) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (MLX), tokenizer.json y conversion.json |
+| Formato de pesos | safetensors (MLX) |
 
 ## Arquitectura y entrenamiento
 
-La model card indica que el modelo se basa en un esquema de difusión para síntesis de lesiones controlada por texto, con componentes denominados LMNet, LINet y VQ. La arquitectura exacta (número de bloques, tipo de backbone, detalles del VQ) no se detalla en la información proporcionada. El entrenamiento original corresponde a los autores de LesionDiffusion (Lei et al., MICCAI 2025); no se dispone de datos sobre número de tokens, composición del dataset ni si se emplearon técnicas de RLHF o DPO, que en cualquier caso no aplican a un modelo de imagen.
+LesionDiffusion es un modelo de difusión condicionada por texto para síntesis de lesiones en CT. La arquitectura se compone de los módulos LMNet, LINet y VQ (vector quantization), que permiten controlar el tipo de lesión mediante texto y su localización mediante máscaras de órgano. El pipeline es image-to-image: recibe una CT y una máscara binaria de órgano alineada en una rejilla RAS de 1 mm, y produce una CT sintética junto con la máscara de la lesión generada.
 
-La innovación destacable es el control por texto de la síntesis de lesiones (tipo de lesión, órgano, tamaño y ubicación), lo que permite generar lesiones coherentes dentro del parénquima de órganos como hígado, riñón, pulmón y vejiga. El paquete MLX añade la conversión de pesos a MLX y la ejecución en Metal para Apple Silicon, con opciones como `inference_mode="conditioned"`, `diffusion_steps` y `seed` para reproducibilidad.
+El entrenamiento original fue realizado por el equipo de Wenhui Lei y publicado en MICCAI 2025 (arXiv:2503.00741). No se dispone en la información proporcionada de detalles sobre el número de tokens, composición del dataset ni si se emplearon técnicas de RLHF o DPO. Los detalles completos del método de entrenamiento deben consultarse en el paper original. Este repositorio de MedMLX no reentrena el modelo: únicamente repaqueta los pesos liberados por los autores para MLX en Apple Silicon.
 
 ## Capacidades
 
-- Generación de imágenes CT sintéticas con lesiones a partir de una CT de entrada y una máscara binaria de órgano alineada.
-- Control por texto de la lesión: órgano objetivo, tipo de lesión, tamaño en milímetros (`bbox_size_mm`) y ubicación (`placement`, por ejemplo `inside_parenchyma`).
-- Generación conjunta de la máscara de lesión sintética además de la imagen.
-- Soporte de modo de inferencia condicionado (`inference_mode="conditioned"`) y control de pasos de difusión (`diffusion_steps`) y semilla (`seed`).
-- Ejecución nativa en Apple Silicon con Metal, mediante librería MLX y Python 3.13.
-- Integración con CLI y servidor MCP de MedMLX para flujos automatizados.
-- No dispone de capacidades de texto, código, matemáticas, visión general ni tool calling; es un modelo especializado de imagen médica.
+- Generacion de imagenes CT sinteticas con lesiones insertadas en higado, rinon, pulmon y vejiga.
+- Control textual del tipo de lesion (por ejemplo, `tumor`) y de su localizacion mediante mascaras de organo.
+- Control de colocacion espacial de la lesion (`inside_parenchyma`), tamano de bounding box en milimetros y numero de pasos de difusion.
+- Generacion reproducible mediante semilla (`seed`).
+- Modo de inferencia condicionada (`inference_mode="conditioned"`).
+- Salida conjunta de imagen sintetica y mascara de lesion.
+- Soporte de ejecucion local en Apple Silicon via MLX y Metal.
+- Integracion con CLI y servidor MCP de MedMLX.
 
 ## Casos de uso
 
-- Aumento de datos para entrenamiento de modelos de segmentación: generar CT con lesiones sintéticas y sus máscaras para ampliar datasets escasos en patologías poco frecuentes, manteniendo coherencia anatómica gracias a la máscara de órgano de entrada.
-- Simulación de escenarios para investigación en detección de tumores: crear lesiones de tamaño y ubicación controlados (`bbox_size_mm`, `placement`) para evaluar la sensibilidad de algoritmos de detección ante distintas presentaciones.
-- Validación de pipelines de preprocesado médico: usar las salidas sintéticas como casos de prueba reproducibles (con `seed` fija) para verificar que el pipeline de carga, registro y segmentación funciona correctamente.
-- Docencia y formación en radiología: generar ejemplos ilustrativos de lesiones en hígado, riñón, pulmón o vejiga para material educativo, con la advertencia de que la salida no es ground truth.
-- Prototipado de herramientas de imagen médica en portátiles Apple: desarrollar y depurar aplicaciones de imagen médica en un Mac con chip Apple Silicon sin acceso a GPU de datacenter, gracias a la ejecución nativa en MLX.
-- Automatización de experimentos vía MCP: integrar el modelo en un servidor MCP de MedMLX para lanzar generaciones por lotes desde un agente o script en flujos de investigación reproducibles.
-- Evaluación de robustez de modelos de análisis: alimentar modelos de segmentación o clasificación con imágenes sintéticas para medir su comportamiento ante variaciones controladas de lesión.
+- Aumento de datos para entrenamiento de detectores de lesiones: el modelo genera CT sinteticas con lesiones controladas en localizacion y tamano, ampliando datasets escasos de imagenes medicas etiquetadas para entrenar modelos de deteccion.
+- Validacion de pipelines de segmentacion: insertar lesiones sinteticas en CT reales permite comprobar si un segmentador existente detecta lesiones en localizaciones y tamanos conocidos, sirviendo como test controlado.
+- Investigacion en privacidad de datos medicos: al ejecutarse localmente en Apple Silicon, las CT de pacientes no salen del dispositivo, lo que facilita estudiar sintesis de lesiones sin exponer datos sensibles a servicios en la nube.
+- Docencia en imagen medica: generar ejemplos sinteticos de lesiones hepaticas, renales, pulmonares o vesicales para ilustrar casos en formacion, sin depender de casos reales.
+- Desarrollo de modelos de difusion medicos: el repositorio permite experimentar con los componentes LMNet, LINet y VQ en MLX para investigar variantes de sintesis condicionada por texto.
+- Pruebas de estres de sistemas de lectura de CT: insertar lesiones de distintos tamanos y ubicaciones para evaluar la sensibilidad de herramientas de analisis ante casos sinteticos controlados.
+- Prototipado de flujos de aumento de datos en pipelines de investigacion: integrar el modelo en scripts de Python (`lesiondiffusion_mlx.run`) para generar lotes de imagenes sinteticas con parametros reproducibles.
 
 ## Benchmarks y rendimiento
 
@@ -53,42 +54,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM equivalente: el modelo tiene 416.464.259 parámetros y el repositorio ocupa 1,7 GB en safetensors; la memoria necesaria en inferencia depende del tamaño de volumen CT y de los pasos de difusión, no disponible con cifras exactas.
-- GPU recomendadas: el paquete está diseñado específicamente para Apple Silicon con Metal; no se indica soporte para GPUs NVIDIA (A100, H100, RTX 4090) en esta versión MLX.
-- Cabe en equipos consumer Apple: sí, en Mac con chip de la serie M (memoria unificada); no se especifica el mínimo de RAM.
-- Opciones de despliegue: librería MLX, paquete `lesiondiffusion-mlx>=0.5.0`, CLI de MedMLX (`medmlx run lesiondiffusion ...`) y servidor MCP de MedMLX. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles; dependen de `diffusion_steps` (el ejemplo usa 200) y del hardware Apple Silicon concreto.
+- VRAM estimada: no disponible de forma explicita; el repo ocupa 1,7 GB y los pesos suman 416 millones de parametros, por lo que la inferencia en precision completa requiere del orden de 1,7 GB de memoria unificada, mas el overhead de activaciones durante los pasos de difusion.
+- GPU recomendadas: chips Apple Silicon con Metal (M-series). El modelo esta disenado para MLX, no para CUDA.
+- Cabe en hardware de consumo: si, en Mac con Apple Silicon; no esta pensado para GPU NVIDIA.
+- Opciones de despliegue: MLX nativo, CLI de MedMLX (`medmlx run lesiondiffusion`), paquete Python `lesiondiffusion-mlx>=0.5.0`, servidor MCP de MedMLX. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- Latencia y throughput: no disponibles. El ejemplo de la model card usa `diffusion_steps=200`, lo que implica un coste de inferencia proporcional al numero de pasos.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento ni de comparativas publicadas en la información proporcionada. Como referencia cualitativa de la categoría (síntesis de imágenes médicas), se pueden citar modelos de difusión médica como MedDiffusion o modelos de aumento de datos basados en GAN, pero no hay cifras comparables en la información disponible para establecer una tabla rigurosa.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| LesionDiffusion MLX | 416.464.259 | No aplica | No disponible | MIT | Hugging Face (MedMLX) |
-| Alternativas de síntesis médica | No disponible | No aplica | No disponible | No disponible | No disponible |
+No se dispone de datos de benchmarks ni de comparativas publicadas en la informacion proporcionada. Como referencia cualitativa, el modelo original LesionDiffusion (HengruiTianSJTU) es la implementacion de referencia en PyTorch; este repositorio de MedMLX es un port a MLX con los mismos pesos y licencia MIT. No se dispone de informacion sobre otros modelos comparables de sintesis de lesiones en CT en el material consultado.
 
 ## Limitaciones y advertencias
 
-- La salida sintética no es ground truth; no debe usarse como verdad de referencia en validación clínica.
-- No está validado para uso clínico; la model card lo restringe a investigación y educación.
-- Requiere una CT y una máscara binaria de órgano alineadas en rejilla RAS de 1 mm; entradas mal alineadas o con otra resolución pueden degradar la calidad.
-- Solo soporta inglés como idioma declarado y está orientado a un conjunto limitado de órganos (hígado, riñón, pulmón, vejiga) y tipos de lesión según los ejemplos de la model card.
-- Dependencia de Apple Silicon y Metal: no es ejecutable en GPUs NVIDIA con este paquete MLX.
-- Riesgo de artefactos o lesiones poco realistas en volúmenes fuera de la distribución de entrenamiento; no se documentan métricas de fidelidad en la información disponible.
-- La licencia MIT de los pesos corresponde a los autores originales; conviene revisar el archivo NOTICE del repositorio para condiciones adicionales.
-- El repositorio es un reempaquetado de terceros (MedMLX); la responsabilidad científica y la cita corresponden al trabajo original de Lei et al.
+- No validado para uso clinico: la model card indica explicitamente que es para investigacion y educacion.
+- La salida sintetica no es ground truth: las imagenes y mascaras generadas no deben tratarse como datos reales de pacientes.
+- Requiere entrada alineada: CT y mascara binaria de organo deben estar en una rejilla RAS de 1 mm; entradas mal alineadas degradan el resultado.
+- Idiomas: solo ingles para las etiquetas de control textual.
+- Sesgos: no se documentan sesgos especificos en la informacion disponible, pero al derivar de datos medicos reales puede heredar sesgos de poblacion del dataset original.
+- Riesgo de alucinacion: como modelo generativo, puede producir lesiones morfologicamente irreales; no se han publicado metricas de fidelidad en esta informacion.
+- Restricciones de licencia: MIT, permite uso comercial segun la licencia, pero la advertencia de no uso clinico prevalece como caveat de responsabilidad.
+- Dependencia de plataforma: disenado para Apple Silicon y MLX; no es directamente ejecutable en CUDA sin portar.
+- El repositorio es un reempaquetado: los pesos y el metodo son de los autores originales; cualquier cita debe referenciar su paper.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/MedMLX/lesiondiffusion-mlx
 - Pagina del modelo en MedMLX: https://medmlx.org/models/lesiondiffusion-mlx/
-- GitHub del paquete MLX: https://github.com/MedMLX/lesiondiffusion-mlx
-- Documentacion de ejecucion: https://github.com/MedMLX/lesiondiffusion-mlx/blob/main/README.md#run
+- GitHub MedMLX: https://github.com/MedMLX/lesiondiffusion-mlx
+- GitHub MedMLX CLI: https://github.com/MedMLX/medmlx
 - Repositorio original: https://github.com/HengruiTianSJTU/LesionDiffusion
 - Paper original (arXiv): https://arxiv.org/abs/2503.00741
 - Paper original (DOI MICCAI): https://doi.org/10.1007/978-3-032-04971-1_31
 - Pesos originales: https://drive.google.com/drive/folders/1n6_eAWhsHBFBYtDxPtp_FXp_tNHhOCHi
-- Paper de MedMLX: https://doi.org/10.64898/2026.10.28.26366762
-- CLI y servidor MCP de MedMLX: https://github.com/MedMLX/medmlx
-- Archivo de avisos legales: https://huggingface.co/MedMLX/lesiondiffusion-mlx/blob/main/NOTICE
+- Paper MedMLX: https://doi.org/10.64898/2026.10.28.26366762
+- Documentacion de ejecucion: https://github.com/MedMLX/lesiondiffusion-mlx/blob/main/README.md#run
+- Avisos legales: https://huggingface.co/MedMLX/lesiondiffusion-mlx/blob/main/NOTICE

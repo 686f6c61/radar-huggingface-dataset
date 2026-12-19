@@ -2,98 +2,86 @@
 
 ## Resumen
 
-Jugurtha-2-9B-MLX-4bit es la version cuantizada a 4 bits en formato MLX del modelo Jugurtha-2-9B, un modelo fundacional de segunda generacion desarrollado por el usuario agbalu y orientado especificamente al idioma cabilio (taqbaylit, codigo ISO `kab`, escritura latina). Se trata de un modelo causal de generacion de texto con 8.953.803.264 parametros totales (aproximadamente 8,95 mil millones), construido sobre la arquitectura `qwen3_5` segun las etiquetas del repositorio, e integra razonamiento nativo en cadena de pensamiento (chain-of-thought) con modo dual.
+Jugurtha-2-9B-MLX-4bit es la version cuantizada a 4 bits en formato MLX de Jugurtha-2-9B, un modelo de lenguaje causal de segunda generacion orientado a kabyle (taqbaylit, codigo `kab`, escritura latina) con razonamiento nativo en cadena de pensamiento. Lo desarrolla el usuario agbalu bajo la licencia AƔBALU Community Model License 1.0, y se presenta como un modelo fundacional "soberano" para una lengua minoritaria del norte de Africa.
 
-La relevancia de esta publicacion reside en dos factores. Por un lado, es un ejemplo de "IA soberana" aplicada a una lengua minorizada: el modelo incorpora un system prompt completo en taqbaylit incrustado directamente en la configuracion del tokenizador, lo que reduce la friccion de uso para hablantes nativos. Por otro lado, la variante MLX-4bit esta optimizada para Apple Silicon (M1, M2, M3, M4), con un consumo de aproximadamente 5,5 GB de memoria unificada, lo que permite ejecutar un modelo de casi 9.000 millones de parametros en hardware de consumo de Apple.
+El modelo base tiene 8.95B parametros segun la model card; esta variante lo cuantiza a 4 bits para ejecutarse de forma nativa en Apple Silicon (M1-M4) mediante el framework MLX, con una huella de memoria de aproximadamente 5.5 GB en RAM unificada. Soporta tres idiomas: kabyle, ingles y frances.
 
-El repositorio ocupa 5,1 GB, emplea safetensors como formato de pesos, se distribuye bajo licencia Apache-2.0 y declara soporte para tres idiomas: cabilio, ingles y frances. Esta ficha describe la variante cuantizada; los detalles completos de evaluacion y los pesos BF16 se remiten al repositorio principal.
+Su relevancia radica en combinar un modelo de casi 9B con un modo de razonamiento dual (thinking on/off) y un system prompt soberano en taqbaylit incrustado en la configuracion del tokenizador, lo que lo convierte en una pieza poco comun dentro del ecosistema de modelos para lenguas amaziges.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal (etiqueta `qwen3_5`); detalles completos no disponibles |
-| Parametros totales | 8.953.803.264 (aprox. 8,95 B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits (MLX); el modelo base dispone de pesos BF16 |
-| Idiomas soportados | cabilio (`kab`), ingles (`en`), frances (`fr`) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (MLX, 4 bits) |
-| Tamano del repositorio | 5,1 GB |
-| Memoria requerida (inferencia) | aprox. 5,5 GB de RAM unificada en Apple Silicon |
-| Framework | MLX (`mlx-lm`) |
-| Modelo base | agbalu/Jugurtha-2-9B |
-| Modo de razonamiento | dual (thinking on/off mediante etiquetas think) |
+| Arquitectura | Transformer causal (causal-lm); detalles internos no disponibles |
+| Parametros totales | 8.95B (segun la model card del modelo base) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | 4 bits (MLX); el modelo base ofrece safetensors BF16 |
+| Idiomas soportados | Kabyle (kab), ingles (en), frances (fr) |
+| Licencia | AƔBALU Community Model License 1.0 (uso comercial bajo acuerdo aparte) |
+| Formato de pesos | MLX safetensors (4-bit) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible indica que el modelo se basa en una arquitectura transformer causal etiquetada como `qwen3_5`, con 8,95 mil millones de parametros. No se especifican en la model card el numero de capas, la dimension oculta, el numero de cabezas de atencion ni la longitud de contexto soportada. Tampoco se detalla la composicion del dataset de entrenamiento, el volumen de tokens utilizados ni si se aplicaron tecnicas de RLHF, DPO u otras fases de alineacion; estos datos deben consultarse en el repositorio del modelo base.
+La model card describe el modelo como un causal-lm con razonamiento nativo en cadena de pensamiento ("native chain-of-thought reasoning") y un modo dual de razonamiento: con thinking activado, el modelo delibera internamente en taqbaylit antes de responder; con thinking desactivado, genera de forma conversacional directa. Esta variante concreta es una cuantizacion 4-bit del modelo base agbalu/Jugurtha-2-9B realizada para el framework MLX de Apple.
 
-La innovacion tecnica mas destacable documentada es el modo dual de razonamiento: el modelo puede iniciar la generacion del asistente con una etiqueta think de apertura para deliberar internamente en taqbaylit antes de emitir la respuesta final, o bien cerrar inmediatamente el bloque de razonamiento para producir una respuesta conversacional directa. Ademas, el system prompt soberano completo en taqbaylit esta incrustado en la configuracion del tokenizador, lo que garantiza un comportamiento coherente en cabilio sin necesidad de inyectar instrucciones adicionales en cada peticion. La cuantizacion a 4 bits en formato MLX es una transformacion post-entrenamiento orientada a reducir el espacio de memoria y acelerar la generacion en hardware Apple.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se detalla la arquitectura interna (atencion, capas, dimensiones) mas alla de la etiqueta `causal-lm` y el tag `qwen3_5`. El system prompt soberano completo en taqbaylit esta incrustado en la configuracion del tokenizador.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno en cabilio, ingles y frances.
-- Razonamiento nativo en cadena de pensamiento (chain-of-thought) en taqbaylit, activable o desactivable mediante etiquetas think.
-- Modo dual: deliberacion interna antes de responder o respuesta directa segun la configuracion del prompt.
-- Capacidades matematicas basicas demostradas en los ejemplos de la model card (por ejemplo, multiplicaciones como 25 x 4).
-- Comprension y generacion en tres idiomas con enfasis en cabilio como lengua principal.
-- Soporte de plantilla de chat estilo ChatML (`<|im_start|>` / `<|im_end|>`) con `apply_chat_template`.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte explicito de agentes o razonamiento multi-paso mas alla del modo thinking.
-- No se documenta capacidad de vision ni de audio.
-- Ejecucion local con `mlx_lm.generate`, `mlx_lm.server` y API Python de `mlx-lm`.
+- Generacion de texto en kabyle (taqbaylit), ingles y frances.
+- Razonamiento en cadena de pensamiento con modo dual: thinking encendido (deliberacion interna en taqbaylit) y thinking apagado (respuesta directa).
+- Conversacion multi-turno mediante plantilla de chat estilo `im_start`/`im_end`.
+- Capacidad de razonamiento aritmetico basico (la model card muestra un ejemplo con 25 x 4).
+- Ejecucion local en Apple Silicon via MLX, con servidor HTTP incluido (`mlx_lm.server`).
+- No se documentan capacidades de tool calling, agentes, vision ni audio.
 
 ## Casos de uso
 
-- Atencion al cliente en cabilio: el modelo puede gestionar conversaciones multi-turno en taqbaylit con el system prompt soberano ya incrustado, lo que permite desplegar un asistente local en una maquina Apple sin depender de servicios en la nube y preservando la privacidad de las conversaciones.
-- Preservacion y ensenanza del idioma: generacion de textos, ejercicios y explicaciones en cabilio con razonamiento transparente activado, util para docentes que quieran mostrar el proceso de razonamiento del modelo a los estudiantes.
-- Traduccion asistida kab/en/fr: al cubrir los tres idiomas declarados, puede emplearse como borrador de traduccion entre cabilio y las lenguas coloniales de referencia, con revision humana posterior.
-- Prototipado en Apple Silicon: gracias a sus aproximadamente 5,5 GB de memoria unificada, sirve para desarrollar y probar rapidamente aplicaciones de PLN en cabilio en portatiles M1-M4 sin GPU dedicada.
-- Investigacion en IA soberana: util como caso de estudio reproducible de adaptacion de un modelo de ~9 B a una lengua minorizada con licencia permisiva Apache-2.0.
-- Generacion de contenido divulgativo: redaccion de articulos breves, resumenes y material educativo en taqbaylit con el modo thinking desactivado para respuestas agiles.
-- Servidor local de chat: mediante `mlx_lm.server` se puede levantar un endpoint HTTP compatible con chat web para uso personal o en pequenos equipos.
+- Atencion al ciudadano en kabyle: el modelo puede mantener conversaciones en taqbaylit con un system prompt soberano ya integrado, adecuado para servicios publicos o asociaciones culturales que atiendan en lengua amazige.
+- Traduccion kabyle-ingles y kabyle-frances: al cubrir los tres idiomas, sirve como puente para traducir documentacion o contenido comunitario en ambas direcciones.
+- Asistente educativo local: al ejecutarse en un portatil Apple Silicon con ~5.5 GB de RAM unificada, permite desplegar un tutor en kabyle sin conexion a internet ni dependencia de la nube.
+- Generacion de contenido cultural y divulgativo: redaccion de articulos, resenas o materiales didacticos en taqbaylit con razonamiento visible cuando se activa el modo thinking.
+- Prototipado de aplicaciones de investigacion linguistica: util para experimentos de NLP sobre lenguas minoritarias, con el modo thinking como herramienta para inspeccionar la cadena de razonamiento en kabyle.
+- Servidor local para desarrollo: `mlx_lm.server` expone el modelo como API compatible con chat web, util para demos y pruebas internas en entornos sin GPU dedicada.
+- Chat de escritorio en macOS: integrable en aplicaciones nativas que consuman MLX, con baja huella de memoria frente a alternativas de mayor tamano.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite explicitamente al repositorio principal (agbalu/Jugurtha-2-9B) para las evaluaciones completas en FLORES+, SIB-200 y BPC, pero no incluye cifras en esta variante cuantizada.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite al repositorio agbalu/Jugurtha-2-9B para las evaluaciones completas (FLORES+, SIB-200, BPC), pero no incluye cifras en esta ficha.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: aproximadamente 5,5 GB de memoria unificada para la variante 4 bits MLX.
-- Hardware objetivo: Apple Silicon M1, M2, M3 y M4 (optimizacion nativa mediante MLX).
-- No esta pensado para GPU NVIDIA ni para ejecucion en CUDA; para ese hardware habria que recurrir a los pesos BF16 del modelo base y a otros formatos de cuantizacion.
-- Cabe en equipos Apple con 8 GB de memoria unificada o superior, aunque se recomienda 16 GB para margen del sistema y contexto largo.
-- Despliegue: `mlx-lm` (API Python, CLI `mlx_lm.generate` y servidor `mlx_lm.server`).
-- Latencia y throughput: no se proporcionan cifras concretas; la model card solo indica "alta velocidad de generacion de tokens" y "huella de memoria minima".
-- No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- VRAM/RAM estimada: aproximadamente 5.5 GB de RAM unificada para la cuantizacion 4-bit (dato de la model card).
+- GPU recomendadas: Apple Silicon M1, M2, M3 y M4; el modelo esta optimizado nativamente para MLX.
+- Compatibilidad con consumer GPU: disenado para Macs con Apple Silicon; no se indica soporte para GPUs NVIDIA u otras.
+- Opciones de despliegue: `mlx-lm` (API Python y CLI `mlx_lm.generate`) y `mlx_lm.server` para servidor HTTP local.
+- Latencia y throughput: no disponibles; la model card menciona "alto throughput" de generacion de tokens sin cifras concretas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato/hardware |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| Jugurtha-2-9B-MLX-4bit | 8,95 B | no disponible | kab, en, fr | Apache-2.0 | MLX 4 bits / Apple Silicon |
-| Jugurtha-2-9B (base) | 8,95 B | no disponible | kab, en, fr | Apache-2.0 | safetensors BF16 / GPU generica |
-| Alternativas de ~9 B en cabilio | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Jugurtha-2-9B-MLX-4bit | 8.95B | No disponible | kab, en, fr | AƔBALU Community 1.0 | MLX 4-bit |
+| Jugurtha-2-9B (base) | 8.95B | No disponible | kab, en, fr | AƔBALU Community 1.0 | safetensors BF16 |
+| Alternativas para lenguas amaziges | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de informacion sobre modelos comparables de tamano similar especializados en cabilio en la documentacion proporcionada. La comparacion mas directa es con el propio modelo base Jugurtha-2-9B en BF16, que ofrece mayor precision numerica a costa de mas memoria y de no estar optimizado para Apple Silicon.
+No se dispone de informacion sobre modelos comparables de la misma categoria en la documentacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion a 4 bits puede degradar la calidad de generacion respecto a los pesos BF16 del modelo base, especialmente en tareas de razonamiento complejo.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; la model card no documenta evaluaciones de factualidad.
-- Cobertura limitada a tres idiomas (kab, en, fr); el rendimiento fuera de ellos no esta garantizado.
-- No se especifica la longitud de contexto, lo que impide planificar casos de uso con documentos largos.
-- No se documenta soporte de tool calling ni de agentes, lo que limita su uso en pipelines automatizados complejos.
-- El modelo esta atado al ecosistema MLX y a hardware Apple Silicon; no es portable directamente a CUDA sin reconversion.
-- Sesgos conocidos: no documentados en la informacion disponible; al entrenarse presumiblemente con datos de internet, es esperable sesgo linguistico y cultural.
-- Licencia Apache-2.0 permite uso comercial, pero se recomienda revisar el repositorio base por si hubiera condiciones adicionales sobre los datos de entrenamiento.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion comunitaria publica del rendimiento real.
+- Licencia restrictiva: uso gratuito solo para desarrollo personal no comercial, educacion, investigacion y uso comunitario. Cualquier uso empresarial, servicio de pago, trabajo para clientes o salida monetizada requiere un acuerdo comercial aparte con el autor.
+- Terminos upstream: la licencia indica que tambien aplican los terminos del modelo upstream, lo que puede anadir restricciones no detalladas.
+- Cobertura linguistica limitada a kab, en y fr; el rendimiento fuera de estos idiomas no esta documentado.
+- Riesgo de alucinacion inherente a modelos de generacion de texto de este tamano; no hay evaluaciones publicadas de fiabilidad.
+- Sesgos conocidos no documentados.
+- Longitud de contexto no disponible, lo que dificulta planificar aplicaciones con ventanas largas.
+- El modelo esta orientado exclusivamente a Apple Silicon via MLX; no es portable directamente a otros backends sin reconversion.
+- El recuento de parametros de 8.95B proviene de la model card y no ha sido verificado de forma independiente.
 
 ## Enlaces
 
-- Repositorio Hugging Face (variante MLX-4bit): https://huggingface.co/agbalu/Jugurtha-2-9B-MLX-4bit
-- Repositorio del modelo base: https://huggingface.co/agbalu/Jugurtha-2-9B
-- Framework MLX: https://github.com/ml-explore/mlx
-- Libreria mlx-lm: https://github.com/ml-explore/mlx-lm
+- Repositorio Hugging Face (variante MLX 4-bit): https://huggingface.co/agbalu/Jugurtha-2-9B-MLX-4bit
+- Repositorio Hugging Face (modelo base): https://huggingface.co/agbalu/Jugurtha-2-9B
+- Licencia del modelo: https://huggingface.co/agbalu/Jugurtha-2-9B-MLX-4bit/blob/main/LICENSE-MODEL
+- Contacto comercial: mailto:abderahmane.ainouche.ai@gmail.com

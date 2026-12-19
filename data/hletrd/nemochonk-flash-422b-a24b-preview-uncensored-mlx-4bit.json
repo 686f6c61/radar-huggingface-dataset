@@ -5,7 +5,7 @@
   "author": "hletrd",
   "url": "https://huggingface.co/hletrd/NemoChonk-Flash-422B-A24B-Preview-Uncensored-MLX-4bit",
   "created_at": "2026-12-18T06:11:00.000Z",
-  "updated_at": "2026-12-18T06:24:34.000Z",
+  "updated_at": "2026-12-19T02:18:47.000Z",
   "license": "mistral-5-ecosystem-open-weight-license",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -21,8 +21,8 @@
     "mistral",
     "nemochonk",
     "image-text-to-text",
-    "base_model:hletrd/NemoChonk-Flash-422B-A24B-Preview-Uncensored",
-    "base_model:quantized:hletrd/NemoChonk-Flash-422B-A24B-Preview-Uncensored",
+    "base_model:Xylolabs/NemoChonk-Flash-422B-A24B-Preview-Uncensored",
+    "base_model:quantized:Xylolabs/NemoChonk-Flash-422B-A24B-Preview-Uncensored",
     "license:other",
     "4-bit",
     "region:us"
@@ -46,8 +46,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Xylolabs/NemoChonk-Flash-422B-A24B-Preview-Uncensored-MLX-4bit",
+  "renamed_at": "2026-12-19T09:09:57.849Z",
   "benchmarks": [],
   "sources": []
 }

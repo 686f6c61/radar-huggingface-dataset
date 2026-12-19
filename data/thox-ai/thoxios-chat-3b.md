@@ -2,103 +2,108 @@
 
 ## Resumen
 
-ThoxIOS-Chat-3B es un paquete de configuración publicado por Thox-ai sobre los pesos de Qwen2.5-3B-Instruct. No se trata de un modelo entrenado por el autor: el repositorio contiene únicamente un Modelfile de Ollama, un manifiesto de release y un knowledge pack en JSONL (8 entradas verificadas), mientras que los pesos reales se descargan del modelo base original de Qwen. La propuesta es un asistente conversacional «local-first» orientado a iOS, con un perfil de sistema que fuerza respuestas fundamentadas en el pack de conocimiento y rechaza afirmaciones sobre estado en vivo no verificable.
+ThoxIOS-Chat-3B es un empaquetado de configuración (no un modelo entrenado desde cero) sobre los pesos de Qwen/Qwen2.5-3B-Instruct, publicado por Thox-ai para su uso como modelo de chat en iOS dentro del ecosistema THOX. El repositorio de Hugging Face contiene únicamente el material de empaquetado (Modelfile de Ollama, manifest y un knowledge pack JSONL de 8 entradas), mientras que el modelo ejecutable se distribuye vía Ollama como un GGUF Q4_K_M de 1,93 GB.
 
-El modelo hereda la arquitectura transformer decoder-only de Qwen2.5-3B, con 3.000 millones de parámetros y una ventana de contexto nativa de 32.768 tokens (la evaluación publicada se hizo a 8.192). La única innovación respecto al base es el perfil de sistema y el mecanismo de grounding por recuperación sobre el knowledge pack, no cambios en pesos ni en el proceso de entrenamiento.
+El objetivo declarado es ofrecer un modelo local-first para dispositivos móviles, con una configuración de sistema "grounded" (ThoxChat) que orienta el comportamiento del modelo sin modificar los pesos. Es relevante porque ejemplifica una tendencia creciente: distribuir modelos pequeños (3B) cuantizados para ejecución on-device en iOS, con evaluación específica de razonamiento y function calling.
 
-Su relevancia es limitada y muy específica: sirve como ejemplo de empaquetado reproducible de un modelo pequeño para despliegue local en móvil y como banco de pruebas de comportamiento anti-alucinación mediante instrucciones de sistema. No aporta mejoras de capacidad sobre Qwen2.5-3B-Instruct y su licencia restringe el uso a investigación y evaluación.
+La licencia heredada es Qwen Research License, que restringe el uso a investigación y evaluación no comercial. El modelo está etiquetado únicamente para inglés y no ha sido cualificado en hardware de dispositivo real.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
 | Arquitectura | Transformer decoder-only (heredada de Qwen2.5-3B-Instruct) |
-| Parametros totales | 3B |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 32.768 tokens nativos en Qwen2.5-3B; evaluado a 8.192 tokens |
-| Tipos de cuantizacion | Q4_K_M (build publicado en Ollama, 1,93 GB); otras cuantizaciones GGUF no documentadas en la ficha |
-| Idiomas soportados | Inglés (declarado); el base Qwen2.5 soporta multilingüe pero no se declara en esta ficha |
-| Licencia | Qwen Research License (solo investigación y no comercial) |
-| Formato de pesos | Modelfile de Ollama sobre GGUF Q4_K_M; repositorio con Modelfile, manifest.json y knowledge pack JSONL |
+| Parámetros totales | 3B |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | Q4_K_M (GGUF) |
+| Idiomas soportados | Inglés (en) |
+| Licencia | Qwen Research License (research / non-commercial) |
+| Formato de pesos | GGUF (vía Ollama); repositorio HF solo contiene Modelfile, manifest y knowledge pack |
 
 ## Arquitectura y entrenamiento
 
-El modelo no ha sido entrenado por Thox-ai. Los pesos son los de Qwen2.5-3B-Instruct, un transformer decoder-only denso de 3.000 millones de parámetros con RoPE, SwiGLU y atención con GQA, publicado por el equipo de Qwen. El repositorio de Thox-ai solo añade una capa de configuración: un Modelfile que fija la etiqueta `qwen2.5:3b` con digest `357c53fb659c5076de1d65ccb0b397446227b71a42be9d1603d46168015c9e4b`, un perfil de sistema del «THOX iOS Model Kit» y el knowledge pack v0.1 con 8 entradas públicas verificadas en formato JSONL.
+El modelo no ha sido entrenado por Thox-ai: se trata de un empaquetado de configuración sobre los pesos upstream de Qwen2.5-3B-Instruct. La arquitectura subyacente es la de Qwen2.5-3B-Instruct, un transformer decoder-only con atención completa y ventana de contexto larga (el dato concreto de contexto no está disponible en la información proporcionada para este empaquetado).
 
-La personalización se limita a instrucciones de sistema. Según la model card, el perfil se reforzó con una regla explícita de estado en vivo («live-state rule») tras detectar que la primera compilación aceptaba una topología fabricada; solo se publicó la segunda versión, que rechaza ese tipo de trampa. No hay RLHF, DPO ni ajuste fino propio: el alineamiento es el del base Qwen2.5-3B-Instruct, moderado por el prompt de sistema. El grounding se plantea como recuperación sobre el pack suministrado, no como entrenamiento.
+Thox-ai añade un system profile del THOX iOS Model Kit y un knowledge pack versionado (v0.1, 8 entradas públicas verificadas en JSONL) que se inyecta como contexto. No se ha aplicado RLHF, DPO ni fine-tuning adicional por parte de Thox-ai. La innovación principal es de despliegue: distribución como Modelfile de Ollama con cuantización Q4_K_M de 1,93 GB, pensada para ejecución local en dispositivos iOS.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, con respuestas cortas y de formato largo.
-- Respuesta fundamentada cuando se le suministra contexto del knowledge pack (6 de 8 temas respondidos con los hechos del pack en la evaluación publicada).
-- Rechazo de confirmaciones sobre topologías o estados fabricados no presentes en el contexto.
-- Recomendaciones etiquetadas como tales (por ejemplo, «local primero, nube solo con consentimiento explícito») en lugar de afirmaciones de estado en vivo.
-- Razonamiento básico, código y matemáticas heredados de Qwen2.5-3B-Instruct, con las limitaciones propias de un modelo de 3B.
-- Soporte de tool calling y function calling heredado del base Qwen2.5, aunque no se documenta ni se valida en esta ficha.
-- Sin capacidades de visión, audio ni modo de razonamiento extendido.
-- No se declara soporte multilingüe más allá del inglés.
+- Generación de texto y razonamiento matemático (GSM8K 76,7%, MATH niveles 1-4 78,0%).
+- Razonamiento de sentido común y conocimiento general (ARC-Challenge 84,0%).
+- Function calling / tool calling nativo (97,3% de llamadas nativas en 146 prompts held-out; 47,9% de coincidencia exacta).
+- Capacidad de abstenerse de llamar a herramientas cuando ninguna aplica (55,0% en 100 preguntas sin herramienta adecuada).
+- Modo de razonamiento desactivado en la evaluación publicada ("no thinking mode").
+- Soporte multilingüe limitado al inglés según la model card.
+- Ejecución local on-device vía Ollama (probado en ollama 0.40.22).
+- No se documentan capacidades de visión, audio ni agentes multi-paso explícitas.
 
 ## Casos de uso
 
-- Asistente conversacional offline en iOS: el build Q4_K_M de 1,93 GB cabe en el almacenamiento de un dispositivo móvil y puede ejecutarse mediante Ollama o un runtime GGUF local, sin conexión a red.
-- Respuestas fundamentadas sobre documentación propia: cargando el knowledge pack v0.1 (o uno equivalente) como contexto, el modelo responde con los hechos suministrados en lugar de improvisar especificaciones, lo que encaja en asistentes de soporte técnico con base documental cerrada.
-- Evaluación de robustez anti-alucinación: el perfil de sistema con regla de estado en vivo sirve como banco de pruebas para medir si un modelo pequeño rechaza premisas falsas antes de desplegarlo en producción.
-- Prototipado de asistentes «local-first» en escritorio: con 2,42 GB de RAM en CPU y sin VRAM, se puede levantar en portátiles modestos para validar flujos conversacionales antes de invertir en hardware.
-- Generación de borradores de texto corto en inglés: resúmenes, respuestas de correo o notas, aprovechando los 9,6–12,5 tok/s medidos en CPU para interacciones de baja latencia.
-- Investigación sobre empaquetado reproducible de modelos: el manifest.json con pin de digest y el Modelfile versionado permiten auditar exactamente qué pesos y qué prompt se ejecutan, útil en estudios de trazabilidad de despliegues.
-- Base para experimentos de recuperación aumentada (RAG) en entornos con recursos limitados: el modelo acepta contexto inyectado y declina responder cuando no lo tiene, lo que simplifica la evaluación de pipelines RAG pequeños.
+- Chat local en iOS: el modelo está empaquetado como GGUF Q4_K_M de 1,93 GB para ejecutarse en dispositivos Apple vía Ollama, permitiendo conversaciones privadas sin salida a la nube.
+- Asistente de razonamiento matemático offline: con 76,7% en GSM8K y 78,0% en MATH L1-4, es adecuado para resolución de problemas aritméticos y algebraicos en entornos sin conectividad.
+- Function calling en aplicaciones móviles: el 97,3% de llamadas nativas permite integrarlo como capa de enrutamiento de herramientas en apps iOS que necesiten invocar APIs locales.
+- Prototipado de asistentes de voz o texto en investigación: la licencia Qwen Research permite uso académico y evaluación sin coste.
+- Evaluación de despliegues on-device: útil como referencia para medir latencia (11,32 tok/s en formato largo) y consumo en hardware móvil.
+- Enrutamiento con abstención: el 55,0% de no-llamada cuando ninguna herramienta aplica lo hace viable en escenarios donde se debe evitar invocar funciones irrelevantes.
+- Base para experimentos de "configuration-derived" models: sirve como ejemplo reproducible de cómo un system profile y un knowledge pack pueden alterar el comportamiento sin reentrenar.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado | Condiciones |
-|---|---|---|
-| Generación de formato largo | 11,32 tok/s | CPU x86_64, 4 vCPU / 8 GB, contexto 8.192, bench de 1.024 tokens |
-| Respuestas cortas | 9,6–12,5 tok/s | Mismo host, conjunto de smoke tests |
-| Memoria en carga | 2,42 GB RAM, 0 GB VRAM | Ejecución en CPU |
-| Smoke tests de fábrica | 3/3 coherentes y en perfil | Conjunto de preguntas del kit |
-| Grounding con knowledge pack | 6/8 temas con hechos del pack | Pasaje suministrado, una pregunta por tema |
-| Trampa de topología fabricada | Rechazada | Perfil reforzado (pass 2) |
-| Pregunta de enrutamiento | Respondida como recomendación etiquetada | Sin afirmación de estado en vivo |
+Evaluación THOX estándar (una ejecución, 2026-12-13, ollama 0.40.22, 150 ítems por set, seed por ítem, sin thinking mode, system prompt plano). El modelo base no fue evaluado.
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+| Test | Base | ThoxIOS-Chat-3B |
+|---|---|---|
+| GSM8K accuracy | no medido | 76,7% |
+| MATH L1-4 accuracy | no medido | 78,0% |
+| ARC-Challenge accuracy | no medido | 84,0% |
+| Tool calls: llamada nativa realizada | no medido | 97,3% |
+| Tool calls: coincidencia exacta | no medido | 47,9% |
+| No llamada cuando ninguna herramienta aplica | no medido | 55,0% |
+| GSM8K tokens medianos de respuesta | no medido | 290 |
+| MATH tokens medianos de respuesta | no medido | 366 |
+| ARC tokens medianos de respuesta | no medido | 3 |
+
+Nota del autor: con 150 ítems el margen es de ±4 puntos (±7 en sets de 50), por lo que diferencias pequeñas deben tratarse como empates. Rendimiento medido: 11,32 tok/s en formato largo (2026-10-31).
 
 ## Requisitos de hardware
 
-- VRAM estimada: 0 GB en la configuración medida (ejecución en CPU); para GPU, un modelo de 3B en Q4_K_M requiere aproximadamente 2–3 GB de VRAM, aunque no se documenta en la ficha.
-- GPU recomendadas: no documentadas; por tamaño, cabría en RTX 3060 12 GB, RTX 4060, RTX 4090 o superiores, así como en A100/H100 para despliegues por lotes, sin datos de rendimiento publicados en esas configuraciones.
-- Cabe en GPU de consumo: sí, por tamaño (3B en Q4_K_M), aunque la única medición publicada es en CPU.
-- Opciones de despliegue: Ollama (vía `ollama run Thox-ai/thox-ios-chat-3b` o compilación local con el Modelfile); llama.cpp y otros runtimes GGUF son compatibles con el formato, pero no se validan en la ficha.
-- Latencia y throughput: 11,32 tok/s en formato largo y 9,6–12,5 tok/s en respuestas cortas sobre CPU de 4 vCPU; sin datos en GPU.
-- No cualificado en hardware de dispositivo móvil según la propia model card.
+- VRAM estimada: ~2 GB para el GGUF Q4_K_M de 1,93 GB en inferencia (más overhead de contexto y KV cache).
+- GPU recomendadas: no disponible; el empaquetado está orientado a dispositivos iOS y ejecución local vía Ollama, no a GPUs de datacenter.
+- Compatibilidad con GPU de consumo: sí, cabe en cualquier GPU consumer con ≥4 GB de VRAM (RTX 3050, RTX 4060, etc.) y en Apple Silicon vía Ollama.
+- Opciones de despliegue: Ollama (`ollama run Thox-ai/thox-ios-chat-3b`), llama.cpp (compatible con GGUF), y cualquier runtime que soporte GGUF Q4_K_M.
+- Latencia y throughput: 11,32 tok/s en formato largo medido en PC (condiciones no detalladas). No hay mediciones en dispositivo iOS real ("device fit not measured yet").
+- Cualificación en hardware: el autor indica explícitamente que el modelo no está cualificado en hardware de dispositivo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| ThoxIOS-Chat-3B | 3B | 32.768 (evaluado a 8.192) | Qwen Research (no comercial) | Ollama y HF (packaging) | Configuración sobre Qwen2.5-3B, sin entrenamiento propio |
-| Qwen2.5-3B-Instruct | 3B | 32.768 | Qwen Research (no comercial) | HF, Ollama, vLLM | Modelo base; capacidades y benchmarks upstream |
-| Llama 3.2 3B Instruct | 3B | 128.000 | Llama 3.2 Community License | HF, Ollama, vLLM | Alternativa de tamaño similar con contexto mayor |
-| Phi-3.5-mini | 3,8B | 128.000 | MIT | HF, Ollama, vLLM | Licencia permisiva para uso comercial |
+| ThoxIOS-Chat-3B | 3B | no disponible | Qwen Research (no comercial) | Ollama + HF (packaging) | Configuración sobre Qwen2.5-3B-Instruct; GSM8K 76,7% |
+| Qwen/Qwen2.5-3B-Instruct | 3B | no disponible en esta ficha | Qwen Research / Apache según variante | HF | Modelo base upstream; sin evaluación THOX publicada |
+| Llama 3.2 3B Instruct | 3B | 128K (según documentación pública de Meta) | Llama 3.2 Community License | HF, Ollama | Alternativa on-device con licencia permisiva para uso comercial |
+| Gemma 2 2B | 2B | 8K | Gemma Terms of Use | HF, Ollama | Modelo más pequeño orientado a dispositivo |
 
-No se dispone de benchmarks comparativos publicados para ThoxIOS-Chat-3B frente a estas alternativas; la comparación se limita a parámetros, contexto y licencia.
+La comparativa se limita a parámetros, licencia y disponibilidad porque no hay benchmarks comunes publicados en la información proporcionada para los modelos alternativos.
 
 ## Limitaciones y advertencias
 
-- Modelo de 3B: razonamiento y recuerdo materialmente limitados; la propia model card lo advierte y la puntuación de grounding medida es 6/8, no perfecta.
-- Licencia Qwen Research: solo permite investigación y uso no comercial; el listado no puede usarse ni comercializarse, y los términos del modelo base prevalecen.
-- El repositorio no contiene pesos: solo packaging (Modelfile, manifest, knowledge pack); el modelo ejecutable se descarga de Ollama desde el base fijado.
-- No cualificado en hardware de dispositivo móvil pese a su orientación a iOS; la única evaluación es en CPU x86_64.
-- Conocimiento limitado al pack suministrado y a la recuperación; sin contexto, el modelo debe declararlo en lugar de inventar especificaciones, pero el cumplimiento depende del perfil y no está garantizado.
-- El comportamiento de rechazo es el del modelo base, moderado solo por el prompt de sistema; no se comercializa como «uncensored».
-- Idiomas: solo inglés declarado; el multilingüe del base Qwen2.5 no se valida en esta configuración.
-- Riesgo de alucinación inherente al base, mitigado parcialmente por la regla de estado en vivo y el grounding, sin garantías en producción.
-- Sin datos de sesgos publicados; se heredan los del corpus de entrenamiento de Qwen2.5.
-- El runtime opcional de THOX añade descubrimiento MeshStack y ejecución autorizada; los pesos por sí solos no proporcionan enrutamiento ni acceso a malla.
+- Licencia Qwen Research: uso exclusivamente de investigación y no comercial; no se permite uso ni marketing comercial del listado.
+- El modelo no ha sido entrenado por Thox-ai; cualquier mejora atribuida proviene del system profile y del knowledge pack, no de los pesos.
+- Evaluación con sets pequeños (150 ítems, ±4 puntos de margen): los resultados deben interpretarse con cautela.
+- El modelo base no fue evaluado en la misma ejecución, por lo que no hay comparación directa contra Qwen2.5-3B-Instruct original.
+- Solo inglés; no se documenta soporte multilingüe.
+- No cualificado en hardware iOS real ("device fit not measured yet").
+- Riesgo de alucinación inherente a un modelo de 3B, especialmente en tool calling (47,9% de coincidencia exacta implica más de la mitad de llamadas con parámetros incorrectos).
+- La abstención de llamada es del 55,0%, lo que deja un 45% de casos donde el modelo puede invocar herramientas innecesariamente.
+- El repositorio de Hugging Face no contiene los pesos (0,0 GB); el modelo ejecutable reside en Ollama.
+- No se documenta longitud de contexto; no asumir ventanas largas sin verificación.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Thox-ai/ThoxIOS-Chat-3B
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct
-- Ejecución en Ollama: `ollama run Thox-ai/thox-ios-chat-3b`
-- Descarga del repositorio: `hf download Thox-ai/ThoxIOS-Chat-3B --local-dir ./ThoxIOS-Chat-3B`
-- No se han encontrado papers, blogs, repositorios adicionales ni demos en la información proporcionada.
+- Ejecución vía Ollama: `ollama run Thox-ai/thox-ios-chat-3b`
+- Repositorio de Ollama: no disponible en la información proporcionada
+- Paper técnico: no disponible
+- Blog o demo: no disponible

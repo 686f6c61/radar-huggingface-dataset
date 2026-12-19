@@ -37,7 +37,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 1510,
+  "downloads_30d": 1511,
   "trending_score": 0,
   "parameters": 56376690560,
   "parameters_human": "56.38B",
@@ -56,6 +56,13 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Engineering & Systems Reasoning",
+      "dataset": "XaLL 48Q Engineering Suite",
+      "metric": "Pass@1 (%)",
+      "value": 95.8
+    }
+  ],
   "sources": []
 }

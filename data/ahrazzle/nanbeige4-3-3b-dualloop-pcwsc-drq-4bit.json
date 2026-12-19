@@ -5,7 +5,7 @@
   "author": "ahrazzle",
   "url": "https://huggingface.co/ahrazzle/Nanbeige4.3-3B-DualLoop-PCWSC-DRQ-4bit",
   "created_at": "2026-12-13T13:13:41.000Z",
-  "updated_at": "2026-12-13T13:18:35.000Z",
+  "updated_at": "2026-12-18T13:46:41.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

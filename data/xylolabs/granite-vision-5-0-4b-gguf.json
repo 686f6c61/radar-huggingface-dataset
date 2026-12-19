@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/granite-vision-5.0-4b-GGUF",
   "created_at": "2026-12-02T07:16:35.000Z",
-  "updated_at": "2026-12-17T04:28:00.000Z",
+  "updated_at": "2026-12-19T02:36:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -32,7 +32,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 7462,
+  "downloads_30d": 8456,
   "trending_score": 0,
   "parameters": 3402836480,
   "parameters_human": "3.40B",

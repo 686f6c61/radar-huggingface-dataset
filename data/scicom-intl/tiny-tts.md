@@ -2,97 +2,115 @@
 
 ## Resumen
 
-Tiny-TTS es un sistema de síntesis de voz (text-to-speech) expresivo desarrollado por Scicom-intl, diseñado para ejecutarse en un único núcleo de CPU. Se distribuye como cuatro variantes de modelos ONNX que cubren entre 48,3 y 76,4 millones de parámetros, con soporte para inglés, alemán, español, francés y malayo (incluyendo variantes Manglish y Singlish). El modelo se presenta como una alternativa ligera y desplegable en entornos sin GPU, manteniendo una calidad de voz expresiva.
+Tiny-TTS es un sistema de síntesis de voz (text-to-speech) desarrollado por Scicom-intl, distribuido en formato ONNX y diseñado para funcionar en un único núcleo de CPU. Se compone de dos módulos: `am`, que convierte texto en espectrograma mel y curva de tono, y `voc`, que genera audio a 24 kHz. Emplea una arquitectura de flow-matching y está disponible en cuatro variantes (`xl`, `xxl`, `xl-without-malaysian`, `xxl-without-malaysian`) con entre 48,3 y 76,4 millones de parámetros.
 
-La arquitectura se divide en dos componentes: un modelo acústico (`am`) que convierte texto en espectrograma mel y curva de tono, y un vocoder (`voc`) que transforma esas representaciones en audio a 24 kHz. Emplea flow matching como técnica de generación, lo que permite una síntesis de alta calidad con un coste computacional reducido. Cada modelo publicado es el promedio de varias ejecuciones de entrenamiento, lo que estabiliza los pesos finales.
+El modelo destaca por su eficiencia: la variante `xl` con pesos en 8 bits alcanza 31 veces tiempo real en un solo hilo de CPU con 71 MB de huella, y la `xxl` llega a 22 veces tiempo real con 98 MB. Soporta 21 voces Gemini en inglés, alemán, español y francés, y las variantes `xl` y `xxl` añaden dos voces malayas con malayo (`ms`) y malasio/singapurense (`en-my`), sumando 23 voces y 7 idiomas. El proyecto está en desarrollo activo: el autor indica que los modelos y las puntuaciones se reemplazan a medida que se entrenan versiones mejores.
 
-El proyecto se encuentra en estado "en progreso" según su model card: los modelos, puntuaciones y documentación se reemplazan a medida que se entrenan versiones mejores. Esto lo hace relevante para quienes buscan TTS ligero y multilingüe en CPU, pero conviene tratarlo como un artefacto en evolución y no como una versión final estable.
+Es relevante ahora porque demuestra que es posible obtener TTS expresivo con calidad cercana a grabaciones reales (SOTA-MOS de 2,80 frente a 2,96 de las grabaciones en los clips Gemini) en hardware muy limitado, lo que abre la puerta a despliegues en dispositivos sin GPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo acústico (texto a mel + curva de tono) con flow matching + vocoder (mel a audio 24 kHz); ONNX |
-| Parametros totales | 48,3 M (`xl`, `xl-without-malaysian`) / 76,4 M (`xxl`, `xxl-without-malaysian`) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Pesos en 32-bit float y en 8-bit (según tabla de la model card) |
-| Idiomas soportados | Inglés, alemán, español, francés, malayo (`ms`); Manglish y Singlish como `en-my` |
-| Licencia | No disponible |
-| Formato de pesos | ONNX (repo de 5,5 GB) |
+| Arquitectura | Flow-matching, dos modulos (`am` texto a mel+tono, `voc` mel a audio 24 kHz) |
+| Parametros totales | 48,3 M (`xl-without-malaysian`), 49,1 M (`xl`), 76,4 M (`xxl-without-malaysian`), 76,0 M (`xxl`) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | 32-bit floats y pesos de 8 bits |
+| Idiomas soportados | en, de, es, fr, ms; en-my (malasio y singapurense) en variantes `xl`/`xxl` |
+| Licencia | no disponible |
+| Formato de pesos | ONNX |
+| Voces | 21 (variantes sin malayo) o 23 (variantes `xl`/`xxl`) |
+| Frecuencia de muestreo | 24 kHz |
+| Tamano del repo | 9,4 GB |
 
 ## Arquitectura y entrenamiento
 
-El sistema se compone de dos etapas: un modelo acústico (`am`) que mapea texto a un espectrograma mel y a una curva de tono, y un vocoder (`voc`) que convierte esas representaciones en audio a 24 kHz. La generación se basa en flow matching, una técnica de modelado generativo que aprende un campo de velocidades para transformar ruido en la distribución objetivo, lo que permite síntesis expresiva con pocos pasos de inferencia. Los modelos se distribuyen en formato ONNX y están optimizados para ejecución en CPU con ONNX Runtime en un solo hilo.
+El sistema se divide en dos modelos ONNX: `am`, responsable de transformar el texto en un espectrograma mel y una curva de tono, y `voc`, que convierte ese espectrograma en audio a 24 kHz. La model card menciona flow-matching como técnica generativa, aunque no se detalla la topología interna (transformer, difusión, etc.). No se especifica el número de tokens de entrenamiento ni la composición exacta del dataset.
 
-Los datos de entrenamiento incluyen voces de Gemini (21 voces) para las variantes `-without-malaysian`, y dos voces malayas adicionales para las variantes `xl` y `xxl`, que añaden malayo y Manglish/Singlish. Cada voz tiene entre 2,5 y 6,9 horas de habla de entrenamiento repartidas entre los idiomas. Los pesos publicados son el promedio de varias ejecuciones de entrenamiento. No se especifica en la información disponible el número total de tokens ni la composición exacta del dataset, ni si hubo RLHF o DPO.
+Las voces Gemini (21 en total, con nombres como Achernar, Algenib o Charon) se entrenaron con entre 2,5 y 6,9 horas de habla por voz repartidas entre inglés, alemán, español y francés. Las dos voces malayas añaden datos de malayo y manglish. Un detalle técnico notable es que todas las voces pueden hablar todos los idiomas: las voces Gemini aprenden malayo y manglish a partir de las voces malayas, y viceversa. La evaluación emplea Whisper large-v3-turbo para el WER en los clips Gemini y un endpoint privado de STT de Scicom para los clips malayos, con predicción de MOS mediante SOTA-MOS.
 
 ## Capacidades
 
-- Síntesis de voz expresiva a partir de texto, con control de voz mediante índice de hablante y código de idioma (`lang`).
-- Soporte multilingüe: inglés, alemán, español, francés y malayo; Manglish y Singlish tratados como `en-my`.
-- Cada voz puede hablar todos los idiomas: las voces Gemini aprenden malayo y Manglish de las voces malayas, y las voces malayas aprenden alemán, español y francés de las voces Gemini.
-- Generación de curva de tono (pitch) además del espectrograma mel, lo que aporta expresividad.
-- Ejecución en CPU: 23x–49x tiempo real en `xl` y 12x–31x tiempo real en `xxl` según cuantización.
-- No se menciona soporte de tool calling, agentes ni multi-step reasoning (no aplica a un modelo TTS).
-- No se mencionan capacidades de visión ni audio de entrada.
+- Generación de voz expresiva a partir de texto en 7 idiomas (en, de, es, fr, ms, en-my).
+- 21 voces Gemini más 2 voces malayas en las variantes `xl` y `xxl`.
+- Control de idioma mediante el parámetro `lang`.
+- Síntesis en tiempo real en un solo núcleo de CPU (hasta 49x tiempo real con pesos de 8 bits en `xl-without-malaysian`).
+- Audio de salida a 24 kHz.
+- Capacidad multilingüe cruzada: cualquier voz puede hablar cualquier idioma soportado.
+- Soporte de manglish y singlish (unificados como `en-my`).
+- No se menciona soporte de tool calling, agentes ni visión.
 
 ## Casos de uso
 
-- Lectura de documentos en entornos sin GPU: el modelo `xl` en 8-bit (67 MB) puede generar audio a 49x tiempo real en un solo núcleo de CPU, adecuado para convertir textos largos en audio en servidores modestos.
-- Asistentes de voz embebidos: con 48,3 M de parámetros y pesos de 67 MB en 8-bit, cabe en dispositivos con recursos limitados y permite síntesis local sin depender de la nube.
-- Atención al cliente automatizada: las variantes `xl` y `xxl` cubren inglés, alemán, español, francés y malayo, lo que permite respuestas de voz en varios idiomas con una sola instancia.
-- Accesibilidad: generación de audio para personas con discapacidad visual a partir de texto en español, inglés, alemán o francés, con velocidad de 23x–49x tiempo real en CPU.
-- Localización de contenido: las 23 voces y 7 idiomas de las variantes `xl`/`xxl` permiten doblar o narrar contenido en malayo, Manglish y Singlish además de los idiomas europeos.
-- Prototipado rápido de aplicaciones TTS: el formato ONNX y la ejecución en CPU facilitan la integración en pipelines de CI/CD y pruebas automatizadas sin infraestructura GPU.
-- Generación de audiolibros o pódcasts sintéticos: la curva de tono y el flow matching aportan expresividad, y el throughput en CPU permite procesar lotes de texto en paralelo en varios núcleos.
+- **Atención al cliente en dispositivos sin GPU**: el modelo puede generar respuestas habladas en tiempo real en un solo núcleo de CPU con 67-98 MB de memoria, lo que permite integrarlo en cajas de voz, terminales de punto de venta o centralitas telefónicas sin infraestructura GPU.
+- **Audiolibros y contenido accesible**: con 21 voces y cuatro idiomas europeos, se puede narrar texto largo con voces diferenciadas, manteniendo una calidad SOTA-MOS de 2,80-2,83 frente a 2,96-3,00 de grabaciones reales.
+- **Síntesis para el sudeste asiático**: las variantes `xl` y `xxl` cubren malayo, manglish y singlish, útiles para aplicaciones de comercio electrónico, banca o salud dirigidas a Malasia y Singapur.
+- **Asistentes de voz embebidos en IoT**: el bajo consumo (49x tiempo real en 8 bits con 67 MB) permite ejecutar TTS local en Raspberry Pi o dispositivos similares sin depender de la nube.
+- **Prototipado rápido de interfaces de voz**: al estar en ONNX, se integra directamente con ONNX Runtime en Python, C++ o JavaScript, lo que acelera el desarrollo de demos y pruebas de concepto.
+- **Locución multilingüe automatizada**: una misma voz puede alternar entre inglés, alemán, español y francés, útil para vídeos corporativos o guiones que mezclan idiomas.
+- **Generación de audio para videojuegos**: las 23 voces y la síntesis rápida permiten diálogos dinámicos en tiempo real sin coste de servidor.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (WER en % y SOTA-MOS; clips Gemini de 400 test clips salvo indicación):
+Resultados de SOTA-MOS y WER publicados en la model card. Las grabaciones reales se incluyen como referencia.
 
-| Modelo | Idioma | WER (%) | SOTA-MOS | Grabaciones: WER (%) | Grabaciones: SOTA-MOS |
-|---|---|---:|---:|---:|---:|
-| `xl-without-malaysian` | Inglés | 3,55 | 2,73 | 3,55 | 2,88 |
-| `xl-without-malaysian` | Alemán | 4,97 | 2,83 | 5,28 | 3,00 |
-| `xl-without-malaysian` | Español | 2,75 | 2,82 | 4,38 | 2,97 |
-| `xl-without-malaysian` | Francés | 6,00 | 2,82 | 5,63 | 2,97 |
-| `xl-without-malaysian` | Los cuatro | 4,31 | 2,80 | 4,71 | 2,96 |
-| `xl` | Los cuatro | 4,77 | 2,79 | 4,71 | 2,96 |
-| `xl` | Malayo | 10,96 | 3,18 | 9,42 | 3,39 |
-| `xl` | Manglish | 10,54 | 3,08 | 9,99 | 3,27 |
-| `xxl-without-malaysian` | Los cuatro | 4,64 | 2,78 | 4,71 | 2,96 |
-| `xxl` | Los cuatro | 4,99 | 2,82 | 4,71 | 2,96 |
-| `xxl` | Malayo | 11,54 | 3,18 | 9,42 | 3,39 |
-| `xxl` | Manglish | 10,54 | 3,10 | 9,99 | 3,27 |
+| Variante | Clips | Idioma | WER (%) | SOTA-MOS | Grabaciones WER (%) | Grabaciones SOTA-MOS |
+|---|---|---|---:|---:|---:|---:|
+| `xl-without-malaysian` | Gemini, 400 | Inglés | 3,55 | 2,73 | 3,55 | 2,88 |
+| `xl-without-malaysian` | Gemini, 400 | Alemán | 4,97 | 2,83 | 5,28 | 3,00 |
+| `xl-without-malaysian` | Gemini, 400 | Español | 2,75 | 2,82 | 4,38 | 2,97 |
+| `xl-without-malaysian` | Gemini, 400 | Francés | 6,00 | 2,82 | 5,63 | 2,97 |
+| `xl-without-malaysian` | Gemini, 400 | Todos | 4,31 | 2,80 | 4,71 | 2,96 |
+| `xl` | Gemini, 400 | Todos | 4,80 | 2,81 | 4,71 | 2,96 |
+| `xl` | Malayos, 200 | Malayo | 10,58 | 3,23 | 9,42 | 3,39 |
+| `xl` | Malayos, 200 | Manglish | 11,10 | 3,12 | 9,99 | 3,27 |
+| `xl` | Malayos, 200 | Ambos | 10,88 | 3,18 | 9,75 | 3,33 |
+| `xxl-without-malaysian` | Gemini, 400 | Todos | 4,64 | 2,78 | 4,71 | 2,96 |
+| `xxl` | Gemini, 400 | Todos | 4,96 | 2,82 | 4,71 | 2,96 |
+| `xxl` | Malayos, 200 | Ambos | 11,12 | 3,15 | 9,75 | 3,33 |
 
-WER calculado con Whisper large-v3-turbo para los clips Gemini y con el endpoint STT privado de Scicom para los malayos. SOTA-MOS predicho por SOTA-MOS. Cada media se eligió sobre clips de desarrollo retenidos, no sobre los clips de test.
+Velocidad en un núcleo de CPU (ONNX Runtime, un hilo, texto a audio 24 kHz):
+
+| Variante | 32-bit floats | 8-bit weights |
+|---|---|---|
+| `xl-without-malaysian` | 23x tiempo real, 194 MB | 49x tiempo real, 67 MB |
+| `xl` | 16x tiempo real, 197 MB | 31x tiempo real, 71 MB |
+| `xxl-without-malaysian` | 13x tiempo real, 306 MB | 31x tiempo real, 96 MB |
+| `xxl` | 10x tiempo real, 305 MB | 22x tiempo real, 98 MB |
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: el modelo está diseñado para ejecutarse en un único núcleo de CPU con ONNX Runtime (un hilo).
-- VRAM estimada: no aplica (ejecución en CPU); el consumo de memoria ronda los 67 MB (`xl` 8-bit), 96 MB (`xxl` 8-bit), 194 MB (`xl` 32-bit) y 306 MB (`xxl` 32-bit) de pesos.
-- GPU recomendadas: no se especifican; el modelo está optimizado para CPU y no requiere GPU.
-- Cabe en cualquier equipo consumer: los pesos en 8-bit (67–96 MB) son aptos para dispositivos de bajos recursos.
-- Opciones de despliegue: ONNX Runtime (formato nativo del repo); no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo TTS ONNX).
-- Latencia y throughput: 23x–49x tiempo real en `xl` y 12x–31x tiempo real en `xxl`, según cuantización, en un núcleo de CPU.
+- **VRAM/RAM estimada**: entre 67 MB y 98 MB con pesos de 8 bits, y entre 194 MB y 306 MB con 32-bit floats. No requiere GPU.
+- **GPU recomendadas**: no aplica; el modelo está optimizado para CPU. Cualquier GPU puede ejecutarlo vía ONNX Runtime, pero no es su caso de uso principal.
+- **Cabe en consumer GPU**: sí, en cualquier GPU, aunque el diseño apunta a ejecución en CPU.
+- **Opciones de despliegue**: ONNX Runtime (un hilo, un núcleo), integrable en Python, C++, JavaScript y otros lenguajes con bindings de ONNX.
+- **Latencia y throughput**: hasta 49x tiempo real con `xl-without-malaysian` en 8 bits y 23x en 32 bits; `xxl` alcanza 31x y 13x respectivamente, siempre en un único núcleo de CPU.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks de modelos comparables en la información proporcionada. La model card no incluye una comparativa con alternativas de la misma categoría (TTS ligero en CPU). Se indica "no disponible".
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Tiny-TTS (`xl`) | 49,1 M | no disponible | no disponible | ONNX, repo de 9,4 GB | 23 voces, 7 idiomas, 31x tiempo real en CPU (8 bits) |
+| Piper | no disponible | no disponible | MIT (según fuentes públicas) | ONNX, ampliamente usado | TTS ligero en CPU, sin flow-matching |
+| Coqui XTTS-v2 | ~467 M | no disponible | Coqui Public Model License | Disponible en Hugging Face | Clonación de voz, requiere más recursos |
+| Kokoro | ~82 M | no disponible | Apache 2.0 (según fuentes públicas) | ONNX y PyTorch | TTS ligero, enfoque en inglés |
+
+No se dispone de datos comparativos directos de benchmarks entre Tiny-TTS y estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El proyecto está "en progreso": los modelos, puntuaciones y la model card se reemplazan a medida que se entrenan versiones mejores, por lo que la API y los resultados pueden cambiar sin aviso.
-- La licencia no está disponible en la información proporcionada; no se puede confirmar el uso comercial sin consultar al autor.
-- El WER en malayo y Manglish es notablemente superior (10,5–11,5 %) que en los idiomas europeos (2,75–6,28 %), lo que indica menor calidad en esas variantes.
-- Añadir las voces malayas empeora ligeramente el WER de las voces Gemini (por ejemplo, inglés pasa de 3,55 % a 4,18 % en `xl`).
-- Los SOTA-MOS son puntuaciones predichas, no evaluaciones MOS humanas, por lo que deben interpretarse con cautela.
-- No se especifican sesgos conocidos, riesgo de alucinación (no aplica a TTS en el sentido habitual) ni limitaciones de contexto.
-- El repositorio tiene 0 descargas y 0 likes, lo que sugiere poca validación por parte de la comunidad.
-- El tamaño del repo (5,5 GB) incluye los cuatro modelos y ambas cuantizaciones; conviene descargar solo la variante necesaria.
+- **Licencia no disponible**: no se especifica la licencia, lo que impide determinar si el uso comercial está permitido. Es un riesgo importante para producción.
+- **Proyecto en desarrollo**: el autor advierte que los modelos, las puntuaciones y la model card se reemplazan continuamente; la API y los pesos pueden cambiar sin aviso.
+- **WER elevado en malayo y manglish**: 10,58 % y 11,10 % respectivamente en `xl`, frente a 3-6 % en los idiomas europeos, lo que indica menor precisión en esas lenguas.
+- **Calidad inferior a grabaciones reales**: la SOTA-MOS es de 2,80-2,83 frente a 2,96-3,00 de las grabaciones, con una brecha de 0,13-0,20 puntos.
+- **Dependencia de Whisper y STT privado para evaluación**: el WER se calcula con herramientas externas, lo que introduce incertidumbre en la comparación.
+- **Sin información sobre sesgos**: no se documentan sesgos de género, acento o idioma en la model card.
+- **Riesgo de alucinación en TTS**: como todo sistema generativo de audio, puede producir artefactos o pronunciaciones incorrectas en texto fuera de dominio.
+- **Sin soporte de clonación de voz**: no se menciona capacidad de clonar voces nuevas a partir de muestras.
+- **Contexto y longitud de texto**: no se especifica la longitud máxima de texto por inferencia.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Scicom-intl/Tiny-TTS
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.
+- No se han encontrado otros enlaces (paper, blog, repositorio o demo) en la información proporcionada.

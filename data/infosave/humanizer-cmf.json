@@ -5,7 +5,7 @@
   "author": "infosave",
   "url": "https://huggingface.co/infosave/humanizer-cmf",
   "created_at": "2026-10-11T15:07:25.000Z",
-  "updated_at": "2026-11-14T05:28:58.000Z",
+  "updated_at": "2026-12-18T19:42:50.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

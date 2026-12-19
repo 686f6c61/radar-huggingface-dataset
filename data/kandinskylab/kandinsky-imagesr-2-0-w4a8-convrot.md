@@ -2,100 +2,104 @@
 
 ## Resumen
 
-Kandinsky-ImageSR-2.0-W4A8-ConvRot es la variante cuantizada a 4 bits del transformer de superresolución Kandinsky ImageSR 2.0, desarrollada por el equipo de kandinskylab. Se trata de un modelo de image-to-image especializado en restauración y reescalado de imágenes: mantiene la resolución de entrada (×1) o aplica factores de escala ×2 y ×4, con ocho niveles de "creatividad" (0–8) que controlan cuánta información nueva genera el modelo durante el proceso.
+Kandinsky-ImageSR-2.0-W4A8-ConvRot es una version cuantizada en 4 bits del transformer de superresolucion de imagenes Kandinsky ImageSR 2.0, desarrollado por kandinskylab. El modelo restaura imagenes a su resolucion de entrada (x1) y permite reescalados x2 y x4 con ocho niveles de "Creativity" (0-8), funcionando como un pipeline de image-to-image dentro del ecosistema diffusers.
 
-La relevancia de esta versión concreta reside en la compresión: frente al transformer original en BF16, esta variante aplica pesos de 4 bits con la técnica ConvRot en las proyecciones de atención y feed-forward, y activaciones INT8 dinámicas en los backends acelerados de Comfy Kitchen. El resultado es un fichero Safetensors de 2,28 GB (2,13 GiB) que reduce el pico de VRAM asignada de aproximadamente 11 GiB a unos 5,7–6 GiB en una H100, a cambio de un incremento de latencia de entre el 29 % y el 30 % según el factor de escala.
+La variante W4A8 aplica pesos ConvRot de 4 bits en las proyecciones de atencion y feed-forward, junto con activaciones INT8 dinamicas en los backends acelerados de Comfy Kitchen. El archivo de pesos Safetensors ocupa 2,28 GB (2,13 GiB), lo que reduce de forma notable los requisitos de VRAM frente al modelo BF16 original (unos 5,7 GiB de pico frente a 11 GiB en H100 a x1).
 
-El modelo conserva las tablas de modulación originales, el condicionamiento sin texto (zero-text conditioning) y el VAE BF16 de FLUX.1-schnell, que se carga por separado. Está pensado para integrarse en flujos de trabajo de ComfyUI y en pipelines de Python mediante la librería `kandinsky-image-sr`, y su licencia MIT (con el VAE bajo Apache-2.0) facilita el uso comercial.
+Su relevancia actual radica en que permite ejecutar un modelo de superresolucion de alta calidad en GPUs de consumo con memoria limitada, manteniendo las tablas de modulacion originales, el condicionamiento sin texto y el VAE BF16 de FLUX.1-schnell. El transformer y el pipeline son MIT, mientras que el VAE cargado por separado es Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de difusion para superresolucion (image-to-image), basado en Kandinsky ImageSR 2.0 |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de imagen) |
-| Tipos de cuantizacion | W4A8: pesos de 4 bits (ConvRot) en proyecciones de atencion y feed-forward, activaciones INT8 dinamicas; existe tambien INT8 ConvRot y GGUF Q8_0 en el mismo repositorio de autor |
-| Idiomas soportados | no disponible (modelo sin condicionamiento de texto) |
-| Licencia | MIT (transformer y pipeline); VAE FLUX.1-schnell bajo Apache-2.0 |
-| Formato de pesos | Safetensors (2,28 GB / 2,13 GiB) |
+| Arquitectura | Transformer de difusion para superresolucion (base Kandinsky ImageSR 2.0) |
+| Parametros totales | No disponible (pesos cuantizados de 2,28 GB / 2,13 GiB; el modelo base se describe como 4B BF16) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No aplica (modelo de imagen) |
+| Tipos de cuantizacion | W4A8 ConvRot (pesos 4 bits, activaciones INT8 dinamicas) |
+| Idiomas soportados | No disponible |
+| Licencia | MIT (transformer y pipeline); VAE FLUX.1-schnell Apache-2.0 |
+| Formato de pesos | Safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer de difusión para superresolución que opera como pipeline image-to-image dentro de `diffusers`. Esta variante W4A8 no reentrena el modelo: cuantiza el transformer original de Kandinsky ImageSR 2.0 aplicando pesos de 4 bits con ConvRot en las capas de atención y feed-forward, y activaciones INT8 dinámicas en los backends acelerados de Comfy Kitchen (con backend Triton para ConvRot). Mantiene intactas las tablas de modulación precalculadas ("baked modulation tables"), el condicionamiento zero-text y el VAE BF16 de FLUX.1-schnell, que el loader descarga desde el modelo original.
+El modelo es una cuantizacion del transformer de Kandinsky ImageSR 2.0, un modelo de difusion orientado a superresolucion de imagenes que opera como pipeline image-to-image. Las proyecciones de atencion y feed-forward emplean pesos ConvRot de 4 bits con activaciones INT8 dinamicas en los backends acelerados de Comfy Kitchen. El release conserva las tablas de modulacion precalculadas (baked modulation tables), el condicionamiento sin texto (zero-text conditioning) y el VAE BF16 de FLUX.1-schnell.
 
-No se dispone de información sobre el número de tokens, la composición del dataset de entrenamiento ni si hubo fases de RLHF o DPO, ya que se trata de un modelo de imagen y la model card no detalla el proceso de entrenamiento del modelo base. La innovación técnica destacable es la propia cuantización ConvRot W4A8, que permite ejecutar el transformer en GPUs con menos VRAM manteniendo una calidad visual cercana a BF16, con diferencias apreciables solo en texturas finas como rotulación y pelaje.
+No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO, ya que el modelo es una cuantizacion del original y la model card no detalla el proceso de entrenamiento. La innovacion tecnica destacable es el esquema de cuantizacion ConvRot W4A8, que reduce el pico de VRAM aproximadamente a la mitad (5,71-5,96 GiB frente a 10,97-11,22 GiB en BF16) con un coste de latencia moderado.
 
 ## Capacidades
 
-- Superresolución de imágenes con factores ×1 (restauración a resolución de entrada), ×2 y ×4.
-- Restauración de detalle y reducción de artefactos en imágenes de baja calidad a su resolución original.
-- Control de "creatividad" en ocho niveles (0–8) para modular cuánta información sintetiza el modelo.
-- Procesamiento por tiles con solapamiento configurable (el ejemplo de rendimiento usa 25 % de solapamiento).
-- Integración nativa con ComfyUI mediante nodo propio y flujo de trabajo de ejemplo incluido.
-- Integración con Python mediante la librería `kandinsky-image-sr` y `load_quantized_pipeline`.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente visual sin condicionamiento de texto.
+- Superresolucion de imagenes con factores x1 (restauracion a resolucion de entrada), x2 y x4.
+- Control de "Creativity" con ocho niveles (0-8) para ajustar el grado de generacion de detalle.
+- Procesamiento por tiles con solapamiento del 25% para imagenes de gran tamano.
+- Integracion con diffusers mediante `load_quantized_pipeline` y con ComfyUI mediante el nodo Kandinsky ImageSR.
+- Backend acelerado Triton ConvRot para la ejecucion W4A8.
+- Opcion `--taef1` en el runtime nativo para previsualizaciones mas rapidas a costa de detalle.
+- No dispone de capacidades de texto, codigo, tool calling, agentes ni vision semantica; es exclusivamente un modelo de imagen.
 
 ## Casos de uso
 
-- Restauración de fotografías antiguas o de baja resolución: el modo ×1 recupera detalle sin cambiar el tamaño, útil para digitalizar archivos fotográficos con el nivel de creatividad bajo para no alterar el contenido original.
-- Reimpresión y ampliación de material gráfico: el factor ×4 permite preparar imágenes para impresión a mayor tamaño, con control del nivel de creatividad para equilibrar fidelidad y síntesis de detalle.
-- Preparación de assets para pipelines de diseño: integrado en ComfyUI, se puede encadenar con otros nodos para ampliar imágenes generadas antes de pasarlas a etapas de composición o edición.
-- Mejora de miniaturas y capturas en aplicaciones web: el bajo consumo de VRAM (unos 5,7–6 GiB en H100) permite desplegarlo en GPUs de gama media para ampliar imágenes subidas por usuarios.
-- Restauración de material de archivo audiovisual: procesamiento por tiles de fotogramas o imágenes clave con solapamiento para evitar costuras visibles en escenas con texturas repetitivas.
-- Ampliación de imágenes en flujos de e-commerce: escalado ×2 de fotos de producto con creatividad moderada para mantener fidelidad en logos y texto, prestando atención a las limitaciones documentadas en rotulación.
-- Prototipado e investigación en superresolución: al ser MIT y estar cuantizado, sirve como base para experimentos académicos con requisitos de VRAM reducidos.
+- Restauracion de fotografias antiguas o de baja resolucion: el modelo puede llevar una imagen a su resolucion original (x1) o ampliarla x2/x4, ajustando el nivel de Creativity para controlar cuanto detalle nuevo se introduce.
+- Ampliacion de imagenes para impresion: con x4 sobre una entrada de 1024x1024 se obtienen salidas de 4096x4096, adecuadas para impresion de gran formato con el procesamiento por tiles.
+- Mejora de material grafico en produccion editorial o web: permite reescalar imagenes de stock o capturas de baja calidad antes de publicarlas, con un coste de VRAM reducido gracias a la cuantizacion W4A8.
+- Integracion en flujos de ComfyUI: el nodo Kandinsky ImageSR y el workflow W4A8 permiten incorporar la superresolucion como paso final de pipelines generativos existentes.
+- Procesado por lotes en GPUs de consumo: el pico de VRAM de unos 5,7-6 GiB a 1024x1024 permite ejecutar el modelo en tarjetas de gama media-alta sin recurrir a hardware de datacenter.
+- Generacion de assets para videojuegos o entornos 3D: ampliacion de texturas y sprites con control de detalle mediante los niveles de Creativity.
+- Prototipado e investigacion en superresolucion: la licencia MIT y la disponibilidad de variantes BF16, INT8 y GGUF facilitan la comparacion de esquemas de cuantizacion.
 
 ## Benchmarks y rendimiento
 
-Datos de rendimiento publicados en la model card (H100 80 GB HBM3, PyTorch 2.10.0+cu128, Comfy Kitchen 0.2.42, atención nativa de PyTorch y backend Triton ConvRot; entrada 1024 × 1024, creatividad 4, 25 % de solapamiento; mediana de tres llamadas tras warm-up, excluyendo exportación de imagen y carga del modelo):
+No se han publicado resultados de benchmarks de calidad de imagen (PSNR, SSIM, LPIPS, etc.) en la informacion disponible. La model card incluye unicamente mediciones de latencia y memoria en H100 80 GB HBM3, PyTorch 2.10.0+cu128, Comfy Kitchen 0.2.42, atencion nativa de PyTorch, backend Triton ConvRot para W4A8, entrada de 1024x1024, Creativity 4 y solapamiento de tiles del 25% (mediana de tres ejecuciones tras warm-up, sin exportacion ni carga de modelo):
 
-| Escala | BF16 (tiempo) | W4A8 ConvRot (tiempo) | BF16 pico VRAM | W4A8 pico VRAM |
+| Escala | BF16 | W4A8 ConvRot | BF16 pico asignado | W4A8 pico asignado |
 |---|---:|---:|---:|---:|
-| ×1 | 0,34 s | 0,44 s | 10,97 GiB | 5,71 GiB |
-| ×2 | 2,91 s | 3,78 s | 11,04 GiB | 5,77 GiB |
-| ×4 | 8,13 s | 10,52 s | 11,22 GiB | 5,96 GiB |
+| x1 | 0.34 s | 0.44 s | 10.97 GiB | 5.71 GiB |
+| x2 | 2.91 s | 3.78 s | 11.04 GiB | 5.77 GiB |
+| x4 | 8.13 s | 10.52 s | 11.22 GiB | 5.96 GiB |
 
-En la ejecución W4A8 a ×4, el allocator de PyTorch reservó 7,06 GiB. No se han publicado resultados de benchmarks de calidad (PSNR, SSIM, LPIPS) en la información disponible.
+En la ejecucion W4A8 a x4, el asignador de PyTorch reservo 7,06 GiB. El modelo BF16 original, con la ruta acelerada, pasa de 7,98 s a 6,02 s en 1024² -> 4096² en H100 80 GB (Creativity 4, mediana de tres ejecuciones). Estos tiempos son de referencia BF16; los modelos cuantizados tienen un rendimiento distinto.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 5,7–6,0 GiB de pico asignado en H100 según escala; reserva del allocator de 7,06 GiB en ×4. Sustancialmente inferior a los ~11 GiB del BF16.
-- GPU recomendadas: H100 80 GB (mediciones oficiales); por el nivel de VRAM, es viable en GPUs consumer de gama alta con 8 GB o más, aunque el rendimiento depende del backend, el tamaño de salida y la VRAM disponible (así lo advierte la model card).
-- Cabe en GPU consumer: sí, previsiblemente en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080/4090 y superiores; la model card no publica mediciones específicas en estas tarjetas.
-- Opciones de despliegue: ComfyUI (nodo propio con extra `convrot`), Python con `kandinsky-image-sr[convrot]` y `load_quantized_pipeline`, backend Triton ConvRot en Comfy Kitchen. Existe también una variante GGUF Q8_0 para otros entornos.
-- Latencia: 0,44 s (×1), 3,78 s (×2) y 10,52 s (×4) en H100 con las condiciones descritas; entre un 29 % y un 30 % más lento que BF16.
+- VRAM estimada para inferencia (W4A8 ConvRot, 1024x1024): pico asignado de 5,71 GiB (x1), 5,77 GiB (x2) y 5,96 GiB (x4); reserva del asignador de 7,06 GiB a x4.
+- VRAM estimada para la variante BF16: pico asignado de 10,97-11,22 GiB segun escala.
+- GPU recomendadas: H100 80 GB para los tiempos de referencia publicados; GPUs con al menos 8 GB de VRAM para W4A8 y 12-16 GB para BF16.
+- Cabe en GPUs de consumo: si, la variante W4A8 esta disenada para ello, aunque los resultados dependen del backend, el tamano de salida y la VRAM disponible.
+- Opciones de despliegue: runtime nativo `kandinsky-image-sr` con extra `convrot`, ComfyUI (nodo Kandinsky ImageSR), diffusers mediante `load_quantized_pipeline`. Existen variantes GGUF Q8_0 e INT8 ConvRot del modelo base.
+- Latencia y throughput: en H100, 0,44 s (x1), 3,78 s (x2) y 10,52 s (x4) para W4A8; 0,34 s, 2,91 s y 8,13 s para BF16.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Kandinsky-ImageSR-2.0-W4A8-ConvRot | no disponible | no aplica | ×4 en 10,52 s, 5,96 GiB pico (H100) | MIT (VAE Apache-2.0) | Hugging Face, ComfyUI, Python |
-| Kandinsky-ImageSR-2.0 (BF16) | no disponible | no aplica | ×4 en 8,13 s, 11,22 GiB pico (H100) | MIT | Hugging Face |
-| Kandinsky-ImageSR-2.0-INT8-ConvRot | no disponible | no aplica | no disponible | MIT | Hugging Face |
-| Kandinsky-ImageSR-2.0-GGUF (Q8_0) | no disponible | no aplica | no disponible | MIT | Hugging Face |
+| Kandinsky-ImageSR-2.0-W4A8-ConvRot | No disponible (pesos 2,28 GB) | No aplica | 3,78 s a x2 en H100 (W4A8) | MIT (VAE Apache-2.0) | Hugging Face, ComfyUI, diffusers |
+| Kandinsky-ImageSR-2.0 (BF16) | 4B (segun model card) | No aplica | 2,91 s a x2 en H100 (BF16) | MIT (VAE Apache-2.0) | Hugging Face, ComfyUI, diffusers |
+| Kandinsky-ImageSR-2.0-INT8-ConvRot | No disponible | No aplica | No disponible | MIT (VAE Apache-2.0) | Hugging Face |
+| Kandinsky-ImageSR-2.0-GGUF (Q8_0) | No disponible | No aplica | No disponible | MIT (VAE Apache-2.0) | Hugging Face |
 
-La comparativa se limita a las variantes del mismo modelo base, ya que la información proporcionada no incluye datos de otros modelos de superresolución.
+No se dispone de datos de modelos comparables de otros autores en la informacion proporcionada. La comparativa se limita a las variantes del mismo modelo base.
 
 ## Limitaciones y advertencias
 
-- Las texturas finas pueden diferir respecto a BF16, especialmente en rotulación y pelaje, según advierte la propia model card.
-- El modelo no acepta condicionamiento de texto: no se puede guiar la ampliación con instrucciones en lenguaje natural.
-- El VAE se carga por separado desde FLUX.1-schnell y está bajo licencia Apache-2.0, distinta de la MIT del transformer; hay que verificar el cumplimiento de ambas licencias en uso comercial.
-- El rendimiento en GPUs consumer no está medido oficialmente y depende del backend, el tamaño de salida y la VRAM disponible.
-- El procesamiento por tiles con solapamiento puede producir costuras visibles si el solapamiento es insuficiente en imágenes con patrones repetitivos.
-- No se han publicado métricas de calidad objetivas (PSNR, SSIM, LPIPS) que permitan cuantificar la pérdida frente a BF16.
-- Posibles sesgos heredados del dataset de entrenamiento del modelo base, no documentados en la información disponible.
-- Riesgo de alucinación visual: en niveles de creatividad altos el modelo puede sintetizar detalles inexistentes en la imagen original.
+- La cuantizacion W4A8 introduce diferencias en texturas finas respecto al BF16, especialmente en rotulacion y pelo de animales, segun la propia model card.
+- El modelo no tiene capacidades de texto ni de comprension semantica; es exclusivamente de superresolucion de imagenes.
+- La calidad de salida depende del backend, del tamano de salida y de la VRAM disponible; los tiempos publicados son de H100 y no se garantizan en GPUs de consumo.
+- El VAE se carga por separado desde FLUX.1-schnell y tiene licencia Apache-2.0, distinta de la MIT del transformer y del pipeline; conviene revisar ambas licencias en uso comercial.
+- Los niveles altos de Creativity pueden generar detalle no presente en la imagen original; en aplicaciones forenses o medicas esto puede ser inaceptable.
+- No se han publicado evaluaciones cuantitativas de calidad (PSNR, SSIM, LPIPS) que permitan verificar la fidelidad de la reconstruccion.
+- El procesamiento por tiles con solapamiento del 25% puede introducir artefactos en las costuras si la imagen tiene patrones repetitivos.
+- No se dispone de informacion sobre sesgos en los datos de entrenamiento ni sobre el comportamiento en dominios especificos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-W4A8-ConvRot
-- Modelo original: https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0
+- Modelo base: https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0
 - Variante INT8 ConvRot: https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-INT8-ConvRot
 - Variante GGUF Q8_0: https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-GGUF
 - Repositorio GitHub: https://github.com/kandinskylab/kandinsky-image-sr
 - Demo en Hugging Face Spaces: https://huggingface.co/spaces/kandinskylab/Kandinsky-ImageSR-2.0-Demo
 - Comfy Kitchen: https://github.com/Comfy-Org/comfy-kitchen
+- Guia de ComfyUI: https://github.com/kandinskylab/kandinsky-image-sr/tree/main/comfyui
 - VAE FLUX.1-schnell: https://huggingface.co/black-forest-labs/FLUX.1-schnell
+- Variante Flash BF16: https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-Flash
+- Variante Flash W4A8 ConvRot: https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-Flash-W4A8-ConvRot

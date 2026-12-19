@@ -1,0 +1,70 @@
+{
+  "schema": 2,
+  "id": "marimap/cuttlefish",
+  "slug": "marimap-cuttlefish",
+  "author": "marimap",
+  "url": "https://huggingface.co/marimap/cuttlefish",
+  "created_at": "2026-12-16T04:25:01.000Z",
+  "updated_at": "2026-12-19T11:26:03.000Z",
+  "license": "dinov3-license",
+  "license_family": "unknown",
+  "pipeline_tag": "image-segmentation",
+  "library": "pytorch",
+  "languages": [],
+  "tags": [
+    "pytorch",
+    "coral-reef",
+    "benthic",
+    "underwater",
+    "semantic-segmentation",
+    "percent-cover",
+    "dinov3",
+    "image-segmentation",
+    "dataset:marimap/marine-data",
+    "arxiv:2508.10104",
+    "base_model:facebook/dinov3-vitl16-pretrain-lvd1689m",
+    "base_model:finetune:facebook/dinov3-vitl16-pretrain-lvd1689m",
+    "license:other",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 6,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1531954048,
+  "storage_human": "1.5 GB",
+  "context_length": null,
+  "base_model": "facebook/dinov3-vitl16-pretrain-lvd1689m",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Semantic segmentation, 95 classes",
+      "dataset": "Coralscapes V2 test split (418 images, MariMap copy)",
+      "metric": "mIoU, 95 classes (every class counted)",
+      "value": 36.77
+    },
+    {
+      "task": "Semantic segmentation, 39 classes",
+      "dataset": "Coralscapes V2 test split (418 images, MariMap copy)",
+      "metric": "mIoU, 39 classes",
+      "value": 59.57
+    },
+    {
+      "task": "Point classification, 15 classes",
+      "dataset": "Seaview test split (2,291 images, 41 sites)",
+      "metric": "point accuracy (%), default class-prior rule (plain argmax 57.95)",
+      "value": 58.64
+    }
+  ],
+  "sources": []
+}

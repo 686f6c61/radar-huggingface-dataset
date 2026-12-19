@@ -2,96 +2,88 @@
 
 ## Resumen
 
-`repro-logbook-kit` no es un modelo de lenguaje, sino un kit de herramientas y un conjunto de estándares para reproducir artículos de investigación en aprendizaje automático con la ayuda de un agente de codificación. Lo publica la organización Neurips-2026-MLIntern-Repro y su objetivo es que una reproducción sea verificable por terceros: cada número que aparece en el cuaderno de bitácora (logbook) procede de una ejecución capturada, no de una tabla copiada a mano. El kit está pensado para retos de reproducibilidad, grupos de lectura y trabajos de curso, y funciona con cualquier artículo.
+`repro-logbook-kit` no es un modelo de lenguaje, sino un kit de herramientas y estándares publicado en Hugging Face por el usuario Neurips-2026-MLIntern-Repro (atribuido en la model card a kshitijthakkar) para que un agente de programación reproduzca un artículo de investigación y publique el proceso completo como un logbook de Trackio. El kit proporciona habilidades en Markdown, plantillas de espacio de trabajo, scripts de validación y puertas de calidad que guían a un agente (diseñado para Claude Code, aunque las habilidades son Markdown plano y otros agentes pueden seguirlas) a lo largo de una reproducción de grado de investigación.
 
-El resultado de aplicar el kit es un logbook publicado como Hugging Face Space estático, con páginas de explicación para no especialistas, protocolo del artículo, perfilado de datos, veredictos por afirmación (VERIFIED, FALSIFIED o INCONCLUSIVE), registro de iteraciones, callejones sin salida, ejecuciones y una conclusión con el bundle de reproducción identificado por su SHA-256. La herramienta se apoya en Trackio, la librería de seguimiento de experimentos de Gradio, y en skills en Markdown que un agente como Claude Code puede seguir paso a paso.
+El problema que resuelve es la verificabilidad: un README con una tabla de resultados exige confianza, mientras que un logbook de Trackio registra cada ejecución, su comando, su código fuente y su salida real, publica figuras interactivas con sus CSV y expone un paquete de reproducción con SHA-256 fijo. Es relevante en el contexto de desafíos de reproducción, grupos de lectura y trabajos de curso, y encaja con la tendencia a publicar trazas de agentes y artefactos reproducibles junto a los resultados.
 
-La relevancia del kit es metodológica: convierte la reproducibilidad en un proceso repetible y auditable, con puertas de validación (gates) antes de publicar y un auditor adversarial previo a la publicación. No hay pesos, ni arquitectura de red, ni parámetros entrenados; por tanto, las secciones de especificaciones técnicas, arquitectura, capacidades de modelo, benchmarks y requisitos de hardware se rellenan con "no disponible" o se reinterpretan en clave de herramienta.
+La información disponible no incluye arquitectura de red neuronal, número de parámetros, longitud de contexto ni datos de entrenamiento, porque el artefacto es un conjunto de herramientas y documentación, no un modelo entrenado.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no es un modelo de lenguaje; es un kit de skills, agentes y scripts) |
-| Parametros totales | no disponible (no aplica) |
-| Parametros activos | no disponible (no aplica) |
-| Longitud de contexto | no disponible (no aplica) |
-| Tipos de cuantizacion | no disponible (no aplica) |
-| Idiomas soportados | no disponible en la model card; la documentación y las skills están redactadas en inglés |
+| Arquitectura | No aplica: kit de herramientas y habilidades en Markdown para agentes de programación (no es un modelo neuronal) |
+| Parametros totales | No disponible (no es un modelo de lenguaje) |
+| Parametros activos | No aplica |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No aplica |
+| Idiomas soportados | No disponibles (la documentación está en inglés) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | no disponible (no hay pesos; el contenido son ficheros Markdown, scripts Python y plantillas) |
-
-Otros datos del repositorio: ID `Neurips-2026-MLIntern-Repro/repro-logbook-kit`, 0 descargas y 0 likes en el momento de la consulta, creado y actualizado el 2026-12-09. Etiquetas: `reproducibility`, `trackio`, `neurips-2026`, `tool`, `license:apache-2.0`, `region:us`. Pipeline no disponible.
+| Formato de pesos | No aplica: repositorio con habilidades Markdown, plantillas, scripts Python (`tools/tl.py`, `tools/check_pages.py`) y ficheros de configuración |
 
 ## Arquitectura y entrenamiento
 
-El kit se organiza en dos espacios de trabajo con dos sesiones de agente diferenciadas. El repositorio del kit es donde se gestiona la ejecución: se lanzan el constructor, las puertas de validación y los pasos de publicación, guiados por la skill `manage-reproduction`, y un agente `logbook-auditor` realiza una auditoría adversarial previa a la publicación. El espacio de trabajo (workspace) es donde ocurre la reproducción: una sesión separada que solo ve la plantilla `CLAUDE.md`, la skill `repro-logbook`, cuatro skills de datos, el fichero `TASK.md` y el artículo. Esa sesión descarga el código de los autores y los datos desde fuentes públicas, escribe el logbook y nunca publica; al no ver nada privado, su traza puede publicarse.
+El kit se organiza en dos espacios y dos sesiones de agente. El kit propiamente dicho es donde se gestiona la ejecución: se lanzan el constructor, las puertas de calidad y los pasos de publicación, con la habilidad `manage-reproduction` guiando la sesión y un agente `logbook-auditor` realizando una auditoría adversarial previa a la publicación. El espacio de trabajo (`workspace-template/`) es donde ocurre la reproducción: una sesión separada que solo ve `CLAUDE.md`, la habilidad `repro-logbook`, cuatro habilidades de datos (`explore-data`, `create-viz`, `build-dashboard`, `validate-data`), `TASK.md` y el artículo; obtiene el código y los datos de fuentes públicas y escribe el logbook sin publicar.
 
-La plantilla del workspace incluye: `CLAUDE.md` con instrucciones para la sesión; `.claude/skills/repro-logbook/` con el estándar del logbook (la skill principal); las skills de datos `explore-data`, `create-viz`, `build-dashboard` y `validate-data` (Apache-2.0, con aviso en `_vendor/NOTICE.md`); `tools/tl.py`, un wrapper de la CLI de Trackio que fuerza finales de línea LF en Windows para que las celdas rendericen; y `tools/check_pages.py`, que comprueba que cada página renderizará y debe ejecutarse tras cada lote de escritura de celdas. El kit añade `TASK.template.md` (tarjeta de tarea con afirmación, criterio y plan), la skill `manage-reproduction` y el agente `logbook-auditor.md` de solo lectura.
-
-El estándar que impone el kit se resume en: cada número debe estar capturado por `trackio logbook run` (comando exacto, código fuente del script y salida real); una sola modificación por iteración partiendo del protocolo exacto del artículo como línea base; perfilado de datos antes de cualquier experimento; escala honesta (escala completa cuando sea posible, o escala de juguete declarada medida a dos o más tamaños con la tendencia hacia el número del artículo y la incertidumbre reportada); una falsificación requiere script, una comprobación de respuesta conocida del pipeline y el tipo de problema nombrado; lenguaje llano en cada página; y privacidad por construcción, con escaneo de fugas de todo lo que se publica y limpieza y escaneo de la traza antes de adjuntarla.
+La separación por construcción es la innovación técnica principal: como la sesión de espacio de trabajo no ve nada privado, su traza puede publicarse tras ser depurada y escaneada en busca de fugas. El estándar exige que cada número esté capturado por una ejecución (`trackio logbook run` registra comando, código y salida en una celda), un único cambio por iteración partiendo del protocolo exacto del artículo, perfilado de datos antes de cualquier experimento, escala honesta (completa o de juguete declarada y medida a dos o más tamaños con tendencia e incertidumbre), y una script de falsificación con comprobación de respuesta conocida. No hay datos de entrenamiento, RLHF ni DPO porque no es un modelo entrenado.
 
 ## Capacidades
 
-- Reproducción guiada por agente de un artículo de ML cualquiera, con protocolo, criterio de falsificación y fuentes de código y datos fijadas a revisiones concretas.
-- Captura automática de ejecuciones mediante `trackio logbook run`, registrando comando, código fuente y salida real en cada celda.
-- Publicación del logbook como Hugging Face Space estático con URL pública, legible en móvil y sin instalación para el lector.
-- Figuras interactivas acompañadas de su CSV crudo, de modo que un lector o un agente pueda comprobar qué se representó.
-- Bundle de reproducción (código, lock de entorno, logs y resultados) registrado como artefacto con SHA-256 fijo y descargable desde un bucket público.
-- Adjuntar y publicar una traza de sesión del agente, limpiada y escaneada, como dataset.
-- Página Explainer que cuenta el artículo como historia para no especialistas, con diagramas y un elemento interactivo.
-- Perfilado de datos previo a los experimentos, con veredicto "Data ready" o "Data blockers".
-- Veredicto único por afirmación (VERIFIED, FALSIFIED o INCONCLUSIVE) con línea de escala.
-- Registro de iteraciones con decisión (keep, revert, dead end) y espejo en `results/iterations.csv`.
-- Auditoría adversarial previa a la publicación mediante el agente `logbook-auditor`.
-- Verificación de renderizado de páginas con `tools/check_pages.py`.
-- No incluye tool calling ni function calling en el sentido de un modelo de lenguaje; las skills son ficheros Markdown que el agente sigue.
+- Guiar a un agente de programación en la reproducción de un artículo de ML con un estándar repetible y verificable.
+- Registrar ejecuciones capturadas (comando, código fuente y salida real) en celdas de un logbook de Trackio, de modo que cada número sea trazable.
+- Publicar el logbook como Hugging Face Space estático con páginas, figuras y artefactos legibles sin instalación.
+- Generar figuras interactivas acompañadas de su CSV bruto para que un lector o un agente pueda comprobar lo representado.
+- Registrar el paquete de reproducción (código, lock de entorno, logs, resultados) como artefacto con SHA-256 fijo descargable de un bucket público.
+- Adjuntar y publicar una traza de sesión depurada como dataset para mostrar cómo trabajó el agente.
+- Producir una página Explainer con la historia del artículo para no especialistas, con diagramas y un elemento interactivo.
+- Estructurar el logbook en páginas definidas: Explainer, Paper and protocol, Data profile, Claim, Iteration log, Dead ends and lessons, Runs and logs y Conclusion.
+- Aplicar puertas de calidad y escaneo de fugas antes de publicar, con privacidad por construcción.
+- Verificar la renderización de páginas con `tools/check_pages.py` tras cada lote de escritura de celdas.
+- Forzar finales de línea LF en Windows mediante `tools/tl.py` para evitar que las celdas no se rendericen.
 
 ## Casos de uso
 
-- Retos de reproducibilidad de conferencias: el kit proporciona el estándar, las puertas de validación y el formato de publicación para que cada equipo entregue un logbook verificable en lugar de una tabla de resultados sin trazabilidad.
-- Grupos de lectura: la página Explainer convierte el artículo en una historia de cinco minutos con diagrama de funcionamiento y glosario, adecuada para lectores no especialistas.
-- Trabajos de curso: el flujo de dos sesiones separa la gestión de la ejecución de la reproducción, de modo que el estudiante puede seguir el proceso paso a paso con `TASK.md` y la skill `repro-logbook`.
-- Auditoría de resultados publicados: el agente `logbook-auditor` realiza una revisión adversarial antes de publicar, y cada número se puede rastrear hasta la ejecución que lo imprimió.
-- Reejecución por terceros: al fijar código y datos a revisiones concretas y publicar el bundle con SHA-256, cualquier lector puede descargar y reejecutar el mismo entorno.
-- Docencia y divulgación: la combinación de Explainer, figuras interactivas con su CSV y glosario permite enseñar el método científico del artículo sin exigir experiencia previa.
-- Validación de pipelines de datos: la página Data profile, ejecutada antes de cualquier experimento, compara forma, calidad y recuentos con los declarados en el artículo y bloquea el avance si hay discrepancias.
-- Transparencia de agentes: la traza de sesión publicada como dataset permite examinar cómo trabajó el agente, no solo qué concluyó.
+- Desafíos de reproducción de artículos: un equipo usa el kit para que un agente reproduzca un artículo concreto y publique un logbook verificable con veredicto VERIFIED, FALSIFIED o INCONCLUSIVE; la captura de ejecuciones y el paquete con SHA-256 permiten a terceros comprobar cada número.
+- Grupos de lectura: el Explainer y las figuras interactivas con su CSV permiten a los asistentes entender el artículo y comprobar los datos sin ejecutar código.
+- Trabajos de curso: los estudiantes siguen el estándar de una iteración con un solo cambio desde el protocolo exacto del artículo, con registro de callejones sin salida y lecciones, lo que facilita la evaluación del proceso y no solo del resultado.
+- Auditoría previa a publicación: el agente `logbook-auditor` realiza una auditoría adversarial del logbook antes de publicarlo, útil en entornos donde un resultado erróneo publicado tiene coste reputacional.
+- Publicación de trazas de agentes: investigadores que estudian el comportamiento de agentes pueden adjuntar la traza depurada de la sesión de espacio de trabajo como dataset, ya que esa sesión no ve nada privado.
+- Verificación de afirmaciones de artículos: la página Paper and protocol cita literalmente la afirmación y el criterio de falsificación, con código y datos fijados a revisiones concretas, lo que permite contrastar afirmaciones sin ambigüedad.
+- Reproducción en entornos restringidos: la separación entre sesión de kit y sesión de espacio de trabajo, con escaneo de fugas, permite usar el flujo en organizaciones que no pueden exponer datos internos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El repositorio no incluye métricas de rendimiento de modelos, y su naturaleza de herramienta de reproducibilidad no encaja con las métricas habituales (MMLU, HumanEval, GSM8K).
+No se han publicado resultados de benchmarks en la informacion disponible. El artefacto no es un modelo evaluable con MMLU, HumanEval, GSM8K ni métricas equivalentes.
 
 ## Requisitos de hardware
 
-- No aplica VRAM para inferencia de un modelo: el kit no contiene pesos ni requiere GPU para funcionar.
-- El agente que ejecuta la reproducción (por ejemplo, Claude Code) se ejecuta como servicio externo; el kit no especifica requisitos de GPU para el agente.
-- La reproducción concreta sí puede requerir hardware según el artículo reproducido; el kit exige declarar la escala y el hardware en la página "Paper and protocol".
-- Despliegue del logbook: Hugging Face Spaces estáticos, sin instalación para el lector.
-- Herramientas locales: Python para `tools/tl.py` (wrapper de Trackio) y `tools/check_pages.py`; en Windows, `tl.py` fuerza finales de línea LF para que las celdas rendericen.
+- No requiere GPU: el kit es documentación Markdown, plantillas y scripts Python de propósito general.
+- La inferencia la realiza el agente de programación que ejecute las habilidades; los requisitos de hardware dependen de ese agente y no del kit.
+- El agente de referencia es Claude Code, que se ejecuta en un entorno de desarrollo; las habilidades son Markdown plano y pueden seguirlas otros agentes.
+- El logbook se publica como Hugging Face Space estático, sin instalación para el lector, legible en un móvil.
+- Los experimentos reproducidos sí pueden requerir GPU según el artículo objetivo; el kit no impone requisitos propios.
+- Opciones de despliegue del kit: copia del `workspace-template/` en cada nuevo espacio de trabajo y ejecución de los scripts `tools/tl.py` y `tools/check_pages.py` en el entorno local o de CI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada kits comparables de reproducibilidad con agente y logbook publicado; las alternativas habituales (README con tabla de resultados, cuadernos de Jupyter sueltos) no ofrecen captura de ejecuciones ni bundle con SHA-256, pero no se dispone de datos medidos para una comparación cuantitativa.
+No disponible. No se han identificado en la información proporcionada alternativas comparables de kits de reproducción para agentes; el kit se apoya en Trackio (https://github.com/gradio-app/trackio) como infraestructura de registro y publicación, pero no se dispone de datos comparativos de rendimiento o adopción.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no razona y no tiene capacidades de visión, audio ni tool calling en el sentido habitual.
-- Depende de un agente externo (diseñado para Claude Code); las skills son Markdown y otros agentes pueden seguirlas, pero no se garantiza compatibilidad.
-- El flujo exige dos sesiones de agente separadas (kit y workspace); mezclarlas rompe la garantía de privacidad por construcción.
-- La publicación se realiza como Hugging Face Space estático; requiere acceso a Hugging Face y a un bucket público para los artefactos.
-- El estándar es estricto: una sola modificación por iteración, perfilado de datos previo obligatorio y veredicto único por afirmación; desviarse invalida el logbook.
-- La licencia Apache-2.0 permite uso comercial, pero las skills de datos incluidas son de terceros y están sujetas a su propio aviso en `_vendor/NOTICE.md`.
-- En Windows, si no se usa `tools/tl.py`, las celdas pueden no renderizar por los finales de línea.
-- La calidad del logbook depende de la calidad del artículo reproducido y de la disponibilidad pública de su código y datos; el kit no garantiza que la reproducción sea posible.
-- Riesgo de que la traza del agente contenga información sensible si el workspace no está limpio; el kit exige escaneo de fugas y limpieza antes de adjuntarla, pero es una salvaguarda procedural, no técnica.
-- El repositorio no declara idiomas soportados; la documentación está en inglés.
+- No es un modelo de lenguaje: no genera texto, código ni razonamiento por sí mismo; depende de un agente externo que siga las habilidades.
+- La model card indica que el kit está construido para Claude Code; otras herramientas pueden seguirlo porque las habilidades son Markdown, pero no hay garantía de compatibilidad ni pruebas publicadas con otros agentes.
+- La licencia Apache-2.0 cubre el kit, pero las habilidades de datos incluidas son de terceros (Apache-2.0, según `_vendor/NOTICE.md`); conviene revisar ese aviso antes de redistribuir.
+- El kit exige que el agente de espacio de trabajo no vea nada privado; si se configura mal, la traza publicada podría filtrar información, aunque el flujo incluye escaneo de fugas.
+- El script `tools/tl.py` fuerza finales de línea LF en Windows porque, de lo contrario, las celdas no se renderizan; es una dependencia de entorno a tener en cuenta.
+- La reproducción de un artículo puede no alcanzar la escala completa; el estándar admite escala de juguete declarada, lo que limita la fuerza de las conclusiones.
+- No hay datos de descargas ni de likes (0 y 0 en el momento de la consulta), lo que indica un artefacto reciente sin adopción verificada.
+- No se dispone de información sobre sesgos, alucinación ni rendimiento multilingüe porque no aplica a un kit de herramientas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Neurips-2026-MLIntern-Repro/repro-logbook-kit
-- Trackio (Gradio): https://github.com/gradio-app/trackio
-- Claude Code (documentación): https://docs.claude.com/en/docs/claude-code
-- Estándar completo del logbook: `workspace-template/.claude/skills/repro-logbook/SKILL.md` (dentro del repositorio)
-- Aviso de skills de terceros: `workspace-template/_vendor/NOTICE.md` (dentro del repositorio)
+- Perfil del autor en la model card: https://huggingface.co/kshitijthakkar
+- Documentación de Claude Code: https://docs.claude.com/en/docs/claude-code
+- Trackio (repositorio): https://github.com/gradio-app/trackio
+- Habilidad principal del estándar (ruta en el repositorio): `workspace-template/.claude/skills/repro-logbook/SKILL.md`

@@ -2,93 +2,83 @@
 
 ## Resumen
 
-mavis-ai/Qwen4-Small-NGram-Q8 es un artefacto derivado de Qwen4-35B-A3B (Qwen Team, Alibaba Group) que contiene exclusivamente la tabla de embeddings n-gram del modelo base, cuantizada a 8 bits con esquema afín y tamano de grupo 32. No es un modelo ejecutable por sí mismo: es una pieza auxiliar que debe colocarse junto a uno de los packs MoE cuantizados de mavis-ai (Qwen4-Small-MoE-Q3T, Q4T o Q5T) para que el motor R.E.V.I.S. v1.3.5 o superior pueda cargar el modelo completo. Los packs no incluyen la tabla; cada uno requiere exactamente un repositorio NGram colocado en el mismo directorio padre.
+`mavis-ai/Qwen4-Small-NGram-Q8` no es un modelo completo, sino un artefacto auxiliar: la tabla de embeddings de n-gramas de `Qwen/Qwen4-35B-A3B` cuantizada a 8 bits. Se publica para acompañar a los packs cuantizados `Qwen4-Small-MoE-Q3T`, `Qwen4-Small-MoE-Q4T` y `Qwen4-Small-MoE-Q5T` del mismo autor, que no incluyen la tabla en su interior y necesitan exactamente un repositorio NGram colocado junto a ellos.
 
-El artefacto ocupa 23,04 GB (21,5 GiB) y contiene 160.003.584 filas de 128 valores cada una, organizadas en 128 shards lógicos de 1.250.028 filas. Cada fila se almacena como un registro fijo de 144 bytes: 128 bytes de códigos de 8 bits más 4 escalas BF16 y 4 sesgos BF16 correspondientes a 4 grupos de 32 valores. La cuantización se realizó sin datos de calibración (data-free), ajustando por mínimos cuadrados la escala y el sesgo por grupo a partir de las filas BF16 originales.
+La tabla contiene 160.003.584 filas de 128 valores, almacenadas como registros fijos de 144 bytes (128 bytes de códigos de 8 bits, 4 escalas BF16 y 4 sesgos BF16, con grupos de 32 valores). El repositorio ocupa 23,04 GB decimales (21,5 GiB) y redistribuye parte del modelo base de Qwen bajo licencia Apache 2.0.
 
-La relevancia de este repositorio es operativa: las cifras de KLD y velocidad publicadas en las model cards de los packs MoE de mavis-ai se midieron con esta tabla concreta, lo que la convierte en la referencia estándar para reproducir dichas mediciones. La licencia es Apache 2.0, heredada del modelo base, y mavis-ai no reclama propiedad sobre la tabla.
+Su relevancia es operativa: es la forma "estándar" con la que se midieron todas las cifras de KLD y velocidad publicadas en las model cards de los packs, y el runtime Q.E.L.V.A.R.I. de R.E.V.I.S. v1.3.5 o posterior la localiza por tamaño y digests, no por nombre de carpeta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Tabla de embeddings n-gram cuantizada (artefacto auxiliar, no modelo completo); el modelo base Qwen4-35B-A3B es un transformer MoE |
-| Parametros totales | 160.003.584 filas x 128 valores (tabla n-gram); parametros del modelo base: no disponible |
-| Parametros activos | no disponible (corresponde al modelo base Qwen4-35B-A3B) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8 bits afín, group size 32, escalas y sesgos BF16; registros de 144 bytes |
-| Idiomas soportados | no disponible |
+| Arquitectura | Tabla de embeddings de n-gramas (no es un modelo transformer; artefacto auxiliar del modelo base Qwen4-35B-A3B) |
+| Parametros totales | No aplica como modelo; 160.003.584 filas x 128 valores (20.480.458.752 valores lógicos) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible (depende del pack MoE con el que se use) |
+| Tipos de cuantizacion | 8-bit affine, group size 32, escalas y sesgos reajustados por mínimos cuadrados en BF16, data-free |
+| Idiomas soportados | No disponibles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`qelvari-ngram-v2.safetensors`, tensor U8 `ngram_records` [160.003.584, 144]) |
+| Formato de pesos | Safetensors (`qelvari-ngram-v2.safetensors`, tensor U8 `ngram_records` de forma [160.003.584, 144]) |
 
 ## Arquitectura y entrenamiento
 
-Este repositorio no contiene un modelo entrenado, sino una tabla de embeddings n-gram extraída de Qwen4-35B-A3B y transformada mediante cuantización post-entrenamiento. La conversión es data-free: para cada grupo de 32 valores se calculan por mínimos cuadrados la escala y el sesgo, se redondean a BF16 y cada valor se aproxima al código de 8 bits más cercano del par almacenado. No se aplicó entrenamiento ni ajuste fino alguno.
+El artefacto no entrena nada: es una cuantización post-hoc de las filas de embeddings de n-gramas en BF16 del release `Qwen/Qwen4-35B-A3B` (revisión `c06f0c19d9411aba77f8d5948f69ae825c7161cb`). Cada grupo de 32 valores se ajusta por mínimos cuadrados para obtener escala y sesgo, redondeados a BF16, y cada valor se codifica con el código más cercano del par almacenado. El resultado se empaqueta en registros de 144 bytes dentro de un único tensor U8, con 128 shards lógicos de 1.250.028 filas cada uno.
 
-El fichero principal `qelvari-ngram-v2.safetensors` contiene un único tensor U8 de forma [160.003.584, 144], con los datos a partir del byte 4.096. La disposición es: 128 bytes de códigos de 8 bits empaquetados en palabras U32, seguidos de 4 escalas BF16 y 4 sesgos BF16. El identificador de fila se calcula como shard lógico x 1.250.028 más la fila dentro del shard. El repositorio incluye metadatos de integridad: `qelvari-ngram-table.json` (declaración con digests que los packs fijan), `qelvari-ngram-lineage.json` (digest de la fuente BF16 y de cada registro por shard) y `SHA256SUMS`. Los digests publicados son: payload `d676a03885a49993c493b3519e8d981b5a278b0cae6aa8dff78fbd9e142a9768`, header `98ae699f9006ddbe22db97edd7465538ec73749336163b3e122221b7ceb09639` y sha256 global `07ceef878d78de9d6de406e4bc54ddebf435d04250d878671c27b566641d0844`.
+El repositorio incluye además `qelvari-ngram-table.json` (declaración con los digests que fijan los packs), `qelvari-ngram-lineage.json` (digest de la fuente BF16 y del registro por shard lógico), `SHA256SUMS` y `LICENSE`. Los digests publicados son sha256 `07ceef878d78de9d6de406e4bc54ddebf435d04250d878671c27b566641d0844` para el fichero, `98ae699f9006ddbe22db97edd7465538ec73749336163b3e122221b7ceb09639` para la cabecera y `d676a03885a49993c493b3519e8d981b5a278b0cae6aa8dff78fbd9e142a9768` para el payload.
 
 ## Capacidades
 
-- Almacenamiento y suministro de la tabla de embeddings n-gram requerida por los packs MoE de mavis-ai para el motor R.E.V.I.S. v1.3.5 y posteriores.
-- Detección automática por parte del motor mediante el tamano del fichero y los digests de header y payload listados en `qelvari-ngram-table.json`, independientemente del nombre de la carpeta.
-- Coexistencia con la variante de bits completos (`mavis-ai/Qwen4-Small-NGram`): si ambas están presentes, el motor selecciona la tabla de 8 bits salvo que la carga especifique la forma completa.
-- Compatibilidad con los packs Qwen4-Small-MoE-Q3T, Q4T y Q5T, y con los packs Multilingual-Fix (Qwen4-Small-MLF-Q3T, Q4T, Q5T), que aceptan las mismas tablas.
-- Conservación del estado de conversación almacenado al cambiar entre formas de la tabla.
-- No proporciona por sí misma generación de texto, razonamiento, código, visión, tool calling ni capacidades multilingües: estas dependen del pack MoE y del modelo base.
+- No genera texto ni razona por sí mismo: es una tabla de consulta de n-gramas.
+- Proporciona al pack MoE asociado la tabla de embeddings de n-gramas necesaria para su decodificación especulativa o de borrador (drafter).
+- Compatible con los packs `Qwen4-Small-MoE-Q3T`, `Q4T` y `Q5T`, y con los packs `Qwen4-Small-MLF-Q3T / Q4T / Q5T` (Multilingual-Fix).
+- Integración con el runtime Q.E.L.V.A.R.I. de R.E.V.I.S. v1.3.5 o posterior, que la detecta por tamaño y digests bajo cualquier nombre de carpeta.
+- Si coexisten las dos formas (8 bits y bits completos), el runtime toma la de 8 bits salvo que el Load indique lo contrario; el estado de conversación almacenado se conserva al cambiar de forma.
+- Capacidades multilingües, tool calling, agentes o visión: no disponibles en este artefacto (dependen del modelo base y del pack).
 
 ## Casos de uso
 
-- Reproducción de mediciones publicadas: permite replicar las cifras de KLD y velocidad de las model cards de los packs MoE de mavis-ai, ya que dichas mediciones se realizaron con esta tabla concreta.
-- Despliegue de Qwen4-Small-MoE en Apple Silicon: se coloca junto al pack Q4T en el mismo directorio padre y el motor R.E.V.I.S. la localiza automáticamente por sus digests.
-- Evaluación comparativa de cuantizaciones: al disponer de la variante de 8 bits y la de bits completos, permite medir el impacto de la cuantización de la tabla n-gram sobre la calidad (KLD) y la velocidad de inferencia.
-- Integración en pipelines de validación de integridad: los ficheros `SHA256SUMS` y `qelvari-ngram-lineage.json` permiten verificar que la tabla no se ha corrompido ni sustituido antes de cargarla en producción.
-- Distribución de packs ligeros: al separar la tabla del pack, los repositorios de cuantización MoE pueden publicarse sin duplicar 23 GB de datos, y el usuario descarga una única tabla reutilizable entre packs Q3T, Q4T y Q5T.
-- Migración entre packs sin recargar estado: el motor conserva el estado de conversación almacenado al cambiar de forma de tabla, lo que facilita actualizar de Q3T a Q4T o Q5T sin perder sesiones activas.
+- Despliegue de los packs Qwen4-Small-MoE en Apple Silicon: colocar este directorio junto al del pack en la misma carpeta padre permite a Q.E.L.V.A.R.I. cargar la tabla y ejecutar el pack con las cifras de KLD y velocidad publicadas.
+- Reproducción de mediciones: al ser la tabla estándar con la que se midieron los KLD y las velocidades de los packs, es la pieza necesaria para replicar esos resultados.
+- Ahorro de disco y memoria en inferencia local: la forma de 8 bits ocupa 23,04 GB frente a la tabla en BF16 completa (`mavis-ai/Qwen4-Small-NGram`), lo que reduce el espacio en disco del conjunto pack + tabla.
+- Verificación de integridad en pipelines de descarga: los digests de `qelvari-ngram-table.json` y `SHA256SUMS` permiten comprobar que la tabla coincide con la que espera el pack antes de servir el modelo.
+- Distribución de modelos en entornos con ancho de banda limitado: separar la tabla del pack permite descargar una vez la tabla y reutilizarla con varios packs (Q3T, Q4T, Q5T o los MLF).
+- Uso con packs Multilingual-Fix: los packs `Qwen4-Small-MLF-Q3T / Q4T / Q5T` aceptan las mismas tablas, por lo que este repositorio sirve también para esos despliegues.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-La model card indica únicamente que las cifras de KLD y velocidad de los packs MoE de mavis-ai se midieron con esta tabla, pero no reproduce los valores numéricos.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica únicamente que con esta tabla se midieron las cifras de KLD, drafter y velocidad que figuran en las model cards de los packs, sin reproducir los valores.
 
 ## Requisitos de hardware
 
-- VRAM/almacenamiento: la tabla ocupa 23,04 GB en disco (21,5 GiB); debe residir en almacenamiento accesible junto al pack MoE.
-- Memoria en inferencia: no disponible; depende del pack MoE y del motor R.E.V.I.S., no de este artefacto por separado.
-- GPU recomendadas: no disponible para este artefacto; la etiqueta `apple-silicon` sugiere uso previsto en equipos Apple Silicon.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: motor R.E.V.I.S. v1.3.5 o posterior (único runtime documentado). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- Espacio en disco: 23,04 GB decimales (21,5 GiB) para el repositorio.
+- VRAM/RAM: la tabla debe residir en memoria junto al pack; el requisito total depende del pack MoE elegido (no disponible en esta ficha).
+- GPU recomendadas: no disponibles; el etiquetado del repositorio apunta a Apple Silicon (`apple-silicon`), sin modelos concretos especificados.
+- Opciones de despliegue: runtime Q.E.L.V.A.R.I. de R.E.V.I.S. v1.3.5 o posterior; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; la model card remite a las cifras de velocidad de los packs.
 
 ## Comparativa con modelos similares
 
-| Artefacto | Forma | Tamano | Filas | Uso | Licencia |
-|---|---|---|---|---|---|
-| mavis-ai/Qwen4-Small-NGram-Q8 | 8 bits afín, group size 32 | 23,04 GB | 160.003.584 | Tabla estándar para packs MoE | Apache 2.0 |
-| mavis-ai/Qwen4-Small-NGram | Bits completos (BF16) | no disponible | 160.003.584 | Tabla de la release original | Apache 2.0 |
-| Qwen/Qwen4-35B-A3B | Modelo completo (MoE) | no disponible | no aplica | Modelo base ejecutable | Apache 2.0 |
-
-No se dispone de datos de rendimiento comparado entre estas variantes en la información proporcionada.
+| Artefacto | Forma | Tamano | Uso | Licencia |
+|---|---|---|---|---|
+| `mavis-ai/Qwen4-Small-NGram-Q8` | 8-bit affine, grupo 32 | 23,04 GB (21,5 GiB) | Forma estándar de los packs MoE | Apache 2.0 |
+| `mavis-ai/Qwen4-Small-NGram` | BF16 (bits completos) | No disponible | Forma de bits completos del release | Apache 2.0 |
+| `Qwen/Qwen4-35B-A3B` | Modelo base completo | No disponible | Modelo MoE de referencia | Apache 2.0 |
 
 ## Limitaciones y advertencias
 
-- No es un modelo autónomo: sin un pack MoE compatible y el motor R.E.V.I.S. v1.3.5 o superior, el artefacto no produce inferencia alguna.
-- Una carpeta de tabla colocada dentro del directorio del pack no se lee; debe situarse en el mismo directorio padre.
-- Con ambas formas presentes junto a un pack, se selecciona la de 8 bits salvo que la carga indique explícitamente la forma completa, lo que puede provocar resultados distintos a los esperados si no se controla.
-- La cuantización a 8 bits introduce error respecto a las filas BF16 originales; la model card no cuantifica la degradación de calidad de forma independiente.
-- Los packs Multilingual-Fix se distribuyen en repositorios separados y no se describen en esta model card; su comportamiento con esta tabla no está detallado.
-- Sesgos conocidos: no disponible.
-- Riesgo de alucinación: no disponible (depende del modelo base).
-- Restricciones de licencia: Apache 2.0 permite uso comercial con atribución; mavis-ai no reclama propiedad y los derechos permanecen en el Qwen Team.
-- No se han publicado resultados de benchmarks ni métricas de latencia en la información disponible.
+- No es un modelo autónomo: sin un pack compatible colocado junto a él no produce inferencia.
+- Un pack dentro de una carpeta de tabla no se lee: la tabla debe estar en la misma carpeta padre que el pack, no dentro de él.
+- Si se colocan ambas formas junto al pack, se carga la de 8 bits salvo indicación explícita en el Load.
+- La cuantización a 8 bits introduce pérdida respecto a la tabla BF16 original; no se publican métricas de esa pérdida en esta ficha.
+- El autor no reclama propiedad sobre la tabla; todos los derechos son del Qwen Team y la redistribución se ampara en Apache 2.0, con aviso de modificación incluido.
+- No se declaran idiomas soportados ni sesgos conocidos para este artefacto.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validación comunitaria observable.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/mavis-ai/Qwen4-Small-NGram-Q8
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Variante de bits completos: https://huggingface.co/mavis-ai/Qwen4-Small-NGram
-- Pack MoE Q3T: https://huggingface.co/mavis-ai/Qwen4-Small-MoE-Q3T
-- Pack MoE Q4T: https://huggingface.co/mavis-ai/Qwen4-Small-MoE-Q4T
-- Pack MoE Q5T: https://huggingface.co/mavis-ai/Qwen4-Small-MoE-Q5T
-- Packs Multilingual-Fix: https://huggingface.co/mavis-ai/Qwen4-Small-MLF-Q3T, https://huggingface.co/mavis-ai/Qwen4-Small-MLF-Q4T, https://huggingface.co/mavis-ai/Qwen4-Small-MLF-Q5T
-- Paper citado (Qwen Team, agosto 2026): On the Design of Qwen3.8-Next Architecture: Evaluation, Efficiency, and Training Stability (referencia bibliográfica en la model card; URL no disponible)
+- Tabla en bits completos: `mavis-ai/Qwen4-Small-NGram` (referenciada en la model card, sin URL directa proporcionada)
+- Packs compatibles: `mavis-ai/Qwen4-Small-MoE-Q3T`, `mavis-ai/Qwen4-Small-MoE-Q4T`, `mavis-ai/Qwen4-Small-MoE-Q5T`, `mavis-ai/Qwen4-Small-MLF-Q3T`, `mavis-ai/Qwen4-Small-MLF-Q4T`, `mavis-ai/Qwen4-Small-MLF-Q5T` (referenciados en la model card, sin URL directa proporcionada)
+- Informe técnico citado: "On the Design of Qwen3.8-Next Architecture: Evaluation, Efficiency, and Training Stability", Qwen Team, Alibaba Group, agosto de 2026 (sin URL proporcionada)

@@ -1,0 +1,59 @@
+{
+  "schema": 2,
+  "id": "quynhphuong1209/2D-Machine-Learning-Computer-Vision",
+  "slug": "quynhphuong1209-2d-machine-learning-computer-vision",
+  "author": "quynhphuong1209",
+  "url": "https://huggingface.co/quynhphuong1209/2D-Machine-Learning-Computer-Vision",
+  "created_at": "2026-12-19T11:59:16.000Z",
+  "updated_at": "2026-12-19T12:05:39.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "tabular-classification",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "computer-vision",
+    "pose-estimation",
+    "skeleton-based-action-recognition",
+    "machine-learning",
+    "logistic-regression",
+    "2d-pose",
+    "physiotherapy",
+    "research-only",
+    "tabular-classification",
+    "en",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 683,
+  "parameters_human": "683",
+  "storage_bytes": 3020,
+  "storage_human": "3020 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Bridge - Free Online Game | Daily Mail",
+      "url": "https://games.dailymail.co.uk/games/bridge",
+      "snippet": "Bridge Overview Enjoy the best free online bridge game! Team up with a computer partner against opponents to test your skills in …Read more"
+    }
+  ]
+}

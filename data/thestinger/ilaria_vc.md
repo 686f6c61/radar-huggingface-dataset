@@ -2,88 +2,100 @@
 
 ## Resumen
 
-Ilaria VC es una aplicación de escritorio para Windows que implementa un voice changer (cambiador de voz) en tiempo real basado en RVC (Retrieval-based Voice Conversion). Lo desarrolla el usuario TheStinger y se distribuye como repositorio en Hugging Face con un tamaño de 3,9 GB. No se trata de un modelo de lenguaje ni de un modelo fundacional entrenado desde cero, sino de un runtime de inferencia que reutiliza los pesos base y los modelos de voz del proyecto hermano Ilaria RVC, cargándolos desde la carpeta `..\Ilaria-RVC\models\`.
+Ilaria VC es una aplicación de escritorio independiente de conversión de voz en tiempo real basada en RVC (Real-time Voice Changer). La publica el usuario TheStinger en Hugging Face y se distribuye como paquetes binarios precompilados para Windows y Linux, con aceleración mediante CUDA, ROCm y ONNX DirectML, procesado de audio DSP y una interfaz nativa construida con PySide6. No es un modelo de lenguaje ni una red neuronal aislada: el repositorio empaqueta el motor de inferencia RVC, los pesos y el software de escritorio necesario para transformar la voz del micrófono en la voz objetivo con baja latencia.
 
-El sistema está orientado a la conversión de voz de baja latencia en producción de audio en vivo: captura la señal del micrófono, la procesa con un pipeline de conversión de voz y la envía a un dispositivo de salida virtual (Virtual Audio Cable) para integrarse en Discord, OBS o juegos. La model card destaca dos ejes: calidad de estudio y velocidad extrema, con latencias declaradas de aproximadamente 11 a 16 ms por bloque sobre una RTX 4070.
+El problema que resuelve es la conversión de voz en directo para streaming, grabación y comunicaciones (Discord, OBS), sin requerir Python ni dependencias externas en el equipo del usuario. La versión documentada es la 2.0.0 BETA (revisiones 1 a 5), con mejoras centradas en la calidad del streaming en DirectML, el bypass transparente, la estabilidad de WASAPI y el pulido de la interfaz.
 
-La relevancia actual reside en que empaqueta en una única aplicación de escritorio nativa (PySide6) un conjunto de optimizaciones de inferencia poco habituales en proyectos RVC de código abierto: CUDA Graphs, precisión automática BF16/FP16, decodificación RMVPE íntegramente en GPU y un rack de efectos en C++ (Pedalboard). No se dispone de información sobre arquitectura de modelo, número de parámetros ni licencia en la documentación proporcionada.
+El repositorio ocupa 11,2 GB e incluye los binarios de todas las plataformas, los modelos de voz en formato `.pth` con sus índices `.index` y los recursos de la interfaz. La licencia declarada es "other" con nombre "incu", enlazada al propio repositorio de Hugging Face.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | RVC (Retrieval-based Voice Conversion) sobre ContentVec, con extractor de pitch RMVPE/FCPE y vocoder; no disponible el detalle de capas o dimensión |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica; contexto de audio lookahead de hasta 3,5 s |
-| Tipos de cuantización | no disponible; precisión de ejecución automática BF16 en GPU con Tensor Cores, FP16 en caso contrario |
-| Idiomas soportados | no disponible (la interfaz y la documentación están en italiano) |
-| Licencia | no disponible |
-| Formato de pesos | no disponible; el runtime carga modelos y ficheros `.index` desde `..\Ilaria-RVC\models\` |
-| Tamaño del repositorio | 3,9 GB |
-| Plataforma | Windows, aplicación de escritorio PySide6 (`Ilaria VC.exe`) |
-| Dispositivo de audio | WASAPI a 48000 Hz, entrada de micrófono y salida a Virtual Audio Cable |
+| Arquitectura | RVC (Real-time Voice Changer) sobre HuBERT y RMVPE para extracción de características y estimación de tono; motor de inferencia con CUDA, ROCm u ONNX DirectML |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo de audio, no de texto) |
+| Tipos de cuantizacion | no disponible (se distribuyen pesos `.pth` y `.index`; no se documentan cuantizaciones GGUF ni similares) |
+| Idiomas soportados | inglés (etiqueta `en` en la model card) |
+| Licencia | other (license_name: incu, license_link al repositorio) |
+| Formato de pesos | `.pth` y `.index` (formato nativo de RVC) |
+| Pipeline | audio-to-audio |
+| Plataformas | Windows (NVIDIA, AMD, Intel) y Linux (NVIDIA, AMD, Intel) |
+| Aceleración | CUDA, ROCm, ONNX DirectML, CPU PyTorch |
+| Interfaz | PySide6 (nativa de escritorio) |
+| Frecuencia de muestreo | 48000 Hz (configuración de salida documentada) |
+| Tamaño del repositorio | 11,2 GB |
 
 ## Arquitectura y entrenamiento
 
-La información disponible describe el pipeline de inferencia, no el entrenamiento. El sistema se apoya en ContentVec como extractor de representaciones de contenido, en RMVPE o FCPE para la estimación de pitch y en un synthesizer con vocoder para generar la señal convertida. Sobre esta base, el autor aplica un conjunto de optimizaciones de ejecución: CUDA Graphs sobre ContentVec, RMVPE y el synthesizer; fusión de weight-norm; slicing del vocoder con warm-up receptivo; y decodificación RMVPE completamente en GPU sin roundtrip a CPU.
+Ilaria VC no es un modelo entrenado desde cero, sino un pipeline de conversión de voz RVC. El flujo típico combina un extractor de características HuBERT para representar el contenido fonético, un estimador de tono RMVPE para la F0 y un decoder generativo que sintetiza el audio objetivo a partir de las características y del timbre de referencia. El paquete añade procesado DSP (resampling con overlap-save de 20 ms, seam healing de 10 ms, SOLA para transiciones, excitación SmartSine con rampa UV de 2 ms y acumulación de fase en `float64`) y una capa de E/S de audio sobre WASAPI, ASIO, PipeWire y PulseAudio.
 
-El procesamiento de señal incluye Smart Sine con fase continua, contexto lookahead de hasta 3,5 s con contexto futuro real, Formant Shift ejecutado en GPU, Input Mic Pitch aplicado antes del bloque RVC, protección de consonantes, igualación de envolvente RMS, recuperación de índices FAISS con precisión GPU-exact y FFT SOLA centrado con ventanas equal-power. La cadena de reducción de ruido combina RNNoise (Sup 1), Deep Voice Focus (Sup 2) y un VAD neuronal, y se completa con un rack de efectos implementado en C++ mediante Pedalboard.
-
-No se especifican en la documentación el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO, lo cual es esperable al tratarse de un sistema de conversión de voz y no de un modelo generativo de texto.
+No se documentan en la información disponible el número de parámetros, el volumen de datos de entrenamiento, la composición del dataset ni si se aplicó RLHF o DPO (no procede en un modelo de audio de este tipo). Las innovaciones técnicas destacadas en la model card son de ingeniería de inferencia y de audio: alineación de contexto completo para HuBERT/RMVPE, bypass transparente que evita el preprocesado de entrada, resampling con estado cuando las frecuencias de entrada y salida difieren (44,1 kHz a 48 kHz) y reasignación limpia de ring buffers ante fallback de WASAPI Exclusive a Shared.
 
 ## Capacidades
 
-- Conversión de voz en tiempo real de una señal de micrófono a la voz de un modelo RVC preentrenado.
-- Detección automática de los modelos de voz y ficheros `.index` presentes en `..\Ilaria-RVC\models\`.
-- Control de pitch de entrada antes del bloque RVC (Input Mic Pitch) y Formant Shift en GPU.
-- Reducción de ruido en dos etapas (RNNoise y Deep Voice Focus) más detección de actividad de voz neuronal.
-- Protección de consonantes e igualación de envolvente RMS para preservar inteligibilidad y nivel.
-- Monitorización local directa (Direct Local Monitor) hacia auriculares, además de salida a dispositivo virtual.
-- Rack de efectos de audio en C++ (Pedalboard) integrado en la cadena.
-- Interfaz de escritorio nativa con tema dark-lavender, sidebar animada, switches, sliders, cards y badges.
-- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión, tool calling ni agentes.
+- Conversión de voz en tiempo real (audio-to-audio) con baja latencia.
+- Aceleración por GPU en Windows y Linux con CUDA, ROCm y ONNX DirectML; también funciona en CPU con PyTorch.
+- Importación de modelos de voz `.pth` y `.index`, incluida la importación desde otros voice changers externos.
+- Bypass transparente (passthrough) que desactiva Sup 1, Sup 2, HPF e Input Pitch.
+- Calibración automática de latencia y detección automática de tono.
+- Efectos de audio y presets con transiciones; gestión de sonidos de fondo.
+- Creación de micrófono virtual PipeWire/PulseAudio en Linux para Discord y OBS.
+- Actualización integrada en la aplicación (Update -> Check for Updates).
+- Tema oscuro, claro y modo Sakura con pétalos animados.
+- Reloj de pantalla bajo demanda sincronizado con la tasa de refresco del monitor y con limitación por carga para no competir con la inferencia de audio.
 
 ## Casos de uso
 
-- Streaming en directo con voz sintética: el usuario enruta la salida a Virtual Audio Cable y selecciona esa línea como micrófono en OBS, de modo que la voz convertida se mezcla con el resto de fuentes sin necesidad de posprocesado.
-- Comunicación por voz en Discord y juegos: al exponer `Line 1 (Virtual Audio Cable)` como micrófono del sistema, la conversión se aplica de forma transparente a cualquier aplicación que capture audio de entrada.
-- Producción de contenido pregrabado en vivo: la latencia declarada de 11 a 16 ms por bloque en RTX 4070 permite monitorizar la voz convertida mientras se habla, lo que resulta adecuado para narración o doblaje improvisado.
-- Actuación en directo o roleplay: el Formant Shift en GPU y el control de pitch de entrada permiten ajustar el timbre del personaje sin salir de la aplicación.
-- Pruebas de modelos de voz RVC: la detección automática de modelos e índices en la carpeta compartida con Ilaria RVC facilita comparar voces y ajustar parámetros sin reconfigurar rutas.
-- Limpieza de señal de micrófono en entornos ruidosos: la cadena RNNoise más Deep Voice Focus y el VAD neuronal reducen ruido de fondo antes de la conversión, útil en habitaciones no tratadas acústicamente.
-- Integración en cadenas de audio profesional: el rack de efectos Pedalboard en C++ permite aplicar procesado adicional sobre la voz convertida dentro de la misma aplicación.
+- Streaming en directo con voz modificada: el usuario selecciona el micrófono como entrada y un dispositivo virtual (Virtual Audio Cable en Windows, micrófono virtual PipeWire/PulseAudio en Linux) como salida a 48000 Hz, de modo que OBS o el software de streaming reciben la voz convertida sin necesidad de configurar rutas adicionales.
+- Comunicaciones en Discord y juegos: el micrófono virtual generado en un clic permite enrutar la voz convertida a cualquier aplicación de chat de voz; la aceleración DirectML o CUDA mantiene la latencia lo bastante baja para conversación en tiempo real.
+- Grabación de voz para doblaje y contenido: el modo de voz en directo con presets y efectos permite grabar tomas con un timbre consistente sin editar manualmente cada clip.
+- Producción musical y demos: los efectos de audio, la detección automática de tono y la calibración de latencia facilitan usar la voz convertida sobre pistas o en sesiones de grabación.
+- Despliegue en equipos sin GPU NVIDIA: las builds para AMD e Intel usan ONNX DirectML y PyTorch en CPU, lo que permite usar el conversor en portátiles y equipos con gráficos integrados.
+- Automatización de pruebas de audio en Linux: la build de Linux con script de instalación y arranque (`install_linux.sh`, `start_ilaria_vc.sh`) permite montar el conversor en una máquina de pruebas o en un entorno de streaming dedicado.
+- Accesibilidad y anonimización de voz: la conversión en tiempo real puede usarse para cambiar el timbre en llamadas o grabaciones donde no se quiera exponer la voz original.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El único dato de rendimiento declarado por el autor es una latencia de aproximadamente 11 a 16 ms por bloque sobre una RTX 4070, sin especificar el tamaño de bloque ni las condiciones exactas de medida.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio ocupa 3,9 GB, pero no se detalla el consumo en ejecución.
-- GPU recomendadas: el autor cita explícitamente una RTX 4070 como referencia de rendimiento; se beneficia de Tensor Cores para BF16 y de CUDA Graphs.
-- Compatibilidad con GPU de consumo: sí, según la referencia a RTX 4070; no se documentan otros modelos concretos.
-- Aceleración: CUDA obligatoria para las rutas optimizadas (CUDA Graphs, BF16/FP16, decodificación RMVPE en GPU).
-- Opciones de despliegue: aplicación de escritorio Windows (`Ilaria VC.exe`, `Start Ilaria VC.bat` o `Start Ilaria VC (Logs).bat`); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de sistema.
-- Configuración de audio: WASAPI a 48000 Hz, con Virtual Audio Cable como dispositivo de salida y entrada virtual del sistema.
-- Latencia y throughput: aproximadamente 11 a 16 ms por bloque en RTX 4070 según el autor; no se proporciona throughput agregado.
+- VRAM estimada para inferencia: no disponible; el repositorio no documenta requisitos mínimos de VRAM por modelo de voz.
+- GPU recomendadas: NVIDIA con CUDA (build con PyTorch CUDA y CUDA Graphs), AMD con ROCm o DirectML, Intel con DirectML; también es posible ejecutar en CPU con PyTorch.
+- Cabe en GPU de consumo: sí, las builds están orientadas a equipos de escritorio con GPU NVIDIA, AMD o Intel; no se especifican modelos concretos (RTX 4090, A100, etc.) en la documentación disponible.
+- Opciones de despliegue: aplicación de escritorio independiente para Windows y Linux; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no procede para un modelo de audio RVC).
+- Latencia y throughput: no se publican cifras; la aplicación incluye calibración automática de latencia y un visualizador de retardo en las herramientas de Live Voice.
+- Almacenamiento: el repositorio completo ocupa 11,2 GB; el paquete de cada plataforma se descarga por separado.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye comparaciones con otros voice changers RVC en tiempo real ni datos de rendimiento de alternativas.
+| Modelo | Tipo | Plataformas | Aceleración | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Ilaria VC | Aplicación RVC de conversión de voz en tiempo real | Windows y Linux | CUDA, ROCm, DirectML, CPU | other (incu) | Hugging Face, paquetes binarios |
+| RVC (proyecto base) | Framework de conversión de voz | Multiplataforma vía Python | CUDA, CPU | MIT (según el proyecto original) | GitHub |
+| w-okada voice changer | Aplicación RVC en tiempo real | Windows | CUDA, DirectML | no disponible en esta búsqueda | GitHub |
+| VCClient | Cliente de conversión de voz | Windows, macOS, Linux | CUDA, DirectML, CoreML | no disponible en esta búsqueda | GitHub |
+
+No se dispone de datos de benchmarks que permitan comparar calidad de conversión entre estas alternativas.
 
 ## Limitaciones y advertencias
 
-- La licencia no está especificada, por lo que no puede confirmarse el uso comercial ni la redistribución de los pesos o del runtime.
-- El sistema depende de los modelos de voz y ficheros `.index` del proyecto Ilaria RVC; sin esa carpeta, la aplicación no dispone de voces para convertir.
-- Requiere Windows, GPU CUDA y la instalación manual de Virtual Audio Cable para el enrutado de audio; no se documenta soporte para Linux o macOS.
-- La latencia declarada (11 a 16 ms por bloque) corresponde a una RTX 4070 y a las condiciones del autor; en GPUs inferiores puede degradarse hasta hacer inviable el uso en vivo.
-- No se documentan sesgos, tasas de alucinación ni evaluación de calidad objetiva de la voz convertida; la calidad descrita es cualitativa y procede del propio autor.
-- El uso de voces sintéticas o de personas reales plantea riesgos de suplantación y requiere consentimiento y cumplimiento normativo; la model card no incluye advertencias al respecto.
-- No hay información sobre idiomas soportados, aunque la interfaz y la documentación están en italiano.
-- El proyecto tiene 0 descargas y 0 likes en el momento de la consulta, sin historial de uso ni validación por parte de la comunidad.
+- La licencia es "other" con nombre "incu" y enlace al propio repositorio; no se detallan los términos de uso comercial, por lo que deben revisarse antes de cualquier despliegue en producción.
+- El idioma declarado es inglés; no se documenta soporte multilingüe.
+- No se publican métricas de calidad, latencia ni benchmarks; el rendimiento depende del modelo de voz `.pth` importado y del hardware.
+- La versión documentada es 2.0.0 BETA, con cambios frecuentes entre revisiones (rev 1 a rev 5) y notas de versión que corrigen problemas de calidad en DirectML y de estabilidad en WASAPI.
+- El repositorio es grande (11,2 GB) e incluye binarios de varias plataformas; conviene descargar solo el paquete correspondiente.
+- La conversión de voz plantea riesgos de suplantación y de uso indebido; el usuario debe cumplir la normativa aplicable sobre identidad y consentimiento.
+- No se documentan sesgos del modelo ni riesgos de alucinación en el sentido de modelos de lenguaje; al ser un modelo de audio, los artefactos se manifiestan como hiss, slurring o inestabilidad tras pausas, que las revisiones recientes intentan mitigar.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/TheStinger/Ilaria_VC
-- No se han encontrado en la información proporcionada enlaces adicionales a papers, blogs, repositorios de código o demos.
+- Paquete Windows NVIDIA (2.0.0 BETA rev1): https://huggingface.co/TheStinger/Ilaria_VC/resolve/main/releases/2.0.0%20BETA/Ilaria-VC-2.0.0-BETA-rev1-Windows-NVIDIA.zip?download=true
+- Paquete Windows AMD/Intel (rev3): https://huggingface.co/TheStinger/Ilaria_VC/resolve/main/releases/2.0.0%20BETA/Ilaria-VC-2.0.0-BETA-rev3-Windows-AMD-Intel.zip?download=true
+- Paquete Linux NVIDIA/AMD/Intel (rev4): https://huggingface.co/TheStinger/Ilaria_VC/resolve/main/releases/2.0.0%20BETA/Ilaria-VC-2.0.0-BETA-rev4-Linux-NVIDIA-AMD-Intel.zip?download=true
+- Parche de actualización (rev5): https://huggingface.co/TheStinger/Ilaria_VC/resolve/main/releases/2.0.0%20BETA/Ilaria-VC-2.0.0-BETA-rev5-update.zip?download=true
+- Changelog: https://huggingface.co/TheStinger/Ilaria_VC/blob/main/CHANGELOG.md
+- Ko-fi del autor: https://ko-fi.com/ilariaowo

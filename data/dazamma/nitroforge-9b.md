@@ -2,84 +2,87 @@
 
 ## Resumen
 
-NitroForge-9B es un modelo derivado de Ornith-1.5-9B (un transformer denso de 9B parámetros de la familia Qwen3.5) mediante QLoRA, especializado en la descompilación y recompilación de código para Nintendo DS usando el compilador Metrowerks CodeWarrior (mwccarm). Su tarea principal es reconstruir C/C++ compilable a partir de ensamblador ARM/Thumb, con el objetivo de que el resultado coincida con el binario de referencia. Lo desarrolla el usuario Dazamma y se publica bajo licencia MIT.
+NitroForge-9B es un modelo de lenguaje de 9.000 millones de parámetros derivado de Ornith-1.5-9B (MIT) mediante QLoRA, especializado en la descompilación y recompilación de código para Nintendo DS usando el compilador Metrowerks CodeWarrior (mwccarm). Su objetivo es reconstruir C/C++ compilable a partir de ensamblador ARM/Thumb, orientado a investigación en ingeniería inversa e interoperabilidad.
 
-El modelo conserva las capacidades agénticas nativas de su base (tool calling y razonamiento) y añade conocimiento específico de CodeWarrior. Es relevante para la comunidad de reverse engineering y proyectos de decompilación de juegos de Nintendo DS, donde la generación de C semánticamente equivalente a partir de ensamblador es una tarea costosa y repetitiva. La arquitectura mantiene 32 capas (24 de linear attention y 8 de full attention) y se distribuye también en formato GGUF cuantizado Q4_K_M (5,07 BPW).
+El modelo conserva las capacidades agénticas nativas de su base (tool calling y razonamiento) mientras añade conocimiento específico de CodeWarrior. Se distribuye en formato GGUF (Q4_K_M) y está pensado para su uso con llama.cpp mediante una API compatible con OpenAI. Es una versión experimental v1, entrenada parcialmente (90% de una época) sobre pares función a función de ensamblador a C.
+
+Su relevancia radica en cubrir una tarea muy nicho —la reconstrucción de código de Nintendo DS con un compilador concreto— dentro de un ecosistema de modelos abiertos, con licencia MIT y sin incluir ROMs ni activos de juegos en los datos de entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (base Qwen3.5), 32 capas (24 linear attention / 8 full attention) |
-| Parametros totales | 9B (aproximado, segun el nombre del modelo) |
-| Parametros activos | no disponible (modelo denso) |
-| Longitud de contexto | 65.536 tokens en despliegue recomendado (llama.cpp); entrenado principalmente para funciones de hasta 1024 tokens |
-| Tipos de cuantizacion | Q4_K_M (5,07 BPW); QLoRA NF4 en entrenamiento |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer denso de 32 capas (24 de atención lineal y 8 de atención completa), basada en Qwen3.5 |
+| Parametros totales | 9B (según nombre del modelo y model card; recuento no verificado) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | Hasta 65.536 tokens en configuración de llama-server; optimizado para funciones de hasta 1024 tokens |
+| Tipos de cuantizacion | Q4_K_M (5,07 BPW) en el archivo GGUF publicado |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (transformers) y GGUF (Q4_K_M) |
+| Formato de pesos | GGUF (archivo `NitroForge-9B-Q4_K_M.gguf`); repo de 5,7 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Ornith-1.5-9B, un transformer denso de 9B parámetros con una arquitectura híbrida de atención: 32 capas en total, de las cuales 24 usan linear attention y 8 usan full attention. Sobre esta base se aplicó un ajuste QLoRA en precisión NF4 con BF16 para los cálculos, con rango r=16, alpha=32 y tasa de aprendizaje 5e-5.
+El modelo parte de Ornith-1.5-9B, un transformer denso de 9B construido sobre Qwen3.5 con 32 capas, de las cuales 24 usan atención lineal y 8 atención completa. Sobre esa base se aplicó un ajuste QLoRA en precisión NF4 con BF16, rango r=16, alpha=32 y tasa de aprendizaje 5e-5.
 
-Los datos de entrenamiento consisten en pares de ensamblador a C de CodeWarrior a nivel de función, extraídos de proyectos de decompilación y reconstruidos con herramientas como m2c, junto con trayectorias de uso de herramientas y correcciones tras fallos de recompilación. La composición aproximada es de un 91 % de descompilación ensamblador→C, un 8 % de llamadas a herramientas y un 0,4 % de correcciones. Se trata de pares "silver" (compilados con CodeWarrior pero no verificados byte a byte contra las ROM). La pérdida de entrenamiento convergió de 2,37 a 0,277, con un entrenamiento parcial equivalente al 90 % de una época.
+Los datos de entrenamiento consisten en pares de ensamblador a C de CodeWarrior a nivel de función, extraídos de proyectos de descompilación de Nintendo DS (código CC0) y pseudo-C reconstruido mediante m2c, junto con trayectorias de uso de herramientas y correcciones tras fallos de recompilación. La composición aproximada es 91% descompilación ensamblador→C, 8% llamadas a herramientas y 0,4% correcciones. Los pares son de calidad "silver": compilados con CodeWarrior pero no verificados byte a byte contra las ROMs. La pérdida descendió de 2,37 a 0,277, lo que indica convergencia. No se especifica el número total de tokens de entrenamiento.
 
 ## Capacidades
 
-- Descompilación de ensamblador ARM/Thumb de Nintendo DS a C/C++ compatible con mwccarm 2.0/sp1p5 (arm946e, flags típicos como -O4,p).
-- Tool calling nativo heredado de Ornith: `claim_function`, `inspect_function`, `read_file`, `search_code`, `edit_file`, `compile_and_diff`, `release_function`.
-- Razonamiento previo a la respuesta mediante etiquetas think y campo `reasoning_content`, en el formato de Ornith.
-- Generación de código C/C++ compilable orientada a recompilación.
-- Capacidades agénticas multi-paso para flujos de decompilación iterativos.
-- Capacidades multilingües: no disponible.
+- Descompilación de ensamblador ARM/Thumb de Nintendo DS a C/C++ compilable con mwccarm 2.0/sp1p5 (arm946e, flags típicas como -O4,p).
+- Llamada a herramientas nativa con funciones como `claim_function`, `inspect_function`, `read_file`, `search_code`, `edit_file`, `compile_and_diff` y `release_function`.
+- Razonamiento previo a la respuesta mediante el campo `reasoning_content` en formato Ornith.
+- Generación de código en general, heredada del modelo base.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- No se documentan capacidades de visión, audio ni modo de pensamiento explícito más allá del razonamiento descrito.
 
 ## Casos de uso
 
-- Proyectos de decompilación de juegos de Nintendo DS: el modelo convierte funciones individuales de ensamblador ARM/Thumb a C compilable con CodeWarrior, acelerando el trabajo manual de los equipos de decompilación.
-- Automatización de pipelines de recompilación: gracias a las herramientas `compile_and_diff` y `edit_file`, el modelo puede iterar sobre el código generado hasta que compile y se aproxime al binario de referencia.
-- Investigación en reverse engineering e interoperabilidad: útil para analizar binarios propios o con permiso y reconstruir su lógica en C legible.
-- Asistencia en entornos agénticos: integrado en un agente que lee ficheros, busca código y edita funciones, el modelo puede operar sobre un repositorio de decompilación de forma autónoma.
-- Generación de pseudocódigo documentado: a partir de funciones cortas o medianas (≤1024 tokens), produce C con nombres y estructura comprensible para revisión humana.
-- Formación y prototipado en herramientas de decompilación: sirve como componente de referencia para evaluar enfoques de decompilación asistida por LLM en arquitecturas ARM946E.
-- Despliegue local con API compatible con OpenAI: mediante llama-server se expone un endpoint en `http://127.0.0.1:8090/v1` para integrarlo en herramientas existentes.
+- Descompilación de funciones de juegos de Nintendo DS: el modelo recibe ensamblador ARM/Thumb de una función y devuelve C compilable con CodeWarrior, útil en proyectos de decompilación comunitaria que buscan reconstruir el código fuente original.
+- Verificación de recompilación en pipelines de ingeniería inversa: mediante la herramienta `compile_and_diff`, el modelo puede integrarse en un bucle que compila el C generado y compara el binario resultante, corrigiendo discrepancias de forma iterativa.
+- Análisis de interoperabilidad y preservación: investigadores que necesitan entender el comportamiento de binarios antiguos pueden usar el modelo para obtener una aproximación legible en C de rutinas concretas.
+- Asistencia en herramientas de decompilación: el modelo puede actuar como agente que inspecciona funciones (`inspect_function`), busca código relacionado (`search_code`) y edita archivos (`edit_file`) dentro de un flujo automatizado.
+- Generación de pseudocódigo documentado: para funciones cortas o medianas (hasta 1024 tokens), el modelo produce C semánticamente equivalente que sirve como documentación técnica de rutinas sin fuente original.
+- Educación y formación en ensamblador ARM: el modelo puede mostrar la correspondencia entre instrucciones ARM/Thumb y construcciones C, aunque con la advertencia de que la equivalencia byte a byte no está garantizada.
+- Prototipado de herramientas de análisis binario: desarrolladores que construyen decompiladores o recompiladores pueden usar el modelo como componente de referencia para comparar salidas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que la recompilación byte-exacta no está garantizada y que debe evaluarse sobre DecompDecomp, pero no incluye cifras de evaluación.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona que el modelo será evaluado en DecompDecomp, pero no incluye cifras.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: alrededor de 5-6 GB para el GGUF Q4_K_M (5,07 BPW sobre 9B parámetros), más overhead de contexto; en BF16 completo se requerirían aproximadamente 18-20 GB.
-- GPU recomendadas: A100, H100 o RTX 4090 para BF16 y contextos largos; RTX 3090/4080 o superiores para cuantización Q4_K_M.
-- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más usando Q4_K_M; con 6 GB puede funcionar con contexto reducido.
-- Opciones de despliegue: llama.cpp (llama-server con `--jinja`, `--parallel 4`, `--ctx-size 65536`, `--n-gpu-layers 999`, `--cont-batching`), y transformers para los pesos safetensors. No se mencionan vLLM, Ollama ni TGI en la información disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: el archivo GGUF Q4_K_M pesa aproximadamente 5,07 BPW sobre 9B parámetros, lo que sitúa el peso en torno a 5,7 GB; con overhead de contexto (hasta 65.536 tokens) se recomienda al menos 8-10 GB de VRAM para uso cómodo.
+- GPU recomendadas: no se especifican en la información; por tamaño, cabría en GPUs consumer como RTX 3060 12 GB, RTX 4070 o superiores, y en GPUs de datacenter (A100, H100) para mayor throughput.
+- Cabe en GPU consumer: sí, con cuantización Q4_K_M y contexto moderado.
+- Opciones de despliegue: llama.cpp mediante `llama-server` con API compatible con OpenAI, flag `--jinja`, `--parallel 4`, `--ctx-size 65536`, `--n-gpu-layers 999` y `--cont-batching`. También es compatible con transformers según los tags del repositorio.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NitroForge-9B | 9B (denso) | 65.536 tokens en despliegue; entrenado para ≤1024 | Descompilación ARM/Thumb Nintendo DS con CodeWarrior | MIT | Hugging Face (GGUF y safetensors) |
-| Ornith-1.5-9B | 9B (denso) | no disponible | Modelo base generalista con tool calling y razonamiento | MIT | Hugging Face |
-| Modelos generalistas de 9B (p. ej. familia Qwen) | ~9B | variable | Propósito general, sin especialización en decompilación | variable | Hugging Face |
+| NitroForge-9B | 9B (denso) | 65.536 tokens (optimizado ≤1024) | Descompilación Nintendo DS / CodeWarrior | MIT | GGUF en Hugging Face |
+| Ornith-1.5-9B | 9B (denso) | No disponible | Modelo base generalista con tool calling | MIT | Hugging Face |
+| Qwen3.5 (base arquitectónica) | No disponible | No disponible | Modelo generalista | No disponible | No disponible |
 
-La comparativa se limita al modelo base y a modelos generalistas de tamaño similar; no se dispone de datos de otros modelos especializados en descompilación de Nintendo DS en la información proporcionada.
+La comparativa se limita al modelo base y a su linaje arquitectónico, ya que no se han identificado en la información proporcionada otros modelos especializados en descompilación de Nintendo DS con CodeWarrior.
 
 ## Limitaciones y advertencias
 
-- Entrenamiento parcial (90 % de una época): es una primera versión y puede presentar menor robustez que un ajuste completo.
-- La recompilación byte-exacta no está garantizada: el modelo produce C semánticamente equivalente, no necesariamente idéntico octeto a octeto al binario original.
-- Optimizado para funciones cortas o medianas (contexto ≤1024 tokens); el rendimiento en funciones largas puede degradarse.
-- Los datos de entrenamiento son pares "silver" no verificados byte a byte contra las ROM, lo que introduce ruido en las etiquetas.
-- Sesgos conocidos: no disponible.
-- Riesgo de alucinación: no cuantificado; en tareas de descompilación puede generar código plausible pero incorrecto, por lo que requiere verificación con compilación y diff.
-- Restricciones de licencia: el modelo es MIT, pero los juegos de Nintendo DS y su código pertenecen a sus titulares; el modelo no incluye ROM, assets ni código completo de juegos. El uso debe limitarse a investigación en reverse engineering e interoperabilidad.
-- Idiomas soportados: no disponible; la model card está en francés y los ejemplos en inglés, pero no se documenta cobertura multilingüe.
-- Caveat para producción: el modelo no está pensado como servicio generalista; su valor está en pipelines de decompilación con verificación humana y compilación automática.
+- Entrenamiento parcial: solo se completó el 90% de una época, por lo que es una versión experimental v1.
+- La coincidencia byte a byte no está garantizada: el modelo produce C semánticamente equivalente, no necesariamente idéntico al binario original.
+- El bucle agéntico de llamada a herramientas está parcialmente degradado por la mezcla de entrenamiento rica en prosa; el modelo a veces responde con texto en lugar de invocar herramientas. Está previsto un reequilibrado.
+- Optimizado para funciones cortas o medianas (contexto ≤ 1024 tokens); el rendimiento en funciones largas no está documentado.
+- Los pares de entrenamiento son de calidad "silver": compilados con CodeWarrior pero no verificados contra las ROMs.
+- Sesgos conocidos: no disponibles.
+- Riesgo de alucinación: no cuantificado; al ser un modelo de generación de código, puede producir C plausible pero incorrecto.
+- Restricciones de licencia: MIT para el modelo, pero los juegos de Nintendo DS y su código pertenecen a sus respectivos propietarios; el modelo no contiene ROMs ni activos.
+- Idiomas soportados no documentados; la model card está en inglés y francés, pero no se especifica cobertura multilingüe del modelo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Dazamma/NitroForge-9B
-- Modelo base Ornith-1.5-9B: https://huggingface.co/ornith-ai/Ornith-1.5-9B
+- GitHub: https://github.com/Twyx22/NitroForge-9B
+- Modelo base: https://huggingface.co/ornith-ai/Ornith-1.5-9B
 - Licencia del modelo base: https://huggingface.co/ornith-ai/Ornith-1.5-9B/blob/main/LICENSE

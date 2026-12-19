@@ -5,7 +5,7 @@
   "author": "Thox-ai",
   "url": "https://huggingface.co/Thox-ai/ThoxWork-Agent-8B",
   "created_at": "2026-11-02T05:40:07.000Z",
-  "updated_at": "2026-12-03T18:43:52.000Z",
+  "updated_at": "2026-12-14T00:13:54.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -14,8 +14,12 @@
     "en"
   ],
   "tags": [
-    "thox",
+    "gguf",
+    "llama.cpp",
     "ollama",
+    "on-device",
+    "thox",
+    "thoxwork",
     "local-first",
     "configuration-derived",
     "knowledge-pack",
@@ -24,7 +28,6 @@
     "en",
     "work",
     "meshstack",
-    "thoxwork",
     "enterprise",
     "base_model:Qwen/Qwen3-8B",
     "base_model:finetune:Qwen/Qwen3-8B",
@@ -40,7 +43,9 @@
   "storage_human": null,
   "context_length": null,
   "base_model": "Qwen/Qwen3-8B",
-  "formats": [],
+  "formats": [
+    "gguf"
+  ],
   "is_conversational": false,
   "gated": false,
   "disabled": false,

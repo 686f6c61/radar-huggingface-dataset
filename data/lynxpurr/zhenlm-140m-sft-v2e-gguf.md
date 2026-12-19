@@ -2,92 +2,88 @@
 
 ## Resumen
 
-ZhenLM-140M-SFT-v2e es un modelo de lenguaje decoder-only entrenado desde cero por el desarrollador independiente lynxpurr, especializado en conversación bilingüe chino-inglés. Se trata de un modelo de escala reducida (162,4 millones de parámetros en safetensors, 137,8 millones según la model card) pensado como artefacto de investigación y aprendizaje, no como modelo de producción. Su relevancia radica en que demuestra que es posible entrenar un modelo funcional de chat bilingüe en una única GPU de 16 GB, con 3.000 millones de tokens de preentrenamiento y 250 millones de tokens de SFT.
+ZhenLM-140M-SFT-v2e-GGUF es la conversion a formato GGUF del modelo ZhenLM-140M-SFT-v2e, un modelo de lenguaje decoder-only entrenado desde cero en chino e ingles por el autor independiente lynxpurr. La familia "ZhenLM" (真, "verdadero" en chino) esta etiquetada como 140M, aunque el recuento real de parametros es de 137.847.552 segun la model card (162.423.552 segun los metadatos del Hub). El modelo se entreno integramente en una unica GPU de 16 GB, con 3.000 millones de tokens de preentrenamiento y 250 millones de tokens de SFT, y utiliza un vocabulario BPE de 32k con una ventana de contexto de 1.024 tokens.
 
-La versión publicada en este repositorio es una conversión a GGUF del modelo base `lynxpurr/ZhenLM-140M-SFT-v2e`, orientada a su despliegue con llama.cpp y Ollama. Incluye dos cuantizaciones (Q8_0 y F16) y descarta explícitamente Q4_K_M por pérdida de fidelidad en el comportamiento aprendido. El contexto es de solo 1024 tokens y el vocabulario BPE de 32k, lo que limita su uso a interacciones cortas.
+Su relevancia es fundamentalmente educativa y de investigacion: demuestra que es posible construir un modelo conversacional bilingue chino-ingles desde cero con recursos muy limitados. No es un modelo de produccion: el propio autor lo describe como un artefacto de aprendizaje, con conocimiento factual de nivel GPT-2, aritmetica basada en una tabla de consulta estrecha y traduccion limitada a patrones de frase entrenados.
 
-El modelo sigue turnos de chat simples, rechaza algunas preguntas sobre eventos futuros en lugar de inventar respuestas y maneja patrones concretos de instrucciones de traducción. Sus capacidades factuales y aritméticas son muy limitadas, y el propio autor lo describe como un ejercicio de investigación con conocimiento factual a nivel de GPT-2.
+El repositorio GGUF ofrece dos cuantizaciones (Q8_0 y F16) y Modelfiles para Ollama. Es importante senalar que el autor advierte explicitamente de que Q4_K_M no es fiel para este modelo, ya que degrada el comportamiento aprendido durante el SFT. Ademas, el modelo ha sido marcado como "superseded" el 18 de diciembre de 2026 por una version sucesora denominada ZhenLM-140M-SFT-v2e-30b-GGUF.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (entrenado desde cero) |
-| Parametros totales | 162.423.552 (safetensors); 137.847.552 según model card |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 1024 tokens |
-| Tipos de cuantizacion | Q8_0 (174 MB), F16 (326 MB); Q4_K_M desaconsejado por el autor |
-| Idiomas soportados | chino (zh), inglés (en) |
+| Arquitectura | Transformer decoder-only, entrenado desde cero |
+| Parametros totales | 137.847.552 (model card); 162.423.552 (metadatos del Hub) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 1.024 tokens |
+| Tipos de cuantizacion | Q8_0 (174 MB, por defecto) y F16 (326 MB); Q4_K_M desaconsejado por el autor |
+| Idiomas soportados | Chino (zh) e ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (repositorio); modelo base presumiblemente safetensors |
+| Formato de pesos | GGUF (llama.cpp / Ollama) |
 | Vocabulario | BPE de 32k tokens |
 | Tamano del repositorio | 0,5 GB |
-| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only entrenado desde cero, sin destilación ni inicialización a partir de otro modelo. El entrenamiento se realizó en una única GPU de 16 GB: 3.000 millones de tokens de preentrenamiento seguidos de 250 millones de tokens de ajuste supervisado (SFT). No se documenta en la información disponible el uso de RLHF, DPO u otras técnicas de alineación posteriores al SFT, ni la composición exacta del dataset más allá de su carácter bilingüe chino-inglés.
+ZhenLM-140M-SFT-v2e es un transformer decoder-only denso entrenado desde cero (no es un fine-tuning de un modelo preexistente). El preentrenamiento se realizo sobre 3.000 millones de tokens y posteriormente se aplico un SFT sobre 250 millones de tokens. Todo el proceso se llevo a cabo en una unica GPU de 16 GB, lo que convierte al modelo en un ejemplo de entrenamiento de bajo presupuesto.
 
-La innovación técnica destacable no está en la arquitectura sino en el proceso: un modelo funcional de chat bilingüe entrenado íntegramente en hardware de consumo. La model card advierte que la cuantización Q4_K_M no es fiel para este modelo, ya que degrada el comportamiento aprendido durante el SFT (la puntuación en matemáticas cae de 72 a 42 y la traducción revierte a estados previos), por lo que recomienda Q8_0 o F16. La conversión F16 se verificó con una comprobación puntual de 5 casos con coincidencia bit a bit respecto a PyTorch.
+La model card no detalla innovaciones tecnicas como decodificacion especulativa, atencion lineal ni arquitecturas hibridas; se trata de una arquitectura transformer convencional con contexto de 1.024 tokens. La conversion a GGUF se realizo para permitir la ejecucion en llama.cpp y Ollama, con dos ficheros principales: Q8_0, que el autor designa como opcion de despliegue por defecto porque preserva el comportamiento aprendido, y F16, que en una comprobacion puntual de 5/5 coincidencias reproduce bit a bit la salida de PyTorch.
 
 ## Capacidades
 
-- Generación de texto conversacional en chino e inglés con turnos de chat simples.
-- Seguimiento de instrucciones básicas dentro de patrones aprendidos durante el SFT.
-- Traducción chino-inglés limitada a los patrones de frase incluidos en el entrenamiento.
-- Rechazo de algunas preguntas sobre eventos futuros en lugar de generar respuestas inventadas.
-- Aritmética muy limitada: funciona como tabla de consulta estrecha, no como cálculo real.
-- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso.
-- No dispone de modo thinking, visión ni audio.
-- Capacidades multilingües reducidas a zh y en.
+- Generacion de texto conversacional en chino e ingles, siguiendo turnos de chat simples.
+- Rechazo de algunas preguntas sobre eventos futuros en lugar de inventar respuestas.
+- Manejo de un conjunto reducido de patrones de instruccion de traduccion chino-ingles.
+- Capacidad aritmetica muy limitada, implementada de facto como una tabla de consulta estrecha y no como calculo real.
+- Conocimiento factual de nivel GPT-2.
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo de pensamiento.
 
 ## Casos de uso
 
-- Investigación sobre entrenamiento desde cero en hardware de consumo: el modelo sirve como referencia reproducible para estudiar el impacto del preentrenamiento y el SFT a pequeña escala en una GPU de 16 GB.
-- Experimentos de cuantización y fidelidad: permite comparar el comportamiento de Q8_0 y F16 frente a Q4_K_M y documentar la pérdida de capacidades en cuantizaciones agresivas en modelos pequeños.
-- Pruebas de pipelines de despliegue con Ollama y llama.cpp: los Modelfiles incluidos facilitan la validación de flujos de creación y ejecución de modelos GGUF en local.
-- Demostraciones educativas de chat bilingüe chino-inglés: útil para ilustrar el comportamiento de un modelo conversacional de escala reducida en entornos docentes.
-- Evaluación de metodologías de benchmark: el caso del holdout +6/+7, cuya reproducibilidad quedó en entredicho en una segunda revisión (11 frente a 11), sirve para estudiar la sensibilidad de las rúbricas de evaluación.
-- Prototipado de asistentes de dominio muy acotado: con contexto de 1024 tokens y conocimiento factual limitado, solo es viable en escenarios de conversación corta y vocabulario restringido.
-- Pruebas de robustez y alucinación: su tendencia a rechazar preguntas sobre eventos futuros lo convierte en un caso de estudio sobre comportamiento de rechazo en modelos pequeños.
+- Investigacion educativa sobre entrenamiento desde cero: el modelo sirve para estudiar el efecto de 3B tokens de preentrenamiento y 250M de SFT sobre un transformer pequeno en una GPU de 16 GB, con el codigo y la evaluacion documentados en el repositorio base.
+- Experimentos de cuantizacion y fidelidad: la comparacion entre Q8_0, F16 y Q4_K_M permite estudiar como la cuantizacion afecta al comportamiento aprendido (el autor reporta que Q4_K_M degrada la aritmetica de 42 a 72 y revierte la traduccion).
+- Pruebas de pipelines de despliegue local: los Modelfiles de Ollama permiten validar flujos de `ollama create` y `ollama run` con un modelo de 174 MB, util como banco de pruebas para infraestructura de inferencia.
+- Evaluacion de seguridad conversacional: su comportamiento de rechazo ante preguntas sobre eventos futuros lo hace util como caso de estudio de calibracion y honestidad en modelos pequenos.
+- Demostracion de modelos bilingues de bajo coste: sirve para ilustrar las capacidades y limites de un modelo chino-ingles de 140M parametros en entornos sin GPU dedicada.
+- Base para experimentos de fine-tuning adicional: al ser Apache-2.0 y de tamano reducido, puede utilizarse como punto de partida para probar tecnicas de SFT o DPO en hardware de consumo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La model card menciona únicamente métricas internas del proceso de SFT: una puntuación de matemáticas de 72 con Q8_0 frente a 42 con Q4_K_M, y una comprobación de fidelidad F16 con coincidencia bit a bit en 5 de 5 casos. La afirmación de mejora en el holdout (+6/+7) no se reprodujo en una segunda revisión de 47 preguntas (11 frente a 11), por lo que el autor la califica de sensible a la rúbrica.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La model card menciona datos internos de evaluacion: una mejora de aritmetica de 42 a 72 al pasar de Q4_K_M a Q8_0, y una afirmacion sobre holdout +6/+7 que el propio autor califica de sensible al rubric, ya que una segunda revision de 47 preguntas no la reprodujo (11 frente a 11).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: menos de 1 GB con Q8_0 (174 MB de pesos) y alrededor de 0,5 GB con F16 (326 MB), más overhead del runtime.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; el entrenamiento original se realizó en una GPU de 16 GB.
-- Cabe holgadamente en GPU de consumo: RTX 3060, RTX 4060, RTX 4090 y similares, así como en CPU.
-- Opciones de despliegue: llama.cpp, Ollama (Modelfiles incluidos para Q8_0 y F16) y cualquier runtime compatible con GGUF.
-- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño del modelo se espera baja latencia en hardware moderno, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: menos de 1 GB con Q8_0 (174 MB de pesos) y alrededor de 0,5 GB con F16 (326 MB), mas el overhead del runtime de llama.cpp u Ollama.
+- GPU recomendadas: cualquier GPU consumer, incluso integradas o de gama baja, dado el tamano del modelo; tambien es viable la ejecucion en CPU.
+- Cabe en cualquier GPU consumer actual (RTX 4090, RTX 3060, e incluso GPUs con 2-4 GB de VRAM).
+- Opciones de despliegue: llama.cpp, Ollama (con los Modelfiles proporcionados), y cualquier runtime compatible con GGUF.
+- Latencia y throughput: no se han publicado datos especificos de latencia o throughput en la informacion disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
 |---|---|---|---|---|---|
-| ZhenLM-140M-SFT-v2e | 162,4 M (safetensors) | 1024 | zh, en | Apache-2.0 | GGUF |
-| GPT-2 small | 124 M | 1024 | en | MIT | safetensors, GGUF |
-| Qwen2.5-0.5B | 494 M | 32 768 | multilingüe | Apache-2.0 | safetensors, GGUF |
-| SmolLM2-135M | 135 M | 8192 | en (principalmente) | Apache-2.0 | safetensors, GGUF |
+| ZhenLM-140M-SFT-v2e-GGUF | 137,8M | 1.024 | zh, en | Apache-2.0 | Entrenado desde cero, artefacto de investigacion |
+| GPT-2 (small) | 124M | 1.024 | en | MIT | Referencia de conocimiento factual segun el propio autor |
+| Modelos comparables de 140M en llama.cpp | no disponible | no disponible | no disponible | no disponible | No se dispone de datos en la informacion proporcionada |
 
-La comparación con GPT-2 small es la más directa en escala, aunque ZhenLM añade cobertura de chino y un SFT conversacional del que GPT-2 carece. Frente a SmolLM2-135M y Qwen2.5-0.5B, modelos de tamaño similar o algo mayor con contextos mucho más amplios y entrenamiento a gran escala, ZhenLM queda claramente por detrás en conocimiento factual, contexto y capacidades generales; su interés es principalmente como artefacto de investigación reproducible. No se dispone de datos de rendimiento comparativo publicados para ZhenLM.
+El autor situa explicitamente el conocimiento factual del modelo a nivel de GPT-2. No se dispone de comparativas adicionales con otros modelos de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Conocimiento factual a nivel de GPT-2: no es fiable para consultas de datos, historia, ciencia o actualidad.
-- Aritmética basada en una tabla de consulta estrecha, no en cálculo real; falla fuera de los patrones vistos.
-- Traducción limitada a los patrones de frase del entrenamiento; no generaliza a texto libre.
-- Contexto de solo 1024 tokens, insuficiente para documentos largos o conversaciones extensas.
-- Las respuestas largas pueden entrar en bucles de repetición.
-- La cuantización Q4_K_M degrada el comportamiento aprendido; usar Q8_0 o F16.
-- Riesgo de alucinación inherente a un modelo de este tamaño, mitigado parcialmente por el rechazo de preguntas sobre eventos futuros.
-- Sesgos no documentados en la información disponible; al entrenarse con datos no especificados, pueden persistir sesgos de idioma y cultura.
-- Licencia Apache-2.0 para los pesos, con atribuciones de datos upstream recogidas en el fichero NOTICE del repositorio base.
-- No apto para producción: el propio autor lo describe como artefacto de aprendizaje e investigación.
+- Conocimiento factual limitado a nivel GPT-2; no es apto para tareas que requieran conocimiento del mundo actualizado.
+- La aritmetica no es calculo real, sino una tabla de consulta estrecha; no debe usarse para operaciones matematicas generales.
+- La traduccion solo funciona para patrones de frase entrenados; no generaliza a texto arbitrario.
+- Las respuestas largas pueden presentar repeticiones.
+- La cuantizacion Q4_K_M no es fiel: degrada el comportamiento aprendido (aritmetica 42 a 72 y regresion en traduccion). Usar Q8_0 o F16.
+- La afirmacion de mejora en holdout +6/+7 es sensible al rubric y no se reprodujo en una segunda revision de 47 preguntas (11 frente a 11).
+- Contexto muy limitado (1.024 tokens), lo que restringe conversaciones multi-turno largas y documentos extensos.
+- Modelo marcado como "superseded" el 18 de diciembre de 2026 por ZhenLM-140M-SFT-v2e-30b-GGUF; los ficheros siguen disponibles pero no son la version desplegada actual.
+- No es un modelo de produccion segun el propio autor; es un artefacto de aprendizaje e investigacion.
+- Licencia Apache-2.0 para los pesos, con atribuciones de datos upstream en el fichero NOTICE; revisar dicho fichero antes de uso comercial.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/lynxpurr/ZhenLM-140M-SFT-v2e-GGUF
 - Modelo base: https://huggingface.co/lynxpurr/ZhenLM-140M-SFT-v2e
+- Sucesor: https://huggingface.co/lynxpurr/ZhenLM-140M-SFT-v2e-30b-GGUF

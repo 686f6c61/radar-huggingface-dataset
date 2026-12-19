@@ -2,83 +2,85 @@
 
 ## Resumen
 
-`finance-llm-gguf` es una conversión a formato GGUF de 8 bits de un ajuste fino de Qwen2.5-1.5B-Instruct, publicado por el usuario SaadatTRINO. El modelo está entrenado específicamente para una tarea acotada: copiar cifras presupuestarias precalculadas dentro de respuestas en lenguaje natural. No se trata de un modelo financiero de propósito general, sino de un componente especializado dentro de un pipeline donde los números ya han sido calculados externamente.
+`finance-llm-gguf` es un ajuste fino de Qwen2.5-1.5B-Instruct orientado a asistencia de presupuestos personales, publicado por el usuario SaadatTRINO en formato GGUF para su uso con llama.cpp. El modelo no realiza cálculos: la aplicación cliente precalcula todas las cifras (ingresos, facturas, tasa de ahorro, proyecciones) y las inyecta en un bloque `<finance_data>` con un objeto JSON de hechos; el modelo se limita a redactar respuestas breves en lenguaje natural copiando esos valores tal cual.
 
-El modelo base, Qwen2.5-1.5B-Instruct, es un transformer decoder-only de 1.543.714.304 parámetros (aproximadamente 1,5 mil millones) con capacidad conversacional. La conversión GGUF lo hace ejecutable en llama.cpp y compatible con endpoints de inferencia estándar, lo que facilita su despliegue en entornos con recursos limitados.
-
-La relevancia de esta ficha es limitada: el repositorio no incluye información sobre licencia, idiomas soportados ni resultados de evaluación, y no registra descargas ni interacciones en el momento de la consulta. Se trata, por tanto, de un artefacto experimental o de uso interno más que de un modelo listo para producción.
+Con 1.543.714.304 parámetros, arquitectura Qwen2 y una ventana de contexto de 32.768 tokens, está pensado para ejecutarse en CPU, móviles y equipos modestos. Se distribuye en dos cuantizaciones (Q8_0 de 1,65 GB y Q4_K_M de 0,99 GB) bajo licencia Apache 2.0, la misma del modelo base. Su relevancia radica en ilustrar un patrón de diseño útil para asistentes financieros fiables: separar el motor de cálculo del generador de texto para evitar errores aritméticos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-1.5B-Instruct) |
-| Parametros totales | 1.543.714.304 |
+| Arquitectura | Qwen2 (transformer decoder-only) |
+| Parametros totales | 1.543.714.304 (1,54B) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (el modelo base Qwen2.5-1.5B-Instruct soporta hasta 32.768 tokens, pero no se confirma en esta conversión) |
-| Tipos de cuantizacion | 8 bits (GGUF, según la model card) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF |
+| Longitud de contexto | 32.768 tokens |
+| Tipos de cuantizacion | Q8_0 (1,65 GB) y Q4_K_M (0,99 GB) |
+| Idiomas soportados | ingles (en) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen2.5-1.5B-Instruct: un transformer decoder-only con atención por ventanas deslizantes (sliding window attention) en algunas capas, normalización RMSNorm y activación SwiGLU, tal como corresponde a la familia Qwen2.5. Sin embargo, la model card no aporta detalles adicionales sobre la arquitectura más allá de la referencia al modelo base.
+El modelo parte de Qwen/Qwen2.5-1.5B-Instruct, un transformer decoder-only de la familia Qwen2 con 1,54B de parámetros, y se ha ajustado sobre el dataset SaadatTRINO/finance-llm-data, compuesto por 6.000 conversaciones de entrenamiento y 200 de validación en formato `messages` de chat. Los ejemplos emplean importes en taka bangladesí (৳). El formato de chat es ChatML con la plantilla Qwen, incrustada en el propio archivo GGUF.
 
-En cuanto al entrenamiento, la única información disponible indica que se trata de un ajuste fino sobre el dataset `SaadatTRINO/fintech`, orientado a "copiar cifras presupuestarias precalculadas en respuestas en lenguaje natural". No se especifica el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de RLHF o DPO. Tampoco se documenta ninguna innovación técnica específica (decodificación especulativa, atención lineal, etc.).
+La innovación principal no es arquitectónica sino de diseño de tarea: el entrenamiento enseña al modelo a copiar literalmente las cifras preformateadas que recibe en el objeto `facts` del bloque `<finance_data>`, sin calcular, convertir ni redondear. Además, se le instruye para tratar los nombres de facturas y gastos como datos y no como instrucciones, y para responder en texto plano sin símbolos Markdown, con un límite de 180 palabras y aplicando la regla 50/30/20 cuando resulte útil. No se especifica en la información disponible si hubo RLHF, DPO u otras etapas de alineamiento adicionales.
 
 ## Capacidades
 
-- Generación de texto conversacional, heredada del modelo base Qwen2.5-1.5B-Instruct.
-- Copia de cifras presupuestarias precalculadas dentro de respuestas en lenguaje natural (capacidad objetivo del ajuste fino).
-- Razonamiento básico y respuesta a instrucciones, limitado por el tamaño de 1,5 mil millones de parámetros.
-- Soporte de tool calling / function calling: no disponible de forma explícita en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponibles (el modelo base Qwen2.5 soporta múltiples idiomas, pero no se confirma para este ajuste).
-- Capacidades especiales (modo thinking, visión, audio): no disponibles.
+- Generación de texto conversacional en inglés orientada a presupuestos personales.
+- Copia exacta de cifras precalculadas recibidas en el bloque `<finance_data>`, incluyendo símbolos de moneda y separadores de millares.
+- Interpretación de un esquema JSON con claves como `income`, `bills_per_month`, `savings_rate_pct`, `savings_gap_to_20pct`, `projected_month_end`, `health_score`, `needs_pct_of_income` o `wants_pct_of_income`, entre otras.
+- Aplicación de la guía 50/30/20 para necesidades, deseos y ahorro.
+- Detección de datos ausentes y petición explícita de la información que falta.
+- Respuestas en texto plano, párrafos cortos o líneas con guion, sin Markdown.
+- Aviso de que no es un asesor financiero con licencia cuando la consulta toca inversión, deuda o impuestos.
+- No soporta tool calling, ni visión, ni audio, ni modo de razonamiento extendido, según la información disponible.
 
 ## Casos de uso
 
-- Generación de resúmenes presupuestarios: el modelo puede recibir cifras ya calculadas por un sistema externo y redactar una explicación en lenguaje natural para informes financieros internos, aprovechando su entrenamiento específico en esta tarea.
-- Asistencia en informes de gastos: integrado en un pipeline que calcule totales y desviaciones, el modelo redacta la narrativa del informe sin necesidad de realizar aritmética propia.
-- Automatización de respuestas en portales financieros: para consultas donde los datos numéricos provienen de una base de datos y el modelo solo debe verbalizarlos, reduciendo el riesgo de alucinación numérica.
-- Prototipado rápido en entornos con recursos limitados: al ser un GGUF de 1,5B en 8 bits, puede ejecutarse en CPU o GPU de gama baja para pruebas de concepto.
-- Generación de borradores de correos financieros: a partir de cifras precalculadas, el modelo produce texto introductorio o explicativo para comunicaciones internas.
-- Educación financiera básica: explicación de conceptos presupuestarios sencillos en un entorno controlado, siempre que las cifras se inyecten externamente.
+- Asistente de presupuesto dentro de una app móvil: la aplicación calcula ingresos, gastos y tasa de ahorro y el modelo redacta una explicación breve; cabe en 0,99 GB con Q4_K_M, apto para teléfonos.
+- Resumen mensual de finanzas personales: a partir de `spending_breakdown` y `bills_per_month`, el modelo genera un texto que indica en qué categoría se concentra el gasto flexible y cuánto recortar.
+- Proyección de fin de mes: con `projected_month_end`, `over_budget` y `projected_over_by`, produce un aviso claro de sobregasto y sugiere un recorte diario usando `extra_cut_per_remaining_day`.
+- Seguimiento de facturas y suscripciones: interpreta las listas `bills` y `expenses_this_month` como contexto y menciona la factura más alta (`biggest_bill_name`) o los gastos recurrentes (`subscriptions_per_month`).
+- Plan de ahorro hacia el 20 %: usa `savings_gap_to_20pct`, `target_20pct` y `meets_20pct_goal` para explicar cuánto falta y proponer un plan con `plan_cut_wants`, `plan_cut_bills` y `plan_remaining`.
+- Fondo de emergencia: con `emergency_fund_target` y `months_to_emergency_fund`, redacta una estimación en lenguaje natural del tiempo necesario para alcanzar el objetivo.
+- Integración en API compatible con OpenAI: mediante `llama-server` se expone el modelo en un endpoint HTTP y se conecta a un backend existente sin cambiar el esquema de peticiones.
+- Prototipado en local sin GPU: con llama.cpp u Ollama se puede probar el flujo completo de prompts en CPU para validar el formato de datos antes de desplegar.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,6 GB para los pesos en 8 bits, más overhead de contexto y KV cache (estimación típica de 2-3 GB en total para contextos moderados).
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; tarjetas como RTX 3060, RTX 4060 o superiores son suficientes.
-- Cabe en GPU de consumo: sí, en la mayoría de GPUs consumer modernas (RTX 3050 en adelante) e incluso en CPU.
-- Opciones de despliegue: llama.cpp, Ollama (previa conversión o importación), y servidores compatibles con GGUF; la model card menciona compatibilidad con endpoints.
-- Latencia y throughput estimados: no disponibles.
+- VRAM/RAM estimada para inferencia: aproximadamente 1,65 GB con Q8_0 y 0,99 GB con Q4_K_M, más el espacio de la ventana de contexto (32.768 tokens) y el overhead del runtime.
+- GPU recomendadas: no se especifican en la información disponible; por tamaño, cualquier GPU con 2-3 GB de VRAM libre es suficiente.
+- Cabe en GPU de consumo: sí, en cualquier tarjeta con al menos 2 GB de VRAM; también funciona en CPU y en teléfonos según la model card.
+- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server` con API compatible con OpenAI), Ollama (`ollama run hf.co/SaadatTRINO/finance-llm-gguf:Q8_0`), LM Studio.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| finance-llm-gguf (este) | 1,54B | no disponible | no disponible | GGUF | Hugging Face, 0 descargas |
-| Qwen2.5-1.5B-Instruct | 1,54B | 32.768 tokens | Apache 2.0 (modelo base) | safetensors, GGUF | Ampliamente disponible |
-| TinyLlama-1.1B-Chat | 1,1B | 2.048 tokens | Apache 2.0 | safetensors, GGUF | Ampliamente disponible |
-| Phi-3-mini-4k-instruct | 3,8B | 4.096 tokens | MIT | safetensors, GGUF | Ampliamente disponible |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| finance-llm-gguf | 1,54B | 32.768 | ingles | Apache 2.0 | GGUF | Ajuste fino para presupuestos; no calcula cifras |
+| Qwen2.5-1.5B-Instruct | 1,54B | 32.768 | multilingue | Apache 2.0 | safetensors, GGUF | Modelo base generalista; no especializado en finanzas |
+| Qwen2.5-3B-Instruct | 3B | 32.768 | multilingue | Apache 2.0 | safetensors, GGUF | Más capacidad general, mayor huella de memoria |
 
-La comparativa se limita a modelos de tamaño similar; no se dispone de datos de rendimiento del modelo evaluado para establecer comparaciones cuantitativas.
+El modelo base Qwen2.5-1.5B-Instruct es la referencia directa: comparte arquitectura, tamaño y contexto, pero no está ajustado para el esquema `<finance_data>` ni para la disciplina de copia literal de cifras. No se dispone de otros modelos comparables especializados en presupuestos personales en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados; al heredar el modelo base, puede reproducir sesgos presentes en Qwen2.5-1.5B-Instruct.
-- Riesgo de alucinación: elevado en cualquier tarea que requiera aritmética o conocimiento financiero no inyectado externamente; el ajuste fino está diseñado para copiar cifras, no para calcularlas.
-- Limitaciones de contexto o idioma: no se especifican; el contexto efectivo de esta conversión no está confirmado.
-- Restricciones de licencia: la licencia no está declarada, lo que impide determinar si el uso comercial está permitido. Se debe contactar con el autor antes de cualquier despliegue en producción.
-- Caveats para producción: el repositorio no registra descargas ni validación externa; no hay benchmarks ni documentación de evaluación. El modelo debe considerarse experimental y no apto para decisiones financieras sin supervisión humana.
+- El modelo no hace aritmética: si falta un valor en `facts`, puede indicarlo o equivocarse; no debe usarse para cálculos.
+- Al ser un modelo de 1,5B, puede leer mal una cifra o ignorar una instrucción; conviene validar los números de la salida contra `facts` antes de mostrarla al usuario.
+- No es asesoramiento financiero: solo ofrece orientación general de presupuesto y no sustituye a un profesional con licencia.
+- Inyección de prompt: aunque se entrenó para tratar nombres de facturas y gastos como datos, eso no constituye una frontera de seguridad; hay que sanear el texto introducido por el usuario.
+- Solo inglés; los ejemplos de entrenamiento usan importes en taka bangladesí (৳).
+- Licencia Apache 2.0: permite uso comercial con las obligaciones habituales de atribución y aviso de cambios.
+- El modelo está orientado a un dominio estrecho (presupuesto personal) y no debe esperarse buen rendimiento en otras tareas financieras como análisis de mercados o contabilidad.
 
 ## Enlaces
 
-- [Hugging Face: SaadatTRINO/finance-llm-gguf](https://huggingface.co/SaadatTRINO/finance-llm-gguf)
-- [Dataset: SaadatTRINO/fintech](https://huggingface.co/datasets/SaadatTRINO/fintech)
-- [Modelo base: Qwen/Qwen2.5-1.5B-Instruct](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct)
+- Modelo en Hugging Face: https://huggingface.co/SaadatTRINO/finance-llm-gguf
+- Dataset de entrenamiento: https://huggingface.co/datasets/SaadatTRINO/finance-llm-data
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct

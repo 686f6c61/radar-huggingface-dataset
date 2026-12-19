@@ -2,51 +2,47 @@
 
 ## Resumen
 
-IDFormer es un checkpoint publicado por YutongGoose (repositorio `YutongGoose/multicut-3dobjmap`) asociado al trabajo "Learning Affinities, Optimizing Identities: Minimum Cost Multicut for 3D Object Mapping". No es un modelo de lenguaje: es un transformer de vision que opera sobre todas las mascaras de instancia 2D de una misma categoria extraidas a lo largo de un video, y predice para cada par de mascaras si corresponden al mismo objeto fisico. Esas afinidades se resuelven despues mediante un problema de multicut de coste minimo, que produce identidades de objeto consistentes en 3D.
+IDFormer es un checkpoint publicado por YutongGoose que implementa el modelo descrito en el trabajo "Learning Affinities, Optimizing Identities: Minimum Cost Multicut for 3D Object Mapping". Se trata de un transformer que opera sobre todas las máscaras de instancia 2D de una misma categoría extraídas de un vídeo y predice, para cada par de máscaras, si corresponden al mismo objeto físico. Esas afinidades par a par se convierten después en identidades de objeto consistentes mediante un problema de multicut de coste mínimo.
 
-El modelo resuelve la asociacion de instancias a lo largo del tiempo, un paso critico en la construccion de mapas de objetos 3D a partir de video. La variante publicada (`idformer.pt`) es "geometry only", es decir, prescinde de caracteristicas de apariencia DINOv2 y se apoya unicamente en informacion geometrica. Fue entrenada durante 30k pasos sobre Infinigen, Hypersim, ScanNet y ScanNet++.
+El checkpoint incluido en el repositorio (`idformer.pt`, 0,4 GB) corresponde a la variante que utiliza únicamente geometría, sin características de apariencia DINOv2, y fue entrenada durante 30 000 pasos sobre datos de Infinigen, Hypersim, ScanNet y ScanNet++. Es relevante porque aborda la asociación de instancias a lo largo del tiempo en mapeo 3D, un paso crítico para construir mapas de objetos estables a partir de segmentaciones 2D ruidosas y no requiere un pipeline de features visuales adicional.
 
-El interes practico es acotado pero especifico: quien trabaje en mapeo semantico de objetos, SLAM con asociacion de instancias o reconstruccion 3D a partir de video puede reutilizar este checkpoint dentro del pipeline oficial. El repositorio pesa 0,4 GB y no registra descargas ni likes en el momento de redactar esta ficha; la licencia de los pesos figura como pendiente ("TODO") en la model card.
+El modelo no es un modelo de lenguaje: no genera texto ni dispone de ventana de contexto en tokens, y su licencia es MIT tanto para pesos como para código.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer sobre mascaras de instancia 2D (IDFormer); prediccion de afinidades par a par y resolucion por multicut de coste minimo |
+| Arquitectura | Transformer sobre máscaras de instancia 2D (IDFormer) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (opera sobre el conjunto de mascaras de una categoria en un video) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (no aplica; opera sobre el conjunto de máscaras de un vídeo) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica (modelo de vision, no linguistico) |
-| Licencia | other (licencia de los pesos marcada como "TODO" en la model card) |
-| Formato de pesos | `.pt` (PyTorch; contiene `model`, `cfg` y `step`) |
+| Idiomas soportados | no disponible (modelo no lingüístico) |
+| Licencia | MIT |
+| Formato de pesos | PyTorch (`idformer.pt`, estado del modelo más `cfg` y `step`) |
 
 ## Arquitectura y entrenamiento
 
-IDFormer es un transformer que recibe todas las mascaras de instancia 2D de una unica categoria detectadas a lo largo de un video y calcula afinidades entre pares de mascaras: para cada par predice si ambas instancias corresponden al mismo objeto. Sobre ese grafo de afinidades se resuelve un problema de multicut de coste minimo, que agrupa las mascaras en identidades de objeto coherentes. La configuracion arquitectonica se almacena en el checkpoint bajo la clave `cfg`, con subclaves `nodes`, `model` y `backbone`; los valores concretos de profundidad, dimensiones o numero de cabezas no se detallan en la informacion disponible.
+IDFormer es un transformer que recibe como entrada todas las máscaras de instancia 2D de una categoría en un vídeo y produce afinidades par a par entre máscaras. Sobre esas afinidades se resuelve un problema de multicut de coste mínimo que agrupa las máscaras en identidades de objeto coherentes. El fichero de pesos contiene el diccionario de estado (`model`), la configuración de arquitectura (`cfg`, con las claves `nodes`, `model` y `backbone`) y el número de paso (`step`).
 
-La variante publicada es la "geometry only", sin caracteristicas de apariencia DINOv2, y se entreno durante 30k pasos sobre una mezcla de Infinigen, Hypersim, ScanNet y ScanNet++. No se especifican en la model card el numero de tokens, la composicion exacta del dataset ni si se aplicaron tecnicas de ajuste fino adicionales como RLHF o DPO (no aplicables en este dominio). El checkpoint almacena tambien el paso de entrenamiento en la clave `step`. La innovacion principal es el planteamiento del problema: sustituir heuristicas de asociacion por afinidades aprendidas resueltas de forma global mediante optimizacion combinatorial.
+La variante publicada en este repositorio emplea solo geometría, sin características de apariencia DINOv2, y se entrenó durante 30 000 pasos con datos de Infinigen, Hypersim, ScanNet y ScanNet++. La model card no detalla el número de tokens, la composición exacta del dataset ni si se aplicaron técnicas de ajuste por preferencias; esos datos figuran como no disponibles.
 
 ## Capacidades
 
-- Prediccion de afinidades entre pares de mascaras de instancia 2D de una misma categoria a lo largo de un video.
-- Asociacion de instancias para construir identidades de objeto consistentes mediante multicut de coste minimo.
-- Operacion en modo "geometry only", sin depender de caracteristicas de apariencia.
-- Integracion en pipelines de mapeo de objetos 3D a partir de secuencias de video.
-- Soporte de tool calling / function calling: no disponible (no es un modelo linguistico).
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no aplica.
-- Capacidades especiales: no se documentan modos de pensamiento, vision generativa, audio ni otras modalidades.
+- Predicción de afinidades par a par entre máscaras de instancia 2D de una misma categoría en un vídeo.
+- Asociación de instancias a lo largo del tiempo mediante multicut de coste mínimo para obtener identidades de objeto consistentes.
+- Operación sobre representaciones geométricas, sin depender de features de apariencia.
+- Integración en pipelines de mapeo 3D de objetos a partir de segmentaciones 2D.
+- No dispone de generación de texto, razonamiento lingüístico, tool calling, capacidades de agente ni soporte multilingüe.
 
 ## Casos de uso
 
-- Mapeo de objetos 3D en interiores: el modelo asocia mascaras de instancia de una categoria a lo largo de un recorrido de video, permitiendo reconstruir la identidad de cada objeto fisico y su trayectoria en la escena; encaja en pipelines de escaneo tipo ScanNet.
-- SLAM semantico con asociacion de instancias: integrado en un sistema de odometria y mapeo, aporta la capa de asociacion temporal que evita duplicar objetos cuando la camara los revisita.
-- Reconstruccion de escenas para robotica movil: un robot que recorre un entorno puede mantener un inventario consistente de objetos detectados, usando las afinidades para fusionar detecciones parciales del mismo objeto.
-- Anotacion automatica de datasets 3D: el modelo puede preasociar instancias en secuencias nuevas y reducir el trabajo manual de etiquetado de identidades de objeto.
-- Evaluacion de detectores y segmentadores 2D: al operar sobre mascaras de una categoria, permite medir como afecta la calidad de las mascaras aguas arriba a la consistencia de identidades aguas abajo.
-- Investigacion en asociacion de datos: sirve como linea base reproducible (checkpoint y codigo publicos) para comparar metodos de asociacion de instancias y formulaciones de multicut.
-- Prototipado de analisis de video con objetos: en secuencias donde interese seguir un tipo de objeto concreto (por ejemplo, sillas o mesas), el modelo agrupa las detecciones por identidad sin necesidad de features de apariencia.
+- Mapeo 3D de objetos en interiores: a partir de máscaras 2D por fotograma generadas por un segmentador, IDFormer agrupa las detecciones de una misma categoría y el multicut produce identidades estables que se pueden proyectar a una reconstrucción 3D.
+- Reconstrucción de escenas con ScanNet o ScanNet++: el checkpoint está entrenado con esos datasets, por lo que encaja directamente en flujos de evaluación sobre esas colecciones.
+- Segmentación de vídeo con identidad persistente: las afinidades par a par permiten mantener la misma etiqueta de objeto entre fotogramas sin un tracker heurístico adicional.
+- Robótica de manipulación en entornos conocidos: la asociación de instancias facilita mantener referencias de objetos concretos mientras la cámara se mueve.
+- Anotación semiautomática de datasets 3D: el modelo propone agrupaciones de máscaras que un anotador puede revisar, reduciendo el coste de etiquetado de identidades.
+- Investigación en asociación de instancias: sirve como línea base reproducible para comparar métodos de clustering sobre afinidades aprendidas frente a enfoques clásicos.
 
 ## Benchmarks y rendimiento
 
@@ -54,30 +50,27 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (el tamano del modelo no se detalla; el repositorio completo ocupa 0,4 GB, lo que sugiere un checkpoint manejable en GPU de consumo).
-- GPU recomendadas: no disponibles de forma explicita; por el tamano del repositorio, es plausible su ejecucion en GPUs consumer recientes, pero no hay confirmacion en la informacion proporcionada.
-- Cabe en consumer GPU: probable segun el tamano del fichero, sin datos oficiales que lo confirmen.
-- Opciones de despliegue: carga directa en PyTorch mediante el script `scripts/download_weights.sh` del repositorio oficial; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible; el checkpoint ocupa 0,4 GB en disco, pero el consumo en memoria depende del número de máscaras por vídeo y de la configuración `cfg`.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: el repositorio de código indica que `scripts/download_weights.sh` descarga los pesos a `weights/idformer.pt`; el despliegue se realiza ejecutando el código de inferencia del proyecto.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de asociacion de instancias 3D ni resultados que permitan una comparacion cuantitativa.
+No disponible. La información proporcionada no incluye referencias a modelos comparables de asociación de instancias 3D ni resultados numéricos que permitan una comparación.
 
 ## Limitaciones y advertencias
 
-- La licencia de los pesos figura como "TODO" en la model card; no hay autorizacion explicita de uso comercial y debe consultarse con los autores antes de cualquier despliegue en produccion.
-- La variante publicada es "geometry only": prescinde de caracteristicas de apariencia DINOv2, lo que puede degradar la asociacion en escenarios con geometria ambigua o simetrias.
-- El modelo opera por categoria: requiere que las mascaras de instancia 2D se hayan extraido previamente y esten agrupadas por clase.
-- Depende de la calidad del segmentador de instancias 2D aguas arriba; errores en las mascaras se propagan a las afinidades y al multicut.
-- No hay datos publicados de benchmarks, sesgos, robustez ni rendimiento en dominios distintos de los de entrenamiento (Infinigen, Hypersim, ScanNet, ScanNet++).
-- El paper aparece como "link coming" en la model card; la documentacion metodologica completa no esta disponible en el momento de redactar esta ficha.
-- Sin descargas ni likes registrados: no hay evidencia de uso en la comunidad que permita validar el checkpoint de forma independiente.
-- No es un modelo de lenguaje: no admite prompts de texto, tool calling ni generacion de codigo.
+- El checkpoint publicado emplea solo geometría y prescinde de características de apariencia DINOv2, lo que puede reducir la robustez en escenas con geometría ambigua.
+- El entrenamiento se limita a Infinigen, Hypersim, ScanNet y ScanNet++ (30 000 pasos); el comportamiento fuera de esas distribuciones no está documentado.
+- No hay resultados de benchmarks publicados, por lo que no es posible verificar el rendimiento cuantitativo.
+- El paper está pendiente de enlace ("link coming"), de modo que los detalles metodológicos completos no están disponibles.
+- La licencia MIT permite uso comercial, pero no se especifican restricciones adicionales sobre los datasets de entrenamiento.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin evidencia de uso en producción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/YutongGoose/multicut-3dobjmap
-- Pagina del proyecto: https://multicut-3dobjmap.github.io/
-- Codigo: https://github.com/ChenYutongTHU/3D-Object-Mapping-via-Minimum-Cost-Multicut
-- Paper: pendiente ("link coming" en la model card)
+- Project page: https://multicut-3dobjmap.github.io/
+- Código: https://github.com/ChenYutongTHU/3D-Object-Mapping-via-Minimum-Cost-Multicut

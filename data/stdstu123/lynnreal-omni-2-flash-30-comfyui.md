@@ -2,54 +2,56 @@
 
 ## Resumen
 
-LynnReal Omni 2 Flash 30 es un modelo de generación de vídeo con audio estéreo sincronizado, distribuido como paquete para ComfyUI. Lo publica el usuario stdstu123 bajo la marca LynnReal y está etiquetado como reference-to-video e image-to-video: recibe dos imágenes de referencia (por ejemplo, una criatura y una plataforma, más un helicóptero) y un prompt de texto que controla la cámara, y produce un clip de vídeo con pista de audio estéreo asociada.
+LynnReal Omni 2 Flash 30 es un modelo de generacion de video condicionada por imagen (image-to-video) con audio estereo sincronizado, empaquetado como nodo y flujo de trabajo para ComfyUI. Lo publica el usuario stdstu123 bajo la coleccion LynnReal Omni 2.0, y su proposito es generar clips de video a partir de una o dos imagenes de referencia mas una descripcion textual, produciendo simultaneamente pista de audio y video en una sola pasada de muestreo de 30 pasos.
 
-El modelo se presenta en su variante Flash 30, que mantiene un muestreo de 30 pasos con scheduler Euler y desplazamientos de vídeo/audio de 12/3. El ejemplo publicado genera 5 segundos a 1792 × 768 y 24 fps con audio estéreo, y el flujo de trabajo por defecto apunta a 15 segundos. La arquitectura se describe como un modelo de difusión con proyecciones W8A8, actualizaciones de bajo rango en BF16 y tablas AdaLN de pasos fijos, junto con un encoder Qwen compartido, un VAE ligero de 26 bloques y un VAE de audio.
+El modelo se distribuye en formato safetensors para el nodo de difusion de ComfyUI (23,78 GiB) y depende de un encoder Qwen compartido, un VAE ligero de 26 bloques y un VAE de audio. La arquitectura combina proyecciones W8A8, actualizaciones de bajo rango en BF16 y tablas AdaLN de paso fijo, con un cargador "Lite" que transmite en trozos las consultas de atencion densa y las activaciones de la red feed-forward. El repositorio completo ocupa 25,5 GB.
 
-Es relevante ahora porque cubre una categoría poco habitual: generación conjunta de vídeo y audio con referencias visuales múltiples dentro del ecosistema ComfyUI, con un instalador y un workflow JSON listos para usar. La información pública disponible es escasa: el repositorio de Hugging Face no contiene pesos (0.0 GB) y la licencia no está declarada.
+Su relevancia radica en que integra generacion de video y audio sincronizado en un flujo de ComfyUI listo para usar, con soporte de reference-to-video (dos imagenes de referencia) y un refinador opcional de un paso para salida 1080p. Los idiomas declarados son ingles y chino, y la licencia no esta especificada en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Difusión (modelo de vídeo-audio) con proyecciones W8A8, actualizaciones de bajo rango BF16 y tablas AdaLN de pasos fijos; encoder Qwen, VAE ligero de 26 bloques y VAE de audio |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no se describe como MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Pesos de difusión en safetensors de 23.78 GiB con proyecciones W8A8; no se detallan otras cuantizaciones |
-| Idiomas soportados | en, zh |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (omni2_flash30_lite.safetensors), más pesos compartidos del encoder Qwen y los VAE |
-| Pasos de muestreo | 30 (Euler, simple, shifts vídeo/audio 12/3) |
-| Resolución de ejemplo | 1792 × 768 a 24 fps |
-| Duración | 5 s en el ejemplo; 15 s por defecto en el workflow |
+| Arquitectura | Modelo de difusion para video con atencion densa y proyecciones W8A8; actualizaciones de bajo rango en BF16; tablas AdaLN de paso fijo |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | W8A8 en proyecciones; BF16 en actualizaciones de bajo rango |
+| Idiomas soportados | Ingles (en), chino (zh) |
+| Licencia | No disponible |
+| Formato de pesos | safetensors (nodo de difusion en ComfyUI) |
+| Pasos de muestreo | 30 (31 con refinador activado) |
+| Resolucion de ejemplo | 1792 x 768, 24 fps, 5 s, estereo |
+| Tamano del repo | 25,5 GB |
+| Tamano del peso de difusion | 23,78 GiB |
+| Refinador opcional | ~40,85 GB (compartido con Flash 3) |
 
 ## Arquitectura y entrenamiento
 
-La model card describe un modelo de difusión para generación conjunta de vídeo y audio. El componente principal es un fichero de pesos de difusión de 23.78 GiB que ya incluye las proyecciones asociadas. El sistema emplea proyecciones W8A8 (activaciones y pesos en 8 bits) combinadas con actualizaciones de bajo rango en BF16, y tablas AdaLN de pasos fijos, lo que sugiere un esquema de acondicionamiento por paso de muestreo precalculado. El cargador Lite transmite en fragmentos las consultas de atención densa y las activaciones de la red feed-forward, una técnica de streaming pensada para reducir el pico de memoria.
+La informacion disponible describe un modelo de difusion orientado a video con audio conjunto. Las proyecciones usan cuantizacion W8A8 (8 bits en pesos y activaciones), las actualizaciones de bajo rango se mantienen en BF16 y las tablas AdaLN son de paso fijo. El cargador Lite transmite por trozos las consultas de atencion densa y las activaciones feed-forward, lo que reduce el pico de memoria durante la inferencia. El flujo requiere un encoder Qwen compartido, un VAE ligero de 26 bloques y un VAE de audio.
 
-El pipeline se completa con tres pesos compartidos: un encoder Qwen, un VAE ligero de 26 bloques y un VAE de audio. No se han publicado datos sobre el volumen de entrenamiento, la composición del dataset ni si hubo ajuste por RLHF o DPO. Tampoco se detalla la innovación de decodificación más allá del muestreo fijo de 30 pasos. El autor anuncia un refinador de un solo paso a 1080p como próximo lanzamiento.
+No se han publicado datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se detalla el mecanismo de sincronizacion audio-video mas alla de que el muestreo produce ambas modalidades de forma conjunta y que el refinador preserva el audio del borrador. El muestreo recomendado usa Euler, programador simple, 30 pasos y desplazamientos de video/audio de 12/3.
 
 ## Capacidades
 
-- Generación de vídeo a partir de dos imágenes de referencia y un prompt de texto (reference-to-video).
-- Generación de audio estéreo sincronizado con el vídeo en la misma pasada.
-- Control de cámara mediante prompt de texto.
-- Generación image-to-video a partir de una imagen de entrada.
-- Integración nativa con ComfyUI mediante nodos personalizados y workflow JSON.
-- Soporte de idiomas inglés y chino en los prompts.
-- Carga en streaming por fragmentos de atención y feed-forward para gestionar memoria.
-- No se documentan tool calling, capacidades de agente ni modo de razonamiento.
+- Generacion de video a partir de imagen (image-to-video) con duracion configurable; el ejemplo publicado es de 5 s y el flujo por defecto de 15 s.
+- Reference-to-video con dos imagenes de referencia: la primera aporta el sujeto y la plataforma, la segunda un elemento adicional (en el ejemplo, un helicoptero); el texto controla la camara.
+- Generacion conjunta de audio estereo sincronizado con el video.
+- Salida a 1792 x 768 y 24 fps en el ejemplo; refinador opcional de un paso para 1080p.
+- Control por prompt textual de la camara y la escena.
+- Integracion nativa en ComfyUI mediante nodos personalizados y flujos JSON.
+- Soporte de idiomas ingles y chino en las descripciones.
+- No se menciona soporte de tool calling, agentes ni modo de razonamiento.
 
 ## Casos de uso
 
-- Prototipado de vídeo publicitario: usar dos imágenes de referencia (producto y entorno) más un prompt de cámara para generar clips cortos con audio, útil para iterar conceptos antes de una producción real.
-- Creación de contenido para redes sociales: clips de 5 a 15 segundos a 1792 × 768 y 24 fps con audio estéreo, directamente desde ComfyUI.
-- Previsualización de animación y storyboard: convertir ilustraciones de personajes y escenarios en planos animados con sonido para validar secuencias.
-- Generación de vídeo con audio para videojuegos o demos interactivas: escenas cortas con efectos de sonido sincronizados a partir de arte conceptual.
-- Investigación en generación multimodal: el modelo permite estudiar la sincronización audio-vídeo y el condicionamiento por múltiples referencias visuales en un pipeline reproducible con ComfyUI.
-- Automatización de pipelines creativos: al ser un workflow JSON, se puede encadenar con otros nodos de ComfyUI para lotes de clips con parámetros fijos (Euler, 30 pasos, shifts 12/3).
-- Docencia y demostraciones: instalación mediante ZIP y pesos compartidos, lo que facilita montar un entorno de prácticas de generación vídeo-audio.
+- Prototipado rapido de clips publicitarios: a partir de dos imagenes de producto y un prompt de camara se genera un clip de 5 a 15 s con audio, suficiente para validar conceptos antes de una produccion mayor.
+- Creacion de contenido para redes sociales: el flujo de ComfyUI permite generar videos verticales u horizontales con audio estereo sincronizado sin salir del entorno de nodos.
+- Animacion de personajes o criaturas a partir de una imagen de referencia: la primera imagen fija el sujeto y la segunda aporta un elemento de escena, como en el ejemplo de la criatura marina y el helicoptero.
+- Generacion de video con audio para videojuegos o prototipos interactivos: clips cortos con sonido integrado que se pueden previsualizar en motor sin pipeline de audio separado.
+- Automatizacion de pipelines de postproduccion: el refinador opcional de un paso permite escalar a 1080p manteniendo el audio del borrador, util para flujos por lotes.
+- Investigacion en generacion audio-video conjunta: el modelo sirve como referencia reproducible en ComfyUI para comparar estrategias de muestreo (pasos, shifts de video/audio) y de referencia multiple.
+- Demostraciones interactivas en local: al ejecutarse dentro de ComfyUI, se puede integrar en interfaces de usuario o notebooks para pruebas de concepto.
 
 ## Benchmarks y rendimiento
 
@@ -57,33 +59,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El fichero de difusión pesa 23.78 GiB, por lo que en BF16 requiere al menos unos 24 GB de VRAM solo para los pesos, más el encoder Qwen y los dos VAE.
-- Las proyecciones W8A8 reducen el coste de cómputo, pero el autor no publica cifras de VRAM total ni de throughput.
-- GPU recomendadas: no disponible. Por el tamaño del fichero, una RTX 4090 (24 GB) queda al límite y probablemente requiera el cargador Lite con streaming; tarjetas de 40-80 GB (A100, H100) ofrecen margen.
-- Despliegue: ComfyUI con los nodos personalizados incluidos en el ZIP; no se documentan opciones para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no disponible de forma explicita. El peso de difusion ocupa 23,78 GiB en disco y el refinador opcional ~40,85 GB; el cargador Lite transmite activaciones por trozos para reducir el pico, pero no se indica la VRAM minima.
+- GPU recomendadas: no disponible. Por el tamano de los pesos, se necesita una GPU con al menos 24 GB de VRAM para el modelo base en el mejor de los casos, y mas para el refinador; no se confirma en la informacion.
+- Cabe en GPU de consumo: no confirmado; el peso base de 23,78 GiB excede la VRAM de la mayoria de GPU de consumo, salvo modelos de 24 GB o superiores con offloading.
+- Opciones de despliegue: ComfyUI (libreria declarada), con nodos personalizados y flujos JSON; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de difusion de video.
+- Latencia y throughput: no disponibles. El ejemplo usa 30 pasos de muestreo con Euler y programador simple; el refinador anade un paso (31 en total).
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables ni datos de rendimiento que permitan una comparación rigurosa.
+No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la informacion proporcionada. La unica referencia interna es el propio refinador compartido con "Flash 3" de la misma coleccion LynnReal Omni 2.0, que reutiliza los mismos archivos de refinado. No se puede establecer una comparativa cuantitativa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- El repositorio de Hugging Face no contiene los pesos (tamaño 0.0 GB); hay que descargarlos desde los enlaces de la model card.
-- La licencia no está declarada, por lo que no se puede confirmar el uso comercial.
-- Solo se documentan prompts en inglés y chino.
-- No hay información sobre sesgos, tasa de alucinación visual ni fidelidad de la sincronización audio-vídeo más allá del ejemplo publicado.
-- El modelo depende de tres pesos compartidos externos (encoder Qwen, VAE ligero y VAE de audio) cuya disponibilidad y versión deben coincidir con el snapshot indicado.
-- Los parámetros de muestreo son fijos (Euler, simple, 30 pasos, shifts 12/3); desviarse de ellos puede degradar la calidad.
-- El ejemplo de 5 segundos requiere ajustar la duración, ya que el workflow por defecto genera 15 segundos.
-- No hay datos de benchmarks ni de rendimiento en producción; conviene validar calidad y estabilidad antes de usarlo en un flujo real.
+- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; conviene contactar con el autor antes de usarlo en produccion.
+- Sesgos conocidos: no documentados en la informacion disponible.
+- Riesgo de alucinacion visual: inherente a los modelos de difusion; no se aportan metricas de fidelidad ni de coherencia temporal.
+- Idiomas limitados a ingles y chino; no se declara soporte de castellano.
+- Dependencias externas: requiere un encoder Qwen compartido, un VAE ligero de 26 bloques y un VAE de audio descargados por separado segun la guia de pesos; sin ellos el flujo no funciona.
+- El refinador opcional anade ~40,85 GB de descarga y solo un paso adicional; el audio del borrador se preserva, pero no se detalla la mejora cuantitativa.
+- Duracion por defecto del flujo de 15 s frente a los 5 s del ejemplo; hay que ajustar el parametro de duracion manualmente.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de validacion por la comunidad.
+- El modelo se distribuye como nodo de ComfyUI, no como libreria Python estandar; la integracion en otros entornos requiere adaptacion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/stdstu123/LynnReal-Omni-2-Flash-30-ComfyUI
-- Instalador ComfyUI (ZIP): https://huggingface.co/stdstu123/LynnReal-Omni-2-Flash-30-ComfyUI/resolve/main/Omni2_Flash_ComfyUI.zip
-- Workflow JSON: https://huggingface.co/stdstu123/LynnReal-Omni-2-Flash-30-ComfyUI/resolve/main/examples/omni2_flash30_lite_reference.json
-- Pesos de difusión: https://huggingface.co/stdstu123/LynnReal-Omni-2-Flash-30-ComfyUI/resolve/main/diffusion_models/omni2_flash30_lite.safetensors
-- Colección Omni 2: https://huggingface.co/collections/stdstu123/lynnreal-omni-20
-- Guía de pesos compartidos: https://github.com/LynnReal-AI/LynnReal/blob/main/lynnreal-omni/comfyui/WEIGHTS.md
-- Vídeo de ejemplo: https://huggingface.co/stdstu123/LynnReal-Omni-2-Flash-30-ComfyUI/resolve/main/examples/deepsea_flash30_5s.mp4
+- Paquete de instalacion ComfyUI (ZIP): https://huggingface.co/stdstu123/LynnReal-Omni-2-Flash-30-ComfyUI/resolve/main/Omni2_Flash_ComfyUI.zip
+- Flujo JSON de ejemplo: https://huggingface.co/stdstu123/LynnReal-Omni-2-Flash-30-ComfyUI/resolve/main/examples/omni2_flash30_lite_reference.json
+- Coleccion Omni 2: https://huggingface.co/collections/stdstu123/lynnreal-omni-20
+- Video de ejemplo: https://huggingface.co/stdstu123/LynnReal-Omni-2-Flash-30-ComfyUI/resolve/main/examples/deepsea_flash30_5s.mp4
+- Refinador 1080p: https://huggingface.co/stdstu123/LynnReal-Omni-2-1080p-Refiner
+- Peso de difusion: https://huggingface.co/stdstu123/LynnReal-Omni-2-Flash-30-ComfyUI/resolve/main/diffusion_models/omni2_flash30_lite.safetensors
+- Guia de pesos: https://github.com/LynnReal-AI/LynnReal/blob/main/lynnreal-omni/comfyui/WEIGHTS.md
+- Instrucciones para agentes: https://github.com/LynnReal-AI/LynnReal/blob/main/lynnreal-omni/comfyui/AGENTS.md

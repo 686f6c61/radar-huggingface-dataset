@@ -5,7 +5,7 @@
   "author": "alphaedge-ai",
   "url": "https://huggingface.co/alphaedge-ai/multilingual-e5-large-instruct-isl-32768",
   "created_at": "2026-02-11T03:26:01.000Z",
-  "updated_at": "2026-11-18T10:08:03.000Z",
+  "updated_at": "2026-12-14T13:07:45.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "sentence-similarity",

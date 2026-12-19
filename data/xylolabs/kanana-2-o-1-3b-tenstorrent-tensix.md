@@ -2,101 +2,102 @@
 
 ## Resumen
 
-kanana-2-o-1.3b-Tenstorrent-Tensix es una distribucion cuantizada del modelo omnimodal kanana-2-o-1.3b de Kakao Corp, preparada por Xylolabs para su ejecucion nativa sobre aceleradores Tenstorrent Tensix. El modelo base entiende texto, imagen y audio, y responde en texto; esta pensado para coreano e ingles y ronda los 1.530 millones de parametros incluyendo los codificadores de vision y audio. La version que nos ocupa no altera el modelo original: reempaqueta sus proyecciones lineales del decodificador de texto en formatos de coma flotante de bloque (BFP) nativos de Tensix, `bfloat8_b` y `bfloat4_b`.
+kanana-2-o-1.3b-Tenstorrent-Tensix es una redistribución de pesos cuantizados del modelo multimodal kanana-2-o-1.3b de Kakao, empaquetados en el formato nativo de bloques de punto flotante (BFP8/BFP4) de la arquitectura Tensix de Tenstorrent. El proyecto lo mantiene Xylolabs, que no tiene relación con Tenstorrent Inc., y su objetivo es ofrecer versiones de los pesos listas para ejecutarse en aceleradores Tensix (Wormhole, Blackhole) mediante la herramienta tensix-bfp-gptq.
 
-La relevancia de esta ficha esta en el formato de despliegue. Mientras la mayoria de cuantizaciones para GPU se apoyan en GGUF o GPTQ/AWQ, aqui se emplea una tecnica propia (tensix-bfp-gptq) basada en OBS de Hessiana completa con bloques de 16, busqueda de exponente compartido y descenso de coordenadas espectral-Gram, empaquetando los pesos en tiles nativos de 32x32 de Tenstorrent. Se ofrecen tres carpetas (bfp8, bfp4-mlp y bfp4) con tamanos empaquetados de 2,00 GB, 1,65 GB y 1,44 GB respectivamente.
+El modelo base es un modelo omnimodal compacto de unos 1,53B parámetros totales que comprende texto, imagen y audio, y responde en texto. Combina el LLM kanana-2-1.3b-instruct (1,29B) con un codificador de visión tiny (98,7M) y un codificador de audio tiny (122M), lo que lo hace adecuado para despliegues en hardware de borde o aceleradores de bajo consumo.
 
-El resultado es un modelo compacto, multilingue (coreano/ingles) y multimodal, con licencia Kanana Open License, orientado a inferencia en hardware Tenstorrent mas que en GPU convencional. Es una opcion poco habitual pero interesante para quienes trabajan con silicio de Tenstorrent y necesitan un modelo pequeno con vision y audio integrados.
+La relevancia de esta ficha radica en que el repositorio no contiene el modelo original en BF16, sino tres variantes cuantizadas (BFP8 de 2,00 GB, BFP4-MLP de 1,65 GB y BFP4 de 1,44 GB) con métricas de degradación medidas frente a la referencia PyTorch BF16, lo que permite evaluar el compromiso entre tamaño y precisión antes de desplegar en silicio Tensix.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (LLM kanana-2-1.3b-instruct + codificador de vision kanana-2-vision-encoder-tiny + codificador de audio kanana-2-audio-encoder-tiny) |
-| Parametros totales | Aproximadamente 1,53 mil millones (incluyendo codificadores de vision y audio) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | `bfloat8_b` (bfp8), `bfloat8_b` en atencion + `bfloat4_b` en MLP (bfp4-mlp), `bfloat4_b` completo (bfp4); embeddings, codificadores de vision/audio y normalizaciones en BF16 |
-| Idiomas soportados | Coreano (ko), ingles (en) |
-| Licencia | Kanana Open License (license: other) |
-| Formato de pesos | safetensors empaquetados en tiles nativos Tensix 32x32 (desempaquetables a rejilla BF16 con tensix-bfp-gptq) |
+| Arquitectura | LLM transformer (kanana-2-1.3b-instruct) + codificador de visión tiny + codificador de audio tiny; pesos empaquetados en tiles 32x32 BFP |
+| Parametros totales | 1,53B (1,29B LLM + 98,7M visión + 6,8M proyector visión + 122M audio + 11M proyector audio) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | BFP8, BFP4-MLP, BFP4 (bloques de coma flotante nativos de Tensix); embeddings, codificadores de visión/audio y normas en BF16 |
+| Idiomas soportados | ko, en |
+| Licencia | kanana-open-license (Kanana Open License Agreement) |
+| Formato de pesos | safetensors empaquetados en tiles 32x32 (carpetas bfp8/, bfp4-mlp/, bfp4/) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer multimodal de Kakao: un LLM de 1,3B (kanana-2-1.3b-instruct) al que se acoplan un codificador de vision tiny y un codificador de audio tiny, dando lugar a un pipeline any-to-any (texto, imagen y audio de entrada; texto de salida). La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO; esa informacion no esta disponible en la documentacion proporcionada.
+El modelo base kanana-2-o-1.3b es un modelo omnimodal de Kakao que integra un LLM transformer de 1,29B parámetros con dos codificadores pequeños: uno de visión (98,7M) con un proyector MLP de fusión de parches 2x2 (6,8M) y uno de audio (122M) con un proyector 1-D C-Abstractor (11M). El resultado es un total de 1,53B parámetros que procesa texto, imagen y audio en una sola petición y genera respuestas en texto. La model card del modelo base no detalla el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de alineación como RLHF o DPO.
 
-La innovacion tecnica de esta distribucion reside en la cuantizacion. Xylolabs aplica OBS de Hessiana completa con bloques de 16, busqueda de exponente compartido y descenso de coordenadas espectral-Gram para proyectar las 224 proyecciones lineales del decodificador de texto sobre las rejillas nativas `bfloat8_b`/`bfloat4_b` de Tenstorrent, con idempotencia de rejilla del 100% (224/224) y round-trip de desempaquetado bit-exacto. Las capas sensibles (embeddings atados, `model.visual`, `model.audio_tower` y normalizaciones) se mantienen en BF16 sin perdida. El calibrado se realizo sobre un corpus bilingue coreano/ingles/codigo de 192x1024 tokens.
+La contribución específica de este repositorio es la cuantización a formatos BFP8 y BFP4 mediante la herramienta tensix-bfp-gptq, que empaqueta los pesos en tiles nativos de 32x32 para la arquitectura Tensix. Los embeddings, los codificadores de visión y audio y las capas de normalización permanecen en BF16. El proceso requiere `transformers >= 5.22.0` y `trust_remote_code=True` para cargar la arquitectura `kanana2_o`. No se dispone de información sobre innovaciones de entrenamiento del modelo base más allá de las descritas en su model card.
 
 ## Capacidades
 
-- Generacion de texto y conversacion general en coreano e ingles.
-- Comprension de imagenes y documentos (OCR implicito en tareas de document understanding).
-- Reconocimiento de voz, incluida transcripcion multi-hablante.
-- Respuesta a preguntas habladas (spoken question answering) con salida en texto.
-- Tool calling / function calling a partir de peticiones escritas o habladas.
-- Entrada multimodal combinada (texto + imagen + audio) en un unico pipeline any-to-any.
-- Razonamiento multi-turno y uso en agentes (segun la descripcion del modelo base; no se documentan modos de pensamiento explicitos).
+- Generación de texto y chat general en coreano e inglés.
+- Comprensión de imágenes y documentos (OCR y razonamiento visual).
+- Reconocimiento de voz (ASR) con transcripción multi-hablante de hasta 7 hablantes y 20 minutos, con etiquetas de hablante y marcas de tiempo.
+- STT en streaming y traducción simultánea entre coreano e inglés, emitiendo texto en bloques cortos para subtítulos y interpretación en vivo.
+- Respuesta a preguntas habladas (spoken question answering) y comprensión combinada de audio con imagen o documento.
+- Tool calling desde peticiones escritas o habladas mediante la interfaz estándar `tools` de OpenAI.
+- Razonamiento multimodal en una sola petición (por ejemplo, preguntar por voz sobre una foto).
+- Capacidad de agentes y razonamiento multi-paso: no disponible de forma explícita en la información proporcionada.
 
 ## Casos de uso
 
-- Atencion al cliente bilingue coreano/ingles: el modelo gestiona conversaciones multi-turno con entrada de texto y puede recibir imagenes de tickets o capturas para resolver incidencias, aprovechando su pipeline any-to-any.
-- Transcripcion de reuniones con multiples hablantes: el codificador de audio y la capacidad de transcripcion multi-hablante permiten generar actas a partir de audio en coreano o ingles.
-- Asistente de voz para dispositivos embebidos: al ser un modelo de 1,3B cuantizado a 1,44-2,00 GB, encaja en entornos con memoria limitada y aceleradores Tensix de bajo consumo.
-- Procesamiento de documentos escaneados: combinando vision y texto, el modelo puede extraer y resumir informacion de facturas o formularios en coreano.
-- Automatizacion de soporte con tool calling: las peticiones habladas o escritas se traducen en llamadas a funciones tipadas, util para integrar en flujos de reservas o consultas de estado.
-- Despliegue en hardware Tenstorrent: equipos que ya operan aceleradores Tensix pueden servir este modelo de forma nativa sin depender de GPU NVIDIA, reduciendo costes de infraestructura.
-- Prototipado de asistentes multimodales en investigacion: su tamano compacto y su licencia abierta facilitan experimentos con audio e imagen en un solo modelo.
+- Subtitulado y traducción en directo: el modelo transcribe y traduce audio en streaming entre coreano e inglés emitiendo bloques cortos, lo que permite generar subtítulos de baja latencia en retransmisiones o reuniones.
+- Transcripción de reuniones multi-hablante: con soporte para hasta 7 hablantes y 20 minutos por audio, puede generar actas con etiquetas de hablante y marcas de tiempo para reuniones de equipo o entrevistas.
+- Asistente de atención al cliente por voz: al aceptar tool calling desde peticiones habladas, puede invocar funciones (consultar pedidos, abrir incidencias) a partir de una pregunta del usuario.
+- Comprensión de documentos y facturas: el codificador de visión permite extraer información de imágenes de documentos y responder preguntas sobre ellos en coreano o inglés.
+- Preguntas habladas sobre imágenes: un usuario puede grabar una pregunta sobre una foto y el modelo responde en texto, útil en aplicaciones móviles de asistencia.
+- Despliegue en aceleradores Tensix: las variantes BFP4 y BFP8 están empaquetadas en tiles 32x32 para ejecutarse en hardware Wormhole o Blackhole, lo que permite integrar el modelo en dispositivos de borde con presupuesto de memoria reducido (1,44-2,00 GB).
+- Prototipado de asistentes multimodales en coreano: al ser un modelo compacto de 1,53B con licencia abierta, sirve para experimentar con pipelines any-to-any en entornos con recursos limitados.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles miden la fidelidad de la cuantizacion frente a la referencia BF16 en PyTorch, no el rendimiento en tareas estandar. Se evalua sobre WikiText-2 (80x512), Chat (40x512) y un conjunto bilingue coreano/ingles/codigo (39x512), con control de auto-KL de 0,000000 y top-1 del 100,00%.
+Los datos disponibles comparan las variantes cuantizadas frente a la referencia PyTorch BF16 en WikiText-2 (80x512), Chat (40x512) y un conjunto held-out EN/KO/código (39x512). Las métricas son divergencia KL y acuerdo top-1.
 
-| Variante | Tamano empaquetado | KL WikiText-2 | Top-1 | KL Chat | Top-1 | KL held-out | Top-1 | Chequeo de respuestas |
+| Cuantizacion | Tamano empaquetado | WikiText-2 KL | top-1 | Chat KL | top-1 | Held-out KL | top-1 | Answer check |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| BFP8 (`bfp8/`) | 2,00 GB | 0,001923 | 97,56% | 0,001229 | 98,53% | 0,001600 | 97,81% | 6/7 |
-| BFP4-MLP (`bfp4-mlp/`) | 1,65 GB | 0,037748 | 88,93% | 0,046384 | 90,03% | 0,043270 | 89,74% | 6/7 |
-| BFP4 (`bfp4/`) | 1,44 GB | 0,048729 | 88,03% | 0,061560 | 88,39% | 0,057453 | 87,79% | 6/7 |
+| Xylolabs BFP8 | 2,00 GB | 0,001923 | 97,56% | 0,001229 | 98,53% | 0,001600 | 97,81% | 6/7 |
+| Xylolabs BFP4-MLP | 1,65 GB | 0,037748 | 88,93% | 0,046384 | 90,03% | 0,043270 | 89,74% | 6/7 |
+| Xylolabs BFP4 | 1,44 GB | 0,048729 | 88,03% | 0,061560 | 88,39% | 0,057453 | 87,79% | 6/7 |
 
-Las tres variantes se mantienen por debajo de 0,75x la KL de un Q4_K_M estandar y no pierden respuestas adicionales respecto a BF16 en el chequeo de 7 items. No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: entre 1,44 GB (bfp4) y 2,00 GB (bfp8) de pesos empaquetados, mas overhead de activaciones y codificadores en BF16.
-- Hardware objetivo: aceleradores Tenstorrent con nucleos Tensix; los pesos estan empaquetados en tiles nativos de 32x32.
-- GPU consumer: no es el destino principal de esta distribucion; para GPU convencional convendria usar el modelo base o cuantizaciones GGUF/AWQ del mismo. No se documenta compatibilidad directa con CUDA.
-- Despliegue: descarga con `hf download` y desempaquetado a rejilla BF16 mediante `tensix-bfp-gptq` (`python -m tensix_bfp.packed unpack`), requiriendo `transformers >= 5.22.0` y `trust_remote_code=True` para la arquitectura `kanana2_o`.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: entre 1,44 GB (BFP4) y 2,00 GB (BFP8) de pesos empaquetados; el modelo requiere además memoria para activaciones y KV cache, no cuantificada en la información disponible.
+- GPU recomendadas: no disponible para GPU convencionales; el formato está orientado a aceleradores Tenstorrent Tensix (Wormhole, Blackhole).
+- Cabe en GPU de consumo: no disponible; los pesos están empaquetados en tiles 32x32 BFP y requieren desempaquetado a la rejilla BF16 mediante tensix-bfp-gptq antes de usarse.
+- Opciones de despliegue: tensix-bfp-gptq (desempaquetado y ejecución en Tensix); requiere `transformers >= 5.22.0` y `trust_remote_code=True` para la arquitectura `kanana2_o`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidad | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| kanana-2-o-1.3b-Tenstorrent-Tensix (esta ficha) | ~1,53B | No disponible | Texto, imagen, audio -> texto | Kanana Open License | Hugging Face (Xylolabs) |
-| kakaocorp/kanana-2-o-1.3b (base) | ~1,53B | No disponible | Texto, imagen, audio -> texto | Kanana Open License | Hugging Face (Kakao) |
-| kakaocorp/kanana-2-1.3b-instruct (solo LLM) | ~1,3B | No disponible | Texto -> texto | Kanana Open License | Hugging Face (Kakao) |
+| kanana-2-o-1.3b-Tenstorrent-Tensix (este) | 1,53B | no disponible | ko, en | kanana-open-license | safetensors BFP8/BFP4 empaquetado Tensix |
+| kakaocorp/kanana-2-o-1.3b (base) | 1,53B | no disponible | ko, en | kanana-open-license | safetensors BF16 |
+| kakaocorp/kanana-2-o-1.3b-w4a16 | ~1,53B | no disponible | ko, en | kanana-open-license | safetensors cuantizado w4a16 |
 
-Las alternativas de otros fabricantes con modalidad equivalente y tamano similar no estan documentadas en la informacion proporcionada; no disponible.
+No se dispone de datos de rendimiento de los modelos comparables en la información proporcionada, por lo que la comparativa se limita a parámetros, licencia y formato.
 
 ## Limitaciones y advertencias
 
-- Solo se declaran coreano e ingles; el rendimiento en castellano no esta garantizado ni evaluado.
-- La licencia Kanana Open License es de tipo "other": es imprescindible revisar el archivo LICENSE antes de cualquier uso comercial.
-- La cuantizacion BFP4 introduce degradacion medible (top-1 en torno al 88% frente a BF16); para tareas sensibles a la fidelidad conviene usar bfp8.
-- Los pesos estan empaquetados para Tensix; no son directamente cargables por frameworks de GPU sin desempaquetado previo con tensix-bfp-gptq.
-- Requiere `trust_remote_code=True`, lo que implica ejecutar codigo del autor del modelo.
-- Riesgo de alucinacion inherente a modelos de 1,3B; no hay evaluaciones de sesgo publicadas en la informacion disponible.
-- La longitud de contexto no esta documentada, lo que dificulta planificar cargas con entradas largas.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta: ecosistema y soporte comunitario practicamente inexistentes.
+- Sesgos conocidos: no disponible en la información proporcionada.
+- Riesgo de alucinación: no cuantificado; el modelo base no publica tasas de alucinación en la información disponible.
+- Limitaciones de contexto o idioma: solo coreano e inglés; la longitud de contexto no está especificada.
+- Restricciones de licencia: la Kanana Open License Agreement puede imponer condiciones para uso comercial; es necesario revisar LICENSE y NOTICE antes de desplegar en producción.
+- Los pesos están empaquetados en tiles 32x32 BFP y requieren desempaquetado con tensix-bfp-gptq antes de la inferencia; no son directamente cargables en frameworks estándar sin ese paso.
+- La cuantización BFP4 introduce degradación medible: el acuerdo top-1 cae al 88,03% en WikiText-2 frente al 97,56% de BFP8, y la KL aumenta de 0,0019 a 0,0487.
+- El repositorio es un proyecto comunitario independiente y no está afiliado, respaldado ni patrocinado por Tenstorrent Inc.; Tenstorrent, Tensix, Blackhole y Wormhole son marcas registradas de Tenstorrent Inc.
+- El modelo base no detalla el número de tokens de entrenamiento ni la composición del dataset, lo que dificulta evaluar su cobertura y sesgos.
 
 ## Enlaces
 
-- Hugging Face (esta distribucion): https://huggingface.co/Xylolabs/kanana-2-o-1.3b-Tenstorrent-Tensix
+- Repositorio Hugging Face: https://huggingface.co/Xylolabs/kanana-2-o-1.3b-Tenstorrent-Tensix
 - Modelo base: https://huggingface.co/kakaocorp/kanana-2-o-1.3b
-- LLM subyacente: https://huggingface.co/kakaocorp/kanana-2-1.3b-instruct
-- Codificador de vision: https://huggingface.co/kakaocorp/kanana-2-vision-encoder-tiny
+- LLM base: https://huggingface.co/kakaocorp/kanana-2-1.3b-instruct
+- Codificador de visión: https://huggingface.co/kakaocorp/kanana-2-vision-encoder-tiny
 - Codificador de audio: https://huggingface.co/kakaocorp/kanana-2-audio-encoder-tiny
-- Repositorio de cuantizacion: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Variante w4a16: https://huggingface.co/kakaocorp/kanana-2-o-1.3b-w4a16
+- Herramienta tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
 - Blog de Kakao sobre kanana-2-o-1.3b: https://tech.kakao.com/posts/853
-- Benchmarks detallados: https://huggingface.co/Xylolabs/kanana-2-o-1.3b-Tenstorrent-Tensix/blob/main/BENCHMARKS.md
-- CSV de precision por tamano: https://huggingface.co/Xylolabs/kanana-2-o-1.3b-Tenstorrent-Tensix/blob/main/accuracy-by-size.csv
-- Papers citados (arXiv): arxiv:2605.27984, arxiv:2604.19782
+- BENCHMARKS.md: https://huggingface.co/Xylolabs/kanana-2-o-1.3b-Tenstorrent-Tensix/blob/main/BENCHMARKS.md
+- accuracy-by-size.csv: https://huggingface.co/Xylolabs/kanana-2-o-1.3b-Tenstorrent-Tensix/blob/main/accuracy-by-size.csv

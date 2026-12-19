@@ -2,86 +2,97 @@
 
 ## Resumen
 
-`yeshh008/indic-parler-tts-telugu` es un checkpoint publicado en Hugging Face por el usuario `yeshh008` que, por nomenclatura y etiquetas del Hub, apunta a un modelo de síntesis de voz (TTS) basado en la familia Parler-TTS, orientado al idioma telugu dentro del conjunto de lenguas índicas. La librería declarada es `transformers` y la arquitectura asociada en las etiquetas es `parler_tts`, aunque el pipeline del Hub aparece registrado como `text-generation`, lo que sugiere una clasificación automática y no una descripción funcional fiable.
+`yeshh008/indic-parler-tts-telugu` es un ajuste fino (fine-tune) del modelo de síntesis de voz `ai4bharat/indic-parler-tts` sobre el corpus Rasa en telugu, publicado por el usuario yeshh008 bajo el nombre interno "YuLabs Telugu TTS: Parler experiment v1". Se trata de un modelo Parler-TTS, una familia de modelos de texto a voz basados en transformers que generan audio condicionado por una descripción textual de la voz, con aproximadamente 938 millones de parámetros y pesos en formato safetensors.
 
-El repositorio contiene 937.803.241 parámetros en pesos (según los metadatos del Hub) y ocupa 15,0 GB, un tamaño coherente con pesos en precisión alta (fp32) de un modelo de casi mil millones de parámetros. El model card es la plantilla automática de Hugging Face sin rellenar: no documenta autoría real, datos de entrenamiento, licencia ni evaluación. Por tanto, la ficha debe leerse como una descripción del artefacto tal como está publicado, con numerosos campos marcados como no disponibles.
+El propio autor documenta que este experimento obtuvo resultados peores que el modelo base: MOS de 2,56 y CER del 3,9 %, frente al MOS de 3,14 y CER del 2,3 % del modelo original `ai4bharat/indic-parler-tts`. La causa que señala el autor es que el modelo base ya había sido entrenado sobre Rasa, por lo que el ajuste fino adicional no aporta mejora y degrada la calidad.
 
-Su relevancia es limitada pero identificable: cubre un nicho poco atendido (TTS en telugu) y sirve como punto de partida para quien necesite evaluar o continuar el ajuste de un modelo Parler-TTS en esa lengua, siempre asumiendo que la información de procedencia y licencia no está disponible.
+Por tanto, este repositorio tiene un interés principalmente documental o de experimentación: el propio autor recomienda usar `yeshh008/yulabs-telugu-tts` (MOS 3,66, CER 1,5 %) para la voz telugu de YuLabs. Es relevante ahora como ejemplo de un fine-tune fallido y como referencia para evaluar si conviene reentrenar sobre datasets ya cubiertos por el modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Parler-TTS (etiqueta `parler_tts` en el Hub); detalles internos no disponibles |
+| Arquitectura | Parler-TTS (modelo de texto a voz basado en transformers, condicionado por descripción textual) |
 | Parametros totales | 937.803.241 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan variantes GGUF/AWQ/GPTQ) |
-| Idiomas soportados | telugu (inferido del nombre del repositorio); no confirmado en el model card |
-| Licencia | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan versiones GGUF ni cuantizaciones) |
+| Idiomas soportados | telugu (código `te`) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
+| Tamano del repositorio | 15,0 GB |
+| Modelo base | ai4bharat/indic-parler-tts |
+| Pipeline declarado en el Hub | text-generation |
+| Descargas / likes | 50 descargas, 0 likes |
+| Fecha de creacion / actualizacion | 16-12-2026 / 18-12-2026 |
 
 ## Arquitectura y entrenamiento
 
-La única información estructural disponible es la etiqueta `parler_tts` del Hub y la librería `transformers`. Parler-TTS es una familia de modelos de síntesis de voz autoregresivos que combinan un decoder de texto condicionado por descripciones textuales del hablante con un codec de audio neuronal; sin embargo, el model card no confirma que este checkpoint siga exactamente ese diseño, ni detalla el codec, el tokenizador de audio ni la configuración de capas. El recuento de 937,8 millones de parámetros es consistente con un modelo de esa familia en su variante grande.
+El modelo es un fine-tune de `ai4bharat/indic-parler-tts`, un modelo Parler-TTS que sintetiza voz a partir de texto y de una descripción textual de las características de la voz (estilo, tono, velocidad, etc.). La arquitectura subyacente es un transformer de texto a voz con unos 938 millones de parámetros, distribuidos en pesos safetensors. No se dispone de detalles sobre la composición exacta de capas, el tokenizador de audio ni la longitud de contexto del modelo en la información proporcionada.
 
-No hay información sobre el conjunto de datos de entrenamiento (número de tokens, horas de audio, composición por hablante o dominio), sobre si hubo ajuste fino supervisado, RLHF o DPO, ni sobre innovaciones técnicas como decodificación especulativa o atención lineal. Tampoco se documentan hiperparámetros, régimen de precisión ni infraestructura de cómputo. Todo ello debe considerarse no disponible.
+El entrenamiento consistió en un ajuste fino sobre el corpus Rasa en telugu. El autor indica explícitamente que este experimento puntuó peor que el modelo base (MOS 2,56 y CER 3,9 % frente a 3,14 y 2,3 %), atribuyéndolo a que el modelo base ya había sido entrenado sobre Rasa. No se documentan hiperparámetros, número de tokens de entrenamiento, técnicas de alineación (RLHF/DPO) ni innovaciones técnicas adicionales. El pipeline declarado en el Hub es `text-generation`, aunque el modelo es de texto a voz; se trata probablemente de una clasificación automática del Hub y no de una descripción funcional precisa.
 
 ## Capacidades
 
-- Síntesis de voz en telugu: la nomenclatura del repositorio indica generación de audio hablado a partir de texto, aunque no hay ejemplos ni demos que lo verifiquen.
-- Condicionamiento por descripción de hablante: si sigue el diseño Parler-TTS, admitiría control de características de voz mediante prompts textuales; no confirmado.
-- Generación de texto: el pipeline del Hub figura como `text-generation`, pero en un modelo TTS esto es probablemente una clasificación automática errónea.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponibles; solo se infiere telugu.
-- Modo de razonamiento (etiquetas think), visión o audio de entrada: no disponible.
+- Síntesis de voz (texto a audio) en telugu a partir de texto escrito.
+- Condicionamiento por descripción textual de la voz, heredado de la familia Parler-TTS.
+- Generación de audio en un único paso de inferencia con pesos safetensors cargables mediante la librería `transformers`.
+- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso, visión ni audio de entrada.
+- Capacidades multilingües: solo telugu según la model card (`language: [te]`); no se documentan otros idiomas.
+- No se documenta modo de razonamiento ni etiquetas think.
 
 ## Casos de uso
 
-- Síntesis de voz para contenidos en telugu: generar narraciones o audiolibros a partir de texto en telugu, aprovechando que el checkpoint está orientado a esa lengua; requiere validar primero la calidad del audio producido.
-- Accesibilidad y lectura de textos: convertir documentos o artículos en telugu a audio para usuarios con discapacidad visual o preferencia por escucha.
-- Prototipado de asistentes de voz regionales: integrar el modelo en un pipeline de atención telefónica o IVR en telugu, siempre que se resuelva la licencia antes de un despliegue comercial.
-- Investigación en TTS de lenguas índicas: usar el checkpoint como base para experimentos de ajuste fino o comparación con otros sistemas TTS en telugu.
-- Generación de material educativo: producir locuciones para cursos y vídeos en telugu de forma automatizada.
-- Evaluación comparativa de codecs y arquitecturas TTS: servir como referencia de casi mil millones de parámetros para medir latencia, naturalidad y uso de memoria en entornos de investigación.
-- Integración en pipelines de `transformers`: al estar publicado en safetensors y con la librería `transformers`, puede cargarse con las utilidades estándar del ecosistema para pruebas de inferencia.
+- Evaluación comparativa de fine-tunes de TTS: este repositorio sirve como caso de estudio para medir el efecto de reentrenar sobre un dataset ya presente en el modelo base, comparando MOS y CER frente a `ai4bharat/indic-parler-tts`.
+- Generación de voz telugu en prototipos de investigación: permite probar la síntesis de voz en telugu con `transformers` y comparar la salida con la del modelo base, aunque la calidad documentada es inferior.
+- Referencia para decisiones de reentrenamiento: el autor documenta que el modelo base ya cubre Rasa, por lo que este fine-tune ayuda a justificar el uso de `yeshh008/yulabs-telugu-tts` en su lugar.
+- Reproducción de experimentos de TTS en telugu: los pesos safetensors permiten cargar el modelo y reproducir las métricas reportadas (MOS 2,56, CER 3,9 %) en un entorno de evaluación controlado.
+- Docencia y análisis de fallos en fine-tuning: sirve para ilustrar cómo un ajuste fino sobre datos redundantes puede degradar la calidad de un modelo de voz.
+- Base para experimentos de destilación o poda: al ser un modelo de ~938 M de parámetros, puede usarse como punto de partida para estudiar técnicas de compresión en TTS telugu, aunque no se documentan resultados en ese sentido.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Los únicos datos disponibles son los reportados por el autor en la model card, comparando este fine-tune con el modelo base:
+
+| Metrica | Este modelo | ai4bharat/indic-parler-tts (base) |
+|---|---|---|
+| MOS | 2,56 | 3,14 |
+| CER | 3,9 % | 2,3 % |
+
+El autor también menciona, como referencia externa, que `yeshh008/yulabs-telugu-tts` alcanza MOS 3,66 y CER 1,5 %, superando a Sarvam Bulbul v3. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible, lo cual es esperable en un modelo de texto a voz.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 937,8 millones de parámetros, en fp32 se necesitan aproximadamente 3,8 GB solo para pesos; en fp16/bf16, unos 1,9 GB; en cuantización de 8 bits, alrededor de 1 GB; en 4 bits, unos 0,5 GB. A esto hay que sumar la memoria del codec de audio y de los buffers de generación, no cuantificada en la información disponible.
-- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM debería poder cargar los pesos en fp16; para fp32 se recomienda un mínimo de 8 GB. GPU de datacenter como A100, H100 o L40S son adecuadas para lotes grandes; tarjetas consumer como RTX 3060 12 GB, RTX 4070, RTX 4080 o RTX 4090 también son suficientes para inferencia individual.
-- Cabe en GPU consumer: sí, previsiblemente en cualquier tarjeta con 8 GB o más en fp16, y en tarjetas de 4-6 GB con cuantización.
-- Opciones de despliegue: `transformers` (librería declarada); no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, y para TTS estos motores no son la ruta habitual.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Con ~938 M de parámetros en safetensors, la carga en precisión completa requiere del orden de varios GB, pero no se documenta la huella exacta ni el tamaño del vocoder o del códec de audio asociado.
+- GPU recomendadas: no disponible. No se especifican modelos concretos (A100, H100, RTX 4090, etc.).
+- Cabe en GPU de consumo: no disponible; no se documenta.
+- Opciones de despliegue: la librería declarada es `transformers`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
+- Nota: el tamaño del repositorio es de 15,0 GB, lo que incluye pesos y posiblemente otros artefactos; no se detalla su desglose.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento (MOS / CER) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| yeshh008/indic-parler-tts-telugu | 937,8 M | no disponible | no disponible | no disponible | Hugging Face (0 descargas, 0 likes) |
-| Parler-TTS (familia oficial) | ~0,9 B en su variante grande | no aplica (TTS) | benchmarks publicados por el proyecto original | Apache 2.0 en el proyecto original | Hugging Face |
-| Otros TTS índicos (p. ej. modelos de AI4Bharat) | variable | no aplica (TTS) | no disponible en esta ficha | variable según proyecto | Hugging Face / GitHub |
-
-La comparación es aproximada: no hay datos de evaluación de este checkpoint que permitan situarlo frente a alternativas. La familia Parler-TTS original y los proyectos de TTS índico de AI4Bharat son los referentes más cercanos por temática, pero sus cifras concretas no se han verificado en la información disponible.
+| yeshh008/indic-parler-tts-telugu (este) | 937.803.241 | no disponible | 2,56 / 3,9 % | Apache 2.0 | Hugging Face, 50 descargas |
+| ai4bharat/indic-parler-tts (base) | no disponible | no disponible | 3,14 / 2,3 % | no disponible en la informacion | Hugging Face |
+| yeshh008/yulabs-telugu-tts | no disponible | no disponible | 3,66 / 1,5 % | no disponible en la informacion | Hugging Face |
+| Sarvam Bulbul v3 | no disponible | no disponible | inferior a yulabs-telugu-tts segun el autor | no disponible en la informacion | no disponible |
 
 ## Limitaciones y advertencias
 
-- Model card vacío: no hay información sobre autoría real, procedencia de los datos, licencia ni evaluación; el uso en producción es arriesgado sin verificaciones adicionales.
-- Licencia no disponible: no puede asumirse uso comercial permitido; hay que contactar con el autor o localizar la licencia del modelo base antes de desplegar.
-- Clasificación de pipeline probablemente errónea (`text-generation` para un modelo TTS): puede provocar fallos al cargarlo con las utilidades automáticas del Hub.
-- Sesgos conocidos: no disponibles; en TTS en lenguas índicas es habitual encontrar sesgos de hablante, género y acento, pero no hay documentación al respecto.
-- Riesgo de alucinación: no aplica en el sentido de texto, pero sí existe riesgo de artefactos de audio, pronunciación incorrecta o inestabilidad en entradas largas, no evaluado.
-- Limitaciones de contexto o idioma: no se documenta la longitud máxima de texto de entrada ni el comportamiento fuera del telugu.
-- Repositorio de 15 GB con 0 descargas y 0 likes: indica un artefacto sin validación comunitaria; conviene reproducir la inferencia en un entorno aislado antes de integrarlo.
-- Ausencia de demos, ejemplos de código y datos de entrenamiento: dificulta la reproducibilidad y la auditoría técnica.
+- Calidad inferior al modelo base: el autor reconoce explícitamente que este experimento puntuó peor (MOS 2,56 frente a 3,14; CER 3,9 % frente a 2,3 %).
+- El modelo base ya estaba entrenado sobre Rasa, por lo que este fine-tune resulta redundante y degrada el rendimiento.
+- El autor recomienda no usar este modelo para la voz telugu de YuLabs y emplear `yeshh008/yulabs-telugu-tts` en su lugar.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Riesgo de alucinación: no aplica de forma directa a un modelo de texto a voz, pero no se documentan evaluaciones de fidelidad de pronunciación más allá del CER reportado.
+- Limitaciones de idioma: solo telugu (`te`); no se documentan otros idiomas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base `ai4bharat/indic-parler-tts` y de los datos Rasa antes de desplegar en producción.
+- Caveat de producción: el pipeline declarado en el Hub es `text-generation`, lo que puede inducir a error al cargar el modelo; es un modelo de texto a voz.
+- No se documentan requisitos de hardware, latencia ni opciones de cuantización, lo que dificulta planificar un despliegue.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/yeshh008/indic-parler-tts-telugu
-- Paper referenciado en las etiquetas (Lacoste et al., 2019, sobre impacto ambiental): https://arxiv.org/abs/1910.09700
-- Proyecto Parler-TTS (referencia de la arquitectura, no enlazado en la información proporcionada): no disponible en la búsqueda web realizada.
+- Modelo en Hugging Face: https://huggingface.co/yeshh008/indic-parler-tts-telugu
+- Modelo base: https://huggingface.co/ai4bharat/indic-parler-tts
+- Alternativa recomendada por el autor: https://huggingface.co/yeshh008/yulabs-telugu-tts

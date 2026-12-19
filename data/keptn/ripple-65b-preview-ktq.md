@@ -2,103 +2,107 @@
 
 ## Resumen
 
-Ripple-65B-Preview KTQ-v1 es una cuantizacion del modelo denso `ricursiveAI/Ripple-65B-Preview` realizada por el usuario `keptn` mediante el esquema propietario KTQ-v1 (Knapsack Trellis Quant). El modelo base es un transformer denso de 65.000 millones de parametros con 80 capas y una atencion hibrida 4:1 entre ventanas deslizantes y globales sin codificacion posicional (NoPE), con una ventana de contexto nativa de 2 millones de tokens.
+Ripple-65B-Preview KTQ-v1 (DFlash2 Bundled) es una cuantización de tercera generación del modelo base `ricursiveAI/Ripple-65B-Preview`, publicada por el usuario keptn. Se trata de un modelo denso de 65.000 millones de parámetros con arquitectura `RicursiveForCausalLM` de 80 capas y atención híbrida deslizante/global NoPE en proporción 4:1, con una ventana de contexto nativa de 2 millones de tokens. La cuantización emplea el esquema KTQ-v1 (Knapsack Trellis Quant) con asignación de bits por tallo mediante Fisher bidireccional `H_out`, disponible en una escalera de seis niveles entre 2,875 y 6,000 bits por peso.
 
-El objetivo de esta publicacion no es ofrecer un modelo nuevo, sino un empaquetado optimizado para hardware AMD RDNA 4 (RX 9070 de 16 GiB y Radeon AI PRO R9700 de 32 GiB) sobre el runtime Radiance. Cada fichero `.rad` incorpora ademas el drafter especulativo oficial DFlash2, que acelera la decodificacion entre 2,8x y 3,7x.
-
-La relevancia actual reside en que demuestra que un modelo de 65B con contexto de 2M puede servirse en GPUs de consumo profesional AMD mediante cuantizacion agresiva (hasta 2,875 bits por peso) manteniendo una fidelidad cercana al BF16 (99,34 % de coincidencia top-1 en el nivel mas alto). El repositorio ocupa 368,8 GB e incluye seis niveles de cuantizacion con recetas y mediciones de KLD publicadas.
+El paquete está diseñado específicamente para GPUs AMD RDNA 4 (Radeon RX 9070 de 16 GiB y Radeon AI PRO R9700 de 32 GiB) sobre el runtime Radiance con el plugin radiance-ktq. Cada contenedor `.rad` incluye el borrador especulativo oficial DFlash2 (profundidad 15), que según el autor proporciona una aceleración de decodificación de entre 2,8x y 3,7x. La relevancia actual reside en que ofrece una alternativa de despliegue de un modelo de 65B con contexto de 2M en hardware AMD de consumo y gama profesional, con pérdidas de fidelidad muy bajas respecto a BF16 (KL media de 0,000330 en el nivel m600).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso, 80 capas, atencion hibrida 4:1 sliding/global NoPE |
-| Parametros totales | 65.000 millones (modelo base) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 2.000.000 tokens nativos |
-| Tipos de cuantizacion | KTQ-v1 en seis niveles: 2,875 / 3,125 / 4,125 / 4,5 / 5,0 / 6,0 bits por peso (bpw) |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | `.rad` (Radiance), con drafter DFlash2 embebido |
+| Arquitectura | RicursiveForCausalLM, transformer denso de 80 capas con atención híbrida deslizante/global NoPE 4:1 |
+| Parametros totales | 65B (modelo base) |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | 2M tokens nativos (modelo base); pools KV en vivo de 105.984 a 1,9M tokens según tier y configuración |
+| Tipos de cuantizacion | KTQ-v1 (Knapsack Trellis Quant) en niveles m287, m312, m412, m450, m500 y m600 (2,875 a 6,000 bpw) |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | `.rad` (formato propietario de Radiance); repo de 228,3 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base sigue una arquitectura transformer densa con 80 capas. La innovacion estructural principal es una atencion hibrida en proporcion 4:1 entre ventanas deslizantes y atencion global, sin codificacion posicional explicita (NoPE), lo que permite extender el contexto hasta 2 millones de tokens. El identificador de clase es `RicursiveForCausalLM`.
+El modelo base es un transformer denso de 80 capas con atención híbrida que alterna capas deslizantes y globales en proporción 4:1, sin codificación posicional (NoPE). La cuantización KTQ-v1 aplica una asignación de bits por tallo basada en Fisher bidireccional `H_out`, con bases `K2.5` a `K6.0` y post-procesados `post.swj` y `post.c9`. Cada contenedor incluye el borrador especulativo DFlash2 (profundidad 15) para decodificación especulativa.
 
-La publicacion de `keptn` no entrena el modelo, sino que lo cuantiza. El esquema KTQ-v1 aplica una asignacion de bits por tallo basada en la informacion de Fisher bilateral pura (`H_out`), con una base K2.5-K6.0 y los componentes `H_out`, `post.swj` y `post.c9`. Cada contenedor `.rad` incluye el drafter especulativo de bloques DFlash2 (`ricursiveAI/Ripple-65B-Preview-DFlash2`, profundidad 15), que proporciona una aceleracion de decodificacion de entre 2,8x y 3,7x. No se dispone de informacion sobre el dataset de entrenamiento del modelo base, el numero de tokens ni las etapas de RLHF o DPO.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo base, ya que la model card proporcionada solo describe la cuantización y no el entrenamiento original.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva con ventana de contexto nativa de 2 millones de tokens.
-- Razonamiento de multiples pasos gracias a la ventana extendida y a la atencion hibrida.
-- Decodificacion especulativa integrada mediante DFlash2, con profundidad 15 y aceleracion de 2,8x a 3,7x.
-- Servicio en tensor paralelo (TP1, TP2) sobre GPUs AMD RDNA 4 con el runtime Radiance.
-- Soporte de cache KV en `i8` y `bf16`, con pools que alcanzan los 1,9 millones de tokens en configuraciones de 4x 32 GB.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Soporte de tool calling, agentes, vision o audio: no disponible.
+- Generación de texto autoregresiva con contexto nativo de hasta 2M tokens.
+- Decodificación especulativa integrada mediante DFlash2 (profundidad 15, aceleración declarada de 2,8x a 3,7x).
+- Atención híbrida deslizante/global NoPE 4:1, orientada a eficiencia en contextos largos.
+- Cuantización con pérdida mínima: Top-1 de 99,34% frente a BF16 en el tier m600 y 97,14% en el tier m312.
+- Soporte de tool calling, function calling, agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible.
+- Modo thinking, visión o audio: no disponible.
 
 ## Casos de uso
 
-- Analisis de documentos extensos: con 2 millones de tokens de contexto nativo, el modelo puede procesar libros completos, expedientes legales o bases de codigo sin fragmentacion, y el nivel `m600` conserva un 99,34 % de coincidencia top-1 frente a BF16.
-- Servicio de inferencia en estaciones de trabajo AMD: el nivel `m312` (26,94 GiB) cabe en una unica Radeon AI PRO R9700 de 32 GiB y ofrece 50,1 t/s en decodificacion a 300 W, adecuado para asistentes internos de codigo.
-- Despliegue en clústeres de GPUs de consumo: el nivel `m450` (37,14 GiB) con TP2 sobre dos R9700 alcanza 78,1 t/s y un pool KV de aproximadamente 715.000 tokens, util para servir APIs de chat multi-turno con contexto largo.
-- Generacion aumentada por recuperacion (RAG) sobre corpus masivos: el pool KV `i8` de hasta 1,9 millones de tokens en 4x 32 GB permite mantener en memoria muchos documentos simultaneos sin recompilar el prefijo.
-- Evaluacion de cuantizacion en produccion: las recetas y el CSV de KLD publicados permiten reproducir la escalera de fidelidad y elegir el nivel segun la relacion calidad/VRAM, util para equipos que calibran despliegues en ROCm.
-- Investigacion sobre decodificacion especulativa: el drafter DFlash2 embebido y la configuracion de ventana adaptativa sirven como banco de pruebas para medir aceleraciones reales en RDNA 4.
-- Prototipado de agentes con contexto largo: la combinacion de 2M de contexto y tool calling (si el modelo base lo soporta) permitiria orquestar tareas de varios pasos sobre repositorios completos.
+- Inferencia de contexto largo en una sola GPU de 32 GB: el tier m312 (26,94 GiB) permite servir el modelo en una Radeon AI PRO R9700 con un pool KV de 105.984 tokens con DFlash2 activo, adecuado para análisis de documentos extensos y resúmenes de repositorios completos.
+- Despliegue en hardware AMD de consumo: el tier m287 (25,08 GiB) cabe en dos RX 9070 de 16 GiB en TP2 o en una R9700, permitiendo ejecutar un modelo de 65B en GPUs RDNA 4 sin depender de CUDA.
+- Servicio de alta fidelidad en 2x R9700: el tier m450 (37,14 GiB) ofrece un Top-1 de 98,93% y KL media de 0,001110 con un pool KV de 524.288 tokens a concurrencia 8, apto para atención al cliente multi-turno con historial largo.
+- Generación de código y razonamiento en pipelines internos: el tier m500 (40,86 GiB) alcanza un Top-1 de 99,07% y KL media de 0,000660, con un pool KV de más de 600.000 tokens en 2x 32 GB, adecuado para asistentes de código con contexto de proyecto completo.
+- Evaluación de fidelidad de cuantización: la escalera de seis tiers con métricas KL publicadas (CSV `measurements/kl.csv`) permite a investigadores medir el impacto de la cuantización sobre el modelo base y elegir el punto de equilibrio precisión/memoria.
+- Investigación sobre decodificación especulativa: el bundle DFlash2 incluido en cada contenedor sirve como banco de pruebas para estudiar el rendimiento de borradores especulativos de profundidad 15 en hardware RDNA 4 con ROCm.
+- Despliegue con contexto de hasta 1,9M tokens: el tier m600 en 4x 32 GB ofrece un pool KV de 1,9M tokens, útil para tareas de recuperación sobre corpus masivos o análisis de series de documentos muy largas.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados son mediciones de fidelidad de cuantizacion (KLD y top-1) frente a la referencia BF16, sobre MT-Bench con 160 documentos, 40.638 posiciones y un vocabulario completo de 100.352 tokens, medidas en RDNA 4 con Radiance 2.7.0 y ktq-2.7.0-r0.6.3.
+Datos de fidelidad de cuantización frente a BF16 (referencia `ricursiveAI/Ripple-65B-Preview`, PPL = 1,8793) medidos sobre MT-Bench (160 documentos, 40.638 posiciones, vocabulario completo de 100.352 tokens) en RDNA 4 (R9700) con Radiance 2.7.0 y ktq-2.7.0-r0.6.3:
 
-| Modelo | Tamano `.rad` | KV | TP | KL media | Top-1 | PPL | Decodificacion |
-|---|---:|---|---:|---:|---:|---:|---:|
-| BF16 (referencia) | 121,00 GiB | bf16 | 1 | 0,000000 | 100,00 % | 1,8793 | no disponible |
-| ktq-v1-m600 | 48,28 GiB | i8 | 2 | 0,000330 | 99,34 % | 1,8780 | 78,3 t/s (230 W) |
-| ktq-v1-m500 | 40,86 GiB | bf16 | 2 | 0,000645 | 99,08 % | 1,8785 | 83,2 t/s (230 W) |
-| ktq-v1-m450 | 37,14 GiB | i8 | 2 | 0,001110 | 98,93 % | no disponible | 78,1 t/s (300 W) |
-| ktq-v1-m312 | 26,94 GiB | i8 | 1 | 0,006562 | 97,14 % | no disponible | 50,1 t/s (300 W) |
+| Modelo | Tamano `.rad` | KV | TP | KL media | Top-1 | PPL |
+|---|---:|---|---:|---:|---:|---:|
+| BF16 (referencia) | 121,00 GiB | bf16 | 1 | 0,000000 | 100,00% | 1,8793 |
+| ktq-v1-m600-dflash2 | 48,28 GiB | bf16 | 2 | 0,000317 | 99,35% | 1,8778 |
+| ktq-v1-m600-dflash2 | 48,28 GiB | i8 | 2 | 0,000330 | 99,34% | 1,8780 |
+| ktq-v1-m500-dflash2 | 40,86 GiB | bf16 | 2 | 0,000645 | 99,07% | no disponible |
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Rendimiento de decodificación declarado por el autor (BetterBench):
+
+| Tier | Tamano | Top-1 vs BF16 | KL media | Decode |
+|---|---:|---:|---:|---:|
+| m312 | 26,94 GiB | 97,14% | 0,006562 | 50,1 t/s (300 W) |
+| m450 | 37,14 GiB | 98,93% | 0,001110 | 78,1 t/s (300 W) |
+| m500 | 40,86 GiB | 99,07% | 0,000660 | 83,2 t/s (230 W) |
+| m600 | 48,28 GiB | 99,34% | 0,000330 | 78,3 t/s (230 W) |
+
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estatica en servicio (Radiance 2.7.0, DFlash2 activo, KV `i8`): 23,87 GiB por tarjeta en TP2 para `m600`; 20,16 GiB para `m500`; 18,30 GiB para `m450`; 16,91 GiB para `m412`; 25,97 GiB en TP1 para `m312`; 24,12 GiB en TP1 para `m287`.
-- Pool KV `i8` con DFlash2 activo: aproximadamente 380.000 tokens en 2x 32 GB (1,9M en 4x 32 GB) para `m600`; aproximadamente 600.000 en 2x 32 GB para `m500`; aproximadamente 715.000 en 2x 32 GB para `m450`; 105.984 tokens en 1x 32 GB para `m312`.
-- GPUs objetivo: AMD RX 9070 (16 GiB) y Radeon AI PRO R9700 (32 GiB), todas RDNA 4. No se menciona soporte para CUDA, A100, H100 ni RTX 4090.
-- Configuraciones validadas: 1x 32 GB (`m312`, `m287`), 2x 16 GB (`m287` en TP2), 2x 32 GB (`m412`, `m450`, `m500`, `m600`), 4x 16 GB y 4x 32 GB.
-- Despliegue: runtime Radiance con el plugin `radiance-ktq` (version `ktq-2.7.0-r0.6.3` o superior) y la configuracion de servicio `examples/ripple-65b-tp2.yaml`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Throughput de decodificacion medido: de 50,1 t/s (`m312`, TP1, 300 W) a 83,2 t/s (`m500`, TP2, 230 W). El peso de embeddings `token_embd.weight` se fija en RAM del host (980 MiB totales, 490 MiB por rango en TP2).
+- VRAM estática en vivo por tarjeta (Radiance 2.7.0, DFlash2 activo, KV i8, `token_embd.weight` en RAM del host): 23,87 GiB (m600, TP2), 20,16 GiB (m500, TP2), 18,30 GiB (m450, TP2), 16,91 GiB (m412, TP2), 25,97 GiB (m312, TP1) y 24,12 GiB (m287, TP1).
+- GPU objetivo: AMD RDNA 4, concretamente Radeon RX 9070 (16 GiB) y Radeon AI PRO R9700 (32 GiB).
+- Configuraciones admitidas: 1x 32 GB (m312, m287), 2x 32 GB en TP2 o 4x 16 GB (m412, m450, m500, m600), y 4x 32 GB para contexto de hasta 1,9M tokens con m600.
+- No cabe en GPUs de consumo con menos de 16 GiB; el tier mínimo (m287, 25,08 GiB) requiere una R9700 o dos RX 9070 en TP2.
+- Despliegue: runtime Radiance con plugin radiance-ktq (versión ktq-2.9.0-r0.6.10 o superior); no hay soporte declarado para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: entre 50,1 y 83,2 tokens por segundo según tier en BetterBench a 230-300 W, con aceleración especulativa DFlash2 de 2,8x a 3,7x.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Hardware objetivo |
+| Modelo | Parametros | Contexto | Licencia | Hardware objetivo | Formato |
 |---|---|---|---|---|---|
-| Ripple-65B-Preview KTQ-v1 (esta ficha) | 65B densos | 2M | `.rad` (Radiance) | Apache 2.0 | AMD RDNA 4 |
-| Ripple-65B-Preview BF16 (base) | 65B densos | 2M | safetensors (presumible) | Apache 2.0 | GPU con 121 GiB |
-| Ripple-65B-Preview DFlash2 (drafter) | no disponible | no disponible | no disponible | Apache 2.0 (segun repositorio) | AMD RDNA 4 |
+| Ripple-65B-Preview KTQ-v1 (m600) | 65B denso | 2M nativos | Apache 2.0 | AMD RDNA 4 (2x 32 GB) | `.rad` (48,28 GiB) |
+| Ripple-65B-Preview BF16 (base) | 65B denso | 2M nativos | Apache 2.0 | Multi-GPU, 121 GiB | Safetensors/BF16 |
+| Alternativas de 65-70B en cuantización estándar | 65-70B | variable | variable | NVIDIA/AMD | GGUF, GPTQ, AWQ |
 
-No se dispone de informacion sobre modelos alternativos de otros autores con los que comparar parametros, contexto o rendimiento. Los unicos puntos de comparacion documentados son las variantes del propio modelo base y su drafter.
+No se dispone de datos de modelos comparables de terceros en la información proporcionada; la única referencia directa es el propio modelo base sin cuantizar, que ocupa 121,00 GiB frente a los 48,28 GiB del tier m600 con una pérdida de Top-1 de 0,65 puntos porcentuales.
 
 ## Limitaciones y advertencias
 
-- El modelo solo se ha validado sobre GPUs AMD RDNA 4 con el runtime Radiance; no hay soporte documentado para CUDA, vLLM, llama.cpp ni otros motores, lo que limita su portabilidad.
-- La cuantizacion introduce degradacion medible: el nivel `m312` baja al 97,14 % de coincidencia top-1 y una KL media de 0,006562, frente al 99,34 % y 0,000330 de `m600`.
-- El nivel `m600` requiere 48,28 GiB de pesos y al menos 2x 32 GB o 4x 16 GB, por lo que no cabe en una unica GPU de 32 GiB.
-- El repositorio ocupa 368,8 GB, lo que exige planificacion de almacenamiento y ancho de banda de descarga considerables.
-- No hay informacion sobre sesgos, riesgo de alucinacion, idiomas soportados ni capacidades de tool calling del modelo base; deben evaluarse empiricamente antes de produccion.
-- La licencia Apache 2.0 permite uso comercial, pero las recetas y el plugin `radiance-ktq` se distribuyen desde Codeberg y conviene verificar sus terminos por separado.
-- El modelo base es una "Preview", lo que sugiere posibles cambios o retirada de la version definitiva.
-- Los datos de fidelidad provienen del propio autor de la cuantizacion; no se han publicado evaluaciones independientes de tareas.
+- La cuantización introduce degradación medible: el tier m312 pierde 2,86 puntos porcentuales de Top-1 respecto a BF16 (97,14% frente a 100%) y multiplica por 20 la KL media respecto al tier m600.
+- El formato `.rad` y el runtime Radiance son específicos del ecosistema del autor; no hay interoperabilidad declarada con vLLM, llama.cpp, Ollama ni TGI, lo que limita la portabilidad.
+- El soporte está orientado exclusivamente a GPUs AMD RDNA 4 con ROCm; no se documenta funcionamiento en NVIDIA ni en GPUs AMD anteriores.
+- El modelo base está en estado "Preview"; no se documenta si es una versión final o sujeta a cambios.
+- No se dispone de información sobre sesgos, idiomas soportados, riesgo de alucinación ni capacidades de tool calling del modelo base.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base y el borrador DFlash2 provienen de `ricursiveAI`, cuyas condiciones adicionales no se detallan en la información disponible.
+- El repositorio ocupa 228,3 GB, por lo que la descarga completa requiere espacio en disco considerable aunque solo se use un tier.
+- El contexto efectivo en producción está limitado por el pool KV en vivo, que varía entre 105.984 tokens (m312 en 1x 32 GB) y 1,9M tokens (m600 en 4x 32 GB), muy por debajo de los 2M nativos del modelo base.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/keptn/ripple-65b-preview-ktq
+- Hugging Face: https://huggingface.co/keptn/ripple-65b-preview-ktq
 - Modelo base: https://huggingface.co/ricursiveAI/Ripple-65B-Preview
-- Drafter DFlash2: https://huggingface.co/ricursiveAI/Ripple-65B-Preview-DFlash2
+- Borrador DFlash2: https://huggingface.co/ricursiveAI/Ripple-65B-Preview-DFlash2
 - Runtime Radiance: https://codeberg.org/StillDeadcode/radiance
 - Plugin radiance-ktq: https://codeberg.org/keptn42/radiance-ktq
 - Releases del plugin: https://codeberg.org/keptn42/radiance-ktq/releases
-- Configuracion de servicio TP2: https://codeberg.org/keptn42/radiance-ktq/src/branch/main/examples/ripple-65b-tp2.yaml
-- Mediciones KLD: `measurements/kl.csv` dentro del repositorio
-- Recetas de cuantizacion: `recipes/ripple-65b-preview-ktq-v1-m600-dflash2.recipe` y equivalentes en el repositorio
+- Configuración de servicio TP2: https://codeberg.org/keptn42/radiance-ktq/src/branch/main/examples/ripple-65b-tp2.yaml

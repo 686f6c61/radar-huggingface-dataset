@@ -2,101 +2,103 @@
 
 ## Resumen
 
-nncoss Chestnut Vision es un modelo de visión por computador para la inspección en tiempo real de castañas (*Castanea mollissima*), desarrollado por el usuario w732857315 y publicado bajo el identificador `w732857315/nncoss-chestnut-vision`. No es un modelo de lenguaje: se trata de un detector multi-tarea de objetos empaquetado como un único fichero nativo `.nncoss` (tipo `vision`) para el motor propio nncoss, escrito en Rust. Con 849.741 parámetros y 3,40 MB en precisión f32, está pensado como línea base de arranque en frío para líneas de clasificación y control de calidad de castañas.
+`nncoss-chestnut-vision` es un modelo de visión por computador para inspección de calidad de castañas (*Castanea mollissima*) en tiempo real, publicado por el usuario `w732857315` bajo el identificador `w732857315/nncoss-chestnut-vision`. No es un modelo de lenguaje: es un paquete nativo `.nncoss` (`kind = "vision"`) con `849.741` parámetros en precisión f32 (`3,40 MB`) que combina detección multiescala sin anclas con FPN, una cabeza principal de clasificación bueno/malo mediante RoIAlign, clasificación fina de cuatro morfologías de fruto sano, detección multietiqueta de seis tipos de defecto y un embedding de apariencia Re-ID de 64 dimensiones.
 
-El modelo combina un detector FPN multi-escala sin anclas con una cabeza principal RoIAlign de clasificación bueno/malo, cuatro subtipos morfológicos de fruta buena (extra grande redonda, mediana estándar, pequeña y aplanada) y seis etiquetas de defecto en fruta mala (agujero de insecto, moho, rotura por grieta, cáscara seca y vacía, germinación y mancha negra deforme). Además incorpora un embedding de apariencia Re-ID de 64 dimensiones que permite reidentificar la misma castaña entre fotos distintas y un bloqueo monotónico irreversible de defectos (`Good → Bad`).
+Su rasgo diferencial es el flujo de entrenamiento y despliegue: se entrena de extremo a extremo y se exporta en Rust puro (`nncoss vision train`), sin Python, PyTorch ni OpenCV, con fusión sin pérdida de todas las capas Conv+BN en un único archivo. El motor `nncoss-vision` añade seguimiento multiobjeto persistente, reidentificación entre fotografías y bloqueo monotónico irreversible de defectos (`Good → Bad`), de modo que una castaña marcada como defectuosa no vuelve a estado bueno aunque se gire.
 
-Su relevancia actual es acotada pero clara: demuestra un pipeline de inspección visual completo que corre de forma idéntica en CPU nativa (26–31 FPS en un i7-9750H), GPU Vulkan (bit a bit idéntico a CPU, 0 ULP) y WebAssembly (`wasm32-unknown-unknown`), sin dependencia de frameworks de deep learning convencionales. El repositorio de Hugging Face está vacío (0,0 GB) y no registra descargas ni likes, por lo que debe considerarse un artefacto experimental más que un modelo listo para producción.
+Es relevante para desarrolladores que necesitan inspección industrial en el borde con un binario pequeño, ejecución idéntica en CPU nativa, GPU Vulkan (verificada con coincidencia bit a bit 0-ULP) y WebAssembly (`wasm32-unknown-unknown`, 15 MiB de memoria lineal), y posibilidad de reentrenamiento o ajuste fino con imágenes reales de la propia línea de producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Detector FPN multi-escala sin anclas + cabeza RoIAlign (bueno/malo) + cabezas auxiliares de morfología y defectos + embedding Re-ID; construido sobre capas de visión 2D generales de `nncoss-nn` |
-| Parametros totales | 849.741 |
+| Arquitectura | Detector multiescala sin anclas con FPN + RoIAlign, sobre capas de visión 2D de `nncoss-nn`; cabezas de detección bueno/malo, forma de fruto (4 clases), defecto multietiqueta (6 clases) y embedding Re-ID de 64 dimensiones |
+| Parametros totales | 849.741 (50 tensores f32 fusionados) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de visión; no disponible) |
-| Tipos de cuantizacion | No disponible (pesos f32 en el paquete publicado) |
-| Idiomas soportados | Chino (zh) e inglés (en), según metadatos de la model card |
+| Longitud de contexto | No disponible (modelo de visión; tamaño de entrada por defecto 256 px) |
+| Tipos de cuantizacion | No disponible (pesos en f32; el autor no documenta cuantizaciones alternativas) |
+| Idiomas soportados | zh, en (etiquetas y metadatos del paquete) |
 | Licencia | No disponible |
-| Formato de pesos | `.nncoss` nativo (50 tensores f32 fusionados + `config.json`); no safetensors ni GGUF |
-| Tamano del paquete | 3.400.128 bytes (3,40 MB) |
-| Tarea | Object detection / inspección de calidad |
-| Entrada | Imágenes y flujos de cámara |
-| Salida | Cajas, clase bueno/malo, subtipo morfológico, etiquetas de defecto, embedding Re-ID de 64 dimensiones, volumen elipsoidal y peso teórico calibrados |
+| Formato de pesos | `.nncoss` nativo (archivo único de 3.400.064 bytes con 50 tensores f32 + `config.json`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un detector de objetos multi-tarea sin anclas con pirámide de características (FPN) multi-escala, sobre el que se aplica RoIAlign para extraer regiones y alimentar una cabeza principal de clasificación bueno/malo. A esta se suman cabezas auxiliares: cuatro clases de morfología de fruta buena, seis etiquetas multi-etiqueta de defectos en fruta mala y un embedding de apariencia de 64 dimensiones para Re-ID. Todo el modelo se construye exclusivamente con capas de visión 2D genéricas del runtime `nncoss-nn`, sin operadores específicos de frameworks como PyTorch o TensorFlow. Tras el entrenamiento se fusionan todas las capas Conv+BN y se empaqueta con la herramienta `nncoss pack` en un único fichero `.nncoss`.
+El modelo se construye exclusivamente con capas genéricas de visión 2D de `nncoss-nn` y sigue un esquema de detección sin anclas con pirámide de características (FPN), al que se añade una cabeza principal de clasificación bueno/malo mediante RoIAlign. Sobre esa base se superponen tres cabezas auxiliares: clasificación de cuatro morfologías de fruto sano (grande redondo, medio estándar, pequeño y achatado), clasificación multietiqueta de seis defectos (agujero de insecto, moho, grieta o rotura, fruto seco o vacío, brote y mancha negra o deformidad) y un embedding de apariencia de 64 dimensiones para reidentificación. Todas las capas Conv+BN se fusionan de forma irreversible en tiempo de exportación, lo que reduce el grafo a 50 tensores f32.
 
-El entrenamiento parte de un conjunto de recortes reales de castaña publicado en Hugging Face bajo licencia CC-BY-4.0 (`InriaXagriscienceFM/castanea_spp_chestnutdetdataset_detection`) y se complementa con un currículo multi-vista de defectos, morfología y Re-ID durante 360 pasos. La model card no detalla el número de tokens ni la composición exacta del dataset, ni menciona fases de RLHF o DPO (no aplicables a un modelo de visión). Como innovación técnica destacable, el motor garantiza ejecución bit a bit idéntica entre CPU nativa, GPU Vulkan (0 ULP) y WebAssembly, lo que facilita la validación y el despliegue en entornos heterogéneos. La model card recomienda reentrenar con `tools/train_chestnut_vision.py` usando anotaciones reales de la cámara o línea de clasificación objetivo.
+El entrenamiento se realizó con el entrenador en Rust puro del propio motor (`nncoss vision train`), con tamaño de entrada 256, 320 pasos, lote 8 y tasa de aprendizaje 0,003, sin dependencias de Python, PyTorch, OpenCV ni Pillow. No se documentan en la información disponible el número de tokens, la composición exacta del dataset, ni el uso de RLHF o DPO (no aplicables a un modelo de visión). El autor indica que el paquete se puede ajustar con datos reales de cámara o línea de clasificación mediante `nncoss vision train --resume` sobre un directorio con estructura `good/<subclase>/*.jpg` y `bad/<defecto>/*.jpg`.
 
 ## Capacidades
 
-- Detección de objetos multi-escala sin anclas sobre imágenes y secuencias de vídeo.
-- Clasificación fina bueno/malo de cada castaña detectada.
-- Clasificación de cuatro subtipos morfológicos de fruta buena: extra grande redonda, mediana estándar, pequeña y aplanada.
-- Detección multi-etiqueta de seis defectos en fruta mala: agujero de insecto, moho, rotura por grieta, cáscara seca y vacía, germinación y mancha negra deforme.
-- Seguimiento multi-objeto persistente y reidentificación (Re-ID) entre fotos mediante embedding de 64 dimensiones, con bloqueo monotónico irreversible de defectos (`Good → Bad`).
-- Estimación calibrada de volumen mediante elipsoide triaxial y de peso teórico, usando el parámetro `--mm-per-px`.
-- Ejecución idéntica en CPU nativa, GPU Vulkan y WebAssembly (`wasm32-unknown-unknown`), con salida de vídeo MJPEG en navegador sin JavaScript.
-- No dispone de tool calling, function calling, razonamiento multi-paso, modo thinking, audio ni capacidades de lenguaje natural; es un modelo puramente visual.
+- Detección multiescala sin anclas de castañas en imagen, con localización por cajas.
+- Clasificación binaria bueno/malo mediante cabeza RoIAlign.
+- Clasificación fina de cuatro morfologías de fruto sano.
+- Detección multietiqueta de seis tipos de defecto (agujero de insecto, moho, grieta o rotura, fruto seco o vacío, brote, mancha negra o deformidad).
+- Extracción de embedding Re-ID de 64 dimensiones para reidentificación entre fotografías.
+- Seguimiento multiobjeto persistente y bloqueo monotónico irreversible de defectos (`Good → Bad`) proporcionados por el motor `nncoss-vision`.
+- Estimación calibrada de volumen mediante elipsoide triaxial y peso teórico, a partir del parámetro `--mm-per-px`.
+- Ejecución con resultados idénticos en CPU nativa, GPU Vulkan (0-ULP bit a bit) y WebAssembly con 15 MiB de memoria lineal.
+- Entrada desde imagen individual, vídeo, cámara local, flujo MJPEG en red o directorio de fotogramas, con servidor MJPEG integrado para monitorización en navegador sin JavaScript.
+- No dispone de generación de texto, razonamiento lingüístico, tool calling, capacidades de agente ni modalidad de audio.
 
 ## Casos de uso
 
-- Inspección en línea de clasificación de castañas: el modelo procesa cada fruta que pasa por la cinta y emite clase bueno/malo, subtipo y defectos a 26–31 FPS en CPU, suficiente para cintas de velocidad moderada.
-- Control de calidad en almacén con cámara fija: el seguimiento multi-objeto y el bloqueo monotónico `Good → Bad` garantizan que una castaña marcada como defectuosa no vuelva a considerarse buena en fotogramas posteriores.
-- Reidentificación y trazabilidad entre fotos: el embedding Re-ID de 64 dimensiones (0,965 para el mismo cuerpo frente a 0,026 para cuerpos distintos) permite archivar y correlacionar la misma castaña en imágenes tomadas en momentos o ángulos diferentes.
-- Estimación de volumen y peso teórico: con la calibración `--mm-per-px`, el modelo calcula el volumen elipsoidal y el peso aproximado, útil para clasificación por calibre y cálculo de rendimiento en báscula.
-- Despliegue en navegador o dispositivo sin GPU: al compilar a WebAssembly y ejecutarse de forma idéntica a la CPU nativa, puede integrarse en una interfaz web de inspección o en un equipo de campo sin infraestructura de aceleración.
-- Monitorización remota en tiempo real: el script `tools/vision_camera.py` sirve un flujo MJPEG en `http://127.0.0.1:8766/stream.mjpg`, lo que permite supervisar una cámara desde el navegador sin escribir JavaScript.
-- Prototipado e investigación en visión embebida: sirve como línea base reproducible para experimentar con el runtime nncoss antes de entrenar variantes específicas con `tools/train_chestnut_vision.py`.
+- Inspección en línea de clasificación de castañas: el modelo procesa fotogramas a 28,3 FPS en CPU (35,36 ms por fotograma con 6 hilos en un i7-9750H) y marca cada fruto como bueno o malo con su defecto concreto, lo que permite accionar un soplador o brazo de descarte sin hardware dedicado.
+- Control de calidad en puesto de empaquetado con cámara USB: la entrada `--camera 0` con `--mm-per-px 0.15` permite estimar volumen y peso teórico de cada castaña y registrar el archivo de seguimiento en JSON para trazabilidad del lote.
+- Monitorización remota en planta: el servidor MJPEG integrado (`--serve 127.0.0.1:8766`) y la entrada `--mjpeg-url` permiten ver la salida del modelo desde cualquier navegador de la red local sin instalar cliente alguno.
+- Reidentificación y auditoría entre fotografías: el embedding de 64 dimensiones separa el mismo fruto de frutos distintos (similitud 0,959 frente a -0,010 en la validación del autor), útil para seguir una pieza concreta a lo largo de varias estaciones.
+- Detección fiable de defectos intermitentes: el bloqueo monotónico `Good → Bad` evita que una castaña defectuosa se reclasifique como buena al girarse y mostrar una cara sana, lo que reduce falsos negativos en la cinta.
+- Despliegue en dispositivos de borde o navegador: el paquete WASM de 15 MiB de memoria lineal permite ejecutar la inferencia en un cliente web o en un dispositivo sin GPU, con resultados equivalentes a la CPU nativa.
+- Ajuste fino con datos propios: una línea con variedades o iluminación distintas puede reentrenar con `nncoss vision train --resume` usando fotos reales etiquetadas por subclase y defecto, sin salir del ecosistema Rust.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados en la model card son las métricas de validación y rendimiento del autor, no comparativas con otros modelos:
+Datos publicados por el autor en la model card (validación independiente, 320 pasos de entrenamiento):
 
 | Metrica | Resultado |
 |---|---|
-| Precisión bueno/malo (validación independiente) | 91,4 % |
-| Precisión de subtipo de fruta buena | 91,9 % |
-| Similitud Re-ID mismo cuerpo | 0,965 |
-| Similitud Re-ID cuerpos distintos | 0,026 |
-| Latencia CPU (6 hilos, i7-9750H) | 32,8–37,6 ms por fotograma |
-| Throughput CPU | 26,6–30,5 FPS |
-| Memoria en inferencia | < 60 MiB |
-| Consistencia GPU Vulkan vs CPU | 0 ULP (bit a bit idéntica) |
-| Consistencia WASM vs CPU nativa | Idéntica elemento a elemento |
+| Precisión bueno/malo | 99,4% (306/308) |
+| Clasificación fina de fruto sano | 93,0% (147/158) |
+| Recuerdo multietiqueta de defectos | 93,8% |
+| F1 multietiqueta de defectos | 61,2% |
+| Similitud Re-ID mismo objeto | 0,959 |
+| Similitud Re-ID objetos distintos | -0,010 |
+| Tiempo de entrenamiento (6 hilos CPU) | 377,1 s (1,18 s por paso) |
+| Inferencia por fotograma (6 hilos CPU) | 35,36 ms (28,3 FPS) |
+| Memoria en inferencia | Menos de 60 MiB |
+| Coincidencia CPU frente a GPU Vulkan | 0-ULP bit a bit |
+| Coincidencia WASM frente a CPU nativa | Idéntica por elemento |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, COCO mAP, etc.) en la información disponible.
+No se han publicado resultados de benchmarks estándar (COCO, MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en CPU; en GPU Vulkan el modelo f32 ocupa unos 3,40 MB de pesos, por lo que la VRAM necesaria es mínima (muy por debajo de 1 GB).
-- GPU recomendadas: cualquier GPU con soporte Vulkan; el autor valida con una AMD Radeon Pro 555X. No se han publicado pruebas con A100, H100 ni RTX 4090.
-- Cabe en cualquier GPU de consumo con Vulkan; también funciona sin GPU en CPU nativa.
-- CPU de referencia: Intel Core i7-9750H, 6 hilos, con 26,6–30,5 FPS y menos de 60 MiB de memoria.
-- Opciones de despliegue: binario `nncoss-cli` (Rust, `cargo build --release -p nncoss-cli`), script `tools/vision_camera.py` para cámara y servidor MJPEG, y runtime WebAssembly `nncoss_runtime.wasm`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este modelo.
-- Latencia y throughput: 32,8–37,6 ms por fotograma en la CPU de referencia; no se publican cifras para GPU Vulkan más allá de la equivalencia bit a bit.
+- VRAM estimada: el paquete pesa 3,40 MB en f32; la memoria lineal de la variante WASM es de 15 MiB y el consumo en CPU se mantiene por debajo de 60 MiB.
+- GPU recomendadas: cualquier GPU con soporte Vulkan; el autor verificó con una AMD Radeon Pro 555X. No se documentan pruebas en A100, H100 ni RTX 4090.
+- Cabe en GPU de consumo: sí, por tamaño de modelo (3,40 MB), aunque la información disponible solo acredita la ejecución en la GPU mencionada.
+- Opciones de despliegue: binario `nncoss` (CLI Rust), motor `nncoss-vision`, runtime WebAssembly (`nncoss_runtime.wasm`) y servidor MJPEG integrado. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
+- Latencia y throughput: 35,36 ms por fotograma y 28,3 FPS en CPU con 6 hilos (Intel Core i7-9750H); no se publican cifras de throughput en GPU.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. Los detectores de objetos convencionales (YOLO, Faster R-CNN, DETR) no son directamente comparables porque este modelo está empaquetado para un runtime propietario y especializado en castañas, y la model card no ofrece métricas estándar de detección (mAP en COCO u otros conjuntos) que permitan una comparación rigurosa. Por tanto, la comparativa se indica como no disponible.
+No se dispone de datos de modelos comparables en la información proporcionada. Como referencia estructural, el propio autor cita únicamente el ecosistema `nncoss` (motor y entrenador), sin listar alternativas de detección de defectos en frutos secos.
+
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `w732857315/nncoss-chestnut-vision` | 849.741 (f32) | No aplica (visión, entrada 256 px) | 99,4% bueno/malo; 28,3 FPS en CPU | No disponible | Hugging Face, repo de 0,0 GB |
+| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Modelo de dominio muy específico (castañas): no es un detector de objetos general y no debe esperarse un rendimiento correcto fuera de esa clase.
-- Entrenado principalmente sobre un dataset público de recortes de castaña más un currículo sintético de 360 pasos; la model card recomienda explícitamente reentrenar con anotaciones reales de la cámara o línea de producción objetivo.
-- Licencia no disponible: no se puede confirmar si el uso comercial está permitido. El dataset base es CC-BY-4.0, pero la licencia del modelo empaquetado no se declara.
-- Repositorio de Hugging Face vacío (0,0 GB) y sin descargas ni likes: el artefacto puede no estar realmente disponible o ser un prototipo sin validación externa.
-- Riesgo de alucinación en sentido amplio: como todo detector, puede producir falsos positivos y falsos negativos; las precisiones publicadas (91,4 % y 91,9 %) proceden de una validación del propio autor, no de un conjunto de test independiente.
-- El bloqueo monotónico `Good → Bad` es irreversible por diseño; un falso positivo de defecto no puede revertirse dentro de la misma sesión de seguimiento.
-- Idiomas declarados zh y en, pero el modelo no procesa lenguaje natural; la etiqueta se refiere probablemente a la documentación.
-- Dependencia total del runtime nncoss y del formato `.nncoss`: no es portable a PyTorch, ONNX, TensorFlow ni a otros motores de inferencia sin conversión, que no se documenta.
-- No se publican datos sobre sesgos, robustness ante iluminación, oclusiones o variaciones de cámara.
+- Licencia no disponible: no se puede confirmar el uso comercial ni la redistribución del paquete; conviene contactar con el autor antes de integrarlo en producción.
+- Sesgos conocidos: no se documentan, pero el modelo se entrenó con 320 pasos y un dataset no descrito; es probable que su precisión dependa de la iluminación, la variedad de castaña y la cámara empleadas.
+- Riesgo de falsos positivos y negativos: el F1 multietiqueta de defectos es de 61,2% pese al recuerdo del 93,8%, lo que indica una tasa apreciable de etiquetas de defecto incorrectas; no debe usarse como único criterio de descarte sin revisión humana.
+- Limitaciones de contexto e idioma: es un modelo de visión sin capacidad lingüística; los idiomas zh y en solo afectan a metadatos y etiquetas.
+- Dependencia del ecosistema: la inferencia requiere el motor `nncoss` (CLI Rust o runtime WASM); no se ofrecen pesos en formatos estándar como safetensors, ONNX o GGUF.
+- Caveat de producción: la estimación de volumen y peso teórico depende del parámetro `--mm-per-px`, que debe calibrarse por cámara y distancia; un valor incorrecto invalida esas medidas.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el tamaño del repo figura como 0,0 GB, por lo que la adopción y el mantenimiento del proyecto no están contrastados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/w732857315/nncoss-chestnut-vision
 - Repositorio del motor nncoss: https://github.com/732857315/nncoss
-- Dataset base de castañas: https://huggingface.co/datasets/InriaXagriscienceFM/castanea_spp_chestnutdetdataset_detection
+- Paquete de pesos: https://huggingface.co/w732857315/nncoss-chestnut-vision/resolve/main/chestnut-vision-v1.nncoss

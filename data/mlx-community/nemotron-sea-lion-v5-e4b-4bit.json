@@ -5,7 +5,7 @@
   "author": "mlx-community",
   "url": "https://huggingface.co/mlx-community/Nemotron-SEA-LION-v5-E4B-4bit",
   "created_at": "2026-12-18T22:37:32.000Z",
-  "updated_at": "2026-12-18T22:37:43.000Z",
+  "updated_at": "2026-12-19T05:36:16.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -47,7 +47,7 @@
     "license:mit",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": 7463013418,

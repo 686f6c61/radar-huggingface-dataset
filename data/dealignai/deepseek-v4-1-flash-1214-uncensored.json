@@ -55,9 +55,9 @@
     "8-bit",
     "region:us"
   ],
-  "likes": 80,
-  "downloads_30d": 1085,
-  "trending_score": 49.699999999999996,
+  "likes": 81,
+  "downloads_30d": 1264,
+  "trending_score": 50.4,
   "parameters": 763205315794,
   "parameters_human": "763.21B",
   "storage_bytes": 510297169352,
@@ -68,7 +68,7 @@
     "safetensors"
   ],
   "is_conversational": true,
-  "gated": true,
+  "gated": false,
   "disabled": false,
   "removed": false,
   "removed_at": null,

@@ -2,123 +2,115 @@
 
 ## Resumen
 
-Blick-Nano v1.0.1 es una red neuronal ligera de 2,18 millones de parámetros desarrollada por Dawnlight Labs, entrenada desde cero mediante destilación offline de un profesor RGB. No es un modelo generativo ni un VLM completo: es un módulo de "visión periférica" que opera directamente sobre el dominio comprimido de vídeo H.264, leyendo los vectores de movimiento de macrobloques y ocho características de telemetría del códec en CPU, sin decodificar píxeles RGB.
+Blick-Nano 1 es una red neuronal de 2,18 millones de parámetros desarrollada por Dawnlight Labs, entrenada desde cero mediante destilación offline de un profesor RGB. Su función no es generar texto ni imágenes, sino actuar como un módulo de "visión periférica" que decide cuándo se produce un cambio visual semántico y dónde ocurre en la pantalla, operando directamente sobre el dominio comprimido de vídeo H.264.
 
-El problema que resuelve es el coste de muestrear vídeo para modelos de lenguaje visual (VLM) en streaming. En lugar de decodificar cada fotograma a RGB y aplicar un muestreo uniforme a 1 FPS o heurísticas de diferencia de píxeles, Blick-Nano decide cuándo ocurre un cambio visual semántico y predice una máscara ROI espacial (22×40) que indica dónde se produjo el cambio. Esto permite a un VLM aguas abajo recibir solo los fotogramas relevantes y recortes de región, reduciendo drásticamente los tokens de prompt.
+La innovación clave es que no decodifica fotogramas a píxeles RGB: lee los vectores de movimiento de macrobloques (`AV_FRAME_DATA_MOTION_VECTORS`) y ocho características de telemetría del bitstream en CPU a unos 0,81 ms por fotograma en INT8. A partir de esa información emite dos probabilidades (actividad y disparo de evento) y una máscara espacial de región de interés de 22×40.
 
-Es relevante ahora porque el coste de tokens y latencia en pipelines de vídeo-LLM es un cuello de botella real en agentes de escritorio y análisis de vídeo largo. Blick-Nano ofrece latencia de 0,81 ms por fotograma en INT8 (1.241 FPS) y un ahorro medido de hasta el 86,8% en tokens de ROI, con artefactos ONNX de 2,35 MB (INT8) y 8,35 MB (FP32) bajo licencia Apache-2.0.
+Es relevante porque ataca un cuello de botella real en pipelines de Video-LLM y agentes de escritorio: el muestreo uniforme a 1 FPS y los heurísticos de diferencia de píxeles son caros y poco selectivos. Blick-Nano reduce el número de fotogramas enviados al VLM en un 41,9% en Video-MME manteniendo o mejorando la precisión, con un coste de CPU tres veces menor que la diferencia RGB de OpenCV.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | CoordConv (6+2=8 canales) → CNN depthwise-separable (48→96→160→256) → attention/max pooling + telemetría de 8 dims → GRU causal de 2 capas (h=384) → cabezas Trigger/Active + cabeza de máscara espacial FiLM (22×40) |
-| Parametros totales | ~2,18 M (2.183.853 elementos de estado, incluidos buffers de coordenadas CoordConv) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (streaming causal fotograma a fotograma; estado oculto GRU de 2×1×384) |
-| Tipos de cuantizacion | INT8 (QUInt8 dinámico en MatMul/Gemm) y FP32 |
-| Idiomas soportados | no disponible (modelo no lingüístico) |
+| Arquitectura | CoordConv (8 canales) → CNN depthwise-separable (48→96→160→256) → pooling con atención + telemetría de 8 dimensiones → GRU causal de 2 capas (h=384) → cabezas de disparo/actividad + cabeza de máscara espacial FiLM (22×40) |
+| Parámetros totales | ~2,18 M (2.183.853 elementos de estado, incluidos los buffers de coordenadas de CoordConv) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica en el sentido de ventana de texto; estado recurrente GRU causal de 2 capas con h=384, procesamiento fotograma a fotograma |
+| Tipos de cuantización | INT8 dinámico QUInt8 en MatMul/Gemm (artefacto principal, 2,35 MB) y FP32 (8,35 MB, paridad con PyTorch de 7,15e-07) |
+| Idiomas soportados | No disponible (modelo de visión, sin procesamiento de lenguaje) |
 | Licencia | Apache-2.0 (Copyright 2026 Dawnlight Labs) |
-| Formato de pesos | ONNX (blick_nano_v1.0.1_int8.onnx de 2,35 MB; blick_nano_v1.0.1.onnx de 8,35 MB) |
+| Formato de pesos | ONNX (onnxruntime), con variantes INT8 y FP32 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una red híbrida convolucional-recurrente diseñada para inferencia causal en streaming. La entrada espacial `spatial_t` (float32, [1, 6, 22, 40]) contiene seis canales: `dx`, `dy`, `mag`, `ldx`, `ldy`, `lmask`, derivados de los vectores de movimiento L0/L1 de H.264 con signo alineado, redimensionados a 22×40, normalizados por FPS ((fps/30)/16, recortados a [-4, 4]) y con componentes de movimiento local tras sustraer el movimiento global. La entrada de telemetría `tele_t` (float32, [1, 8]) aporta `b_rel_causal`, `b_delta`, `is_iframe`, `is_bframe`, `active_frac_local`, `gm_mag`, `log_fps_ratio` y `log_bpp`, con medias móviles exponenciales causales (alpha=0,05, ema_pb >= 6,5). El estado oculto `h_in` (float32, [2, 1, 384]) se retroalimenta entre fotogramas.
+La red recibe tres tensores por fotograma con lote fijo 1: `spatial_t` (float32, [1, 6, 22, 40]) con componentes de movimiento `[dx, dy, mag, ldx, ldy, lmask]` derivados de los vectores L0/L1 de H.264, normalizados por FPS y con el movimiento global sustraído; `tele_t` (float32, [1, 8]) con telemetría de códec (ratio de bits causal, delta de bits, indicadores de I-frame y B-frame, fracción activa local, magnitud de movimiento global, log del ratio de FPS y log de bits por píxel) con medias móviles exponenciales causales (alpha=0,05); y `h_in` (float32, [2, 1, 384]) con el estado oculto de la GRU. Las salidas son `p_active`, `p_trigger`, `roi_mask` (mapa de calor 22×40) y `h_out`.
 
-El entrenamiento combina destilación de un profesor RGB sobre vídeo H.264 real con endurecimiento mediante negativos sintéticos de escritorio/IDE y fotogramas I estáticos (271 clips de entrenamiento, 49 de validación). Las salidas son `p_active` (probabilidad de actividad de movimiento), `p_trigger` (probabilidad de inicio de evento), `roi_mask` (mapa de calor ROI [1, 1, 22, 40]) y `h_out` (estado GRU actualizado). Se definen tres puntos de operación calibrados con enfriamiento de 0,5 s y puerta de ruido de bajo bpp (bytes/(W*H) < 0,0015 y active_frac_local == 0,0): high_recall 0,35, balanced 0,45 (por defecto) y ultra_saver 0,60. La paridad con PyTorch es de 7,15e-07.
+El entrenamiento combina destilación sobre vídeo H.264 real con endurecimiento negativo sintético sobre escritorios, IDE e I-frames estáticos, con 271 clips de entrenamiento y 49 de validación. Los puntos de operación calibrados en `blick_nano_v1.0.1_config.json` son 0,35 (alta recall), 0,45 (equilibrado, por defecto) y 0,60 (ultra ahorro), con un tiempo de enfriamiento de 0,5 s y una puerta de ruido por bajo bpp (`bytes/(W*H) < 0.0015` y fracción activa local nula).
 
 ## Capacidades
 
-- Detección de cambio visual semántico en flujo de vídeo comprimido sin decodificación RGB.
-- Predicción de máscara ROI espacial (22×40) que localiza dónde ocurre el cambio en pantalla.
-- Detección de límites de evento (event boundary detection) en modo zero-shot sobre vídeo genérico.
-- Clasificación de actividad de movimiento por fotograma (`p_active`) y de inicio de evento (`p_trigger`).
-- Operación causal en streaming fotograma a fotograma con estado recurrente persistente.
-- Tres puntos de operación calibrados (high_recall, balanced, ultra_saver) para ajustar sensibilidad frente a ahorro.
-- Puerta de ruido para descartar fotogramas estáticos y de bajo bitrate.
-- No soporta tool calling, function calling, agentes multi-step, generación de texto ni capacidades multilingües: es un módulo perceptivo, no un modelo de lenguaje.
+- Detección de límites de evento en vídeo en modo zero-shot, sin decodificar píxeles.
+- Predicción de máscara espacial de región de interés (22×40) para recortar el envío de tokens al VLM.
+- Procesamiento causal fotograma a fotograma con estado recurrente persistente entre llamadas.
+- Tres umbrales de operación calibrados para ajustar el compromiso entre recall y ahorro de tokens.
+- Lectura de vectores de movimiento y telemetría de códec H.264 directamente del bitstream.
+- Integración con SDK de Python (`blick-sdk` v1.0.0 en PyPI), CLI y servidor MCP.
+- No dispone de generación de texto, razonamiento lingüístico, tool calling ni capacidades multilingües propias.
 
 ## Casos de uso
 
-- Agentes de escritorio con VLM: Blick-Nano filtra en CPU los fotogramas de una grabación de pantalla y solo envía al VLM los que superan el umbral de trigger, reduciendo el coste de tokens en pipelines de automatización de interfaz.
-- Análisis de vídeo largo para QA visual: con un latido de anclaje (heartbeat de 6 s) mantiene contexto estático fresco y reduce un 41,9% los tokens de prompt en Video-MME con precisión MCQ del 78,1%, frente al 75,2% del muestreo a 1 FPS.
-- Detección de límites de evento en vídeo: utilizable como preprocesador de segmentación para resúmenes automáticos o indexación, con F1@0.05 de 0,546 en Kinetics-GEBD a 0,91 ms/fotograma.
-- Vigilancia y monitorización de streams: al operar sobre vectores de movimiento del códec, procesa flujos de hasta 4K en CPU con 1,09 ms/fotograma de media, sin GPU dedicada.
-- Recorte ROI para VLM: la máscara espacial permite recortar la región de interés antes de enviarla al modelo visual, con un ahorro medido del 86,8% en tokens de ROI en la auditoría de 11 vídeos.
-- Preprocesador en pipelines de CI/CD de vídeo: integrable como paso ONNX previo a un VLM para descartar fotogramas redundantes en la generación de descripciones o subtítulos automáticos.
-- Moderación o alerta en grabaciones de reuniones y demos: detecta cambios de pantalla relevantes (cambio de diapositiva, aparición de ventana) sin decodificar píxeles.
+- Muestreo selectivo para Video-LLM: el modelo decide qué fotogramas merecen enviarse a un VLM como Gemini, reduciendo tokens de prompt un 41,9% en Video-MME con precisión de MCQ del 78,1% frente al 75,2% del muestreo a 1 FPS.
+- Agentes de escritorio con visión periférica: en grabaciones de pantalla reales detecta cambios de interfaz sin decodificar RGB, con 14 falsos positivos en I-frames estáticos frente a 327 en la auditoría de 11 vídeos, lo que evita despertar al VLM en pantallas quietas.
+- Indexación y segmentación de archivos de vídeo: detección de límites de evento en Kinetics-GEBD con F1@0,05 de 0,546 a 0,91 ms por fotograma, útil para generar capítulos o marcas de corte en pipelines de transcodificación.
+- Monitorización de vídeo en tiempo real en CPU: a 1.241 FPS en microbenchmark sintético y 1,09 ms por fotograma en streams reales de hasta 4K, cabe en servidores sin GPU para vigilancia o control de calidad de emisión.
+- Recorte de región de interés para OCR o reconocimiento de UI: la máscara 22×40 permite enviar solo la zona cambiada al modelo de visión, con un ahorro de tokens de ROI del 86,8% en la auditoría de 11 vídeos.
+- Puerta de activación en asistentes de captura de pantalla: el umbral `ultra_saver` (0,60) con enfriamiento de 0,5 s filtra animaciones y ruido de bajo bpp antes de invocar a un modelo mayor.
+- Análisis de vídeo deportivo o de conducción: en la auditoría zero-shot sobre vídeo de F1 a bordo y cine de Hollywood alcanza F1 de 0,564 con latencia mediana de 80 ms.
 
 ## Benchmarks y rendimiento
 
-Video-MME oficial (35 vídeos, 105 MCQ, evaluación puramente visual con gemini-3.5-flash-lite, sin subtítulos):
+Video-MME oficial (35 vídeos cortos H.264, 105 MCQ, `gemini-3.5-flash-lite` sin subtítulos, heartbeat de 6 s):
 
 | Condición | Fotogramas enviados | Tokens de prompt | Reducción de tokens | Precisión MCQ | Retención vs 1 FPS | Latencia media |
-|---|---:|---:|---:|---:|---:|---:|
+|---|---|---|---|---|---|---|
 | 1 FPS baseline | 2.918 | 3.244.897 | 0,0% | 75,2% (79/105) | 100,0% | 24,46 s |
-| Blick balanced (0,45) + HB 6 s | 1.692 | 1.885.596 | -41,9% | 78,1% (82/105) | 103,8% | 13,86 s |
-| Blick high-recall (0,35) + HB 6 s | 2.278 | 2.535.056 | -21,9% | 80,0% (84/105) | 106,3% | 23,37 s |
+| Blick equilibrado (0,45) + HB 6 s | 1.692 | 1.885.596 | -41,9% | 78,1% (82/105) | 103,8% | 13,86 s |
+| Blick alta recall (0,35) + HB 6 s | 2.278 | 2.535.056 | -21,9% | 80,0% (84/105) | 106,3% | 23,37 s |
 
-Kinetics-GEBD validación (N=51 clips, sin heartbeat):
+Kinetics-GEBD validación (N=51 clips, 13.499 fotogramas, 265 límites primarios, sin heartbeat):
 
-| Método | F1@Rel.Dis=0.05 | P / R (@0.05) | F1 ±0,5 s | Latencia mediana | Coste CPU |
-|---|---:|---:|---:|---:|---:|
-| Blick v1.0.1 INT8 (0,45) | 0,546 | 0,482 / 0,629 | 0,442 | 140 ms | 0,91 ms/fotograma |
-| Blick v1.0.1 INT8 (0,35) | 0,525 | 0,415 / 0,716 | 0,443 | 120 ms | 0,91 ms/fotograma |
+| Método | F1@Rel.Dis=0,05 | P / R (@0,05) | F1 ±0,5 s | Latencia mediana | Coste CPU |
+|---|---|---|---|---|---|
+| Blick-Nano 1 INT8 (0,45) | 0,546 | 0,482 / 0,629 | 0,442 | 140 ms | 0,91 ms/fotograma |
+| Blick-Nano 1 INT8 (0,35) | 0,525 | 0,415 / 0,716 | 0,443 | 120 ms | 0,91 ms/fotograma |
 | OpenCV RGB-Diff | 0,537 | 0,373 / 0,956 | 0,463 | 111 ms | 2,80 ms/fotograma (3,08× más lento) |
-| 1 FPS baseline | 0,721 | 0,583 / 0,944 | 0,647 | 248 ms | no disponible |
+| 1 FPS baseline | 0,721 | 0,583 / 0,944 | 0,647 | 248 ms | — |
 
-Auditoría zero-shot de 11 vídeos (637 eventos de referencia RGB):
+Auditoría zero-shot sobre 11 vídeos (637 eventos de referencia RGB):
 
-| Método | P / R / F1 | Latencia mediana | FP en reposo | FP en I estático | Ahorro de tokens ROI | CPU media |
-|---|---:|---:|---:|---:|---:|---:|
-| Blick v1.0.1 INT8 (0,45) | 0,512 / 0,626 / 0,564 | 80 ms | 83 | 14/327 | +86,8% | 1,09 ms/fotograma |
-| 1 FPS | 0,308 / 0,854 / 0,453 | 208 ms | no disponible | no disponible | 0,0% | no disponible |
-| OpenCV RGB-Diff | 0,319 / 0,959 / 0,478 | 62 ms | no disponible | no disponible | -8,7% | no disponible |
+| Método | P / R / F1 de evento | Latencia mediana | FP en reposo | FP en I-frame estático | Ahorro de tokens de ROI | CPU media |
+|---|---|---|---|---|---|---|
+| Blick-Nano 1 INT8 (0,45) | 0,512 / 0,626 / 0,564 | 80 ms | 83 | 14/327 (0 en Hawkeye de 92,5 s+) | +86,8% | 1,09 ms/fotograma |
+| 1 FPS | 0,308 / 0,854 / 0,453 | 208 ms | — | — | 0,0% | — |
+| OpenCV RGB-Diff | 0,319 / 0,959 / 0,478 | 62 ms | — | — | -8,7% | — |
 
-Evaluación VLM extremo a extremo de 4 vídeos (20 QA objetivas con gemini-3.5-flash-lite):
-
-| Condición | Fotogramas enviados | Tokens de prompt | Reducción de tokens | Precisión QA | Latencia |
-|---|---:|---:|---:|---:|---:|
-| 1 FPS | 461 | 511.635 | 0,0% | 80,0% (16/20) | 57,55 s |
-| Blick full-frame | 170 | 189.198 | -63,0% | 55,0% (11/20) | 81,46 s |
-| Blick + ROI crop | 170 (91 recortados) | 188.427 | -63,2% | 55,0% (11/20) | 27,67 s |
+Evaluación end-to-end con VLM sobre 4 vídeos (20 preguntas objetivas, `gemini-3.5-flash-lite`): la condición 1 FPS envía 461 fotogramas y 511.635 tokens de prompt con precisión del 80,0% (16/20) y 57,55 s de latencia; la condición Blick a fotograma completo envía 170 fotogramas y 189.xxx tokens (el dato queda truncado en la información disponible). El resto de filas de esa tabla no está disponible.
 
 ## Requisitos de hardware
 
-- Inferencia exclusivamente en CPU: el modelo está diseñado para ejecutarse en onnxruntime sin GPU.
-- VRAM estimada: 0 GB (no requiere GPU).
-- GPU recomendadas: no aplica; no se han publicado requisitos de GPU.
-- Cabe en cualquier CPU consumer moderna; el artefacto INT8 ocupa 2,35 MB en disco.
-- Opciones de despliegue: onnxruntime (librería declarada); el autor publica SDK de Python, CLI y servidor MCP en el repositorio DawnlightLabs/blick.
-- Latencia: 0,81 ms/fotograma (1.241,3 FPS) en microbenchmark sintético INT8; 0,91 ms/fotograma en Kinetics-GEBD; 1,09 ms/fotograma de media en 11 streams MP4 diversos (hasta 4K). En FP32: 1,23 ms/fotograma sintético y 1,30 ms/fotograma en streams reales.
-- Throughput: no se han publicado cifras de throughput agregado más allá de los FPS por fotograma indicados.
+- VRAM: no requiere GPU; el artefacto INT8 ocupa 2,35 MB en disco y el estado recurrente de la GRU son 2×1×384 floats, por lo que la huella en memoria es de unos pocos megabytes.
+- GPU recomendadas: no aplica; el modelo está pensado para ejecución en CPU con onnxruntime.
+- Cabe en cualquier CPU de consumo: la latencia medida es de 0,81 ms por fotograma en INT8 y 1,23 ms en FP32 en microbenchmark sintético, y 0,91 a 1,09 ms por fotograma en streams reales de hasta 4K.
+- Opciones de despliegue: onnxruntime (librería declarada), SDK de Python `blick-sdk` v1.0.0 (`pip install blick-sdk`), CLI y servidor MCP del repositorio `DawnlightLabs/blick`.
+- Throughput: 1.241,3 FPS en INT8 y 809,8 FPS en FP32 en el microbenchmark sintético.
+- La decodificación H.264 previa (extracción de vectores de movimiento) corre por cuenta del pipeline de vídeo del usuario, no del modelo.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas con otros modelos de la misma categoría en la información disponible. La model card compara únicamente contra heurísticas no neuronales (muestreo fijo a 1 FPS y diferencia RGB con OpenCV):
-
-| Alternativa | Tipo | Coste CPU | F1 (Kinetics-GEBD @0.05) | Licencia |
-|---|---|---:|---:|---|
-| Blick-Nano v1.0.1 INT8 | Red neuronal sobre dominio comprimido | 0,91 ms/fotograma | 0,546 | Apache-2.0 |
-| OpenCV RGB-Diff | Heurística de diferencia de píxeles | 2,80 ms/fotograma | 0,537 | no disponible |
-| Muestreo 1 FPS | Heurística temporal | no disponible | 0,721 | no disponible |
+| Modelo | Tipo | Parámetros | Enfoque | Coste CPU | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Blick-Nano 1 | Red de visión periférica sobre códec | 2,18 M | Vectores de movimiento H.264 + telemetría, sin RGB | 0,91-1,09 ms/fotograma | Apache-2.0 | ONNX en Hugging Face, SDK en PyPI |
+| OpenCV RGB-Diff | Heurístico de diferencia de píxeles | No aplica | Decodifica RGB y compara fotogramas | 2,80 ms/fotograma | OpenCV (Apache-2.0) | Librería estándar |
+| Muestreo uniforme 1 FPS | Baseline de muestreo | No aplica | Envía un fotograma por segundo al VLM | No aplica (coste en tokens del VLM) | No aplica | Cualquier pipeline de vídeo |
+| Modelos de detección de límites de evento en RGB (p. ej. los evaluados en Kinetics-GEBD) | Redes de visión sobre píxeles | No disponible | Detección sobre fotogramas decodificados | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje ni un VLM: no genera texto, no razona y no responde preguntas; solo produce señales de activación, trigger y máscara ROI.
-- En la evaluación VLM extremo a extremo, la precisión QA cae del 80,0% (1 FPS) al 55,0% con Blick full-frame y con ROI crop, pese al ahorro de tokens del 63%.
-- En Kinetics-GEBD, el F1@0.05 (0,546) es inferior al del muestreo a 1 FPS (0,721), aunque supera a OpenCV RGB-Diff (0,537).
-- La auditoría zero-shot muestra 83 falsos positivos en reposo y 14 falsos positivos en fotogramas I estáticos sobre 327, lo que puede generar envíos innecesarios al VLM.
-- Depende de que el flujo de entrada exponga vectores de movimiento H.264 (`AV_FRAME_DATA_MOTION_VECTORS`); códecs distintos o flujos sin esta información no son compatibles según la documentación.
-- Los puntos de operación están calibrados para un enfriamiento de 0,5 s y una puerta de ruido concreta; cambios en esos parámetros alteran la sensibilidad.
-- No se han publicado datos sobre sesgos, cobertura idiomática ni robustez frente a dominios visuales no representados en entrenamiento.
-- Licencia Apache-2.0 permite uso comercial, pero el copyright pertenece a Dawnlight Labs (2026); conviene revisar los términos del repositorio de código para el SDK y el servidor MCP.
-- El repositorio de Hugging Face figura con 0 descargas y 0 likes en el momento de la consulta; el tamaño reportado es 0,0 GB, lo que puede indicar que los artefactos no están alojados allí o que la métrica no está actualizada.
+- No es un modelo de lenguaje ni un VLM: solo emite probabilidades de actividad, disparo y una máscara de ROI; requiere un VLM o un agente externo para interpretar el contenido.
+- Los resultados de Video-MME y de la evaluación end-to-end dependen del VLM evaluador (`gemini-3.5-flash-lite`), no son capacidades intrínsecas de Blick-Nano.
+- En Kinetics-GEBD su F1@0,05 (0,546) es inferior al del baseline de 1 FPS (0,721), aunque con menor coste y latencia; el modelo prioriza selectividad sobre exhaustividad.
+- Depende de que el bitstream H.264 exponga vectores de movimiento (`AV_FRAME_DATA_MOTION_VECTORS`); códecs o perfiles sin esa información degradarán su funcionamiento.
+- El punto de operación por defecto (0,45) produce 83 falsos positivos en reposo en la auditoría de 11 vídeos; para pantallas estáticas conviene el umbral 0,60 o la puerta de bajo bpp.
+- El modelo se entrenó con 271 clips; la generalización a dominios muy alejados (vídeo médico, cámaras térmicas, animación no estándar) no está documentada.
+- La model card no documenta sesgos demográficos ni de contenido, ni evaluation sobre idiomas o regiones.
+- La licencia Apache-2.0 permite uso comercial con atribución y sin garantía; el copyright es de Dawnlight Labs (2026).
+- Los nombres de checkpoint conservan la etiqueta de build v1.0.1 aunque el modelo se denomine Blick-Nano 1.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/DawnlightLabs/blick-nano
-- Repositorio de código, SDK de Python, CLI y servidor MCP: https://github.com/DawnlightLabs/blick
-- Sitio del autor: https://dawnlightlabs.com
-- Dataset de referencia Kinetics-GEBD citado: `kfkas/streaming-gebd-causal` (no se proporciona URL directa en la información disponible)
-- Paper, blog o demo adicionales: no disponibles en la información proporcionada
+- Repositorio de código, SDK, CLI y servidor MCP: https://github.com/DawnlightLabs/blick
+- Web de Dawnlight Labs: https://dawnlightlabs.com
+- Paquete PyPI: `blick-sdk` v1.0.0 (`pip install blick-sdk`)
+- Dataset de evaluación citado: `kfkas/streaming-gebd-causal` (Kinetics-GEBD)
+- Benchmark Video-MME: no se proporciona enlace en la información disponible.

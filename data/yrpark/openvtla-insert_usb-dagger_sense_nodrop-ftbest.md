@@ -2,85 +2,77 @@
 
 ## Resumen
 
-openvtla_insert_USB_dagger_sense_nodrop (ftbest) es un checkpoint de política robótica entrenado mediante fine-tuning sobre el modelo openvtla-insert_USB-dagger-r1, desarrollado por el usuario yrpark en el ecosistema openpi/pi0.5 y orientado a la manipulación táctil. El modelo resuelve una tarea concreta de inserción de un conector USB, empleando una arquitectura de mezcla de expertos (MoE) por modalidad sensorial ("per-sense"), con un módulo específico para la señal táctil. Se distribuye como pesos de un modelo de visión-lenguaje-acción (VLA) para control robótico, no como un modelo de lenguaje general.
+`openvtla-insert_USB-dagger_sense_nodrop-ftbest` es un checkpoint de politica visomotora y táctil para la tarea de insercion de un conector USB, publicado por el usuario `yrpark` en Hugging Face. El modelo pertenece a la familia OpenVTLA / OpenVITAC y se construye sobre la arquitectura `pi0.5` (openpi), con una variante de mezcla de expertos (MoE) por modalidad sensorial ("per-sense MoE", segun `docs/moe.md` del repositorio `tactile_base`). El identificador indica que se ha entrenado con DAgger sobre datos de insercion de USB, sin dropout y con senales tactiles.
 
-El checkpoint corresponde a 3000 pasos de entrenamiento con un scheduler coseno que decae el learning rate de 2,5e-5 a 2,5e-6, partiendo de un modelo ya entrenado con DAgger en el paso 4999. Según la propia model card, esto lo hace no directamente comparable con las ejecuciones de 5000 pasos que parten del modelo base solo con demostraciones. El repositorio ocupa 9,7 GB e incluye parámetros, estadísticas de normalización, estado del optimizador y material de análisis de contribución por sentido. La evaluación en simulador está pendiente según el autor.
+El checkpoint deriva de `yrpark/openvtla-insert_USB-dagger-r1` (paso 4999), ya entrenado con DAgger, y se ha afinado durante 2000 pasos adicionales hasta el paso 5000. Esto lo diferencia de los entrenamientos de 5k pasos que parten del modelo base solo con demostraciones, por lo que no es directamente comparable con ellos. Su relevancia radica en que ejemplifica el uso de MoE por modalidad para tareas de manipulacion precisa con retroalimentacion tactil, un nicho emergente en robotica de manipulacion.
 
-Es relevante ahora porque ejemplifica el estado del arte en VLA táctiles con arquitecturas MoE por modalidad, un área emergente para tareas de precisión donde la visión sola es insuficiente, como inserciones de conectores o ensamblaje fino. No obstante, se trata de un artefacto de investigación con licencia "other" y sin métricas publicadas.
+El repositorio ocupa 19.5 GB e incluye parametros, estadisticas de normalizacion, estado del optimizador y registros de entrenamiento, asi como analisis de contribucion por sentido. La evaluacion en simulador figura como pendiente en la model card.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VLA (vision-language-action) con mezcla de expertos por sentido (per-sense MoE), base pi0.5 / openpi |
+| Arquitectura | pi0.5 (openpi) con MoE por sentido ("per-sense MoE") |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (arquitectura MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | other |
-| Formato de pesos | no disponible (repo de 9,7 GB con directorios `params/`, `assets/`, `2999/train_state/`) |
+| Formato de pesos | no disponible (carpetas `params/`, `assets/`, `train_state`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en la familia openpi (pi0.5), un stack de visión-lenguaje-acción para control robótico, y añade una capa de mezcla de expertos por modalidad sensorial ("sense"), donde cada sentido (visión, táctil, propiocepción) dispone de un experto dedicado según el esquema descrito en `docs/moe.md` del repositorio `YuriPark0123/tactile_base`. El checkpoint se entrena con DAgger sobre el modelo `openvtla-insert_USB-dagger-r1` (paso 4999), no sobre el modelo base solo con demostraciones, y durante 3000 pasos con learning rate coseno de 2,5e-5 a 2,5e-6.
+El modelo se apoya en la arquitectura `pi0.5` de la libreria `openpi` y anade una capa de mezcla de expertos por modalidad sensorial ("sense"), documentada en `docs/moe.md` del repositorio `tactile_base`. Se trata de una politica visomotora que combina observaciones visuales con senales tactiles para producir acciones de manipulacion, orientada a la tarea concreta de insertar un conector USB. El sufijo `nodrop` indica que el entrenamiento se realizo sin dropout, y `sense` que se incorporan modulos especificos por sentido.
 
-El autor advierte explícitamente que este fine-tuning no es directamente comparable con las ejecuciones de 5000 pasos desde el modelo base, y que reanudar el entrenamiento hasta 5000 pasos con `decay-steps 5000` haría subir el LR a ~1,1e-5 y decaer de nuevo, por lo que el resultado no sería idéntico a una ejecución continua. El repositorio incluye `train_log.txt` y, para modelos `_sense`, un directorio `contribution/` con scripts de análisis de contribución por sentido sobre los frames de entrenamiento. No se detallan el volumen de datos, la composición del dataset ni si hubo RLHF o DPO.
+El entrenamiento sigue un esquema DAgger (recogida iterativa de datos con el propio modelo y correccion posterior). El checkpoint parte de `openvtla-insert_USB-dagger-r1` en el paso 4999 y se reanuda durante 2000 pasos adicionales con `--resume --num-train-steps 5000 --lr-schedule.decay-steps 5000`, alcanzando el paso 5000. La model card advierte de que la reanudacion no equivale a un entrenamiento continuo de 5000 pasos: la tasa de aprendizaje habia decaido a 2.5e-6 en el paso 3000 y, al reanudar con `decay-steps 5000`, volvio a subir hasta aproximadamente 1.1e-5 antes de decaer de nuevo a 2.5e-6 en el paso 5000. La carpeta `2999/` corresponde a una ejecucion de 3000 pasos con decaimiento coseno de 2.5e-5 a 2.5e-6. El repositorio incluye ademas `contribution/` (paso 3k) y `contribution_5k/`, generados con `scripts/sense_contribution.py` sobre fotogramas de entrenamiento.
 
 ## Capacidades
 
-- Control robótico de manipulación para la tarea de inserción de conector USB, con política de acción entrenada por imitación (DAgger).
-- Fusión multimodal con expertos separados por sentido, incluyendo señal táctil, lo que permite explotar información de contacto durante la inserción.
-- Ejecución de políticas multi-paso en entornos simulados o reales, según el stack openpi.
-- Capacidades de visión-lenguaje-acción heredadas de la base pi0.5 (percepción visual e instrucciones en lenguaje), aunque no se detallan en la información disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso en el sentido de LLM: no disponible.
-- Capacidades multilingües: no disponible.
-- Modo thinking, visión o audio como modelo general: no disponible; es un modelo específico de política robótica.
+- Politica visomotora para manipulacion robotica: genera acciones a partir de observaciones visuales y tactiles.
+- Integracion de retroalimentacion tactil mediante modulos MoE por sentido.
+- Entrenamiento con DAgger, lo que implica capacidad de recuperacion ante estados fuera de la distribucion de las demostraciones.
+- Analisis de contribucion por sentido incluido en el repositorio (`contribution/`, `contribution_5k/`).
+- No se documentan capacidades de generacion de texto, razonamiento simbolico, codigo, matematicas, tool calling ni agentes conversacionales.
+- No se documentan capacidades multilingues ni modos de pensamiento.
 
 ## Casos de uso
 
-- Inserción de conectores USB en líneas de ensamblaje: el modelo ejecuta la política de inserción entrenada, usando la señal táctil para detectar contacto y corregir la alineación cuando la visión es ambigua.
-- Investigación en VLA táctiles: sirve como checkpoint de referencia para estudiar el efecto de la MoE por sentido frente a arquitecturas sin experto táctil, comparando con el modelo base y con variantes de 5000 pasos.
-- Ablación de contribución sensorial: el directorio `contribution/` permite analizar qué aporta cada modalidad a la política, útil para diseñar nuevos modelos táctiles.
-- Reanudación y ajuste fino: el estado del optimizador en `2999/train_state/` permite continuar el entrenamiento hasta 5000 pasos o adaptarlo a una tarea de inserción similar.
-- Prototipado de control fino en robótica de precisión: tareas de ensamblaje con tolerancias milimétricas donde la política aprendida por imitación con DAgger reduce el coste de programación manual.
-- Docencia y experimentación con openpi: el checkpoint se puede cargar en el stack openpi para reproducir el pipeline de entrenamiento y evaluación en simulador (pendiente según el autor).
+- Insercion robotica de conectores USB: el modelo actua como politica de control para alinear y empujar el conector en la ranura, usando vision para la aproximacion y tacto para detectar contacto y corregir la trayectoria.
+- Manipulacion de precision con tolerancias ajustadas: la combinacion de vision y tacto permite detectar atascos o desalineaciones que solo con vision serian dificiles de percibir.
+- Investigacion en politicas tactiles con MoE: el repositorio incluye scripts de contribucion por sentido que permiten analizar que modalidad aporta informacion en cada fase de la tarea.
+- Entrenamiento DAgger en robotica: sirve como punto de partida para experimentos de recogida iterativa de datos y correccion de errores en tareas de ensamblaje.
+- Transferencia a tareas de ensamblaje similares: la arquitectura `pi0.5` con MoE por sentido puede reutilizarse como base para otras tareas de insercion (conectores, clavijas, componentes) reentrenando con datos especificos.
+- Analisis de ablacion de modalidades: los checkpoints `4999/` y `2999/` y los directorios de contribucion permiten comparar el efecto de mas pasos de entrenamiento y de la reanudacion con distinto calendario de tasa de aprendizaje.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que la evaluación en simulador está pendiente.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que la evaluacion en simulador esta pendiente ("Simulator evaluation: pending").
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el repo pesa 9,7 GB e incluye estado del optimizador, por lo que el tamaño real de los pesos de inferencia es menor pero no se especifica.
-- GPU recomendadas: no disponible en la información proporcionada.
-- ¿Cabe en GPU de consumo? no disponible.
-- Opciones de despliegue: el stack openpi (scripts `scripts/train.py` y carga de `params/` y `assets/` para inferencia); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 19.5 GB, pero incluye estado del optimizador (`train_state`) y registros, por lo que el tamano de los parametros de inferencia es menor y no se detalla.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: el modelo usa la libreria `openpi` (pipeline `openpi` en las etiquetas); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| openvtla_insert_USB_dagger_sense_nodrop (ftbest) | no disponible | no disponible | sin benchmarks publicados | other | Hugging Face |
-| yrpark/openvtla-insert_USB-dagger-r1 | no disponible | no disponible | no disponible | other | Hugging Face |
-| Modelo base pi0.5 / openpi | no disponible | no disponible | no disponible | según openpi | GitHub / Hugging Face |
-
-No se dispone de datos de rendimiento de ninguno de los tres, por lo que la comparación cuantitativa no es posible con la información disponible.
+No disponible. La model card solo menciona como referencia el checkpoint previo `yrpark/openvtla-insert_USB-dagger-r1` (paso 4999), del que deriva este modelo, y advierte de que no es directamente comparable con ejecuciones de 5k pasos desde el modelo base. No se proporcionan datos de otros modelos comparables.
 
 ## Limitaciones y advertencias
 
-- Específico de una única tarea (inserción de USB); no es un modelo general ni un LLM.
-- Entrenado 3000 pasos desde un checkpoint DAgger, no desde el modelo base; el autor advierte que no es comparable con ejecuciones de 5000 pasos.
-- Reanudar el entrenamiento no reproduce una ejecución continua por el reschedule del learning rate.
-- Evaluación en simulador pendiente: no hay evidencia publicada de éxito en la tarea.
-- Licencia "other": es necesario revisar los términos del autor antes de cualquier uso comercial.
-- Sin datos de sesgos, alucinación o cobertura idiomática; al ser un modelo de política, el riesgo relevante es el fallo de la política en condiciones no vistas.
-- Artefacto de investigación con 0 descargas y 0 likes; sin garantías de mantenimiento.
+- Evaluacion en simulador pendiente: no hay evidencia publicada de rendimiento en la tarea.
+- No es directamente comparable con entrenamientos de 5k pasos desde el modelo base, porque parte de un checkpoint ya entrenado con DAgger.
+- La reanudacion con `decay-steps 5000` provoca un repunte de la tasa de aprendizaje en el paso 3000, por lo que `4999/` no equivale a una ejecucion continua de 5000 pasos.
+- Licencia "other": no se detallan los terminos, por lo que el uso comercial requiere revisar las condiciones del autor.
+- Modelo especifico de una unica tarea (insercion de USB); no se documenta generalizacion a otras tareas.
+- No se documentan sesgos, riesgos de alucinacion ni limitaciones de idioma porque no es un modelo de lenguaje.
+- El repositorio incluye `train_state` (optimizador) y registros; para inferencia solo se necesitan `params/` y `assets/`, segun la model card.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/yrpark/openvtla-insert_USB-dagger_sense_nodrop-ftbest
-- Modelo de partida (r1): https://huggingface.co/yrpark/openvtla-insert_USB-dagger-r1
-- Repositorio de referencia táctil: https://github.com/YuriPark0123/tactile_base
+- Checkpoint base: https://huggingface.co/yrpark/openvtla-insert_USB-dagger-r1
+- Repositorio `tactile_base` (documentacion MoE en `docs/moe.md`): https://github.com/YuriPark0123/tactile_base

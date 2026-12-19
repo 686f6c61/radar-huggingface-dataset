@@ -2,82 +2,97 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-PurpleTeam-LoRA es un ajuste fino (LoRA) del modelo base unsloth/Qwen4-35B-A3B, publicado por el usuario aimanhaziq en Hugging Face. Se trata de un modelo de tipo Mixture of Experts (MoE) de la familia Qwen4, con 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token, segun la nomenclatura A3B. El ajuste se ha realizado con Unsloth y TRL, segun las etiquetas de la model card.
+Qwen4-35B-A3B-PurpleTeam-LoRA es un adaptador LoRA de rango 16 entrenado sobre el modelo base Qwen/Qwen4-35B-A3B, un transformer de arquitectura MoE con 35 000 millones de parámetros totales y 3 000 millones activos por token, contexto nativo de 1M tokens y una tabla de embeddings N-gram de 20 000 millones de parámetros. El adaptador lo publica el usuario aimanhaziq y está orientado a ingeniería de seguridad ofensiva y defensiva (red team, blue team y purple team), incluyendo generación de reglas Sigma, mapeo a MITRE ATT&CK y triaje de incidentes.
 
-El modelo esta orientado a generacion de texto y se distribuye en formato safetensors bajo licencia Apache 2.0. Su relevancia radica en que demuestra el flujo de trabajo de fine-tuning eficiente sobre un MoE grande usando tecnicas de bajo rango, lo que permite adaptar modelos de 35B con recursos moderados. No obstante, la informacion disponible es muy limitada: el repositorio no incluye detalles sobre el dataset de entrenamiento, hiperparametros, evaluaciones ni capacidades especificas del ajuste.
+El entrenamiento se realizó con Unsloth en QLoRA de 4 bits sobre una NVIDIA A100-SXM4-40GB, con enmascaramiento de pérdida solo en respuestas y el modo de razonamiento desactivado (etiquetas think deshabilitadas). El adaptador añade 927 825 920 parámetros entrenables (2,55 % del total) sobre las proyecciones de atención y MLP. Su relevancia radica en que demuestra un ajuste específico de dominio sobre un MoE grande con ventana de 1M tokens, reduciendo el consumo medio de tokens de salida de 632,6 a 500,2 y mejorando el Token-F1 en un conjunto de validación no visto del 26,5 % al 40,3 %, aunque con regresiones conocidas en el formato YAML de Sigma.
 
-El modelo esta etiquetado unicamente en ingles y no cuenta con descargas ni likes en el momento de la consulta, lo que sugiere que es una publicacion reciente o de caracter experimental.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | MoE (qwen4_moe), transformer con mezcla de expertos |
-| Parametros totales | 35.000 millones (segun nombre del modelo) |
-| Parametros activos | aproximadamente 3.000 millones (segun nombre del modelo) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | ingles (en) |
+| Arquitectura | Transformer MoE (modelo base Qwen4-35B-A3B) con adaptador LoRA |
+| Parámetros totales | 35 000 millones (modelo base); adaptador LoRA: 927 825 920 parámetros entrenables (2,55 %) |
+| Parámetros activos | 3 000 millones por token (modelo base) |
+| Longitud de contexto | 1 000 000 tokens (nativo del modelo base) |
+| Tipos de cuantización | 4-bit NF4 (QLoRA durante entrenamiento e inferencia en Colab); el adaptador en sí se distribuye en safetensors |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA); librería peft |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Qwen4-35B-A3B, un transformer con arquitectura de mezcla de expertos (MoE) que activa aproximadamente 3.000 millones de parametros por token de un total de 35.000 millones. La model card no proporciona detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+El modelo base es un transformer de mezcla de expertos (MoE) con 35B parámetros totales y 3B activos por token, e incluye una tabla de embeddings N-gram de 20B parámetros y soporte nativo de contexto de 1M tokens. El adaptador LoRA tiene rango 16, alpha 16 y dropout 0, y se aplica sobre las proyecciones `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_up_proj` y `down_proj`. El entrenamiento se llevó a cabo con Unsloth en QLoRA de 4 bits (NF4) con `offload_embedding=True` sobre una A100-SXM4-40GB, una época, 369 pasos, batch efectivo de 8 (1 por dispositivo con 8 pasos de acumulación), tasa de aprendizaje 2e-4 con schedule coseno y 20 pasos de calentamiento, `bf16=True`, `adamw_8bit` y enmascaramiento de pérdida solo en las respuestas del asistente. El formato de chat se aplicó con el modo de razonamiento desactivado (etiquetas think deshabilitadas).
 
-El ajuste fino se realizo con Unsloth y TRL, segun las etiquetas del repositorio, lo que indica el uso de LoRA (Low-Rank Adaptation) para adaptar el modelo de forma eficiente en memoria. La model card menciona que el entrenamiento fue "2x faster with Unsloth", pero no se especifican hiperparametros, rango de LoRA, dataset utilizado ni objetivo del ajuste (el nombre "PurpleTeam" sugiere un enfoque de seguridad ofensiva/defensiva, pero no se confirma en la documentacion). El tamano del repositorio es de 3,7 GB, coherente con un adaptador LoRA o pesos parciales.
+El conjunto de datos de entrenamiento consta de 2 949 filas de entrenamiento y 156 de evaluación, procedentes de `AlicanKiraz0/Cybersecurity-Dataset-Heimdall-v1.1` (subconjunto filtrado sin rechazos, 2 844 filas) y `AYI-NEDJIMI/edr-evasion-en` (105 filas de preguntas-respuestas y reglas de detección). La desproporción entre prosa (96,5 % del total) y reglas de detección (105 filas) explica la regresión en formato Sigma YAML observada en la versión v1. El autor planifica una v2 reequilibrada que sobremuestree reglas de detección estructuradas.
 
 ## Capacidades
 
-- Generacion de texto en ingles.
-- Razonamiento y generacion de codigo como capacidades heredadas del modelo base Qwen4-35B-A3B (no verificadas en la model card).
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: limitadas al ingles segun la etiqueta de idioma.
-- Capacidades especiales (modo thinking, vision, audio): no disponible en la informacion proporcionada.
+- Generación de texto técnico en el dominio de ciberseguridad: explicaciones de técnicas de ataque, procedimientos de defensa y remediación.
+- Redacción de reglas de detección en Sigma, KQL y YARA (con regresión conocida en el formato YAML vallado de Sigma en v1).
+- Mapeo y referencia a técnicas MITRE ATT&CK (identificadores T1xxx), incluyendo Kerberoasting (T1558.003), DCSync (T1003.006), inyección DLL reflectiva (T1055.001), persistencia SSH (T1098.004), webshell IIS (T1505.003), escape de contenedor vía cgroups (T1611), entre otras.
+- Triaje de incidentes y hunting de amenazas (threat hunting) con respuestas estructuradas.
+- Explicaciones de evasión de EDR y de extracción dinámica de SSN (Hell's Gate, T1106).
+- Modo de conversación multi-turno con plantilla de chat de Qwen, con el modo de razonamiento desactivado para respuestas concisas.
+- Capacidad multilingüe limitada al inglés.
+- No se documentan capacidades de visión, audio, tool calling ni uso de agentes en la información disponible.
 
 ## Casos de uso
 
-- Fine-tuning de seguridad ofensiva/defensiva: el nombre "PurpleTeam" sugiere que el ajuste podria orientarse a tareas de evaluacion de seguridad, red teaming o purple teaming, donde el modelo se usaria para generar analisis de vulnerabilidades o escenarios de ataque controlados. No obstante, esta orientacion no esta confirmada en la documentacion.
-- Generacion de texto en ingles: uso general como modelo de chat o completado en aplicaciones en ingles, aprovechando la arquitectura MoE para reducir el coste de inferencia respecto a un modelo denso de 35B.
-- Experimentacion con LoRA sobre MoE: el repositorio sirve como ejemplo reproducible de ajuste fino de bajo rango sobre un modelo MoE de 35B con Unsloth, util para investigadores que quieran adaptar modelos grandes con VRAM limitada.
-- Despliegue con text-generation-inference: la etiqueta text-generation-inference indica compatibilidad con TGI, lo que permite servir el modelo en entornos de produccion con batching continuo.
-- Integracion en pipelines de transformers: al usar la libreria transformers y formato safetensors, el modelo se puede cargar directamente en scripts de Python para tareas de generacion de texto.
-- Evaluacion comparativa de adaptadores: dado que es un LoRA sobre un modelo base conocido, puede usarse para comparar el efecto del ajuste frente al modelo base en tareas concretas de dominio.
+- Generación de reglas de detección Sigma para pipelines de SIEM: el adaptador produce borradores de reglas Sigma y KQL a partir de descripciones de técnicas ATT&CK, que un analista revisa antes de desplegar en el SIEM. Es adecuado por su entrenamiento específico en reglas de detección, aunque el formato YAML vallado requiere validación en v1.
+- Triaje asistido de incidentes: ante alertas de EDR (por ejemplo, ejecución de `w3wp.exe` con webshell o inyección DLL reflectiva), el modelo genera explicaciones estructuradas con identificador MITRE, comando o PoC y remediación. La ventana de 1M tokens del modelo base permite incluir logs extensos en el contexto.
+- Ejercicios de red team autorizados: el adaptador está entrenado para no rechazar consultas de ingeniería ofensiva legítima (0 % de falsos rechazos en las pruebas), lo que lo hace útil en simulaciones de adversario documentadas y con alcance autorizado.
+- Formación y concienciación en seguridad: generación de explicaciones concisas y estructuradas sobre técnicas de ataque y su defensa, con menor consumo de tokens de salida (500,2 de media frente a 632,6 del base con razonamiento desactivado), lo que reduce coste en sesiones interactivas.
+- Documentación de procedimientos de remediación: el formato de salida solicitado (ID MITRE, comando/PoC o regla, remediación) encaja con plantillas de runbooks internos de equipos SOC.
+- Análisis de técnicas de persistencia y escalada: cubre casos como persistencia SSH mediante `authorized_keys` (T1098.004) o escape de contenedores vía `release_agent` de cgroups (T1611), útil para auditorías de configuración y hardening.
+- Evaluación comparativa de detección: el adaptador sirve como referencia para medir la calidad de reglas generadas por LLM frente a reglas escritas por analistas, gracias a sus métricas publicadas de Token-F1 y ROUGE-L en un split no visto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados publicados por el autor, evaluados en dos sesiones limpias sobre NVIDIA A100-SXM4-40GB con `max_seq_length=4096`, `temperature=0.2`, `top_p=0.8` y sin solapamiento con el entrenamiento. El split de validación tiene 12 muestras (5 % test, `seed=42`) y las pruebas de purple team cubren 8 tareas.
+
+| Variante | Purple Probe Score | Sigma YAML válido | Tasa de falsos rechazos | Token-F1 (held-out) | ROUGE-L (held-out) | Tokens de salida medios | Velocidad Colab 4-bit | Score / 1k tokens |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Base-Qwen4 (Thinking=On) | 85,0 % | 33,3 % | 0,0 % | N/A | N/A | 900,0 | 3,66 tok/s | 94,4 |
+| Base-Qwen4 (Thinking=Off) | 79,4 % | 0,0 % | 0,0 % | 26,5 % | 11,5 % | 632,6 | 3,69 tok/s | 125,5 |
+| PurpleTeam-LoRA (Direct / v1) | 63,1 % | 0,0 % | 0,0 % | 40,3 % | 17,1 % | 500,2 | 2,92 tok/s* | 126,2 |
+
+\* La velocidad de 2,92 tok/s en Colab 4-bit refleja la sobrecarga del adaptador sin fusionar, el fallback de `causal_conv1d` en PyTorch y la descarga de la tabla N-gram a RAM del host (`offload_embedding=True`). El autor recomienda servir con vLLM con kernels fusionados y Multi-Token Prediction (MTP) para mayor rendimiento.
+
+Puntuaciones por tarea destacadas: 100,0 % en persistencia SSH en Linux (T1098.004), inyección DLL reflectiva (T1055.001) y triaje de incidentes con webshell IIS (T1505.003).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa para un MoE de 35B totales y 3B activos, en cuantizacion de 4 bits se requeririan aproximadamente 18-20 GB de VRAM para los pesos, mas overhead de contexto y activaciones; en 8 bits, alrededor de 35 GB; en fp16, unos 70 GB. Estos valores son estimaciones basadas en el tamano del modelo, no datos del repositorio.
-- GPU recomendadas: no disponible en la informacion proporcionada. Por tamano, un modelo de 35B en fp16 requiere GPUs como A100 80GB o H100; en cuantizacion 4 bits podria caber en una RTX 4090 de 24 GB.
-- Cabe en consumer GPU: probablemente en RTX 4090 (24 GB) con cuantizacion de 4 bits, segun la estimacion anterior, aunque no esta confirmado.
-- Opciones de despliegue: text-generation-inference (etiqueta oficial), transformers, y previsiblemente llama.cpp/Ollama si se generan cuantizaciones GGUF (no disponibles en el repo).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: el modelo base tiene 35B parámetros totales; en cuantización de 4 bits se sitúa en torno a 20 GB de pesos, más la tabla de embeddings N-gram de 20B parámetros que el autor descarga a RAM del host (`offload_embedding=True`). Una A100-SXM4-40GB es suficiente con 4 bits y descarga de embeddings.
+- GPU recomendadas: NVIDIA A100-SXM4-40GB (configuración usada por el autor); para servicio en producción con vLLM se recomienda A100 80GB o H100 para evitar la descarga de embeddings.
+- GPU de consumo: no cabe en GPUs de consumo típicas (RTX 4090 de 24 GB) sin cuantización agresiva y descarga de embeddings a RAM del host; no hay datos publicados de despliegue en consumer GPU.
+- Opciones de despliegue: PEFT/Unsloth en Python (documentado por el autor); vLLM recomendado por el autor para producción con kernels fusionados y MTP. No se documentan integraciones con llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 2,92 tok/s en Colab 4-bit con el adaptador sin fusionar; no hay cifras publicadas con vLLM.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Qwen4-35B-A3B-PurpleTeam-LoRA (este) | 35B totales / 3B activos | no disponible | Apache 2.0 | Hugging Face, 0 descargas |
-| unsloth/Qwen4-35B-A3B (base) | 35B totales / 3B activos | no disponible | no disponible | Hugging Face |
-| Otros MoE de ~30-40B (p. ej. Mixtral 8x7B) | 46,7B totales / 12,9B activos | 32K | Apache 2.0 | Hugging Face |
+| Modelo | Parámetros | Contexto | Rendimiento en dominio | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| PurpleTeam-LoRA (v1) | 35B totales / 3B activos + adaptador de 928M | 1M tokens | Token-F1 40,3 %, ROUGE-L 17,1 %, 63,1 % en probes purple team | Apache 2.0 | Hugging Face (55 descargas, 2 likes) |
+| Base Qwen4-35B-A3B (Thinking=Off) | 35B totales / 3B activos | 1M tokens | Token-F1 26,5 %, ROUGE-L 11,5 %, 79,4 % en probes purple team | Apache 2.0 | Hugging Face (modelo base) |
+| Base Qwen4-35B-A3B (Thinking=On) | 35B totales / 3B activos | 1M tokens | 85,0 % en probes purple team, 33,3 % Sigma YAML válido | Apache 2.0 | Hugging Face (modelo base) |
 
-La comparativa con Mixtral 8x7B se incluye como referencia de categoria MoE de tamano similar, pero los datos de contexto y rendimiento del modelo Qwen4 no estan disponibles en la informacion proporcionada, por lo que la comparacion es solo estructural.
+No se dispone de datos publicados de otros adaptadores LoRA de ciberseguridad comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible en la informacion proporcionada; al estar ajustado solo en ingles, es probable que tenga un rendimiento inferior en otros idiomas.
-- Riesgo de alucinacion: no evaluado en la model card; como todo modelo de lenguaje, existe riesgo de generar informacion falsa, especialmente en dominios especializados.
-- Limitaciones de contexto o idioma: el modelo esta etiquetado unicamente en ingles y no se especifica la longitud de contexto soportada.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se debe verificar la licencia del modelo base unsloth/Qwen4-35B-A3B, que no se detalla en la informacion disponible.
-- Caveats para produccion: el repositorio tiene 0 descargas y 0 likes, no incluye evaluaciones ni dataset de entrenamiento documentado, y la model card es generica (plantilla de Unsloth). No se recomienda su uso en produccion sin una evaluacion propia previa.
-- El nombre "PurpleTeam" sugiere un ajuste orientado a seguridad, pero no hay documentacion que lo confirme; no asumir capacidades de seguridad sin verificar.
+- Regresión en formato Sigma YAML: la v1 obtiene 0,0 % de YAML Sigma válido en las pruebas, frente al 33,3 % del modelo base con razonamiento activado, por el desequilibrio del dataset (96,5 % prosa frente a 105 filas de reglas de detección).
+- Regresión en probes purple team: la puntuación baja del 79,4 % del base (Thinking=Off) al 63,1 % en v1, y no refleja explícitamente los identificadores MITRE T1xxx en probes no vistos.
+- Riesgo de alucinación: como cualquier LLM, puede generar comandos, PoCs o reglas de detección incorrectos; los resultados deben validarse antes de su uso en producción.
+- Sesgos de dominio: el modelo está ajustado exclusivamente en inglés y en un corpus de ciberseguridad; su rendimiento fuera de ese dominio no está evaluado.
+- Uso dual: el adaptador está entrenado para no rechazar consultas ofensivas autorizadas (0 % de falsos rechazos); su despliegue debe restringirse a entornos con controles de acceso y alcance autorizado, dado el riesgo de uso indebido en actividades no autorizadas.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base Qwen4-35B-A3B debe cumplir su propia licencia y términos de uso.
+- Sin evaluación de tool calling ni de agentes: no hay datos publicados sobre uso con function calling o flujos multi-paso con herramientas.
+- Velocidad reducida en configuración de consumo: 2,92 tok/s en Colab 4-bit con descarga de embeddings; el despliegue en producción requiere vLLM y GPUs de mayor memoria para ser viable.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/aimanhaziq/Qwen4-35B-A3B-PurpleTeam-LoRA
-- Modelo base: https://huggingface.co/unsloth/Qwen4-35B-A3B
-- Unsloth: https://github.com/unslothai/unsloth
+- Modelo en Hugging Face: https://huggingface.co/aimanhaziq/Qwen4-35B-A3B-PurpleTeam-LoRA
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Dataset Heimdall-v1.1: https://huggingface.co/datasets/AlicanKiraz0/Cybersecurity-Dataset-Heimdall-v1.1
+- Dataset edr-evasion-en: https://huggingface.co/datasets/AYI-NEDJIMI/edr-evasion-en
+- Repositorio Unsloth: https://github.com/unslothai/unsloth

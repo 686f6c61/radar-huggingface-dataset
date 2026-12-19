@@ -5,7 +5,7 @@
   "author": "nbKPS",
   "url": "https://huggingface.co/nbKPS/Vellum-v3-GGUF",
   "created_at": "2026-12-13T03:33:01.000Z",
-  "updated_at": "2026-12-16T01:19:04.000Z",
+  "updated_at": "2026-12-18T16:05:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -28,7 +28,7 @@
     "imatrix"
   ],
   "likes": 0,
-  "downloads_30d": 1413,
+  "downloads_30d": 1673,
   "trending_score": 0,
   "parameters": 26976354816,
   "parameters_human": "26.98B",

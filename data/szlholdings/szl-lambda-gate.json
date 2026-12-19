@@ -37,26 +37,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Technical Tip: Understanding the IKEv2 debugs SA_INIT and IKE_AUTH",
-      "url": "https://community.fortinet.com/fortigate-3/technical-tip-understanding-the-ikev2-debugs-sa-init-and-ike-auth-144926",
-      "snippet": "Sep 20, 2023 · The IKE_SA_INIT message exchange negotiates and establishes a shared secret key using Diffie-Hellman, and it …Read more"
-    },
-    {
-      "title": "Troubleshooting Tip: IPsec tunnel troubleshooting (IKE negotiations ...",
-      "url": "https://community.fortinet.com/fortigate-3/troubleshooting-tip-ipsec-tunnel-troubleshooting-ike-negotiations-debugging-92770",
-      "snippet": "Aug 16, 2020 · Starting from FortiOS v7.6.3, it is possible to run IKE debugging directly from the GUI by navigating to VPN -> VPN …Read more"
-    },
-    {
-      "title": "FortiGate IKEv2 EAP Debug: Wire Analysis",
-      "url": "https://infosecmonkey.com/fortigate-ikev2-remote-access-with-eap-what-actually-happens-on-the-wire/",
-      "snippet": "Oct 7, 2026 · IKE_SA_INIT builds an encrypted channel with nobody authenticated. The first IKE_AUTH carries the client identity …Read more"
-    },
-    {
-      "title": "Troubleshooting IPsec VPN IKEv1 - Fortinet Documentation",
-      "url": "https://docs.fortinet.com/document/fortiendpoint/latest/administration-guide/343169/troubleshooting-ipsec-vpn-ikev1",
-      "snippet": "When troubleshooting phase 1 negotiation failure, ensure that the FortiGate settings under the respective IKE SA (config vpn ipsec …Read more"
-    }
-  ]
+  "sources": []
 }

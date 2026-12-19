@@ -2,92 +2,82 @@
 
 ## Resumen
 
-Amawta 1.5B-estate-sft-v1 (identificador de repositorio SZL-Khipu-1.5B-estate-sft-v1) es un adaptador LoRA publicado por SZLHOLDINGS sobre un modelo base de 1.543.714.304 parámetros (aproximadamente 1,5B). El adaptador se ha entrenado mediante SFT (supervised fine-tuning) sobre un volumen de entrenamiento interno denominado "estate", en la oleada w33 y con reanudación de un checkpoint r16. La model card no declara capacidades, calidad ni estado de promoción: se limita a copiar los valores del recibo de entrenamiento.
+SZL-Khipu-1.5B-estate-sft-v1 es un adaptador LoRA (no un modelo completo) publicado por SZLHOLDINGS sobre un modelo base identificado en la ficha como SZLHOLDINGS/SZL-Khipu-1.5B, aunque la propia model card marca el campo base como "UNKNOWN" y describe el origen como una ruta local de un volumen de entrenamiento ("local estate copy, not an HF id"). Se distribuye con la librería `peft` y el pipeline `text-generation`, bajo licencia Apache 2.0.
 
-El elemento más relevante de esta publicación es su transparencia sobre el proceso, no su rendimiento. El recibo `model_receipt.json` registra 200 pasos de entrenamiento, una pérdida inicial de 13,652 y una pérdida final de 13,009 (mínimo de 12,926), con un tiempo de ejecución de 155,1 segundos en una única GPU. La relación pérdida final / pérdida inicial es de 0,95, es decir, la pérdida apenas se movió durante el entrenamiento. El autor lo indica explícitamente y no formula ninguna afirmación de calidad.
+El adaptador corresponde a un ajuste supervisado (SFT) de una "estate training volume harvest" (oleada w33, reanudación con rango r16) publicado el 26 de noviembre de 2026. El nombre del repositorio sugiere una escala de 1.5B parámetros, pero el autor no verifica el recuento de parámetros y la propia tarjeta declara explícitamente que no formula ninguna afirmación de calidad. El recibo de entrenamiento registra 200 pasos, una pérdida inicial de 13,65 y final de 13,01 (ratio 0,95), es decir, una variación mínima de la pérdida durante el run.
 
-El modelo base figura como "UNKNOWN" en el YAML de la model card y como "SZLHOLDINGS/SZL-Khipu-1.5B" en los metadatos del Hub. La model card menciona además que Khipu permanece "gated" y sin promocionar mientras se resuelva una condición de abstención restringida. En la práctica, se trata de un adaptador experimental de bajo interés para producción, útil como artefacto de auditoría de un pipeline de entrenamiento.
+Su relevancia es limitada y de carácter experimental: se trata de un artefacto de gobernanza interna de SZLHOLDINGS con 52 descargas y 0 likes, sin benchmarks publicados, sin datos de arquitectura y con un estado de promoción explícitamente no confirmado ("Khipu stays gated and unpromoted while its restricted abstention condition is unresolved").
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada del modelo base; arquitectura exacta no disponible) |
-| Parametros totales | 1.543.714.304 (modelo base); el adaptador LoRA añade un número no especificado de parámetros entrenables |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; la cuantización depende del modelo base) |
-| Idiomas soportados | en (inglés, según el campo de idiomas del Hub) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptador LoRA/PEFT) |
-| Libreria | peft |
-| Modelo base | SZLHOLDINGS/SZL-Khipu-1.5B (YAML: UNKNOWN) |
-| Rango LoRA | r16 (según la model card) |
-| Pasos de entrenamiento | 200 |
-| Pérdida inicial / final | 13,652 / 13,009 (mínimo 12,926) |
-| Tiempo de entrenamiento | 155,1 s en 1 GPU |
-| Descargas / likes | 30 / 0 |
+| Arquitectura | No disponible (adaptador LoRA sobre modelo base no especificado) |
+| Parametros totales | No disponible (el nombre del repo indica 1.5B, sin verificar; el recuento de parámetros no está verificado) |
+| Parametros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Inglés (`en`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA de rango 16 (r16) sobre un modelo base de 1,5B parámetros. No se dispone de información sobre la arquitectura interna del modelo base (número de capas, cabezas de atención, tipo de atención, tokenizador ni vocabulario). El adaptador se ha entrenado mediante SFT sobre un volumen local de entrenamiento ("estate"), no sobre un identificador del Hub, lo que dificulta la reproducibilidad desde fuera del entorno del autor.
+No se dispone de información sobre la arquitectura del modelo base: la model card marca el campo `base` como "UNKNOWN" y el campo `relation` como "UNKNOWN", y el origen se describe como una copia local en un volumen de entrenamiento ("estate volume path"), no como un identificador de Hugging Face. El artefacto publicado es un adaptador LoRA con rango r16 (según la nota "w33 wave, r16 resume"), entrenado mediante SFT sobre ese volumen.
 
-Los datos registrados en el recibo son los siguientes: 200 pasos, pérdida inicial de 13,652, pérdida mínima de 12,926 y pérdida final de 13,009, con un tiempo de ejecución de 155,1 segundos en la GPU 0. La reducción de pérdida es marginal (relación 0,95), lo que sugiere que el entrenamiento no convergió de forma significativa o que la tasa de aprendizaje y el volumen de datos fueron insuficientes. No se documenta la composición del dataset, el número de tokens, el uso de RLHF/DPO ni ninguna innovación técnica adicional (decodificación especulativa, atención lineal, etc.).
+El recibo `model_receipt.json` registra el estado del entrenamiento: `state=ok`, 200 pasos, `loss_first=13.652318954467773`, `loss_min=12.926498413085938`, `loss_last=13.008705139160156`, tiempo de ejecución de 155,1 s y `gpu=0`. La relación pérdida final / pérdida inicial es de 0,95, lo que indica que la pérdida apenas se movió durante el run. No se documentan datos de entrenamiento (número de tokens, composición del dataset), ni uso de RLHF/DPO, ni innovaciones técnicas como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Generación de texto: el pipeline declarado es `text-generation`, pero no se documenta ninguna evaluación de calidad.
-- No se declara soporte de tool calling ni function calling.
-- No se declara soporte de agentes ni de razonamiento multi-paso.
-- Capacidades multilingües: solo se declara inglés (`en`).
-- No se declara modo de razonamiento (thinking), visión, audio ni ninguna capacidad especial.
-- No se han publicado resultados que permitan verificar ninguna capacidad concreta.
+- Generación de texto en inglés, según el pipeline declarado (`text-generation`) y el idioma listado (`en`).
+- Ajuste mediante adaptador LoRA sobre un modelo base no identificado; las capacidades efectivas dependen por completo de dicho modelo base, que no está documentado.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documenta capacidad multilingüe más allá del inglés.
+- No se documenta ninguna capacidad especial (modo de razonamiento con etiquetas think, visión, audio, etc.).
+- La model card declara explícitamente que no se formulan afirmaciones de calidad sobre el adaptador.
 
 ## Casos de uso
 
-- Auditoría de pipelines de entrenamiento: el adaptador y su recibo sirven como caso de estudio para verificar que un pipeline LoRA registra correctamente pasos, pérdidas y tiempos; útil para equipos que construyen infraestructura de trazabilidad.
-- Reproducción de experimentos de SFT: dado que se documentan rango, pasos y pérdidas, puede emplearse como referencia para comparar configuraciones de entrenamiento en modelos de 1,5B.
-- Pruebas de integración con PEFT: permite validar que un stack basado en `peft` carga correctamente un adaptador safetensors y lo aplica sobre el modelo base.
-- Docencia sobre fine-tuning: sirve para ilustrar el caso de una pérdida que apenas desciende y las implicaciones de publicar un adaptador sin evaluación de calidad.
-- Evaluación de riesgos de publicación: útil para estudiar cómo se documenta (o no) el estado de promoción y las condiciones de acceso de un modelo en el Hub.
-- No se recomienda su uso en aplicaciones de producción orientadas al usuario final, dada la ausencia de evaluación y la falta de convergencia del entrenamiento.
+- Evaluación experimental de adaptadores LoRA: el artefacto puede cargarse con la librería `peft` sobre el modelo base correspondiente para inspeccionar el efecto del ajuste SFT, aunque la pérdida registrada (ratio 0,95) sugiere un efecto muy limitado.
+- Reproducción de pipelines de entrenamiento internos: el recibo `model_receipt.json` permite auditar los parámetros del run (200 pasos, 155,1 s, GPU 0) como referencia de trazabilidad en un entorno de gobernanza de activos.
+- Estudio de gobernanza de modelos: la ficha documenta un caso de artefacto con estado de promoción no confirmado ("gated and unpromoted") y condición de abstención restringida sin resolver, útil como ejemplo de control de publicación.
+- Pruebas de integración de PEFT en infraestructura propia: sirve para validar la carga de adaptadores safetensors con `library_name: peft` en un pipeline de generación de texto.
+- Análisis de dominio "estate": el nombre del adaptador sugiere un ajuste orientado a un dominio inmobiliario o de patrimonio ("estate"), aunque no se documenta el dataset ni se aportan métricas que lo confirmen.
+- Banco de pruebas de robustez ante modelos de baja madurez: con 52 descargas y 0 likes, es un candidato para estudiar el comportamiento de adaptadores con entrenamiento incompleto o pérdida estancada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El único dato de rendimiento registrado es la evolución de la pérdida de entrenamiento (13,652 → 13,009 en 200 pasos), que no constituye una métrica de calidad.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible para el adaptador; para el modelo base de 1,5B, una estimación orientativa en fp16 sería de unos 3 GB de pesos más overhead de activaciones y caché KV, aunque no se confirma el tamaño real del base.
-- GPU recomendadas: no disponible. El entrenamiento registrado se ejecutó en una única GPU (gpu=0) durante 155,1 s para 200 pasos.
-- Compatibilidad con GPU de consumo: probable para el modelo base de 1,5B en cuantizaciones de 8 o 4 bits, pero no confirmada por el autor.
-- Opciones de despliegue: PEFT (carga del adaptador sobre el base); vLLM, llama.cpp, Ollama o TGI no están documentados para este artefacto.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible. El tamaño de pesos no se puede inferir del recuento de parámetros sin verificar (1.5B según el nombre del repositorio) y el tamaño del repositorio figura como 0.0 GB, lo que impide estimar el peso del adaptador.
+- GPU recomendadas: no disponible.
+- Encaje en GPU de consumo: no disponible; no hay datos de cuantización ni de tamaño real de pesos.
+- Opciones de despliegue: carga mediante la librería `peft` sobre el modelo base (no identificado); no se documentan opciones como vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponible. El único dato temporal es el del entrenamiento (155,1 s para 200 pasos en `gpu=0`), que no es una medida de inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Evaluación publicada |
-|---|---|---|---|---|---|
-| SZL-Khipu-1.5B-estate-sft-v1 | 1,5B (base) + LoRA | no disponible | apache-2.0 | safetensors (PEFT) | no |
-| Qwen2.5-1.5B | 1,5B | 32K (aprox.) | apache-2.0 | safetensors, GGUF | sí |
-| Llama-3.2-1B | 1,2B | 128K | Llama 3.2 Community | safetensors, GGUF | sí |
-| SmolLM2-1.7B | 1,7B | 8K (aprox.) | apache-2.0 | safetensors, GGUF | sí |
-
-La comparación se ofrece a título orientativo por categoría de tamaño; los datos de los modelos alternativos no provienen de la información proporcionada en esta ficha y deben verificarse en sus respectivas model cards. El artefacto de SZLHOLDINGS no dispone de evaluación publicada ni de contexto documentado, por lo que la comparación en rendimiento no es posible.
+No disponible. No se identifican alternativas comparables en la información proporcionada, dado que el modelo base no está especificado y no hay benchmarks ni especificaciones de arquitectura que permitan establecer una comparación con otros adaptadores o modelos de escala similar.
 
 ## Limitaciones y advertencias
 
-- El entrenamiento no muestra convergencia: la pérdida pasa de 13,652 a 13,009 en 200 pasos (relación 0,95), lo que indica que el adaptador probablemente no ha aprendido una tarea de forma significativa.
-- El modelo base figura como "UNKNOWN" en el YAML de la model card y como SZLHOLDINGS/SZL-Khipu-1.5B en los metadatos; la discrepancia impide verificar la procedencia exacta.
-- La model card indica que Khipu permanece "gated" y sin promocionar mientras se resuelva una condición de abstención restringida; el adaptador hereda ese estado incierto.
-- No hay evaluación de sesgos, alucinación ni robustez. No debe asumirse ningún comportamiento seguro en producción.
-- Solo se declara inglés; no hay soporte multilingüe documentado.
-- La licencia apache-2.0 permite uso comercial del artefacto, pero el uso comercial del modelo base subyacente debe verificarse por separado.
-- El repositorio tiene 0,0 GB de tamaño reportado y 30 descargas, lo que sugiere un artefacto de muy baja difusión y sin validación por parte de la comunidad.
-- La condición de "publication_eligible" figura como UNKNOWN; no debe tratarse como un modelo promocionado o listo para despliegue.
+- El modelo base está marcado como "UNKNOWN" en la propia model card; sin él, el adaptador no es funcional ni evaluable.
+- La pérdida apenas varió durante el entrenamiento (13,65 → 13,01; ratio 0,95), lo que sugiere un ajuste efectivo muy limitado.
+- El autor declara explícitamente que no formula afirmaciones de calidad sobre el artefacto.
+- Estado de gobernanza: "Khipu stays gated and unpromoted while its restricted abstention condition is unresolved"; el nombre "Amawta" es solo una propuesta de registro, no una promoción.
+- El recuento de parámetros no está verificado y no debe inferirse el tamaño de pesos ni la VRAM a partir del nombre del repositorio.
+- Idioma limitado al inglés; no hay evidencia de capacidades multilingües.
+- Sin benchmarks publicados, sin documentación de dataset de entrenamiento y sin datos de arquitectura o contexto.
+- Licencia Apache 2.0: permite uso comercial según los términos de la licencia, pero la ausencia de documentación técnica impide garantizar su idoneidad en producción.
+- Riesgo de alucinación y sesgos: no evaluados ni documentados.
+- El repositorio tiene un tamaño declarado de 0.0 GB y solo 52 descargas, lo que apunta a un artefacto de baja madurez y escasa validación comunitaria.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/SZLHOLDINGS/SZL-Khipu-1.5B-estate-sft-v1
+- Modelo en Hugging Face: https://huggingface.co/SZLHOLDINGS/SZL-Khipu-1.5B-estate-sft-v1
 - Recibo de entrenamiento: https://huggingface.co/SZLHOLDINGS/SZL-Khipu-1.5B-estate-sft-v1/blob/0c6bb7c18f8234b3dd6063ce5f6cb38e4a3376a1/model_receipt.json
-- Modelo base declarado: https://huggingface.co/SZLHOLDINGS/SZL-Khipu-1.5B (no verificado)
+- Modelo base referenciado en la ficha: https://huggingface.co/SZLHOLDINGS/SZL-Khipu-1.5B
+- Banner del repositorio: https://huggingface.co/SZLHOLDINGS/SZL-Khipu-1.5B-estate-sft-v1/resolve/main/assets/banner.svg

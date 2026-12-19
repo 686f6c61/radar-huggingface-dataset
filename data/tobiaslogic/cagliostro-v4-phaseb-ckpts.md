@@ -2,11 +2,9 @@
 
 ## Resumen
 
-`TobiasLogic/cagliostro-v4-phaseB-ckpts` es un repositorio alojado en Hugging Face bajo el identificador del usuario TobiasLogic. El propio nombre y la etiqueta `research-checkpoints` apuntan a que se trata de una coleccion de puntos de control (checkpoints) intermedios de entrenamiento, presumiblemente correspondientes a una "fase B" de la version 4 de un modelo denominado internamente Cagliostro. No obstante, el repositorio esta marcado como de acceso restringido (gated), por lo que su contenido no es publico sin aceptar previamente las condiciones del autor.
+`TobiasLogic/cagliostro-v4-phaseB-ckpts` es un repositorio de checkpoints de investigación publicado por el usuario TobiasLogic bajo licencia Apache 2.0. Se etiqueta como "small-language-model" y "research-checkpoints", lo que indica que se trata de artefactos intermedios de un proceso de entrenamiento o experimentación, no de un modelo final pulido para producción. El repositorio ocupa 129,8 GB, un tamaño que sugiere múltiples checkpoints acumulados o pesos en precisión completa, aunque no se especifica su desglose.
 
-Los datos objetivos publicamente visibles son muy limitados: cero descargas, cero "likes", un tamano de repositorio de 0.0 GB y ausencia total de informacion sobre arquitectura, numero de parametros, idiomas o tarea (pipeline). La fecha de creacion y de ultima actualizacion registradas son identicas (8 de octubre de 2026), lo que sugiere que el repositorio se subio en un unico acto sin modificaciones posteriores.
-
-En el estado actual de la informacion, no es posible evaluar tecnicamente el modelo: no hay ficha de modelo, ni paper, ni resultados de benchmarks, ni ejemplos de uso, ni pesos descargables en abierto. Cualquier afirmacion sobre sus capacidades seria especulativa. La busqueda web asociada no devolvio ninguna fuente relevante sobre este repositorio.
+La relevancia de esta ficha es limitada por la ausencia casi total de documentación técnica: no hay model card descriptiva, pipeline declarado, idiomas soportados ni datos de arquitectura o entrenamiento. El acceso está restringido (gated) y requiere aceptar condiciones en Hugging Face, lo que añade una barrera adicional para su evaluación. Aun así, se documenta lo disponible para que desarrolladores e investigadores puedan decidir si merece la pena solicitar acceso.
 
 ## Especificaciones tecnicas
 
@@ -19,74 +17,58 @@ En el estado actual de la informacion, no es posible evaluar tecnicamente el mod
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (el repositorio declara 0.0 GB, por lo que no aloja pesos en abierto) |
-
-Otros metadatos confirmados: autor `TobiasLogic`; etiquetas `research-checkpoints`, `region:us`; acceso restringido (gated); descargas 0; "likes" 0; creado y actualizado el 2026-10-08.
+| Formato de pesos | no disponible (repo de 129,8 GB; probablemente safetensors, sin confirmar) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo. No hay datos sobre si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura de espacio de estados (SSM) o un diseno hibrido. Tampoco se especifica el numero de parametros, la longitud de contexto ni la ventana de atencion.
+No se ha publicado información sobre la arquitectura del modelo en la información disponible. La etiqueta "small-language-model" sugiere un transformer de tamaño reducido, pero no se confirma ni el número de parámetros, ni si emplea técnicas como MoE, atención lineal o arquitecturas híbridas. Tampoco hay datos sobre el corpus de entrenamiento, el número de tokens procesados ni si se aplicaron fases de ajuste como SFT, RLHF o DPO.
 
-Respecto al entrenamiento, la unica pista es la etiqueta `research-checkpoints` y el sufijo `phaseB-ckpts` del nombre, que sugiere la existencia de un proceso de entrenamiento por fases con puntos de control intermedios. Se desconoce el volumen de tokens de entrenamiento, la composicion del dataset, si hubo tecnicas de alineacion (RLHF, DPO, RLHF variantes) o cualquier innovacion tecnica asociada. No hay informacion sobre decodificacion especulativa, atencion lineal ni otras optimizaciones.
+El nombre "phaseB" y la etiqueta "research-checkpoints" apuntan a que estos pesos corresponden a una fase intermedia de un experimento, posiblemente dentro de una secuencia de entrenamiento por etapas. El tamaño del repositorio (129,8 GB) es compatible con varios checkpoints guardados en paralelo o con pesos en fp32, pero no hay desglose de archivos que lo verifique.
 
 ## Capacidades
 
-No se ha publicado ninguna descripcion de capacidades en la informacion disponible. Concretamente, no hay datos sobre:
-
-- Generacion de texto, razonamiento, codigo o matematicas.
-- Soporte de tool calling o function calling.
-- Soporte de agentes o razonamiento multi-paso.
-- Capacidades multilingues.
-- Capacidades especiales (modo "thinking", vision, audio, etc.).
-
-Al tratarse de checkpoints de investigacion y de un repositorio gated sin pesos accesibles, no es posible verificar ninguna de estas capacidades.
+- No se han documentado capacidades específicas en la información disponible.
+- No hay confirmación de soporte de tool calling, function calling ni modo agente.
+- No hay confirmación de capacidades multilingües ni de idiomas soportados.
+- No hay confirmación de razonamiento multi-paso, modo thinking, visión, audio ni otras modalidades.
+- Al tratarse de checkpoints de investigación, es probable que no estén alineados ni optimizados para uso conversacional, pero esto no está confirmado.
 
 ## Casos de uso
 
-No es posible proponer casos de uso concretos y realistas sin conocer la arquitectura, el tamano, el contexto y las capacidades del modelo. Enumerar aplicaciones seria inventar datos no respaldados por la informacion disponible.
-
-A modo de orientacion general sobre este tipo de repositorios de checkpoints, y sin que ello constituya una recomendacion de uso:
-
-- Los checkpoints intermedios se emplean habitualmente para analisis de curvas de entrenamiento, no para despliegue en produccion.
-- Su uso tipico esta restringido a investigacion interna del equipo que los genera.
-- No se recomienda su integracion en pipelines de atencion al cliente, generacion de codigo u otros escenarios productivos sin una ficha tecnica y una evaluacion previas.
+- Investigación sobre dinámicas de entrenamiento: el repositorio permite inspeccionar checkpoints intermedios de una fase "phaseB" para estudiar cómo evolucionan las representaciones o la pérdida a lo largo del entrenamiento.
+- Reproducibilidad experimental: investigadores que colaboren con el autor pueden comparar sus propios checkpoints con estos artefactos bajo la misma licencia Apache 2.0.
+- Análisis de escalado y precisión: con 129,8 GB de pesos, es posible estudiar el impacto de distintas precisiones numéricas si los archivos incluyen varias versiones.
+- Fine-tuning posterior: si los checkpoints son compatibles con frameworks estándar (no confirmado), podrían servir como punto de partida para ajustes específicos en dominios concretos.
+- Evaluación comparativa de checkpoints: útil para trazar curvas de aprendizaje entre fases del mismo experimento.
+- Auditoría de artefactos de investigación: permite verificar qué se publica y bajo qué condiciones en repositorios gated, como ejercicio de transparencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-No es posible estimar requisitos de hardware al desconocerse el numero de parametros, la arquitectura y los formatos de cuantizacion. Notas sobre la informacion disponible:
-
-- VRAM estimada para inferencia: no disponible.
+- VRAM estimada para inferencia: no disponible, al no conocerse el número de parámetros ni el formato de pesos.
 - GPU recomendadas: no disponible.
-- Encaje en GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
-- Latencia y throughput: no disponible.
-- El repositorio declara un tamano de 0.0 GB y acceso gated, por lo que no hay pesos descargables en abierto para ejecutar el modelo.
+- Compatibilidad con GPU de consumo: no determinable con los datos actuales; el tamaño del repositorio (129,8 GB) sugiere que, si corresponde a un único modelo en fp32, haría falta hardware de clase servidor (A100/H100), pero esto es especulativo.
+- Opciones de despliegue: no disponibles. No hay confirmación de compatibilidad con vLLM, llama.cpp, Ollama, TGI ni otros motores.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. Al no conocerse el tamano, la arquitectura ni la tarea del modelo, no es posible identificar alternativas comparables de la misma categoria.
+No disponible. Al no conocerse el tamaño, la arquitectura ni el propósito concreto del modelo, no es posible identificar alternativas comparables de forma rigurosa.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: no hay ficha de modelo, paper ni resultados reproducibles.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de poder acceder al contenido.
-- El repositorio declara 0.0 GB, lo que indica que no aloja pesos en abierto; su contenido real no puede verificarse.
-- Cero descargas y cero "likes": no existe una comunidad que haya validado el modelo ni reportado su comportamiento.
-- Riesgo elevado de uso inadecuado: sin evaluacion publica no puede descartarse sesgo, alucinacion o comportamiento deficiente en produccion.
-- La licencia declarada es Apache 2.0, que en principio permitiria uso comercial, pero esta circunstancia no se puede confirmar para los pesos efectivos al no estar accesibles ni existir una ficha que lo detalle.
-- Idiomas soportados: no disponibles; no debe asumirse cobertura multilingue.
-- Fechas de creacion y actualizacion identicas (2026-10-08) sin historial posterior: repositorio sin mantenimiento documentado.
-- La busqueda web no devolvio ninguna fuente relevante sobre este repositorio (los resultados obtenidos correspondian a enlaces genericos de YouTube, sin relacion con el modelo).
+- Ausencia de model card: no hay información sobre sesgos, datos de entrenamiento ni evaluación, lo que impide valorar riesgos de alucinación o sesgo.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de descargar, lo que limita la reproducibilidad inmediata.
+- Etiqueta "research-checkpoints": sugiere que no es un modelo final; no debería usarse en producción sin validación exhaustiva.
+- Licencia Apache 2.0: permite uso comercial con atribución, pero al no haber documentación sobre el origen de los datos de entrenamiento, el cumplimiento en materia de derechos de autor no puede verificarse.
+- Sin idiomas declarados: no se puede asumir soporte multilingüe ni calidad en castellano.
+- Tamaño del repositorio (129,8 GB) sin desglose: dificulta planificar el almacenamiento y la descarga.
+- Fecha de creación futura (2026-10-08) y actualización posterior (2026-12-19): conviene verificar la integridad y procedencia de los artefactos antes de confiar en ellos.
+- Cero descargas registradas: no hay evidencia de uso comunitario ni de validación externa.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/TobiasLogic/cagliostro-v4-phaseB-ckpts
-- Paper: no disponible
-- Blog o documentacion: no disponible
-- Repositorio de codigo: no disponible
-- Demo: no disponible
-- Enlaces relevantes de la busqueda web: ninguno relacionado con el modelo (los resultados devueltos correspondian a YouTube y no guardan relacion con `cagliostro-v4-phaseB-ckpts`).
+- Repositorio en Hugging Face: https://huggingface.co/TobiasLogic/cagliostro-v4-phaseB-ckpts

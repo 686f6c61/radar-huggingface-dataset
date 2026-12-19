@@ -2,91 +2,80 @@
 
 ## Resumen
 
-Swar S 1 es el primer modelo publicado del proyecto Swar, un sistema de síntesis de voz (text-to-speech) para nepalí desarrollado por Kritrim-lab. Se trata de un modelo experimental de voz femenina única que cubre siete estilos de habla (neutro más seis emociones) y que fue escrito y entrenado desde cero en PyTorch, sin pesos preentrenados de terceros. El pipeline es el clásico de TTS en dos etapas: un modelo acústico que convierte texto en mel-espectrograma y un vocoder neuronal que lo convierte en audio a 22.050 Hz mono.
+Swar S 1 es un modelo de síntesis de voz (text-to-speech) en nepalí desarrollado por Kritrim-lab, presentado como el primer modelo de la familia Swar. Se trata de un sistema experimental entrenado desde cero en PyTorch, sin pesos preentrenados, que convierte texto en escritura devanagari en audio mono de 22.050 Hz. El modelo consta de dos componentes: un modelo acústico de 16,9 millones de parámetros y un vocoder de 13,5 millones de parámetros.
 
-El modelo acústico emplea un decodificador basado en flow matching con alineamiento y predicción de duraciones, mientras que el vocoder sigue una arquitectura generativa tipo Vocos. El conjunto pesa unos 0,1 GB en el repositorio: 68 MB para el modelo acústico (16,9 M de parámetros, pesos promediados tras 295.000 pasos) y 54 MB para el vocoder (13,5 M de parámetros, 220.000 pasos). Es relevante porque cubre una lengua de bajos recursos como el nepalí con un modelo ligero que se ejecuta en CPU, y porque publica pesos y código con licencias permisivas (CC BY 4.0 para los pesos, MIT para el código).
+La arquitectura sigue un esquema encoder, alineamiento y duraciones, decodificador flow matching, espectrograma mel y vocoder Vocos. El entrenamiento se realizó sobre el conjunto de datos AI4Bharat Rasa en nepalí, con una voz femenina y aproximadamente 28,7 horas de audio (21,2 horas neutras y 7,5 horas en seis emociones). Su relevancia radica en ser una alternativa ligera y de código abierto para TTS en nepalí, un idioma con escasa cobertura en sistemas de voz comerciales, y en que puede ejecutarse en CPU.
 
-La entrada debe estar en escritura devanagari; el modelo no expande abreviaturas, decimales ni símbolos, y rechaza caracteres fuera de devanagari y puntuación básica. Los estilos se controlan con etiquetas insertadas en el texto (`[happy]`, `[sad]`, etc.) que persisten hasta la siguiente etiqueta o el final del texto.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | TTS en dos etapas: modelo acústico con decodificador de flow matching, alineamiento y duraciones; vocoder generativo tipo Vocos |
-| Parámetros totales | 30,4 M (16,9 M modelo acústico + 13,5 M vocoder) |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (TTS por fragmentos de texto; sin ventana de contexto definida) |
-| Tipos de cuantización | no disponible (pesos distribuidos en punto flotante `.pt`, sin variantes GGUF/ONNX publicadas) |
-| Idiomas soportados | nepalí (ne), solo escritura devanagari |
-| Licencia | pesos CC BY 4.0; código MIT |
-| Formato de pesos | PyTorch `.pt` (`swar_acoustic.pt`, `swar_vocoder.pt`) |
+| Arquitectura | Encoder + alineamiento/duraciones + decodificador flow matching + vocoder Vocos |
+| Parametros totales | 16,9 M (modelo acustico) + 13,5 M (vocoder) = 30,4 M en total |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo TTS, no de lenguaje) |
+| Tipos de cuantizacion | No disponible (pesos en PyTorch `.pt`; no se documentan cuantizaciones) |
+| Idiomas soportados | Nepalí (ne) |
+| Licencia | CC BY 4.0 (pesos); MIT (codigo) |
+| Formato de pesos | PyTorch (`.pt`): `swar_acoustic.pt` (68 MB) y `swar_vocoder.pt` (54 MB) |
 
 ## Arquitectura y entrenamiento
 
-El sistema sigue un pipeline secuencial: texto nepalí en devanagari, codificador, módulo de alineamiento y predicción de duraciones, decodificador de flow matching que genera el mel-espectrograma, y vocoder que produce la forma de onda final a 22.050 Hz en mono. El modelo acústico tiene 16,9 M de parámetros y se distribuye con pesos promediados (weight averaging) tras 295.000 pasos de entrenamiento; el vocoder, con 13,5 M de parámetros, acumula 220.000 pasos. Ambos se entrenaron desde cero, sin inicialización desde pesos preentrenados, lo que constituye la principal particularidad técnica del proyecto.
+El modelo sigue un pipeline de síntesis neuronal con decodificación por flow matching. El texto en devanagari pasa por un encoder, se calculan alineamientos y duraciones, y un decodificador de flow matching genera el espectrograma mel, que finalmente se convierte en audio mediante un vocoder Vocos. El modelo acústico se entrenó durante 295.000 pasos y el vocoder durante 220.000 pasos. Los archivos publicados son únicamente de inferencia ("speaking-only"): no incluyen estado del optimizador ni discriminadores, por lo que no permiten reanudar el entrenamiento.
 
-Los datos de entrenamiento provienen del dataset AI4Bharat Rasa (nepalí, hablante femenina), con aproximadamente 28,7 horas en total: 21,2 horas en estilo neutro y 7,5 horas repartidas entre seis emociones. El dataset está bajo CC BY 4.0 y el repositorio no redistribuye audio ni texto de entrenamiento. No se documenta en la información disponible el uso de RLHF, DPO ni otras técnicas de alineamiento posteriores al entrenamiento supervisado. Los ficheros publicados son solo de inferencia: se han omitido el estado del optimizador y los discriminadores, por lo que no es posible reanudar el entrenamiento desde ellos.
+El entrenamiento se realizó desde cero (sin pesos preentrenados) sobre el conjunto AI4Bharat Rasa, en nepalí, con una única voz femenina y aproximadamente 28,7 horas de audio: 21,2 horas neutras y 7,5 horas repartidas en seis emociones. No se documenta el uso de RLHF ni DPO, algo esperable en un modelo TTS. La innovación principal es la combinación de flow matching con Vocos en un modelo muy compacto (30,4 M de parámetros en total) que funciona en CPU.
 
 ## Capacidades
 
-- Síntesis de voz en nepalí a partir de texto en devanagari, con salida de audio a 22.050 Hz mono.
-- Siete estilos de habla: neutro (sin etiqueta) y seis emociones controladas por etiquetas en el texto: `[angry]`, `[disgusted]`, `[fearful]`, `[happy]`, `[sad]`, `[surprised]`.
-- Control de velocidad mediante el parámetro `--speed` (valores por encima de 1 aceleran el habla).
-- Control de calidad/velocidad del decodificador con `--steps` (32 por defecto; menos pasos implican mayor rapidez y menor calidad).
-- Control de variación con `--temperature` (1.0 por defecto; valores bajos producen una voz más plana y robótica).
-- Lectura de dígitos como palabras nepalíes.
-- Ejecución en CPU, sin requerir GPU.
-- Modo de habla en vivo (`say.py`) en Linux con PipeWire.
-- No soporta tool calling, function calling, agentes, visión, audio de entrada ni razonamiento multi-paso: es exclusivamente un modelo TTS.
+- Síntesis de voz en nepalí a partir de texto en escritura devanagari.
+- Siete estilos de habla: neutro (sin etiqueta) y seis emociones controladas mediante etiquetas `[angry]`, `[disgusted]`, `[fearful]`, `[happy]`, `[sad]` y `[surprised]`.
+- Control de velocidad mediante el parámetro `--speed` (valores mayores que 1 aceleran la locución).
+- Control de pasos del decodificador mediante `--steps` (por defecto 32; menos pasos implican mayor rapidez y menor calidad).
+- Control de variación mediante `--temperature` (por defecto 1,0; valores menores producen una voz más plana y robótica).
+- Lectura de dígitos como palabras en nepalí.
+- Reproducción de líneas escritas en voz alta mediante el script `say.py` (Linux con PipeWire).
+- No dispone de tool calling, capacidades de agente, visión ni audio de entrada.
 
 ## Casos de uso
 
-- Accesibilidad para lectores de pantalla en nepalí: el modelo puede convertir texto devanagari en voz sintética comprensible ejecutándose en CPU, lo que permite integrarlo en dispositivos de gama baja o entornos sin GPU.
-- Audiolibros y contenido narrado en nepalí: con 28,7 horas de datos de una hablante femenina y control de velocidad, es adecuado para narrar textos largos divididos en fragmentos, aplicando etiquetas de estilo para dar matices en diálogos.
-- Sistemas de respuesta por voz (IVR) para servicios públicos o atención telefónica en nepalí: la inferencia en CPU y el reducido tamaño del modelo (0,1 GB) facilitan el despliegue en servidores modestos o en el borde.
-- Prototipado de asistentes conversacionales en nepalí: al ser un modelo ligero y de código abierto, sirve para validar pipelines de TTS antes de invertir en modelos mayores o en datos propios.
-- Investigación en TTS para lenguas de bajos recursos: el código escrito desde cero y los pesos publicados permiten estudiar el efecto del flow matching y del vocoder tipo Vocos en una lengua con pocos recursos, así como experimentar con estilos.
-- Generación de material educativo o de divulgación en nepalí: lectura de textos con dígitos convertidos a palabras y posibilidad de marcar fragmentos con estilos para enfatizar contenidos.
-- Pruebas de doblaje o previsualización de guiones: generar una pista de voz rápida para validar duraciones y ritmo antes de una grabación profesional, ajustando `--speed` y `--steps`.
+- Audiolibros y narración en nepalí: el modelo puede generar locuciones de texto en devanagari con una voz femenina consistente, usando `--speed` para ajustar el ritmo de lectura y `--steps` para equilibrar calidad y tiempo de generación.
+- Sistemas de accesibilidad para personas con discapacidad visual: al ejecutarse en CPU, puede integrarse en aplicaciones locales que lean en voz alta contenido en nepalí sin depender de servicios en la nube.
+- Avisos y mensajes automatizados en nepalí: la ligereza del modelo (30,4 M de parámetros) permite generar mensajes de voz en dispositivos con recursos limitados para notificaciones o anuncios.
+- Prototipado de asistentes de voz en nepalí: el soporte de seis etiquetas emocionales permite experimentar con respuestas con matices de tristeza, alegría o sorpresa en diálogos sintéticos.
+- Investigación en TTS de bajos recursos: al estar entrenado desde cero con código PyTorch propio y licencia permisiva, sirve como base reproducible para estudiar flow matching y vocoders en idiomas con pocos datos.
+- Generación de contenido educativo en nepalí: lectura de materiales didácticos con control de velocidad para adaptar la locución a distintos niveles de comprensión.
+- Doblaje experimental y pruebas de sonido: útil para generar borradores de locución en nepalí antes de una grabación profesional, siempre que se informe de que el audio es sintético.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica en el modo documentado; el modelo está pensado para ejecutarse en CPU. En GPU, el conjunto de pesos (unos 122 MB en punto flotante) cabría en cualquier GPU con al menos 1 GB de memoria, aunque no se documentan requisitos formales.
-- GPU recomendadas: no disponibles; el autor indica explícitamente que funciona en CPU.
-- GPU de consumo: cualquier GPU moderna podría alojarlo por tamaño, pero no hay datos de rendimiento ni soporte documentado para aceleración por GPU.
-- Opciones de despliegue: script oficial `synth.py` (síntesis a fichero WAV) y `say.py` (habla en vivo en Linux con PipeWire), ambos desde el repositorio de GitHub con PyTorch. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que además no aplican a un modelo TTS de este tipo.
-- Latencia y throughput: no disponibles. El único parámetro relacionado es `--steps` (32 por defecto), que permite reducir el coste del decodificador a cambio de calidad.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 30,4 M de parámetros en total y pesos de 68 MB y 54 MB, el modelo cabe holgadamente en memoria de cualquier GPU consumer e incluso en CPU.
+- GPU recomendadas: no se especifican; el modelo está diseñado para ejecutarse en CPU, por lo que cualquier GPU (incluidas RTX 4090, A100 o H100) sería sobrada.
+- Cabe en GPU consumer: sí, con enorme margen, dado su tamaño (0,1 GB de repositorio).
+- Opciones de despliegue: scripts propios del repositorio (`synth.py`, `say.py`) con PyTorch; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles; el parámetro `--steps` (por defecto 32) permite reducir el coste del decodificador a costa de calidad.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Idiomas | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Swar S 1 (Kritrim-lab) | TTS flow matching + Vocos | 30,4 M (16,9 M + 13,5 M) | Nepalí | Pesos CC BY 4.0, código MIT | Hugging Face y GitHub |
-| Modelos TTS multilingües de gran escala (p. ej. familia XTTS) | TTS neuronal | No disponible en la información proporcionada | Múltiples | No disponible | No disponible |
-| Vocoders tipo Vocos genéricos | Vocoder | No disponible en la información proporcionada | No aplica (vocoder) | No disponible | No disponible |
-
-No se dispone en la información proporcionada de datos de benchmarks ni de especificaciones de modelos comparables de la misma categoría (TTS para nepalí), por lo que la comparación cuantitativa se marca como no disponible.
+No se dispone de información sobre modelos comparables en la documentación proporcionada. Como referencia cualitativa, los sistemas TTS comerciales multilingües suelen cubrir decenas de idiomas con modelos de cientos de millones de parámetros, mientras que Swar S 1 es un modelo específico de nepalí de 30,4 M de parámetros con licencia CC BY 4.0; no se dispone de datos de benchmarks que permitan una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Pronunciación incorrecta de palabras poco o nada vistas en entrenamiento, como préstamos del inglés ("CLI"); el autor recomienda reescribirlas en devanagari según su sonido.
-- Las preguntas tienen una entonación ascendente menor que la de la hablante real.
-- Aparición ocasional de momentos con volumen alto o sonido robótico.
-- Las emociones son sutiles y no existe control de intensidad; los estilos afectan sobre todo a volumen y ritmo.
-- Entrada restringida a devanagari y puntuación básica: no se expanden abreviaturas, decimales ni símbolos, y se rechazan caracteres fuera de ese conjunto.
-- Una sola voz (femenina) y un solo idioma (nepalí); no hay soporte multilingüe.
-- Riesgo de alucinación acústica: al ser un modelo generativo, puede producir artefactos o pronunciaciones erróneas no presentes en el texto.
-- Sesgos derivados de los datos: el modelo reproduce las características de una única hablante del dataset AI4Bharat Rasa, sin diversidad de voces ni de variedades dialectales.
-- Uso responsable: es voz sintética modelada sobre grabaciones de una persona real; no debe emplearse para suplantar, engañar sobre quién habla ni atribuir contenido a la hablante original. Debe indicarse a los oyentes que el audio es sintético.
-- Licencia: los pesos son CC BY 4.0 (uso comercial permitido con atribución a Swar S 1 de kritrim-lab y al dataset AI4Bharat Rasa); el código es MIT. Es necesario cumplir la atribución en ambos casos.
-- Los ficheros publicados no permiten reanudar el entrenamiento (sin estado del optimizador ni discriminadores).
+- Palabras poco o nunca vistas en entrenamiento (por ejemplo, préstamos del inglés como "CLI") pueden pronunciarse mal; reescribirlas en devanagari según su sonido suele ayudar.
+- Las preguntas muestran menos elevación de tono que la hablante real.
+- Pueden aparecer momentos puntuales con volumen alto o timbre robótico.
+- Las emociones son sutiles y no existe control de intensidad emocional.
+- La entrada debe estar en devanagari; no se expanden abreviaturas, decimales ni símbolos, y se rechazan caracteres fuera de devanagari y puntuación básica.
+- Los archivos publicados no incluyen estado del optimizador ni discriminadores, por lo que no se puede reanudar el entrenamiento.
+- Es una voz sintética modelada sobre grabaciones de una persona real: no debe usarse para suplantar identidad, engañar sobre quién habla ni atribuir contenido a la hablante original; debe indicarse que el audio es sintético.
+- Licencia de pesos CC BY 4.0 (permite uso comercial con atribución); el código es MIT. El conjunto de datos AI4Bharat Rasa también es CC BY 4.0.
+- El modelo es experimental y de un solo idioma; no hay garantías de calidad en producción sin evaluación previa.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Kritrim-lab/swar-s1
-- Repositorio de código: https://github.com/kritrim-lab/Swar
-- Dataset de entrenamiento: https://huggingface.co/datasets/ai4bharat/Rasa
+- Hugging Face: https://huggingface.co/Kritrim-lab/swar-s1
+- Repositorio de código: https://github.com/kritrim-lab/Swar-S1
+- Conjunto de datos AI4Bharat Rasa: https://huggingface.co/datasets/ai4bharat/Rasa

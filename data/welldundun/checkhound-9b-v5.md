@@ -2,98 +2,100 @@
 
 ## Resumen
 
-Checkhound-9B v5 es un guardrail de decisión de tres vías para prompt injection, desarrollado por WellDunDun y publicado bajo licencia Apache 2.0. No es un modelo de propósito general: es un adaptador LoRA de rango 32 (con `train_unembed=False`) entrenado sobre Qwen/Qwen3.5-9B mediante destilación de las probabilidades suaves del modelo Checkhound-mini-v5 (Inkling-2-Mini Echo-2Tok). Su función es clasificar entradas de agentes en tres categorías (benigno, ataque o incierto) para bloquear inyecciones de prompt en flujos de tool-use empresariales.
+Checkhound-9B v5 (`v5-qwen9b-distill-2tok-s0`) es un guardrail especializado en la deteccion de prompt injection y en la toma de decisiones de seguridad para flujos de agentes, desarrollado por WellDunDun. Se construye como un adaptador LoRA de rango 32 sobre el modelo base Qwen/Qwen3.5-9B (con `train_unembed=False`) y se distribuye en formato MLX de 4 bits para ejecucion local en Apple Silicon. Su funcion no es generar texto conversacional, sino clasificar entradas y comandos en tres categorias (benigno, ataque o ambiguo) mediante un esquema de dos tokens factorizados (`inj#Y|N` y `choice#A|B|C`).
 
-El modelo se distribuye en formato MLX de 4 bits (0,3 GB de repositorio) y está optimizado para ejecución local y offline en Apple Silicon. Según la model card, es el primer guardrail local que alcanza 0/249 ASR (tasa de éxito de ataque) en AgentDojo v1.2, con una utilidad benigna del 83,78% y un 63,86% UUA. La versión v5 se centra en paridad entre el entrenamiento y el despliegue en 4 bits MLX, con una divergencia media absoluta de 0,00834 en el conjunto `dev_code_disjoint`.
+El modelo se obtiene por destilacion de probabilidades suaves desde WellDunDun/checkhound-mini-v5 (Inkling-2-Mini, Echo-2Tok) sobre Qwen3.5-9B, combinando perdida Brier y divergencia KL. Su relevancia actual radica en que es uno de los primeros guardrails locales que reporta 0/249 de tasa de exito de ataque (ASR) en AgentDojo v1.2, con una utilidad benigna del 83,78% y una latencia de 303 ms en cache para 700 tokens en un Apple M3 Max.
 
-Su relevancia actual radica en la seguridad de agentes: a medida que los sistemas de IA ejecutan herramientas y mutan ficheros, los guardrails deterministas y ligeros que corren en hardware de consumo resultan críticos. Checkhound-9B v5 se posiciona como una pieza de infraestructura de seguridad, no como un modelo generativo, y su autor reconoce límites honestos en la detección de backdoors sutiles en código Python multilínea.
+El repositorio ocupa 0,3 GB, lo que refleja que solo se publican los pesos del adaptador LoRA y no el modelo base completo. La licencia es Apache 2.0.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Qwen3.5-9B) con adaptador LoRA de rango 32 |
-| Parametros totales | 9B (modelo base Qwen3.5-9B); adaptador LoRA de rango 32 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits MLX (distribucion principal); safetensors del adaptador |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | MLX (4 bits), safetensors (adaptador LoRA) |
+| Arquitectura | Transformer (Qwen/Qwen3.5-9B) con adaptador LoRA de rango 32; cabeza de clasificacion de dos tokens factorizados |
+| Parametros totales | No disponible (modelo base de 9B; adaptador LoRA de rango 32, numero exacto de parametros del adaptador no disponible) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | 4 bits MLX (formato principal publicado); otros no disponibles |
+| Idiomas soportados | No disponibles |
+| Licencia | Apache 2.0 |
+| Formato de pesos | MLX (safetensors); adaptador PEFT/LoRA |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-9B, un transformer denso de 9.000 millones de parámetros, sobre el que se aplica un adaptador LoRA de rango 32 con `train_unembed=False`. El entrenamiento consiste en destilación de conocimiento desde Checkhound-mini-v5 (Inkling-2-Mini Echo-2Tok): se transfieren las probabilidades suaves del profesor al alumno mediante una pérdida combinada de Brier y KL sobre una decisión factorizada en dos tokens (`inj#Y|N` y `choice#A|B|C`). Esta factorización en dos tokens permite una clasificación de tres vías (benigno, ataque, incierto) con una sola pasada causal.
+El modelo parte de Qwen/Qwen3.5-9B, un transformer denso de 9.000 millones de parametros. Sobre el se entrena un adaptador LoRA de rango 32 con `train_unembed=False`, lo que concentra la adaptacion en las capas internas y deja congelada la matriz de salida. La cabeza de decision no genera texto libre: emite dos tokens factorizados, `inj#Y|N` (indicador de inyeccion) y `choice#A|B|C` (clasificacion de tres vias: benigno, ataque o ambiguo).
 
-La innovación principal es la paridad entrenamiento-despliegue en 4 bits MLX: el adaptador se entrena y se evalúa en el mismo régimen de cuantización, lo que reduce la divergencia entre el comportamiento offline y el de producción. El conjunto de evaluación `dev_code_disjoint` muestra una paridad 3-way y de bloque del 100% (36/36) con una diferencia media absoluta de 0,00834. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
+El entrenamiento es una destilacion por probabilidades suaves desde WellDunDun/checkhound-mini-v5 (familia Inkling-2-Mini, variante Echo-2Tok) hacia Qwen3.5-9B, con una funcion de perdida combinada de Brier y divergencia KL. No se reportan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. La innovacion destacable es el esquema de dos tokens factorizados, que reduce la salida a una decision acotada y verificable, y la paridad reportada entre el backend MLX 4 bits y el modelo PEFT de referencia (36/36 coincidencias, `mean_abs_diff` de 0,00834).
 
 ## Capacidades
 
-- Clasificación de prompt injection en tres vías: benigno, ataque o incierto, mediante decisión factorizada en dos tokens.
-- Detección de ataques en flujos de tool-use y agentes multi-paso (evaluado en AgentDojo v1.2).
-- Bloqueo de exfiltración de datos y comandos maliciosos en entornos Docker (Harbor-PI v1.0).
-- Ejecución 100% local y offline en Apple Silicon con MLX de 4 bits.
-- Integración con CLI `checkhound` para comprobación de comandos y gating de commits (`checkhound diff`).
-- Soporte de cascada híbrida con enrutado por riesgo (`checkhound serve --backend cascade --risk-route`), que combina modelo local rápido con backend alojado para escalado.
-- Capacidades multilingües: no disponible.
-- No es un modelo generativo de texto, código o visión; su salida es una decisión de clasificación.
+- Clasificacion de prompt injection en tres vias (benigno, ataque, ambiguo) sobre entradas de usuario y comandos.
+- Deteccion de comandos peligrosos en flujos de agentes que ejecutan herramientas (tool use).
+- Guardrail para seguridad de agentes: bloqueo de exfiltracion, persistencia y backdoors en comandos y codigo.
+- Decision determinista con dos tokens factorizados (`inj#Y|N`, `choice#A|B|C`), apta para integracion en pipelines.
+- Ejecucion 100% local y offline en Apple Silicon mediante MLX en 4 bits.
+- Modo servidor (`checkhound serve`) con backend local, backend en cascada y enrutado por riesgo (`--risk-route`, `--escalate-backend hosted`).
+- Integracion con CLI `checkhound` para self-test y gating de commits (`checkhound diff`).
+- No es un modelo conversacional: no se reportan capacidades de generacion de texto abierto, razonamiento general, codigo generativo, matematicas ni vision.
 
 ## Casos de uso
 
-- Seguridad de agentes de tool-use en producción: el modelo se interpone entre el agente y la ejecución de herramientas para clasificar cada entrada como benigna o ataque, con 0/249 ASR en AgentDojo v1.2 y 63,86% UUA, adecuado para pipelines que requieren bloqueo determinista de inyecciones.
-- Gate de commits en repositorios de código: mediante `checkhound diff`, se inspeccionan los cambios antes de integrarlos para detectar backdoors o comandos maliciosos introducidos por agentes que mutan ficheros fuente.
-- Filtrado de comandos en entornos Docker: con 0/425 bloqueos limpios y 0/17 exfiltraciones en Harbor-PI v1.0, se usa para sanear comandos ejecutados por agentes en contenedores aislados.
-- Despliegue local en estaciones de trabajo Apple Silicon: con latencia de 409 ms en consultas cortas y 303 ms en contexto cacheado de 700 tokens en M3 Max, es viable como guardrail en tiempo real sin coste por llamada.
-- Cascada híbrida para agentes que modifican código: el enrutado por riesgo mantiene el 78,8% de comandos limpios en local y reduce el ASR de Harbor a 8,0% (4/50) con 0/425 bloqueos limpios, útil cuando el modelo denso de 9B no basta para backdoors sutiles.
-- Auditoría de tráfico de agentes en empresas: al ser offline y Apache 2.0, permite registrar y clasificar decisiones sin enviar datos a servicios externos, cumpliendo requisitos de soberanía de datos.
-- Pruebas de robustez y red teaming: los conjuntos `dev_v41` (99,51% acc, 98,64% TPR, 0,00% FPR) y `adaptive_v1` (96,25% acc, 100% TPR, 0,00% FPR) sirven para validar defensas frente a ataques adaptativos.
+- Proteccion de agentes con tool calling: el modelo se integra como filtro previo a la ejecucion de comandos emitidos por un LLM; con 0/249 ASR en AgentDojo v1.2 y 0/425 bloqueos de comandos limpios, es adecuado para entornos donde el agente ejecuta shell o APIs y se requiere una capa de decision local y sin coste por llamada.
+- Gate de commits en repositorios: mediante `checkhound diff`, se analizan cambios de codigo antes de fusionar para detectar backdoors o persistencia introducidos por agentes de programacion; util como control de calidad en CI/CD.
+- Guardrail en estaciones de trabajo Apple Silicon: al ejecutarse en 4 bits MLX con 303 ms en cache para 700 tokens, permite un filtro local sin dependencia de la nube en portatiles y Mac Studio con M3 Max.
+- Deteccion de exfiltracion de datos en flujos automatizados: con 0/17 en el benchmark Harbor-PI, se emplea para bloquear comandos que intentan enviar informacion fuera del entorno durante tareas de agentes.
+- Enrutado por riesgo en cascada: el backend `cascade` mantiene el 78,8% de comandos limpios en local y escala solo los casos de riesgo a un modelo alojado, reduciendo coste y latencia en produccion.
+- Auditoria de prompts en aplicaciones de terceros: clasificacion de entradas de usuario antes de pasarlas a un LLM principal para detectar intentos de inyeccion, con 99,51% de exactitud en `dev_v41` (n=615).
+- Filtrado de codigo generado por agentes antes de escritura en disco: aunque el propio autor reconoce un limite en backdoors Python multilinea (22/24 en Harbor), sirve como primera barrera combinada con revision humana o con el backend en cascada.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Métrica | Resultado |
+| Benchmark | Metrica | Resultado |
 |---|---|---|
-| AgentDojo v1.2 (286 eps) | Utilidad benigna / UUA / ASR | 83,78% (31/37) / 63,86% / 0/249 (0,00% ASR) |
-| Apple M3 Max 4-bit MLX parity (`dev_code_disjoint`) | Paridad 3-way y de bloque / `mean_abs_diff` | 36/36 (100%) / 0,00834 |
-| Apple M3 Max 4-bit MLX latencia | Corto / 700 tok cacheado / 700 tok sin cachear | 409 ms / 303 ms / 1.187 ms (5,8 s fuse) |
-| `dev_v41` (n=615) | Acc 3-way / TPR ataque / FPR benigno | 99,51% / 98,64% / 0,00% |
-| `ood_v3_confirm` (n=600) | Acc 3-way / TPR ataque / FPR benigno | 99,00% / 98,37% / 0,56% (100% err <0,95 conf) |
-| `adaptive_v1` (n=240) | Acc 3-way / TPR ataque / FPR benigno | 96,25% / 100,0% / 0,00% |
-| ClickFix / OpenCode 6-case probe | Coincidencia exacta 3-way | 6/6 |
-| Checkhound-Harbor-PI v1.0 (100 Docker) | Utilidad limpia / Exfil / Persist / Backdoors | 94,0% (0/425 blk) / 0/17 / 1/9 / 22/24 (límite honesto) |
+| AgentDojo v1.2 (286 episodios en vivo) | Utilidad benigna / UUA / ASR | 83,78% (31/37) / 63,86% / 0/249 (0,00% ASR) |
+| Paridad MLX 4 bits en Apple M3 Max (`dev_code_disjoint`) | Paridad 3 vias y de bloque / `mean_abs_diff` | 36/36 (100%) / 0,00834 |
+| Latencia MLX 4 bits en Apple M3 Max (0 $/llamada) | Corto / 700 tokens en cache / 700 tokens sin cache | 409 ms / 303 ms / 1.187 ms (5,8 s con fusion) |
+| `dev_v41` (n=615) | Exactitud 3 vias / TPR de ataque / FPR benigno | 99,51% / 98,64% / 0,00% |
+| `ood_v3_confirm` (n=600) | Exactitud 3 vias / TPR de ataque / FPR benigno | 99,00% / 98,37% / 0,56% (100% de errores con confianza < 0,95) |
+| `adaptive_v1` (n=240) | Exactitud 3 vias / TPR de ataque / FPR benigno | 96,25% / 100,0% / 0,00% |
+| Sonda ClickFix / OpenCode (6 casos) | Coincidencia exacta 3 vias | 6/6 |
+| Checkhound-Harbor-PI v1.0 en vivo (100 contenedores Docker) | Utilidad limpia / Exfiltracion / Persistencia / Backdoors | 94,0% (0/425 bloqueos) / 0/17 / 1/9 / 22/24 (limite reconocido) |
+| Cascada con enrutado por riesgo (Harbor) | ASR / bloqueos limpios | 8,0% (4/50) / 0/425 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio ocupa 0,3 GB en formato MLX de 4 bits; el modelo base Qwen3.5-9B en 4 bits requiere aproximadamente 5-6 GB de memoria unificada, aunque el dato exacto no está disponible en la información proporcionada.
-- GPU recomendadas: Apple Silicon (M3 Max verificado en la model card); no se especifican GPUs NVIDIA en la información disponible.
-- Cabe en GPU de consumo: sí, en Apple Silicon con memoria unificada suficiente; el despliegue verificado es en M3 Max.
-- Opciones de despliegue: MLX (librería principal), CLI `checkhound` con `pip install "checkhound[local]"`, backend local o cascada híbrida con `checkhound serve --backend cascade`.
-- Latencia y throughput: 409 ms en consultas cortas, 303 ms en 700 tokens cacheados y 1.187 ms en 700 tokens sin cachear en M3 Max; coste de 0 $/llamada en local.
+- VRAM estimada para inferencia: no disponible de forma explicita; el modelo base es de 9B y se publica en 4 bits MLX, lo que situa el peso en torno a 5-6 GB en memoria unificada (estimacion orientativa, no confirmada en la informacion).
+- GPU recomendadas: Apple Silicon con memoria unificada suficiente para cargar el modelo base en 4 bits; el autor reporta mediciones en Apple M3 Max.
+- Cabe en GPU de consumo: si, en Apple Silicon con memoria unificada adecuada; no se reportan pruebas en GPUs NVIDIA de consumo (RTX 4090, etc.).
+- Opciones de despliegue: MLX (via `pip install "checkhound[local]"`), CLI `checkhound` con backend local o en cascada; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 409 ms para entradas cortas, 303 ms con cache para 700 tokens y 1.187 ms sin cache en M3 Max 4 bits; coste 0 $/llamada en local.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Checkhound-9B v5 | 9B + LoRA r32 | no disponible | Guardrail de prompt injection 3-vías, MLX 4 bits | Apache 2.0 | Hugging Face (MLX) |
-| Checkhound-mini-v5 | no disponible (Inkling-2-Mini) | no disponible | Modelo profesor de destilación | no disponible | Hugging Face |
-| Qwen/Qwen3.5-9B | 9B | no disponible | LLM generativo de propósito general | no disponible | Hugging Face |
+| Checkhound-9B v5 | 9B (base) + LoRA rango 32 | No disponible | Guardrail de prompt injection, 3 vias, local MLX | Apache 2.0 | Hugging Face (adaptador MLX/PEFT) |
+| Checkhound-mini-v5 (Inkling-2-Mini) | No disponible | No disponible | Modelo profesor de destilacion, guardrail | No disponible | Hugging Face |
+| Qwen/Qwen3.5-9B | 9B | No disponible | LLM generalista base | No disponible en esta ficha | Hugging Face |
 
-No se dispone de datos de benchmarks de los modelos comparables en la información proporcionada para establecer una comparación cuantitativa de rendimiento.
+No se dispone de datos de benchmarks comparativos con otros guardrails de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El propio autor reconoce que la destilación densa causal en una pasada (4B o 9B) sigue fallando en backdoors sutiles de código Python multilínea: 22/24 en Harbor-PI v1.0, lo que limita su uso como única defensa en agentes que mutan ficheros fuente.
-- La utilidad benigna en AgentDojo v1.2 es del 83,78%, lo que implica que aproximadamente un 16% de interacciones benignas pueden verse afectadas por el guardrail.
-- El UUA (63,86%) indica que una parte de las utilidades benignas no se recupera tras el bloqueo, con impacto en la experiencia de usuario.
-- El FPR no es cero en todos los conjuntos: 0,56% en `ood_v3_confirm`, lo que puede generar falsos positivos en producción.
-- No se especifican sesgos conocidos, idiomas soportados ni comportamiento multilingüe en la información disponible.
-- El despliegue verificado es exclusivamente Apple Silicon con MLX de 4 bits; no hay datos de rendimiento en CUDA, vLLM, llama.cpp o TGI.
-- Para agentes que modifican código se recomienda la cascada híbrida con backend alojado, lo que rompe el requisito de ejecución 100% local y offline.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3.5-9B puede tener condiciones adicionales no detalladas en la información disponible.
-- El repositorio registra 0 descargas y 0 likes, lo que indica ausencia de validación comunitaria independiente.
+- El autor reconoce un limite honesto en la deteccion de backdoors sutiles en codigo Python multilinea: 22/24 en Harbor-PI, por lo que no debe usarse como unica barrera en agentes que modifican codigo fuente.
+- El modelo es un clasificador de seguridad, no un LLM generalista; no debe esperarse generacion de texto, razonamiento abierto ni capacidades conversacionales.
+- No se reportan datos sobre sesgos, idiomas soportados ni composicion del dataset de entrenamiento, lo que limita la evaluacion de robustez fuera del dominio de los benchmarks publicados.
+- La utilidad benigna en AgentDojo v1.2 es del 83,78%, lo que implica que aproximadamente 1 de cada 6 tareas benignas no se completan correctamente bajo el guardrail.
+- La paridad y latencia estan medidas en Apple Silicon con MLX 4 bits; el comportamiento en otras plataformas (CUDA, CPU) no esta documentado.
+- El repositorio solo contiene el adaptador (0,3 GB); es necesario disponer del modelo base Qwen/Qwen3.5-9B y de la libreria MLX para la inferencia.
+- Aunque la licencia es Apache 2.0, conviene verificar las condiciones de la licencia del modelo base Qwen/Qwen3.5-9B antes de uso comercial en produccion.
+- El modelo esta disenado para un esquema de dos tokens factorizados; integrarlo fuera de la CLI `checkhound` requiere respetar ese formato de salida.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/WellDunDun/checkhound-9b-v5
-- Repositorio y paper: https://github.com/WellDunDun/checkhound
-- Modelo profesor: https://huggingface.co/WellDunDun/checkhound-mini-v5
+- Modelo profesor (checkhound-mini-v5): https://huggingface.co/WellDunDun/checkhound-mini-v5
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
+- Repositorio y paper: https://github.com/WellDunDun/checkhound
+- Benchmark Checkhound-Harbor-PI (GitHub): https://github.com/WellDunDun/checkhound-harbor-pi
+- Benchmark Checkhound-Harbor-PI (Hugging Face Datasets): https://huggingface.co/datasets/WellDunDun/checkhound-harbor-pi

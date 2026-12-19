@@ -2,98 +2,98 @@
 
 ## Resumen
 
-WM4VLA es un conjunto de checkpoints oficiales para el método "Real-Time VLAs with World Model Foresight", un enfoque de investigación que combina un modelo de mundo (world model) con una política de visión-lenguaje-acción (VLA) para control robótico en tiempo real. Lo desarrolla el autor identificado como Kerwin0001 (repositorio de código en ky-ji/WM4VLA) y se publica como material reproducible para la evaluación en el benchmark Meta-World MT50.
+WM4VLA (Real-Time VLAs with World Model Foresight) es un conjunto de checkpoints oficiales para investigacion en robotica que combina un modelo del mundo (world model) destilado con una politica VLA (Vision-Language-Action) basada en pi0.5. Lo desarrolla el autor Kerwin0001 en el repositorio ky-ji/WM4VLA, y esta orientado a tareas de manipulacion robotica del benchmark Meta-World MT50.
 
-El sistema integra un modelo de mundo basado en Cosmos-Predict2.5-2B destilado a un paso mediante DMD2, un tokenizador LightVAE específico para Meta-World y una política π0.5 (pi05) adaptada con previsión del modelo de mundo. La propuesta central es que la política utilice la "previsión" del modelo de mundo para mejorar la toma de decisiones, manteniendo latencias compatibles con control en tiempo real (31,3 ms por paso del modelo de mundo en una RTX 4090).
+La propuesta tecnica consiste en usar un modelo del mundo de Cosmos-Predict2.5-2B destilado en un solo paso mediante DMD2 (31,3 ms en una RTX 4090) para proporcionar "foresight" (prevision de futuros estados visuales) a una politica pi0.5 congelada o adaptada. El repositorio incluye tambien una variante con DreamDojo-2B como teacher multi-horizonte. El objetivo es reducir la latencia de inferencia de politicas VLA sin perder precision en tareas de control.
 
-Es relevante ahora porque aborda uno de los cuellos de botella de los VLA en robótica: la latencia de los modelos generativos de vídeo usados como world models. La destilación a un solo paso y la inclusión de checkpoints verificados con SHA-256 facilitan la reproducción de resultados. El repositorio ocupa 38,4 GB e incluye tanto el núcleo Cosmos como una suite de transferencia con DreamDojo.
+El repositorio ocupa 38,4 GB e incluye tokenizador LightVAE, checkpoints del world model en formato PyTorch (.pt), pesos de politicas pi0.5 en .pt, embeddings T5-XXL precalculados y ficheros de normalizacion. La licencia es mixta, heredada de los componentes upstream (Cosmos, DreamDojo, pi0.5, DMD2, LightVAE).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VLA (π0.5) + world model Cosmos-Predict2.5-2B destilado con DMD2; tokenizador LightVAE |
-| Parametros totales | Política π0.5: no disponible (pesos de 8,0 GB); world model Cosmos-Predict2.5-2B: 2B; DreamDojo-2B: 2B |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | World model Cosmos-Predict2.5-2B o DreamDojo-2B destilado con DMD2 (1 paso) + politica VLA pi0.5 |
+| Parametros totales | World model: 2B; politica pi0.5: no disponible (checkpoint de 8,0 GB) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en bf16, `model_ema_bf16.pt`, y safetensors para LightVAE) |
-| Idiomas soportados | no disponible (las instrucciones de tarea se codifican con embeddings T5-XXL precalculados para Meta-World MT50) |
-| Licencia | other (`mixed-upstream-licenses`), enlace a https://github.com/ky-ji/WM4VLA/blob/main/LICENSE |
-| Formato de pesos | `.pt` (PyTorch) para políticas y world models, `.safetensors` para LightVAE, `.pkl` para embeddings T5 |
+| Tipos de cuantizacion | no disponible (checkpoints en bf16, `model_ema_bf16.pt`) |
+| Idiomas soportados | no disponible (condicionamiento por embeddings T5-XXL de tareas Meta-World) |
+| Licencia | mixed-upstream-licenses (other) |
+| Formato de pesos | PyTorch (.pt) y safetensors (LightVAE) |
 
 ## Arquitectura y entrenamiento
 
-El sistema combina dos componentes principales. Por un lado, un modelo de mundo basado en Cosmos-Predict2.5-2B, destilado a un solo paso con DMD2 (Distillation of Diffusion Models, variante 2) y condicionado por embeddings de texto T5-XXL precalculados para las 50 tareas de Meta-World MT50. Este world model usa un tokenizador LightVAE entrenado específicamente para Meta-World (10.000 pasos, con retardos `delay 0..8`). Por otro lado, una política π0.5 (pi05) afinada con SFT sobre Meta-World (30.000 actualizaciones) que actúa como línea base congelada (`WM4VLA`) o adaptada con previsión del world model (`WM4VLA+`).
+WM4VLA acopla dos componentes principales. Por un lado, un modelo del mundo de difusion (Cosmos-Predict2.5-2B o DreamDojo-2B) destilado a un solo paso de inferencia mediante DMD2, con soporte multi-horizonte (`h=1..6`). Este world model predice estados visuales futuros a partir de observaciones actuales y embeddings de tarea T5-XXL. Por otro lado, una politica VLA pi0.5 que consume esas predicciones como "foresight" para mejorar la seleccion de acciones.
 
-El entrenamiento incluye una fase de destilación del world model a un paso (DMD2, 1.000 iteraciones para la variante DreamDojo) y una fase de adaptación de la política que incorpora la previsión del modelo de mundo. La suite DreamDojo añade un profesor multi-horizonte de 2B (20.000 actualizaciones, `h=1..6`) destilado a un estudiante de un paso. Los checkpoints están verificados bit a bit con SHA-256 contra los registros de evaluación de las tablas del artículo (Tabla 1, Tabla 2 y tabla de transferencia DreamDojo del apéndice). No se especifican en la información disponible el número total de tokens de entrenamiento ni la composición exacta del dataset más allá de Meta-World MT50.
+El entrenamiento se organiza en dos configuraciones. En la suite Cosmos, el world model se destila a partir de un checkpoint Cosmos-Predict2.5-2B (3,8 GB) y la politica pi0.5 se entrena con SFT durante 30k actualizaciones (version base congelada `pi05_base_sft_30k`) o se adapta con el world model (`pi05_wm4vla_plus_cosmos_30k`). En la suite DreamDojo, se parte de un teacher DreamDojo-2B entrenado 20k actualizaciones, se destila a 1 paso (1k iteraciones) y se adapta la politica durante 15k pasos con batch global 64 (960k muestras equivalentes). El tokenizador LightVAE (16 MB, 10k pasos) es compartido entre todas las configuraciones. Los checkpoints estan verificados bit a bit con SHA-256 contra los logs de evaluacion del paper.
 
 ## Capacidades
 
-- Control robótico de manipulación en las 50 tareas de Meta-World MT50 mediante política VLA.
-- Previsión visual del futuro a corto plazo mediante world model (horizontes `h=1..6`).
-- Inferencia en tiempo real: el world model destilado ejecuta un paso en 31,3 ms en una RTX 4090.
-- Adaptación de política mediante previsión (`WM4VLA+`), con mejora de la tasa de éxito frente a la política congelada.
-- Transferencia de world model: sustitución del world model Cosmos por DreamDojo sin reentrenar la política base.
-- Condicionamiento por instrucciones de tarea mediante embeddings de texto T5-XXL precalculados.
-- Evaluación reproducible con normalización incluida (`norm_stats.json`) por checkpoint.
-- No se documentan capacidades de tool calling, agentes multi-paso, visión general, audio ni modo thinking.
+- Prediccion de futuros visuales en tareas de manipulacion robotica (world model).
+- Generacion de acciones motoras mediante politica VLA pi0.5 condicionada por observaciones e instrucciones de tarea.
+- Soporte de inferencia en un solo paso del world model (destilacion DMD2), con latencia de 31,3 ms en RTX 4090.
+- Condicionamiento por texto mediante embeddings T5-XXL precalculados para las 50 tareas de Meta-World MT50.
+- Evaluacion en horizonte multi-paso (`d=1..4`) con metricas de exito por tarea.
+- Compatibilidad con el framework de evaluacion RLinf y con LightX2V para el world model.
+- No se documentan capacidades de vision general, dialogo, tool calling ni agentes conversacionales; el modelo esta especializado en robotica.
 
 ## Casos de uso
 
-- Evaluación reproducible en Meta-World MT50: descargar los checkpoints y ejecutar el script de evaluación en RLinf para reproducir las tablas del artículo, gracias a la verificación SHA-256 y a la inclusión de `norm_stats.json`.
-- Benchmark de latencia de world models: usar el script `benchmark_accelerated_metaworld_wm.py` para medir el coste de un paso del modelo de mundo Cosmos destilado en distintas GPUs.
-- Investigación en destilación de modelos de difusión: comparar el profesor DreamDojo multi-horizonte con el estudiante DMD2 de un paso para estudiar el compromiso entre calidad y latencia.
-- Estudio de previsión en políticas VLA: comparar `pi05_base_sft_30k` (congelada) con `pi05_wm4vla_plus_cosmos_30k` (adaptada) para cuantificar la ganancia de incorporar el world model.
-- Transferencia entre world models: evaluar `pi05_wm4vla_plus_dreamdojo_15k` con el world model DreamDojo para analizar la generalización del enfoque a distintos modelos de mundo.
-- Prototipado de control en tiempo real: integrar el par política + world model en un bucle de control con presupuesto de latencia de decenas de milisegundos por paso.
-- Docencia y reproducción de resultados: servir como referencia verificada para cursos o talleres sobre VLA y world models en robótica.
+- Evaluacion reproducible de investigacion en robotica: el repositorio incluye checkpoints verificados con SHA-256 contra las tablas del paper, lo que permite reproducir los resultados de Meta-World MT50 sin reentrenar.
+- Control de manipulacion en tiempo real: el world model destilado a 1 paso (31,3 ms) permite integrar prevision de futuros en bucles de control a frecuencia compatible con politicas VLA en GPUs consumer.
+- Benchmarking de tecnicas de destilacion: la comparativa entre Cosmos-Predict2.5-2B y DreamDojo-2B como teachers permite estudiar el impacto del modelo del mundo en el rendimiento de la politica.
+- Investigacion en world models para robotica: los checkpoints multi-horizonte (`h=1..6`) permiten analizar como la profundidad de prevision afecta al exito en tareas largas.
+- Transferencia entre dominios de world model: la suite DreamDojo demuestra transferencia de un teacher multi-horizonte a una politica adaptada, util para estudiar generalizacion.
+- Base para fine-tuning en tareas propias: los pesos pi0.5 con `norm_stats.json` incluido permiten reentrenar sobre nuevos datasets LeRobot sin reconstruir la normalizacion.
+- Integracion en pipelines RLinf: los scripts de evaluacion permiten lanzar politicas en entornos Meta-World MT50 con configuracion de GPU separada para politica y world model.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles son las tasas de éxito macro promedio en Meta-World MT50 reportadas en la model card, por horizonte de decisión `d=1..4`.
+Resultados publicados en la model card para Meta-World MT50 (media macro, % de exito) en horizontes `d=1..4`:
 
 | Configuracion | d=1 | d=2 | d=3 | d=4 | Media |
 |---|---:|---:|---:|---:|---:|
-| `WM4VLA` (pi05 base congelada, Cosmos) | 58,93 | 56,61 | 55,27 | 52,82 | 55,91 |
-| `WM4VLA+` (pi05 adaptada, Cosmos) | 67,06 | 65,65 | 60,99 | 58,95 | 63,16 |
-| `WM4VLA` con world model DreamDojo (congelada) | 62,27 | 56,13 | 57,45 | 57,86 | 58,43 |
-| `WM4VLA+` adaptada con DreamDojo | 67,95 | 62,77 | 59,78 | 60,60 | 62,78 |
+| WM4VLA (pi0.5 base congelada + Cosmos) | 58,93 | 56,61 | 55,27 | 52,82 | 55,91 |
+| WM4VLA+ (pi0.5 adaptada + Cosmos) | 67,06 | 65,65 | 60,99 | 58,95 | 63,16 |
+| WM4VLA (pi0.5 base congelada + DreamDojo) | 62,27 | 56,13 | 57,45 | 57,86 | 58,43 |
+| WM4VLA+ (pi0.5 adaptada + DreamDojo) | 67,95 | 62,77 | 59,78 | 60,60 | 62,78 |
 
-Latencia del world model: 31,3 ms por paso en 1x RTX 4090 (Cosmos-Predict2.5-2B destilado con DMD2). No se han publicado en la información disponible resultados de benchmarks estándar de lenguaje (MMLU, HumanEval, GSM8K) ni comparaciones con otros VLA.
+Latencia del world model Cosmos destilado: 31,3 ms en 1x RTX 4090.
 
 ## Requisitos de hardware
 
-- VRAM estimada: la suite completa requiere descargar unos 36-38 GB en disco; en memoria, la política π0.5 (8,0 GB en bf16) y el world model Cosmos (3,8 GB) pueden convivir en una GPU de 24 GB, aunque no se especifica el pico exacto de VRAM durante la inferencia.
-- GPU recomendadas: RTX 4090 (latencia medida de 31,3 ms para el world model); no se documentan mediciones en A100 o H100.
-- Cabe en GPU de consumo: sí, al menos la RTX 4090 para el benchmark del world model; la configuración completa política + world model en la misma GPU se usa en los scripts de evaluación (`POLICY_GPU=0`, `WM_GPU=0`).
-- Opciones de despliegue: scripts propios del repositorio ky-ji/WM4VLA sobre RLinf y Cosmos-Predict2.5, con dependencia de LightX2V; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 31,3 ms por paso del world model en RTX 4090; no se proporcionan cifras de throughput de la política ni de FPS del bucle completo.
+- VRAM estimada: no disponible de forma explicita; los checkpoints en bf16 ocupan 3,8-4,0 GB (world model) y 8,0 GB (politica pi0.5), por lo que se requiere al menos ~16 GB de VRAM para cargar world model y politica simultaneamente en bf16.
+- GPU recomendadas: RTX 4090 (latencia medida de 31,3 ms para el world model); GPUs de datacenter (A100, H100) no estan documentadas en la informacion disponible.
+- Cabe en GPU consumer: si, al menos en RTX 4090 segun la medicion publicada.
+- Opciones de despliegue: scripts propios del repositorio ky-ji/WM4VLA sobre LightX2V (world model) y RLinf (evaluacion de politicas). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 31,3 ms por paso del world model en RTX 4090; throughput de la politica no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento Meta-World MT50 | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| WM4VLA (este) | π0.5 (no disponible) + 2B world model | no disponible | 55,91-63,16 % macro avg | mixed-upstream-licenses | Hugging Face, 38,4 GB |
-| π0.5 base (pi05) | no disponible | no disponible | 55,91 % (congelada, con Cosmos) | no disponible | checkpoint incluido en este repo |
-| DreamDojo-2B | 2B | no disponible | 58,43-62,78 % (como world model) | no disponible | checkpoint incluido en este repo |
-| Cosmos-Predict2.5-2B | 2B | no disponible | no aplica (world model) | no disponible | incluido, destilado a 1 paso |
+| Modelo | Parametros | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| WM4VLA | 2B (world model) + pi0.5 | World model destilado + VLA pi0.5 | mixed-upstream-licenses | Hugging Face (Kerwin0001/WM4VLA) |
+| Cosmos-Predict2.5-2B | 2B | World model de difusion (base) | licencia upstream NVIDIA | no disponible en esta ficha |
+| DreamDojo-2B | 2B | World model multi-horizonte | licencia upstream | no disponible en esta ficha |
+| pi0.5 | no disponible | Politica VLA | licencia upstream | no disponible en esta ficha |
 
-No se dispone de comparaciones con otros VLA externos (por ejemplo, OpenVLA u Octo) en la información proporcionada.
+No se dispone de comparativas cuantitativas con otros modelos VLA publicadas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados; el entrenamiento se limita a Meta-World MT50, un entorno simulado, por lo que la generalización al mundo real no está validada en la información disponible.
-- Riesgo de alucinación: el world model genera predicciones visuales que pueden divergir de la realidad; la política depende de esas previsiones en la variante `WM4VLA+`.
-- Limitaciones de contexto e idioma: las instrucciones se basan en embeddings T5-XXL precalculados para las 50 tareas de Meta-World; no hay soporte multilingüe documentado ni contexto de lenguaje general.
-- Restricciones de licencia: licencia `other` con nombre `mixed-upstream-licenses`, que combina licencias de componentes upstream (Cosmos, π0.5, DreamDojo, LightVAE, DMD2); es imprescindible revisar el archivo LICENSE del repositorio antes de cualquier uso comercial.
-- Caveat de producción: los checkpoints están pensados para reproducción de investigación en simulación; no se documentan garantías de robustez, seguridad ni certificaciones para despliegue real.
-- Dependencias de reproducción: requiere clonar el repositorio ky-ji/WM4VLA y configurar entornos específicos (RLinf, Cosmos-Predict2.5, LightX2V); los embeddings T5 y el tensor de texto de DreamDojo son obligatorios para la inferencia.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica una validación comunitaria aún inexistente.
+- Licencia mixta (`mixed-upstream-licenses`): las condiciones de uso comercial dependen de las licencias de Cosmos, DreamDojo, pi0.5, DMD2 y LightVAE, y deben revisarse en el enlace de licencia del repositorio.
+- Evaluacion limitada a Meta-World MT50: no hay datos de generalizacion a robots reales ni a otros benchmarks.
+- El condicionamiento por texto usa embeddings T5-XXL precalculados para las 50 tareas de Meta-World; no se documenta soporte para instrucciones arbitrarias en lenguaje natural.
+- El repositorio ocupa 38,4 GB (36 GB sin DreamDojo), lo que exige espacio en disco considerable.
+- El modelo depende de repositorios externos (ky-ji/WM4VLA, LightX2V, RLinf) y de configuracion manual de rutas para checkpoints, embeddings y normalizacion.
+- No se documentan sesgos, riesgos de alucinacion ni comportamiento multilingue; el ambito es exclusivamente robotico.
+- Los checkpoints estan verificados con SHA-256; cualquier modificacion invalida la reproducibilidad de las tablas del paper.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Kerwin0001/WM4VLA
-- Página del proyecto: https://wm4vla.github.io/
-- Repositorio de código: https://github.com/ky-ji/WM4VLA
+- Paper: https://huggingface.co/papers/2612.17132
+- Project page: https://wm4vla.github.io/
+- Repositorio de codigo: https://github.com/ky-ji/WM4VLA
 - Licencia: https://github.com/ky-ji/WM4VLA/blob/main/LICENSE
-- Instrucciones de Meta-World: https://github.com/ky-ji/WM4VLA/blob/main/metaworld/README.md
+- Instrucciones Meta-World: https://github.com/ky-ji/WM4VLA/blob/main/metaworld/README.md

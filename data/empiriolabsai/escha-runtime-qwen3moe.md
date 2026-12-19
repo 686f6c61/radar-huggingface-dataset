@@ -2,122 +2,106 @@
 
 ## Resumen
 
-Escha Runtime `qwen3moe` es un repositorio de runtimes de inferencia publicados por Escha Labs Inc. para servir modelos cuantizados a 2 y 3 bits (formato propietario `eschamoe`) de la arquitectura `qwen3_5_moe`, es decir, variantes Mixture-of-Experts de la familia Qwen3.5 / Qwen3.6 con 256 expertos. No es un modelo de pesos en sí, sino el conjunto de motores de ejecución necesarios para cargar y servir los modelos Escha compatibles, como `Qwen3.6-35B-A3B-Escha-W2`.
+Escha Runtime `qwen3moe` es un repositorio de runtimes de inferencia publicados por Escha Labs Inc. (distribuido aquí como espejo sin modificaciones por empiriolabsai) para servir modelos cuantizados a 2 y 3 bits con el esquema propietario `eschamoe`, específicamente modelos de la arquitectura `qwen3_5_moe` (Qwen3.5 / Qwen3.6 Mixture-of-Experts con 256 expertos). No es un modelo de pesos en sí, sino un paquete de motores de servicio: un fork de SGLang para CUDA/Linux y un motor ZML (Zig + MLIR/XLA) de binario único, ambos compartiendo los mismos kernels CUDA de Escha.
 
-El repositorio incluye dos motores: un fork de SGLang orientado a servidores con batching continuo, KV cache paginada y radix prefix cache, y ZML (Zig + MLIR/XLA) pensado para despliegues de un solo usuario sin dependencias de Python ni CUDA toolkit. Ambos ejecutan los mismos kernels CUDA de Escha y sirven los mismos ficheros de modelo. Para Apple Silicon existe un runtime separado, `escha-mlx`, basado en MLX con kernels Metal.
+Su relevancia radica en que demuestra que un MoE de 35B totales y ~3B activos cuantizado a 2 bits puede servirse íntegramente en una RTX 4090 de 24 GB con contextos de hasta 262.144 tokens, gracias a que la arquitectura híbrida (10 capas de atención más 30 capas de gated-delta-net con estado recurrente fijo de ~66 MB) consume solo ~20 KiB de KV por token. El repositorio ocupa 2,2 GB y se publica bajo licencia Apache-2.0.
 
-La relevancia actual reside en la eficiencia: el modelo de referencia de 35B totales con 3B activos en formato de 2 bits cabe en una RTX 4090 de 24 GB y alcanza contextos nativos de hasta 262.144 tokens, con velocidades de decodificación de 218-241 tok/s en un solo stream. Es un caso práctico de cuantización agresiva combinada con arquitectura híbrida (atención + gated delta net) para llevar modelos MoE grandes a hardware de consumo.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Runtimes de inferencia para modelos `qwen3_5_moe` (transformer MoE híbrido con 256 expertos, capas de atención y gated delta net) |
-| Parámetros totales | No disponible en el repositorio (el modelo de referencia `Qwen3.6-35B-A3B-Escha-W2` tiene 35B totales) |
-| Parámetros activos | No disponible en el repositorio (el modelo de referencia activa 3B) |
-| Longitud de contexto | Hasta 262.144 tokens (nativo del modelo); SGLang entrega 32.768 por defecto y alcanza 159.480-234.796 según `MEM`; ZML entrega 1.024 por defecto y sirve 261.966 |
-| Tipos de cuantización | 2 bits y 3 bits en formato `eschamoe` (W2 y W3) |
+| Arquitectura | Runtime de inferencia para modelos `qwen3_5_moe` (transformer híbrido MoE: 10 capas de atención + 30 capas gated-delta-net, 256 expertos) |
+| Parametros totales | No disponible en el repositorio; el modelo compatible de referencia (Qwen3.6-35B-A3B-Escha-W2) indica ~35B totales |
+| Parametros activos | ~3B (según el sufijo A3B del modelo compatible) |
+| Longitud de contexto | Hasta 262.144 tokens (nativo del modelo); SGLang entrega 32.768 por defecto y alcanza 159.480–234.796 tokens en 24 GB; ZML entrega 1.024 por defecto y sirve hasta 261.966 tokens |
+| Tipos de cuantizacion | 2-bit y 3-bit con el esquema propietario `eschamoe` |
 | Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Pesos cuantizados `eschamoe`; el repositorio contiene runtimes (wheel de SGLang, binario ZML), no pesos |
-| Tamaño del repositorio | 2,2 GB |
-| Motores incluidos | SGLang (fork), ZML; MLX en repositorio aparte |
-| Plataformas | NVIDIA/Linux (CUDA 12, PyTorch >= 2.9); Apple Silicon M1-M5 con macOS 14+ vía escha-mlx |
+| Formato de pesos | Pesos cuantizados `eschamoe` consumidos por los motores SGLang, ZML y MLX (sin paso de conversión) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena modelos: distribuye motores de inferencia. La arquitectura objetivo es `qwen3_5_moe`, un transformer MoE con 256 expertos que combina 10 capas de atención con 30 capas de gated delta net (estado recurrente fijo de unos 66 MB). Esta hibridación reduce el KV cache a aproximadamente 20 KiB por token, lo que permite sostener 262.144 tokens en 5,37 GB de memoria junto a 12,3 GB de pesos en una GPU de 24 GB.
+El repositorio no contiene un modelo entrenado, sino los runtimes que ejecutan modelos `qwen3_5_moe` cuantizados. La arquitectura objetivo es un MoE híbrido con 256 expertos y 10 capas de atención completa combinadas con 30 capas de gated-delta-net (atención lineal con estado recurrente). Esta mezcla es la que permite que el KV cache sea de solo ~20 KiB por token: 262.144 tokens ocupan 5,37 GB frente a los 12,3 GB de pesos, lo que hace viable el contexto completo en una GPU de 24 GB.
 
-El motor SGLang es un fork del proyecto original con soporte de batching continuo, KV cache paginada, radix prefix cache con ramificación entre sesiones, tool calling, salida estructurada por JSON schema y parser de modo thinking. El motor ZML está construido en Zig sobre MLIR/XLA, se distribuye como binario único sin Python ni CUDA toolkit, procesa una petición cada vez y usa decodificación greedy fusionada en chunks de 16 tokens. Ambos comparten los kernels CUDA de Escha. No se detallan en la información disponible los datos de entrenamiento, el número de tokens ni si hubo RLHF o DPO para los modelos servidos.
+Los dos motores comparten los kernels CUDA de Escha pero difieren en el stack: SGLang (fork de SGLang sobre Python 3.12 + PyTorch CUDA 12) ofrece continuous batching, KV cache paginado, radix prefix cache, parser de tool calls, JSON schema y modo thinking; ZML (Zig + MLIR/XLA) es un binario único sin Python ni CUDA toolkit, con decodificación en un solo flujo y fast path greedy. En Apple Silicon, el runtime separado `escha-mlx` (MLX con kernels Metal) sirve los mismos ficheros de pesos sin conversión. No se dispone de datos de entrenamiento, dataset ni método de alineación (RLHF/DPO) del modelo subyacente.
 
 ## Capacidades
 
-- Generación de texto con decodificación en streaming vía endpoint compatible con OpenAI.
-- Razonamiento en modo thinking con parser dedicado en SGLang.
-- Tool calling y function calling (solo motor SGLang).
-- Salida estructurada mediante JSON schema (solo motor SGLang).
-- Concurrencia multi-usuario con batching continuo y KV cache paginada (solo SGLang).
-- Reutilización de prefijos multi-turno mediante radix cache con ramificación y soporte entre sesiones (SGLang); append-only en una sola sesión (ZML).
-- Contexto largo de hasta 262.144 tokens en una GPU de 24 GB.
-- Despliegue en Apple Silicon mediante escha-mlx con batching continuo, prefix caching y endpoint compatible con OpenAI.
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Generación de texto en streaming con endpoint compatible con OpenAI en los tres motores (SGLang, ZML y escha-mlx).
+- Tool calling / function calling y salida estructurada con JSON schema (solo en el motor SGLang).
+- Parseo de modo thinking mediante etiquetas think (solo en SGLang).
+- Concurrencia con continuous batching, KV cache paginado y radix prefix cache para reutilización multi-turno y entre sesiones (SGLang).
+- Contextos largos de hasta 262.144 tokens con coste de KV de ~20 KiB por token.
+- Despliegue en Apple Silicon (M1–M5, macOS 14+, 24 GB de memoria unificada) mediante escha-mlx.
+- Inferencia con sampling (`temperature > 0`) a velocidad completa en SGLang; en ZML el fast path es solo greedy (~104 tok/s con sampling).
+- No se documentan capacidades de visión, audio ni multilingüismo específicas del runtime.
 
 ## Casos de uso
 
-- Agentes a escala con tool calling: SGLang permite batching continuo, salida estructurada y parser de thinking, lo que encaja en orquestadores de agentes que encadenan llamadas a funciones y necesitan consistencia en el formato de respuesta.
-- Generación de código en pipelines de CI/CD: el modelo servido puede integrarse como servicio OpenAI-compatible detrás de un runner; SGLang aporta tool calling para invocar linters o ejecutar tests, y el contexto largo permite pasar repositorios o diffs extensos.
-- Asistentes de documentación técnica sobre corpus grandes: con 262.144 tokens de contexto nativo y KV cache de ~20 KiB por token, se puede inyectar documentación completa o varios ficheros de referencia sin recuperación externa.
-- Chat multi-turno de atención al cliente: la radix prefix cache de SGLang reutiliza el prefijo de conversaciones ramificadas entre sesiones, reduciendo el tiempo hasta el primer token en prompts largos (0,06-0,24 s medidos en una RTX 4090).
-- Generación long-form en estación de trabajo personal: ZML ofrece 235-241 tok/s en respuestas de 500 tokens o más en una RTX 4090 con un binario sin dependencias, adecuado para escritura asistida o resumen de documentos en local.
-- Inferencia local en Mac: escha-mlx sirve los mismos ficheros en Apple Silicon con 12,25 GB de huella residente, 27,3 tok/s en un M4 base y 59,7 tok/s en un M5 Pro, útil para prototipado sin GPU NVIDIA.
-- Evaluación de modelos cuantizados a 2-3 bits: el repositorio permite comparar fidelidad y rendimiento de `eschamoe` frente a cuantizaciones estándar en el mismo hardware y con los mismos pesos base.
+- Servicio multi-usuario en producción: SGLang con continuous batching y KV paginado permite atender peticiones concurrentes de un MoE de 35B en una única RTX 4090, con TTFT de 0,06–0,24 s para prompts de 128 a 1890 tokens.
+- Agentes a escala con tool calling: el parser de tool calls, JSON schema y thinking de SGLang habilitan pipelines de agentes multi-paso con salida estructurada verificable.
+- Generación long-form en un solo flujo: ZML ofrece 235–241 tok/s en respuestas de ≥500 tokens (un 8–14% más que SGLang) con despliegue de binario único sin Python, adecuado para estaciones de trabajo individuales.
+- Procesado de documentos largos: el contexto nativo de 262.144 tokens con KV de ~20 KiB/token permite analizar libros completos o repositorios enteros en una sola pasada en 24 GB de VRAM.
+- Despliegue en portátiles Apple: escha-mlx sirve el mismo modelo en un M4 base (27,3 tok/s, huella residente de 12,25 GB) o un M5 Pro (59,7 tok/s), con throughput agregado de 185,6 y 539,3 tok/s a batch 128.
+- Chat multi-turno con caché de prefijos: el radix prefix cache de SGLang reutiliza ramas de conversación entre sesiones, reduciendo el coste de prompts repetidos en atención al cliente automatizada.
+- Evaluación de modelos cuantizados a 2 bits: el repositorio permite medir el impacto de la cuantización `eschamoe` frente a pesos en mayor precisión usando los mismos ficheros y kernels.
 
 ## Benchmarks y rendimiento
 
-Mediciones del autor con el mismo arnés (RTX 4090, batch 1, greedy, medianas de 2 repeticiones sobre una rejilla ISL×OSL de 128-1890 tokens de entrada y salida, 2026-07-26):
+Mediciones del autor (2026-07-26, una RTX 4090, mismos ficheros de modelo, cliente OpenAI en streaming, greedy, batch 1, medianas de 2 repeticiones sobre una rejilla ISL×OSL de 128–1890 entrada y 128–1890 salida):
 
-| Métrica | SGLang | ZML |
+| Metrica | SGLang | ZML |
 |---|---|---|
-| Decodificación single-user (tok/s) | 218-231 (mediana 218,2) | 235-241 (mediana 234,8) |
-| TTFT con prompt de 128 tokens | 55 ms | 55 ms |
-| TTFT con prompt de 500 tokens | 91 ms | 95 ms |
-| TTFT con prompt de 1.000 tokens | 143 ms | 178 ms |
-| TTFT con prompt de 1.890 tokens | 237 ms | 353 ms |
-| Contexto máximo en 24 GB | 234.796 tokens con `MEM=0.90` | 261.966 tokens con `ESCHA_CTX=262144` |
-| Sampling con temperature > 0 | Velocidad completa | ~104 tok/s (ruta rápida solo greedy) |
+| Decode single-user (tok/s) | 218–231 (mediana 218,2) | 235–241 en ≥500 tokens (mediana 234,8); ~190 en ≤128 tokens |
+| TTFT, prompt de 128 tok | 55 ms | 55 ms |
+| TTFT, prompt de 500 tok | 91 ms | 95 ms |
+| TTFT, prompt de 1000 tok | 143 ms | 178 ms |
+| TTFT, prompt de 1890 tok | 237 ms | 353 ms |
+| Contexto maximo en 24 GB | 159.480 tok @ `MEM=0.78`; 234.796 @ `MEM=0.90` | 261.966 tok @ `ESCHA_CTX=262144` |
+| Sampling (`temperature>0`) | Velocidad completa | ~104 tok/s (fast path solo greedy) |
 
-Apple Silicon (escha-mlx):
-
-| Métrica | M4 base | M5 Pro |
-|---|---|---|
-| Decodificación single-stream | 27,3 tok/s | 59,7 tok/s |
-| Throughput agregado a batch 128 | 185,6 tok/s | 539,3 tok/s |
-| Huella residente | 12,25 GB | 12,25 GB |
+Apple Silicon (escha-mlx): 27,3 tok/s en M4 base y 59,7 tok/s en M5 Pro en decodificación de un solo flujo; 185,6 y 539,3 tok/s agregados a batch 128. El autor advierte que estas cifras no son comparables a las de CUDA porque el ancho de banda del M4 base (~120 GB/s) es muy inferior al de una 4090 (1008 GB/s) y la decodificación es memory-bound.
 
 No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM en NVIDIA: 12,3 GB de pesos más KV cache de ~20 KiB por token; 262.144 tokens añaden 5,37 GB, total ~17,7 GB, lo que cabe en 24 GB.
-- GPU recomendada: RTX 4090 (24 GB) validada por el autor; A100 y H100 son compatibles por arquitectura pero no hay cifras publicadas.
-- Consumer GPU: sí, en RTX 4090 y previsiblemente en cualquier GPU con 24 GB o más; no se documenta funcionamiento en GPUs de 16 GB o menos.
-- Apple Silicon: M1-M5, macOS 14+, Python 3.10-3.13 y 24 GB de memoria unificada mínimo.
-- Despliegue NVIDIA: SGLang (Python 3.12, venv, PyTorch >= 2.9 con CUDA 12.8, wheel `escha-*.whl`) o ZML (binario único, sin Python ni CUDA toolkit).
-- Despliegue Apple: escha-mlx con endpoint compatible con OpenAI.
-- Latencia y throughput: TTFT de 55-353 ms según longitud de prompt; decodificación de 218-241 tok/s en RTX 4090; 27,3-59,7 tok/s en Apple Silicon según chip.
+- VRAM: ~12,3 GB de pesos para el modelo de 35B a 2 bits (`Qwen3.6-35B-A3B-Escha-W2`); el KV cache añade ~20 KiB por token, de modo que 262.144 tokens suman 5,37 GB. Huella residente medida en Apple Silicon: 12,25 GB.
+- GPU recomendadas: RTX 4090 de 24 GB (mediciones del autor); el modelo cabe en tarjetas consumer de 24 GB o más. No se documentan cifras para A100 ni H100.
+- Apple Silicon: M1–M5 con macOS 14+, Python 3.10–3.13 y 24 GB de memoria unificada mínimos mediante escha-mlx.
+- Opciones de despliegue: SGLang (fork de Escha, Python 3.12 + PyTorch CUDA 12), ZML (binario único Zig + MLIR/XLA, sin Python ni CUDA toolkit) y escha-mlx (MLX con kernels Metal).
+- Latencia y throughput: TTFT de 0,06–0,24 s (SGLang) y 0,06–0,35 s (ZML) según longitud de prompt; decode de 176,8–240,7 tok/s en 4090 a batch 1.
+- El repositorio no carga modelos de arquitecturas distintas de `qwen3_5_moe`: hace falta el repositorio `escha-runtime-<arch>` correspondiente.
 
 ## Comparativa con modelos similares
 
-| Criterio | Escha Runtime qwen3moe (SGLang/ZML) | SGLang estándar con modelo 4-bit | escha-mlx (Apple) |
+| Aspecto | Escha Runtime qwen3moe (SGLang/ZML) | escha-mlx | SGLang estándar (sin Escha) |
 |---|---|---|---|
-| Tipo | Runtimes para pesos `eschamoe` 2/3 bits | Runtime genérico | Runtime MLX con kernels Metal |
-| Modelo objetivo | `qwen3_5_moe` (35B-A3B de referencia) | Cualquier arquitectura soportada | Mismos ficheros `eschamoe` |
-| Contexto máximo | 262.144 tokens | Depende del modelo y VRAM | 262.144 tokens |
-| Tool calling / JSON schema | Sí (solo SGLang) | Sí | No documentado |
-| Concurrencia | Batching continuo (SGLang) | Batching continuo | Batching continuo |
+| Plataforma | NVIDIA/Linux (CUDA) | Apple Silicon (Metal) | NVIDIA/Linux |
+| Concurrencia | Continuous batching, KV paginado, radix cache (SGLang); un flujo (ZML) | Continuous batching y prefix caching | Continuous batching y KV paginado |
+| Tool calling / JSON schema | Sí (solo SGLang) | Endpoint compatible con OpenAI | Depende del modelo servido |
+| Contexto máximo en 24 GB | Hasta 262.144 tokens | No disponible | No disponible |
 | Licencia | Apache-2.0 | Apache-2.0 | Apache-2.0 |
-| Plataforma | NVIDIA/Linux | NVIDIA/Linux | Apple Silicon |
+| Dependencias | Python 3.12 + PyTorch CUDA (SGLang) o binario único (ZML) | Python 3.10–3.13 + MLX | Python + PyTorch CUDA |
 
-No se dispone de comparativas de calidad frente a modelos alternativos en la información proporcionada.
+No se dispone de comparativas con runtimes de cuantización alternativos (llama.cpp, vLLM) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio es un mirror sin modificaciones de `EschaLabs/escha-runtime-qwen3moe`; el crédito y el mantenimiento corresponden a Escha Labs.
-- Los runtimes solo cargan modelos de arquitectura `qwen3_5_moe`; un modelo de otra arquitectura no arrancará y requiere el repositorio `escha-runtime-<arch>` correspondiente.
-- El formato `eschamoe` es propietario: no es compatible con llama.cpp, Ollama, TGI ni vLLM estándar.
-- Los motores SGLang y ZML son exclusivamente NVIDIA/Linux; en Mac hay que usar escha-mlx.
-- ZML no soporta tool calling, JSON schema ni parser de thinking, y su ruta rápida es solo greedy (~104 tok/s con temperature > 0).
-- El contexto por defecto es conservador (32.768 en SGLang, 1.024 en ZML) y debe elevarse manualmente; los valores altos son sensibles a la configuración de memoria.
-- La cuantización a 2 bits puede degradar la calidad frente a los pesos originales; no se publican evaluaciones de fidelidad en la información disponible.
-- No hay datos sobre sesgos, tasas de alucinación ni cobertura idiomática de los modelos servidos.
-- Licencia Apache-2.0 permite uso comercial, pero conviene verificar los términos de los modelos base Qwen3.5/Qwen3.6 que se sirvan.
+- Es un repositorio de runtimes, no un modelo: no sirve para cargar pesos de otras arquitecturas ni incluye los pesos del modelo (el repo de 2,2 GB contiene los motores y su documentación).
+- Los motores SGLang y ZML son exclusivamente NVIDIA/Linux; en Mac hay que usar el repositorio separado escha-mlx.
+- ZML no soporta tool calls, JSON schema, parser de thinking ni concurrencia, y su fast path es solo greedy (~104 tok/s con sampling).
+- El contexto por defecto es conservador (32.768 en SGLang, 1.024 en ZML) y hay que elevarlo explícitamente; cerca del límite de 262.144 tokens la inferencia es memory-bound.
+- La cuantización propietaria a 2 bits `eschamoe` no es estándar (no es GGUF ni bitsandbytes) y requiere los kernels CUDA de Escha; no se han publicado evaluaciones de calidad que cuantifiquen la degradación frente a pesos en mayor precisión.
+- El repositorio es un espejo sin modificaciones de EschaLabs/escha-runtime-qwen3moe; la autoría y el soporte corresponden a Escha Labs Inc.
+- Licencia Apache-2.0: permite uso comercial con atribución y sin garantías; no se documentan sesgos ni riesgos de alucinación específicos del modelo subyacente.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/empiriolabsai/escha-runtime-qwen3moe
-- Repositorio original: https://huggingface.co/EschaLabs/escha-runtime-qwen3moe
-- Modelo compatible: https://huggingface.co/EschaLabs/Qwen3.6-35B-A3B-Escha-W2
-- Runtime Apple Silicon: https://github.com/EschaLabs/escha-mlx
-- ZML: https://github.com/zml/zml
-- SGLang: https://github.com/sgl-project/sglang
+- Repositorio en Hugging Face: https://huggingface.co/empiriolabsai/escha-runtime-qwen3moe
+- Repositorio original (espejo): https://huggingface.co/EschaLabs/escha-runtime-qwen3moe
+- Modelo compatible de 2 bits: https://huggingface.co/EschaLabs/Qwen3.6-35B-A3B-Escha-W2
 - Web de Escha Labs: https://eschalabs.com/
+- Runtime MLX para Apple Silicon: https://github.com/EschaLabs/escha-mlx
+- ZML (Zig + MLIR/XLA): https://github.com/zml/zml
+- SGLang: https://github.com/sgl-project/sglang

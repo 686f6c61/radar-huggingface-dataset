@@ -2,71 +2,70 @@
 
 ## Resumen
 
-VIESI-8B (checkpoint layerwise 19.530) es un modelo experimental de 8.489.181.184 parámetros desarrollado por phgrouptechs, inicializado a partir de Qwen3-8B (revisión `b968826d9c46dd6066d109eabc6255188de91218`) y entrenado como estudiante mediante destilación de estados ocultos capa a capa. Su arquitectura híbrida sustituye el attention estándar por 32 capas Mamba-2 combinadas con MLA (Multi-head Latent Attention) deslizante en los índices 8 y 26 (ventana de 512 tokens) y MLA global en los índices 17 y 35 (ancho latente 512). El tamaño oculto es 4.096, el intermedio SwiGLU 12.288 y el vocabulario 151.936.
+VIESI-8B es un modelo experimental de tipo student con 8.489.181.184 parámetros, inicializado a partir de Qwen3-8B (revisión `b968826d9c46dd6066d109eabc6255188de91218`) y publicado por el usuario phgrouptechs en Hugging Face. Se trata de un checkpoint layerwise en el paso de optimizador 19.530, entrenado mediante destilación de estados ocultos capa a capa con un teacher congelado, y no de un modelo alineado para instrucciones.
 
-El modelo se publica como artefacto de investigación para inspección, reproducibilidad y experimentos con runtime nativo, no como asistente instruido. No ha recibido instruction tuning, alineamiento de seguridad, variantes RH entrenadas ni adaptadores LoRA de dominio. La distribución se realiza mediante un GGUF nativo propio (`viesi-8b-layerwise-step19530-bf16.gguf`, 15,83 GiB) que requiere el runtime VIESI, no siendo cargable directamente por Transformers ni por endpoints gestionados.
-
-Su relevancia es acotada: sirve como evidencia reproducible de un pipeline de destilación layerwise con FSDP2 y DCP sobre 2× H100 SXM 80 GB, y como banco de pruebas para arquitecturas híbridas Mamba-2/MLA. Los resultados de recuperación y tareas matemáticas son nulos (0/15 en NIAH y 0/24 en la suite de teoría de números), por lo que no es apto para producción.
+Su relevancia es fundamentalmente de investigación: propone una arquitectura híbrida con 32 capas Mamba-2, dos capas de MLA deslizante (ventana 512) y dos capas de MLA global con ancho latente 512, además de un runtime nativo propio (librería `viesi`) y un formato GGUF específico que no es compatible con llama.cpp ni con Ollama. El modelo consume 79.994.880 tokens de FineWeb-Edu y OpenMathInstruct-2, sin datos de código, y sus evaluaciones publicadas muestran un rendimiento nulo en tareas de recuperación y matemáticas, por lo que debe considerarse un artefacto de reproducibilidad y no un modelo listo para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida transformer: 32 capas Mamba-2, MLA deslizante (ventana 512) en índices 8 y 26, MLA global (ancho latente 512) en índices 17 y 35; 36 capas totales |
+| Arquitectura | Híbrida: 32 capas Mamba-2, MLA deslizante en índices 8 y 26 (ventana 512), MLA global en índices 17 y 35 (ancho latente 512); 36 capas totales |
 | Parametros totales | 8.489.181.184 |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Entrenado con 2.048 tokens por rank; prefill evaluado hasta 1.048.576 tokens sin recall fiable |
-| Tipos de cuantizacion | BF16 nativo en GGUF propio; Q4_K_M y Q8_0 no establecidos |
+| Longitud de contexto | Hasta 1.048.576 tokens probados en prefill; sin recall fiable más allá de ventanas cortas |
+| Tipos de cuantizacion | BF16 nativo; Q4_K_M y Q8_0 no establecidos |
 | Idiomas soportados | No disponible |
 | Licencia | No disponible |
-| Formato de pesos | GGUF nativo VIESI (`viesi-8b-layerwise-step19530-bf16.gguf`, 16.994.651.168 bytes, 431 tensores) |
+| Formato de pesos | GGUF nativo VIESI (`viesi-8b-layerwise-step19530-bf16.gguf`, 16.994.651.168 bytes, 15,83 GiB, 431 tensores convertidos estrictamente) |
+| Tamaño de hidden | 4.096 |
+| Tamaño intermedio SwiGLU | 12.288 |
+| Vocabulario | 151.936 |
+| Tokenizer | Embebido en el GGUF |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un híbrido de 36 capas con hidden size 4.096, intermedio SwiGLU de 12.288 y vocabulario de 151.936 tokens. Treinta y dos capas son Mamba-2 (state space model), dos capas usan MLA deslizante con ventana de 512 (índices 8 y 26) y dos usan MLA global con ancho latente 512 (índices 17 y 35). El modelo se inicializa desde Qwen3-8B y se entrena como estudiante mediante destilación de estados ocultos capa a capa con un profesor congelado, usando FSDP2 y DCP sobre 2× H100 SXM 80 GB con NVLink en BF16 y 2.048 tokens por rank.
+La arquitectura combina capas Mamba-2 (state space model) con capas de Multi-head Latent Attention (MLA) en dos variantes: deslizante con ventana de 512 tokens en los índices 8 y 26, y global con ancho latente 512 en los índices 17 y 35. El hidden size es 4.096 y el tamaño intermedio SwiGLU es 12.288, con un vocabulario de 151.936 tokens. El modelo se inicializó desde Qwen3-8B y se entrenó mediante destilación layerwise de estados ocultos con teacher congelado, usando FSDP2 y DCP sobre 2 × H100 SXM 80 GB con NVLink en BF16 y 2.048 tokens por rank.
 
-El entrenamiento consumió 79.994.880 tokens en total: 47.996.928 de FineWeb-Edu (60%) y 31.997.952 de OpenMathInstruct-2 (40%), con 0 tokens de datos de código dedicados. El checkpoint del optimizador es el 19.530. El throughput en régimen estable fue de 5.513,5 tok/s (p10), 5.914,8 tok/s (mediana) y 6.045,2 tok/s (p90) agregados, con 47,47 GiB de memoria GPU asignada pico por GPU. El último objetivo layerwise registrado fue 657,6166 (no es cross-entropy ni perplejidad). No hubo destilación end-to-end, instruction tuning, alineamiento de seguridad, variantes RH ni adaptadores LoRA de dominio. El SHA-256 del mix de entrenamiento es `7c14dae881551eeff234433e04f2189892bf4140ca50f747be64af701edeba54`.
+El entrenamiento consumió 79.994.880 tokens en total: 47.996.928 de FineWeb-Edu (60%) y 31.997.952 de OpenMathInstruct-2 (40%), sin datos de código dedicados. No hubo destilación end-to-end, instruction tuning, alineamiento de seguridad, variantes RH entrenadas ni adaptadores LoRA de dominio. El throughput en régimen estable fue de 5.513,5 / 5.914,8 / 6.045,2 tok/s (p10 / mediana / p90, agregado) sobre 19.430 pasos registrados, con un pico de memoria asignada de 47,47 GiB por GPU. La última pérdida layerwise registrada fue 657,6166, que no es cross-entropy ni perplejidad.
 
 ## Capacidades
 
-- Generación de texto autoregresiva en modo greedy; no es un asistente instruido.
-- Razonamiento y matemáticas: el modelo fue expuesto a OpenMathInstruct-2, pero la suite de teoría de números puntuó 0/24 en exact match estricto con decodificación greedy y sin herramientas.
-- Recuperación de contexto largo: 0/15 en NIAH a 4K, 32K y 128K (0/5 en cada profundidad 10%, 50% y 90%).
-- Código: sin datos de código dedicados en el mix de entrenamiento (0%).
-- Tool calling / function calling: no disponible; el autor lo desaconseja explícitamente para uso de herramientas no confiable.
-- Agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales: ninguna documentada (sin modo thinking, visión ni audio).
+- Generación de texto autoregresiva en modo greedy; el autor no reporta capacidades de instrucción ni de diálogo.
+- Sin soporte documentado de tool calling ni function calling.
+- Sin soporte documentado de agentes ni razonamiento multi-paso.
+- Capacidades multilingües no documentadas.
+- Sin modo thinking, visión ni audio.
+- El checkpoint es un artefacto de investigación: no está validado para despliegue, decisiones de alto riesgo, uso de herramientas con entradas no confiables, recuperación fiable en contexto largo ni demostraciones matemáticas.
+- El propio autor advierte que entradas más largas pueden procesarse sin recall preciso.
 
 ## Casos de uso
 
-- Investigación de arquitecturas híbridas SSM/attention: el checkpoint permite inspeccionar el comportamiento de capas Mamba-2 intercaladas con MLA deslizante y global, y comparar su asignación de memoria frente a transformers densos.
-- Reproducibilidad de pipelines de destilación layerwise: los ficheros de telemetría y evaluación con SHA-256 permiten reproducir el entrenamiento con FSDP2 y DCP sobre 2× H100 SXM 80 GB.
-- Experimentos con runtime nativo VIESI: el GGUF propio con tokenizer embebido sirve para validar el flujo de conversión `qwen3_to_viesi.native_gguf` y el comando `verify` sobre CPU x86-64.
-- Pruebas de asignación de memoria en prefill: los datos medidos en una H100 80 GB (42,49 GiB estables desde 8.192 hasta 524.288 tokens, 42,50 GiB a 1.048.576 tokens) sirven como referencia para estudiar el escalado de memoria en arquitecturas híbridas.
-- Estudio de fallos de recuperación en contexto largo: el resultado 0/15 en NIAH a 4K, 32K y 128K es un caso documentado de procesamiento sin recall fiable, útil para investigar mecanismos de atención deslizante.
-- Banco de pruebas de cuantización: el artefacto BF16 de 15,83 GiB permite experimentar con conversiones a Q4_K_M/Q8_0, si bien el autor no ha establecido compatibilidad con llama.cpp ni Ollama.
-- Análisis de coste de conversión: las mediciones en CPU x86-64 con 10 hilos (243,42 s de conversión, 92,34 s de recarga en frío más dos tokens greedy, 33,30 GiB de RSS pico) sirven para dimensionar pipelines de conversión de pesos.
+- Inspección de arquitecturas híbridas Mamba-2 + MLA: el modelo sirve para estudiar cómo se comportan capas SSM combinadas con atención latente en un student de 8,5B parámetros inicializado desde Qwen3-8B, comparando la pérdida layerwise frente al teacher.
+- Reproducibilidad de experimentos de destilación: el repositorio incluye hashes SHA-256 de telemetría de entrenamiento, mezcla de datos y evaluaciones, lo que permite replicar el pipeline FSDP2/DCP sobre 2 × H100.
+- Desarrollo del runtime nativo VIESI: el GGUF específico y el comando `python -m scripts.qwen3_to_viesi.native_gguf verify` permiten validar la conversión estricta de 431 tensores y medir tiempos de carga en CPU x86-64.
+- Pruebas de prefill en contexto muy largo: el autor midió prefill hasta 1.048.576 tokens en una H100 80 GB (2.646,755 s), útil para estudiar el escalado de memoria y tiempo en arquitecturas híbridas, aunque sin recall fiable.
+- Benchmarking de cuantización: el artefacto BF16 sirve como referencia para futuros experimentos con Q4_K_M o Q8_0, que el autor declara no establecidos.
+- Estudio de fallos en tareas de recuperación: las suites NIAH y de teoría de números con 0 aciertos documentan modos de fallo concretos de un student no alineado, útiles como caso negativo en investigación.
+- Verificación de integridad de artefactos: los ficheros `evaluation_summary.json`, `training_telemetry.json` y `SHA256SUMS` permiten auditar la cadena de custodia del checkpoint.
 
 ## Benchmarks y rendimiento
 
 | Prueba | Resultado |
 |---|---|
-| NIAH 4K (10% / 50% / 90% profundidad) | 0/5 / 0/5 / 0/5 (total 0/15) |
-| NIAH 32K (10% / 50% / 90% profundidad) | 0/5 / 0/5 / 0/5 (total 0/15) |
-| NIAH 128K (10% / 50% / 90% profundidad) | 0/5 / 0/5 / 0/5 (total 0/15) |
-| Suite de teoría de números: ordenadas de ceros de zeta | 0/8 |
-| Suite de teoría de números: conteo de primos | 0/8 |
-| Suite de teoría de números: zeta en enteros pares | 0/4 |
-| Suite de teoría de números: conteo de ceros triviales | 0/4 |
-| Suite de teoría de números: total | 0/24 |
+| Recuperación NIAH a 4K (10% / 50% / 90% profundidad) | 0/5, 0/5, 0/5 (total 0/15) |
+| Recuperación NIAH a 32K | 0/5, 0/5, 0/5 (total 0/15) |
+| Recuperación NIAH a 128K | 0/5, 0/5, 0/5 (total 0/15) |
+| Suite de teoría de números (ordenadas de ceros zeta) | 0/8 |
+| Suite de teoría de números (recuento de primos) | 0/8 |
+| Suite de teoría de números (zeta en enteros pares) | 0/4 |
+| Suite de teoría de números (ceros triviales) | 0/4 |
+| Total teoría de números | 0/24 |
 | Pilot NIAH separado | 0/9 |
 | Sanity check | 0 passed / 6 failed / 4 manual review / 0 execution errors |
-| Pérdida y perplejidad en held-out (WikiText-103) | Desconocidas (falló la descarga de validación) |
+| Pérdida y perplejidad en WikiText-103 | No disponible (falló la descarga de validación) |
 
-Prefill en una H100 80 GB (BF16, batch 1, chunks de 8.192 tokens, memoria asignada pico):
-
-| Contexto (tokens) | VRAM pico (GiB) | Prefill (s) |
+| Contexto (tokens) | VRAM pico asignada (GiB) | Prefill (s) |
 |---|---|---|
 | 512 | 16,05 | 0,657 |
 | 2.048 | 17,68 | 0,094 |
@@ -77,46 +76,42 @@ Prefill en una H100 80 GB (BF16, batch 1, chunks de 8.192 tokens, memoria asigna
 | 524.288 | 42,49 | 667,518 |
 | 1.048.576 | 42,50 | 2.646,755 |
 
-El primer intento a 1M agotó el tiempo; un reintento separado se completó. El autor advierte que el resultado no establece una asignación plana para otras formas de carga ni recall significativo a 1M. No se midió la tasa de aprobación de pruebas Lean, ni evaluaciones en cinco dominios, ni A/B controlado de RH.
+Mediciones de prefill en una H100 80 GB, BF16, batch 1, chunks de 8.192 tokens. El primer intento a 1M agotó el tiempo y se completó en un reintento separado. El autor indica que el resultado no establece una asignación plana para otras formas de carga ni recall significativo a 1M.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el GGUF BF16 ocupa 15,83 GiB en disco; el prefill medido en una H100 80 GB alcanza 42,49 GiB de memoria asignada pico desde 8.192 tokens de contexto.
-- GPU recomendadas: el entrenamiento se realizó en 2× H100 SXM 80 GB con NVLink; la evaluación de prefill se hizo en una H100 80 GB.
-- GPU de consumo: los resultados históricos en RTX 4090 corresponden a un modelo v0.3.6 distinto y no caracterizan este checkpoint; no hay datos de encaje en GPU de consumo.
-- Opciones de despliegue: runtime nativo VIESI (repositorio `hoang0650/viesi`) con Python 3.12, PyTorch 2.8 CPU, `gguf==0.19.0` y `transformers==4.57.6`. Compatibilidad con llama.cpp y Ollama no establecida. No se puede cargar directamente con Transformers ni con endpoints gestionados.
-- Latencia y throughput: en CPU x86-64 con 10 hilos, la conversión tardó 243,42 s y la recarga en frío más dos tokens greedy 92,34 s (RSS pico combinado 33,30 GiB); son mediciones de humo, no throughput sostenido. En entrenamiento, 5.513,5 / 5.914,8 / 6.045,2 tok/s (p10 / mediana / p90) agregados en 2× H100.
+- Prefill medido en una H100 80 GB en BF16: 16,05 GiB de VRAM pico asignada a 512 tokens, 42,49 GiB a partir de 8.192 tokens y 42,50 GiB a 1.048.576 tokens.
+- Entrenamiento realizado sobre 2 × H100 SXM 80 GB con NVLink, BF16, con 47,47 GiB de memoria pico asignada por GPU.
+- Conversión y verificación en CPU x86-64 con 10 hilos: 243,42 s de conversión, 92,34 s de recarga en frío más dos tokens greedy, y 33,30 GiB de RSS pico combinado.
+- Compatibilidad con GPU de consumo no establecida; los resultados históricos en RTX 4090 corresponden a un modelo v0.3.6 distinto y no caracterizan este checkpoint.
+- Opciones de despliegue: runtime nativo VIESI (requiere PyTorch 2.8 en CPU, Python 3.12, `gguf==0.19.0` y `transformers==4.57.6`). No se ha establecido compatibilidad con llama.cpp, Ollama, vLLM ni TGI.
+- Latencia y throughput: solo se reporta throughput de entrenamiento (5.513,5 / 5.914,8 / 6.045,2 tok/s agregados) y tiempos de prefill; no hay cifras de decodificación sostenida.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| VIESI-8B (este checkpoint) | 8,49 B | Entrenado a 2.048; prefill hasta 1M sin recall | NIAH 0/15; teoría de números 0/24 | No disponible | GGUF nativo VIESI en Hugging Face |
-| Qwen3-8B (profesor) | Aproximadamente 8 B | No disponible en la información proporcionada | No disponible en la información proporcionada | No disponible en la información proporcionada | Hugging Face (`Qwen/Qwen3-8B`) |
-| Alternativas de la misma categoría | No disponible | No disponible | No disponible | No disponible | No disponible |
-
-El único comparable documentado es el profesor Qwen3-8B, del que este checkpoint deriva por destilación layerwise; no se han proporcionado métricas del profesor para comparar directamente. No hay otros modelos comparables en la información disponible.
+| VIESI-8B (este) | 8,49B | Hasta 1M probado en prefill, sin recall | No disponible | GGUF nativo VIESI | Checkpoint experimental no alineado, 0/24 en teoría de números |
+| Qwen3-8B (teacher) | ~8B | No disponible en la información | No disponible | Hugging Face, Transformers | Modelo base del que se inicializa; el autor no reporta comparativa directa |
+| Alternativas de la misma categoría | No disponible | No disponible | No disponible | No disponible | No se han proporcionado datos de modelos comparables |
 
 ## Limitaciones y advertencias
 
-- Checkpoint no alineado: no es un asistente instruido; no ha recibido instruction tuning ni alineamiento de seguridad.
-- No validado para despliegue, decisiones de alto riesgo, uso de herramientas no confiable, recuperación fiable en contexto largo ni demostraciones matemáticas.
-- Recall nulo en contexto largo: 0/15 en NIAH a 4K, 32K y 128K; entradas más largas se procesan sin recuerdo preciso.
-- Rendimiento matemático nulo en la suite evaluada: 0/24 en teoría de números con exact match estricto y decodificación greedy sin herramientas.
-- Sanity check con 6 fallos sobre 10 casos (0 passed / 6 failed / 4 manual review / 0 execution errors).
-- Pérdida y perplejidad en held-out desconocidas por fallo de descarga de WikiText-103.
-- Sin datos de código en el mix de entrenamiento (0%), lo que limita cualquier uso en generación de código.
+- Checkpoint no alineado: no ha recibido instruction tuning ni alineamiento de seguridad, por lo que no debe usarse como asistente.
+- Rendimiento nulo en las evaluaciones publicadas: 0/15 en NIAH a 4K, 32K y 128K, 0/24 en teoría de números y 0/9 en el pilot NIAH.
+- Sanity check con 0 aprobados, 6 fallos y 4 revisiones manuales; no se detectaron pesos no finitos tras la carga estricta.
+- Contexto largo sin recall fiable: el modelo procesa entradas de hasta 1M tokens, pero el autor advierte explícitamente que esto no implica recuperación precisa.
+- Sin datos de código en el entrenamiento (0% del corpus), lo que limita cualquier uso en generación de código.
 - Licencia no disponible: no se puede confirmar el uso comercial.
-- Compatibilidad de despliegue restringida: el GGUF es nativo de VIESI y no se ha establecido compatibilidad con llama.cpp, Ollama, Q4_K_M ni Q8_0; un repositorio de Hugging Face es distribución, no una garantía de carga por Transformers o endpoints gestionados.
-- Los resultados históricos en RTX 4090 pertenecen a un modelo v0.3.6 distinto y no caracterizan este checkpoint.
-- El resultado de prefill a 1M no establece una asignación de memoria plana para otras formas de carga ni recall significativo.
-- La evidencia de reanudación indica que el entrenamiento continuó tras reanudar en el paso 6, pero no es una afirmación de paridad bit-exacta en H100.
-- No se midieron A/B controlado de RH, puertas espectrales aprendidas, tasa de aprobación de pruebas Lean ni evaluaciones en cinco dominios.
+- Compatibilidad limitada: Q4_K_M, Q8_0, llama.cpp y Ollama no están establecidos; un repositorio de Hugging Face no implica que Transformers o un endpoint gestionado puedan cargar el GGUF personalizado.
+- Pérdida y perplejidad en held-out desconocidas por fallo en la descarga de WikiText-103.
+- No se midieron A/B controlados de RH, gates espectrales aprendidos, tasa de aprobación de pruebas Lean ni evaluaciones de cinco dominios.
+- Los resultados en RTX 4090 mencionados en la model card pertenecen a un modelo v0.3.6 distinto y no son extrapolables.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/phgrouptechs/viesi-8b
+- Hugging Face: https://huggingface.co/phgrouptechs/viesi-8b
 - Repositorio fuente VIESI: https://github.com/hoang0650/viesi
-- Modelo profesor Qwen3-8B: https://huggingface.co/Qwen/Qwen3-8B
+- Modelo teacher Qwen3-8B: https://huggingface.co/Qwen/Qwen3-8B
 - Dataset FineWeb-Edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
 - Dataset OpenMathInstruct-2: https://huggingface.co/datasets/nvidia/OpenMathInstruct-2

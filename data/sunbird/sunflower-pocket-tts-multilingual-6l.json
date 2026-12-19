@@ -82,5 +82,31 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "GitHub - sunbird-tools/sunbird: Plugins for Discord's native client on ...",
+      "url": "https://github.com/sunbird-tools/sunbird",
+      "snippet": "Sunbird runs on Android, iOS, Windows, Linux, and macOS. No root or Xposed is needed, and on desktop the mod never patches …Read more"
+    },
+    {
+      "title": "Télécharger Mozilla Sunbird (gratuit) Windows, Mac - Clubic",
+      "url": "https://www.clubic.com/telecharger-fiche11130-mozilla-sunbird.html",
+      "snippet": "2 days ago · Sunbird, comme son nom l'indique, est étroitement lié à Firefox (ex Firebird) et Thunderbird, et propose un calendrier …Read more"
+    },
+    {
+      "title": "Sunbird DCIM - Data Center Infrastructure Management Software …",
+      "url": "https://www.sunbirddcim.com/",
+      "snippet": "Sunbird Software is changing the way data centers are being managed. With a focus on real user scenarios for real customer …Read more"
+    },
+    {
+      "title": "Sunbird - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Sunbird",
+      "snippet": "Where species, like the buff-throated sunbird, breed in the dry season, it is thought to be associated with the flowering of favoured …Read more"
+    },
+    {
+      "title": "Sunbird - Download - Mozilla",
+      "url": "https://www-archive.mozilla.org/projects/calendar/sunbird/download.html",
+      "snippet": "Sunbird 0.8 Mozilla-style ease-of-use for your calendar. Sunbird® lets you manage your schedule easily, and store it where you want to."
+    }
+  ]
 }

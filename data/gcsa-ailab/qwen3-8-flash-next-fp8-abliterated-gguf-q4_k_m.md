@@ -2,99 +2,95 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-FP8-Abliterated-GGUF-Q4_K_M es una derivacion comunitaria no oficial del modelo multimodal Qwen/Qwen3.8-Flash-Next, publicada por GCSA-AiLab en formato GGUF con cuantizacion Q4_K_M para su uso con llama.cpp. El modelo base pertenece a la familia Qwen3.8-Flash-Next de Alibaba (Qwen), orientada a tareas de vision-lenguaje e image-text-to-text con soporte multilingue.
+Qwen3.8-Flash-Next-FP8-Abliterated-GGUF-Q4_K_M es una cuantización GGUF en formato Q4_K_M del modelo multimodal Qwen3.8-Flash-Next, publicada por el usuario comunitario GCSA-AiLab. El modelo base, desarrollado por Qwen (Alibaba), es un modelo experimental que anticipa la arquitectura de Qwen4: un transformer de mezcla de expertos (MoE) de 48 capas con atención dispersa que reduce el coste de procesar entradas largas y que acepta texto, imágenes y vídeo como entrada.
 
-La particularidad de esta version es que incorpora ajustes experimentales de "abliteracion" (etiqueta `abliterix`) que modifican el comportamiento de rechazo del modelo base, ademas de una cuantizacion Q4_K_M que reduce el peso a unos 110,9 GiB en disco. El repositorio incluye soporte para decodificacion especulativa mediante MTP (multi-token prediction) y requiere un build de llama.cpp compatible con `qwen4exp`.
+La variante aquí descrita aplica una modificación de comportamiento de rechazo ("abliteration") mediante la herramienta Abliterix y se distribuye en un único archivo GGUF de cuantización Q4_K_M de aproximadamente 110,9 GiB. El modelo base declara una ventana de contexto nativa de 262.144 tokens, ampliable hasta 1.000.000 con YaRN, y un total de 176.943.899.520 parámetros según los metadatos del Hub, repartidos entre un backbone de lenguaje de 125B (6B activos por token), 51B en embeddings de n-gramas y 4B en un módulo de predicción multi-token (MTP).
 
-Es relevante porque permite ejecutar un modelo de aproximadamente 177.000 millones de parametros en entornos con VRAM limitada respecto a los pesos originales en FP8/FP16, aunque el tamano resultante sigue siendo muy elevado para hardware de consumo. El modelo se publica bajo Qwen Community License 1.0 y se destina a investigacion de comportamiento, evaluacion autorizada y experimentos de despliegue.
+Es relevante ahora porque permite ejecutar localmente, con llama.cpp, un modelo MoE de escala frontera con contexto muy largo y decodificación especulativa mediante MTP, aunque con la advertencia de que esta exportación GGUF carece de proyector visual separado y de que los ajustes de rechazo alteran los salvaguardas del modelo original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Qwen3.8-Flash-Next; export GGUF para llama.cpp) |
-| Parametros totales | 176.943.899.520 (~177.000 millones) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (unica variante incluida en este repo) |
-| Idiomas soportados | multilingue |
-| Licencia | Qwen Community License 1.0 (license: other) |
-| Formato de pesos | GGUF (llama.cpp); archivo `Qwen3.8-Flash-Next-Abliterix-Direct-Q4_K_M.gguf` |
-
-Datos adicionales del repositorio: tamano del repo 119,1 GB; descarga indicada de unos 110,946 GiB; pipeline `image-text-to-text`; libreria `llama.cpp`; creado el 2026-12-16; 0 descargas y 0 likes en el momento de la consulta.
+| Arquitectura | Transformer MoE de 48 capas con atención dispersa (previsualización de Qwen4) |
+| Parametros totales | 176.943.899.520 (125B backbone + 51B embeddings n-grama + 4B MTP) |
+| Parametros activos | 6B por token (backbone de lenguaje) |
+| Longitud de contexto | 262.144 tokens nativos; hasta 1.000.000 con YaRN |
+| Tipos de cuantizacion | Q4_K_M (única variante en este repositorio) |
+| Idiomas soportados | Multilingüe (sin lista detallada en la información disponible) |
+| Licencia | Qwen Community License 1.0 (etiquetada como "other") |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna del modelo base en la informacion proporcionada. Los metadatos indican que es un modelo multimodal de tipo vision-lenguaje (pipeline `image-text-to-text`) con capacidad de procesamiento de imagen y texto, y que la exportacion GGUF no incluye un proyector de imagen separado, lo que implica que el soporte visual depende del runtime y del formato de exportacion.
+El modelo base Qwen3.8-Flash-Next emplea una arquitectura de mezcla de expertos de 48 capas. El backbone de lenguaje tiene 125B parámetros y activa 6B por token, a los que se suman componentes separados de 51B para embeddings de n-gramas y 4B para predicción multi-token (MTP). Su rasgo diferencial es una atención dispersa que selecciona pasajes relevantes en bloques pequeños para abaratar el procesamiento de entradas largas, lo que explica su ventana nativa de 262.144 tokens y la extensión a 1.000.000 mediante YaRN.
 
-En cuanto al entrenamiento, no se han publicado en la informacion disponible datos sobre numero de tokens, composicion del dataset ni tecnicas de alineacion (RLHF/DPO). La unica innovacion tecnica documentada en la model card es la compatibilidad con decodificacion especulativa mediante MTP (`draft-mtp`), con archivos MTP opcionales distribuidos por separado, y la necesidad de un build de llama.cpp que soporte `qwen4exp`. La cuantizacion Q4_K_M aplica cuantizacion de 4 bits con metodos mixtos (K-quants) para reducir el peso manteniendo un equilibrio razonable de calidad.
+La información disponible no detalla el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron etapas de RLHF o DPO. Sí se indica que el razonamiento tiene esfuerzo ajustable y que el modelo puede solicitar llamadas a herramientas. Esta variante concreta es una derivación comunitaria no oficial: aplica ajustes experimentales de comportamiento de rechazo con Abliterix sobre el checkpoint FP8 y lo cuantiza a Q4_K_M, conservando los archivos sidecar de MTP para decodificación especulativa.
 
 ## Capacidades
 
-- Generacion de texto conversacional multilingue (pipeline `conversational`).
-- Procesamiento de imagen y texto (vision-lenguaje, `image-text-to-text`).
-- Razonamiento y generacion de codigo: no confirmado explicitamente en la informacion disponible, aunque es esperable en la familia Qwen; no se detalla.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: si, etiqueta `multilingual`.
-- Decodificacion especulativa mediante MTP (archivos opcionales separados).
-- Comportamiento de rechazo modificado experimentalmente ("abliterated"), que altera las salvaguardas del modelo base.
+- Generación de texto, razonamiento y código, con esfuerzo de razonamiento ajustable.
+- Análisis de código a través de múltiples documentos.
+- Interpretación de gráficos y vídeo en el modelo base (texto, imágenes y vídeo como entrada; texto, código o llamadas a herramientas como salida).
+- Soporte de tool calling / function calling: el modelo puede emitir peticiones de llamada a herramientas.
+- Capacidades multilingües declaradas.
+- Decodificación especulativa mediante el módulo MTP (requiere soporte `draft-mtp` en el runtime).
+- En esta exportación GGUF concreta no hay proyector visual separado, por lo que la entrada de imagen no está operativa de forma directa; el autor recomienda empezar con texto y código.
 
 ## Casos de uso
 
-- Investigacion de comportamiento de modelos: el ajuste de abliteracion permite estudiar como cambian las respuestas del modelo al reducir los mecanismos de rechazo, en entornos controlados y con evaluacion autorizada.
-- Evaluacion comparativa de cuantizacion: sirve para medir la perdida de calidad de Q4_K_M frente a FP8/FP16 en tareas de vision-lenguaje y texto, comparando salidas con el modelo base.
-- Despliegue experimental en llama.cpp: integracion en pipelines de inferencia local con llama.cpp para probar decodificacion especulativa con MTP y medir throughput y latencia.
-- Analisis de imagenes en entornos con recursos limitados: aunque el modelo es grande, la cuantizacion Q4_K_M reduce el peso frente a FP8, permitiendo experimentos de image-text-to-text en servidores con VRAM alta pero no de datacenter completo.
-- Prototipado de asistentes conversacionales multilingues: uso en pruebas de concepto de chat multi-turno con soporte de varios idiomas.
-- Auditoria de seguridad y red-teaming: el modelo modificado puede emplearse para estudiar riesgos de modelos sin salvaguardas y disenar contramedidas, siempre dentro del marco legal y de la licencia.
-- Experimentos de investigacion academica sobre alineacion y refusal behavior, comparando el modelo abliterado con el original.
+- Análisis de código en repositorios grandes: con 262.144 tokens de contexto nativo, el modelo puede cargar varios ficheros y documentos de API a la vez y comparar sitios de llamada, parámetros obsoletos y sustituciones, como propone el propio ejemplo de la model card.
+- Asistente de revisión de código en CI/CD: al soportar tool calling, puede integrarse en pipelines para invocar linters, ejecutar tests o consultar documentación y devolver un informe estructurado.
+- Procesamiento de documentación técnica extensa: la ventana ampliable a 1.000.000 tokens con YaRN permite resumir o extraer información de manuales y contratos muy largos en una sola pasada.
+- Atención al cliente con conversaciones multi-turno: el contexto largo permite mantener historiales extensos sin truncar, aunque esta variante con rechazo reducido exige validación adicional de salidas antes de exponerla al público.
+- Investigación sobre comportamiento de modelos: es el uso declarado por el autor, que publica la variante para estudiar cómo los ajustes de rechazo afectan al comportamiento del modelo.
+- Experimentos de despliegue local con llama.cpp: sirve para evaluar el rendimiento de un MoE de 176B en cuantización Q4_K_M y el impacto de la decodificación especulativa con MTP en hardware propio.
+- Evaluación de razonamiento ajustable: permite comparar calidad y coste computacional variando el esfuerzo de razonamiento en tareas de código y análisis.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que las puntuaciones oficiales solo aplican al modelo sin modificar y que no se reportan tasas de rechazo ni puntuaciones de capacidad general para estas versiones derivadas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el archivo Q4_K_M pesa unos 110,9 GiB en disco; la VRAM necesaria sera al menos de ese orden mas el overhead de contexto y runtime, por lo que se estima por encima de 115-120 GiB para cargar el modelo completo en GPU.
-- GPU recomendadas: no disponibles de forma especifica en la informacion; por el tamano, se requeririan configuraciones multi-GPU de clase datacenter (por ejemplo, varias A100 80 GB o H100 80 GB) o uso de memoria unificada/CPU offload.
-- Cabe en consumer GPU: no, el tamano de 110,9 GiB excede la VRAM de cualquier GPU de consumo individual (RTX 4090 con 24 GB, etc.).
-- Opciones de despliegue: llama.cpp (requiere build con soporte `qwen4exp` y, para MTP, `draft-mtp`); la model card menciona oMLX como cliente de descarga. No se confirman vLLM, Ollama ni TGI para esta exportacion.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: el archivo Q4_K_M ocupa aproximadamente 110,9 GiB en disco; el consumo en memoria depende del runtime y de la longitud de contexto, por lo que se necesita un sistema con al menos ~120 GB de memoria (VRAM o RAM combinada) para cargarlo.
+- GPU recomendadas: no es viable en GPUs de consumo individuales; requiere configuraciones multi-GPU de clase servidor (A100 80GB, H100 80GB) o descarga parcial a RAM del sistema.
+- Cabe en consumer GPU: no en una sola; solo mediante offloading parcial con llama.cpp y RAM suficiente.
+- Opciones de despliegue: llama.cpp (build con soporte `qwen4exp`); para MTP se requiere soporte `draft-mtp`. No se mencionan otras opciones en la información disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
-|---|---|---|---|---|---|
-| Qwen3.8-Flash-Next-FP8-Abliterated-GGUF-Q4_K_M (este) | ~177.000 M | no disponible | GGUF Q4_K_M | Qwen Community License 1.0 | Derivacion comunitaria con abliteracion y MTP |
-| Qwen/Qwen3.8-Flash-Next (base) | ~177.000 M (segun metadatos del derivado) | no disponible | no disponible | Qwen Community License 1.0 | Modelo oficial de Qwen, sin modificaciones de rechazo |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | No se dispone de datos de modelos comparables en la informacion proporcionada |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Qwen3.8-Flash-Next-FP8 (base oficial) | 176,9B totales / 6B activos | 262.144 (1M con YaRN) | Qwen Community License 1.0 | Hugging Face, oficial |
+| Qwen3.8-Flash-Next-FP8-Abliterated-GGUF-Q4_K_M (este) | 176,9B totales / 6B activos | 262.144 (1M con YaRN) | Qwen Community License 1.0 | Hugging Face, comunidad |
+| Qwen3.8-Flash-Next-FP8-Abliterated-GGUF-MTP-Q4_K_M | 176,9B totales / 6B activos | 262.144 (1M con YaRN) | Qwen Community License 1.0 | Hugging Face, comunidad (sidecar MTP) |
+| Qwen3.8-Flash-Next-FP8-Abliterated-MLX-Archive | 176,9B totales / 6B activos | 262.144 (1M con YaRN) | Qwen Community License 1.0 | Hugging Face, comunidad (formato MLX) |
+
+No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Derivacion no oficial: no es una publicacion de Qwen; el autor es GCSA-AiLab y el modelo se ofrece "AS IS".
-- Abliteracion: los ajustes experimentales sobre el comportamiento de rechazo pueden alterar las salvaguardas del modelo base; es necesario validar salidas y medidas de seguridad en el entorno de uso.
-- Riesgo de alucinacion: la model card advierte de que las salidas pueden ser inexactas y que reducir el rechazo no implica mayor precision ni capacidades intactas.
-- Contexto e idiomas: la longitud de contexto no esta documentada en la informacion disponible; el soporte multilingue se declara pero no se detallan idiomas concretos ni niveles de calidad.
-- Licencia: Qwen Community License 1.0; es necesario leer los terminos originales y conservar avisos de copyright y atribucion al redistribuir. No se confirman restricciones comerciales especificas en la informacion disponible.
-- Requisitos de runtime: necesita un build de llama.cpp con soporte `qwen4exp`; el soporte MTP requiere `draft-mtp` y archivos MTP separados del repositorio original.
-- Sin proyector de imagen separado: la exportacion no incluye proyector visual, lo que puede limitar el soporte multimodal segun el runtime.
-- Hardware: el tamano (~110,9 GiB) impide su uso en GPU de consumo individual; requiere infraestructura de alta memoria.
-- Sin benchmarks publicados: no hay datos de rendimiento que permitan validar la calidad frente al modelo base.
+- Es una derivación comunitaria no oficial de GCSA-AiLab, no un lanzamiento del proveedor del modelo base.
+- Incluye ajustes experimentales de comportamiento de rechazo con Abliterix que pueden alterar los salvaguardas del modelo original; la reducción de rechazos no implica mayor precisión ni capacidades intactas.
+- Esta exportación GGUF no incluye proyector visual separado, por lo que las capacidades de imagen y vídeo del modelo base no están disponibles directamente.
+- Los benchmarks oficiales solo aplican al modelo sin modificar; no hay métricas publicadas para esta variante.
+- Riesgo de alucinación y salidas inexactas: la model card advierte explícitamente de que las salidas pueden ser imprecisas y deben validarse antes de usarlas en producción.
+- Licencia Qwen Community License 1.0: es necesario leer los términos originales y conservar avisos de copyright y atribución al redistribuir; pueden existir restricciones para uso comercial.
+- El tamaño del archivo (~110,9 GiB) hace inviable el despliegue en hardware de consumo convencional.
+- Requiere builds de llama.cpp con soporte `qwen4exp` (y `draft-mtp` para decodificación especulativa), lo que limita la compatibilidad con runtimes genéricos.
+- Sesgos conocidos: no disponibles en la información proporcionada.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/GCSA-AiLab/Qwen3.8-Flash-Next-FP8-Abliterated-GGUF-Q4_K_M
-- Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Licencia Qwen Community License 1.0: https://huggingface.co/Qwen/Qwen3.8-Flash-Next/blob/main/LICENSE
-- Documentacion en ingles: https://huggingface.co/GCSA-AiLab/Qwen3.8-Flash-Next-FP8-Abliterated-GGUF-Q4_K_M/blob/main/docs/en.md
-- Documentacion en chino simplificado: https://huggingface.co/GCSA-AiLab/Qwen3.8-Flash-Next-FP8-Abliterated-GGUF-Q4_K_M/blob/main/docs/zh-CN.md
-- Documentacion en chino tradicional: https://huggingface.co/GCSA-AiLab/Qwen3.8-Flash-Next-FP8-Abliterated-GGUF-Q4_K_M/blob/main/docs/zh-TW.md
-- Documentacion en japones: https://huggingface.co/GCSA-AiLab/Qwen3.8-Flash-Next-FP8-Abliterated-GGUF-Q4_K_M/blob/main/docs/ja.md
-- Documentacion en coreano: https://huggingface.co/GCSA-AiLab/Qwen3.8-Flash-Next-FP8-Abliterated-GGUF-Q4_K_M/blob/main/docs/ko.md
-- Documentacion en frances: https://huggingface.co/GCSA-AiLab/Qwen3.8-Flash-Next-FP8-Abliterated-GGUF-Q4_K_M/blob/main/docs/fr.md
-- Documentacion en portugues: https://huggingface.co/GCSA-AiLab/Qwen3.8-Flash-Next-FP8-Abliterated-GGUF-Q4_K_M/blob/main/docs/pt.md
-- Archivo de pesos GGUF: https://huggingface.co/GCSA-AiLab/Qwen3.8-Flash-Next-FP8-Abliterated-GGUF-Q4_K_M/blob/main/Qwen3.8-Flash-Next-Abliterix-Direct-Q4_K_M.gguf
-- Archivos MTP opcionales: https://huggingface.co/GCSA-AiLab/Qwen3.8-Flash-Next-FP8-Abliterated-GGUF/blob/3deccfdd8df37f1f1894cb9861286a1a06706124/Q4_KM/mtp-Qwen3.8-Flash-Next-Abliterix-Direct-Q4_K_M.gguf
-- Guia original: https://huggingface.co/GCSA-AiLab/Qwen3.8-Flash-Next-FP8-Abliterated-GGUF/blob/3deccfdd8df37f1f1894cb9861286a1a06706124/README.md
-- Arbol de ficheros fuente: https://huggingface.co/GCSA-AiLab/Qwen3.8-Flash-Next-FP8-Abliterated-GGUF/tree/3deccfdd8df37f1f1894cb9861286a1a06706124
+- Modelo base oficial: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
+- Modelo base FP8: https://huggingface.co/Qwen/Qwen3.8-Flash-Next-FP8
+- Configuración oficial: https://huggingface.co/Qwen/Qwen3.8-Flash-Next-FP8/blob/main/config.json
+- Licencia: https://huggingface.co/Qwen/Qwen3.8-Flash-Next/blob/main/LICENSE
+- Variante MTP Q4_K_M: https://huggingface.co/GCSA-AiLab/Qwen3.8-Flash-Next-FP8-Abliterated-GGUF-MTP-Q4_K_M
+- Archivo original GGUF: https://huggingface.co/GCSA-AiLab/Qwen3.8-Flash-Next-FP8-Abliterated-GGUF-Original-Archive/blob/main/docs/technical-en.md#files
+- Archivo original MLX: https://huggingface.co/GCSA-AiLab/Qwen3.8-Flash-Next-FP8-Abliterated-MLX-Archive/blob/main/docs/technical-en.md#mlx-quantization
+- Guía original: https://huggingface.co/GCSA-AiLab/Qwen3.8-Flash-Next-FP8-Abliterated-GGUF-Original-Archive/blob/3deccfdd8df37f1f1894cb9861286a1a06706124/README.md
+- Documentación en inglés: https://huggingface.co/GCSA-AiLab/Qwen3.8-Flash-Next-FP8-Abliterated-GGUF-Q4_K_M/blob/main/docs/en.md

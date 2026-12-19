@@ -44,11 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Stable Diffusion V1 - Wolfram Neural Net Repository",
-      "url": "http://go/v1/AY-rblKv4qI4ax27NAHlur6Jzf1qRKx8YvTniL0WglmkKjSFCo5SrdvVOR7tKQvzLHVxmAinvlWu9qE0Ld7rlXo2MByoYZ3nBiGfZEkivUJeKeNh27AvHMg2-zHeJ8ZxUGTSKyAlJnxROR0SBswecguhY5X3JufnM-slcufs1dsqfAz54zTmCksSjN8yhZGFOCKT9RKpgt-FboW1-pX4wr6mXeyfIttrsT_0lqCHMsdlCKgupD5sdf4NJTBrD0g4i3IEnerfkgs",
-      "snippet": "The authors introduce a progressive training approach to generate high-quality and diverse images using latent diffusion models that gradually refining the images by iteratively optimizing…"
-    }
-  ]
+  "sources": []
 }

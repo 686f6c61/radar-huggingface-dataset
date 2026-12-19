@@ -2,96 +2,93 @@
 
 ## Resumen
 
-Cohere Transcribe 2.0 nano ONNX es una exportación no oficial del modelo de reconocimiento automático del habla CohereLabs/cohere-transcribe-2.0-nano, publicada por el usuario no1s-aip-hf. El objetivo es permitir la inferencia sin PyTorch, usando únicamente ONNX Runtime en Python, Node.js u otros entornos, lo que simplifica el despliegue en infraestructura de CPU. El paquete separa el modelo en un grafo de encoder (fp32, 1,47 GB) y un grafo de decoder cuantizado a int8 dinámico (143 MB) con caché de clave-valor.
+Cohere Transcribe 2.0 nano ONNX es una exportación no oficial del modelo de reconocimiento automático del habla (ASR) `CohereLabs/cohere-transcribe-2.0-nano` al formato ONNX, preparada por el usuario `no1s-aip-hf` para su ejecución con ONNX Runtime sin dependencia de PyTorch. El modelo original está desarrollado por Cohere Labs y esta conversión mantiene la licencia Apache 2.0 del original, aunque no está respaldada ni avalada por Cohere.
 
-La relevancia de esta conversión radica en su eficiencia en CPU: el autor reporta un factor de tiempo real de aproximadamente 0,075, es decir, unos 4,5 minutos para transcribir una hora de audio en la CPU de un portátil con 4 hilos. La precisión se mantiene prácticamente idéntica a la del modelo original en las pruebas realizadas sobre FLEURS, con un CER del 3,10 % en japonés y del 4,13 % en coreano. Es, por tanto, una opción interesante para transcripción en entornos sin GPU.
+La exportación divide el modelo en dos grafos: un encoder en fp32 de 1,47 GB que procesa la forma de onda de entrada (16 kHz mono, hasta 30 segundos) e incluye el extractor de características dentro del grafo, y un decoder cuantizado dinámicamente a int8 de 143 MB que ejecuta un paso de decodificación con caché de clave-valor. El paquete incluye además Silero VAD v6.3 para segmentar audio largo, un script de decodificación greedy de ejemplo y los archivos de vocabulario y prompts.
 
-La exportación cubre únicamente japonés, coreano e inglés mediante ficheros de prompts, aunque el modelo original soporta 14 idiomas. No incluye las funciones de timestamps ni alineación del modelo original, y solo implementa decodificación greedy. La licencia es Apache 2.0, heredada del modelo base.
+Es relevante porque permite desplegar ASR en CPU sin stack de PyTorch, con un factor de tiempo real de aproximadamente 0,075 (unos 4,5 minutos para una hora de audio en un portátil) y una precisión prácticamente idéntica a la del modelo original en japonés y coreano. La conversión cubre únicamente japonés, coreano e inglés, frente a los 14 idiomas del modelo original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder-decoder transformer para ASR (exportado como dos grafos ONNX) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | Ventanas de audio de hasta 30 segundos por segmento |
-| Tipos de cuantizacion | Decoder en int8 dinámico (MatMul/Gemm); encoder en fp32 |
-| Idiomas soportados | ja, ko, en (la exportación); el modelo original soporta 14 idiomas |
-| Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (encoder.onnx fp32, decoder.int8.onnx) |
+| Arquitectura | Encoder-decoder transformer para ASR, exportado a dos grafos ONNX (atención cruzada con 4 cabezas y dimensión 128) |
+| Parametros totales | No disponible (el repo ocupa 1,6 GB; encoder fp32 de 1,47 GB y decoder int8 de 143 MB) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | Ventana de audio de hasta 30 segundos por segmento; audio largo se segmenta con Silero VAD |
+| Tipos de cuantizacion | Decoder en int8 dinámico (MatMul/Gemm); encoder en fp32 (int8 degrada la precisión según el autor) |
+| Idiomas soportados | Japonés, coreano e inglés (el modelo original soporta 14 idiomas) |
+| Licencia | Apache 2.0 (Silero VAD bajo MIT) |
+| Formato de pesos | ONNX (`encoder.onnx`, `decoder.int8.onnx`, `silero_vad.onnx`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un sistema ASR de tipo encoder-decoder transformer. En esta exportación, el encoder recibe la forma de onda en float32 a 16 kHz mono y produce las claves y valores de atención cruzada con forma `[4, 1, 8, frames, 128]`, lo que sugiere 4 capas, 1 cabeza de batch y 8 cabezas de atención con dimensión 128 por cabeza. El extractor de características se ha reimplementado dentro del propio grafo del encoder, de modo que la entrada es directamente el audio. El decoder consume tokens de prompt específicos por idioma (definidos en `prompts.json`), mantiene una caché de clave-valor propia (`past_k`, `past_v` con forma `[4, 1, 4, past, 128]`) y emite logits sobre un vocabulario de 16 384 tokens.
+La exportación corresponde a un modelo ASR de tipo encoder-decoder con atención cruzada. El encoder recibe la forma de onda float32 `[1, samples]` a 16 kHz mono y produce claves y valores de atención cruzada con forma `[4, 1, 8, frames, 128]`, es decir, 4 cabezas y dimensión de cabeza 128. El extractor de características se ha reimplementado dentro del grafo del encoder, con la salvedad de que el dither de 1e-5 del extractor original no se aplica. El decoder opera paso a paso con caché de clave-valor propio (`past_k`, `past_v`) y cruzado (`cross_k`, `cross_v`), y emite logits de tamaño 16384 por paso.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo original. Las diferencias introducidas en la conversión son: separación en dos grafos, reimplementación del extractor de características, omisión del dither (1e-5) en el extractor, cuantización int8 del decoder y ausencia de las funciones de timestamps y alineación. La cuantización int8 del encoder se descartó porque degradaba notablemente la precisión en las pruebas del autor.
+El decoder está cuantizado dinámicamente a int8 en las operaciones MatMul y Gemm, mientras que el encoder se mantiene en fp32 porque, según las pruebas del autor, cuantizarlo a int8 degrada notablemente la precisión. La decodificación mostrada es greedy; las funciones de timestamps y alineamiento del modelo original no están incluidas. Los prompts de decodificación se organizan en `prompts.json` bajo `modes.{verbatim,clean}.{ja,ko,en,auto}`, donde `verbatim` conserva muletillas y reinicios, `clean` los elimina y `auto` permite la detección automática de idioma. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo original.
 
 ## Capacidades
 
-- Transcripción de voz a texto en japonés, coreano e inglés con la exportación incluida.
-- Procesamiento de audio de hasta 30 segundos por ventana; el script de ejemplo segmenta audio largo en ventanas de 30 segundos.
-- Decodificación greedy con caché de clave-valor para generación token a token.
-- Inferencia sin PyTorch mediante ONNX Runtime (Python, Node.js y otros lenguajes con bindings).
-- Ejecución en CPU con throughput práctico para transcripción por lotes o en tiempo casi real.
-- Posibilidad de ampliar a otros idiomas del modelo original editando la lista de idiomas del script de exportación y regenerando los ficheros.
-- No incluye tool calling, function calling, capacidades de agente, visión, audio de entrada más allá de la transcripción ni modo de razonamiento extendido.
+- Reconocimiento automático del habla en japonés, coreano e inglés, con detección automática de idioma mediante el modo `auto`.
+- Dos modos de transcripción: `verbatim` (conserva muletillas y reinicios) y `clean` (los elimina).
+- Segmentación de audio largo mediante Silero VAD v6.3 incluido en el repositorio.
+- Ejecución en CPU con ONNX Runtime, sin necesidad de PyTorch, en Python, Node.js y otros entornos compatibles.
+- Decodificación greedy con caché de clave-valor para reducir el coste por paso.
+- No incluye soporte de timestamps, alineamiento, tool calling, agentes ni capacidades multimodales más allá del audio de entrada.
 
 ## Casos de uso
 
-- Transcripción por lotes en servidores sin GPU: el factor de tiempo real de ~0,075 permite procesar horas de audio en CPU con ONNX Runtime, adecuado para archivos de reuniones o podcasts en japonés, coreano o inglés.
-- Subtitulado de contenido audiovisual: integrado en un pipeline que segmenta el audio en ventanas de 30 segundos y concatena las transcripciones, útil para plataformas de vídeo con audiencia en esos idiomas.
-- Despliegue en edge o entornos embebidos: al no requerir PyTorch y usar un decoder de solo 143 MB en int8, puede ejecutarse en dispositivos con recursos limitados mediante ONNX Runtime.
-- Integración en aplicaciones Node.js: los bindings de ONNX Runtime para Node.js permiten incorporar transcripción a servicios web sin depender de Python.
-- Análisis de llamadas de atención al cliente: transcripción de grabaciones en japonés o coreano para su posterior procesamiento de texto, con coste de infraestructura reducido al usar CPU.
-- Prototipado y evaluación de ASR: el script `transcribe.py` y los ficheros de vocabulario y prompts facilitan pruebas rápidas de precisión y latencia antes de adoptar el modelo original en producción.
-- Archivado y búsqueda de audio: transcripción masiva de archivos históricos para indexación y búsqueda textual en los tres idiomas cubiertos.
+- Transcripción de reuniones y llamadas en CPU: el modelo procesa audio de 16 kHz mono en ventanas de 30 segundos y, con Silero VAD, segmenta grabaciones largas en intervenciones, lo que permite transcribir horas de audio en un portátil a un factor de tiempo real de ~0,075.
+- Subtitulado y transcripción de contenido en japonés o coreano: el modo `clean` elimina muletillas y reinicios, adecuado para generar texto limpio de vídeos o pódcasts en esos idiomas.
+- Procesamiento por lotes en servidores sin GPU: al no requerir PyTorch ni CUDA, la exportación ONNX se integra en pipelines de CPU compartidos donde el coste de GPU no está justificado.
+- Aplicaciones de escritorio y edge computing: el decoder int8 de 143 MB y el runtime ONNX permiten desplegar ASR local en equipos con recursos limitados, con el encoder fp32 como principal consumidor de memoria.
+- Transcripción multilingüe con detección automática: el modo `auto` de `prompts.json` permite alimentar audio sin etiqueta de idioma y dejar que el modelo determine si es japonés, coreano o inglés.
+- Integración en servicios Node.js: al estar en ONNX, puede cargarse desde Node.js con ONNX Runtime, útil para backends web que ya no usan Python.
+- Evaluación y prototipado de ASR: el script `transcribe.py` y el script de exportación permiten reproducir la conversión y añadir otros idiomas del modelo original modificando la lista de idiomas.
 
 ## Benchmarks y rendimiento
 
-Datos reportados por el autor sobre el conjunto de test de FLEURS, 20 enunciados por idioma, ONNX Runtime en CPU con 4 hilos:
+Datos publicados por el autor de la exportación sobre el conjunto de test de FLEURS (20 enunciados por idioma, ONNX Runtime en CPU con 4 hilos):
 
 | Idioma | Metrica | Esta exportacion | Modelo original (transformers) |
 |---|---|---|---|
-| Japones | CER | 3,10 % | 3,22 % |
-| Coreano | CER | 4,13 % | 4,13 % |
+| Japones | CER | 3,10% | 3,22% |
+| Coreano | CER | 4,13% | 4,13% |
 
-El factor de tiempo real medido fue de aproximadamente 0,075 en la CPU de un portátil, equivalente a unos 4,5 minutos por hora de audio. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible, ya que no aplican a un modelo ASR.
+El factor de tiempo real medido fue de aproximadamente 0,075 (unos 4,5 minutos para una hora de audio) en la CPU de un portátil. No se han publicado resultados de benchmarks para inglés ni para otros conjuntos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica para ejecución en CPU; en GPU, el encoder fp32 de 1,47 GB y el decoder int8 de 143 MB caben holgadamente en cualquier GPU con 4 GB o más.
-- GPU recomendadas: no disponibles en la información proporcionada; el autor documenta exclusivamente ejecución en CPU con ONNX Runtime.
-- CPU: funciona en la CPU de un portátil con 4 hilos según las mediciones del autor.
-- Cabe en GPU de consumo: sí, por tamaño de pesos, aunque no se han publicado pruebas en GPU.
-- Opciones de despliegue: ONNX Runtime (Python, Node.js y otros bindings); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: factor de tiempo real ~0,075 en CPU de portátil con 4 hilos; aproximadamente 4,5 minutos por hora de audio.
+- VRAM/RAM estimada para inferencia: el encoder fp32 de 1,47 GB y el decoder int8 de 143 MB implican del orden de 1,6-2 GB de memoria en CPU (más el estado del runtime y el audio de entrada); no se especifica el consumo exacto.
+- GPU recomendadas: no disponible; la exportación está orientada a CPU con ONNX Runtime.
+- Cabe en GPU de consumo: no disponible; el diseño es para ejecución en CPU, aunque ONNX Runtime puede usar proveedores de ejecución GPU si se configuran.
+- Opciones de despliegue: ONNX Runtime en Python, Node.js y otros lenguajes; el repositorio incluye `transcribe.py` como ejemplo mínimo. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: factor de tiempo real de ~0,075 en CPU de portátil con 4 hilos, equivalente a unas 13 horas de audio procesadas por hora de cómputo en esas condiciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
+| Modelo | Parametros | Contexto/ventana | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| cohere-transcribe-2.0-nano-onnx (esta exportacion) | no disponible | ventanas de 30 s | ja, ko, en | Apache 2.0 | ONNX |
-| CohereLabs/cohere-transcribe-2.0-nano (original) | no disponible | ventanas de 30 s | 14 idiomas | Apache 2.0 | PyTorch/transformers |
-| Whisper (variantes de OpenAI) | no disponible en la informacion | ventanas de 30 s | multilingue | MIT (variantes) | PyTorch, ONNX, GGUF |
+| Cohere Transcribe 2.0 nano ONNX (esta exportacion) | No disponible (repo 1,6 GB) | 30 s por segmento | ja, ko, en | Apache 2.0 | ONNX |
+| CohereLabs/cohere-transcribe-2.0-nano (original) | No disponible | 30 s por segmento | 14 idiomas | Apache 2.0 | Pesos originales (transformers) |
+| Otras alternativas ASR | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos de rendimiento de alternativas en la información proporcionada, por lo que la comparación cuantitativa de precisión y latencia frente a otros modelos ASR no está disponible.
+La única comparación documentada es frente al modelo original: misma precisión en japonés (3,10% frente a 3,22% CER) y coreano (4,13% en ambos), pero con cobertura reducida a 3 de los 14 idiomas y sin timestamps ni alineamiento.
 
 ## Limitaciones y advertencias
 
-- Conversión no oficial: no está realizada ni respaldada por Cohere; el soporte y las garantías son limitados.
-- Solo cubre japonés, coreano e inglés en los prompts incluidos, frente a los 14 idiomas del modelo original; añadir idiomas requiere reejecutar el script de exportación.
-- No incluye timestamps ni alineación, presentes en el modelo original, lo que limita casos que requieran marcas temporales precisas.
-- Solo implementa decodificación greedy; no hay búsqueda por haz ni otras estrategias de decodificación.
-- El encoder se mantiene en fp32 porque la cuantización int8 degradó mucho la precisión según las pruebas del autor.
-- El dither del extractor de características (1e-5) no se aplica, lo que puede introducir diferencias menores frente al original.
-- Riesgo de alucinación y errores en audio con ruido, acentos marcados o solapamiento de hablantes; no se documentan evaluaciones en estas condiciones.
-- Sesgos: no se documentan sesgos específicos en la información disponible.
-- Licencia Apache 2.0 permite uso comercial, pero al ser una conversión derivada conviene verificar las condiciones del modelo base.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validación comunitaria ni mantenimiento demostrado.
+- Es una conversión no oficial: no está hecha ni avalada por Cohere, por lo que no hay garantía de soporte ni de paridad completa con el modelo original.
+- Cobertura de idiomas reducida: solo japonés, coreano e inglés; para otros idiomas del original hay que modificar la lista de idiomas del script de exportación y volver a ejecutarlo.
+- Sin timestamps ni alineamiento: estas funciones del modelo original no están incluidas en la exportación.
+- Solo decodificación greedy: no se incluye búsqueda por haz ni otras estrategias de decodificación.
+- El encoder no puede cuantizarse a int8 sin pérdida notable de precisión según las pruebas del autor, lo que limita la reducción de memoria.
+- El dither de 1e-5 del extractor de características original no se aplica, lo que puede introducir diferencias menores frente al modelo original.
+- Riesgo de alucinación y sesgos: no se han publicado análisis específicos para esta exportación; se heredan los del modelo original, no disponibles en la información proporcionada.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero Silero VAD se distribuye bajo MIT con su propio aviso de copyright; hay que conservar ambos archivos de licencia.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria de la conversión.
 
 ## Enlaces
 
-- Hugging Face (esta exportación): https://huggingface.co/no1s-aip-hf/cohere-transcribe-2.0-nano-onnx
+- Repositorio Hugging Face: https://huggingface.co/no1s-aip-hf/cohere-transcribe-2.0-nano-onnx
 - Modelo base: https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano
-- ONNX Runtime: https://onnxruntime.ai/
+- Silero VAD: https://github.com/snakers4/silero-vad

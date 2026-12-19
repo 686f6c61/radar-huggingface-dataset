@@ -2,98 +2,98 @@
 
 ## Resumen
 
-RE-USE (onnx) es una exportación no oficial a formato ONNX del modelo NemotronLabs RE-USE de NVIDIA, un sistema de mejora de voz (speech enhancement) de 9,6 millones de parámetros basado en la arquitectura SEMamba. El modelo original resuelve la restauración de audio degradado: elimina ruido, reverberación, recorte (clipping), limitaciones de ancho de banda y artefactos de códec, devolviendo una señal limpia a partir de una grabación deteriorada. Esta exportación la firma el usuario independiente trishtan y no cuenta con el respaldo de NVIDIA.
+RE-USE ONNX es una exportación no oficial a formato ONNX del modelo NVIDIA NemotronLabs RE-USE, un sistema de mejora de voz (speech enhancement) de 9,6 millones de parámetros basado en la arquitectura SEMamba (state-space models / Mamba). Lo publica el usuario trishtan en Hugging Face y su propósito es permitir la ejecución del modelo bajo ONNX Runtime sin necesidad de las extensiones `mamba_ssm` de PyTorch, manteniendo los pesos originales de NVIDIA sin modificar.
 
-La relevancia de esta ficha no está en el modelo en sí (cuyo peso real es el original de NVIDIA), sino en el ejercicio de portabilidad que representa: sustituye los kernels fusionados de `mamba_ssm` por una formulación de escaneo paralelo construida con operadores estándar de ONNX, de modo que la red puede ejecutarse en runtimes sin extensiones CUDA ni Triton. El precio de esa portabilidad es un rendimiento muy degradado: el propio autor advierte que es una exportación de referencia, no una vía rápida de inferencia.
+El modelo resuelve la restauración de audio degradado: elimina ruido, reverberación, clipping, limitaciones de ancho de banda y artefactos de códecs. La exportación incluye dos variantes: `reuse.onnx` (la versión inicial, con el scan Mamba implementado mediante duplicación recursiva en operadores estándar) y `reuse_la.onnx` (la versión por defecto actual, que usa el operador fusionado `com.microsoft::LinearAttention` de ONNX Runtime 1.25 o superior, logrando un rendimiento aproximadamente 36 veces mayor en CUDA y 7 veces mayor en CPU con la misma salida numérica).
 
-La arquitectura es un encoder convolucional denso seguido de 30 bloques Mamba bidireccionales en tiempo-frecuencia, con decodificadores de magnitud y fase. El modelo trabaja sobre la magnitud comprimida y la fase de la STFT, procesa fragmentos fijos de 5 segundos a 16 kHz y devuelve la magnitud y fase mejoradas. El grafo ONNX ocupa 47 MiB en FP32, con opset 17 y 50.500 nodos.
+Es relevante porque demuestra que un modelo basado en Mamba puede ejecutarse de forma eficiente en ONNX Runtime mediante operadores fusionados, lo que facilita su despliegue en entornos de producción sin dependencias de kernels CUDA personalizados.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | SEMamba (encoder convolucional denso + 30 bloques Mamba bidireccionales tiempo-frecuencia + decodificadores de magnitud y fase) |
+| Arquitectura | SEMamba (state-space model basado en Mamba-1), con scans selectivos por canal |
 | Parámetros totales | 9,6 M |
 | Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica; procesa fragmentos fijos de 5 s (80.000 muestras a 16 kHz) con solapamiento del 50 % |
+| Longitud de contexto | no aplica (modelo de audio; procesa fragmentos fijos de 5 s a 16 kHz) |
 | Tipos de cuantización | no disponible (exportación en FP32) |
 | Idiomas soportados | no disponible (modelo de audio, independiente del idioma) |
-| Licencia | OpenMDW-1.1 (más avisos de terceros) |
-| Formato de pesos | ONNX (opset 17, FP32, 50.500 nodos) |
+| Licencia | OpenMDW-1.1 (con avisos de terceros incluidos en LICENSE) |
+| Formato de pesos | ONNX (opset 17 + `com.microsoft` opset 1 y 7) |
 
 ## Arquitectura y entrenamiento
 
-El grafo reproduce la red SEMamba de NVIDIA para un fragmento: un encoder convolucional denso que reduce la frecuencia a la mitad y el tiempo a la cuarta parte, 30 bloques Mamba en tiempo-frecuencia (cada uno con un Mamba bidireccional a lo largo del tiempo y después a lo largo de la frecuencia) y decodificadores de magnitud y fase. Opera sobre la magnitud comprimida con `log1p` y la fase de la STFT (FFT de 640 puntos, hop 80, ventana Hann periódica, 321 bins × 1001 frames por fragmento).
+El modelo original de NVIDIA es un SEMamba de 9,6 M de parámetros: una red de mejora de voz que opera sobre espectrogramas STFT y utiliza 120 scans selectivos Mamba por fragmento de 5 segundos. La exportación a ONNX sustituye los kernels fusionados de `mamba_ssm` por operadores estándar de ONNX (en `reuse.onnx`, mediante duplicación recursiva) o por el operador fusionado `com.microsoft::LinearAttention` (en `reuse_la.onnx`), cuya regla de actualización con compuerta `S_t = exp(g_t) ⊙ S_{t-1} + k_t v_tᵀ` y `o_t = q_tᵀ S_t` coincide exactamente con el scan selectivo de Mamba-1 con una cabeza por canal, sin aproximaciones ni cambios en los pesos.
 
-La exportación no modifica los pesos de NVIDIA: el único cambio es la sustitución de los kernels fusionados de `mamba_ssm` por la misma computación expresada con operadores estándar, lo que permite escribir la red como grafo ONNX. El driver en numpy (`reuse_driver.py`) replica el pipeline de inferencia de NVIDIA: troceado en fragmentos de 5 s con 50 % de solapamiento, STFT, ejecución del modelo, corrección de tramas silenciosas (deshace la compresión y pone a cero las tramas en las que más de la mitad de los bins son exactamente cero, arreglo de NVIDIA para un artefacto de barrido) e iSTFT con overlap-add. No se dispone de información sobre datos de entrenamiento, número de tokens ni procesos de RLHF o DPO en la información proporcionada; remite a la model card original de NVIDIA.
+Los datos de entrenamiento, la composición del dataset y si hubo RLHF o DPO no están disponibles en la información proporcionada; la model card remite a la ficha original de NVIDIA para esos detalles. La innovación técnica destacable de esta exportación es el uso de `com.microsoft::LinearAttention` para reducir el grafo de 50.500 nodos a 7.891 y pasar de 47 MiB a 38 MiB, manteniendo una diferencia máxima de PESQ de 0,0007 por clip frente a la implementación en PyTorch.
 
 ## Capacidades
 
-- Mejora de voz genérica: restauración de audio con ruido, reverberación, recorte, limitación de ancho de banda y artefactos de códec.
-- Procesamiento audio-a-audio a 16 kHz mono, con salida de la misma longitud que la entrada.
-- Manejo de audio de cualquier duración mediante troceado con solapamiento e overlap-add.
-- Ejecución en runtimes sin extensiones CUDA ni Triton (ONNX Runtime con proveedor CPU o CUDA).
-- Base para compiladores y optimizadores de grafos (TensorRT, transformaciones de grafo de ONNX Runtime, OpenVINO, operadores de escaneo fusionados escritos a mano).
-- Implementación de referencia independiente de framework para RE-USE.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües de texto; es un modelo puramente de audio.
+- Mejora de voz (speech enhancement) en audio de entrada: restauración frente a ruido, reverberación, clipping, limitaciones de ancho de banda y artefactos de códecs.
+- Procesamiento de audio de cualquier duración mediante chunking con solapamiento del 50 % y overlap-add.
+- Entrada y salida de audio a 16 kHz en fragmentos fijos de 5 segundos.
+- Ejecución en ONNX Runtime con proveedores CPU y CUDA.
+- Corrección de frames silenciosos (silent-frame fix) incluida en el driver de referencia.
+- No dispone de generación de texto, razonamiento, código, visión, tool calling ni capacidades de agentes; es un modelo exclusivamente audio-a-audio.
+- Capacidades multilingües: no aplica (procesamiento de señal de audio independiente del idioma).
 
 ## Casos de uso
 
-- Limpieza de grabaciones de voz para transcripción: el modelo elimina ruido y reverberación antes de pasar el audio a un sistema ASR, lo que puede mejorar la precisión en entornos ruidosos; encaja por su entrenamiento específico en restauración de voz.
-- Restauración de archivos históricos o de baja calidad: recuperación de bandas limitadas y artefactos de códec en material digitalizado, usando el pipeline de troceado para ficheros largos.
-- Preprocesado en pipelines de vídeo o podcast: mejora de pistas de voz antes de la mezcla final, aunque el factor de tiempo real de esta exportación (~30) obliga a procesamiento por lotes y no a tiempo real.
-- Evaluación de plataformas sin CUDA: despliegue en entornos donde no se pueden cargar kernels personalizados, usando el proveedor CPU de ONNX Runtime como referencia funcional.
-- Investigación en compiladores de grafos: banco de pruebas para experimentar con TensorRT u OpenVINO y medir el coste de materializar el estado del escaneo Mamba.
-- Referencia para portar RE-USE a otros frameworks: el script de exportación y el driver permiten reproducir el comportamiento del modelo sin depender de PyTorch ni de Triton.
-- Validación cruzada de implementaciones: comparación de una implementación propia contra este grafo como referencia de corrección (no de velocidad).
+- Limpieza de grabaciones de voz para transcripción automática (ASR): el modelo restaura audio ruidoso o reverberante antes de pasarlo a un sistema de reconocimiento, mejorando la precisión en entornos con ruido de fondo o salas con eco.
+- Preprocesado en pipelines de atención al cliente: llamadas telefónicas o grabaciones de soporte con ancho de banda limitado (8 kHz) o artefactos de códec se mejoran antes de almacenarse o analizarse, usando el driver con chunking para audio de cualquier duración.
+- Restauración de archivos de audio históricos: grabaciones antiguas con clipping, ruido de cinta o limitaciones de frecuencia pueden procesarse por lotes con `reuse_la.onnx` en CPU (RTF 7,0 por fragmento de 5 s) sin necesidad de GPU.
+- Despliegue en dispositivos o entornos sin CUDA: al ejecutarse en ONNX Runtime, el modelo puede integrarse en aplicaciones de escritorio, servidores sin GPU o contenedores ligeros usando el proveedor CPU, con un tamaño de grafo de 38 MiB.
+- Mejora de voz en tiempo casi real en GPU: con `reuse_la.onnx` en CUDA el RTF es 0,47 por fragmento de 5 s (2,37 s de proceso), lo que permite procesar audio en modo cuasi-streaming con solapamiento del 50 %.
+- Integración en herramientas de edición o comunicación (VoIP, podcasting): como paso de postprocesado que limpia pistas de voz antes de la mezcla final, usando el driver de numpy incluido que solo requiere `numpy` y `onnxruntime`.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (PESQ u otras métricas) en la información disponible. El autor menciona que el kernel Triton de la vía rápida reproduce los kernels fusionados de NVIDIA con PESQ dentro de 0,001, pero no se aportan cifras absolutas. Los únicos datos medidos son de rendimiento de inferencia de esta exportación:
+La model card proporciona datos de validación frente a la implementación en PyTorch y frente a la exportación anterior, medidos sobre 20 clips de test de VoiceBank+DEMAND:
 
-| Entorno | Medida |
-|---|---|
-| ONNX Runtime 1.32, proveedor CUDA, RTX 4070 (12 GB) | 65–83 s por fragmento de 5 s; pico de memoria GPU de 11,8 GB |
-| Factor de tiempo real (con solapamiento del 50 %) | ~30 (10 minutos de audio ≈ 5 horas) |
-| ONNX Runtime, proveedor CPU | 287 s por fragmento de 5 s |
-| Vía rápida (PyTorch + kernel Triton, referencia) | factor de tiempo real de 0,18 en la misma GPU |
+| Métrica | PyTorch (referencia) | `reuse.onnx` | `reuse_la.onnx` |
+|---|---|---|---|
+| PESQ medio (20 clips) | 2,7334 | no disponible | 2,7334 |
+| Diferencia máxima de PESQ por clip | — | no disponible | 0,0007 |
+| Diferencia máxima de waveform | — | no disponible | 1,1e-4 |
+| RTF CUDA (por 5 s) | — | 17 (85,7 s) | 0,47 (2,37 s) |
+| RTF CPU (por 5 s) | — | 51 (255 s) | 7,0 (35,2 s) |
+| Memoria GPU (CUDA) | — | 11,2 GB | 7,2 GB |
+| Nodos del grafo | — | 50.500 | 7.891 |
+| Tamaño del archivo | — | 47 MiB | 38 MiB |
 
-La causa de la lentitud es estructural: RE-USE ejecuta 120 escaneos selectivos Mamba por fragmento y el estado oculto de cada escaneo, para todas las posiciones a la vez, ocupa 161 × 251 × 256 × 16 floats (660 MB). El kernel fusionado de NVIDIA nunca escribe ese estado; la formulación de escaneo paralelo en ONNX lo materializa varias veces por escaneo, lo que convierte el cómputo en limitado por memoria y desborda la tarjeta de 12 GB hacia memoria compartida del sistema.
+Frente a `reuse.onnx` en un fragmento de 5 s: diferencia máxima absoluta de magnitud 7,3e-4 (valores hasta 3,7) y diferencia media absoluta de fase 2,8e-4 rad. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) porque el modelo no es de texto.
 
 ## Requisitos de hardware
 
-- VRAM estimada: pico de 11,8 GB con el proveedor CUDA en un fragmento de 5 s; en la práctica requiere una GPU de al menos 12 GB para no desbordar a memoria del sistema.
-- GPU recomendadas: RTX 4070 (12 GB) es el mínimo medido; para evitar el desbordamiento conviene una GPU con más de 12 GB (RTX 4090, A100, H100), aunque no se han publicado medidas en esas tarjetas.
-- GPU de consumo: cabe en tarjetas de 12 GB o más, pero con un rendimiento muy bajo (65–83 s por cada 5 s de audio).
-- Despliegue: ONNX Runtime (proveedor CUDA o CPU), con `onnxruntime-gpu` y `preload_dlls` si las bibliotecas CUDA/cuDNN vienen de wheels de pip; el driver solo necesita numpy, onnxruntime y soundfile.
-- Latencia y throughput: factor de tiempo real de ~30 en GPU y de ~57 en CPU (287 s por 5 s); no apto para tiempo real ni para streaming interactivo.
-- Alternativa de rendimiento: la vía rápida es PyTorch con kernel Triton (factor de tiempo real de 0,18), que el autor publicará por separado.
+- VRAM estimada para inferencia: 7,2 GB en CUDA con `reuse_la.onnx` (fragmento de 5 s); 11,2 GB con `reuse.onnx`.
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para `reuse_la.onnx` en CUDA; no se especifican modelos concretos (A100, H100, RTX 4090) en la información disponible.
+- Cabe en GPU consumer: sí, `reuse_la.onnx` requiere 7,2 GB, por lo que es compatible con tarjetas de 8 GB o más; no se detallan modelos concretos.
+- Opciones de despliegue: ONNX Runtime (proveedores CPU y CUDA), versión mínima 1.25 para `reuse_la.onnx` (1.32 recomendada) y cualquier versión reciente para `reuse.onnx`. Incluye `reuse_driver.py`, un driver de numpy con STFT, iSTFT y overlap-add que solo requiere `numpy` y `onnxruntime`.
+- Latencia y throughput: RTF 0,47 en CUDA (2,37 s por fragmento de 5 s) y RTF 7,0 en CPU (35,2 s por fragmento de 5 s) con `reuse_la.onnx`; con solapamiento del 50 %, cada segundo de audio cuesta aproximadamente 0,4 fragmentos (una grabación de 10 minutos equivale a unos 240 fragmentos).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Enfoque | Formato | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto / procesamiento | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| RE-USE (onnx, esta ficha) | 9,6 M | SEMamba, exportación ONNX de referencia | ONNX FP32 | OpenMDW-1.1 | Hugging Face (no oficial) |
-| NVIDIA NemotronLabs RE-USE (original) | 9,6 M | SEMamba con kernels fusionados `mamba_ssm` | PyTorch | OpenMDW-1.1 | Hugging Face (oficial) |
-| Vía rápida PyTorch + Triton (anunciada) | 9,6 M | Mismo modelo con kernel de escaneo Triton | PyTorch | no disponible | Pendiente de publicación |
+| trishtan/re-use-onnx (`reuse_la.onnx`) | 9,6 M | fragmentos de 5 s a 16 kHz | PESQ 2,7334; RTF 0,47 CUDA / 7,0 CPU | OpenMDW-1.1 | Hugging Face, ONNX |
+| nvidia/NVIDIA-NemotronLabs-RE-USE | 9,6 M | fragmentos de 5 s a 16 kHz | PESQ 2,7334 (referencia) | OpenMDW-1.1 | Hugging Face, PyTorch |
+| trishtan/re-use-mamba2-onnx | no disponible (versión Mamba-2 convertida) | fragmentos de 5 s a 16 kHz | mismo PESQ; 3 % más rápido en CUDA, 20 % en CPU, 4,2 GB GPU | no disponible | Hugging Face, ONNX |
 
-No se dispone de información sobre otros modelos de mejora de voz comparables en la documentación proporcionada; los datos de calidad comparativa entre el original y esta exportación no están publicados más allá de la equivalencia funcional declarada.
+No se dispone de datos de otros modelos comparables de mejora de voz en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Rendimiento muy bajo: factor de tiempo real de ~30 en GPU y ~57 en CPU; no es una vía práctica para producción ni para tiempo real.
-- Pico de memoria de 11,8 GB en una GPU de 12 GB, con desbordamiento a memoria compartida del sistema que agrava la lentitud.
-- Exportación no oficial: NVIDIA no la ha producido ni la respalda; los pesos son suyos, pero el grafo y el driver son del autor de la exportación.
-- Solo audio mono a 16 kHz; cualquier otra frecuencia de muestreo requiere remuestreo previo.
-- Procesa fragmentos fijos de 5 s con 50 % de solapamiento; una entrada más corta consume un fragmento completo.
-- No se han publicado métricas de calidad (PESQ, STOI) de esta exportación en la información disponible; la equivalencia se afirma de forma cualitativa.
-- Licencia OpenMDW-1.1 con avisos de terceros; conviene revisar el fichero LICENSE antes de un uso comercial.
-- Riesgo de artefactos residuales en tramas silenciosas, mitigado por la corrección de tramas silenciosas de NVIDIA que replica el driver.
-- Sin información sobre sesgos demográficos o de idioma del modelo original en la documentación proporcionada.
+- Exportación no oficial: NVIDIA no ha realizado ni respalda esta exportación; para el modelo en sí debe consultarse la ficha original.
+- `reuse_la.onnx` requiere ONNX Runtime 1.25 o superior; en versiones 1.24 o anteriores falla al crear la sesión con el error `com.microsoft:LinearAttention(-1) is not a registered function/op`. El helper `reuse_driver.pick_model()` selecciona automáticamente el archivo adecuado.
+- Procesa fragmentos fijos de 5 s a 16 kHz; el audio de otra duración o frecuencia de muestreo debe adaptarse mediante chunking y remuestreo en el driver.
+- El rendimiento en CPU es lento (RTF 7,0): una grabación de 10 minutos requiere aproximadamente 240 fragmentos, lo que supone un coste computacional elevado en CPU.
+- Sesgos conocidos, riesgo de alucinación y limitaciones de idioma: no disponibles en la información proporcionada (el modelo opera sobre señal de audio, no genera texto).
+- Restricciones de licencia: OpenMDW-1.1 con avisos de terceros; deben revisarse los términos del archivo LICENSE antes de uso comercial.
+- La model card original de NVIDIA es la referencia para limitaciones del modelo base (ruido, reverberación, clipping, ancho de banda y artefactos de códec), no detalladas aquí.
 
 ## Enlaces
 
-- Hugging Face (esta exportación): https://huggingface.co/trishtan/re-use-onnx
-- Modelo original de NVIDIA: https://huggingface.co/nvidia/NVIDIA-NemotronLabs-RE-USE
-- Referencia arXiv 2603.02641: https://arxiv.org/abs/2603.02641
-- Referencia arXiv 2606.25621: https://arxiv.org/abs/2606.25621
+- Hugging Face: https://huggingface.co/trishtan/re-use-onnx
+- Modelo base: https://huggingface.co/nvidia/NVIDIA-NemotronLabs-RE-USE
+- Versión Mamba-2 en ONNX: https://huggingface.co/trishtan/re-use-mamba2-onnx
+- Papers referenciados en los tags: arxiv:2603.02641 y arxiv:2606.25621 (no se dispone de URL directa en la información proporcionada)

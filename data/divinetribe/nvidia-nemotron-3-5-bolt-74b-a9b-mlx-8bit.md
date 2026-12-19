@@ -2,96 +2,96 @@
 
 ## Resumen
 
-Nemotron-3.5 Bolt 74B-A9B (MLX 8-bit) es una conversión a MLX del modelo multimodal de NVIDIA `nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-BF16`, realizada por el usuario `divinetribe` para ejecutarse en Apple Silicon. El modelo original combina un modelo de lenguaje híbrido con arquitectura MoE (Mamba2, capas de atención y capas MoE con distinto número de expertos por capa, bautizado como "Puzzle-searched") con un codificador de visión RADIO, lo que le permite procesar texto, imágenes y vídeo.
+Nemotron-3.5 Bolt 74B-A9B es un modelo multimodal de NVIDIA (texto, imagen y vídeo) con arquitectura híbrida y MoE, publicado en BF16 como `nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-BF16`. Esta ficha cubre la conversión comunitaria de `divinetribe` a MLX en 8 bits, pensada para ejecutar el modelo íntegramente en Apple Silicon. La conversión preserva los 28.725 tensores del checkpoint original y añade un modelo `nemotron_h_omni` para `mlx-vlm`, ya que la versión estándar de la librería todavía no carga esta arquitectura.
 
-La conversión mantiene los 28.725 tensores del checkpoint original mapeados por nombre y forma, con cuantización afín de 8 bits y grupo de 64, dejando el torre de visión, el proyector y la cabeza de salida en bf16. El resultado ocupa unos 81 GB en disco y requiere un Mac con 128 GB de memoria unificada. Es relevante porque permite ejecutar en local, sobre hardware Apple, un modelo multimodal de gama alta con ventana de contexto de 128K tokens y modo de razonamiento activable, algo que hasta ahora exigía GPUs de datacenter.
-
-El modelo está pensado para desarrolladores y agentes locales: soporta tool calling, salida JSON válida, razonamiento multi-paso y entrada de vídeo con poda de tokens. La licencia es OpenMDW 1.1, heredada de NVIDIA.
+El interés práctico es que permite inferencia local de un modelo de 74B con 9B de parámetros activos y ventana de 128K tokens en un Mac de 128 GB de memoria unificada, con velocidades de 37-41 tokens/s y procesamiento de prompt de 550-950 tokens/s. La precisión de la conversión está verificada contra la referencia fp32 de NVIDIA con cosenos superiores a 0,999 en todas las capas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida: Mamba2 + atención + capas MoE con distinto número de expertos por capa ("Puzzle-searched"); codificador de visión RADIO; 88 capas en total (solo 8 de atención) |
-| Parametros totales | 74B (según el nombre del modelo; recuento no verificado por el autor de la ficha) |
-| Parametros activos | 9B (A9B, según el nombre del modelo) |
-| Longitud de contexto | 128K tokens (verificado: encontró un número oculto a 32K y a 128K) |
-| Tipos de cuantizacion | 8-bit afín, group size 64 (torre de visión, proyector y cabeza de salida en bf16) |
-| Idiomas soportados | No disponible en la model card; probado con español, japonés y chino |
+| Arquitectura | Híbrida Nemotron-H Omni: capas Mamba2, atención y MoE (conteo de expertos variable por capa) más codificador de visión RADIO |
+| Parametros totales | 74B (según denominación del modelo; recuento no verificado) |
+| Parametros activos | 9B (según denominación del modelo) |
+| Longitud de contexto | 128K tokens (verificado en pruebas de aguja oculta a 32K y 128K) |
+| Tipos de cuantizacion | 8-bit affine con group size 64; torre de visión, proyector y cabeza de salida en bf16 |
+| Idiomas soportados | No disponible (pruebas informales en español, japonés y chino correctas) |
 | Licencia | OpenMDW 1.1 |
-| Formato de pesos | safetensors (MLX), 1.863 tensores, ~81 GB en disco |
+| Formato de pesos | MLX safetensors (1.863 tensores, ~81 GB en disco) |
 
 ## Arquitectura y entrenamiento
 
-El modelo original de NVIDIA usa una arquitectura híbrida poco habitual: combina capas Mamba2 (state space model), capas de atención clásica y capas MoE, con un número de expertos distinto en cada capa (de ahí el nombre "Puzzle-searched"). Solo 8 de las 88 capas son de atención, lo que reduce drásticamente el coste de la caché KV: la caché de 128K tokens ocupa aproximadamente 1 GB. El codificador visual es RADIO, y el pipeline es `image-text-to-text` con soporte de vídeo mediante poda de tokens (rate 0,7 por defecto, configurable con `video_pruning_rate=`).
+El modelo combina capas Mamba2 (modelo de espacio de estados), capas de atención y capas MoE con un número de expertos distinto en cada capa, según describe la model card de la conversión. De las 88 capas totales, solo 8 son de atención, lo que reduce drásticamente el coste de la caché KV: la caché de 128K ocupa aproximadamente 1 GB. La parte visual emplea un codificador RADIO con proyector hacia el espacio del modelo de lenguaje, y soporta vídeo con poda de tokens configurable (`video_pruning_rate`, 0,7 por defecto).
 
-La conversión a MLX la realizó `divinetribe` escribiendo un modelo `nemotron_h_omni` para `mlx-vlm` que se distribuye dentro del propio repositorio (no está todavía en la versión estándar de `mlx-vlm`). La verificación se hizo contra el código de referencia de NVIDIA: coincidencia de pesos por nombre y forma en ambos sentidos, coincidencia exacta de tokens de imagen (300 tokens para la foto de prueba), coseno de 0,99998 en el torre de visión, 0,99995 en el proyector, 0,9993 o superior en cada una de las 88 capas del modelo de lenguaje y coseno de 0,999997 en los logits finales con KL de 0,00075. Para vídeo, coseno de 0,99981 tras la poda, con máscara idéntica en el 100 % de los tokens.
-
-No se dispone de detalles sobre el dataset de entrenamiento, número de tokens, ni si hubo RLHF o DPO; la model card remite a la ficha del modelo base de NVIDIA para esa información.
+No hay información disponible en la documentación proporcionada sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO; la model card remite a la ficha del modelo base de NVIDIA para esos detalles. La conversión a MLX no altera el comportamiento ni la alineación del modelo original. Se verificó capa a capa contra la referencia fp32 de NVIDIA: coseno ≥ 0,9993 en las 88 capas, coseno 0,999997 en los logits finales con KL 0,00075, y coincidencia exacta del top-1 siguiente token. La torre de visión alcanza coseno 0,99998 y el proyector 0,99995.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso; modo de razonamiento activable o desactivable mediante la variable `enable_thinking` de la plantilla de chat.
-- Comprensión de imágenes: fotos, documentos con OCR, gráficos de barras, múltiples imágenes en un mismo prompt.
-- Comprensión de vídeo: clips de hasta 180 fotogramas (90 s probados), con detección de movimiento, lectura de tarjetas numeradas y localización de fotogramas concretos.
-- Tool calling / function calling: genera llamadas bien formadas con argumentos correctos, usa el resultado de la herramienta en la respuesta y omite herramientas cuando no son necesarias.
-- Salida JSON válida a la primera, sin bloque de código.
-- Capacidades multilingües: respuestas correctas en español, japonés y chino.
-- Contexto largo: 128K tokens con recuperación de información enterrada.
-- Conversaciones multi-turno con imagen persistente (responde sobre la imagen dos turnos después).
-- No dispone de torre de audio.
+- Generación de texto, razonamiento y matemáticas (prueba del bate y la pelota resuelta correctamente con y sin modo thinking).
+- Comprensión de imagen: conteo de objetos, OCR de documentos (siete campos de una factura leídos sin error), lectura de gráficos de barras con valores, máximo, mínimo y suma.
+- Comprensión de vídeo: seguimiento de movimiento, lectura de contenido en clips de 12 s y de 90 s / 180 frames; clips de más de 180 frames no probados.
+- Múltiples imágenes en un mismo prompt con identificación independiente de cada una.
+- Tool calling / function calling con salida `<tool_call>` bien formada, uso del resultado de la herramienta e inhibición cuando no es necesaria.
+- Salida JSON válida sin bloques de código.
+- Modo thinking activable o desactivable mediante la plantilla de chat (`enable_thinking`).
+- Conversaciones multi-turno con imagen persistente en turnos posteriores.
+- Contexto largo: localización de información oculta a 32K y 128K tokens.
+- Multilingüe (español, japonés y chino probados en la conversión).
+- Sin torre de audio; un prompt admite imágenes o vídeo, no ambos simultáneamente.
 
 ## Casos de uso
 
-- Agentes locales sobre Apple Silicon: el modelo puede ejecutarse como agente de código o de tareas dentro de un servidor local compatible con la API de Anthropic (el autor lo integra en su proyecto Claude Code Local), con tool calling fiable y razonamiento activable.
-- Atención al cliente multimodal: gestiona conversaciones multi-turno con imágenes adjuntas (capturas, facturas, fotos de producto) y mantiene el contexto de la imagen varios turnos después.
-- Procesamiento de documentos y OCR: lectura de campos de facturas, formularios y documentos escaneados; en la prueba se leyeron los siete campos de una factura de prueba sin errores.
-- Análisis de gráficos y dashboards: extracción de valores de gráficos de barras, cálculo de máximos, mínimos y sumas, útil para informes automatizados.
-- Análisis de vídeo en local: revisión de clips de hasta 90 s (detección de objetos, seguimiento de movimiento, lectura de números en fotogramas) sin subir el material a la nube, con poda de tokens para reducir coste.
-- Asistente de programación con salida estructurada: generación de JSON válido y llamadas a herramientas en pipelines de CI/CD o scripts de automatización.
-- Recuperación sobre contexto largo: análisis de contratos, expedientes o bases de código de hasta 128K tokens, aprovechando que la caché KV ocupa solo ~1 GB.
+- Atención al cliente automatizada: con 128K de contexto y multi-turno con imagen, el modelo puede gestionar conversaciones largas donde el usuario adjunta capturas o fotos de productos, manteniendo la referencia a la imagen varios turnos después.
+- Procesamiento de documentos y facturas en local: el OCR verificado (siete campos de factura sin error) permite extraer datos estructurados en JSON directamente en un Mac, sin enviar documentos sensibles a la nube.
+- Análisis de gráficos e informes: la lectura exacta de valores de barras, máximo, mínimo y suma lo hace útil para extraer métricas de capturas de dashboards en pipelines de informes.
+- Agente de código local: el soporte de tool calling con argumentos correctos y la integración en Claude Code Local (servidor Anthropic-API nativo en MLX) permiten usarlo como agente que invoca herramientas del sistema de archivos en Apple Silicon.
+- Revisión de vídeo de vigilancia o inspección: la lectura de contenido en clips de hasta 180 frames con poda de tokens permite localizar eventos concretos (por ejemplo, el fotograma 57 de 90 con un círculo amarillo) en material grabado.
+- Asistente de razonamiento con modo thinking: para tareas matemáticas o de planificación multi-paso, el modo thinking se activa por plantilla de chat y mejora la precisión en problemas como el bat-and-ball.
+- Análisis de imágenes médicas o técnicas en entornos con requisitos de privacidad: al ejecutarse 100% en local, evita la exfiltración de datos a servicios externos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. Las únicas métricas proporcionadas son de fidelidad de la conversión y de rendimiento en hardware:
 
-La model card incluye únicamente pruebas funcionales (16 comprobaciones, todas superadas en un M5 Max de 128 GB con `mlx-vlm` 0.7.8 más `install_port.py`), sin métricas comparativas tipo MMLU, HumanEval o GSM8K.
+| Metrica | Valor |
+|---|---|
+| Coseno por capa (vs. fp32 de NVIDIA) | ≥ 0,9993 en las 88 capas |
+| Coseno de logits finales | 0,999997 (KL 0,00075) |
+| Coseno torre de visión RADIO | 0,99998 |
+| Coseno proyector | 0,99995 |
+| Coseno embeddings de vídeo | 0,99981 |
+| Velocidad de generación | 37-41 tokens/s (M5 Max, 128 GB) |
+| Procesamiento de prompt | 550-950 tokens/s con imágenes; ~755 tokens/s a 128K |
+| Memoria cargada | 81 GB; pico ~89 GB con vídeo de 90 s; ~91 GB a 128K |
 
 ## Requisitos de hardware
 
-- VRAM/memoria: ~81 GB cargado; pico de ~89 GB con vídeo de 90 s y ~91 GB con contexto de 128K. Requiere un Mac con 128 GB de memoria unificada.
-- GPUs recomendadas: Apple Silicon de gama alta con 128 GB (M5 Max probado). No es un formato para GPUs NVIDIA; para esas plataformas habría que usar el checkpoint BF16 original o una conversión GGUF.
-- Cabe en GPU consumer: no en el sentido habitual; solo en Mac con 128 GB de memoria unificada.
-- Despliegue: `mlx-vlm` (con `install_port.py` incluido en el repo, que instala el modelo `nemotron_h_omni` y registra el formato de chat), más `torch` y `torchvision`. No hay soporte indicado para vLLM, llama.cpp, Ollama ni TGI en esta conversión.
-- Latencia y throughput: 37-41 tokens/s de generación; procesamiento de prompt de 550-950 tokens/s con imágenes y ~755 tokens/s a 128K, medidos en un M5 Max de 128 GB.
+- Memoria unificada: requiere un Mac con 128 GB (81 GB cargados, pico de 91 GB a 128K de contexto).
+- GPU: Apple Silicon de gama alta; las cifras de velocidad corresponden a un M5 Max con 128 GB.
+- No cabe en GPU de consumo con VRAM convencional (RTX 4090, 24 GB) en esta cuantización de 8 bits; el repo pesa 80,9 GB.
+- Despliegue: exclusivamente MLX mediante `mlx-vlm` (versión 0.7.8 probada) más el script `install_port.py` incluido en el repo, que instala el modelo `nemotron_h_omni` y registra su formato de chat. No hay soporte indicado para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 37-41 tokens/s de generación; procesamiento de prompt de 550-950 tokens/s con imágenes y ~755 tokens/s a 128K.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Multimodal | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Nemotron-3.5 Bolt 74B-A9B (MLX 8-bit) | 74B totales / 9B activos | 128K | Texto, imagen, vídeo | OpenMDW 1.1 | MLX (Apple Silicon), 81 GB |
-| Nemotron-3.5 Bolt 74B-A9B (BF16, NVIDIA) | 74B totales / 9B activos | 128K | Texto, imagen, vídeo | OpenMDW 1.1 | Safetensors BF16, orientado a GPUs NVIDIA |
-| Modelos MoE de ~70B activando ~9B (p. ej. familia Mixtral/Qwen MoE) | ~70B / ~9-13B activos | Variable (32K-128K) | Habitualmente solo texto | Variable | GGUF, safetensors, MLX |
-
-No se dispone de datos de benchmarks que permitan comparar el rendimiento numérico con alternativas. La comparativa se limita a parámetros, contexto, modalidades y licencia.
+No se dispone de datos de benchmarks ni de especificaciones verificadas de modelos comparables en la información proporcionada, por lo que la comparativa cuantitativa no está disponible. Como referencia estructural, el propio modelo base BF16 de NVIDIA (`nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-BF16`) es la alternativa directa, pero requiere hardware con capacidad para pesos BF16 (muy superior a los 81 GB de esta versión de 8 bits) y no está adaptado a Apple Silicon.
 
 ## Limitaciones y advertencias
 
-- La conversión no modifica el comportamiento ni la alineación del modelo original; los sesgos y riesgos de seguridad son los del modelo base de NVIDIA (consultar su ficha).
-- No se han publicado notas de sesgos, datos de entrenamiento ni evaluación de seguridad en esta ficha; hay que remitirse al modelo base.
-- Riesgo de alucinación estándar en modelos de lenguaje; no hay evaluación específica publicada para esta conversión.
-- Requiere un Mac con 128 GB de memoria unificada; no es viable en equipos con menos memoria.
-- `mlx-vlm` estándar no carga el modelo: es obligatorio ejecutar `install_port.py`, que modifica la instalación local de `mlx-vlm`.
-- Un prompt admite imágenes o vídeo, pero no ambos a la vez (igual que la referencia de NVIDIA).
-- Clips de vídeo de más de 180 fotogramas no han sido probados.
-- No hay torre de audio: no procesa audio.
-- La licencia OpenMDW 1.1 condiciona el uso comercial; revisar sus términos antes de desplegar en producción.
-- El recuento de parámetros (74B totales / 9B activos) procede del nombre del modelo y no está verificado por el autor de la ficha.
-- Idiomas soportados no documentados oficialmente; solo se confirman pruebas en español, japonés y chino.
+- Requiere hardware muy específico: un Mac con 128 GB de memoria unificada; no es desplegable en GPUs de consumo estándar.
+- `mlx-vlm` estándar no carga el modelo; es obligatorio ejecutar `install_port.py`, lo que añade un paso de instalación y dependencia de una versión concreta de la librería.
+- Sin torre de audio: no procesa audio.
+- Un prompt no puede combinar imágenes y vídeo simultáneamente.
+- Clips de vídeo de más de 180 frames no han sido probados.
+- La cuantización a 8 bits puede introducir degradaciones menores frente al BF16 original, aunque la fidelidad medida es muy alta.
+- Riesgo de alucinación inherente a los modelos de lenguaje; no se documentan tasas específicas.
+- Sesgos y notas de seguridad: la model card remite a la ficha del modelo base de NVIDIA, no se detallan aquí.
+- Licencia OpenMDW 1.1: es necesario revisar sus términos antes de uso comercial; la conversión se redistribuye bajo las mismas condiciones que los pesos originales.
+- El recuento de parámetros (74B totales, 9B activos) no está verificado; no debe inferirse el tamaño de pesos ni la VRAM a partir de él.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/divinetribe/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-MLX-8bit
+- Modelo en Hugging Face: https://huggingface.co/divinetribe/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-MLX-8bit
 - Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-BF16
 - Licencia OpenMDW 1.1: https://openmdw.ai/license/1-1/
 - Repositorio del autor (Claude Code Local): https://github.com/nicedreamzapp/claude-code-local

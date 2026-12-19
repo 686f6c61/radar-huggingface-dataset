@@ -2,109 +2,101 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-tt-model es un paquete de despliegue publicado por Xylolabs que permite ejecutar el modelo Qwen/Qwen4-35B-A3B sobre hardware Tenstorrent Blackhole, concretamente una tarjeta P150 (un chip Blackhole), mediante el runtime tensix-runner y los kernels tensix-kernels sobre TT-NN 0.83.0. No se trata de un modelo nuevo entrenado desde cero, sino de una adaptación de inferencia (un bundle de tt-model v6) que expone el modelo subyacente a través de un servidor HTTP compatible con la API de OpenAI. Los pesos no se almacenan en este repositorio: se cargan directamente desde Xylolabs/Qwen4-35B-A3B-Tenstorrent-Tensix.
+Xylolabs/Qwen4-35B-A3B-tt-model es un paquete de despliegue ("tt-model") que permite ejecutar el modelo Qwen/Qwen4-35B-A3B, un transformer de mezcla de expertos (MoE) de 35.000 millones de parametros totales, sobre una unica chip Tenstorrent Blackhole P150. Lo publica Xylolabs, un proyecto comunitario independiente no afiliado a Tenstorrent Inc., y combina scripts de instalacion, un servidor HTTP compatible con la API de OpenAI y pesos cuantizados en formato BFP4 alojados en un repositorio separado (Xylolabs/Qwen4-35B-A3B-Tenstorrent-Tensix).
 
-El modelo base es un transformer de tipo mezcla de expertos (MoE) con 35.000 millones de parámetros totales y aproximadamente 3.000 millones de parámetros activos por token (de ahí el sufijo A3B), según la nomenclatura habitual de la familia Qwen. La licencia del bundle y de los pesos es Apache 2.0, lo que permite uso comercial sin restricciones adicionales más allá de las del modelo original.
+El modelo resuelve un problema de infraestructura: llevar un MoE grande a aceleradores Tensix (Blackhole) mediante el stack tensix-runner y tensix-kernels sobre ttnn 0.83.0, sin depender de GPUs NVIDIA. Es relevante para quienes evaluan alternativas de hardware para inferencia local o de borde con modelos de razonamiento y generacion de texto de ultima generacion.
 
-Su relevancia es acotada pero específica: demuestra que un MoE de 35B puede servirse en un único acelerador Blackhole de 32 GB de GDDR6 con un contexto por defecto de 2.048 tokens y un throughput de decodificación de unos 74 tokens por segundo por usuario en batch 1. Es útil para equipos que ya trabajan con el stack de Tenstorrent y quieren validar cargas de trabajo de generación de texto en hardware no NVIDIA.
+La ficha se centra en el paquete de despliegue y en las capacidades heredadas del modelo base Qwen4-35B-A3B. La model card no detalla la arquitectura interna del modelo base ni sus datos de entrenamiento, por lo que esos apartados se marcan como no disponibles cuando corresponde.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos), según el modelo base Qwen4-35B-A3B |
-| Parámetros totales | 35B (35.000 millones) |
-| Parámetros activos | ~3B (aproximado, derivado del sufijo A3B) |
-| Longitud de contexto | 2.048 tokens por defecto en este runtime (`max_model_len: 2048`) |
-| Tipos de cuantización | bfp4 (block floating point de 4 bits) en el runtime Tenstorrent |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Pesos cargados desde Xylolabs/Qwen4-35B-A3B-Tenstorrent-Tensix; formato exacto no disponible |
-| Hardware objetivo | 1 chip Tenstorrent Blackhole P150 (32 GB GDDR6) |
-| Runtime | tensix-runner + tensix-kernels sobre ttnn 0.83.0 |
-| Servidor | HTTP compatible con la API de OpenAI |
-| Concurrencia | `max_num_seqs: 1` (un usuario, peticiones en cola) |
-| Requisitos de sistema | Linux x86_64, TT-KMD >= 2.11, SFPI 7.96.0 |
+| Arquitectura | Mezcla de expertos (MoE) sobre transformer; runtime tensix-runner + tensix-kernels sobre ttnn 0.83.0 |
+| Parametros totales | 35.000 millones (segun el nombre del modelo; no se detalla desglose en la model card) |
+| Parametros activos | No disponible (el sufijo A3B sugiere ~3.000 millones activos, pero no se confirma en la informacion proporcionada) |
+| Longitud de contexto | 2.048 tokens por defecto en runtime monochip (`max_model_len: 2048`); el modelo base puede soportar mas, no disponible |
+| Tipos de cuantizacion | BFP4 (block floating point de 4 bits) para pesos; caches MoE y PLE locales |
+| Idiomas soportados | No disponible |
+| Licencia | Apache-2.0 (scripts y servidor); pesos con licencia upstream apache-2.0 |
+| Formato de pesos | Pesos Tensix/BFP4 en Xylolabs/Qwen4-35B-A3B-Tenstorrent-Tensix (revision `e17c55cd6207`); no se indica safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente, Qwen4-35B-A3B, es un transformer con capas de mezcla de expertos en las que solo se activa una fracción de los parámetros por token, lo que reduce el coste computacional por paso de decodificación frente a un modelo denso del mismo tamaño total. El bundle de Xylolabs no aporta información sobre el entrenamiento del modelo base: no se detallan el número de tokens, la composición del corpus ni si hubo etapas de RLHF o DPO. Esos datos corresponden a la model card original de Qwen, que no se incluye en la información disponible.
+El modelo base es Qwen/Qwen4-35B-A3B, un transformer con arquitectura de mezcla de expertos (MoE) de 35.000 millones de parametros totales. La model card del paquete tt-model no describe la arquitectura interna del modelo base, el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO; esos datos no estan disponibles en la informacion proporcionada.
 
-La innovación técnica de este repositorio es de despliegue, no de entrenamiento. El runtime utiliza decodificación trazada simple (plain traced decode) con el cabezal de decodificación especulativa MTP desactivado. La primera ejecución construye cachés locales de MoE y PLE y compila los kernels TT-NN, de modo que cada nueva longitud de prompt se compila una vez y queda almacenada en caché para usos posteriores. La cuantización bfp4 permite acomodar el modelo en los 32 GB de memoria del chip.
+El componente diferencial de este repositorio es el runtime: utiliza tensix-runner y tensix-kernels sobre ttnn 0.83.0 para ejecutar el modelo en una chip Blackhole P150 con pesos cuantizados en BFP4. El paquete construye caches locales de MoE y PLE en el primer arranque y compila kernels TT-NN (cada nueva longitud de prompt se compila una vez y queda en cache). El runtime usa decodificacion trazada simple (MTP desactivado), con batch 1 y un solo usuario concurrente (`max_num_seqs: 1`). La cabeza especulativa MTP y el codificador de vision no estan activos en esta configuracion monochip.
 
 ## Capacidades
 
-- Generación de texto en modo conversacional de un solo turno o multiturno corto, limitado por el contexto de 2.048 tokens.
-- Soporte de tool calling: el bundle incluye una comprobación específica (`tt-model check --tools`) que valida el funcionamiento de llamadas a herramientas.
-- Razonamiento y generación de código heredados del modelo base Qwen4-35B-A3B, aunque no se documentan evaluaciones específicas en este runtime.
-- Servidor compatible con la API de OpenAI, lo que facilita la integración con clientes y SDK existentes.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Visión: no activa en este runtime; el codificador visual no está incluido en la ejecución de un solo chip.
-- Decodificación especulativa: no activa (MTP deshabilitado).
+- Generacion de texto en modo chat mediante servidor HTTP compatible con la API de OpenAI.
+- Soporte de tool calling / function calling (la model card incluye el comando `tt-model check --tools`).
+- Razonamiento y generacion de codigo como capacidades heredadas del modelo base Qwen4-35B-A3B (no se detallan en la model card del paquete).
+- Capacidades multilingues: no disponible.
+- Modo thinking: la model card no menciona etiquetas think para este paquete.
+- Vision: el codificador de vision no esta activo en el runtime monochip; solo se aceptan prompts de texto.
+- Decodificacion especulativa (MTP): desactivada en esta configuracion.
 
 ## Casos de uso
 
-- Validación de hardware Tenstorrent en laboratorio: el bundle permite comprobar el rendimiento real de un chip Blackhole P150 con una carga MoE de 35B, midiendo TTFT, prefill y decodificación con telemetría de potencia a 4 Hz.
-- Prototipado de asistentes conversacionales de contexto corto: con 2.048 tokens de ventana, encaja en diálogos de atención al cliente con historial breve y respuestas de hasta 128 tokens.
-- Integración en pipelines con SDK de OpenAI: al exponer una API compatible, se puede apuntar cualquier cliente existente al puerto 20000 sin reescribir código.
-- Evaluación de tool calling en entornos edge: la comprobación `--tools` permite verificar flujos de llamadas a funciones antes de desplegar agentes sencillos.
-- Investigación sobre eficiencia energética: los datos de potencia (59,9 W) y energía por token (0,803 J/token) permiten comparar el coste energético de la inferencia MoE frente a alternativas GPU.
-- Despliegue en entornos con restricciones de suministro de GPU: para equipos que ya disponen de infraestructura Tenstorrent, este bundle ofrece una vía para servir un modelo de 35B sin depender de NVIDIA.
-- Pruebas de regresión de kernels: desarrolladores de tensix-kernels pueden usar el modelo como carga de referencia para validar cambios en TT-NN.
+- Servidor de inferencia local en hardware Tenstorrent: desplegar el modelo con `tt-model serve` en una Blackhole P150 para exponer un endpoint compatible con OpenAI en el puerto 20000, util en entornos donde no se dispone de GPUs NVIDIA.
+- Pruebas de integracion de tool calling: usar `tt-model check --tools` y el endpoint HTTP para validar pipelines de function calling antes de pasar a produccion.
+- Evaluacion de modelos Qwen4 en aceleradores Tensix: comparar latencia y throughput reales (TTFT, tokens por segundo) frente a despliegues en GPU para decidir la plataforma de inferencia.
+- Prototipado de asistentes conversacionales de un solo usuario: el limite de `max_num_seqs: 1` encaja en demos, estaciones de trabajo o entornos de desarrollo con un usuario activo.
+- Generacion de codigo asistida en local: aprovechar las capacidades de codigo del modelo base Qwen4-35B-A3B en un entorno de desarrollo con contexto de hasta 2.048 tokens.
+- Investigacion sobre cuantizacion BFP4 en silicio Tensix: el paquete sirve como referencia reproducible para medir precision y rendimiento de pesos en bloque de 4 bits.
+- Validacion de pipelines CI/CD de despliegue: los comandos `tt-model pull`, `serve`, `check` y `stop` permiten automatizar arranque, verificacion y parada del servicio en scripts.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados son métricas de rendimiento del runtime, no de calidad del modelo.
+La model card publica mediciones de rendimiento del runtime en una chip Blackhole p300c (TT-QuietBox 2, limite de 125 W TDP, batch 1, decodificacion trazada simple con MTP desactivado, ttnn 0.83.0, telemetria de potencia a 4 Hz):
 
-| Perfil | ISL | OSL | Usuarios | TTFT (ms) | Prefill (tok/s) | Decode (tok/s/usuario) | Potencia (W) | Energía (J/token) |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| p150 | 512 | 128 | 1 | 351,5 | 1.456,4 | 74,33 | 59,9 | 0,803 |
-| p150 | 1536 | 128 | 1 | 1.054,7 | 1.456,4 | 74,44 | 59,9 | 0,803 |
+| Perfil | ISL | OSL | Usuarios | TTFT (ms) | pp (tokens/s) | tg (tokens/s) | W | J/tok | Notas |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| p150 | 512 | 128 | 1 | 351,5 | 1.456,4 | 74,33 | 59,9 | 0,803 | tg128 en profundidad 0 (tg512: 74,54) |
+| p150 | 1536 | 128 | 1 | 1.054,7 | 1.456,4 | 74,44 | 59,9 | 0,803 | tg128 en profundidad 1536 |
 
-Medido en un chip Blackhole p300c (TT-QuietBox 2, límite de TDP de 125 W de fábrica), batch 1, decodificación trazada simple con MTP desactivado, ttnn 0.83.0 y telemetría de potencia hwmon a 4 Hz. El valor de decodificación en régimen estable con tg512 es de 74,54 tok/s.
-
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el modelo se ejecuta en los 32 GB de GDDR6 del chip Blackhole P150.
-- GPU: no requiere GPU NVIDIA; el hardware objetivo es un chip Tenstorrent Blackhole P150 (por ejemplo, en un TT-QuietBox 2).
-- No cabe en GPU de consumo convencional a través de este bundle, ya que el runtime es específico de Tenstorrent.
-- Sistema operativo: Linux x86_64.
-- Controlador: TT-KMD >= 2.11.
-- Toolchain: SFPI 7.96.0, instalado automáticamente en el venv del bundle si difiere del host.
-- Despliegue: `tt-model pull`, `tt-model serve` y `tt-model check` desde tt-model-manager; servidor HTTP compatible con OpenAI en el puerto configurado.
-- Latencia y throughput: TTFT de 351,5 ms con ISL 512 y de 1.054,7 ms con ISL 1536; prefill de 1.456,4 tok/s; decodificación de ~74 tok/s por usuario en batch 1.
-- Concurrencia: una sola secuencia simultánea; las peticiones concurrentes se encolan de forma secuencial.
+- Acelerador: una chip Tenstorrent Blackhole P150 (el benchmark usa una p300c en TT-QuietBox 2 con limite de 125 W TDP).
+- Memoria: 32 GB GDDR6 en la chip, lo que limita el contexto por defecto a 2.048 tokens.
+- Sistema operativo y controladores: Linux x86_64, TT-KMD >= 2.11; SFPI 7.96.0 se aprovisiona automaticamente durante la instalacion si es necesario.
+- Software: ttnn 0.83.0, tensix-runner, tensix-kernels y tt-model (tt-model-manager de Tenstorrent).
+- Despliegue: `tt-model pull Xylolabs/Qwen4-35B-A3B-tt-model --with-weights` y `tt-model serve ... --port 20000`; servidor HTTP compatible con OpenAI.
+- No cabe en GPU consumer ni en GPUs NVIDIA: el runtime es especifico de silicio Tensix Blackhole.
+- Latencia y throughput medidos: TTFT de 351,5 ms con ISL 512 y 1.054,7 ms con ISL 1536; generacion de ~74,3-74,4 tokens/s; prefill de 1.456,4 tokens/s; 0,803 J/token.
+- Primer arranque: construye caches locales de MoE y PLE y compila kernels TT-NN; cada nueva longitud de prompt se compila una vez.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Hardware | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Runtime / hardware | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-tt-model (este) | 35B totales, ~3B activos | 2.048 tokens | 1 chip Blackhole P150 | Apache 2.0 | Hugging Face, bundle tt-model |
-| Qwen4-35B-A3B (base) | 35B totales, ~3B activos | no disponible en esta ficha | GPU convencional | Apache 2.0 | Hugging Face |
-| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Xylolabs/Qwen4-35B-A3B-tt-model | 35B totales (MoE) | 2.048 tokens en runtime monochip | Blackhole P150 via tt-model / ttnn | Apache-2.0 | Hugging Face, 0 descargas, 0 likes en el momento de la consulta |
+| Qwen/Qwen4-35B-A3B (base) | 35B totales (MoE) | No disponible en la informacion proporcionada | GPU / otros runtimes | Apache-2.0 (segun el paquete) | Hugging Face |
+| Xylolabs/Qwen4-35B-A3B-Tenstorrent-Tensix | 35B totales (MoE) | No disponible | Pesos Tensix BFP4 | Apache-2.0 | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo con otras implementaciones del mismo modelo base ni con modelos de tamaño similar en la información proporcionada.
+No se dispone de datos de rendimiento de calidad del modelo base ni de otros modelos comparables en la informacion proporcionada; la comparativa se limita a parametros, contexto, runtime y licencia.
 
 ## Limitaciones y advertencias
 
-- Solo acepta prompts de texto; el codificador visual y el cabezal especulativo MTP no están activos en este runtime de un solo chip.
-- El contexto por defecto está limitado a 2.048 tokens por la memoria de 32 GB del chip.
-- Servicio de un solo usuario (`max_num_seqs: 1`); las peticiones concurrentes se atienden en cola, lo que descarta cargas de producción con alta concurrencia.
-- La primera ejecución compila kernels TT-NN y construye cachés de MoE y PLE, lo que añade latencia inicial y requiere espacio en disco.
-- Dependencia estricta de hardware y software: Linux x86_64, un chip Blackhole, TT-KMD >= 2.11 y SFPI 7.96.0.
-- Riesgo de alucinación y sesgos: no documentados en esta ficha; son los heredados del modelo base Qwen4-35B-A3B, cuya model card no se incluye.
-- Idiomas soportados: no disponibles; no se puede confirmar el comportamiento multilingüe en este runtime.
-- Licencia Apache 2.0 tanto para los scripts como para los pesos, sin restricciones comerciales adicionales conocidas.
-- El repositorio no almacena pesos; depende de la disponibilidad del repositorio Xylolabs/Qwen4-35B-A3B-Tenstorrent-Tensix (revisión e17c55cd6207).
-- Sin descargas ni valoraciones registradas en Hugging Face en el momento de la consulta, lo que limita la evidencia de uso en producción.
+- Solo acepta prompts de texto: el codificador de vision y la cabeza especulativa MTP no estan activos en este runtime monochip.
+- El contexto por defecto esta limitado a 2.048 tokens por la memoria de 32 GB GDDR6 de la chip; prompts mas largos no estan soportados por defecto.
+- Un solo usuario concurrente (`max_num_seqs: 1`); las peticiones concurrentes se encolan.
+- El primer arranque es lento: construye caches de MoE y PLE y compila kernels TT-NN; cada nueva longitud de prompt se compila una vez.
+- Requiere Linux x86_64, una chip Tenstorrent Blackhole y TT-KMD >= 2.11; no es portable a GPUs NVIDIA ni a hardware consumer convencional.
+- Licencia Apache-2.0 en scripts y servidor; los pesos conservan la licencia upstream apache-2.0. No se indican restricciones adicionales de uso comercial en la model card.
+- Sesgos conocidos y riesgo de alucinacion: no disponibles en la informacion proporcionada; al ser un modelo de generacion de texto, aplican los riesgos habituales de alucinacion del modelo base.
+- Proyecto comunitario independiente: no esta afiliado, respaldado ni patrocinado por Tenstorrent Inc.; Tenstorrent, Tensix, Blackhole y Wormhole son marcas de Tenstorrent Inc.
+- El repositorio tenia 0 descargas y 0 likes en el momento de la consulta, lo que indica un proyecto muy reciente o poco adoptado; el soporte y la madurez en produccion no estan garantizados.
 
 ## Enlaces
 
-- Repositorio del bundle: https://huggingface.co/Xylolabs/Qwen4-35B-A3B-tt-model
+- Repositorio Hugging Face: https://huggingface.co/Xylolabs/Qwen4-35B-A3B-tt-model
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Pesos para Tenstorrent: https://huggingface.co/Xylolabs/Qwen4-35B-A3B-Tenstorrent-Tensix
+- Pesos Tensix: https://huggingface.co/Xylolabs/Qwen4-35B-A3B-Tenstorrent-Tensix
 - tensix-runner: https://github.com/XylolabsInc/tensix-runner/tree/4643e3a330d8e5e4f9b9e2ecf6ba9015f36c9fa6
 - tensix-kernels: https://github.com/XylolabsInc/tensix-kernels/tree/d402c27338b8f267a45f9dcf790f3bef5800e62b
 - tt-model-manager: https://github.com/tenstorrent/tt-model-manager
+- Repositorio tensix-bfp-gptq (assets): https://github.com/XylolabsInc/tensix-bfp-gptq

@@ -1,0 +1,47 @@
+{
+  "schema": 2,
+  "id": "bhragu07/RxGuard-AI",
+  "slug": "bhragu07-rxguard-ai",
+  "author": "bhragu07",
+  "url": "https://huggingface.co/bhragu07/RxGuard-AI",
+  "created_at": "2026-12-19T12:22:29.000Z",
+  "updated_at": "2026-12-19T12:23:06.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "trocr",
+    "ocr",
+    "lora",
+    "handwriting",
+    "en",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 2442045214,
+  "storage_human": "2.4 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

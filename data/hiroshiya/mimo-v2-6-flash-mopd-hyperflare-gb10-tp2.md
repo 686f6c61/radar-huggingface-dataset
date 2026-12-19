@@ -2,100 +2,88 @@
 
 ## Resumen
 
-MiMo-V2.6-Flash-MOPD HYPERFLARE GB10 TP2 es un paquete de despliegue preparado para servir el modelo base XiaomiMiMo/MiMo-V2.6-Flash-MOPD mediante Hyperflare, el runtime de inferencia open source de NVIDIA escrito en Rust. No se trata de un modelo nuevo, sino de una exportación precompilada del checkpoint base (revision a4e75e0) optimizada para ejecutarse en dos nodos DGX Spark con GPU GB10 (arquitectura SM121) conectados por ConnectX-7 a 200 GbE mediante RoCE, sin necesidad de CUDA runtime ni NCCL en el servicio.
+MiMo-V2.6-Flash-MOPD HYPERFLARE GB10 TP2 es un paquete de despliegue preparado por el usuario hiroshiya para servir el modelo multimodal XiaomiMiMo/MiMo-V2.6-Flash-MOPD mediante Hyperflare, el runtime de inferencia en Rust de NVIDIA para sistemas DGX y GPU locales. No se trata de un modelo nuevo, sino de un empaquetado optimizado del checkpoint base de Xiaomi (revision a4e75e0) con kernels precompilados y grafos de ejecución capturados para arquitectura SM121 (GB10), orientado a servir en paralelo de tensores (TP=2) sobre dos DGX Sparks conectados por ConnectX-7.
 
-El paquete resuelve un problema de ingeniería concreto: desplegar un modelo multimodal image-text-to-text de gran tamano con una ventana de contexto de 1.048.576 tokens y aproximadamente 4,1 millones de tokens KV en hardware de escritorio de NVIDIA, usando paralelismo tensorial de 2 rangos y kernels precompilados con grafos de ejecución capturados. Incluye soporte de visión, decodificación especulativa con anchos 1 y 8, y una API compatible con OpenAI.
-
-Es relevante para desarrolladores e investigadores que quieran evaluar MiMo-V2.6-Flash-MOPD en un entorno local de dos DGX Spark sin montar un stack Python de inferencia. El repositorio ocupa 175,7 GB y la licencia es MIT. El paquete se publicó en diciembre de 2026 y, en el momento de redactar esta ficha, no registra descargas ni likes.
+El paquete habilita el pipeline image-text-to-text con soporte de visión, una ventana de contexto completa de 1.048.576 tokens y aproximadamente 4,1 millones de tokens de caché KV. El repositorio ocupa 175,7 GB y se distribuye bajo licencia MIT, con los pesos reales alojados en la rama `gb10` (la rama `main` no contiene el modelo). Su relevancia radica en demostrar un flujo de despliegue reproducible y sin Python para un modelo multimodal de contexto extremo en hardware de escritorio de gama alta (DGX Spark / GB10), con API compatible con OpenAI.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text); paquete compilado para sm_121 (GB10) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Arquitectura | No disponible (modelo base MiMo-V2.6-Flash-MOPD; paquete compilado para sm_121 / GB10) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
 | Longitud de contexto | 1.048.576 tokens |
-| Tipos de cuantizacion | no disponible (el paquete se sirve con pesos preparados por Hyperflare; no se documentan formatos de cuantizacion) |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | Paquete propietario de Hyperflare exportado con `ignition` (no safetensors ni GGUF); rama `gb10` del repositorio |
-| Modelo base | XiaomiMiMo/MiMo-V2.6-Flash-MOPD (revision a4e75e0) |
+| Formato de pesos | Paquete Hyperflare (core exportado con `ignition`); no se indica safetensors ni GGUF |
 | Vocabulario | 152.576 tokens |
 | Chunk de prefill | 4.096 tokens |
-| Concurrencia | 4 peticiones, 2 rangos |
-| Decodificacion especulativa | anchos 1 y 8 |
-| Tamano del repositorio | 175,7 GB |
-| Hardware objetivo | 2 x DGX Spark (GB10 / SM121), ConnectX-7, driver NVIDIA R580 o superior |
+| Concurrencia | 4 peticiones por 2 ranks |
+| Decodificacion especulativa | Si, anchuras 1 y 8 (mtp-draft-tokens 7) |
+| Cache KV | ~4,1 millones de tokens, paginada con estado de continuacion |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer multimodal de tipo image-text-to-text de XiaomiMiMo, del que esta ficha no dispone de detalles sobre numero de parametros, composicion del dataset ni proceso de alineacion (RLHF/DPO). El paquete HYPERFLARE no modifica los pesos: es una exportacion del checkpoint realizada con la herramienta `ignition`, configurada con 2 rangos, concurrencia maxima de 4 y 7 tokens de borrador para decodificacion especulativa (MTP). El runtime Hyperflare ejecuta kernels precompilados y grafos de ejecucion capturados directamente en la GPU, sin Python ni compilacion en tiempo de ejecucion.
+El modelo subyacente es MiMo-V2.6-Flash-MOPD de XiaomiMiMo, del que este repositorio es un fine-tune/empaquetado. La informacion disponible no detalla la arquitectura interna del transformer (numero de capas, dimensiones, atencion, si es MoE o denso), ni los datos de entrenamiento, numero de tokens o tecnicas de alineacion (RLHF/DPO). Lo unico documentado es el pipeline image-text-to-text, lo que confirma capacidades multimodales de entrada de imagen y texto.
 
-La innovacion tecnica principal esta en el runtime: paralelismo tensorial entre dos hosts mediante Orbit sobre RoCE, verificacion de firmas del publicador antes de cargar el paquete, cache de historiales con estado de continuacion y key-value paginado, y limites de salida por defecto iguales al contexto restante. El paquete no admite TP=4; para esa configuracion habria que exportar un paquete propio. No se dispone de informacion sobre el entrenamiento del modelo base en la documentacion proporcionada.
+La innovacion tecnica relevante esta en el runtime: Hyperflare (antes Flare) es un motor de inferencia en Rust que sirve paquetes firmados directamente en GPU con kernels precompilados y grafos de ejecucion capturados, sin Python ni compilacion en tiempo de ejecucion. Soporta paralelismo de tensores entre GPUs y hosts mediante Orbit, verifica firmas del publicador antes de cargar y expone una API compatible con OpenAI. El paquete se exporto con `ignition export` configurando 2 ranks, concurrencia 4 y 7 tokens de borrador MTP para decodificacion especulativa.
 
 ## Capacidades
 
-- Generacion de texto e inferencia multimodal image-text-to-text con soporte de vision en el servicio.
-- Contexto largo real de hasta 1.048.576 tokens, con aproximadamente 4,1 millones de tokens KV en cache.
-- Decodificacion especulativa con anchos de 1 y 8 para reducir latencia en generacion.
-- Servicio concurrente de hasta 4 peticiones sobre 2 rangos.
-- API compatible con OpenAI, lo que facilita la integracion con clientes y frameworks existentes.
-- Cache de estado de continuacion y key-value paginado para conversaciones multi-turno largas.
-- Soporte de tool calling y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Generacion de texto y razonamiento multimodal (image-text-to-text) con soporte de vision.
+- Contexto largo de hasta 1.048.576 tokens, con chunk de prefill de 4.096 tokens.
+- Decodificacion especulativa con anchuras 1 y 8 para reducir latencia.
+- Servicio concurrente de hasta 4 peticiones por 2 ranks.
+- API compatible con OpenAI, lo que facilita integracion con clientes existentes.
+- Cache KV paginada con estado de continuacion (continuation state), adecuada para conversaciones multi-turno largas.
+- Capacidades de tool calling, agentes y multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Analisis de documentos extensos con imagenes: el modelo puede procesar contratos, informes o expedientes de cientos de miles de tokens junto con sus figuras y tablas, gracias a la ventana de 1.048.576 tokens y al soporte de vision del servicio.
-- Investigacion academica sobre contexto largo: util para experimentos de recuperacion de informacion, resumen jerarquico y razonamiento sobre corpus completos sin troceado previo.
-- Despliegue local en laboratorio con dos DGX Spark: permite servir un modelo multimodal grande en hardware de sobremesa de NVIDIA, sin CUDA runtime ni NCCL, simplificando el mantenimiento del stack.
-- Procesamiento por lotes de imagenes y texto: la concurrencia de 4 peticiones y los grafos de ejecucion capturados permiten pipelines de extraccion de informacion de capturas, formularios o documentacion escaneada.
-- Evaluacion comparativa de runtimes de inferencia: sirve como banco de pruebas para medir throughput y latencia de Hyperflare frente a vLLM o llama.cpp en el mismo modelo base.
-- Prototipado de asistentes con memoria larga: la cache de estado de continuacion y el key-value paginado facilitan conversaciones multi-turno que acumulan mucho historial sin reiniciar el contexto.
-- Integracion en herramientas internas mediante API compatible con OpenAI: permite conectar el servicio a interfaces de chat, orquestadores de agentes o sistemas de documentacion existentes sin adaptadores propios.
+- Analisis de documentos extensos con imagenes: el modelo puede procesar contratos, informes o articulos de cientos de miles de tokens junto con figuras y tablas escaneadas, gracias a la ventana de 1.048.576 tokens y al soporte de vision.
+- Atencion al cliente multimodal multi-turno: la cache KV paginada con estado de continuacion permite mantener conversaciones largas con historial persistente y hasta 4 peticiones concurrentes por par de nodos.
+- Procesamiento de historiales clinicos o legales: la combinacion de contexto extremo y entrada de imagen permite ingerir expedientes completos con radiografias o formularios escaneados en una sola pasada.
+- Generacion asistida de codigo a partir de capturas o diagramas: el pipeline image-text-to-text permite convertir mockups o esquemas en codigo, siempre que el modelo base tenga capacidad de codigo (no confirmada en la informacion disponible).
+- Despliegue local en infraestructura DGX Spark: el paquete firmado y el runtime en Rust sin Python simplifican la puesta en produccion en entornos con dos DGX Sparks conectados por ConnectX-7, con API compatible con OpenAI.
+- Evaluacion de rendimiento y benchmarking: el repositorio incluye resultados de `llama-benchy` en BENCH.md generados en un par de Asus GX10, utiles para dimensionar throughput y latencia antes de adoptar el modelo.
 
 ## Benchmarks y rendimiento
 
-La model card remite a un archivo BENCH.md con resultados de `llama-benchy` generados en una configuracion de dos Asus GX10, pero no se incluyen cifras en la informacion proporcionada. No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio remite a BENCH.md para mediciones de `llama-benchy` en un par de Asus GX10, pero los valores concretos no estan incluidos en los datos proporcionados.
 
 ## Requisitos de hardware
 
-- Dos nodos DGX Spark (GB10 / SM121) conectados mediante cable QSFP-56 y ConnectX-7 a 200 GbE, con configuracion RoCE operativa.
-- Driver NVIDIA R580 o superior en ambos nodos.
-- Al menos 180 GiB de almacenamiento disponible: unos 10 GiB para compilar `flare` y aproximadamente 177 GiB para el paquete.
-- No se requiere CUDA runtime ni NCCL para servir; el paralelismo entre nodos funciona directamente sobre RoCE.
-- El paquete esta preparado para TP=2; no admite TP=4 sin exportar uno propio con `ignition`.
-- Opciones de despliegue: ejecutable `flare` compilado desde fuente (revision bad1fa34) o imagen de contenedor; descarga mediante `hf` CLI o el comando `flare download`.
-- VRAM estimada por nodo: no disponible de forma explicita; el paquete se distribuye entre dos GB10 con los pesos en la rama `rank-1` para el nodo trabajador.
-- Latencia y throughput: no disponibles en la informacion proporcionada (se remite a BENCH.md).
+- VRAM: no disponible de forma explicita; el paquete ocupa 175,7 GB y requiere al menos ~180 GiB de almacenamiento libre (unos 10 GiB para compilar `flare` y unos 177 GiB para el paquete).
+- GPU: dos DGX Sparks (GB10 / SM121) conectados mediante ConnectX-7 con cable QSFP-56 para 200 GbE; driver NVIDIA R580 o superior en ambos nodos.
+- Tensor parallel: TP=2 obligatorio en este paquete; TP=4 no esta soportado y requeriria exportar un paquete propio con `ignition`.
+- Cabe en GPU consumer: no disponible; el diseno apunta a hardware DGX Spark / GB10, no a GPUs consumer convencionales.
+- Despliegue: Hyperflare (`flare`), compilado desde fuente (checkout `bad1fa34`) o instalado via repositorio APT firmado; tambien disponible como imagen de contenedor. CUDA runtime y NCCL no son necesarios para servir.
+- Latencia y throughput: no disponibles en los datos proporcionados; se remite a BENCH.md.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Despliegue | Notas |
-|---|---|---|---|---|---|
-| MiMo-V2.6-Flash-MOPD HYPERFLARE GB10 TP2 | no disponible | 1.048.576 tokens | MIT | Hyperflare, 2 x DGX Spark, TP=2 | Paquete precompilado con vision y decodificacion especulativa |
-| XiaomiMiMo/MiMo-V2.6-Flash-MOPD (base) | no disponible | no disponible | MIT | Requiere stack de inferencia propio | Checkpoint original del que deriva este paquete |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | No se dispone de datos de modelos comparables en la informacion proporcionada |
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria ni datos de rendimiento que permitan una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene el modelo en la rama `main`; es obligatorio descargar la revision `gb10` con `--revision` o mediante `flare download`.
-- El paquete esta atado a hardware GB10/SM121 y a TP=2; no es portable a otras GPU ni a configuraciones TP=4 sin reexportar.
-- Hyperflare evoluciona rapidamente y puede introducir cambios incompatibles entre releases; se recomienda fijar la revision bad1fa34.
-- `flare` no copia `publisher.json` entre nodos; hay que copiarlo manualmente si no se usa almacenamiento compartido.
-- La licencia MIT del paquete no exime de verificar las condiciones del modelo base y de los datos con los que fue entrenado.
-- Riesgo de alucinacion, sesgos y limitaciones idiomaticas del modelo base: no documentados en la informacion proporcionada.
-- No se documentan cuantizaciones alternativas ni requisitos de VRAM por nodo, lo que dificulta planificar despliegues fuera del hardware objetivo.
-- El rendimiento real depende de la configuracion RoCE y del cableado ConnectX-7; una red mal configurada degrada el paralelismo tensorial.
+- La rama `main` del repositorio no contiene el modelo; es obligatorio descargar la revision `gb10`.
+- El paquete esta compilado especificamente para SM121 (GB10) y TP=2; no es portable a otras arquitecturas de GPU sin reexportar.
+- Requiere dos nodos DGX Spark con ConnectX-7 configurado en RoCE; la puesta en marcha depende de la configuracion de red.
+- Hyperflare evoluciona rapidamente y puede introducir cambios incompatibles entre releases; se recomienda fijar el commit `bad1fa34`.
+- `flare` no copia `publisher.json` entre nodos; hay que copiarlo manualmente si no se comparte almacenamiento.
+- Los datos de arquitectura, parametros, cuantizacion, idiomas y benchmarks del modelo base no estan disponibles en la informacion proporcionada.
+- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible.
+- Licencia MIT: permite uso comercial, pero conviene verificar las condiciones del modelo base XiaomiMiMo/MiMo-V2.6-Flash-MOPD.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/hiroshiya/MiMo-V2.6-Flash-MOPD-HYPERFLARE-GB10-TP2
+- Hugging Face: https://huggingface.co/hiroshiya/MiMo-V2.6-Flash-MOPD-HYPERFLARE-GB10-TP2
 - Modelo base: https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Flash-MOPD
 - Repositorio GitHub del paquete: https://github.com/hiroshi-ya/MiMo-V2.6-Flash-MOPD-HYPERFLARE-GB10-TP2
-- Hyperflare (runtime de NVIDIA): https://github.com/NVIDIA/hyperflare-inference
-- Hyperflare (antes Flare): https://github.com/NVIDIA/flare-local-inference
+- Hyperflare (NVIDIA): https://github.com/NVIDIA/hyperflare-inference
+- Hyperflare (anteriormente Flare): https://github.com/NVIDIA/flare-local-inference
 - Releases de Hyperflare: https://github.com/NVIDIA/hyperflare-inference/releases
-- Herramienta de benchmark llama-benchy: https://github.com/eugr/llama-benchy
-- Guia de conexion de multiples DGX Spark: https://build.nvidia.com/spark/connect-multiple-sparks/overview
+- Guia de conexion de multiples DGX Sparks: https://build.nvidia.com/spark/connect-multiple-sparks/overview
+- llama-benchy: https://github.com/eugr/llama-benchy

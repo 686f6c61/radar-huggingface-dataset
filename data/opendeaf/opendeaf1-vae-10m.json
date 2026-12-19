@@ -1,0 +1,84 @@
+{
+  "schema": 2,
+  "id": "OpenDeaf/OpenDeaf1-VAE-10M",
+  "slug": "opendeaf-opendeaf1-vae-10m",
+  "author": "OpenDeaf",
+  "url": "https://huggingface.co/OpenDeaf/OpenDeaf1-VAE-10M",
+  "created_at": "2026-12-19T09:46:19.000Z",
+  "updated_at": "2026-12-19T09:50:57.000Z",
+  "license": "apache-2.0-code-with-upstream-dataset-provenance",
+  "license_family": "oss",
+  "pipeline_tag": "any-to-any",
+  "library": "coreml",
+  "languages": [
+    "yue",
+    "zh",
+    "en"
+  ],
+  "tags": [
+    "coreml",
+    "safetensors",
+    "opendeaf",
+    "sign-language",
+    "hksl",
+    "3d-motion",
+    "vae",
+    "codec",
+    "arkit",
+    "apple-silicon",
+    "any-to-any",
+    "yue",
+    "zh",
+    "en",
+    "license:other",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 9696205,
+  "parameters_human": "9.7M",
+  "storage_bytes": 38855884,
+  "storage_human": "39 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Apple Silicon CoreML FP32 Exact Geometry Parity (90 Frames)",
+      "dataset": "OpenDeaf CoreML Numerical Parity Verification",
+      "metric": "Root XYZ Max Abs Diff",
+      "value": 0.000058
+    },
+    {
+      "task": "Apple Silicon CoreML FP32 Exact Geometry Parity (90 Frames)",
+      "dataset": "OpenDeaf CoreML Numerical Parity Verification",
+      "metric": "55-Bone rot6d Max Abs Diff",
+      "value": 0.008
+    },
+    {
+      "task": "Apple Silicon CoreML FP32 Exact Geometry Parity (90 Frames)",
+      "dataset": "OpenDeaf CoreML Numerical Parity Verification",
+      "metric": "52 ARKit Blendshapes Max Abs Diff",
+      "value": 0.00039
+    },
+    {
+      "task": "Apple Silicon CoreML FP32 Exact Geometry Parity (90 Frames)",
+      "dataset": "OpenDeaf CoreML Numerical Parity Verification",
+      "metric": "CoreML Decode Latency (90 frames, ms)",
+      "value": 6.17
+    }
+  ],
+  "sources": []
+}

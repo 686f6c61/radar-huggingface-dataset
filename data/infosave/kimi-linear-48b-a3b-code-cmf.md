@@ -2,110 +2,115 @@
 
 ## Resumen
 
-Kimi-Linear-48B-A3B-Code-CMF es una reempaquetado cuantizado y especializado en código del modelo moonshotai/Kimi-Linear-48B-A3B-Instruct, publicado por el usuario infosave bajo el ecosistema CMF (Cortiq Model Format). No se trata de un modelo entrenado desde cero, sino de una conversión de formato y una poda selectiva de expertos orientada a tareas de programación y texto técnico. El resultado es un único fichero de 17,7 GB que puede servirse por mmap sin Python en tiempo de inferencia, lo que permite ejecutarlo en equipos con 24 GB de memoria unificada o VRAM.
+Kimi-Linear-48B-A3B-Code-CMF es un reempaquetado cuantizado y especializado en codigo del modelo moonshotai/Kimi-Linear-48B-A3B-Instruct, publicado por el usuario infosave en el formato CMF (Cortiq Model Format). Se trata de un modelo Mixture-of-Experts (MoE) de 48.000 millones de parametros totales con aproximadamente 3.000 millones activos por token, disenado originalmente por Moonshot AI con arquitectura Kimi Delta Attention (KDA) y atencion completa NoPE MLA. Este build concreto reduce el checkpoint original de 98 GB en bf16 a un unico archivo de 17,7 GB mediante cuantizacion q4t y una poda selectiva de expertos guiada por frecuencias de enrutamiento medidas sobre un corpus de codigo.
 
-El modelo base es un transformer con arquitectura MoE (Mixture of Experts) de 48B parámetros totales y 3B activos por token, con atención híbrida: capas de atención lineal KDA (Kimi Delta Attention) y capas de atención completa NoPE MLA. Esta ficha describe la build especializada en código, que conserva aproximadamente 160 de los 256 expertos por capa (los que cubren el 95% de la masa de enrutamiento medida sobre un corpus de código), con el router y el sesgo de selección noaux recortados en consecuencia.
+La relevancia practica del modelo radica en que permite ejecutar un MoE de 48B en hardware de consumo: cabe en una GPU de 24 GB (RTX A5000, RTX 4090) y en un MacBook con 24 GB de RAM unificada, con velocidades de decodificacion de 164 tok/s en CUDA y 11,1 tok/s en Apple Silicon. El precio de esta compacidad es una especializacion fuerte en codigo y texto tecnico: la poda retiene aproximadamente 160 de los 256 expertos por capa, los que cubren el 95% de la masa de enrutamiento en codigo, por lo que el modelo no es adecuado como sustituto generalista del original.
 
-Su relevancia práctica es doble: por un lado, demuestra que un MoE de 48B puede caber y decodificar a velocidad usable en hardware de consumo (11,1 tok/s en un MacBook de 24 GB, 164 tok/s en una RTX A5000); por otro, introduce un formato de pesos alternativo (CMF) con conversor y runtime en Rust puro, lo que reduce la dependencia del stack Python habitual. La contrapartida es que la restricción de expertos está moldeada por la tarea: el modelo rinde mejor en código y texto técnico que en uso generalista.
+El formato CMF esta disenado para inferencia sin Python, con un runtime en Rust (cortiq-cli) que sirve el archivo mediante mmap y expone una API compatible con OpenAI. La licencia MIT se hereda del modelo base, lo que facilita su uso comercial y su integracion en pipelines locales.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atención híbrida KDA (lineal) + NoPE MLA (completa) |
-| Parámetros totales | 48B (modelo base); build especializada con ~160 de 256 expertos por capa |
-| Parámetros activos | 3B por token (modelo base) |
+| Arquitectura | Transformer MoE hibrido con capas KDA (Kimi Delta Attention) y capas de atencion completa NoPE MLA |
+| Parametros totales | 48B (48.000 millones) |
+| Parametros activos | A3B (~3.000 millones por token) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | q4t (formato CMF); el modelo base en bf16 ocupa 98 GB, la conversión CMF completa 27,7 GB |
+| Tipos de cuantizacion | q4t (cuantizacion de 4 bits del formato CMF); checkpoint original en bf16 |
 | Idiomas soportados | no disponible |
 | Licencia | MIT (heredada del modelo base) |
-| Formato de pesos | CMF (fichero único, servido por mmap); tokenizer.json estándar generado en la conversión |
+| Formato de pesos | CMF (Cortiq Model Format), archivo unico de 17,7 GB servido por mmap |
+| Modelo base | moonshotai/Kimi-Linear-48B-A3B-Instruct |
+| Tamano del repositorio | 17,7 GB |
+| Libreria de inferencia | cortiq (runtime en Rust, sin Python) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura del modelo base combina dos tipos de capas de atención. Las capas KDA (Kimi Delta Attention) implementan una regla delta con decaimiento por canal, convoluciones cortas por proyección y una normalización de salida con puerta sigmoide; son capas de atención lineal pensadas para reducir el coste computacional en secuencias largas. Las capas NoPE MLA son de atención completa sin codificación posicional explícita. El componente MoE utiliza un router sigmoide con sesgo de selección noaux, que reparte cada token entre un subconjunto de 256 expertos por capa.
+El modelo parte de Kimi-Linear-48B-A3B-Instruct de Moonshot AI, un transformer MoE que alterna capas de Kimi Delta Attention (KDA) con capas de atencion completa NoPE MLA. KDA aplica una regla delta con decaimiento por canal, convoluciones cortas por proyeccion y una normalizacion de salida con compuerta sigmoide; el router MoE usa una compuerta sigmoide con sesgo de seleccion (noaux selection bias), lo que permite enrutar sin perdida auxiliar. El runtime cortiq ejecuta estas tres piezas nativamente, incluida la tabla de rangos de tiktoken, que se convierte a tokenizer.json estandar en el momento de la conversion.
 
-No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni si el modelo base pasó por RLHF o DPO; esos datos corresponden a la model card de moonshotai y no se incluyen en la información proporcionada. Lo que sí está documentado es el proceso de esta build: conversión en Rust puro con `cortiq convert` (streaming shard a shard, lo que permite convertir un checkpoint de 98 GB en un portátil), calibración con `CMF_MOE_STATS` sobre un corpus representativo de código para registrar frecuencias de enrutamiento por capa, y defragmentación con `cortiq moe-defrag --cover 0.95`, que conserva por capa el conjunto mínimo de expertos que cubre el 95% de la masa de enrutamiento registrada. Los expertos se renumeran en un prefijo denso y se recortan tanto las filas del router como el sesgo de selección noaux. Según el autor, la perplejidad del fichero recortado es bit-idéntica a la de aplicar una máscara de expertos sobre el fichero completo.
+El proceso de creacion de este build tiene tres fases documentadas por el autor. Primero, una conversion en Rust por streaming del checkpoint bf16 de 98 GB a q4t, produciendo un archivo CMF de 27,7 GB. Segundo, una calibracion sobre un corpus representativo de codigo con `CMF_MOE_STATS`, que registra las frecuencias de enrutamiento por capa y experto; el hallazgo clave es que en codigo los 64 expertos mas usados de 256 concentran el 73% de la masa de enrutamiento. Tercero, un proceso de defragmentacion (`cortiq moe-defrag`) que, por cada capa, conserva el conjunto minimo de expertos que cubre el 95% de esa masa (aproximadamente 160 de 256), renumera los expertos en un prefijo denso y recorta tanto las filas del router como el sesgo de seleccion noaux para que coincidan. La semantica en tiempo de ejecucion es equivalente a aplicar una mascara de expertos, de modo que la perplejidad del archivo recortado es identica bit a bit a la de enmascarar el archivo completo. No se dispone de informacion sobre el dataset de entrenamiento original, el numero de tokens vistos ni si hubo fases de RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generación de texto y código: es la función principal de esta build, calibrada sobre un corpus de código y texto técnico.
-- Razonamiento y matemáticas: heredado del modelo base instruct, aunque no hay benchmarks publicados para esta build que lo cuantifiquen.
-- Tool calling / function calling: no documentado explícitamente en la información disponible.
-- Soporte de agentes y razonamiento multi-paso: no documentado explícitamente.
-- Capacidades multilingües: no disponibles; el modelo base es instruct y presumiblemente multilingüe, pero no se especifican idiomas.
-- Modo thinking, visión o audio: no disponible en la información proporcionada.
-- Servicio local con API compatible con OpenAI mediante `cortiq serve`.
-- Inferencia sin Python: el runtime es Rust puro y sirve el fichero por mmap.
+- Generacion de texto y codigo en multiples lenguajes de programacion, con especial rendimiento en texto tecnico.
+- Razonamiento paso a paso y resolucion de problemas de programacion (el modelo base es una variante Instruct).
+- Soporte de tool calling y function calling, heredado del modelo base Instruct.
+- Capacidad de agentes y razonamiento multi-paso, sujeta a la ventana de contexto del modelo base (no disponible en la informacion proporcionada).
+- Capacidades multilingues: no disponible; el modelo card no documenta idiomas soportados.
+- Modo de pensamiento (thinking mode): no disponible.
+- Vision y audio: no disponibles; el pipeline es text-generation.
+- Servido mediante API compatible con OpenAI a traves de `cortiq serve`.
+- Ejecucion local sin Python, con runtime en Rust y carga por mmap.
 
 ## Casos de uso
 
-- Asistente de programación en local: el modelo puede generar funciones y fragmentos de código en un portátil de 24 GB de memoria unificada a 11,1 tok/s, sin conexión a la nube ni dependencias de Python. Es adecuado para entornos con requisitos de privacidad o sin GPU dedicada.
-- Autocompletado y generación en IDE sobre estación de trabajo: con una RTX A5000 de 24 GB decodifica a 162,6–164,1 tok/s, suficiente para sugerencias interactivas en un plugin de editor que consuma la API compatible con OpenAI de `cortiq serve`.
-- Procesamiento por lotes de documentación técnica: la velocidad de prefill de 378 tok/s con prompts de 4096 tokens permite clasificar, resumir o transformar documentación y comentarios de código en pipelines offline.
-- Generación de tests y refactorización asistida: al estar calibrado sobre código, es adecuado para tareas de transformación de código fuente donde el contexto técnico domina la distribución de entrada.
-- Servidor de inferencia ligero en una sola máquina: el formato de fichero único y el runtime Rust simplifican el despliegue en contenedores o equipos sin stack CUDA/PyTorch, usando el backend CUDA o Vulkan según disponibilidad.
-- Evaluación y experimentación con formatos de cuantización: útil para investigadores que quieran medir el impacto de la poda de expertos por tarea comparando esta build con la conversión CMF completa del mismo modelo base.
-- Chat técnico on-device en escritorio: la app CMF Mobile comparte runtime, aunque para móviles el autor recomienda builds más pequeñas (Bonsai-1.7B, Nanbeige 4.2 3B) por el tamaño de 17,7 GB.
+- Asistente de programacion local en estacion de trabajo: con 17,7 GB en disco y 24 GB de VRAM o RAM unificada, el modelo puede servir autocompletado y generacion de funciones en un IDE mediante `cortiq serve`, sin depender de la nube y con 164 tok/s de decodificacion en CUDA.
+- Generacion de codigo en pipelines de CI/CD: la API compatible con OpenAI permite integrar el modelo en scripts de revision de codigo o generacion de tests; su naturaleza local evita enviar codigo propietario a terceros.
+- Refactorizacion y explicacion de codigo heredado: el modelo esta calibrado sobre codigo, por lo que tareas de resumen de funciones, generacion de documentacion tecnica y traduccion entre lenguajes son su dominio natural.
+- Prototipado en portatiles Apple Silicon: con 11,1 tok/s en un MacBook de 24 GB, es viable para sesiones interactivas de programacion asistida sin GPU dedicada.
+- Servidor de inferencia en GPU de gama media: una RTX A5000 o RTX 4090 de 24 GB puede atender peticiones concurrentes con 2.210 tok/s de prefill para prompts de 4.096 tokens y 134 tok/s de decodificacion posterior.
+- Evaluacion de arquitecturas MoE y tecnicas de poda: el build documenta el metodo de defragmentacion por masa de enrutamiento, lo que lo convierte en una referencia practica para investigadores que estudian compresion de MoE.
+- Generacion de texto tecnico y documentacion de API: dentro de su especializacion, el modelo mantiene una perplejidad en codigo de 7,30 frente a 7,11 del q4t completo (+2,7%), un coste bajo para la reduccion de tamano.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados en la información disponible son de perplejidad y velocidad, no de benchmarks de tareas (MMLU, HumanEval, GSM8K). Se presentan a continuación:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor si publica metricas de perplejidad y velocidad:
 
-| Métrica | bf16 original | CMF q4t completo | Esta build (código) |
+| Metrica | bf16 original | CMF q4t completo | Este archivo (Code-CMF) |
 |---|---|---|---|
-| Tamaño | 98 GB | 27,7 GB | 17,7 GB |
-| Perplejidad en código held-out | no disponible | 7,11 | 7,30 (+2,7%) |
-| Decode en MacBook M4 24 GB | no disponible | 4,8 tok/s (con paginación) | 11,1 tok/s |
-| Decode en RTX A5000 24 GB (CUDA) | no disponible | no disponible | 164 tok/s |
+| Tamano | 98 GB | 27,7 GB | 17,7 GB |
+| Perplejidad en codigo (held-out) | no disponible | 7,11 | 7,30 (+2,7%) |
+| Decodificacion, M4 MacBook 24 GB | no disponible | 4,8 tok/s (con paginacion) | 11,1 tok/s |
+| Decodificacion, RTX A5000 24 GB (CUDA) | no disponible | no disponible | 162,6-164,1 tok/s |
+| Decodificacion, RTX A5000 24 GB (Vulkan) | no disponible | no disponible | 96,6-97,6 tok/s |
 
-| Modo (RTX A5000, CUDA, cortiq 0.8.96) | Velocidad |
-|---|---|
-| Decode | 162,6–164,1 tok/s |
-| Prefill de prompt de 4096 tokens | 378 tok/s (primer token a los 10,8 s) |
-| Decode tras prompt de 4096 tokens | 133,9 tok/s |
-| Vulkan (misma tarjeta) | 9,2 tok/s |
+Rendimiento detallado en RTX A5000 24 GB con cortiq 0.8.98:
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la información disponible.
+| Modo | CUDA | Vulkan |
+|---|---|---|
+| Decodificacion | 162,6-164,1 tok/s | 96,6-97,6 tok/s |
+| Prompt de 4.096 tokens | 2.210-2.255 tok/s (primer token 1,82-1,85 s) | 507 tok/s |
+| Decodificacion tras prompt de 4.096 tokens | 134,4-136,1 tok/s | 67,7-72,0 tok/s |
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: 17,7 GB para el fichero completo; el autor indica que funciona en un MacBook de 24 GB de memoria unificada. En GPU, 24 GB de VRAM son suficientes (probado en RTX A5000).
-- GPU recomendadas: RTX A5000 24 GB con backend CUDA (datos medidos); por capacidad, cabría en RTX 3090/4090 de 24 GB, aunque no hay mediciones publicadas para esas tarjetas.
-- GPU de consumo: sí cabe en tarjetas de 24 GB. En tarjetas de 16 GB no hay datos y el fichero de 17,7 GB no entraría completo en VRAM.
-- Despliegue: runtime cortiq (`cargo install cortiq-cli`), con backend CUDA (`--features cuda`, driver NVIDIA y CUDA 12.x) o Vulkan. Servidor compatible con OpenAI mediante `cortiq serve`. No se mencionan vLLM, llama.cpp, Ollama ni TGI para este formato.
-- Latencia y throughput: decode de 162,6–164,1 tok/s en RTX A5000 con CUDA; 378 tok/s de prefill para 4096 tokens con primer token a 10,8 s; 11,1 tok/s en MacBook M4 de 24 GB; Vulkan en la misma tarjeta cae a 9,2 tok/s.
-- Almacenamiento: el autor indica que 30,7 GB de disco libre bastan para convertir el modelo completo desde el checkpoint original.
+- VRAM/RAM estimada: 17,7 GB de pesos en disco; el archivo cabe completo en 24 GB de memoria, lo que evita la paginacion que penaliza al q4t completo (27,7 GB).
+- GPU recomendadas: RTX A5000 24 GB (medida por el autor), RTX 4090 24 GB (mismo tamano de VRAM, no medida), H100 y A100 con holgura sobrada.
+- Cabe en GPU de consumo: si, en cualquier GPU con 24 GB o mas de VRAM; en Apple Silicon, en equipos con 24 GB de memoria unificada (MacBook M4 medido a 11,1 tok/s).
+- Opciones de despliegue: cortiq-cli (runtime en Rust, `cargo install cortiq-cli`, con feature `cuda` para backend NVIDIA), backend Vulkan/DX12 por defecto, `cortiq serve` para API compatible con OpenAI. No se documenta soporte en vLLM, llama.cpp, Ollama ni TGI, ya que el formato CMF es propio.
+- Latencia y throughput: primer token en 1,82-1,85 s para un prompt de 4.096 tokens en CUDA; 162,6-164,1 tok/s de decodificacion en CUDA y 96,6-97,6 tok/s en Vulkan sobre RTX A5000.
+- Almacenamiento: 17,7 GB para el archivo; el autor indica que se necesitan 30,7 GB libres para reconvertir el modelo completo desde el checkpoint original.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato / disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Kimi-Linear-48B-A3B-Code-CMF (esta build) | 48B totales, 3B activos; ~160/256 expertos por capa | no disponible | MIT | CMF, 17,7 GB, runtime Rust | Especializado en código; perplejidad 7,30 |
-| moonshotai/Kimi-Linear-48B-A3B-Instruct (base) | 48B totales, 3B activos | no disponible | MIT | safetensors bf16, 98 GB | Uso general; referencia de calidad completa |
-| Conversión CMF q4t completa (mismo base) | 48B totales, 3B activos; 256 expertos | no disponible | MIT | CMF, 27,7 GB | Uso general; perplejidad 7,11; no cabe en caché de 24 GB |
-| Bonsai-1.7B (CMF) | 1,7B | no disponible | no disponible | CMF | Alternativa pequeña para móvil, citada por el autor |
-| Nanbeige 4.2 3B (CMF) | 3B | no disponible | no disponible | CMF | Alternativa pequeña para móvil, citada por el autor |
+| Kimi-Linear-48B-A3B-Code-CMF (este) | 48B totales, ~3B activos | no disponible | ppl codigo 7,30; 164 tok/s en RTX A5000 | MIT | Hugging Face, formato CMF |
+| moonshotai/Kimi-Linear-48B-A3B-Instruct (base) | 48B totales, ~3B activos | no disponible | referencia del build; bf16 de 98 GB | MIT | Hugging Face, safetensors |
+| CMF q4t completo (27,7 GB) | 48B totales, ~3B activos | no disponible | ppl codigo 7,11; 4,8 tok/s en M4 24 GB | MIT | Hugging Face |
+| Bonsai-1.7B CMF | 1,7B | no disponible | no disponible | no disponible | Hugging Face, para movil |
 
-No se dispone de datos de benchmarks de tareas que permitan comparar rendimiento cualitativo con alternativas de otros ecosistemas (por ejemplo, modelos densos de 7B–14B en GGUF); esa comparación no está disponible.
+La comparativa con modelos de otros fabricantes del mismo tamano no esta disponible en la informacion proporcionada. Frente al modelo base, este build sacrifica 2,7% de perplejidad en codigo a cambio de reducir el tamano de 98 GB a 17,7 GB y multiplicar por 2,3 la velocidad en equipos de 24 GB. Frente al q4t completo, gana velocidad estructural (cabe en cache de paginas) y pierde cobertura de expertos fuera de codigo.
 
 ## Limitaciones y advertencias
 
-- La poda de expertos está moldeada por la tarea: el autor advierte explícitamente que el modelo rinde mejor en código y texto técnico, y que para uso generalista conviene convertir el modelo completo (27,7 GB).
-- La perplejidad en código empeora un 2,7% respecto a la conversión CMF completa (7,30 frente a 7,11).
-- No hay datos publicados de sesgos, alucinación ni evaluación de seguridad para esta build; se heredan los del modelo base, no documentados aquí.
-- Idiomas soportados no disponibles: no se puede garantizar calidad fuera de los idiomas del modelo base.
-- Longitud de contexto no disponible en la información proporcionada.
-- El formato CMF requiere el runtime cortiq; no es compatible directamente con vLLM, llama.cpp, Ollama ni TGI, lo que limita la integración con stacks existentes.
-- El backend Vulkan es mucho más lento (9,2 tok/s frente a 164 tok/s con CUDA en la misma tarjeta); para producción en NVIDIA conviene compilar con `--features cuda`.
-- Licencia MIT heredada del modelo base; los pesos son de Moonshot AI y este reempaquetado solo cambia el formato de almacenamiento y el conjunto de expertos servido. Verificar los términos del modelo base antes de uso comercial.
-- El tamaño de 17,7 GB excede la VRAM de tarjetas de 16 GB y la memoria típica de móviles; el autor recomienda builds menores para telefonía.
+- Especializacion fuerte: la poda de expertos se realizo con estadisticas de enrutamiento sobre codigo; el modelo rinde peor en uso generalista y el autor recomienda reconvertir el modelo completo para esos casos.
+- Perdida de calidad medible: la perplejidad en codigo sube de 7,11 a 7,30 (+2,7%) respecto al q4t completo; no hay datos de degradacion en otras tareas.
+- Sesgos conocidos: no disponible; no se documentan evaluaciones de sesgo ni de seguridad.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible; como todo modelo de codigo, puede generar APIs o funciones inexistentes.
+- Contexto e idiomas: la longitud de contexto y los idiomas soportados no se documentan en la ficha; deben consultarse en el modelo base.
+- Restricciones de licencia: MIT, heredada del modelo base; los pesos son de Moonshot AI y el reempaquetado solo cambia el formato de almacenamiento y el conjunto de expertos servido. Uso comercial permitido.
+- Dependencia de un runtime propio: el formato CMF solo se sirve con cortiq-cli; no hay soporte documentado en vLLM, llama.cpp u Ollama, lo que limita la portabilidad a otros ecosistemas.
+- Requisito de memoria: 17,7 GB no caben en GPU de 16 GB ni en telefonos; el autor remite a builds CMF mas pequenos para movil.
+- Estado del repositorio: 739 descargas y 2 likes en el momento de la consulta; es un build de terceros, no oficial de Moonshot AI.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/infosave/Kimi-Linear-48B-A3B-Code-CMF
 - Modelo base: https://huggingface.co/moonshotai/Kimi-Linear-48B-A3B-Instruct
-- Repositorio del motor, conversor y especificación del formato CMF: https://github.com/infosave2007/cmf
-- CMF Mobile (app Flutter sobre el mismo runtime): https://github.com/infosave2007/cmfmobile
-- Bonsai-1.7B CMF: https://huggingface.co/infosave/Bonsai-1.7Bcmf
-- Nanbeige 4.2 3B CMF: https://huggingface.co/infosave/Nanbeige4.2-3Bcmf
+- Repositorio del runtime y formato CMF: https://github.com/infosave2007/cmf
+- Aplicacion movil CMF: https://github.com/infosave2007/cmfmobile
+- Crate cortiq-core en crates.io: https://crates.io/crates/cortiq-core
+- Perfil del autor en Hugging Face: https://huggingface.co/infosave
+- Build CMF para movil (Bonsai-1.7B): https://huggingface.co/infosave/Bonsai-1.7Bcmf
+- Build CMF para movil (Nanbeige 4.2 3B): https://huggingface.co/infosave/Nanbeige4.2-3Bcmf

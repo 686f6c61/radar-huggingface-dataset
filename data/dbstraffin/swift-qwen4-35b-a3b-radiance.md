@@ -2,92 +2,101 @@
 
 ## Resumen
 
-Swift-Qwen4-35B-A3B-Radiance es un repositorio de cuantizacion publicado por el usuario dbstraffin que contiene contenedores en formato `.rad` (Radiance) del modelo ukisai/Swift-Qwen4-35B-A3B, un finetune en bf16 de Qwen/Qwen4-35B-A3B. El modelo subyacente es un transformer de tipo mixture-of-experts (MoE) con 35.000 millones de parametros totales y 3.000 millones de parametros activos por token, segun la nomenclatura del identificador (A3B). El repositorio no distribuye pesos nuevos ni un modelo entrenado desde cero: distribuye artefactos de cuantizacion optimizados para servir el modelo en una unica tarjeta AMD R9700 (tp1).
+Swift-Qwen4-35B-A3B-Radiance es un repositorio de cuantizaciones calibradas en formato `.rad` del modelo ukisai/Swift-Qwen4-35B-A3B, un finetune en bf16 de Qwen/Qwen4-35B-A3B, mantenido por el usuario dbstraffin. El modelo base es un transformer MoE multimodal (pipeline image-text-to-text) con 35B parámetros totales y 3B activos, pensado para servirse con el motor Radiance en una única GPU de 32 GB, como una Radeon AI PRO R9700.
 
-La relevancia de este repositorio es operativa mas que cientifica. El autor disena la estructura para que sea agnostica al tamano: cada variante de cuantizacion ocupa un subdirectorio independiente, de modo que anadir un nuevo nivel de compresion no requiere crear un repositorio nuevo. En la fecha de publicacion solo esta disponible la variante `iq4r-v4/`, descrita como un build hibrido IQ4R-V4 con variantes de drafter MTP y DFlash2.
+El repositorio ofrece una escalera completa de cuantizaciones IQR (de IQ2R-V4 a IQ8R-V4), cada una con un ancho distinto de expertos enrutados y dos variantes de drafter para decodificación especulativa: el bloque MTP nativo del finetune y un drafter RadixArk DFlash2 fusionado. La relevancia actual radica en que permite desplegar un modelo MoE multimodal de 35B en hardware consumer de gama alta con pérdida de calidad medible y controlada, con torre de visión mantenida en bf16.
 
-El pipeline declarado es image-text-to-text, lo que indica que el modelo base admite entrada de imagen y texto, aunque la model card no detalla la arquitectura de vision ni la composicion del dataset de entrenamiento. La licencia es Apache 2.0 y el repositorio no registra descargas ni interacciones en el momento de la consulta.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mixture-of-experts), segun el identificador A3B del modelo base; detalles no disponibles |
-| Parametros totales | 35.000 millones (35B, segun el identificador) |
-| Parametros activos | 3.000 millones (3B, segun el identificador A3B) |
+| Arquitectura | Transformer MoE multimodal (image-text-to-text) con bloque MTP nativo y componentes SSM (tensor `ssm_inz`) |
+| Parámetros totales | 35B (según nomenclatura del modelo base) |
+| Parámetros activos | 3B (según nomenclatura del modelo base) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ4R-V4 (build hibrido); unica variante publicada en `iq4r-v4/` |
+| Tipos de cuantización | Escalera IQR: IQ2R-V4 (u2 trellis), IQ3R-V4 (u3 trellis), IQ4R-V4 (u4 trellis), IQ5R-V4 (u5 trellis), IQ6R-V4 (u6 trellis), IQ8R-V4 (i8 GPTQ); tronco en rtn i8, `attn_qg`/`ssm_inz` en u5 trellis, mezcladores HC en fp8_e4m3, codebook down w4nl, torre de visión en bf16 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Contenedores `.rad` (Radiance), no safetensors ni GGUF |
-| Modelo base | ukisai/Swift-Qwen4-35B-A3B (finetune bf16 de Qwen/Qwen4-35B-A3B) |
-| Herramienta de conversion/servicio | radiance >= 2.6.0 |
-| Layout de despliegue | Una sola tarjeta (tp1), AMD R9700 |
+| Formato de pesos | Contenedores `.rad` (Radiance), con ficheros `.recipe` y configuración `.radiance.yaml` |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un finetune en bf16 de Qwen/Qwen4-35B-A3B, identificado por su nomenclatura como un MoE con 35B de parametros totales y 3B activos. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni sobre innovaciones de atencion o decodificacion del modelo base. La model card del repositorio Radiance no documenta el proceso de entrenamiento del finetune, solo el proceso de cuantizacion.
+El modelo base es un MoE multimodal de Qwen4 con 35B parámetros totales y 3B activos, finetuneado por ukisai en bf16. La cuantización preserva la torre de visión en bf16 (333 pesos sin cuantizar), de modo que todos los contenedores siguen siendo genuinamente multimodales. Los componentes no-expertos siguen una receta común idéntica en bytes en los 22 rules: tronco en rtn i8, `attn_qg` y `ssm_inz` en u5 trellis, mezcladores HC y par fc del MTP en fp8_e4m3, cabeza de draft en u2 y codebook down w4nl. La única variable entre peldaños es el ancho de los expertos enrutados.
 
-La contribucion tecnica del repositorio es la cuantizacion IQ4R-V4 en contenedores `.rad`, con dos variantes de drafter (MTP y DFlash2) orientadas a decodificacion especulativa. El autor indica que las "Grams" de calibracion son agnosticas al objetivo, es decir, que el corpus de calibracion no depende del hardware de destino. La model card menciona que la procedencia, el corpus de calibracion, el censo de outliers, la tabla de calidad KL y la tabla de benchmarks estan pendientes de finalizacion y se anadiran proximamente, por lo que no hay datos verificables de perdida de calidad por cuantizacion.
+La calibración se realizó con 999.936 tokens (semilla 3540, 41 capas lógicas, 9.150 down-grams de expertos), reutilizada en todos los peldaños con gramos agnósticos al objetivo. El censo de outliers protegió 24 expertos en bf16 en 9 capas, con restricción de paridad (número par por capa), mediante una capa de protección BF16 aplicada primero. La decodificación especulativa se soporta con dos drafters: el bloque MTP nativo (blk.40) y un drafter DFlash2 fusionado mediante `--reuse`. El peldaño IQ7R-V4 (u7 trellis) fue convertido pero retirado porque el kernel MoE de Qwen4 en Radiance 2.6.0 no soporta el dtype u7 trellis para inferencia.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento: heredadas del modelo base Qwen4-35B-A3B; el repositorio no documenta capacidades adicionales.
-- Entrada multimodal imagen-texto: el pipeline declarado es image-text-to-text, por lo que se espera soporte de vision, aunque no se detalla la arquitectura del encoder visual.
-- Decodificacion especulativa: las variantes de drafter MTP y DFlash2 del build IQ4R-V4 estan disenadas para acelerar la generacion mediante prediccion especulativa de tokens.
-- Tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible; el repositorio no declara idiomas.
-- Modo thinking: no disponible en la informacion proporcionada.
+- Generación de texto y razonamiento con arquitectura MoE de activación dispersa (3B activos sobre 35B).
+- Capacidad multimodal de entrada imagen-texto: la torre de visión se conserva en bf16 sin cuantizar.
+- Decodificación especulativa mediante bloque MTP nativo o drafter DFlash2, con dos variantes por peldaño.
+- Servido en una única GPU de 32 GB (tp1) con el motor Radiance, con tabla PLE fijada en RAM del host.
+- Capacidades de tool calling, agentes, multilingüismo y modo thinking: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Despliegue en hardware AMD de una sola tarjeta: el repositorio esta disenado explicitamente para servir el modelo en una unica AMD R9700 con layout tp1, lo que permite ejecutar un MoE de 35B en una estacion de trabajo con GPU AMD en lugar de requerir un cluster multi-GPU.
-- Inferencia de bajo coste con MoE disperso: al activar solo 3B de parametros por token, el modelo resulta adecuado para cargas de generacion de texto donde el coste por token es critico, siempre que el hardware disponga de memoria suficiente para los pesos cuantizados.
-- Aceleracion con decodificacion especulativa: las variantes de drafter MTP y DFlash2 permiten reducir la latencia en tareas de generacion interactiva, como asistentes conversacionales o autocompletado, al predecir varios tokens por paso.
-- Procesamiento de documentos con imagen y texto: dado el pipeline image-text-to-text, el modelo puede emplearse para extraer y razonar sobre contenido de capturas, formularios o diagramas combinados con instrucciones textuales.
-- Evaluacion de calidad de cuantizacion: el repositorio sirve como banco de pruebas para medir la perdida KL y la degradacion de perplexidad al pasar de bf16 a IQ4R-V4, util para equipos que investigan tecnicas de compresion.
-- Estandarizacion de artefactos en pipelines internos: la estructura de subdirectorios por tamano permite a un equipo mantener multiples niveles de cuantizacion del mismo modelo bajo un unico repositorio y una unica imagen de `radiance`, simplificando la gestion de versiones.
-- Prototipado de asistentes multimodales en entornos con restricciones de VRAM: la cuantizacion a 4 bits reduce la huella de memoria frente a bf16, lo que facilita iterar sobre prototipos sin acceso a GPUs de gama alta.
+- Despliegue multimodal en hardware consumer de gama alta: con IQ2R-V4 a IQ6R-V4 el modelo cabe en una Radeon AI PRO R9700 de 32 GB (huella estimada de 13 a 29 GiB excluyendo la tabla PLE), permitiendo inferencia imagen-texto local sin infraestructura de datacenter.
+- Evaluación de compromiso calidad-memoria: la escalera IQR permite seleccionar el peldaño según presupuesto de VRAM, con KL media medida de 0,2775 (IQ2R-V4) a 0,0836 (IQ8R-V4) frente al contenedor bf16 de referencia.
+- Aceleración de inferencia con decodificación especulativa: las variantes MTP y DFlash2 permiten comparar dos estrategias de drafter sobre el mismo modelo cuantizado en un entorno ROCm/RDNA4.
+- Servido de modelos MoE de 35B en una sola tarjeta: la disposición tp1 con la tabla PLE (~19 GiB fp8_e4m3) en RAM del host (requiere ~23 GiB libres y memlock ilimitado) hace viable servir el modelo completo en un único nodo.
+- Pipelines de cuantización reproducibles: las recetas `.recipe` y la metodología de calibración documentada permiten reproducir o adaptar la conversión a otros modelos Qwen4 MoE.
+- Investigación en cuantización de expertos: el repositorio documenta el efecto del ancho de expertos enrutados (u2 a u6 trellis, i8 GPTQ) sobre KL y top-1, útil para estudiar técnicas de cuantización MoE.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que la tabla de calidad KL y la tabla de benchmarks estan pendientes de finalizacion.
+Evaluación KL sobre 500 documentos retenidos de No Robots `test_sft` (156.497 posiciones, spec-0, KV bf16, `kld-top: 512`), con referencia el contenedor bf16 del finetune.
+
+| Peldaño | Ancho expertos | Tamaño .rad (MTP) | VRAM (excl. PLE) | KL media | KL mediana | KL p99 | Top-1 (Gen) |
+|---|---|---|---|---|---|---|---|
+| IQ2R-V4 | u2 trellis | 31,6 GiB | ~13 GiB | 0,2775 | 0,0817 | 3,447 | 80,96 % |
+| IQ3R-V4 | u3 trellis | 36,1 GiB | ~17 GiB | 0,1464 | 0,0325 | 2,056 | 87,24 % |
+| IQ4R-V4 | u4 trellis | 39,3 GiB | ~20 GiB | 0,1097 | 0,0209 | 1,623 | 88,08 % |
+| IQ5R-V4 | u5 trellis | 43,8 GiB | ~25 GiB | 0,0900 | 0,0155 | 1,333 | 90,92 % |
+| IQ6R-V4 | u6 trellis | 47,6 GiB | ~29 GiB | 0,0852 | 0,0145 | 1,293 | 91,17 % |
+| IQ8R-V4 | i8 GPTQ | 54,2 GiB | ~35 GiB | 0,0836 | 0,0140 | 1,260 | 91,07 % |
+
+Detalle de IQ4R-V4 frente al control bf16 con KV int8:
+
+| Candidato | KL media | KL mediana | p99 | p99.9 | Top-1 | KL media estable |
+|---|---|---|---|---|---|---|
+| bf16, KV int8 (control) | 0,0634 | 0,00957 | 0,944 | 4,567 | 91,31 % | 0,00302 |
+| IQ4R-V4 (MTP ≡ DFlash2) | 0,1097 | 0,0209 | 1,623 | 6,146 | 88,08 % | 0,0172 |
+
+Perplejidad de IQ4R-V4: 33,14 frente a 32,90 de la referencia (×1,0075). Desglose por fuente de IQ4R-V4: Open QA (8.413 posiciones) KL media 0,0568 y top-1 90,80 %; Generation (63.313 posiciones) KL media 0,0651 y top-1 89,49 %; Brainstorm (21.064 posiciones) KL media 0,0709.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita. Para un MoE de 35B en cuantizacion de 4 bits, la huella de pesos se situa teoricamente en torno a 17-20 GB, pero el repositorio no publica la cifra exacta ni el overhead de los drafters.
-- GPU objetivo: una unica AMD R9700, segun la model card (layout tp1).
-- Compatibilidad con GPU de consumo: no confirmada; el autor solo valida la R9700 y no menciona tarjetas NVIDIA ni otras AMD.
-- Opciones de despliegue: `radiance >= 2.6.0`, usando la misma imagen para convertir y servir; se requiere el yaml de servicio especifico de cada variante.
-- vLLM, llama.cpp, Ollama o TGI: no disponibles para este formato; los contenedores `.rad` no son compatibles con esos runners segun la informacion proporcionada.
+- VRAM estimada (excluyendo tabla PLE): ~13 GiB (IQ2R-V4), ~17 GiB (IQ3R-V4), ~20 GiB (IQ4R-V4), ~25 GiB (IQ5R-V4), ~29 GiB (IQ6R-V4), ~35 GiB (IQ8R-V4).
+- GPU recomendada: una Radeon AI PRO R9700 de 32 GB (tp1). IQ2R-V4 a IQ6R-V4 caben en una sola tarjeta; IQ8R-V4 requiere dos R9700.
+- RAM del host: ~23 GiB libres y memlock ilimitado para fijar la tabla PLE (~19 GiB fp8_e4m3) y el embedding de tokens.
+- Entorno: ROCm con Radiance >= 2.6.0 (imagen `stilldeadcode/radiance:2.6.0`), conversión y servido con la misma imagen.
+- Opciones de despliegue: motor Radiance con configuración `.radiance.yaml` (se incluye para IQ4R-V4 en tp1). Otros motores (vLLM, llama.cpp, Ollama, TGI): no disponibles.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Swift-Qwen4-35B-A3B-Radiance (este) | 35B | 3B | no disponible | Apache 2.0 | `.rad` | Repositorio Hugging Face, 0 descargas |
-| ukisai/Swift-Qwen4-35B-A3B | 35B | 3B | no disponible | no disponible | bf16 | Modelo base del que deriva este repositorio |
-| Qwen/Qwen4-35B-A3B | 35B | 3B | no disponible | no disponible | no disponible | Modelo original del que deriva el finetune |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Swift-Qwen4-35B-A3B-Radiance (IQ4R-V4) | 35B totales / 3B activos | no disponible | Apache 2.0 | Hugging Face, formato `.rad` para Radiance |
+| ukisai/Swift-Qwen4-35B-A3B (base bf16) | 35B totales / 3B activos | no disponible | no disponible | Hugging Face, bf16 |
+| Qwen/Qwen4-35B-A3B (modelo original) | 35B totales / 3B activos | no disponible | no disponible | Hugging Face |
 
-No se dispone de datos de rendimiento para establecer una comparativa cuantitativa con alternativas de la misma categoria. La comparacion se limita a la relacion de derivacion entre los tres artefactos.
+No se dispone de datos de benchmarks de los modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Model card incompleta: el autor declara que la procedencia, el corpus de calibracion, el censo de outliers, la tabla de calidad KL y la tabla de benchmarks estan pendientes, por lo que no es posible evaluar la perdida de calidad introducida por la cuantizacion IQ4R-V4.
-- Sin validacion independiente: el repositorio registra 0 descargas y 0 likes, y no hay evidencia de uso o evaluacion por terceros.
-- Dependencia de herramienta propietaria del formato: los contenedores `.rad` requieren `radiance >= 2.6.0`; no son cargables con vLLM, llama.cpp, Ollama ni TGI, lo que limita la portabilidad.
-- Restriccion de hardware: el layout esta validado solo para una AMD R9700 en tp1; no se documenta compatibilidad con NVIDIA, multiples GPU ni otras arquitecturas AMD.
-- Idiomas no declarados: se desconoce el soporte multilingue real del finetune.
-- Riesgo de alucinacion: inherente a los modelos generativos; no cuantificado en esta ficha por ausencia de evaluaciones.
-- Sesgos: no documentados en la informacion proporcionada.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo base y el finetune intermedios podrian tener condiciones adicionales no reflejadas en este repositorio; conviene verificar las licencias de ukisai/Swift-Qwen4-35B-A3B y Qwen/Qwen4-35B-A3B antes de desplegar en produccion.
-- Fecha de creacion futura: el repositorio figura creado el 2026-12-12, lo que sugiere metadatos inconsistentes o un entorno de publicacion no convencional; conviene tratarlo con cautela.
+- El peldaño IQ7R-V4 no está disponible: el kernel MoE de Qwen4 en Radiance 2.6.0 no soporta el dtype u7 trellis; IQ6R-V4 es el ancho trellis máximo utilizable en esta arquitectura.
+- IQ8R-V4 (~35 GiB excluyendo PLE) no cabe en una sola tarjeta de 32 GB y requiere dos R9700.
+- Debe convertirse y servirse con la misma imagen de Radiance (>= 2.6.0); servir con una imagen más nueva que la usada en la conversión no está soportado.
+- La tabla PLE (~19 GiB) se fija en RAM del host: sin ~23 GiB libres y memlock ilimitado el servido falla.
+- La cuantización introduce degradación medible: IQ4R-V4 presenta KL media 0,1097 frente a 0,0634 del control bf16 con KV int8, y top-1 de 88,08 % frente a 91,31 %.
+- El repositorio ocupa 663,6 GB por incluir todos los peldaños y variantes de drafter; descargar solo el subdirectorio necesario.
+- Sesgos conocidos, riesgo de alucinación, limitaciones de contexto e idioma: no disponibles en la información proporcionada.
+- Licencia Apache 2.0: permite uso comercial, pero debe verificarse la licencia del modelo base original.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/dbstraffin/Swift-Qwen4-35B-A3B-Radiance
-- Modelo base del finetune: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
+- Modelo base (finetune bf16): https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
 - Modelo original: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Herramienta Radiance: no disponible (no se proporciona URL en la informacion)
+- Motor Radiance: https://codeberg.org/StillDeadcode/radiance

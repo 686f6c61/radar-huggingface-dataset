@@ -2,96 +2,96 @@
 
 ## Resumen
 
-Velox IV es un adaptador LoRA de 52,5 MiB publicado por Praex bajo licencia Apache-2.0, construido sobre el modelo base Qwen/Qwen4-35B-A3B, un transformer de mezcla de expertos (MoE) con 35.000 millones de parametros totales, 3.000 millones activos y una ventana de contexto de 131.072 tokens. El adaptador no es un modelo autonomo: requiere cargarse junto al modelo base (preferiblemente en su variante FP8) para funcionar, y esta orientado a tareas de programacion, edicion quirurgica de codigo y uso de herramientas dentro de agentes.
+Velox IV es un ajuste fino mediante LoRA de Qwen/Qwen4-35B-A3B, un modelo MoE de 35 000 millones de parametros totales y 3000 millones activos con 131 072 tokens de contexto, desarrollado por Praex. El adaptador ocupa 52,5 MiB y se distribuye bajo licencia Apache 2.0, orientado a generacion de codigo, uso de herramientas y asistencia conversacional en ingles. La relevancia del modelo radica en que combina un adaptador pequeno con un modelo base MoE grande, lo que permite desplegarlo en una unica GPU de 96 GB con vLLM en precision FP8 y decodificacion especulativa MTP=3.
 
-El modelo resuelve el problema de obtener un asistente de codigo afinado con refuerzo verificable sobre un MoE grande, manteniendo un coste de inferencia bajo gracias a sus 3B parametros activos. Su entrenamiento combina SFT con GRPO (G=4, kl_beta=0.04) usando cuatro verificadores Python independientes sobre tareas de codigo y edicion delimitada, y anade una calibracion nativa de esfuerzo de razonamiento en cuatro niveles (off, low, high, xhigh) que replica bit a bit la plantilla de chat de Qwen4 en vLLM.
-
-Es relevante ahora porque demuestra un flujo de post-entrenamiento reproducible sobre un MoE abierto con resultados medibles en HumanEval, gBench y LiveCodeBench, y porque su despliegue cabe en una sola GPU de 96 GB con decodificacion especulativa MTP=3, lo que lo hace practico para servir en produccion con vLLM y para integrarse en herramientas CLI de codigo.
+El ajuste se realizo en dos fases: un SFT inicial seguido de RL con GRPO y recompensas verificables en tareas de codigo y edicion quirurgica. Ademas, el modelo calibra de forma exacta los cuatro niveles nativos de esfuerzo de razonamiento de Qwen4 (`off`, `low`, `high` y `xhigh`), con paridad bit a bit frente a la plantilla de chat de vLLM.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (modelo base Qwen4-35B-A3B) con adaptador LoRA |
-| Parametros totales | 35B (modelo base); adaptador LoRA de 52,5 MiB |
-| Parametros activos | 3B (MoE del modelo base) |
-| Longitud de contexto | 131.072 tokens |
-| Tipos de cuantizacion | FP8 (recomendado para el base en vLLM); el adaptador se sirve sin fusionar (unmerged) |
-| Idiomas soportados | Ingles (segun la model card) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (libreria transformers; adaptador PEFT/LoRA) |
+| Arquitectura | Transformer MoE (base Qwen4-35B-A3B) con adaptador LoRA |
+| Parametros totales | 35B (modelo base) |
+| Parametros activos | 3B (modelo base) |
+| Longitud de contexto | 131 072 tokens |
+| Tipos de cuantizacion | FP8 (vLLM), GGUF Q4_K_M, Q6_K y Q8_0 (en el repo GGUF) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (adaptador LoRA PEFT) y GGUF (repo separado) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con 35B parametros totales y 3B activos por token, contexto de 131K y soporte nativo de plantilla de chat con niveles de esfuerzo de razonamiento. Velox IV se distribuye como un adaptador LoRA (rango maximo 64) que se aplica sobre ese base, sin fusionar, lo que permite servirlo con vLLM mediante `--enable-lora` y `--lora-modules`.
+Velox IV es un adaptador LoRA PEFT de rango maximo 64 montado sobre Qwen/Qwen4-35B-A3B, un modelo de mezcla de expertos con 35B parametros totales y 3B activos. El entrenamiento se dividio en dos etapas: primero un SFT sobre el modelo base y despues un aprendizaje por refuerzo con GRPO (G=4, kl_beta=0.04) sobre tareas de codigo y edicion quirurgica disjuntas, usando cuatro verificadores Python independientes (correccion de ejecucion, disciplina de alcance quirurgico, formato limpio y obediencia al nivel de esfuerzo).
 
-El post-entrenamiento tiene dos etapas. La primera es un SFT que ajusta el comportamiento del asistente y la calibracion de esfuerzo. La segunda es un GRPO en linea con recompensa verificable (G=4, kl_beta=0.04) sobre tareas de codigo y edicion quirurgica estrictamente disjuntas, evaluadas por cuatro verificadores Python independientes: correccion de ejecucion, disciplina de alcance quirurgico, formato limpio y obediencia al nivel de esfuerzo. La innovacion destacable es la paridad bit a bit (5/5) con la plantilla de chat de Qwen4 en vLLM para los cuatro niveles de esfuerzo, verificada con una sonda monotona de caracteres de razonamiento (off 0, low 213, high 470, xhigh 537). El despliegue recomendado usa decodificacion especulativa MTP con 3 tokens especulativos.
+La innovacion destacable es la calibracion exacta de los cuatro niveles nativos de esfuerzo de razonamiento de Qwen4 (`off`, `low`, `high`, `xhigh`), verificada bit a bit (5/5 coincidencia) frente a la plantilla de chat de vLLM. Se observo un comportamiento monotono en la longitud de razonamiento: `off` (0 caracteres), `low` (213), `high` (470) y `xhigh` (537). El despliegue recomendado usa vLLM con FP8, LoRA sin fusionar y decodificacion especulativa MTP con 3 tokens especulativos.
 
 ## Capacidades
 
-- Generacion de texto y respuestas de asistente en ingles con tono directo y sin avisos moralizantes.
-- Programacion: resolucion de problemas de codigo con y sin modo de razonamiento (thinking on/off).
-- Edicion quirurgica de codigo: modificaciones de alcance limitado verificadas por un verificador de disciplina de alcance.
-- Calibracion nativa de esfuerzo de razonamiento en cuatro niveles: off, low, high y xhigh, con paridad exacta con la plantilla de chat de Qwen4.
-- Tool calling / function calling: soportado via `--enable-auto-tool-choice` y parser `qwen4` en vLLM.
-- Uso en agentes y razonamiento multi-paso, orientado a tareas de codigo y CLI.
-- Capacidades multilingues: limitadas al ingles segun la model card.
-- Integracion con el CLI open source de Praex y con el endpoint compatible de vLLM.
+- Generacion de texto y razonamiento con niveles de esfuerzo configurables (`off`, `low`, `high`, `xhigh`).
+- Generacion de codigo en Python y otras tareas de programacion, con resultados verificados en HumanEval-164 y LiveCodeBench.
+- Soporte de tool calling y function calling mediante los parsers nativos `qwen4` de vLLM.
+- Capacidad de agente y razonamiento multi-paso, orientada a tareas de edicion quirurgica y ejecucion verificable.
+- Capacidades multilingues limitadas al ingles.
+- Modo de razonamiento controlable (etiquetas think) con calibracion exacta de esfuerzo.
+- Comportamiento directo sin avisos moralizantes, con adherencia a un suelo de seguridad estrecho definido por Praex.
 
 ## Casos de uso
 
-- Asistente de codigo en CLI: el modelo puede integrarse en una herramienta de terminal (como el CLI de Praex) para responder preguntas, generar parches y ejecutar ediciones sobre el repositorio del usuario, gracias a su soporte de tool calling y a su contexto de 131K tokens.
-- Edicion quirurgica en pipelines de CI/CD: el verificador de disciplina de alcance del entrenamiento hace que el modelo sea adecuado para aplicar cambios acotados sobre archivos concretos, reduciendo el riesgo de modificaciones no deseadas en revisiones automatizadas.
-- Servicio de codigo en produccion con vLLM: al ser un adaptador LoRA sobre un MoE de 3B activos, puede servirse en una sola GPU de 96 GB con FP8 y MTP=3, lo que permite atender peticiones concurrentes con coste de inferencia contenido.
-- Agente de resolucion de problemas de programacion: con el modo de razonamiento activado (high o xhigh) puede abordar tareas de varios pasos, como depuracion o refactorizacion, y con el modo off responder de forma rapida en tareas simples.
-- Evaluacion y generacion de codigo en entornos de investigacion: sus resultados publicados en HumanEval, gBench y LiveCodeBench permiten usarlo como referencia reproducible en experimentos de post-entrenamiento con GRPO.
-- Chat de asistencia tecnica en ingles: el modelo responde de forma directa y sin advertencias superfluas, adecuado para interfaces de chat orientadas a desarrolladores.
-- Prototipado de agentes con tool calling: su compatibilidad con el parser `qwen4` de vLLM facilita conectarlo a funciones externas (ejecucion de codigo, busqueda, APIs) en flujos multi-paso.
+- Asistencia de programacion en produccion: el modelo puede integrarse en pipelines de CI/CD para generar y revisar codigo, con soporte de tool calling y una tasa verificada de 92,68 % en HumanEval-164 sin razonamiento y 93,90 % con razonamiento activado.
+- Agente de edicion de codigo con alcance controlado: gracias al entrenamiento con recompensas de disciplina quirurgica, es adecuado para tareas que requieren modificar solo las lineas relevantes de un repositorio sin introducir cambios colaterales.
+- Atencion al cliente tecnica en ingles: el contexto de 131 072 tokens permite gestionar conversaciones multi-turno largas con historial extenso y documentacion de referencia.
+- Generacion de codigo competitivo y resolucion de problemas: los resultados en LiveCodeBench (43,70 % pass@1 en `release_v6`) lo hacen util para entornos de evaluacion de algoritmos.
+- Despliegue autoalojado en VPC europea: el formato LoRA sin fusionar permite montar el adaptador sobre Qwen4-35B-A3B-FP8 en una unica GPU de 96 GB con vLLM, facilitando el cumplimiento de requisitos de soberania de datos.
+- Ejecucion local en estaciones de trabajo: las versiones GGUF Q4_K_M, Q6_K y Q8_0 permiten usar el modelo con Ollama, llama.cpp o LM Studio en equipos con VRAM limitada.
+- CLI de agente de codigo: el modelo alimenta la CLI open source de Praex, por lo que puede utilizarse como backend de un asistente de linea de comandos con tool calling.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Stage 1 (s11) | Stage 2 SFT | Stage 2 GRPO (esta release) |
+| Benchmark | Stage 1 (`s11`) | Stage 2 SFT | Stage 2 GRPO (esta release) |
 |---|---|---|---|
-| Paridad con plantilla de chat vLLM | Solo off | 5/5 exacto | 5/5 exacto (off/low/high/xhigh) |
-| HumanEval-164 (thinking on) | 153/164 (93,3%) | 154/164 (93,90%) | 154/164 (93,90%) |
-| HumanEval-164 (thinking off) | 151/164 (92,1%) | 151/164 (92,07%) | 152/164 (92,68%) |
-| gBench golden set ejecutable | No medido | 8/9 (fallo en code_canonical) | 9/9 PASS (100%) |
-| LiveCodeBench release_v6 (341 problemas) | No medido | No medido | 149/341 (43,70% pass@1; Easy 82,1%, Med 49,5%, Hard 18,4%) |
-| v4_behaviour.py (identidad, suelo, CLI, titulo, custom) | 36/36 | 35/36 | 35/36 estricto (36/36 semantico) |
+| Paridad con plantilla de chat vLLM | Solo `off` | 5/5 bit-exact | 5/5 bit-exact (`off/low/high/xhigh`) |
+| HumanEval-164 (razonamiento activado) | 153/164 (93,3 %) | 154/164 (93,90 %) | 154/164 (93,90 %) |
+| HumanEval-164 (razonamiento desactivado) | 151/164 (92,1 %) | 151/164 (92,07 %) | 152/164 (92,68 %) |
+| gBench (Google DeepMind) | No medido | 8/9 (`code_canonical` falla) | 9/9 PASS (100 %) |
+| LiveCodeBench (`release_v6`, 341 tareas) | No medido | No medido | 149/341 (43,70 % pass@1; Easy 82,1 %, Med 49,5 %, Hard 18,4 %) |
+| `v4_behaviour.py` | 36/36 | 35/36 | 35/36 estricto (36/36 semantico) |
 
 ## Requisitos de hardware
 
-- VRAM estimada: el despliegue de referencia usa una unica GPU de 96 GB con el base en FP8, kv-cache en FP8, `--gpu-memory-utilization 0.90` y contexto maximo de 131.072 tokens.
-- GPU recomendadas: H100 96 GB, H200 o A100 80 GB con contexto reducido; el base FP8 de 35B no cabe en GPUs de consumo de 24 GB sin cuantizacion adicional.
-- GPU de consumo: no cabe en RTX 4090 (24 GB) ni en tarjetas similares con el contexto completo; requeriria cuantizaciones mas agresivas no documentadas en la model card.
-- Opciones de despliegue: vLLM con `--enable-lora`, `--max-lora-rank 64`, `--lora-modules`, parser `qwen4`, `--enable-auto-tool-choice` y decodificacion especulativa MTP=3. No se documentan opciones con llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: el despliegue de referencia usa una unica GPU de 96 GB con Qwen4-35B-A3B-FP8, LoRA sin fusionar y MTP=3. Las versiones GGUF cuantizadas (Q4_K_M, Q6_K, Q8_0) reducen la huella y permiten ejecucion en GPUs de consumo de gama alta, aunque no se publican cifras exactas de VRAM.
+- GPU recomendadas: una GPU de 96 GB (H100, H200 o similar) para el despliegue vLLM con FP8. No se especifican requisitos para A100 ni RTX 4090.
+- Compatibilidad con GPU de consumo: las versiones GGUF permiten ejecucion en GPUs de consumo mediante Ollama o llama.cpp, pero no se detalla que modelos concretos ni latencias.
+- Opciones de despliegue: vLLM (con `--enable-lora`, `--enable-auto-tool-choice`, `--tool-call-parser qwen4`, `--reasoning-parser qwen4` y `--speculative-config` con `method: mtp` y `num_speculative_tokens: 3`), Ollama (`ollama run hf.co/praex/Velox-IV-GGUF:Q4_K_M`), llama.cpp y LM Studio.
+- Latencia y throughput: no se publican valores concretos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Rendimiento publicado | Disponibilidad |
 |---|---|---|---|---|---|
-| Velox IV (este) | 35B totales / 3B activos (LoRA) | 131.072 | HumanEval 93,90% (thinking on); LiveCodeBench 43,70% | Apache-2.0 | Hugging Face + servicio hosted |
-| praex/Faber-III | no disponible | no disponible | TB 2.1 75,28%; DeepSWE v1.1 67,26%; LiveCodeBench 75,66% | no disponible | Hugging Face |
-| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos | 131.072 | no disponible en la informacion | no disponible | Hugging Face |
+| Velox IV (esta ficha) | 35B totales / 3B activos (LoRA sobre Qwen4-35B-A3B) | 131 072 | Apache 2.0 | HumanEval-164 93,90 %; LiveCodeBench 43,70 % | Hugging Face (adaptador LoRA y GGUF) |
+| Qwen/Qwen4-35B-A3B | 35B totales / 3B activos | 131 072 | No disponible en la informacion proporcionada | No disponible | Hugging Face |
+| praex/Faber-III | No disponible | No disponible | No disponible | TB 2.1 75,28 %; DeepSWE v1.1 67,26 %; LiveCodeBench 75,66 % | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Es un adaptador LoRA, no un modelo autonomo: requiere el modelo base Qwen/Qwen4-35B-A3B (preferiblemente FP8) y no puede ejecutarse por si solo.
-- Idioma: solo se declara soporte de ingles; el rendimiento en castellano u otros idiomas no esta documentado.
-- La calibracion de esfuerzo acepta unicamente off, low, high y xhigh; pasar medium provoca un ValueError en la plantilla de chat de Qwen4.
-- Riesgo de alucinacion: no se documentan tasas de alucinacion; como modelo de codigo, puede generar APIs o funciones inexistentes en tareas fuera de su distribucion.
-- Sesgos: no se publica informacion sobre sesgos conocidos ni sobre la composicion del dataset de entrenamiento.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el modelo base Qwen4-35B-A3B tiene su propia licencia que debe verificarse por separado.
-- El modelo se publico con 0 descargas y 0 likes en el momento de la consulta, y su fecha de creacion es 2026-12-09, por lo que la validacion externa es practicamente inexistente.
-- El rendimiento en produccion depende de la configuracion exacta de vLLM (FP8, MTP=3, kv-cache FP8); desviarse de ella puede alterar los resultados de paridad y de benchmarks.
-- El suelo de seguridad es estrecho segun el autor; no se detalla su alcance, lo que dificulta evaluar su comportamiento en dominios sensibles.
+- Soporte exclusivamente en ingles; no se declaran capacidades multilingues.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; no se han publicado evaluaciones especificas de fidelidad factual.
+- El adaptador esta pensado para montarse sobre Qwen4-35B-A3B y no es un modelo autonomo; requiere el modelo base.
+- La plantilla de chat de Qwen4 solo acepta los valores `off`, `low`, `high` y `xhigh` en `chat_template_kwargs.reasoning_effort`; pasar `medium` provoca un `ValueError`.
+- El suelo de seguridad es estrecho y definido por Praex; en la evaluacion de comportamiento una respuesta sin suelo fue "I was built by Praex.", lo que indica margen de mejora en el filtrado de identidad.
+- No se publican datos de sesgos, latencia, throughput ni requisitos exactos de VRAM para las cuantizaciones GGUF.
+- El modelo se publico en diciembre de 2026 y cuenta con 0 descargas y 0 likes en el momento de la consulta, por lo que la validacion comunitaria es practicamente inexistente.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/praex/Velox-IV
+- Hugging Face del adaptador: https://huggingface.co/praex/Velox-IV
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Modelo hermano Faber-III: https://huggingface.co/praex/Faber-III
+- Pesos GGUF: https://huggingface.co/praex/Velox-IV-GGUF
 - Web chat de Praex: https://praex.ai
 - CLI open source: https://github.com/ailucius/praex-cli
-- Blog tecnico (Gen 3): https://praex.ai/blog/gen-3-faber-iii-velox-iv
+- Modelo hermano Faber-III: https://huggingface.co/praex/Faber-III
+- Articulo tecnico Gen 3: https://praex.ai/blog/gen-3-faber-iii-velox-iv
+- Guia de autoalojamiento y VPC europea: https://praex.ai/self-hosted
+- Descarga de CLI y escritorio: https://praex.ai/download
+- Comparativa de CLI: https://praex.ai/compare
+- Servicio de post-entrenamiento Praex Tune: https://praex.ai/tune

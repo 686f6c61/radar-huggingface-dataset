@@ -5,9 +5,9 @@
   "author": "YayaMe13",
   "url": "https://huggingface.co/YayaMe13/med-parakeet-627m-de-onnx",
   "created_at": "2026-12-18T16:56:55.000Z",
-  "updated_at": "2026-12-18T17:00:27.000Z",
-  "license": "cc-by-4.0",
-  "license_family": "oss",
+  "updated_at": "2026-12-18T17:19:47.000Z",
+  "license": "cc-by-nc-4.0",
+  "license_family": "non-commercial",
   "pipeline_tag": "automatic-speech-recognition",
   "library": "onnx",
   "languages": [
@@ -29,7 +29,7 @@
     "de",
     "base_model:primeline/parakeet-primeline",
     "base_model:quantized:primeline/parakeet-primeline",
-    "license:cc-by-4.0",
+    "license:cc-by-nc-4.0",
     "region:us"
   ],
   "likes": 0,

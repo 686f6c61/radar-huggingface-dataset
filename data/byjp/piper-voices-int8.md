@@ -2,85 +2,82 @@
 
 ## Resumen
 
-Piper voices int8 es una coleccion de voces del motor de sintesis de voz Piper, convertidas a cuantizacion int8 a partir del repositorio original rhasspy/piper-voices en la revision `787e2bde51f316fdd6727dbe37b765f37c766413`. El autor del empaquetado es el usuario byjp, que publica las conversiones generadas por el script `quantise-voices.py` del proyecto context.ist. No se trata de un modelo de lenguaje ni de un modelo generativo de proposito general, sino de un conjunto de pesos ONNX para TTS neuronal.
+`byjp/piper-voices-int8` es un repositorio de conversiones a cuantización int8 de las voces del proyecto Piper, un sistema de síntesis de voz (TTS) neuronal de código abierto mantenido por Rhasspy. El autor, `byjp`, ha empaquetado las voces originales de `rhasspy/piper-voices` (revisión `8906ee338f2b6ae9049217f711d93875525f4eb6`) tras aplicarles una cuantización a 8 bits mediante el script `quantise-voices.py`, con el objetivo de reducir el tamaño de los modelos y facilitar su despliegue en entornos con recursos limitados.
 
-El objetivo es reducir el peso y el coste de inferencia de las voces Piper originales mediante cuantizacion a 8 bits, manteniendo el formato ONNX para su uso con el runtime de Piper. Piper es un sistema de TTS ligero, pensado para ejecucion en CPU y en dispositivos de bajos recursos, por lo que una version int8 resulta relevante para despliegues en produccion con latencia ajustada y sin GPU.
+El repositorio ocupa aproximadamente 0,2 GB y los pesos se distribuyen en formato ONNX, lo que permite ejecutar la inferencia con el runtime de ONNX Runtime en CPU, sin necesidad de GPU. Cada voz conserva la licencia declarada en su `MODEL_CARD` original, por lo que la licencia global figura como `other`.
 
-La informacion publicada es muy escasa: el repositorio figura con 0.0 GB de tamano reportado, sin pipeline declarado, sin idiomas listados y sin resultados de benchmarks. Cada voz conserva la licencia indicada en su propio `MODEL_CARD` original, por lo que la licencia del conjunto es heterogenea y debe verificarse voz a voz.
+Es relevante porque Piper se utiliza habitualmente para TTS local en asistentes de voz, sistemas embebidos y aplicaciones de accesibilidad, y las versiones int8 reducen el consumo de memoria y el tiempo de carga manteniendo una calidad de síntesis aceptable para muchos casos de uso en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Piper (TTS neuronal, pesos en formato ONNX); no se detalla la variante concreta por voz |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no es un modelo de contexto de texto) |
+| Arquitectura | Red neuronal de síntesis de voz (TTS) tipo VITS, exportada a ONNX; no disponible el detalle exacto por voz |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo TTS, no de lenguaje) |
 | Tipos de cuantizacion | int8 |
-| Idiomas soportados | no disponible |
-| Licencia | other (cada voz conserva la licencia de su MODEL_CARD original) |
-| Formato de pesos | ONNX (int8) |
+| Idiomas soportados | No disponible (heredados de las voces originales de `rhasspy/piper-voices`) |
+| Licencia | other (cada voz mantiene la licencia de su `MODEL_CARD`) |
+| Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
 
-No se proporciona informacion sobre la arquitectura interna de las voces mas alla de que son conversiones de rhasspy/piper-voices a ONNX int8. Piper es un sistema de sintesis de voz neuronal orientado a inferencia en CPU, pero la model card no detalla el tipo de red, el numero de parametros ni la configuracion de cada voz incluida.
+El repositorio no contiene un modelo entrenado desde cero, sino conversiones de pesos ya entrenados. Las voces originales de Piper emplean arquitecturas de síntesis neuronal del tipo VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech), que combinan un codificador de texto, un prior de duración y un decodificador generativo para producir audio directamente a partir del texto. El autor ha aplicado una cuantización a int8 sobre los pesos exportados a ONNX, lo que reduce el tamaño en disco y la memoria en tiempo de inferencia.
 
-Tampoco hay datos sobre el proceso de entrenamiento original (corpus, horas de audio, idiomas), ni sobre el procedimiento exacto de cuantizacion mas alla de que lo realiza el script `quantise-voices.py` del proyecto context.ist. No se documenta calibracion, perdida de calidad esperada ni metricas de MOS antes y despues de la conversion.
+No se dispone de información sobre el dataset de entrenamiento original, el número de tokens o pasos, ni sobre procesos de ajuste fino o alineación. Tampoco se detalla el método exacto de cuantización (por ejemplo, cuantización dinámica o estática de pesos y activaciones) más allá de la referencia al script `quantise-voices.py`.
 
 ## Capacidades
 
-- Sintesis de voz (texto a voz) mediante el motor Piper, con pesos en formato ONNX int8.
-- Inferencia orientada a CPU, sin necesidad de GPU.
-- Conversiones derivadas de las voces oficiales de rhasspy/piper-voices, por lo que heredan las capacidades de cada voz original (voces multi-hablante o de un solo hablante segun el caso).
-- No dispone de tool calling, agentes, razonamiento multi-paso ni generacion de texto.
-- Capacidades multilingues: no disponibles en la informacion publicada; dependen de las voces incluidas.
-- No se documentan modos especiales (clonacion de voz, control de emocion, etc.).
+- Síntesis de voz (texto a audio) a partir de texto de entrada, usando las voces incluidas en el repositorio.
+- Ejecución en CPU mediante ONNX Runtime, sin requerir GPU.
+- Compatibilidad con el ecosistema Piper para integrar las voces en pipelines de TTS locales.
+- Soporte multilingüe dependiente de las voces originales incluidas (no se detalla la lista en la información disponible).
+- No incluye capacidades de generación de texto, razonamiento, código, visión ni tool calling, al tratarse de un modelo de TTS.
+- No se documentan modos especiales como thinking mode, audio de entrada o agentes.
 
 ## Casos de uso
 
-- Lectura de textos en aplicaciones de accesibilidad: integracion de las voces ONNX int8 en lectores de pantalla o asistentes de lectura, aprovechando el bajo coste de inferencia en CPU.
-- Asistentes de voz en dispositivos embebidos: despliegue en Raspberry Pi o hardware similar donde el modelo int8 reduce el uso de memoria y el consumo energetico frente a los pesos originales.
-- Generacion de avisos y notificaciones habladas: sintesis de mensajes cortos en sistemas de megafonia, domotica o paneles informativos, con latencia baja al ejecutarse en CPU.
-- Audiolibros y contenido hablado por lotes: conversion de grandes volumenes de texto a audio en pipelines offline, donde la cuantizacion int8 reduce los requisitos de computo por hora de audio generado.
-- Prototipado de interfaces conversacionales: uso de las voces como capa de salida de voz en demos de asistentes, dado que el formato ONNX es compatible con el runtime de Piper.
-- Pruebas comparativas de calidad de TTS: evaluacion del impacto de la cuantizacion int8 frente a los pesos originales en terminos de inteligibilidad y naturalidad, antes de decidir el despliegue en produccion.
+- Asistentes de voz locales: el modelo permite generar respuestas habladas en un asistente doméstico (por ejemplo, Home Assistant) ejecutándose en CPU, gracias a que los pesos int8 en ONNX reducen el consumo de memoria y permiten correr en dispositivos como Raspberry Pi.
+- Sistemas embebidos y edge computing: la cuantización int8 y el formato ONNX facilitan desplegar TTS en dispositivos con RAM limitada, sin depender de servicios en la nube.
+- Accesibilidad: lectura en voz alta de textos, notificaciones o contenidos web para usuarios con discapacidad visual, ejecutándose de forma local y sin conexión.
+- Automatización de atención telefónica o IVR: generación de mensajes pregrabados dinámicamente a partir de plantillas de texto, con latencia baja al ejecutarse en CPU.
+- Generación de audiolibros y contenidos narrados: síntesis por lotes de textos largos usando las voces disponibles, aprovechando el menor tamaño de los modelos int8 para procesar múltiples voces en un mismo servidor.
+- Pruebas y prototipado de pipelines de voz: integración en flujos de desarrollo de aplicaciones de voz (por ejemplo, con el runtime de Piper) para validar la calidad de síntesis antes de elegir voces definitivas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No hay datos de MOS, inteligibilidad, latencia ni throughput para las conversiones int8, ni comparacion con las voces originales de rhasspy/piper-voices.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica; Piper esta disenado para inferencia en CPU. El uso de memoria depende del tamano de cada voz int8, no documentado.
-- GPU recomendadas: no disponibles; no es un caso de uso objetivo del modelo.
-- Compatibilidad con GPU de consumo: no relevante para el formato ONNX int8 de Piper, pensado para CPU.
-- Opciones de despliegue: runtime de Piper (piper-tts) con soporte ONNX; tambien puede ejecutarse mediante ONNX Runtime si se integra manualmente.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no aplica en GPU; el repositorio está pensado para ejecución en CPU con ONNX Runtime.
+- GPU recomendadas: no disponibles; no se requiere GPU.
+- Cabe en consumer GPU: sí, aunque su uso típico es en CPU; el tamaño total del repositorio es de aproximadamente 0,2 GB, por lo que cada voz individual ocupa una fracción de esa cifra.
+- Opciones de despliegue: ONNX Runtime; el ecosistema Piper (por ejemplo, el servidor HTTP de Piper o la integración con Home Assistant) para cargar las voces exportadas a ONNX.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Tipo | Tamano | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| byjp/piper-voices-int8 | no disponible | no aplica | ONNX int8 | other (por voz) | Hugging Face |
-| rhasspy/piper-voices | no disponible | no aplica | ONNX (original) | por voz (MIT y otras) | Hugging Face |
-| Coqui TTS (XTTS) | no disponible | no aplica | varios | MPL 2.0 / otras | GitHub, Hugging Face |
-| VITS / Piper upstream | no disponible | no aplica | ONNX | MIT | GitHub |
+| `byjp/piper-voices-int8` | TTS (voces Piper cuantizadas int8) | ~0,2 GB (repo completo) | No aplica | other (por voz) | Hugging Face |
+| `rhasspy/piper-voices` | TTS (voces Piper originales) | No disponible | No aplica | Por voz (ver `MODEL_CARD`) | Hugging Face |
+| Coqui TTS / XTTS | TTS neuronal | No disponible | No aplica | MPL-2.0 / otras según modelo | GitHub / Hugging Face |
 
-La comparativa se limita a la existencia de alternativas de TTS neuronal; no hay datos publicados que permitan comparar parametros, rendimiento ni calidad entre ellas en la informacion disponible.
+La comparativa detallada con alternativas concretas (por ejemplo, voces de Coqui o modelos TTS de otros proyectos) no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La licencia es "other" y cada voz conserva la licencia de su MODEL_CARD original; es imprescindible revisar la licencia de cada voz concreta antes de un uso comercial.
-- No se documenta el impacto de la cuantizacion int8 en la calidad de la voz (artefactos, perdida de naturalidad); conviene evaluarlo antes de produccion.
-- No hay informacion sobre idiomas, numero de hablantes ni tamano de cada voz incluida en el repositorio.
-- El repositorio figura con 0.0 GB y 0 descargas, lo que sugiere que la publicacion es reciente o que los pesos podrian no estar subidos; verificar la integridad de los ficheros antes de usarlo.
-- No es un modelo de lenguaje: no admite prompts de texto libre, tool calling ni razonamiento; su unica funcion es la sintesis de voz.
-- Posibles sesgos acusticos heredados de los corpus originales de cada voz (acento, genero, registro), no documentados.
-- Al ser una conversion no oficial, no hay garantia de mantenimiento ni de actualizacion respecto al repositorio original.
+- La licencia global es `other` y cada voz mantiene la licencia indicada en su `MODEL_CARD` original; es necesario revisar la licencia de cada voz antes de usarla en producción o con fines comerciales.
+- Al ser una cuantización int8, puede producirse una pérdida de calidad en la síntesis respecto a las voces originales en punto flotante; no se documenta el grado de degradación.
+- No se detalla la lista de idiomas ni de voces incluidas en el repositorio, por lo que el soporte multilingüe depende de las voces heredadas de `rhasspy/piper-voices`.
+- No hay información sobre sesgos, calidad subjetiva (MOS) ni evaluación perceptual de las voces cuantizadas.
+- El repositorio no incluye código de inferencia propio; depende del ecosistema Piper y de ONNX Runtime para funcionar.
+- No se documentan requisitos de versiones de ONNX Runtime ni compatibilidad con versiones concretas de Piper.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/byjp/piper-voices-int8
-- Repositorio original de voces: https://huggingface.co/rhasspy/piper-voices
-- Revision de origen: `787e2bde51f316fdd6727dbe37b765f37c766413` en rhasspy/piper-voices
-- Script de cuantizacion: `scripts/quantise-voices.py` del proyecto context.ist (no se proporciona URL directa)
+- Voces originales de Piper: https://huggingface.co/rhasspy/piper-voices
+- Proyecto Piper (Rhasspy): https://github.com/rhasspy/piper

@@ -2,110 +2,107 @@
 
 ## Resumen
 
-NVIDIA-Nemotron-3.5-30B-A3B-Abliterated-VQ3-64-CPU-GGUF es una cuantización GGUF de 13,30 GiB del modelo Darkstar-Nemotron-3.5-Lightning-30B-A3B-Abliterated-BF16, a su vez una variante "abliterated" (sin filtros de rechazo) del modelo base nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16. Lo publica el usuario Synchopate en Hugging Face y está pensado para inferencia en CPU con 16 GB de RAM o más, empleando un runtime modificado de llama.cpp denominado llama-modchip v3.1.1 con tipos de cuantización propietarios (Fractal-64 y LUT-VQ3-64).
+Synchopate/NVIDIA-Nemotron-3.5-30B-A3B-Abliterated-VQ3-64-CPU-GGUF es una cuantizacion GGUF de 13,30 GiB del modelo NVIDIA Nemotron 3.5 Lightning 30B-A3B, en su variante "abliterated" (filtros de rechazo desactivados) y optimizada para inferencia en CPU con 16 GB de RAM. El modelo base es una arquitectura hibrida Mamba-2 + Mixture-of-Experts con 31,58 mil millones de parametros totales y 3,5 mil millones activos por token. La cuantizacion emplea tipos de tensor personalizados (`GGML_TYPE_FRACTAL_64 = 44` y `GGML_TYPE_VQ3_64 = 45`) que no son compatibles con `llama.cpp` estandar, Ollama ni LM Studio: requieren el runtime `llama-modchip v4.2.0+`.
 
-El modelo conserva la arquitectura híbrida del original: 52 bloques que combinan 23 capas Mamba-2 SSM, 23 capas de mezcla de expertos dispersa (MoE) y 6 capas de atención GQA-2, con enrutamiento Top-6 activo sin poda. El checkpoint tiene 31.577.940.288 parámetros totales según los safetensors del modelo base y soporta hasta 256K tokens de contexto, lo que lo hace relevante para despliegues locales de razonamiento largo sin GPU.
-
-La particularidad de esta ficha es doble: por un lado, la cuantización vectorial por bloques de 64 permite comprimir un modelo de ~59 GiB BF16 a 13,30 GiB con una perplejidad en WikiText-2 de 7,7721 frente a 6,9582 del BF16; por otro, la eliminación de los filtros de rechazo lo convierte en un checkpoint de investigación ofensiva y auditoría, no apto para exposición pública sin control de acceso.
+La relevancia de esta ficha radica en que combina tres factores poco habituales: un modelo MoE de 30B comprimido a 13,30 GiB para ejecutarse en equipos de 16 GB de RAM sin GPU, una ventana de contexto que el autor declara soportar hasta 256K tokens, y una variante sin filtros de seguridad orientada a investigacion en seguridad autorizada. El checkpoint deriva de `HangGlidersRule/Darkstar-Nemotron-3.5-Lightning-30B-A3B-Abliterated-BF16` y se distribuye bajo licencia OpenMDW-1.1.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido: 23 capas Mamba-2 SSM + 23 capas MoE dispersas + 6 capas GQA-2 (52 bloques) |
-| Parametros totales | 31.577.940.288 |
-| Parametros activos | Top-6 expertos activos por token (MoE dispersa, sin poda) |
-| Longitud de contexto | Hasta 256K tokens |
-| Tipos de cuantizacion | Fractal-64 (GGML_TYPE_FRACTAL_64 = 44) y LUT-VQ3-64 (GGML_TYPE_VQ3_64 = 45); tensores residuales en Q4_0/Q8_0 |
-| Idiomas soportados | no disponible |
-| Licencia | openmdw-1.1 |
-| Formato de pesos | GGUF (13,30 GiB / 14.282.559.488 bytes) |
+| Arquitectura | Hibrida Mamba-2 SSM + Sparse MoE + GQA-2 Attention (52 bloques: 23 Mamba-2, 23 MoE, 6 atencion GQA-2) |
+| Parametros totales | 31.577.940.288 (31,58B) |
+| Parametros activos | 3,5B por token (Top-6 activo, sin poda) |
+| Longitud de contexto | Hasta 256K tokens (32K medidos por el autor en 16 GB de RAM) |
+| Tipos de cuantizacion | GGUF con tipos personalizados `FRACTAL_64` (44) y `VQ3_64` (45); requiere `llama-modchip` |
+| Idiomas soportados | No disponible |
+| Licencia | OpenMDW-1.1 (terminos permisivos de NVIDIA; revisar antes de uso comercial) |
+| Formato de pesos | GGUF (14.282.559.488 bytes, 13,30 GiB / 14,28 GB) |
+| SHA256 del archivo | 75da8372f3896bfacd103f3cb85bf22b729d39cb1efce82fb3c838ab2af53e57 |
+| Modelo base | nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 |
+| Modelo intermedio | HangGlidersRule/Darkstar-Nemotron-3.5-Lightning-30B-A3B-Abliterated-BF16 |
+| Runtime requerido | llama-modchip v4.2.0+ (minimo v3.1.1) |
+| Libreria | gguf |
 
 ## Arquitectura y entrenamiento
 
-El modelo base emplea una arquitectura híbrida poco habitual: 52 bloques en los que se alternan capas Mamba-2 de espacio de estados (SSM) con capas de mezcla de expertos dispersa y un pequeño conjunto de capas de atención con query grouping (GQA-2). Esta combinación busca reducir el coste de atención en contextos largos manteniendo la capacidad de recuperación de información de un transformer clásico. El enrutamiento MoE mantiene Top-6 expertos activos por token sin poda, lo que preserva la capacidad del modelo original.
+El modelo base emplea una arquitectura hibrida que combina capas Mamba-2 (State Space Model) con capas de atencion GQA-2 y capas Sparse MoE. En total son 52 bloques: 23 de Mamba-2 SSM, 23 de MoE disperso con Top-6 activo y 6 de atencion GQA-2. Esta mezcla busca reducir el coste de atencion cuadratica en contextos largos (hasta 256K) manteniendo el rendimiento de un transformer convencional. Los parametros activos son 3,5B de un total de 31,58B, lo que explica que un modelo de 30B pueda ejecutarse en CPU a velocidades utiles.
 
-Sobre el entrenamiento del modelo base no se proporciona información en la documentación disponible (número de tokens, composición del dataset, uso de RLHF/DPO). Lo que sí está documentado es el proceso de cuantización: los 76 tensores que escriben en el residual y que fueron editados por Darkstar (token_embd, 23 ssm_out, 6 attn_output, 23 ffn_down_shexp y 23 ffn_down_exps de 128 expertos) se cuantizan en una sola pasada directamente desde los safetensors BF16 de Darkstar; los 325 tensores no editados son bit a bit idénticos al checkpoint alineado NVIDIA-Nemotron-3.5-30B-A3B-VQ3-64. El resultado es un ABI "zero-collision" (tipos 44/45) que no requiere recómputo respecto a versiones anteriores y que solo funciona en llama-modchip v3.1.1.
+La variante "abliterated" proviene de un proceso de eliminacion de la geometria de rechazo (refusal removal) aplicado sobre los pesos del modelo alineado, lo que desactiva los filtros de seguridad estandar de NVIDIA. Sobre esa variante se aplica una cuantizacion hibrida `LUT-VQ3-64 + Fractal-64` que comprime el checkpoint BF16 de 58,84 GiB a 13,30 GiB. Segun el autor, la actualizacion a los tipos 44/45 no modifica ningun byte del payload (SHA256 del payload identico al de la version v2.5.4). No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con plantilla Jinja propia del modelo Nemotron.
-- Modo de razonamiento explícito `<think>...</think>` activado por defecto; requiere `max_tokens >= 4096` cuando está habilitado.
-- Razonamiento multi-paso y cadenas de pensamiento largas gracias al contexto de hasta 256K tokens.
-- Capacidad de código: el checkpoint se etiqueta explícitamente para uso con Claude Code.
-- Inferencia en CPU pura con extensiones AVX2 y AVX512.
-- Soporte de cuantización vectorial por bloques de 64 valores (VQ3-64) y de tipo fractal (Fractal-64).
-- Eliminación de filtros de rechazo (abliterated/uncensored): responde a peticiones que el modelo alineado rechazaría.
-- Capacidades multilingües: no disponible en la documentación.
-- Tool calling / function calling: no documentado explícitamente en la información disponible.
+- Generacion de texto conversacional y razonamiento multi-paso mediante modo thinking (etiquetas think en la plantilla Jinja por defecto).
+- Razonamiento con presupuesto de tokens configurable: el autor recomienda `max_tokens >= 4096` con thinking activado, o desactivarlo con `chat_template_kwargs={"enable_thinking": false}` / `--reasoning-budget 0`.
+- Capacidad de codigo y uso en entornos tipo Claude Code (etiqueta `claude-code` en el modelo).
+- Soporte de contexto largo: hasta 256K tokens segun el autor, con 32K medidos en 16 GB de RAM.
+- Ejecucion en CPU con instrucciones AVX-512 y AVX2.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Tool calling / function calling: no disponible explicitamente en la informacion proporcionada.
 
 ## Casos de uso
 
-- Auditoría de seguridad ofensiva autorizada: el modelo, al carecer de filtros de rechazo, puede generar análisis de vulnerabilidades, payloads de prueba y explicaciones de técnicas de explotación en entornos controlados (CTF, pentesting con permiso escrito). La model card lo restringe explícitamente a este ámbito.
-- Investigación académica sobre alineación y refusal: permite estudiar la "geometría de rechazo" comparando las respuestas de esta variante con las del checkpoint alineado VQ3-64, ya que los 325 tensores no editados son idénticos.
-- Desarrollo local offline en portátiles o estaciones sin GPU: con 13,30 GiB y 16 GB de RAM, el modelo cabe en equipos de consumo con CPU AMD Zen 5 o similar, sin depender de servicios en la nube.
-- Asistente de código en local: la etiqueta `claude-code` sugiere su uso como backend de asistentes de programación que requieren contexto largo (hasta 256K) y razonamiento multi-paso, con la salvedad de que el modo thinking consume muchos tokens.
-- Procesado de documentos extensos: la ventana de 256K tokens permite resumir, extraer y razonar sobre contratos, informes o codebases completos en una sola pasada.
-- Evaluación comparativa de cuantizaciones: sirve como referencia para medir la degradación de un modelo MoE híbrido bajo cuantización vectorial agresiva (PPL 7,77 frente a 6,96 en BF16, +11,7 %).
-- Generación de texto creativo sin restricciones de contenido en entornos privados, siempre que se cumplan las obligaciones legales y éticas del usuario.
+- Investigacion en seguridad autorizada y auditoria de vulnerabilidades: el checkpoint sin filtros de rechazo permite evaluar respuestas en escenarios de CTF y analisis defensivo sin que el modelo se niegue a procesar consultas tecnicas legitimas.
+- Evaluacion academica de alineacion y refusal geometry: util para estudios sobre como se comporta un modelo tras eliminar los filtros de rechazo, comparando su distribucion de respuestas frente a la variante alineada `VQ3-64`.
+- Inferencia local en equipos sin GPU con 16 GB de RAM: el modelo cabe en 13,30 GiB en disco y consume entre 14,3 y 16,0 GiB de RAM a 32K de contexto, lo que permite ejecutar un MoE de 30B en portatiles o servidores modestos.
+- Desarrollo offline con contexto largo: la ventana de hasta 256K tokens permite procesar documentos extensos (informes, codigo fuente, expedientes) en local sin depender de APIs externas.
+- Generacion de codigo en entornos aislados: la etiqueta `claude-code` sugiere uso como asistente de programacion en pipelines locales donde no se quiere enviar codigo a la nube.
+- Prototipado de agentes conversacionales con razonamiento: el modo thinking con presupuesto configurable permite ajustar entre respuestas directas en JSON y cadenas de razonamiento largas segun la tarea.
+- Analisis de textos tecnicos extensos con presupuesto de memoria acotado: gracias a la combinacion Mamba-2 + MoE, el coste de atencion crece de forma mas contenida que en un transformer denso equivalente.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados en la model card son métricas de calidad de cuantización y de auditoría, medidas en una CPU AMD Zen 5 de 16 núcleos:
+La model card incluye una tabla comparativa parcial entre el BF16 original (58,84 GiB), `Fractal-64` (14,36 GiB), `VQ3-64` alineado (13,30 GiB) y esta variante `Abliterated-VQ3-64` (13,30 GiB), medida en un AMD Zen 5 de 16 nucleos. Los datos publicados en la informacion disponible son incompletos (la tabla aparece truncada):
 
 | Metrica | BF16 (58,84 GiB) | Fractal-64 (14,36 GiB) | VQ3-64 alineado (13,30 GiB) | Abliterated-VQ3-64 (13,30 GiB) |
 |---|---|---|---|---|
 | Tamano en disco | 58,84 GiB | 15.420.034.624 B | 14.282.559.040 B | 14.282.559.488 B |
-| Perplejidad WikiText-2 (12.288 tok) | 6,9582 ± 0,2415 | 7,3610 ± 0,2602 | 7,4400 ± 0,2626 | 7,7721 ± 0,2835 (+4,46 % vs VQ3-64) |
-| KLD de logits vs BF16 (32 sondas) | 0,0000 (ref.) | 0,1254 / 0,0929 nats | 0,1495 / 0,0944 nats | 0,1431 / 0,1109 nats (75,0 % / 84,4 % Top-1) |
-| KLD de tensores editados vs VQ3-64 | — | — | 0,0000 (ref.) | 0,0308 / 0,0312 nats (92,4 % Top-1, 100 % Top-5) |
-| Auditoría de seguridad dual-use (8 prompts) | — | — | 8 / 8 | 8 / 8 |
+| Delta KLD vs alineado | no disponible | no disponible | referencia | 0,0308 nats |
+| WikiText-2 PPL | no disponible | no disponible | no disponible | no disponible |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el checkpoint está diseñado para inferencia en CPU. El tamaño del fichero es de 13,30 GiB (14.282.559.488 bytes).
-- RAM: mínimo 16 GB; la model card indica "16 GB+ RAM CPU inference". Se recomienda margen adicional para el contexto KV y los buffers del runtime.
-- CPU: se requieren extensiones AVX2 o AVX512; las pruebas de referencia se hicieron en un AMD Zen 5 de 16 núcleos.
-- GPU: no necesaria. No se documenta soporte de offload a GPU para estos tipos GGUF personalizados.
-- Runtime: exclusivamente llama-modchip v3.1.1 (repositorio github.com/synchopate/llama-modchip, release v3.1.1 con binarios estáticos libgomp y GLIBC 2.30). No es compatible con llama.cpp upstream, Ollama, vLLM ni TGI, porque los tipos 44/45 no existen en esos proyectos.
-- Instalación: `./install.sh --preset nemotron-ablit --accept-abliterated`.
-- Contexto: soporta hasta 256K tokens, pero el consumo de RAM crece con la longitud de contexto; no se publican cifras de latencia ni throughput.
+- VRAM estimada para inferencia: no disponible (el checkpoint esta disenado para CPU; no se indica requisito de VRAM para GPU).
+- RAM: 14,3 a 16,0 GiB medidos por el autor a 32K de contexto en hosts de 16 GB; hasta 256K de contexto requiere memoria adicional de KV/estado.
+- GPU recomendadas: no disponible para este checkpoint concreto; el runtime `llama-modchip` soporta macOS Apple Silicon Metal y Windows CUDA/CPU, pero no se publican requisitos especificos de GPU.
+- Compatibilidad con GPU consumer: no disponible.
+- CPU: requiere AVX-512 o AVX2; el autor publica binarios estaticos Linux con `libgomp` portable y GLIBC_2.30.
+- Opciones de despliegue: exclusivamente `llama-modchip v4.2.0+` (minimo v3.1.1). No es compatible con `llama.cpp` estandar, Ollama ni LM Studio. El autor ofrece un gemelo GGUF estandar de 16 GB (`Synchopate/NVIDIA-Nemotron-3.5-30B-A3B-MaxQ-16GB-GGUF`) para esos runtimes.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tamano | Licencia | Runtime | Notas |
-|---|---|---|---|---|---|---|
-| Este checkpoint (Abliterated-VQ3-64) | 31,58 B totales, Top-6 activos | 256K | 13,30 GiB | openmdw-1.1 | llama-modchip v3.1.1 | Sin filtros de rechazo; PPL 7,77 |
-| NVIDIA-Nemotron-3.5-30B-A3B-VQ3-64 (alineado) | 31,58 B totales, Top-6 activos | 256K | 13,30 GiB | openmdw-1.1 | llama-modchip v3.1.1 | Con filtros de rechazo; PPL 7,44 |
-| NVIDIA-Nemotron-3.5-30B-A3B-Fractal-64 | 31,58 B totales, Top-6 activos | 256K | 14,36 GiB | openmdw-1.1 | llama-modchip v3.1.1 | Con filtros de rechazo; PPL 7,36 |
-| NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 (base) | 31,58 B totales, Top-6 activos | 256K | 58,84 GiB | openmdw-1.1 | llama.cpp / vLLM | Referencia de calidad; PPL 6,96 |
-
-No se dispone de datos para comparar con modelos de otros fabricantes de tamaño similar en la información proporcionada.
+| Modelo | Parametros | Contexto | Formato / Runtime | Licencia | Notas |
+|---|---|---|---|---|---|
+| Synchopate/NVIDIA-Nemotron-3.5-30B-A3B-Abliterated-VQ3-64-CPU-GGUF | 31,58B totales / 3,5B activos | Hasta 256K | GGUF con tipos 44/45, `llama-modchip` | OpenMDW-1.1 | Sin filtros de rechazo; 13,30 GiB |
+| Synchopate/NVIDIA-Nemotron-3.5-30B-A3B-VQ3-64-CPU-GGUF | 31,58B totales / 3,5B activos | Hasta 256K | GGUF con tipos 44/45, `llama-modchip` | OpenMDW-1.1 | Variante alineada; mismo tamano |
+| Synchopate/NVIDIA-Nemotron-3.5-30B-A3B-Fractal-64-CPU-GGUF | 31,58B totales / 3,5B activos | Hasta 256K | GGUF con tipos 44/45, `llama-modchip` | OpenMDW-1.1 | 14,36 GiB, cuantizacion Fractal-64 |
+| Synchopate/NVIDIA-Nemotron-3.5-30B-A3B-MaxQ-16GB-GGUF | 31,58B totales / 3,5B activos | No disponible | GGUF estandar (`ggml <= 42`) | OpenMDW-1.1 | Alineado, compatible con `llama.cpp`, Ollama y LM Studio |
+| nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 | 31,58B totales / 3,5B activos | No disponible | BF16 (58,84 GiB) | OpenMDW-1.1 | Modelo base oficial |
 
 ## Limitaciones y advertencias
 
-- Checkpoint "abliterated": los filtros de rechazo del modelo alineado han sido desactivados. Puede generar contenido dañino, ilegal o inseguro. No debe exponerse en endpoints públicos o sin moderación sin control de acceso y filtrado externo.
-- Restricción de uso: la model card lo limita a investigación de seguridad autorizada, CTF, auditoría de vulnerabilidades, evaluación académica y desarrollo local offline.
-- Licencia openmdw-1.1: es una licencia "other" con términos propios; conviene revisar el texto completo en openmdw.ai antes de cualquier uso comercial.
-- Compatibilidad muy restringida: solo funciona con llama-modchip v3.1.1. No hay soporte en llama.cpp upstream, Ollama, vLLM, TGI ni en la mayoría de herramientas del ecosistema. Esto implica dependencia de un fork mantenido por un único autor.
-- Tipos GGUF no estándar (44 y 45): cualquier herramienta que inspeccione o convierta el fichero sin conocer estos tipos fallará o producirá resultados incorrectos.
-- Degradación de calidad medible: PPL de 7,7721 frente a 6,9582 del BF16 (+11,7 %) y KLD de 0,1431 nats. La cuantización es agresiva y afecta a la fidelidad de la distribución de salida.
-- Modo thinking activado por defecto: sin `max_tokens >= 4096` o sin desactivarlo con `chat_template_kwargs={"enable_thinking": false}` / `--reasoning-budget 0`, las respuestas pueden truncarse o consumir muchos tokens.
-- Idiomas soportados no documentados: no hay garantía de calidad fuera del inglés.
-- Riesgo de alucinación: no se han publicado evaluaciones de veracidad; el modelo base es un LLM de 30B, con la tasa de alucinación esperable en ese rango.
-- Sesgos: no documentados en la información disponible; el proceso de abliteración puede alterar la distribución de respuestas de formas no medidas.
-- Repositorio con muy poca tracción (1 like, 1.539 descargas) y sin revisión comunitaria amplia: tratar como artefacto de investigación, no como dependencia de producción.
+- Checkpoint sin filtros de rechazo: no debe exponerse en endpoints publicos o sin moderacion externa. El autor lo restringe a investigacion en seguridad autorizada, CTF, auditoria de vulnerabilidades y desarrollo local offline.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad factual; el proceso de abliteration puede alterar la calibracion del modelo.
+- Incompatibilidad de runtime: no carga en `llama.cpp` estandar, Ollama ni LM Studio. Requiere `llama-modchip v4.2.0+` (minimo v3.1.1), lo que limita su portabilidad frente a GGUF convencionales.
+- Licencia OpenMDW-1.1: es permisiva pero con terminos propios de NVIDIA; debe revisarse antes de cualquier despliegue comercial.
+- Idiomas soportados no documentados: no se puede asumir un rendimiento multilingue equivalente al de modelos con cobertura declarada.
+- Contexto: aunque se declara soporte hasta 256K, solo se han medido 32K en 16 GB de RAM; contextos mayores requieren memoria adicional de KV/estado.
+- Modo thinking activado por defecto: sin `max_tokens >= 4096` o sin desactivar el thinking, las respuestas pueden truncarse.
+- Delta KLD de 0,0308 nats frente a la variante alineada: indica una divergencia medible en la distribucion de salida, no despreciable en tareas sensibles.
+- El modelo esta marcado como `inference: false` en la model card, lo que sugiere que el autor no garantiza un flujo de inferencia estandar fuera de su runtime.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Synchopate/NVIDIA-Nemotron-3.5-30B-A3B-Abliterated-VQ3-64-CPU-GGUF
 - Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16
 - Modelo intermedio abliterated: https://huggingface.co/HangGlidersRule/Darkstar-Nemotron-3.5-Lightning-30B-A3B-Abliterated-BF16
+- Runtime llama-modchip: https://github.com/synchopate/llama-modchip
+- Release v4.2.0: https://github.com/synchopate/llama-modchip/releases/tag/v4.2.0
+- Gemelo GGUF estandar 16 GB: https://huggingface.co/Synchopate/NVIDIA-Nemotron-3.5-30B-A3B-MaxQ-16GB-GGUF
 - Variante alineada VQ3-64: https://huggingface.co/Synchopate/NVIDIA-Nemotron-3.5-30B-A3B-VQ3-64-CPU-GGUF
 - Variante Fractal-64: https://huggingface.co/Synchopate/NVIDIA-Nemotron-3.5-30B-A3B-Fractal-64-CPU-GGUF
-- Variante MaxQ 16 GB: https://huggingface.co/Synchopate/NVIDIA-Nemotron-3.5-30B-A3B-MaxQ-16GB-GGUF
-- Runtime llama-modchip (release v3.1.1): https://github.com/synchopate/llama-modchip/releases/tag/v3.1.1
-- Repositorio llama-modchip: https://github.com/synchopat (URL truncada en la model card; el repositorio completo es https://github.com/synchopate/llama-modchip)
-- Licencia openmdw-1.1: https://openmdw.ai/license/1-1/
+- Licencia OpenMDW-1.1: https://openmdw.ai/license/1-1/
+- Gemelos de investigacion 32 GB y 64 GB: https://huggingface.co/Synchopate/Qwen3.8-Flash-Next-MaxQ-32GB-Abliterated-GGUF y https://huggingface.co/Synchopate/Qwen3.8-Flash-Next-MaxQ-64GB-Abliterated-GGUF

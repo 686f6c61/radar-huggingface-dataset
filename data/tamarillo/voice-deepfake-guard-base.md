@@ -2,56 +2,56 @@
 
 ## Resumen
 
-Tamarillo/voice-deepfake-guard-base es un modelo de clasificacion de audio para deteccion de deepfakes de voz (anti-spoofing), desarrollado por Tamarillo sobre el backbone facebook/wav2vec2-xls-r-300m. Con 315,7 millones de parametros, resuelve el problema de distinguir audio real de audio sintetico generado por TTS neural, clonacion de voz y codecs, en un contexto de creciente fraude telefonico y ataques de suplantacion de identidad.
+Tamarillo/voice-deepfake-guard-base es un detector de audio deepfake y anti-spoofing de voz desarrollado por Tamarillo, construido sobre el backbone facebook/wav2vec2-xls-r-300m (315,7 millones de parámetros). Su tarea es clasificar fragmentos de audio como reales o falsos (id2label = {0: "fake", 1: "real"}), orientado a pipelines de seguridad de voz, revisión forense en SOC y pasarelas de autenticación de audio.
 
-La version v3 introduce un esquema de entrenamiento con Asymmetric One-Class Softmax (OC-Softmax) y Supervised Contrastive (SupCon), junto con un curriculum de streaming de ventana corta (35%), lo que mejora la generalizacion fuera de distribucion (OOD) frente a generadores no vistos. El modelo es multilingue (en, de, fr, it, es, ja, zh), se distribuye bajo licencia Apache-2.0 y ofrece pesos en safetensors y ONNX (incluida una version INT8 de 355,5 MB), lo que facilita su despliegue en CPU y GPU.
+La versión v3 introduce un entrenamiento con OC-Softmax asimétrico (m_real=0.90, m_fake=0.20) y Supervised Contrastive (SupCon), junto con un currículo de streaming de ventana corta al 35%. El modelo fusiona 25 estados (CNN más 24 capas transformer) con use_weighted_layer_sum nativo y no requiere trust_remote_code. Se distribuye bajo licencia Apache-2.0 en formatos safetensors y ONNX, incluyendo una variante INT8 dinámica de 355,5 MB.
 
-Es relevante ahora porque los detectores entrenados sobre ataques conocidos degradan rapidamente ante TTS comerciales y generadores de 2025-2026; este modelo reporta mejoras sustanciales en pruebas zero-touch OOD y publica un corpus complementario (Tamarillo/voice-deepfake-codecs-2026) para reproducir la evaluacion.
+Su relevancia actual radica en el rendimiento en escenarios zero-touch fuera de distribución: EER de 0,52% en DFADD Diffusion, 1,31% en DECRO chino, 3,25% en In-The-Wild y 10,72% en TTS comerciales, con un ROC-AUC de 0,951 en estos últimos. El modelo soporta inglés, alemán, francés, italiano, español, japonés y chino.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | wav2vec2 (XLS-R) para clasificacion de audio; 25 estados fusionados (CNN + 24 capas transformer) con use_weighted_layer_sum=True |
+| Arquitectura | wav2vec2 (XLS-R), 25 estados fusionados (CNN + 24 capas transformer), use_weighted_layer_sum=True |
 | Parametros totales | 315.701.659 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (entrada de audio; evaluado con ventanas de 1,0 s en streaming) |
-| Tipos de cuantizacion | FP32, INT8 dinamico (ONNX); FP16 no publicado |
+| Longitud de contexto | no disponible (modelo de clasificación de audio; ventana de streaming de 1,0 s evaluada) |
+| Tipos de cuantizacion | FP32, INT8 dinamico (ONNX); FP16 no publicado por desbordamiento de activaciones en XLS-R |
 | Idiomas soportados | en, de, fr, it, es, ja, zh |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors, ONNX (incluye onnx/model_quantized.onnx) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors, ONNX (FP32 e INT8) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de facebook/wav2vec2-xls-r-300m, un backbone preentrenado de representaciones de voz multilingue, y lo adapta a clasificacion binaria de audio (id2label = {0: "fake", 1: "real"}). Sobre las representaciones del backbone aplica una fusion ponderada de 25 estados (salida de la CNN mas 24 capas transformer) mediante use_weighted_layer_sum=True, sin requerir trust_remote_code. La cabeza de clasificacion se entrena con Asymmetric One-Class Softmax (m_real=0.90, m_fake=0.20) combinada con Supervised Contrastive loss, lo que empuja las representaciones de audio real hacia una region compacta y separa las falsificaciones.
+El modelo parte de facebook/wav2vec2-xls-r-300m, un backbone transformer preentrenado para representaciones de voz multilingües. Sobre él se añade una cabeza de clasificación binaria que fusiona 25 estados (la salida CNN más las 24 capas transformer) mediante ponderación aprendida (use_weighted_layer_sum=True). El entrenamiento emplea OC-Softmax asimétrico con márgenes m_real=0.90 y m_fake=0.20, combinado con Supervised Contrastive (SupCon) y un currículo de streaming de ventana corta al 35%, lo que mejora la detección en fragmentos de 1,0 s.
 
-El entrenamiento usa un curriculum que incluye un 35% de ventanas cortas de streaming para mejorar el rendimiento en fragmentos de 1,0 s. Los datasets citados en la model card incluyen Tamarillo/voice-deepfake-codecs-2026, jungjee/asvspoof5, SpeechAntiSpoofingBenchmarks/CD-ADD, SpeechAntiSpoofingBenchmarks/CVoiceFake_small, edinburghcstr/ami, PolyAI/minds14 y openslr/librispeech_asr. No se detalla en la informacion disponible el numero total de tokens de audio, la composicion exacta del dataset ni si se empleo RLHF o DPO (no aplica en un clasificador). La exportacion FP16 ONNX fue descartada por el autor debido a desbordamiento de activaciones en XLS-R; la version INT8 dinamica mantiene paridad con FP32 (32/32 coincidencias de argmax, delta maximo de probabilidad 0,00233).
+Los datasets citados en la model card incluyen Tamarillo/voice-deepfake-codecs-2026 (3.770 muestras emparejadas de clones zero-shot 2025-2026 y 9 codecs ffmpeg limpios/PSTN/VoIP, con split OOD de Kokoro-82M), jungjee/asvspoof5, SpeechAntiSpoofingBenchmarks/CD-ADD, SpeechAntiSpoofingBenchmarks/CVoiceFake_small, edinburghcstr/ami, PolyAI/minds14 y openslr/librispeech_asr. No se detalla el número total de tokens de audio ni si hubo RLHF o DPO. La exportación FP16 ONNX se descartó por un fallo de paridad debido a desbordamiento de activaciones FP16 en XLS-R.
 
 ## Capacidades
 
-- Deteccion binaria de audio deepfake (real vs. falso) en audio de voz.
-- Clasificacion multilingue en ingles, aleman, frances, italiano, espanol, japones y chino.
-- Evaluacion en ventanas cortas de streaming (1,0 s), apta para analisis en tiempo casi real.
-- Robustez zero-touch frente a generadores TTS comerciales, difusion (DFADD), ataques de ASVspoof 2021 LA y ASVspoof5 (A17-A32), y TTS neural de 2026 (Kokoro).
-- Compatibilidad directa con pipelines audio-classification de Hugging Face y con endpoints; sin trust_remote_code.
-- Inferencia en CPU mediante ONNX INT8 (355,5 MB) y en GPU con FP32.
-- No soporta tool calling, agentes, vision, audio generation ni modo de razonamiento; es un clasificador, no un modelo generativo.
+- Clasificación binaria de audio (real vs. fake) para detección de deepfakes de voz y anti-spoofing.
+- Detección zero-touch fuera de distribución frente a TTS comerciales, modelos de difusión (DFADD), ataques ASVspoof y audio In-The-Wild.
+- Evaluación en ventanas cortas de streaming de 1,0 s, pensada para telefonía y VoIP.
+- Multilingüe: inglés, alemán, francés, italiano, español, japonés y chino.
+- Compatible con el pipeline audio-classification de Hugging Face y con endpoints; sin necesidad de trust_remote_code.
+- Exportación ONNX FP32 e INT8 dinámica para despliegue en CPU y GPU.
+- No dispone de tool calling, generación de texto, visión ni modo de razonamiento: es un clasificador de audio.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: filtrar llamadas entrantes antes de enrutarlas a agentes humanos, usando la deteccion en ventanas de 1,0 s para marcar audio sintetico en tiempo casi real y reducir fraude por suplantacion.
-- Verificacion de identidad en banca telefonica: analizar el audio de la llamada con el modelo como capa adicional de anti-spoofing junto a la verificacion de locutor (ASV), aprovechando su evaluacion en ASVspoof 2021 LA y ASVspoof5.
-- Forense de contenidos en redes sociales: procesar clips de audio subidos por usuarios para detectar voces clonadas antes de su difusion, con umbral de decision calibrado por canal.
-- Moderacion de plataformas de audio y podcast: pasar lotes de audio por el modelo en CPU con ONNX INT8 (76,1 ms por segundo de audio) para etiquetar posibles deepfakes en pipelines de moderacion.
-- Deteccion de fraude en centros de contacto: integrar el modelo en un gateway de seguridad de voz que puntua cada segmento de 1,0 s y dispara alertas cuando la probabilidad de falso supera el umbral calibrado.
-- Analisis pericial en investigaciones: generar informes de evidencia con la puntuacion del modelo sobre grabaciones incautadas, documentando el EER esperado segun el tipo de ataque (por ejemplo, 10,72% en TTS comercial OOD).
-- Filtrado previo en datasets de ASR: descartar audio sintetico de corpus de entrenamiento o evaluacion para evitar contaminacion, usando el modelo como clasificador de calidad.
+- Autenticación de voz en banca telefónica: el modelo clasifica cada segmento de audio entrante como real o falso antes de validar la identidad del cliente, con EER de 12,65% en ASVspoof2021 LA y capacidad de operar en ventanas de 1,0 s propias de telefonía.
+- Revisión forense en SOC: integrado en pipelines de análisis de evidencia sonora para marcar grabaciones sospechosas, aprovechando el ROC-AUC de 0,951 en TTS comerciales y el EER de 3,25% en audio In-The-Wild.
+- Moderación de contenido en plataformas de audio: filtrado de voces sintéticas en podcasts, audios subidos por usuarios o mensajes de voz, con la ventaja de soportar siete idiomas.
+- Pasarela de seguridad en agentes de voz: verificación en tiempo real de llamadas de asistentes o agentes conversacionales para detectar suplantación, usando la variante INT8 ONNX (76,1 ms por segundo de audio en CPU).
+- Detección de fraude en centros de contacto: análisis de grabaciones para identificar locuciones generadas por TTS neuronales recientes, con EER de 10,72% en TTS comerciales y 9,29% en Kokoro-2026.
+- Auditoría de datasets de voz: control de calidad en corpus de entrenamiento para separar muestras reales de sintéticas antes de usarlas en modelos ASR o TTS.
+- Despliegue en el navegador o en dispositivos: la familia incluye una demo WASM y variantes tiny-en, y este modelo base puede cuantizarse a INT8 para entornos con recursos limitados.
 
 ## Benchmarks y rendimiento
 
 Resultados declarados por el autor (no verificados):
 
-| Dataset / suite | Metrica | Valor |
+| Conjunto de evaluacion | Metrica | Valor |
 |---|---|---|
 | OOD Commercial TTS (Zero-Touch) | EER | 10,72% |
 | OOD Commercial TTS (Zero-Touch) | ROC-AUC | 0,951 |
@@ -62,47 +62,50 @@ Resultados declarados por el autor (no verificados):
 | OOD DECRO Chinese (Zero-Touch) | EER | 1,31% |
 | Held-Out Kokoro-2026 (cross-generator) | EER | 9,29% |
 
-Segun la model card, el modelo alcanza un EER medio de 6,78% y ROC-AUC de 0,9692 en la suite zero-touch de cuatro conjuntos [Z4], frente a 7,05% / 0,9659 de la version v2 y 12,01% de Gustking. En TTS comercial reporta 71,8% de TPR a 5% de FPR (+20,7 pp sobre v2). En streaming de 1,0 s, el EER baja a 31,95% en ASVspoof2021 LA y 13,61% en TTS comercial. No se han publicado en la informacion disponible resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K no aplican a un clasificador de audio).
+Datos adicionales declarados en la model card: media de 4 suites zero-touch [Z4] de 6,78% EER / 0,9692 ROC-AUC (frente a 7,05% / 0,9659 de la v2 y 12,01% de Gustking); TPR de 71,8% a 5% FPR en TTS comerciales (+20,7 pp sobre v2); EER de streaming a 1,0 s de 31,95% en ASVspoof2021 LA y 13,61% en TTS comerciales; latencia INT8 ONNX de 76,1 ms por segundo de audio en CPU (frente a 148,5 ms en FP32).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,3 GB en FP32 (315,7 M de parametros) mas overhead de activaciones; el repo completo ocupa 9,3 GB por incluir multiples formatos.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM para FP32; A100, H100, RTX 4090 o RTX 3090 son sobradas para lotes grandes.
-- Cabe en GPU consumer: si, incluidas GTX 1650, RTX 3060 y superiores.
-- Despliegue en CPU: ONNX INT8 (355,5 MB) con 76,1 ms por segundo de audio; FP32 ONNX con 148,5 ms por segundo de audio.
-- Opciones de despliegue: transformers (pipeline audio-classification), ONNX Runtime, endpoints de Hugging Face; no se mencionan vLLM, llama.cpp ni Ollama (no aplican a un clasificador de audio).
-- Latencia y throughput: 76,1 ms por 1,0 s de audio en CPU INT8; el resto de cifras de throughput no esta disponible.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 315,7 M de parámetros en FP32 serían aproximadamente 1,3 GB de pesos, y en INT8 unos 355,5 MB (tamaño del archivo ONNX cuantizado).
+- GPU recomendadas: no especificadas por el autor; por tamaño, el modelo cabe en GPUs de consumo como RTX 4090, RTX 3090 o RTX 4060 Ti, además de A100, H100 y L4 para despliegue en servidor.
+- Cabe en GPU de consumo: sí, dado el tamaño de pesos y la existencia de exportación ONNX INT8.
+- Opciones de despliegue: pipeline audio-classification de transformers, ONNX Runtime (FP32 e INT8), endpoints de Hugging Face; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un clasificador de audio).
+- Latencia y throughput: 76,1 ms por segundo de audio en CPU con INT8 ONNX; 148,5 ms en FP32; no se publica throughput en GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Backbone | Parametros | Alcance | [Z4] EER / AUC | CPU INT8 @ 1,0 s | ONNX |
+| Modelo | Backbone | Parametros | Ambito | [Z4] EER / AUC | CPU INT8 @ 1,0 s | Licencia |
 |---|---|---|---|---|---|---|
-| Tamarillo/voice-deepfake-guard-base (v3) | wav2vec2-xls-r-300m | 315,7 M | Multilingue (7 idiomas) | 6,78% / 0,9692 | 76,1 ms | Si (INT8 355,5 MB) |
-| Tamarillo/voice-deepfake-guard-tiny-en (v2) | ntu-spml/distilhubert | 23,7 M | Ingles | 14,61% / 0,9216 | 23,0 ms | Si (INT8 50,6 MB) |
-| Gustking (referencia citada en la model card) | no disponible | no disponible | no disponible | 12,01% / no disponible | 143,4 ms (FP32) | Si (FP32) |
+| Tamarillo/voice-deepfake-guard-base (v3) | wav2vec2-xls-r-300m | 315,7 M | Multilingue (7 idiomas) | 6,78% / 0,9692 | 76,1 ms | Apache-2.0 |
+| Tamarillo/voice-deepfake-guard-tiny-en (v2) | ntu-spml/distilhubert | 23,7 M | Ingles | no disponible en la informacion | no disponible | Apache-2.0 |
+| Gustking (referencia citada) | no disponible | no disponible | no disponible | 12,01% / no disponible | 143,4 ms (FP32 ONNX) | no disponible |
+| mo-thecreator/Deepfake-audio-detection | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| MelodyMachine/Deepfake-audio-detection-V2 | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa se limita a los modelos citados en la model card; no se dispone de datos de otros detectores de deepfake de voz en la informacion proporcionada.
+Los dos últimos se citan en la model card por compartir el esquema id2label = {0: "fake", 1: "real"}; no se aportan sus métricas.
 
 ## Limitaciones y advertencias
 
-- Los resultados de benchmarks son declarados por el autor y no estan verificados (verified: false en el model-index).
-- El EER en ASVspoof5 con ataques no vistos (16,45%) y en ASVspoof2021 LA (12,65%) indica margen de mejora frente a ataques desconocidos; no debe asumirse deteccion perfecta.
-- En streaming de 1,0 s el EER sube notablemente (31,95% en ASVspoof2021 LA), por lo que ventanas cortas degradan la precision.
-- El umbral de decision debe calibrarse sobre audio del canal objetivo; el umbral fijo de 0,50 ofrece recall bajo (21,2% a 0,4% de FPR en TTS comercial segun la model card).
-- Riesgo de sesgo por dominio: el rendimiento depende del codec, canal telefonico/VoIP y generador; puede degradarse en condiciones acusticas no representadas en entrenamiento.
-- La exportacion FP16 ONNX no se publica por desbordamiento de activaciones en XLS-R; usar FP32 o INT8.
-- Licencia Apache-2.0 permite uso comercial, pero el modelo es una herramienta de apoyo y no sustituye verificacion humana en decisiones de alto impacto.
-- No es un modelo generativo: no produce texto, codigo ni razonamiento; su unica salida es la clasificacion real/falso.
-- La informacion disponible no detalla sesgos demograficos, de acento o de genero; deben evaluarse antes de produccion.
+- Los resultados de benchmarks son declarados por el autor y figuran como no verificados (verified: false).
+- El umbral de decisión τ debe calibrarse sobre audio del canal objetivo; el umbral fijo de 0,50 ofrece un recall bajo (21,2% a 0,4% FPR en TTS comerciales).
+- El EER en ASVspoof5 con ataques no vistos (A17-A32) es de 16,45% y en ASVspoof2021 LA de 12,65%, sensiblemente peor que en DFADD o DECRO; el rendimiento cae en ataques de spoofing clásicos.
+- La exportación FP16 ONNX no está disponible por desbordamiento de activaciones en XLS-R; solo hay FP32 e INT8.
+- En ventanas de streaming de 1,0 s el EER sube notablemente (31,95% en ASVspoof2021 LA), por lo que el uso en tiempo real exige umbrales y políticas de agregación adicionales.
+- Riesgo de falsos positivos y negativos en audio con ruido, códecs agresivos o dominios acústicos alejados del entrenamiento; no se documentan sesgos específicos por acento, género o edad.
+- La lista de idiomas del campo language de la model card (en, de, fr, it, es, ja, zh) no coincide con la de los tags (en, de, fr, it, es, ja, zh frente a en, de, fr, it, zh); conviene validar el rendimiento en español y japonés antes de producción.
+- Licencia Apache-2.0: permite uso comercial, pero no se ofrece garantía ni soporte; para aplicaciones de seguridad conviene acompañar la decisión del modelo con revisión humana.
+- El repositorio ocupa 9,3 GB, lo que incluye múltiples formatos de pesos; el despliegue debe seleccionar solo el artefacto necesario.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Tamarillo/voice-deepfake-guard-base
-- Demo interactiva en navegador (WASM): https://huggingface.co/spaces/Tamarillo/voice-deepfake-guard-demo
+- Demo WASM en navegador: https://huggingface.co/spaces/Tamarillo/voice-deepfake-guard-demo
 - Corpus complementario: https://huggingface.co/datasets/Tamarillo/voice-deepfake-codecs-2026
 - Modelo base: https://huggingface.co/facebook/wav2vec2-xls-r-300m
-- Modelo tiny-en v2: https://huggingface.co/Tamarillo/voice-deepfake-guard-tiny-en
+- Variante tiny-en: https://huggingface.co/Tamarillo/voice-deepfake-guard-tiny-en
 - Dataset ASVspoof5: https://huggingface.co/datasets/jungjee/asvspoof5
-- Datasets de referencia: https://huggingface.co/datasets/SpeechAntiSpoofingBenchmarks/CD-ADD , https://huggingface.co/datasets/SpeechAntiSpoofingBenchmarks/CVoiceFake_small
-- Otros datasets citados: https://huggingface.co/datasets/edinburghcstr/ami , https://huggingface.co/datasets/PolyAI/minds14 , https://huggingface.co/datasets/openslr/librispeech_asr
-- Los resultados de busqueda web sobre "Tamarillo" corresponden a la fruta Solanum betaceum y no son relevantes para este modelo.
+- Dataset CD-ADD: https://huggingface.co/datasets/SpeechAntiSpoofingBenchmarks/CD-ADD
+- Dataset CVoiceFake_small: https://huggingface.co/datasets/SpeechAntiSpoofingBenchmarks/CVoiceFake_small
+- Dataset AMI: https://huggingface.co/datasets/edinburghcstr/ami
+- Dataset MINDS-14: https://huggingface.co/datasets/PolyAI/minds14
+- Dataset LibriSpeech ASR: https://huggingface.co/datasets/openslr/librispeech_asr

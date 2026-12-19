@@ -5,15 +5,16 @@
   "author": "orucexe",
   "url": "https://huggingface.co/orucexe/kev-az",
   "created_at": "2026-11-26T08:11:46.000Z",
-  "updated_at": "2026-11-26T17:11:01.000Z",
+  "updated_at": "2026-12-17T16:25:06.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
-  "library": null,
+  "library": "peft",
   "languages": [
     "az"
   ],
   "tags": [
+    "peft",
     "onnx",
     "safetensors",
     "kev",
@@ -28,8 +29,8 @@
     "license:apache-2.0",
     "region:us"
   ],
-  "likes": 0,
-  "downloads_30d": 0,
+  "likes": 1,
+  "downloads_30d": 63,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

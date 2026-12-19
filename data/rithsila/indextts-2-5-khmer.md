@@ -2,89 +2,88 @@
 
 ## Resumen
 
-indextts-2.5-khmer es un ajuste fino completo (full fine-tune) del modelo de sintesis de voz IndexTTS-2.5, desarrollado por el usuario rithsila sobre la base publicada por IndexTeam. El objetivo del ajuste es incorporar el jemer (khmer, camboyano) como idioma de sintesis, manteniendo las capacidades originales de zero-shot TTS y clonacion de voz del modelo base. Se distribuye a traves de Hugging Face con acceso restringido (gated), lo que obliga a aceptar condiciones antes de la descarga.
+`rithsila/indextts-2.5-khmer` es un modelo de síntesis de voz (text-to-speech) obtenido mediante ajuste fino completo (*full fine-tune*) del modelo base `IndexTeam/IndexTTS-2.5`, publicado por el usuario `rithsila` en Hugging Face. Su objetivo es extender las capacidades de IndexTTS-2.5 al idioma jemer (camboyano, código `km`), manteniendo el soporte original para chino (`zh`) e inglés (`en`). El modelo se presenta como un sistema TTS *zero-shot* con clonación de voz, es decir, capaz de sintetizar habla en una voz de referencia a partir de un audio de muestra sin necesidad de reentrenamiento.
 
-El modelo hereda la arquitectura de IndexTTS-2.5, un sistema TTS neuronal de tipo autoregresivo con soporte de clonacion de voz a partir de una muestra corta de referencia. El repositorio ocupa 9,8 GB, lo que sugiere pesos en precision completa (fp32/fp16) sin cuantizar. La libreria declarada es `indextts`, y los idiomas soportados segun la model card son jemer, chino y ingles.
+El modelo resuelve el problema de la escasez de sistemas TTS de calidad para jemer, un idioma de bajos recursos en el ámbito del habla, aprovechando el conocimiento multilingüe y la arquitectura del modelo base IndexTTS-2.5. La relevancia actual radica en que permite generar voz natural en jemer con clonación de hablante, algo poco común en el ecosistema open source. El repositorio ocupa 13 GB y el acceso está restringido (*gated*), por lo que es necesario aceptar las condiciones en Hugging Face antes de descargarlo.
 
-La relevancia de este ajuste radica en que el jemer es un idioma de bajos recursos con escasa cobertura en sistemas TTS comerciales y open source. Un fine-tune completo sobre un modelo multilingue consolidado permite obtener sintesis en jemer con clonacion de voz, algo poco habitual en el ecosistema abierto. No obstante, la ausencia de benchmarks publicados, de licencia explicita y de documentacion detallada limita seriamente su evaluacion objetiva.
+La información pública disponible sobre esta ficha es limitada: no se detallan parámetros, longitud de contexto ni resultados de benchmarks, y la licencia no está especificada en los metadatos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | TTS neuronal autoregresivo (base IndexTTS-2.5); detalles internos no disponibles |
+| Arquitectura | TTS basado en el modelo base IndexTTS-2.5 (arquitectura interna no detallada en la información disponible) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (repo de 9,8 GB, probablemente fp32/fp16) |
-| Idiomas soportados | jemer (km), chino (zh), ingles (en) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | jemer (`km`), chino (`zh`), inglés (`en`) |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (libreria `indextts`, probablemente PyTorch `.pt`/`.pth`) |
+| Formato de pesos | no disponible (repositorio de 13,0 GB en PyTorch; librería `indextts`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un full fine-tune del checkpoint IndexTeam/IndexTTS-2.5. La arquitectura subyacente corresponde a un sistema TTS de tipo zero-shot con clonacion de voz, disenado para sintetizar habla a partir de texto y una referencia de audio corta. No se dispone de informacion detallada sobre el numero de parametros, la composicion del dataset de ajuste ni el numero de tokens o horas de audio empleadas en el fine-tune.
+El modelo es un ajuste fino completo (*full fine-tune*) de `IndexTeam/IndexTTS-2.5`, un sistema de síntesis de voz *zero-shot* con clonación de voz. No se especifica en la información disponible la arquitectura interna del modelo base (tipo de backbone, códecs de audio, duración del contexto o mecanismos de condicionamiento de hablante), por lo que no es posible detallar componentes concretos como decodificación especulativa o atención lineal.
 
-No hay informacion publicada sobre el proceso de entrenamiento: no se especifica si se congelaron capas, que tasa de aprendizaje se uso, cuantas horas de audio jemer se emplearon ni si hubo etapas de alineamiento o ajuste con preferencias. Tampoco se documenta si se preservaron las capacidades originales en chino e ingles tras el ajuste o si se produjo olvido catastrofico. Toda esta informacion se considera no disponible.
+El entrenamiento se realizó sobre tres conjuntos de datos identificados en las etiquetas del repositorio: `NTQAI/nxkmer-tts-450` (dataset específico de TTS en jemer), `google/fleurs` (corpus multilingüe de habla) y `amphion/Emilia-Dataset` (dataset de habla de gran escala). No se indica el número de tokens, horas de audio, composición exacta ni si se aplicaron técnicas de alineamiento preferencial (RLHF/DPO). El repositorio referencia el artículo `arxiv:2601.03888`, presumiblemente asociado al modelo base IndexTTS-2.5, aunque su contenido no se detalla en la información proporcionada.
 
 ## Capacidades
 
-- Sintesis de voz (text-to-speech) en jemer, chino e ingles.
-- Clonacion de voz zero-shot a partir de una muestra de referencia (heredada del modelo base).
-- Generacion de habla condicionada por prompt de audio, segun la naturaleza de IndexTTS-2.5.
-- Soporte multilingue limitado a los tres idiomas declarados.
-- No se documenta soporte de tool calling, agentes ni razonamiento multi-paso (no aplica a un modelo TTS).
-- No se documenta control de emocion, prosodia avanzada ni marcas de estilo en esta ficha.
-- No se documenta capacidad de vision ni audio de entrada mas alla de la referencia de voz.
+- Síntesis de voz (*text-to-speech*) en jemer, chino e inglés.
+- Clonación de voz *zero-shot*: generación de habla en la voz de un hablante de referencia a partir de un audio de muestra.
+- Ajuste fino completo sobre el modelo base, orientado a mejorar la cobertura del jemer.
+- Integración con la librería `indextts` y el pipeline `text-to-speech` de Hugging Face.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión ni audio de entrada más allá de la propia tarea TTS.
 
 ## Casos de uso
 
-- Locucion de contenido en jemer para medios digitales: el modelo permite generar narraciones en camboyano con una voz de referencia concreta, util para podcasts o articulos locutados donde no hay hablantes disponibles.
-- Doblaje y subtitulado accesible: clonando la voz de un hablante original se puede generar una pista en jemer manteniendo el timbre, lo que facilita la localizacion de contenido educativo o divulgativo.
-- Asistentes de voz para aplicaciones locales en Camboya: integracion en apps de informacion, transporte o servicios publicos que requieran respuestas habladas en jemer sin depender de APIs comerciales.
-- Accesibilidad para personas con discapacidad visual: lectura de textos en jemer con una voz natural y personalizable mediante clonacion.
-- Prototipado de interfaces conversacionales: al soportar zero-shot voice cloning, permite iterar rapidamente sobre distintos perfiles de voz para pruebas de usabilidad.
-- Investigacion en TTS de bajos recursos: sirve como punto de partida para estudiar la transferencia de un modelo multilingue a un idioma con pocos datos, comparando calidad antes y despues del fine-tune.
-- Generacion de audiolibros en jemer: la clonacion de voz permite mantener consistencia de timbre a lo largo de capitulos largos, siempre que la calidad del ajuste sea suficiente (no verificada).
+- **Locución y doblaje en jemer**: el modelo permite generar voz en jemer con una voz de referencia concreta, útil para doblar vídeos, audiolibros o contenidos educativos dirigidos al mercado camboyano, donde la oferta de TTS de calidad es escasa.
+- **Clonación de voz para accesibilidad**: personas con pérdida del habla pueden clonar su propia voz a partir de grabaciones previas y utilizarla en lectores de pantalla o comunicadores aumentativos, gracias a la capacidad *zero-shot* de clonación.
+- **Asistentes de voz y atención al cliente**: integración en sistemas de respuesta por voz en jemer, generando respuestas en una voz consistente con la marca mediante un audio de referencia.
+- **Generación de contenido multilingüe**: al soportar jemer, chino e inglés, el modelo puede emplearse en la producción de materiales formativos o corporativos que requieran las tres lenguas con una misma identidad vocal.
+- **Prototipado de interfaces conversacionales**: desarrolladores que construyan asistentes o *chatbots* de voz en jemer pueden usar el modelo para validar la experiencia de usuario antes de contratar servicios de voz comerciales.
+- **Investigación en TTS de bajos recursos**: el modelo sirve como punto de partida para experimentos de adaptación de TTS a idiomas con pocos datos, dado que documenta el uso de FLEURS, Emilia y un dataset específico de jemer.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precision; el repositorio de 9,8 GB sugiere que en fp16 se necesitarian al menos 10-12 GB solo para pesos, mas overhead de activaciones y vocoder.
-- GPU recomendadas: no documentadas. Por tamano del repo, una GPU con 16-24 GB (RTX 4090, A10, L4) seria el minimo razonable; A100/H100 para lotes mayores o baja latencia.
-- Cabe en GPU consumer: probablemente en RTX 4090 (24 GB) y posiblemente en RTX 3090; no confirmado por el autor.
-- Opciones de despliegue: la libreria `indextts` es la via declarada; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI (no aplicables a TTS en la mayoria de casos).
-- Latencia y throughput: no disponibles.
+- **VRAM estimada para inferencia**: no disponible. El repositorio ocupa 13,0 GB, lo que sugiere un modelo de tamaño considerable, pero no se especifica el peso real de los parámetros ni los requisitos mínimos.
+- **GPU recomendadas**: no disponible.
+- **Compatibilidad con GPU de consumo**: no disponible; no puede confirmarse si cabe en tarjetas como RTX 4090 o RTX 3090.
+- **Opciones de despliegue**: la librería indicada es `indextts`; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (estas herramientas están orientadas a modelos de lenguaje, no a TTS).
+- **Latencia y throughput**: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Clonacion de voz | Disponibilidad |
-|---|---|---|---|---|---|---|
-| rithsila/indextts-2.5-khmer | no disponible | no disponible | km, zh, en | no disponible | si (zero-shot) | gated en HF |
-| IndexTeam/IndexTTS-2.5 (base) | no disponible | no disponible | zh, en (segun base) | no disponible | si (zero-shot) | HF |
-| XTTS-v2 (Coqui) | ~467 M | no aplica | 17 idiomas (sin jemer) | CPML (no comercial) | si (zero-shot) | HF |
-| F5-TTS | ~336 M | no aplica | zh, en | CC-BY-NC | si (zero-shot) | HF |
+No se dispone de datos de benchmarks ni de especificaciones detalladas que permitan una comparación cuantitativa fiable con alternativas como XTTS-v2, Bark, F5-TTS o el propio IndexTTS-2.5. La comparación cualitativa se limita a lo siguiente:
 
-La comparativa es orientativa: no hay datos publicados de calidad (MOS, similitud de hablante) para el modelo ajustado, por lo que no puede afirmarse superioridad frente a alternativas. XTTS-v2 y F5-TTS no cubren jemer de forma nativa.
+| Modelo | Idiomas | Clonación zero-shot | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| rithsila/indextts-2.5-khmer | km, zh, en | Sí (según etiquetas) | no disponible | Gated en Hugging Face |
+| IndexTeam/IndexTTS-2.5 (base) | no disponible en esta ficha | Sí | no disponible | Hugging Face |
+| Alternativas TTS multilingües (XTTS-v2, F5-TTS) | variable | variable | variable | Hugging Face |
+
+No se dispone de datos suficientes para comparar parámetros, contexto ni rendimiento con rigor.
 
 ## Limitaciones y advertencias
 
-- Ausencia de licencia explicita: no se especifica si el uso comercial esta permitido; debe contactarse con el autor antes de cualquier despliegue productivo.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que anade friccion a la evaluacion y al despliegue automatizado.
-- Sin benchmarks ni evaluacion subjetiva publicada: se desconoce la calidad real de la sintesis en jemer (naturalidad, prosodia, inteligibilidad).
-- Riesgo de olvido catastrofico: al ser un full fine-tune, las capacidades originales en chino e ingles pueden haberse degradado; no documentado.
-- Sesgos y alucinaciones acusticas: los sistemas TTS pueden generar artefactos, pronunciaciones erroneas o prosodia incorrecta, especialmente en idiomas de bajos recursos como el jemer.
-- Idiomas limitados a tres; no hay soporte documentado de code-switching ni de otros idiomas del sudeste asiatico.
-- Repositorio de 9,8 GB sin cuantizaciones publicadas: dificulta el despliegue en entornos con VRAM limitada.
-- Documentacion muy escasa (0 descargas, 0 likes en el momento de la consulta): no hay garantia de mantenimiento ni de soporte por parte del autor.
-- Uso etico de la clonacion de voz: requiere consentimiento explicito del hablante cuya voz se clone; riesgo de suplantacion.
+- **Licencia no especificada**: no se indica la licencia del modelo, por lo que el uso comercial no puede confirmarse y requiere consultar con el autor antes de desplegarlo en producción.
+- **Acceso restringido**: el repositorio es *gated*; es necesario aceptar condiciones en Hugging Face para descargar los pesos.
+- **Información técnica incompleta**: no se documentan parámetros, contexto, cuantizaciones ni benchmarks, lo que dificulta evaluar su calidad frente a alternativas.
+- **Riesgo de alucinación y artefactos de audio**: como todo modelo TTS, puede producir pronunciaciones incorrectas, artefactos o inestabilidad en textos largos o con caracteres poco frecuentes en jemer.
+- **Sesgos de voz**: la calidad de la clonación depende de la muestra de referencia; voces con acentos, ruido o grabaciones de baja calidad pueden degradar el resultado.
+- **Cobertura lingüística limitada**: solo se declaran jemer, chino e inglés; no hay garantía de comportamiento correcto en otros idiomas.
+- **Uso responsable de la clonación**: la capacidad de clonar voces plantea riesgos de suplantación; debe emplearse con consentimiento del hablante y conforme a la normativa aplicable.
+- **Madurez del repositorio**: con 0 descargas y 0 *likes* en el momento de la consulta, no hay evidencia pública de validación por la comunidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/rithsila/indextts-2.5-khmer
 - Modelo base: https://huggingface.co/IndexTeam/IndexTTS-2.5
-- Repositorio IndexTTS (referencia del proyecto base): https://github.com/index-tts/index-tts
-- Paper de IndexTTS (referencia): https://arxiv.org/abs/2502.05512
+- Artículo referenciado: https://arxiv.org/abs/2601.03888
+- Dataset NTQAI/nxkmer-tts-450: https://huggingface.co/datasets/NTQAI/nxkmer-tts-450
+- Dataset google/fleurs: https://huggingface.co/datasets/google/fleurs
+- Dataset amphion/Emilia-Dataset: https://huggingface.co/datasets/amphion/Emilia-Dataset

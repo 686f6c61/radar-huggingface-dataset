@@ -2,114 +2,117 @@
 
 ## Resumen
 
-Tamarillo/ai-image-forensics-guard-tiny (v3) es un clasificador de imágenes de 21,8 millones de parámetros diseñado para detectar imágenes generadas por IA (deepfakes e imágenes sintéticas de difusión). Desarrollado por Tamarillo, se basa en el backbone WinKawaks/vit-small-patch16-224 (ViT-S/16) con embeddings posicionales interpolados bicubicamente para entradas de 384×384, y se entrena mediante destilación de conocimiento (Feature-KD + Logit-KD) desde un modelo profesor de 316,3 millones de parámetros basado en SigLIP2-Large-384.
+Tamarillo/ai-image-forensics-guard-tiny (v3) es un clasificador de imágenes ViT de 21,8 millones de parámetros entrenado para detectar imágenes generadas por IA y deepfakes. Lo desarrolla Tamarillo y se distribuye bajo licencia Apache-2.0. Deriva del backbone WinKawaks/vit-small-patch16-224, con embeddings posicionales interpolados bicúbicamente a 384×384, y se ha destilado mediante knowledge distillation (1.024 dimensiones en la penúltima capa más logit-KD) desde un profesor SigLIP2-Large-384 de 316,3 millones de parámetros.
 
-Su valor está en el despliegue en el borde y en el navegador: pesa solo 43,9 MB en FP16 ONNX, funciona de forma nativa en Transformers.js vía WebAssembly sin código remoto, y ofrece el mejor EER entre los baselines probados de menos de 25M de parámetros en evaluación externa OOD de 4 suites (24,53 % EER, 0,811 AUC). Es relevante para moderation pipelines, verificación de contenido y detección de deepfakes donde la latencia y el tamaño importan más que la precisión máxima.
+El modelo resuelve un problema concreto de seguridad: la verificación forense de autenticidad de imágenes en entornos donde el cómputo es limitado, como el navegador o dispositivos edge. Su principal atractivo es el tamaño: el ONNX FP16 ocupa 43,9 MB y el ONNX estándar 87,5 MB, con una latencia declarada de 88,4 ms en CPU de 4 hilos, lo que permite ejecutarlo con Transformers.js sin `trust_remote_code`.
 
-Para mayor precisión en servidor, la familia ofrece variantes small (92,9M, 18,69 % 4Z EER) y base (316,3M, 18,19 % 4Z EER, primer puesto).
+La versión v3 mantiene la huella de 21,8 M de parámetros pero mejora la generalización fuera de dominio (OOD): obtiene un EER medio del 24,53 % en cuatro suites externas OOD y un ROC-AUC de 0,811, superando a detectores de mayor tamaño como Organika/sdxl-detector (87 M) o umm-maybe/AI-image-detector (86 M) según los datos declarados por el autor.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | ViTForImageClassification (ViT-S/16, patch16, 384×384) |
-| Parametros totales | 21.812.354 (21,8M) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (clasificador de imágenes; entrada 384×384 RGB) |
-| Tipos de cuantizacion | FP16 (ONNX, 43,9 MB), FP32 (ONNX, 87,5 MB), safetensors |
-| Idiomas soportados | No disponible (modelo de clasificación de imágenes, sin componente textual) |
+| Arquitectura | ViTForImageClassification (Vision Transformer, patch 16, 384×384) |
+| Parámetros totales | 21.812.354 (21,8 M) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (entrada de imagen 384×384 RGB) |
+| Tipos de cuantización | FP16 (ONNX 43,9 MB) y ONNX estándar (87,5 MB); safetensors en el repo |
+| Idiomas soportados | no disponible (modelo de clasificación de imagen, sin componente textual) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors, ONNX (FP32 y FP16) |
+| Formato de pesos | safetensors, ONNX (model_fp16.onnx, model.onnx) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un Vision Transformer pequeño (ViT-S/16) adaptado para entradas de 384×384 mediante interpolación bicubica nativa de los embeddings posicionales, con dos clases de salida: 0 (artificial) y 1 (humana). No requiere `trust_remote_code`, lo que simplifica su integración en entornos de producción y navegador.
+El modelo es un Vision Transformer de clasificación de imágenes con dos etiquetas de salida: `0: artificial` y `1: human`. Parte del backbone WinKawaks/vit-small-patch16-224, cuyos embeddings posicionales se interpolan bicúbicamente para operar a 384×384 píxeles. No requiere código remoto (`trust_remote_code` desactivado), lo que facilita su integración en entornos de producción y en Transformers.js.
 
-El entrenamiento emplea warm-start sobre el backbone preentrenado y destilación de conocimiento en dos frentes: KD de características penúltimas en 1024 dimensiones y KD de logits, desde un profesor de 316,3M de parámetros (SigLIP2-Large-384 con método Effort-SVD). El corpus de entrenamiento consta de 80.000 imágenes cubriendo 86 generadores, procedente de los datasets abiertos `Tamarillo/ai-image-forensics-bfree-2026` y `Tamarillo/dit-image-forensics-2026`.
+El entrenamiento combina un warm-start con destilación de conocimiento desde un profesor SigLIP2-Large-384 de 316,3 M de parámetros (con técnica *Effort*-SVD), usando 1.024 dimensiones de la penúltima capa (feature-KD) más logit-KD. El corpus de entrenamiento declarado es de 80.000 imágenes procedentes de 86 generadores, y los datasets asociados son Tamarillo/ai-image-forensics-bfree-2026 y Tamarillo/dit-image-forensics-2026. No se especifica en la información disponible el número total de tokens ni si hubo RLHF o DPO (no aplica a un clasificador de imagen).
 
 ## Capacidades
 
-- Clasificación binaria de imágenes: artificial (generada por IA) frente a humana (real).
-- Detección de imágenes sintéticas de generadores de difusión frontier (2025–2026) en escenarios zero-shot OOD.
-- Robustez parcial a compresión social: evaluado sobre imágenes reescaladas a 512px con JPEG Q45 y WebP Q55.
-- Despliegue en navegador vía WebAssembly con Transformers.js (`@huggingface/transformers`), con paridad de salida verificada al 100 % en 64 muestras para el ONNX FP16.
-- Inferencia en CPU: 88,4 ms con 4 hilos (ONNX FP32).
-- No soporta tool calling, agentes, ni capacidades multimodales de texto: es exclusivamente un clasificador de imágenes.
+- Clasificación binaria de imágenes: artificial (generada por IA) frente a humana.
+- Detección de deepfakes e imágenes sintéticas, incluida la categoría de detección forense de imágenes.
+- Generalización fuera de dominio (OOD) evaluada en suites externas con generadores no vistos en entrenamiento.
+- Robustez frente a recompresión social (redimensionado a 512 px, JPEG Q45 y WebP Q55).
+- Ejecución en navegador vía ONNX y Transformers.js (`@huggingface/transformers`) con paridad verificada al 100 % en 64 muestras.
+- Ejecución en CPU de 4 hilos con latencia declarada de 88,4 ms (ONNX estándar).
+- No dispone de generación de texto, tool calling, razonamiento multi-paso ni capacidades multilingües.
 
 ## Casos de uso
 
-- Moderación de contenido en plataformas web: integración directa en el navegador con Transformers.js para prefiltrar imágenes subidas por usuarios antes de enviarlas al backend, sin coste de servidor.
-- Verificación de imágenes en extensiones de navegador: el tamaño de 43,9 MB FP16 permite análisis local de imágenes vistas en redes sociales sin enviar datos a terceros, útil para privacidad.
-- Filtrado en pipelines de ingesta de datos: depuración de datasets de entrenamiento eliminando imágenes sintéticas antes de entrenar otros modelos.
-- Detección de deepfakes en formularios y KYC ligero: primera barrera de screening en flujos de verificación de identidad, aunque no como única evidencia.
-- Análisis forense en dispositivos de borde (edge): despliegue en hardware con recursos limitados gracias a los 88,4 ms de inferencia en CPU de 4 hilos.
-- Clasificación masiva de archivos históricos: su bajo consumo permite barrer grandes colecciones de imágenes en CPU sin GPUs dedicadas.
+- Moderación de contenido en plataformas: clasificar imágenes subidas por usuarios para marcar contenido sintético antes de la publicación, usando el ONNX FP16 de 43,9 MB en el servidor o en el edge.
+- Verificación en el navegador: integrar el modelo con Transformers.js para comprobar la autenticidad de una imagen en el propio cliente, sin enviar datos a un servidor, gracias a su tamaño reducido y a la ausencia de `trust_remote_code`.
+- Detección de deepfakes en redes sociales: aplicar el modelo a imágenes recompresas (JPEG/WebP) con el umbral ajustado para reducir falsos positivos, dado que el modelo se ha entrenado para resistir recompresión social.
+- Forense digital y periodismo: asistir en la verificación de imágenes de fuentes abiertas antes de su publicación, usando el modelo como primera pasada y el hermano `guard-small` (92,9 M) o `guard-base` (316,3 M) para precisión en servidor.
+- Automatización de pipelines de seguridad: clasificar lotes de imágenes en un flujo de ingesta, con la opción de ejecutar el ONNX en CPU de 4 hilos a ~88 ms por imagen.
+- Filtrado de datasets de entrenamiento: detectar imágenes generadas por IA dentro de corpus propios para evitar contaminación de datos antes de entrenar otros modelos.
+- Aplicaciones de borde (edge) y móviles: desplegar el detector en dispositivos con recursos limitados donde no es viable un modelo de 300 M de parámetros.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados de forma independiente). EER: menor es mejor.
+Los datos siguientes son resultados declarados por el autor en el model-index (no verificados).
 
-| Benchmark | Metrica | Valor |
+| Tarea / Suite | Métrica | Valor |
 |---|---|---|
-| 4-Suite External OOD [4Z] | EER medio | 24,53 % |
-| 4-Suite External OOD [4Z] | ROC-AUC medio | 0,81124 |
-| OOD OpenFake Core (n=2.000) | EER | 33,10 % |
-| OOD OpenFake Reddit (n=1.600) | EER | 29,81 % |
-| OOD Synthbuster (n=1.200) | EER | 9,50 % (AUC 0,959) |
-| OOD Social-Recompressed (n=1.700) | EER | 25,71 % |
-| Held-Out CommFor-Eval (86+ generadores, n=2.000) | EER | 26,70 % |
-| Shuttle-3 2026 | EER | 0,38 % (AUC 0,9999) |
+| 4-Suite External OOD [4Z] | Mean EER (menor es mejor) | 0,2453 (24,53 %) |
+| 4-Suite External OOD [4Z] | Mean ROC-AUC | 0,81124 |
+| OOD OpenFake Core | EER | 0,331 (33,10 %) |
+| OOD OpenFake Reddit | EER | 0,29812 (29,81 %) |
+| OOD Synthbuster | EER | 0,095 (9,50 %) |
+| OOD Social-Recompressed | EER | 0,25707 (25,71 %) |
+| Held-Out CommFor-Eval (86+ generadores) | EER | 0,267 (26,70 %) |
 
-Comparativa declarada frente a modelos de tamaño similar o superior (4Z EER):
+Comparaciones declaradas por el autor en la model card:
 
-| Modelo | Parametros | 4Z EER |
-|---|---|---|
-| Tamarillo/ai-image-forensics-guard-tiny v3 | 21,8M | 24,53 % |
-| CommFor/vit-small-patch16-224 | 22M (224px) | 29,78 % |
-| Organika/sdxl-detector | 87M | 36,64 % |
-| umm-maybe/AI-image-detector | 86M | 37,76 % |
-| Tamarillo/ai-image-forensics-guard-small v3 | 92,9M | 18,69 % |
-| Tamarillo/ai-image-forensics-guard-base v3 | 316,3M | 18,19 % |
+| Modelo | Parámetros | 4Z EER | Notas |
+|---|---|---|---|
+| Tamarillo/ai-image-forensics-guard-tiny v3 | 21,8 M | 24,53 % | Este modelo |
+| Tamarillo/ai-image-forensics-guard-tiny v2.1 | 21,8 M | 25,49 % | Versión anterior |
+| CommFor/vit-small-patch16-224 | ~21,8 M | 29,78 % | A 224 px |
+| Organika/sdxl-detector | 87 M | 36,64 % | 4× mayor |
+| umm-maybe/AI-image-detector | 86 M | 37,76 % | 4× mayor |
+| Tamarillo/ai-image-forensics-guard-small v3 | 92,9 M | 18,69 % | Hermano, 224 px |
+| Tamarillo/ai-image-forensics-guard-base | 316,3 M | 18,19 % | Hermano, profesor |
 
-Tasas de falsos positivos en fotos reales a umbral 0,50: OpenFake Core 6,6 %, OpenFake Reddit 8,1 %, Synthbuster 0,5 %, Social-Recompressed 24,7 %.
+El autor también declara un EER del 0,38 % (AUC 0,9999) en Shuttle-3 2026 y una tasa de falsos positivos sobre fotos reales con umbral 0,50 de: OpenFake Core 6,6 %, OpenFake Reddit 8,1 %, Synthbuster 0,5 % y Social-Recomp 24,7 %.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplicable para despliegue típico; el modelo funciona en CPU. En GPU, 43,9 MB (FP16) caben sobradamente en cualquier GPU moderna.
-- Consumer GPUs: cualquier GPU con soporte ONNX Runtime o transformers basta (incluso integradas); el modelo está pensado para CPU y navegador WASM.
-- CPU: 88,4 ms por imagen con 4 hilos (ONNX FP32); el FP16 en WASM es la vía recomendada para navegador.
-- Despliegue: Transformers.js (`@huggingface/transformers`) en navegador, ONNX Runtime (Node, Python, móvil), biblioteca `transformers` de Hugging Face en Python. No se menciona soporte para vLLM, TGI ni Ollama (no aplicable, no es un LLM).
-- SDK y scripts: repositorio `duoi-bt/tamarillo-guardrails` en GitHub.
+- VRAM estimada para inferencia: inferior a 1 GB en FP16 (43,9 MB de pesos ONNX más activaciones de una imagen 384×384); el modelo cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: no requiere GPU; funciona en CPU de 4 hilos con 88,4 ms por imagen (ONNX estándar). En GPU, cualquier tarjeta con más de 1 GB de VRAM es suficiente (RTX 4090, A100, H100, etc.).
+- Cabe en GPU consumer: sí, en cualquier GPU consumer actual e incluso en dispositivos móviles y navegadores.
+- Opciones de despliegue: Transformers.js (`@huggingface/transformers`), ONNX Runtime (incluido WASM), biblioteca `transformers` de Hugging Face con safetensors, y cualquier runtime compatible con ONNX (por ejemplo, vLLM no aplica a este tipo de modelo de clasificación; llama.cpp tampoco es el formato habitual, aunque podría convertirse).
+- Latencia y throughput estimados: 88,4 ms por imagen en CPU de 4 hilos con el ONNX estándar (dato declarado por el autor). No se dispone de datos de throughput en GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Entrada | 4Z EER | Licencia | Formatos |
+| Modelo | Parámetros | Entrada | 4Z EER | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Tamarillo/ai-image-forensics-guard-tiny v3 | 21,8M | 384×384 | 24,53 % | Apache-2.0 | safetensors, ONNX FP16/FP32 |
-| CommFor/vit-small-patch16-224 | 22M | 224×224 | 29,78 % | no disponible | no disponible |
-| Organika/sdxl-detector | 87M | no disponible | 36,64 % | no disponible | no disponible |
-| Tamarillo/ai-image-forensics-guard-small v3 | 92,9M | 224×224 | 18,69 % | Apache-2.0 (familia) | no disponible |
-
-Entre los baselines probados de menos de 25M de parámetros, tiny v3 ofrece el mejor EER OOD, y supera a detectores 4 veces mayores como sdxl-detector. Si se necesita mayor precisión en servidor, la variante small (92,9M) reduce el EER a 18,69 %.
+| Tamarillo/ai-image-forensics-guard-tiny v3 | 21,8 M | 384×384 | 24,53 % | Apache-2.0 | HF Hub, ONNX, Transformers.js |
+| CommFor/vit-small-patch16-224 | ~21,8 M | 224×224 | 29,78 % | no disponible en la información | HF Hub |
+| Organika/sdxl-detector | 87 M | no disponible | 36,64 % | no disponible en la información | HF Hub |
+| umm-maybe/AI-image-detector | 86 M | no disponible | 37,76 % | no disponible en la información | HF Hub |
+| Tamarillo/ai-image-forensics-guard-small v3 | 92,9 M | 224×224 | 18,69 % | Apache-2.0 | HF Hub |
+| Tamarillo/ai-image-forensics-guard-base | 316,3 M | 384×384 | 18,19 % | Apache-2.0 | HF Hub |
 
 ## Limitaciones y advertencias
 
-- EER medio del 24,53 % en OOD: en escenarios adversarios reales, roughly una de cada cuatro imágenes se clasifica erróneamente al umbral de igual error; no apto como única fuente de verdad en decisiones críticas.
-- FPR elevado en imágenes sociales recomprimidas (24,7 % a umbral 0,50): las fotos reales comprimidas con JPEG/WebP agresivo generan muchos falsos positivos; se recomienda subir el umbral de decisión para alertado de baja FPR.
-- Rendimiento desigual por generador: excelente en Synthbuster (9,50 %) y Shuttle-3 (0,38 %), pero débil en OpenFake Core (33,10 %).
-- Ligera regresión frente a v2.1 en OpenFake Core limpio (31,40 % → 33,10 %) y en AUC de CommFor-Eval (0,829 → 0,811).
-- Métricas declaradas por el autor y no verificadas de forma independiente (campo `verified: false`).
-- Los generadores futuros no vistos en el corpus de 86 generadores pueden degradar el rendimiento; la detección de imágenes sintéticas es una carrera constante.
-- Sin limitaciones de licencia: Apache-2.0 permite uso comercial, modificación y distribución.
+- Tasa de falsos positivos elevada en algunas suites con umbral 0,50: hasta un 24,7 % en Social-Recomp y un 8,1 % en OpenFake Reddit. Para alertas de baja tasa de falsos positivos hay que subir el umbral de decisión o usar `guard-small`/`guard-base` en servidor.
+- Regresión frente a v2.1 en OpenFake Core (EER 31,40 % → 33,10 %) y en AUC de CommFor-Eval (0,829 → 0,811), aunque el EER de CommFor-Eval mejoró (26,95 % → 26,70 %).
+- Los resultados de benchmarks son declarados por el autor y no están verificados externamente (`verified: false` en el model-index).
+- Modelo de clasificación binaria: no explica el motivo de la clasificación ni localiza regiones manipuladas; solo devuelve la etiqueta artificial/humana.
+- Sin información sobre sesgos por tipo de imagen, demografía, estilo artístico o generador concreto más allá de las suites evaluadas.
+- La detección depende de que el generador de IA no haya sido entrenado para evadir detectores; un atacante con acceso al modelo puede buscar perturbaciones adversarias.
+- Licencia Apache-2.0: permite uso comercial con atribución; no se han declarado restricciones adicionales.
+- No hay datos sobre rendimiento en idiomas ni sobre entradas distintas de imágenes RGB de 384×384.
 
 ## Enlaces
 
-- Model card: https://huggingface.co/Tamarillo/ai-image-forensics-guard-tiny
-- Modelo profesor (base): https://huggingface.co/Tamarillo/ai-image-forensics-guard-base
-- Variante small: https://huggingface.co/Tamarillo/ai-image-forensics-guard-small
-- Backbone: https://huggingface.co/WinKawaks/vit-small-patch16-224
-- Dataset de entrenamiento: https://huggingface.co/datasets/Tamarillo/ai-image-forensics-bfree-2026
-- Dataset de entrenamiento: https://huggingface.co/datasets/Tamarillo/dit-image-forensics-2026
-- Demo en navegador: https://huggingface.co/spaces/Tamarillo/ai-image-forensics-guard-demo
-- Suite forense multimodal: https://huggingface.co/spaces/Tamarillo/multimodal-forensics-suite
+- Modelo en Hugging Face: https://huggingface.co/Tamarillo/ai-image-forensics-guard-tiny
+- Backbone base: https://huggingface.co/WinKawaks/vit-small-patch16-224
+- Dataset ai-image-forensics-bfree-2026: https://huggingface.co/datasets/Tamarillo/ai-image-forensics-bfree-2026
+- Dataset dit-image-forensics-2026: https://huggingface.co/datasets/Tamarillo/dit-image-forensics-2026
+- Demo en Spaces: https://huggingface.co/spaces/Tamarillo/ai-image-forensics-guard-demo
+- Suite multimodal de forense: https://huggingface.co/spaces/Tamarillo/multimodal-forensics-suite
 - SDK y scripts: https://github.com/duoi-bt/tamarillo-guardrails
+- Modelo hermano small: https://huggingface.co/Tamarillo/ai-image-forensics-guard-small
+- Modelo hermano base: https://huggingface.co/Tamarillo/ai-image-forensics-guard-base

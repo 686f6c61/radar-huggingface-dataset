@@ -2,98 +2,87 @@
 
 ## Resumen
 
-µSEM Lab embedded English vocabularies es un estudio experimental publicado por el autor veeso (no un modelo de producción) que explora hasta qué punto se puede reducir el vocabulario de un modelo de embeddings estáticos de tipo model2vec sin perder calidad en una tarea concreta de enrutamiento y clasificación. El modelo parte de `veeso/usem-lab-potion-2m-embedded-en`, que a su vez deriva de `minishlab/potion-base-2M`, y ofrece tres variantes de vocabulario: 4.000, 8.000 y 16.000 entradas, todas con anchura de 64 dimensiones y en formatos F32 e INT8 con una escala por fila.
+usem-lab-embedded-en-vocab-size es un estudio experimental del autor veeso sobre vocabularios ingleses embebidos de 4.000, 8.000 y 16.000 entradas, construidos a partir de los embeddings estáticos del modelo base veeso/usem-lab-potion-2m-embedded-en. No es un lanzamiento de modelo: es un banco de pruebas para medir hasta qué punto se puede reducir un vocabulario embebido y qué palabras, identificadores y nombres se pierden por el camino. Se enmarca en el issue veeso/esp-agent#86.
 
-El interés técnico reside en la metodología de selección de vocabulario: se parte de un vocabulario de referencia de 16.000 entradas (denominado C3), se añaden caracteres obligatorios, palabras nuevas del corpus de entrenamiento y se rellenan los huecos con piezas de Potion ordenadas por cercanía semántica, restringiendo el alfabeto a caracteres ASCII y símbolos vistos al menos cinco veces en el corpus. Las filas se copian por cadena de token (nunca por id) desde C3 o Potion, sin reentrenamiento, lo que permite aislar el efecto del tamaño del vocabulario.
+Técnicamente se trata de embeddings estáticos (arquitectura model2vec, sin capas transformer ni mecanismo de atención) con anchura fija de 64 dimensiones. El vocabulario se selecciona únicamente sobre el split de entrenamiento del dataset veeso/usem-lab-en-splits y las filas se copian del modelo base sin reentrenamiento: cada token toma su fila por cadena de token, nunca por id, porque los ids cambian al reducir el vocabulario.
 
-Es relevante como referencia metodológica para quienes despliegan embeddings estáticos en entornos embebidos con presupuesto de memoria muy ajustado, y como evidencia empírica de los límites prácticos de la compresión de vocabulario: 16.000 y 8.000 entradas mantienen la calidad en validación, mientras que 4.000 fallan los umbrales de Hit@3 y de acción incorrecta en ambos splits.
+Su relevancia es acotada pero clara para quien trabaja en despliegues embebidos: documenta el compromiso entre tamaño de vocabulario y calidad en tareas de enrutamiento y recuperación léxica, con métricas concretas de Hit@3 y de acciones erróneas en los splits de validación y test.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Embeddings estáticos (model2vec), sin transformer; tabla de embeddings de 64 dimensiones |
-| Parametros totales | Depende de la variante: 4.000 × 64, 8.000 × 64 o 16.000 × 64 (256.000, 512.000 y 1.024.000 valores respectivamente) |
+| Arquitectura | Embeddings estáticos (model2vec), sin capas transformer; anchura 64 |
+| Parametros totales | Hasta 16.000 filas × 64 dimensiones (vocabulario reducible a 4.000 u 8.000 entradas) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo de embeddings estáticos, sin ventana de contexto definida) |
+| Longitud de contexto | No disponible (los embeddings estáticos no tienen ventana de contexto en el sentido habitual) |
 | Tipos de cuantizacion | F32 e INT8 con una escala por fila |
 | Idiomas soportados | Inglés (en) |
 | Licencia | MIT |
-| Formato de pesos | safetensors, packed.bin (imagen versión 2 de esp-agent-pack), tokenizer.json, config.json, plan.json, recipe.json, reference.json |
+| Formato de pesos | safetensors; imágenes empaquetadas packed.bin en versión 3 (formato de esp-agent-pack) |
 
 ## Arquitectura y entrenamiento
 
-No hay entrenamiento en el sentido habitual: el modelo es una tabla de embeddings estáticos de 64 dimensiones por token, generada por model2vec a partir de `minishlab/potion-base-2M`. Las filas se copian por cadena de token desde el vocabulario de referencia C3 (16.000 entradas) o, si el token no existe allí, desde Potion; en ningún caso se reentrena. Los tokens que el entrenamiento nunca vio conservan la fila de Potion (`unused_rows_changed` es 0 en todos los `recipe.json`).
+El modelo no entrena una red neuronal nueva. Las filas proceden de la carpeta c3-embedded-adapted de veeso/usem-lab-potion-2m-embedded-en en el commit 24153ed1a280396342271b3163d1174b1764e4cb (16.000 × 64, "C3"), y los tokens de minishlab/potion-base-2M en el commit 389b9f64be5aa4ae7a6bc6fe95ef20ce485ae5da. La selección del vocabulario se hace solo sobre el split de entrenamiento de veeso/usem-lab-en-splits (commit fe1cb89b2a2ae34fc2c6e22122ed3fd32f2cfdcd) mediante el método build_vocab del estudio C3: caracteres obligatorios y sus formas con prefijo ##, hasta 1.000 palabras completas nuevas del texto de entrenamiento (con al menos 20 apariciones y divididas en dos o más piezas de Potion; 517 cumplen), y después las piezas de Potion más usadas por el texto de entrenamiento.
 
-La selección de vocabulario sigue el método `build_vocab` del estudio C3: primero 185 caracteres obligatorios y sus formas `##`, después hasta 1.000 palabras completas nuevas del texto de entrenamiento (con al menos 20 ocurrencias y fragmentadas en dos o más piezas de Potion; 517 cumplen), y finalmente las piezas de Potion más usadas por el corpus. La innovación es una regla de relleno para los huecos sin uso en entrenamiento: solo se admiten piezas que el texto inglés pueda producir, es decir, que todos sus caracteres tras un `##` inicial pertenezcan al alfabeto conservado (ASCII 33 a 126 más todo carácter visto al menos cinco veces en el corpus, 119 caracteres en total). En la variante de 16.000 entradas, 9.827 están usadas por el entrenamiento y 6.124 son relleno; frente a C3, la regla sustituye 1.564 entradas con caracteres no ASCII (1.546 de ellas caracteres sueltos como `##§` o `##½`) por piezas ASCII como `##33` o `##6th`.
+La novedad es una regla para el relleno (filler), los huecos que ningún texto de entrenamiento usa, ordenados por cercanía de significado. Una pieza de relleno debe ser producible por texto inglés: todos sus caracteres, tras un ## inicial, deben pertenecer al alfabeto conservado (ASCII 33 a 126 y todo carácter visto al menos cinco veces en el texto de entrenamiento). Con 16.000 entradas, 9.827 las usa el texto de entrenamiento y 6.124 son relleno; frente a C3, la regla sustituye 1.564 entradas con caracteres no ASCII (1.546 de ellas caracteres sueltos como ##§ y ##½) por 1.564 piezas ASCII como ##33 y ##6th. El alfabeto conservado tiene 119 caracteres, incluye °, µ, ® y las letras griegas usadas por el texto de entrenamiento, y no incluye π.
 
-El corpus de selección es el split de entrenamiento de `veeso/usem-lab-en-splits`, y el empaquetado lo realiza `esp-agent-pack` de esp-agent. Cada carpeta incluye comprobaciones de integridad: los ids del tokenizador coinciden con las filas, los tokens especiales `[PAD]`, `[UNK]`, `[CLS]`, `[SEP]` y `[MASK]` mantienen los ids 0 a 4, y la decodificación de `packed.bin` reproduce exactamente las filas de `model.safetensors` con diferencia vectorial inferior a 1e-7.
+Cada token toma su fila por cadena de token: la fila de C3 si C3 tiene el token, si no la de Potion, y si no la media de sus piezas de Potion (ningún token necesitó esta última regla). Las filas de Potion usadas son 29 en v4k, 32 en v8k y 1.564 en v16k. Los tokens de referencia que el entrenamiento nunca vio conservan la fila de Potion (unused_rows_changed es 0 en todos los recipe.json). Cada tamaño se almacena en F32 y en INT8 con una escala por fila; F32 es la comparación y solo INT8 por fila pasó al tablero de evaluación. Las imágenes packed.bin se reempaquetaron con esp-agent-pack (commit 577171a57bcde60c40228ac17c1ec14d73007c4b) en versión 3, que añade una huella del modelo en la cabecera: 8 bytes más por imagen empaquetada, sin cambios en vocabulario, escalas ni bytes de la tabla.
 
 ## Capacidades
 
-- Generación de embeddings estáticos de frases y tokens en inglés para similitud semántica, clasificación y recuperación.
-- Enrutamiento y selección de acciones en un agente embebido (tarea evaluada en el estudio, issue `veeso/esp-agent#86`).
-- Manejo de vocabulario técnico: identificadores, nombres propios y unidades como `°C` y `µs` (incluidos en los fixtures de referencia).
-- Tres tamaños de vocabulario intercambiables (4k, 8k, 16k) para ajustar el equilibrio entre memoria y calidad.
-- Cuantización INT8 por fila para reducir el espacio de almacenamiento en dispositivos embebidos.
-- No soporta tool calling, agentes multi-paso, visión, audio ni modo de razonamiento: es un modelo de embeddings, no un modelo generativo.
-- Capacidad multilingüe: solo inglés.
+- Representación de texto mediante embeddings estáticos de 64 dimensiones por token, sin generación autoregresiva.
+- Recuperación y comparación semántica por similitud entre vectores de tokens.
+- Enrutamiento de acciones y selección de candidatos (el estudio mide acciones erróneas y Hit@3).
+- Manejo de texto en inglés y de identificadores técnicos, con subconjuntos separados para nombres no vistos e identificadores técnicos.
+- Tokenización con piezas subpalabra (prefijo ##) y tokens especiales [PAD], [UNK], [CLS], [SEP] y [MASK] fijados en los ids 0 a 4 en vocabulario, added_tokens y postprocesador.
+- No dispone de tool calling, modo de razonamiento, visión, audio ni capacidades de agente: es un modelo de embeddings, no un modelo generativo.
 
 ## Casos de uso
 
-- Enrutamiento de intenciones en agentes embebidos: el modelo clasifica la intención del usuario y selecciona la acción adecuada; el estudio mide precisamente la tasa de acción incorrecta y el Hit@3 en validación y test, y las variantes de 16k y 8k mantienen la calidad del candidato de referencia.
-- Clasificación de texto en microcontroladores: con 4.000 entradas y 64 dimensiones en INT8, la tabla ocupa unos pocos cientos de kilobytes, lo que permite ejecutarla en dispositivos con RAM muy limitada.
-- Búsqueda semántica en documentación técnica: los embeddings permiten recuperar fragmentos por similitud, y el vocabulario conserva identificadores y unidades frecuentes en texto técnico.
-- Deduplicación y agrupación de mensajes: la similitud entre embeddings estáticos sirve para agrupar consultas o tickets repetidos sin necesidad de un transformer.
-- Filtrado previo en pipelines de NLP: como primera etapa de bajo coste antes de un modelo mayor, reduciendo el número de llamadas a modelos generativos.
-- Selección de vocabulario para otros modelos: la metodología `build_vocab` y la regla de relleno ASCII son reutilizables para construir vocabularios reducidos en dominios concretos.
-- Evaluación de compromisos memoria/calidad: las tres variantes permiten medir empíricamente cuánto se puede recortar el vocabulario antes de degradar la tarea objetivo.
+- Enrutamiento de intenciones en un asistente embebido: el modelo sirve para puntuar candidatos de acción comparando el embedding del texto de entrada con los de las acciones disponibles; el estudio mide precisamente acciones erróneas y Hit@3 en validación y test.
+- Búsqueda léxica y semántica en dispositivo: con 64 dimensiones por token y cuantización INT8 por fila, la tabla completa cabe en memoria muy reducida, lo que permite indexar y comparar textos en microcontroladores o entornos sin GPU.
+- Clasificación de texto corta en inglés: comparar el vector medio de una frase contra prototipos de clase, útil para filtros de spam, etiquetado de tickets o detección de idioma dentro de un pipeline en inglés.
+- Selección de vocabulario para otros modelos embebidos: los manifiestos y recipe.json documentan qué entradas se conservan, cuáles son relleno y cuántas filas provienen de C3 o de Potion, lo que sirve como referencia para diseñar vocabularios reducidos propios.
+- Evaluación de compromisos de tamaño en producción: permite reproducir el análisis de que 16.000 entradas mantienen la calidad del candidato, 8.000 la mantienen en validación pero pierden una acción y unos dos puntos de Hit@3 manual en test, y 4.000 incumplen los límites de Hit@3 y acciones erróneas en ambos splits y el enrutamiento en test.
+- Verificación de integridad de empaquetado: las comprobaciones documentadas (ids 0 a n−1, tabla de n filas igual a las puntuadas, decodificación de packed.bin idéntica a model.safetensors con diferencia vectorial por debajo de 1e-7) sirven como test de regresión para herramientas de empaquetado como esp-agent-pack.
+- Detección de degradación con nombres e identificadores no vistos: los subconjuntos separados de nombres no vistos e identificadores técnicos permiten medir cuánto pierde un vocabulario reducido en entidades fuera del dominio de entrenamiento.
 
 ## Benchmarks y rendimiento
 
-El estudio reporta resultados cualitativos sobre los splits de validación y test de `veeso/usem-lab-en-splits`, pero la información proporcionada no incluye la tabla numérica completa de `scores/validation.json` ni la de test. Los hallazgos descritos son:
-
-| Variante | Validación | Test |
-|---|---|---|
-| v16k | Mantiene la calidad del candidato de 16.000 entradas | No disponible en detalle |
-| v8k | Mantiene la calidad en validación | Una acción incorrecta más que el candidato y unas dos décimas de punto menos de Hit@3 manual |
-| v4k | No cumple los límites de Hit@3 ni de acción incorrecta | No cumple los límites de Hit@3, acción incorrecta ni enrutamiento |
-
-Los subconjuntos de nombres no vistos e identificadores técnicos se puntúan por separado y son pequeños, según advierte el propio autor. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo describe resultados cualitativos y relativos del estudio: con 16.000 entradas se mantiene la calidad del candidato de 16.000 entradas; con 8.000 se mantiene en validación, pero en test produce una acción errónea más que el candidato y pierde aproximadamente dos puntos de Hit@3 manual; con 4.000 se incumplen los límites de Hit@3 y de acciones erróneas en ambos splits, además del enrutamiento en test. No se proporcionan cifras absolutas de MMLU, HumanEval, GSM8K ni de ningún otro benchmark estándar.
 
 ## Requisitos de hardware
 
-- VRAM estimada: despreciable; la tabla completa en F32 para 16.000 entradas ocupa aproximadamente 4 MB (16.000 × 64 × 4 bytes) y en INT8 unos 1 MB más escalas. La variante de 4.000 entradas en INT8 ronda los 256 KB.
-- GPU recomendadas: no requiere GPU; está pensado para ejecución en CPU y en dispositivos embebidos.
-- Cabe en cualquier GPU de consumo e incluso en microcontroladores con suficiente RAM/flash.
-- Opciones de despliegue: la librería `model2vec` para Python; el formato `packed.bin` está pensado para el host Rust de esp-agent, que verifica la decodificación contra `model.safetensors`.
-- Latencia y throughput: no disponibles en la información proporcionada; al ser una tabla de búsqueda con pooling, la latencia es del orden de microsegundos por consulta en CPU, pero no se aportan cifras medidas.
+- VRAM estimada para inferencia: mínima. La tabla mayor es de 16.000 × 64 en F32 (aproximadamente 4 MB de pesos) o en INT8 con una escala por fila (aproximadamente 1 MB más escalas); los tamaños de 8.000 y 4.000 entradas ocupan la mitad y la cuarta parte.
+- GPU recomendadas: no se requiere GPU; el modelo cabe en CPU y en cualquier GPU consumer, incluida una RTX 4090, y también en hardware embebido.
+- Cabe en consumer GPU: sí, con margen amplio en cualquier tarjeta.
+- Opciones de despliegue: la librería model2vec para cargar los safetensors; las imágenes packed.bin se decodifican con esp-agent-pack (el host en Rust verifica la decodificación). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a embeddings estáticos.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parametros / vocabulario | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| veeso/usem-lab-embedded-en-vocab-size (v16k) | 16.000 × 64 | No aplica | Inglés | MIT | Hugging Face |
-| veeso/usem-lab-potion-2m-embedded-en (C3) | 16.000 × 64 | No aplica | Inglés | No disponible en la información | Hugging Face |
-| minishlab/potion-base-2M | 29.528 entradas × 64 | No aplica | Inglés | No disponible en la información | Hugging Face |
-
-El propio estudio señala que el vocabulario de 16.000 entradas ya supera a las 29.528 entradas de Potion en texto embebido, lo que motiva no construir la variante de 32.000. No se dispone de datos de rendimiento comparativos numéricos entre estos modelos en la información proporcionada.
+| veeso/usem-lab-embedded-en-vocab-size (v16k) | 16.000 entradas × 64 | No aplica | Mantiene la calidad del candidato de 16.000 entradas según la model card | MIT | Hugging Face, estudio no publicado como release |
+| veeso/usem-lab-potion-2m-embedded-en (C3) | 16.000 entradas × 64 | No aplica | Candidato de referencia del estudio | No disponible en la información | Hugging Face |
+| minishlab/potion-base-2M | 29.528 entradas | No aplica | Según la model card, el vocabulario de 16.000 entradas ya supera a Potion en texto embebido | No disponible en la información | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Es un estudio, no un release: el autor lo declara explícitamente y lo vincula a un issue concreto de esp-agent.
-- Solo inglés; no hay soporte multilingüe.
-- Los subconjuntos de evaluación de nombres no vistos e identificadores técnicos son pequeños, por lo que las conclusiones sobre ellos tienen poca potencia estadística.
-- La variante de 4.000 entradas no cumple los umbrales de calidad en ninguno de los dos splits y falla también en enrutamiento en test.
-- La variante de 8.000 pierde aproximadamente dos puntos de Hit@3 manual y comete una acción incorrecta más que el candidato en test.
-- Al ser embeddings estáticos, no hay razonamiento, generación libre ni tool calling; el riesgo de alucinación no aplica en el sentido generativo, pero sí el de asignar una acción incorrecta en enrutamiento.
-- La licencia MIT permite uso comercial, pero al tratarse de un estudio sin garantías de mantenimiento conviene evaluar su idoneidad antes de integrarlo en producción.
-- El vocabulario está optimizado para el corpus de entrenamiento de `usem-lab-en-splits`; en dominios distintos la cobertura de identificadores y nombres puede degradarse.
+- Es un estudio para el issue veeso/esp-agent#86, no un lanzamiento: el autor lo declara explícitamente y no debe tratarse como modelo de producción.
+- Los subconjuntos de nombres no vistos e identificadores técnicos son pequeños, por lo que sus métricas tienen poca potencia estadística.
+- Con 4.000 entradas se incumplen los límites de Hit@3 y de acciones erróneas en validación y test, y falla el enrutamiento en test; con 8.000 se pierde una acción y unos dos puntos de Hit@3 manual en test.
+- Solo soporta inglés; no hay capacidades multilingües.
+- Al ser embeddings estáticos, no genera texto ni razona: no sirve para tareas generativas, tool calling ni agentes.
+- El vocabulario reducido pierde palabras, identificadores y nombres que no aparecen en el texto de entrenamiento; el relleno ASCII sustituye caracteres no ASCII de C3, lo que puede afectar a texto con símbolos especiales.
+- No se documentan sesgos conocidos ni tasas de alucinación (no aplica a un modelo no generativo), pero tampoco hay evaluación de sesgos en la información disponible.
+- Licencia MIT: permite uso comercial sin restricciones documentadas, aunque la naturaleza experimental del artefacto desaconseja su uso directo en producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/veeso/usem-lab-embedded-en-vocab-size
 - Modelo base: https://huggingface.co/veeso/usem-lab-potion-2m-embedded-en
-- Modelo Potion original: https://huggingface.co/minishlab/potion-base-2M
+- Modelo de tokens Potion: https://huggingface.co/minishlab/potion-base-2M
 - Dataset de splits: https://huggingface.co/datasets/veeso/usem-lab-en-splits
 - Issue del estudio: https://github.com/veeso/esp-agent/issues/86

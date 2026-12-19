@@ -2,95 +2,97 @@
 
 ## Resumen
 
-Kandinsky ImageSR 2.0 es un modelo de superresolución de imagen desarrollado por KandinskyLab. Se distribuye como un bundle de Diffusers que permite la mejora a resolución nativa (×1) y el reescalado ×2 y ×4 de imágenes. El modelo emplea un transformer DiT (Diffusion Transformer) en BF16 con acondicionamiento de texto cero precalculado y modulación visual para 26 pasos de difusión, lo que elimina la necesidad de un codificador de texto en tiempo de inferencia.
+Kandinsky ImageSR 2.0 es un modelo de superresolucion de imagenes basado en difusion, desarrollado por KandinskyLab y publicado en Hugging Face bajo el identificador `kandinskylab/Kandinsky-ImageSR-2.0`. Resuelve el problema de la mejora de resolucion nativa (x1) y el reescalado x2 y x4 de imagenes mediante un transformer de difusion (DiT) de 3.958.950.976 parametros, distribuido como bundle de Diffusers con pesos en safetensors y BF16.
 
-El modelo resuelve el problema del reescalado de imágenes con control sobre el nivel de "creatividad" (detalle sintetizado frente a fidelidad al original), parametrizado mediante el valor `t` y un nivel de creatividad de 0 a 8. Está pensado tanto para flujos de trabajo en ComfyUI como para integración programática vía Python con la librería `kandinsky_image_sr`.
+El modelo incorpora acondicionamiento de texto cero precalculado y modulacion visual para 26 timesteps, lo que elimina la necesidad de un codificador de texto en inferencia y simplifica el pipeline. El transformer ocupa 7,39 GiB en disco y el repositorio completo 18,4 GB, incluyendo el VAE de FLUX.1-schnell (Apache-2.0). Es relevante ahora porque ofrece una alternativa MIT de codigo abierto para pipelines de restauracion y ampliacion de imagen en produccion, con soporte para ComfyUI, cuantizaciones GGUF, INT8 y W4A8, y tiempos de inferencia medidos en H100 (0,172 s para x1 compilado y 4,04 s para x4 compilado sobre una entrada de 1024x1024).
 
-Con 3.958.950.976 parámetros y un repositorio de 18,4 GB, el transformer ocupa 7,39 GiB en disco en BF16. La licencia MIT del transformer y del pipeline facilita su uso comercial, si bien el VAE incluido proviene de FLUX.1-schnell bajo Apache-2.0.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Diffusion Transformer (DiT) con acondicionamiento de texto cero precalculado y modulación visual |
-| Parámetros totales | 3.958.950.976 |
-| Parámetros activos | No aplica (no es MoE) |
+| Arquitectura | Transformer de difusion (DiT) con acondicionamiento de texto cero precalculado y modulacion visual para 26 timesteps |
+| Parametros totales | 3.958.950.976 (aproximadamente 4B) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible (modelo de imagen, no de texto) |
-| Tipos de cuantización | BF16 (principal), GGUF Q8_0, INT8 ConvRot, W4A8 ConvRot |
-| Idiomas soportados | No disponible (modelo de imagen sin condicionamiento de texto) |
+| Tipos de cuantizacion | BF16, GGUF Q8_0, INT8 ConvRot, W4A8 ConvRot |
+| Idiomas soportados | No disponible (modelo de imagen sin componente de texto) |
 | Licencia | MIT (transformer y pipeline); VAE bajo Apache-2.0 (FLUX.1-schnell) |
-| Formato de pesos | safetensors, GGUF |
+| Formato de pesos | safetensors (Diffusers); GGUF Q8_0 como variante adicional |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en un transformer de difusión (DiT) que opera sobre representaciones latentes de imagen. Una innovación destacable es la incorporación de acondicionamiento de texto cero precalculado y modulación visual para 26 pasos de difusión, lo que permite prescindir de un codificador de texto en inferencia y simplifica el despliegue. El transformer en BF16 ocupa 7,39 GiB en disco.
+El modelo es un transformer de difusion (DiT) de aproximadamente 4B parametros que opera como pipeline image-to-image de Diffusers (`KandinskyImageSRPipeline`). En lugar de depender de un codificador de texto en tiempo de inferencia, utiliza acondicionamiento de texto cero precalculado junto con modulacion visual para 26 timesteps, lo que reduce la complejidad del pipeline y el coste de memoria. El VAE incluido procede de `black-forest-labs/FLUX.1-schnell` bajo licencia Apache-2.0.
 
-El pipeline admite tres escalas (×1, ×2, ×4) con valores por defecto de `t` de 0,05, 0,15 y 0,244 respectivamente, y rangos ajustables. El parámetro `creativity` (0 a 8, por defecto 4) controla el equilibrio entre fidelidad y síntesis de detalle. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
+La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. Si se documenta el mecanismo de control de "creatividad" (rango 0-8, con nivel 4 por defecto) que ajusta el parametro `t` segun la escala: x1 usa t=0.05 (rango 0.005-0.118), x2 usa t=0.15 (rango 0.07-0.30) y x4 usa t=0.244 (rango 0.17-0.38). Tambien se menciona una ruta acelerada de inferencia con bloques DiT compilados, decodificador VAE compilado y FlashAttention-3, que reduce el tiempo de x4 de 7,98 s a 6,02 s en H100 80 GB para 1024² a 4096².
 
 ## Capacidades
 
-- Superresolución de imagen a resolución nativa (×1) con mejora de detalle.
-- Reescalado ×2 y ×4 de imágenes.
-- Control ajustable de creatividad (0 a 8) para modular la síntesis de detalle frente a la fidelidad.
-- Procesamiento por tiles con solapamiento configurable (por ejemplo, 25% de overlap) para imágenes de gran tamaño.
-- Integración con ComfyUI mediante nodo dedicado (`kandinsky-imagesr`).
-- Inferencia programática vía `KandinskyImageSRPipeline` en Python.
-- No soporta tool calling, agentes, ni capacidades multilingües de texto (es un modelo puramente de imagen).
+- Superresolucion de imagenes con factores x1 (mejora a resolucion nativa), x2 y x4.
+- Control de "creatividad" ajustable de 0 a 8 por escala, con nivel 4 por defecto.
+- Procesamiento por tiles con solapamiento configurable (25% en las mediciones publicadas) para entradas de gran tamano.
+- Integracion nativa con Diffusers mediante `KandinskyImageSRPipeline`.
+- Soporte de ComfyUI mediante nodo oficial (`kandinsky-imagesr`).
+- Variantes cuantizadas para despliegue con menor huella de memoria: GGUF Q8_0, INT8 ConvRot y W4A8 ConvRot.
+- Ruta de inferencia acelerada con compilacion de bloques DiT, VAE y FlashAttention-3.
+- Opcion `--taef1` en el runtime nativo para previsualizaciones mas rapidas a costa de detalle.
+- No dispone de capacidades de generacion de texto, razonamiento, codigo, tool calling ni agentes; es un modelo exclusivamente de imagen.
 
 ## Casos de uso
 
-- Restauración de fotografías antiguas o de baja resolución: el modo ×1 con creatividad ajustable permite recuperar detalle sin alterar en exceso la estructura original.
-- Reescalado de imágenes para impresión: el modo ×4 permite ampliar imágenes de 2048 × 2048 a 8192 × 8192 en 19,56 s en una H100, adecuado para flujos de producción de artes gráficas.
-- Mejora de imágenes generadas por otros modelos: integrable en pipelines de generación para aumentar la resolución final de salidas de difusión.
-- Preparación de assets para videojuegos o contenido digital: el reescalado ×2 con creatividad controlada permite generar texturas de mayor resolución de forma consistente.
-- Flujos de trabajo en ComfyUI: el nodo `kandinsky-imagesr` permite incorporar la superresolución como paso dentro de grafos de generación de imagen existentes.
-- Procesamiento por lotes en servidores: con soporte de cuantización GGUF Q8_0, INT8 y W4A8, permite reducir requisitos de VRAM en despliegues con múltiples GPUs.
-- Mejora de imágenes médicas o satelitales (con cautela): el procesamiento por tiles con solapamiento permite tratar imágenes de gran tamaño, aunque la naturaleza generativa exige validación experta.
+- Restauracion de archivo fotografico: el modelo permite mejorar imagenes historicas o de baja resolucion con x1 o x2, ajustando la creatividad para preservar fidelidad al original en lugar de inventar detalle.
+- Ampliacion de material de marketing: para activos graficos que deben imprimirse o mostrarse en pantallas de alta densidad, el factor x4 con tiles y solapamiento del 25% permite pasar de 1024x1024 a 4096x4096 en pocos segundos en H100.
+- Pipeline de e-commerce: normalizacion de imagenes de producto de proveedores a una resolucion minima comun antes de publicarlas, usando x2 con creatividad moderada para no alterar el producto.
+- Integracion en ComfyUI para flujos creativos: el nodo oficial permite encadenar ImageSR 2.0 despues de un modelo de generacion (por ejemplo FLUX o SDXL) para ampliar el resultado sin salir del grafo.
+- Superresolucion de fotogramas en produccion de video: aunque existe un modelo especifico (Kandinsky 6.0 Video Super-Resolution), ImageSR 2.0 puede aplicarse fotograma a fotograma en pipelines de postproduccion donde se priorice la calidad de imagen fija.
+- Despliegue en entornos con VRAM limitada: las variantes GGUF Q8_0, INT8 ConvRot y W4A8 ConvRot permiten ejecutar el modelo en GPUs de consumo o en servidores con menos de 10 GiB de VRAM, manteniendo el pipeline de Diffusers.
+- Servicio de mejora de imagen bajo demanda: con tiempos de 0,172 s (x1 compilado) a 4,04 s (x4 compilado) por tile de 1024x1024 en H100, es viable montar una API de superresolucion con SLA de segundos por peticion.
 
 ## Benchmarks y rendimiento
 
-Tiempos de inferencia en H100 80 GB con entrada de 1024 × 1024, 25% de solapamiento y un tile por llamada (`t = 0,025` en ×1, creatividad 4 en ×2 y ×4). Mediana de tres ejecuciones en caliente; excluye exportación PNG.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente reporta tiempos de inferencia en H100 80 GB (mediana de tres ejecuciones en caliente, sin exportacion PNG):
 
 | Escala | Eager | Compilado |
-|---|---:|---:|
-| ×1 | 0,327 s | 0,172 s |
-| ×2 | 2,86 s | 1,46 s |
-| ×4 | 7,96 s | 4,04 s |
+|---|---|---|
+| x1 | 0,327 s | 0,172 s |
+| x2 | 2,86 s | 1,46 s |
+| x4 | 7,96 s | 4,04 s |
 
-La ejecución compilada en ×4 alcanzó un pico de 9,35 GiB de VRAM en PyTorch. Para ×4 de 2048 × 2048 a 8192 × 8192, una ejecución compilada en BF16 tardó 19,56 s en una H100 y 11,88 s en dos H100. No se han publicado resultados de benchmarks de calidad de imagen (PSNR, SSIM, LPIPS) en la información disponible.
+El run compilado de x4 alcanzo un pico de 9,35 GiB de VRAM en PyTorch. Para x4 de 2048x2048 a 8192x8192, una ejecucion compilada en BF16 tardo 19,56 s en una H100 y 11,88 s en dos H100. La ruta acelerada reduce el tiempo de x4 (1024² a 4096²) de 7,98 s a 6,02 s en H100 80 GB con Creatividad 4.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el transformer BF16 ocupa 7,39 GiB en disco; la ejecución compilada en ×4 alcanzó 9,35 GiB de pico en H100. Las variantes INT8 y W4A8 reducen los requisitos, aunque no se especifican cifras exactas.
-- GPU recomendadas: H100 80 GB para producción de alta resolución; A100 como alternativa.
-- GPU de consumo: no se confirma compatibilidad con RTX 4090 u otras GPU de consumo en la información disponible, aunque el pico de 9,35 GiB sugiere que podría caber en GPUs con 12-16 GB o más, especialmente con cuantización.
-- Opciones de despliegue: `KandinskyImageSRPipeline` (Python), ComfyUI (nodo `kandinsky-imagesr`), variantes GGUF Q8_0, INT8 ConvRot y W4A8 ConvRot.
-- Latencia y throughput: ver tabla de benchmarks (0,172 s a 4,04 s según escala en H100 compilado).
+- VRAM estimada: el transformer BF16 ocupa 7,39 GiB en disco; el pico medido en x4 compilado es de 9,35 GiB de VRAM en PyTorch, mas el VAE y las activaciones intermedias.
+- GPU recomendadas: H100 80 GB para los tiempos publicados; A100 80 GB como alternativa razonable; en consumer, RTX 4090 (24 GB) deberia acomodar el modelo en BF16 con margen.
+- Cabe en GPU de consumo: si, en RTX 4090 y probablemente en GPUs de 16 GB usando las variantes INT8 ConvRot o W4A8 ConvRot; las variantes GGUF Q8_0 permiten despliegue con llama.cpp-like runtimes.
+- Opciones de despliegue: Diffusers (`KandinskyImageSRPipeline`), runtime nativo `kandinsky-image-sr`, ComfyUI mediante nodo oficial, y variantes GGUF/INT8/W4A8 para entornos con restricciones de memoria.
+- Latencia y throughput: 0,172 s (x1 compilado) y 4,04 s (x4 compilado) por tile de 1024x1024 en H100 80 GB; 11,88 s en dos H100 para x4 de 2048x2048 a 8192x8192.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. La comparativa con alternativas de superresolución (como Real-ESRGAN, SwinIR o StableSR) no está disponible en los datos facilitados.
+No se dispone de datos de benchmarks ni de comparativas publicadas en la informacion proporcionada frente a otros modelos de superresolucion. Como alternativas de la misma categoria pueden considerarse modelos de superresolucion basados en difusion como Stable Diffusion x4 Upscaler o Real-ESRGAN, pero no hay datos en la informacion disponible para establecer una comparacion cuantitativa fiable en parametros, contexto o rendimiento.
 
 ## Limitaciones y advertencias
 
-- El modelo es generativo: el nivel de creatividad puede introducir detalle sintetizado no presente en la imagen original, con riesgo de artefactos o alteraciones en rostros, texto y estructuras finas.
-- No dispone de condicionamiento de texto, por lo que no admite instrucciones semánticas durante el reescalado.
-- Los requisitos de VRAM para imágenes grandes pueden ser elevados; el procesamiento por tiles es necesario para resoluciones altas.
-- El VAE incluido proviene de FLUX.1-schnell bajo Apache-2.0, no bajo MIT; conviene revisar los términos de esa licencia para uso comercial.
-- No se han publicado métricas de calidad objetiva (PSNR, SSIM) ni evaluaciones de sesgo en la información disponible.
-- El uso en dominios críticos (imagen médica, forense, satelital) requiere validación experta debido a la naturaleza generativa del modelo.
+- No se han documentado sesgos conocidos en la model card; al ser un modelo de imagen, los sesgos dependerian de los datos de entrenamiento no detallados.
+- Riesgo de alucinacion visual: el parametro de creatividad controla cuanto detalle se inventa; valores altos pueden introducir texturas o elementos no presentes en la imagen original.
+- El acondicionamiento de texto es cero y precalculado, por lo que no se puede guiar la superresolucion con prompts de texto.
+- La licencia MIT cubre transformer y pipeline, pero el VAE incluido es Apache-2.0 (FLUX.1-schnell); hay que respetar ambas licencias en redistribucion.
+- Los tiempos publicados corresponden a H100 80 GB en BF16; las variantes cuantizadas tienen rendimiento distinto y no se han publicado sus tiempos.
+- El modelo esta orientado a imagen fija; para video existe un modelo separado (Kandinsky 6.0 Video Super-Resolution).
+- No se detallan datos de entrenamiento, por lo que no es posible evaluar la cobertura de dominios ni el comportamiento fuera de distribucion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0
+- Hugging Face: https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0
 - Demo en Hugging Face Spaces: https://huggingface.co/spaces/kandinskylab/Kandinsky-ImageSR-2.0-Demo
+- Repositorio GitHub: https://github.com/kandinskylab/kandinsky-image-sr
+- Sitio del laboratorio: https://kandinskylab.ai/
 - Variante GGUF Q8_0: https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-GGUF
 - Variante INT8 ConvRot: https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-INT8-ConvRot
 - Variante W4A8 ConvRot: https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-W4A8-ConvRot
-- Repositorio GitHub: https://github.com/kandinskylab/kandinsky-image-sr
 - Nodo ComfyUI: https://registry.comfy.org/nodes/kandinsky-imagesr
-- Guía de configuración ComfyUI: https://github.com/kandinskylab/kandinsky-image-sr/tree/main/comfyui
-- Sitio web KandinskyLab: https://kandinskylab.ai/
-- Modelo de superresolución de vídeo relacionado: https://huggingface.co/kandinskylab/Kandinsky-6.0-VSR-2.0-distilled2steps-Diffusers
-- Demo de superresolución de vídeo: https://huggingface.co/spaces/kandinskylab/Kandinsky-6.0-VSR-Demo
-- GitHub de superresolución de vídeo: https://github.com/kandinskylab/kandinsky-video-sr
+- Guia ComfyUI: https://github.com/kandinskylab/kandinsky-image-sr/tree/main/comfyui
+- Variante Flash 2B (BF16): https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-Flash
+- Modelo de video super-resolution relacionado: https://huggingface.co/kandinskylab/Kandinsky-6.0-VSR-2.0-distilled2steps-Diffusers
+- Demo de video super-resolution: https://huggingface.co/spaces/kandinskylab/Kandinsky-6.0-VSR-Demo
+- Repositorio de video super-resolution: https://github.com/kandinskylab/kandinsky-video-sr

@@ -43,8 +43,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "llmware/flux-2-klein-4b-mlx",
+  "renamed_at": "2026-12-19T10:12:53.934Z",
   "benchmarks": [],
   "sources": []
 }

@@ -2,49 +2,48 @@
 
 ## Resumen
 
-Namu-ginkgo-410m-s1235 es un checkpoint intermedio de preentrenamiento de un modelo de lenguaje de arquitectura Llama con aproximadamente 402 millones de parametros, publicado por el usuario namuguru en Hugging Face. No se trata de un modelo afinado para instrucciones ni de un asistente conversacional, sino de una instantanea (checkpoint) de un experimento de dinamica de entrenamiento, orientado a investigadores que estudian como evolucionan los pesos y las metricas durante el preentrenamiento.
+`namu-ginkgo-410m-s1235` es un checkpoint de preentrenamiento de un modelo de lenguaje de arquitectura Llama con 402.168.832 parametros (aproximadamente 410M), publicado por el usuario `namuguru` en Hugging Face. Por los tags del repositorio (`pretraining`, `training-dynamics`, `checkpoints`, `tensorboard`) y por el identificador `s1235`, se trata de una instantanea intermedia de un experimento de seguimiento de dinamica de entrenamiento, no de un modelo final ajustado para instrucciones ni para conversacion.
 
-El modelo se distribuye bajo una licencia de tipo "other" y acceso restringido (gated), lo que implica que cualquier uso requiere aceptar condiciones adicionales en la plataforma. El repositorio ocupa 1,6 TB, un tamano desproporcionado para 402 millones de parametros, lo que sugiere que contiene multiples checkpoints intermedios del mismo run de entrenamiento en lugar de un unico conjunto de pesos final.
+El modelo esta orientado exclusivamente al idioma ingles y se asocia al dataset `namuguru/canopy`. Su relevancia es principalmente de investigacion: permite estudiar la evolucion de las metricas de entrenamiento, comparar checkpoints de un mismo run y analizar fenomenos de dinamica de entrenamiento en un modelo de escala pequena. El repositorio es de acceso restringido (gated) y su licencia figura como `other`, sin que la informacion disponible detalle las condiciones concretas.
 
-Su relevancia es por tanto acotada y de caracter academico: resulta util para analisis de trayectorias de entrenamiento, estudios de estabilidad numerica, comparacion de estados intermedios y reproduccion de experimentos, pero no esta pensado para despliegue en produccion ni para tareas de inferencia general. La informacion publica disponible es muy limitada y no incluye model card detallada, resultados de evaluacion ni especificaciones de entrenamiento mas alla de los metadatos.
+Conviene senalar que el tamano del repositorio (1622.8 GB) es desproporcionado respecto a un unico checkpoint de 410M de parametros, lo que sugiere que el repositorio almacena multiples checkpoints, estados del optimizador y registros de TensorBoard del experimento completo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Llama (transformer decoder-only, segun tag del repositorio) |
-| Parametros totales | 402.168.832 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | ingles (en) |
-| Licencia | other (acceso restringido, gated) |
-| Formato de pesos | safetensors (tambien con artefactos de tensorboard) |
+| Arquitectura | Llama (transformer decoder-only, segun el tag `llama`) |
+| Parametros totales | 402.168.832 (segun metadatos del Hub) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; no se documentan variantes GGUF/AWQ/GPTQ) |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | `other` (condiciones no detalladas en la informacion disponible) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El repositorio esta etiquetado como `llama`, lo que indica una arquitectura transformer decoder-only con la topologia habitual de la familia Llama (atención causal, normalizacion RMSNorm, activaciones SwiGLU y embeddings rotatorios). Con 402 millones de parametros, el modelo se situa en la gama de modelos pequenos, comparable en escala a variantes tipo 360M-410M de otras familias. No se dispone de informacion publica sobre el numero de capas, dimension oculta, numero de cabezas de atencion ni vocabulario.
+La arquitectura es un transformer decoder-only de la familia Llama, con 402.168.832 parametros. El tag `llama` y el formato `safetensors` son los unicos datos tecnicos confirmados sobre la estructura; no se dispone de informacion sobre numero de capas, dimensiones de atencion, tipo de normalizacion, activaciones ni tamano de vocabulario.
 
-El entrenamiento se describe mediante los tags `pretraining` y `training-dynamics`, y el dataset asociado es `namuguru/canopy`. La nomenclatura del identificador (`s1235`) sugiere una semilla o un paso de entrenamiento concreto dentro de una serie de runs. El repositorio incluye artefactos de tensorboard, lo que apunta a un uso orientado al analisis de curvas de perdida y metricas internas. No hay informacion disponible sobre el volumen de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas como decodificacion especulativa o atencion lineal.
+El modelo procede de un proceso de preentrenamiento sobre el dataset `namuguru/canopy`, segun el tag `dataset:namuguru/canopy`. El identificador `s1235` y los tags `pretraining`, `training-dynamics` y `checkpoints` indican que se trata de un punto de control intermedio de un run de entrenamiento, probablemente correspondiente al paso o iteracion 1235. No se dispone de informacion sobre el numero total de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO o tecnicas de ajuste por preferencias, ni sobre innovaciones tecnicas como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva basica, heredada de un modelo Llama preentrenado sin ajuste por instrucciones.
-- Modelado de lenguaje y continuacion de texto en ingles.
-- No se ha documentado soporte de tool calling ni function calling.
-- No se ha documentado soporte de agentes ni razonamiento multi-paso.
-- Capacidades multilingues no documentadas; el unico idioma declarado es el ingles.
-- No se ha documentado modo thinking, vision ni audio.
-- Utilidad principal como objeto de estudio de dinamica de entrenamiento, no como modelo de proposito general.
+- Generacion de texto autoregresiva en ingles, como capacidad base de un modelo preentrenado de 410M.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni de razonamiento multi-paso.
+- Capacidad multilingue limitada al ingles segun el tag de idioma.
+- No se documenta modo de razonamiento extendido, vision, audio ni otras modalidades.
+- Al ser un checkpoint de preentrenamiento intermedio, no cabe esperar comportamiento de asistente ni alineacion conversacional.
 
 ## Casos de uso
 
-- Investigacion de dinamica de entrenamiento: el checkpoint permite analizar la evolucion de los pesos, la norma de los gradientes y las curvas de perdida en un paso concreto (`s1235`) de un run de preentrenamiento, comparandolo con otros checkpoints de la misma serie.
-- Reproducibilidad de experimentos: al incluir artefactos de tensorboard, facilita la verificacion de resultados y la comparacion entre semillas o configuraciones de hiperparametros.
-- Estudio de estabilidad numerica: con 402M de parametros y pesos en safetensors, es adecuado para medir la sensibilidad a la cuantizacion y el comportamiento de las activaciones en modelos pequenos.
-- Analisis de sesgos en preentrenamiento: al ser un modelo base sin alineacion, permite estudiar que sesgos estan presentes en la fase de preentrenamiento antes de cualquier ajuste por instrucciones.
-- Docencia y formacion: sirve como ejemplo practico de estructura de repositorio de checkpoints, uso de safetensors y organizacion de artefactos de tensorboard en un proyecto de investigacion.
-- Punto de partida para fine-tuning experimental: investigadores que quieran comparar el efecto de afinar un checkpoint intermedio frente a uno final pueden usar este modelo como base controlada, siempre que acepten las condiciones de acceso.
+- Investigacion de dinamica de entrenamiento: el checkpoint permite analizar la evolucion de la perdida y de las metricas registradas en TensorBoard a lo largo del run, comparando `s1235` con otros checkpoints del mismo experimento para detectar fases de aprendizaje, inestabilidades o cambios de regimen.
+- Analisis de escalado en modelos pequenos: con 402M de parametros, sirve como punto de referencia en estudios de escalado que comparan modelos de 100M-1B bajo el mismo dataset (`namuguru/canopy`) y la misma receta de entrenamiento.
+- Extraccion de caracteristicas y representaciones: los estados ocultos de un transformer Llama preentrenado en ingles pueden emplearse para tareas de clasificacion o clustering sobre texto, aunque sin garantias de calidad al ser un checkpoint intermedio.
+- Reproducibilidad de experimentos: al estar acompanado de registros de TensorBoard y del dataset asociado, permite reproducir y auditar el pipeline de preentrenamiento en un entorno de investigacion.
+- Punto de partida para ajuste fino experimental: puede utilizarse como inicializacion para probar tecnicas de fine-tuning o de instruccion en un modelo de bajo coste computacional, comparando el efecto de partir de un checkpoint intermedio frente a uno final.
+- Estudio de sesgos y calidad linguistica en ingles: util para medir como evolucionan sesgos y fluidez en las primeras fases del preentrenamiento, dado que el checkpoint captura un estado temprano del modelo.
 
 ## Benchmarks y rendimiento
 
@@ -52,37 +51,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16: aproximadamente 0,8 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica, entre 1,5 y 3 GB segun longitud de contexto.
-- VRAM estimada en cuantizacion de 8 bits: en torno a 0,4-0,5 GB para pesos; en 4 bits, alrededor de 0,2-0,3 GB.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente (RTX 3060, RTX 4060, RTX 4090); tambien cabe en GPUs de datacenter como A100 o H100, aunque estan sobredimensionadas para este tamano.
-- Cabe holgadamente en GPU consumer; incluso es viable en CPU para inferencia de baja latencia.
-- Opciones de despliegue: llama.cpp, Ollama, vLLM y TGI son compatibles en teoria con la arquitectura Llama, aunque la disponibilidad real depende de que los pesos sean convertibles a GGUF y de las condiciones de acceso.
-- Latencia y throughput estimados: no disponibles; al tratarse de un checkpoint de investigacion sin model card, no hay mediciones publicadas.
+- VRAM estimada para inferencia en FP16/BF16: aproximadamente 0.8 GB solo para pesos (402M parametros), mas overhead de activaciones y cache KV; en la practica, alrededor de 1-2 GB para secuencias cortas.
+- VRAM estimada en cuantizacion de 8 bits: aproximadamente 0.4-0.6 GB para pesos.
+- VRAM estimada en cuantizacion de 4 bits: aproximadamente 0.25-0.4 GB para pesos (requiere convertir los safetensors a GGUF u otro formato, no documentado).
+- GPU recomendadas: cualquier GPU consumer con 4 GB o mas de VRAM es suficiente (por ejemplo, RTX 3060, RTX 4060, RTX 4090); tambien cabe en CPU.
+- Cabe en GPU consumer: si, con margen amplio, dado el tamano de 410M.
+- Opciones de despliegue: al ser un checkpoint Llama en safetensors, es compatible con librerias estandar de transformers; para inferencia optimizada podria convertirse a GGUF para llama.cpp u Ollama, o servirse con vLLM/TGI, aunque no se documenta ninguna de estas rutas en la informacion disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Enfoque |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| namu-ginkgo-410m-s1235 | 402M | no disponible | other (gated) | Restringida | Checkpoint de investigacion |
-| Pythia-410M | 410M | 2048 | Apache 2.0 | Abierta | Serie de checkpoints para estudio |
-| GPT-Neo-125M / 1.3B | 125M / 1.3B | 2048 | MIT | Abierta | Modelo base de investigacion |
-| SmolLM-360M | 360M | 2048 | Apache 2.0 | Abierta | Modelo pequeno para edge |
+| namu-ginkgo-410m-s1235 | 402M | No disponible | `other` | Gated en Hugging Face | Checkpoint intermedio de preentrenamiento en ingles |
+| Modelos Llama de ~400M de la comunidad | ~400M | No disponible | Variable | Publicos en Hugging Face | No se dispone de datos concretos para comparar en la informacion proporcionada |
+| Modelos tipo GPT-2 small | 124M | 1024 | MIT (segun version) | Publicos | Referencia clasica de escala similar, pero de menor tamano |
+| Modelos tipo Pythia 410M | 410M | 2048 | Apache 2.0 | Publicos | Referencia de escala equivalente con checkpoints intermedios publicados |
 
-La comparacion con Pythia-410M es la mas directa por escala y por su naturaleza de suite de checkpoints orientada al estudio de dinamica de entrenamiento. La diferencia principal es la disponibilidad: Pythia es abierta y ampliamente documentada, mientras que namu-ginkgo-410m-s1235 es de acceso restringido y carece de documentacion publica sobre datos, tokens y evaluaciones.
+La comparativa con Pythia 410M es la mas cercana en escala y en filosofia de publicacion de checkpoints intermedios, pero no se dispone de datos de rendimiento del modelo aqui descrito para establecer una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Modelo base sin ajuste por instrucciones: no debe esperarse un comportamiento de asistente ni respuestas alineadas.
-- Riesgo elevado de alucinacion y de generar contenido incoherente o repetitivo, especialmente fuera de distribuciones similares al corpus de entrenamiento.
-- Sesgos desconocidos: al no publicarse la composicion del dataset `namuguru/canopy`, no es posible evaluar sesgos de genero, raza, idioma o dominio.
-- Limitacion idiomatica: solo se declara soporte de ingles; el rendimiento en castellano es previsiblemente bajo y no esta documentado.
-- Licencia "other" con acceso gated: es imprescindible revisar los terminos en Hugging Face antes de cualquier uso, incluido el comercial, que puede estar restringido o prohibido.
-- Repositorio de 1,6 TB: la descarga completa es costosa en almacenamiento y ancho de banda; conviene descargar solo los archivos necesarios.
-- Sin model card, sin evaluaciones y sin garantias de soporte: no es recomendable para produccion.
-- Fecha de creacion y actualizacion en 2026: verificar la vigencia y posibles actualizaciones del repositorio antes de usarlo.
+- Es un checkpoint intermedio de preentrenamiento (`s1235`), por lo que su calidad como modelo final no esta garantizada y probablemente sea inferior a la de un checkpoint tardio o ajustado.
+- Solo soporta ingles; no hay evidencia de capacidades multilingues.
+- No se documenta alineacion (RLHF/DPO), por lo que puede generar contenido sesgado, ofensivo o factualmente incorrecto sin filtros.
+- Riesgo de alucinacion elevado en un modelo de 410M sin ajuste instructivo.
+- La licencia es `other` y las condiciones no estan detalladas en la informacion disponible; debe revisarse antes de cualquier uso comercial.
+- El acceso es restringido (gated): requiere aceptar condiciones en Hugging Face, lo que limita la reproducibilidad publica.
+- El repositorio ocupa 1622.8 GB, lo que implica un coste de almacenamiento y descarga muy elevado si se pretende clonar completo; conviene descargar solo los archivos del checkpoint necesarios.
+- No se dispone de informacion sobre la longitud de contexto soportada, lo que impide planificar casos de uso con ventanas largas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/namuguru/namu-ginkgo-410m-s1235
 - Dataset asociado: https://huggingface.co/datasets/namuguru/canopy
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion disponible.

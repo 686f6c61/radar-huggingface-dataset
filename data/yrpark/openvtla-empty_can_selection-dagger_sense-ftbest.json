@@ -40,11 +40,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Walmart - Google Maps",
-      "url": "https://www.google.com/maps/search/Walmart/",
-      "snippet": "Chain retailer with a vast selection including groceries, apparel, home goods & electronics. Find local businesses, view maps and get …"
-    }
-  ]
+  "sources": []
 }

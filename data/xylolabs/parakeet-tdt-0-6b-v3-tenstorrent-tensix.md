@@ -2,92 +2,96 @@
 
 ## Resumen
 
-Xylolabs/parakeet-tdt-0.6b-v3-Tenstorrent-Tensix es una version adaptada del modelo de reconocimiento automatico del habla (ASR) nvidia/parakeet-tdt-0.6b-v3, preparada por Xylolabs para su ejecucion sobre aceleradores NPU de Tenstorrent (arquitectura Tensix). El modelo base, desarrollado por NVIDIA, emplea una arquitectura TDT (Token-and-Duration Transducer) con aproximadamente 600 millones de parametros y soporta 25 idiomas europeos. Esta variante no introduce cambios en la arquitectura ni en el entrenamiento: se limita a redondear los pesos de las multiplicaciones matriciales a nueve bits de mantisa (formato que el autor denomina RNE9) y almacenarlos como float32, de modo que el modelo pueda cargarse en el runtime tensix-runner para hardware Tenstorrent.
+Parakeet TDT 0.6B v3 para Tenstorrent Tensix es una exportación cuantizada del modelo de reconocimiento automático del habla (ASR) `nvidia/parakeet-tdt-0.6b-v3`, publicada por Xylolabs para ejecutarse sobre aceleradores Tenstorrent (arquitectura Tensix, en concreto Blackhole). El modelo original de NVIDIA emplea una arquitectura FastConformer con decodificación TDT (Token-and-Duration Transducer) y 0,6 mil millones de parámetros, orientada a transcripción multilingüe en 25 idiomas europeos.
 
-La relevancia de esta publicacion es practica: demuestra que la precision del modelo base se preserva casi intacta tras la cuantizacion orientada a Tensix. Segun la model card, la tasa de error de palabras (WER) sobre LibriSpeech test-clean es del 2,03 % frente al 2,05 % del modelo original en float32, y sobre 13 clips de dev-clean los resultados son identicos palabra por palabra. El repositorio ocupa 2,5 GB y requiere unos 2,7 GB de memoria para procesar una locucion de 30 segundos en batch 1.
+Esta variante mantiene los 271 pesos de multiplicación de matrices redondeados a 9 bits de mantisa en formato `fp32-rne9`, mientras que el resto de tensores (submuestreo, convoluciones depthwise, normalizaciones, sesgos y embeddings del predictor) permanecen en float32. El resultado es un paquete de 2,5 GB con nombres y formas idénticos al modelo original, pensado para inferencia de bajo consumo en hardware Tenstorrent mediante `tensix-runner`.
 
-El modelo se distribuye bajo licencia CC BY 4.0, la misma que el modelo base de NVIDIA, e incluye los pesos en safetensors con nombres y formas de tensor compatibles con la clase `ParakeetForTDT` de Transformers, lo que permite cargarlo directamente sin conversiones adicionales.
+Su relevancia radica en que demuestra que un modelo ASR de producción puede ejecutarse en un único chip Blackhole p300c con un factor de tiempo real de 104x y un consumo de 46,7 W, con una tasa de error de palabra (WER) del 2,00 % en LibriSpeech test-clean, lo que abre la puerta a transcripción local de alta eficiencia energética.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | TDT (Token-and-Duration Transducer); encoder con atencion y feed-forward, convoluciones pointwise y depthwise, predictor LSTM de dos capas y joint head |
-| Parametros totales | aproximadamente 0,6 mil millones (modelo base) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (evaluado con locuciones de 30 segundos) |
-| Tipos de cuantizacion | float32 con redondeo RNE9 (9 bits de mantisa, 14 bits bajos a cero) en 271 pesos de multiplicacion matricial; resto de tensores en float32 sin cambios |
+| Arquitectura | FastConformer con decodificación TDT (Token-and-Duration Transducer) |
+| Parámetros totales | 0,6 mil millones (600 M) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (ventana de audio de 30 s en la medición de memoria) |
+| Tipos de cuantización | `fp32-rne9` (9 bits de mantisa en pesos matmul, float32 en el resto) |
 | Idiomas soportados | 25: en, es, fr, de, bg, hr, cs, da, nl, et, fi, el, hu, it, lv, lt, mt, pl, pt, ro, sk, sl, sv, ru, uk |
 | Licencia | CC BY 4.0 |
-| Formato de pesos | safetensors (carpeta `fp32-rne9/`, 2,508 GB de payload) |
+| Formato de pesos | safetensors (float32, empaquetado para Tenstorrent Tensix) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transducer TDT de NVIDIA. La arquitectura combina un encoder (con atencion, capas feed-forward y convoluciones pointwise y depthwise), un predictor basado en LSTM de dos capas y una cabeza conjunta (joint head) que emite tokens y predicciones de duracion. Esta variante de Xylolabs no reentrena ni modifica la topologia: conserva los nombres y formas de tensor del modelo original para que `ParakeetForTDT` de Transformers lo cargue directamente.
+El modelo base es un FastConformer de NVIDIA con decodificación TDT, un esquema de transducer que predice conjuntamente tokens y duraciones, lo que permite alinear audio y texto sin necesidad de modelos externos de alineamiento. La exportación de Xylolabs no reentrena el modelo: toma los pesos de `nvidia/parakeet-tdt-0.6b-v3` y aplica un redondeo a 9 bits de mantisa (`fp32-rne9`) sobre los 271 tensores de multiplicación de matrices, dejando el resto en float32 para preservar precisión en capas sensibles (convoluciones depthwise, normalizaciones y sesgos).
 
-La unica transformacion aplicada es el redondeo RNE9 (round-to-nearest-even a nueve bits de mantisa fraccionaria) sobre 271 tensores de multiplicacion matricial, dejando los 14 bits bajos de cada float32 a cero. Los 452 tensores restantes (subsampling, taps depthwise, normalizaciones, sesgos y embedding del predictor) permanecen identicos bit a bit al modelo base. La validacion confirma que cada tensor `fp32rne9` equivale al del modelo original redondeado a nueve bits. No se documentan datos de entrenamiento, numero de tokens ni procesos de RLHF o DPO en la informacion disponible, ya que corresponden al modelo base de NVIDIA y no se detallan aqui.
+Los nombres y formas de los tensores coinciden con el modelo upstream, según se documenta en `EXPORT-FORMAT.md`. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo original dentro de la información proporcionada.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla (transcripcion de audio a texto) en 25 idiomas europeos.
-- Decodificacion greedy TDT con prediccion conjunta de tokens y duraciones.
-- Compatibilidad directa con Transformers mediante `ParakeetForTDT`.
-- Ejecucion sobre NPU Tenstorrent (Blackhole y Wormhole) a traves de tensix-runner.
-- Procesamiento de locuciones de al menos 30 segundos con un pico de memoria de aproximadamente 2,7 GB en batch 1.
-- El runner rechaza explicitamente el parametro `--language` para este modelo, por lo que la seleccion de idioma no se controla por argumento en la herramienta de referencia.
-- No se documentan capacidades de tool calling, agentes, vision ni audio mas alla de la transcripcion.
+- Reconocimiento automático del habla (ASR) multilingüe en 25 idiomas europeos.
+- Decodificación TDT greedy con alineamiento implícito de tokens y duraciones.
+- Transcripción de audio mono a 16 kHz (las mediciones se realizan con audio de 16 kHz mono).
+- Ejecución sobre aceleradores Tenstorrent Tensix (Blackhole p300c) mediante `tensix-runner`.
+- Exportación compatible con nombres y formas del modelo original de NVIDIA.
+- No se documentan capacidades de visión, audio generativo, tool calling ni agentes; es un modelo exclusivamente ASR.
 
 ## Casos de uso
 
-- Transcripcion de reuniones y actas: el modelo procesa locuciones de 30 segundos en batch 1 con 2,7 GB de memoria, adecuado para pipelines de resumen automatico en servidores con NPU Tenstorrent.
-- Subtitulado multilingue: al cubrir 25 idiomas europeos, permite generar subtitulos en una sola pasada para contenido audiovisual con mezcla de lenguas (por ejemplo, espanol, frances y aleman).
-- Atencion al cliente basada en voz: integrado en un sistema de telefonia, transcribe llamadas en tiempo casi real sobre hardware Tensix de bajo consumo.
-- Investigacion en ASR sobre hardware alternativo: sirve como referencia para estudiar el impacto del redondeo RNE9 en la precision, dado que se documentan comparaciones directas de WER frente al modelo float32.
-- Despliegue en el borde (edge): el tamano de 2,5 GB y su precision casi intacta lo hacen viable en dispositivos con NPU Tenstorrent y memoria limitada.
-- Generacion de transcripciones para corpus academicos: la licencia CC BY 4.0 permite su uso en investigacion y en productos comerciales con atribucion.
-- Verificacion de portabilidad de modelos ASR: util para equipos que evaluan migrar inferencia de GPU a NPU sin perder calidad, gracias a las pruebas token a token reportadas.
+- Transcripción local de reuniones y llamadas: el modelo procesa audio de 16 kHz mono con un RTF en régimen estable de 0,0096 (104x tiempo real) en un solo chip Blackhole, lo que permite transcribir horas de audio en minutos sin depender de la nube.
+- Subtitulado y accesibilidad en tiempo real: con 46,7 W de consumo por chip y decodificación greedy, es viable integrarlo en dispositivos de borde para generar subtítulos en 25 idiomas europeos.
+- Procesamiento por lotes de archivos de voz en servidores con aceleradores Tenstorrent: el paquete de 2,5 GB y la carga de 5,7 s permiten desplegar múltiples instancias por chip para pipelines de transcripción masiva.
+- Transcripción multilingüe de contenidos audiovisuales: al cubrir 25 idiomas (incluidos es, fr, de, it, pl, ru, uk), sirve para indexar y buscar contenido en plataformas europeas.
+- Integración en sistemas de atención al cliente con grabaciones: el modelo transcribe conversaciones para análisis posterior de calidad y cumplimiento, ejecutándose en hardware de bajo consumo.
+- Investigación en eficiencia energética de ASR: el paquete permite reproducir las mediciones de WER (2,00 % en 40 clips de test-clean) y de potencia (46,7 W) para comparar estrategias de cuantización en Tensix.
 
 ## Benchmarks y rendimiento
 
-| Pesos | 13 clips LibriSpeech dev-clean (WER) | LibriSpeech test-clean, primeras 200 locuciones por ID (WER) |
-|---|---:|---:|
-| Xylolabs `fp32-rne9/` | 2,27 % (4/176) | 2,03 % (94/4.634) |
-| Modelo base, float32 | 2,27 % (4/176) | 2,05 % (95/4.634) |
+| Prueba | Resultado |
+|---|---|
+| WER LibriSpeech dev-clean (13 clips, fp32-rne9) | 2,27 % (4/176) |
+| WER LibriSpeech test-clean (200 clips, fp32-rne9) | 2,03 % (94/4.634) |
+| WER LibriSpeech test-clean (40 clips, Blackhole p300c) | 2,00 % |
+| RTF régimen estable (1 chip Blackhole p300c) | 0,0096 (104,2x tiempo real) |
+| RTF en frío (pass 1, caché de programa variable) | 0,87 |
+| Potencia de chip (hwmon TT-KMD) | 46,7 W |
+| Tiempo de carga | 5,7 s |
+| Memoria a 30 s de audio | 2,705 GB |
 
-En los 13 clips de dev-clean las transcripciones coinciden palabra por palabra con el modelo base (CER de 10/815 en ambos). En las 200 locuciones de test-clean difiere una sola transcripcion. La validacion de tensix-runner reporta PCC por capa en Blackhole y Wormhole simulados con ttsim, y transcripcion completa de dos clips en Blackhole ttsim con igualdad token a token frente a Transformers (38 de 38 y 24 de 24 ids).
+Las mediciones en Blackhole se realizaron con batch 1, decodificación TDT greedy, relojes de fábrica, `ttnn 0.83.0` y `tensix-runner` commit `61c7a31`, sobre 361,96 s de audio de 16 kHz mono normalizado con `BasicTextNormalizer`. La referencia en CPU float32 se obtuvo con `transformers 5.27.0`.
 
 ## Requisitos de hardware
 
-- Memoria para inferencia: aproximadamente 2,705 GB para una locucion de 30 segundos en batch 1 (2,508 GB de pesos, 10 KB de estado del predictor y 197 MB de memoria de trabajo pico).
-- Hardware objetivo: NPU Tenstorrent Blackhole y Wormhole; las pruebas de precision se realizaron en GPU NVIDIA y las de capa/transcripcion en simulador ttsim.
-- CPU: se uso x86_64 para la exportacion y verificacion de tensores.
-- Cabe en GPU de consumo: si, dado el tamano de 2,5 GB en float32; no se especifican modelos concretos de GPU en la informacion disponible.
-- Despliegue: tensix-runner (commit `eee02df` o posterior) con el comando `tensix-runner transcribe`; tambien cargable en Transformers 5.27.0 mediante `ParakeetForTDT`.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM/memoria: 2,705 GB a 30 s de audio (según la tabla del autor); el paquete en disco ocupa 2,508 GB.
+- GPU/acelerador recomendado: un chip Tenstorrent Blackhole p300c (medido). No se documenta compatibilidad con Wormhole ni con GPUs NVIDIA/AMD en esta exportación.
+- GPU de consumo: no disponible; el formato está empaquetado para Tensix y no se indica que funcione en GPUs consumer.
+- Opciones de despliegue: `tensix-runner` (transcribe CLI) sobre Tenstorrent; descarga con `hf download`. No se documentan vLLM, llama.cpp, Ollama ni TGI para este paquete.
+- Latencia y throughput: RTF 0,0096 en régimen estable (104,2x tiempo real); RTF 0,87 en la primera pasada por la caché de programa variable; carga de 5,7 s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | WER (LibriSpeech test-clean) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento ASR | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Xylolabs parakeet-tdt-0.6b-v3-Tenstorrent-Tensix | ~0,6 B | no disponible | 2,03 % (200 locuciones) | CC BY 4.0 | Hugging Face, requiere tensix-runner |
-| nvidia/parakeet-tdt-0.6b-v3 (base) | ~0,6 B | no disponible | 2,05 % (200 locuciones) | CC BY 4.0 | Hugging Face |
-| Otras variantes ASR de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Xylolabs parakeet-tdt-0.6b-v3-Tenstorrent-Tensix | 0,6 B | audio 30 s (medido) | WER 2,00-2,03 % en LibriSpeech test-clean | CC BY 4.0 | Hugging Face, para Tenstorrent |
+| nvidia/parakeet-tdt-0.6b-v3 (base) | 0,6 B | no disponible | no disponible en esta ficha | CC BY 4.0 | Hugging Face |
+| Otros modelos ASR comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos de benchmarks de modelos alternativos en la información proporcionada, por lo que la comparativa se limita al modelo base y a esta exportación cuantizada.
 
 ## Limitaciones y advertencias
 
-- El modelo esta optimizado para hardware Tenstorrent; fuera de tensix-runner o de Transformers su uso requiere adaptaciones.
-- El runner de referencia rechaza el parametro `--language`, por lo que no se puede forzar el idioma de salida en esa herramienta.
-- El redondeo RNE9 introduce una diferencia minima pero real: una de 200 transcripciones difiere del modelo base.
-- No se documentan sesgos especificos ni tasas de alucinacion; al ser un modelo ASR, los errores se manifiestan como sustituciones u omisiones de palabras, no como texto inventado.
-- La evaluacion se limita a LibriSpeech en ingles; no hay datos de WER para los otros 24 idiomas en la informacion disponible.
-- La licencia CC BY 4.0 exige atribucion tanto a Xylolabs como a NVIDIA (el archivo NOTICE detalla los cambios); es compatible con uso comercial con esa condicion.
-- El modelo base es de NVIDIA y esta fechado en 2026; conviene verificar actualizaciones del repositorio original.
+- Es una exportación cuantizada a 9 bits de mantisa en pesos matmul; el WER puede degradarse ligeramente frente al modelo original en dominios distintos de LibriSpeech.
+- Solo se han publicado mediciones en LibriSpeech (inglés); no hay datos de WER para los otros 24 idiomas.
+- La licencia CC BY 4.0 permite uso comercial con atribución, pero se hereda del modelo de NVIDIA y debe respetarse el aviso de atribución.
+- El paquete está orientado exclusivamente a Tenstorrent Tensix; no se garantiza su funcionamiento en GPUs convencionales ni en otras plataformas.
+- Proyecto comunitario independiente: no está afiliado, respaldado ni patrocinado por Tenstorrent Inc.; las marcas Tenstorrent, Tensix, Blackhole y Wormhole pertenecen a Tenstorrent Inc.
+- El RTF en frío (0,87) es mucho peor que el de régimen estable (0,0096) por la compilación de la caché de programa variable; en producción conviene precalentar.
+- No se documentan sesgos específicos, pero al ser un modelo ASR multilingüe puede presentar disparidades de precisión entre idiomas.
+- No se dispone de información sobre alucinaciones en ASR (inserciones de texto no presentes en el audio) ni sobre robustez frente a ruido.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/parakeet-tdt-0.6b-v3-Tenstorrent-Tensix
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/parakeet-tdt-0.6b-v3-Tenstorrent-Tensix
 - Modelo base: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
-- Codigo tensix-runner: https://github.com/XylolabsInc/tensix-runner/tree/eee02dfdc0c514e988d1b4b018558050308c382b
 - Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Documentacion Tenstorrent: https://docs.tenstorrent.com
-- Licencia: https://huggingface.co/Xylolabs/parakeet-tdt-0.6b-v3-Tenstorrent-Tensix/blob/main/LICENSE
+- Herramienta tensix-runner: https://github.com/XylolabsInc/tensix-runner

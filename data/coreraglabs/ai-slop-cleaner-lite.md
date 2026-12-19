@@ -2,79 +2,81 @@
 
 ## Resumen
 
-AI Slop Cleaner Lite es la versión open source de un motor de limpieza de datasets diseñado por CoreRAGLabs para eliminar texto de baja calidad, repetitivo y generado por IA (lo que el autor denomina "AI slop") de corpus destinados a fine-tuning, pre-training y bases de conocimiento RAG. No se trata de un modelo de lenguaje entrenado, sino de una utilidad basada en reglas heurísticas distribuidas como script Python (`slop_cleaner_lite.py`) que se ejecuta localmente sin dependencias externas.
+`CoreRAGLabs/ai-slop-cleaner-lite` no es un modelo de lenguaje, sino una utilidad de filtrado de texto publicada en Hugging Face bajo el identificador de un repositorio de la organizacion CoreRAGLabs. Su proposito declarado es eliminar texto de baja calidad, repetitivo o generado por IA ("AI slop") de conjuntos de datos de entrenamiento de LLM y de bases de conocimiento RAG, ejecutandose de forma local sin enviar datos a servidores externos.
 
-La versión Lite incluida en este repositorio aplica un filtro de 12 patrones heurísticos y clichés para descartar fragmentos de texto sospechosos de ser relleno generado automáticamente. La versión Enterprise de pago (49 USD, distribuida como contenedor Docker con FastAPI) añade puntuación de perplejidad mediante un LLM (Qwen2.5-7B o personalizado), cálculo de "burstiness" según Goh-Barabási, caché LRU de perplejidad y telemetría de ahorro de tokens.
+La version Lite distribuida en el repositorio consiste en un unico script de Python, `slop_cleaner_lite.py`, con dependencias nulas, que aplica 12 patrones heuristicos y expresiones regulares sobre ficheros `.txt` o cadenas de texto. La model card promociona una version Enterprise de pago (Docker autoalojado, API FastAPI, puntuacion de perplejidad con Qwen2.5-7B, metrica de burstiness de Goh-Barabasi y cache LRU) que no forma parte de los archivos publicados en el repositorio de Hugging Face.
 
-El interés de esta ficha es limitado desde el punto de vista de evaluación de modelos: el repositorio no contiene pesos, no publica arquitectura de red neuronal ni benchmarks, y su relevancia práctica se circunscribe a pipelines de curación de datos. Se documenta aquí por rigor, indicando explícitamente qué datos no están disponibles.
+Su relevancia es acotada: se trata de una herramienta menor, con 0 descargas y 1 like en el momento de la consulta, sin pipeline declarado ni idiomas especificados, y con una model card que contiene enlaces incompletos y de plantilla (por ejemplo, un enlace de GitHub truncado y un marcador de posicion sin sustituir en la URL de Gumroad).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No es un modelo neuronal; script Python con filtros heurísticos (12 patrones en la versión Lite) |
-| Parametros totales | No disponible (no aplica) |
-| Parametros activos | No disponible (no aplica) |
-| Longitud de contexto | No disponible (no aplica) |
-| Tipos de cuantizacion | No disponible (no aplica) |
-| Idiomas soportados | No disponible; la versión Enterprise declara motor multilingüe EN/TR, la Lite no especifica idiomas |
+| Arquitectura | No aplica: utilidad basada en reglas y heuristicas (script Python), no es una red neuronal |
+| Parametros totales | No disponible (no es un modelo de parametros) |
+| Parametros activos | No aplica |
+| Longitud de contexto | No aplica |
+| Tipos de cuantizacion | No aplica |
+| Idiomas soportados | No disponibles; la version Lite declara 12 patrones heuristicos y la version Enterprise anuncia motor multilingue EN/TR |
 | Licencia | MIT |
-| Formato de pesos | No disponible; se distribuye como script Python (`slop_cleaner_lite.py`) |
+| Formato de pesos | No aplica; se distribuye codigo fuente Python (`slop_cleaner_lite.py`) |
 
 ## Arquitectura y entrenamiento
 
-El componente Lite no emplea aprendizaje automático. Es un script Python sin dependencias externas que aplica coincidencia de patrones y heurísticas sobre texto plano para detectar clichés y fórmulas repetitivas típicas de la generación automática. No hay fases de entrenamiento, RLHF, DPO ni dataset de entrenamiento asociado, porque no existe un modelo de parámetros.
+El componente Lite es un filtro determinista sin aprendizaje automatico: procesa el texto de entrada y lo descarta o conserva segun 12 patrones de cliches y frases hechas, segun indica la model card. No hay pesos, no hay entrenamiento, no hay dataset asociado y no se documenta ningun proceso de ajuste fino ni de evaluacion.
 
-La versión Enterprise, no incluida en este repositorio, incorpora componentes estadísticos y de modelo: puntuación de perplejidad calculada con un LLM (por defecto Qwen2.5-7B o uno personalizado), medida de burstiness mediante varianza en ventana deslizante según el enfoque de Goh y Barabási, y una caché LRU para sostener throughput alto con latencia baja. Estos componentes no están disponibles en la versión Lite ni se documentan sus detalles de implementación en la model card.
+La model card atribuye a la version Enterprise capacidades que si implicarian modelos: puntuacion de perplejidad mediante `Qwen2.5-7B` o un LLM personalizado, calculo de burstiness con varianza en ventana deslizante, cache LRU de perplejidad, telemetria de ahorro en tokens y USD, y un servidor Docker con FastAPI. Ninguno de esos componentes se distribuye en el repositorio de Hugging Face ni se describe con detalle tecnico suficiente (no se especifica el modelo exacto, la version, la cuantizacion ni el metodo de calculo de la perplejidad).
 
 ## Capacidades
 
-- Filtrado heurístico de texto: detección de 12 patrones de clichés y fórmulas de relleno en la versión Lite.
-- Procesamiento de ficheros de texto plano: acepta un `.txt` de entrada y genera `cleaned_dataset.txt`.
-- Procesamiento de cadenas de texto directas desde línea de comandos.
-- Ejecución local sin dependencias: cero llamadas a servicios externos, lo que encaja con requisitos de soberanía del dato.
-- Demo integrada de ejemplo para validación rápida.
-- En la versión Enterprise (no incluida): puntuación de perplejidad, burstiness, caché LRU, telemetría de ahorro en USD y API FastAPI en Docker.
-- No soporta tool calling, agentes, visión, audio ni razonamiento multi-paso, al no ser un modelo generativo.
+- Filtrado heuristico de texto mediante 12 patrones de frases hechas y cliches, segun la model card.
+- Procesamiento de ficheros `.txt` completos, con salida a `cleaned_dataset.txt`.
+- Procesamiento de una cadena de texto arbitraria pasada como argumento por linea de comandos.
+- Ejecucion de una demo integrada con datos de ejemplo.
+- Funcionamiento sin dependencias externas (solo Python estandar) y sin conexion de red.
+- Ejecucion local, sin salida de datos del servidor.
+- No dispone de generacion de texto, razonamiento, codigo, matematicas, vision, tool calling, soporte de agentes ni modo de pensamiento, al no ser un modelo de lenguaje.
 
 ## Casos de uso
 
-- Curación de datasets de fine-tuning: pasar un corpus `.txt` por el script para descartar fragmentos con clichés antes de alimentar un pipeline de entrenamiento, reduciendo ruido y coste de tokens.
-- Limpieza previa de bases de conocimiento RAG: eliminar párrafos de relleno generados por IA que degradan la recuperación y la calidad de las respuestas del generador.
-- Preprocesado en pipelines de datos on-premise: al no requerir red ni dependencias, puede ejecutarse en entornos aislados donde el dato no puede salir del servidor.
-- Filtrado rápido de grandes volúmenes de texto scrapeado: la simplicidad heurística permite procesar ficheros grandes con bajo coste computacional, como paso previo a filtros más caros.
-- Validación de calidad en CI/CD de datasets: integrar el script como paso de verificación que falla si la proporción de texto marcado como slop supera un umbral.
-- Evaluación comparativa de la versión Lite frente a la Enterprise: usar la Lite como línea base heurística para justificar la adopción del motor de pago con perplejidad y burstiness.
+- Limpieza previa de corpus de ajuste fino: el script puede ejecutarse sobre ficheros `.txt` para eliminar frases introductorias genericas antes de construir un dataset de fine-tuning, reduciendo ruido en los ejemplos de entrenamiento.
+- Filtrado rapido de documentacion para RAG: antes de indexar documentos en una base vectorial, se puede pasar el texto por el filtro para descartar parrafos con cliches que degradarian la recuperacion.
+- Preprocesado en pipelines de datos sin dependencias: al no requerir librerias externas, el script se puede integrar en entornos con restricciones de instalacion o en contenedores minimos.
+- Auditoria de contenido generado por IA: permite marcar o eliminar pasajes que contienen formulas repetitivas tipicas de texto sintetico, como comprobacion preliminar en revision editorial.
+- Prototipado de reglas de calidad: sirve como base para que un equipo amplie el conjunto de patrones heuristicos y mida su efecto sobre un corpus concreto antes de adoptar una solucion comercial.
+- Demostracion y evaluacion de la herramienta: la demo integrada permite comprobar el comportamiento del filtro sobre un texto de ejemplo antes de decidir si se adquiere la version Enterprise.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de precision, recall, tasa de falsos positivos ni comparaciones cuantitativas con otras herramientas de filtrado.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; la versión Lite es un script Python sin modelo neuronal y no requiere GPU.
-- GPU recomendadas: ninguna para la versión Lite. La versión Enterprise, al usar Qwen2.5-7B para perplejidad, requeriría GPU con VRAM suficiente para un modelo de 7B (estimación orientativa: 14-16 GB en FP16, 5-6 GB en cuantización de 4 bits), aunque el autor no publica requisitos oficiales.
-- Cabe en cualquier CPU para la versión Lite; el coste depende del tamaño del fichero de entrada.
-- Opciones de despliegue: ejecución directa con `python slop_cleaner_lite.py`; la versión Enterprise se distribuye como Docker con FastAPI.
-- Latencia y throughput: no disponibles.
+- VRAM: no aplica; el componente Lite es un script Python sin modelo neuronal y se ejecuta en CPU.
+- GPU recomendadas: no aplica para la version Lite. La version Enterprise menciona `Qwen2.5-7B` para el calculo de perplejidad, lo que implicaria VRAM de GPU, pero no se publican requisitos concretos.
+- GPU de consumo: no aplica para la version Lite.
+- Opciones de despliegue: ejecucion directa con el interprete de Python (`python slop_cleaner_lite.py`). La version Enterprise se distribuye como contenedor Docker con FastAPI, segun la model card.
+- Latencia y throughput: no disponibles. Al ser un filtro por expresiones regulares, el coste por documento depende del tamano del fichero y no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada alternativas comparables con especificaciones verificables; las herramientas de filtrado de datasets (por ejemplo, clasificadores de calidad basados en modelos) no se detallan aquí por falta de datos objetivos.
+No disponible. No se han proporcionado datos de herramientas comparables de filtrado de datos para LLM o RAG, ni la model card incluye comparaciones con alternativas.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no razona y no puede usarse como sustituto de un LLM.
-- La versión Lite solo aplica 12 patrones heurísticos; su capacidad de detección es limitada frente a la versión Enterprise con perplejidad y burstiness.
-- No se especifican los idiomas cubiertos por la versión Lite; la Enterprise declara EN/TR, por lo que el soporte para castellano no está garantizado.
-- Riesgo de falsos positivos: los filtros por patrones pueden descartar texto legítimo que coincida con fórmulas comunes.
-- La model card contiene marcadores de plantilla sin sustituir (enlace de Gumroad y de GitHub incompletos), lo que impide verificar la fuente y el soporte del proyecto.
-- El repositorio no incluye pesos ni código de la versión Enterprise; solo el script Lite.
-- Licencia MIT para la versión Lite, lo que permite uso comercial de ese componente; las condiciones de la versión Enterprise dependen de la licencia de Gumroad, no documentada aquí.
-- Sin benchmarks ni métricas publicadas: no es posible evaluar su eficacia de forma objetiva.
+- No es un modelo de lenguaje: no genera texto, no razona y no debe evaluarse como tal.
+- La version Lite se limita a 12 patrones heuristicos; su cobertura es reducida y no detecta slop semantico ni textos generados por IA que no usen formulas conocidas.
+- La puntuacion de perplejidad, la burstiness, la cache LRU y la telemetria de ahorro solo estan anunciadas para la version Enterprise de pago; no estan presentes en los archivos del repositorio.
+- La model card contiene enlaces incompletos o de plantilla: el enlace a GitHub aparece truncado (`https://github.com`) y la URL de Gumroad contiene un marcador de posicion sin sustituir (`BURAYA_GUMROAD_LINKINI_YAPISTIR`). Ademas, el precio aparece como 49 USD en la cabecera y 40 USD en el enlace, lo que supone una inconsistencia.
+- La seccion de comparativa Lite frente a Enterprise menciona soporte multilingue EN/TR en la version de pago, pero no se detallan los idiomas de la version Lite ni se declaran idiomas en los metadatos del repositorio.
+- El repositorio no declara pipeline, no tiene descargas registradas y presenta un unico like, lo que indica una validacion practica muy limitada por parte de la comunidad.
+- No se documenta ningun metodo de evaluacion de calidad del filtrado, por lo que no es posible estimar cuantos ejemplos validos podria eliminar por error.
+- Licencia MIT: permite uso comercial, modificacion y redistribucion con atribucion y sin garantia; el uso de la version Enterprise queda sujeto a los terminos de la licencia de Gumroad, no detallados en la informacion disponible.
+- La fecha de creacion y actualizacion del repositorio (diciembre de 2026) es posterior a la fecha habitual de consulta, lo que conviene verificar antes de citar el recurso.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/CoreRAGLabs/ai-slop-cleaner-lite
-- GitHub (enlace incompleto en la model card): https://github.com
-- Versión Enterprise en Gumroad: https://coreraglabs.gumroad.com/l/ai-slop-cleaner
+- Repositorio en Hugging Face: https://huggingface.co/CoreRAGLabs/ai-slop-cleaner-lite
+- Version Enterprise en Gumroad (enlace con marcador de posicion en la model card): https://coreraglabs.gumroad.com/l/ai-slop-cleaner
+- Repositorio GitHub: enlace truncado en la model card (`https://github.com`), no disponible la URL completa
+- Paper, blog o demo adicionales: no disponibles en la informacion proporcionada

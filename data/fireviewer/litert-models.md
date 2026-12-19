@@ -2,92 +2,92 @@
 
 ## Resumen
 
-FireViewer LiteRT conversion archive es un repositorio de Hugging Face publicado por el usuario fireviewer que no contiene un modelo generativo al uso, sino un archivo de conversiones a LiteRT (el runtime de TensorFlow Lite para despliegue en dispositivos) de modelos de vision artificial orientados a la deteccion de incendios y llamas. El repositorio agrupa diez paquetes de conversion: seis variantes historicas (cinco de ellas con cabezas o adaptadores de entrenamiento) y cuatro exportaciones FP32 solo de inferencia.
+FireViewer LiteRT conversion archive es un repositorio de Hugging Face publicado por el usuario fireviewer que reúne diez paquetes LiteRT (el formato de inferencia en dispositivo de Google, sucesor de TensorFlow Lite) orientados a la detección de incendios y humo en dispositivos móviles Android. El repositorio no contiene un único modelo generativo, sino un catálogo de variantes de visión por computador convertidas desde arquitecturas de detección de objetos y segmentación: DINOv2 Small, DINOv3, RF-DETR Medium, D-FINE M, RT-DETRv2 R50 y YOLO11 M, en versiones de solo inferencia o con mecanismos de adaptación en dispositivo (on-device learning).
 
-Los modelos de origen son detectores y extractores de caracteristicas de vision: DINOv2 small, DINOv3, RF-DETR Medium, D-FINE M, RT-DETRv2 R50 y YOLO11 M. El objetivo es proporcionar grafos LiteRT con contratos de tensor, normalizacion y transformacion de coordenadas documentados, pensados para integracion en aplicaciones Android y en flujos de entrenamiento on-device. El repositorio ocupa 1,6 GB y esta etiquetado como tensorflow-lite, android, on-device-training y fire-detection.
+El interés del repositorio es doble. Por un lado, documenta de forma inusualmente rigurosa el proceso de conversión a LiteRT, con contratos de tensores de entrada y salida por variante, manifiestos de artefactos y evidencias de paridad numérica. Por otro, separa explícitamente lo que está cualificado (aprendizaje sintético en host, un pase de emulador) de lo que no lo está (compatibilidad con teléfono físico, precisión real de detección), una distinción poco frecuente en repositorios de modelos móviles.
 
-Es relevante para desarrolladores que necesitan desplegar deteccion de fuego o humo en movil con un contrato de entrada/salida preciso y evidencia de cualificacion registrada, aunque el propio autor advierte que la paridad numerica de la conversion no equivale a precision semantica y que la mayoria de variantes no estan cualificadas en telefonos fisicos.
+El tamaño total del repositorio es de 1,6 GB y acumula 580 descargas. La licencia se declara como "other", con obligaciones heredadas de los modelos y datasets de origen que el propio autor advierte que deben revisarse variante por variante.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Varios: DINOv2 small, DINOv3, RF-DETR Medium, D-FINE M, RT-DETRv2 R50, YOLO11 M (convertidos a LiteRT) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelos de vision, no de texto) |
-| Tipos de cuantizacion | Exportaciones FP32 documentadas; el resto de variantes no especifica cuantizacion en la informacion disponible |
-| Idiomas soportados | no disponible (modelos de vision) |
-| Licencia | other (licencia personalizada, ver seccion de derechos en la model card) |
-| Formato de pesos | LiteRT / TFLite (grafos .tflite), con runtime_contract.json y manifests por variante |
+| Arquitectura | Varias: DINOv2 Small, DINOv3, RF-DETR Medium, D-FINE M, RT-DETRv2 R50, YOLO11 M (todas convertidas a LiteRT) |
+| Parametros totales | No disponible (depende de la variante; el repo completo ocupa 1,6 GB) |
+| Parametros activos | No disponible (no es un modelo MoE) |
+| Longitud de contexto | No aplica (modelos de visión, no de lenguaje) |
+| Tipos de cuantizacion | FP32 en las cuatro exportaciones retenidas; el resto de variantes no especifica cuantización en la información disponible |
+| Idiomas soportados | No disponible (modelos de visión; el repositorio documenta en inglés y francés) |
+| Licencia | other (con obligaciones heredadas de YOLO upstream y de la política de release de DINOv3) |
+| Formato de pesos | LiteRT / TensorFlow Lite (.tflite), con contratos JSON asociados |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena un modelo propio, sino que archiva conversiones a LiteRT de modelos de vision preentrenados. Las arquitecturas de origen incluyen un backbone DINOv2 small y un piloto DINOv3 para extraccion de caracteristicas y pointing, detectores RF-DETR Medium (version 1.10), D-FINE M, RT-DETRv2 con backbone ResNet-50 y YOLO11 M. Cada paquete incluye un contrato de runtime con la firma exacta de tensores, la normalizacion, el layout y la transformacion de coordenadas.
+El repositorio agrupa conversiones de seis familias de arquitecturas de visión. Las variantes de detección incluyen D-FINE M (detector basado en DETR con refinamiento de distribución), RT-DETRv2 R50 (detector transformer en tiempo real con backbone ResNet-50), RF-DETR Medium 1.10 (detector transformer de Roboflow) y YOLO11 M en configuración estricta. Las variantes de representación incluyen DINOv2 Small y un piloto de DINOv3 con capacidad de pointing. Cuatro exportaciones FP32 v2.5 son de solo inferencia; el resto incorpora mecanismos de adaptación en dispositivo mediante un SDK Kotlin que expone las operaciones `infer`, `train`, `save` y `restore`.
 
-Cinco de las seis variantes historicas exponen firmas de entrenamiento genuinas (cabezas o adaptadores de salida entrenables), lo que permite adaptacion on-device o entrenamiento sintetico en host. Las cuatro exportaciones FP32 v2.5 son solo de inferencia. La model card indica que las dos conversiones RF-DETR FP32 pasan conjuntos decodificados en los umbrales operativos fijos, pero fallan explicitamente la equivalencia de las 300 consultas crudas; no se han publicado detalles sobre volumen de datos de entrenamiento, composicion del dataset ni uso de RLHF o DPO, ya que se trata de modelos de vision y no de lenguaje.
+El SDK preserva en los checkpoints los parámetros, el momento SGD y los contadores de paso, y verifica la identidad de modelo y etiquetas junto con la integridad de ficheros mediante recibos. La cualificación registrada es limitada: varias variantes superan pruebas de aprendizaje sintético en host, y solo YOLO11 M strict v1 learning pasa un pase de emulador con el SDK Android independiente. Ninguna variante está cualificada en Vision Dataset Studio ni en teléfono físico. Las dos conversiones RF-DETR FP32 pasan conjuntos decodificados en los umbrales operativos fijos, pero fallan explícitamente la equivalencia de las 300 consultas crudas; los umbrales más bajos no están cualificados. El SDK histórico usa TensorFlow Lite con Select TF Ops 2.16.1.
 
 ## Capacidades
 
-- Deteccion de objetos orientada a incendios: humo asociado, llama visible y fuego probable, segun la variante.
-- Extraccion de caracteristicas visuales con backbones DINOv2 small y DINOv3.
-- Pointing o localizacion de puntos de interes con el piloto DINOv3.
-- Inferencia en dispositivo mediante LiteRT/TFLite en Android.
-- Adaptacion y entrenamiento de cabezas en cinco variantes historicas con firmas de entrenamiento.
-- Contratos de tensor documentados por variante (entrada, salida, normalizacion, coordenadas).
-- No se documentan capacidades de texto, tool calling, agentes, audio ni multilingues.
+- Detección de objetos orientada a incendio y llama visible sobre imágenes, según la variante seleccionada.
+- Inferencia en dispositivo Android mediante LiteRT, sin dependencia de servidor.
+- Adaptación en dispositivo (on-device learning) en las variantes marcadas como "learning", con actualización de parámetros y persistencia de checkpoints.
+- Punto de llama visible (monopoint) en la variante DINOv2 Small visible flame monopoint.
+- Detección de fuego probable y de llama visible en las variantes RF-DETR Medium.
+- Soporte de dimensiones de imagen múltiplo de 32 en las variantes YOLO; el resto redimensiona a su rejilla interna.
+- No dispone de generación de texto, razonamiento, código, matemáticas, tool calling, agentes ni capacidades multilingües: es un catálogo de modelos de visión.
 
 ## Casos de uso
 
-- Deteccion de humo y llama en aplicaciones Android: se integra el grafo LiteRT de la variante DINOv2 small o RF-DETR y se aplica el contrato de normalizacion y transformacion de coordenadas para obtener cajas o puntuaciones en tiempo real en el dispositivo.
-- Vigilancia forestal con camaras de bajo consumo: al ejecutarse en LiteRT sobre hardware movil o embebido, permite inferencia local sin enviar video a la nube, reduciendo latencia y ancho de banda.
-- Prototipado de sistemas de alerta temprana: las variantes de deteccion de fuego probable y llama visible permiten construir un pipeline de alertas con umbrales operativos fijos documentados.
-- Adaptacion on-device de cabezas de deteccion: las cinco variantes con firmas de entrenamiento permiten ajustar adaptadores con datos locales revisados, util en escenarios con dominios visuales especificos.
-- Investigacion en conversion de modelos: el repositorio sirve como referencia de contratos de runtime, manifests y recibos de cualificacion para estudiar el proceso de exportacion a LiteRT.
-- Validacion de paridad numerica en pipelines de CI: los contratos y recibos permiten comprobar que una conversion reproduce las salidas esperadas antes de desplegar en produccion.
-- Integracion en Vision Dataset Studio: aunque las seis variantes historicas no estan cualificadas en esa herramienta, el material sirve como base para evaluar su integracion futura.
+- Vigilancia forestal en móvil sin conectividad: las variantes de detección pueden ejecutarse en un Android de campo para marcar posibles focos de incendio en capturas periódicas, útil en zonas sin cobertura donde no es viable enviar vídeo a la nube.
+- Validación de alertas en el borde: el modelo actúa como primer filtro antes de escalar una alerta a un centro de control, reduciendo el volumen de imágenes transmitidas.
+- Adaptación a cámaras concretas: las variantes "learning" permiten ajustar el detector a la óptica y las condiciones de una instalación específica mediante el SDK Kotlin, con checkpoints versionados y verificación de integridad.
+- Investigación en aprendizaje en dispositivo: el repositorio sirve como banco de pruebas reproducible para medir si el ajuste en dispositivo mejora la detección respecto al modelo base, con contratos de tensores y recibos de conversión documentados.
+- Integración en pipelines de visión con LiteRT: los contratos JSON de entrada y salida permiten integrar las variantes en aplicaciones Android existentes que ya usen el runtime de Google.
+- Evaluación de arquitecturas de detección en móvil: comparar D-FINE, RT-DETRv2, RF-DETR y YOLO11 bajo el mismo formato de despliegue y las mismas condiciones de cualificación.
+- Prototipado de sistemas de pointing sobre llama: el piloto DINOv3 pointing permite localizar la llama visible en una imagen, como paso previo a un sistema de medición o seguimiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de precision (mAP, recall, F1) en la informacion disponible. La model card solo documenta evidencia de cualificacion: las variantes D-FINE M strict v1, RT-DETRv2 R50, YOLO11 M strict v1 learning, RF-DETR Medium 1.10 learning y DINOv3 pointing pilot v1 pasan el aprendizaje sintetico en host; solo YOLO11 M strict v1 learning pasa el SDK de Android en emulador. Ninguna variante esta cualificada en telefono fisico ARM ni en Vision Dataset Studio.
+No se han publicado resultados de benchmarks en la información disponible. El repositorio documenta evidencias de conversión (paridad de tensores, puntos operativos congelados, un pase de emulador), pero el propio autor advierte que la paridad numérica no equivale a precisión semántica y que las pruebas en grafo convertido y emulador no establecen compatibilidad con dispositivo físico ni precisión de detección.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. Al ser grafos LiteRT para movil, el consumo depende del dispositivo y de la variante; los backbones DINOv2 small y los detectores medianos son los candidatos mas ligeros.
-- GPU recomendadas: no disponible para inferencia en servidor; el destino principal es CPU/NPU/GPU integrada en Android.
-- Cabe en GPU consumer: no se especifica; el diseno apunta a dispositivos moviles, no a GPU de escritorio.
-- Opciones de despliegue: runtime LiteRT/TFLite en Android; el repositorio incluye un SDK de Android independiente y referencias a Vision Dataset Studio.
-- Latencia y throughput: no disponibles; solo se registra un pase en emulador para YOLO11 M strict v1 learning, sin cifras de rendimiento.
+- VRAM estimada para inferencia: no disponible por variante; el repositorio completo ocupa 1,6 GB en disco, pero cada paquete LiteRT es sustancialmente menor.
+- GPU recomendadas: no aplica en el caso principal, ya que el destino es Android con LiteRT; para la conversión y las pruebas en host se asume CPU o GPU genérica, sin datos concretos en la información disponible.
+- Cabe en GPU consumer: no disponible; el despliegue objetivo es móvil, no GPU de escritorio.
+- Opciones de despliegue: LiteRT / TensorFlow Lite con Select TF Ops 2.16.1 en Android, mediante el SDK Kotlin del autor; no se documentan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a modelos de visión en formato LiteRT.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| FireViewer LiteRT archive | no disponible | no aplica (vision) | Sin benchmarks publicados; cualificacion parcial en emulador | other | Hugging Face, 389 descargas |
-| YOLO11 M (Ultralytics) | no disponible en la informacion | no aplica | No disponible | licencia Ultralytics (AGPL/Enterprise) | Amplia, con pesos oficiales |
-| RF-DETR Medium | no disponible en la informacion | no aplica | No disponible | no disponible | Roboflow, pesos publicos |
-| DINOv2 small | no disponible en la informacion | no aplica | No disponible | Apache 2.0 (Meta) | Amplia, Hugging Face |
+| FireViewer LiteRT archive | No disponible (6 familias de visión) | No aplica | Sin benchmarks publicados; solo cualificación de conversión y un pase de emulador | other, con obligaciones heredadas | Hugging Face, 580 descargas |
+| YOLO11 M (Ultralytics, original) | No disponible en la información | No aplica | Benchmarks públicos de Ultralytics no incluidos aquí | AGPL-3.0 o licencia comercial Ultralytics | Repositorio Ultralytics |
+| RF-DETR Medium (Roboflow, original) | No disponible en la información | No aplica | Benchmarks públicos de Roboflow no incluidos aquí | No disponible en la información | Repositorio Roboflow |
+| D-FINE M (original) | No disponible en la información | No aplica | Benchmarks del paper D-FINE no incluidos aquí | No disponible en la información | Repositorio D-FINE |
 
-La comparativa es limitada porque el repositorio no publica metricas de precision ni de latencia de sus conversiones, por lo que no es posible comparar rendimiento de forma cuantitativa con los modelos de origen.
+La comparativa es estructural más que de rendimiento: el valor diferencial de este repositorio no es la precisión de los detectores, sino el empaquetado en LiteRT con contratos de tensores, SDK de adaptación en dispositivo y trazabilidad de la conversión. Los modelos originales ofrecen benchmarks públicos que este repositorio no replica.
 
 ## Limitaciones y advertencias
 
-- La paridad numerica de la conversion no equivale a precision semantica: las dos conversiones RF-DETR FP32 fallan la equivalencia de las 300 consultas crudas y los umbrales inferiores no estan cualificados.
-- Las seis variantes historicas no estan cualificadas en Vision Dataset Studio; el pase del SDK de YOLO learning no cualifica a los demas modelos ni la integracion en aplicaciones.
-- Ninguna variante esta cualificada en un telefono fisico ARM; solo hay evidencia en emulador para una variante.
-- Para las seis variantes historicas, la precision de tarea, la generalizacion y el olvido catastrofico no estan medidos.
-- Los adaptadores de deteccion no pueden crear propuestas ausentes del detector congelado.
-- No se entrega ningun grafo SegFormer porque la fuente opcional no estaba disponible.
-- La licencia es "other" con derechos y uso responsable documentados en la model card; es necesario revisar las condiciones antes de uso comercial.
-- Riesgo de sesgo y alucinacion no evaluado en la informacion disponible; al ser deteccion visual, el riesgo principal es de falsos positivos y negativos en condiciones de iluminacion o dominio no cubiertas.
-- El repositorio esta en formato LiteRT para movil; no es adecuado para inferencia en servidor con frameworks como vLLM o TGI.
+- Los modelos no deben usarse solos para confirmar un incendio ni para disparar una alerta de emergencia; el propio autor lo advierte de forma explícita.
+- Las pruebas sintéticas establecen actualización de parámetros y persistencia, no precisión de campo ni alertas fiables.
+- Ninguna variante está cualificada en teléfono físico ni en Vision Dataset Studio; solo YOLO11 M strict v1 learning pasa un pase de emulador.
+- Las dos conversiones RF-DETR FP32 fallan la equivalencia de las 300 consultas crudas; los umbrales inferiores a los operativos fijos no están cualificados.
+- La licencia "other" implica que el acceso de descarga no concede permiso de uso comercial ni de redistribución; aplican las obligaciones de YOLO upstream y la política de release retenida del piloto DINOv3.
+- El SDK histórico depende de TensorFlow Lite con Select TF Ops 2.16.1; el arreglo Flex de 16 KB de Vision Dataset Studio no cualifica retroactivamente este SDK.
+- No hay información sobre sesgos, idiomas ni alucinación porque no es un modelo de lenguaje; el riesgo relevante es el de falsos positivos y falsos negativos en detección.
+- La documentación está en inglés y francés; no se declara soporte de otros idiomas.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/fireviewer/litert-models
-- Guia de conversion: docs/CHOOSING_VARIANTS.md (dentro del repositorio)
-- Guia de uso: docs/USAGE.en.md (dentro del repositorio)
-- Evidencia de conversion: docs/BENCHMARKS.en.md (dentro del repositorio)
-- Registro de cambios: CHANGELOG.md (dentro del repositorio)
-- Recibo de entrega: reports/fireviewer-completion.json (dentro del repositorio)
-- Fuentes de figuras y revision fijada: assets/presentation-source.json (dentro del repositorio)
+- Guía de elección de variantes: docs/CHOOSING_VARIANTS.md (dentro del repositorio)
+- Ejemplos de uso: docs/USAGE.en.md (dentro del repositorio)
+- Evidencia técnica: docs/BENCHMARKS.en.md (dentro del repositorio)
+- Fuentes de conversión: conversion/README.md (dentro del repositorio)
+- Matriz de cualificación histórica: docs/figures/qualification-matrix.png (dentro del repositorio)
+- Fuentes de la figura y revisión fijada: assets/presentation-source.json (dentro del repositorio)
+- Logo del proyecto: https://huggingface.co/spaces/fireviewer/README/resolve/main/docs/media/logo-fireviewer.png

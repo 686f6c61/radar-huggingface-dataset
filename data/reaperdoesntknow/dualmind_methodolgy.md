@@ -2,92 +2,89 @@
 
 ## Resumen
 
-DualMind_Methodolgy es un modelo de lenguaje de 1.700 millones de parametros (1,7B) desarrollado por Roy C en Convergent Intelligence LLC (Research Division) y publicado en Hugging Face bajo el identificador `reaperdoesntknow/DualMind_Methodolgy`. Se trata de un modelo derivado de Qwen3-30B-A3B mediante un pipeline de destilacion de conocimiento en cuatro etapas, cuyo objetivo es dotar a un modelo pequeno de capacidades de razonamiento autocritico dual.
+DualMind_Methodolgy es un modelo de lenguaje de 1.7B parámetros derivado de Qwen3 mediante destilación de conocimiento multi-profesor desde tres variantes (Instruct, Thinking y Coder) de Qwen3-30B-A3B. Lo desarrolla Roy C, de Convergent Intelligence LLC (Research Division), y se publica bajo licencia Apache 2.0 en Hugging Face. El objetivo declarado es producir razonamiento de "doble cognición" (derivación libre, seguida de autocrítica adversarial y síntesis final) en una escala de parámetros donde ese comportamiento no suele observarse.
 
-El modelo aborda un problema concreto de la destilacion clasica: la perdida de estructura en las discontinuidades de la distribucion del profesor. Para ello introduce la Destilacion de Conocimiento Topologica (TKD) basada en el marco Discrepancy Calculus (DISC), que descompone la salida del profesor en componentes suave, de salto y singular-continua mediante teoria de variacion acotada. Ademas, emplea destilacion secuencial desde tres variantes del profesor (Instruct, Thinking y Coder) de Qwen3-30B-A3B.
+La propuesta técnica se apoya en tres ideas: destilación ponderada por "proof weights" (pesos mayores en tokens de razonamiento, con decaimiento de 2.25 a 1.1), Topological Knowledge Distillation (TKD) basada en el marco Discrepancy Calculus (DISC) para descomponer la distribución del profesor en componentes suave, de salto y singular-continua, y "ghost imprinting" multi-profesor mediante destilación secuencial. El esquema DualMind introduce tokens de rol (`<explore>`, `<examine>`, `<response>`) que condicionan la generación en tres fases dentro de un único modelo.
 
-La innovacion principal es el esquema DualMind, que colapsa el razonamiento dialectico multi-arquitectura en un unico modelo mediante las etiquetas de rol explore, examine y response: derivacion libre, seguida de autocritica adversarial, seguida de sintesis limpia. El modelo se entrena en H100 a precision BF16 y se distribuye bajo licencia Apache 2.0.
+El modelo se entrenó en H100 a precisión BF16 y se publica junto con el código de entrenamiento y la metodología. Es relevante como ejemplo de pipeline de destilación estructural para modelos pequeños, aunque la información disponible sobre rendimiento empírico es muy limitada.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (destilado de Qwen3-30B-A3B, que es MoE) |
-| Parametros totales | 1,7B |
-| Parametros activos | no disponible (el modelo estudiante es denso; el profesor Qwen3-30B-A3B es MoE con 3B activos) |
+| Arquitectura | Transformer (derivado de Qwen3, destilado de Qwen3-30B-A3B) |
+| Parametros totales | 1.7B |
+| Parametros activos | no disponible (el estudiante no se describe como MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo estudiante es un transformer denso de 1,7B parametros obtenido por destilacion de conocimiento desde tres variantes de Qwen3-30B-A3B (Instruct, Thinking y Coder). El pipeline consta de cuatro etapas: (1) destilacion ponderada por prueba desde los tres profesores, con pesos de perdida que comienzan en 2,25x para tokens de razonamiento y decaen linealmente hasta 1,1x al final del entrenamiento; (2) Destilacion de Conocimiento Topologica (TKD), que usa el marco DISC para descomponer la distribucion del profesor en partes absolutamente continua, de salto y Cantor/singular-continua, asignando capacidad de entrenamiento a las fronteras estructurales; (3) impresion fantasma multi-profesor, donde la destilacion secuencial genera campos de discrepancia residual en el espacio de pesos que producen capacidades emergentes ausentes en cada profesor individual; y (4) DualMind, un esquema de generacion condicionado por rol que reproduce razonamiento dialectico mediante las etiquetas explore, examine y response.
+El estudiante es un transformer de 1.7B parámetros derivado de la familia Qwen3. Se entrenó mediante un pipeline de cuatro etapas: destilación multi-profesor ponderada por proof weights desde tres configuraciones de Qwen3-30B-A3B (Instruct, Thinking, Coder), cada una aportando un perfil de capacidades distinto (formato estructurado, deliberación extendida y descomposición jerárquica, respectivamente); Topological Knowledge Distillation (TKD), que usa el marco DISC para separar la distribución del profesor en componentes absolutamente continua, de salto y singular-continua y asignar capacidad de entrenamiento a las fronteras estructurales; ghost imprinting multi-profesor, donde la destilación secuencial deja "campos de discrepancia residual" en el espacio de pesos; y DualMind, un esquema de generación condicionado por rol con los tokens `<explore>`, `<examine>` y `<response>`.
 
-El entrenamiento se realizo en GPU H100 a precision BF16. No se especifica en la informacion disponible el numero total de tokens de entrenamiento ni la composicion exacta del dataset. No se menciona el uso de RLHF o DPO; el pipeline se basa en SFT (supervised fine-tuning) con TRL.
+La pérdida de destilación combina entropía cruzada con divergencia KL a temperatura, con pesos por token que empiezan en 2.25 para tokens de razonamiento y decaen linealmente hasta 1.1 al final del entrenamiento. El entrenamiento se realizó en H100 a BF16. No se especifican el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con modo de cognicion dual: derivacion libre (explore), autocritica adversarial (examine) y sintesis limpia (response).
-- Razonamiento multi-paso con autocorreccion integrada mediante las etiquetas de rol.
-- Capacidades de codigo y descomposicion estructurada, heredadas del profesor Coder.
-- Capacidades de seguimiento de instrucciones y salida estructurada, heredadas del profesor Instruct.
-- Razonamiento extendido y derivacion de pruebas, heredado del profesor Thinking.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes: no confirmado explicitamente; el razonamiento multi-paso con autocritica es compatible con flujos agenticos, pero no se documenta soporte nativo.
-- Vision y audio: no disponibles.
+- Generación de texto con modo de razonamiento estructurado en tres fases (`<explore>`, `<examine>`, `<response>`).
+- Autocrítica adversarial: la fase `<examine>` está diseñada para cuestionar la derivación producida en `<explore>`.
+- Razonamiento y derivación paso a paso, con énfasis declarado en tokens de razonamiento y conectivas lógicas.
+- Descomposición jerárquica de problemas, heredada del profesor Coder.
+- Seguimiento de instrucciones y salida estructurada, heredados del profesor Instruct.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: parcialmente cubierto por el esquema de tres fases, sin detalles adicionales.
+- Capacidades multilingües: no disponible.
+- Capacidades de visión o audio: no disponibles.
 
 ## Casos de uso
 
-- Razonamiento con autocritica en produccion: el modelo puede generar una derivacion (explore), revisarla adversarialmente (examine) y emitir una respuesta final limpia (response), lo que resulta util en tareas donde los errores de razonamiento son costosos, como calculo de nomina o validacion de reglas de negocio.
-- Generacion de codigo con revision interna: gracias a la herencia del profesor Coder y al esquema DualMind, el modelo puede proponer una solucion, examinar sus propios casos limite y entregar una version corregida, integrable en pipelines de revision automatizada.
-- Asistencia educativa en matematicas y logica: el formato explore-examine-response expone el proceso de razonamiento y la autocorreccion, lo que lo hace adecuado para tutoria paso a paso donde el estudiante debe ver tanto la derivacion como la critica.
-- Despliegue en entornos con recursos limitados: con 1,7B parametros, el modelo puede ejecutarse en GPU de consumo, lo que permite razonamiento autocritico en dispositivos locales o en servidores sin aceleradores de gama alta.
-- Filtrado y verificacion de contenido generado: el modo examine permite usar el modelo como critico de sus propias salidas o de salidas de otros modelos, detectando inconsistencias antes de la publicacion.
-- Prototipado rapido de agentes de razonamiento: el esquema de etiquetas de rol facilita la orquestacion de flujos donde se separa exploracion, examen y respuesta, util para construir pipelines de investigacion con bajo coste computacional.
-- Investigacion en destilacion: el modelo y su metodologia sirven como caso de estudio reproducible para experimentar con TKD, DISC e impresion fantasma multi-profesor.
+- Razonamiento verificable en entornos educativos: el esquema de tres fases permite mostrar al estudiante la derivación, su revisión crítica y la respuesta final por separado, lo que facilita la evaluación del proceso además del resultado.
+- Generación de código con revisión interna: la fase `<examine>` puede usarse para detectar errores en la solución propuesta antes de emitir la respuesta final, útil en asistentes de programación con presupuesto de cómputo reducido.
+- Sistemas de tutoría y explicación paso a paso: el modelo puede descomponer problemas matemáticos o lógicos y exponer el razonamiento intermedio, aprovechando el perfil heredado del profesor Thinking.
+- Prototipado de pipelines de destilación: el repositorio incluye código de entrenamiento y metodología, por lo que sirve como referencia para investigadores que quieran replicar TKD o el esquema DualMind sobre otros profesores.
+- Evaluación de técnicas de autocrítica: al ser un modelo pequeño con un mecanismo explícito de crítica, es un banco de pruebas controlado para medir hasta qué punto la autocrítica reduce alucinaciones.
+- Despliegue en entornos con recursos limitados: con 1.7B parámetros, puede ejecutarse en GPUs de consumo o en CPU con cuantización, aunque los formatos de cuantización no están documentados.
+- Extracción de formato estructurado: el perfil Instruct del profesor sugiere buen comportamiento en tareas de salida con formato fijo, como generación de JSON o plantillas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona 43 modelos publicados y mas de 12.000 descargas del conjunto, pero no incluye cifras de MMLU, HumanEval, GSM8K ni otras evaluaciones comparativas.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa para un transformer denso de 1,7B, en BF16 requeriria aproximadamente 3,4 GB de pesos mas overhead de activaciones y KV cache; en cuantizacion de 8 bits, alrededor de 1,7 GB; en 4 bits, alrededor de 0,9 GB. Estas cifras son estimaciones genericas, no datos del autor.
-- GPU recomendadas: no especificadas por el autor. Por tamano, cabe en GPU de consumo como RTX 3060, RTX 4060, RTX 4090 y similares con VRAM suficiente.
-- Cabe en GPU de consumo: si, previsiblemente en la mayoria de GPU con 8 GB o mas en BF16, y en GPU con 4-6 GB usando cuantizacion.
-- Opciones de despliegue: transformers (libreria declarada). No se confirma soporte de vLLM, llama.cpp, Ollama o TGI en la informacion disponible; al ser un modelo transformers estandar, es probable que sea convertible, pero no esta documentado.
+- VRAM estimada para inferencia: no disponible de forma explícita. Como referencia orientativa para un modelo de 1.7B en BF16, se necesitan aproximadamente 3.4 GB solo para pesos, más overhead de activaciones y KV cache; en cuantización de 8 bits rondaría 1.7 GB y en 4 bits unos 0.9 GB, aunque no se documentan formatos de cuantización soportados.
+- GPU recomendadas: el entrenamiento se realizó en H100. Para inferencia, cualquier GPU con al menos 4-6 GB de VRAM debería ser suficiente en BF16.
+- Cabe en GPU de consumo: previsiblemente sí (RTX 3060, RTX 4060, RTX 4090), aunque no hay datos publicados de rendimiento en estas tarjetas.
+- Opciones de despliegue: transformers (librería declarada). No se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| DualMind_Methodolgy | 1,7B | no disponible | Apache 2.0 | Hugging Face | Destilado de Qwen3-30B-A3B con esquema DualMind |
-| Qwen3-1.7B | 1,7B | no disponible en esta ficha | Apache 2.0 | Hugging Face | Modelo base de la familia Qwen3, mismo orden de tamano |
-| Qwen3-30B-A3B (profesor) | 30B totales / 3B activos | no disponible en esta ficha | Apache 2.0 | Hugging Face | Profesor MoE del que se destila |
-| SmolLM2-1.7B | 1,7B | no disponible en esta ficha | Apache 2.0 | Hugging Face | Alternativa pequena de otro linaje, sin esquema de autocritica dual |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| DualMind_Methodolgy | 1.7B | no disponible | Apache 2.0 | Hugging Face |
+| Qwen3-1.7B | 1.7B | no disponible en esta ficha | Apache 2.0 | Hugging Face |
+| DeepSeek-R1-Distill-Qwen-1.5B | 1.5B | no disponible en esta ficha | MIT | Hugging Face |
+| SmolLM2-1.7B-Instruct | 1.7B | no disponible en esta ficha | Apache 2.0 | Hugging Face |
 
-La comparacion cuantitativa de rendimiento no esta disponible porque el autor no publica benchmarks. La comparativa se limita a parametros, licencia y disponibilidad.
+La comparación se limita a parámetros y licencia porque no hay datos de benchmarks publicados para DualMind_Methodolgy. Frente a los modelos base de la misma escala, la propuesta diferencial es el esquema de razonamiento en tres fases con tokens de rol y el pipeline de destilación topológica.
 
 ## Limitaciones y advertencias
 
-- No se han publicado evaluaciones de sesgo; se desconoce el comportamiento del modelo en dominios sensibles.
-- Riesgo de alucinacion inherente a un modelo de 1,7B; el esquema de autocritica puede reducir pero no elimina las respuestas incorrectas.
-- Longitud de contexto no documentada, lo que impide planificar su uso en tareas de contexto largo.
-- Idiomas soportados no documentados; no se garantiza un rendimiento multilingue equilibrado.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias ni soporte.
-- El modelo tiene 0 descargas en el momento de la consulta, lo que sugiere una validacion externa muy limitada.
-- La model card es fundamentalmente metodologica y no incluye datos operativos (contexto, cuantizaciones, benchmarks), lo que dificulta su evaluacion en produccion.
-- El pipeline de entrenamiento descrito es complejo y no se documenta la reproducibilidad completa de las 43 variantes publicadas.
-- No se confirma soporte nativo de tool calling ni de agentes, por lo que su uso en esos escenarios requiere validacion previa.
+- Ausencia total de benchmarks publicados: no hay evidencia empírica en la información disponible de que el modelo supere a su base Qwen3-1.7B ni a otros destilados de tamaño similar.
+- Riesgo de alucinación: no se documenta ninguna evaluación de factualidad ni de tasas de alucinación.
+- Idiomas soportados no disponibles: se desconoce si conserva el multilingüismo de Qwen3 o si la destilación lo ha reducido.
+- Longitud de contexto no disponible: no se puede planificar su uso en tareas de contexto largo sin verificar la configuración del modelo.
+- El esquema de tokens de rol (`<explore>`, `<examine>`, `<response>`) requiere prompts y plantillas específicas; su comportamiento fuera de ese formato no está documentado.
+- La model card es fundamentalmente un documento metodológico; los detalles operativos (cuantización, plantilla de chat, límites) son escasos.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las obligaciones de atribución y las condiciones de los modelos profesor (Qwen3-30B-A3B) de los que deriva.
+- El modelo tiene 0 descargas y 3 likes en el momento de la consulta, lo que indica una validación comunitaria mínima.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/reaperdoesntknow/DualMind_Methodolgy
-- DOI de la metodologia: https://doi.org/10.57967/hf/8184
-- Repositorio de Qwen3 (profesor): no disponible en la informacion proporcionada
-- Paper o blog del autor: no disponible en la informacion proporcionada
-- Demo o espacio de inferencia: no disponible en la informacion proporcionada
+- DOI asociado: doi:10.57967/hf/8184
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información proporcionada.

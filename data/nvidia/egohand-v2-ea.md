@@ -2,11 +2,9 @@
 
 ## Resumen
 
-EgoHand-v2-EA es un modelo publicado por NVIDIA en Hugging Face bajo el identificador `nvidia/EgoHand-v2-EA`. Por su nomenclatura ("EgoHand", "v2") y por el patron de publicacion de NVIDIA en el repositorio, se trata presumiblemente de un modelo orientado a la percepcion y reconstruccion de manos en video en primera persona (egocentrico), si bien la informacion disponible en la busqueda no confirma la tarea exacta ni la arquitectura.
+EgoHand-v2-EA es un modelo publicado por NVIDIA en Hugging Face como un ajuste fino (finetune) del modelo base Cosmos3-Nano, con EgoHand-v1 como referencia previa de la familia. El identificador del repositorio y la nomenclatura sugieren un modelo orientado a la generacion y comprension de manos en escenarios de vision en primera persona (egocentrica), aunque la informacion disponible no detalla la tarea exacta ni el pipeline asociado. El repositorio ocupa 5,8 GB y esta sujeto a acceso restringido (gated), lo que exige aceptar las condiciones de la licencia antes de la descarga.
 
-El repositorio figura como acceso restringido (gated): requiere aceptar las condiciones de la licencia `nvidia-software-and-model-evaluation-license` en Hugging Face antes de poder descargar los pesos. No se han publicado en la informacion disponible el pipeline, los idiomas soportados, el tamano del modelo ni los resultados de benchmarks.
-
-La ficha se completa con los datos verificables del repositorio y se marcan explicitamente como "no disponible" todos aquellos campos que la informacion proporcionada no cubre. Se recomienda consultar la model card oficial una vez aceptado el acceso para obtener especificaciones definitivas.
+El modelo se distribuye bajo la licencia NVIDIA Software and Model Evaluation License, una licencia propia de NVIDIA que no es de codigo abierto estandar y que impone condiciones especificas de evaluacion y uso. No se dispone de datos publicos sobre arquitectura interna, numero de parametros, longitud de contexto ni idiomas soportados en la informacion proporcionada. Su relevancia actual radica en que NVIDIA lo mantiene activamente (creado en diciembre de 2026 y actualizado pocos dias despues) como parte de su linea Cosmos de modelos de mundo y vision, aunque la documentacion publica accesible es minima.
 
 ## Especificaciones tecnicas
 
@@ -14,38 +12,37 @@ La ficha se completa con los datos verificables del repositorio y se marcan expl
 |---|---|
 | Arquitectura | no disponible |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no consta que sea MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | nvidia-software-and-model-evaluation-license (acceso restringido) |
-| Formato de pesos | no disponible |
+| Formato de pesos | no disponible (tamano del repo: 5,8 GB) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado en la informacion disponible informacion sobre la arquitectura interna del modelo (transformer, MoE, SSM o hibrida), el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF, DPO u otras fases de alineacion.
+No se ha publicado informacion sobre la arquitectura interna del modelo en la informacion disponible. El unico dato estructural es que se trata de un ajuste fino sobre nvidia/Cosmos3-Nano, un modelo de la familia Cosmos de NVIDIA orientada a modelos de mundo y generacion/comprension visual. La referencia a EgoHand-v1 como modelo base previo indica una evolucion iterativa de la familia EgoHand.
 
-El sufijo "EA" en el nombre del modelo no se aclara en la informacion proporcionada; podria corresponder a una variante o etapa concreta del pipeline de NVIDIA, pero no se confirma. La unica innovacion tecnica inferible del nombre ("EgoHand") es el enfoque en manos en video egocentrico, sin datos adicionales verificables.
+Tampoco se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF, DPO u otras. El tamano del repositorio (5,8 GB) es compatible con pesos en precision media (por ejemplo, fp16 o bf16) de un modelo de varios miles de millones de parametros, pero no permite inferir el numero exacto de parametros sin conocer el formato de pesos.
 
 ## Capacidades
 
-- No se han detallado capacidades en la informacion disponible.
-- Por la nomenclatura del modelo, es plausible que aborde tareas de percepcion de manos en video en primera persona, pero esta afirmacion no esta confirmada por la model card accesible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (vision, audio, thinking mode): no disponible.
+- No se dispone de una lista oficial de capacidades en la informacion proporcionada.
+- Por su nombre y su base Cosmos3-Nano, es plausible que el modelo aborde tareas de vision por computador relacionadas con manos y escenas egocentricas, pero esto no esta confirmado en la documentacion disponible.
+- No hay informacion sobre soporte de tool calling, function calling, agentes, razonamiento multi-paso ni modo thinking.
+- No hay informacion sobre capacidades multilingues.
+- No hay informacion sobre capacidades de audio u otras modalidades.
 
 ## Casos de uso
 
-- Reconstruccion y seguimiento de manos en video egocentrico: si el modelo confirma su proposito por el nombre, se usaria para estimar pose y articulaciones de las manos a partir de grabaciones en primera persona (por ejemplo, con camaras montadas en cabeza o gafas inteligentes). Requiere verificacion en la model card oficial.
-- Analisis de demostraciones para robotica de imitacion: extraer trayectorias de manos humanas a partir de video egocentrico para entrenar politicas de manipulacion. La idoneidad depende de las especificaciones reales del modelo, no disponibles.
-- Anotacion automatica de datasets de vision egocentrica: preetiquetar keypoints de manos en grandes corpus de video para reducir el coste de anotacion manual.
-- Evaluacion de interfaces de realidad aumentada o virtual: medir la precision de seguimiento de manos en escenarios de interaccion.
-- Investigacion en interaccion humano-computador: analizar gestos y manipulacion de objetos en estudios con video en primera persona.
-- Preprocesado en pipelines de captura de movimiento: usar las salidas del modelo como entrada para sistemas de animacion o biomecanica.
+Dado que no se dispone de documentacion detallada sobre las capacidades del modelo, los siguientes casos son orientativos y deben validarse tras aceptar la licencia y acceder a la model card completa:
 
-En todos los casos, la aplicacion concreta debe validarse contra la documentacion oficial una vez obtenido el acceso, ya que la informacion publica disponible no detalla entradas, salidas ni metricas.
+- Investigacion en vision egocentrica: el modelo podria emplearse como base para experimentos de deteccion, seguimiento o generacion de manos en videos grabados desde un punto de vista en primera persona, aprovechando su origen en la familia Cosmos.
+- Generacion de datos sinteticos para entrenamiento: si el modelo hereda capacidades generativas de Cosmos3-Nano, podria usarse para sintetizar imagenes o clips de manos en contextos variados y aumentar datasets de entrenamiento.
+- Anotacion asistida de datasets: en pipelines de etiquetado de manos o gestos, el modelo podria predecir anotaciones que luego revisaria un humano, reduciendo el coste de etiquetado manual.
+- Evaluacion comparativa de modelos de mundo: como finetune de Cosmos3-Nano, sirve para medir el efecto del ajuste especifico sobre tareas de manos frente al modelo base.
+- Prototipado en realidad aumentada o virtual: en aplicaciones que requieran comprender la pose o presencia de manos del usuario, el modelo podria integrarse como componente de percepcion, sujeto a validacion empirica.
+- Investigacion academica comparativa: bajo la licencia de evaluacion de NVIDIA, el modelo esta pensado para evaluacion, por lo que encaja en estudios que comparen modelos de vision de NVIDIA frente a alternativas.
 
 ## Benchmarks y rendimiento
 
@@ -53,33 +50,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (depende del tamano del modelo, no publicado).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
+- VRAM estimada para inferencia: no disponible. El tamano del repositorio (5,8 GB) sugiere que los pesos en precision media caben en GPUs con al menos 8-12 GB de VRAM, pero no se confirma el formato ni el pico de memoria en ejecucion.
+- GPU recomendadas: no disponible. Por el origen NVIDIA y el tamano, es razonable esperar compatibilidad con GPUs NVIDIA Ampere o superiores (A100, H100, RTX 3090/4090), pero no hay datos oficiales.
+- Cabe en GPU de consumo: probablemente si en GPUs con 12 GB o mas, aunque no confirmado.
+- Opciones de despliegue: no disponible (no se especifica compatibilidad con vLLM, llama.cpp, Ollama, TGI ni otros).
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion suficiente para establecer una comparativa fiable con alternativas de la misma categoria. Los campos de parametros, contexto, rendimiento y disponibilidad del modelo no estan publicados en la informacion proporcionada, por lo que cualquier comparacion seria especulativa.
+No se dispone de informacion suficiente para establecer una comparativa fiable con modelos de la misma categoria. El unico punto de referencia claro es el modelo base declarado:
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| nvidia/EgoHand-v2-EA | no disponible | no disponible | nvidia-software-and-model-evaluation-license | gated en Hugging Face |
-| Alternativas | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Relacion | Parametros | Contexto | Licencia | Acceso |
+|---|---|---|---|---|---|
+| nvidia/EgoHand-v2-EA | Finetune de Cosmos3-Nano | no disponible | no disponible | NVIDIA Software and Model Evaluation License | Restringido (gated) |
+| nvidia/Cosmos3-Nano | Modelo base | no disponible | no disponible | no disponible | no disponible |
+| nvidia/EgoHand-v1 | Version previa de la familia | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio es gated y exige aceptar la licencia `nvidia-software-and-model-evaluation-license` en Hugging Face antes de la descarga.
-- Licencia de evaluacion: el nombre de la licencia sugiere un uso limitado a evaluacion; es imprescindible revisar los terminos completos antes de cualquier uso comercial o en produccion.
-- Ausencia de documentacion publica accesible: sin model card visible no se pueden confirmar sesgos, tasas de alucinacion ni limitaciones de contexto o idioma.
-- Riesgo de alucinacion y sesgos: no evaluable con la informacion disponible.
-- Restricciones de idioma: no disponibles.
-- Caveat para produccion: no se recomienda integrar el modelo en sistemas productivos sin verificar previamente arquitectura, precision, licencia y requisitos de hardware en la documentacion oficial.
+- La informacion publica disponible es minima: no hay arquitectura, parametros, contexto, idiomas ni benchmarks, lo que impide evaluar el modelo con rigor sin acceder a la model card completa tras aceptar la licencia.
+- La licencia NVIDIA Software and Model Evaluation License no es de codigo abierto y esta orientada a evaluacion; el uso comercial en produccion requiere revisar los terminos y probablemente permisos adicionales de NVIDIA.
+- El acceso esta restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar los pesos, lo que anade friccion a pipelines automatizados.
+- Riesgo de alucinacion y sesgos: no evaluables con la informacion disponible; en modelos de vision generativa conviene validar cualitativamente las salidas antes de usarlas en produccion.
+- Al tratarse de un finetune especializado (EgoHand), es esperable un rendimiento inferior al modelo base en tareas generales fuera de su dominio, aunque esto no esta cuantificado.
+- No se especifican limitaciones de contexto ni de idioma porque no hay datos al respecto.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/nvidia/EgoHand-v2-EA
-- Web oficial de NVIDIA: https://www.nvidia.com/en-us/
-- Wikipedia de NVIDIA: https://en.wikipedia.org/wiki/Nvidia
-- Descarga de drivers NVIDIA: https://www.nvidia.com/fr-fr/drivers/
+- Modelo en Hugging Face: https://huggingface.co/nvidia/EgoHand-v2-EA
+- Modelo base Cosmos3-Nano: https://huggingface.co/nvidia/Cosmos3-Nano
+- Version previa EgoHand-v1: https://huggingface.co/nvidia/EgoHand-v1
+- Web oficial de NVIDIA: https://www.nvidia.com/
+- Pagina de drivers de NVIDIA: https://www.nvidia.com/fr-fr/drivers/

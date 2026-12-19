@@ -63,8 +63,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": "gizai/Qwen3.8-Flash-Next-GizStack",
-  "renamed_at": "2026-12-14T12:36:02.488Z",
+  "renamed_to": "vok-sh/Qwen3.8-Flash-Next-Vok",
+  "renamed_at": "2026-12-19T08:55:18.504Z",
   "benchmarks": [],
   "sources": []
 }

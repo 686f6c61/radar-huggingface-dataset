@@ -5,7 +5,7 @@
   "author": "approximatelabs",
   "url": "https://huggingface.co/approximatelabs/OpenSkydive-9B-v0.2",
   "created_at": "2026-12-18T18:53:09.000Z",
-  "updated_at": "2026-12-18T18:58:35.000Z",
+  "updated_at": "2026-12-19T05:07:29.000Z",
   "license": "research-preview-upstream-lumine2-ccby4-mit",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -32,7 +32,7 @@
     "endpoints_compatible",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": 9409813744,
@@ -50,8 +50,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "approximatelabs/OpenSkydive-9B-preview",
+  "renamed_at": "2026-12-19T07:07:57.962Z",
   "benchmarks": [],
   "sources": []
 }

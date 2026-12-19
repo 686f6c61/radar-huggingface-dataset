@@ -5,7 +5,7 @@
   "author": "alphaedge-ai",
   "url": "https://huggingface.co/alphaedge-ai/multilingual-e5-large-instruct-kat-32768",
   "created_at": "2026-02-11T08:00:02.000Z",
-  "updated_at": "2026-11-18T10:08:08.000Z",
+  "updated_at": "2026-12-14T13:08:07.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "sentence-similarity",

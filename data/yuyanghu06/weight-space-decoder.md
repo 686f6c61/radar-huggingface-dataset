@@ -2,86 +2,87 @@
 
 ## Resumen
 
-Weight Space Decoder es un modelo generador de pesos desarrollado por yuyanghu06 que produce adaptadores LoRA de rango 16 para un brazo robotico simulado SO-101 a partir de una descripcion textual de la habilidad deseada. En lugar de generar texto o acciones, el modelo predice directamente 37 actualizaciones de pesos para la politica base SmolVLA, lo que lo situa en la categoria de hiperredes aplicadas a robotica.
+Weight Space Decoder es un generador de pesos (hypernetwork) para robótica desarrollado por el usuario yuyanghu06. Su función es producir, a partir de una descripción textual de una habilidad, una LoRA de rango 16 para el modelo de política robótica SmolVLA, aplicado a un brazo simulado SO-101. El generador emite 37 actualizaciones de capa sobre SmolVLA (revisión `5e8d12a6e2975b0e5e5fce7c8caf47c371d257b6`), usando EmbeddingGemma 2 (revisión `f9972ac22e696a105c482202646979e33e4b5a1e`) como codificador de texto.
 
-El sistema combina un codificador de texto (EmbeddingGemma 2) que procesa la descripcion de la tarea con una hiperred que emite los tensores del adaptador LoRA. Los pesos exportados deben combinarse con la politica base SmolVLA, un perfil de observacion de muneca compatible y un comando para ejecutar la tarea en simulacion.
+El proyecto es experimental y de investigación: no es un modelo de lenguaje generalista, sino un sistema de predicción de pesos que requiere descargar por separado la política base SmolVLA y el codificador de texto. El repositorio ocupa 37,4 GB e incluye ramas con checkpoints de distintos tamaños, entre ellas dos variantes experimentales de mil millones de parámetros (una supervisada y otra entrenada con refuerzo) y varias versiones de formato de escritorio de rango 16.
 
-El modelo es relevante como prueba de concepto de generacion de politicas por descripcion en robotica de bajo coste, pero se trata de un artefacto de investigacion con validacion exclusivamente simulada, sin publicacion de benchmarks ni licencia declarada. El repositorio ocupa 0,2 GB e incluye varias ramas con checkpoints entrenados con distintos volumenes de datos sinteticos.
+Es relevante porque explora una vía poco común en robótica: generar adaptadores de política mediante una red hiperred en lugar de entrenar cada habilidad desde cero. No obstante, los propios autores advierten de que los pesos exportados necesitan una política base, un perfil de observación de muñeca compatible y un comando, y que las pruebas son únicamente en simulación, sin validación en hardware.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hiperred generadora de pesos sobre SmolVLA (politica VLA) con codificador de texto EmbeddingGemma 2 |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | ingles (en) |
-| Licencia | no disponible (el modelo cita los terminos Apache 2.0 del upstream) |
-| Formato de pesos | PyTorch (`generator.pt`) |
+| Arquitectura | Hiperred (hypernetwork) que predice una LoRA de rango 16 para SmolVLA; codificador de texto EmbeddingGemma 2 |
+| Parametros totales | No disponible (existen ramas experimentales de "mil millones de parámetros" segun la model card) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (en) |
+| Licencia | No disponible en la ficha de Hugging Face; la model card menciona terminos upstream Apache 2.0 para las fuentes |
+| Formato de pesos | `generator.pt` (PyTorch) mas carpeta `space/` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una hiperred que mapea una descripcion textual de habilidad a un adaptador LoRA de rango 16 para SmolVLA en la revision `5e8d12a6e2975b0e5e5fce7c8caf47c371d257b6`. El codificador de texto es EmbeddingGemma 2 en la revision `f9972ac22e696a105c482202646979e33e4b5a1e`, descargado por separado desde su publicador. La salida son 37 actualizaciones de pesos correspondientes a las capas de la politica base.
+El sistema se compone de un generador de espacio de pesos que, dada una descripción textual de una habilidad, produce 37 actualizaciones de capa en forma de LoRA de rango 16 para SmolVLA. El texto se codifica con EmbeddingGemma 2. La rama supervisada de mil millones de parámetros aprende los cambios de pesos a partir de 192 LoRAs especialistas; la rama de refuerzo continúa desde el checkpoint supervisado seleccionado utilizando los resultados de intentos simulados. Ambas ramas requieren `generator.pt` y la carpeta `space/` completa, e incluyen instrucciones de exportación y una comparación sobre 30 ensayos de simulación reservados.
 
-El entrenamiento utiliza el dataset SO-101, que incluye procedencia de las entradas publicas originales y de los ejemplos simulados. El estudio expandido ajusta cada salida de accion con 50 demostraciones exitosas, mientras que las otras 36 actualizaciones de capas provienen de la politica de cubo morado de hubnemo (`so101_smolvla_exp06_bs16_steps15k_r16_a32`). Se distribuyen tres checkpoints: v3 (con dos habilidades de referencia: sostener un cubo rojo y colocarlo en la bandeja derecha), synthetic-600 (100 epocas con pistas de escena y 500 con descripciones simples) y synthetic-3600 (100 epocas con pistas y 1.575 epocas simples antes de parada temprana).
+En el formato de escritorio de rango 16 existen varias ramas: `v3` (con dos habilidades de referencia: sujetar un cubo rojo y colocarlo en la bandeja derecha), `synthetic-600` (100 épocas con indicaciones de escena y 500 con descripciones simples) y `synthetic-3600` (100 épocas con indicaciones y 1.575 épocas simples antes de parada temprana). Los datos SO-101 incluyen la procedencia de las entradas públicas originales y de los ejemplos simulados. El estudio ampliado ajusta cada salida de acción con 50 demostraciones exitosas; las otras 36 actualizaciones de capa usan la misma fuente, la política de cubo morado de hubnemo (`so101_smolvla_exp06_bs16_steps15k_r16_a32`). Las entradas de entrenamiento originales se listan con sus revisiones y licencias en `sources.jsonl`.
 
 ## Capacidades
 
-- Generacion de adaptadores LoRA de rango 16 para SmolVLA a partir de una descripcion textual de habilidad.
-- Produccion de 37 actualizaciones de pesos dirigidas a las capas de la politica base.
-- Codificacion de instrucciones en ingles mediante EmbeddingGemma 2.
-- Soporte de dos habilidades de referencia en la version v3: sostener un cubo rojo y depositarlo en la bandeja derecha.
-- No soporta tool calling ni function calling: la salida es un conjunto de pesos, no texto ni llamadas a herramientas.
-- No dispone de modo de razonamiento explicito ni etiquetas think.
-- No soporta vision, audio ni generacion de texto libre.
-- Capacidad multilingue limitada al ingles.
+- Generación de adaptadores de política (LoRA de rango 16) a partir de descripciones textuales de habilidades para SmolVLA.
+- Predicción de 37 actualizaciones de capa sobre SmolVLA para un brazo simulado SO-101.
+- Codificación de instrucciones en inglés mediante EmbeddingGemma 2.
+- Soporte de dos modalidades de entrenamiento: supervisado (a partir de 192 LoRAs especialistas) y refuerzo (a partir de resultados de intentos simulados).
+- Habilidades de referencia incluidas en la rama `v3`: sujetar un cubo rojo y colocarlo en la bandeja derecha.
+- No se documentan capacidades de tool calling, agentes, visión general, audio ni razonamiento multi-paso fuera del ámbito robótico.
 
 ## Casos de uso
 
-- Investigacion en hiperredes para robotica: permite estudiar como una descripcion textual se traduce en actualizaciones de pesos de una politica VLA, sirviendo de base para experimentos sobre generalizacion de habilidades.
-- Prototipado rapido de politicas en simulacion: un investigador puede generar un LoRA para una nueva habilidad descrita en texto y evaluarlo sobre el simulador SO-101 sin entrenar desde cero.
-- Generacion de variantes de politica para comparativas: las ramas v3, synthetic-600 y synthetic-3600 permiten comparar el efecto del volumen de datos sinteticos en la calidad de los pesos generados.
-- Docencia y divulgacion: el modelo ilustra de forma concreta el paradigma de generacion de pesos y su integracion con SmolVLA en un entorno reproducible.
-- Base para extension a otros brazos o tareas: la arquitectura de hiperred puede adaptarse a otras politicas base o perfiles de observacion, siempre que se disponga de demostraciones suficientes.
-- Analisis de procedencia de datos: el archivo `sources.jsonl` y el dataset asociado permiten auditar el origen y las licencias de las entradas de entrenamiento.
+- Generación de políticas de manipulación en simulación: dada una descripción textual de una habilidad (por ejemplo, "sujetar un cubo rojo y colocarlo en la bandeja derecha"), el generador produce una LoRA de rango 16 que se aplica sobre SmolVLA para ejecutar la tarea en el simulador SO-101.
+- Investigación en hiperredes de espacio de pesos: el repositorio permite estudiar cómo una red puede predecir cambios de pesos a partir de texto, comparando las ramas supervisada y de refuerzo sobre 30 ensayos reservados.
+- Evaluación de adaptación rápida de políticas: en lugar de entrenar una LoRA desde cero para cada nueva habilidad, se puede generar el adaptador con el generador y validarlo en simulación antes de considerar entrenamiento adicional.
+- Estudio de refuerzo sobre espacio de pesos: la rama `full-1b-rl` permite investigar cómo los resultados de intentos simulados mejoran la calidad de los pesos generados respecto al checkpoint supervisado.
+- Reproducción de experimentos con datos SO-101: el dataset incluye procedencia de entradas públicas y ejemplos simulados, lo que facilita reproducir el ajuste de las 37 actualizaciones de capa con 50 demostraciones exitosas.
+- Análisis de sensibilidad a la descripción textual: las ramas `synthetic-600` y `synthetic-3600` permiten comparar el efecto de entrenar con indicaciones de escena frente a descripciones simples y de distintas duraciones de entrenamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona una comparación sobre 30 ensayos de simulación reservados para las ramas de mil millones de parámetros, pero no se proporcionan cifras en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el repositorio ocupa 0,2 GB, pero la inferencia requiere cargar SmolVLA y EmbeddingGemma 2, cuyos requisitos no se detallan.
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 37,4 GB, pero no se detalla el desglose por rama ni el consumo en inferencia.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; depende de los requisitos de SmolVLA y EmbeddingGemma 2, no especificados.
-- Opciones de despliegue: carga mediante `huggingface_hub` y el modulo `weight_space_decoder.demo`; el autor menciona un instalador para Mac y codigo Python en GitHub. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: carga mediante `huggingface_hub.hf_hub_download` y el módulo `weight_space_decoder.demo.load`; el proyecto incluye un instalador para Mac y código Python en el repositorio de GitHub. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada modelos comparables de generacion de pesos para SmolVLA.
+No disponible. No se han proporcionado modelos comparables en la información disponible. El sistema depende de SmolVLA (`lerobot/smolvla_base`) como política base y de EmbeddingGemma 2 (`google/embeddinggemma-2`) como codificador de texto, pero no se ofrecen métricas comparativas frente a alternativas.
 
 ## Limitaciones y advertencias
 
-- Los pesos predichos requieren una politica base, un perfil de observacion de muneca compatible y un comando para ejecutarse; no son autonomos.
+- Los modelos son de investigación y predicen pesos: los pesos exportados necesitan una política base, un perfil de observación de muñeca compatible y un comando para ejecutarse.
 - Predicciones de pesos similares no garantizan que el gripper complete la tarea.
-- Las pruebas son exclusivamente simuladas; no existe validacion en hardware real.
-- La licencia no esta declarada en el repositorio; el modelo cita los terminos Apache 2.0 del upstream, por lo que el uso comercial queda sujeto a verificacion legal.
-- El modelo solo procesa instrucciones en ingles.
-- No se documentan sesgos, tasas de alucinacion ni comportamiento fuera de las habilidades de referencia.
-- El entrenamiento depende en gran medida de datos sinteticos y de una unica politica fuente (cubo morado de hubnemo), lo que puede limitar la diversidad de habilidades generables.
-- Es un artefacto de investigacion sin garantias de robustez para produccion.
+- Todas las pruebas son en simulación; no existe validación en hardware.
+- La licencia no está indicada en la ficha de Hugging Face; la model card remite a los términos upstream Apache 2.0 de las fuentes, por lo que conviene verificar las condiciones antes de cualquier uso comercial.
+- El idioma soportado es únicamente inglés.
+- No se documentan sesgos, tasas de alucinación ni límites de contexto, al no tratarse de un modelo de lenguaje generalista.
+- El repositorio es grande (37,4 GB) y requiere descargar por separado SmolVLA y EmbeddingGemma 2 desde sus publicadores.
+- Las ramas experimentales de mil millones de parámetros requieren `generator.pt` y la carpeta `space/` completa, lo que incrementa los requisitos de almacenamiento y despliegue.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/yuyanghu06/weight-space-decoder
+- Hugging Face: https://huggingface.co/yuyanghu06/weight-space-decoder
+- Rama supervisada 1B: https://huggingface.co/yuyanghu06/weight-space-decoder/tree/full-1b-supervised
+- Rama de refuerzo 1B: https://huggingface.co/yuyanghu06/weight-space-decoder/tree/full-1b-rl
 - Rama v3: https://huggingface.co/yuyanghu06/weight-space-decoder/tree/v3
 - Rama synthetic-600: https://huggingface.co/yuyanghu06/weight-space-decoder/tree/synthetic-600
 - Rama synthetic-3600: https://huggingface.co/yuyanghu06/weight-space-decoder/tree/synthetic-3600
-- Dataset SO-101: https://huggingface.co/datasets/yuyanghu06/weight-space-decoder
-- Politica base SmolVLA: https://huggingface.co/lerobot/smolvla_base
-- Codificador EmbeddingGemma 2: https://huggingface.co/google/embeddinggemma-2
-- Politica fuente de hubnemo: https://huggingface.co/hubnemo/so101_smolvla_exp06_bs16_steps15k_r16_a32
-- Codigo e instalador: https://github.com/yuyanghu06/weight-space-decoder
+- Dataset: https://huggingface.co/datasets/yuyanghu06/weight-space-decoder
+- Dataset full-policy: https://huggingface.co/datasets/yuyanghu06/weight-space-decoder/tree/full-policy
+- Repositorio GitHub (instalador Mac y código Python): https://github.com/yuyanghu06/weight-space-decoder
+- SmolVLA base: https://huggingface.co/lerobot/smolvla_base
+- EmbeddingGemma 2: https://huggingface.co/google/embeddinggemma-2
+- Política de cubo morado de hubnemo: https://huggingface.co/hubnemo/so101_smolvla_exp06_bs16_steps15k_r16_a32

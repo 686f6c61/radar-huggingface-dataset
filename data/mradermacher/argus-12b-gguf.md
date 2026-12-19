@@ -2,51 +2,53 @@
 
 ## Resumen
 
-Argus-12B-GGUF es la version cuantizada en formato GGUF del modelo Argus-12B, desarrollado por rrchat y cuantizado por mradermacher. Se trata de un modelo de lenguaje multimodal de aproximadamente 11.900 millones de parametros, construido sobre la familia Gemma 4 (etiquetado como gemma-4-12b-it), que incorpora capacidades de vision, uso de herramientas (tool calling), function calling y soporte para agentes. El modelo esta disenado para escenarios de baja latencia e inferencia rapida, con enfasis en instrucciones directas y conversacion.
+Argus-12B es un modelo de lenguaje multimodal de tipo vision-language model (VLM) desarrollado por rrchat, publicado en Hugging Face y cuantizado a formato GGUF por mradermacher. Segun los metadatos disponibles, deriva de la familia Gemma 4 de Google (etiqueta gemma-4-12b-it) y cuenta con aproximadamente 11.907 millones de parametros. Esta disenado para tareas de instruccion, conversacion, codigo, matematicas, uso de herramientas (tool calling), function calling y agentes, con soporte bilingue ingles-ruso.
 
-La relevancia de esta ficha radica en que ofrece una via practica para ejecutar un modelo multimodal de ~12B en hardware de consumo mediante cuantizacion GGUF, con licencia Apache 2.0 que permite uso comercial. El modelo es bilingue (ingles y ruso) y esta orientado a tareas de codigo, matematicas, razonamiento y flujos agente-herramienta.
+La relevancia de esta ficha concreta radica en que se trata de la version cuantizada en GGUF del modelo base rrchat/Argus-12B, lo que permite ejecutarlo en hardware de consumo mediante llama.cpp, Ollama u otros runners compatibles con GGUF. El repositorio incluye cuantizaciones desde Q2_K (4,9 GB) hasta Q8_0 (12,8 GB), ademas de ficheros mmproj para el componente multimodal (vision), lo que facilita el despliegue en entornos con VRAM limitada.
 
-La informacion disponible sobre arquitectura interna, datos de entrenamiento y benchmarks es limitada; los metadatos del Hub confirman el tamano de pesos (11.907.350.576 parametros) y el origen en rrchat/Argus-12B, pero no se detallan hiperparametros ni resultados de evaluacion.
+La licencia es Apache 2.0, lo que permite uso comercial sin restricciones significativas, y el modelo esta etiquetado como compatible con endpoints y orientado a baja latencia y respuesta directa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (familia Gemma 4, etiqueta gemma-4-12b-it); detalles internos no disponibles |
-| Parametros totales | 11.907.350.576 (aprox. 11,9B) |
+| Arquitectura | Transformer multimodal (VLM), derivada de Gemma 4 (etiqueta gemma-4-12b-it); detalles internos no disponibles |
+| Parametros totales | 11.907.350.576 (~11,9 B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q6_K, Q8_0, mmproj-f16, mmproj-Q8_0 (proyector multimodal) |
-| Idiomas soportados | Ingles (en), ruso (ru) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0; mmproj en f16 y Q8_0; versiones i1 (imatrix) en repositorio separado |
+| Idiomas soportados | Ingles (en) y ruso (ru) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (cuantizaciones estaticas generadas con llama.cpp); modelo base en transformers/safetensors |
+| Formato de pesos | GGUF (cuantizado); modelo base en formato transformers/HF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Argus-12B (rrchat/Argus-12B) se presenta como un modelo multimodal de ~11,9B de parametros basado en la arquitectura Gemma 4, con soporte de vision (VLM) y un proyector multimodal separado (archivos mmproj en GGUF). La model card de la cuantizacion no detalla el numero de capas, dimensiones de atencion, mecanismo de atencion ni si emplea tecnicas como atencion lineal o decodificacion especulativa.
+La informacion disponible no detalla la arquitectura interna mas alla de las etiquetas del repositorio, que indican que se trata de un modelo multimodal con vision (VLM) basado en la familia Gemma 4 de Google, concretamente con la referencia gemma-4-12b-it. El modelo base es rrchat/Argus-12B, y la version aqui descrita es una cuantizacion estatica en GGUF realizada por mradermacher. Se incluyen ficheros mmproj (multi-modal projection) en f16 y Q8_0, lo que confirma la presencia de un codificador visual acoplado al modelo de lenguaje.
 
-No se dispone de informacion sobre el corpus de entrenamiento (numero de tokens, composicion del dataset) ni sobre tecnicas de alineacion como RLHF, DPO o SFT. Las etiquetas del modelo mencionan "unsloth", lo que sugiere que el ajuste se realizo con herramientas de Unsloth, pero no se confirma el procedimiento exacto. Tampoco se documentan innovaciones tecnicas especificas mas alla de las capacidades declaradas (tool use, MCP, router, low-latency).
+No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO u otras. Las etiquetas mencionan "unsloth" (herramienta de fine-tuning eficiente) y "rr-gen2", lo que sugiere un proceso de ajuste fino, pero no se aportan detalles tecnicos verificables. Tampoco se documentan innovaciones como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno con seguimiento de instrucciones.
-- Razonamiento, matematicas y generacion de codigo (etiquetas code y math).
-- Capacidades multimodales de vision: el modelo incluye proyector multimodal (mmproj) para entrada de imagenes.
-- Soporte de tool calling y function calling.
-- Soporte para agentes y razonamiento multi-paso (etiquetas agent, tool-use, mcp).
-- Capacidades de enrutamiento (router) y respuesta directa (direct-response).
-- Diseno orientado a baja latencia e inferencia rapida.
-- Bilinguismo ingles-ruso.
+- Generacion de texto y conversacion multi-turno con instrucciones.
+- Razonamiento y resolucion de problemas de matematicas (etiqueta "math").
+- Generacion y asistencia de codigo (etiqueta "code").
+- Capacidades multimodales de vision: el modelo incluye proyeccion multimodal (mmproj) para procesar imagenes.
+- Tool calling y function calling, con etiquetas especificas ("tool-use", "function-calling").
+- Soporte para agentes y flujos multi-paso (etiqueta "agent"), incluyendo mencion a MCP (Model Context Protocol).
+- Capacidades de enrutamiento ("router") y respuesta directa ("direct-response").
+- Soporte bilingue ingles y ruso.
+- Orientado a baja latencia y inferencia rapida ("low-latency", "fast-inference").
+- Seguimiento de instrucciones y uso conversacional.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con seguimiento de instrucciones y respuesta directa, adecuado para entornos donde la latencia baja es critica; la ventana de contexto exacta no esta documentada, por lo que habria que validarla en produccion.
-- Agentes con uso de herramientas: gracias al soporte de tool calling, function calling y MCP, puede integrarse en flujos agente que consultan APIs externas, bases de datos o servicios internos en varios pasos.
-- Generacion de codigo asistida: la etiqueta code y el soporte de function calling permiten integrarlo en asistentes de programacion o pipelines de CI/CD para sugerencias y automatizacion de tareas.
-- Analisis de imagenes en aplicaciones de negocio: con el proyector multimodal (mmproj) puede procesar capturas, documentos escaneados o imagenes para extraccion de informacion, siempre que se valide la calidad en el caso concreto.
-- Razonamiento matematico y resolucion de problemas: orientado a tareas de matematicas y logica, util en herramientas educativas o de calculo asistido.
-- Despliegue en hardware de consumo: al estar cuantizado en GGUF (desde 4,9 GB en Q2_K hasta 12,8 GB en Q8_0), permite ejecutar el modelo en GPUs de consumo o incluso en CPU con llama.cpp/Ollama, algo relevante para prototipado y entornos con presupuesto limitado.
-- Aplicaciones bilingues ingles-ruso: adecuado para productos dirigidos a mercados de habla inglesa y rusa con un unico modelo.
+- Atencion al cliente bilingue (ingles/ruso): el modelo puede gestionar conversaciones multi-turno en ambos idiomas gracias a su entrenamiento bilingue y su orientacion conversacional, aunque la longitud de contexto no esta documentada.
+- Asistentes con acceso a herramientas: su soporte de tool calling y function calling permite integrarlo en agentes que consultan APIs externas, bases de datos o servicios web mediante MCP.
+- Analisis de imagenes en flujos de trabajo: al ser un VLM con ficheros mmproj, puede describir imagenes, extraer texto o responder preguntas sobre capturas en aplicaciones de soporte tecnico o documentacion.
+- Generacion de codigo asistida en IDE: las etiquetas de codigo y seguimiento de instrucciones lo hacen adecuado para autocompletado y explicacion de fragmentos en entornos de desarrollo, con despliegue local via GGUF.
+- Despliegue en hardware de consumo: las cuantizaciones Q4_K_S (7,1 GB) y Q4_K_M (7,5 GB) permiten ejecutar el modelo en GPUs consumer de 8-12 GB de VRAM, ideal para prototipos y entornos sin acceso a GPU de datacenter.
+- Enrutamiento y clasificacion de consultas: la etiqueta "router" sugiere uso en sistemas que deciden que modelo o herramienta debe atender una peticion, aprovechando la baja latencia declarada.
+- Automatizacion de tareas de razonamiento matematico en entornos educativos o de analisis, con ejecucion local para preservar privacidad de datos.
 
 ## Benchmarks y rendimiento
 
@@ -54,42 +56,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (segun cuantizacion GGUF):
-  - Q2_K: ~4,9 GB de pesos; ~6-7 GB de VRAM en total con overhead.
-  - Q3_K_S / Q3_K_M / Q3_K_L: ~5,6-6,7 GB de pesos; ~7-8 GB de VRAM.
-  - Q4_K_S / Q4_K_M: ~7,1-7,5 GB de pesos; ~8-9 GB de VRAM (recomendado por el autor como rapido).
-  - Q5_K_S: ~8,4 GB de pesos; ~9-10 GB de VRAM.
-  - Q6_K: ~9,9 GB de pesos; ~11-12 GB de VRAM.
-  - Q8_0: ~12,8 GB de pesos; ~14-15 GB de VRAM.
-  - Proyector multimodal (mmproj): 0,2-0,3 GB adicionales.
-- GPU recomendadas: para cuantizaciones Q4-Q5, GPUs de consumo como RTX 3060 12 GB, RTX 4060 Ti 16 GB o RTX 4090 24 GB; para Q8_0, se recomienda RTX 4090 o GPUs de datacenter (A100, H100) si se busca mayor margen y throughput.
-- Cabe en GPU de consumo: si, en cuantizaciones Q2_K a Q5_K_S en GPUs de 8-12 GB; Q6_K y Q8_0 requieren 12-16 GB o mas.
-- Opciones de despliegue: llama.cpp, Ollama, y servidores compatibles con GGUF (por ejemplo, llama-cpp-python o servidores que soporten el formato); el modelo base en transformers puede servirse con vLLM o TGI si se dispone de los pesos originales.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada; el modelo se etiqueta como low-latency/fast-inference, pero no hay cifras medidas.
+- VRAM estimada para inferencia segun cuantizacion: Q2_K ~4,9 GB; Q3_K_S ~5,6 GB; Q4_K_S ~7,1 GB; Q4_K_M ~7,5 GB; Q5_K_M ~8,6 GB; Q6_K ~9,9 GB; Q8_0 ~12,8 GB. A estos valores hay que sumar el fichero mmproj (0,2-0,3 GB) si se usa la parte multimodal y el overhead de contexto KV cache.
+- GPU recomendadas: para Q4_K_M, GPUs consumer de 8-12 GB (RTX 3060 12 GB, RTX 4070, RTX 4080); para Q8_0, GPUs de 16 GB o superiores (RTX 4090, A100 40 GB, H100). En GPUs de datacenter se puede ejecutar en fp16 con mayor margen.
+- Cabe en GPU consumer: si, en configuraciones Q4_K_S/Q4_K_M con GPUs de 8-12 GB; las cuantizaciones mayores requieren 16 GB o mas.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y runners compatibles con GGUF; el modelo base (rrchat/Argus-12B) puede servirse con transformers, vLLM o TGI si se dispone de los pesos originales.
+- Latencia y throughput estimados: no disponibles; el autor declara orientacion a baja latencia, pero no aporta cifras.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la informacion proporcionada. Como referencia estructural, se puede comparar con otros modelos de ~12B en GGUF, pero no hay cifras verificables para establecer una comparativa rigurosa.
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Multimodal | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Argus-12B-GGUF | ~11,9B | no disponible | Apache 2.0 | GGUF | Multimodal, tool calling, bilingue en/ru |
-| Alternativas de ~12B | no disponible | no disponible | no disponible | no disponible | Sin datos verificables en la informacion |
+| Argus-12B (este) | ~11,9 B | no disponible | Si (VLM) | Apache 2.0 | GGUF en HF; base en rrchat/Argus-12B |
+| Gemma 2 9B IT | ~9 B | 8K (segun documentacion publica de Gemma 2) | No | Gemma Terms | HF, GGUF por terceros |
+| Qwen2.5-VL 7B | ~7 B | 32K+ (segun documentacion publica) | Si | Apache 2.0 (segun variante) | HF, GGUF por terceros |
+
+Nota: los datos de los modelos comparativos provienen de conocimiento general y no de la informacion proporcionada en esta busqueda; se incluyen como referencia orientativa. No se dispone de comparativas de rendimiento verificadas para Argus-12B.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la informacion disponible; al ser un modelo bilingue en/ru, el rendimiento en espanol no esta garantizado y probablemente sea inferior.
-- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad; como cualquier LLM de ~12B, puede generar contenido incorrecto, especialmente en tareas de razonamiento o matematicas.
-- Limitaciones de contexto o idioma: la longitud de contexto no esta documentada; el soporte se limita a ingles y ruso, sin garantia para otros idiomas.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion; conviene revisar las condiciones del modelo base rrchat/Argus-12B por si anaden terminos adicionales.
-- Caveats para produccion: las cuantizaciones Q2_K y Q3_K pueden degradar notablemente la calidad; el autor recomienda Q4_K_S/Q4_K_M como equilibrio rapido y Q6_K/Q8_0 para mayor calidad. Las cuantizaciones ponderadas/imatrix no estaban disponibles en el momento de la publicacion. La ausencia de benchmarks publicados obliga a evaluar el modelo en el caso de uso concreto antes de desplegarlo.
+- Sesgos conocidos: no documentados en la informacion disponible; al derivar de Gemma 4 y de un ajuste fino por rrchat, pueden heredarse sesgos del modelo base y del dataset de ajuste.
+- Riesgo de alucinacion: no evaluado en la informacion disponible; como todo LLM de ~12 B, es esperable en tareas de conocimiento factual sin recuperacion.
+- Limitaciones de contexto o idioma: solo se declaran ingles y ruso; no hay soporte documentado de espanol ni de otros idiomas. La longitud de contexto no esta especificada, lo que impide planificar cargas de contexto largo.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar que el modelo base rrchat/Argus-12B y la familia Gemma 4 no impongan terminos adicionales (Gemma suele tener su propia licencia de uso; la ficha declara Apache 2.0 para esta cuantizacion, lo que debe contrastarse con el repositorio base).
+- Caveats para produccion: la cuantizacion GGUF degrada la calidad respecto a fp16, especialmente en Q2_K y Q3; se recomienda Q4_K_M o superior para uso serio. La parte multimodal requiere cargar el fichero mmproj y un runner que lo soporte. No hay benchmarks publicados que permitan validar el rendimiento en tareas concretas.
+- El repositorio tiene solo 1 like y 2663 descargas, lo que indica una adopcion limitada y poca validacion comunitaria.
 
 ## Enlaces
 
 - Hugging Face (cuantizacion GGUF): https://huggingface.co/mradermacher/Argus-12B-GGUF
 - Modelo base: https://huggingface.co/rrchat/Argus-12B
-- Pagina de descargas del cuantizador: https://hf.tst.eu/model#Argus-12B-GGUF
-- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Cuantizaciones imatrix (i1): https://huggingface.co/mradermacher/Argus-12B-i1-GGUF
+- Pagina de descargas del autor: https://hf.tst.eu/model#Argus-12B-GGUF
 - FAQ y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Ejemplo de uso de GGUF (README de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF

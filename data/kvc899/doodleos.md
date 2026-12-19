@@ -2,94 +2,76 @@
 
 ## Resumen
 
-DoodleOS 1.0 no es un modelo de inteligencia artificial, sino una distribucion de sistema operativo de escritorio basada en Debian 13, publicada en Hugging Face bajo el identificador KVC899/DoodleOS. El repositorio contiene imagenes ISO arrancables para arquitecturas x86_64 y ARM64, junto con scripts de instalacion para Windows y Linux. El autor es KVC899 y el proyecto se distribuye a traves de su propio sitio web, doodleos.kvchub.com.
+DoodleOS es un repositorio de Hugging Face publicado por el usuario KVC899 que, segun su propia model card, ya no aloja archivos del modelo: el proyecto se ha trasladado a GitHub (github.com/Kvc899/DoodleOS) y a un sitio web propio (doodleos.kvchub.com). El repositorio conserva un tamano de 3,4 GB, pero la model card indica explicitamente que "no hay archivos aqui" y remite al usuario a esas otras ubicaciones para la descarga, el codigo fuente, la licencia y las preguntas.
 
-El sistema incluye componentes de escritorio como busqueda tipo Spotlight, Launchpad, un centro de control, una tienda de aplicaciones y proteccion antivirus integrada. Ademas, menciona una funcion opcional de IA que se ejecuta localmente en el propio equipo, aunque la model card no especifica que modelo, arquitectura ni pesos concretos utiliza dicha funcionalidad.
+No se dispone de informacion tecnica sobre el modelo en la informacion proporcionada: no se indica arquitectura, numero de parametros, longitud de contexto, idiomas, licencia ni tipo de tarea (pipeline). El repositorio no registra descargas ni "likes", y la unica etiqueta disponible es `region:us`.
 
-Por tanto, esta ficha no puede tratar el artefacto como un modelo de lenguaje: no hay parametros, contexto, tokenizador ni pesos en formato safetensors o GGUF. La informacion disponible describe un producto de sistema operativo, y los apartados tecnicos habituales de una ficha de modelo se marcan como no disponibles cuando corresponde. Es relevante ahora unicamente como ejemplo de publicacion de artefactos de software no-ML en Hugging Face.
+Por tanto, esta ficha documenta el estado actual del repositorio y sus limitaciones de informacion, sin poder evaluar capacidades ni rendimiento. Cualquier dato tecnico deberia consultarse en el repositorio de GitHub o en el sitio web indicados por el autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no es un modelo de IA; es una distribucion Linux basada en Debian 13) |
+| Arquitectura | no disponible |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible (la model card indica que cada paquete de Debian conserva su propia licencia) |
-| Formato de pesos | no disponible (el repositorio contiene imagenes ISO: doodleos-1.0-amd64.iso y doodleos-1.0-arm64.iso, 1,7 GB cada una) |
+| Licencia | no disponible |
+| Formato de pesos | no disponible (el repositorio no contiene archivos segun la model card) |
 
 ## Arquitectura y entrenamiento
 
-No aplica. DoodleOS es una imagen de sistema operativo construida sobre Debian 13, con dos variantes: amd64 (Intel/AMD x86_64) y arm64 (equipos ARM64 y maquinas virtuales sobre Macs con Apple Silicon). Cada ISO ocupa 1,7 GB y el repositorio completo 3,4 GB. No existe proceso de entrenamiento, dataset ni ajuste por RLHF/DPO asociado al artefacto.
+No se ha publicado informacion sobre la arquitectura del modelo en la informacion disponible. La model card no describe si se trata de un transformer, un modelo MoE, una arquitectura hibrida o un SSM, ni ofrece datos sobre el entrenamiento (tokens, composicion del dataset, RLHF/DPO u otras tecnicas).
 
-Los requisitos declarados son un equipo con UEFI, 4 GB de memoria (8 GB si se usa la funcion de IA), 32 GB de disco y compatibilidad con Secure Boot activado. La instalacion se puede realizar desde memoria USB con balenaEtcher o Rufus en modo DD, o sin USB mediante los scripts from-windows.ps1 (PowerShell como administrador) y from-linux.sh (sudo sh). Se proporcionan sumas SHA-256 para verificar las descargas.
+El unico dato estructural relevante es que el repositorio de Hugging Face ocupa 3,4 GB, pero la model card afirma que no quedan archivos en el repositorio y que el proyecto se ha movido a GitHub. No es posible inferir a partir de ese tamano ni la arquitectura ni el numero de parametros del modelo.
 
 ## Capacidades
 
-- Arranque e instalacion en equipos UEFI x86_64 y ARM64.
-- Entorno de escritorio con busqueda tipo Spotlight, Launchpad, centro de control y tienda de aplicaciones.
-- Proteccion antivirus integrada, segun la model card.
-- Funcion opcional de IA local que requiere 8 GB de memoria; el modelo subyacente no se especifica.
-- Verificacion de integridad de las ISO mediante SHA-256.
-- Instalacion sin USB desde Windows (PowerShell) y desde Linux (shell).
-- No se documentan capacidades de generacion de texto, codigo, vision, tool calling ni agentes.
+No se dispone de informacion sobre las capacidades del modelo en la informacion proporcionada. La model card no detalla:
+
+- Generacion de texto, razonamiento, codigo o matematicas
+- Soporte de tool calling o function calling
+- Soporte de agentes o razonamiento multi-paso
+- Capacidades multilingues
+- Capacidades especiales (modo de razonamiento, vision, audio, etc.)
 
 ## Casos de uso
 
-- Evaluacion de escritorios Linux: probar DoodleOS en una maquina virtual ARM64 o x86_64 antes de instalarlo en hardware real, usando el modo "Try or install" sin modificar el disco.
-- Despliegue en equipos de bajo recursos: instalacion en portatiles con 4 GB de RAM y 32 GB de disco, aprovechando que Secure Boot puede permanecer activo.
-- Entornos educativos: distribucion con interfaz simplificada (Spotlight, Launchpad, App Store) para usuarios poco familiarizados con Linux.
-- Laboratorios de seguridad: uso de la proteccion antivirus integrada y de la opcion de IA local para escenarios de privacidad sin conexion.
-- Automatizacion de instalaciones: empleo de from-windows.ps1 y from-linux.sh para preparar instalaciones de forma desatendida en flotas de equipos.
-- Pruebas de compatibilidad ARM64: validacion de software en maquinas virtuales sobre Macs con Apple Silicon.
-- Archivado y reproduccion de entornos: conservacion de las ISO con sus hashes para reconstruir el entorno exacto en el futuro.
+No es posible proponer casos de uso concretos y realistas porque la informacion disponible no describe ninguna capacidad funcional del modelo. La model card solo indica que el proyecto se ha trasladado a GitHub y a un sitio web; no especifica que tarea resuelve DoodleOS.
+
+Para evaluar posibles aplicaciones seria necesario consultar la documentacion del repositorio de GitHub (github.com/Kvc899/DoodleOS) o el sitio web (doodleos.kvchub.com), donde el autor indica que se encuentran el codigo fuente, la licencia y las preguntas frecuentes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Al no tratarse de un modelo de IA, no aplican metricas como MMLU, HumanEval o GSM8K.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Memoria: 4 GB minimo; 8 GB si se activa la funcion de IA local.
-- Disco: 32 GB de espacio libre.
-- Firmware: UEFI con Secure Boot compatible (puede permanecer activado).
-- Arquitecturas: x86_64 (Intel/AMD) y ARM64 (incluidas maquinas virtuales sobre Apple Silicon).
-- Almacenamiento de instalacion: memoria USB de al menos 2 GB para escribir la ISO con balenaEtcher o Rufus en modo DD.
-- GPU recomendadas: no disponible (no se documentan requisitos de GPU).
-- Opciones de despliegue: instalacion nativa, maquina virtual o arranque en modo live; no aplican vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible (se desconoce el numero de parametros y el formato de pesos)
+- GPU recomendadas: no disponible
+- Compatibilidad con GPU de consumo: no disponible
+- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI, etc.): no disponible
+- Latencia y throughput estimados: no disponible
+
+El unico dato cuantitativo disponible es el tamano del repositorio en Hugging Face (3,4 GB), que no permite estimar requisitos de inferencia porque la model card indica que el repositorio no contiene archivos del modelo.
 
 ## Comparativa con modelos similares
 
-| Producto | Base | Arquitecturas | Tamano ISO | Licencia | Requisitos |
-|---|---|---|---|---|---|
-| DoodleOS 1.0 | Debian 13 | amd64, arm64 | 1,7 GB por ISO | no disponible (paquetes con licencias individuales) | UEFI, 4 GB RAM, 32 GB disco |
-| Ubuntu Desktop | Debian/Ubuntu | amd64, arm64 | no disponible en esta ficha | licencias libres por paquete | no disponible en esta ficha |
-| Linux Mint | Ubuntu/Debian | amd64 | no disponible en esta ficha | licencias libres por paquete | no disponible en esta ficha |
-
-La comparacion se limita a distribuciones de escritorio, ya que no existe un modelo de IA comparable en la informacion proporcionada.
+No disponible. La informacion proporcionada no permite identificar la categoria del modelo (tamano, tarea, arquitectura), por lo que no es posible seleccionar alternativas comparables.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de IA: no debe evaluarse con criterios de parametros, contexto o benchmarks de LLM.
-- La licencia no esta declarada de forma explicita; la model card remite a las licencias individuales de cada paquete de Debian, lo que exige revision legal antes de uso comercial.
-- El repositorio tiene 0 descargas y 0 likes, sin evidencia de adopcion ni auditoria externa.
-- La funcionalidad de IA local no especifica modelo, pesos, licencia ni requisitos de GPU, lo que impide evaluar su privacidad y rendimiento.
-- El proyecto depende de un unico autor y de un sitio web externo; no se documentan procesos de seguridad, firma de paquetes ni actualizaciones.
-- Las fechas de creacion y actualizacion del repositorio (diciembre de 2026) son posteriores a la fecha habitual de consulta, lo que conviene verificar.
-- No se dispone de informacion sobre sesgos, alucinacion o limitaciones de idioma porque no aplica a un sistema operativo.
+- El repositorio de Hugging Face no contiene archivos del modelo segun la propia model card; cualquier descarga debe hacerse desde GitHub o el sitio web del autor.
+- No se dispone de licencia en la informacion proporcionada, por lo que no es posible determinar las restricciones de uso comercial.
+- No se dispone de informacion sobre sesgos, riesgo de alucinacion, limitaciones de contexto o idioma.
+- El repositorio registra 0 descargas y 0 "likes", y no tiene pipeline asignado, lo que impide verificar su uso o validacion por parte de la comunidad.
+- La fecha de creacion y actualizacion del repositorio es 2026-12-12, un dato que conviene contrastar antes de tomar decisiones de produccion.
+- Para uso en produccion seria imprescindible obtener la licencia, la documentacion tecnica y los pesos desde las ubicaciones indicadas por el autor.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/KVC899/DoodleOS
-- ISO amd64: https://huggingface.co/KVC899/DoodleOS/resolve/main/doodleos-1.0-amd64.iso
-- ISO arm64: https://huggingface.co/KVC899/DoodleOS/resolve/main/doodleos-1.0-arm64.iso
-- Script de instalacion desde Windows: https://huggingface.co/KVC899/DoodleOS/resolve/main/from-windows.ps1
-- Script de instalacion desde Linux: https://huggingface.co/KVC899/DoodleOS/resolve/main/from-linux.sh
-- Sitio web y guia de instalacion: https://doodleos.kvchub.com
-- balenaEtcher: https://etcher.balena.io
-- Codigo fuente de paquetes Debian: https://sources.debian.org
-- Snapshot de Debian: https://snapshot.debian.org
+- Repositorio en GitHub: https://github.com/Kvc899/DoodleOS
+- Sitio web: https://doodleos.kvchub.com/

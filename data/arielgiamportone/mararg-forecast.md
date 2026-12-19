@@ -2,124 +2,144 @@
 
 ## Resumen
 
-MarArg es un conjunto de modelos estadísticos de pronóstico mensual de los desembarques de la pesca marítima argentina, desagregados por puerto, especie y tipo de flota. Lo desarrolla Ariel Giamportone y se publica en Hugging Face bajo licencia MIT. No es un modelo de lenguaje ni una red neuronal: son objetos de Python serializados con `joblib` que encapsulan ajustes de `statsmodels` (suavizado exponencial ETS y SARIMA estacional), seleccionados automáticamente por serie según la métrica MASE.
+MarArg es un conjunto de modelos estadísticos de pronóstico mensual de desembarques pesqueros marítimos en Argentina, desglosados por puerto, especie y tipo de flota. Lo desarrolla Ariel Giamportone y se publica en Hugging Face como un repositorio de objetos `joblib` entrenados con `statsmodels`, orientado a la pipeline `time-series-forecasting`. No es un modelo de lenguaje ni una red neuronal: es una colección de 26 series temporales con un modelo seleccionado por serie (ingenuo estacional, ETS amortiguado sobre log o SARIMA estacional sobre log).
 
-El problema que resuelve es acotado y operativo: producir previsiones a 12 meses de toneladas desembarcadas para 26 series (1 total, 9 puertos, 8 especies y 9 flotas), con reentrenamiento mensual automatizado en GitHub Actions sobre datos oficiales del Ministerio de Agricultura, Ganadería y Pesca (2010-2019, CC BY 4.0) y de la Subsecretaría de Pesca y Acuicultura (2020 en adelante). La versión publicada es la 2026.11, con datos hasta el 1 de noviembre de 2026 y entrenamiento del 13 de diciembre de 2026.
+El sistema se reentrena mensualmente mediante GitHub Actions con datos oficiales de la Subsecretaría de Pesca y Acuicultura (desde 2014) y del Ministerio de Agricultura, Ganadería y Pesca para el total 2010-2013, y se sirve a través de una API FastAPI en Render y una aplicación Streamlit. La selección de modelo se hace por serie minimizando el MASE en una evaluación con origen móvil (36 orígenes, horizonte de 12 meses), publicando el ingenuo estacional cuando ningún modelo lo supera, lo que ocurre en 4 de las 26 series.
 
-Su relevancia radica en la transparencia metodológica y en la honestidad del resultado: en 9 de las 26 series ningún modelo supera al pronóstico ingenuo estacional (repetir el mismo mes del año anterior), y el autor publica igualmente ese ingenuo cuando es el mejor. Es una pieza de infraestructura de datos abiertos para el sector pesquero argentino, no un modelo fundacional.
+Su relevancia radica en la trazabilidad metodológica y en la infraestructura de monitorización: cada pronóstico emitido se archiva y se compara con lo observado, y cada serie publica un intervalo del 80 % cuya cobertura se mide empíricamente. Es un ejemplo de pronóstico estadístico reproducible con datos abiertos, no un modelo generativo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelos estadísticos univariados: ETS amortiguado sobre log y SARIMA(1,0,1)(0,1,1)₁₂ sobre log; selección por MASE con origen móvil |
-| Parametros totales | no disponible (no es una red neuronal; los ajustes se serializan como objetos `statsmodels`) |
-| Parametros activos | no aplica |
-| Longitud de contexto | no aplica; horizonte de pronóstico de 12 meses |
-| Tipos de cuantizacion | no aplica; serialización `joblib` |
-| Idiomas soportados | es, en (metadatos y documentación) |
+| Arquitectura | Modelos estadisticos univariados: ingenuo estacional, ETS amortiguado sobre log y SARIMA(1,0,1)(0,1,1)12 sobre log |
+| Parametros totales | No aplica (modelos estadisticos, no redes neuronales) |
+| Parametros activos | No aplica |
+| Longitud de contexto | No aplica; horizonte de pronostico de 12 meses, con 36 origenes moviles en evaluacion |
+| Tipos de cuantizacion | No aplica |
+| Idiomas soportados | es, en (documentacion y catalogos) |
 | Licencia | MIT |
-| Formato de pesos | `.joblib` (objetos Python serializados de `statsmodels`) |
+| Formato de pesos | Objetos `joblib` (serializacion de `statsmodels`), mas ficheros CSV de catalogo comun |
 
 ## Arquitectura y entrenamiento
 
-Cada serie se modela de forma independiente y univariada. Para cada una se comparan tres candidatos mediante validación con origen móvil (36 orígenes, horizonte de 12 meses): un pronóstico ingenuo estacional, un ETS amortiguado ajustado sobre logaritmo y un SARIMA(1,0,1)(0,1,1)₁₂ también sobre log. Las series de flota usan solo datos desde 2020, porque las dos fuentes oficiales clasifican las flotas de forma distinta, y por tanto tienen menos orígenes de evaluación. La métrica de selección es el MASE; se publica el modelo con menor MASE, incluso si es el ingenuo.
+Cada una de las 26 series (1 total, 9 puertos, 8 especies y 8 flotas) se modela de forma independiente con tres candidatos: un ingenuo estacional (repetir el mismo mes del año anterior), un ETS amortiguado ajustado sobre el logaritmo de los desembarques y un SARIMA(1,0,1)(0,1,1) con periodo estacional 12, tambien sobre log. La seleccion se realiza por MASE en validacion con origen movil de 36 origenes y horizonte de 12 meses; las series de puertos, especies y flotas usan datos desde 2014 y la serie total desde 2010.
 
-Los datos de entrada son desembarques en toneladas. Los meses de noviembre y diciembre de 2019 están incompletos en el archivo oficial y se estiman replicando el mismo mes de 2018 escalado por la variación enero-octubre. El reentrenamiento es mensual y automatizado en GitHub Actions, con versiones fijadas de dependencias (numpy 2.5.5, pandas 3.1.2, scipy 1.18.1, statsmodels 0.15.0, joblib 1.6.0). Los pronósticos emitidos se archivan y se comparan con lo observado en `data/monitoreo/` del repositorio de código, lo que permite auditar la deriva del modelo.
+Los datos provienen de la Subsecretaría de Pesca y Acuicultura (desembarques en toneladas por puerto, especie y flota desde 2014) y del Ministerio de Agricultura, Ganadería y Pesca para el total 2010-2013 (datos.gob.ar, CC BY 4.0). El desglose del archivo ministerial 2010-2019 se descarta porque, aunque sus totales anuales son correctos, las toneladas estan cruzadas entre filas. Los intervalos del 80 % se eligen entre el intervalo propio del modelo y uno calibrado con los cuantiles 10 y 90 % del error en escala logaritmica por horizonte, seleccionando el de menor *interval score* calculado sin mirar el futuro; el calibrado se usa en 9 de las 26 series.
 
 ## Capacidades
 
-- Pronóstico mensual a 12 meses de desembarques pesqueros en toneladas, por serie individual.
-- Cobertura de 26 series: total nacional, 9 puertos (Mar del Plata, Puerto Madryn, Rawson, Puerto Deseado, Caleta Olivia/Paula, Ushuaia, Comodoro Rivadavia, Bahía Blanca/Ing. White, entre otros), 8 especies (Merluza hubbsi, Langostino, Calamar Illex, Corvina blanca, Polaca, Anchoíta, Merluza de cola, Caballa) y 9 tipos de flota (Altura, Arrastreros, Costeros, Palangreros, Poteros, Rada o ría, Surimeros, Tangoneros, Tramperos).
-- Intervalos de predicción al 80 %, con cobertura real documentada en `catalogo.json`.
-- Selección automática de modelo por serie y reporte explícito del MASE de cada candidato.
-- Interfaz de consumo vía `joblib.load` y método `predecir(12)`; servicio HTTP a través del Space `ArielGiamportone/mararg-api`.
-- No soporta tool calling, agentes, razonamiento multi-paso, visión, audio ni generación de texto: es un artefacto de series temporales.
+- Pronostico mensual de desembarques pesqueros con horizonte de 12 meses, por puerto, especie y tipo de flota, mas una serie agregada total.
+- Seleccion automatica del modelo por serie segun MASE, incluyendo la opcion de no mejorar sobre el ingenuo estacional.
+- Intervalos de prediccion del 80 % con cobertura medida empiricamente por serie.
+- Reentrenamiento mensual automatizado en GitHub Actions con datos oficiales actualizados.
+- Servicio via API FastAPI (`/docs` y endpoint `/catalog`) y aplicacion Streamlit.
+- Catalogo comun de codigos estables por especie, puerto y flota, con nombre cientifico y codigo Alfa-3 de la FAO segun la SSPyA y la lista ASFIS, mas `equivalencias.csv` para traducir codigos de otros proyectos.
+- Monitorizacion de pronosticos emitidos frente a lo observado en `data/monitoreo/`.
+- Documentacion en castellano e ingles.
 
 ## Casos de uso
 
-- Planificación portuaria: un gestor de Mar del Plata puede cargar `puerto-mar-del-plata.joblib` y obtener 12 meses de desembarques previstos (MASE 0,61 con SARIMA) para dimensionar muelles, frío y turnos de descarga.
-- Gestión de cuotas y vedas: las previsiones por especie permiten anticipar presión sobre Merluza hubbsi o Calamar Illex y ajustar calendarios, aunque el propio autor advierte que los choques de cuota no son anticipables por modelos univariados.
-- Cuadro de mando sectorial: la app Streamlit y la API permiten a periodistas y analistas consultar la previsión vigente sin instalar dependencias.
-- Investigación reproducible: el pipeline con versiones fijadas y el archivo de monitorización permiten replicar y auditar cada pronóstico mensual.
-- Docencia en series temporales: el catálogo con MASE de tres candidatos por serie es un caso de estudio realista sobre selección de modelos y sobre cuándo el ingenuo estacional es imbatible.
-- Integración en pipelines de datos: el reentrenamiento en GitHub Actions y la serialización `joblib` facilitan el consumo desde notebooks, servicios Python o informes automatizados.
-- Análisis de flotas: las series por tipo de flota (Altura, Costeros, Poteros, etc.) sirven para estudiar desplazamientos de esfuerzo pesquero, con la cautela de que solo hay datos homogéneos desde 2020.
+- Planificacion de la cadena de suministro pesquera: un operador de planta puede consultar el pronostico mensual de una especie concreta (por ejemplo, merluza hubbsi, con MASE 0.82 en ETS) para dimensionar compras y turnos de procesado con 12 meses de antelacion.
+- Gestion de flota y logistica portuaria: los pronosticos por puerto permiten estimar volumen de descarga en Mar del Plata, Puerto Madryn o Ushuaia y planificar capacidad de frio, transporte y personal portuario.
+- Analisis de politica pesquera: el intervalo del 80 % y la cobertura medida sirven a analistas de la Subsecretaría para contextualizar cuotas y vedas, sabiendo que los cambios de regimen no estan cubiertos.
+- Integracion en cuadros de mando: la API FastAPI en Render permite consumir `/catalog` y las predicciones desde un dashboard o un ETL sin reentrenar nada localmente.
+- Investigacion reproducible en economia pesquera: el repositorio de codigo y los pronosticos archivados en `data/monitoreo/` permiten replicar la evaluacion con origen movil y auditar el MASE de cada serie.
+- Normalizacion de datos entre proyectos: el catalogo comun y `equivalencias.csv` facilitan mapear codigos de especie y puerto de distintas fuentes a un identificador estable (`merluza-hubbsi`, etc.).
+- Prototipado rapido en Streamlit: la app publica permite a usuarios no tecnicos explorar pronosticos e intervalos sin escribir codigo.
 
 ## Benchmarks y rendimiento
 
-Resultados de MASE con origen móvil (36 orígenes, horizonte 12; menor es mejor, por debajo de 1 mejora al ingenuo estacional):
+Metrica: MASE en evaluacion con origen movil (36 origenes, horizonte 12 meses). Valores por debajo de 1 mejoran al ingenuo estacional.
 
-| Dimensión | Serie | Elegido | MASE ingenuo | MASE ETS | MASE SARIMA |
+| Dimension | Serie | Elegido | MASE ingenuo | MASE ETS | MASE SARIMA |
 |---|---|---|---|---|---|
-| total | Total | ets | 1,26 | 1,05 | 1,07 |
-| puerto | Mar del Plata | sarima | 0,94 | 0,75 | 0,61 |
-| puerto | Puerto Madryn | ingenuo_estacional | 3,20 | 3,30 | 3,22 |
-| puerto | Rawson | sarima | 2,86 | 3,44 | 2,84 |
-| puerto | Puerto Deseado | sarima | 2,08 | 2,87 | 1,88 |
-| puerto | Caleta Olivia / Paula | ingenuo_estacional | 0,44 | 0,50 | 0,46 |
-| puerto | Ushuaia | ets | 2,59 | 1,70 | 1,71 |
-| puerto | Comodoro Rivadavia | ingenuo_estacional | 0,34 | 0,43 | 0,44 |
-| puerto | Bahía Blanca / Ing. White | sarima | 0,73 | 0,73 | 0,73 |
-| especie | Merluza hubbsi | ingenuo_estacional | 0,80 | 1,15 | 1,06 |
-| especie | Langostino | ingenuo_estacional | 2,19 | 3,28 | 2,60 |
-| especie | Calamar Illex | ets | 2,21 | 1,77 | 2,03 |
-| especie | Corvina blanca | ingenuo_estacional | 0,48 | 0,61 | 0,60 |
-| especie | Polaca | ets | 1,74 | 1,33 | 1,34 |
-| especie | Anchoíta | sarima | 1,25 | 1,11 | 1,03 |
-| especie | Merluza de cola | sarima | 0,99 | 0,58 | 0,57 |
-| especie | Caballa | sarima | 0,45 | 0,39 | 0,34 |
-| flota | Altura | ets | 1,07 | 0,66 | 0,75 |
-| flota | Arrastreros | ets | 0,91 | 0,77 | 0,94 |
-| flota | Costeros | sarima | 1,01 | 0,58 | 0,48 |
-| flota | Palangreros | ets | 1,69 | 1,59 | 1,66 |
-| flota | Poteros | ingenuo_estacional | 1,00 | 1,28 | 1,07 |
-| flota | Rada o ría | ingenuo_estacional | 0,71 | 0,95 | 0,91 |
-| flota | Surimeros | ets | 1,05 | 0,56 | 0,72 |
-| flota | Tangoneros | ets | 2,35 | 1,75 | 2,21 |
-| flota | Tramperos | ingenuo_estacional | 0,73 | 0,91 | 1,01 |
+| total | Total | ets | 1.30 | 1.09 | 1.11 |
+| puerto | Mar del Plata | sarima | 1.51 | 0.90 | 0.86 |
+| puerto | Puerto Madryn | ets | 2.06 | 1.87 | 1.93 |
+| puerto | Rawson | sarima | 1.91 | 1.77 | 1.64 |
+| puerto | Puerto Deseado | sarima | 1.09 | 0.96 | 0.93 |
+| puerto | Caleta Olivia / Paula | ingenuo_estacional | 1.32 | 1.35 | 1.56 |
+| puerto | Ushuaia | ets | 1.03 | 0.63 | 0.64 |
+| puerto | Comodoro Rivadavia | sarima | 0.93 | 0.97 | 0.87 |
+| puerto | Bahia Blanca / Ing. White | sarima | 2.79 | 2.86 | 2.69 |
+| especie | Merluza hubbsi | ets | 1.05 | 0.82 | 0.85 |
+| especie | Langostino | sarima | 1.88 | 1.71 | 1.66 |
+| especie | Calamar Illex | sarima | 1.57 | 4.49 | 1.24 |
+| especie | Corvina blanca | sarima | 1.22 | 1.11 | 1.08 |
+| especie | Polaca | ets | 1.40 | 0.94 | 0.97 |
+| especie | Anchoita | sarima | 0.78 | 0.78 | 0.67 |
+| especie | Merluza de cola | ets | 0.53 | 0.31 | 0.38 |
+| especie | Caballa | sarima | 0.89 | 0.62 | 0.61 |
+| flota | Altura | ets | 1.47 | 1.08 | 1.25 |
+| flota | Arrastreros | ets | 0.63 | 0.62 | 0.64 |
+| flota | Costeros | ets | 1.44 | 1.08 | 1.16 |
+| flota | Palangreros | ingenuo_estacional | 0.02 | 0.03 | 0.03 |
+| flota | Poteros | sarima | 1.60 | 7.93 | 1.24 |
+| flota | Rada o ria | ingenuo_estacional | 1.20 | 1.30 | 1.32 |
+| flota | Surimeros | ets | 0.95 | 0.63 | 0.69 |
+| flota | Tangoneros | sarima | 1.62 | 1.65 | 1.54 |
+| flota | Tramperos | ingenuo_estacional | 0.56 | 0.78 | 0.75 |
 
-En 9 de 26 series ningún modelo mejora al ingenuo estacional. Varias series presentan MASE muy por encima de 1 (Puerto Madryn 3,20; Rawson 2,86; Ushuaia 2,59; Tangoneros 2,35), lo que indica alta volatilidad no capturada. No se han publicado resultados de benchmarks frente a modelos de terceros en la información disponible.
+Cobertura medida del intervalo del 80 % (432 pronosticos evaluados por serie):
+
+| Dimension | Serie | Intervalo | Cobertura medida |
+|---|---|---|---|
+| total | Total | modelo | 78% |
+| puerto | Mar del Plata | modelo | 81% |
+| puerto | Puerto Madryn | modelo | 69% |
+| puerto | Rawson | calibrado | 56% |
+| puerto | Puerto Deseado | calibrado | 83% |
+| puerto | Caleta Olivia / Paula | calibrado | 76% |
+| puerto | Ushuaia | calibrado | 80% |
+| puerto | Comodoro Rivadavia | modelo | 76% |
+| puerto | Bahia Blanca / Ing. White | modelo | 74% |
+| especie | Merluza hubbsi | modelo | 68% |
+| especie | Langostino | modelo | 56% |
+| especie | Calamar Illex | modelo | 87% |
+| especie | Corvina blanca | modelo | 80% |
+| especie | Polaca | modelo | 51% |
+| especie | Anchoita | modelo | 84% |
+| especie | Merluza de cola | modelo | 48% |
+| especie | Caballa | modelo | 84% |
+| flota | Altura | modelo | 67% |
+| flota | Arrastreros | calibrado | 81% |
+| flota | Costeros | modelo | 68% |
+| flota | Palangreros | calibrado | 80% |
+| flota | Poteros | calibrado | 82% |
+| flota | Rada o ria | modelo | 73% |
+| flota | Surimeros | calibrado | 75% |
+| flota | Tangoneros | calibrado | 77% |
+| flota | Tramperos | modelo | 93% |
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: los ajustes ETS y SARIMA sobre 26 series mensuales son triviales de evaluar; no requieren GPU.
-- VRAM: no aplica; no hay pesos neuronales.
-- GPU recomendadas: ninguna. Cualquier CPU moderna basta para cargar los `.joblib` y llamar a `predecir(12)`.
-- Cabe en cualquier equipo de consumo, incluidos portátiles de gama baja y entornos serverless.
-- Despliegue: Python con `huggingface_hub` y `joblib`, respetando las versiones de `version.json` (numpy 2.5.5, pandas 3.1.2, scipy 1.18.1, statsmodels 0.15.0, joblib 1.6.0); API servida en el Space `ArielGiamportone/mararg-api`; app en Streamlit Community Cloud.
-- Latencia y throughput: no disponibles de forma explícita; por la naturaleza del modelo, el ajuste y la predicción son de orden de milisegundos a segundos por serie.
-- Almacenamiento: el repositorio ocupa 0,0 GB según Hugging Face, es decir, pocos megabytes.
+- No requiere GPU: los modelos son objetos `joblib` de `statsmodels` y la inferencia es aritmetica de series temporales.
+- Uso de CPU y memoria minimos; el repositorio ocupa 0.0 GB, por lo que cabe en cualquier portatil o contenedor pequeno.
+- Despliegue recomendado: API FastAPI (ya desplegada en Render) o ejecucion local con Python y `statsmodels` + `joblib`; la app Streamlit cubre el uso interactivo.
+- No aplican vLLM, llama.cpp, Ollama ni TGI: no es un modelo de lenguaje.
+- Latencia y throughput: no disponibles en la informacion proporcionada; al ser modelos estadisticos, el coste por prediccion es despreciable frente a un LLM.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Cobertura | Horizonte | Métrica publicada | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| MarArg forecast (este) | ETS / SARIMA univariado por serie | 26 series de pesca argentina | 12 meses | MASE con origen móvil, por serie | MIT | Hugging Face + API + app |
-| statsmodels (ETS/SARIMA genérico) | Librería estadística | Cualquier serie | Configurable | Ninguna por defecto | BSD-3 | PyPI |
-| Prophet (Meta) | Modelo aditivo con estacionalidad | Cualquier serie | Configurable | Ninguna por defecto | MIT | PyPI |
-| Modelos de fundación de series (p. ej. Chronos, TimesFM) | Redes neuronales preentrenadas | Multidominio | Variable | Benchmarks generales | Variable | Hugging Face |
-
-No se dispone de comparaciones directas publicadas entre MarArg y estos modelos sobre el mismo conjunto de datos; la comparativa es estructural, no de rendimiento.
+No se han publicado comparativas con otros modelos en la informacion disponible. Como referencia de categoria, los candidatos internos evaluados por el propio proyecto son el ingenuo estacional, ETS amortiguado sobre log y SARIMA(1,0,1)(0,1,1)12 sobre log, con los MASE de la tabla anterior. No hay datos de modelos externos de pronostico pesquero con los que comparar parametros, contexto, rendimiento ni licencia.
 
 ## Limitaciones y advertencias
 
-- Series afectadas por choques de cuota, vedas y conflictos laborales que ningún modelo univariado puede anticipar; el propio autor lo señala como límite principal.
-- En 9 de 26 series el mejor resultado es el ingenuo estacional, lo que implica que para esas series el modelo no aporta valor sobre repetir el año anterior.
-- MASE muy elevados en varias series (Puerto Madryn 3,20; Rawson 2,86; Ushuaia 2,59; Tangoneros 2,35), señal de error alto en términos relativos.
-- Los intervalos son al 80 %; su cobertura real debe consultarse en `catalogo.json` antes de usarlos en decisiones críticas.
-- Las series de flota solo usan datos desde 2020 por incompatibilidad de clasificación entre fuentes, con menos orígenes de evaluación y menor fiabilidad.
-- Noviembre y diciembre de 2019 son estimaciones, no observaciones oficiales, lo que introduce incertidumbre en el tramo histórico.
-- Los `.joblib` son objetos Python serializados: cargarlos solo desde este repositorio y con las versiones exactas de `version.json`; no son portables entre versiones de `statsmodels` y suponen un riesgo de seguridad si provienen de fuentes no confiables.
-- Licencia MIT: permite uso comercial con atribución, pero no hay garantía de exactitud; no debe usarse como única base para decisiones regulatorias o económicas de alto impacto.
-- Cobertura limitada a la pesca marina argentina y a las 26 series publicadas; no generaliza a otras geografías ni a datos no mensuales.
+- Series sujetas a choques de cuota, vedas y conflictos laborales que ningun modelo univariado anticipa; ningun intervalo cubre bien un cambio de regimen.
+- La cobertura medida del intervalo del 80 % queda lejos del 80 % en varias series (por ejemplo, 48 % en merluza de cola, 51 % en polaca, 56 % en langostino y Rawson).
+- En 4 de 26 series ningun modelo mejora al ingenuo estacional (Caleta Olivia / Paula, Palangreros, Rada o ria y Tramperos); en esos casos el pronostico es deliberadamente trivial.
+- Con menos de 120 pronosticos evaluados (las flotas) se mantiene el intervalo del modelo y la cobertura es solo orientativa.
+- El desglose del archivo ministerial 2010-2019 no se usa por errores de cruce de filas; solo se emplean sus totales anuales.
+- Modelos univariados: no incorporan variables exogenas como precio, esfuerzo pesquero, clima o regulacion.
+- Licencia MIT: permite uso comercial y modificacion con atribucion; los datos de origen tienen su propia licencia (CC BY 4.0 para datos.gob.ar).
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de adopcion externa.
+- La version documentada es 2026.11, con datos hasta 2026-11-01 y entrenamiento 2026-12-15; versiones posteriores pueden cambiar los modelos seleccionados por serie.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ArielGiamportone/mararg-forecast
-- API (Space): https://huggingface.co/spaces/ArielGiamportone/mararg-api
-- Código fuente: https://github.com/arielgiamportone/MarArg_Navigating_Data_public
-- Aplicación Streamlit: https://mararg.streamlit.app
-- Datos históricos (datos.gob.ar, CC BY 4.0): https://datos.gob.ar
-- Subsecretaría de Pesca y Acuicultura: no disponible en la información proporcionada
-- Paper o blog técnico: no disponible en la información proporcionada
+- Hugging Face: https://huggingface.co/ArielGiamportone/mararg-forecast
+- Codigo: https://github.com/arielgiamportone/MarArg_Navigating_Data_public
+- Aplicacion Streamlit: https://mararg.streamlit.app
+- API FastAPI (documentacion): https://mararg-api-dogx.onrender.com/docs
+- Datos abiertos de origen: datos.gob.ar (Ministerio de Agricultura, Ganaderia y Pesca, CC BY 4.0) y Subsecretaria de Pesca y Acuicultura

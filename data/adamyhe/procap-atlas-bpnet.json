@@ -5,7 +5,7 @@
   "author": "adamyhe",
   "url": "https://huggingface.co/adamyhe/procap-atlas-bpnet",
   "created_at": "2026-04-25T11:11:37.000Z",
-  "updated_at": "2026-11-04T21:32:31.000Z",
+  "updated_at": "2026-12-14T21:07:58.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 14,
+  "downloads_30d": 162,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

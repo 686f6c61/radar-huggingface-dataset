@@ -5,7 +5,7 @@
   "author": "avelin-ai",
   "url": "https://huggingface.co/avelin-ai/qwen4-35b-a3b-neuron-neff",
   "created_at": "2026-12-17T00:22:45.000Z",
-  "updated_at": "2026-12-17T21:14:18.000Z",
+  "updated_at": "2026-12-18T20:23:53.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

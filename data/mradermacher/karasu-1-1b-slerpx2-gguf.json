@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "mradermacher/karasu-1.1B-slerpx2-GGUF",
+  "slug": "mradermacher-karasu-1-1b-slerpx2-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/karasu-1.1B-slerpx2-GGUF",
+  "created_at": "2025-01-18T08:17:06.000Z",
+  "updated_at": "2026-12-19T11:10:48.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "merge",
+    "mergekit",
+    "lazymergekit",
+    "lightblue/karasu-1.1B",
+    "aipib/karasu-1.1B-slerp_reverse",
+    "en",
+    "base_model:aipib/karasu-1.1B-slerpx2",
+    "base_model:quantized:aipib/karasu-1.1B-slerpx2",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 151,
+  "trending_score": 0,
+  "parameters": 1100048384,
+  "parameters_human": "1.10B",
+  "storage_bytes": 9811221760,
+  "storage_human": "9.8 GB",
+  "context_length": 2048,
+  "base_model": "aipib/karasu-1.1B-slerpx2",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,104 +2,99 @@
 
 ## Resumen
 
-Granite-speech-4.1-2b-Tenstorrent-Tensix es una version cuantizada del modelo de reconocimiento automatico del habla ibm-granite/granite-speech-4.1-2b, publicada por Xylolabs y optimizada especificamente para las NPU Tensix de Tenstorrent. El modelo mantiene la arquitectura original del modelo base, compuesta por un encoder Conformer, un proyector Q-Former y el modelo de lenguaje Granite, pero almacena las matrices de las tres partes como tiles empaquetados en formato bfloat8_b, con el resto de tensores en bf16.
+`Xylolabs/granite-speech-4.1-2b-Tenstorrent-Tensix` es una exportación cuantizada del modelo de reconocimiento automático del habla `ibm-granite/granite-speech-4.1-2b` de IBM, adaptada específicamente para ejecutarse en aceleradores Tenstorrent Tensix (arquitectura Blackhole p300c). El trabajo lo firma Xylolabs como proyecto comunitario independiente, no afiliado a Tenstorrent Inc., y redistribuye los pesos bajo licencia Apache 2.0.
 
-La relevancia de esta publicacion radica en que traslada un modelo de ASR multilingue de 2.000 millones de parametros al ecosistema de hardware de Tenstorrent, un fabricante de aceleradores alternativos a NVIDIA. El repositorio ocupa 2,7 GB y describe un consumo de memoria de aproximadamente 2,8 GB para una locucion de 30 segundos a batch 1, incluyendo cache KV y memoria de trabajo.
+El modelo base combina un codificador Conformer, un proyector Q-Former y un modelo de lenguaje Granite de 2.000 millones de parámetros, lo que permite transcribir voz a texto en seis idiomas (inglés, francés, alemán, español, portugués y japonés). La contribución de esta versión es el empaquetado de las 449 matrices del codificador, el proyector y el LM en baldosas nativas de 32x32 con formato de coma flotante por bloques `bfloat8_b` (BFP8), manteniendo en BF16 las tablas de posición relativa, convoluciones depthwise, normalizaciones, sesgos, embeddings y consultas del Q-Former.
 
-El modelo conserva la licencia Apache 2.0 del modelo base y soporta seis idiomas (ingles, frances, aleman, espanol, portugues y japones). Es importante senalar que la ejecucion en hardware Tensix real esta pendiente de soporte en tensix-runner, por lo que a dia de hoy se trata de un artefacto de pesos preparado para ese hardware mas que de un modelo listo para produccion.
+Su relevancia radica en que demuestra la viabilidad de ejecutar un modelo ASR de 2B en hardware Tensix con un factor de tiempo real (RTF) de 0,0618 en estado estacionario, es decir, 16,2 veces más rápido que el tiempo real, con un consumo de 45,5 W por chip y una precisión de 1,51 % de WER en LibriSpeech test-clean. El repositorio ocupa 2,7 GB y la carpeta `bfp8/` 2,654 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Conformer (encoder) + Q-Former (proyector) + Granite (modelo de lenguaje) |
-| Parametros totales | aproximadamente 2.000 millones (modelo base granite-speech-4.1-2b) |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | 4.096 tokens |
-| Tipos de cuantizacion | bfloat8_b (matrices empaquetadas en tiles), bf16 (resto de tensores) |
-| Idiomas soportados | en, fr, de, es, pt, ja (multilingue) |
+| Arquitectura | Conformer (codificador) + Q-Former (proyector) + Granite LM |
+| Parametros totales | 2B (modelo base granite-speech-4.1-2b) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | BFP8 (`bfloat8_b`, baldosas 32x32) para 449 matrices; BF16 para tablas de posición relativa, convoluciones depthwise, normalizaciones, sesgos, embeddings y consultas Q-Former |
+| Idiomas soportados | Multilingüe: inglés (en), francés (fr), alemán (de), español (es), portugués (pt) y japonés (ja) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors con tiles empaquetados en formato tensix-bfp-tiles |
-| Tamano del repositorio | 2,7 GB |
-| Memoria a 30 s (batch 1) | 2.797.648.184 bytes (aproximadamente 2,8 GB) |
-| Cache KV a contexto completo | 335.544.320 bytes (aproximadamente 335 MB) |
-| Matrices empaquetadas | 449 tensores en bfloat8_b |
-| Tensores sin cambios | 505 tensores identicos al modelo base en bf16 |
+| Formato de pesos | safetensors con empaquetado nativo de baldosas Tensix (`tensix-bfp-tiles`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del base granite-speech-4.1-2b: un encoder Conformer que procesa el audio, un proyector Q-Former que alinea las representaciones acusticas con el espacio del modelo de lenguaje y un LM Granite que genera la transcripcion. Esta version no reentrena el modelo, sino que aplica una cuantizacion post-entrenamiento de las matrices del encoder, el proyector y el LM (incluida la LM head) a bfloat8_b mediante redondeo al mas cercano, mientras que la tabla de posiciones relativas, los taps depthwise, las normas, los sesgos, el embedding de tokens y las queries del Q-Former se mantienen en bf16.
+La arquitectura sigue el diseño del modelo base `granite-speech-4.1-2b`: un codificador Conformer que procesa la señal de audio, un proyector Q-Former que reduce y alinea las representaciones acústicas con el espacio del modelo de lenguaje, y un LM Granite de 2B parámetros que genera la transcripción. Esta exportación no reentrena el modelo, sino que aplica una cuantización post-entrenamiento con empaquetado de baldosas Tensix: las 449 matrices del Conformer, el Q-Former y el LM se almacenan como matrices `bfloat8_b` en baldosas de 32x32, mientras que los componentes sensibles a la precisión (tablas de posición relativa, convoluciones depthwise, normalizaciones, sesgos, embeddings de tokens y consultas del Q-Former) permanecen en BF16.
 
-La innovacion tecnica principal es el empaquetado en tiles compatible con la NPU Tensix: las matrices se almacenan como tiles bfloat8_b con padding a cero en tres matrices y con las convoluciones 1x1 representadas como matrices 2-D. El repositorio incluye tensix_pack.json y export.json para describir cada tensor, ademas de EXPORT-FORMAT.md con el layout. La validacion indica que las 449 matrices decodificadas coinciden con el redondeo bfloat8_b del modelo base y que los 505 tensores restantes son identicos bit a bit. No se dispone de informacion sobre el dataset de entrenamiento del modelo base ni sobre procesos de RLHF o DPO en la informacion proporcionada.
+La cuantización es un GPTQ por bloques en formato de coma flotante por bloques (`tensix-bfp-gptq`), según se deduce de la URL del repositorio de assets. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si el modelo base empleó RLHF o DPO; esos datos corresponden a la model card de `ibm-granite/granite-speech-4.1-2b`, que no se ha proporcionado. Como innovación técnica destacable, el empaquetado nativo en baldosas Tensix permite la ejecución directa en hardware Blackhole sin reempaquetado en tiempo de carga, y el runner `tensix-runner` ofrece un comando `transcribe` para inferencia de extremo a extremo.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla (ASR) multilingue en ingles, frances, aleman, espanol, portugues y japones.
-- Transcripcion de audio con prompt de instruccion, usando la plantilla "can you transcribe the speech into a written format?".
-- Procesamiento de locuciones de al menos 30 segundos en una sola pasada a batch 1.
-- Generacion de hasta 256 tokens nuevos por decodificacion greedy en la configuracion de validacion.
-- Soporte de contexto de hasta 4.096 tokens, con 300 tokens de audio en el ejemplo de 30 segundos.
-- No se documenta soporte de tool calling, function calling, agentes ni vision en la informacion disponible.
-- No se documenta modo de razonamiento explicito ni etiquetas think.
+- Reconocimiento automático del habla (ASR) multilingüe en inglés, francés, alemán, español, portugués y japonés.
+- Transcripción de audio mono de 16 kHz con decodificación greedy y soporte de hasta 30 segundos de audio por pasada (memoria estimada de 2,798 GB en ese régimen).
+- Generación de hasta 256 tokens nuevos (`max_new_tokens=256`) por transcripción.
+- Normalización de texto mediante `BasicTextNormalizer` en la evaluación reportada.
+- Ejecución optimizada en aceleradores Tenstorrent Tensix (Blackhole p300c) mediante `tensix-runner`.
+- No se ha documentado soporte de tool calling, function calling, modo agente, razonamiento multi-paso ni capacidades de visión o audio más allá de la transcripción.
 
 ## Casos de uso
 
-- Transcripcion de reuniones y actas: el modelo puede convertir audio de reuniones en texto en varios idiomas europeos, aprovechando su ventana de contexto de 4.096 tokens para locuciones de hasta 30 segundos por pasada.
-- Subtitulado multilingue: adecuado para generar subtitulos en ingles, frances, aleman, espanol, portugues y japones, con un WER de 1,51 por ciento en LibriSpeech test-clean que lo hace competitivo para contenido limpio.
-- Despliegue en hardware Tenstorrent: pensado para entornos que ya operan aceleradores Tensix y buscan cargas de ASR sin depender de GPU NVIDIA, con un consumo de memoria de aproximadamente 2,8 GB por locucion de 30 segundos.
-- Atencion al cliente con voz: puede transcribir llamadas o mensajes de voz en varios idiomas antes de pasarlos a un sistema de analisis, aunque la integracion en tiempo real depende de la latencia del runner.
-- Investigacion en cuantizacion para NPU: sirve como referencia para estudiar el impacto de bfloat8_b en tareas de ASR, dado que el autor publica comparativas frente a float32 y bf16.
-- Archivado y busqueda de audio: permite indexar grabaciones historicas transcribiendolas por lotes en CPU o GPU y almacenar el texto para busqueda posterior.
-- Evaluacion de hardware alternativo: util para equipos que quieran medir el rendimiento de ASR en Blackhole o en el simulador ttsim frente a referencias en GPU.
+- Transcripción de reuniones y llamadas multilingües: el modelo cubre seis idiomas y procesa audio de 16 kHz en ventanas de hasta 30 segundos, lo que permite transcribir conversaciones con hablantes de distintos idiomas sin cambiar de modelo.
+- Subtitulado y accesibilidad en tiempo real: con un RTF de 0,0618 en un solo chip Blackhole p300c, el modelo procesa audio 16,2 veces más rápido que el tiempo real, suficiente para generar subtítulos con margen de latencia en emisiones en directo.
+- Procesamiento por lotes de archivos de audio en servidores con aceleradores Tenstorrent: el bajo consumo de 45,5 W por chip y la velocidad de 16,2x permiten desplegar transcripción masiva con alta eficiencia energética frente a GPU.
+- Integración en pipelines de archivado y búsqueda documental: la salida de texto normalizada (`BasicTextNormalizer`) se puede indexar directamente en motores de búsqueda para hacer recuperable el contenido de grabaciones históricas.
+- Evaluación y benchmarking de hardware Tensix: el repositorio incluye métricas reproducibles (WER en LibriSpeech test-clean y FLEURS fr) que sirven para validar el rendimiento de chips Blackhole en cargas ASR reales.
+- Investigación en cuantización BFP8 para ASR: al publicar los pesos empaquetados y los scripts de evaluación, el modelo sirve como referencia para estudiar el impacto de la cuantización por bloques en la precisión de transcripción (1,51 % de WER en inglés frente a 9,93 % en francés).
+- Transcripción de voz para asistentes y aplicaciones de dictado: el modelo base de 2B parámetros y la licencia Apache 2.0 permiten integrarlo en productos comerciales de dictado o asistentes de voz sin restricciones de licencia.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados por el autor comparan el modelo cuantizado con el base en float32 y bf16. La metrica es WER con palabras en minusculas, sin puntuacion, apostrofes conservados y sin normalizacion de numeros ni ortografia, con decodificacion greedy de hasta 256 tokens nuevos.
+Evaluación en host con decodificación greedy (`max_new_tokens=256`, `transformers 5.27.0`) a partir de las baldosas BF16 desempaquetadas:
 
-| Pesos | LibriSpeech test-clean (2.620 locuciones) | FLEURS fr test (676 locuciones) |
+| Pesos | LibriSpeech test-clean (2.620 clips) | FLEURS fr test (676 clips) |
 |---|---:|---:|
-| Xylolabs bfp8 | 1,51 % (793/52.576) | 9,93 % (1.703/17.151) |
-| Base, float32 | 1,59 % (835/52.576) | 10,08 % (1.728/17.151) |
-| Base, bf16 | 1,52 % (798/52.576) | 9,89 % (1.697/17.151) |
+| Xylolabs `bfp8/` | 1,51 % (793/52.576) | 9,93 % (1.703/17.151) |
 
-El modelo cuantizado iguala o mejora ligeramente al base en float32 y queda practicamente empatado con bf16. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, lo cual es coherente con un modelo especializado en ASR.
+Rendimiento en un chip Tenstorrent Blackhole p300c (batch 1, decodificación greedy, relojes de fábrica, `ttnn 0.83.0`, `tensix-runner` commit `61c7a31`) sobre 40 clips de LibriSpeech test-clean (361,96 s de audio mono a 16 kHz, `BasicTextNormalizer`):
+
+| Carpeta | Chips | RTF en estado estacionario | RTF en frío (pasada 1) | Velocidad (estacionaria) | WER (40 clips) | Potencia del chip (W) | Carga (s) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `bfp8/` | 1 | 0,0618 | 0,97 | 16,2x tiempo real | 1,69 % | 45,5 | 14,7 |
+
+La pasada 1 calienta la caché de programas; la pasada 2 mide ejecución en estado estacionario y la potencia del chip vía `hwmon` de TT-KMD.
 
 ## Requisitos de hardware
 
-- Memoria estimada: aproximadamente 2,8 GB para una locucion de 30 segundos a batch 1, incluyendo cache KV y memoria de trabajo pico.
-- Cache KV a contexto completo de 4.096 tokens: aproximadamente 335 MB.
-- Hardware objetivo: NPU Tensix de Tenstorrent, con validacion en Blackhole mediante el simulador ttsim.
-- Las ejecuciones de precision se realizaron en GPU NVIDIA y en CPU x86_64 para exportacion, empaquetado y comprobacion de tensores.
-- No se especifica que GPU NVIDIA concreta se uso ni se dan cifras de latencia o throughput.
-- Al tratarse de pesos empaquetados en formato tensix-bfp-tiles, no son cargables directamente en vLLM, llama.cpp, Ollama o TGI sin conversion previa a bf16 mediante la herramienta tensix_bfp.packed unpack.
-- La ejecucion en hardware Tensix real esta pendiente de soporte en tensix-runner.
+- VRAM/memoria estimada: 2,798 GB de memoria en inferencia para audio de 30 segundos; el repositorio pesa 2,7 GB y la carpeta `bfp8/` 2,654 GB.
+- Hardware objetivo: un chip Tenstorrent Blackhole p300c; no se documenta soporte para Wormhole ni para GPU convencionales en la información disponible.
+- No cabe en GPU de consumo de forma nativa: los pesos están empaquetados en baldosas Tensix de 32x32 con formato `bfloat8_b`, por lo que no son directamente utilizables en CUDA sin desempaquetado previo.
+- Opciones de despliegue: `tensix-runner` (comando `transcribe`), con descarga vía `hf download`; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: RTF de 0,0618 en estado estacionario (16,2x tiempo real) y RTF de 0,97 en la primera pasada en frío; tiempo de carga de 14,7 s; consumo de 45,5 W por chip.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Hardware objetivo |
+| Modelo | Parámetros | Contexto | Rendimiento ASR | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Xylolabs granite-speech-4.1-2b-Tenstorrent-Tensix | aproximadamente 2.000 M | 4.096 | en, fr, de, es, pt, ja | Apache 2.0 | NPU Tensix (Tenstorrent) |
-| ibm-granite/granite-speech-4.1-2b (base) | aproximadamente 2.000 M | 4.096 | en, fr, de, es, pt, ja | Apache 2.0 | GPU, CPU |
-| Whisper large-v3 | no disponible en la informacion | no disponible | multilingue | MIT | GPU, CPU |
-| Otros modelos ASR comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Xylolabs granite-speech-4.1-2b-Tenstorrent-Tensix | 2B | no disponible | 1,51 % WER LibriSpeech test-clean; 9,93 % FLEURS fr | Apache 2.0 | Hugging Face, pesos empaquetados para Tensix |
+| ibm-granite/granite-speech-4.1-2b (base) | 2B | no disponible | no disponible en la información proporcionada | Apache 2.0 | Hugging Face, pesos estándar |
+| Otros modelos ASR de 2B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa con Whisper u otros modelos ASR no puede completarse con datos verificados en la informacion proporcionada; los unicos datos solidos son los del propio modelo base y su version cuantizada.
+La única comparación directa disponible es con el modelo base del que deriva esta exportación; no se han proporcionado resultados de benchmarks de alternativas de la misma categoría, por lo que no se puede establecer una comparativa cuantitativa con otros sistemas ASR.
 
 ## Limitaciones y advertencias
 
-- La ejecucion en hardware Tensix real no esta disponible todavia: el autor indica que el soporte en tensix-runner esta pendiente, por lo que solo se ha validado en simulacion (ttsim).
-- Los pesos estan empaquetados en un formato propietario (tensix-bfp-tiles) y no son directamente utilizables en frameworks estandar sin desempaquetar a bf16.
-- El WER en FLEURS frances es de aproximadamente el 10 por ciento, notablemente peor que en LibriSpeech test-clean, lo que sugiere un rendimiento desigual entre idiomas y dominios.
-- No hay datos publicados sobre sesgos, alucinacion en transcripcion ni comportamiento con audio ruidoso o con acentos no representados.
-- El modelo esta especializado en ASR; no se documentan capacidades de razonamiento general, codigo, matematicas ni vision.
-- La licencia Apache 2.0 permite uso comercial, pero debe conservarse el aviso NOTICE con los cambios respecto al modelo base.
-- El prompt de transcripcion empleado en la validacion es especifico y los resultados pueden variar con otras instrucciones.
-- El contexto maximo es de 4.096 tokens, lo que limita la duracion del audio procesable en una sola pasada.
+- La cuantización BFP8 degrada la precisión en idiomas distintos del inglés: el WER en FLEURS francés es de 9,93 % frente al 1,51 % en LibriSpeech test-clean en inglés, una diferencia de más de seis puntos porcentuales.
+- No se han publicado resultados de benchmarks para español, alemán, portugués ni japonés en la información disponible, por lo que el rendimiento en esos idiomas es desconocido.
+- El modelo está empaquetado para hardware Tensix (Blackhole p300c) y no es directamente ejecutable en GPU o CPU sin desempaquetado y conversión previa; el soporte de despliegue se limita a `tensix-runner`.
+- La longitud de contexto y el número máximo de tokens de audio no están documentados; la evaluación se ha realizado con audio de hasta 30 segundos y `max_new_tokens=256`.
+- El proyecto es comunitario e independiente: no está afiliado, respaldado ni patrocinado por Tenstorrent Inc., y las marcas Tenstorrent, Tensix, Blackhole y Wormhole pertenecen a Tenstorrent Inc.
+- La licencia Apache 2.0 permite uso comercial, pero los cambios respecto al modelo base se documentan en el archivo `NOTICE`, que conviene revisar antes de redistribuir.
+- No se dispone de información sobre sesgos del modelo base, riesgo de alucinación en transcripciones ni comportamiento ante audio con ruido, solapamiento de hablantes o acentos no representados en los conjuntos de evaluación.
+- Los conjuntos de evaluación LibriSpeech y FLEURS están bajo CC BY 4.0; su uso en productos debe respetar esa atribución.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Xylolabs/granite-speech-4.1-2b-Tenstorrent-Tensix
+- Repositorio en Hugging Face: https://huggingface.co/Xylolabs/granite-speech-4.1-2b-Tenstorrent-Tensix
 - Modelo base: https://huggingface.co/ibm-granite/granite-speech-4.1-2b
-- Repositorio de codigo tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq/tree/3dfacd6ea5c92272f0d329561a41baac87204b26
-- Documentacion de Tenstorrent: https://docs.tenstorrent.com
-- Licencia del modelo: https://huggingface.co/Xylolabs/granite-speech-4.1-2b-Tenstorrent-Tensix/blob/main/LICENSE
+- Repositorio `tensix-bfp-gptq` (assets y cuantización): https://github.com/XylolabsInc/tensix-bfp-gptq
+- Runner de inferencia `tensix-runner`: https://github.com/XylolabsInc/tensix-runner
+- Assets de marca de Xylolabs: https://raw.githubusercontent.com/XylolabsInc/tensix-bfp-gptq/main/assets/xylolabs-lockup.svg

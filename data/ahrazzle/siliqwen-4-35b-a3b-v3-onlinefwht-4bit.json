@@ -5,7 +5,7 @@
   "author": "ahrazzle",
   "url": "https://huggingface.co/ahrazzle/SiliQwen-4-35B-A3B-v3-OnlineFWHT-4bit",
   "created_at": "2026-12-13T23:01:51.000Z",
-  "updated_at": "2026-12-13T23:05:41.000Z",
+  "updated_at": "2026-12-18T13:46:59.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",

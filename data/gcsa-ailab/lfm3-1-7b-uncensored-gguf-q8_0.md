@@ -2,95 +2,90 @@
 
 ## Resumen
 
-LFM3-1.7B-Uncensored-GGUF-Q8_0 es una cuantización en formato GGUF (tipo Q8_0) del modelo base LiquidAI/LFM3-1.7B, publicada por el usuario GCSA-AiLab. Se trata de una variante "uncensored" (etiquetada como abliterix), es decir, con el comportamiento de rechazo modificado respecto al modelo original de LiquidAI. El modelo cuenta con 1.728.801.600 parámetros y está orientado al despliegue en el borde (edge-deployment) y a la generación de texto conversacional.
+LFM3-1.7B-Uncensored-GGUF-Q8_0 es una cuantizacion en formato GGUF (Q8_0) del modelo LiquidAI/LFM3-1.7B, publicada por GCSA-AiLab. El modelo base, desarrollado por Liquid AI, es un transformer hibrido de 1.728.801.600 parametros repartidos en 24 capas: 13 convoluciones cortas con compuerta (gated short convolutions), 5 capas de atencion de ventana deslizante y 6 capas de atencion global. Esta orientado a despliegue en el borde (edge) y a agentes locales.
 
-El repositorio contiene únicamente el archivo `LFM3-Q8_0.gguf` (aproximadamente 1.719 GiB), lo que lo hace adecuado para entornos con recursos limitados que requieran un runtime con soporte explícito para LFM3. El modelo declara soporte para chino (zh) e inglés (en) y se distribuye bajo la licencia LFM Open License v1.0.
+La variante "Uncensored" aplica una modificacion del comportamiento de rechazo (Abliterix) sobre el modelo BF16 original. Segun la model card, sobre un conjunto fijo de 100 prompts de Abliterix el modelo original rechazaba 15, y la divergencia media (KL) frente al original en 100 prompts benignos fue de aproximadamente 0,022028. El modelo soporta 16 idiomas en el original, aunque la ficha del Hub declara solo chino e ingles.
 
-Su relevancia radica en ofrecer una versión cuantizada y sin filtros de rechazo de un modelo pequeño (1.7B) para casos de uso donde se necesita control total sobre las respuestas generadas, aunque ello conlleva advertencias importantes sobre salvaguardas y seguridad.
+Su relevancia actual radica en que ofrece una ventana de contexto de 262.144 tokens (256K) en un modelo de menos de 2 GB en disco, con soporte de tool calling y salida estructurada, lo que lo hace apto para agentes locales y extraccion de campos en entornos con recursos limitados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 1.728.801.600 |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0 (GGUF) |
-| Idiomas soportados | zh, en |
-| Licencia | lfm-open-license-v1.0 |
-| Formato de pesos | GGUF |
+| Arquitectura | Transformer hibrido: 24 capas (13 gated short convolutions, 5 sliding-window attention, 6 global attention) |
+| Parametros totales | 1.728.801.600 (1,73B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 262.144 tokens (256K), compartidos entre entrada y salida |
+| Tipos de cuantizacion | Q8_0 (unica variante en este repositorio) |
+| Idiomas soportados | zh, en (segun metadatos del Hub); el modelo base declara 16 idiomas |
+| Licencia | lfm-open-license-v1.0 (licencia "other") |
+| Formato de pesos | GGUF (archivo LFM3-Q8_0.gguf, ~1,719 GiB) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo base LiquidAI/LFM3-1.7B ni los datos de entrenamiento (número de tokens, composición del dataset, uso de RLHF/DPO). La model card únicamente indica que se trata de una cuantización Q8_0 del modelo original y que la evaluación de origen se realizó sobre el modelo BF16 original, no sobre esta exportación.
+El modelo base LFM3-1.7B emplea una arquitectura hibrida que combina convoluciones cortas con compuerta y atencion por ventana deslizante con capas de atencion global, una aproximacion que reduce el coste computacional frente a un transformer de atencion completa manteniendo capacidad de contexto largo. El entrenamiento del modelo original incluye datos para uso de herramientas y salida estructurada, segun indica la model card. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO.
 
-La modificación "uncensored" (etiquetada como abliterix) implica cambios en el comportamiento de rechazo del modelo, pero no se proporcionan detalles técnicos sobre el método empleado para dicha modificación. Tampoco se documentan innovaciones técnicas específicas como decodificación especulativa o atención lineal.
+La variante Uncensored se obtiene mediante una modificacion de comportamiento de rechazo (Abliterix) aplicada al modelo BF16 original. La evaluacion publicada compara la distribucion de siguiente token a vocabulario completo en una posicion por prompt sobre 100 prompts benignos, con una KL media de ~0,022028 respecto al original; la propia model card advierte de que esta metrica no mide diferencias en respuestas completas ni el porcentaje de capacidad retenida. La cuantizacion Q8_0 se aplica posteriormente sobre el modelo modificado.
 
 ## Capacidades
 
-- Generación de texto conversacional (pipeline: text-generation).
-- Capacidad de mantener conversaciones multi-turno (etiqueta "conversational").
-- Soporte multilingüe limitado a chino (zh) e inglés (en).
-- Comportamiento de rechazo modificado (uncensored), lo que permite respuestas sin las restricciones de seguridad del modelo original.
-- Compatibilidad con endpoints (etiqueta "endpoints_compatible").
-- Orientado a despliegue en el borde (edge-deployment).
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento.
+- Generacion de texto conversacional en chino e ingles (el base declara 16 idiomas).
+- Tool calling y function calling: el modelo base fue entrenado para extraer campos de conversaciones y generar argumentos conformes a una definicion de funcion.
+- Salida estructurada (JSON y similares) para extraccion de datos.
+- Razonamiento acotado: adecuado para tareas delimitadas; la model card advierte de dificultades en razonamiento multi-paso complejo y codigo autonomo.
+- Capacidad de ajuste fino sobre datos de dominio para terminologia y formatos especificos.
+- Contexto largo de hasta 256K tokens, aunque el uso efectivo depende del runtime y la memoria.
+- No se documentan capacidades de vision, audio ni modo de razonamiento explicito (etiquetas think).
 
 ## Casos de uso
 
-- Generación de texto conversacional en dispositivos con recursos limitados: el modelo, al estar cuantizado en Q8_0 (aproximadamente 1.719 GiB), puede ejecutarse en entornos de borde con memoria reducida, ofreciendo respuestas conversacionales en inglés y chino.
-- Investigación sobre comportamiento de modelos sin filtros: útil para estudiar cómo varía la calidad y la seguridad de las respuestas al eliminar los mecanismos de rechazo, comparando con el modelo base original.
-- Prototipado rápido de asistentes conversacionales en inglés o chino: gracias a su tamaño reducido y formato GGUF, se puede integrar en runtimes ligeros para pruebas de concepto.
-- Evaluación de cuantizaciones Q8_0: sirve como referencia para medir la pérdida de calidad respecto al modelo BF16 original en tareas concretas.
-- Despliegue en entornos con restricciones de memoria: al caber en memoria de GPU de consumo, permite ejecutar inferencia local sin infraestructura de servidor.
-- Generación de contenido creativo sin restricciones de rechazo: para aplicaciones donde el usuario necesita control total sobre el texto generado, asumiendo la responsabilidad sobre el contenido producido.
+- Extraccion de campos estructurados: el modelo puede recibir una conversacion o documento y devolver JSON con campos como propietario, tarea y fecha limite, usando null para valores ausentes, tal como muestra el ejemplo de la model card.
+- Agentes locales en el borde: con menos de 2 GB en disco y soporte de tool calling, es desplegable en dispositivos con recursos limitados para ejecutar llamadas a funciones definidas por el desarrollador.
+- Clasificacion y enrutado de peticiones: su contexto de 256K permite procesar historiales largos y decidir la accion siguiente en un pipeline de atencion al cliente.
+- Asistente de documentacion tecnica en chino o ingles: generacion de resumenes y respuestas sobre material de referencia incluido en el prompt, aprovechando el contexto largo.
+- Automatizacion de tareas de oficina acotadas: redaccion de correos, extraccion de datos de formularios y generacion de argumentos para APIs internas.
+- Prototipado rapido de agentes: al ser un modelo pequeno y cuantizado, permite iterar en local con llama.cpp u Ollama antes de escalar a modelos mayores.
+- Filtrado y preprocesado en pipelines de datos: normalizacion de texto y generacion de metadatos estructurados en lotes con coste bajo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La unica evaluacion documentada es la comparativa de rechazos y divergencia KL descrita en la seccion de arquitectura (15 rechazos sobre 100 prompts de Abliterix en el BF16 original; KL media de ~0,022028 en 100 prompts benignos), que no constituye un benchmark de capacidades.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1.7-2 GB para el archivo Q8_0, más memoria adicional para el contexto y el runtime (no disponible cifra exacta).
-- GPU recomendadas: no disponible; al ser un modelo de 1.7B en Q8_0, es compatible con GPU de consumo.
-- Cabe en GPU de consumo: sí, previsiblemente en tarjetas con 4 GB o más de VRAM (no confirmado en la documentación).
-- Opciones de despliegue: runtimes con soporte explícito para LFM3 (la model card menciona oMLX y advierte de que se necesita un runtime de texto con soporte explícito para LFM3). No se confirma compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: el archivo Q8_0 ocupa ~1,719 GiB en disco; la memoria en ejecucion depende del runtime y de la longitud de contexto, y crece con el contexto (hasta 256K tokens).
+- GPU recomendadas: no se especifican en la informacion disponible; por tamano, el modelo cabe en GPUs de consumo como RTX 3060, RTX 4060, RTX 4070 o RTX 4090, y en GPUs de datacenter como A100 o H100 si se necesita contexto muy largo.
+- Cabe en GPU de consumo: si, dado el tamano del archivo (~1,7 GiB) y que la cuantizacion Q8_0 es la unica disponible.
+- Opciones de despliegue: se requiere un runtime de texto con soporte explicito de LFM3 (la model card lo indica); formatos GGUF son compatibles con llama.cpp y Ollama, aunque no se confirma compatibilidad en la informacion disponible. vLLM y TGI no se mencionan.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| LFM3-1.7B-Uncensored-GGUF-Q8_0 | 1.728.801.600 | no disponible | lfm-open-license-v1.0 | GGUF Q8_0 | Variante uncensored cuantizada |
-| LiquidAI/LFM3-1.7B | no disponible | no disponible | lfm-open-license-v1.0 | BF16 (original) | Modelo base sin modificar |
-| Otros modelos de 1.7B | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| LFM3-1.7B-Uncensored-GGUF-Q8_0 | 1,73B | 262.144 tokens | lfm-open-license-v1.0 | GGUF Q8_0 en Hugging Face |
+| LiquidAI/LFM3-1.7B (base) | 1,73B | 262.144 tokens | lfm-open-license-v1.0 | BF16 en Hugging Face |
+| Alternativas de ~1-2B | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de información suficiente para una comparativa detallada con alternativas de la misma categoría.
+No se dispone de datos de rendimiento comparativo con otros modelos de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La modificación del comportamiento de rechazo (uncensored) puede debilitar las salvaguardas del modelo; la model card advierte explícitamente de revisar la calidad y seguridad de las salidas para cada tarea.
-- Riesgo de alucinación: no se documenta, pero es inherente a los modelos de lenguaje de este tamaño.
-- Limitaciones de idioma: solo se declara soporte para chino e inglés; no hay evidencia de buen rendimiento en castellano.
-- Restricciones de licencia: LFM Open License v1.0; es necesario revisar los términos para uso comercial y retener los avisos de licencia, copyright y atribución al redistribuir.
-- La evaluación de origen se realizó sobre el modelo BF16 original, no sobre esta cuantización Q8_0; el rendimiento de esta exportación debe verificarse en las tareas propias.
-- No se garantiza que un backend concreto (oMLX u otro) pueda ejecutar el modelo; es necesario un runtime con soporte explícito para LFM3.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que no ha sido validado por la comunidad.
-- No se debe usar el modelo para causar daño ni infringir la ley.
+- La modificacion de rechazo (Abliterix) puede debilitar las salvaguardas del modelo; la model card recomienda revisar la calidad y seguridad de las salidas para cada tarea.
+- La evaluacion de la modificacion se limita a 100 prompts de Abliterix y una metrica KL en una posicion por prompt; no mide la capacidad retenida ni la calidad de las respuestas completas.
+- El modelo es pequeno (1,73B) y la model card advierte de que puede fallar en razonamiento multi-paso complejo y codigo autonomo; conviene usarlo en tareas delimitadas y con material de referencia en el prompt.
+- Los idiomas declarados en el Hub son zh y en; el base declara 16, pero la cobertura real en otros idiomas no esta verificada.
+- La licencia lfm-open-license-v1.0 es de tipo "other": deben revisarse los terminos exactos antes de uso comercial y conservarse los avisos de licencia, copyright y atribucion al redistribuir.
+- La cuantizacion Q8_0 puede introducir diferencias respecto al BF16 original; la evaluacion publicada corresponde al modelo BF16.
+- No se dispone de benchmarks de capacidades, por lo que el rendimiento en tareas concretas debe validarse localmente.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/GCSA-AiLab/LFM3-1.7B-Uncensored-GGUF-Q8_0
+- Repositorio Hugging Face: https://huggingface.co/GCSA-AiLab/LFM3-1.7B-Uncensored-GGUF-Q8_0
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B
+- Configuracion oficial del base: https://huggingface.co/LiquidAI/LFM3-1.7B/blob/main/config.json
 - Licencia: https://huggingface.co/GCSA-AiLab/LFM3-1.7B-Uncensored-GGUF-Q8_0/blob/main/LICENSE
-- Documentación en inglés: https://huggingface.co/GCSA-AiLab/LFM3-1.7B-Uncensored-GGUF-Q8_0/blob/main/docs/en.md
-- Documentación en chino simplificado: https://huggingface.co/GCSA-AiLab/LFM3-1.7B-Uncensored-GGUF-Q8_0/blob/main/docs/zh-CN.md
-- Documentación en chino tradicional: https://huggingface.co/GCSA-AiLab/LFM3-1.7B-Uncensored-GGUF-Q8_0/blob/main/docs/zh-TW.md
-- Documentación en japonés: https://huggingface.co/GCSA-AiLab/LFM3-1.7B-Uncensored-GGUF-Q8_0/blob/main/docs/ja.md
-- Documentación en coreano: https://huggingface.co/GCSA-AiLab/LFM3-1.7B-Uncensored-GGUF-Q8_0/blob/main/docs/ko.md
-- Documentación en francés: https://huggingface.co/GCSA-AiLab/LFM3-1.7B-Uncensored-GGUF-Q8_0/blob/main/docs/fr.md
-- Documentación en portugués: https://huggingface.co/GCSA-AiLab/LFM3-1.7B-Uncensored-GGUF-Q8_0/blob/main/docs/pt.md
-- Archivo GGUF: https://huggingface.co/GCSA-AiLab/LFM3-1.7B-Uncensored-GGUF-Q8_0/blob/main/LFM3-Q8_0.gguf
-- Guía original: https://huggingface.co/GCSA-AiLab/LFM3-1.7B-Uncensored-GGUF/blob/0d4a72bead862f4d8af4b887877e41c0c9e616ef/README.md
-- Archivos fuente: https://huggingface.co/GCSA-AiLab/LFM3-1.7B-Uncensored-GGUF/tree/0d4a72bead862f4d8af4b887877e41c0c9e616ef
+- Documentacion en ingles: https://huggingface.co/GCSA-AiLab/LFM3-1.7B-Uncensored-GGUF-Q8_0/blob/main/docs/en.md
+- Documentacion en chino simplificado: https://huggingface.co/GCSA-AiLab/LFM3-1.7B-Uncensored-GGUF-Q8_0/blob/main/docs/zh-CN.md
+- Tablas de evaluacion originales: https://huggingface.co/GCSA-AiLab/LFM3-1.7B-Uncensored-Archive/blob/main/docs/technical-en.md#modification-and-bf16-evaluation
+- Archivo del repositorio original: https://huggingface.co/GCSA-AiLab/LFM3-1.7B-Uncensored-GGUF-Archive/tree/0d4a72bead862f4d8af4b887877e41c0c9e616ef

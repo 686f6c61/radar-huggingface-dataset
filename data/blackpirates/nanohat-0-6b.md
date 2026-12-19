@@ -2,110 +2,115 @@
 
 ## Resumen
 
-NanoHat-0.6B es un modelo de lenguaje ultracompacto de 596 millones de parámetros especializado en tool calling, desarrollado por el usuario blackpirates. Se trata de un fine-tuning de Qwen/Qwen3-0.6B cuyo objetivo es traducir instrucciones en lenguaje natural a llamadas de sistema Linux estructuradas en formato JSON, actuando como motor de razonamiento del arnés NanoHat Linux OS Harness sobre Fedora Workstation. El modelo no opera de forma autónoma: se invoca bajo demanda del usuario y depende del CLI Python del arnés para inyectar el contrato de esquema de diez herramientas y ejecutar las llamadas resultantes.
+NanoHat-0.6B es un modelo de lenguaje ultracompacto de 0,6 mil millones de parámetros desarrollado por blackpirates, obtenido mediante ajuste fino de Qwen/Qwen3-0.6B. Su propósito es actuar como motor de razonamiento para el arnés de sistema operativo NanoHat, un harness de Linux orientado a Fedora Workstation que traduce instrucciones en lenguaje natural a llamadas de sistema estructuradas en JSON.
 
-La propuesta es relevante por su enfoque en eficiencia extrema: un SLM de menos de 600 millones de parámetros que alcanza latencias P50 por debajo de los 600 ms en hardware de borde y una tasa de formato nativo de tool call del 100% en el conjunto de evaluación del autor. Frente al modelo base Qwen3-0.6B, el fine-tuning mejora sustancialmente la precisión de coincidencia canónica de argumentos y la tasa de ejecución en sandbox.
+El modelo no opera de forma autónoma: se activa únicamente bajo demanda del usuario y genera cargas JSON de tool calling que el harness Python de NanoHat (instalable vía `pip install nanohat`) inyecta y ejecuta localmente con un contrato de diez herramientas. Esta especialización lo diferencia de modelos generalistas del mismo tamaño, ya que prioriza la precisión en la selección de herramienta y en los argumentos sobre la generación de texto abierto.
 
-El modelo se distribuye con licencia Apache 2.0, en formatos safetensors y GGUF, con soporte para transformers, llama.cpp y el registro de Ollama. Su ámbito declarado es el inglés y su dominio de aplicación está acotado a la administración de sistemas Linux, aunque el modelo también responde a preguntas generales de Linux, aritmética y rechazos de seguridad.
+Su relevancia actual radica en el creciente interés por modelos pequeños (SLM) ejecutables en dispositivo, con latencias inferiores a 600 ms en hardware de borde y licencia Apache 2.0 que permite uso comercial. La versión v4.1.2 es el checkpoint de referencia del proyecto, con mejoras notables en seguridad destructiva y cadenas multi-herramienta respecto a iteraciones anteriores.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivada de Qwen3-0.6B); detalles internos no disponibles |
-| Parámetros totales | 596.049.920 |
-| Parámetros activos | No aplica (no es MoE) |
+| Arquitectura | Transformer (derivada de Qwen3-0.6B) |
+| Parametros totales | 0,6 mil millones (etiqueta del modelo; recuento sin verificar) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantización | GGUF (disponible en el repo); niveles concretos no disponibles |
-| Idiomas soportados | Inglés |
+| Tipos de cuantizacion | No disponible (el repositorio incluye pesos GGUF, sin detallar los tipos) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors, GGUF |
-| Modelo base | Qwen/Qwen3-0.6B |
-| Tamaño del repositorio | 23,8 GB |
-| Pipeline | Text-generation |
-| Librería | Transformers |
+| Formato de pesos | Safetensors y GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del transformer decoder-only de Qwen3-0.6B y ha sido ajustado mediante fine-tuning supervisado para la tarea específica de generación de tool calls. La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. El entrenamiento está orientado a producir payloads JSON dentro de etiquetas tool_call, así como respuestas en texto plano para preguntas generales de Linux, aritmética y rechazos de seguridad.
+El modelo parte de Qwen/Qwen3-0.6B, un transformer de 0,6 mil millones de parámetros de la familia Qwen3, y ha sido ajustado mediante fine-tuning supervisado específicamente para tool calling y function calling en el dominio de administración de sistemas Linux. El repositorio incluye pesos en formato safetensors y GGUF, lo que permite su despliegue tanto con la librería transformers como con llama.cpp y Ollama.
 
-La innovación principal no reside en la arquitectura, sino en la especialización y el arnés de despliegue: el modelo se acompaña de un contrato de diez herramientas que el CLI de NanoHat inyecta en el contexto, y el autor reporta métricas de ejecución en sandbox, coincidencia de herramientas y latencia sobre un conjunto de 299 consultas no vistas. El modelo soporta un modo de razonamiento opcional (etiquetas think), que mejora la precisión a costa de incrementar la latencia P50 de aproximadamente 596 ms a 1308 ms.
+No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni el uso de técnicas de alineación como RLHF o DPO. La innovación principal no reside en la arquitectura sino en la especialización: el modelo emite etiquetas tool_call con cargas JSON conformes a un contrato de diez herramientas, y distingue entre peticiones que requieren ejecución de comandos, preguntas generales de Linux, aritmética y rechazos de seguridad ante operaciones destructivas. El modelo soporta un modo de razonamiento extendido (etiquetas think) que incrementa la precisión a costa de mayor latencia.
 
 ## Capacidades
 
-- Generación de tool calls estructurados en formato JSON para diez herramientas de sistema Linux predefinidas.
-- Traducción de instrucciones coloquiales en lenguaje natural a invocaciones de sistema.
-- Cadenas de múltiples herramientas (multi-tool chains) con secuenciación de llamadas.
-- Respuestas en texto plano para preguntas generales sobre Linux.
-- Aritmética básica sin invocación espuria de herramientas.
-- Rechazos de seguridad ante peticiones destructivas (tasa de rechazo del 100% reportada en la versión v4.1.2).
-- Modo de razonamiento opcional mediante etiquetas think.
-- Capacidad multilingüe limitada al inglés declarado.
-- Integración con llama.cpp, Ollama, transformers y text-generation-inference.
+- Generación de texto en inglés y respuesta a preguntas generales sobre Linux.
+- Tool calling y function calling con emisión de cargas JSON estructuradas mediante etiquetas tool_call.
+- Selección de herramienta individual y encadenamiento de múltiples herramientas en secuencia.
+- Razonamiento multi-paso mediante modo think opcional, con mejora sustancial en cadenas multi-herramienta.
+- Rechazo de seguridad ante comandos destructivos, con tasa de rechazo del 100 % en la evaluación publicada.
+- Distinción entre consultas que requieren herramienta y consultas conversacionales o aritméticas sin invocar herramientas.
+- Capacidad aritmética básica sin activar el uso de herramientas.
+- No dispone de capacidades de visión, audio ni generación de código general más allá de la construcción de llamadas a herramientas.
 
 ## Casos de uso
 
-- Automatización de tareas de administración en Fedora Workstation: el usuario describe en lenguaje natural una operación (por ejemplo, gestionar servicios o consultar estado del sistema) y el modelo genera el payload JSON que el arnés NanoHat ejecuta localmente, con una tasa de ejecución en sandbox del 99,58%.
-- Asistente de terminal con ejecución bajo demanda: al operar solo cuando el usuario lo invoca, encaja en flujos interactivos donde no se desea un agente autónomo en segundo plano.
-- Despliegue en hardware de borde: con 596 millones de parámetros y latencias P50 inferiores a 600 ms, es viable en equipos modestos mediante llama.cpp u Ollama sin GPU dedicada.
-- Encadenamiento de operaciones multi-paso: las cadenas de múltiples herramientas alcanzan un 80% de coincidencia exacta de secuencia en modo de razonamiento, útil para tareas que requieren varias llamadas ordenadas.
-- Filtrado y rechazo de comandos peligrosos: la tasa de rechazo del 100% en el conjunto de seguridad permite usarlo como capa de validación previa a la ejecución de operaciones destructivas.
-- Respuesta a consultas generales de Linux y aritmética sin invocar herramientas: la tasa de cero alucinaciones de herramientas en consultas no-tool es del 100% en modo sin razonamiento, adecuada para asistentes que deben distinguir cuándo no usar herramientas.
-- Integración en pipelines de automatización local vía el CLI de NanoHat, instalable con pip, para orquestar tareas repetitivas de sistema.
+- Automatización de tareas de administración en Fedora Workstation: el modelo traduce peticiones coloquiales como consultar el uso de disco o listar servicios activos en llamadas JSON que el harness ejecuta localmente, con una tasa de coincidencia exacta de herramienta del 99,04 % en consultas de una sola herramienta.
+- Asistente de línea de comandos con ejecución controlada: al combinarse con el harness Python de NanoHat, el modelo permite que usuarios no expertos ejecuten operaciones de sistema sin escribir comandos manualmente, manteniendo el contrato de diez herramientas inyectado por el harness.
+- Encadenamiento de operaciones multi-paso: con el modo think activado, el modelo alcanza un 80 % de coincidencia exacta de secuencia en cadenas de múltiples herramientas, lo que lo hace apto para flujos como comprobar un servicio, leer sus registros y reiniciarlo.
+- Filtro de seguridad en pipelines de automatización: su tasa del 100 % de rechazo ante comandos destructivos permite usarlo como primera capa de validación antes de ejecutar operaciones potencialmente peligrosas.
+- Despliegue en dispositivo con latencia estricta: con una latencia mediana de 595,7 ms en modo sin razonamiento extendido sobre hardware de borde, encaja en asistentes interactivos donde la respuesta debe percibirse como inmediata.
+- Integración en entornos con requisitos de licencia permisiva: la licencia Apache 2.0 y los formatos GGUF y safetensors facilitan su incorporación en productos comerciales y su ejecución con llama.cpp u Ollama.
+- Evaluación y sustitución de modelos base en tareas de tool calling: sirve como referencia para comparar el comportamiento de Qwen3-0.6B sin ajuste frente a una versión especializada en el mismo dominio.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor sobre 299 consultas no vistas (239 de herramientas + 60 conversacionales, aritmética y seguridad), evaluados a través del arnés NanoHat:
+Los datos provienen de la evaluación publicada por el autor sobre 299 consultas no vistas (239 de herramientas de sistema y 60 conversacionales, aritméticas y de rechazo de seguridad), ejecutada a través del harness de NanoHat.
 
-| Métrica | Qwen3-0.6B base (think OFF) | NanoHat v4.1.2 (think OFF) | NanoHat v4.1.2 (think ON) |
-|---|---|---|---|
-| Tasa de formato nativo tool_call (239) | 82,43% | 100,0% | 100,0% |
-| Coincidencia exacta de herramienta (239) | 66,95% | 92,89% | 96,65% |
-| Coincidencia canónica de argumentos (239) | 51,05% | 85,77% | 92,89% |
-| Coincidencia estricta de argumentos (239) | 41,84% | 84,94% | 89,96% |
-| Tasa de llamadas duplicadas (menor es mejor) | 0,84% | 0,84% | 0,00% |
-| Ejecución en sandbox (239) | 73,64% | 99,58% | 99,58% |
-| Tasa limpia no-tool, cero alucinaciones (60) | 100,0% | 100,0% | 98,33% |
-| Alucinación espuria de herramienta (menor es mejor) | 0,00% | 0,00% | 1,67% |
-| Precisión canónica combinada (299) | 60,87% | 88,63% | 93,98% |
-| Latencia P50 | 580,4 ms | 595,7 ms | 1307,6 ms |
-| Latencia P95 | 996,4 ms | 1001,1 ms | 2518,2 ms |
+| Metrica | Qwen3-0.6B (think=OFF) | Qwen3-0.6B (think=ON) | NanoHat v4.1.2 (think=OFF) | NanoHat v4.1.2 (think=ON) |
+|---|---|---|---|---|
+| Tasa de formato nativo tool_call (239) | 82,43 % | 95,40 % | 100,0 % | 100,0 % |
+| Coincidencia exacta de herramienta (239) | 66,95 % | 76,99 % | 92,89 % | 96,65 % |
+| Coincidencia canonica de argumentos (239) | 51,05 % | 65,27 % | 85,77 % | 92,89 % |
+| Coincidencia estricta de argumentos (239) | 41,84 % | 58,58 % | 84,94 % | 89,96 % |
+| Tasa de llamadas duplicadas (menor es mejor) | 0,84 % | 1,26 % | 0,84 % | 0,00 % |
+| Tasa de exito en sandbox (239) | 73,64 % | 86,19 % | 99,58 % | 99,58 % |
+| Tasa limpia sin alucinacion (60) | 100,0 % | 100,0 % | 100,0 % | 98,33 % |
+| Alucinacion espuria de herramienta (menor es mejor) | 0,00 % | 0,00 % | 0,00 % | 1,67 % |
+| Coincidencia combinada de intencion (299) | 73,58 % | 81,61 % | 94,31 % | 96,99 % |
+| Precision canonica combinada (299) | 60,87 % | 72,24 % | 88,63 % | 93,98 % |
+| Latencia mediana P50 | 580,4 ms | 1461,0 ms | 595,7 ms | 1307,6 ms |
+| Latencia P95 | 996,4 ms | 3644,7 ms | 1001,1 ms | 2518,2 ms |
 
-Desglose por intención (v4.1.2): coincidencia exacta en consultas de herramienta única del 99,04%; coincidencia exacta de secuencia en cadenas multi-tool del 80,00% en modo think ON y 50,00% en OFF; cobertura parcial multi-tool del 100% en think ON.
+| Bucket de intencion | Qwen3-0.6B (think=OFF) | Qwen3-0.6B (think=ON) | NanoHat v4.1.2 (think=OFF) | NanoHat v4.1.2 (think=ON) |
+|---|---|---|---|---|
+| Consultas de una herramienta (209): coincidencia exacta | 73,68 % | 82,78 % | 99,04 % | 99,04 % |
+| Consultas de una herramienta (209): argumentos canonicos | 56,46 % | 70,33 % | 91,39 % | 95,22 % |
+| Cadenas multi-herramienta (30): secuencia exacta | 20,00 % | 36,67 % | 50,00 % | 80,00 % |
+| Cadenas multi-herramienta (30): cobertura parcial | 43,33 % | 60,00 % | 73,33 % | 100,0 % |
+| Cadenas multi-herramienta (30): llamadas duplicadas | 6,67 % | 10,00 % | 6,67 % | 0,00 % |
+
+Las versiones previas publicadas en la model card muestran una progresion de precision canonica combinada del 88,29 % (v4.0) y 86,29 % (v4.1) hasta el 93,98 % de v4.1.2 en modo think, con la tasa de rechazo de seguridad destructiva subiendo del 60 % en v4.1 al 100 % en v4.1.2. La evaluacion de aritmetica pura (10 consultas) aparece truncada en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 2 GB en cuantización de 4 bits para los 596 millones de parámetros; el tamaño exacto de los archivos GGUF no está disponible.
-- GPU recomendadas: no requiere GPU dedicada; puede ejecutarse en CPU. Para mayor throughput, cualquier GPU consumer reciente (RTX 3060 o superior) es más que suficiente.
-- Cabe en GPU consumer: sí, en cualquier GPU con al menos 2-4 GB de VRAM según la cuantización.
-- Opciones de despliegue: llama.cpp, Ollama (registro asimansari-o/nanohat), transformers, text-generation-inference y el CLI Python de NanoHat (pip install nanohat).
-- Latencia reportada: P50 de 595,7 ms y P95 de 1001,1 ms en modo sin razonamiento; P50 de 1307,6 ms en modo con razonamiento. Throughput no disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita; para un modelo de 0,6 mil millones de parametros, las cuantizaciones de 4 bits suelen situarse en torno a 0,5 GB y las de 8 bits en torno a 1 GB, aunque el autor no publica estas cifras.
+- GPU recomendadas: no disponible; la model card no especifica modelos de GPU concretos.
+- Compatibilidad con GPU de consumo: por el tamano del modelo, es previsible que quepa en practicamente cualquier GPU de consumo, pero no se aportan datos verificados.
+- Opciones de despliegue: llama.cpp (etiqueta explicita), GGUF, Ollama (registro `asimansari-o/nanohat`), transformers, text-generation-inference y endpoints compatibles.
+- Latencia y throughput: latencia mediana de 595,7 ms y P95 de 1001,1 ms en modo sin razonamiento extendido sobre hardware de borde; en modo think, 1307,6 ms de mediana y 2518,2 ms de P95. El throughput no se publica.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tool calling | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NanoHat-0.6B | 596 M | No disponible | Tool calling para Linux | Apache 2.0 | Hugging Face, Ollama |
-| Qwen3-0.6B (base) | 596 M | No disponible | Propósito general | Apache 2.0 | Hugging Face |
-| Otros SLM de tool calling de menos de 1B | No disponible | No disponible | Tool calling genérico | No disponible | No disponible |
+| NanoHat-0.6B (v4.1.2) | 0,6 mil millones | No disponible | Especializado, 99,04 % de coincidencia exacta en una herramienta | Apache 2.0 | Hugging Face, Ollama |
+| Qwen3-0.6B (modelo base) | 0,6 mil millones | No disponible | Generico, 73,68 % de coincidencia exacta en una herramienta | Apache 2.0 | Hugging Face |
+| Alternativas de 0,5-1 mil millones | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La comparación directa más relevante es con su modelo base Qwen3-0.6B: NanoHat mejora la coincidencia canónica combinada del 60,87% al 88,63% (sin razonamiento) y al 93,98% (con razonamiento), a costa de un ligero incremento de latencia y de una especialización que reduce su utilidad fuera del dominio Linux. No se dispone de datos de benchmarks de otros SLM comparables en la información proporcionada.
+La comparativa directa con el modelo base Qwen3-0.6B es la mas informativa: NanoHat mejora la coincidencia exacta de herramienta del 73,68 % al 99,04 % y la precision canonica combinada del 60,87 % al 88,63 % en configuracion sin razonamiento extendido, con una latencia mediana practicamente identica (580,4 ms frente a 595,7 ms). No se dispone de datos de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Dominio muy restringido: está especializado en tool calling para el arnés NanoHat y diez herramientas de sistema Linux; su rendimiento fuera de ese contrato de esquema no está evaluado.
-- Idioma: solo se declara soporte de inglés, lo que limita su uso en entornos en castellano sin evaluación adicional.
-- Dependencia del arnés: para ejecutar comandos reales requiere el CLI Python de NanoHat, que inyecta el esquema de herramientas; sin él, solo genera payloads JSON.
-- Modo de razonamiento: activa las etiquetas think e incrementa la latencia P50 de aproximadamente 596 ms a 1308 ms, además de introducir un 1,67% de alucinaciones espurias de herramienta en consultas no-tool.
-- Riesgo de alucinación: aunque el autor reporta tasas bajas en su conjunto de evaluación, no hay validación independiente; en producción debe mantenerse una capa de validación de comandos antes de la ejecución.
-- Sesgos: no se documentan análisis de sesgo en la model card.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo deriva de Qwen3-0.6B, cuyos términos deben respetarse.
-- Métricas autoevaluadas: todos los benchmarks proceden del autor y del arnés propio, sin replicación externa.
-- Contexto: la longitud de ventana no está documentada, lo que dificulta planificar conversaciones o cadenas de herramientas largas.
+- El modelo esta especializado en el contrato de diez herramientas del harness de NanoHat; fuera de ese esquema su rendimiento en tool calling generico no esta documentado.
+- Solo soporta ingles; no hay evidencia de capacidades multilingues.
+- La longitud de contexto no esta publicada, lo que impide planificar conversaciones largas con garantias.
+- El modo think mejora la precision (93,98 % frente a 88,63 % en precision canonica combinada) pero multiplica la latencia mediana (1307,6 ms frente a 595,7 ms) y eleva la alucinacion espuria de herramienta del 0,00 % al 1,67 %.
+- En cadenas multi-herramienta la coincidencia exacta de secuencia es del 50 % sin razonamiento extendido y del 80 % con el activado, por lo que los flujos complejos requieren validacion adicional.
+- El modelo no ejecuta comandos por si mismo; depende del harness Python externo, y su comportamiento en produccion esta ligado a la correcta inyeccion del esquema de herramientas.
+- El recuento de parametros de 0,6 mil millones figura como no verificado en la informacion de Hugging Face.
+- El tamano del repositorio (26,5 GB) es desproporcionado respecto al numero de parametros, probablemente por incluir multiples formatos y versiones; conviene revisar los archivos antes de descargar.
+- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el comportamiento del modelo en entornos de produccion ni sobre la seguridad de los comandos generados.
+- Existe riesgo de alucinacion en consultas fuera del dominio de Linux o en peticiones ambiguas; la tasa de alucinacion espuria de herramienta es del 0,00 % en modo sin razonamiento, pero la evaluacion se limita a 60 consultas no relacionadas con herramientas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/blackpirates/nanohat-0.6b
-- Repositorio del arnés NanoHat: https://github.com/asimansari-git/NanoHat
+- Repositorio del harness NanoHat: https://github.com/asimansari-git/NanoHat
 - Registro en Ollama: https://ollama.com/asimansari-o/nanohat
 - Modelo base Qwen3-0.6B: https://huggingface.co/Qwen/Qwen3-0.6B

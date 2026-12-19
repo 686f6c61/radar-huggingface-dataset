@@ -2,89 +2,92 @@
 
 ## Resumen
 
-Nanbeige4.3-3B-oQ8e es una variante cuantizada a 8 bits del modelo Nanbeige4.3-3B, publicada en Hugging Face por el usuario yugeshkarunamurthy. Se trata de un repositorio derivado: el autor original del modelo base es el proyecto Nanbeige, mientras que esta version concreta corresponde a una conversion con cuantizacion de 8 bits en formato safetensors y con codigo personalizado (`custom_code`), lo que implica que la carga requiere `trust_remote_code`.
+Nanbeige4.3-3B-oQ8e es una conversión cuantizada en formato MLX del modelo Nanbeige4.3-3B, desarrollado originalmente por Nanbeige LLM Lab y publicado en este repositorio por el usuario yugeshkarunamurthy. Se trata de un modelo de lenguaje causal de tipo agente ("agentic") con 3.000 millones de parámetros no de embedding, pensado para tareas de ingeniería de software, razonamiento, planificación y uso de herramientas en múltiples pasos. La versión original emplea una arquitectura Looped Transformer, que reutiliza capas del transformer para aumentar la profundidad computacional efectiva sin incrementar proporcionalmente el número de parámetros.
 
-El modelo base pertenece a la familia Nanbeige 4.3, una serie de modelos de lenguaje de aproximadamente 3.000 millones de parametros orientada a tareas de generacion de texto, razonamiento y codigo en un rango de tamano apto para GPUs de consumo. La relevancia de esta ficha radica en que ofrece una version reducida en precision para facilitar el despliegue en entornos con VRAM limitada, manteniendo la licencia Apache 2.0 del modelo original.
+La relevancia de esta ficha concreta radica en la cuantización: se aplica un esquema oQ8e de precisión mixta sensible a la sensibilidad de cada peso ("sensitivity-aware mixed precision"), orientado a preservar las capacidades de razonamiento, codigo y planificación del modelo original mientras se reduce el consumo de memoria en Apple Silicon. El modelo base soporta una ventana de contexto de hasta 512K tokens, modos de pensamiento ("thinking") y no pensamiento, y llamadas a herramientas.
 
-La informacion publicada en el repositorio es minima: la model card solo declara la licencia, sin descripcion tecnica, datos de entrenamiento ni resultados de evaluacion. El tamano del repositorio es de 4,5 GB, coherente con pesos de un modelo de ~3B en 8 bits, aunque el recuento de parametros no esta verificado y no debe inferirse de el.
+El repositorio ocupa 4,5 GB y se distribuye bajo licencia Apache-2.0. No incluye ajuste fino adicional, destilación ni reentrenamiento respecto al modelo base; es únicamente una conversión cuantizada para MLX-LM y oMLX.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (etiqueta `nanbeige`, codigo personalizado) |
-| Parametros totales | no disponible (el identificador indica 3B, dato no verificado) |
-| Parametros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8-bit (etiqueta `8-bit`); esquema exacto no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
-| Tamano del repositorio | 4,5 GB |
-| Requiere codigo remoto | Si (`custom_code`) |
+| Arquitectura | Looped Transformer (transformer con reutilización de capas) |
+| Parametros totales | 3B no de embedding (recuento no verificado por el repositorio) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | Hasta 512K tokens en el modelo original; la capacidad efectiva depende del motor de inferencia y de la memoria unificada disponible |
+| Tipos de cuantizacion | oQ8e (precisión mixta sensible a la sensibilidad, 8 bits); el ecosistema oQ incluye además oQ4e, oQ5e y oQ6e como presets alternativos |
+| Idiomas soportados | Inglés y chino (en, zh) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | MLX Safetensors (formato MLX, no GGUF ni safetensors estándar de PyTorch) |
+
+Datos adicionales del repositorio: biblioteca `mlx`, pipeline `text-generation`, etiqueta de cuantización `8-bit`, modelo base `Nanbeige/Nanbeige4.3-3B`, 83 descargas y 0 likes en el momento de la consulta.
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura en la model card del repositorio. La etiqueta `nanbeige` y el identificador apuntan a la familia Nanbeige 4.3, pero no se detalla si el modelo emplea un transformer denso, una arquitectura hibrida o mecanismos de atencion lineal, ni se especifica el numero de capas, dimensiones ocultas o cabezas de atencion.
+El modelo base Nanbeige4.3-3B deriva de Nanbeige4.2-3B y conserva la arquitectura Looped Transformer: en lugar de apilar un número fijo de capas, el modelo reutiliza las capas existentes en varios ciclos, lo que incrementa la profundidad computacional efectiva y, con ello, la capacidad de razonamiento, manteniendo un recuento de parámetros reducido (3B no de embedding). Esta es la innovación arquitectónica principal frente a un transformer convencional del mismo tamaño.
 
-Tampoco hay datos sobre el entrenamiento: numero de tokens, composicion del corpus, tecnicas de alineacion como RLHF o DPO, ni innovaciones tecnicas como decodificacion especulativa. La unica informacion operativa es que se trata de una conversion cuantizada a 8 bits del modelo base, realizada por un tercero, con pesos en safetensors y codigo personalizado asociado.
+El entrenamiento del modelo original combina varias etapas: ajuste fino supervisado (SFT), destilación on-policy (OPD) a partir del modelo profesor Nanbeige4.3-33B, aprendizaje por refuerzo (RL), optimización a nivel de token guiada por el profesor, optimización de respuestas ponderada por recompensa, entrenamiento específico en interacciones de agente difíciles, formatos de entrenamiento con y sin modo de pensamiento, y supervisión de recuperación de errores en tareas de horizonte largo. La destilación on-policy desde un profesor de 33B es el mecanismo clave para trasladar capacidades de razonamiento y agente a un modelo compacto. La conversión aquí publicada no añade entrenamiento alguno: es una cuantización oQ8e del modelo base.
 
 ## Capacidades
 
-- Generacion de texto en un modelo de ~3B de parametros, segun el identificador del modelo base.
-- Razonamiento y resolucion de problemas de complejidad media, esperable en la categoria de 3B, aunque no hay evaluacion publicada que lo confirme.
-- Generacion de codigo: capacidad probable por el enfoque habitual de la familia Nanbeige, sin datos verificados en este repositorio.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles; la model card no declara idiomas.
-- Capacidades especiales (modo de razonamiento con etiquetas think, vision, audio): no disponibles.
+- Generación de texto y razonamiento en modo pensamiento ("thinking mode") y modo directo ("non-thinking mode"), lo que permite ajustar profundidad de razonamiento frente a latencia.
+- Generación de código y tareas de ingeniería de software, con soporte de planificación en múltiples pasos.
+- Llamadas a herramientas y function calling, según el modelo original.
+- Comportamiento de agente: razonamiento multi-paso, supervisión de tareas de horizonte largo y recuperación de errores.
+- Capacidades matemáticas y científicas, según los objetivos declarados de la cuantización oQ8e.
+- Generación de salida estructurada y formatos de función.
+- Multilingüe limitado a inglés y chino.
+- Contexto largo de hasta 512K tokens en el modelo original (sujeto al motor de inferencia y a la memoria disponible).
 
 ## Casos de uso
 
-- Prototipado rapido de asistentes conversacionales: el modelo, al ocupar aproximadamente 4,5 GB en disco en su version de 8 bits, puede cargarse en una estacion de trabajo con una GPU de 8-12 GB de VRAM para experimentar con chatbots de proposito general sin depender de APIs externas.
-- Generacion de codigo en entornos locales: puede integrarse en editores o scripts de automatizacion para autocompletar y generar fragmentos de codigo, siempre que se valide la calidad mediante pruebas propias dado que no hay benchmarks publicados.
-- Resumen y reescritura de documentos: util para procesar textos de longitud moderada en pipelines internos donde la privacidad de los datos impide enviarlos a servicios en la nube.
-- Clasificacion y extraccion de informacion: el modelo puede usarse con prompts estructurados para etiquetar textos, extraer entidades o generar JSON, con validacion posterior del esquema.
-- Base para fine-tuning ligero: al estar bajo licencia Apache 2.0 y en formato safetensors, es candidato para ajuste con LoRA o QLoRA en tareas de dominio especifico sobre GPUs de consumo.
-- Evaluacion comparativa de cuantizaciones: este repositorio sirve como referencia para medir el impacto de la cuantizacion a 8 bits frente al modelo base en calidad de generacion y consumo de memoria.
-- Despliegue en entornos con VRAM limitada: adecuado para demos o servicios internos de baja concurrencia donde no se justifica una GPU de datacenter.
+- Asistente de programación local en Apple Silicon: el modelo puede ejecutarse en MLX-LM u oMLX sobre un Mac con memoria unificada suficiente, generando código y planificando cambios en repositorios sin depender de la nube. La cuantización oQ8e reduce el consumo de memoria respecto a BF16 manteniendo alta fidelidad en tareas de código.
+- Agente de automatización de tareas de desarrollo: gracias al soporte de tool calling y razonamiento multi-paso, puede encadenar llamadas a herramientas (lectura de ficheros, ejecución de comandos, consultas a APIs) en flujos de trabajo de horizonte largo.
+- Generación de salida estructurada y function calling en pipelines de datos: el modelo puede producir JSON u otras estructuras para integraciones con sistemas externos, aprovechando el formato de entrenamiento con herramientas.
+- Razonamiento matemático y científico asistido: el modo pensamiento permite resolver problemas paso a paso; el modo no pensamiento sirve para consultas rápidas donde la latencia importa más que la profundidad.
+- Análisis de documentos largos en inglés o chino: la ventana de hasta 512K tokens del modelo original permite procesar contratos, informes o bases de código extensas, siempre que la memoria unificada del equipo lo permita.
+- Prototipado de agentes de investigación: el modelo puede planificar búsquedas, sintetizar resultados y recuperarse de errores en tareas de investigación multi-paso, con el modo pensamiento activado para tareas complejas.
+- Atención al cliente bilingüe (inglés/chino): conversaciones multi-turno con contexto largo, aunque la cobertura idiomática se limita a esos dos idiomas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que los beneficios de la cuantización oQ8e son objetivos previstos y que se requieren benchmarks independientes para establecer el rendimiento real de este checkpoint. No se deben asumir cifras de MMLU, HumanEval, GSM8K u otros conjuntos sin medición propia.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 4-5 GB para los pesos en 8 bits, mas overhead de activaciones y cache KV; con contexto largo la demanda puede crecer de forma significativa.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090; en datacenter, A10G, L4, A100 o H100.
-- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas de VRAM, siempre que la longitud de contexto sea moderada.
-- Opciones de despliegue: al usar `custom_code` y pesos safetensors cuantizados a 8 bits, la carga requiere `trust_remote_code` en Transformers; no se garantiza compatibilidad directa con llama.cpp, Ollama o vLLM, que dependen de formatos GGUF o de arquitecturas soportadas nativamente. TGI y vLLM solo serian viables si la arquitectura Nanbeige esta integrada en esas herramientas, dato no disponible.
-- Latencia y throughput estimados: no disponibles.
+- VRAM/memoria: el repositorio ocupa 4,5 GB, lo que da una cota superior del peso en disco; la memoria unificada necesaria para inferencia será algo mayor por el estado de la caché KV, especialmente con contextos largos.
+- GPU recomendadas: el modelo está optimizado exclusivamente para Apple Silicon (MLX). No está pensado para GPUs NVIDIA ni para CUDA.
+- Cabe en equipos consumer Apple Silicon: Macs con chip de la serie M y memoria unificada suficiente (orientativamente 8 GB o más para contextos cortos; más memoria para contextos largos). No se dispone de cifras oficiales de memoria mínima.
+- Opciones de despliegue: MLX-LM y oMLX (se requiere una versión que soporte la arquitectura Looped Transformer de Nanbeige4.3). No es compatible con vLLM, llama.cpp, Ollama ni TGI en este formato.
+- Latencia y throughput: no disponibles. Dependen del chip Apple, de la memoria unificada y de la longitud de contexto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Nanbeige4.3-3B-oQ8e (este) | ~3B (no verificado) | no disponible | Apache 2.0 | Hugging Face, cuantizacion 8-bit de terceros |
-| Llama 3.2 3B Instruct | 3,2B | 128K | Llama 3.2 Community License | Hugging Face, amplio ecosistema de cuantizaciones |
-| Qwen2.5 3B Instruct | 3,1B | 32K | Apache 2.0 | Hugging Face, soporte en vLLM, llama.cpp y Ollama |
-| Gemma 2 2B | 2,6B | 8K | Gemma Terms of Use | Hugging Face, integracion en multiples frameworks |
+| Modelo | Parametros | Contexto | Formato / plataforma | Licencia | Notas |
+|---|---|---|---|---|---|
+| Nanbeige4.3-3B-oQ8e (este) | 3B no de embedding | Hasta 512K (modelo original) | MLX Safetensors, Apple Silicon | Apache-2.0 | Cuantización oQ8e de precisión mixta; sin entrenamiento adicional |
+| Nanbeige4.3-3B (base) | 3B no de embedding | Hasta 512K | Safetensors (formato original) | Apache-2.0 | Referencia BF16; mayor memoria, máxima fidelidad |
+| Nanbeige4.3-33B (profesor) | 33B (no disponible el detalle) | no disponible | no disponible | no disponible | Modelo profesor usado en la destilación on-policy; mucho mayor |
+| Otros presets oQ (oQ4e, oQ5e, oQ6e) | 3B no de embedding | Hasta 512K | MLX Safetensors | Apache-2.0 | Menor memoria y menor fidelidad objetivo que oQ8e |
 
-La comparativa se basa en datos publicos de los modelos alternativos; para este repositorio no hay datos de contexto ni de rendimiento, por lo que la comparacion es estructural y no de calidad.
+No se dispone de datos de rendimiento comparativo medido entre estas variantes; la model card solo describe objetivos cualitativos de retención de calidad.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos, datos de entrenamiento ni evaluaciones de seguridad; no hay garantia sobre el comportamiento en dominios sensibles.
-- Riesgo de alucinacion no cuantificado: al no existir benchmarks publicados, no se puede estimar la fiabilidad factual del modelo.
-- La cuantizacion a 8 bits realizada por un tercero puede degradar la calidad respecto al modelo base; no se aportan mediciones de esa perdida.
-- El repositorio requiere `custom_code` y `trust_remote_code`, lo que implica ejecutar codigo arbitrario del autor de la conversion; debe revisarse antes de usarlo en produccion.
-- El recuento de parametros no esta verificado y el tamano de pesos no debe inferirse de el.
-- No se declaran idiomas soportados, por lo que el rendimiento en castellano es incierto.
-- La licencia Apache 2.0 permite uso comercial, pero las obligaciones de atribucion y las condiciones del modelo base deben verificarse en el repositorio original de Nanbeige.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion por parte de la comunidad.
+- Sesgos conocidos: no disponibles; no se han publicado evaluaciones de sesgo para este checkpoint ni para el modelo base en la información proporcionada.
+- Riesgo de alucinación: como todo modelo de lenguaje de 3B, puede generar contenido incorrecto, especialmente en tareas de razonamiento complejo; la cuantización puede introducir degradación adicional no medida.
+- Limitaciones de idioma: solo inglés y chino; no hay soporte declarado para castellano ni otros idiomas.
+- Contexto: aunque el modelo original soporta hasta 512K tokens, la capacidad efectiva depende del motor de inferencia, la memoria unificada y la configuración; no se garantiza el contexto completo en todos los equipos.
+- Licencia: Apache-2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base y del repositorio de cuantización.
+- Compatibilidad: requiere MLX-LM u oMLX con soporte de la arquitectura Looped Transformer; no funciona en ecosistemas CUDA, GGUF ni con motores estándar como vLLM u Ollama.
+- Calidad de la cuantización: los beneficios declarados (fidelidad de razonamiento, retención de código) son objetivos del método, no resultados medidos; se recomienda validar en el caso de uso concreto antes de producción.
+- Recuento de parámetros no verificado por el repositorio; no debe inferirse el tamaño de pesos ni la VRAM a partir de él.
+- Repositorio con muy poca tracción (83 descargas, 0 likes) y creado recientemente; no hay garantía de mantenimiento ni de soporte.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/yugeshkarunamurthy/Nanbeige4.3-3B-oQ8e
-- Modelo base Nanbeige: no disponible en la informacion proporcionada
-- Paper, blog o demo: no disponibles en la informacion proporcionada
+- Repositorio Hugging Face: https://huggingface.co/yugeshkarunamurthy/Nanbeige4.3-3B-oQ8e
+- Modelo base: https://huggingface.co/Nanbeige/Nanbeige4.3-3B
+- Librería MLX-LM: https://github.com/ml-explore/mlx-lm
+- No se han encontrado en la información proporcionada enlaces adicionales a papers, blogs, repositorios o demos del modelo.

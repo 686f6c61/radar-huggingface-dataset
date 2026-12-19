@@ -2,80 +2,78 @@
 
 ## Resumen
 
-El repositorio `marwangmail/ccms-app` no contiene un modelo de inteligencia artificial, sino una aplicación web de gestión para talleres mecánicos (Car Center Management System, CCMS) desarrollada como proyecto de la asignatura INF 2101 de Análisis y Diseño de Sistemas. Se trata de una demo académica construida sobre FastAPI, Jinja y SQLite que implementa seis procesos de negocio: clientes y vehículos, citas, órdenes de reparación, repuestos, facturación e informes, con control de acceso basado en roles (recepción, técnico, almacén, cajero y gerente).
+El repositorio `marwangmail/ccms-app` no contiene un modelo de inteligencia artificial, sino una aplicación web de gestión de talleres de automoción (Car Center Management System, CCMS) desarrollada como proyecto académico para la asignatura INF 2101 de Análisis y Diseño de Sistemas. Se trata de una demo funcional construida con FastAPI, Jinja y SQLite que cubre seis procesos de negocio: clientes y vehículos, citas, órdenes de reparación, repuestos, facturación e informes.
 
-El contenido del repositorio es código de aplicación y documentación de despliegue, no pesos de un modelo. No se ha publicado información sobre arquitectura de red neuronal, parámetros, contexto, dataset de entrenamiento ni proceso de alineación. La etiqueta `region:us` y la ausencia de pipeline confirman que el Hub lo trata como un artefacto genérico, no como un modelo.
+La aplicación implementa autenticación basada en roles (recepción, técnico, almacén, cajero y gerente) con sesiones mediante cookies firmadas y una base de datos SQLite de archivo único que se crea y siembra automáticamente. No incluye pesos, arquitectura de red neuronal, tokenizador ni ningún artefacto propio de un modelo de lenguaje, por lo que no es evaluable como modelo de IA.
 
-Por tanto, esta ficha documenta lo que el repositorio contiene realmente y marca como "no disponible" todos los campos propios de una ficha de modelo. Cualquier uso en producción requeriría, además, resolver las carencias de seguridad señaladas por el propio autor (sin CSRF, sin HTTPS, base de datos compartida entre visitantes).
+Es relevante únicamente como ejemplo de aplicación web de gestión con control de acceso por roles y como material docente; no debe considerarse un modelo desplegable ni una base para casos de uso de inferencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no es un modelo; aplicación web FastAPI + Jinja + SQLite) |
+| Arquitectura | no disponible (no es un modelo de IA; aplicación web FastAPI + Jinja + SQLite) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Idiomas soportados | no disponibles |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (el repositorio contiene código Python, plantillas Jinja y CSS) |
+| Formato de pesos | no disponible (no contiene pesos) |
 
 ## Arquitectura y entrenamiento
 
-No aplica: el repositorio no contiene un modelo entrenado. La arquitectura del artefacto es una aplicación web con backend FastAPI (`app/main.py`), reglas de negocio en `app/services.py`, esquema y datos de ejemplo en `app/db.py`, plantillas Jinja por pantalla y una hoja de estilos responsive. La persistencia es un único fichero SQLite (`data/ccms.sqlite`) que se crea y siembra automáticamente al arrancar.
+No aplica. El repositorio contiene código de una aplicación web: `app/db.py` (esquema, hash de contraseñas y datos de demostración), `app/services.py` (reglas de negocio de los seis procesos), `app/main.py` (rutas FastAPI, sesiones y comprobaciones de rol), plantillas Jinja en `templates/`, hoja de estilos en `static/style.css` y una prueba de humo HTTP de extremo a extremo en `tests/smoke.py` con 59 comprobaciones.
 
-No hay información sobre datos de entrenamiento, número de tokens, composición del dataset ni técnicas de RLHF o DPO, porque no existe fase de entrenamiento. El autor indica que todos los clientes, vehículos, repuestos y pagos son datos de ejemplo ficticios.
+No hay información sobre entrenamiento, datasets, RLHF, DPO ni innovaciones de inferencia, porque no existe ningún componente de aprendizaje automático en el proyecto. Requiere Python 3.10 o superior, se instala con `requirements.txt` y se ejecuta con Uvicorn en el puerto 8000.
 
 ## Capacidades
 
-- Gestión de clientes y vehículos: alta, consulta y asociación vehículo-cliente.
-- Gestión de citas: reserva y check-in del vehículo.
-- Órdenes de reparación: creación, asignación de técnico y tiempo estimado, inicio de trabajo, registro de horas reales y marcado como completada.
-- Gestión de repuestos: solicitud desde la orden, emisión desde almacén con descuento de stock.
-- Facturación: generación de factura desde una orden completada y registro de pagos totales o parciales.
+- Gestión de clientes y vehículos con registro, consulta y asociación entre ambos.
+- Gestión de citas y check-in de vehículos.
+- Creación y seguimiento de órdenes de reparación con asignación de técnico y horas estimadas.
+- Solicitud y expedición de repuestos con descuento automático de stock.
+- Facturación con registro de pagos totales o parciales.
 - Informes y panel de control para el rol de gerente.
-- Autenticación con roles (recepción, técnico, almacén, cajero, gerente) mediante cookies firmadas y contraseñas con hash.
-- Restablecimiento de datos de demo (solo gerente).
-- Suite de pruebas de humo HTTP con 59 comprobaciones sobre todos los roles.
-- No dispone de tool calling, razonamiento multi-paso, capacidades multilingües ni modos de pensamiento, al no ser un modelo de lenguaje.
+- Autenticación con contraseñas hasheadas y control de acceso por rol (recepción, técnico, almacén, cajero, gerente).
+- Reinicio de datos de demostración desde la interfaz (solo gerente) o mediante `rm -f data/ccms.sqlite && python -m app.db`.
+- No dispone de generación de texto, razonamiento, código, matemáticas, visión, tool calling, agentes ni capacidades multilingües.
 
 ## Casos de uso
 
-- Docencia de análisis y diseño de sistemas: el repositorio sirve como entrega ejecutable del proyecto INF 2101, con los seis procesos documentados y trazabilidad entre documentación y código.
-- Demostración de flujo end-to-end en talleres: recorrer un ciclo completo (recepción, asignación, trabajo técnico, emisión de repuesto, facturación e informes) para ilustrar la coordinación entre roles.
-- Prototipo de referencia para prácticas de FastAPI: el código muestra rutas, sesiones, control de roles y separación entre `services.py` y `main.py`.
-- Ejercicio de pruebas de integración: `tests/smoke.py` valida los 59 checks contra un servidor en ejecución, útil como base para prácticas de testing HTTP.
-- Ejemplo de esquema relacional para un dominio de taller: el fichero `app/db.py` contiene el modelo de datos de clientes, vehículos, citas, órdenes, repuestos y facturas, reutilizable como punto de partida en ejercicios de bases de datos.
-- Demo local de bajo coste: al ejecutarse con SQLite y Python 3.10 o superior, se puede levantar en un portátil sin infraestructura adicional para sesiones de clase o revisiones.
+- Docencia de análisis y diseño de sistemas: el proyecto sirve como entrega funcional de la asignatura INF 2101, con los seis procesos documentados implementados de extremo a extremo.
+- Demostración de flujos de negocio en talleres: permite recorrer una visita de servicio completa (recepción, asignación, trabajo técnico, expedición de repuesto, facturación e informes) en una única sesión.
+- Pruebas de integración HTTP: `tests/smoke.py` ejecuta 59 comprobaciones contra un servidor en marcha, útil como ejemplo de pruebas de extremo a extremo con `requests`.
+- Prototipado de aplicaciones con control de acceso por roles: el patrón de sesiones con cookies firmadas y comprobaciones de rol en `app/main.py` puede reutilizarse como plantilla didáctica.
+- Evaluación de stacks ligeros de despliegue: FastAPI + Uvicorn + SQLite + Jinja permite levantar la aplicación en un portátil sin infraestructura adicional.
+- Base para ampliaciones académicas: el código separa reglas de negocio (`app/services.py`) de rutas (`app/main.py`), lo que facilita añadir procesos o sustituir la capa de persistencia en ejercicios posteriores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor solo reporta que la suite `tests/smoke.py` ejecuta 59 comprobaciones HTTP contra un servidor en marcha, sin métricas de latencia ni throughput.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- No requiere GPU: es una aplicación web, no un modelo de inferencia.
-- CPU y memoria suficientes para ejecutar Python 3.10 o superior, FastAPI y SQLite; un portátil convencional es suficiente.
-- Almacenamiento mínimo para el entorno virtual, dependencias de `requirements.txt` y el fichero `data/ccms.sqlite`.
-- Despliegue local con `uvicorn app.main:app --reload --port 8000`; no se documentan opciones como contenedores, vLLM, llama.cpp, Ollama ni TGI, que no aplican.
-- Latencia y throughput no disponibles; dependen del hardware y del tamaño de la base de datos de demo.
+- No requiere GPU: es una aplicación web Python sin inferencia de modelos.
+- CPU: cualquier equipo capaz de ejecutar Python 3.10 o superior.
+- Memoria: no se especifica; el almacenamiento es un único archivo SQLite en `data/ccms.sqlite`.
+- Despliegue: Uvicorn (`uvicorn app.main:app --reload --port 8000`) y `pip install -r requirements.txt`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No existen modelos comparables porque el artefacto no es un modelo de IA. Como referencia de categoría, podría compararse con otras aplicaciones de demo académicas del mismo dominio (gestión de talleres), pero no se dispone de datos de dichas alternativas en la información proporcionada.
+No disponible. El repositorio no es un modelo de IA y no se han identificado alternativas comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo: no genera texto, no razona, no soporta tool calling ni agentes. Cualquier expectativa en ese sentido es incorrecta.
-- Demo, no producción: el autor advierte de la ausencia de tokens CSRF, de imposición de HTTPS y de que las sesiones son cookies firmadas.
-- Base de datos compartida: todos los visitantes de la copia alojada comparten el mismo fichero SQLite, con el riesgo de colisión y exposición de datos entre usuarios.
-- Datos ficticios: clientes, vehículos, repuestos y pagos son de ejemplo; no deben introducirse datos reales de clientes ni de pago.
-- Fuera de alcance declarado: aplicaciones móviles, reclamaciones de seguros, diagnósticos con IA, pasarelas de pago externas, correo electrónico y SMS.
-- Licencia no disponible: no se puede confirmar el uso comercial ni la redistribución sin consultar al autor.
-- Credenciales de demo públicas en el README: deben cambiarse antes de cualquier despliegue accesible desde red.
+- Es una demo académica, no un sistema de producción: no implementa tokens CSRF, no fuerza HTTPS y las sesiones son cookies firmadas.
+- En la copia alojada, todos los visitantes comparten la misma base de datos.
+- Todos los clientes, vehículos, repuestos y pagos son datos ficticios; no deben introducirse datos reales de clientes ni de pagos.
+- Quedan fuera del alcance según la documentación: aplicaciones móviles, reclamaciones de seguros, diagnóstico con IA, pasarelas de pago externas, correo electrónico y SMS.
+- La licencia no está declarada en el repositorio, por lo que no se puede confirmar el uso comercial.
+- No hay información sobre idiomas soportados ni sobre sesgos, al no tratarse de un modelo de lenguaje.
+- La prueba de humo asume por defecto `BASE_URL=http://127.0.0.1:8010`, distinto del puerto 8000 usado en las instrucciones de arranque.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/marwangmail/ccms-app
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información disponible.

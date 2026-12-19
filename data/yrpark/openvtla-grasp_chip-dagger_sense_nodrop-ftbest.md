@@ -2,84 +2,84 @@
 
 ## Resumen
 
-`openvtla_grasp_chip_dagger_sense_nodrop-ftbest` es un checkpoint de investigación para robótica manipulativa publicado por el usuario yrpark en Hugging Face. Se trata de un ajuste fino (fine-tuning) de un modelo previo de la familia OpenVLA/pi0.5, entrenado con el algoritmo DAgger sobre datos de demostración y corrección humana para una tarea concreta de agarre (grasp) de una ficha (chip). El modelo incorpora una arquitectura de mezcla de expertos (MoE) por modalidad sensorial ("per-sense MoE"), según la documentación del repositorio `tactile_base` del autor.
+`openvtla_grasp_chip_dagger_sense_nodrop-ftbest` es un checkpoint de política robótica (vision-language-action) publicado por el usuario yrpark, derivado de la familia pi0.5 de Physical Intelligence y adaptado mediante el framework propio `openvitac`/`tactile_base`. El modelo implementa un MoE por sentido ("per-sense MoE") orientado a tareas de agarre (*grasp*) con entrada táctil, y ha sido entrenado con DAgger (*Dataset Aggregation*) sobre un dataset específico de manipulación de chips.
 
-El checkpoint parte de `yrpark/openvtla-grasp_chip-dagger_vdrop_one-r1` (paso 4999, ya entrenado con DAgger) y se entrena durante 3000 pasos adicionales con un schedule de learning rate coseno de 2.5e-5 a 2.5e-6. Es, por tanto, un artefacto de experimentación más que un modelo de propósito general: su relevancia está en el estudio de políticas viso-táctiles con MoE y en la reproducibilidad de recetas de entrenamiento con DAgger.
+El checkpoint publicado es un *fine-tune* de un modelo ya entrenado con DAgger (`yrpark/openvtla-grasp_chip-dagger_vdrop_one-r1`, paso 4999), no del modelo base demo-only, por lo que los resultados no son directamente comparables con otros runs de 5.000 pasos desde el base. El repositorio ocupa 19,5 GB e incluye dos carpetas de checkpoints (`2999/` y `4999/`), logs de entrenamiento y análisis de contribución por sentido.
 
-El repositorio ocupa 9.7 GB y contiene parámetros, estadísticas de normalización, estado del optimizador y logs de entrenamiento. No se han publicado resultados de evaluación en simulador (marcados como "pending" por el autor) ni datos de benchmarks, idiomas o pipeline.
+Su relevancia radica en que combina señales táctiles con un esquema MoE por sentido para tareas de agarre fino, un área donde los modelos VLA generalistas suelen degradarse. No obstante, se trata de un modelo de investigación sin evaluación en simulador completada ("Simulator evaluation: pending") y sin resultados de benchmarks publicados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer viso-táctil con mezcla de expertos (MoE) por modalidad sensorial, basada en pi0.5 / OpenVLA (openpi) |
+| Arquitectura | Vision-language-action (VLA) derivada de pi0.5, con MoE por sentido (per-sense MoE) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (arquitectura MoE) |
+| Parametros activos | no disponible (arquitectura MoE; número de expertos y activación no especificados) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de robótica, no de lenguaje general) |
-| Licencia | other (ver repositorio para términos) |
-| Formato de pesos | no especificado; el repo contiene `params/`, `assets/`, `2999/train_state/` (estado del optimizador) y `train_log.txt` |
+| Idiomas soportados | no disponible |
+| Licencia | other (licencia personalizada; condiciones no detalladas en la model card) |
+| Formato de pesos | params + assets (formato propio del framework `openvitac`/`tactile_base`); no se indica safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la línea de `openpi` / `pi0.5` con extensión a señales táctiles, según los tags del repositorio. La innovación declarada es una MoE "per-sense": distintos expertos procesan distintas modalidades sensoriales (por ejemplo, visión y tacto), combinando sus salidas en la política final. La configuración concreta es `openvtla_grasp_chip_dagger_sense_nodrop`.
+El modelo parte de la familia pi0.5 (identificada por el tag `pi0.5` y el tag `openpi`) y aplica una modificación descrita en `docs/moe.md` del repositorio `https://github.com/YuriPark0123/tactile_base`: un MoE por sentido (*per-sense MoE*), con configuración `openvtla_grasp_chip_dagger_sense_nodrop`. La entrada incluye modalidad táctil (`tactile`), y el entrenamiento se ha realizado con DAgger sobre un dataset de agarre de chips.
 
-El entrenamiento se realizó mediante DAgger (Dataset Aggregation), un esquema de aprendizaje por imitación interactivo en el que un humano corrige las acciones del modelo y esas correcciones se añaden al conjunto de datos. El checkpoint parte de un modelo ya entrenado con DAgger (`...vdrop_one-r1`, paso 4999) y se ajusta 3000 pasos adicionales con LR coseno de 2.5e-5 a 2.5e-6. El autor advierte explícitamente que este resultado no es directamente comparable con las ejecuciones de 5000 pasos desde la base, y que reanudar el entrenamiento hasta 5000 pasos no reproduce una ejecución ininterrumpida. El repositorio incluye, para modelos `_sense`, un directorio `contribution/` con scripts de análisis de contribución por modalidad sobre los fotogramas de entrenamiento.
+El proceso de entrenamiento consta de dos tramos. El checkpoint `2999/` se entrenó 3.000 pasos con un schedule coseno de learning rate de 2,5e-5 a 2,5e-6. El checkpoint `4999/` (el recomendado para uso) se obtuvo reanudando `2999/` durante 2.000 pasos adicionales con `--resume --num-train-steps 5000 --lr-schedule.decay-steps 5000`. El autor advierte que, al reanudar con `decay-steps 5000`, el LR volvió a subir hasta aproximadamente 1,1e-5 en el paso 3.000 y decayó de nuevo a 2,5e-6 en el 5.000, por lo que `4999/` no equivale a un run continuo de 5.000 pasos. El repositorio incluye además `contribution/` (3k) y `contribution_5k/`, generados con `scripts/sense_contribution.py` sobre los frames de entrenamiento, para analizar la contribución de cada sentido. Para inferencia solo se necesitan `params/` y `assets/`.
 
 ## Capacidades
 
-- Control robótico viso-táctil para tareas de agarre (grasp) de una ficha, con política entrenada específicamente para esa tarea.
-- Fusión multimodal de percepción visual y táctil mediante MoE por modalidad.
-- Aprendizaje por imitación con correcciones humanas (DAgger), adecuado para refinar políticas en entornos reales.
-- Análisis de contribución por sentido (scripts en `contribution/`) para interpretar qué modalidad aporta a la acción.
-- Reanudación de entrenamiento desde estado del optimizador (`2999/train_state/`).
-- No se documentan capacidades de lenguaje general, tool calling, agentes, razonamiento multi-paso ni multilingüismo.
+- Control robótico de agarre (*grasp*) a partir de observaciones visuales y táctiles, en el marco de una política VLA.
+- Procesamiento multimodal con integración de señal táctil (`tactile`) junto con visión y lenguaje, según los tags del repositorio.
+- Esquema MoE por sentido que permite ponderar la contribución de cada modalidad sensorial (analizable mediante los scripts de contribución incluidos).
+- Entrenamiento con DAgger, lo que implica capacidad de corregir desviaciones respecto a la política experta en tareas de manipulación.
+- No se documentan capacidades de generación de texto, razonamiento general, código, matemáticas, tool calling ni agentes multi-paso; el modelo está orientado exclusivamente a acción robótica.
 
 ## Casos de uso
 
-- Investigación en manipulación robótica: usar el checkpoint como política base para experimentar con agarre de objetos pequeños y evaluar el efecto de la fusión táctil.
-- Estudio de MoE por modalidad: comparar la contribución de visión y tacto con los scripts de `contribution/` para entender qué sentido domina en cada fase de la tarea.
-- Reproducción de recetas DAgger: reanudar el entrenamiento desde `2999/train_state/` para validar schedules de LR y pasos adicionales.
-- Ajuste fino a una nueva tarea de agarre: partir de este checkpoint (ya entrenado con DAgger) en lugar de la base de demostración, reduciendo el número de pasos necesarios.
-- Benchmark interno de políticas viso-táctiles: usar el checkpoint como referencia en comparaciones con otras variantes de la familia (`vdrop_one`, `nodrop`, etc.).
-- Docencia y divulgación: ilustrar un pipeline completo de imitación con DAgger, desde demostraciones hasta correcciones y evaluación en simulador.
+- Agarre de chips y componentes electrónicos: el modelo está entrenado específicamente para tareas de *grasp* sobre chips, por lo que es adecuado para pinzas o manipuladores que deban recoger piezas pequeñas con retroalimentación táctil.
+- Manipulación de precisión con sensores táctiles: la arquitectura per-sense MoE permite explotar la señal táctil cuando la visión es ambigua (por ejemplo, piezas transparentes o con reflejos), un escenario típico en ensamblaje electrónico.
+- Investigación en políticas VLA: sirve como punto de partida para estudiar cómo se reparte la contribución entre modalidades sensoriales, usando los scripts `sense_contribution.py` incluidos en el repositorio.
+- Evaluación de DAgger en robótica: al publicarse dos checkpoints (`2999/` y `4999/`) con logs de entrenamiento (`train_log.txt`, `train_log_5k.txt`), es útil para analizar la evolución del entrenamiento y el efecto de reanudar con un schedule de LR distinto.
+- Base para *fine-tuning* en tareas de agarre relacionadas: al estar ya entrenado con DAgger, puede reutilizarse como inicialización para nuevos objetos o configuraciones de pinza, aunque el autor advierte que no es comparable con runs desde el base.
+- Integración en pipelines de simulación: el modelo está pensado para evaluación en simulador (aunque esta está pendiente), por lo que encaja en flujos de validación previa al despliegue en hardware real.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica que la evaluación en simulador está pendiente ("Simulator evaluation: pending").
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente "Simulator evaluation: pending" y no incluye métricas de éxito en tareas de agarre ni comparaciones numéricas con otros checkpoints.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión; el repositorio completo ocupa 9.7 GB, por lo que los pesos en precisión original probablemente requieran una GPU con al menos 16-24 GB, aunque no se confirma.
-- GPU recomendadas: no disponible. Por el tamaño del repo, una RTX 4090 (24 GB) o A100/H100 son opciones plausibles, pero no verificadas.
-- ¿Cabe en GPU de consumo? Probablemente en GPUs de 24 GB, sujeto a verificación; no confirmado por el autor.
-- Opciones de despliegue: el ecosistema `openpi` (scripts `train.py` del repositorio `tactile_base`); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 19,5 GB e incluye pesos, estados de optimizador (`train_state`) y logs; para inferencia solo se requieren `params/` y `assets/`, pero no se especifica el tamaño de esos subdirectorios ni la precisión de los pesos.
+- GPU recomendadas: no disponible. No se indica hardware de entrenamiento ni de inferencia.
+- Compatibilidad con GPU de consumo: no disponible; no se puede confirmar si cabe en una RTX 4090 u otras GPU consumer.
+- Opciones de despliegue: el modelo usa el formato propio del framework `openvitac`/`tactile_base` (repositorio `YuriPark0123/tactile_base`), no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `openvtla_grasp_chip_dagger_sense_nodrop-ftbest` (este) | no disponible | no disponible | Agarre viso-táctil con DAgger y MoE | other | Hugging Face |
-| `yrpark/openvtla-grasp_chip-dagger_vdrop_one-r1` | no disponible | no disponible | Agarre viso-táctil con DAgger (modelo base de este fine-tuning) | other | Hugging Face |
-| OpenVLA (referencia general) | ~7B (versión publicada) | no disponible | Manipulación visual general | no disponible | Hugging Face / GitHub |
-| pi0.5 (referencia general) | no disponible | no disponible | Políticas viso-motoras | no disponible | Repositorio openpi |
+| `openvtla_grasp_chip_dagger_sense_nodrop-ftbest` | no disponible | no disponible | sin benchmarks publicados (evaluación en simulador pendiente) | other | Hugging Face (0 descargas, 0 likes) |
+| `yrpark/openvtla-grasp_chip-dagger_vdrop_one-r1` (modelo padre) | no disponible | no disponible | no disponible | other | Hugging Face |
+| Otros modelos pi0.5 / openpi | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparación cuantitativa no es posible con la información disponible; el propio autor advierte que este checkpoint no es comparable con ejecuciones de 5000 pasos desde la base.
+No se dispone de datos suficientes para una comparativa numérica con alternativas de la misma categoría; la única referencia explícita es el modelo padre del que deriva este checkpoint.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigación altamente especializado: entrenado para una única tarea de agarre de ficha; no generaliza a otras tareas sin ajuste fino.
-- Sin evaluación en simulador publicada: el rendimiento real es desconocido.
-- El autor advierte que no es directamente comparable con ejecuciones de 5000 pasos desde la base, y que reanudar hasta 5000 pasos no reproduce una ejecución ininterrumpida.
-- Licencia "other": es necesario revisar los términos del repositorio antes de cualquier uso comercial.
-- Sin datos de sesgos, alucinación o idiomas: al ser un modelo de robótica, estas categorías no aplican directamente, pero tampoco se documentan riesgos de seguridad física en la manipulación.
-- Repositorio con 0 descargas y 0 likes: sin validación por parte de la comunidad.
-- El estado del optimizador (`2999/train_state/`) es necesario para reanudar el entrenamiento; para inferencia solo se requieren `params/` y `assets/`.
+- Evaluación en simulador pendiente: no hay evidencia publicada de éxito en tareas reales ni simuladas.
+- No comparable con runs de 5.000 pasos desde el modelo base: el checkpoint parte de un modelo ya entrenado con DAgger y el schedule de LR se reinició al reanudar, lo que introduce diferencias respecto a un entrenamiento continuo.
+- Licencia "other" sin condiciones detalladas en la model card: es necesario consultar el repositorio o contactar con el autor antes de cualquier uso comercial.
+- Modelo de investigación con 0 descargas y 0 likes: no hay validación externa ni reportes de la comunidad.
+- Especialización estrecha: entrenado para agarre de chips con entrada táctil; no se documentan capacidades generales de lenguaje, razonamiento o código.
+- Dependencia de un framework propio (`openvitac`/`tactile_base`): el formato de pesos y los scripts de inferencia no son estándar, lo que puede complicar la integración en stacks convencionales.
+- No se especifican sesgos, idiomas soportados ni límites de contexto; cualquier despliegue en producción requeriría validación propia.
+- El repositorio incluye estados de optimizador (`train_state`) que no son necesarios para inferencia y aumentan el tamaño de descarga (19,5 GB).
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/yrpark/openvtla-grasp_chip-dagger_sense_nodrop-ftbest
-- Modelo base del fine-tuning: https://huggingface.co/yrpark/openvtla-grasp_chip-dagger_vdrop_one-r1
-- Repositorio de código y documentación MoE: https://github.com/YuriPark0123/tactile_base
+- Hugging Face: https://huggingface.co/yrpark/openvtla-grasp_chip-dagger_sense_nodrop-ftbest
+- Modelo padre: https://huggingface.co/yrpark/openvtla-grasp_chip-dagger_vdrop_one-r1
+- Repositorio del framework: https://github.com/YuriPark0123/tactile_base
+- Documentación del MoE por sentido: `docs/moe.md` dentro de https://github.com/YuriPark0123/tactile_base

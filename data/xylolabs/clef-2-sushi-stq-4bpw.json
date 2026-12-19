@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/clef-2-Sushi-STQ-4bpw",
   "created_at": "2026-12-14T11:28:44.000Z",
-  "updated_at": "2026-12-16T19:17:35.000Z",
+  "updated_at": "2026-12-19T02:28:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -31,7 +31,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 65,
+  "downloads_30d": 67,
   "trending_score": 0,
   "parameters": 30937951635,
   "parameters_human": "30.94B",

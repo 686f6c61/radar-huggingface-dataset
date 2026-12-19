@@ -5,7 +5,7 @@
   "author": "hletrd",
   "url": "https://huggingface.co/hletrd/gemma-4-12B-it-Uncensored-GGUF",
   "created_at": "2026-12-18T10:39:39.000Z",
-  "updated_at": "2026-12-18T11:29:43.000Z",
+  "updated_at": "2026-12-19T02:16:02.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

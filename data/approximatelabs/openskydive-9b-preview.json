@@ -5,7 +5,7 @@
   "author": "approximatelabs",
   "url": "https://huggingface.co/approximatelabs/OpenSkydive-9B-preview",
   "created_at": "2026-12-18T18:53:09.000Z",
-  "updated_at": "2026-12-18T19:41:17.000Z",
+  "updated_at": "2026-12-19T05:07:29.000Z",
   "license": "research-preview-upstream-lumine2-ccby4-mit",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",

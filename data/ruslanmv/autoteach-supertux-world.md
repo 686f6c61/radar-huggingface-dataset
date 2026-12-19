@@ -2,96 +2,87 @@
 
 ## Resumen
 
-AutoTeach SuperTux World es un clasificador de imagenes basado en PyTorch que recibe una captura de pantalla del videojuego libre SuperTux y predice a que mundo pertenece el nivel: `ice` (Icy Island), `forest` (Rooted Forest) o `night` (niveles de Halloween). Lo desarrolla el autor ruslanmv como parte del proyecto BOT-MMORPG-AI y se distribuye como un "mundo de prueba para desarrolladores", es decir, un artefacto pensado para validar el pipeline de entrenamiento AutoTeach y no como un modelo de produccion. El propio autor lo etiqueta explicitamente como no recomendado para uso general.
+`ruslanmv/autoteach-supertux-world` es un clasificador de imágenes experimental entrenado para identificar a qué mundo pertenece un nivel del videojuego libre SuperTux a partir de una captura de pantalla. Las clases objetivo son `ice` (Icy Island), `forest` (Rooted Forest) y `night` (niveles de Halloween). Lo desarrolla ruslanmv como parte de su proyecto BOT-MMORPG-AI, mediante un pipeline denominado Premium AutoTeach que genera las etiquetas automáticamente a partir de los propios archivos de nivel del juego, sin anotación humana.
 
-La relevancia es acotada: sirve como demostracion de un flujo de etiquetado automatico en el que las etiquetas se extraen directamente de los ficheros de nivel de SuperTux, sin anotacion humana. El modelo es de clasificacion de imagenes (pipeline `image-classification`), no un modelo generativo ni de lenguaje, por lo que no dispone de contexto textual, parametros publicados ni capacidades de razonamiento. El repositorio ocupa 0.0 GB, lo que sugiere pesos muy ligeros o un artefacto minimo.
+El modelo se publica explícitamente como "developer test world": su finalidad es validar el funcionamiento del pipeline BOT-MMORPG-AI, no servir como modelo de producción. El repositorio ocupa 0.0 GB y no incluye información sobre arquitectura, número de parámetros ni longitud de contexto, ya que se trata de un clasificador de imágenes y no de un modelo generativo de lenguaje.
 
-El rendimiento reportado es desigual: acierta el 100 % en niveles no vistos de `ice` (92/92) y `forest` (38/38), pero solo el 12 % en `night` (12/101), que confunde mayoritariamente con `forest`. El global es 142/231 con un macro-F1 de 0.56 frente a 0.20 de una linea base aleatoria.
+Su relevancia es acotada: sirve como caso de estudio de etiquetado automático (AutoTeach) en un dominio de videojuego con muy pocos datos por clase, y muestra un resultado desigual que el propio autor documenta con transparencia (perfecto en `ice` y `forest`, muy deficiente en `night`).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (clasificador de imagenes PyTorch; no se detalla la red) |
+| Arquitectura | no disponible (clasificador de imágenes basado en PyTorch) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no de texto) |
+| Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (la salida son etiquetas de clase: ice, forest, night) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | GPL-3.0 |
-| Formato de pesos | no disponible (libreria PyTorch; el repo ocupa 0.0 GB) |
+| Formato de pesos | no disponible (librería declarada: pytorch; tamaño del repo 0.0 GB) |
 
 ## Arquitectura y entrenamiento
 
-No se especifica la arquitectura concreta de la red neuronal en la informacion disponible. El modelo se enmarca en el pipeline AutoTeach de BOT-MMORPG-AI, orientado a la clasificacion de imagenes de videojuegos. La entrada es una captura de pantalla de SuperTux y la salida es una de tres clases de mundo.
+No se ha publicado información sobre la arquitectura concreta del clasificador (backbone, número de capas, resolución de entrada, función de pérdida). La model card únicamente indica que se trata de un modelo de `image-classification` implementado con PyTorch y entrenado mediante el pipeline Premium AutoTeach de BOT-MMORPG-AI.
 
-El entrenamiento emplea etiquetado automatico: las respuestas se derivan de los propios ficheros de nivel de SuperTux, de modo que no hubo anotacion humana. No se detalla el numero de imagenes de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de aumento de datos o regularizacion. El autor indica que SuperTux solo contiene 6 niveles de Halloween y que unicamente 3 se usaron para entrenamiento, lo que explica el bajo rendimiento en la clase `night`. La evaluacion se realizo sobre 13 niveles no vistos.
+El aspecto técnico destacable es el método de etiquetado: las respuestas se extraen directamente de los archivos de nivel de SuperTux, de modo que no hubo anotación manual. El conjunto de evaluación consta de 13 niveles no vistos durante el entrenamiento. El autor señala que SuperTux solo contiene 6 niveles de Halloween, de los cuales únicamente 3 se usaron para entrenar, lo que explica el bajo rendimiento en la clase `night`. No se documenta el número total de ejemplos de entrenamiento ni si se aplicó aumento de datos, regularización o ajuste de hiperparámetros.
 
 ## Capacidades
 
-- Clasificacion de imagenes: asigna una captura de SuperTux a una de tres clases (`ice`, `forest`, `night`).
-- Reconocimiento fiable de los mundos `ice` y `forest` en niveles no vistos (100 % de acierto reportado en la muestra de evaluacion).
-- Etiquetado automatico derivado de los ficheros de nivel, sin intervencion humana.
-- Integracion con BOT-MMORPG-AI mediante ModelHub (descarga y prueba sobre capturas propias).
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- No dispone de capacidades multilingues ni de generacion de texto.
-- No dispone de modo thinking, vision general, audio ni otras capacidades especiales.
+- Clasificación de capturas de pantalla de SuperTux en tres clases: `ice`, `forest` y `night`.
+- Reconocimiento perfecto en niveles no vistos de `ice` (92/92) y `forest` (38/38).
+- Capacidad muy limitada en `night`: 12/101 aciertos en niveles no vistos, con confusión mayoritaria hacia `forest`.
+- Integración con la aplicación BOT-MMORPG-AI (menú ModelHub → Download models → Test worlds → Try it).
+- No dispone de generación de texto, razonamiento, código, matemáticas, tool calling, agentes, capacidades multilingües ni visión general más allá de la clasificación de escenas de este juego.
 
 ## Casos de uso
 
-- Validacion del pipeline AutoTeach: sirve para comprobar de extremo a extremo que el flujo de etiquetado automatico y entrenamiento de BOT-MMORPG-AI funciona sobre un juego nuevo, antes de escalar a otros titulos.
-- Prueba de integracion en ModelHub: permite verificar la descarga, carga y ejecucion de un modelo desde el hub del proyecto sobre una captura propia.
-- Demostracion de clasificacion de escenas de videojuego: ejemplo docente de como un clasificador de imagenes distingue entornos visualmente distintos (hielo frente a bosque) a partir de capturas.
-- Generacion de datos de prueba para bots: en un bot de SuperTux, la prediccion de mundo puede usarse como senal auxiliar para seleccionar estrategias o rutas especificas del nivel.
-- Benchmark interno de referencia: el resultado 142/231 con macro-F1 0.56 sirve como linea base contra la que comparar futuros clasificadores del mismo pipeline.
-- Deteccion de limitaciones de dataset: el fallo sistematico en `night` ilustra el impacto de la escasez de clases (3 niveles de entrenamiento) y ayuda a disenar recolecciones de datos mas equilibradas.
-- No se recomienda su uso en produccion ni en sistemas que requieran clasificacion fiable de niveles de Halloween.
+- Validación del pipeline AutoTeach: se emplea para comprobar de extremo a extremo que la generación automática de etiquetas desde archivos de nivel produce un clasificador funcional en un dominio controlado.
+- Prueba de integración en BOT-MMORPG-AI: permite verificar que la descarga de modelos desde ModelHub y la inferencia sobre capturas del usuario funcionan correctamente antes de entrenar modelos más ambiciosos.
+- Detección de mundo para agentes de bot en SuperTux: un bot podría usar la clase predicha para seleccionar la política de navegación o la configuración de controles adecuada al entorno (hielo, bosque o Halloween), aunque solo sería fiable en `ice` y `forest`.
+- Investigación sobre clasificación con pocos datos por clase: el caso `night` (3 niveles de entrenamiento) sirve como ejemplo documentado de degradación del rendimiento cuando una clase está infrarepresentada.
+- Benchmark interno de etiquetado automático: los resultados (142/231, macro-F1 0.56 frente a 0.20 por azar) permiten comparar futuras versiones del pipeline AutoTeach sobre el mismo conjunto de evaluación.
+- Docencia y demostración: el modelo y el vídeo de ejemplo ilustran cómo construir un clasificador de escenas de videojuego sin anotación manual, con métricas honestas por clase.
 
 ## Benchmarks y rendimiento
 
-Evaluacion sobre 13 niveles no vistos:
+Resultados publicados en la model card sobre 13 niveles no vistos:
 
-| Mundo | Aciertos | Total |
-|---|---|---|
-| Ice | 92 | 92 |
-| Forest | 38 | 38 |
-| Night (Halloween) | 12 | 101 |
-| Global | 142 | 231 |
+| Clase | Aciertos |
+|---|---|
+| Ice | 92 / 92 |
+| Forest | 38 / 38 |
+| Night (Halloween) | 12 / 101 (mayoritariamente clasificado como forest) |
+| Total | 142 / 231 (macro-F1 0.56; azar 0.20) |
 
-Metricas agregadas reportadas: macro-F1 de 0.56 frente a 0.20 de una prediccion aleatoria. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible, ya que el modelo no es de lenguaje.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible, ya que el modelo no es de lenguaje.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el repo ocupa 0.0 GB, lo que sugiere un modelo muy ligero que probablemente cabe en cualquier GPU consumer.
-- GPU recomendadas: no disponible. Por el tipo de tarea (clasificacion de imagenes de un juego 2D) es razonable esperar que funcione en GPU modesta o incluso en CPU, pero no se confirma en la informacion.
-- Cabe en GPU consumer: probablemente si, aunque no se especifica.
-- Opciones de despliegue: integracion nativa en BOT-MMORPG-AI (ModelHub) y ejecucion con PyTorch. No se documentan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible; el tamaño del repositorio es de 0.0 GB y no se detalla el número de parámetros, aunque por la naturaleza del modelo (clasificador de imágenes de un videojuego 2D) es previsible que quepa en cualquier GPU consumer.
+- GPU recomendadas: no disponible; no se especifican modelos concretos.
+- Compatibilidad con GPU consumer: no confirmada explícitamente, pero no se documenta ningún requisito de GPU de datacenter.
+- Opciones de despliegue: la vía documentada es la aplicación BOT-MMORPG-AI (ModelHub → Download models → Test worlds → Try it). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de modelos comparables documentados en la informacion proporcionada. Se trata de un artefacto de prueba especifico del pipeline BOT-MMORPG-AI para SuperTux, sin equivalentes publicos conocidos en la misma categoria.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| AutoTeach SuperTux World | no disponible | no aplica | 142/231, macro-F1 0.56 | GPL-3.0 | Hugging Face |
-| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
+No disponible. No se han proporcionado modelos comparables de la misma categoría (clasificadores de escenas de SuperTux o de videojuegos similares) en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Modelo marcado por el propio autor como "developer test world", no recomendado para uso general.
-- Rendimiento muy bajo en la clase `night` (12/101), con confusion sistematica hacia `forest` por escasez de datos de entrenamiento (solo 3 niveles).
-- No es un modelo de lenguaje: no genera texto, no razona y no soporta tool calling ni agentes.
-- No se documentan sesgos especificos, pero el desequilibrio de clases del dataset condiciona fuertemente las predicciones.
-- Riesgo de alucinacion no aplica en el sentido generativo, pero si existe riesgo de clasificacion erronea en escenarios visualmente ambiguos o no representados.
-- Sin informacion sobre idiomas, parametros, arquitectura ni cuantizacion, lo que dificulta su evaluacion tecnica independiente.
-- Licencia GPL-3.0: impone obligaciones de copyleft si se integra en software distribuido; conviene revisar compatibilidad antes de un uso comercial.
+- El propio autor lo etiqueta como "developer test world" y advierte de que no es un modelo recomendado para uso general.
+- Rendimiento muy bajo en la clase `night`: 12/101 en niveles no vistos, con confusión sistemática hacia `forest`, debido a que solo 3 de los 6 niveles de Halloween disponibles se usaron para entrenar.
+- Evaluación reducida: solo 13 niveles no vistos, lo que limita la fiabilidad estadística de las métricas, especialmente en `night`.
+- Riesgo de sobreajuste a las texturas y paletas de los niveles concretos de SuperTux; no hay evidencia de generalización a otros juegos, resoluciones o mods.
+- No se documentan sesgos, pero al ser un clasificador de imágenes de un juego concreto no es aplicable fuera de ese dominio.
+- Licencia GPL-3.0: es una licencia copyleft que impone obligaciones de distribución del código fuente derivado; conviene revisar su compatibilidad antes de integrarlo en productos propietarios.
+- No hay información sobre arquitectura, parámetros ni requisitos de hardware, lo que dificulta planificar su despliegue en producción.
 - El juego SuperTux no se incluye en el repositorio y debe obtenerse de su sitio oficial.
-- No apto para produccion sin una evaluacion previa sobre el dominio concreto de despliegue.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ruslanmv/autoteach-supertux-world
 - Repositorio BOT-MMORPG-AI: https://github.com/ruslanmv/BOT-MMORPG-AI
+- Vídeo de demostración: https://huggingface.co/datasets/ruslanmv/bot-mmorpg-ai-videos/resolve/main/autoteach-supertux-world.mp4
 - Sitio oficial de SuperTux: https://www.supertux.org/

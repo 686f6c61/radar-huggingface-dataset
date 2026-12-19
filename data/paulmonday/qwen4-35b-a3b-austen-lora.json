@@ -5,7 +5,7 @@
   "author": "paulmonday",
   "url": "https://huggingface.co/paulmonday/Qwen4-35B-A3B-Austen-LoRA",
   "created_at": "2026-12-18T01:50:49.000Z",
-  "updated_at": "2026-12-18T02:39:49.000Z",
+  "updated_at": "2026-12-18T21:36:18.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

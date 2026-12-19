@@ -2,67 +2,55 @@
 
 ## Resumen
 
-Qwen3.8-27B-cmf es un empaquetado cuantizado del modelo Qwen/Qwen3.8-27B, publicado por el usuario infosave bajo el formato CMF (propio del autor) y distribuido para su uso con `cortiq`, un motor de inferencia escrito en Rust que no depende de Python ni de frameworks de machine learning. El modelo base, desarrollado por el equipo Qwen de Alibaba, es un transformer hibrido con 48 capas de atencion lineal GatedDeltaNet y 16 capas de atencion completa, lo que le permite operar con una ventana de contexto de 262 144 tokens manteniendo un coste de atencion contenido. Incluye modo de razonamiento (thinking mode) y una cabeza MTP (multi-token prediction) que el motor aprovecha para decodificacion especulativa.
+Qwen3.8-27B-cmf es una cuantizacion del modelo Qwen3.8-27B de Qwen (Alibaba) empaquetada por el usuario infosave en el formato CMF, un contenedor de un solo fichero disenado para el motor de inferencia cortiq, escrito en Rust y sin dependencias de Python ni de frameworks de ML. El modelo base es un transformer hibrido de 27.000 millones de parametros con 48 capas de atencion lineal GatedDeltaNet y 16 capas de atencion completa, una ventana de contexto de 262.144 tokens y modo de razonamiento (etiquetas think).
 
-La relevancia de esta ficha no esta tanto en el modelo base como en el paquete de despliegue: los archivos CMF ofrecen cuantizaciones de 4 y 8 bits listas para ejecutarse en GPU de consumo (16-24 GB) y en Apple Silicon, con velocidades de decodificacion de 120-128 tok/s en una RTX 3090 mediante CUDA y decodificacion especulativa activada por defecto. El repositorio ocupa 69,8 GB e incluye un drafter DFlash 2 de 1,3 GB para acelerar la generacion.
+La relevancia de esta ficha radica en que permite ejecutar un modelo de 27B en GPUs de consumo de 16-24 GB mediante cuantizacion de 4 bits (14,3 GB), con decodificacion especulativa integrada (cabezal MTP propio y un drafter DFlash opcional) y rendimientos medidos de hasta 232 tok/s en una RTX 3090 por CUDA. El repo incluye variantes de 4 y 8 bits, un drafter de 1,3 GB y tablas de rendimiento detalladas por hardware y backend.
 
-El modelo esta etiquetado para ingles, ruso y chino, se distribuye bajo licencia Apache 2.0 y acumula 3368 descargas en Hugging Face. Es una opcion practica para quienes quieren ejecutar un modelo de 27B con contexto muy largo en hardware local sin montar un stack de Python.
+Se distribuye bajo licencia Apache 2.0, con soporte declarado de ingles, ruso y chino, y 2.900 descargas en el momento de redactar esta ficha.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido: 48 capas de atencion lineal GatedDeltaNet + 16 capas de atencion completa |
-| Parametros totales | 27B (segun denominacion del modelo base; no se detalla el desglose exacto) |
-| Parametros activos | no disponible (no es un modelo MoE segun la informacion disponible) |
-| Longitud de contexto | 262 144 tokens |
-| Tipos de cuantizacion | 4 bits con escalas en escalera (q4tp), 4 bits (q4t), 8 bits (q8_2f); drafter DFlash 2 en 4 bits |
-| Idiomas soportados | en, ru, zh |
+| Arquitectura | Transformer hibrido: 48 capas GatedDeltaNet (atencion lineal) + 16 capas de atencion completa |
+| Parametros totales | 27.000 millones (modelo base Qwen3.8-27B) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | 262.144 tokens |
+| Tipos de cuantizacion | 4 bits (q4tp con escalas en escalera, y q4t), 8 bits (q8_2f), y drafter DFlash 2 en 4 bits |
+| Idiomas soportados | Ingles, ruso, chino |
 | Licencia | Apache 2.0 |
-| Formato de pesos | CMF (contenedor propio del autor, ejecutable con `cortiq`) |
-| Tamano del repositorio | 69,8 GB |
-| Motor de inferencia | `cortiq` (Rust; CUDA, Vulkan, DX12, Metal y CPU) |
-| Libreria declarada | cortiq |
+| Formato de pesos | CMF (fichero unico, libreria cortiq); no se ofrecen safetensors ni GGUF en este repo |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.8-27B emplea una arquitectura hibrida que combina 48 capas de atencion lineal basada en GatedDeltaNet con 16 capas de atencion completa. Este diseno reduce el coste computacional y de memoria de la atencion en secuencias largas, lo que hace viable una ventana de contexto de 262 144 tokens. El modelo incorpora modo de razonamiento (thinking) y una cabeza MTP que permite decodificacion especulativa: el propio modelo propone varios tokens candidatos y la GPU los verifica en un solo lote.
+El modelo base emplea una arquitectura hibrida que combina 48 capas de GatedDeltaNet (atencion lineal con estado recurrente) y 16 capas de atencion completa, lo que reduce el coste de atencion a contextos largos manteniendo la capacidad de recuperacion de la atencion completa. Incluye modo de razonamiento (etiquetas think) y una ventana de 262.144 tokens. El repo empaqueta el checkpoint bf16 original en ficheros CMF cuantizados directamente desde bf16, con dos diseños de 4 bits (q4tp con escalas en escalera y q4t sin ellas) y un 8 bits de mayor precision.
 
-No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base. Respecto al paquete CMF, la model card indica que los archivos de 4 bits se cuantizaron directamente desde el checkpoint en bf16, y que el drafter DFlash 2 (procedente de z-lab/Qwen3.8-27B-DFlash2) se convirtio para el formato q4tp con un router ajustado a los precios de una RTX 3090. La perplejidad se midio sobre doce ventanas de 512 tokens de wikitext-2.
+No se han publicado en la informacion disponible datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base. Como innovacion destacable, la ficha incluye decodificacion especulativa: el propio cabezal MTP del modelo propone varios tokens que la GPU verifica en un lote, y existe un drafter externo (z-lab/Qwen3.8-27B-DFlash2) convertido a q4tp con un router ajustado a los precios de una RTX 3090. La perplejidad medida en wikitext-2 (doce ventanas de 512 tokens) es de 8,79 para q4tp y 8,86 para q4t.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con modo thinking activable o desactivable (`--no-think`).
-- Generacion de codigo, con un rendimiento especialmente alto en prompts de codigo gracias a la decodificacion especulativa (125,8 tok/s en RTX 3090 con CUDA).
-- Decodificacion especulativa integrada mediante la cabeza MTP del propio modelo y el drafter DFlash 2.
-- Salida determinista con decodificacion greedy (`--greedy`).
-- Soporte multilingue limitado a ingles, ruso y chino segun las etiquetas del modelo.
-- Servidor compatible con la API de OpenAI (`/v1/chat/completions`) para integracion en aplicaciones existentes.
-- Ejecucion en GPU NVIDIA (CUDA, Vulkan, DX12), AMD e Intel (Vulkan, DX12), Apple Silicon (Metal) y CPU.
-- No se documenta soporte de tool calling, function calling, vision, audio ni agentes multi-paso en la informacion disponible.
+- Generacion de texto en ingles, ruso y chino.
+- Modo de razonamiento activado por defecto; se puede desactivar con `--no-think` para respuestas directas.
+- Decodificacion especulativa integrada (cabezal MTP) y opcional con drafter DFlash (`CMF_DFLASH=1`), con mayor beneficio en codigo y salida estructurada.
+- Decodificacion greedy determinista (`--greedy`) y muestreo configurable con los ajustes recomendados de Qwen (temperatura, top_p, top_k, presence_penalty, repetition).
+- Ejecucion en GPU NVIDIA (CUDA, Vulkan, DX12), AMD e Intel (Vulkan/DX12), Apple Silicon (Metal) y CPU.
+- No se documentan en la informacion disponible capacidades de vision, audio, tool calling ni uso de agentes multi-paso para esta variante.
 
 ## Casos de uso
 
-- Asistente de codigo en local: con 125,8 tok/s en prompts de codigo sobre una RTX 3090 y decodificacion especulativa, el modelo es adecuado para autocompletado y generacion de funciones en entornos sin conexion o con requisitos de privacidad.
-- Procesamiento de documentos largos: la ventana de 262 144 tokens permite analizar repositorios completos, contratos extensos o transcripciones de reuniones en una sola pasada, con procesamiento de prompts a 983 tok/s en CUDA para 4000 tokens.
-- Chat interactivo de baja latencia: la decodificacion de 49,1 tok/s en modo plano y 120-128 tok/s en chat con CUDA sobre RTX 3090 permite conversaciones fluidas en hardware de consumo.
-- Servicio interno compatible con OpenAI: mediante `cortiq serve`, se puede desplegar el modelo como endpoint `/v1/chat/completions` y sustituir llamadas a APIs externas en herramientas internas sin cambiar el codigo cliente.
-- Razonamiento paso a paso en entornos controlados: el modo thinking con temperatura 1.0 y top_p 0.95 es util para tareas de analisis que requieren trazas de razonamiento auditables.
-- Despliegue en estaciones de trabajo Apple Silicon: con Metal y 6,8 tok/s en decodificacion plana sobre un Mac mini M4 de 24 GB, es viable para prototipado y tareas por lotes no interactivas.
-- Generacion de contenido multilingue en ingles, ruso y chino: adecuado para localizacion o atencion al cliente en esos tres idiomas.
+- Asistente de chat local en GPU de consumo: con el fichero q4tp (14,3 GB) cabe en tarjetas de 16-24 GB y ofrece 49,1 tok/s en decodificacion plana y hasta 125,8 tok/s con prompt de codigo en una RTX 3090 por CUDA, suficiente para uso interactivo sin servidor.
+- Generacion de codigo y salida estructurada: la decodificacion especulativa rinde mas en codigo (125,8 tok/s frente a 49,1 en prosa libre en RTX 3090), por lo que es adecuada para autocompletado y generacion de JSON o plantillas en pipelines locales.
+- Procesamiento de documentos largos: la ventana de 262.144 tokens permite resumir o consultar contratos, informes o repositorios completos; en RTX 3090 por CUDA el procesamiento de prompt es de 983 tok/s a 4.000 tokens y 819 tok/s a 32.000 tokens.
+- Razonamiento asistido con modo think: para tareas de matematicas o analisis que requieren cadena de razonamiento, se deja el modo think activo y se aumenta `--max-tokens` (por defecto 256); para respuestas rapidas se usa `--no-think`.
+- Despliegue en Apple Silicon: en un Mac mini M4 de 24 GB con Metal el modelo funciona a 6,8 tok/s en decodificacion plana y 17,3 tok/s con prompt de codigo, util para prototipado y uso personal sin GPU dedicada.
+- Servicio multilingue en ingles, ruso y chino: el modelo cubre los tres idiomas declarados, lo que permite atencion al cliente o traduccion tecnica en esos mercados con un unico despliegue.
+- Inferencia reproducible en entornos sin Python: cortiq es un binario Rust con backend CUDA/Vulkan/Metal/CPU, adecuado para contenedores minimos o sistemas embebidos donde no se quiere instalar PyTorch.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La model card unicamente reporta perplejidad en wikitext-2 y velocidades de inferencia.
+Rendimiento de decodificacion de `qwen38-27b-q4tp.cmf`, un flujo, en tok/s:
 
-| Metrica | q4tp | q4t | q8_2f |
-|---|---:|---:|---:|
-| Perplejidad wikitext-2 (12 ventanas de 512 tokens) | 8,79 | 8,86 | no disponible |
-| Tamano del archivo | 14,3 GB | 15,4 GB | 27,4 GB |
-
-Velocidad de decodificacion de `qwen38-27b-q4tp.cmf`, un stream, tok/s:
-
-| Hardware | Backend | Decodificacion plana | Prompt de codigo | `cortiq bench --core` |
+| Hardware | Backend | Decode plano | Prompt de codigo | `cortiq bench --core` |
 |---|---|---:|---:|---:|
 | RTX 3090 (24 GB) | CUDA | 49,1 | 125,8 | 232 |
 | RTX 5090 (32 GB) | Vulkan | 48,7 | 56,5 | 76 |
@@ -70,53 +58,60 @@ Velocidad de decodificacion de `qwen38-27b-q4tp.cmf`, un stream, tok/s:
 | RTX PRO 4000 Blackwell (24 GB) | Vulkan | 27,9 | 43,9 | 54,8 |
 | Mac mini M4 (24 GB) | Metal | 6,8 | 17,3 | 20,0 |
 
-Procesamiento de prompts en RTX 3090:
+Procesamiento de prompt en RTX 3090 por Vulkan (`cortiq bench --ctx N`):
 
-| Backend | Prompt | Procesamiento (tok/s) | Time to first token |
-|---|---|---:|---:|
-| Vulkan | 1000 tokens | 199 | 5,0 s |
-| Vulkan | 4000 tokens | 199 | 20,1 s |
-| CUDA | 4000 tokens | 983 | 4,1 s |
-| CUDA | 16 000 tokens | 929 | 17,2 s |
-| CUDA | 32 000 tokens | 819 | 39,1 s |
+| Prompt | Procesamiento (tok/s) | TTFT | Decode a esa profundidad (tok/s) |
+|---|---:|---:|---:|
+| 1.000 tokens | 199 | 5,0 s | 57,8 |
+| 4.000 tokens | 199 | 20,1 s | 33,9 |
+
+Procesamiento de prompt en RTX 3090 por CUDA:
+
+| Prompt | Procesamiento (tok/s) | TTFT |
+|---|---:|---:|
+| 4.000 tokens | 983 | 4,1 s |
+| 16.000 tokens | 929 | 17,2 s |
+| 32.000 tokens | 819 | 39,1 s |
+
+Perplejidad en wikitext-2 (doce ventanas de 512 tokens): 8,79 para q4tp y 8,86 para q4t. Tasa de aceptacion del drafter: 91% en el bench, 87% tras prompt de 1.000 tokens y 50% tras 4.000 tokens. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 14,3 GB para q4tp, 15,4 GB para q4t y 27,4 GB para q8_2f; el drafter DFlash 2 anade 1,3 GB.
-- GPU recomendadas: RTX 3090 (24 GB) con CUDA es la configuracion de referencia; RTX 5090 (32 GB) y RTX PRO 4000 Blackwell (24 GB) funcionan por Vulkan; el q8_2f requiere 32 GB o mas.
-- Cabe en GPU de consumo: si, en tarjetas de 16-24 GB con la cuantizacion de 4 bits; el q8_2f necesita 32 GB.
-- Apple Silicon: funciona por Metal; un Mac mini M4 de 24 GB alcanza 6,8 tok/s en decodificacion plana.
-- Opciones de despliegue: `cortiq` (CLI y servidor compatible con OpenAI). No se mencionan vLLM, llama.cpp, Ollama ni TGI, ya que el formato CMF es especifico del motor.
-- Throughput: 232 tok/s en `cortiq bench --core` con RTX 3090 y CUDA; 62,4 tok/s por Vulkan en la misma tarjeta.
-- Aceptacion de la decodificacion especulativa: 91% en bench, 87% tras un prompt de 1000 tokens y 50% tras uno de 4000 tokens.
+- VRAM estimada: 14,3 GB para q4tp, 15,4 GB para q4t, 27,4 GB para q8_2f; el drafter DFlash ocupa 1,3 GB adicionales.
+- GPU recomendadas: RTX 3090 (24 GB) es el hardware de referencia con mejores cifras por CUDA; RTX 5090 (32 GB) y RTX PRO 4000 Blackwell (24 GB) funcionan por Vulkan; cualquier GPU con 16-24 GB es apta para q4tp.
+- Cabe en GPU de consumo: si, en tarjetas de 16 GB o mas con q4tp; el q8_2f requiere 32 GB o mas.
+- Apple Silicon: Mac mini M4 de 24 GB por Metal, con 6,8-20 tok/s segun modo.
+- Opciones de despliegue: motor cortiq (binario Rust, `cargo install cortiq-cli`, con `--features cuda` para CUDA); no se mencionan vLLM, llama.cpp, Ollama ni TGI para este formato CMF.
+- Latencia: TTFT de 4,1 s para 4.000 tokens y 39,1 s para 32.000 tokens en RTX 3090 por CUDA; 5,0 s y 20,1 s respectivamente por Vulkan.
+- Throughput: hasta 232 tok/s en bench en RTX 3090 por CUDA; 49,1 tok/s en decodificacion plana.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento del modelo base Qwen3.8-27B ni de modelos comparables dentro de la informacion proporcionada, por lo que no es posible establecer una comparativa numerica fiable.
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Datos de rendimiento |
+| Modelo | Parametros | Contexto | Cuantizacion / formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.8-27B-cmf (esta ficha) | 27B | 262 144 | Apache 2.0 | CMF | PPL 8,79 (q4tp); velocidades en la seccion anterior |
-| Qwen/Qwen3.8-27B | 27B | 262 144 | Apache 2.0 | safetensors (bf16) | no disponible |
-| Alternativas de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Qwen3.8-27B-cmf (este) | 27B | 262.144 | CMF 4/8 bits, motor cortiq | Apache 2.0 | Hugging Face, 2.900 descargas |
+| Qwen3.8-27B (base) | 27B | 262.144 | bf16 (safetensors, presumiblemente) | Apache 2.0 | Hugging Face (Qwen/Qwen3.8-27B) |
+| z-lab/Qwen3.8-27B-DFlash2 | drafter auxiliar | no disponible | 4 bits convertido a q4tp | no disponible | Hugging Face |
+
+No se dispone en la informacion proporcionada de datos de rendimiento de los modelos comparables ni de otras alternativas de la misma categoria, por lo que la comparativa se limita a parametros, contexto, formato y licencia.
 
 ## Limitaciones y advertencias
 
-- Idiomas: solo se declaran ingles, ruso y chino; el rendimiento en castellano no esta documentado y probablemente sea inferior.
-- Formato propietario: los pesos CMF solo se ejecutan con `cortiq`, lo que limita la portabilidad frente a safetensors o GGUF y ata el despliegue a un unico motor mantenido por un autor individual.
-- Licencia: Apache 2.0 permite uso comercial, pero conviene verificar la licencia y las condiciones del modelo base Qwen3.8-27B por separado.
-- Alucinacion: no se han publicado evaluaciones de fidelidad ni de tasas de alucinacion; el modo thinking puede generar trazas de razonamiento plausibles pero incorrectas.
-- Sesgos: no hay informacion sobre evaluaciones de sesgo o seguridad del modelo base ni del proceso de cuantizacion.
-- Cuantizacion: la perdida de precision es medible (PPL 8,79 en 4 bits frente a un valor no publicado del checkpoint bf16); para tareas sensibles a la precision se recomienda q8_2f.
-- Decodificacion especulativa en Vulkan: la verificacion int8 puede elegir un token distinto cuando dos son casi equiprobables; `CMF_VERIFY_I8=0` lo evita a costa de velocidad.
-- Contexto largo: la aceptacion de la decodificacion especulativa cae al 50% tras 4000 tokens, y el time to first token crece hasta 39,1 s para 32 000 tokens en CUDA.
-- Madurez del ecosistema: el motor requiere versiones concretas (cortiq 0.8.15 para procesamiento rapido de prompts, 0.8.69 para el backend CUDA con drafter) y las cifras de RTX 5090 se midieron en una version anterior.
-- Repositorio con solo 2 likes y 3368 descargas: comunidad pequena, lo que reduce el soporte y la validacion independiente.
+- Solo se declaran tres idiomas (ingles, ruso y chino); el rendimiento en castellano no esta verificado.
+- Riesgo de alucinacion propio de un modelo de 27B sin datos de evaluacion publicados en esta ficha; no hay benchmarks estandar (MMLU, HumanEval, GSM8K) que permitan calibrar su fiabilidad.
+- El formato CMF solo es compatible con el motor cortiq; no hay conversion documentada a GGUF, safetensors ni integracion con vLLM, llama.cpp u Ollama, lo que limita la portabilidad.
+- En Vulkan, la verificacion int8 de la decodificacion especulativa puede elegir un token distinto cuando dos son casi equiprobables; `CMF_VERIFY_I8=0` restaura la salida greedy identica a la decodificacion plana. En CUDA el texto con y sin borradores es identico.
+- La decodificacion especulativa en Vulkan y CUDA solo cubre decodificacion greedy sin penalizaciones; en prosa libre el beneficio es marginal y el motor la desactiva cuando no compensa.
+- Con el modo think activo, el limite por defecto de 256 tokens puede truncar la respuesta; hay que aumentar `--max-tokens` o usar `--no-think`.
+- Las cifras de RTX 5090 se midieron en una version anterior del motor; las de RTX 3090 por Vulkan corresponden a cortiq 0.8.15 en Ubuntu 24.04.
+- La licencia Apache 2.0 permite uso comercial, pero las condiciones del modelo base y del drafter DFlash deben verificarse por separado; el drafter no declara licencia en la informacion disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/infosave/Qwen3.8-27B-cmf
+- Repositorio Hugging Face: https://huggingface.co/infosave/Qwen3.8-27B-cmf
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Repositorio del formato CMF y motor cortiq: https://github.com/infosave2007/cmf
-- Binarios precompilados de cortiq: https://github.com/infosave2007/cmf/releases
 - Drafter DFlash 2: https://huggingface.co/z-lab/Qwen3.8-27B-DFlash2
+- Repositorio del formato CMF: https://github.com/infosave2007/cmf
+- Releases con binarios precompilados: https://github.com/infosave2007/cmf/releases
+- Crate cortiq-core en crates.io: https://crates.io/crates/cortiq-core
+- Perfil del autor: https://huggingface.co/infosave

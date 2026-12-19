@@ -2,89 +2,96 @@
 
 ## Resumen
 
-ThoxEdge-RustCoder-0.5B-GGUF es la version cuantizada en formato GGUF del modelo ThoxEdge-RustCoder-0.5B, desarrollado por Thox-ai y cuantizado por mradermacher. Se trata de un ajuste fino (SFT) orientado a la generacion de codigo en Rust, construido sobre una base de la familia Qwen2.5 y entrenado con el dataset Fortytwo-Network/Strandset-Rust-v1. El modelo original tiene 494.032.768 parametros (aproximadamente 0.5B) y esta pensado para despliegues locales y entornos con recursos limitados, siguiendo la filosofia "local-first" que aparece en sus etiquetas.
+ThoxEdge-RustCoder-0.5B-GGUF es la coleccion de cuantizaciones en formato GGUF del modelo ThoxEdge-RustCoder-0.5B, un modelo de lenguaje de 494 millones de parametros especializado en generacion de codigo Rust. El modelo original ha sido desarrollado por Thox-ai y esta construido como un fine-tune del modelo base Qwen2.5-0.5B, segun indican las etiquetas del repositorio. Las cuantizaciones han sido generadas por mradermacher, un conocido publicador de versiones GGUF para llama.cpp, Ollama y despliegue en dispositivo.
 
-La relevancia de esta publicacion radica en que ofrece el modelo en multiples niveles de cuantizacion (desde Q2_K hasta f16) listos para usar con llama.cpp y herramientas compatibles, lo que permite ejecutarlo en hardware modesto, incluso en CPU o GPUs de consumo. El repositorio ocupa 5.4 GB, aunque cada archivo individual de cuantizacion pesa entre 0.4 y 1.1 GB, por lo que el tamano del repo no refleja el requisito de un despliegue concreto.
+El modelo esta disenado para ejecucion local-first en hardware modesto, con un enfoque claro en generacion y asistencia de codigo en Rust. Su tamano reducido (menos de 500 millones de parametros) permite ejecutarlo en CPU, GPUs de consumo e incluso dispositivos embebidos, lo que lo hace especialmente interesante para entornos de desarrollo sin acceso a la nube o con requisitos estrictos de privacidad. La licencia Apache 2.0 facilita su uso comercial.
 
-Es importante senalar que la model card del cuantizador es escasa: no incluye detalles sobre arquitectura interna, longitud de contexto, datos de entrenamiento mas alla del nombre del dataset, ni resultados de benchmarks. Toda la informacion tecnica adicional debe obtenerse del modelo base Thox-ai/ThoxEdge-RustCoder-0.5B, que no se ha proporcionado en esta ficha.
+La relevancia actual radica en la combinacion de tres factores: un modelo de codigo especializado en un lenguaje de sistemas como Rust, un tamano lo suficientemente pequeno para inferencia en dispositivo, y una distribucion en multiples cuantizaciones GGUF que cubren desde 0,4 GB hasta 1,1 GB. El modelo fue creado en octubre de 2026 y actualizado en diciembre de 2026, con 2.575 descargas registradas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base etiquetado como qwen2.5) |
-| Parametros totales | 494.032.768 (aproximadamente 0.5B) |
-| Parametros activos | no aplica (no es MoE, segun la informacion disponible) |
+| Arquitectura | Transformer (fine-tune de Qwen2.5-0.5B, segun etiquetas del repositorio) |
+| Parametros totales | 494.032.768 (aproximadamente 0,5B) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (cuantizaciones estaticas); el modelo base usa safetensors |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones); el modelo base original en transformers/safetensors |
+| Tamano del repo | 5,4 GB |
+| Pipeline | no disponible |
+| Dataset de entrenamiento | Fortytwo-Network/Strandset-Rust-v1 |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base. Las etiquetas del repositorio incluyen "qwen2.5", lo que sugiere que el modelo se construyo sobre una base de la familia Qwen2.5, pero no se confirma en la model card ni se especifican capas, dimensiones ocultas, mecanismo de atencion ni tipo de normalizacion. Tampoco se indica si emplea atencion completa o alguna variante eficiente.
+La arquitectura es un transformer denso derivado de Qwen2.5-0.5B, segun la etiqueta `qwen2.5` presente en el repositorio. El modelo ha sido sometido a un proceso de fine-tuning supervisado (SFT, segun la etiqueta `sft`) sobre el dataset Fortytwo-Network/Strandset-Rust-v1, un conjunto de datos orientado a codigo Rust. No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
-Respecto al entrenamiento, el modelo base Thox-ai/ThoxEdge-RustCoder-0.5B fue sometido a un ajuste supervisado (SFT) sobre el dataset Fortytwo-Network/Strandset-Rust-v1, orientado a codigo Rust. No se proporcionan datos sobre el numero de tokens de entrenamiento, la composicion exacta del dataset, si hubo fases de RLHF o DPO, ni hiperparametros del ajuste. Las cuantizaciones de este repositorio son estaticas (no ponderadas ni con imatrix), generadas con el flujo habitual de mradermacher a partir del modelo base en formato Hugging Face.
+Las etiquetas del repositorio mencionan `thoxos` y `meshstack`, que parecen referirse al ecosistema o stack tecnico de Thox-ai en el que se integra el modelo. No hay informacion publicada sobre innovaciones tecnicas como decodificacion especulativa, atencion lineal u otras optimizaciones. El proceso de cuantizacion realizado por mradermacher es estatico (no se ofrecen cuantizaciones con imatrix o weighted en el momento de la publicacion), con `quantize_version: 2` y `output_tensor_quantised: 1` segun los metadatos internos del README.
 
 ## Capacidades
 
-- Generacion de codigo en Rust: el ajuste SFT sobre Strandset-Rust-v1 esta especificamente orientado a este lenguaje.
-- Generacion de texto general: al derivar de una base Qwen2.5, se espera capacidad conversacional basica, aunque no se documenta explicitamente.
-- Conversacion multi-turno: la etiqueta "conversational" aparece en los metadatos del repositorio.
-- Ejecucion local: disenado para despliegues "local-first" y entornos con recursos limitados.
-- Compatibilidad con endpoints: la etiqueta "endpoints_compatible" indica que puede servirse mediante APIs compatibles con el formato de Hugging Face.
-- Capacidades multilingues: limitadas al ingles segun el campo "language" de la model card.
-- Tool calling, agentes, vision, audio y modo de razonamiento extendido: no documentados en la informacion disponible.
+- Generacion de codigo en Rust: el modelo esta especializado en generacion y asistencia de codigo Rust, segun el nombre y el dataset de entrenamiento.
+- Conversacion: el repositorio incluye la etiqueta `conversational`, lo que indica soporte para interaccion conversacional multi-turno.
+- Ejecucion local-first: disenado para despliegue en dispositivo (`on-device`, `local-first`), sin dependencia de APIs en la nube.
+- Compatibilidad con llama.cpp, Ollama y transformers: el formato GGUF permite su uso en el ecosistema llama.cpp y Ollama.
+- Capacidades multilingues: limitadas al ingles (`en`), no se declara soporte para otros idiomas.
+- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Razonamiento multi-paso y agentes: no disponible en la informacion proporcionada.
+- Vision, audio u otras modalidades: no disponible; el modelo es exclusivamente de texto.
 
 ## Casos de uso
 
-- Asistente de autocompletado de Rust en el editor: con 0.5B de parametros y cuantizacion Q4_K_M (0.5 GB), puede ejecutarse en local integrado en plugins de VS Code o Neovim para sugerir lineas y fragmentos de codigo Rust sin enviar datos a la nube.
-- Generacion de tests unitarios en Rust: el modelo puede producir esqueletos de tests y casos de prueba para funciones existentes, aprovechando su especializacion en el lenguaje; util en pipelines de CI para aumentar cobertura.
-- Documentacion automatica de modulos Rust: generar comentarios de documentacion (rustdoc) a partir del codigo fuente, tarea repetitiva que se beneficia de un modelo pequeno desplegado en el propio repositorio.
-- Ensenanza y aprendizaje de Rust: servir como tutor local que explica fragmentos de codigo y propone ejercicios, con la ventaja de no requerir conexion ni GPU dedicada.
-- Preprocesamiento en pipelines de migracion a Rust: traducir fragmentos sencillos de otros lenguajes a Rust o normalizar estilo de codigo antes de una revision humana, reduciendo carga del revisor.
-- Prototipado rapido en entornos embebidos o de borde: al caber en 0.4-0.6 GB en cuantizaciones bajas, puede desplegarse en dispositivos con poca memoria (Raspberry Pi, mini-PC) para asistencia de codigo offline.
-- Filtrado y clasificacion de snippets Rust: usar el modelo para etiquetar o priorizar fragmentos de codigo en herramientas internas de analisis estatico, aunque con las cautelas propias de un modelo de 0.5B.
+- Asistencia de codigo Rust en el editor: el modelo puede integrarse en plugins de editores como VS Code o Neovim mediante llama.cpp u Ollama para autocompletado, generacion de funciones y explicacion de codigo Rust, aprovechando su especializacion y su baja latencia en hardware local.
+- Revision de codigo en pipelines de CI/CD: al ser un modelo pequeno y ejecutable en CPU, puede desplegarse en runners de integracion continua para detectar patrones sospechosos, sugerir mejoras o generar documentacion automatica de cambios en Rust sin coste de API.
+- Entornos de desarrollo air-gapped: en organizaciones con requisitos estrictos de privacidad o sin acceso a internet, el modelo puede ejecutarse completamente en local con cuantizaciones Q4_K_M (0,5 GB) en portatiles convencionales.
+- Educacion y aprendizaje de Rust: el modelo puede servir como tutor local para explicar conceptos del lenguaje, generar ejemplos y responder preguntas sobre sintaxis y ownership, con la ventaja de no requerir conexion a servicios externos.
+- Prototipado rapido en dispositivos embebidos: gracias a su tamano reducido (0,4-0,6 GB en cuantizaciones bajas), puede desplegarse en dispositivos con recursos limitados para asistencia de codigo en el borde.
+- Generacion de tests unitarios: el modelo puede utilizarse para generar tests en Rust a partir de funciones existentes, integrándose en flujos de desarrollo local con Ollama o llama.cpp.
+- Chat conversacional tecnico en ingles: con la etiqueta `conversational`, puede gestionar conversaciones multi-turno sobre Rust y temas de programacion en ingles, aunque con las limitaciones propias de un modelo de 0,5B.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Ni la model card del cuantizador ni los metadatos del repositorio incluyen cifras de MMLU, HumanEval, GSM8K ni de evaluaciones especificas de Rust como RustEval o MultiPL-E.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye tablas de evaluacion como MMLU, HumanEval, GSM8K ni metricas especificas de generacion de codigo Rust. Tampoco se proporcionan comparativas de rendimiento frente a otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0.4-0.6 GB en cuantizaciones Q2_K a Q5_K, alrededor de 0.6 GB en Q6_K y Q8_0, y aproximadamente 1.1 GB en f16 (solo pesos; hay que anadir el overhead de contexto y del runtime).
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM puede alojar las cuantizaciones mas bajas; una RTX 3060 de 12 GB o superior permite contextos amplios y mayor throughput. Para servidores, A100 o H100 no son necesarias por el tamano del modelo, pero pueden usarse para batchear muchas peticiones.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna (GTX 1650, RTX 3050, RTX 4060, etc.) e incluso en iGPU con memoria unificada.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y servidores compatibles con GGUF; tambien puede servirse mediante endpoints compatibles con el formato de Hugging Face segun la etiqueta del repositorio. vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones, por lo que habria que usar el modelo base en safetensors para esos backends.
-- Latencia y throughput: no disponibles en la informacion proporcionada. Por el tamano, se espera una latencia muy baja en GPU y aceptable en CPU con cuantizaciones Q4, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: entre 0,4 GB y 1,1 GB segun la cuantizacion elegida (Q2_K y Q3_K_S ocupan 0,4 GB; Q4_K_M ocupa 0,5 GB; Q6_K y Q8_0 ocupan 0,6 GB; f16 ocupa 1,1 GB).
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM puede ejecutar el modelo en cuantizaciones Q4_K_M o superiores. No se requiere hardware de datacenter; GPUs de consumo como RTX 3060, RTX 4060 o superiores son mas que suficientes.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna, e incluso en CPU gracias al tamano reducido.
+- Opciones de despliegue: llama.cpp, Ollama, transformers (para el modelo base original), y cualquier runtime compatible con GGUF. El repositorio incluye la etiqueta `endpoints_compatible`.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada. Dado el tamano de 0,5B parametros, se espera una latencia muy baja en GPU y aceptable en CPU, pero no se han publicado mediciones concretas.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| ThoxEdge-RustCoder-0.5B-GGUF | ~0.5B | no disponible | apache-2.0 | GGUF | Especializado en Rust via SFT |
-| Qwen2.5-Coder-0.5B | ~0.5B | no disponible en esta ficha | apache-2.0 | safetensors, GGUF (por terceros) | Base generalista de codigo; el modelo de Thox deriva de la familia Qwen2.5 |
-| DeepSeek-Coder-1.3B | ~1.3B | no disponible en esta ficha | licencia propia de DeepSeek | safetensors, GGUF (por terceros) | Mayor tamano y multilingue en codigo; no especializado en Rust |
+| ThoxEdge-RustCoder-0.5B-GGUF | 494M | no disponible | Apache 2.0 | GGUF | Especializado en Rust, fine-tune de Qwen2.5-0.5B |
+| Qwen2.5-0.5B | 0,5B | no disponible en esta ficha | Apache 2.0 | safetensors, GGUF | Modelo base generalista; el ThoxEdge es un fine-tune de este |
+| Qwen2.5-Coder-0.5B | 0,5B | no disponible en esta ficha | Apache 2.0 | safetensors, GGUF | Alternativa generalista de codigo de la misma familia y tamano |
+| Otros modelos de codigo <1B | no disponible | no disponible | variable | variable | Existen alternativas como CodeLlama-7B (mucho mayor) o modelos de 1-3B; no se dispone de datos comparativos en la informacion proporcionada |
 
-La comparacion se limita a la categoria de modelos pequenos de codigo. No se dispone de datos de rendimiento del modelo de Thox que permitan una comparacion cuantitativa con las alternativas.
+La comparativa mas directa es con Qwen2.5-Coder-0.5B, ya que comparte arquitectura base y tamano, pero se especializa en codigo generalista en lugar de Rust. No se dispone de datos de rendimiento que permitan comparar objetivamente ambos modelos.
 
 ## Limitaciones y advertencias
 
-- Sesgos: no documentados por el autor; al entrenarse sobre un dataset especifico de Rust, puede reflejar los sesgos de estilo y practicas de dicho corpus.
-- Riesgo de alucinacion: elevado en un modelo de 0.5B, especialmente en tareas de codigo donde puede generar APIs inexistentes o firmas incorrectas; requiere verificacion con el compilador.
-- Limitaciones de contexto e idioma: solo se declara ingles; el contexto maximo no esta documentado, lo que impide planificar tareas de contexto largo con garantias.
-- Restricciones de licencia: apache-2.0 permite uso comercial, pero conviene verificar la licencia del modelo base Thox-ai/ThoxEdge-RustCoder-0.5B y del dataset Strandset-Rust-v1, ya que podrian imponer condiciones adicionales no reflejadas en esta ficha.
-- Cuantizaciones estaticas: el autor indica que no hay cuantizaciones ponderadas ni con imatrix; las variantes Q2_K y Q3_K_S pueden degradar notablemente la calidad.
-- Caveat de produccion: no hay benchmarks publicados, por lo que no se recomienda su uso en produccion sin una evaluacion propia sobre el caso de uso concreto.
-- Modelo base no verificado en esta ficha: los datos de arquitectura, contexto y entrenamiento deben confirmarse en la pagina del modelo original.
+- Sesgos conocidos: no se ha publicado informacion sobre sesgos del modelo. Al ser un fine-tune de Qwen2.5-0.5B sobre un dataset especifico de Rust, puede heredar sesgos del modelo base y del dataset de entrenamiento.
+- Riesgo de alucinacion: como todo modelo de lenguaje de 0,5B parametros, el riesgo de generar codigo incorrecto o APIs inexistentes es significativo. No debe usarse sin revision humana en produccion.
+- Limitaciones de contexto: la longitud de contexto no esta documentada en la informacion disponible; al derivar de Qwen2.5-0.5B, es probable que herede su ventana de contexto, pero no se confirma.
+- Limitaciones de idioma: el modelo solo declara soporte para ingles (`en`). No se garantiza un rendimiento adecuado en castellano u otros idiomas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y distribucion, con las obligaciones habituales de atribucion y aviso de cambios.
+- Caveats para produccion: el modelo tiene solo 494M de parametros, lo que limita su capacidad de razonamiento complejo y generacion de codigo extenso. Las cuantizaciones Q2_K y Q3_K pueden degradar notablemente la calidad; se recomienda Q4_K_M o superior para uso real. No hay cuantizaciones con imatrix disponibles en el momento de la publicacion.
+- El modelo esta orientado a Rust y puede tener un rendimiento pobre en otros lenguajes de programacion.
 
 ## Enlaces
 
-- Repositorio Hugging Face (cuantizaciones): https://huggingface.co/mradermacher/ThoxEdge-RustCoder-0.5B-GGUF
-- Modelo base: https://huggingface.co/Thox-ai/ThoxEdge-RustCoder-0.5B
+- Repositorio Hugging Face (GGUF): https://huggingface.co/mradermacher/ThoxEdge-RustCoder-0.5B-GGUF
+- Modelo base original: https://huggingface.co/Thox-ai/ThoxEdge-RustCoder-0.5B
+- Pagina de descarga de cuantizaciones: https://hf.tst.eu/model#ThoxEdge-RustCoder-0.5B-GGUF
 - Dataset de entrenamiento: https://huggingface.co/datasets/Fortytwo-Network/Strandset-Rust-v1
-- Pagina de conveniencia del cuantizador: https://hf.tst.eu/model#ThoxEdge-RustCoder-0.5B-GGUF
-- Preguntas frecuentes y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
-- Guia de uso de GGUF (README de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Analisis de tipos de cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Guia de uso de GGUF (referencia de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Solicitudes de cuantizacion de mradermacher: https://huggingface.co/mradermacher/model_requests
+- Empresa patrocinadora (nethype GmbH): https://www.nethype.de/

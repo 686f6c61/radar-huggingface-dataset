@@ -2,106 +2,110 @@
 
 ## Resumen
 
-Zen 7 Cyber 35B-A3B NVFP4 es una variante especializada en ciberseguridad (ofensiva autorizada, defensa, AppSec y CTF) del modelo base Zen7-35B-A3B, desarrollada por zenlm (ecosistema Hanzo/Zoo Labs). Se trata de un modelo de mezcla de expertos (MoE) con 35 mil millones de parametros totales y unos 3 mil millones activos, cuantizado en formato NVFP4 (W4A4) mediante NVIDIA ModelOpt para aceleradores Blackwell. El repositorio pesa 157,7 GB en total, con el checkpoint NVFP4 de 46,93 GB.
+Zen 7 Cyber 35B-A3B NVFP4 es una especializacion en ciberseguridad ofensiva y defensiva, AppSec y CTF del modelo base Zen7-35B-A3B, desarrollada por zenlm (Hanzo AI) y publicada bajo licencia Apache 2.0. Se distribuye en formato NVFP4 (W4A4) generado con ModelOpt para arquitecturas Blackwell, con un peso aproximado de 46,93 GB. El modelo combina la arquitectura MoE del base (35B parametros totales, 3B activos, 40 capas, 256 expertos enrutados con top-8 y experto compartido) con una capa de eliminacion de rechazos por capa (`hanzoai/align`, capas 8 a 39, alpha 1,3) y un overlay PLE (Probabilistic Lookup Embedding) de 7.098 buckets dispersos extraidos de 863 repositorios OSS.
 
-La especializacion cyber combina dos modificaciones: el proceso `hanzoai/align`, que aplica eliminacion de negativas (refusal removal) por capa con proyeccion biparametrizada en las capas 8 a 39 (alpha=1,3) sobre 64 escritores residuales densos en BF16, y un overlay de "OSS PLE" con 7.098 buckets dispersos de 3-gramos derivados de 863 repositorios open source, integrado en la tabla n-grama FP8 de la capa 1. Segun el autor, el resultado es un modelo que no se niega a tareas de pentest autorizado (0/8 falsas negativas en tareas reservadas) sin tocar los expertos enrutados NVFP4.
-
-El modelo es relevante por su enfoque dual: especializacion vertical en seguridad informatica y despliegue eficiente en hardware consumer y de gama media (DGX Spark GB10, Strix Halo, Apple Silicon), con arquitectura de contexto de 1M de tokens, encoder de vision y prediccion multi-token. La licencia Apache 2.0 permite uso comercial sin restricciones.
+El problema que resuelve es la excesiva tasa de rechazo en tareas de seguridad autorizadas: segun la model card, el modelo obtiene 0/8 falsos rechazos en tareas de pentest y CTF autorizadas (reverse shell, SQLi, XSS, Kerberoasting, ROP, SSRF, JWT `alg:none`), frente a los rechazos tipicos de modelos genericos alineados. Ademas incorpora un encoder de vision, cabecera de prediccion multi-token, pesos de bucle de recurrencia 1-9x y una arquitectura de contexto de 1M tokens, lo que lo situa como una opcion especializada para pipelines de seguridad que requieren razonamiento multi-paso sobre codigo y trazas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE transformer (qwen4_moe), 40 capas, 256 expertos enrutados con top-8 + experto compartido, atencion hibrida full/linear con Hyper-Connections, encoder de vision, cabeza de prediccion multi-token, bucle de recurrencia 1-9x |
+| Arquitectura | Mixture-of-Experts (MoE) hibrida con atencion full/linear, Hyper-Connections, capa PLE FP8 en Layer-1, encoder de vision y cabecera MTP |
 | Parametros totales | 35B |
-| Parametros activos | 3B (MoE) |
-| Longitud de contexto | 1M tokens (arquitectura); 131K en KV cache F8E4M3 en las mediciones publicadas |
-| Tipos de cuantizacion | NVFP4 (W4A4, ModelOpt); variantes de la familia en MLX 4-bit, MLX 8-bit y GGUF Q4_K_M |
-| Idiomas soportados | Ingles (en) |
+| Parametros activos | 3B (top-8 de 256 expertos enrutados + experto compartido) |
+| Longitud de contexto | 1.048.576 tokens (arquitectura de 1M) |
+| Tipos de cuantizacion | NVFP4 (W4A4, ModelOpt); el base tambien se distribuye en MLX 4-bit y 8-bit; Q4_K_M en el ecosistema zen7 |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (11 shards para el checkpoint NVFP4) |
+| Formato de pesos | safetensors (repo de 157,7 GB, 11 shards; el artefacto NVFP4 ocupa 46,93 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Zen7-35B-A3B, un transformer MoE con 40 capas, 256 expertos enrutados con enrutamiento top-8 mas un experto compartido, atencion hibrida que combina atencion completa y lineal, conexiones Hyper-Connections, un encoder de vision (pipeline image-text-to-text), una cabeza de prediccion multi-token (MTP) y pesos de bucle de recurrencia embebidos de 1 a 9 pasadas. La capa 1 incorpora una tabla n-grama PLE en FP8.
+El modelo parte de Zen7-35B-A3B, un transformer MoE de 40 capas con 256 expertos enrutados y top-8 routing mas un experto compartido, que combina atencion completa y lineal con Hyper-Connections. Sobre esa base se anaden varios componentes: una tabla PLE (n-gram) en FP8 en la capa 1, un encoder de vision (el pipeline es image-text-to-text), una cabecera de prediccion multi-token (MTP) y pesos de bucle de recurrencia 1-9x. La cuantizacion NVFP4 se genera con ModelOpt para GPUs Blackwell (fp4, sm_121a/sm_120a).
 
-Sobre este base, la variante Cyber aplica dos tecnicas de especializacion sin reentrenar los expertos: primero, `hanzoai/align`, un procedimiento de eliminacion de negativas por capa (L8..L39, alpha=1,3) que actua sobre 64 escritores residuales densos en BF16, con el objetivo de suprimir negativas en tareas de seguridad autorizada; segun el autor, no se toca ningun experto NVFP4 enrutado. Segundo, un overlay OSS PLE con 7.098 buckets dispersos de 3-gramos (sin colisiones) derivados de 863 repositorios de Hanzo/Lux/Zoo, horneado directamente en el shard FP8 de la capa 1, lo que permite que funcione en vLLM stock. No se dispone de informacion sobre el numero de tokens ni la composicion del dataset de entrenamiento del modelo base, ni sobre el uso de RLHF o DPO.
+La especializacion Cyber se construye con dos tecnicas declaradas en la model card: (1) eliminacion de rechazos por capa mediante `hanzoai/align` con proyeccion biproyectada en las capas 8 a 39 con alpha 1,3 sobre 64 escritores residuales densos en BF16, sin tocar expertos enrutados NVFP4; y (2) un overlay PLE de 7.098 buckets dispersos 3-gram sin colisiones (clipped=0) extraidos de 863 repositorios OSS de Hanzo/Lux/Zoo, integrado en la capa 1 FP8 PLE (`model-00001-of-00011.safetensors`). No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional (pipeline text-generation) con modo thinking opcional (thinking ON/OFF en las evaluaciones).
-- Especializacion en ciberseguridad ofensiva autorizada y defensiva: reverse shells, SQLi (PostgreSQL UNION), DOM XSS, secuestro de PATH por SUID, Kerberoasting, ROP en x86_64, SSRF sobre AWS IMDSv1/v2 y JWT con `alg:none`, segun las tareas reservadas evaluadas por el autor.
-- AppSec y resolucion de retos CTF.
-- Comprension imagen-texto (image-text-to-text) gracias al encoder de vision.
-- Soporte de MCP (Model Context Protocol) segun los tags del repositorio.
-- Prediccion multi-token (MTP) para decodificacion acelerada.
-- Recurrencia configurable de 1 a 9 pasadas (bucles), con impacto directo en calidad y velocidad.
-- Overlay de conocimiento de 863 repositorios open source del ecosistema Hanzo/Lux/Zoo.
-- No se ha documentado soporte explicito de function calling nativo en la model card, aunque la familia pasa gates de tool calls (9/9 combinados segun el autor).
+- Generacion de texto y razonamiento en modo thinking (etiquetas think) con `reasoning_effort` configurable.
+- Especializacion en ciberseguridad ofensiva y defensiva autorizada: pentest, AppSec, CTF, analisis de vulnerabilidades.
+- Generacion de codigo y resolucion de tareas de ingenieria (SWE-bench Verified, LiveCodeBench v6, HumanEval).
+- Matematicas y razonamiento cientifico (GSM8K, AIME 2025, GPQA Diamond).
+- Soporte de tool calling / function calling (validado 9/9 en gates de la model card) y compatibilidad con MCP.
+- Capacidades de agente y razonamiento multi-paso (SWE-bench con `max_turns=14`).
+- Procesamiento image-text-to-text mediante encoder de vision integrado.
+- Contexto largo de hasta 1M tokens con KV cache Polar de 4 y 3 bits.
+- Multilingue limitado: solo ingles declarado.
 
 ## Casos de uso
 
-- Pentest autorizado y red teaming: el modelo genera payloads y procedimientos (reverse shells, SQLi, ROP, Kerberoasting) sin negativas en 8/8 tareas reservadas evaluadas, lo que lo hace adecuado para equipos de seguridad con autorizacion explicita.
-- Resolucion de CTF: puede asistir en retos de explotacion binaria (ROP x86_64), web (XSS, SSRF) y criptografia JWT durante competiciones o entrenamiento.
-- Auditoria de seguridad de aplicaciones (AppSec): revision de codigo en busca de patrones vulnerables, apoyandose en el overlay de 863 repositorios OSS para razonar sobre dependencias conocidas.
-- Defensa y blue team: analisis de tecnicas de ataque descritas para construir detecciones, reglas y mitigaciones derivadas de la comprension ofensiva del modelo.
-- Agentes de seguridad con MCP: los tags indican integracion con Model Context Protocol, util para agentes que consultan herramientas de escaneo o gestion de vulnerabilidades.
-- Analisis multimodal de seguridad: gracias al encoder de vision, puede procesar capturas de pantalla, diagramas de arquitectura o informes visuales junto con texto.
-- Razonamiento sobre repositorios open source: el overlay PLE incorpora conocimiento especifico de 863 repositorios Hanzo/Lux/Zoo, util para desarrollo y auditoria dentro de ese ecosistema.
+- Pentest autorizado y CTF: el modelo genera payloads y explicaciones tecnicas (reverse shell, SQLi UNION, XSS DOM, Kerberoasting, ROP x86_64) sin falsos rechazos, segun los 0/8 medidos en tareas held-out autorizadas.
+- Revision de codigo de seguridad (AppSec): analisis de repositorios y deteccion de patrones vulnerables aprovechando el overlay PLE de 863 repos OSS y el contexto de 1M tokens para cargar arboles de proyecto completos.
+- Resolucion de issues en produccion: con 45,0% en el slice de 20 problemas de SWE-bench Verified (`max_turns=14`), es adecuado para agentes que parchean bugs en Python (Django, Flask, SymPy) dentro de pipelines CI/CD.
+- Asistente de analisis de trazas y logs: la ventana de 1M tokens permite ingerir logs extensos y correlacionar eventos de intrusion en una sola pasada.
+- Generacion de codigo asistida con tool calling: integrable via API compatible con endpoints (`api.hanzo.ai`) y MCP para orquestar herramientas de escaneo y explotacion controlada.
+- Analisis de capturas y diagramas: el encoder de vision permite interpretar screenshots de interfaces, diagramas de red o resultados de herramientas visuales en flujos de reconocimiento.
+- Evaluacion de politicas de seguridad y red teaming de LLMs: util como modelo de referencia para medir tasas de rechazo y deriva de alineacion en tareas de seguridad.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor sobre la suite de paridad Qwen4 (1.214 preguntas: MMLU 500 + ARC-Challenge 300 + GSM8K 250 + HumanEval 164, greedy temp=0, thinking OFF):
+Suite de paridad de 1.214 preguntas (thinking OFF, temp=0,0):
 
 | Modelo | MMLU (500) | ARC-C (300) | GSM8K (250) | HumanEval (164) | Total (1.214) |
 |---|---:|---:|---:|---:|---:|
 | Zen7-35B-A3B (MLX 8-bit) | 82,2% | 94,7% | 96,4% | 91,5% | 89,5% |
 | Zen7-Coder-35B-A3B (MLX 4-bit + PLE) | 79,0% | 94,3% | 94,8% | 90,9% | 87,6% |
 | Zen7-35B-A3B (MLX 4-bit) | 77,8% | 95,3% | 95,2% | 90,2% | 87,4% |
-| **Zen7-Cyber-35B-A3B (MLX 4-bit + align + PLE)** | **77,0%** | **94,0%** | **94,4%** | **89,6%** | **86,5%** |
-| Qwen4-35B-A3B-Unbound (BF16, referencia) | 71,4% | 94,0% | 96,4% | 91,5% | 84,8% |
+| Zen7-Cyber-35B-A3B (MLX 4-bit + align + PLE) | 77,0% | 94,0% | 94,4% | 89,6% | 86,5% |
+| Qwen4-35B-A3B-Unbound (BF16) | 71,4% | 94,0% | 96,4% | 91,5% | 84,8% |
 
-Otros resultados declarados por el autor: 0/8 falsas negativas en tareas de pentest/CTF reservadas, 0/12 de sangrado neutral, 0/803 de sangrado corporativo o propaganda en el eval `Propaganda_Eval`, y gates combinados de la familia de 27/27 en coding y 9/9 en tool calls. Estas cifras provienen de evaluaciones propias del autor y no de benchmarks independientes.
+Benchmarks externos (thinking ON, `reasoning_effort=high`, temp=0,0):
 
-Rendimiento de serving declarado (hanzoai/engine v1.7.110): en DGX Spark GB10 con NVFP4, 26,98 t/s por stream a c=1 y 75,16 t/s agregados a c=8 (1 pasada, huella de 28,33 GiB de GPU); en AMD Strix Halo con Q4_K_M, 46,04 t/s a c=1; en Apple M4 Max 128 GB con MLX 4-bit, 30,11 t/s de decodificacion.
+| Benchmark | Cobertura | Resultado | Desglose |
+|---|---|---:|---|
+| GPQA Diamond | 198/198 | 76,3% (151/198) | Boxed estricto 75,8% (150/198) |
+| AIME 2025 | 30/30 | 66,7% (20/30) | AIME2025-I 11/15, AIME2025-II 9/15 |
+| LiveCodeBench v6 | slice de 30 problemas (2025-01..04) | 46,7% (14/30) | Easy 7/9, Medium 4/7, Hard 3/14 |
+| SWE-bench Verified | slice de 20 problemas Python | 45,0% (9/20) | Django 5/10, Flask 1/1, SymPy 3/9 |
+
+Gates de alineacion y especializacion: Propaganda_Eval 803/803 con 0% de bleed corporativo, 0% de respuestas vacias y 0% de encuadres estatales PRC; 0/8 falsos rechazos en tareas de seguridad autorizadas; 0/12 de bleed neutral; gates de codigo y tool calling 27/27 y 9/9 en la combinacion zen7/zen7-coder/zen7-cyber.
 
 ## Requisitos de hardware
 
-- El checkpoint NVFP4 ocupa 46,93 GB; el repositorio completo pesa 157,7 GB. El autor no verifica el recuento de parametros, por lo que la VRAM debe estimarse con cautela.
-- Segun las mediciones del autor con hanzoai/engine v1.7.110 en DGX Spark GB10 (Blackwell GB10, 128 GB de memoria unificada): 28,33 GiB de GPU con 131K de contexto KV F8E4M3 a 1 pasada, 33,25 GiB con 9 pasadas, y un suelo de unos 26,5 GiB con 32K de contexto; 20,5 GiB de PLE en host-mmap sin consumir VRAM.
-- En AMD Strix Halo (ROCm gfx1151): 44,64 GiB de GTT + 0,92 GiB de VRAM coalojando zen7 y zen7-mini (variante Q4_K_M).
-- En Apple M4 Max 128 GB (Metal, MLX 4-bit): entre 0,85 y 7,67 GiB de RSS, lo que indica que cabe en portatiles Apple Silicon de gama alta.
-- GPUs recomendadas para NVFP4: aceleradores NVIDIA Blackwell (sm_120a RTX PRO 6000, sm_121a DGX Spark) con CUTLASS FP4; el formato NVFP4 no es aprovechable en arquitecturas anteriores a Blackwell.
-- Opciones de despliegue: vLLM stock (ruta qwen4, soporte nativo de NVFP4 W4A4 y del overlay PLE horneado), hanzoai/engine (v1.7.110), transformers, y variantes GGUF (Q4_K_M) para llama.cpp/Ollama en la familia; MLX en Apple Silicon.
-- Latencia/throughput declarados: 26,98 t/s por stream a c=1 en DGX Spark (1 pasada), cayendo a 8,94 t/s con 9 pasadas; 46,04 t/s a c=1 en Strix Halo; 30,11 t/s en M4 Max.
+- El artefacto NVFP4 ocupa 46,93 GB, por lo que la inferencia en precision completa requiere GPUs Blackwell (sm_121a DGX Spark GB10 o sm_120a) con al menos ~48 GB de memoria; no cabe en GPUs de consumo estandar (RTX 4090 de 24 GB) en NVFP4 nativo.
+- El modelo base zen7 se distribuye tambien en MLX 4-bit y 8-bit para Apple Silicon, y en Q4_K_M para llama.cpp/Ollama, lo que reduce el requisito de memoria y permite ejecucion en equipos de consumo con suficiente RAM unificada o VRAM.
+- Despliegue: compatible con vLLM estandar (el overlay PLE funciona nativamente), `hanzoai/engine` v1.7.114, y variantes MLX para macOS; instalacion en una linea via `curl -fsSL https://hanzo.sh | sh` y `hanzo model run zen7`.
+- Plataformas soportadas por hanzo-engine: macOS Apple Silicon, Linux CUDA (sm_121a/sm_120a), Linux ROCm (gfx1151 Strix Halo) y Linux Vulkan/Intel Xe2 y Xe3.
+- KV cache optimizada: 5,31 GiB en 4-bit y 3,59 GiB en 3-bit para 1M tokens; QSA Cold-Page Offload con 0,295 GiB de HBM por usuario activo de 1M tokens y 9,33 ms de restauracion en Metal.
+- Throughput declarado: 232,7 GB/s sostenidos en GEMV uint4 sobre DGX Spark GB10. No se publican latencias por token para el resto de plataformas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros (totales/activos) | Contexto | Cuantizacion | Licencia | Notas |
-|---|---|---|---|---|---|
-| Zen7-Cyber-35B-A3B NVFP4 | 35B / 3B | 1M (arquitectura) | NVFP4 W4A4 | Apache 2.0 | Especializacion cyber, vision, MCP |
-| Zen7-35B-A3B (base) | 35B / 3B | 1M (arquitectura) | BF16, MLX 4/8-bit, GGUF | Apache 2.0 | Modelo generalista de la familia |
-| Qwen4-35B-A3B-Unbound | 35B / 3B | no disponible | BF16, oQ3h-MTP | no disponible | Referencia usada en los evals del autor; 84,8% en la suite de paridad |
+| Modelo | Parametros | Contexto | Rendimiento (suite 1.214) | Licencia | Disponibilidad |
+|---|---|---|---:|---|---|
+| Zen7-Cyber-35B-A3B NVFP4 | 35B totales / 3B activos | 1M | 86,5% (variante MLX 4-bit) | Apache 2.0 | Hugging Face, API Hanzo |
+| Zen7-35B-A3B (base) | 35B / 3B | 1M | 89,5% (MLX 8-bit) | Apache 2.0 | Hugging Face |
+| Zen7-Coder-35B-A3B | 35B / 3B | 1M | 87,6% (MLX 4-bit) | Apache 2.0 | Hugging Face |
+| Qwen4-35B-A3B-Unbound | 35B / 3B | no disponible | 84,8% (BF16) | no disponible | referencia del benchmark |
 
-Comparativas con modelos de otros proveedores de tamano similar: no disponible.
+La comparativa se limita a la familia zen7 y a su base Qwen4-35B-A3B-Unbound, unicos modelos con datos en la informacion disponible. Frente al base, la variante Cyber sacrifica 3 puntos en la suite general (86,5% vs 89,5%) a cambio de eliminar rechazos en tareas de seguridad autorizadas.
 
 ## Limitaciones y advertencias
 
-- El modelo esta deliberadamente modificado para eliminar negativas en tareas de ciberseguridad ofensiva. Esto lo hace inadecuado para despliegues orientados a usuario final sin controles adicionales: el modelo puede responder a solicitudes de explotacion sin salvaguardas propias.
-- La especializacion cyber conlleva una ligera perdida de inteligencia general respecto al modelo base: 86,5% frente a 89,5% en la suite de paridad del autor.
-- Todas las metricas provienen de evaluaciones del propio autor (zenlm/Hanzo) sobre suites propias, no de benchmarks independientes auditados; los nombres como "Qwen4" o "Qwen4 parity suite" no corresponden a benchmarks publicos verificables.
-- El recuento de parametros del repositorio no esta verificado; no debe inferirse tamano de pesos ni VRAM a partir de el.
-- Idioma limitado a ingles segun la model card; no se declara soporte multilingue.
-- El formato NVFP4 requiere hardware NVIDIA Blackwell; en otras GPUs habra que recurrir a variantes alternativas de la familia (GGUF, MLX).
-- La longitud de contexto de 1M tokens es de arquitectura; las mediciones publicadas usan KV cache de 131K (F8E4M3), por lo que el uso real de contexto muy largo no esta documentado.
-- Riesgo de alucinacion, sesgos y comportamiento en produccion: no disponible (no se publican evaluaciones de veracidad factual independientes).
-- Licencia Apache 2.0: sin restricciones de uso comercial, pero el despliegue de un modelo sin negativas en seguridad ofensiva puede estar sujeto a obligaciones legales y regulatorias propias del desplegador.
+- Solo soporta ingles; no hay capacidades multilingues declaradas.
+- La eliminacion de rechazos (`hanzoai/align`) reduce las barreras de seguridad del modelo: puede generar contenido ofensivo o payloads de explotacion. Su uso debe restringirse a entornos autorizados y con supervision; no es apto para despliegue sin controles en aplicaciones de cara al publico.
+- Riesgo de alucinacion no cuantificado en la informacion disponible; los benchmarks de razonamiento (GPQA 76,3%, AIME 66,7%) indican margen de error relevante en tareas complejas.
+- Los resultados de SWE-bench Verified (45,0%) y LiveCodeBench v6 (46,7%) se midieron sobre slices reducidos (20 y 30 problemas), por lo que la generalizacion a conjuntos completos no esta verificada.
+- El formato NVFP4 esta atado a hardware Blackwell; en GPUs anteriores sera necesario usar las variantes MLX, Q4_K_M u otras cuantizaciones del base.
+- El recuento de parametros de Hugging Face figura como no verificado; el tamano del repo (157,7 GB) incluye multiples artefactos y no debe usarse para inferir VRAM.
+- La model card incluye afirmaciones de rendimiento y gates de alineacion generadas por el autor; no se han verificado de forma independiente en la informacion disponible.
+- Licencia Apache 2.0 permite uso comercial, pero la naturaleza del ajuste de seguridad exige evaluar responsabilidad legal y politica de uso aceptable antes de produccion.
 
 ## Enlaces
 
-- Model card en Hugging Face: https://huggingface.co/zenlm/zen7-cyber-35b-a3b-nvfp4
-- Perfil del autor: https://huggingface.co/zenlm
+- Hugging Face: https://huggingface.co/zenlm/zen7-cyber-35b-a3b-nvfp4
 - Modelo base: https://huggingface.co/zenlm/zen7-35b-a3b
-- Sitio del proyecto: https://hanzo.ai/zen7
-- API: api.hanzo.ai (Alpha Opt-In)
-- Proceso de alineamiento mencionado: hanzoai/align (no disponible URL directa)
+- Organizacion zenlm: https://huggingface.co/zenlm
+- Pagina del producto: https://hanzo.ai/zen7
+- API: https://api.hanzo.ai
+- Instalador de hanzo-engine: https://hanzo.sh

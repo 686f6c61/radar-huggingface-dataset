@@ -2,89 +2,88 @@
 
 ## Resumen
 
-Qwen-Image-2.1-Uncensored-Abenzerps-GGUF es una recopilación de cuantizaciones GGUF y safetensors del modelo de generación de imágenes Qwen/Qwen-Image-2.1, publicada por el usuario Dr8g0nZ (con enlaces a archivos alojados en el repositorio de abenzerps). El modelo base, desarrollado por Alibaba Qwen, es un modelo de difusión texto-a-imagen que emplea un codificador de texto Qwen3-VL de 8.000 millones de parámetros y un VAE propio, con un transformador de difusión de aproximadamente 7.115 millones de parámetros según los metadatos del Hub.
+Qwen-Image-2.1-Uncensored-Abenzerps-GGUF es una cuantización en formato GGUF del modelo de generación de imágenes Qwen-Image-2.1, publicada por el usuario Dr8g0nZ bajo el identificador Dr8g0nZ/Qwen-Image-2.1-Uncensored-Abenzerps-GGUF. Se trata de un derivado comunitario, no oficial, que toma el modelo base de Qwen y lo redistribuye en cuantizaciones GGUF pensadas para su uso en ComfyUI mediante el nodo comfyui-gguf.
 
-La variante "Uncensored" elimina o relaja las restricciones de contenido del modelo original, y esta ficha distribuye versiones cuantizadas (BF16, FP8, INT8 ConvRot, NVFP4, MLX 4/6/8 bits y GGUF Q4_0 a Q8_0) pensadas para ejecución local en ComfyUI mediante el nodo ComfyUI-GGUF. Su relevancia radica en que permite ejecutar un modelo de difusión de última generación en GPUs de consumo con cuantizaciones de 4 a 8 bits, reduciendo el peso del transformador de difusión de 14,23 GB (BF16) a 4,15 GB (Q4_0).
+El modelo resuelve la generación de imágenes a partir de texto (pipeline text-to-image) en entornos de consumo, donde las cuantizaciones GGUF permiten ejecutar modelos de gran tamaño en GPU con VRAM limitada. El repositorio ocupa 105,2 GB y declara 7.115.124.736 parámetros en los metadatos del Hub, lo que sitúa al modelo base en la categoría de difusión de gran escala.
 
-El repositorio ocupa 105,2 GB e incluye los archivos auxiliares necesarios (codificador de texto Qwen3-VL 8B en BF16 o INT8 y VAE en BF16). La licencia declarada es `qwen-research`, lo que restringe el uso comercial.
+Su relevancia es limitada pero específica: ofrece una variante "uncensored" (sin las restricciones de contenido del modelo original) y empaquetada para ComfyUI, con acceso restringido que exige aceptar condiciones en Hugging Face. El modelo tiene 7 descargas y 0 likes en el momento de la consulta.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusión texto-a-imagen con transformador de difusión y codificador de texto Qwen3-VL 8B (arquitectura exacta no disponible) |
-| Parametros totales | 7.115.124.736 (transformador de difusión, según metadatos del Hub); el codificador de texto Qwen3-VL 8B añade ~8.000 millones |
-| Parametros activos | no disponible (no es MoE según la información disponible) |
+| Arquitectura | no disponible (modelo de difusion text-to-image; detalles no publicados en la informacion disponible) |
+| Parametros totales | 7.115.124.736 |
+| Parametros activos | no aplica (no es MoE segun la informacion disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16, FP8, INT8 ConvRot, NVFP4, MLX 4-bit, MLX 6-bit, MLX 8-bit, GGUF Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q4_0 |
+| Tipos de cuantizacion | GGUF (multiples niveles de cuantizacion; niveles concretos no disponibles) |
 | Idiomas soportados | no disponible |
-| Licencia | qwen-research (etiquetada como "other" en el Hub) |
-| Formato de pesos | GGUF y safetensors |
+| Licencia | qwen-research (etiqueta "other" en el Hub) |
+| Formato de pesos | GGUF |
+| Modelo base | Qwen/Qwen-Image-2.1 |
+| Tamano del repositorio | 105,2 GB |
+| Acceso | restringido (gated), requiere aceptar condiciones |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen/Qwen-Image-2.1 es un modelo de difusión texto-a-imagen. La información disponible indica que emplea un transformador de difusión de 7.115 millones de parámetros como componente principal, acompañado de un codificador de texto basado en Qwen3-VL de 8.000 millones de parámetros (distribuido en BF16, 17,53 GB, o INT8 ConvRot, 9,35 GB) y un VAE en BF16 de 676 MB. No se dispone de detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo en la informacion proporcionada. Por la naturaleza del pipeline declarado (text-to-image) y del modelo base (Qwen-Image-2.1), se trata de un modelo de generacion de imagenes condicionado por texto, pero no se especifican el tipo de backbone (difusion, transformer de difusion, etc.), el numero de pasos de muestreo, el codificador de texto asociado ni la resolucion nativa.
 
-La innovación principal de esta publicación es la cuantización del transformador de difusión a múltiples precisiones para ejecución local: desde BF16 (14,23 GB) hasta Q4_0 (4,05 GB en la variante base y 4,15 GB en la variante "uncensored"). La variante "Uncensored" modifica los pesos del modelo base para relajar las restricciones de contenido, aunque no se documenta la metodología exacta de ese proceso. La cuantización INT8 ConvRot y NVFP4 son formatos de baja precisión orientados a GPUs modernas con aceleración de tensor cores.
+Tampoco hay datos sobre el entrenamiento: numero de tokens, composicion del dataset, tecnicas de ajuste (RLHF, DPO, fine-tuning) ni procesos de "uncensoring" aplicados por el autor. La unica informacion tecnica verificable es que se trata de una cuantizacion GGUF del modelo Qwen/Qwen-Image-2.1, orientada a ComfyUI, y que el autor la etiqueta como "Uncensored" y "Abenzerps", sin que se documente el procedimiento seguido.
 
 ## Capacidades
 
-- Generación de imágenes a partir de texto (text-to-image), según la etiqueta `pipeline_tag` del Hub.
-- Integración con ComfyUI mediante el nodo `Unet Loader (GGUF)` y el fork `leejet/ComfyUI-GGUF`, que añade soporte nativo para la arquitectura `ModelQwenImage`.
-- Uso de codificador de texto Qwen3-VL 8B, lo que sugiere capacidad de comprensión de prompts complejos y posiblemente multimodales (no confirmado en la información disponible).
-- Variante "Uncensored" con restricciones de contenido relajadas respecto al modelo base.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni otros modos especiales, al tratarse de un modelo de generación de imágenes.
+- Generacion de imagenes a partir de texto (pipeline text-to-image).
+- Integracion con ComfyUI mediante el nodo comfyui-gguf, segun las etiquetas del repositorio.
+- Ejecucion en formato GGUF, lo que facilita el despliegue en entornos con VRAM limitada.
+- Variante "uncensored": el autor indica que se han relajado las restricciones de contenido del modelo original, aunque no se detalla el alcance.
+- Soporte de tool calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible.
+- Capacidades especiales (vision, audio, thinking mode): no disponible.
 
 ## Casos de uso
 
-- Generación de ilustraciones para proyectos personales en local: el modelo puede ejecutarse en ComfyUI con la cuantización Q4_K_M (4,60 GB) en GPUs de consumo, permitiendo generar imágenes sin depender de servicios en la nube.
-- Prototipado de pipelines de diseño gráfico: la integración con ComfyUI permite encadenar nodos de preprocesado, generación y postprocesado para flujos de trabajo de diseño iterativo.
-- Investigación sobre cuantización de modelos de difusión: las múltiples variantes (BF16, FP8, INT8, NVFP4, MLX, GGUF Q4-Q8) permiten comparar calidad frente a tamaño en un mismo modelo base.
-- Generación de contenido creativo sin filtros: la variante "Uncensored" está orientada a usuarios que necesitan prompts que el modelo base rechazaría, en contextos de investigación artística o creación de contenido para adultos (con las advertencias legales correspondientes).
-- Evaluación de modelos de difusión en entornos con VRAM limitada: las cuantizaciones Q4_0 (4,15 GB) y MLX 4-bit (4,00 GB) permiten ejecutar el modelo en GPUs de 8 GB o menos, aunque con pérdida de calidad respecto a BF16.
-- Despliegue en macOS con Apple Silicon: las variantes MLX (4, 6 y 8 bits) están específicamente formatadas para el framework MLX de Apple, permitiendo ejecución nativa en chips M-series.
-- Benchmarking de calidad de cuantización: el repositorio incluye una imagen de benchmark (`assets/Qwen-Image-2.1-Benchmark.png`) que permite comparar visualmente la calidad de las distintas cuantizaciones.
+- Generacion de ilustraciones en ComfyUI: el modelo se carga como nodo GGUF dentro de un flujo de ComfyUI, permitiendo generar imagenes a partir de prompts de texto en un entorno visual sin necesidad de escribir codigo.
+- Prototipado de conceptos visuales: util para equipos de diseno que necesitan explorar variaciones de una idea rapidamente, aprovechando la cuantizacion GGUF para iterar en GPU de consumo.
+- Creacion de assets para proyectos personales: generacion de fondos, texturas o ilustraciones para juegos indie o proyectos creativos, donde la variante uncensored amplia el rango de prompts aceptados.
+- Investigacion sobre cuantizacion de modelos de difusion: el repositorio sirve como caso de estudio para medir el impacto de GGUF en calidad de imagen y velocidad de inferencia frente al modelo base en precision completa.
+- Pruebas de pipelines text-to-image en local: desarrolladores que quieran validar un flujo de generacion de imagenes sin depender de APIs externas pueden usar este GGUF como punto de partida.
+- Evaluacion comparativa de variantes comunitarias: investigadores interesados en el efecto del "uncensoring" sobre la fidelidad al prompt pueden comparar esta variante con el modelo base Qwen/Qwen-Image-2.1.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks numéricos en la información disponible. El repositorio incluye una imagen de benchmark (`assets/Qwen-Image-2.1-Benchmark.png`) que no se ha podido analizar en esta ficha.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (solo transformador de difusión): 4,00 GB (MLX 4-bit) a 14,23 GB (BF16). A esto hay que sumar el codificador de texto: 17,53 GB en BF16 o 9,35 GB en INT8 ConvRot, y el VAE (676 MB).
-- VRAM total estimada con codificador INT8: aproximadamente 14 GB (Q4_K_M + INT8 + VAE) hasta 24 GB (BF16 + INT8 + VAE).
-- VRAM total estimada con codificador BF16: aproximadamente 22 GB (Q4_K_M + BF16 + VAE) hasta 32 GB (BF16 + BF16 + VAE).
-- GPU recomendadas: NVIDIA A100/H100 para BF16 sin compromisos; RTX 4090 (24 GB) para Q8_0 o Q6_K con codificador INT8; RTX 3090/4080 (16-24 GB) para Q5_K_M o Q4_K_M con codificador INT8.
-- Cabe en GPU de consumo: sí, con cuantizaciones Q4_0/Q4_K_M y codificador INT8 en GPUs de 12-16 GB; en GPUs de 8 GB es ajustado y puede requerir offloading.
-- Opciones de despliegue: ComfyUI con ComfyUI-GGUF (fork `leejet`), MLX para Apple Silicon (variantes MLX), y presumiblemente llama.cpp/diffusers para los GGUF (no confirmado en la información disponible).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no disponible de forma explicita. Con 7.115.124.736 parametros, la inferencia en precision completa requeriria del orden de 14 GB solo para pesos, mas overhead de activaciones y del codificador de texto; las cuantizaciones GGUF reducen ese requisito, pero no se documentan los niveles ni sus tamanos.
+- GPU recomendadas: no disponible. Por el tamano del modelo, cabria esperar GPU de gama alta (RTX 4090, A100, H100) para las cuantizaciones mayores, pero no hay datos confirmados.
+- Compatibilidad con GPU de consumo: no confirmada; depende del nivel de cuantizacion GGUF elegido, que no se detalla.
+- Opciones de despliegue: ComfyUI con el nodo comfyui-gguf (segun las etiquetas del repositorio). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que en cualquier caso no son el runtime habitual para modelos de difusion.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros (difusión) | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen-Image-2.1 (base) | 7.115 M | no disponible | benchmark visual en repo | qwen-research | Hugging Face |
-| Qwen-Image-2.1-Uncensored-Abenzerps-GGUF | 7.115 M | no disponible | no disponible | qwen-research | Hugging Face (este repo) |
-| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Qwen-Image-2.1-Uncensored-Abenzerps-GGUF | 7.115.124.736 | no disponible | GGUF | qwen-research | Acceso restringido (gated) |
+| Qwen/Qwen-Image-2.1 (modelo base) | no disponible | no disponible | no disponible | qwen-research | no disponible |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. La comparativa se limita al modelo base frente a esta variante cuantizada.
+No se dispone de informacion suficiente para establecer una comparativa con alternativas concretas de la misma categoria (modelos de difusion text-to-image cuantizados en GGUF). El unico punto de comparacion documentado es el modelo base Qwen/Qwen-Image-2.1, del que no se detallan parametros, contexto ni formato en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible. Al ser una variante "Uncensored", es previsible que el modelo genere contenido que el base rechazaría, con los riesgos legales y éticos asociados.
-- Riesgo de alucinación: no aplica en el sentido habitual de modelos de lenguaje; en generación de imágenes, el riesgo es de artefactos visuales y prompts mal interpretados, especialmente en cuantizaciones agresivas (Q4_0, MLX 4-bit).
-- Limitaciones de contexto o idioma: no disponible.
-- Restricciones de licencia: la licencia `qwen-research` restringe el uso comercial. Cualquier despliegue en producción requiere revisar los términos de la licencia del modelo base Qwen/Qwen-Image-2.1.
-- Caveat importante: el repositorio tiene 0 descargas y 0 likes, y fue creado en diciembre de 2026, lo que sugiere que es una publicación reciente y sin validación comunitaria. Los enlaces de la model card apuntan al repositorio de `abenzerps`, no al de `Dr8g0nZ`, lo que puede indicar que este último es un espejo o una copia.
-- La cuantización Q4_0 y MLX 4-bit pueden degradar significativamente la calidad de imagen; se recomienda Q4_K_M como equilibrio.
-- El fork `leejet/ComfyUI-GGUF` es necesario para el soporte de `ModelQwenImage`; el fork `city96/ComfyUI-GGUF` puede fallar con el error `Unknown model architecture!`.
-- No se documenta la metodología de la modificación "Uncensored", lo que impide evaluar su reproducibilidad o seguridad.
+- La licencia qwen-research (etiqueta "other" en el Hub) impone restricciones de uso; es necesario revisar los terminos del modelo base antes de cualquier uso comercial.
+- El acceso es restringido (gated): requiere aceptar condiciones en Hugging Face, lo que anade una friccion al despliegue automatizado.
+- La variante "uncensored" implica que el modelo puede generar contenido que el modelo original rechazaria; el autor no documenta el alcance ni el metodo de ese relajamiento, lo que supone un riesgo en entornos de produccion o con usuarios finales.
+- No hay informacion sobre sesgos, idiomas soportados ni calidad de generacion; no se puede garantizar fidelidad al prompt ni consistencia entre cuantizaciones.
+- El repositorio tiene 7 descargas y 0 likes, sin validacion de la comunidad; la fiabilidad del empaquetado GGUF no esta contrastada.
+- El tamano del repositorio (105,2 GB) indica que contiene multiples cuantizaciones, pero no se detalla cuales; el usuario debe inspeccionar la lista de ficheros antes de descargar.
+- No se documentan requisitos de hardware ni rendimiento, por lo que el despliegue requiere pruebas propias.
+- No se especifica la longitud de contexto ni la resolucion de salida del modelo de difusion.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Dr8g0nZ/Qwen-Image-2.1-Uncensored-Abenzerps-GGUF
+- Repositorio en Hugging Face: https://huggingface.co/Dr8g0nZ/Qwen-Image-2.1-Uncensored-Abenzerps-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen-Image-2.1
-- Repositorio de archivos referenciado en la model card: https://huggingface.co/abenzerps/Qwen-Image-2.1-Uncensored-GGUF
-- ComfyUI: https://github.com/comfyanonymous/ComfyUI
-- ComfyUI-GGUF (fork con soporte Qwen-Image 2.1): https://github.com/leejet/ComfyUI-GGUF
-- Benchmark visual: https://huggingface.co/Dr8g0nZ/Qwen-Image-2.1-Uncensored-Abenzerps-GGUF/blob/main/assets/Qwen-Image-2.1-Benchmark.png

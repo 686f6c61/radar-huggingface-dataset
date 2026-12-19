@@ -1,0 +1,74 @@
+{
+  "schema": 2,
+  "id": "paysan/cohere-transcribe-nano-gguf-q8enc-q4dec",
+  "slug": "paysan-cohere-transcribe-nano-gguf-q8enc-q4dec",
+  "author": "paysan",
+  "url": "https://huggingface.co/paysan/cohere-transcribe-nano-gguf-q8enc-q4dec",
+  "created_at": "2026-12-19T09:54:53.000Z",
+  "updated_at": "2026-12-19T09:55:00.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "transcribe.cpp",
+    "vulkan",
+    "metal",
+    "speech-recognition",
+    "automatic-speech-recognition",
+    "base_model:CohereLabs/cohere-transcribe-2.0-nano",
+    "base_model:quantized:CohereLabs/cohere-transcribe-2.0-nano",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 456018823,
+  "parameters_human": "456.0M",
+  "storage_bytes": 485854240,
+  "storage_human": "486 MB",
+  "context_length": null,
+  "base_model": "CohereLabs/cohere-transcribe-2.0-nano",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Paysan — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Paysan",
+      "snippet": "Le paysan ou la paysanne est une personne pratiquant une activité agricole ou pastorale, culture du sol, élevage d'animaux en zone …"
+    },
+    {
+      "title": "paysan - Définitions, significations, synonymes | Le Robert",
+      "url": "https://dictionnaire.lerobert.com/definition/paysan",
+      "snippet": "paysan : définition, synonymes, orthographe et exemples. Homme, femme vivant à la campagne du travail de la terre…"
+    },
+    {
+      "title": "Définitions : paysan - Dictionnaire de français Larousse",
+      "url": "https://www.larousse.fr/dictionnaires/francais/paysan/58832",
+      "snippet": "1. Relatif aux paysans : Vie paysanne. Synonymes : agreste - campagnard - rural - rustique - terrien Contraires : citadin - urbain 2. …"
+    },
+    {
+      "title": "Définition de PAYSAN | Portail lexical",
+      "url": "https://www.cnrtl.fr/definition/paysan",
+      "snippet": "Définition de PAYSAN : Personne de la campagne qui vit de la culture du sol et de l'élevage des animaux"
+    },
+    {
+      "title": "Accueil Paysan - Chambre d’hôtes, gîte, camping, ferme, auberge à la ...",
+      "url": "https://www.accueil-paysan.com/",
+      "snippet": "Accueil Paysan est un réseau d’éducation populaire rassemblant des hommes et des femmes qui pratiquent l’accueil à la ferme et en …"
+    }
+  ]
+}

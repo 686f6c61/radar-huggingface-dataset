@@ -2,92 +2,83 @@
 
 ## Resumen
 
-AutoTeach · CarRacing road ahead es un clasificador de imagenes de proposito muy especifico: recibe la vista del conductor en el entorno CarRacing de Gymnasium (una captura RGB de 96×84 pixeles) y predice si la carretera que viene a continuacion gira a la izquierda, sigue recta o gira a la derecha. Lo desarrolla ruslanmv como parte del ecosistema BOT-MMORPG-AI y su modulo Premium AutoTeach, y se publica bajo licencia MIT.
+`autoteach-carracing-road` es un clasificador de imágenes entrenado para el entorno CarRacing de Gymnasium. El modelo, publicado por el usuario ruslanmv, recibe la vista del conductor (una imagen RGB de 96×84 píxeles de la carretera, sin la barra inferior del HUD) y devuelve una de tres clases: `left_turn`, `straight` o `right_turn`. Se enmarca en el proyecto BOT-MMORPG-AI, cuyo módulo AutoTeach permite entrenar clasificadores a partir de etiquetas derivadas automáticamente del propio entorno.
 
-El modelo no es un agente de conduccion ni un sistema de vision general: es un componente auxiliar de etiquetado y percepcion para pipelines de automatizacion de videojuegos. Su interes practico esta en que demuestra un flujo de entrenamiento supervisado con etiquetas derivadas del propio entorno (la geometria de la pista en las siguientes 8 baldosas), sin anotacion manual, y con una evaluacion honesta sobre pistas no vistas durante el entrenamiento.
+Se trata de un modelo pequeño basado en MobileNetV3 con 3 clases de salida y una latencia de aproximadamente 3 ms por imagen en CPU. Aunque no es un modelo de lenguaje ni un modelo fundacional, resulta relevante como ejemplo de entrenamiento supervisado autoetiquetado en entornos de simulación: las etiquetas se obtienen de la geometría de la pista (la curva en las siguientes 8 baldosas) en lugar de anotaciones manuales, lo que permite generar datasets de forma automática.
 
-Arquitectura y tamano: MobileNetV3 adaptado a entrada de 96×84 RGB con 3 clases de salida, entrenado en PyTorch. El autor reporta aproximadamente 3 ms por imagen en CPU. No se publican el numero de parametros ni la longitud de contexto (no aplica, al ser un clasificador de imagen).
+El modelo reporta una precisión del 97 % (2880/2959) sobre 12 pistas nuevas grabadas con otra semilla, frente al 57 % de un clasificador trivial que siempre predice `straight`. Está publicado bajo licencia MIT y su uso declarado es la investigación y el aprendizaje en CarRacing.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MobileNetV3 (clasificador de imagenes, CNN) |
+| Arquitectura | MobileNetV3 (clasificador de imágenes, 3 clases) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (clasificacion de imagen, entrada 96×84 RGB) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (entrada de imagen 96×84 RGB) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica (no procesa texto) |
+| Idiomas soportados | no aplica (modelo de visión, sin salida de texto) |
 | Licencia | MIT |
-| Formato de pesos | pesos PyTorch (carga con `torch.load(weights_only=True)`, hash verificado) |
+| Formato de pesos | pesos PyTorch (`torch.load` con `weights_only=True`, hash verificado) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una red convolucional MobileNetV3 que toma como entrada la imagen de la vista del conductor recortada (96×84 RGB, sin la barra inferior de la interfaz del juego) y produce una de tres clases: `left_turn`, `straight` o `right_turn`. La eleccion de MobileNetV3 responde a un objetivo de inferencia ligera en CPU, coherente con el uso previsto dentro de un bot que corre junto al juego.
+El modelo emplea MobileNetV3, la red convolucional ligera incluida en BOT-MMORPG-AI, adaptada a una entrada de 96×84 píxeles en RGB y a una cabeza de clasificación de 3 clases. La entrada corresponde a la vista del conductor del entorno CarRacing, recortando la barra inferior de la imagen.
 
-Los datos de entrenamiento proceden de 40 pistas aleatorias de CarRacing-v3 (Gymnasium 1.4) conducidas por un piloto simple de seguimiento de pista. Las etiquetas no son anotaciones humanas: se derivan de la geometria de la propia pista, calculando la curvatura en las siguientes 8 baldosas de carretera. Los tramos ambiguos entre "recto" y "giro" se excluyeron del conjunto para que la evaluacion fuera limpia. No se documentan en la informacion disponible el numero de imagenes de entrenamiento, la composicion exacta del dataset ni si hubo etapas de ajuste fino adicionales.
+El entrenamiento se realizó sobre 40 pistas aleatorias de CarRacing-v3 (Gymnasium 1.4) conducidas por un piloto seguidor de pista sencillo. Las etiquetas no son anotaciones humanas: se derivan de la propia pista, tomando la curvatura en las siguientes 8 baldosas de carretera. Las curvas intermedias entre "recto" y "giro" se excluyeron para que la tarea fuese inequívoca. El conjunto de evaluación incluyó imágenes reservadas de las pistas de entrenamiento (1127/1140 correctas) y 12 pistas nuevas grabadas posteriormente con otra semilla (2880/2959, 97 %).
 
 ## Capacidades
 
-- Clasificacion de imagen en tres clases discretas: giro a la izquierda, recto y giro a la derecha.
-- Percepcion de la carretera a corto plazo (curvatura en las siguientes 8 baldosas) desde la vista del conductor.
-- Inferencia muy rapida en CPU (aproximadamente 3 ms por imagen), apta para bucles en tiempo real.
-- Integracion con el ecosistema BOT-MMORPG-AI mediante el comando `predict` del modulo `ai_training`.
-- Carga segura de pesos (`weights_only=True` con verificacion de hash).
-- No soporta tool calling, agentes, razonamiento multi-paso, texto, audio ni vision general; es un clasificador cerrado.
+- Clasificación de imagen en 3 clases: `left_turn`, `straight`, `right_turn`.
+- Inferencia rápida en CPU (aproximadamente 3 ms por imagen).
+- Carga segura de pesos mediante `torch.load(weights_only=True)` con verificación de hash.
+- Integración con el pipeline de BOT-MMORPG-AI (`bot_mmorpg.plugins.ai_training.cli`).
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un clasificador de visión de dominio específico.
 
 ## Casos de uso
 
-- Automatizacion de CarRacing en investigacion: usar la prediccion de curvatura como senal de percepcion dentro de un agente que decide acelerar, frenar o girar, sustituyendo heuristicas basadas en pixeles por una clasificacion aprendida.
-- Etiquetado automatico de grabaciones de partidas: procesar fotogramas de sesiones de CarRacing y anotar cada uno con la direccion de la carretera, generando datasets para entrenar otros modelos.
-- Componente de un bot de conduccion en el ecosistema BOT-MMORPG-AI: integrar el clasificador en el pipeline existente para dar al bot una estimacion rapida de la geometria proxima sin coste de GPU.
-- Docencia y aprendizaje de vision por computador: ejemplo completo y reproducible de entrenamiento supervisado con etiquetas derivadas del entorno, util para practicar clasificacion de imagenes con MobileNetV3.
-- Evaluacion de robustez ante pistas nuevas: el modelo sirve como banco de pruebas para medir generalizacion entre semillas de generacion de pistas (97% de acierto en 12 pistas nuevas).
-- Prototipado rapido en hardware modesto: al inferir en CPU en milisegundos, permite desplegar el clasificador en portatiles o entornos sin GPU para experimentar con control de conduccion.
-- Sistema de asistencia o depuracion: mostrar la prediccion de curvatura en tiempo real para comparar el comportamiento de un piloto automatico con la geometria real de la pista.
+- Piloto automático en CarRacing: el modelo puede actuar como política de alto nivel que, a partir de la vista del conductor, decide si girar a izquierda, seguir recto o girar a derecha, integrándose en un bucle de control del entorno Gymnasium.
+- Generación automática de datasets de conducción: al derivar las etiquetas de la geometría de la pista, el modelo puede servir de referencia para etiquetar nuevas grabaciones sin intervención humana.
+- Investigación en aprendizaje por imitación: útil como baseline ligero para comparar políticas basadas en visión frente a políticas basadas en estado o en refuerzo.
+- Educación y demostraciones: ejemplo didáctico de entrenamiento supervisado autoetiquetado con MobileNetV3 en un entorno de simulación.
+- Prototipado de bots para juegos de carreras: el modelo puede embeberse en un agente más amplio que combine la clasificación de la curva con control de velocidad y frenado.
+- Evaluación de robustez frente a pistas nuevas: sirve para medir la generalización de clasificadores de visión entrenados con etiquetas derivadas de la simulación.
 
 ## Benchmarks y rendimiento
 
-| Prueba | Acierto |
-|---|---|
-| Imagenes reservadas de las pistas de entrenamiento | 1127 / 1140 |
-| 12 pistas nuevas (grabadas despues con otra semilla) | 2880 / 2959 (97%) |
-| Linea base "siempre recto" en pistas nuevas | 1698 / 2959 (57%) |
-| F1 por clase (giro a la derecha) | 0.96 |
-| F1 por clase (giro a la izquierda y recto) | 0.98 |
+| Test | Aciertos | Precisión |
+|---|---|---|
+| Imágenes reservadas de las pistas de entrenamiento | 1127 / 1140 | 98,9 % |
+| 12 pistas nuevas (otra semilla) | 2880 / 2959 | 97,3 % |
+| Baseline trivial ("siempre recto") | 1698 / 2959 | 57,4 % |
 
-El autor senala que el rendimiento es algo inferior en giros a la derecha porque las pistas de CarRacing contienen menos giros de ese tipo. No se publican resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros), ya que no aplican a este tipo de modelo.
+El autor señala que el modelo es algo más débil en giros a la derecha (F1 0,96) que en giros a la izquierda y rectas (F1 0,98), porque las pistas de CarRacing contienen menos giros a la derecha.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; el modelo esta disenado para inferencia en CPU y no requiere GPU.
-- GPU recomendadas: no necesarias; cualquier GPU moderna puede acelerar la inferencia, pero no se documentan requisitos.
-- Cabe en GPU de consumo: si, aunque el caso de uso previsto es CPU.
-- Opciones de despliegue: el CLI de BOT-MMORPG-AI (`python -m bot_mmorpg.plugins.ai_training.cli predict --bundle autoteach-carracing-road imagen.png`); al ser pesos PyTorch, puede cargarse con PyTorch directamente. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI (no aplican a un clasificador de imagen de este tipo).
-- Latencia y throughput: aproximadamente 3 ms por imagen en CPU segun el autor; no se publican cifras de throughput agregado.
+- VRAM estimada para inferencia: mínima; el modelo es una MobileNetV3 y cabe holgadamente en cualquier GPU consumer. No se publica una cifra exacta de VRAM.
+- GPU recomendadas: no se especifican; cualquier GPU con soporte PyTorch es suficiente. La inferencia está optimizada para CPU (aproximadamente 3 ms por imagen).
+- Cabe en GPU consumer: sí, en cualquier modelo (por ejemplo, RTX 4090, RTX 3060 o inferiores).
+- Opciones de despliegue: PyTorch directamente, o el CLI de BOT-MMORPG-AI (`python -m bot_mmorpg.plugins.ai_training.cli predict --bundle autoteach-carracing-road my_picture.png`). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje.
+- Latencia y throughput estimados: aproximadamente 3 ms por imagen en CPU según el autor.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. Como referencia conceptual, los clasificadores de imagen ligeros de la familia MobileNetV3 (por ejemplo, las variantes estandar de torchvision) comparten arquitectura, pero no existe en la informacion disponible una comparativa directa con otros modelos especificos de CarRacing ni con clasificadores de curvatura de carretera.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| AutoTeach CarRacing road ahead | no disponible | no aplica | 97% en pistas nuevas | MIT | Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se han publicado comparativas con otros modelos en la información disponible. Como referencia interna del propio autor, el baseline trivial que siempre predice `straight` obtiene un 57,4 % en las 12 pistas nuevas, frente al 97,3 % del modelo. No se dispone de datos de otros clasificadores de visión para CarRacing en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo solo distingue tres clases discretas; no estima angulo de giro, velocidad ni distancia, por lo que no basta por si solo para controlar un vehiculo.
-- El rendimiento es menor en giros a la derecha (F1 0.96) que en giros a la izquierda y rectos (F1 0.98), debido al desbalance de las pistas de entrenamiento.
-- Entrenado exclusivamente con imagenes de CarRacing-v3 generadas por un piloto de seguimiento de pista; puede degradarse con variaciones visuales, resoluciones o recortes distintos a los de entrenamiento.
-- No se documentan sesgos eticos relevantes al no tratar datos humanos, pero si un posible sesgo de dominio (solo pistas de CarRacing).
-- Riesgo de alucinacion no aplica en el sentido de generacion de texto, pero si existe riesgo de clasificacion erronea en tramos ambiguos o ante cambios de iluminacion o textura no vistos.
-- La licencia MIT permite uso comercial, pero el autor limita explicitamente el proposito a investigacion y aprendizaje en CarRacing; no se incluyen archivos del juego.
-- No se publican parametros totales, numero de imagenes de entrenamiento ni curvas de aprendizaje, lo que limita la reproducibilidad completa.
-- El modelo fue creado y actualizado en diciembre de 2026 segun los metadatos; verificar la vigencia de los enlaces y del ecosistema BOT-MMORPG-AI antes de usarlo en produccion.
+- Sesgo de clase: el modelo rinde peor en giros a la derecha (F1 0,96) que en giros a la izquierda y rectas (F1 0,98), debido a la menor frecuencia de giros a la derecha en las pistas de CarRacing.
+- Dominio muy restringido: entrenado exclusivamente con la vista del conductor de CarRacing-v3 a 96×84 RGB; no es transferible a otras resoluciones, juegos o tareas de visión general.
+- Riesgo de alucinación: no aplica en el sentido de generación de texto, pero sí existe riesgo de clasificación errónea en curvas ambiguas o en condiciones de imagen distintas a las de entrenamiento.
+- Dependencia de la versión del entorno: los datos provienen de CarRacing-v3 con Gymnasium 1.4; cambios en el entorno o en el renderizado pueden degradar el rendimiento.
+- Licencia MIT: permite uso comercial, pero el uso declarado por el autor es investigación y aprendizaje en CarRacing.
+- No incluye archivos del juego; el usuario debe instalar `gymnasium[box2d]` por separado.
+- El repositorio figura con 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia comunitaria de uso en producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ruslanmv/autoteach-carracing-road
-- Repositorio BOT-MMORPG-AI: https://github.com/ruslanmv/BOT-MMORPG-AI
-- Entorno CarRacing de Gymnasium: https://gymnasium.farama.org/environments/box2d/car_racing/
+- Proyecto BOT-MMORPG-AI: https://github.com/ruslanmv/BOT-MMORPG-AI
+- Vídeo de demostración: https://huggingface.co/datasets/ruslanmv/bot-mmorpg-ai-videos/resolve/main/autoteach-carracing-road.mp4
+- Entorno CarRacing (Gymnasium): https://gymnasium.farama.org/environments/box2d/car_racing/

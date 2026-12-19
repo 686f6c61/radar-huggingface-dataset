@@ -2,82 +2,87 @@
 
 ## Resumen
 
-Bocian-35B-A3B-GGUF es la distribucion en formato GGUF del modelo Bocian-35B-A3B, un modelo de lenguaje de tipo Mixture of Experts (MoE) desarrollado por el usuario localhost-pl, orientado a generacion de texto conversacional y casos de uso de agentes. El modelo base cuenta con 35.896.293.748 parametros totales, lo que lo situa en la categoria de 35B, y esta especializado en polaco e ingles, con enfasis en el idioma polaco.
+Bocian-35B-A3B-GGUF es la distribucion cuantizada en formato GGUF del modelo Bocian S 1.01, un modelo de lenguaje de tipo Mixture of Experts (MoE) desarrollado por localhost-pl y orientado a generacion de texto, razonamiento y uso agéntico. El modelo base cuenta con 35.896.293.748 parametros totales y una nomenclatura A3B que indica aproximadamente 3.000 millones de parametros activos por token, lo que reduce el coste computacional por inferencia frente a un modelo denso del mismo tamano.
 
-La relevancia de esta publicacion radica en que ofrece una cuantizacion optimizada para llama.cpp (variante s14) mediante un esquema de cuantizacion mixta: el modelo principal en IQ3_S con un componente adicional de embeddings de capa en Q4_0, cargado mediante el parametro `--ple`. Ademas, requiere un parche especifico (`nvfp4_act_sat.patch`) para llama.cpp, ya que el modelo fue entrenado con cuantizacion de activaciones que la version limpia de llama.cpp no reproduce correctamente.
+Esta version GGUF esta pensada para su ejecucion en llama.cpp y requiere un parche especifico (`nvfp4_act_sat.patch`) porque el modelo fue entrenado con cuantizacion de activaciones que el llama.cpp estandar no reproduce; sin dicho parche la generacion produce texto corrupto. El modelo soporta polaco (pl) e ingles (en), incorpora modo de razonamiento configurable (con etiquetas think y niveles `low`, `high`, `xhigh` y `off`) y se distribuye bajo licencia Apache-2.0.
 
-La licencia es Apache-2.0, lo que permite uso comercial sin restricciones adicionales, y el modelo esta etiquetado para compatibilidad con endpoints. El repositorio ocupa 29.9 GB e incluye el modelo, los embeddings, el parche, un script de arranque y el chat template.
+La relevancia actual radica en que combina una arquitectura MoE eficiente con soporte de razonamiento y uso de herramientas, empaquetado en un unico archivo IQ3_S de 18,4 GB mas un archivo complementario de embeddings de capa de 11,5 GB, lo que permite ejecutarlo en equipos de consumo como un Mac con M4 Pro y 24 GB de memoria.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE), transformer |
+| Arquitectura | Mixture of Experts (MoE), transformer; detalles de capas y expertos no disponibles |
 | Parametros totales | 35.896.293.748 |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ3_S (modelo principal) + Q4_0 (embeddings de capa, `--ple`); cuantizacion de activaciones NVFP4 en entrenamiento |
-| Idiomas soportados | pl, en |
-| Licencia | Apache-2.0 (modelo); MIT (parche `nvfp4_act_sat.patch`) |
-| Formato de pesos | GGUF (llama.cpp) |
+| Parametros activos | Aproximadamente 3.000 millones (segun la nomenclatura A3B; cifra exacta no disponible) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | IQ3_S (archivo principal) y Q4_0 para embeddings de capa (archivo `ple`) |
+| Idiomas soportados | Polaco (pl) e ingles (en) |
+| Licencia | Apache-2.0 (modelo); MIT para el parche `nvfp4_act_sat.patch` |
+| Formato de pesos | GGUF (para llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura Mixture of Experts (MoE) con 35.896.293.748 parametros totales. La model card no detalla el numero de expertos, los parametros activos por token ni la composicion del dataset de entrenamiento. Se indica que el modelo fue entrenado con cuantizacion de activaciones (NVFP4), un detalle tecnicamente relevante porque implica que la inferencia debe reproducir ese esquema para obtener texto coherente; de ahi la necesidad del parche `nvfp4_act_sat.patch` sobre llama.cpp.
+El modelo es un Mixture of Experts con 35.896.293.748 parametros totales y aproximadamente 3.000 millones de parametros activos por token, segun la denominacion A3B. No se dispone de informacion detallada sobre el numero de capas, el numero de expertos, la dimension de las embeddings ni la composicion del dataset de entrenamiento.
 
-La distribucion GGUF emplea un esquema de cuantizacion mixta: el cuerpo del modelo en IQ3_S con un archivo separado de embeddings de capa en Q4_0 que se carga mediante el flag `--ple`. Esta separacion permite reducir el tamano total manteniendo los embeddings en una precision superior. No se dispone de informacion sobre el numero de tokens de entrenamiento, el uso de RLHF o DPO, ni innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
+La version 1.01, publicada el 18 de diciembre de 2026, es un reentrenamiento del modelo en todos los modos de razonamiento para corregir un fallo por el cual, en algunas configuraciones, el modelo no cerraba correctamente el bloque de razonamiento (etiquetas think). Ademas, se redujeron los pesos de todos los tokens del alfabeto chino en la capa de salida para limitar intrusiones accidentales de caracteres chinos. El modelo fue entrenado con cuantizacion de activaciones (NVFP4 con saturacion, segun el nombre del parche), una tecnica que el llama.cpp estandar no reproduce, de ahi la necesidad de aplicar `nvfp4_act_sat.patch` para obtener inferencia correcta. La version 1.0 original sigue disponible bajo el tag `v1.0`.
 
 ## Capacidades
 
 - Generacion de texto conversacional en polaco e ingles.
-- Razonamiento y generacion de codigo (capacidades inferidas por la categoria del modelo, no detalladas en la model card).
-- Soporte de agentes: el modelo esta etiquetado con `agent`, lo que indica orientacion a flujos de agente.
-- Soporte de tool calling / function calling: no confirmado explicitamente en la informacion disponible.
-- Capacidades multilingues limitadas a polaco e ingles.
-- Compatibilidad con la API de OpenAI a traves del servidor de llama.cpp en `http://127.0.0.1:18080/v1`.
-- Chat template incluido en el GGUF y como archivo `chat_template.jinja` independiente.
+- Modo de razonamiento (thinking) activado por defecto en nivel `high`, configurable por peticion mediante `chat_template_kwargs` con `reasoning_effort` en valores `low`, `high`, `xhigh` u `off`.
+- Uso de herramientas (tool calling) y flujos agénticos; la model card recomienda mantener el razonamiento activado para trabajo con herramientas.
+- Razonamiento multi-paso orientado a tareas de agente.
+- API compatible con OpenAI servida en `http://127.0.0.1:18080/v1` mediante el script `run_bocian.sh`.
+- Capacidad de desactivar el razonamiento globalmente arrancando el servidor con `BOCIAN_THINK=off`.
+- No se documentan capacidades de vision, audio ni generacion de imagenes.
 
 ## Casos de uso
 
-- Atencion al cliente en polaco: el modelo puede gestionar conversaciones multi-turno en polaco e ingles, aprovechando su orientacion conversacional y el chat template incluido para integrarse en un backend compatible con la API de OpenAI.
-- Asistentes de agente en produccion: la etiqueta `agent` y la compatibilidad con endpoints lo hacen adecuado para pipelines de agentes que requieran un modelo MoE de 35B con licencia Apache-2.0.
-- Generacion de codigo en entornos con GPU de consumo: la cuantizacion IQ3_S permite ejecutar un modelo de 35B en equipos con 24 GB de memoria unificada, como el Mac M4 Pro citado en la model card, lo que facilita su uso en desarrollo local.
-- Procesamiento de documentos en polaco: el enfasis en polaco lo hace util para tareas de resumen, extraccion y clasificacion de textos en ese idioma.
-- Despliegue en infraestructura propia con llama.cpp: el servidor incluido (`run_bocian.sh`) expone una API compatible con OpenAI, lo que simplifica la integracion en aplicaciones existentes.
-- Prototipado de aplicaciones conversacionales bilingues pl/en: el soporte de ambos idiomas permite construir asistentes que alternen entre polaco e ingles sin cambiar de modelo.
-- Evaluacion de tecnicas de cuantizacion de activaciones: el parche NVFP4 y el esquema mixto IQ3_S/Q4_0 lo convierten en un caso de estudio para investigacion sobre cuantizacion en llama.cpp.
+- Atencion al cliente en polaco e ingles: el modelo puede mantener conversaciones multi-turno en ambos idiomas y, con el modo de razonamiento en nivel `low` o `off`, reducir la latencia en respuestas simples; para consultas complejas se puede elevar a `high` o `xhigh`.
+- Agentes autonomos con uso de herramientas: la model card recomienda el razonamiento activado para trabajo agéntico, por lo que el modelo es adecuado para pipelines donde el agente invoca funciones externas y encadena varios pasos de razonamiento.
+- Asistentes de codigo integrados en IDE o CLI local: al ejecutarse en llama.cpp con API compatible con OpenAI, puede conectarse a clientes que esperen ese protocolo y funcionar sin conexion a servicios en la nube.
+- Procesamiento de documentos en polaco: al estar entrenado especificamente para polaco, es adecuado para resumen, extraccion y clasificacion de texto en ese idioma, un nicho con menos modelos disponibles que el ingles.
+- Despliegue en equipos de consumo: con el archivo IQ3_S de 18,4 GB mas el archivo `ple` de 11,5 GB, puede ejecutarse en un Mac con M4 Pro y 24 GB de memoria a unos 39 tokens por segundo, lo que habilita prototipos y uso personal sin GPU dedicada.
+- Razonamiento con control de coste: los niveles `reasoning_effort` permiten ajustar el presupuesto de razonamiento por peticion, util en entornos donde se quiere equilibrar calidad y latencia segun la tarea.
+- Evaluacion e investigacion de modelos MoE cuantizados: el repositorio incluye el parche, el script de arranque, la plantilla de chat y sumas SHA256, lo que facilita reproducir el entorno de inferencia en estudios comparativos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo indica que, tras el reentrenamiento a la version 1.01, el modelo obtiene resultados iguales o mejores que la version 1.0 en la mayoria de las pruebas, sin cifras concretas; los detalles se remiten a la pagina principal del modelo base.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: el modelo principal ocupa 18.4 GB (IQ3_S) y los embeddings de capa 11.5 GB (Q4_0), aunque estos ultimos se cargan mediante `--ple`; el total en disco es de 29.9 GB. La model card indica que se ha probado en un Mac M4 Pro con 24 GB de memoria unificada.
-- GPU recomendadas: no disponible. La prueba documentada es en Apple Silicon (M4 Pro, 24 GB).
-- Cabe en GPU de consumo: si, segun la prueba en Mac M4 Pro con 24 GB; no se confirma para GPUs NVIDIA de consumo con 24 GB.
-- Opciones de despliegue: llama.cpp (requiere el parche `nvfp4_act_sat.patch` y el commit `c873d177e151c955207439730fa5b6664d7ad5e0`), servidor con API compatible con OpenAI en `http://127.0.0.1:18080/v1`.
-- Latencia y throughput: no disponible.
+- VRAM/memoria estimada para inferencia: aproximadamente 18,4 GB para el archivo principal IQ3_S mas 11,5 GB para el archivo de embeddings de capa (`ple`), es decir, del orden de 30 GB en total si se cargan ambos.
+- Rendimiento documentado: unos 39 tokens por segundo en un Mac con M4 Pro y 24 GB de memoria.
+- GPU recomendadas: no se especifican modelos concretos; el despliegue documentado es en Apple Silicon (M4 Pro, 24 GB). No hay datos para A100, H100 ni RTX 4090.
+- Cabe en GPU de consumo: no hay confirmacion para GPUs NVIDIA de consumo; el caso validado es un equipo Apple con memoria unificada de 24 GB.
+- Opciones de despliegue: llama.cpp en el commit `c873d177e151c955207439730fa5b6664d7ad5e0` con el parche `nvfp4_act_sat.patch` aplicado, servido mediante `run_bocian.sh` con API compatible con OpenAI en el puerto 18080.
+- Latencia y throughput: 39 tokens por segundo en M4 Pro con 24 GB; no hay mas datos de latencia.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (MoE de ~35B especializados en polaco) ni datos de rendimiento que permitan una comparacion rigurosa.
+No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la informacion proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable con alternativas de la misma categoria.
+
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Bocian-35B-A3B-GGUF | 35,9B totales / ~3B activos | No disponible | Sin benchmarks publicados | Apache-2.0 | GGUF en Hugging Face |
+| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Requiere un parche especifico de llama.cpp (`nvfp4_act_sat.patch`) y un commit concreto; sin el parche, el modelo genera texto defectuoso, segun la model card.
-- La cuantizacion de activaciones NVFP4 usada en entrenamiento no se reproduce en llama.cpp limpio, lo que introduce una dependencia tecnica fragil para produccion.
-- Idiomas limitados a polaco e ingles; no hay soporte declarado para castellano ni otros idiomas.
-- Longitud de contexto no disponible, lo que impide evaluar su idoneidad para tareas de contexto largo.
-- Numero de parametros activos no disponible, por lo que no se puede estimar el coste computacional real por token.
-- Riesgo de alucinacion no evaluado en la informacion disponible.
-- Sesgos conocidos no documentados.
-- La licencia Apache-2.0 permite uso comercial, pero el parche tiene licencia MIT; ambas son permisivas y compatibles.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, sin validacion comunitaria documentada.
-- La model card remite a la pagina principal del modelo base para conocer las limitaciones completas, que no se detallan en esta ficha.
+- El modelo requiere obligatoriamente el parche `nvfp4_act_sat.patch` y un commit concreto de llama.cpp; sin el, la salida es texto corrupto. Esto limita su uso en despliegues estandar como vLLM, Ollama o TGI sin adaptaciones.
+- Idiomas limitados a polaco e ingles; no hay soporte documentado para castellano ni otros idiomas.
+- Riesgo de intrusiones de caracteres chinos en la salida, mitigado en la version 1.01 pero no eliminado por completo, segun la propia model card.
+- Riesgo de alucinacion no cuantificado; no se han publicado evaluaciones de fidelidad.
+- La longitud de contexto no esta documentada, lo que dificulta planificar cargas de trabajo con ventanas largas.
+- El razonamiento esta activado por defecto en nivel `high`, lo que incrementa la latencia; es necesario ajustar `reasoning_effort` o desactivarlo para respuestas rapidas.
+- La licencia Apache-2.0 permite uso comercial, pero el parche se distribuye bajo MIT y el modelo base tiene sus propias limitaciones documentadas en su pagina principal, que conviene revisar antes de produccion.
+- El tamano del repositorio (103,5 GB) indica que contiene multiples artefactos y revisiones; hay que seleccionar cuidadosamente los archivos a descargar.
+- No hay datos de rendimiento en GPU NVIDIA ni de despliegue en servidores, por lo que el uso en produccion a gran escala no esta validado.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/localhost-pl/Bocian-35B-A3B-GGUF
 - Modelo base: https://huggingface.co/localhost-pl/Bocian-35B-A3B
-- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Repositorio de llama.cpp: https://github.com/ggml-org/llama.cpp

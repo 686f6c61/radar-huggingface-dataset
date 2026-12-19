@@ -2,103 +2,106 @@
 
 ## Resumen
 
-Haru-4B-cmf es un empaquetado en formato CMF del modelo Haru-4B de higurashi-ai, un sistema de voz full-duplex (speech-to-speech) que escucha y habla de forma simultánea, de manera análoga a una conversación telefónica humana. Cada 133 ms procesa un frame de audio del usuario y emite un frame de audio propio junto con su transcripción textual. El modelo subyacente combina un modelo de lenguaje Qwen3.5-4B, proyectores de audio, una cabeza de generación MeanFlow y el códec VibeVoice.
+Haru-4B-cmf es un empaquetado en un unico archivo CMF del modelo Haru-4B de higurashi-ai, un modelo de voz full-duplex que escucha y habla simultaneamente, a razon de una trama de audio de 133 ms por paso. El repositorio lo publica infosave y lo distribuye para `cortiq`, un motor escrito en Rust sin dependencias de Python ni de frameworks de aprendizaje automatico, que integra en un solo archivo el modelo de lenguaje Qwen3.5-4B, los proyectores de audio, la cabeza MeanFlow y el codec VibeVoice.
 
-La aportación de este repositorio, publicado por infosave, es doble: por un lado, condensa todos los componentes (modelo de lenguaje, proyectores, cabeza MeanFlow y códec) en un único fichero CMF de 6,37 GB; por otro, permite ejecutarlo con `cortiq`, un motor escrito en Rust que no requiere Python ni frameworks de machine learning. Esto reduce la fricción de despliegue en entornos de producción y facilita la inferencia en GPU mediante CUDA, Vulkan o Metal.
+El modelo base esta disenado para conversacion natural en tiempo real: cada 133 ms consume una trama de audio del usuario y produce una trama de audio propio junto con texto. En una RTX A5000 con CUDA procesa cada trama en 23 ms, lo que supone 5,8 veces mas rapido que el tiempo real; con Vulkan son 53 ms y en un Apple M4 con Metal, 84 ms. El codec reproduce la referencia de PyTorch con un error de 1,3·10⁻³.
 
-El modelo es relevante porque demuestra que es posible una conversación de voz full-duplex con latencias muy por debajo del tiempo real (23 ms por frame de 133 ms en una RTX A5000 con CUDA, es decir, 5,8 veces más rápido que tiempo real) sin depender del ecosistema Python. La licencia es Apache-2.0, heredada del modelo original, y el repositorio no está avalado por higurashi-ai.
+La relevancia de este paquete es de despliegue: reduce todo el pipeline de voz a un archivo de 6,37 GB y a un binario de Rust, sin entorno Python. Es un modelo base preentrenado orientado a investigacion, no un asistente instruido ni una fuente fiable de hechos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de lenguaje Qwen3.5-4B combinado con proyectores de audio, cabeza MeanFlow y códec VibeVoice; full-duplex speech-to-speech |
-| Parametros totales | 4B (modelo de lenguaje base); el total del sistema completo no está disponible |
-| Parametros activos | no disponible (no es MoE según la información proporcionada) |
+| Arquitectura | Modelo de lenguaje Qwen3.5-4B con proyectores de audio, cabeza MeanFlow y codec VibeVoice; inferencia full-duplex trama a trama (133 ms) |
+| Parametros totales | 4B en el modelo de lenguaje (el resto de componentes no se detalla) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Solo q8_2f (8 bits) para el modelo de lenguaje; cabeza y códec en f16. Los pesos de 4 bits (q4tp) rompen el modelo |
+| Tipos de cuantizacion | q8_2f (8 bits) para el modelo de lenguaje; f16 para la cabeza y el codec. q4tp rompe el modelo |
 | Idiomas soportados | en, es, pt, de, fr, zh, ja, ru, ko |
 | Licencia | Apache-2.0 |
-| Formato de pesos | CMF (fichero único `haru-4b-q8_2f.cmf`, 6,37 GB) |
+| Formato de pesos | CMF (un unico archivo `haru-4b-q8_2f.cmf`, 6,37 GB) |
+| Libreria de inferencia | cortiq (Rust) |
+| Pipeline | audio-to-audio |
+| Modelo base | higurashi-ai/Haru-4B |
 
 ## Arquitectura y entrenamiento
 
-Haru-4B es un sistema de voz full-duplex construido sobre un modelo de lenguaje Qwen3.5-4B. A este se le añaden proyectores de audio que convierten las representaciones acústicas en tokens que el modelo de lenguaje puede procesar, una cabeza de generación MeanFlow para producir audio y el códec VibeVoice para la síntesis de voz. El procesamiento se realiza por frames de 133 ms: en cada paso el sistema consume un frame de audio del usuario y genera simultáneamente un frame de audio de salida y su texto asociado, lo que permite la escucha y el habla concurrentes.
+El paquete combina cuatro componentes en un unico archivo CMF: el modelo de lenguaje Qwen3.5-4B, los proyectores que convierten audio en representaciones para el modelo de lenguaje, una cabeza MeanFlow que genera el audio de salida y el codec VibeVoice que codifica y decodifica el audio. El funcionamiento es full-duplex: cada 133 ms entra una trama de audio del usuario y sale una trama de audio y texto del modelo, de forma que la escucha y el habla se solapan como en una llamada telefonica.
 
-El repositorio no documenta el volumen de datos de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La model card del autor del empaquetado indica que Haru-4B es un modelo base preentrenado liberado para investigación, que mantiene conversaciones naturales pero no está ajustado para seguir instrucciones como un asistente. La conversión a CMF re-cuantiza el modelo de lenguaje a 8 bits y mantiene la cabeza y el códec en f16; según el autor, el códec reproduce la referencia de PyTorch con un error de 1,3·10⁻³. No se dispone de más detalles sobre la innovación técnica interna del modelo original.
+El modelo de lenguaje se ha recuantizado a 8 bits (q8_2f) y la cabeza y el codec se mantienen en f16. El autor advierte de que la cuantizacion a 4 bits (q4tp) degrada el flujo de texto hasta convertirlo en ruido, incluso si solo las capas feed-forward se reducen a cuatro bits, por lo que no existe una version mas pequena. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO en la informacion proporcionada. La fidelidad del codec frente a la implementacion de referencia en PyTorch es de 1,3·10⁻³.
 
 ## Capacidades
 
-- Generación de voz full-duplex: escucha y habla de forma simultánea, procesando frames de 133 ms.
-- Conversión speech-to-speech con salida de audio y transcripción textual alineada.
-- Conversación multi-turno natural, con capacidad de mantener el hilo de una charla.
-- Clonación de voz mediante referencia: acepta de 3 s a 3 min de audio de un mismo hablante para fijar la voz de salida.
-- Soporte multilingüe en nueve idiomas: inglés, español, portugués, alemán, francés, chino, japonés, ruso y coreano.
-- Salida estéreo opcional (`--stereo`), con el usuario en el canal izquierdo y el modelo en el derecho.
-- Configuración de generación ajustable: temperatura (0,7 por defecto), top-k (25), guidance scale (1,5) y semilla.
-- Soporte de system prompt para definir una "character card" del personaje.
-- Opción `--speak-first` para que el modelo tome la iniciativa en la conversación.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Modo thinking, visión o audio de entrada más allá del propio flujo de voz: no disponible.
+- Conversacion de voz full-duplex: escucha y habla de forma simultanea con tramas de 133 ms.
+- Generacion de audio condicionada por una voz de referencia de entre 3 segundos y 3 minutos de un mismo hablante.
+- Salida conjunta de audio y texto, con transcripcion opcional en formato JSONL.
+- Conversacion multiturno natural en tiempo real.
+- Soporte de prompt de sistema para definir un personaje (character card).
+- Opcion de que el modelo hable primero (`--speak-first`).
+- Control de generacion mediante temperatura (0,7 por defecto), top-k (25), guidance scale (1,5) y semilla.
+- Multilingue: ingles, espanol, portugues, aleman, frances, chino, japones, ruso y coreano.
+- Ejecucion en CUDA, Vulkan y Metal mediante el motor cortiq.
+- No dispone de tool calling, function calling ni capacidades de agente documentadas.
 
 ## Casos de uso
 
-- Atención al cliente por voz: el modelo puede gestionar una conversación hablada en tiempo real con latencias de 23 ms por frame en CUDA, lo que permite respuestas ágiles y solapamiento natural entre turnos, adecuado para líneas de soporte telefónico.
-- Asistentes conversacionales embebidos: al ejecutarse con `cortiq` sobre CUDA, Vulkan o Metal sin Python, puede integrarse en aplicaciones de escritorio o dispositivos con GPU consumer, reduciendo la dependencia de infraestructura Python.
-- Demostraciones y prototipos de voz full-duplex: el flujo `cortiq duplex` permite procesar un `user.wav` y generar un `reply.wav` con salida estéreo, útil para evaluar la calidad de la conversación antes de desplegar un sistema en vivo.
-- Investigación en interacción hablada: el modelo base permite estudiar dinámicas de turnos, solapamiento y naturalidad conversacional en nueve idiomas, con control de temperatura, top-k y semilla para reproducibilidad.
-- Generación de contenido de audio con voz personalizada: usando `--reference` con 3 s a 3 min de un hablante autorizado, se puede producir audio con una voz concreta para podcasts, demos o narraciones, siempre que se tengan los derechos de la voz.
-- Pruebas de integración en pipelines Rust: al ser un motor nativo, puede incorporarse en servicios backend escritos en Rust que necesiten síntesis y reconocimiento de voz conjuntos sin orquestar procesos Python.
-- Evaluación de cuantización y rendimiento: el fichero único q8_2f permite medir latencia y throughput en distintas GPU (A5000, M4) y backends (CUDA, Vulkan, Metal) para dimensionar despliegues.
+- Prototipos de asistente de voz en tiempo real: el modelo procesa tramas de 133 ms en 23 ms con CUDA, lo que deja margen para una conversacion fluida con microfono en bucle usando el bucle duplex de `cortiq`.
+- Investigacion en interaccion full-duplex: permite estudiar solapamiento de turnos, tiempos de respuesta y naturalidad conversacional sin montar un pipeline Python completo.
+- Evaluacion de motores de inferencia sin Python: sirve para medir latencia y portabilidad de cortiq en CUDA, Vulkan y Metal sobre un modelo de voz real.
+- Generacion de voz con clonacion controlada: con `--reference` se fija una voz concreta de 3 s a 3 min para locuciones o dialogos sinteticos, siempre que se tengan derechos sobre la voz.
+- Creacion de contenido de audio conversacional: el modo `--stereo` separa usuario en el canal izquierdo y modelo en el derecho, util para montar dialogos y transcripciones sincronizadas.
+- Pruebas de personajes conversacionales: con `--system-prompt` se puede definir una ficha de personaje y evaluar su comportamiento en conversacion.
+- Despliegue en equipos sin GPU NVIDIA: las rutas Vulkan (53 ms por trama) y Metal en Apple M4 (84 ms por trama) permiten ejecutar el modelo en hardware alternativo manteniendo el tiempo real.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. Los únicos datos de rendimiento proporcionados son de latencia por frame:
+No se han publicado resultados de benchmarks en la informacion disponible. Los unicos datos de rendimiento son de latencia por trama:
 
-| Backend / hardware | Latencia por frame de 133 ms | Aceleración vs. tiempo real |
-|---|---|---|
-| RTX A5000 (24 GB), CUDA | 23 ms | 5,8× |
-| RTX A5000, Vulkan | 53 ms | ~2,5× |
-| Apple M4 (24 GB), Metal | 84 ms | ~1,6× |
+| Plataforma | Backend | Latencia por trama de 133 ms | Factor frente a tiempo real |
+|---|---|---|---|
+| RTX A5000 (24 GB) | CUDA | 23 ms | 5,8x |
+| RTX A5000 (24 GB) | Vulkan | 53 ms | ~2,5x |
+| Apple M4 (24 GB) | Metal | 84 ms | ~1,6x |
 
-El prompt y la referencia de voz se procesan una sola vez y tardan entre 4 y 13 s. El códec coincide con la referencia de PyTorch con un error de 1,3·10⁻³.
+El prompt y la referencia de voz se procesan una sola vez, con un coste de 4 a 13 s. La fidelidad del codec frente a la referencia de PyTorch es de 1,3·10⁻³.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el fichero pesa 6,37 GB; se ha validado en una RTX A5000 de 24 GB y en un Apple M4 de 24 GB de memoria unificada. No se especifica el mínimo exacto de VRAM, pero al ser un único fichero de 6,37 GB se necesita al menos esa cantidad más el overhead del motor.
-- GPU recomendadas: RTX A5000 (24 GB) con CUDA para máxima velocidad (23 ms/frame); cualquier GPU compatible con Vulkan (53 ms/frame en A5000); Apple Silicon con Metal (84 ms/frame en M4).
-- Cabe en GPU consumer: no se confirma explícitamente; el tamaño del fichero (6,37 GB) sugiere que podría caber en GPU con 8-12 GB de VRAM, pero no hay datos publicados al respecto.
-- Opciones de despliegue: `cortiq` (motor Rust), instalable con `cargo install cortiq-cli --features cuda` para NVIDIA, o sin esa feature para Vulkan o Metal. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 23 ms por frame de 133 ms en CUDA (5,8× tiempo real), 53 ms en Vulkan y 84 ms en Metal. El prompt y la referencia de voz añaden 4-13 s de procesamiento inicial.
+- VRAM estimada: el archivo pesa 6,37 GB en disco; con el modelo de lenguaje en 8 bits y cabeza y codec en f16, el modelo cabe en GPUs de 24 GB con margen amplio. No se indica un minimo oficial de VRAM.
+- GPU recomendadas: RTX A5000 (24 GB) es la referencia medida; Apple M4 (24 GB) con Metal funciona en tiempo real.
+- Cabe en GPU de consumo: no se han publicado mediciones en GPUs de consumo, pero el tamano del archivo (6,37 GB) es compatible con tarjetas de 8-12 GB o superiores; no hay datos de latencia para confirmarlo.
+- Opciones de despliegue: motor `cortiq` (Rust), con backend CUDA (feature `cuda`), Vulkan o Metal. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 23 ms por trama de 133 ms en RTX A5000 con CUDA; 53 ms con Vulkan; 84 ms en Apple M4 con Metal. El procesamiento inicial de prompt y referencia tarda entre 4 y 13 s.
+- No existe version de 4 bits: q4tp degrada la salida de texto hasta ruido, segun el autor.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. El modelo base es higurashi-ai/Haru-4B, del que este repositorio es una conversión cuantizada a CMF; no se han facilitado datos de otras alternativas de speech-to-speech full-duplex para establecer una comparación rigurosa.
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Modalidad | Licencia | Motor |
 |---|---|---|---|---|---|
-| Haru-4B-cmf (este) | 4B (LM) | no disponible | Apache-2.0 | CMF (q8_2f) | Full-duplex, motor Rust, 23 ms/frame en CUDA |
-| higurashi-ai/Haru-4B | 4B | no disponible | Apache-2.0 | no disponible | Modelo original en PyTorch |
-| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Haru-4B-cmf (infosave) | 4B (LLM) | no disponible | audio-to-audio full-duplex | Apache-2.0 | cortiq (Rust) |
+| Haru-4B (higurashi-ai) | 4B (LLM) | no disponible | audio-to-audio full-duplex | Apache-2.0 | PyTorch (referencia) |
+| Alternativas de voz full-duplex | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+La unica comparativa directa disponible es con el modelo original higurashi-ai/Haru-4B: mismo modelo y misma licencia, pero el paquete de infosave lo recuantiza a 8 bits y lo empaqueta en un unico CMF para cortiq, eliminando la dependencia de Python y de PyTorch. No se dispone de datos de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un modelo base preentrenado para investigación: mantiene conversaciones naturales pero no es una fuente fiable de hechos y no sigue instrucciones como un asistente.
-- Riesgo de alucinación: al no estar ajustado para exactitud factual, puede generar afirmaciones incorrectas con fluidez.
-- La cuantización a 4 bits rompe el modelo: con q4tp, incluso limitando a 4 bits solo las capas feed-forward, el flujo de texto se convierte en ruido. No existe un fichero más pequeño que el q8_2f de 6,37 GB.
-- Clonación de voz: el modelo puede imitar la voz de un clip de referencia; solo deben usarse voces sobre las que se tengan derechos. Esto conlleva riesgos de suplantación y requiere controles de uso.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el repositorio no está hecho ni avalado por higurashi-ai, y el modelo original se libera para investigación; conviene revisar las condiciones del modelo base.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria del empaquetado.
-- No se documentan sesgos conocidos, longitud de contexto ni comportamiento en idiomas distintos de los nueve listados.
-- Dependencia del motor `cortiq` y del formato CMF: no es directamente compatible con ecosistemas como transformers, vLLM o llama.cpp.
-- El procesamiento inicial del prompt y la referencia de voz tarda entre 4 y 13 s, lo que afecta al arranque de cada sesión.
+- Es un modelo base preentrenado para investigacion: mantiene conversacion natural, pero no es una fuente de hechos ni sigue instrucciones como un asistente.
+- Riesgo de alucinacion alto en contenido factual, coherente con su naturaleza de modelo base no alineado como asistente.
+- La cuantizacion a 4 bits rompe el modelo: no hay una version mas ligera que la de 6,37 GB.
+- Clonacion de voz: el modelo imita la voz de la referencia; solo deben usarse voces sobre las que se tengan derechos.
+- No hay datos sobre longitud de contexto, sesgos conocidos ni comportamiento fuera de los nueve idiomas listados.
+- La licencia Apache-2.0 permite uso comercial, pero el repositorio no esta hecho ni respaldado por higurashi-ai.
+- El despliegue depende del motor cortiq y del formato CMF; no hay soporte documentado en los motores de inferencia habituales.
+- El procesamiento inicial de prompt y referencia anade entre 4 y 13 s de latencia antes de la primera trama.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/infosave/Haru-4B-cmf
 - Modelo base: https://huggingface.co/higurashi-ai/Haru-4B
 - Repositorio del motor CMF: https://github.com/infosave2007/cmf
-- Repositorio de Haru (demo en vivo con micrófono): https://github.com/higurashi-ai/Haru
-- Muestra de conversación: https://huggingface.co/infosave/Haru-4B-cmf/resolve/main/samples/conversation_stereo.mp3
-- Referencia de voz: https://huggingface.co/infosave/Haru-4B-cmf/resolve/main/samples/voice_reference.mp3
+- Repositorio Haru (demo en vivo con microfono): https://github.com/higurashi-ai/Haru
+- Crate cortiq-core: https://crates.io/crates/cortiq-core
+- Muestra de conversacion: https://huggingface.co/infosave/Haru-4B-cmf/resolve/main/samples/conversation_stereo.mp3
+- Voz de referencia de la muestra: https://huggingface.co/infosave/Haru-4B-cmf/resolve/main/samples/voice_reference.mp3
+- Perfil del autor: https://huggingface.co/infosave

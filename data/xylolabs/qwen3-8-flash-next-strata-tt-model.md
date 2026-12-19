@@ -2,91 +2,101 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-Strata-tt-model es un paquete de despliegue publicado por Xylolabs para ejecutar el modelo Qwen/Qwen3.8-Flash-Next sobre hardware Tenstorrent Blackhole. No se trata de un modelo entrenado desde cero ni de un fine-tune con pesos propios: el repositorio no almacena copias de los pesos y estos se cargan directamente desde el modelo base de Qwen (revision `812d96e10a0d`). Lo que aporta el bundle es la pila de software (tt-strata, tensix-runner y tensix-kernels sobre `ttnn==0.83.0`) y la configuracion de paralelismo tensor y experto (TP4+EP4) necesaria para servir el modelo en cuatro chips Blackhole.
+Qwen3.8-Flash-Next-Strata-tt-model es un paquete de despliegue publicado por Xylolabs que permite ejecutar el modelo base Qwen/Qwen3.8-Flash-Next sobre hardware Tenstorrent Blackhole, concretamente en una configuración P300x2 con cuatro chips en anillo 1x4 (TT-QuietBox 2). No se trata de un modelo nuevo entrenado desde cero, sino de un port comunitario con cuantización y sharding específicos para el acelerador, distribuido a través del ecosistema tt-model-manager de Tenstorrent con un servidor HTTP compatible con la API de OpenAI.
 
-El modelo base es un transformer de tipo mezcla de expertos (MoE) de la familia Qwen3.8, orientado a generacion de texto. El paquete esta pensado para el TT-QuietBox 2, un sistema con cuatro chips Blackhole p300c conectados en anillo 1x4, y expone un servidor HTTP compatible con la API de OpenAI. Es relevante para equipos que quieran evaluar inferencia de un MoE grande en aceleradores Tenstorrent en lugar de GPU convencionales, aunque se trata de un port comunitario experimental con un unico usuario concurrente y contexto por defecto de 4.224 tokens.
+El modelo subyacente es un transformer de tipo MoE (mixture of experts) de la familia Qwen3.8, según las etiquetas de la model card. El paquete emplea paralelismo tensorial y de expertos en una malla TP4+EP4 sobre los cuatro chips Blackhole, con un almacén de pesos EP4 en NVMe de aproximadamente 242 GB que se construye en el primer arranque a partir de los pesos originales de Qwen. La relevancia actual reside en que demuestra la viabilidad de servir modelos MoE grandes en aceleradores alternativos a GPU, con métricas de rendimiento publicadas y un flujo de despliegue reproducible mediante comandos `tt-model`.
 
-La ficha se centra en lo que documenta el autor del bundle; los detalles de arquitectura, entrenamiento y benchmarks del modelo base no se detallan en la informacion disponible y se marcan como no disponibles.
+La información disponible es limitada en cuanto a arquitectura interna, datos de entrenamiento y benchmarks de calidad: la model card se centra en el despliegue y el rendimiento en hardware, no en las capacidades del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) del modelo base Qwen3.8-Flash-Next; bundle de despliegue con paralelismo TP4+EP4 |
+| Arquitectura | Transformer MoE (según etiqueta `moe`; detalles internos no disponibles) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | 4.224 tokens por defecto (configuracion de servicio) |
-| Tipos de cuantizacion | no disponible (pesos cargados desde el modelo base; almacen EP4 en NVMe de ~242 GB) |
+| Longitud de contexto | 4.224 tokens por defecto en el servidor incluido |
+| Tipos de cuantizacion | no disponible (se menciona cuantización BFP/GPTQ en el repositorio tensix-bfp-gptq, sin detalle de formatos) |
 | Idiomas soportados | no disponible |
-| Licencia | qwen-community-1.0 para los pesos; Apache-2.0 para scripts y codigo de servidor del bundle |
-| Formato de pesos | Pesos upstream de Qwen cargados directamente; almacen local Strata EP4 (~242 GB en NVMe) construido en el primer arranque |
+| Licencia | qwen-community-1.0 para los pesos; Apache-2.0 para scripts y servidor del bundle |
+| Formato de pesos | Almacén EP4 Strata en NVMe (~242 GB); pesos originales en el repositorio Qwen/Qwen3.8-Flash-Next (commit `812d96e10a0d`) |
 
 ## Arquitectura y entrenamiento
 
-El bundle no define arquitectura propia: ejecuta el modelo base Qwen/Qwen3.8-Flash-Next, descrito por sus etiquetas como MoE, sobre la pila de Xylolabs. La ejecucion usa paralelismo tensor de grado 4 (TP4) y paralelismo de expertos de grado 4 (EP4) sobre cuatro chips Blackhole p300c en una topologia FABRIC_1D_RING 1x4, con `ttnn==0.83.0` como runtime y decodificacion trazada simple (MTP desactivado). El servidor es compatible con la API de OpenAI y se gestiona mediante `tt-model` (tt-model-manager, tt-model-cache y tt-model-catalog).
+La model card no describe la arquitectura interna del modelo base más allá de la etiqueta `moe`. El paquete de Xylolabs implementa un runtime de inferencia sobre `ttnn==0.83.0` con los componentes tt-strata, tensix-runner y tensix-kernels, configurado en modo TP4+EP4 sobre cuatro chips Blackhole p300c conectados en un anillo FABRIC_1D_RING. El almacén de pesos se genera localmente en el primer arranque a partir de los pesos upstream de Qwen y ocupa aproximadamente 242 GB en NVMe; una vez empaquetado, la carga en la GDDR6 de los cuatro chips tarda unos 136 segundos en frío.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base. El autor indica que el port es experimental y que pasa paridad capa por capa en CPU FP32, pero que las suites completas de tareas downstream aun no se han ejecutado. El primer arranque construye un almacen de pesos EP4 local de aproximadamente 242 GB en NVMe a partir de los pesos upstream; la carga en frio de pesos en la GDDR6 de los cuatro chips tarda unos 136 s una vez empaquetado el almacen.
+No hay información sobre el número de tokens de entrenamiento, la composición del dataset ni si el modelo base utilizó RLHF, DPO u otras técnicas de alineamiento. Tampoco se documentan innovaciones técnicas propias del modelo base. La innovación del paquete es de despliegue: un servidor HTTP compatible con OpenAI, decodificación trazada simple (sin MTP, es decir, sin decodificación especulativa multi-token), y soporte de tool calling verificado mediante el comando `tt-model check --tools`.
 
 ## Capacidades
 
-- Generacion de texto mediante un servidor HTTP compatible con la API de OpenAI.
-- Soporte de tool calling, verificable con el comando `tt-model check --tools`.
-- Servicio de un unico usuario concurrente (`max_num_seqs: 1`) con contexto por defecto de 4.224 tokens.
-- Razonamiento multi-turno limitado por la ventana de contexto configurada.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Vision, audio o modo thinking: no disponibles en la informacion proporcionada.
+- Generación de texto en modo conversacional y de completado, con servidor HTTP compatible con la API de OpenAI.
+- Soporte de tool calling / function calling, comprobable con `tt-model check --tools`.
+- Razonamiento multi-turno limitado por la ventana de contexto por defecto de 4.224 tokens.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Modo de razonamiento extendido (etiquetas think): no disponible en la información proporcionada.
+- Visión, audio u otras modalidades: no disponibles; el pipeline es text-generation y la model card indica explícitamente "text-only serving".
+- Concurrencia: el servidor está configurado con `max_num_seqs: 1`, es decir, un único usuario simultáneo.
 
 ## Casos de uso
 
-- Evaluacion de hardware Tenstorrent: desplegar el modelo base Qwen3.8-Flash-Next en un TT-QuietBox 2 para medir latencia, throughput y consumo energetico reales frente a alternativas en GPU.
-- Pruebas de tool calling en pipelines internos: usar `tt-model check --tools` y el endpoint compatible con OpenAI para validar flujos de function calling antes de integrarlos en produccion.
-- Prototipado de asistentes de texto en entorno controlado: con un solo usuario concurrente y 4.224 tokens de contexto, sirve para demos y pruebas de concepto de generacion de texto.
-- Investigacion en inferencia sobre aceleradores: estudiar el comportamiento de TP4+EP4 y del almacen Strata con cargas de prefill y decode medibles (por ejemplo, ISL 512 y OSL 128).
-- Benchmarking energetico: el bundle reporta potencia y energia por token (196,4 W y 3,202 J/token en el perfil p300x2), util para comparar eficiencia entre plataformas.
-- Validacion de paridad numerica: el autor documenta paridad capa por capa en CPU FP32, lo que permite usar el bundle para comprobar la correccion de la implementacion antes de escalar a tareas completas.
+- Evaluación de modelos MoE en aceleradores Tenstorrent: el paquete permite medir TTFT, throughput y consumo energético de Qwen3.8-Flash-Next en Blackhole sin depender de GPU, útil para equipos que comparan plataformas de inferencia.
+- Prototipado de asistentes conversacionales en entornos con restricciones de suministro de GPU: el servidor compatible con OpenAI permite conectar clientes existentes (SDK de OpenAI, frameworks de agentes) cambiando solo la URL base.
+- Pruebas de tool calling en pipelines de agentes: la verificación integrada `--tools` y la compatibilidad con la API de OpenAI facilitan validar flujos de function calling en un entorno controlado de un solo usuario.
+- Investigación en paralelismo de expertos: la configuración TP4+EP4 sobre cuatro chips y el almacén EP4 documentado sirven como referencia reproducible para estudiar sharding de MoE en hardware no-GPU.
+- Benchmarking energético: las métricas publicadas (196,4 W agregados, 3,202 J/token) permiten usar el paquete como banco de pruebas para eficiencia energética de inferencia.
+- Demostraciones en ferias o laboratorios con TT-QuietBox 2: el flujo `tt-model pull/serve/check` ofrece una puesta en marcha reproducible para mostrar inferencia local de un modelo Qwen3.8 en hardware Tenstorrent.
+- Validación de paridad numérica: la model card indica que la paridad capa por capa en CPU FP32 pasa, lo que permite usar el paquete como referencia para depurar kernels o comparar implementaciones.
 
 ## Benchmarks y rendimiento
 
-El autor publica un unico perfil de rendimiento medido en TT-QuietBox 2 (4 x Blackhole p300c, anillo 1x4, TDP de 125 W por chip, batch 1, decode trazado simple con MTP desactivado, `ttnn` 0.83.0):
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Sí se publican métricas de rendimiento del servidor en hardware Blackhole:
 
-| Perfil | ISL | OSL | Usuarios | TTFT (ms) | Prefill (tok/s) | Decode (tok/s/usuario) | Potencia (W) | Energia (J/token) |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| p300x2 | 512 | 128 | 1 | 1.151,2 | 444,76 | 61,34 | 196,4 | 3,202 |
+| Perfil | ISL | OSL | Usuarios | TTFT (ms) | pp (tok/s) | tg (tok/s) | Potencia (W) | J/tok | Notas |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| p300x2 | 512 | 128 | 1 | 1.151,2 | 444,76 | 61,34 | 196,4 | 3,202 | 4 chips TP4+EP4; d4096: 60,07 tok/s; 25,39 GiB/chip |
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+Medido en TT-QuietBox 2 (4 x Blackhole p300c, anillo 1x4, TDP de 125 W por chip), batch 1, decodificación trazada simple sin MTP, ttnn 0.83.0, potencia sumada de los cuatro chips a 4 Hz.
 
 ## Requisitos de hardware
 
-- Cuatro chips Tenstorrent Blackhole p300c conectados en anillo 1x4 (TT-QuietBox 2 o dos p300x2).
-- Linux x86_64, TT-KMD >= 2.11 y `tt-model` (tt-model-manager) instalado.
-- Almacenamiento NVMe con al menos ~242 GB libres para el almacen de pesos EP4 Strata en el primer arranque.
-- Memoria por chip: 25,39 GiB por chip segun la nota del perfil medido.
-- Toolchain SFPI 7.96.0 (el `install.sh` lo instala en el venv del bundle si difiere del host).
-- Despliegue mediante `tt-model pull` y `tt-model serve` con servidor HTTP compatible con OpenAI; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI en esta informacion (la etiqueta `vllm` aparece en el repositorio, pero el procedimiento descrito usa tt-model).
-- Latencia y throughput de referencia: TTFT de 1.151,2 ms, prefill de 444,76 tok/s y decode de 61,34 tok/s por usuario con ISL 512 y OSL 128.
-- No cabe en GPU de consumo: requiere hardware Tenstorrent Blackhole.
+- Hardware obligatorio: 4 chips Tenstorrent Blackhole en anillo 1x4 (TT-QuietBox 2 o 2 x p300c). No es ejecutable en GPU convencional ni en CPU.
+- Memoria: aproximadamente 25,39 GiB de GDDR6 por chip en la configuración TP4+EP4.
+- Almacenamiento: unos 242 GB en NVMe para el almacén EP4 Strata, construido en el primer arranque.
+- Sistema: Linux x86_64, TT-KMD >= 2.11, SFPI 7.96.0 (el `install.sh` lo aprovisiona en el venv del bundle si es necesario).
+- Software: `ttnn==0.83.0`, tt-model-manager (`tt-model`), tt-strata, tensix-runner y tensix-kernels.
+- Despliegue: servidor HTTP compatible con OpenAI en el puerto 20000 mediante `tt-model serve`; no se documentan opciones vLLM, llama.cpp, Ollama ni TGI para este paquete.
+- Latencia y throughput: TTFT de 1.151,2 ms con ISL 512 y OSL 128; 444,76 tok/s de prefill y 61,34 tok/s de generación para un usuario.
+- Tiempo de carga en frío: aproximadamente 136 s una vez empaquetado el almacén Strata.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de rendimiento ni especificaciones de modelos alternativos comparables.
+No se dispone de datos de modelos comparables en la información proporcionada. El paquete es un port específico de hardware y la model card no incluye comparaciones con otras implementaciones de Qwen3.8-Flash-Next ni con modelos de tamaño similar.
+
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen3.8-Flash-Next-Strata-tt-model | no disponible | 4.224 (por defecto) | 61,34 tok/s tg en P300x2 | qwen-community-1.0 (pesos) / Apache-2.0 (bundle) | Hugging Face, ecosistema tt-model |
+| Qwen/Qwen3.8-Flash-Next | no disponible | no disponible | no disponible | qwen-community-1.0 | Hugging Face |
+| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Requiere exactamente cuatro chips Blackhole en anillo 1x4; no funciona en configuraciones menores.
-- El primer arranque construye un almacen de pesos de ~242 GB en NVMe, lo que exige espacio y tiempo considerables.
-- Servicio solo de texto, un unico usuario concurrente (`max_num_seqs: 1`) y contexto por defecto de 4.224 tokens.
-- Port comunitario experimental: la paridad capa por capa en CPU FP32 pasa, pero las suites completas de tareas downstream no se han ejecutado.
-- La carga en frio de pesos tarda unos 136 s.
-- Riesgo de alucinacion y sesgos del modelo base: no documentados en la informacion disponible.
-- Licencia de los pesos `qwen-community-1.0`, con posibles restricciones para uso comercial que deben revisarse en el enlace de licencia del modelo base; los scripts y el servidor del bundle son Apache-2.0.
-- Idiomas soportados no documentados; no se garantiza cobertura multilingue.
+- Requiere exactamente 4 chips Blackhole en anillo 1x4; no hay soporte para configuraciones menores ni para GPU.
+- El primer arranque construye un almacén de pesos de ~242 GB en NVMe, lo que exige espacio en disco y tiempo de preparación.
+- Servicio solo de texto, un único usuario simultáneo (`max_num_seqs: 1`) y contexto por defecto de 4.224 tokens, insuficiente para muchas tareas de contexto largo.
+- Port comunitario experimental: la paridad capa por capa en CPU FP32 pasa, pero no se han ejecutado suites completas de tareas downstream, por lo que la calidad de salida no está validada de forma exhaustiva.
+- La carga en frío de pesos tarda unos 136 s, lo que afecta a escenarios de arranque frecuente o escalado.
+- Licencia de los pesos qwen-community-1.0: es necesario revisar sus términos antes de uso comercial; los scripts y el servidor del bundle son Apache-2.0.
+- Proyecto independiente no afiliado ni respaldado por Tenstorrent Inc.; las marcas mencionadas pertenecen a sus titulares.
+- No hay información sobre sesgos, idiomas soportados ni riesgo de alucinación específica del modelo base en la documentación disponible.
+- El modelo base no está descrito en detalle en esta ficha; para evaluar calidad conviene consultar la documentación de Qwen/Qwen3.8-Flash-Next.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Xylolabs/Qwen3.8-Flash-Next-Strata-tt-model
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/Qwen3.8-Flash-Next-Strata-tt-model
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
 - Licencia del modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next/blob/main/LICENSE
-- tt-strata: https://github.com/XylolabsInc/tt-strata/tree/a5dd6a4ce54401fde6a4760b99ef5c58c6f9a60a
-- tensix-runner: https://github.com/XylolabsInc/tensix-runner/tree/4643e3a330d8e5e4f9b9e2ecf6ba9015f36c9fa6
-- tensix-kernels: https://github.com/XylolabsInc/tensix-kernels/tree/d402c27338b8f267a45f9dcf790f3bef5800e62b
+- Repositorio tt-strata: https://github.com/XylolabsInc/tt-strata/tree/a5dd6a4ce54401fde6a4760b99ef5c58c6f9a60a
+- Repositorio tensix-runner: https://github.com/XylolabsInc/tensix-runner/tree/4643e3a330d8e5e4f9b9e2ecf6ba9015f36c9fa6
+- Repositorio tensix-kernels: https://github.com/XylolabsInc/tensix-kernels/tree/d402c27338b8f267a45f9dcf790f3bef5800e62b
+- Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
 - tt-model-manager: https://github.com/tenstorrent/tt-model-manager

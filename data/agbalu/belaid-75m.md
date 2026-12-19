@@ -2,73 +2,66 @@
 
 ## Resumen
 
-Belaid-75M es un modelo de clasificación de tokens (token-classification) de 75,1 millones de parámetros desarrollado por el usuario agbalu, especializado en la restauración de puntuación y uso de mayúsculas (truecasing) a nivel de discurso en lengua cabilia (taqbaylit, código `kab`, escritura latina). El modelo parte del backbone agbalu/Masinissa-73M y se ha afinado para procesar texto cabilio sin puntuar ni capitalizar —típicamente la salida bruta de un sistema de reconocimiento automático del habla, subtítulos sin normalizar o transcripciones OCR— y predecir simultáneamente, para cada palabra, qué signo de puntuación la sigue y qué capitalización ortográfica requiere.
+Belaid-75M es un modelo de clasificación de tokens de 75,1 millones de parámetros (75.147.533) desarrollado por agbalu para la restauración de puntuación y truecasing a nivel de discurso en cabileño (taqbaylit, código `kab`, escritura latina). Procesa texto sin puntuar y en minúsculas —como la salida cruda de sistemas ASR, subtítulos sin normalizar o transcripciones sin procesar— y predice simultáneamente, para cada palabra, qué signo de puntuación la sigue (`NONE`, `COMMA`, `PERIOD`, `QUESTION`, `COLON`) y el casing ortográfico exacto que requiere (`LOWER`, `UPPER_INIT`, `ALL_CAPS`).
 
-La relevancia del modelo reside en su enfoque a nivel de discurso continuo: frente a modelos de nivel de frase que procesan enunciados aislados, Belaid-75M opera sobre una ventana de contexto de 1.024 subtokens, lo que le permite identificar fronteras de cláusula, terminaciones de oración, preguntas, dos puntos, acrónimos y capitalización de clíticos con guion a lo largo de pasajes extensos de varias oraciones. Es un modelo de nicho para una lengua de bajos recursos, con licencia Apache 2.0 y un tamaño reducido que facilita su despliegue en entornos con recursos limitados.
+El modelo parte de `agbalu/Masinissa-73M` y está ajustado sobre una ventana de contexto de 1.024 tokens. A diferencia de modelos a nivel de oración que procesan enunciados aislados, Belaid-75M restaura puntuación y mayúsculas a lo largo de discurso continuo multi-oración, identificando límites de cláusula, terminaciones de oración, preguntas, dos puntos, acrónimos y capitalización de clíticos con guion en pasajes extensos. La restauración es no destructiva: no modifica la ortografía subyacente de las palabras, lo que lo convierte en una etapa de post-procesado apta para transcripciones ASR.
 
-El modelo no modifica la ortografía subyacente de las palabras: actúa como una etapa de posprocesamiento no destructiva sobre transcripciones ASR y texto sin puntuar. Con 137 descargas y sin likes en el momento de la consulta, se trata de un modelo reciente (creado en noviembre de 2026) orientado a un caso de uso muy específico dentro del ecosistema de lenguas amaziges.
+Su relevancia radica en cubrir una tarea de infraestructura lingüística para un idioma de bajos recursos como el cabileño, donde no existen modelos de puntuación a nivel de discurso con evaluación publicada. El modelo se distribuye bajo la licencia comunitaria AƔBALU Community Model License 1.0, gratuita para uso personal no comercial, educación, investigación y comunidad, pero con acuerdo comercial de pago obligatorio para uso empresarial.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (token-classification), backbone Masinissa-73M: 20 capas, hidden 512 |
-| Parametros totales | 75.147.533 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 1.024 subtokens |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | Cabilio (taqbaylit, `kab`, escritura latina) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
-| Pipeline | token-classification |
-| Modelo base | agbalu/Masinissa-73M |
-| Tamano del repo | 0,3 GB |
-| Etiquetas de salida | NONE, COMMA, PERIOD, QUESTION, COLON; LOWER, UPPER_INIT, ALL_CAPS |
+| Arquitectura | Transformer encoder (fine-tune de `agbalu/Masinissa-73M`, 20 capas, hidden 512) |
+| Parámetros totales | 75.147.533 (75,1 M) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | 1.024 tokens (subwords) |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | cabileño (`kab`, taqbaylit, bereber/amazigh, escritura latina) |
+| Licencia | agbalu-community-model-1.0 (uso no comercial gratuito; comercial con acuerdo) |
+| Formato de pesos | safetensors (librería `transformers`, requiere `custom_code`) |
 
 ## Arquitectura y entrenamiento
 
-Belaid-75M es un modelo transformer encoder de 20 capas y dimensión oculta 512, construido sobre el backbone Masinissa-73M (73M de parámetros) y afinado hasta los 75,1M de parámetros totales. La tarea es de clasificación de tokens con dos cabezas lógicas: una para el signo de puntuación que sigue a cada palabra (cinco clases: `NONE`, `COMMA`, `PERIOD`, `QUESTION`, `COLON`) y otra para la capitalización ortográfica exacta (`LOWER`, `UPPER_INIT`, `ALL_CAPS`). El modelo procesa ventanas de 1.024 subtokens, lo que le permite modelar discurso continuo de varias oraciones en lugar de enunciados aislados.
+Belaid-75M es un modelo de clasificación de tokens basado en un backbone transformer encoder de 20 capas y dimensión oculta 512, heredado de `agbalu/Masinissa-73M`. La cabeza de clasificación predice, para cada token de palabra, una etiqueta combinada de puntuación (5 clases) y casing (3 clases). El ajuste se realiza sobre una ventana de contexto de 1.024 subwords, lo que permite al modelo observar múltiples oraciones y cláusulas dentro de una misma ventana y resolver ambigüedades de segmentación discursiva que un modelo de utterance aislado no puede abordar.
 
-La información disponible no detalla el volumen de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO; estos datos figuran como no disponibles. La evaluación se realizó sobre un split diagnóstico retenido de discurso continuo multi-oración con 128 ventanas de contexto y 18.621 palabras, cubriendo 16 géneros diversos de cabilio (tesis, literatura, noticias, ensayos y habla transcrita). La innovación principal es el enfoque a nivel de discurso: el modelo restaura puntuación interna y terminal sin alterar la ortografía de las palabras, funcionando como una etapa de posprocesamiento no destructiva.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición exacta del dataset ni la existencia de fases de RLHF o DPO; la model card no los detalla. La evaluación se realiza sobre un split diagnóstico held-out de discurso continuo multi-oración compuesto por 128 ventanas de contexto y 18.621 palabras procedentes de 16 géneros cabileños diversos (tesis, literatura, noticias, ensayos y habla transcrita). El modelo requiere `custom_code` en `transformers`, lo que implica que la carga necesita `trust_remote_code=True` o la inclusión del código de arquitectura en el repositorio.
 
 ## Capacidades
 
-- Restauración de puntuación a nivel de discurso: predice puntos internos y terminales, comas, dos puntos y signos de interrogación tras cada palabra.
-- Truecasing exacto: distingue minúsculas, mayúscula inicial y todo en mayúsculas (`ALL_CAPS`) para acrónimos y nombres propios.
-- Procesamiento de discurso continuo multi-oración en ventanas de 1.024 subtokens, identificando fronteras de cláusula y terminaciones de oración.
-- Posprocesamiento de ASR: convierte transcripciones brutas sin puntuar en texto legible y capitalizado.
-- Restauración de acrónimos con alta precisión (0,971), preservando sustantivos comunes en minúscula.
-- Capitalización de clíticos con guion.
-- No modifica la ortografía subyacente de las palabras: la restauración es no destructiva.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: limitadas al cabilio; no apto para otras variantes del tamazight.
-- Modo thinking, visión o audio: no disponible.
+- Restauración de puntuación a nivel de discurso: inserta comas, puntos, dos puntos y signos de interrogación entre palabras de un pasaje continuo.
+- Truecasing exacto: decide entre minúsculas, mayúscula inicial y todo en mayúsculas para cada palabra.
+- Detección de acrónimos y siglas: restaura términos como MCB, HCA, FFS y RCD a mayúsculas completas con una precisión de 0,971.
+- Capitalización de clíticos con guion en pasajes extensos.
+- Procesamiento de discurso multi-oración dentro de una ventana de 1.024 subwords, identificando límites de cláusula y terminaciones de oración.
+- Post-procesado no destructivo: no altera la ortografía de las palabras, solo añade puntuación y casing.
+- Integración como etapa de post-procesado de ASR, subtítulos y transcripciones sin normalizar.
+- No soporta tool calling, function calling, agentes, visión, audio ni razonamiento multi-paso; es un modelo puramente de clasificación de tokens.
 
 ## Casos de uso
 
-- Posprocesamiento de reconocimiento automático del habla: el modelo recibe la salida bruta de un ASR en cabilio (texto sin puntuar ni capitalizar) y devuelve una transcripción con comas de cláusula, puntos, interrogaciones y mayúsculas correctas, lista para lectura humana. Su ventana de 1.024 subtokens permite procesar pasajes completos sin fragmentar el discurso.
-- Subtitulado y captioning: para flujos de subtítulos en cabilio, el modelo inserta comas de cláusula, signos de interrogación y terminadores de oración a lo largo de un pasaje continuo, mejorando la legibilidad de los subtítulos generados automáticamente.
-- Texto de archivo y OCR: sobre prosa sin capitalizar o salida de OCR, restaura mayúsculas iniciales, nombres propios, acrónimos (como MCB, HCA, FFS, RCD) y marcas sintácticas en la ortografía latina canónica del cabilio.
-- Normalización de corpus para investigación lingüística: convierte transcripciones de habla y textos sin normalizar en corpus puntuados y capitalizados de forma consistente, facilitando su uso en estudios de discurso y en el entrenamiento de otros modelos.
-- Preparación de datos para modelos de lenguaje en cabilio: al restaurar puntuación y mayúsculas en grandes volúmenes de texto sin normalizar, el modelo mejora la calidad de los corpus de preentrenamiento o ajuste fino para lenguas de bajos recursos.
-- Enriquecimiento de documentación institucional: para tesis, noticias y ensayos en cabilio que llegan sin puntuar o sin capitalizar, el modelo aplica la puntuación interna y terminal y las mayúsculas de acrónimos con precisión alta, reduciendo la revisión manual.
-- Cadena de posprocesamiento en pipelines de accesibilidad: integrado tras un ASR en aplicaciones de transcripción en vivo para hablantes de cabilio, donde la ventana de 1.024 subtokens permite mantener coherencia de puntuación entre oraciones consecutivas.
+- Post-procesado de transcripciones ASR en cabileño: el modelo recibe la salida cruda del reconocedor (texto sin puntuar y en minúsculas) y devuelve el mismo texto con puntuación y mayúsculas restauradas, mejorando la legibilidad sin tocar la ortografía. Es adecuado porque su entrenamiento se orienta explícitamente a este escenario y su ventana de 1.024 subwords cubre pasajes completos.
+- Normalización de subtítulos y streams de subtitulado: en flujos de subtitulado automático donde el texto llega sin puntuar, Belaid-75M inserta límites de oración y signos internos, lo que mejora la segmentación de líneas y la sincronización con el audio.
+- Segmentación discursiva para corpus lingüísticos: al predecir puntos y comas internos, el modelo permite reconstruir límites de cláusula y oración en corpus cabileños sin anotar, útil para tareas posteriores de análisis sintáctico o construcción de datasets.
+- Restauración de mayúsculas en documentos digitalizados: para textos cabileños obtenidos por OCR o conversión que pierden el casing, el modelo recupera mayúsculas iniciales y acrónimos con una precisión de 0,971 en siglas.
+- Preparación de datos para entrenamiento de modelos de lenguaje en `kab`: la puntuación y el casing restaurados mejoran la calidad de corpus de preentrenamiento y ajuste, un paso crítico en idiomas de bajos recursos donde el texto crudo suele carecer de normalización.
+- Evaluación y diagnóstico de sistemas ASR: comparar la salida puntuada del modelo con referencias humanas permite medir la calidad de la transcripción más allá de la tasa de error de palabras, detectando problemas de segmentación discursiva.
+- Procesado de documentos largos por ventanas: con 1.024 subwords de contexto, el modelo puede aplicarse a tesis, literatura y noticias divididas en ventanas solapadas, manteniendo coherencia de puntuación entre fragmentos contiguos.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el split diagnóstico retenido de discurso continuo (128 ventanas, 18.621 palabras), comparados con una línea base basada en reglas que capitaliza la primera palabra del fragmento y añade un punto final:
+Resultados declarados por el autor sobre el split diagnóstico held-out de discurso continuo (128 ventanas, 18.621 palabras, 16 géneros):
 
-| Metrica | Baseline de reglas | Belaid-75M |
+| Métrica | Baseline por reglas | Belaid-75M |
 |---|---|---|
 | Exact word casing accuracy | 0,000 | 0,940 |
 | Sentence-final mark accuracy | 0,925 | 0,961 |
-| Period F1 (interno y terminal) | 0,000 | 0,630 |
+| Period F1 (internal & terminal) | 0,000 | 0,630 |
 | Comma F1 | 0,000 | 0,623 |
 | Colon F1 | 0,000 | 0,600 |
 | Question F1 | 0,000 | 0,526 |
 | Acronym / all-caps F1 | 0,000 | 0,755 (precisión 0,971) |
-| False insertions / 1.000 palabras | 0,0 | 29,9 |
+| False insertions / 1.000 words | 0,0 | 29,9 |
 
 Rendimiento por clase:
 
@@ -80,50 +73,41 @@ Rendimiento por clase:
 | `COLON` | 178 | 172 | 0,610 | 0,590 | 0,600 |
 | `QUESTION` | 91 | 80 | 0,563 | 0,495 | 0,526 |
 
-Comparación con Belaid-31M (modelo del mismo autor para enunciados cortos):
-
-| | Belaid-31M | Belaid-75M |
-|---|---|---|
-| Backbone | Masinissa-31M, 12 capas, hidden 384 | Masinissa-73M, 20 capas, hidden 512 |
-| Contexto | 128 subtokens, un enunciado | 1.024 subtokens, discurso continuo |
-| Period F1 | 0,977 sobre 5.160 oraciones | 0,630 sobre puntos internos y terminales en prosa corrida |
-| Significado de "exacto" | 86,3% de oraciones completamente correctas | 94,0% de palabras capitalizadas correctamente |
-| Preguntas | 0,898 F1 sobre 861 preguntas | 0,526 F1 dentro de discurso continuo |
-| `ALL_CAPS` | limitado a dos clases de capitalización | 0,755 F1, 0,971 precisión |
-| Marcas sobre palabras que la referencia deja sin puntuar | — | 29,9 por 1.000 palabras |
+El baseline por reglas solo aplica una mayúscula inicial y un punto final, por lo que obtiene 0,000 de F1 en todos los signos internos. Belaid-75M restaura la estructura interna con 0,630 de F1 en puntos, 0,623 en comas, 0,600 en dos puntos y 0,526 en interrogaciones, además de 0,755 de F1 en acrónimos con precisión de 0,971.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 75,1M de parámetros en precisión completa (fp32) se requieren aproximadamente 0,3 GB solo para los pesos; en fp16/bf16, unos 0,15 GB. El repo ocupa 0,3 GB.
-- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM libre es suficiente; el modelo cabe holgadamente en tarjetas de consumo como RTX 3060, RTX 4060, RTX 4090, así como en A100 y H100 (ampliamente sobredimensionadas para este tamaño).
-- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna e incluso en CPU para cargas moderadas.
-- Opciones de despliegue: transformers (librería nativa, con `custom_code`), y previsiblemente exportación a ONNX o conversión a GGUF para llama.cpp/Ollama si se generan los artefactos; vLLM y TGI no están confirmados para este modelo.
-- Latencia y throughput estimados: no disponibles en la información proporcionada; por el tamaño (75M) se espera una latencia baja en GPU, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: al tratarse de un modelo de 75,1 M de parámetros, en fp32 ocupa aproximadamente 300 MB de pesos; en fp16 o bf16, unos 150 MB; en cuantización de 8 bits, unos 75 MB. La memoria total de inferencia depende del tamaño de lote y de la ventana de 1.024 tokens, pero se mantiene muy por debajo de 1 GB en configuraciones habituales.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es suficiente; también funciona en CPU para lotes pequeños. GPU de datacenter (A100, H100) solo tendrían sentido para procesar grandes volúmenes en paralelo.
+- Cabe en GPU consumer: sí, en prácticamente cualquier GPU con al menos 1-2 GB de VRAM libre, e incluso en CPU.
+- Opciones de despliegue: `transformers` con `trust_remote_code=True` (el modelo requiere `custom_code`); no se documentan soportes para vLLM, llama.cpp, Ollama ni TGI, y al ser un modelo de clasificación de tokens en lugar de generación, las herramientas de inferencia generativa no aplican directamente.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Backbone | Contexto | Rendimiento destacado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Belaid-75M | 75,1M | 1.024 subtokens | Puntuación y truecasing en discurso continuo (cabilio) | Apache 2.0 | Hugging Face |
-| Belaid-31M | ~31M (backbone Masinissa-31M, 12 capas) | 128 subtokens | Puntuación y truecasing en enunciados aislados (cabilio) | no disponible | Hugging Face |
-| Masinissa-73M | ~73M | no disponible | Modelo base (backbone) | no disponible | Hugging Face |
+| Belaid-75M | Masinissa-73M, 20 capas, hidden 512 | 1.024 subwords, discurso continuo | Period F1 0,630; casing accuracy 0,940; acronym F1 0,755 | agbalu-community-model-1.0 (comercial con acuerdo) | Hugging Face, 56 descargas |
+| Belaid-31M | Masinissa-31M, 12 capas, hidden 384 | 128 subwords, un enunciado | Period F1 0,977 en 5.160 oraciones; 86,3% de oraciones completamente correctas; Question F1 0,898 en 861 preguntas | no disponible en la información | Hugging Face (`agbalu/Belaid-31M`) |
+| Baseline por reglas | — | — | Casing accuracy 0,000; F1 0,000 en signos internos; sentence-final accuracy 0,925 | — | — |
 
-No se dispone de información sobre otros modelos comparables de restauración de puntuación para cabilio u otras lenguas amaziges en la documentación proporcionada.
+La comparativa directa con Belaid-31M no es homogénea: cada modelo se evalúa sobre su distribución objetivo. Belaid-31M rinde mejor en enunciados aislados y cortos (128 subwords), mientras que Belaid-75M está diseñado para pasajes multi-oración y documentos continuos (1.024 subwords). No se dispone de otros modelos comparables de puntuación para cabileño en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo apto para cabilio: no debe usarse con otras lenguas ni con variantes del tamazight como tashelhit, tarifit o shawiya, que tienen marcadores léxicos y sintácticos distintos.
-- No apto para sistemas de toma de decisiones que afecten a personas.
-- Riesgo de inserción de puntuación falsa: 29,9 marcas por cada 1.000 palabras sobre palabras que la referencia deja sin puntuar, lo que puede introducir puntuación no deseada en el texto.
-- Rendimiento moderado en signos de interrogación (F1 0,526) y en dos puntos (F1 0,600), con menor recall que precisión en interrogaciones (0,495 frente a 0,563); revisar estos casos en producción.
-- Riesgo de alucinación: como clasificador de tokens, no genera texto libre, pero puede asignar etiquetas incorrectas de puntuación o capitalización en contextos ambiguos.
-- Los resultados de benchmarks son declarados por el autor y no están verificados de forma independiente (campo `verified: false` en el model-index).
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base Masinissa-73M, cuya licencia no se detalla en la información disponible.
-- El modelo requiere `custom_code` en transformers, lo que implica cargar código personalizado del repositorio; auditar dicho código antes de desplegarlo en producción.
-- No modifica la ortografía de las palabras, por lo que no corrige errores léxicos del ASR u OCR subyacentes.
+- Sesgos conocidos: no se documentan sesgos específicos en la información proporcionada, aunque al entrenarse sobre 16 géneros cabileños podría reflejar la distribución de esos corpus y degradarse en variedades dialectales o registros no representados.
+- Riesgo de alucinación: al ser un modelo de clasificación de tokens no genera texto nuevo, pero puede insertar puntuación falsa; se registran 29,9 falsas inserciones por cada 1.000 palabras, un caveat relevante para producción.
+- Limitaciones de contexto: la ventana de 1.024 subwords implica que documentos más largos deben procesarse por ventanas, con posible pérdida de coherencia en los límites entre fragmentos.
+- Limitaciones de idioma: el modelo solo cubre cabileño en escritura latina; no está entrenado para otros idiomas bereberes ni para escritura tifinagh.
+- Restricciones de licencia: la licencia AƔBALU Community Model License 1.0 es gratuita solo para desarrollo personal no comercial, educación, investigación y uso comunitario. El uso empresarial, servicios de pago, trabajo para clientes y salidas monetizadas requieren un acuerdo comercial de pago separado; además aplican los términos upstream del modelo base.
+- Requisito técnico: el modelo necesita `custom_code` en `transformers`, lo que obliga a cargar con `trust_remote_code=True` y revisar el código del repositorio antes de ejecutarlo en entornos de producción.
+- Métricas no verificadas: los resultados de benchmarks del model-index figuran con `verified: false`, es decir, son declarados por el autor y no han sido verificados de forma independiente.
+- Rendimiento desigual por clase: el F1 en preguntas (0,526) y dos puntos (0,600) es notablemente inferior al de `NONE` (0,958), por lo que la restauración de interrogaciones en discurso continuo es el punto más débil.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/agbalu/Belaid-75M
-- Modelo base Masinissa-73M: https://huggingface.co/agbalu/Masinissa-73M
-- Modelo comparable Belaid-31M: https://huggingface.co/agbalu/Belaid-31M
+- Modelo base: https://huggingface.co/agbalu/Masinissa-73M
+- Modelo comparado Belaid-31M: https://huggingface.co/agbalu/Belaid-31M
+- Licencia del modelo: https://huggingface.co/agbalu/Belaid-75M/blob/main/LICENSE-MODEL
+- Contacto para acuerdo comercial: abderahmane.ainouche.ai@gmail.com

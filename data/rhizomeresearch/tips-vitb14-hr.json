@@ -48,11 +48,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Google Translate Help",
-      "url": "https://support.google.com/translate/?hl=en",
-      "snippet": "Official Google Translate Help Center where you can find tips and tutorials on using Google Translate and other answers to …Read more"
-    }
-  ]
+  "sources": []
 }

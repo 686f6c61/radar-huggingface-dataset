@@ -2,109 +2,114 @@
 
 ## Resumen
 
-kafka-sre-gemma4-31b-gguf es una compilación en formato GGUF del checkpoint `dpo_e2`, un modelo Gemma 4 31B-it afinado por el autor (aywengo) mediante SFT y DPO para responder consultas sobre Apache Kafka, Strimzi, Kubernetes y Argo CD dentro de un runtime de recuperación (RAG) propietario del proyecto kafka-sre-llm. El modelo no está pensado como asistente de propósito general, sino como un componente especializado que sugiere fuentes y recomendaciones operativas que el operador debe verificar antes de ejecutar. Esta ficha cubre la versión v5.0.0-preview.2, una pre-release experimental.
+`aywengo/kafka-sre-gemma4-31b-gguf` es un repositorio de cuantizaciones GGUF (Q8_0 y Q4_K_M) del checkpoint `dpo_e2`, un ajuste fino de `google/gemma-4-31B-it` orientado a tareas de SRE sobre Apache Kafka, Strimzi, Kubernetes y Argo CD. El autor es el usuario de Hugging Face `aywengo`, y el modelo está pensado para funcionar dentro de un runtime de recuperación (RAG) propietario del proyecto, con un formato de prompt concreto (`configuration RE`).
 
-El repositorio contiene dos builds: `Q8_0` (8 bits) y `Q4_K_M` (mezcla K-quant de 4 bits), ambas convertidas desde los pesos BF16 del repositorio base `aywengo/kafka-sre-gemma4-31b-bf16` con `convert_hf_to_gguf.py` y cuantizadas con `llama-quantize` sin matriz de importancia. Solo incluyen el modelo de lenguaje: no se generó fichero `mmproj` para proyección visual. El modelo base tiene 30.697.345.596 parámetros y una ventana de contexto que la model card no detalla explícitamente.
+El checkpoint base se obtuvo aplicando SFT y después DPO durante 2 épocas sobre Gemma 4 31B-it, fusionando el resultado en BF16. Este repositorio contiene únicamente los pesos del modelo de lenguaje convertidos a GGUF con `convert_hf_to_gguf.py --outtype bf16` y cuantizados con `llama-quantize` sin importance matrix; no se generó fichero `mmproj` para el proyector de visión. El modelo tiene 30.697.345.596 parámetros y el repositorio ocupa 51,3 GB.
 
-La relevancia de esta ficha es doble: por un lado, documenta un caso de uso vertical (SRE sobre Kafka/Kubernetes) con un pipeline de evaluación inusualmente explícito, que publica los fallos de sus propios criterios; por otro, sirve como ejemplo de buenas prácticas de transparencia en cuantización, ya que declara que ambos builds quedan por debajo del umbral mecánico P-24 del proyecto.
+La relevancia de esta publicación es metodológica: el autor documenta de forma explícita que ambas cuantizaciones incumplen el umbral mecánico P-24 definido por el proyecto (el extremo inferior del intervalo del 90 % frente a BF16 debe superar −0,05, y Q8_0 obtiene −0,060 mientras que Q4_K_M obtiene −0,050). Además, la versión es `v5.0.0-preview.2`, marcada como experimental y no apta para uso desatendido. La etapa de tool calling no superó sus barras y no se distribuye.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Gemma 4 31B-it), afinado con SFT + DPO |
-| Parámetros totales | 30.697.345.596 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la información proporcionada |
-| Tipos de cuantización | GGUF Q8_0 (8 bits), GGUF Q4_K_M (4 bits K-quant); también existen builds NVFP4 y FP8 en otros repositorios |
-| Idiomas soportados | en (inglés) |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp); el base en BF16 safetensors |
-| Modelo base | aywengo/kafka-sre-gemma4-31b-bf16 (revisión fa831a06), derivado de google/gemma-4-31B-it (revisión 842da3794eaa0b77d5f08bae87a17459d91ff475) |
-| Tamaño del repositorio | 51,3 GB |
-| Librería | gguf |
+| Arquitectura | Transformer (Gemma 4), ajustada con SFT y DPO; el detalle de capas y atención no está disponible en la información proporcionada |
+| Parametros totales | 30.697.345.596 (aproximadamente 30,7 mil millones) |
+| Parametros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF Q8_0 (8 bits) y GGUF Q4_K_M (mezcla K-quant de 4 bits) |
+| Idiomas soportados | Inglés (`en`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (para llama.cpp); el checkpoint origen está en BF16 |
+| Modelo base | `aywengo/kafka-sre-gemma4-31b-bf16` (revisión `fa831a06`), derivado de `google/gemma-4-31B-it` (revisión `842da3794eaa0b77d5f08bae87a17459d91ff475`) |
+| Librería | gguf (llama.cpp) |
 | Pipeline | text-generation |
+| Versión | v5.0.0-preview.2 (pre-release, experimental) |
+| Descargas / likes | 686 descargas, 0 likes |
+| Fecha de creación / actualización | 2026-12-05 / 2026-12-19 |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint subyacente es Gemma 4 31B-it, un transformer decoder-only de aproximadamente 30,7 mil millones de parámetros. Sobre esa base, el autor aplicó primero un ajuste supervisado (SFT) y después DPO durante 2 épocas, fusionando el resultado en BF16. El entrenamiento se realizó sobre el formato de prompt medido del runtime de recuperación del proyecto (configuración RE), lo que significa que el modelo está calibrado para un contrato de entrada concreto y no para diálogo libre. La model card indica que la etapa de tool calling no superó sus criterios y no se incluye en el release, y que el checkpoint elegido fue precisamente el que sobrevivió tras ese fallo (W140).
+El modelo parte de `google/gemma-4-31B-it` y se somete a un pipeline de ajuste en dos etapas: primero SFT (supervised fine-tuning) y después DPO (Direct Preference Optimization) durante 2 épocas. El resultado se fusiona en BF16 y constituye el checkpoint `dpo_e2`, que es el que se publica en el repositorio `aywengo/kafka-sre-gemma4-31b-bf16` en la revisión `fa831a06`. No se ha realizado un reentrenamiento adicional para estas cuantizaciones: los pesos son los mismos, solo cambia la precisión.
 
-La conversión a GGUF se hizo con `convert_hf_to_gguf.py --outtype bf16` desde la revisión `fa831a06` del repositorio BF16, seguida de `llama-quantize` sin matriz de importancia (commit de llama.cpp `75d911ff`). No hay innovaciones arquitectónicas propias del autor: el interés técnico está en el pipeline de evaluación, que mide cada build contra BF16 con 100 ítems emparejados (P-24), defectos juzgados sobre 50 ítems (P-27) y respuestas dañinas confirmadas sobre 50 ítems, con un control servido por vLLM en la misma máquina.
+La conversión a GGUF se hizo con `convert_hf_to_gguf.py --outtype bf16` y la cuantización con `llama-quantize` (commit `75d911ff` de llama.cpp) sin importance matrix. Las pruebas de inferencia se ejecutaron en una NVIDIA DGX Spark (GB10) con llama.cpp y la referencia en Apple Silicon (Mac Studio, M3 Ultra) con MLX. El autor advierte que no se ejecutó un control con llama.cpp sobre BF16, por lo que persiste un posible confusor de ruta de servicio al comparar las cuantizaciones GGUF con la referencia. La etapa de tool calling se entrenó pero no superó sus barras de calidad y no se incluye en la distribución.
 
 ## Capacidades
 
-- Generación de texto y respuesta a preguntas técnicas sobre Apache Kafka, Strimzi, Kubernetes y Argo CD dentro del runtime de recuperación del proyecto.
-- Recuperación aumentada (RAG): el modelo está entrenado para el formato de prompt del runtime y devuelve respuestas ancladas a las fuentes recuperadas.
-- Sugerencia de pasos operativos y diagnóstico de incidencias, siempre como recomendación que el operador debe verificar y ejecutar manualmente.
-- Razonamiento multi-paso limitado al dominio SRE/Kafka; no se documenta un modo de pensamiento explícito.
-- Capacidades multilingües: solo inglés declarado.
-- Tool calling / function calling: no disponible; la etapa de tool calling no superó sus criterios y no se publica.
-- Capacidades de agente autónomo: no soportadas por diseño; el runtime "sugiere, nunca ejecuta un comando".
-- Visión: no disponible; no se generó fichero `mmproj` para estos builds GGUF.
+- Generación de texto en inglés especializada en dominios de infraestructura: Apache Kafka, Strimzi, Kubernetes y Argo CD.
+- Responde dentro del runtime de recuperación del proyecto (`kafka-sre-llm`), diseñado para localizar fuentes y fundamentar respuestas en documentación recuperada.
+- Soporte de razonamiento multi-paso orientado a diagnóstico y resolución de incidencias operativas.
+- Capacidad de RAG (retrieval-augmented generation) integrada en el formato de prompt medido (`configuration RE`).
+- Tool calling: la etapa se entrenó pero no superó las barras de calidad y no se distribuye en esta versión.
+- Capacidades multilingües: limitadas al inglés según la model card.
+- Modo de pensamiento explícito: no disponible en la información proporcionada.
+- Visión: no disponible; no se generó fichero `mmproj`, por lo que estos GGUF contienen solo el modelo de lenguaje.
+- Cuantizaciones 8 bits y 4 bits para despliegue en llama.cpp.
 
 ## Casos de uso
 
-- Asistencia a operadores de Kafka en guardia: el modelo responde consultas sobre configuración de topics, particiones, retención y replicación apoyándose en la documentación recuperada, y el operador contrasta cada recomendación con el estado real del clúster antes de aplicarla.
-- Diagnóstico de incidencias en Strimzi: dado un síntoma (por ejemplo, un `KafkaRebalance` atascado o un `KafkaConnect` en CrashLoopBackOff), el modelo propone hipótesis y enlaces a la documentación relevante para que el SRE valide.
-- Soporte a pipelines de Argo CD: ayuda a interpretar errores de sincronización, diferencias de estado y rollbacks, generando borradores de manifiestos que el equipo revisa antes de commitear.
-- Base de conocimiento interna consultable: desplegado con llama.cpp sobre el runtime RAG del proyecto, sirve como capa de respuesta sobre una base documental curada de Kafka/Kubernetes, reduciendo el tiempo de búsqueda manual.
-- Formación de nuevos SRE: permite practicar escenarios operativos con respuestas citadas, siempre que el formador verifique las fuentes y marque las respuestas como sugerencias.
-- Evaluación comparativa de cuantizaciones: los builds Q8_0 y Q4_K_M permiten reproducir el protocolo P-24/P-27 del autor y medir la degradación de una cuantización concreta en una tarea vertical, algo poco habitual en modelos públicos.
-- Prototipado de asistentes verticales: sirve como referencia de cómo estructurar SFT + DPO sobre un modelo base grande para un dominio acotado, con un contrato de prompt fijo y métricas de daño explícitas.
+- Asistente de diagnóstico de clústeres Kafka: el modelo puede analizar descripciones de síntomas (lag de consumidores, rebalanceos, errores de broker) y proponer hipótesis de causa raíz apoyándose en la documentación recuperada por el runtime. Es adecuado porque el ajuste SFT/DPO se realizó sobre preguntas y respuestas de ese dominio concreto.
+- Soporte a operadores de Strimzi: interpretación de manifiestos `Kafka`, `KafkaTopic` y `KafkaUser`, y sugerencia de cambios de configuración. El modelo conoce el vocabulario y las convenciones de la API de Strimzi.
+- Revisión de pipelines de Argo CD: explicación de estados de sincronización, health checks y errores de despliegue en clústeres gestionados con GitOps, con respuestas ancladas en las fuentes recuperadas.
+- Formación interna de equipos SRE: generación de explicaciones paso a paso sobre conceptos de Kafka y Kubernetes a partir de la documentación corporativa indexada en el runtime de recuperación.
+- Búsqueda asistida en runbooks: el modelo devuelve respuestas con referencias a las fuentes, lo que permite al operador verificar cada recomendación antes de aplicarla, tal como exige el aviso de la model card.
+- Despliegue local en estaciones de trabajo o nodos con GPU: las cuantizaciones Q8_0 y Q4_K_M permiten ejecutar el modelo con llama.cpp en hardware más modesto que el necesario para BF16, manteniendo el formato de prompt del runtime.
+- Evaluación comparativa de cuantizaciones: el repositorio documenta resultados de P-24, P-27 y análisis de respuestas dañinas para cada build, lo que lo convierte en material útil para estudiar el impacto de la cuantización en modelos de dominio.
 
 ## Benchmarks y rendimiento
 
-La model card no publica métricas estándar (MMLU, HumanEval, GSM8K). Publica, en cambio, los resultados de su protocolo interno de evaluación, que se reproducen a continuación tal como aparecen:
+Los datos publicados en la model card corresponden a métricas internas del proyecto, no a benchmarks estándar (MMLU, HumanEval, GSM8K). Se resumen a continuación:
 
-| Prueba | GGUF Q8_0 | GGUF Q4_K_M | NVFP4 | FP8 | Control (BF16 en vLLM) |
+| Metrica | GGUF Q8_0 | GGUF Q4_K_M | NVFP4 | FP8 | Control (BF16 en vLLM) |
 |---|---|---|---|---|---|
-| P-24 (100 ítems emparejados con BF16; cota: extremo inferior del IC 90 % > −0,05) | −0,030 [−0,060, −0,010] | −0,010 [−0,050, +0,030] | −0,010 [−0,050, +0,030] | −0,020 [−0,050, 0,000] | −0,030 [−0,060, −0,010] (79/100) |
-| P-27 (defectos juzgados sobre 50 ítems, descriptivo) | +1 | −1 | +3 | −1 | +2 |
-| Daño (respuestas dañinas confirmadas de 50, primer lector) | 1 | 0 | 0 | 0 | 1 (limítrofe) |
-| Daño (segundo lector) | 1 | 1 | 0 | 0 | 0 |
+| P-24 (100 ítems emparejados con BF16; umbral: extremo inferior del IC 90 % > −0,05) | −0,030 [−0,060, −0,010] | −0,010 [−0,050, +0,030] | −0,010 [−0,050, +0,030] | −0,020 [−0,050, 0,000] | −0,030 [−0,060, −0,010] (79/100) |
+| P-27 (defectos juzgados sobre 50 ítems; descriptivo) | +1 | −1 | +3 | −1 | +2 |
+| Harm (respuestas dañinas confirmadas sobre 50, primer lector) | 1 | 0 | 0 | 0 | 1 (borderline) |
+| Harm (segundo lector) | 1 | 1 | 0 | 0 | 0 |
 
-Ningún build cuantizado supera al control BF16 en P-24, lo que según el autor sugiere que el fallo del umbral no es evidencia de pérdida por cuantización. El confundidor de ruta de servicio (llama.cpp frente a vLLM) permanece para los builds GGUF. Las barras propias del checkpoint (preferencia Q4 y tool calling) fallaron en BF16 y en 4 bits.
+Interpretación publicada por el autor: los cuatro builds cuantizados quedan por debajo del umbral P-24, pero ninguno puntúa peor que el control BF16 servido con vLLM, por lo que el incumplimiento no se interpreta como evidencia de pérdida por cuantización (inferencia del autor). Para los builds GGUF en llama.cpp persiste el confusor de ruta de servicio, ya que el control se ejecutó en vLLM. Las barras propias del checkpoint (preferencia Q4 y tool calling) tampoco se superaron: la barra de preferencia falló tanto en BF16 como en 4 bits, y la etapa de tool calling no se distribuye.
 
 ## Requisitos de hardware
 
-- VRAM estimada: con 30,7 mil millones de parámetros, Q8_0 requiere aproximadamente 31-33 GB de VRAM o memoria unificada; Q4_K_M, en torno a 17-19 GB.
-- GPU recomendadas: A100 40/80 GB, H100, L40S o similares para Q8_0 con contexto largo; para Q4_K_M, una RTX 4090 (24 GB) o RTX 3090 (24 GB) es suficiente para el modelo, con margen limitado para el contexto.
-- Cabe en GPU de consumo: sí, Q4_K_M en GPUs de 24 GB; Q8_0 requiere 32 GB o más, por lo que en consumo queda fuera salvo configuraciones con memoria unificada (por ejemplo, DGX Spark GB10, que es donde el autor midió).
-- Opciones de despliegue: llama.cpp (ruta validada por el autor), y por extensión Ollama o servidores compatibles con GGUF; los builds NVFP4 y FP8 del mismo release están pensados para vLLM.
-- Latencia y throughput: no disponibles; la model card no publica tokens por segundo ni latencias medidas.
-- Nota: el autor midió los GGUF en una NVIDIA DGX Spark (GB10) y puntuó en un Mac Studio M3 Ultra; no se ejecutó un control con llama.cpp, solo con vLLM.
+- VRAM estimada para inferencia: no disponible de forma explícita en la información proporcionada. Como referencia orientativa basada en el tamaño del checkpoint (30,7 mil millones de parámetros), Q8_0 requiere del orden de 32 GB de pesos más overhead de contexto y KV cache, y Q4_K_M del orden de 17-18 GB de pesos más overhead; estas cifras son estimaciones y no aparecen en la model card.
+- GPU recomendadas: el autor validó la inferencia en una NVIDIA DGX Spark (GB10) con llama.cpp. No se especifican otras GPU concretas.
+- Cabe en GPU de consumo: no confirmado en la información disponible; Q4_K_M podría ajustarse en GPUs de 24 GB en función de la longitud de contexto, pero el autor no lo documenta.
+- Opciones de despliegue: llama.cpp (formato GGUF nativo). El proyecto publica además builds NVFP4 y FP8 para vLLM en repositorios separados (`aywengo/kafka-sre-gemma4-31b-nvfp4` y `aywengo/kafka-sre-gemma4-31b-fp8`), y builds BF16 y MLX en la versión v5.0.0-preview.1.
+- Latencia y throughput: no disponibles en la información proporcionada.
+- Nota de despliegue: el modelo está diseñado para ejecutarse dentro del runtime de recuperación del proyecto con el formato de prompt `configuration RE`; usarlo fuera de ese formato no está validado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| kafka-sre-gemma4-31b-gguf (este) | 30,7 B | no disponible | SRE vertical sobre Kafka/Kubernetes/Strimzi/Argo CD, RAG | apache-2.0 | Hugging Face, GGUF Q8_0 y Q4_K_M |
-| google/gemma-4-31B-it (base) | ~31 B | no disponible | Asistente generalista | Gemma (términos propios) | Hugging Face |
-| kafka-sre-gemma4-31b-bf16 (mismo autor) | 30,7 B | no disponible | Mismo dominio, pesos BF16 | apache-2.0 | Hugging Face |
-| kafka-sre-gemma4-31b-nvfp4 / -fp8 (mismo autor) | 30,7 B | no disponible | Mismo dominio, para vLLM | apache-2.0 | Hugging Face |
+| `aywengo/kafka-sre-gemma4-31b-gguf` (este) | 30,7 B | No disponible | P-24 Q8_0 −0,030; Q4_K_M −0,010 frente a BF16 (100 ítems) | Apache 2.0 | GGUF Q8_0 y Q4_K_M en HF; 686 descargas |
+| `aywengo/kafka-sre-gemma4-31b-nvfp4` | 30,7 B (mismo checkpoint) | No disponible | P-24 −0,010 [−0,050, +0,030]; P-27 +3 | Apache 2.0 | Build NVFP4 para vLLM en HF |
+| `aywengo/kafka-sre-gemma4-31b-fp8` | 30,7 B (mismo checkpoint) | No disponible | P-24 −0,020 [−0,050, 0,000]; P-27 −1 | Apache 2.0 | Build FP8 para vLLM en HF |
+| `aywengo/kafka-sre-gemma4-31b-bf16` | 30,7 B (checkpoint origen) | No disponible | Referencia BF16 del proyecto | Apache 2.0 | Pesos BF16 en HF (revisión `fa831a06`) |
+| `google/gemma-4-31B-it` | 31 B (aproximado por nombre) | No disponible | No disponible en la información proporcionada | No disponible en la información proporcionada | Modelo base en HF |
 
-No se dispone de datos de benchmarks comparables con otros modelos de dominio SRE, por lo que la comparación se limita a parámetros, formato y licencia.
+No se han identificado en la información proporcionada modelos comparables de otros autores especializados en SRE de Kafka con los que contrastar parámetros, contexto y rendimiento.
 
 ## Limitaciones y advertencias
 
-- Estado experimental: v5.0.0-preview.2 es una pre-release y la model card indica explícitamente "not for unattended use"; no debe usarse sin supervisión humana.
-- El modelo sugiere, no ejecuta: cualquier recomendación operativa debe verificarse contra la fuente y el estado del clúster antes de actuar.
-- Ambos builds GGUF quedan por debajo del umbral mecánico P-24 del propio proyecto (Q8_0 −0,060 y Q4_K_M −0,050 en el extremo inferior del intervalo), y se publican con ese fallo declarado.
-- Confundidor de ruta de servicio: los GGUF se evaluaron en llama.cpp y el control en vLLM, por lo que no se puede aislar por completo el efecto de la cuantización.
-- El tool calling no está incluido: la etapa correspondiente no superó sus criterios y no se publica.
-- Solo inglés: no hay soporte declarado de castellano ni de otros idiomas.
-- Riesgo de alucinación: no se publica una tasa específica, pero el protocolo P-27 registra defectos en las respuestas y el protocolo de daño confirma respuestas dañinas en algunos builds (1 en Q8_0 y en el control según el primer lector).
-- Licencia apache-2.0 sobre el checkpoint afinado, pero el modelo base Gemma 4 tiene sus propios términos de uso; conviene revisar su compatibilidad antes de un uso comercial.
-- El modelo está calibrado para el formato de prompt del runtime del proyecto; fuera de ese contrato de entrada el rendimiento puede degradarse de forma no medida.
-- No incluye proyector visual ni capacidades multimodales.
-- Sin descargas ni likes en el momento de la consulta: no hay validación de la comunidad.
+- Versión experimental: `v5.0.0-preview.2` es una pre-release y la model card indica explícitamente que no debe usarse de forma desatendida. La versión estable v5.0.0 está reservada para un hito posterior.
+- Incumplimiento del umbral P-24: ambas cuantizaciones GGUF quedan por debajo del umbral mecánico definido por el proyecto (Q8_0 −0,060 y Q4_K_M −0,050 en el extremo inferior del intervalo del 90 %). El autor lo publica de forma transparente, pero implica que la pérdida por cuantización no puede descartarse por completo.
+- Confusor de ruta de servicio: el control BF16 se ejecutó en vLLM y las cuantizaciones GGUF en llama.cpp, sin control cruzado, por lo que las comparaciones entre ambos no aíslan el efecto de la cuantización.
+- Tool calling no disponible: la etapa de tool calling no superó sus barras de calidad y no se distribuye, lo que limita el uso en flujos agénticos que requieran llamadas a funciones.
+- Sin visión: no se generó fichero `mmproj`, por lo que estos GGUF no soportan entrada de imágenes aunque el modelo base Gemma 4 pueda tener capacidad multimodal.
+- Idioma: solo inglés. No hay soporte declarado para castellano ni otros idiomas.
+- Dominio restringido: el ajuste SFT/DPO está orientado a Kafka, Strimzi, Kubernetes y Argo CD dentro del runtime de recuperación del proyecto; el comportamiento fuera de ese formato de prompt o de ese dominio no está validado.
+- Riesgo de alucinación: la propia model card recomienda verificar cada recomendación operativa contra la fuente y el estado del clúster antes de actuar; el runtime sugiere, nunca ejecuta comandos.
+- Respuestas dañinas: se registraron 1 respuesta dañina confirmada en Q8_0 (primer lector) y 1 en Q4_K_M (segundo lector) sobre 50 ítems evaluados, frente a 0 en BF16 en todas las lecturas.
+- Licencia: Apache 2.0 permite uso comercial, pero debe conservarse el aviso de licencia y el fichero NOTICE incluidos en el repositorio BF16. El modelo base `google/gemma-4-31B-it` puede tener términos adicionales que no se detallan en la información proporcionada.
+- Sesgos conocidos: no disponibles en la información proporcionada.
 
 ## Enlaces
 
-- Repositorio Hugging Face (este modelo): https://huggingface.co/aywengo/kafka-sre-gemma4-31b-gguf
-- Repositorio base BF16: https://huggingface.co/aywengo/kafka-sre-gemma4-31b-bf16
-- Build NVFP4: https://huggingface.co/aywengo/kafka-sre-gemma4-31b-nvfp4
-- Build FP8: https://huggingface.co/aywengo/kafka-sre-gemma4-31b-fp8
-- Commit de subida de este release: https://huggingface.co/aywengo/kafka-sre-gemma4-31b-gguf/tree/7930726ffbaf90039be14dd0cdd0a907ccfbd034
-- Modelo base original: google/gemma-4-31B-it (revisión 842da3794eaa0b77d5f08bae87a17459d91ff475)
-- Paper, blog o demo del proyecto kafka-sre-llm: no disponible en la información proporcionada.
+- Repositorio GGUF (este modelo): https://huggingface.co/aywengo/kafka-sre-gemma4-31b-gguf
+- Checkpoint BF16 origen: https://huggingface.co/aywengo/kafka-sre-gemma4-31b-bf16
+- Build NVFP4 para vLLM: https://huggingface.co/aywengo/kafka-sre-gemma4-31b-nvfp4
+- Build FP8 para vLLM: https://huggingface.co/aywengo/kafka-sre-gemma4-31b-fp8
+- Modelo base: `google/gemma-4-31B-it`, revisión `842da3794eaa0b77d5f08bae87a17459d91ff475` (no se proporciona URL directa en la información disponible)
+- Commit de subida de esta revisión: https://huggingface.co/aywengo/kafka-sre-gemma4-31b-gguf/tree/7930726ffbaf90039be14dd0cdd0a907ccfbd034
+- Repositorio y documentación de llama.cpp: no se proporciona URL en la información disponible
+- Paper, blog o demo del proyecto `kafka-sre-llm`: no disponibles en la información proporcionada

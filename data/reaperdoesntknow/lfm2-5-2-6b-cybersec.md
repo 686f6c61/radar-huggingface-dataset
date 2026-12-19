@@ -2,94 +2,88 @@
 
 ## Resumen
 
-LFM2.5-2.6B-CyberSec es un checkpoint afinado por el usuario reaperdoesntknow a partir del modelo base LiquidAI/LFM2.5-2.6B, orientado a generacion de texto en el dominio de ciberseguridad en ingles. El autor lo publica como version de investigacion, con los pesos en formato Transformers/Safetensors y exportaciones GGUF (F16, Q8_0 y Q4_K_M) en el mismo repositorio, y lo vincula al dataset Trendyol/Trendyol-Cybersecurity-Instruction-Tuning-Dataset.
+LFM2.5-2.6B-CyberSec es un ajuste fino (fine-tune) del modelo base LiquidAI/LFM2.5-2.6B, publicado por el usuario reaperdoesntknow. Se trata de un checkpoint orientado a generación de texto en inglés, especializado en instrucciones de ciberseguridad, entrenado sobre el dataset Trendyol/Trendyol-Cybersecurity-Instruction-Tuning-Dataset. El repositorio se distribuye en dos formatos: pesos Transformers/Safetensors y exportaciones GGUF (F16, Q8_0 y Q4_K_M), lo que facilita tanto la investigación con la librería Transformers como la inferencia local con llama.cpp u Ollama.
 
-El modelo hereda la arquitectura LFM2 del checkpoint original de LiquidAI, un diseno hibrido optimizado para inferencia en dispositivo, con aproximadamente 2.6B parametros segun el nombre del checkpoint. La ficha del autor no publica detalles de entrenamiento, benchmarks ni evaluaciones de seguridad, por lo que su utilidad practica debe validarse localmente frente al modelo base sin modificar.
+El modelo hereda la arquitectura LFM2 (familia LiquidAI) del checkpoint base, con aproximadamente 2,6 mil millones de parámetros según la nomenclatura del propio identificador del modelo. El repositorio ocupa 11,8 GB e incluye un bloque de cuantización bitsandbytes en su configuración. La licencia es Apache-2.0 y el único idioma declarado es el inglés.
 
-Su relevancia actual es limitada pero concreta: ocupa un nicho de modelos pequenos (2-3B) afinados para instrucciones de ciberseguridad, ejecutables en GPU de consumo y en CPU mediante llama.cpp u Ollama, y sirve como banco de pruebas para pipelines de evaluacion y comparacion de cuantizaciones.
+Su relevancia radica en ser un ejemplo de ajuste fino pequeño y ligero para un dominio sensible (ciberseguridad), con despliegue local sencillo. No obstante, el propio autor advierte de que es una release de investigación sin benchmarks publicados, sin evaluación de seguridad ni comparativa contra el modelo base, por lo que su utilidad debe considerarse experimental.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LFM2 (familia LiquidAI; detalles internos no disponibles en la ficha) |
-| Parametros totales | ~2.6B (segun el nombre del checkpoint; recuento no verificado) |
+| Arquitectura | LFM2 (familia LiquidAI, heredada del modelo base) |
+| Parametros totales | ~2,6B (según nomenclatura del identificador; no verificado) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q4_K_M (GGUF); bloque bitsandbytes 4-bit en la configuracion Transformers |
-| Idiomas soportados | ingles (en) |
+| Tipos de cuantizacion | F16, Q8_0, Q4_K_M (GGUF); 4-bit bitsandbytes en configuración Transformers |
+| Idiomas soportados | en (inglés) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Safetensors (Transformers) y GGUF |
-
-Datos adicionales del repositorio: tamano de 11.8 GB, 3905 descargas, 1 like, creado el 2026-08-14 y actualizado el 2026-12-15. Etiquetas relevantes: lfm2, cybersecurity, conversational, unsloth, endpoints_compatible.
+| Formato de pesos | safetensors (Transformers) y GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un afinado del checkpoint LiquidAI/LFM2.5-2.6B, que pertenece a la familia LFM2 de LiquidAI, disenada para inferencia eficiente en dispositivo. La ficha del autor no documenta la arquitectura interna (atencion, capas, mecanismos hibridos) ni el numero de tokens de entrenamiento, la composicion del dataset o el uso de RLHF/DPO.
+El modelo parte de LiquidAI/LFM2.5-2.6B, un checkpoint de la familia LFM2 de LiquidAI, orientada a modelos compactos para generación de texto. El ajuste fino se realizó sobre el dataset Trendyol/Trendyol-Cybersecurity-Instruction-Tuning-Dataset, un conjunto de instrucciones de ciberseguridad, y el repositorio incluye la etiqueta `unsloth`, lo que sugiere el uso de esa herramienta para el entrenamiento. El formato de conversación se gestiona mediante una plantilla de chat incluida en el repositorio.
 
-El unico dato de entrenamiento disponible es el dataset registrado en metadatos: Trendyol/Trendyol-Cybersecurity-Instruction-Tuning-Dataset. La etiqueta "unsloth" sugiere que el proceso de afinado pudo realizarse con esa libreria, aunque el autor no lo confirma explicitamente. Tampoco se documentan hiperparametros completos, criterios de seleccion de checkpoint, controles de contaminacion ni preprocesado. El autor indica explicitamente que no publica resultados de benchmarks, comparativas con el modelo base ni evaluaciones de seguridad.
+La model card no documenta el número de tokens de entrenamiento, la composición del dataset, ni si hubo técnicas de alineación como RLHF o DPO. Tampoco se detallan hiperparámetros de entrenamiento, criterios de selección de checkpoint ni comprobaciones de contaminación. La configuración revisada incluye un bloque de cuantización bitsandbytes, por lo que se recomienda fijar y probar las versiones exactas de Transformers, Accelerate y bitsandbytes en el entorno de despliegue.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles con plantilla de chat (chat template incluida en el repositorio).
-- Respuestas a instrucciones tecnicas, con foco declarado en ciberseguridad (explicaciones de conceptos, defensa en profundidad, etc.).
-- Uso mediante Transformers con `apply_chat_template` y mediante llama.cpp/Ollama con la opcion `--jinja`.
-- Compatibilidad con endpoints (etiqueta endpoints_compatible).
+- Generación de texto conversacional en inglés mediante plantilla de chat.
+- Respuesta a instrucciones de ciberseguridad (explicaciones, conceptos, procedimientos), según el dataset de ajuste.
 - Soporte de tool calling / function calling: no disponible (no documentado).
 - Soporte de agentes y razonamiento multi-paso: no disponible (no documentado).
-- Capacidades multilingues: solo ingles declarado.
-- Capacidades especiales (vision, audio, modo thinking): no disponible.
+- Capacidades multilingües: limitadas al inglés declarado.
+- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Exportaciones GGUF listas para llama.cpp y Ollama.
 
 ## Casos de uso
 
-- Investigacion sobre respuestas de modelos pequenos a prompts de ciberseguridad: el modelo permite estudiar como un checkpoint de ~2.6B afinado con instrucciones del dominio responde a preguntas tecnicas, comparandolo con el base LiquidAI/LFM2.5-2.6B sin modificar.
-- Evaluacion de cuantizaciones: al incluir F16, Q8_0 y Q4_K_M en el mismo repositorio, permite medir la degradacion de calidad entre precisiones en un harness de evaluacion propio.
-- Desarrollo de pipelines de inferencia local: sirve como modelo de pruebas para integrar llama.cpp, Ollama o Transformers con bitsandbytes en entornos de desarrollo, validando plantillas de chat y formatos de salida.
-- Generacion de material formativo de seguridad en ingles: puede redactar explicaciones introductorias de conceptos como defensa en profundidad, siempre con revision humana, para borradores de documentacion interna.
-- Analisis asistido de texto tecnico: resumir o explicar informes y notas de seguridad en ingles en un entorno aislado, sin ejecutar las salidas generadas.
-- Banco de pruebas para investigacion de seguridad de modelos: util para estudiar comportamiento dual-use, tasas de respuestas inseguras y alucinaciones en modelos pequenos antes de plantear despliegues.
+- Investigación sobre respuestas de modelos pequeños a prompts de ciberseguridad: el modelo permite estudiar cualitativamente cómo un checkpoint de ~2,6B responde a instrucciones del dominio, comparándolo con el modelo base sin ajustar.
+- Pruebas locales de formato e inferencia: al incluir GGUF (F16, Q8_0, Q4_K_M) y pesos Transformers, sirve para validar pipelines de inferencia y comparar cuantizaciones en un mismo entorno.
+- Desarrollo de harness de evaluación: el modelo puede usarse como sujeto de pruebas en arneses de evaluación reproducibles (semillas, prompts, hashes de revisión).
+- Asistente educativo introductorio en ciberseguridad: para explicar conceptos como defensa en profundidad o buenas prácticas, siempre con revisión humana y sin ejecutar comandos generados.
+- Comparación de cuantizaciones: evaluar diferencias de comportamiento entre el checkpoint Transformers y las builds GGUF en tareas de instrucción.
+- Prototipado de chatbots locales de bajo consumo: al ser un modelo pequeño, permite desplegar demos en hardware modesto para experimentación interna.
+- Generación de borradores de documentación técnica de seguridad: como apoyo para redactar explicaciones, sujeto a revisión y verificación por un experto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que el repositorio no publica resultados de benchmark, comparativas con el modelo base ni evaluaciones de seguridad, y que la mera existencia del dataset y de los ficheros exportados no establece una mejora en capacidad de ciberseguridad.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que el repositorio no publica resultados de benchmarks, comparativas con baseline ni evaluaciones de seguridad.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (estimaciones a partir del tamano de ~2.6B, no verificadas por el autor):
-  - F16: aproximadamente 5-6 GB de VRAM.
-  - Q8_0: aproximadamente 3 GB.
-  - Q4_K_M: aproximadamente 1.5-2 GB.
-  - Transformers con bitsandbytes 4-bit: aproximadamente 2-3 GB.
-- GPU recomendadas: cualquier GPU consumer con 6 GB o mas para F16 (RTX 3060, RTX 4060, RTX 4090); para Q4_K_M basta una GPU de 4 GB o incluso CPU.
-- Cabe en GPU consumer: si, en la mayoria de tarjetas modernas con la cuantizacion Q4_K_M o Q8_0.
-- Opciones de despliegue: llama.cpp (`llama-cli -hf reaperdoesntknow/LFM2.5-2.6B-CyberSec:Q4_K_M --jinja`), Ollama (`ollama run hf.co/reaperdoesntknow/LFM2.5-2.6B-CyberSec:Q4_K_M`), Transformers con Accelerate y bitsandbytes. vLLM y TGI: no documentado.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma verificada. Como referencia orientativa para un modelo de ~2,6B, la cuantización Q4_K_M suele requerir del orden de 2-3 GB de VRAM, Q8_0 en torno a 3-4 GB y F16 alrededor de 5-6 GB; estos valores son estimaciones generales y no están confirmados en la información disponible.
+- GPU recomendadas: no disponible. Por tamaño, cabría en GPUs de consumo como RTX 3060/4060/4090, pero no hay datos confirmados.
+- Cabe en consumer GPU: previsiblemente sí con cuantizaciones Q4_K_M y Q8_0, aunque no está verificado.
+- Opciones de despliegue: Transformers (con bitsandbytes), llama.cpp (`llama-cli -hf ... --jinja`) y Ollama (`ollama run hf.co/...:Q4_K_M`). vLLM y TGI no están documentados.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| reaperdoesntknow/LFM2.5-2.6B-CyberSec | ~2.6B | no disponible | Apache-2.0 | Afinado en ciberseguridad, sin benchmarks publicados |
-| LiquidAI/LFM2.5-2.6B | ~2.6B | no disponible | no disponible | Modelo base sin modificar; referencia natural de comparacion |
-| Modelos de ~3B de proposito general (p. ej. familia Llama 3.2 3B) | ~3B | no disponible en esta ficha | licencia propia del proveedor | Alternativa generalista, no especializada en ciberseguridad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| LFM2.5-2.6B-CyberSec | ~2,6B | no disponible | Apache-2.0 | Hugging Face (safetensors + GGUF) | Fine-tune de ciberseguridad, sin benchmarks |
+| LiquidAI/LFM2.5-2.6B (base) | ~2,6B | no disponible | no disponible en esta ficha | Hugging Face | Modelo base sin ajuste de dominio |
+| Otros modelos pequeños de ciberseguridad | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables |
 
-La comparacion cuantitativa no es posible con la informacion disponible: el autor no publica benchmarks ni comparativas frente al base. La unica comparacion directa recomendada es con LiquidAI/LFM2.5-2.6B usando el mismo harness, semillas y prompts.
+La comparativa se limita al modelo base, ya que no se han proporcionado datos de alternativas equivalentes de ciberseguridad.
 
 ## Limitaciones y advertencias
 
-- El modelo puede producir instrucciones incorrectas, desactualizadas, inseguras o daninas; el material de ciberseguridad es inherentemente dual-use.
-- No hay evaluaciones de seguridad, misuse ni alucinacion publicadas.
-- No se documentan preprocesado, controles de contaminacion, hiperparametros completos ni criterios de seleccion de checkpoint.
-- Las versiones cuantizadas (Q8_0, Q4_K_M) pueden comportarse de forma distinta al checkpoint Transformers; el autor recomienda resultados separados por formato.
-- Solo ingles declarado; no hay soporte multilingue documentado.
-- No ejecutar comandos generados sin revision y aislamiento.
-- No usar como base unica para respuesta a incidentes, divulgacion de vulnerabilidades, control de accesos ni otras decisiones consecuentes.
-- Licencia Apache-2.0: permite uso comercial, pero la ausencia de evaluaciones de seguridad traslada al usuario la responsabilidad de validar el comportamiento en produccion.
-- La configuracion Transformers incluye un bloque de cuantizacion bitsandbytes; conviene fijar y probar las versiones exactas de Transformers, Accelerate, bitsandbytes y del entorno de dispositivo.
+- El modelo puede producir instrucciones incorrectas, desactualizadas, inseguras o dañinas.
+- El material de ciberseguridad es intrínsecamente de doble uso; existe riesgo de uso indebido.
+- No hay evaluación de seguridad, de alucinación ni de sesgos publicada.
+- No se documentan preprocesamiento, comprobaciones de contaminación, hiperparámetros completos ni criterios de selección de checkpoint.
+- Las builds cuantizadas pueden comportarse de forma distinta al checkpoint Transformers.
+- No ejecutar comandos generados sin revisión y aislamiento.
+- No usar el modelo como única base para respuesta a incidentes, divulgación de vulnerabilidades, control de accesos u otras decisiones consecuentes.
+- Idioma limitado al inglés; el rendimiento en castellano no está garantizado.
+- Licencia Apache-2.0: permite uso comercial, pero el autor no ofrece garantías ni evaluación de idoneidad para producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/reaperdoesntknow/LFM2.5-2.6B-CyberSec
 - Modelo base: https://huggingface.co/LiquidAI/LFM2.5-2.6B
 - Dataset: https://huggingface.co/datasets/Trendyol/Trendyol-Cybersecurity-Instruction-Tuning-Dataset
-- Coleccion CIx cybersecurity models: https://huggingface.co/collections/reaperdoesntknow/cix-cybersecurity-models
+- Colección CIx cybersecurity models: https://huggingface.co/collections/reaperdoesntknow/cix-cybersecurity-models

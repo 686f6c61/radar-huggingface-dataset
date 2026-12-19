@@ -2,117 +2,108 @@
 
 ## Resumen
 
-Kimodo-SOMA-RP-v1.2-MLX es un port independiente a MLX del checkpoint SOMA RP 1.2 de NVIDIA para generación de movimiento humano a partir de prompts en inglés. El modelo original fue entrenado por NVIDIA (nv-tlabs) y este port lo adapta para ejecutarse en Apple Silicon mediante el framework MLX de Apple. No es un modelo de lenguaje: es un modelo generativo de movimiento que produce secuencias de 77 articulaciones a 30 Hz, representando el movimiento con una trayectoria de raíz suavizada y un desplazamiento de cadera separado, con 369 características por fotograma.
+Kimodo-SOMA-RP-v1.2-MLX es un port independiente a MLX del checkpoint NVIDIA Kimodo-SOMA-RP-v1.2, orientado a la generacion de movimiento humano a partir de prompts en ingles sobre Apple Silicon. El modelo no es un LLM: es un modelo de motion generation que representa el movimiento con una trayectoria de raiz suavizada y un desplazamiento de cadera separado, con 369 caracteristicas por fotograma y una salida de 77 articulaciones a 30 Hz. Lo publica Ch1ppyone como adaptacion del modelo base de NVIDIA, manteniendo su licencia NVIDIA Open Model License.
 
-El problema que resuelve es la síntesis de animación humana realista desde texto, un paso clave en pipelines de animación, robótica y simulación. Este port concreto permite ejecutar el modelo en hardware de Apple con Metal, sin depender de GPUs NVIDIA, y ofrece una comparación numérica detallada frente a la implementación de referencia en PyTorch. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y un tamaño de 0.0 GB (los pesos se descargan por separado desde las fuentes originales).
-
-La relevancia actual radica en la reproducibilidad: el autor documenta con detalle la concordancia numérica entre MLX y PyTorch (mediana de 0,0055 mm en FP32 con 50/50 clips por debajo de 1 mm) y el impacto de la cuantización del codificador de texto, lo que facilita evaluar la fidelidad del port antes de integrarlo en producción.
+Su relevancia practica es acotada pero clara: permite ejecutar localmente en Macs con chip Apple (Metal) una alternativa al checkpoint original de NVIDIA, con exportacion a BVH, NPZ y JSON, visor en HTML y una extension para Blender. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el tamano del repo figura como 0.0 GB, lo que sugiere un empaquetado minimo o incompleto de los pesos en ese momento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusión para generación de movimiento (basado en Kimodo de NVIDIA); representación SOMA RP con trayectoria de raíz y offset de cadera |
+| Arquitectura | no disponible (modelo de generacion de movimiento; representacion de 369 caracteristicas por fotograma) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (prompts de texto en inglés; duración de movimiento de 2 a 6 segundos en los estudios) |
-| Tipos de cuantizacion | BF16 (por defecto), FP32, INT8, INT4 (evaluados en el codificador de texto) |
-| Idiomas soportados | en (inglés) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (generacion por pasos de difusion; ejemplos de 40 a 50 pasos para clips de 3 a 5 s) |
+| Tipos de cuantizacion | BF16 y FP32 (texto en BF16 o FP32; movimiento en FP32 en los ejemplos) |
+| Idiomas soportados | en |
 | Licencia | nvidia-open-model-license |
-| Formato de pesos | MLX (pesos descargados por separado desde las fuentes originales); exportación de movimiento en BVH, NPZ y JSON |
-| Articulaciones | 77 a 30 Hz (el modelo predice 30 articulaciones y reconstruye el esqueleto SOMA completo en metros, eje Y hacia arriba) |
-| Caracteristicas por fotograma | 369 |
-| Pasos de difusión | 15 (en el estudio numérico); 40-50 en los ejemplos de demo |
-| Libreria | mlx |
-| Hardware objetivo | Apple Silicon con Metal |
+| Formato de pesos | no disponible (libreria mlx; salida exportable a BVH, NPZ y JSON) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Kimodo, entrenado por NVIDIA, un modelo de difusión para generación de movimiento humano condicionado por texto. La representación SOMA RP codifica el movimiento con una trayectoria de raíz suavizada y un desplazamiento de cadera independiente, generando 369 características por fotograma sobre 77 articulaciones a 30 Hz. El modelo predice 30 articulaciones y reconstruye el esqueleto completo en metros con eje Y hacia arriba; los dedos siguen la pose de reposo.
+La informacion disponible no detalla la arquitectura interna del modelo base. La model card describe el esquema de representacion: SOMA RP codifica el movimiento mediante una trayectoria de raiz suavizada y un desplazamiento de cadera independiente, con 369 caracteristicas por fotograma, y produce 77 articulaciones a 30 Hz. El proceso de generacion funciona por pasos (los ejemplos usan entre 40 y 50 pasos para clips de 3 a 5 segundos), lo que es coherente con un modelo de difusion, aunque el documento no lo confirma explicitamente.
 
-Este port a MLX no reentrena el modelo: adapta el checkpoint original de NVIDIA para ejecutarse en Apple Silicon mediante Metal. El codificador de texto utiliza la conversión BF16 de LocalAI (Llama-3-Kimodo) y los adaptadores LLM2Vec de McGill, construidos sobre Meta Llama 3. El autor documenta un modo `--stream-encoder` que lee un bloque a la vez, reduciendo la memoria pico de proceso de 16,50 a 2,21 GiB en una prueba de tres segundos, con salidas idénticas byte a byte. Los detalles de entrenamiento (número de tokens, composición del dataset, RLHF/DPO) no están disponibles en la información proporcionada.
+El port MLX es una implementacion independiente que carga el checkpoint original de NVIDIA y lo ejecuta sobre Metal en Apple Silicon. No se indica que haya reentrenamiento ni fine-tuning: los tags de Hugging Face lo marcan como finetune del modelo base, pero la model card lo describe como un port. Los datos de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF o DPO) no estan disponibles.
 
 ## Capacidades
 
-- Generación de movimiento humano a partir de prompts de texto en inglés (caminar, correr, saltar, saludar, bailar, etc.).
-- Producción de secuencias de 77 articulaciones a 30 Hz con duraciones típicas de 2 a 6 segundos.
-- Exportación de movimiento en formatos BVH, NPZ y JSON para su uso en pipelines de animación.
-- Retargeting a un test rig mediante un mapeo fijo documentado.
-- Control de la generación mediante semilla (seed) y número de pasos de difusión.
-- Codificador de texto con opción de streaming para reducir el uso de memoria.
-- Capacidades multilingües: no disponibles (solo inglés).
-- Soporte de tool calling, agentes o razonamiento multi-paso: no aplica (no es un modelo de lenguaje).
-- Modo thinking, visión o audio: no disponible.
+- Generacion de movimiento humano a partir de prompts en ingles ("A person waves their right hand", "A person runs and gradually stops", "A person jumps over a small obstacle", "A person dances energetically").
+- Salida de 77 articulaciones a 30 Hz, exportable a BVH, NPZ y JSON.
+- Visor HTML integrado en el flujo de demo (`outputs/demo.html`).
+- Integracion con Blender mediante extension (ZIP separado del paquete pip), con importacion a escala 0.01 y 30 fps.
+- Panel de contacto en Blender: superposicion de marcadores de pie activo (teal izquierdo, ambar derecho) y velocidad de deslizamiento maxima por fotograma.
+- Pase opcional Foot Lock que genera un BVH separado con correccion de deslizamiento de pies.
+- Reproduccion determinista: los ejemplos usan seeds concretas (21, 42, 13, 87, 95) y hashes de movimiento verificables.
+- No dispone de tool calling, function calling, capacidades de agente, vision ni audio.
 
 ## Casos de uso
 
-- Animación de personajes en producción: el modelo genera tomas de movimiento desde un prompt en inglés y exporta BVH/NPZ/JSON, integrándose en pipelines de animación 3D donde se necesita previsualización rápida antes del trabajo manual de keyframes.
-- Previsualización en estudios pequeños con hardware Apple: al ejecutarse en Apple Silicon con Metal, permite a estudios sin GPUs NVIDIA generar borradores de movimiento en un Mac (probado en M4 Max con 48 GiB).
-- Generación de datos sintéticos de movimiento: las secuencias exportadas pueden alimentar entrenamientos de modelos de captura de movimiento o de control de personajes simulados.
-- Retargeting a rigs personalizados: el protocolo de retargeting documentado permite transferir el movimiento generado a un esqueleto propio para su uso en motores de juego o herramientas DCC.
-- Investigación en síntesis de movimiento: la comparación numérica reproducible (50 casos, hashes de movimiento, scripts de verificación) sirve para validar ports o estudiar la sensibilidad a la precisión numérica.
-- Pruebas de concepto en robótica o simulación: el movimiento generado con contacto de pies y altura de suelo puede inspeccionarse antes de retargetear a un simulador, aunque requiere verificación manual de contactos.
-- Evaluación de cuantización: los datos de INT8 (4,90 mm de mediana) e INT4 (44,35 mm) permiten decidir el compromiso precisión/memoria en despliegues con recursos limitados.
+- Prototipado de animacion en Blender: el modelo genera clips de 3 a 5 segundos desde un prompt en ingles y la extension importa el BVH directamente en la escena, lo que permite iterar rapidamente sobre animaciones de caminar, correr, saltar o bailar sin captura de movimiento.
+- Previsualizacion de movimiento en pipelines de videojuegos: la exportacion a NPZ y JSON facilita integrar el clip en un motor externo y usar el JSON de informe para validar contactos de pie antes de la integracion final.
+- Correccion de deslizamiento de pies en animacion de personajes: el pase Foot Lock reduce la velocidad horizontal media durante el contacto predicho de 4,30 a 2,41 cm/s en el clip de caminar, de 4,09 a 1,25 cm/s en el de parar y de 5,78 a 2,80 cm/s en el de saltar, partiendo siempre del mismo take original.
+- Generacion de datasets sinteticos de movimiento: las seeds fijas y los hashes de movimiento permiten reproducir exactamente los clips, util para construir conjuntos de entrenamiento o de evaluacion reproducibles.
+- Investigacion sobre portabilidad de modelos de movimiento: la comparacion numerica entre MLX en Metal y el runtime de NVIDIA (13/50 clips dentro del objetivo de 1 mm con texto BF16; 50/50 con texto FP32) sirve como referencia para validar implementaciones alternativas.
+- Demostraciones interactivas en Mac local: la instalacion via `pip install kimodo-mlx` y el comando `kimodo-mlx demo --model soma-rp-v1.2 --download` permiten ejecutar el modelo sin GPU dedicada, con una descarga inicial de unos 17 GB entre checkpoint y codificador de texto.
 
 ## Benchmarks y rendimiento
 
-El autor publica una comparación de concordancia numérica entre MLX en Metal y NVIDIA Kimodo en PyTorch CPU, sobre un Apple M4 Max con 48 GiB, con el mismo ruido inicial, 15 pasos de difusión y 2-6 segundos de movimiento a 30 Hz, con corrección desactivada. Cada valor resume la distribución de distancias medias entre articulaciones sobre 50 clips.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La unica evaluacion publicada es la comparacion numerica entre runtimes y la medicion de deslizamiento de pies:
 
-| Entrada de texto | Mediana (mm) | P95 (mm) | Max (mm) | Por debajo de 1 mm |
-|---|---:|---:|---:|---:|
-| BF16 (por defecto) | 2,2529 | 14,7172 | 71,6069 | 13/50 |
-| FP32 | 0,0055 | 0,0488 | 0,0564 | 50/50 |
-| Vector compartido | 0,0051 | 0,0465 | 0,0627 | 50/50 |
+| Metrica | Resultado |
+|---|---|
+| Acuerdo numerico MLX vs NVIDIA (texto BF16) | 13/50 clips dentro del objetivo de 1 mm |
+| Acuerdo numerico MLX vs NVIDIA (texto FP32) | 50/50 clips dentro del objetivo de 1 mm |
 
-Impacto de la cuantización del codificador (respecto a MLX BF16): distancia mediana entre articulaciones de 4,90 mm con INT8 y 44,35 mm con INT4; el mayor clip medio con INT4 alcanzó 719,0 mm.
+Velocidad horizontal media durante el contacto predicho (cm/s):
 
-Memoria: con `--stream-encoder`, la memoria pico de proceso bajó de 16,50 a 2,21 GiB en una prueba de tres segundos, con salidas idénticas byte a byte.
-
-No se han publicado resultados de benchmarks de calidad de movimiento (naturalidad, coincidencia con el prompt) en la información disponible; el estudio mide únicamente concordancia numérica con la implementación de referencia.
+| Movimiento | Original | Correccion nativa | Foot Lock |
+|---|---:|---:|---:|
+| Walk | 4,30 | 3,15 | 2,41 |
+| Run | 5,38 | 3,14 | 2,67 |
+| Stop | 4,09 | 2,56 | 1,25 |
+| Jump | 5,78 | 3,19 | 2,80 |
+| Dance | 4,60 | 4,77 | 2,75 |
 
 ## Requisitos de hardware
 
-- Hardware objetivo: Apple Silicon con Metal (probado en Apple M4 Max con 48 GiB).
-- Espacio en disco: aproximadamente 17 GB para el checkpoint y el codificador de texto.
-- Memoria: pico de proceso de 16,50 GiB con el codificador en BF16; 2,21 GiB con `--stream-encoder`.
-- GPU NVIDIA: no aplica a este port (el original de NVIDIA se ejecuta en PyTorch; el estudio usa CPU).
-- GPUs consumer: no disponible para este port; los Macs más pequeños no han sido probados según el autor.
-- Despliegue: repositorio kimodo-mlx (v0.1.0), Python 3.12 con uv, comando `kimodo-mlx demo --model soma-rp-v1.2 --download`; visor offline con exportación a BVH, NPZ y JSON.
-- Latencia y throughput: no disponibles.
+- Plataforma obligatoria: Mac con Apple Silicon y Metal; el port MLX no esta pensado para GPU NVIDIA ni CPU x86.
+- Python 3.12 o 3.13 en entorno virtual.
+- Espacio en disco: unos 17 GB para el checkpoint y el codificador de texto en la descarga inicial.
+- VRAM estimada: no disponible; la model card no publica cifras de memoria unificada consumida.
+- GPU recomendadas: no disponible; el requisito es un chip Apple Silicon con Metal, sin modelo concreto especificado.
+- Despliegue: paquete `kimodo-mlx` desde PyPI, comando `kimodo-mlx demo`, script `scripts/pure_demo.py` para reproduccion y `kimodo-mlx blender` para exportar BVH con Foot Lock.
+- Latencia y throughput: no disponible; solo se indica el numero de pasos por clip (40 a 50 pasos para clips de 3 a 5 segundos).
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Hardware | Licencia | Concordancia numérica | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Kimodo-SOMA-RP-v1.2-MLX (este) | Port MLX de difusión de movimiento | Apple Silicon (Metal) | nvidia-open-model-license | Mediana 0,0055 mm en FP32; 2,2529 mm en BF16 | Hugging Face, 0 descargas |
-| nvidia/Kimodo-SOMA-RP-v1.2 | Modelo original de difusión de movimiento | PyTorch (CPU/GPU) | nvidia-open-model-license | Referencia | Hugging Face (NVIDIA) |
-| Ch1ppyone/Kimodo-SOMA-RP-ArdyRep-v1.2-MLX | Port MLX de variante ArdyRep | Apple Silicon (Metal) | nvidia-open-model-license | no disponible | Hugging Face |
+| Kimodo-SOMA-RP-v1.2-MLX | no disponible | no disponible | 13/50 y 50/50 clips a 1 mm frente al original | nvidia-open-model-license | Hugging Face (0 descargas, 0 likes) |
+| nvidia/Kimodo-SOMA-RP-v1.2 | no disponible | no disponible | referencia original | nvidia-open-model-license | Hugging Face (modelo base) |
+| Ch1ppyone/Kimodo-SOMA-RP-ArdyRep-v1.2-MLX | no disponible | no disponible | no disponible | no disponible | Hugging Face (variante ArdyRep del mismo autor) |
 
-No se dispone de datos de benchmarks de calidad para comparar el rendimiento de generación con otras alternativas de la misma categoría en la información proporcionada.
+No se dispone de datos suficientes para comparar con otros modelos de generacion de movimiento de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- El modelo predice 30 articulaciones y reconstruye el esqueleto completo; los dedos siguen la pose de reposo, sin animación de manos.
-- No modela geometría de escena: los obstáculos existen solo en el prompt. Hay que inspeccionar contacto de pies, holgura con el suelo y auto-intersecciones antes de retargetear.
-- La comparación numérica se hizo con un solo Mac y una semilla por prompt; no evalúa si el movimiento parece natural ni si coincide con el prompt.
-- La cuantización del codificador altera el movimiento: INT8 produce 4,90 mm de mediana e INT4 44,35 mm, con un máximo de 719,0 mm por clip.
-- Solo soporta inglés; no hay capacidades multilingües.
-- Los Macs más pequeños no han sido probados; el requisito documentado es Apple Silicon con Metal y unos 17 GB de disco.
-- Licencia nvidia-open-model-license: revisar los términos de componentes y atribución antes de uso comercial; el repositorio incluye un archivo ATTRIBUTION.md con las condiciones.
-- El repositorio indica 0 descargas y 0 likes, por lo que no hay evidencia de uso en producción ni validación comunitaria.
-- El test rig y su renderer son activos separados, no incluidos en el modelo.
-- Riesgo de sesgos: no disponible en la información proporcionada.
+- Solo acepta prompts en ingles; no hay soporte multilingue declarado.
+- El acuerdo numerico con el runtime de NVIDIA es parcial con texto BF16 (13/50 clips dentro de 1 mm), aunque completo con texto FP32 (50/50).
+- La correccion de deslizamiento de pies no elimina todos los errores: la propia model card advierte de que una media mas baja puede ocultar deslizamientos cortos.
+- La superposicion de contacto en Blender muestra predicciones sin modificar el movimiento; no es una correccion automatica.
+- La licencia NVIDIA Open Model License impone condiciones que deben revisarse antes de uso comercial; la model card remite a los terminos de NVIDIA y Meta en `ATTRIBUTION.md`.
+- El repositorio figura con 0.0 GB y sin descargas ni likes, lo que puede indicar un empaquetado incompleto o un estado muy temprano de publicacion.
+- Dependencia estricta de Apple Silicon y Metal: no es desplegable en infraestructura con GPU NVIDIA, AMD o CPU convencional.
+- No hay informacion sobre sesgos del modelo, tasa de alucinacion ni limites de duracion mas alla de los clips de ejemplo (3 a 5 segundos).
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Ch1ppyone/Kimodo-SOMA-RP-v1.2-MLX
 - Modelo base: https://huggingface.co/nvidia/Kimodo-SOMA-RP-v1.2
-- Repositorio del port: https://github.com/ch1ppyone/kimodo-mlx
-- Release v0.1.0: https://github.com/ch1ppyone/kimodo-mlx/releases/tag/v0.1.0
-- Repositorio original de NVIDIA: https://github.com/nv-tlabs/kimodo
-- Port previo extendido: https://github.com/NomaDamas/kimodo-mlx
-- Codificador de texto (LocalAI): https://huggingface.co/LocalAI-io/Llama-3-Kimodo-GGML
-- Variante ArdyRep MLX: https://huggingface.co/Ch1ppyone/Kimodo-SOMA-RP-ArdyRep-v1.2-MLX
 - Licencia: https://huggingface.co/nvidia/Kimodo-SOMA-RP-v1.2/blob/0e3c89024d896064b6851201373f7834784a386b/LICENSE
-- Diseño del estudio: https://github.com/ch1ppyone/kimodo-mlx/blob/v0.1.0/reports/STUDY.md
-- Guía de reproducción: https://github.com/ch1ppyone/kimodo-mlx/blob/v0.1.0/docs/REPRODUCE.md#fifty-prompt-comparison
+- Repositorio fuente: https://github.com/ch1ppyone/kimodo-mlx
+- Notas de version v0.1.2: https://github.com/ch1ppyone/kimodo-mlx/releases/tag/v0.1.2
+- Paquete PyPI: https://pypi.org/project/kimodo-mlx/
+- Variante ArdyRep: https://huggingface.co/Ch1ppyone/Kimodo-SOMA-RP-ArdyRep-v1.2-MLX
+- Extension Blender: https://github.com/ch1ppyone/kimodo-mlx/releases/download/v0.1.2/kimodo_bvh-0.1.2.zip
+- Guia de importacion en Blender: https://github.com/ch1ppyone/kimodo-mlx/blob/v0.1.2/docs/BLENDER.md
+- Protocolo y mediciones de deslizamiento: https://github.com/ch1ppyone/kimodo-mlx/blob/v0.1.2/reports/blender/README.md

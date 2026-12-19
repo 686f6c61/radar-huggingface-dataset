@@ -2,47 +2,50 @@
 
 ## Resumen
 
-MoGe-2 (ViT-L) es un modelo publicado por Microsoft bajo el identificador `microsoft/moge-2-vitl`. El nombre sugiere una segunda generacion de la familia MoGe, un modelo de vision orientado a la estimacion de geometria monocula, aunque la model card disponible en Hugging Face no contiene mas que la declaracion de licencia y no documenta la tarea, la arquitectura ni el entrenamiento. El repositorio ocupa 1,3 GB, un tamano coherente con un backbone ViT-L y pesos en precision completa, pero no se ha publicado informacion adicional que permita confirmar la configuracion exacta.
+MoGe 2 (Monocular Geometry Estimation, version 2) es un modelo de vision por computador desarrollado por Microsoft Research que estima la geometria 3D de una escena a partir de una unica imagen monocula. La variante `moge-2-vitl` utiliza un backbone ViT-L (Vision Transformer Large) y esta disenada para predecir mapas de profundidad, normales de superficie y puntos 3D metricos con una escala y un sesgo de desplazamiento bien definidos, lo que permite reconstruir geometria consistente sin necesidad de calibracion adicional.
 
-La relevancia de esta ficha es limitada por la escasez de datos verificables: no hay descargas, no hay likes, no hay pipeline declarado y la model card esta practicamente vacia. Cualquier evaluacion tecnica seria requiere consultar la documentacion oficial del autor, que no aparece en los resultados de busqueda disponibles (los enlaces encontrados corresponden a portales corporativos genericos de Microsoft y no a documentacion del modelo).
+El modelo resuelve un problema clasico de la vision 3D: la ambiguedad de escala inherente a la estimacion de profundidad monocular. MoGe 2 aborda esta limitacion mediante un diseno que produce predicciones metricas directamente utilizables en pipelines de reconstruccion, robotica o realidad aumentada. El repositorio de pesos ocupa aproximadamente 1,3 GB y se distribuye bajo licencia CC BY-NC-SA 4.0, lo que restringe su uso a fines no comerciales.
 
-En consecuencia, esta ficha recoge los pocos datos objetivos disponibles y marca explicitamente como "no disponible" todo aquello que no se puede verificar, evitando inferencias no respaldadas.
+Este lanzamiento es relevante porque ofrece una alternativa abierta (aunque no comercial) a soluciones propietarias de estimacion de profundidad, con pesos descargables y codigo fuente bajo licencia MIT en el repositorio oficial de GitHub.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el sufijo "vitl" sugiere backbone Vision Transformer Large, sin confirmar) |
+| Arquitectura | Vision Transformer (ViT-L) como backbone para estimacion de geometria monocula |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no se ha confirmado que sea MoE) |
-| Longitud de contexto | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | no disponible (el tamano del repo, 1,3 GB, es compatible con safetensors en fp32/fp16, sin confirmar) |
+| Idiomas soportados | no aplica (modelo de vision) |
+| Licencia | CC BY-NC-SA 4.0 (pesos); MIT para el codigo fuente (salvo modulos DINOv2 bajo Apache 2.0) |
+| Formato de pesos | no disponible (repositorio de 1,3 GB) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura en la model card ni en los resultados de busqueda disponibles. El identificador incluye el sufijo `vitl`, que en la nomenclatura habitual de la industria corresponde a un Vision Transformer de tamano Large, pero no hay confirmacion oficial en la informacion proporcionada. Tampoco se dispone de datos sobre el numero de parametros, la composicion del dataset de entrenamiento, el numero de tokens o imagenes procesadas, ni sobre si se aplicaron tecnicas de ajuste fino supervisado, RLHF o DPO.
+MoGe 2 emplea un backbone ViT-L (Vision Transformer Large) para extraer caracteristicas de la imagen de entrada y predecir geometria 3D monocula. El modelo produce representaciones de profundidad, normales y nubes de puntos 3D con escala metrica y desplazamiento definidos, lo que constituye su principal innovacion frente a estimadores de profundidad relativos. El codigo fuente esta disponible en el repositorio oficial `microsoft/MoGe` bajo licencia MIT, con la salvedad de que los modulos DINOv2 estan sujetos a Apache 2.0.
 
-No se ha documentado ninguna innovacion tecnica destacable (atencion lineal, decodificacion especulativa, destilacion, etc.) en el material disponible. Cualquier afirmacion al respecto seria especulativa.
+Los pesos se entrenaron sobre una mezcla de datasets publicos: Waymo Open Dataset, Argoverse 2, ARKitScenes, Taskonomy, Structured3D, 3D Ken Burns, Mid-Air, SYNTHIA, ScanNet++ y Synscapes. No se dispone de informacion sobre el numero exacto de tokens, imagenes de entrenamiento, ni sobre el uso de tecnicas de ajuste fino como RLHF o DPO (no aplicables a un modelo de vision). Tampoco se detalla en la informacion disponible si se emplearon tecnicas como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- No se han documentado capacidades en la informacion disponible.
-- No hay confirmacion de soporte de tool calling ni de function calling.
-- No hay confirmacion de capacidades de agente ni de razonamiento multi-paso.
-- No hay confirmacion de capacidades multilingues.
-- No hay confirmacion de modos especiales (thinking, vision, audio).
-- El unico dato objetivo es la licencia MIT y el tamano del repositorio (1,3 GB), que sugiere pesos de un modelo de vision de tamano medio-grande, sin confirmar la tarea.
+- Estimacion de profundidad monocula a partir de una unica imagen RGB.
+- Prediccion de normales de superficie.
+- Generacion de nubes de puntos 3D con escala metrica y desplazamiento definidos.
+- Reconstruccion geometrica consistente sin calibracion de camara adicional.
+- Capacidad de trabajar con escenas de interior y exterior, gracias a la diversidad de datasets de entrenamiento (Waymo, ARKitScenes, ScanNet++, SYNTHIA, etc.).
+- No es un modelo de lenguaje: no soporta generacion de texto, tool calling, agentes ni capacidades multilingues.
+- No se dispone de informacion sobre soporte de vision multi-imagen, video o audio.
 
 ## Casos de uso
 
-No es posible enumerar casos de uso concretos y realistas sin conocer la tarea para la que el modelo fue entrenado. La model card no describe el proposito del modelo y los resultados de busqueda no aportan documentacion tecnica. Se indica a continuacion unicamente lo que puede afirmarse con rigor:
-
-- Evaluacion exploratoria: dado que la licencia es MIT, un equipo puede descargar los pesos y probar el modelo en tareas de vision para determinar empiricamente su comportamiento, sin coste de licencia.
-- Integracion en prototipos de investigacion: el tamano del repositorio (1,3 GB) permite clonarlo y ejecutarlo en entornos con GPU de gama alta, lo que facilita experimentos acotados.
-- No se pueden detallar mas casos (atencion al cliente, generacion de codigo, agentes, etc.) porque no hay evidencia de que el modelo soporte texto, codigo o conversacion.
+- Reconstruccion 3D en robotica: el modelo puede generar nubes de puntos metricas a partir de imagenes monoculares capturadas por camaras de bajo coste, facilitando la navegacion y la planificacion de trayectorias en robots moviles sin necesidad de sensores LiDAR.
+- Realidad aumentada y mixta: la estimacion de profundidad y normales permite insertar objetos virtuales de forma coherente con la geometria de la escena real, usando una sola camara RGB.
+- Digitalizacion de interiores: con imagenes de ARKitScenes o capturas domesticas, el modelo puede reconstruir la geometria de habitaciones para aplicaciones de diseno de interiores o inventario 3D.
+- Conduccion autonoma y analisis de escenas viales: entrenado con Waymo Open Dataset y Argoverse 2, puede estimar profundidad de vehiculos, peatones y carretera en imagenes monoculares para sistemas de percepcion.
+- Efectos visuales y postproduccion: generacion de mapas de profundidad para desenfoque de fondo (bokeh), composicion de capas y rotoscopia asistida en pipelines de video.
+- Simulacion y gemelos digitales: reconstruccion de entornos 3D a partir de fotografias para simuladores de entrenamiento o gemelos digitales de infraestructuras.
+- Analisis de escenas en investigacion: herramienta de referencia para benchmarking de metodos de geometria monocula en entornos academicos, dado su entrenamiento sobre datasets estandar.
 
 ## Benchmarks y rendimiento
 
@@ -50,27 +53,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Como referencia orientativa, un repositorio de 1,3 GB sugiere pesos que caben en GPU consumer de gama alta (por ejemplo, RTX 4090 con 24 GB) en precision completa, pero no se ha confirmado el numero de parametros ni el formato.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU consumer: no confirmada; el tamano del repo es compatible con GPUs de 16-24 GB, sin verificar.
-- Opciones de despliegue: no disponible (no se ha confirmado soporte de vLLM, llama.cpp, Ollama ni TGI; al tratarse presumiblemente de un modelo de vision, estas herramientas podrian no ser aplicables).
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. El repositorio de pesos ocupa 1,3 GB, lo que sugiere que la inferencia en precision completa puede requerir del orden de 2-4 GB de VRAM, aunque este dato no esta confirmado.
+- GPU recomendadas: no disponible. Por el tamano del backbone ViT-L, es razonable esperar que funcione en GPUs consumer de gama media-alta (RTX 3060 o superior), pero no hay confirmacion en la informacion disponible.
+- Cabe en GPU consumer: no disponible de forma explicita.
+- Opciones de despliegue: el codigo fuente esta en `microsoft/MoGe` (GitHub). No se especifican integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a un modelo de vision de este tipo).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se ha identificado en la informacion proporcionada ningun modelo comparable de la misma categoria, tamano o tarea, ni se dispone de datos de rendimiento para establecer una comparacion rigurosa.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| MoGe 2 ViT-L (microsoft) | no disponible (backbone ViT-L) | no aplica | no disponible | CC BY-NC-SA 4.0 | Pesos en Hugging Face, codigo en GitHub |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de informacion suficiente en la busqueda proporcionada para establecer una comparativa con modelos alternativos de estimacion de profundidad monocula (como Depth Anything, ZoeDepth o Metric3D). Se recomienda consultar el repositorio oficial de MoGe para obtener datos comparativos.
 
 ## Limitaciones y advertencias
 
-- La model card esta practicamente vacia: no documenta tarea, arquitectura, datos de entrenamiento ni evaluacion. Esto impide una evaluacion tecnica previa a su uso.
-- No hay evidencia publica de sesgos conocidos, pero la ausencia de documentacion impide descartarlos.
-- Riesgo de alucinacion: no evaluable sin conocer la tarea y el modo de uso.
-- Limitaciones de contexto o idioma: no disponibles.
-- La licencia MIT permite uso comercial y modificacion con atribucion, pero el usuario debe verificar de forma independiente que los pesos y cualquier dependencia asociada cumplen los terminos.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion por parte de la comunidad.
-- No se debe asumir que el sufijo `vitl` implica una arquitectura o tarea concreta sin verificacion directa.
+- Licencia no comercial: los pesos estan bajo CC BY-NC-SA 4.0, lo que prohibe el uso comercial y exige atribucion y compartir bajo la misma licencia. El codigo fuente es MIT, pero esa licencia no se extiende a los pesos.
+- Restricciones de datasets upstream: el modelo se entreno con datasets que incluyen terminos no comerciales o solo de investigacion (Waymo Open Dataset, entre otros). El usuario debe revisar y cumplir los terminos de cada dataset subyacente.
+- Atribucion obligatoria a Waymo: el uso del modelo esta sujeto al Waymo Dataset License Agreement for Non-Commercial Use.
+- Riesgo de alucinacion geometrica: como todo estimador monocular, puede producir geometria incorrecta en escenas con ambiguedades, superficies reflectantes, texturas repetitivas o condiciones de iluminacion extremas.
+- Sesgos de dominio: el rendimiento puede degradarse en dominios poco representados en los datasets de entrenamiento (por ejemplo, escenas submarinas, microscopicas o con camaras no convencionales).
+- Sin soporte de lenguaje ni multilingue: no es aplicable a tareas de NLP.
+- Caveat para produccion: la licencia no comercial impide su despliegue en productos o servicios comerciales sin autorizacion adicional de Microsoft.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/microsoft/moge-2-vitl
-- Resultados de busqueda web: unicamente se han encontrado portales corporativos genericos de Microsoft (https://www.microsoft.com, https://account.microsoft.com) sin relacion con la documentacion del modelo. No se dispone de enlaces a papers, blogs, repositorios ni demos del modelo.
+- Repositorio oficial en GitHub: https://github.com/microsoft/MoGe
+- Licencia MIT del codigo fuente: https://github.com/microsoft/MoGe/blob/main/LICENSE
+- Licencia CC BY-NC-SA 4.0: https://creativecommons.org/licenses/by-nc-sa/4.0/
+- Terminos del Waymo Open Dataset: https://waymo.com/open/terms

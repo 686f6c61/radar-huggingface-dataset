@@ -2,91 +2,80 @@
 
 ## Resumen
 
-Emelia es un sistema de aprendizaje por refuerzo para locomanipulacion de humanoides, desarrollado por investigadores de la Universidad de Zhejiang. No es un modelo de lenguaje: se trata de una politica de control entrenada para que el robot humanoide Unitree G1 realice tareas de locomocion y manipulacion combinadas (transportar y empujar cajas de distintos tamanos) hacia destinos especificados. El repositorio publica el checkpoint de despliegue en formato ONNX y un conjunto de datos de referencia de trayectorias ejecutables por el robot.
+Emelia es un checkpoint de política de control para locomanipulación humanoide, desarrollado por la Universidad de Zhejiang (repositorio de yeager1225) y asociado al artículo "Emelia: An Exploration–Mastery–Distillation Loop for Generalizable Humanoid Locomanipulation". No es un modelo de lenguaje: es una política entrenada mediante aprendizaje por refuerzo que controla un robot humanoide Unitree G1 de 29 grados de libertad para ejecutar tareas de locomoción y manipulación combinadas (transportar y empujar cajas de distintos tamaños).
 
-El trabajo propone un bucle de exploracion-masteria-destilacion (exploration-mastery-distillation) que combina aprendizaje por refuerzo con destilacion hacia una politica autocontenida. El checkpoint `GR_e16000.onnx` (198 MB) integra un decodificador SONIC congelado dentro del grafo ONNX, de modo que la politica recibe observaciones de dimension 2060 y emite acciones de 29 grados de libertad, ademas de codigos enteros FSQ de dimension 64.
+El repositorio incluye dos artefactos: un checkpoint de despliegue en formato ONNX (`emelia_g1_policy.onnx`) que cubre las cinco tareas principales, y un conjunto de datos de referencia de 7.556 trayectorias robóticas ejecutables, muestreadas a 50 Hz y almacenadas como tensores PyTorch de forma (T, 630). El conjunto de datos documenta posiciones y velocidades del pelvis, articulaciones del robot, pose y velocidad del objeto, poses de enlaces e indicadores de contacto por cuerpo.
 
-La relevancia actual reside en que el repositorio va acompanado de un dataset filtrado de 7.556 trayectorias verificadas mediante rollouts cerrados en MuJoCo, lo que facilita la reproducibilidad y el despliegue sim2sim sin dependencias pesadas. El proyecto esta liberado bajo licencia MIT.
+Su relevancia radica en que proporciona tanto la política desplegable como datos de trayectoria reproducibles para simulación y sim2sim, lo que facilita la evaluación y reproducción de métodos de locomanipulación generalizable en humanoides. El tamaño del repositorio es de 7,9 GB, dominado por el conjunto de datos.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Politica de aprendizaje por refuerzo con decodificador SONIC fusionado en grafo ONNX; bucle exploracion-masteria-destilacion |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (politica de control, no modelo de lenguaje) |
-| Tipos de cuantizacion | no disponible (se distribuye en ONNX float) |
-| Idiomas soportados | no disponible (no es un modelo linguistico) |
+| Arquitectura | Política de aprendizaje por refuerzo para control de robot humanoide (no disponible el detalle de la red) |
+| Parámetros totales | No disponible |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (política de control, no modelo de lenguaje) |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | No aplica |
 | Licencia | MIT |
-| Formato de pesos | ONNX (checkpoint de despliegue); trayectorias en `.pt` (PyTorch float32) |
+| Formato de pesos | ONNX (checkpoint de despliegue); trayectorias en PyTorch `.pt` (float32) |
 
 ## Arquitectura y entrenamiento
 
-Emelia se entrena mediante un bucle de tres fases (exploracion, masteria y destilacion) sobre el humanoide Unitree G1 de 29 grados de libertad. La politica final se distribuye como un grafo ONNX autocontenido que ya incorpora un decodificador SONIC congelado; la interfaz de inferencia es `obs [1, 2060]` hacia `action [1, 29]`, con salida adicional de codigos enteros FSQ `[1, 64]`. Esto permite ejecutar simulacion sim2sim en MuJoCo con solo `mujoco` y `onnxruntime`.
+La información disponible indica que Emelia se entrena mediante un bucle de "exploración–maestría–destilación" (exploration–mastery–distillation) para lograr locomanipulación generalizable en un Unitree G1 de 29 DoF. El repositorio no detalla la arquitectura interna de la política (tipo de red, número de capas o parámetros) ni el número de tokens o episodios de entrenamiento, por lo que esos datos se consideran no disponibles.
 
-El conjunto de datos parte de 8.406 clips de entrenamiento con comprobacion de marcha (v3.2). Cada trayectoria se verifico con 5 rollouts de seguimiento cerrado en MuJoCo usando el propio checkpoint, incluyendo perturbaciones de ±1,5 cm y ±2 grados en la posicion y orientacion del objeto. Se descartaron los clips que fallaban 3 o mas de los 5 ensayos, resultando en 7.556 trayectorias fisicamente rastreables (89,89 por ciento de retencion). Las trayectorias se muestrean a 50 Hz (dt = 0,02 s) y cada fichero `.pt` es un tensor float32 de forma `(T, 630)` que codifica posicion y cuaternion de pelvis, velocidades lineales y angulares, posiciones y velocidades articulares de los 29 DoF, estado del objeto, poses de eslabones y contactos por cuerpo.
+El artefacto desplegable es una política "destination-only" en ONNX que cubre las cinco tareas principales. El conjunto de datos de referencia contiene 7.556 clips distribuidos en cinco tareas: `01_largebox_carry` (1.714), `02_smallbox_carry` (1.193), `03_plasticbox_push` (1.395), `09_largebox_push` (1.620) y `10_plasticbox_carry` (1.634). Cada trayectoria es un tensor float32 de forma (T, 630) a 50 Hz (`dt = 0.02 s`), con pelvis (posición, cuaternión xyzw, velocidad lineal y angular), articulaciones del G1 (posiciones y velocidades), objeto (posición, cuaternión, velocidades), poses y velocidades de enlaces, e indicadores de contacto por cuerpo.
 
 ## Capacidades
 
-- Locomanipulacion de humanoides: ejecuta tareas combinadas de locomocion y manipulacion sobre el Unitree G1.
-- Cinco tareas concretas: `01_largebox_carry`, `02_smallbox_carry`, `03_plasticbox_push`, `09_largebox_push` y `10_plasticbox_carry`.
-- Navegacion hacia destino: la politica acepta un objetivo de posicion (por ejemplo, `--goal 1.2 0.3`) y genera la accion motora correspondiente.
-- Control de 29 grados de libertad con salida de acciones continuas y codigos discretos FSQ.
-- Despliegue sim2sim directo en MuJoCo mediante `onnxruntime`, sin necesidad de framework de aprendizaje.
-- Generacion de video de demostracion (`--out demo.mp4`) en el script de despliegue.
-- No soporta tool calling, agentes, vision, audio ni capacidades multilingues, al no ser un modelo de lenguaje.
+- Control de locomanipulación humanoide para el robot Unitree G1 (29 DoF).
+- Ejecución de cinco tareas: transportar caja grande, transportar caja pequeña, empujar caja de plástico, empujar caja grande y transportar caja de plástico.
+- Política de despliegue en ONNX lista para inferencia.
+- Conjunto de datos de trayectorias de referencia reproducibles para simulación y evaluación.
+- Flujo de sim2sim incluido en el repositorio de código (`deploy/sim2sim.py`).
+- No dispone de capacidades de generación de texto, visión, tool calling, agentes ni multilingüismo.
 
 ## Casos de uso
 
-- Investigacion en locomanipulacion: servir de referencia reproducible para comparar nuevos metodos de RL sobre el Unitree G1, gracias a la publicacion conjunta de checkpoint y dataset.
-- Despliegue sim2sim rapido: validar politicas en MuJoCo con solo `mujoco` y `onnxruntime`, sin instalar el stack completo de entrenamiento.
-- Generacion de datos sinteticos de calidad: usar las 7.556 trayectorias filtradas como base para entrenar o evaluar politicas de imitacion.
-- Evaluacion de robustez: emplear el protocolo de 5 rollouts con perturbaciones de ±1,5 cm y ±2 grados para medir la fiabilidad de un controlador.
-- Prototipado de tareas de transporte y empuje en almacen simulado: las cinco tareas cubren carry y push sobre cajas grandes, pequenas y de plastico.
-- Formacion y docencia: el pipeline de quickstart (clonar, instalar, descargar, ejecutar) facilita demostraciones en cursos de robotica y RL.
-- Benchmarking de controladores: usar el checkpoint como linea base frente a nuevas politicas en las mismas cinco tareas.
+- Evaluación de políticas de locomanipulación: usar el checkpoint ONNX como referencia para comparar el rendimiento de nuevas políticas en las cinco tareas documentadas, gracias a que las trayectorias de referencia permiten medir desviaciones de forma cuantitativa.
+- Reproducción de experimentos: el conjunto de 7.556 clips a 50 Hz permite reproducir el entrenamiento o validar métodos de destilación en un entorno controlado con datos públicos.
+- Sim2sim y validación previa al despliegue: el script `deploy/sim2sim.py` permite ejecutar la política en simulación antes de transferirla al robot físico, reduciendo el riesgo en pruebas reales.
+- Desarrollo de controladores para humanoides: los tensores (T, 630) con pelvis, articulaciones, objeto y contactos sirven como base para entrenar modelos de imitación o predictores de dinámica.
+- Investigación en manipulación de objetos: las tareas de transportar y empujar cajas de distintos tamaños y materiales (plástico vs. caja grande) permiten estudiar generalización ante variaciones de objeto.
+- Benchmarking de aprendizaje por refuerzo en robótica: las cinco tareas y sus recuentos de clips ofrecen un protocolo reproducible para comparar algoritmos de RL en locomanipulación.
+- Integración en pipelines de investigación: al estar bajo licencia MIT y en ONNX, la política puede incrustarse en entornos de simulación o en el stack de control del G1 sin restricciones de licencia comercial.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica reportada es la tasa de retencion del filtrado del dataset, resumida a continuacion.
-
-| Tarea | Original (v3.2) | Conservadas | Descartadas | Tasa de retencion | Tamano del archivo |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| `01_largebox_carry` | 1733 | 1714 | 19 | 98,9 % | 1588,0 MB |
-| `02_smallbox_carry` | 1741 | 1193 | 548 | 68,5 % | 1029,8 MB |
-| `03_plasticbox_push` | 1601 | 1395 | 206 | 87,1 % | 1290,8 MB |
-| `09_largebox_push` | 1665 | 1620 | 45 | 97,3 % | 1772,2 MB |
-| `10_plasticbox_carry` | 1666 | 1634 | 32 | 98,1 % | 1680,3 MB |
-| **Total** | **8406** | **7556** | **850** | **89,9 %** | **7361,1 MB** |
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el checkpoint ONNX ocupa 198 MB, por lo que la huella en memoria es reducida.
-- GPU recomendadas: no especificadas; al ejecutarse con `onnxruntime`, puede correr en CPU o en GPU compatibles con ONNX Runtime.
-- Cabe en GPU de consumo: previsiblemente si, dado el tamano del grafo, aunque el dato no esta confirmado en la informacion disponible.
-- Opciones de despliegue: `onnxruntime` sobre MuJoCo mediante `deploy/sim2sim.py`; el repositorio incluye `deploy/requirements.txt` y `deploy/download_models.py`.
-- Latencia y throughput: no disponibles.
-- Almacenamiento: el repositorio completo ocupa 1,9 GB; el dataset filtrado suma aproximadamente 7,36 GB segun la tabla de la model card.
+- VRAM estimada para inferencia: no disponible; al ser una política de control en ONNX, el requisito depende del tamaño de la red, que no se detalla en la información proporcionada.
+- GPU recomendadas: no disponible. El repositorio no especifica hardware objetivo para inferencia.
+- Cabe en GPU de consumo: no disponible; no se puede confirmar sin conocer el tamaño del modelo.
+- Opciones de despliegue: inferencia ONNX (runtime ONNX), simulación mediante `deploy/sim2sim.py`, y despliegue en el robot Unitree G1 según el repositorio de código.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye otros modelos de locomanipulacion para humanoides con los que comparar parametros, contexto o rendimiento.
+No disponible. La información proporcionada no incluye políticas comparables de locomanipulación humanoide ni datos de rendimiento de alternativas.
 
 ## Limitaciones y advertencias
 
-- Ambito restringido: solo cubre cinco tareas de transporte y empuje sobre el Unitree G1; no generaliza a otros robots ni a tareas fuera de ese conjunto.
-- Dependencia del simulador: la validacion reportada es sim2sim en MuJoCo; no se documenta despliegue en hardware real.
-- Rendimiento desigual por tarea: la tarea `02_smallbox_carry` retuvo solo el 68,5 por ciento de las trayectorias, lo que sugiere mayor dificultad o menor fiabilidad.
-- Sin datos de benchmarks estandar: no hay metricas comparables con la literatura mas alla de la tasa de retencion del filtrado.
-- No es un modelo de lenguaje: no admite prompts, tool calling ni razonamiento textual; cualquier uso fuera del control robotico no aplica.
-- Licencia MIT: permite uso comercial, pero conviene revisar las dependencias (MuJoCo, ONNX Runtime) y los terminos del dataset.
-- Ausencia de informacion sobre sesgos, alucinacion o limitaciones linguisticas, al no tratarse de un modelo generativo de texto.
+- El checkpoint está especializado en el robot Unitree G1 (29 DoF); no es transferible directamente a otras plataformas sin reentrenamiento.
+- La política es "destination-only" y cubre únicamente las cinco tareas documentadas; no se garantiza generalización fuera de ellas.
+- No se detalla la arquitectura ni el número de parámetros, lo que dificulta estimar requisitos de cómputo y latencia.
+- El conjunto de datos está muestreado a 50 Hz con un formato de tensor fijo de 630 dimensiones; cambios en la configuración del robot o del objeto requieren adaptar el formato.
+- Riesgo de alucinación: no aplica (no es un modelo generativo de lenguaje). El riesgo relevante es de fallo de control o inestabilidad en simulación real.
+- Licencia MIT: permite uso comercial y modificación, pero conviene revisar las dependencias del repositorio de código y del simulador empleado.
+- El repositorio tiene 0 descargas y 2 likes en el momento de la consulta; se trata de un artefacto de investigación reciente, no de un modelo ampliamente validado en producción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/yeager1225/Emelia
-- Pagina del proyecto: https://nangongyeee.github.io/Emelia/
+- Página del proyecto: https://nangongyeee.github.io/Emelia/
 - arXiv: https://arxiv.org/abs/2612.16207
 - PDF: https://arxiv.org/pdf/2612.16207
-- Codigo y despliegue: https://github.com/Nangongyeee/Emelia
+- Código y despliegue: https://github.com/Nangongyeee/Emelia

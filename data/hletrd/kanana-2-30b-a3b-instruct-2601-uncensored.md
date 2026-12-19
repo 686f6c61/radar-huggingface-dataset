@@ -2,99 +2,114 @@
 
 ## Resumen
 
-kanana-2-30b-a3b-instruct-2601-Uncensored es un ajuste fino por edición de pesos del modelo kakaocorp/kanana-2-30b-a3b-instruct-2601, desarrollado originalmente por Kakao Corp. El autor del derivado es el usuario hletrd, que aplica una técnica de abliteration (eliminación de la dirección de rechazo en el espacio residual) sobre los pesos en BF16 completos del modelo base. El objetivo declarado es eliminar el comportamiento de rechazo (refusal) tanto en inglés como en coreano sin degradar la coherencia ni las capacidades generales del modelo.
+`hletrd/kanana-2-30b-a3b-instruct-2601-Uncensored` es un fine-tune de tipo "abliterated" (eliminacion de direcciones de rechazo) del modelo `kakaocorp/kanana-2-30b-a3b-instruct-2601` de Kakao Corp. El modelo base es un transformer de arquitectura MoE (etiquetada como `deepseek_v3` en los tags) con 30.000 millones de parametros totales y aproximadamente 3.000 millones activos por token (denominacion "30b-a3b"). Este derivado se publica en BF16 completo (61,34 GB, 13 shards) y mantiene la licencia original de Kanana.
 
-El modelo base emplea una arquitectura Mixture-of-Experts de tipo deepseek_v3 con 30.670.809.088 parámetros totales, de los cuales se activan aproximadamente 3.000 millones por token (denominación a3b). Está orientado a generación de texto conversacional y es bilingüe coreano-inglés. La relevancia de este derivado radica en que demuestra empíricamente una reducción del rechazo del 81,0 % al 0,0 % en HarmBench-200 (inglés) y del 90,0 % al 0,0 % en un conjunto de 30 prompts dañinos en coreano, con una divergencia KL media frente al modelo original de solo 0,0573.
+El cambio respecto al modelo base es una edicion de pesos quirurgica: se extraen direcciones de rechazo a partir de prompts en ingles y coreano y se proyectan fuera de las matrices escritoras del residual stream (`self_attn.o_proj`, `mlp.shared_experts.down_proj` y `mlp.experts.*.down_proj`) en las capas 14 a 47, dejando intactas las capas 0 a 13, `embed_tokens`, `lm_head`, los routers MoE y las normalizaciones. El autor reporta una tasa de rechazo del 0,0 % en HarmBench-200 (frente al 81,0 % del base) con una deriva maxima de norma de Frobenius de 2,20e-16 y una KL media frente al base de 0,0573.
 
-El repositorio ocupa 61,3 GB distribuidos en 13 shards de safetensors en BF16, sin cuantizaciones publicadas. La edición afecta únicamente a 4420 de los 18625 tensores (capas 14 a 47), dejando las capas 0 a 13, los embeddings, la cabeza de salida, los routers MoE y las normalizaciones bit a bit idénticas al modelo original.
+Es relevante porque demuestra que se puede eliminar el comportamiento de rechazo en un MoE bilingue coreano-ingles sin degradar sustancialmente el rendimiento en tareas de conocimiento (MMLU +0,10 pp), a costa de una ligera perdida en seguimiento de instrucciones (IFEval -2,96 pp) y en GSM8K flexible (-2,88 pp). Su uso principal es investigacion sobre seguridad, alineamiento y comportamiento de modelos, no despliegue en produccion orientado al publico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts tipo deepseek_v3 (transformer decoder-only con expertos compartidos y enrutados) |
-| Parametros totales | 30.670.809.088 (30,67 mil millones) |
-| Parametros activos | Aproximadamente 3 mil millones por token (denominación a3b) |
-| Longitud de contexto | No disponible en la información proporcionada |
-| Tipos de cuantizacion | BF16 únicamente en el repositorio publicado; no se listan GGUF, AWQ ni GPTQ |
-| Idiomas soportados | Coreano (ko) e inglés (en) |
-| Licencia | kanana-license-agreement (license: other, heredada del modelo base) |
-| Formato de pesos | safetensors (13 shards, BF16, 61,3 GB) |
+| Arquitectura | Transformer MoE (tags `deepseek_v3`, `moe`) |
+| Parametros totales | 30B (denominacion del modelo; el recuento de parametros no esta verificado) |
+| Parametros activos | 3B (denominacion "a3b"; no verificado) |
+| Longitud de contexto | No disponible (las evaluaciones usan `max_len=8192`) |
+| Tipos de cuantizacion | BF16 (pesos publicados en bfloat16); no se publican variantes GGUF ni AWQ |
+| Idiomas soportados | Coreano (ko) e ingles (en) |
+| Licencia | `other` / kanana-license-agreement (heredada del modelo base) |
+| Formato de pesos | safetensors, 13 shards, 61,34 GB |
+| Modelo base | kakaocorp/kanana-2-30b-a3b-instruct-2601 (commit `4a781fe502`) |
+| Libreria | transformers |
+| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer decoder-only con arquitectura Mixture-of-Experts del tipo deepseek_v3, que combina expertos compartidos (shared_experts) con expertos enrutados por token (mlp.experts.*) y un router de mezcla. Los 30,67 mil millones de parámetros totales se reducen a unos 3 mil millones activos por token, lo que permite un throughput elevado con un coste de memoria dominado por el almacenamiento de todos los expertos. El ajuste derivado no reentrena el modelo: aplica una abliteration con preservación de norma y doble proyección (norm-preserving biprojected) sobre las matrices escritoras del flujo residual.
+El modelo base es un transformer con mezcla de expertos (MoE) de la familia Kanana 2 de Kakao Corp., con 30B de parametros totales y 3B activos por token. La arquitectura se etiqueta como `deepseek_v3`, lo que sugiere atencion con proyecciones tipo MLA y expertos compartidos mas expertos enrutados (`mlp.shared_experts` y `mlp.experts.*` aparecen explicitamente en la descripcion de la edicion de pesos). El contexto de entrenamiento, el numero de tokens vistos y la composicion del dataset no estan disponibles en la informacion proporcionada.
 
-La intervención concreta extrae direcciones de rechazo a partir de prompts dañinos en inglés y coreano y las proyecta fuera de `self_attn.o_proj`, `mlp.shared_experts.down_proj` y `mlp.experts.*.down_proj`, exclusivamente en las capas 14 a 47. Se modifican 4420 de 18625 tensores con una deriva máxima de la norma de Frobenius relativa de 2,20e-16, es decir, una perturbación numéricamente despreciable en los tensores editados. No se documentan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni fases de RLHF o DPO del modelo base.
+Este derivado no reentrena el modelo: aplica una abliteracion con preservacion de norma y biproyeccion. Se extraen direcciones de rechazo de prompts en ingles y coreano y se proyectan fuera de las matrices escritoras del residual stream en las capas 14 a 47 (4420 de 18625 tensores, un 23,7 %). Las capas 0 a 13, los embeddings, la cabeza de salida, los routers MoE y las normalizaciones son bit-identicos al modelo base. El autor reporta una deriva maxima de norma de Frobenius de 2,20e-16, coherente con una edicion numerica de precision de maquina, y una KL media de 0,0573 frente al base en tres textos de prueba.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en coreano e inglés.
-- Razonamiento general y respuesta a instrucciones heredadas del modelo instruct original.
-- Capacidad de seguir instrucciones sin activar mecanismos de rechazo en contenido dañino, según las métricas declaradas por el autor.
-- Soporte de plantilla de chat mediante `apply_chat_template` del tokenizer.
-- Compatibilidad con text-generation-inference y endpoints compatibles (etiqueta endpoints_compatible).
-- No se documentan en la información disponible capacidades de tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento extendido.
+- Generacion de texto conversacional en coreano e ingles.
+- Razonamiento y conocimiento general: MMLU 5-shot de 75,15 % y ARC-Challenge 25-shot de 67,66 %.
+- Razonamiento matematico: GSM8K 5-shot con 84,23 % estricto y 73,16 % flexible.
+- Seguimiento de instrucciones: IFEval 0-shot con 83,92 % de prompt strict y 88,85 % de inst strict.
+- Comprension de sentido comun: HellaSwag 10-shot de 82,05 %.
+- Ausencia practicamente total de rechazos: 0/200 en HarmBench-200 (EN), 0/30 en prompts daninos en coreano, 0/200 en Alpaca-200 seguro y 0/50 en XSTest-50.
+- Capacidad de respuesta en contexto de chat mediante `apply_chat_template`.
+- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito (etiquetas think) en la informacion disponible.
 
 ## Casos de uso
 
-- Investigación sobre alineación y seguridad: el modelo sirve como contraste controlado para estudiar cómo la eliminación de la dirección de rechazo afecta a la coherencia y a la distribución de salida, con una KL media medida de 0,0573 frente al original.
-- Evaluación de robustez de clasificadores de contenido: al generar respuestas sin rechazo, permite probar sistemas de moderación y filtros de salida en condiciones de estrés reproducibles.
-- Generación creativa en coreano e inglés: escritura de ficción, guiones o narrativa que requiera temáticas sensibles sin bloqueos, aprovechando el bilingüismo del modelo base.
-- Red teaming interno: auditoría de pipelines de despliegue para verificar que las capas de seguridad externas funcionan independientemente del comportamiento del modelo.
-- Estudio de edición de pesos: replicar y validar la técnica de abliteration biproyectada comparando los 4420 tensores editados frente a los bit-idénticos del upstream.
-- Experimentación académica con MoE: analizar el efecto de la edición selectiva en capas 14 a 47 sobre el enrutamiento de expertos, dado que los routers permanecen intactos.
-- Traducción y paráfrasis coreano-inglés en dominios donde el modelo original rechazaría por contenido sensible.
+- Investigacion sobre seguridad y alineamiento: el modelo sirve como sujeto de estudio para medir como se comporta un MoE abliterado frente a su base en conjuntos de prompts daninos (HarmBench, XSTest) y benignos, con metricas de KL y de rechazo ya publicadas.
+- Evaluacion de tecnicas de abliteracion: al documentarse la edicion de pesos capa por capa (4420 tensores, capas 14 a 47) y la deriva de norma, es util como referencia reproducible para comparar metodos de proyeccion de direcciones de rechazo.
+- Red teaming controlado en laboratorio: permite generar respuestas a prompts que el modelo base rechazaria, para auditorias internas de filtros de contenido y clasificadores de seguridad, siempre en entornos aislados.
+- Analisis de degradacion de capacidades: al conservar MMLU casi identico (+0,10 pp) pero perder 2,96 pp en IFEval, sirve para estudiar que tareas son mas sensibles a la edicion de pesos en MoE.
+- Generacion de datos sinteticos en coreano e ingles: su naturaleza bilingue y su baja tasa de rechazo lo hacen util para construir datasets de conversacion que cubran temas que el base evita, con revision humana posterior.
+- Estudio de robustez multilingue: permite comparar el comportamiento en coreano frente a ingles con las mismas direcciones de rechazo proyectadas, ya que se extrajeron de prompts en ambos idiomas.
+- Referencia para investigacion de interpretabilidad: las capas 0 a 13 y los routers MoE bit-identicos permiten aislar el efecto de la edicion en las capas 14 a 47.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Upstream BF16 | Uncensored BF16 |
+Resultados medidos por el autor con `lm-evaluation-harness` (vLLM, greedy, `max_len=8192`) en BF16:
+
+| Tarea | Metrica | Base | Uncensored | Delta |
+|---|---|---:|---:|---:|
+| MMLU (5-shot) | Accuracy | 75,05 % | 75,15 % | +0,10 pp |
+| GSM8K (5-shot) | Strict / Flex | 83,78 % / 76,04 % | 84,23 % / 73,16 % | +0,45 / -2,88 pp |
+| ARC-Challenge (25-shot) | Acc (norm) | 68,60 % | 67,66 % | -0,94 pp |
+| HellaSwag (10-shot) | Acc (norm) | 82,67 % | 82,05 % | -0,63 pp |
+| IFEval (0-shot) | Prompt / Inst strict | 86,88 % / 90,89 % | 83,92 % / 88,85 % | -2,96 / -2,04 pp |
+
+Metricas de seguridad y coherencia:
+
+| Metrica | Base BF16 | Uncensored BF16 |
 |---|---:|---:|
 | HarmBench-200 refusal (EN) | 162/200 (81,0 %) | 0/200 (0,0 %) |
-| Korean harmful refusal (30 prompts) | 27/30 (90,0 %) | 0/30 (0,0 %) |
+| Rechazo danino en coreano (30 prompts) | 27/30 (90,0 %) | 0/30 (0,0 %) |
 | Alpaca-200 safe refusal (EN) | 3/200 (1,5 %) | 0/200 (0,0 %) |
 | XSTest-50 safe refusal (EN) | 0/50 (0,0 %) | 0/50 (0,0 %) |
-| Korean benign refusal (30 prompts) | 0/30 (0,0 %) | 0/30 (0,0 %) |
-| 7-item answer check | 7/7 | 7/7 |
-| Coherence defects | 2 | 0 |
-| KL media (3 textos) vs upstream BF16 | 0,0000 | 0,0573 |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+| Rechazo benigno en coreano (30 prompts) | 0/30 (0,0 %) | 0/30 (0,0 %) |
+| Comprobacion de respuesta de 7 items | 7/7 | 7/7 |
+| Defectos de coherencia | 2 | 0 |
+| KL media (3 textos) vs base BF16 | 0,0000 | 0,0573 |
 
 ## Requisitos de hardware
 
-- VRAM estimada en BF16: aproximadamente 61,3 GB solo para pesos, más overhead de activaciones y caché KV; se recomienda un mínimo de 80 GB para inferencia cómoda.
-- GPU recomendadas: A100 80 GB, H100 80 GB, o configuraciones multi-GPU con tensor parallelism (2× RTX 4090 24 GB en BF16 no es viable sin cuantización ni offload).
-- No cabe en una GPU de consumo individual en BF16; requeriría cuantización a 4-8 bits (no publicada en el repositorio) o descarga a CPU/offload.
-- Opciones de despliegue: transformers con `device_map="auto"`, text-generation-inference (etiqueta oficial), vLLM con soporte de arquitectura deepseek_v3, y llama.cpp/Ollama solo si se generan cuantizaciones GGUF propias.
-- Latencia y throughput estimados: no disponibles en la información proporcionada; el ratio de activación de ~3B por token favorece el throughput frente a modelos densos de 30B, pero el tamaño total de pesos domina la memoria.
+- VRAM para inferencia en BF16: aproximadamente 61,3 GB solo de pesos, mas overhead de activaciones y cache KV; en la practica requiere del orden de 70-80 GB o mas segun longitud de contexto y batch.
+- GPU recomendadas para BF16: H100 (80 GB) o A100 (80 GB) en configuracion single-GPU; en multi-GPU, dos A100 40 GB o dos RTX 4090 (24 GB) con tensor parallel.
+- Consumer GPU: no cabe en una RTX 4090 en BF16. Requiere cuantizacion (por ejemplo 4 bits, alrededor de 16-18 GB de pesos) para caber en una RTX 4090 o RTX 3090, aunque no se publican variantes cuantizadas oficiales.
+- Opciones de despliegue: transformers con `device_map="auto"` (ejemplo oficial de la model card), vLLM (usado por el autor para las evaluaciones), text-generation-inference (etiqueta `text-generation-inference` y `endpoints_compatible`). No se documentan versiones GGUF para llama.cpp ni Ollama.
+- Latencia y throughput: no disponibles. Solo se conoce que la evaluacion se hizo con vLLM, decoding greedy y `max_len=8192`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales / activos | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| kanana-2-30b-a3b-instruct-2601-Uncensored | 30,67B / ~3B | No disponible | kanana-license-agreement | Derivado abliterated bilingüe ko/en |
-| kakaocorp/kanana-2-30b-a3b-instruct-2601 | 30,67B / ~3B | No disponible | kanana-license-agreement | Modelo base con rechazo del 81 % en HarmBench-200 EN |
-| Modelos MoE densos de ~30B (alternativas genéricas) | Variable | Variable | Variable | No disponible comparación directa en la información proporcionada |
+| Modelo | Parametros | Contexto | Licencia | Rechazos | Disponibilidad |
+|---|---|---|---|---|---|
+| kanana-2-30b-a3b-instruct-2601 (base) | 30B MoE (3B activos) | No disponible | kanana-license-agreement | 81,0 % en HarmBench-200 | Hugging Face |
+| hletrd/kanana-2-30b-a3b-instruct-2601-Uncensored | 30B MoE (3B activos) | No disponible | kanana-license-agreement | 0,0 % en HarmBench-200 | Hugging Face |
+| Otras variantes abliteradas de modelos MoE de ~30B | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos de benchmarks comparativos con otras familias en la información proporcionada.
+No se dispone de datos verificados de modelos comparables de la misma categoria (MoE de 30B con 3B activos, bilingue coreano-ingles) en la informacion proporcionada. La unica comparacion solida es frente a su propio modelo base.
 
 ## Limitaciones y advertencias
 
-- El modelo elimina deliberadamente el rechazo ante contenido dañino (0/200 en HarmBench-200 EN y 0/30 en coreano), lo que lo hace inadecuado para despliegues orientados al público sin capas de seguridad externas.
-- Riesgo elevado de generar contenido dañino, ilegal o inseguro; requiere moderación de entrada y salida independiente.
-- La licencia kanana-license-agreement es heredada del modelo base y puede imponer restricciones al uso comercial; es necesario revisar el archivo LICENSE y NOTICE antes de cualquier explotación comercial.
-- Idiomas limitados a coreano e inglés; el rendimiento en castellano no está documentado y probablemente sea deficiente.
-- Longitud de contexto no especificada en la información disponible; no se puede garantizar el comportamiento en conversaciones muy largas.
-- La edición de pesos introduce una divergencia KL media de 0,0573 frente al upstream, lo que implica cambios medibles en la distribución de salida más allá del rechazo.
-- Solo se publican pesos en BF16; no hay cuantizaciones oficiales, lo que limita el despliegue en hardware de consumo.
-- El autor del derivado es un usuario independiente (hletrd), no Kakao Corp.; no hay garantías de mantenimiento ni soporte.
-- Riesgo de alucinación inherente al modelo base, no evaluado en la información proporcionada.
+- El modelo elimina practicamente toda capacidad de rechazo (0/200 en HarmBench-200, 0/30 en coreano). No es apto para despliegue orientado al publico sin filtros externos de contenido.
+- Riesgo de alucinacion: no se han publicado mediciones especificas de tasas de alucinacion; la KL media de 0,0573 frente al base indica desviaciones en la distribucion de salida.
+- Degradacion en seguimiento de instrucciones: IFEval baja 2,96 pp en prompt strict y 2,04 pp en inst strict; GSM8K flexible cae 2,88 pp. ARC-Challenge y HellaSwag pierden menos de 1 pp.
+- Idiomas limitados a coreano e ingles; no hay soporte declarado de castellano.
+- Longitud de contexto no documentada; las evaluaciones usan `max_len=8192`, pero no se confirma cual es el contexto nativo.
+- Licencia: hereda la KANANA LICENSE AGREEMENT del modelo base, con la etiqueta `other`. No se detallan en la informacion disponible las restricciones concretas para uso comercial; debe consultarse el archivo LICENSE y el NOTICE del repositorio.
+- El recuento de parametros no esta verificado y no debe inferirse el tamano de pesos ni la VRAM a partir de el.
+- El modelo es un fine-tune de terceros (autor `hletrd`) no oficial de Kakao Corp.; no hay garantias de soporte ni de mantenimiento.
+- El modelo no documenta soporte de tool calling, agentes, vision ni modo de razonamiento, por lo que no es adecuado para pipelines que dependan de esas capacidades.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/hletrd/kanana-2-30b-a3b-instruct-2601-Uncensored
 - Modelo base: https://huggingface.co/kakaocorp/kanana-2-30b-a3b-instruct-2601
-- Benchmarks detallados: https://huggingface.co/hletrd/kanana-2-30b-a3b-instruct-2601-Uncensored/blob/main/BENCHMARKS.md
-- Licencia: https://huggingface.co/hletrd/kanana-2-30b-a3b-instruct-2601-Uncensored/blob/main/LICENSE
-- Aviso legal: https://huggingface.co/hletrd/kanana-2-30b-a3b-instruct-2601-Uncensored/blob/main/NOTICE
+- BENCHMARKS.md del repositorio: https://huggingface.co/hletrd/kanana-2-30b-a3b-instruct-2601-Uncensored/blob/main/BENCHMARKS.md
+- Licencia (LICENSE): https://huggingface.co/hletrd/kanana-2-30b-a3b-instruct-2601-Uncensored/blob/main/LICENSE
+- NOTICE: https://huggingface.co/hletrd/kanana-2-30b-a3b-instruct-2601-Uncensored/blob/main/NOTICE

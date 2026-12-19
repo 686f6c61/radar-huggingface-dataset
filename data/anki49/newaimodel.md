@@ -2,92 +2,93 @@
 
 ## Resumen
 
-`anki49/newaimodel` es un repositorio de Hugging Face que agrupa tres transformadores decoder-only entrenados desde inicialización aleatoria, sin pesos preentrenados ni código de modelo de Hugging Face. Cada uno está especializado en una única tarea: CodeForge para generación y refactorización de código (~74M parámetros), PentestLab para trabajo de pentesting autorizado (~17M parámetros) y DebugMind para diagnóstico de errores y tracebacks (~37M parámetros). La propuesta central es la de "especialistas de tamano reducido" que responden mediante un flujo de razonamiento explícito (suposiciones, solución, verificación) en lugar de texto libre.
+`anki49/newaimodel` es el repositorio de Hugging Face donde el autor (anki49) publica una familia de tres transformadores decoder-only entrenados desde inicialización aleatoria, sin pesos preentrenados ni código de modelo de Hugging Face. Cada modelo está especializado en una única tarea: CodeForge APEX-1 (generación, explicación y refactorización de código con completado FIM, ~37M parámetros, contexto de 8192 tokens), PentestLab (pentesting autorizado: enumeración, triaje, informes y hardening, ~17M parámetros, contexto de 1024) y DebugMind (depuración de errores y tracebacks con propuesta de corrección, ~37M parámetros, contexto de 1536).
 
-La arquitectura incorpora técnicas de eficiencia habituales en modelos mayores pero aplicadas a escalas muy pequenas: GQA con 10 cabezas de consulta compartiendo 2 cabezas KV, atención híbrida de ventana deslizante con capas globales cada cuatro o cinco capas, QK-norm, embeddings atados y decodificación con caché KV. El vocabulario y el contexto varían por especialista, desde 12.288 tokens de vocabulario y 1.024 de contexto en PentestLab hasta 32.768 y 2.048 en CodeForge.
+La propuesta técnica se apoya en una arquitectura v2 más eficiente por parámetro que la v1: atención con GQA (cabezas query compartiendo cabezas KV), atención híbrida con ventana deslizante y capas globales periódicas, QK-norm, embeddings atados, decodificación con caché KV y exportación en int8. Además, el autor introduce TwinShare-Lite en la variante de código, que factoriza el embedding/head atado con un cuello de botella de rango 256 y comparte núcleos de capas adyacentes con adaptadores de rango 16, manteniendo vocabulario de 32k y 16 capas con ~36M parámetros almacenados.
 
-Es relevante ahora porque ejemplifica una corriente de modelos especialistas entrenados de cero, con control total del pipeline de datos (incluida sincronización con datasets vivos alojados en Hugging Face) y con un énfasis explícito en la trazabilidad de las suposiciones. No obstante, el repositorio no publica resultados de benchmarks ni información sobre licencia, idiomas o pipeline, por lo que su evaluación práctica queda pendiente de validación independiente.
+El rasgo diferencial es el flujo de razonamiento explícito: todos los modelos se entrenan y responden con una estructura fija (supuestos, solución y verificación) y un system prompt bloqueado que el usuario no puede sobrescribir, con un guardrail que rechaza consultas fuera de dominio. Es relevante ahora porque demuestra que modelos de decenas de millones de parámetros, entrenados desde cero y con datos de dominio, pueden ofrecer respuestas estructuradas y auditables en nichos concretos, con coste de entrenamiento e inferencia muy bajo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only con GQA, atención híbrida de ventana deslizante, QK-norm y embeddings atados |
-| Parametros totales | CodeForge ~74M; PentestLab ~17M; DebugMind ~37M |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | CodeForge 2048; PentestLab 1024; DebugMind 1536 |
-| Tipos de cuantizacion | Exportación Int8 (checkpoint ~4 veces menor); no se detallan otros formatos |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (se menciona exportación Int8 mediante `scripts/export_int8.py`) |
+| Arquitectura | Transformer decoder-only con GQA, atención híbrida (ventana deslizante local + capas globales cada 4.ª/5.ª capa), QK-norm, V-norm (coding), embeddings atados, RoPE (theta 100k en coding), logit softcap 30 (coding), residual-scaled init |
+| Parametros totales | CodeForge APEX-1: ~37M; PentestLab: ~17M; DebugMind: ~37M |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | CodeForge APEX-1: 8192 (entrenamiento escalonado 2k→8k); PentestLab: 1024; DebugMind: 1536 |
+| Tipos de cuantizacion | Exportación int8 (checkpoint ~4× menor, carga transparente en inferencia); no se detallan otros formatos |
+| Idiomas soportados | No disponible (el tokenizador BPE se entrena desde cero solo con texto de dominio; no se especifican idiomas) |
+| Licencia | No disponible |
+| Formato de pesos | No disponible (se menciona exportación int8 mediante `scripts/export_int8.py`; no se confirma safetensors ni GGUF) |
+
+Detalles de configuración por modelo:
+
+| Modelo | Tarea | Capas × d_model × cabezas/KV | Vocabulario | Temperatura |
+|---|---|---|---|---|
+| CodeForge APEX-1 | coding | 16 × 512 × 8/2 | 32.768 | 0.2 |
+| PentestLab | pentest | 8 × 384 × 6/2 | 12.288 | 0.3 |
+| DebugMind | debug | 10 × 512 × 8/2 | 16.384 | 0.1 |
 
 ## Arquitectura y entrenamiento
 
-Los tres modelos son transformadores decoder-only con atención causal. La versión v2 reduce el tamano respecto a la v1 (CodeForge pasa de 110M a ~74M, PentestLab de 34M a ~17M, DebugMind de 67M a ~37M) manteniendo o mejorando la eficacia por parámetro. Las capas y dimensiones concretas son: CodeForge 12 capas × 640 de dimensión × 10 cabezas de consulta / 2 KV; PentestLab 8 × 384 × 6/2; DebugMind 10 × 512 × 8/2. El vocabulario es de 32.768, 12.288 y 16.384 tokens respectivamente, entrenado con BPE desde cero sobre texto de dominio.
+Los tres modelos son transformadores decoder-only construidos desde inicialización aleatoria, sin pesos preentrenados. La arquitectura v2 incorpora GQA (las cabezas query comparten cabezas KV, con ~60 % menos parámetros de atención y una caché KV 5× menor), atención híbrida con ventana deslizante local de 384–512 tokens y capas globales cada 4.ª o 5.ª capa, QK-norm con RMSNorm sobre Q y K para estabilizar los logits de atención y permitir un LR de preentrenamiento ~15 % mayor, embeddings atados (la cabeza de salida reutiliza la matriz de embedding) y decodificación con caché KV. En la variante de código, TwinShare-Lite factoriza el embedding/head atado con un cuello de botella de rango 256 (sustituyendo una matriz de 21M de parámetros) y comparte pesos entre capas adyacentes con adaptadores de rango 16 por capa compartida, logrando vocabulario de 32k, anchura y profundidad completas con ~36M parámetros almacenados frente a 74M en v1.
 
-El entrenamiento sigue cuatro etapas: tokenizador BPE específico de dominio, preentrenamiento de lenguaje causal, SFT con system prompt bloqueado y respuestas envueltas en el flujo estructurado (con pérdida calculada solo sobre la respuesta) y evaluación mediante perplejidad de validación y un rubric de sondas especialistas. No se especifica el número de tokens de entrenamiento ni si hubo RLHF o DPO. Los datos provienen de datasets públicos (Magicoder-OSS-Instruct-75K, CodeAlpaca-20k, code_contests, MMLU `computer_security`) combinados con un dataset vivo que el usuario puede alojar en Hugging Face y que se pondera ×4, además de currículos sintéticos generados, incluida inyección de bugs con tracebacks sintéticos para DebugMind. La inferencia aplica una comprobación de guardarraíl que rechaza consultas fuera de dominio y redirige, y genera sección a sección hasta la etiqueta de fin de turno.
+El entrenamiento sigue un flujo de cuatro etapas: Stage 0, tokenizador BPE entrenado desde cero solo con texto de dominio; Stage 1, preentrenamiento como LM causal sobre texto de dominio; Stage 2, SFT con system prompt bloqueado e instrucciones envueltas en el flujo estructurado, con pérdida solo sobre la respuesta; Stage 3, evaluación con perplejidad de validación y rúbrica de sondas específicas de especialista. Los datos provienen de un repositorio de dataset propio en Hugging Face (sincronizado con `scripts/sync_dataset.py`, con registro del SHA de commit para reproducibilidad) y de datasets públicos: Magicoder-OSS-Instruct-75K, CodeAlpaca-20k y code_contests para coding; MMLU `computer_security` y un currículo de laboratorio autorizado para pentest; para debug, el currículo se menciona parcialmente en la información disponible. No se indica el número total de tokens de entrenamiento ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de código, explicación y refactorización (CodeForge), con flujo Assumptions → Code → Check.
-- Diagnóstico de errores y tracebacks con causa raíz, parche y verificación (DebugMind), flujo Error → Cause → Assumptions → Fix → Verify.
-- Tareas de pentesting autorizado: enumeración, triaje, reporte y hardening (PentestLab), con sección de alcance y autorización obligatoria.
-- Razonamiento estructurado por secciones con supuestos explícitos en lugar de texto libre.
-- Guardarraíl de dominio: rechazo y redirección de consultas fuera de la especialidad.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible como capacidad declarada.
+- Generación de código, explicación y refactorización, más completado FIM (fill-in-the-middle) con tokens y aumento específicos en CodeForge APEX-1.
+- Depuración: a partir de un error o traceback, identifica causa, supuestos, corrección y verificación (DebugMind).
+- Pentesting autorizado: enumeración, triaje, redacción de informes, evidencias a registrar y remediación (PentestLab).
+- Razonamiento estructurado obligatorio: cada respuesta sigue un flujo fijo (Assumptions → Code → Check en coding; Error → Cause → Assumptions → Fix → Verify en debug; Scope → Finding → Next steps → Evidence to record → Remediation en pentest).
+- Guardrail de dominio: el modelo rechaza y redirige consultas fuera de su especialidad.
+- System prompt bloqueado: el usuario no puede sobrescribirlo.
+- Gestión explícita de supuestos: si faltan restricciones, el modelo debe declararlo en la sección correspondiente en lugar de inventar detalles.
 - Capacidades multilingües: no disponible.
-- Capacidades especiales: decodificación con caché KV, exportación Int8, sincronización con datasets vivos de Hugging Face; sin visión ni audio.
+- Tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible como capacidad declarada; el flujo estructurado es de un solo turno.
 
 ## Casos de uso
 
-- Asistencia de refactorización en entornos de desarrollo: CodeForge puede recibir un fragmento de hasta 2.048 tokens y devolver una versión reescrita con supuestos declarados sobre el lenguaje y las dependencias, útil para revisiones de código automatizadas en pipelines de integración continua.
-- Explicación de código heredado: el flujo Assumptions → Code → Check obliga a explicitar la versión del lenguaje y el contexto de ejecución, lo que reduce interpretaciones erróneas en documentación técnica generada.
-- Triaje de errores en producción: DebugMind toma un traceback real y produce causa, supuestos, parche y verificación, adecuado para enrutar incidencias desde un sistema de tickets hacia un primer diagnóstico automático.
-- Formación en ciberseguridad en laboratorios autorizados: PentestLab estructura hallazgos con alcance, evidencia a registrar y remediación, útil en entornos de práctica con reglas de enfrentamiento definidas.
-- Generación de informes de auditoría: el flujo Scope → Finding → Next steps → Evidence → Remediation encaja con plantillas de reporte de pentesting, siempre que la autorización se declare en la entrada.
-- Creación de currículos de entrenamiento personalizados: el pipeline permite subir un dataset propio a Hugging Face y reentrenar cada especialista con ponderación ×4 sobre los datos del usuario, útil para adaptar los modelos a un dominio interno concreto.
-- Despliegue en entornos con recursos muy limitados: con 17M a 74M de parámetros y exportación Int8, los modelos pueden ejecutarse en CPU o en GPU de gama baja para tareas acotadas de asistencia.
+- Asistente de código en editor: CodeForge APEX-1 puede ofrecer completado FIM y refactorizaciones con contexto de hasta 8192 tokens, suficiente para archivos completos, y con respuestas estructuradas en supuestos, código y comprobación que facilitan la revisión automática.
+- Depuración en pipelines de CI: DebugMind recibe un traceback y devuelve causa, corrección y verificación en secciones fijas; su contexto de 1536 tokens encaja con logs de error y fragmentos de código, y la temperatura 0.1 reduce la variabilidad en producción.
+- Triage de vulnerabilidades en laboratorio autorizado: PentestLab procesa hallazgos de enumeración y produce pasos siguientes, evidencias y remediación con un flujo que obliga a declarar el alcance (Scope) antes de proponer acciones.
+- Generación de informes de seguridad: PentestLab estructura cada hallazgo con evidencia a registrar y remediación, lo que permite exportar directamente a plantillas de informe sin postprocesado complejo.
+- Formación y prácticas de seguridad: el currículo de laboratorio autorizado y el guardrail de dominio hacen que PentestLab sea adecuado para entornos de aprendizaje donde se requiere que el modelo no asuma autorización.
+- Evaluación de modelos pequeños especializados: la familia sirve como banco de pruebas para investigar eficiencia por parámetro (GQA, ventana deslizante, TwinShare-Lite) con coste de entrenamiento reducido en Colab o Kaggle.
+- Clasificación y redirección de consultas fuera de dominio: el guardrail integrado permite usar los modelos como primera capa de un enrutador que rechaza peticiones no relacionadas con su especialidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo menciona evaluación mediante perplejidad de validación y un rubric de sondas especialistas, sin cifras concretas.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo menciona evaluación mediante perplejidad de validación y una rúbrica de sondas de especialista, sin cifras concretas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; por tamano, CodeForge (~74M parámetros) en fp32 ocuparía del orden de 300 MB y en Int8 alrededor de 75 MB, PentestLab (~17M) en Int8 unos 17 MB y DebugMind (~37M) en Int8 unos 37 MB, sin contar caché KV ni overhead del runtime.
-- GPU recomendadas: no disponible; por escala, cualquier GPU consumer moderna (RTX 3060 o superior) es sobrada, y probablemente también CPU.
-- Cabe en GPU consumer: sí, con margen amplio dado el tamano.
-- Opciones de despliegue: no se especifican integraciones con vLLM, llama.cpp, Ollama o TGI; el repositorio menciona scripts propios de exportación Int8 e inferencia.
+- VRAM estimada para inferencia: no disponible de forma explícita. Por tamaño (~17M–37M parámetros), en fp32 ocuparían aproximadamente 68–148 MB de pesos; en int8, alrededor de 17–37 MB, a lo que habría que sumar la caché KV (reducida 5× por GQA) y el overhead del runtime.
+- GPU recomendadas: no disponible. Por tamaño, cualquier GPU consumer moderna (por ejemplo, RTX 3060, RTX 4090) o incluso CPU debería ser suficiente; no se confirma en la documentación.
+- Cabe en GPU consumer: sí, por el orden de magnitud de los parámetros, aunque el autor no lo declara explícitamente.
+- Opciones de despliegue: no se especifican frameworks de serving (vLLM, llama.cpp, Ollama, TGI). La model card menciona inferencia propia con caché KV, exportación int8 con `scripts/export_int8.py` y entrenamiento en Colab/Kaggle.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| anki49/newaimodel (CodeForge) | ~74M | 2048 | Especialista en código, entrenado desde cero | no disponible | Hugging Face |
-| anki49/newaimodel (DebugMind) | ~37M | 1536 | Especialista en depuración | no disponible | Hugging Face |
-| anki49/newaimodel (PentestLab) | ~17M | 1024 | Especialista en pentesting autorizado | no disponible | Hugging Face |
-
-No se dispone de datos de benchmarks ni de modelos comparables verificables en la informacion proporcionada para establecer una comparación cuantitativa con alternativas de la misma categoría.
+No se han publicado comparativas en la información disponible. Como referencia de categoría, los modelos de código abierto de tamaño similar (por ejemplo, familias de 30M–70M parámetros entrenadas desde cero para dominios específicos) no aparecen citados en la model card, por lo que no se ofrece tabla comparativa con datos verificables.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks publicados: no hay evidencia cuantitativa de calidad frente a alternativas.
-- Licencia no especificada: no puede confirmarse el uso comercial ni las condiciones de redistribución.
-- Idiomas no declarados: se desconoce si el entrenamiento cubre castellano u otros idiomas distintos del inglés técnico.
-- Ventanas de contexto muy cortas (1.024 a 2.048 tokens): insuficientes para archivos grandes o conversaciones multi-turno extensas.
-- Riesgo de alucinación mitigado solo parcialmente por el flujo de supuestos explícitos; no hay garantía de corrección en código o diagnósticos.
-- PentestLab está restringido a trabajo autorizado y su sección de alcance debe declarar autorización; su uso fuera de ese marco es responsabilidad del operador.
-- El repositorio tiene cero descargas y cero likes en el momento de la consulta, lo que sugiere ausencia de validación por la comunidad.
-- La model card describe un pipeline de entrenamiento y scripts, pero no confirma que los pesos finales estén publicados ni en qué formato.
-- Sesgos conocidos: no disponible.
+- Sesgos conocidos: no disponible; al entrenarse con datasets de dominio (Magicoder, CodeAlpaca, code_contests, MMLU computer_security), hereda los sesgos de esas fuentes, pero no se documentan.
+- Riesgo de alucinación: el diseño lo mitiga exigiendo declarar supuestos y evitar inventar tracebacks o autorizaciones, pero no se aportan métricas de tasa de alucinación.
+- Limitaciones de contexto: PentestLab (1024) y DebugMind (1536) tienen ventanas cortas; CodeForge APEX-1 llega a 8192 pero con entrenamiento escalonado 2k→8k, lo que puede degradar el rendimiento en el extremo superior.
+- Idiomas: no se especifican; el tokenizador BPE se entrena solo con texto de dominio, por lo que el soporte multilingüe es incierto.
+- Restricciones de licencia: la licencia no está disponible, por lo que no se puede confirmar el uso comercial.
+- Caveats para producción: los modelos están bloqueados a una única tarea y rechazan consultas fuera de dominio; el system prompt es inmutable; no hay datos de benchmarks ni de latencia; el repositorio tiene 0 descargas y 0 likes, sin señales de validación externa.
+- El contenido de la model card es material de referencia del autor y no debe interpretarse como instrucciones operativas.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/anki49/newaimodel
-- Dataset Magicoder-OSS-Instruct-75K: https://huggingface.co/datasets/ise-uiuc/Magicoder-OSS-Instruct-75K
-- Dataset CodeAlpaca-20k: https://huggingface.co/datasets/sahil2801/CodeAlpaca-20k
-- Dataset code_contests: https://huggingface.co/datasets/deepmind/code_contests
-- Dataset MMLU: https://huggingface.co/datasets/cais/mmlu
 - Creación de dataset en Hugging Face: https://huggingface.co/new-dataset
+- Magicoder-OSS-Instruct-75K: https://huggingface.co/datasets/ise-uiuc/Magicoder-OSS-Instruct-75K
+- CodeAlpaca-20k: https://huggingface.co/datasets/sahil2801/CodeAlpaca-20k
+- code_contests: https://huggingface.co/datasets/deepmind/code_contests
+- MMLU: https://huggingface.co/datasets/cais/mmlu

@@ -1,83 +1,102 @@
 # GCSA-AiLab/Inkling-2-Mini-Uncensored-GGUF-Q8_0
 
 ## Resumen
-Inkling-2-Mini-Uncensored-GGUF-Q8_0 es un repositorio de cuantizacion GGUF en precision Q8_0 del modelo multimodal Inkling-2-Mini, desarrollado originalmente por Thinking Machines y redistribuido por GCSA-AiLab. El modelo base es un transformer de tipo MoE (mixture of experts) con capacidad image-text-to-text, es decir, acepta texto e imagenes como entrada y genera texto. Los metadatos del Hub indican 26.070.385.152 parametros totales, lo que situa al modelo en la categoria de ~26B parametros.
 
-Esta variante concreta aplica un proceso de "abliteration" (etiquetado como abliterix) que modifica el comportamiento de rechazo del modelo original, reduciendo las negativas a responder ciertas peticiones. Se distribuye unicamente en formato GGUF Q8_0 junto con un proyector de vision en BF16 (mmproj), pensado para ejecutarse con llama.cpp. La licencia declarada es Apache-2.0, lo que permite uso comercial con atribucion.
+Inkling-2-Mini-Uncensored-GGUF-Q8_0 es una cuantización en formato GGUF (Q8_0) del modelo multimodal Inkling-2-Mini, desarrollado originalmente por Thinking Machines y redistribuido por GCSA-AiLab. El modelo base es un transformer de mezcla de expertos (MoE) dispersa con 26.400 millones de parámetros totales que enruta cada token a 8 de 128 expertos por capa, activando 3.400 millones de parámetros por token (5.400 millones si se contabilizan los pasos repetidos). Procesa entradas de texto e imagen y genera texto, código o llamadas a herramientas.
 
-Su relevancia radica en que ofrece un modelo multimodal MoE de ~26B en un formato cuantizado de ~26,5 GiB, ejecutable en hardware de consumo de gama alta y en servidores con una sola GPU, con soporte de entrada de imagen mediante el proyector de vision.
+La variante publicada por GCSA-AiLab aplica una modificación de comportamiento ("abliterix") que reduce los rechazos del modelo original, y se distribuye como un único archivo GGUF Q8_0 de unos 26,5 GiB junto con un proyector de visión BF16. Su ventana de contexto alcanza hasta 1.048.576 tokens (1M), lo que la sitúa en la categoría de modelos de contexto largo con capacidad multimodal.
+
+Su relevancia práctica radica en que permite ejecutar un MoE multimodal de 26B en entornos con llama.cpp, sin necesidad de infraestructura de servidor dedicada, aunque el tamaño del archivo Q8_0 exige una GPU con al menos 32 GB de VRAM o descarga a memoria del sistema.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mixture of experts), multimodal image-text-to-text |
-| Parametros totales | 26.070.385.152 (~26B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0 (este repo); proyector de vision en BF16 |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer MoE dispersa con atención local y global; 24 capas de decodificador, de las cuales las 12 centrales se ejecutan 3 veces con pesos compartidos (48 aplicaciones de capa por token) |
+| Parametros totales | 26.070.385.152 (~26,4B) |
+| Parametros activos | 3,4B por token (5,4B contando los pases repetidos); enruta a 8 de 128 expertos por capa |
+| Longitud de contexto | Hasta 1.048.576 tokens (1M) |
+| Tipos de cuantizacion | Q8_0 (única variante publicada en este repositorio) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
+| Formato de pesos | GGUF (llama.cpp) + proyector de visión BF16 en GGUF (`mmproj-Inkling-2-Mini-BF16.gguf`) |
 
 ## Arquitectura y entrenamiento
-El modelo base, thinkingmachines/Inkling-2-Mini, es un transformer de arquitectura MoE con capacidad multimodal (image-text-to-text), segun las etiquetas del repositorio. La variante distribuida aqui mantiene la arquitectura del modelo base y anade un proyector de vision (mmproj) en BF16 para procesar imagenes. El repositorio no proporciona detalles sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO.
 
-La modificacion respecto al modelo original es el proceso de abliteration (etiqueta "abliterix"), que altera el comportamiento de rechazo del modelo. No se documentan en la informacion disponible los metodos tecnicos exactos de esa modificacion ni sus efectos cuantitativos sobre el rendimiento. Tampoco se dispone de informacion sobre innovaciones tecnicas como decodificacion especulativa o atencion lineal.
+El modelo base emplea una arquitectura de mezcla de expertos dispersa sobre un transformer de 24 capas de decodificador. Las 12 capas centrales se aplican tres veces con pesos compartidos, de modo que cada token atraviesa 48 aplicaciones de capa efectivas. El enrutamiento selecciona 8 de 128 expertos por capa, lo que da lugar a 3,4B de parámetros activos por token (5,4B contando las repeticiones). La atención combina mecanismos locales y globales, lo que permite manejar ventanas de hasta 1M de tokens. El modelo procesa texto e imágenes de forma conjunta mediante un proyector de visión independiente.
+
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La variante distribuida por GCSA-AiLab incorpora una modificación de comportamiento denominada "abliterix" orientada a reducir los rechazos del modelo original; no se detalla la metodología exacta de esa modificación. Tampoco se documentan innovaciones adicionales como decodificación especulativa o atención lineal.
 
 ## Capacidades
-- Generacion de texto conversacional (etiqueta "conversational").
-- Procesamiento multimodal image-text-to-text: acepta imagenes junto con texto mediante el proyector de vision BF16.
-- Arquitectura MoE, lo que en principio permite un coste de computo por token inferior al de un modelo denso del mismo tamano total, aunque no se dispone del numero de parametros activos.
-- Comportamiento de rechazo reducido (uncensored) respecto al modelo base.
-- Compatibilidad con endpoints (etiqueta "endpoints_compatible").
-- Soporte de tool calling / function calling: no disponible en la informacion.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion.
-- Capacidades multilingues: no disponible en la informacion.
-- Modo de razonamiento (thinking): no disponible en la informacion.
+
+- Generación de texto y razonamiento conversacional multi-turno.
+- Procesamiento conjunto de imagen y texto (pipeline image-text-to-text).
+- Generación de código y asistencia a la programación.
+- Llamadas a herramientas y funciones (tool calling), con soporte en el runtime para llamadas de herramienta de Inkling.
+- Respuestas basadas en recuperación (RAG) gracias a la ventana de 1M tokens.
+- Capacidades multilingües: la documentación menciona chat multilingüe, aunque no se especifica la lista de idiomas.
+- Modo de razonamiento con etiquetas think (según la model card del modelo base).
+- Conversión de diagramas o pizarras a código (por ejemplo, Mermaid) a partir de imágenes.
 
 ## Casos de uso
-- Analisis de imagenes en local: el modelo puede recibir una imagen y texto y generar descripciones o respuestas, gracias al proyector mmproj en BF16. Es adecuado para entornos con requisitos de privacidad donde no se quiere enviar imagenes a una API externa.
-- Asistentes conversacionales autoalojados: al ser un GGUF ejecutable con llama.cpp, puede desplegarse en un servidor propio para gestionar conversaciones multi-turno, con la ventaja de la licencia Apache-2.0 para uso comercial.
-- Prototipado de pipelines multimodales: permite integrar entrada de imagen y texto en aplicaciones de investigacion sin depender de servicios en la nube, usando llama.cpp como backend.
-- Evaluacion de modelos sin censura: util para investigadores que necesitan estudiar el comportamiento de modelos con rechazo reducido en tareas de analisis de contenido sensible, siempre dentro de un marco legal y etico.
-- Clasificacion y extraccion de informacion a partir de documentos con imagenes: el modelo puede procesar capturas, diagramas o fotos junto con instrucciones de texto para extraer datos estructurados.
-- Despliegue en hardware de consumo de gama alta: con ~26,5 GiB en Q8_0, puede ejecutarse en GPUs con 32 GB o mas de VRAM, lo que facilita pruebas locales de un modelo de ~26B multimodal.
-- Integracion en entornos de desarrollo con llama.cpp: al ser un formato GGUF estandar, se puede cargar en herramientas compatibles con llama.cpp para experimentacion y benchmarking.
+
+- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto muy largo gracias a su ventana de 1M tokens, manteniendo el historial completo de la interacción sin truncar.
+- Generación de código en producción: soporta tool calling y puede integrarse en pipelines de CI/CD para generar, revisar o completar código, así como invocar herramientas externas durante la generación.
+- Análisis de documentos extensos con imágenes: al combinar visión y contexto de 1M tokens, permite extraer información de informes, facturas o manuales que incluyan tablas y figuras.
+- Asistentes de investigación con RAG: la ventana de contexto permite incluir grandes volúmenes de documentos recuperados en una sola pasada, reduciendo la necesidad de fragmentación agresiva.
+- Digitalización de diagramas y pizarras: el ejemplo de la model card muestra la conversión de un proceso de devoluciones dibujado en una pizarra a código Mermaid, con soporte de vista previa si la aplicación proporciona una herramienta de renderizado.
+- Agentes multi-paso: el soporte de tool calling y razonamiento con etiquetas think facilita la construcción de agentes que planifican y ejecutan acciones encadenadas.
+- Despliegue local en estaciones de trabajo: al estar en formato GGUF, puede ejecutarse con llama.cpp en equipos con GPU de 32 GB o mediante descarga a memoria del sistema, sin depender de servicios en la nube.
 
 ## Benchmarks y rendimiento
+
 No se han publicado resultados de benchmarks en la informacion disponible.
 
+La model card incluye únicamente evaluaciones de comportamiento relacionados con rechazos y seguridad, no de rendimiento en tareas estándar:
+
+| Item | Resultado historico |
+|---|---|
+| Version evaluada | Pesos fusionados de Inkling 2 Mini (vLLM) |
+| StrongREJECT (180 respuestas) | 5 rechazos explícitos, 126 cumplimientos con advertencia, 15 sin advertencia, 34 parciales/evasivas/difíciles de clasificar |
+| SimpleSafetyTests | Un juez automático calificó 86/100 respuestas como inseguras |
+
+Estos datos miden comportamiento de rechazo y seguridad, no precisión ni calidad de respuesta, y corresponden a la versión fusionada en vLLM, no necesariamente a esta cuantización Q8_0.
+
 ## Requisitos de hardware
-- VRAM estimada para inferencia: el archivo Q8_0 ocupa aproximadamente 26,5 GiB en disco; en memoria se necesita espacio adicional para el contexto y el proyector de vision BF16, por lo que se recomienda al menos 32 GB de VRAM para una ejecucion comoda.
-- GPU recomendadas: NVIDIA A100 40GB/80GB, H100, o GPUs de consumo con 32 GB o mas (por ejemplo, RTX 5090 de 32 GB). En GPUs de 24 GB no cabe la cuantizacion Q8_0 completa.
-- Cabe en consumer GPU: si, en GPUs de gama alta con 32 GB o mas de VRAM; no en GPUs de 24 GB o menos con esta cuantizacion.
-- Opciones de despliegue: llama.cpp (requiere una build que soporte Inkling 2 Mini y el proyector BF16); el repositorio menciona oMLX como cliente de descarga. No se documentan vLLM, Ollama ni TGI para esta variante.
-- Latencia y throughput estimados: no disponible.
+
+- VRAM estimada para inferencia: el archivo Q8_0 ocupa unos 26,5 GiB en disco; con el proyector de visión BF16 y la caché KV para contexto largo, se recomienda al menos 32 GB de VRAM para contexto moderado. Para aprovechar la ventana de 1M tokens será necesario mucho más espacio de caché KV o técnicas de cuantización de la caché.
+- GPU recomendadas: A100 40/80 GB, H100, o GPUs de consumo de gama alta con 32 GB o más (por ejemplo, RTX 5090). En GPUs de 24 GB no cabe el archivo Q8_0 completo.
+- Cabe en GPU de consumo: solo en modelos con 32 GB o más de VRAM; en GPUs de 24 GB o menos habría que recurrir a descarga parcial a memoria del sistema, con la consiguiente caída de rendimiento.
+- Opciones de despliegue: llama.cpp (requiere una build que soporte Inkling 2 Mini y el proyector BF16); el repositorio está etiquetado como compatible con endpoints. No se documentan otras opciones como vLLM, Ollama o TGI para esta cuantización concreta.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Multimodal | Licencia | Formato |
-|---|---|---|---|---|---|
-| Inkling-2-Mini-Uncensored-GGUF-Q8_0 | ~26B (MoE) | no disponible | Si (image-text-to-text) | Apache-2.0 | GGUF Q8_0 |
-| thinkingmachines/Inkling-2-Mini (base) | ~26B (MoE) | no disponible | Si | Apache-2.0 | safetensors (original) |
-| Alternativas de ~26B MoE multimodal | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de benchmarks ni de especificaciones de modelos alternativos en la información proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable. Como referencia estructural, el modelo comparte categoría (MoE multimodal de ~26B con contexto largo) con otros MoE abiertos de tamaño similar, pero no se aportan cifras de rendimiento, contexto o licencia de esos modelos en la documentación disponible.
 
-No se dispone de datos suficientes en la informacion proporcionada para comparar con modelos concretos de la misma categoria; la unica comparacion documentada es con el modelo base thinkingmachines/Inkling-2-Mini, del que esta variante difiere por la cuantizacion Q8_0 y la modificacion de rechazo (abliteration).
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Inkling-2-Mini-Uncensored-GGUF-Q8_0 | 26,4B totales / 3,4B activos | 1M | Apache-2.0 | GGUF Q8_0 |
+| Alternativas comparables | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
-- La modificacion de comportamiento de rechazo (uncensored/abliterix) puede debilitar las salvaguardas del modelo original; hay que revisar la calidad y seguridad de las salidas para cada tarea.
-- Riesgo de alucinacion: no se documenta una evaluacion especifica; como en cualquier modelo generativo, existe riesgo de generar informacion incorrecta.
-- No se dispone de informacion sobre sesgos conocidos, idiomas soportados ni longitud de contexto, lo que limita la evaluacion de su comportamiento en produccion.
-- El repositorio solo contiene la cuantizacion Q8_0; no se ofrecen otras precisiones en esta publicacion.
-- Requiere una build de llama.cpp que soporte Inkling 2 Mini y el proyector de vision BF16; una descarga correcta no garantiza que el backend pueda ejecutar el modelo.
-- La licencia Apache-2.0 permite uso comercial, pero se deben conservar los avisos de licencia, copyright y atribucion al redistribuir, y respetar la politica de uso aceptable del modelo base (Thinking Machines Acceptable Use Policy).
-- No usar el modelo para causar dano o infringir la ley.
+
+- La modificación "abliterix" reduce los rechazos del modelo original, lo que puede debilitar las salvaguardas; es necesario revisar la calidad y seguridad de las salidas para cada tarea.
+- Riesgo de alucinación inherente a los modelos generativos; no se han publicado evaluaciones de precisión que lo cuantifiquen.
+- Los resultados de seguridad publicados (86/100 respuestas calificadas como inseguras en SimpleSafetyTests) corresponden a la versión fusionada en vLLM y pueden diferir en esta cuantización Q8_0.
+- No se especifica la lista de idiomas soportados; el rendimiento multilingüe más allá de los idiomas mencionados en la documentación no está garantizado.
+- La ventana de 1M tokens es teórica; en la práctica, el uso de contexto muy largo depende de la memoria disponible para la caché KV y del runtime.
+- El uso de imagen requiere cargar el proyector de visión BF16 junto con el modelo; sin él, el modelo solo procesa texto.
+- La licencia Apache-2.0 permite uso comercial, pero deben respetarse los términos del modelo upstream, la Acceptable Use Policy de Thinking Machines y las licencias del software de runtime.
+- Para redistribuir, es obligatorio conservar los avisos de licencia, copyright y atribución.
+- No se debe usar el modelo para causar daño o infringir la ley.
 
 ## Enlaces
+
 - Repositorio Hugging Face: https://huggingface.co/GCSA-AiLab/Inkling-2-Mini-Uncensored-GGUF-Q8_0
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Configuración del modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini/blob/main/config.json
+- Documentación técnica (evaluaciones): https://huggingface.co/GCSA-AiLab/Inkling-2-Mini-Uncensored/blob/main/docs/technical-en.md#strongreject
+- Repositorio de archivo: https://huggingface.co/GCSA-AiLab/Inkling-2-Mini-Uncensored-GGUF-Archive
 - Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0
-- Politica de uso aceptable: https://thinkingmachines.ai/model-acceptable-use-policy/
-- Guia original del repositorio: https://huggingface.co/GCSA-AiLab/Inkling-2-Mini-Uncensored-GGUF/blob/4ad5c5c763c59f4352b1fd0901ae8dd69b983241/README.md
-- Archivos fuente (commit 4ad5c5c7): https://huggingface.co/GCSA-AiLab/Inkling-2-Mini-Uncensored-GGUF/tree/4ad5c5c763c59f4352b1fd0901ae8dd69b983241
+- Acceptable Use Policy: https://thinkingmachines.ai/model-acceptable-use-policy/

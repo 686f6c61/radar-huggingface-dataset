@@ -5,7 +5,7 @@
   "author": "leobk",
   "url": "https://huggingface.co/leobk/DreamDraw",
   "created_at": "2026-12-10T20:06:09.000Z",
-  "updated_at": "2026-12-16T06:38:03.000Z",
+  "updated_at": "2026-12-19T04:14:39.000Z",
   "license": "cc-by-4.0",
   "license_family": "oss",
   "pipeline_tag": "text-to-image",
@@ -19,6 +19,7 @@
     "flow-matching",
     "illustration",
     "text-to-image",
+    "arxiv:2505.10558",
     "license:cc-by-4.0",
     "region:us"
   ],
@@ -27,8 +28,8 @@
   "trending_score": 0,
   "parameters": 420468811,
   "parameters_human": "420.5M",
-  "storage_bytes": 1684428745,
-  "storage_human": "1.7 GB",
+  "storage_bytes": 3370641258,
+  "storage_human": "3.4 GB",
   "context_length": null,
   "base_model": null,
   "formats": [

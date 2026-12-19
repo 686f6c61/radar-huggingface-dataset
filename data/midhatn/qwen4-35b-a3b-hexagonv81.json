@@ -77,6 +77,223 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Live SM8850 End-to-End Accuracy (Harmony V5-A R0_base, 0.00% 8-Gram Overlap)",
+      "dataset": "Harmony Real-Life Zero-Leakage Suite (strat60 + BFCL v4 + arabic_rtl)",
+      "metric": "strat60 Micro & Macro Accuracy (59/60, %)",
+      "value": 98.33
+    },
+    {
+      "task": "Live SM8850 End-to-End Accuracy (Harmony V5-A R0_base, 0.00% 8-Gram Overlap)",
+      "dataset": "Harmony Real-Life Zero-Leakage Suite (strat60 + BFCL v4 + arabic_rtl)",
+      "metric": "strat60 Coding Accuracy (15/15, %)",
+      "value": 100
+    },
+    {
+      "task": "Live SM8850 End-to-End Accuracy (Harmony V5-A R0_base, 0.00% 8-Gram Overlap)",
+      "dataset": "Harmony Real-Life Zero-Leakage Suite (strat60 + BFCL v4 + arabic_rtl)",
+      "metric": "strat60 Long-Context 2K-8K Accuracy (15/15, %)",
+      "value": 100
+    },
+    {
+      "task": "Live SM8850 End-to-End Accuracy (Harmony V5-A R0_base, 0.00% 8-Gram Overlap)",
+      "dataset": "Harmony Real-Life Zero-Leakage Suite (strat60 + BFCL v4 + arabic_rtl)",
+      "metric": "strat60 Math Accuracy (15/15, %)",
+      "value": 100
+    },
+    {
+      "task": "Live SM8850 End-to-End Accuracy (Harmony V5-A R0_base, 0.00% 8-Gram Overlap)",
+      "dataset": "Harmony Real-Life Zero-Leakage Suite (strat60 + BFCL v4 + arabic_rtl)",
+      "metric": "strat60 Reasoning Accuracy (14/15, %)",
+      "value": 93.33
+    },
+    {
+      "task": "Live SM8850 End-to-End Accuracy (Harmony V5-A R0_base, 0.00% 8-Gram Overlap)",
+      "dataset": "Harmony Real-Life Zero-Leakage Suite (strat60 + BFCL v4 + arabic_rtl)",
+      "metric": "BFCL v4 Tool Calling Accuracy (6/6, %)",
+      "value": 100
+    },
+    {
+      "task": "Live SM8850 End-to-End Accuracy (Harmony V5-A R0_base, 0.00% 8-Gram Overlap)",
+      "dataset": "Harmony Real-Life Zero-Leakage Suite (strat60 + BFCL v4 + arabic_rtl)",
+      "metric": "arabic_rtl Strict Automated Grader Accuracy (8/12, %)",
+      "value": 66.67
+    },
+    {
+      "task": "Live SM8850 Silicon Throughput & Zero-OOM Suspend/Resume (Engine v1.3.0 / v1.4.0 + Harmony V5-A)",
+      "dataset": "Stock-Clock Unrooted Redmagic 11 Pro (SM8850, 2,112 MHz, 16 GB LPDDR5X)",
+      "metric": "Prefill P=2000 World Record (V5-A Wave-13C OP=25/26 + Two-Pass, tok/s)",
+      "value": 211.87
+    },
+    {
+      "task": "Live SM8850 Silicon Throughput & Zero-OOM Suspend/Resume (Engine v1.3.0 / v1.4.0 + Harmony V5-A)",
+      "dataset": "Stock-Clock Unrooted Redmagic 11 Pro (SM8850, 2,112 MHz, 16 GB LPDDR5X)",
+      "metric": "Solo Hexagon v81 NPU Prefill P=2000 (tok/s)",
+      "value": 191.86
+    },
+    {
+      "task": "Live SM8850 Silicon Throughput & Zero-OOM Suspend/Resume (Engine v1.3.0 / v1.4.0 + Harmony V5-A)",
+      "dataset": "Stock-Clock Unrooted Redmagic 11 Pro (SM8850, 2,112 MHz, 16 GB LPDDR5X)",
+      "metric": "12 GB D0.5 Prefetch Decode Speedup (%)",
+      "value": 11.2
+    },
+    {
+      "task": "Live SM8850 Silicon Throughput & Zero-OOM Suspend/Resume (Engine v1.3.0 / v1.4.0 + Harmony V5-A)",
+      "dataset": "Stock-Clock Unrooted Redmagic 11 Pro (SM8850, 2,112 MHz, 16 GB LPDDR5X)",
+      "metric": "Live 1,843-Tok Needle Zero-Miss Decode (AL=3.00, tok/s)",
+      "value": 23.9
+    },
+    {
+      "task": "Live SM8850 Silicon Throughput & Zero-OOM Suspend/Resume (Engine v1.3.0 / v1.4.0 + Harmony V5-A)",
+      "dataset": "Stock-Clock Unrooted Redmagic 11 Pro (SM8850, 2,112 MHz, 16 GB LPDDR5X)",
+      "metric": "Gate-3 10x Zero-OOM Suspend/Resume Pass Rate (0-ULP, %)",
+      "value": 100
+    },
+    {
+      "task": "Live SM8850 Silicon Throughput & Zero-OOM Suspend/Resume (Engine v1.3.0 / v1.4.0 + Harmony V5-A)",
+      "dataset": "Stock-Clock Unrooted Redmagic 11 Pro (SM8850, 2,112 MHz, 16 GB LPDDR5X)",
+      "metric": "Gate-3 Minimum Reclaimed Memory per Suspend Cycle (MiB)",
+      "value": 6657.3
+    },
+    {
+      "task": "Live SM8850 Hexagon v81 Ming-Image-0.2-Design Neural Execution (Engine v1.5.0)",
+      "dataset": "Stock-Clock Unrooted Redmagic 11 Pro (SM8850, 2,112 MHz, 16 GB LPDDR5X)",
+      "metric": "S3-DiT Block 0 Hexagon v81 Speedup vs CPU (566.88 ms vs 10,721 ms, x)",
+      "value": 18.91
+    },
+    {
+      "task": "Live SM8850 Hexagon v81 Ming-Image-0.2-Design Neural Execution (Engine v1.5.0)",
+      "dataset": "Stock-Clock Unrooted Redmagic 11 Pro (SM8850, 2,112 MHz, 16 GB LPDDR5X)",
+      "metric": "S3-DiT Block 0 Cosine Similarity vs CPU-Ref",
+      "value": 0.9999925
+    },
+    {
+      "task": "Live SM8850 Hexagon v81 Ming-Image-0.2-Design Neural Execution (Engine v1.5.0)",
+      "dataset": "Stock-Clock Unrooted Redmagic 11 Pro (SM8850, 2,112 MHz, 16 GB LPDDR5X)",
+      "metric": "WanVAE 256x256 Hexagon v81 Speedup vs CPU (12.71 s vs 70.46 s, x)",
+      "value": 5.54
+    },
+    {
+      "task": "Live SM8850 Hexagon v81 Ming-Image-0.2-Design Neural Execution (Engine v1.5.0)",
+      "dataset": "Stock-Clock Unrooted Redmagic 11 Pro (SM8850, 2,112 MHz, 16 GB LPDDR5X)",
+      "metric": "WanVAE 256x256 Cosine Similarity vs PyTorch BF16 Golden",
+      "value": 0.9999939
+    },
+    {
+      "task": "Live SM8850 Hexagon v81 Ming-Image-0.2-Design Neural Execution (Engine v1.5.0)",
+      "dataset": "Stock-Clock Unrooted Redmagic 11 Pro (SM8850, 2,112 MHz, 16 GB LPDDR5X)",
+      "metric": "WanVAE 256x256 PSNR vs PyTorch BF16 Golden (dB)",
+      "value": 56.73
+    },
+    {
+      "task": "Live SM8850 Hexagon v81 Ming-Image-0.2-Design Neural Execution (Engine v1.5.0)",
+      "dataset": "Stock-Clock Unrooted Redmagic 11 Pro (SM8850, 2,112 MHz, 16 GB LPDDR5X)",
+      "metric": "Full 3-Stage 512x512 12-Step Wall Time (s)",
+      "value": 391.95
+    },
+    {
+      "task": "Live SM8850 Hexagon v81 Ming-Image-0.2-Design Neural Execution (Engine v1.5.0)",
+      "dataset": "Stock-Clock Unrooted Redmagic 11 Pro (SM8850, 2,112 MHz, 16 GB LPDDR5X)",
+      "metric": "Full 3-Stage 512x512 Peak Staging RAM (MiB)",
+      "value": 168.91
+    },
+    {
+      "task": "Stage 2A V5-A Base Held-Out Quantization Quality vs Untouched BF16 (40/40 Layers)",
+      "dataset": "FITQ 7-Domain & 6-Domain 2K Held-Out Eval (Untouched BF16 Teacher)",
+      "metric": "7-Domain Macro Forward KL (V5-A Base)",
+      "value": 0.08828
+    },
+    {
+      "task": "Stage 2A V5-A Base Held-Out Quantization Quality vs Untouched BF16 (40/40 Layers)",
+      "dataset": "FITQ 7-Domain & 6-Domain 2K Held-Out Eval (Untouched BF16 Teacher)",
+      "metric": "6-Domain 2K Macro Forward KL (V5-A Base vs V4 0.11002)",
+      "value": 0.09261
+    },
+    {
+      "task": "Stage 2A V5-A Base Held-Out Quantization Quality vs Untouched BF16 (40/40 Layers)",
+      "dataset": "FITQ 7-Domain & 6-Domain 2K Held-Out Eval (Untouched BF16 Teacher)",
+      "metric": "Top-1 Agreement vs BF16 (V5-A Base, %)",
+      "value": 90.9
+    },
+    {
+      "task": "Stage 2A V5-A Base Held-Out Quantization Quality vs Untouched BF16 (40/40 Layers)",
+      "dataset": "FITQ 7-Domain & 6-Domain 2K Held-Out Eval (Untouched BF16 Teacher)",
+      "metric": "Top-5 Containment vs BF16 (V5-A Base, %)",
+      "value": 99.28
+    },
+    {
+      "task": "Stage 2A V5-A Base Held-Out Quantization Quality vs Untouched BF16 (40/40 Layers)",
+      "dataset": "FITQ 7-Domain & 6-Domain 2K Held-Out Eval (Untouched BF16 Teacher)",
+      "metric": "Relative Perplexity Delta vs BF16 (V5-A Base, %)",
+      "value": 0.854
+    },
+    {
+      "task": "Stage 2A V5-A Base Held-Out Quantization Quality vs Untouched BF16 (40/40 Layers)",
+      "dataset": "FITQ 7-Domain & 6-Domain 2K Held-Out Eval (Untouched BF16 Teacher)",
+      "metric": "High-Confidence Flips p>=0.9 (V5-A Base, %)",
+      "value": 0.364
+    },
+    {
+      "task": "Held-Out 6-Domain Quantization Quality vs BF16 (Coexisting V4 Baseline, a8)",
+      "dataset": "FITQ 6-Domain / 14-Sub-Domain Held-Out Eval (17,325 scored tok)",
+      "metric": "6-Domain Macro Top-1 Agreement vs BF16 (%)",
+      "value": 89.81
+    },
+    {
+      "task": "Held-Out 6-Domain Quantization Quality vs BF16 (Coexisting V4 Baseline, a8)",
+      "dataset": "FITQ 6-Domain / 14-Sub-Domain Held-Out Eval (17,325 scored tok)",
+      "metric": "Pooled Top-1 Agreement vs BF16 (%)",
+      "value": 86.64
+    },
+    {
+      "task": "Held-Out 6-Domain Quantization Quality vs BF16 (Coexisting V4 Baseline, a8)",
+      "dataset": "FITQ 6-Domain / 14-Sub-Domain Held-Out Eval (17,325 scored tok)",
+      "metric": "Pooled Top-5 Containment vs BF16 (%)",
+      "value": 98.68
+    },
+    {
+      "task": "Held-Out 6-Domain Quantization Quality vs BF16 (Coexisting V4 Baseline, a8)",
+      "dataset": "FITQ 6-Domain / 14-Sub-Domain Held-Out Eval (17,325 scored tok)",
+      "metric": "6-Domain Macro Forward KL",
+      "value": 0.11
+    },
+    {
+      "task": "Held-Out 6-Domain Quantization Quality vs BF16 (Coexisting V4 Baseline, a8)",
+      "dataset": "FITQ 6-Domain / 14-Sub-Domain Held-Out Eval (17,325 scored tok)",
+      "metric": "Pooled Forward KL",
+      "value": 0.15
+    },
+    {
+      "task": "Held-Out 6-Domain Quantization Quality vs BF16 (Coexisting V4 Baseline, a8)",
+      "dataset": "FITQ 6-Domain / 14-Sub-Domain Held-Out Eval (17,325 scored tok)",
+      "metric": "Perplexity (FITQ 4-Code vs BF16 3.8477)",
+      "value": 3.9228
+    },
+    {
+      "task": "40-Layer Zero-RAM Engram Compression Ceiling (16x2048)",
+      "dataset": "40-Layer Active Real-Row Engram Eval (18,809 scored tok, 524K rows)",
+      "metric": "ENGRAM_PAGE4K_Q4 Top-1 vs BF16 (%)",
+      "value": 95.49
+    },
+    {
+      "task": "40-Layer Zero-RAM Engram Compression Ceiling (16x2048)",
+      "dataset": "40-Layer Active Real-Row Engram Eval (18,809 scored tok, 524K rows)",
+      "metric": "ENGRAM_PAGE4K_Q4 Macro KL",
+      "value": 0.0151
+    },
+    {
+      "task": "40-Layer Zero-RAM Engram Compression Ceiling (16x2048)",
+      "dataset": "40-Layer Active Real-Row Engram Eval (18,809 scored tok, 524K rows)",
+      "metric": "ENGRAM_PAGE4K_I8 Top-1 vs BF16 (%)",
+      "value": 96.02
+    },
+    {
+      "task": "40-Layer Zero-RAM Engram Compression Ceiling (16x2048)",
+      "dataset": "40-Layer Active Real-Row Engram Eval (18,809 scored tok, 524K rows)",
+      "metric": "ENGRAM_PAGE4K_I8 Macro KL",
+      "value": 0.0104
+    }
+  ],
   "sources": []
 }

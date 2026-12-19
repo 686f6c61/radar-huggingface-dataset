@@ -2,90 +2,105 @@
 
 ## Resumen
 
-GLM-5.3-Flash-abliterated-Xinfer es un artefacto de inferencia empaquetado en formato nativo `.xinfer` v1, derivado de la cuantización NVFP4 de GLM-5.3-Flash publicada por NVIDIA y posteriormente sometida a un proceso de abliteration (eliminación de rechazos) por el usuario mrfakename. Lo distribuye Xinfer, un proyecto de runtime de inferencia para Windows que combina el motor propio con DirectStorage 1.4.0 para carga en streaming desde NVMe. No se trata de un modelo entrenado desde cero, sino de una conversión empaquetada con una edición de pesos aplicada sobre las 90 matrices objetivo.
+GLM-5.3-Flash-abliterated-Xinfer es un artefacto nativo `.xinfer` v1 preconvertido y empaquetado por el usuario Xinfer a partir de `mrfakename/GLM-5.3-Flash-abliterated`, que a su vez deriva de `nvidia/GLM-5.3-Flash-NVFP4`. Se trata de un modelo de lenguaje multimodal (pipeline `image-text-to-text`) con arquitectura MoE (Mixture of Experts) y componentes adicionales de prediccion multi-token (MTP) y un cabezal borrador `dflash2` para decodificacion especulativa. Sobre el modelo base se ha aplicado una edicion de "abliteration" (eliminacion de subespacios de rechazo mediante una matriz ortogonal de rango 2) en 90 matrices objetivo.
 
-El modelo subyacente es un transformer de mezcla de expertos (MoE) con capacidades multimodales (texto e imagen) y capas MTP (multi-token prediction), según las etiquetas `moe`, `mtp` e `image-text-to-text`. La edición de abliteration aplica una eliminación de subespacio ortogonal de rango 2 sobre las matrices de atención y proyecciones, manteniendo intactos los expertos MoE enrutados en NVFP4, los embeddings, la torre de visión y las capas MTP. El resultado es un modelo "uncensored" orientado a evitar rechazos en la generación.
+La relevancia de esta ficha radica en su enfoque de despliegue: el artefacto, de 188,65 GB (175,70 GiB) repartidos en 88 shards de menos de 4 GB, esta disenado para ejecutarse en una GPU consumer de 16 GB (RTX 5080) mediante offload en capas (VRAM, RAM del host y NVMe via DirectStorage 1.4.0). Esto permite ejecutar un modelo MoE de gran tamano con expertos enrutados en NVFP4 sin requerir 160+ GiB de RAM del sistema, a costa de un throughput reducido (9,8 tok/s verificados en decodificacion).
 
-Su relevancia es acotada y muy específica: es un artefacto de 190,94 GB (177,82 GiB) repartido en 48 shards de menos de 4 GB, pensado exclusivamente para GPUs NVIDIA Blackwell o Ada con al menos 24 GB de VRAM y para el runtime Xinfer en Windows. No es un modelo para despliegue estándar en vLLM, TGI o llama.cpp, y su licencia MIT se hereda del modelo base.
+La licencia declarada es MIT, aunque el modelo base y los pesos originales pueden tener condiciones adicionales que conviene verificar antes de un uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (texto + visión) con capas MTP (multi-token prediction) |
+| Arquitectura | Transformer MoE con componentes MTP y dflash2 (borrador especulativo) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (MoE; número de expertos enrutados no especificado) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (expertos MoE enrutados); artefacto `.xinfer` v1 con preset "16GB + 32GB MoE Offload" |
+| Parametros activos | no disponible |
+| Longitud de contexto | 8192 tokens recomendados (--max-context 8192); ~13,6k tokens de KV cache FP8 en 904 MiB |
+| Tipos de cuantizacion | Q4/Q5 en proyecciones densas y de atencion, Q5 en cabezal de salida, NVFP4 sin comprimir en expertos MoE enrutados, FP8 en KV cache |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | `.xinfer` v1 (48 shards, 190,94 GB / 177,82 GiB) |
+| Formato de pesos | `.xinfer` v1 (88 shards, 188,65 GB / 175,70 GiB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer de mezcla de expertos con enrutamiento disperso, componentes de visión (torre de imagen) y capas MTP para predicción multi-token. El artefacto parte de `nvidia/GLM-5.3-Flash-NVFP4`, una cuantización en FP4 de NVIDIA, y conserva los expertos MoE enrutados en NVFP4, los embeddings, la torre de visión y las capas MTP sin modificar. La única alteración respecto al modelo base es la edición de abliteration, que aplica una eliminación de subespacio ortogonal de rango 2 sobre 90 matrices objetivo mediante el fichero `abliteration-edit.npz` de mrfakename.
+El modelo sigue una arquitectura MoE (Mixture of Experts) con atencion transformer, complementada con un modulo MTP (multi-token prediction) y un cabezal borrador `dflash2` para decodificacion especulativa. El pipeline es `image-text-to-text`, lo que indica soporte multimodal (texto e imagen). Los expertos enrutados se almacenan en formato NVFP4 sin comprimir y se transmiten en streaming entre una cache de VRAM por niveles (~5,94 GiB en RTX 5080), una cache L2 en RAM del host y almacenamiento NVMe mediante Microsoft DirectStorage 1.4.0 (`MappedHost`).
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF o DPO en el modelo original. Tampoco se detallan innovaciones de decodificación más allá de la presencia de capas MTP, que permiten predecir varios tokens por paso. El empaquetado `.xinfer` v1 incluye metadatos embebidos con la receta de conversión `glm5next` y un preset recomendado de offload de expertos MoE a RAM del sistema.
+La receta de conversion `glm5next_5080` aplica cuantizacion Q4/Q5 a proyecciones densas y de atencion, Q5 al cabezal de salida, cuantiza el cabezal borrador `dflash2` y deja los expertos MoE enrutados en NVFP4 sin comprimir. Sobre el modelo base se aplica una edicion de abliteration (`abliteration-edit.npz`, matriz ortogonal de rango 2) que elimina subespacios de rechazo en 90 matrices objetivo. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF/DPO en el modelo original.
 
 ## Capacidades
 
-- Generación de texto y razonamiento de propósito general, heredados del modelo GLM-5.3-Flash subyacente.
-- Procesamiento de imagen y texto combinados (pipeline `image-text-to-text`), con torre de visión intacta.
-- Predicción multi-token mediante capas MTP, orientada a acelerar la decodificación.
-- Comportamiento "uncensored": la abliteration elimina los rechazos en las 90 matrices objetivo, de modo que el modelo tiende a no declinar peticiones que el modelo original rechazaría.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Modo thinking explícito: no disponible en la información proporcionada.
+- Generacion de texto y razonamiento multimodal (entrada de imagen y texto).
+- Decodificacion especulativa mediante el cabezal `dflash2` y n-gram drafting (aceptacion verificada del 63,0% en RTX 5080).
+- Prediccion multi-token (MTP) integrada en la arquitectura.
+- Comportamiento "uncensored" / abliterated: se han eliminado subespacios de rechazo en 90 matrices, lo que reduce las negativas del modelo ante ciertas solicitudes.
+- Soporte de contexto extendido hasta ~13,6k tokens con KV cache FP8 en 904 MiB (limite practico recomendado de 8192 tokens en configuracion RTX 5080).
+- Capacidades multilingues: no disponible.
+- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Investigación sobre alineación y refusal: el artefacto permite estudiar el efecto de la eliminación de subespacio ortogonal de rango 2 sobre el comportamiento de rechazo, comparando directamente contra el modelo base sin editar.
-- Evaluación de cuantización NVFP4 en hardware Blackwell: sirve para medir la degradación de calidad de los expertos MoE en FP4 frente a precisión completa en tareas de razonamiento y visión.
-- Pruebas de inferencia con offload de expertos en Windows: el preset "16GB + 32GB MoE Offload" permite validar el rendimiento del runtime Xinfer con streaming desde NVMe mediante DirectStorage 1.4.0.
-- Generación de descripciones de imagen en entornos controlados: la torre de visión intacta permite tareas image-text-to-text, útil para prototipos de etiquetado o accesibilidad en un equipo local con GPU Ada o Blackwell.
-- Benchmarking de decodificación especulativa vía MTP: las capas MTP permiten medir la ganancia de throughput de la predicción multi-token en el runtime Xinfer frente a decodificación autoregresiva estándar.
-- Estudio de seguridad de modelos abliterated: analizar qué tipos de contenido se generan tras la eliminación de rechazos y documentar los riesgos antes de cualquier uso en producción.
+- **Investigacion sobre alineacion y seguridad**: el modelo permite estudiar el efecto de la abliteration (eliminacion de subespacios de rechazo) en el comportamiento del modelo, comparando respuestas antes y despues de la edicion en 90 matrices objetivo.
+- **Despliegue de modelos MoE grandes en hardware consumer**: gracias al streaming por niveles (VRAM + RAM + NVMe via DirectStorage), es posible ejecutar un modelo de 175,70 GiB en una RTX 5080 de 16 GB, util para prototipado y evaluacion local sin acceso a clusters.
+- **Analisis de imagenes con descripcion textual**: el pipeline `image-text-to-text` permite tareas de captioning, VQA y descripcion detallada de imagenes en entornos con GPU consumer.
+- **Generacion de codigo en local con decodificacion especulativa**: el modelo reporta 9,8 tok/s en decodificacion "cold coding" en RTX 5080 con `--spec dflash2`, adecuado para asistencia de codigo offline en equipos Windows 11 con NVMe.
+- **Evaluacion de recetas de cuantizacion**: la receta `glm5next_5080` (Q4/Q5 en densas, NVFP4 en expertos) sirve como referencia para comparar calidad y throughput frente a otras configuraciones de cuantizacion del mismo modelo base.
+- **Prototipado de pipelines multimodales en Windows**: el uso de DirectStorage 1.4.0 y el runtime Xinfer permiten integrar el modelo en aplicaciones nativas de Windows sin depender de Linux ni de infraestructura cloud.
+- **Benchmarking de decodificacion especulativa**: el cabezal `dflash2` con n-gram drafting (7 tokens, match minimo 6) y route-prior 0.75 permite medir el impacto de la decodificacion especulativa en modelos MoE con expertos offloaded.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Los unicos datos de rendimiento proporcionados son mediciones de inferencia en RTX 5080 16 GB:
+
+| Metrica | Valor |
+|---|---|
+| Decodificacion (cold coding) | 9,8 tok/s |
+| Prefill | 9,2 tok/s |
+| Aceptacion DFlash2 | 63,0% |
+| VRAM de pesos en GPU | 6,65 GiB |
+| Cache de expertos en VRAM | 5,94 GiB |
+| KV cache FP8 | 904,0 MiB (~13,6k tokens) |
 
 ## Requisitos de hardware
 
-- VRAM: mínimo 24 GB en GPU NVIDIA Blackwell o Ada; la caché de expertos MoE offloaded de GLM5Next supera los 16 GB de VRAM en una sola tarjeta incluso con `--embedding-host --kv-dtype fp8`.
-- RAM del sistema: 32 GB o más recomendados.
-- Almacenamiento: aproximadamente 182 GiB libres en SSD NVMe; se admite `--expert-stripe` para repartir los shards entre varias unidades NVMe.
-- GPUs recomendadas: tarjetas NVIDIA Blackwell (por ejemplo, RTX 50xx, B200) o Ada (RTX 40xx, L40S) con 24 GB o más. No es compatible con GPUs de otras marcas ni con generaciones anteriores sin soporte NVFP4.
-- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) o RTX 5090, siempre con offload de expertos a RAM y almacenamiento NVMe rápido.
-- Despliegue: exclusivamente mediante el runtime Xinfer para Windows con DirectStorage 1.4.0. No es compatible con vLLM, TGI, llama.cpp u Ollama en el formato `.xinfer` distribuido.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- **VRAM estimada**: minimo 16 GB en GPU (verificado en RTX 5080 16 GB con 6,65 GiB de pesos + 5,94 GiB de cache de expertos + 904 MiB de KV cache FP8).
+- **GPU recomendadas**: NVIDIA Blackwell o Ada con >= 16 GB de VRAM (RTX 5080 verificado; se menciona compatibilidad con CUDA y Blackwell). No se especifican A100/H100.
+- **RAM del sistema**: 32 GB+ recomendados (`HostExperts` + cache L2 de MoE en host).
+- **Almacenamiento**: ~180 GiB libres en SSD NVMe (`--expert-stripe` soporta multiples unidades NVMe).
+- **Sistema operativo / runtime**: Windows 11 x64 + Xinfer (repositorio en GitHub: Judge-M/Xinfer).
+- **Opciones de despliegue**: exclusivamente el runtime Xinfer (formato `.xinfer` v1). No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
+- **Latencia y throughput**: 9,8 tok/s en decodificacion y 9,2 tok/s en prefill en RTX 5080 con la configuracion recomendada (`--spec dflash2 --draft-tokens 1 --ngram-draft-tokens 7 --ngram-min-match 6 --route-prior 0.75 --route-tail-skip 2`).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| GLM-5.3-Flash-abliterated-Xinfer | no disponible (MoE) | no disponible | `.xinfer` v1 (NVFP4) | MIT | Runtime Xinfer en Windows |
-| mrfakename/GLM-5.3-Flash-abliterated | no disponible (MoE) | no disponible | safetensors / GGUF | MIT | Hugging Face |
-| nvidia/GLM-5.3-Flash-NVFP4 | no disponible (MoE) | no disponible | NVFP4 | no disponible | Hugging Face |
+No se dispone de datos de benchmarks ni de especificaciones completas de parametros para establecer una comparativa rigurosa con alternativas. Los modelos directamente relacionados en la informacion proporcionada son:
 
-La comparativa se limita a las variantes del mismo modelo base, ya que no se dispone de datos de rendimiento ni de parámetros para contrastar con alternativas de otros desarrolladores.
+| Modelo | Relacion | Licencia | Formato | Notas |
+|---|---|---|---|---|
+| `nvidia/GLM-5.3-Flash-NVFP4` | Modelo base original | no disponible | NVFP4 | Fuente de los pesos sobre los que se aplica la conversion |
+| `mrfakename/GLM-5.3-Flash-abliterated` | Modelo base con abliteration | no disponible | no disponible | Version abliterated sin empaquetar |
+| `mrfakename/GLM-5.3-Flash-abliterated-GGUF` | Version GGUF del modelo abliterated | no disponible | GGUF | Aporta `abliteration-edit.npz` |
+| `Xinfer/GLM-5.3-Flash-abliterated-Xinfer` | Este modelo | MIT | `.xinfer` v1 | Empaquetado para Xinfer en Windows |
+
+No se identifican alternativas de la misma categoria (mismo tamano o misma tarea) con datos comparables en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- La abliteration elimina los mecanismos de rechazo, lo que incrementa el riesgo de generar contenido dañino, ilegal o sexualmente explícito. No es apto para aplicaciones de cara al público sin filtros adicionales.
-- Riesgo elevado de alucinación y de respuestas plausibles pero incorrectas, agravado por la cuantización NVFP4 de los expertos.
-- El formato `.xinfer` v1 solo se ejecuta con el runtime Xinfer en Windows; no hay portabilidad a ecosistemas estándar como transformers, vLLM o llama.cpp.
-- Requiere hardware NVIDIA Blackwell o Ada con NVFP4; no funciona en GPUs AMD, Intel ni en generaciones anteriores.
-- El tamaño de 190,94 GB y la necesidad de offload de expertos a RAM y NVMe implican requisitos de almacenamiento y memoria considerables.
-- No se dispone de información sobre idiomas soportados, sesgos conocidos ni longitud de contexto, lo que limita la evaluación previa a producción.
-- La licencia MIT permite uso comercial, pero el usuario asume toda la responsabilidad legal sobre el contenido generado por un modelo sin rechazos.
-- El repositorio no registra descargas ni likes, y su fecha de creación es de diciembre de 2026, por lo que no hay validación comunitaria del artefacto.
+- **Abliteration**: la eliminacion de subespacios de rechazo en 90 matrices puede incrementar la probabilidad de generar contenido sensible, danino o no alineado con politicas de seguridad. No es apta para produccion sin filtros adicionales.
+- **Riesgo de alucinacion**: no se han publicado evaluaciones de fidelidad; al ser un modelo abliterated, la calibracion de rechazo y la prudencia ante incertidumbre pueden estar degradadas.
+- **Contexto limitado en configuracion RTX 5080**: el limite practico es ~13,6k tokens con KV cache FP8 en 904 MiB; el comando recomendado usa `--max-context 8192`.
+- **Idiomas**: no se especifican los idiomas soportados; no se puede garantizar un rendimiento multilingue adecuado.
+- **Licencia**: el artefacto declara MIT, pero el modelo base (`nvidia/GLM-5.3-Flash-NVFP4`) y los modelos intermedios pueden tener condiciones adicionales no reflejadas en esta ficha; verificar antes de uso comercial.
+- **Dependencia de plataforma**: requiere Windows 11 x64, DirectStorage 1.4.0 y el runtime Xinfer; no hay soporte documentado para Linux, macOS ni runtimes estandar (vLLM, llama.cpp, Ollama, TGI).
+- **Almacenamiento y RAM**: requiere ~180 GiB de NVMe libre y 32 GB+ de RAM; sin `--expert-stripe` en multiples NVMe el rendimiento puede degradarse.
+- **Throughput bajo**: 9,8 tok/s en decodificacion es insuficiente para muchas cargas interactivas en produccion; es adecuado para prototipado y evaluacion, no para serving de alta concurrencia.
+- **Formato propietario**: `.xinfer` v1 no es un formato estandar; la portabilidad a otros runtimes no esta documentada.
+- **Tamano del repo**: 571,0 GB en Hugging Face, con 88 shards; la descarga y el almacenamiento son costosos.
 
 ## Enlaces
 
-- [Hugging Face: Xinfer/GLM-5.3-Flash-abliterated-Xinfer](https://huggingface.co/Xinfer/GLM-5.3-Flash-abliterated-Xinfer)
-- [Modelo base: mrfakename/GLM-5.3-Flash-abliterated](https://huggingface.co/mrfakename/GLM-5.3-Flash-abliterated)
-- [Cuantización GGUF y edición de abliteration: mrfakename/GLM-5.3-Flash-abliterated-GGUF](https://huggingface.co/mrfakename/GLM-5.3-Flash-abliterated-GGUF)
-- [Modelo NVFP4 original: nvidia/GLM-5.3-Flash-NVFP4](https://huggingface.co/nvidia/GLM-5.3-Flash-NVFP4)
-- [Runtime Xinfer (GitHub)](https://github.com/Judge-M/Xinfer)
+- Hugging Face: https://huggingface.co/Xinfer/GLM-5.3-Flash-abliterated-Xinfer
+- Modelo base abliterated: https://huggingface.co/mrfakename/GLM-5.3-Flash-abliterated
+- Version GGUF del modelo abliterated: https://huggingface.co/mrfakename/GLM-5.3-Flash-abliterated-GGUF
+- Modelo base NVFP4: https://huggingface.co/nvidia/GLM-5.3-Flash-NVFP4
+- Runtime Xinfer: https://github.com/Judge-M/Xinfer

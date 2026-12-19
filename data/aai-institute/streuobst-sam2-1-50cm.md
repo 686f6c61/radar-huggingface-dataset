@@ -2,111 +2,104 @@
 
 ## Resumen
 
-Streuobst-sam2.1-50cm es un modelo de segmentación semántica de imágenes aéreas especializado en la detección de Streuobstwiesen, es decir, prados con árboles frutales tradicionales dispersos, un paisaje agrario de alto valor ecológico en Europa central. Lo desarrolla el appliedAI Institute for Europe en el marco de su proyecto qgis-segment, que publica un plugin de QGIS para localizar estas superficies en ortofotografías. El modelo es un ajuste fino (fine-tune) del checkpoint SAM 2.1 hiera-b+ de Meta, del que se entrena específicamente el codificador de imágenes sobre teselas aéreas de 0,5 m por píxel.
+`streuobst-sam2.1-50cm` es un modelo de segmentacion de imagenes aereas desarrollado por el appliedAI Institute for Europe (aai-institute) como parte del proyecto qgis-segment, un plugin de QGIS para detectar Streuobstwiesen (prados de arboles frutales tradicionales) en ortofotografias. Se trata de un fine-tuning de `facebook/sam2.1-hiera-base-plus` (SAM 2.1 de Meta, variante Hiera Base Plus) sobre teselas de 1024 px a 0,5 m/px, lo que cubre 512 m x 512 m de terreno por tesela.
 
-La relevancia del modelo es operativa: permite cartografiar grandes extensiones de terreno con una ventana de tesela de 1024 px que cubre 512 m × 512 m, cuatro veces más superficie que su modelo gemelo a 0,25 m/px. Eso reduce a la cuarta parte el número de teselas necesarias y multiplica por cuatro la velocidad de inferencia (0,37 s frente a 1,52 s por km² en una V100), lo que lo convierte en la opción rápida del proyecto para regiones extensas.
+El modelo resuelve la tarea de segmentacion binaria de cubierta arbolada tipo huerto tradicional en imagenes aereas de vuelos de 2017 y 2025. Su principal ventaja es la eficiencia: al operar a 0,5 m/px necesita una cuarta parte de las teselas que su modelo gemelo `streuobst-sam2.1-25cm` y procesa unas cuatro veces mas rapido (0,37 s/km² frente a 1,52 s/km² en una V100). La version 2.1 incorpora un fine-tuning adicional sobre teselas con nitidez variable, lo que corrige la perdida de huertos en imagenes desenfocadas.
 
-El modelo tiene 80,9 millones de parámetros, se distribuye en float32 (324 MB) bajo licencia Apache-2.0 y se ofrece con umbral de decisión, polaridad de salida y parámetros de post-procesado definidos en su `metadata.json`. Su compromiso es claro: rinde casi igual que la variante de 0,25 m/px en IoU agrupado y en huertos grandes, pero pierde precisión en parcelas pequeñas (68,8 % de detección en parcelas menores de 0,5 ha frente al 74,7 % del gemelo).
+Con 80,9 M de parametros en float32 (324 MB), licencia Apache 2.0 y un IoU agrupado de 0,593 en la region de calibracion y 0,584 en la region de test retenida, es una opcion ligera y desplegable para teledeteccion a gran escala.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | SAM 2.1 (Segment Anything Model 2.1) con codificador de imágenes Hiera-B+, ajustado para segmentación binaria de imágenes aéreas |
-| Parametros totales | 80,9 millones (state dict bajo la clave `model`) |
+| Arquitectura | SAM 2.1 con backbone Hiera Base Plus (segmentacion promptable) |
+| Parametros totales | 80,9 M |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión); entrada de 1024 × 1024 px por tesela |
-| Tipos de cuantizacion | no disponible; pesos publicados en float32 |
-| Idiomas soportados | no disponible (modelo de visión, sin componente lingüístico) |
-| Licencia | Apache-2.0 (pesos y código); el modelo base SAM 2.1 hiera-b+ es también Apache-2.0 de Meta |
-| Formato de pesos | PyTorch `.pt` (`sam2.1_hiera_b+_streuobst.pt`, 324 MB, float32); no se publican GGUF ni safetensors |
-| Resolución de entrada | 0,5 m/px, teselas de 1024 px (512 m × 512 m de terreno) |
-| Tarea | Segmentación de imágenes (image-segmentation), salida binaria con huerto como clase positiva |
-| Tamaño del repositorio | 0,6 GB |
+| Longitud de contexto | no aplica (modelo de vision); tesela de entrada de 1024 px a 0,5 m/px = 512 m x 512 m |
+| Tipos de cuantizacion | no disponible (pesos publicados en float32) |
+| Idiomas soportados | no disponible (modelo de imagen, sin componente de texto) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | PyTorch state dict (`.pt`, float32, 324 MB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de SAM 2.1 hiera-b+, la variante base del Segment Anything Model 2.1 de Meta, que combina un codificador de imágenes jerárquico Hiera con un decodificador de máscaras basado en prompts. En este ajuste fino se entrena el codificador de imágenes sobre teselas aéreas para producir una máscara binaria de huerto, manteniendo la arquitectura y el flujo de inferencia del modelo original. Los pesos publicados son el checkpoint final (`checkpoint_32.pt`) del run `sam2_logs/retrain_2025/E4r05s456`, solo pesos, sin estado del optimizador.
-
-El entrenamiento usa imágenes de vuelos de 2017 y 2025 (resolución original de 0,20 m, remuestreadas bilinealmente a 0,5 m) y 6.545 teselas por vuelo, de las cuales 2.530 contienen huerto. El proceso completo son 27.968 pasos de optimizador, unas 4,5 horas con validación periódica, y se libera la semilla 456, la mejor de tres evaluadas sobre la región de calibración. La partición de datos es `data/splits/benchmark_v2/0.5` y el código corresponde al commit 6347fc2. El post-procesado se define en unidades métricas (eliminación de componentes y huecos menores de 20 m², cierre morfológico de 3,5 m, eliminación de polígonos menores de 25 m² y simplificación de contornos a 1 m), con 80 px de radio equivalente para este modelo.
+El modelo parte de `facebook/sam2.1-hiera-base-plus`, el segmentador promptable de SAM 2.1 con backbone Hiera Base Plus, y se ha fine-tuneado para segmentacion binaria de huertos (salida con polaridad "orchard positive" y umbral de decision definido en `metadata.json`). Las imagenes provienen de vuelos de 2017 y 2025 con resolucion original de 0,20 m, remuestreadas bilinealmente a 0,5 m/px. El conjunto de entrenamiento comprende 6.545 teselas por vuelo (2.530 con huerto). La version 2.0 se entreno durante 27.968 pasos de optimizador (4,5 h con validacion periodica, semilla 456). La version 2.1 anade un fine-tuning de 14.000 pasos (unas 2,2 h, semilla 789) sobre teselas de nitidez variable, con dos aumentaciones de datos; el recetario se valido primero en este modelo y luego se replico en el gemelo de 0,25 m/px. La ablation muestra que las aumentaciones reducen los huertos perdidos bajo desenfoque de 30,3 a 2,7, con una perdida minima de IoU (-0,003 en la copia de 2025).
 
 ## Capacidades
 
-- Segmentación binaria de imágenes aéreas para identificar superficies de huerto tradicional (Streuobstwiese) con máscara de salida.
-- Detección de parcelas de huerto de distintos tamaños: 100 % de acierto en parcelas mayores de 2 ha, 94,1 % entre 0,5 y 2 ha y 68,8 % por debajo de 0,5 ha en la región de calibración.
-- Procesamiento por teselas de 1024 px con cobertura de 512 m × 512 m, apto para barridos de regiones extensas.
-- Integración con el plugin de QGIS del proyecto qgis-segment, con teselado automático a la resolución del modelo y post-procesado en metros.
-- Uso mediante servicio de inferencia y línea de comandos (`python -m streuobst.processing.tiling --resolution 0.5`).
-- Carga programática mediante `streuobst.inference.model_specs.load_model("sam2.1-50cm")`.
-- No dispone de tool calling, capacidades de agente, razonamiento multi-paso, generación de texto, código, matemáticas, visión general, audio ni multilingüismo; es exclusivamente un modelo de segmentación de imágenes.
+- Segmentacion binaria de cubierta de huerto tradicional (Streuobst) en imagenes aereas a 0,5 m/px.
+- Segmentacion promptable heredada de SAM 2.1 (el modelo base es promptable; el fine-tuning especializa la cabeza para la tarea de huerto).
+- Procesamiento por teselas de 1024 px (512 m x 512 m) con postprocesado en metros y umbral de decision propio.
+- Salida con polaridad definida (orchard positive) y metadatos de procedencia en `metadata.json`.
+- Integracion con el plugin de QGIS qgis-segment, el servicio de inferencia y la linea de comandos del proyecto (`streuobst-tilegen --resolution 0.5`).
+- No dispone de capacidades de texto, codigo, tool calling, agentes ni multilingues: es exclusivamente un modelo de vision.
 
 ## Casos de uso
 
-- Cartografía regional de huertos tradicionales: el modelo permite procesar regiones extensas a 0,37 s por km² en una V100, de modo que un área de 1.000 km² se cubre en unos seis minutos de cómputo, adecuado para inventarios a escala de comarca o estado federado.
-- Planificación y seguimiento ambiental: la detección de Streuobstwiesen sirve para monitorizar la evolución de estos hábitats entre vuelos (2017, 2022, 2025) y evaluar políticas de conservación agraria.
-- Integración en flujos QGIS: mediante el plugin qgis-segment, un técnico puede lanzar la detección sobre la extensión visible, con teselado y post-procesado automáticos, sin escribir código.
-- Análisis de subvenciones agrarias: identificación de parcelas con huerto para verificar declaraciones o priorizar inspecciones, apoyándose en la alta detección de parcelas grandes (100 % por encima de 2 ha).
-- Generación de capas base para otros modelos: las máscaras producidas pueden alimentar clasificadores posteriores de cultivos, estudios de conectividad ecológica o modelos de biodiversidad.
-- Procesamiento masivo por lotes: la línea de comandos permite teselar a 0,5 m/px y ejecutar la inferencia sobre directorios completos de ortofotos, con post-procesado en unidades métricas configurable por modelo.
-- Detección rápida en vuelos de alta resolución: al aceptar imágenes de 0,20 m remuestreadas a 0,5 m, sirve como primera pasada de cribado para localizar zonas candidatas antes de aplicar el modelo de 0,25 m/px en las parcelas pequeñas.
+- Inventario forestal y agrario a escala regional: el modelo procesa 0,37 s/km² en V100, lo que permite cartografiar comarcas completas de cientos de km² en minutos con un unico modelo ligero.
+- Deteccion de Streuobstwiesen para politicas de conservacion: la alta recuperacion en parcelas grandes (100% en huertos > 2 ha, 96,1% entre 0,5 y 2 ha) lo hace adecuado para censos de superficies extensas donde el objetivo son masas consolidadas.
+- Integracion en flujos SIG con QGIS: el plugin qgis-segment tesela a la resolucion del modelo y postprocesa en metros, de modo que un analista puede lanzar la deteccion sobre una ortofoto sin escribir codigo.
+- Seguimiento multitemporal de cubierta: entrenado con vuelos de 2017 y 2025, permite comparar la evolucion de huertos entre campanas con un IoU de 0,649 en 2017 y 0,609 en 2022 (puntuacion de investigacion).
+- Procesado masivo en servidor con GPU modesta: con 80,9 M de parametros y 324 MB de pesos, cabe en GPUs de gama media y permite pipelines batch sobre grandes volumenes de ortofotos.
+- Filtrado previo en estudios de biodiversidad o paisaje: como primera pasada rapida para localizar candidatos a huerto antes de un analisis fino con el modelo de 0,25 m/px en las zonas de interes.
+- Linea base para fine-tuning en otras regiones: al ser un fine-tuning Apache 2.0 de SAM 2.1, sirve como punto de partida para adaptar la segmentacion de huertos a otras zonas geograficas o resoluciones.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre la región de calibración (113 km², nunca usada en entrenamiento), ruta de producción, vuelo de 2025:
+Resultados en la region de calibracion (113 km², nunca usada en entrenamiento), ruta de produccion, copia de 2025:
 
-| Modelo | IoU | Precision | Recall | Parcelas < 0,5 ha | 0,5–2 ha | > 2 ha |
+| Modelo | IoU | Precision | Recall | Parcelas < 0,5 ha | 0,5-2 ha | > 2 ha |
 |---|---|---|---|---|---|---|
-| streuobst-sam2.1-50cm | 0,595 | 0,703 | 0,795 | 68,8 % (524/762) | 94,1 % (96/102) | 100 % (31/31) |
-| Release anterior (solo vuelo 2017) | 0,555 | 0,794 | 0,649 | 55,1 % (420/762) | 85,3 % (87/102) | 93,5 % (29/31) |
-| streuobst-sam2.1-25cm | 0,601 | 0,686 | 0,830 | 74,7 % (569/762) | 98,0 % (100/102) | 100 % (31/31) |
+| Este modelo (2.1) | 0,593 | 0,699 | 0,796 | 69,7% (531/762) | 96,1% (98/102) | 100% (31/31) |
+| Version 2.0 | 0,595 | 0,703 | 0,795 | 68,8% (524/762) | 94,1% (96/102) | 100% (31/31) |
+| Version 1.0 | 0,555 | 0,794 | 0,649 | 55,1% (420/762) | 85,3% (87/102) | 93,5% (29/31) |
+| `sam2.1-25cm` 2.1 | 0,608 | 0,705 | 0,816 | 75,3% (574/762) | 98,0% (100/102) | 100% (31/31) |
 
-Resultados sobre la región de test reservada (113 km², evaluada una sola vez tras fijar el modelo), puntuación de investigación:
+Region de test retenida (113 km²), puntuacion de investigacion:
 
-| Modelo | 2025 | Servicio de mapas | 2022 | 2017 |
+| Modelo | 2025 | Servicio de mapa | 2022 | 2017 |
 |---|---|---|---|---|
-| streuobst-sam2.1-50cm | 0,580 | 0,582 | 0,588 | 0,617 |
-| Release anterior | 0,522 | 0,519 | 0,575 | 0,613 |
-| streuobst-sam2.1-25cm | 0,582 | 0,581 | 0,593 | 0,616 |
+| Este modelo (2.1) | 0,580 | 0,580 | 0,584 | 0,614 |
+| Version 2.0 | 0,580 | 0,582 | 0,588 | 0,617 |
+| Version 1.0 | 0,522 | 0,519 | 0,575 | 0,613 |
+| `sam2.1-25cm` 2.1 | 0,584 | 0,585 | 0,586 | 0,615 |
 
-En el test reservado de 2025, la precisión es 0,736 y el recall 0,732, frente a 0,767 y 0,620 del release anterior. La puntuación de investigación con tres semillas es 0,599 (desviación estándar 0,003) en 2025 y 0,654 en 2017. A través del servicio de mapas en vivo: 0,593 frente a 0,551 del release anterior. El rendimiento de inferencia es de 0,37 s por km² en una V100, frente a 1,52 s por km² del modelo de 0,25 m/px.
+Rendimiento computacional: 0,37 s/km² en V100 frente a 1,52 s/km² del modelo de 0,25 m/px (unas cuatro veces mas rapido). A traves del servicio de mapa en vivo, IoU de 0,588 frente a 0,589 de la version 2.0. En la region de test retenida por ruta de produccion: 0,584 en la copia de 2025 y 0,585 por el servicio de mapa (version 2.0: 0,581 y 0,584).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos en float32 ocupan 324 MB; con activaciones y buffers de tesela de 1024 px, el consumo es moderado y cabe holgadamente en GPUs de consumo con 8 GB o más.
-- GPU recomendadas: V100 (medida de referencia del proyecto), A100 y H100 para procesamiento masivo; RTX 4090, RTX 3090 y RTX 4080 para uso individual. Una GPU consumer de gama media con 8–12 GB es suficiente para inferencia.
-- Cabe en GPU consumer: sí, con cualquier tarjeta de 8 GB o más; también es viable en CPU para volúmenes pequeños, aunque el proyecto reporta cifras de rendimiento solo en V100.
-- Opciones de despliegue: librería `sam2` de Meta, servicio de inferencia del proyecto qgis-segment, plugin de QGIS y línea de comandos del propio proyecto (`streuobst.processing.tiling`). No se documentan despliegues con vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
-- Latencia y throughput: 0,37 s por km² en V100 (unos 2,7 km²/s), con teselas de 512 m × 512 m; el rendimiento escala linealmente con el número de GPUs.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 80,9 M de parametros en float32 (324 MB de pesos) y teselas de 1024 px, la huella es reducida y cabe con holgura en GPUs de 8-16 GB.
+- GPU recomendadas: V100 (medicion de referencia del autor: 0,37 s/km²); cualquier GPU moderna con >= 8 GB de VRAM es suficiente.
+- Cabe en GPU de consumo: si, previsiblemente en RTX 3060/4060 y superiores; no se publican mediciones especificas para GPUs de consumo.
+- Opciones de despliegue: libreria `sam2` (carga via `streuobst.inference.model_specs.load_model("sam2.1-50cm")`), plugin de QGIS qgis-segment, servicio de inferencia del proyecto y linea de comandos (`streuobst-tilegen --resolution 0.5`). No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de vision de este tipo).
+- Latencia y throughput: 0,37 s/km² en V100 (unos 2,7 km²/s); el modelo de 0,25 m/px tarda 1,52 s/km².
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Resolución de entrada | IoU (calibración, 2025) | Detección < 0,5 ha | Velocidad | Licencia |
+| Modelo | Parametros | Resolucion de entrada | IoU (calibracion, 2025) | Recall parcelas < 0,5 ha | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| streuobst-sam2.1-50cm | 80,9 M | 0,5 m/px (512 m × 512 m por tesela) | 0,595 | 68,8 % | 0,37 s/km² | Apache-2.0 |
-| streuobst-sam2.1-25cm | 80,9 M (misma base) | 0,25 m/px (256 m × 256 m por tesela) | 0,601 | 74,7 % | 1,52 s/km² | Apache-2.0 |
-| Release anterior (solo vuelo 2017) | no disponible | no disponible | 0,555 | 55,1 % | no disponible | Apache-2.0 |
-| SAM 2.1 hiera-b+ (Meta, sin ajuste) | 80,9 M | resolución nativa variable | no disponible para esta tarea | no disponible | no disponible | Apache-2.0 |
+| `streuobst-sam2.1-50cm` 2.1 | 80,9 M | 0,5 m/px (512 m x 512 m) | 0,593 | 69,7% | Apache 2.0 | Hugging Face (aai-institute) |
+| `streuobst-sam2.1-25cm` 2.1 | no disponible (mismo backbone Hiera Base Plus) | 0,25 m/px (256 m x 256 m) | 0,608 | 75,3% | Apache 2.0 | Hugging Face (aai-institute) |
+| `streuobst-sam2.1-50cm` 2.0 | 80,9 M | 0,5 m/px | 0,595 | 68,8% | Apache 2.0 | Hugging Face (tag `v2.0`) |
+| `facebook/sam2.1-hiera-base-plus` (base) | no disponible | promptable, sin especializar | no disponible para la tarea de huerto | no disponible | Apache 2.0 | Hugging Face (Meta) |
 
-La comparación directa con el gemelo de 0,25 m/px muestra que el modelo de 0,5 m/px pierde 0,006 puntos de IoU en calibración y 0,002 en el test de 2025, pero gana en velocidad por un factor de cuatro y detecta mejor las parcelas grandes a costa de las pequeñas. No se dispone de comparación con otros modelos de segmentación de huertos de terceros.
+El gemelo de 0,25 m/px es mas preciso en parcelas pequenas (75,3% frente a 69,7%) pero requiere cuatro veces mas teselas y es unas cuatro veces mas lento; el modelo de 0,5 m/px es la opcion rapida para areas grandes y huertos consolidados.
 
 ## Limitaciones y advertencias
 
-- Menor detección de parcelas pequeñas: 68,8 % en parcelas menores de 0,5 ha frente al 74,7 % del modelo de 0,25 m/px; para esos casos el autor recomienda usar `sam2.1-25cm`.
-- Contornos más amplios y expansión hacia bordes boscosos, según advierte la model card; esto puede inflar ligeramente las máscaras en zonas limítrofes.
-- Entrenado con imágenes de vuelos de 2017 y 2025 de una región concreta (Neckar-Alb, Baden-Württemberg); el rendimiento puede degradarse en otras regiones, tipos de ortofoto o condiciones estacionales no representadas.
-- Dependencia de la resolución: la entrada debe remuestrearse a 0,5 m/px; usar otra resolución sin el teselado adecuado altera los resultados.
-- El post-procesado por defecto está calibrado para este modelo (80 px de radio equivalente); cambiarlo sin reevaluar puede reducir la calidad de las máscaras.
-- Licencia Apache-2.0 permite uso comercial, pero deben conservarse `LICENSE` y `NOTICE` en cada copia de los pesos; el `NOTICE` incluye créditos a Meta (modelo base), LGL Baden-Württemberg (imágenes, dl-de/by-2-0) y Regionalverband Neckar-Alb (etiquetas de referencia).
-- Los pesos no contienen imágenes ni polígonos de etiquetas, pero el uso de los datos originales está sujeto a sus propias licencias.
-- No es un modelo generativo: no produce texto, código ni razonamiento; cualquier uso fuera de segmentación de imágenes aéreas de huertos no está soportado.
-- El repositorio del código (qgis-segment) aún no era público en el momento de la publicación; las rutas `config/...` y `models/...` de la model card remiten a él.
+- Menor recall en parcelas pequenas: detecta el 69,7% de los huertos de menos de 0,5 ha, frente al 75,3% del modelo de 0,25 m/px; para parcelas pequenas se recomienda usar `sam2.1-25cm`.
+- Dependencia de la nitidez de la imagen: aunque la version 2.1 corrige la perdida de huertos bajo desenfoque (2,7 huertos perdidos frente a 30,3 sin aumentaciones), la calidad de la ortofoto sigue afectando al resultado.
+- Ligera perdida en vuelos antiguos: el IoU en 2017 baja de 0,657 (version 2.0) a 0,649 (version 2.1); la mayor parte de esa perdida proviene del entrenamiento adicional, no de las aumentaciones.
+- Dominio restringido: entrenado solo con vuelos de 2017 y 2025 de la region del proyecto; no hay garantia de generalizacion a otras zonas geograficas, sensores o condiciones sin fine-tuning.
+- Modelo exclusivamente de vision: no procesa texto ni idiomas; no dispone de tool calling ni capacidades de agente.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el repositorio exige conservar `LICENSE` y `NOTICE` con cada copia de los pesos; el codigo del proyecto qgis-segment aun no es publico (se enlazara cuando lo sea).
+- Riesgo de falsos positivos y negativos: precision 0,699 y recall 0,796 en calibracion; conviene revisar manualmente los resultados en aplicaciones con consecuencias regulatorias o economicas.
+- No se han publicado datos de sesgos ni evaluaciones fuera del ambito de huertos tradicionales.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/aai-institute/streuobst-sam2.1-50cm
-- Modelo gemelo de 0,25 m/px: https://huggingface.co/aai-institute/streuobst-sam2.1-25cm
-- Modelo base SAM 2.1 hiera-b+ de Meta: https://huggingface.co/facebook/sam2.1-hiera-base-plus
-- Repositorio SAM 2 de Meta: https://github.com/facebookresearch/sam2
-- appliedAI Institute for Europe: https://www.appliedai.de
-- Fuente de imágenes LGL Baden-Württemberg: https://www.lgl-bw.de
-- Licencia de datos dl-de/by-2-0: https://www.govdata.de/dl-de/by-2-0
+- Hugging Face: https://huggingface.co/aai-institute/streuobst-sam2.1-50cm
+- Modelo base: https://huggingface.co/facebook/sam2.1-hiera-base-plus
+- Modelo gemelo de 0,25 m/px: https://huggingface.co/aai-institute/streuobst-sam2.1-25cm (referenciado en la model card; no se proporciona URL directa)
+- Repositorio del proyecto qgis-segment: no disponible (la model card indica que se enlazara cuando sea publico)
+- Paper, blog o demo adicionales: no disponibles en la informacion proporcionada

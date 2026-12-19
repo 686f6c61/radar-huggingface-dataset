@@ -2,60 +2,54 @@
 
 ## Resumen
 
-DualMind es un modelo de lenguaje de 2.031.739.904 parámetros (aproximadamente 2,03 B, con 1,7 B efectivos) derivado de Qwen3-1.7B mediante una cadena de ajuste supervisado (SFT). Lo desarrolla el usuario reaperdoesntknow bajo la marca Convergent Intelligence LLC: Research Division. Su propuesta central es el razonamiento de doble modalidad mental: un único conjunto de pesos que genera tres fases diferenciadas por tokens de rol, etiquetas explore, examine y response, de modo que el modelo primero razona libremente, después se critica de forma adversarial y finalmente sintetiza una respuesta limpia.
+DualMind es un modelo de lenguaje de 1,7B parámetros efectivos (2,03B totales en los pesos del repositorio) desarrollado por reaperdoesntknow bajo el paraguas de Convergent Intelligence LLC. Se trata de un ajuste fino por SFT (supervised fine-tuning) sobre el modelo base `reaperdoesntknow/DiStil-Qwen3-1.7B-uncensored`, que a su vez deriva de Qwen3-1.7B. Su propuesta principal es el "razonamiento de doble modalidad mental": un único conjunto de pesos que genera tres bloques diferenciados por tokens de rol (`explore`, `examine` y `response`), simulando un diálogo interno entre una fase de exploración libre, una fase de crítica adversarial y una fase de síntesis final.
 
-El modelo se entrenó con TRL sobre el conjunto de datos zai-org/LongWriter-6k (según los metadatos del Hub) y, según la model card, sobre KK04/LogicInference_OA reformateado al bucle cognitivo de DualMind. La arquitectura subyacente es Qwen3ForCausalLM con 28 capas, tamaño oculto de 2048, atención GQA con 16 cabezas de consulta y 8 de clave/valor, y una ventana de contexto de 40.960 tokens. Se distribuye en safetensors con licencia Apache 2.0.
+El modelo está pensado para tareas de razonamiento lógico y matemático con autocorrección estructurada. La arquitectura subyacente es un transformer causal Qwen3ForCausalLM con 28 capas, hidden size de 2048, atención GQA (16 cabezas de consulta y 8 de clave/valor) y una ventana de contexto de 40.960 tokens. Se entrenó en BF16 sobre una GPU H100 de Colab durante 512 pasos con una tasa de aprendizaje de 5e-6 usando TRL.
 
-Su relevancia actual reside en que propone una alternativa estructural al razonamiento en cadena convencional: en lugar de una única corriente de pensamiento, el modelo dispone de un mecanismo explícito de autocorrección dentro de los mismos pesos, orientado a despliegues en el borde (edge) por su tamaño reducido.
+Su relevancia actual radica en que propone una alternativa ligera (1,7B) a los modelos de razonamiento de mayor tamaño, incorporando un mecanismo de autoverificación explícito en la propia estructura de generación, lo que lo hace candidato para despliegues en el borde (edge) y entornos con recursos limitados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3ForCausalLM (transformer decoder-only con GQA) |
-| Parametros totales | 2.031.739.904 (~2,03 B; 1,7 B efectivos según la model card) |
+| Arquitectura | Qwen3ForCausalLM (transformer causal decoder-only) |
+| Parametros totales | 2.031.739.904 (~2,03B; 1,7B efectivos segun la model card) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 40.960 tokens |
-| Tipos de cuantizacion | no disponible (pesos publicados en BF16; no se documentan cuantizaciones oficiales) |
+| Tipos de cuantizacion | no disponible (pesos publicados en BF16/safetensors) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (librería transformers) |
-| Tamano oculto | 2048 |
-| Capas | 28 |
-| Cabezas de atencion | 16 (Q) / 8 (KV), GQA |
-| Precision de entrenamiento | BF16 (entrenado en H100) |
-| Tamano del repositorio | 4,1 GB |
-| Modelo base | reaperdoesntknow/DiStil-Qwen3-1.7B-uncensored |
+| Formato de pesos | safetensors (libreria transformers) |
+
+Otros datos tecnicos relevantes: hidden size 2048, 28 capas, 16 cabezas de atencion Q y 8 KV (GQA), precision de entrenamiento BF16, tamano del repositorio 4,1 GB.
 
 ## Arquitectura y entrenamiento
 
-DualMind parte de Qwen3ForCausalLM, un transformer decoder-only con atención de consulta agrupada (GQA), 28 capas y un tamaño oculto de 2048. No es un modelo MoE ni híbrido SSM: todos los parámetros están activos en cada token. La innovación no reside en la arquitectura física, sino en el condicionamiento por rol: el mismo modelo genera tres bloques diferenciados por etiquetas de rol (explore, examine y response) que estructuran un ciclo de razonamiento, autocrítica adversarial y síntesis.
+DualMind emplea la arquitectura Qwen3ForCausalLM, un transformer causal decoder-only con atención por grupos (GQA) para reducir el coste de memoria en la caché KV. El modelo parte de la cadena de destilación `Qwen3-1.7B → DiStil-Qwen3-1.7B-uncensored → Disctil-Qwen3-1.7B → DualMind`, donde cada eslabón aplica un ajuste adicional (primero un SFT sin censura, después un refinamiento denominado DISC y finalmente el SFT de DualMind).
 
-El entrenamiento se realizó mediante SFT con TRL en una GPU H100 de Colab, en precisión BF16, durante 512 pasos con una tasa de aprendizaje de 5e-6. La cadena de destilación documentada es: Qwen3-1.7B, seguido de DiStil-Qwen3-1.7B-uncensored (SFT sin censura), después Disctil-Qwen3-1.7B (refinamiento DISC) y finalmente DualMind. Los datos de entrenamiento proceden de KK04/LogicInference_OA, con soluciones de cadena de pensamiento reestructuradas en el formato de tres bloques mediante detección de disparadores léxicos (check, verify, however, but wait) y un respaldo posicional 70/30 para localizar la transición entre razonamiento y verificación. Los metadatos del Hub indican además el uso del conjunto zai-org/LongWriter-6k. La model card menciona una siguiente iteración en entrenamiento sobre Crownelius/Opus-4.6-Reasoning-3300x, con 2.160 muestras de razonamiento de Claude Opus 4.6 y columnas thinking/solution pre-separadas.
+El entrenamiento se realizó mediante SFT con TRL sobre el dataset `KK04/LogicInference_OA`, transformado al formato de bucle cognitivo de DualMind: las frases de derivación se asignan al bloque `explore`, las de verificación al bloque `examine` y la respuesta final al bloque `response`. El particionado por frases usa detección de disparadores (check, verify, however, but wait, etc.) con un fallback posicional 70/30. Se ejecutaron 512 pasos con lr 5e-6 en una H100 de Colab en BF16. La model card menciona además una siguiente iteración en curso sobre `Crownelius/Opus-4.6-Reasoning-3300x` (2.160 muestras de razonamiento de Claude Opus 4.6 con columnas `thinking`/`solution` pre-separadas), que eliminaría la necesidad de particionado heurístico. El autor vincula el diseño a una teoría propia denominada Discrepancy Calculus (DISC), sin validación externa conocida.
 
 ## Capacidades
 
-- Generación de texto y razonamiento estructurado en tres fases mediante etiquetas de rol (explore, examine, response).
-- Autocrítica adversarial: la fase examine relee la salida de explore buscando errores, huecos y pasos no verificados.
-- Razonamiento lógico y matemático, orientado por el conjunto de datos de inferencia lógica empleado en el ajuste.
-- Síntesis de respuesta final a partir del diálogo interno, con menor contaminación de pasos descartados.
-- Generación de código y matemáticas: capacidad heredada de Qwen3-1.7B, aunque no documentada explícitamente en la model card.
-- Conversación multi-turno: el formato de prompt documentado emplea marcas de usuario y bloques de rol.
-- Capacidades multilingües: no disponibles (los idiomas no están declarados).
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no documentado de forma explícita; el bucle explore-examine-response es en sí mismo un mecanismo multi-paso interno.
-- Modo thinking: implementado mediante las etiquetas de rol explore y examine, no mediante etiquetas think convencionales.
-- Visión y audio: no disponibles.
+- Generación de texto con razonamiento estructurado en tres fases (`explore`, `examine`, `response`) mediante tokens de rol.
+- Autocrítica adversarial: la fase `examine` relee la salida de `explore` para detectar errores y refinar la respuesta.
+- Razonamiento lógico y matemático (el dataset de entrenamiento son problemas de inferencia lógica).
+- Síntesis limpia de la respuesta final en el bloque `response`.
+- Soporte de conversación multi-turno mediante el formato `##USER:` presente en los ejemplos de la model card.
+- Capacidad de generación con muestreo configurable (temperature, top_p, repetition_penalty).
+- No se documentan capacidades de visión, audio, tool calling ni function calling.
+- No se documenta explícitamente soporte multilingüe; los idiomas no están listados.
+- No se documenta un modo de pensamiento adicional distinto de los bloques de rol propios.
 
 ## Casos de uso
 
-- Razonamiento lógico y matemático en el borde: con 2,03 B de parámetros y 40.960 tokens de contexto, el modelo puede ejecutar demostraciones y problemas de inferencia lógica en dispositivos con recursos limitados, usando el bucle explore-examine-response para reducir errores de derivación antes de emitir la respuesta.
-- Tutoría y explicación paso a paso: la estructura de tres bloques permite mostrar al estudiante el razonamiento libre, la verificación de cada paso y la conclusión limpia, lo que resulta útil en plataformas educativas que quieren exponer el proceso de corrección.
-- Generación de documentación técnica con autoverificación: el modelo puede redactar una explicación en explore, revisar consistencia y afirmaciones en examine y emitir una versión final en response, reduciendo afirmaciones no comprobadas en textos largos.
-- Asistentes conversacionales de contexto largo: la ventana de 40.960 tokens permite mantener conversaciones multi-turno extensas o procesar documentos largos en una sola pasada, con la fase examine como filtro de calidad antes de responder.
-- Verificación de borradores y detección de errores: integrado en un pipeline de revisión, el modelo puede recibir un texto o una derivación en explore y usar examine para señalar incoherencias, huecos lógicos o pasos incorrectos antes de producir la respuesta final.
-- Prototipado de agentes de razonamiento en investigación: el formato de roles permite experimentar con dinámicas de colisión cognitiva dentro de un único modelo, útil para estudiar autocorrección y destilación de cadenas de pensamiento sin desplegar varios modelos.
-- Despliegue en entornos con GPU de consumo: al caber en tarjetas de gama media en BF16 o cuantizado, puede servir como modelo local para tareas de razonamiento y generación de texto en estaciones de trabajo o entornos edge.
+- Razonamiento matemático con autocorrección: el modelo puede resolver demostraciones y problemas algebraicos generando primero una derivación libre en `explore`, criticándola en `examine` y produciendo una respuesta verificada en `response`. Es adecuado porque el mecanismo de doble fase está entrenado específicamente para detectar errores en la propia derivación.
+- Tutoría educativa paso a paso: en un asistente de aprendizaje, el bloque `explore` puede mostrarse como borrador de trabajo y el bloque `response` como explicación final, ayudando al estudiante a ver el proceso de verificación. La ventana de 40.960 tokens permite mantener el contexto de un problema largo.
+- Generación de explicaciones verificables en pipelines de datos: el modelo puede procesar problemas de inferencia lógica en lote y producir trazas estructuradas que un sistema posterior puede auditar separando la fase de exploración de la de verificación.
+- Despliegue en el borde (edge): con 1,7B parámetros efectivos y pesos en BF16 (4,1 GB), el modelo cabe en GPUs de consumo y en dispositivos con memoria moderada, lo que lo hace apto para asistentes locales sin conexión.
+- Prototipado de investigación sobre razonamiento estructurado: investigadores pueden estudiar el efecto de los tokens de rol en la calidad de la autocorrección sin necesidad de infraestructura de gran escala.
+- Filtrado y revisión de razonamientos: dado un problema y una solución candidata, el modelo puede generar un bloque `examine` que actúe como revisor adversarial de la solución propuesta, integrándose en pipelines de control de calidad de datos sintéticos.
+- Asistente conversacional de dominio lógico: con el formato `##USER:` y contexto largo, puede mantener conversaciones multi-turno sobre problemas de lógica y matemáticas.
 
 ## Benchmarks y rendimiento
 
@@ -63,40 +57,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 4,1 GB solo para pesos, más memoria para el contexto (hasta 40.960 tokens) y las cachés KV; en la práctica, entre 6 y 10 GB según la longitud de secuencia.
-- VRAM estimada en cuantización de 8 bits: alrededor de 2,2 GB para pesos; en 4 bits, alrededor de 1,2 GB, aunque no se publican cuantizaciones oficiales.
-- GPU recomendadas: H100 o A100 para entrenamiento y evaluación a máxima longitud de contexto; RTX 4090, RTX 3090 o RTX 4080 para inferencia cómoda en BF16 con contexto moderado.
-- GPU de consumo: cabe en tarjetas con 8 GB o más en BF16 para contextos cortos y en tarjetas con 6 GB o más si se cuantiza; en GPUs de 4 GB solo sería viable con cuantización agresiva y contextos reducidos.
-- Opciones de despliegue: transformers (documentado en la model card), text-generation-inference (etiqueta text-generation-inference en el Hub) y endpoints compatibles; vLLM, llama.cpp y Ollama no están documentados oficialmente, aunque el formato safetensors permite convertirlo a GGUF.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia en BF16: aproximadamente 4,1 GB de pesos más la caché KV; con contexto completo de 40.960 tokens la caché KV puede añadir varios GB adicionales, por lo que se recomienda al menos 8-12 GB de VRAM para contextos largos.
+- GPU recomendadas: H100 o A100 para entrenamiento (la model card indica H100 de Colab); para inferencia, GPUs con 8 GB o más son suficientes en BF16.
+- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060 12 GB, RTX 4070, RTX 4090 o superiores; en GPUs de 8 GB puede requerir cuantización o contextos reducidos.
+- Opciones de despliegue: transformers (soporte nativo indicado en la model card), text-generation-inference (tag `text-generation-inference` y `endpoints_compatible`); no se documentan explícitamente llama.cpp, Ollama ni vLLM, aunque al ser un Qwen3ForCausalLM estándar en safetensors es compatible con las herramientas habituales del ecosistema.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque de razonamiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| DualMind | ~2,03 B (1,7 B efectivos) | 40.960 tokens | Tres fases por rol (explore, examine, response) | Apache 2.0 | Hugging Face (transformers, safetensors) |
-| Qwen3-1.7B | ~1,7 B | no disponible en la informacion proporcionada | Razonamiento estándar de Qwen3 | Apache 2.0 (según el modelo base) | Hugging Face |
-| DiStil-Qwen3-1.7B-uncensored | ~1,7 B | no disponible en la informacion proporcionada | SFT sin censura sobre Qwen3 | no disponible | Hugging Face |
-| Disctil-Qwen3-1.7B | ~1,7 B | no disponible en la informacion proporcionada | Refinamiento DISC | no disponible | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| DualMind | ~2,03B (1,7B efectivos) | 40.960 | Apache 2.0 | Razonamiento en tres fases con tokens de rol |
+| Qwen3-1.7B | 1,7B | no disponible en esta ficha | Apache 2.0 | Modelo base de la cadena de destilacion |
+| DiStil-Qwen3-1.7B-uncensored | 1,7B | no disponible en esta ficha | no disponible en esta ficha | Base directa de DualMind, SFT sin censura |
+| Disctil-Qwen3-1.7B | 1,7B | no disponible en esta ficha | no disponible en esta ficha | Refinamiento DISC previo a DualMind |
 
-La comparativa se limita a los modelos de la propia cadena de destilación, ya que no se dispone de datos de benchmarks ni de especificaciones detalladas de alternativas externas en la información proporcionada. DualMind se diferencia de su base por el condicionamiento por roles y por el contexto declarado de 40.960 tokens; el resto de diferencias de rendimiento no están cuantificadas.
+La comparativa se limita a los eslabones de la propia cadena de destilación porque no se dispone de datos de benchmarks ni de especificaciones detalladas de alternativas externas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles; el modelo deriva de una cadena de SFT sin censura (DiStil-Qwen3-1.7B-uncensored), por lo que puede reproducir contenido sensible o sesgado presente en los datos de ajuste.
-- Riesgo de alucinación: presente como en cualquier modelo de 1,7 B; la fase examine está diseñada para mitigarlo, pero no hay evaluaciones publicadas que cuantifiquen la reducción.
-- Limitaciones de contexto e idioma: el contexto declarado es de 40.960 tokens, pero no se documenta el rendimiento efectivo a longitudes máximas; los idiomas soportados no están declarados.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución; no obstante, el modelo base sin censura puede arrastrar obligaciones o consideraciones adicionales no detalladas.
-- Caveats para producción: el entrenamiento se realizó en 512 pasos sobre un conjunto de datos de inferencia lógica, por lo que la generalización a dominios ajenos al razonamiento lógico no está verificada; el formato de tres bloques exige prompts y plantillas específicas y puede degradarse si el modelo no cierra correctamente las etiquetas de rol.
-- La model card mezcla referencias a marcos teóricos propios (Discrepancy Calculus) sin validación externa publicada; deben tratarse como material descriptivo del autor, no como garantía de rendimiento.
-- No se documentan cuantizaciones oficiales ni resultados de benchmarks, lo que dificulta la comparación objetiva con alternativas.
+- Riesgo de alucinación: como todo modelo de 1,7B, puede generar derivaciones incorrectas; el bloque `examine` mitiga pero no elimina este riesgo, y no hay benchmarks publicados que cuantifiquen la tasa de error.
+- Idiomas soportados no documentados: no se puede garantizar un rendimiento adecuado fuera del inglés, idioma de los ejemplos de la model card.
+- El modelo base es una variante "uncensored", lo que implica que las salvaguardas de contenido pueden ser reducidas; debe evaluarse antes de usarlo en producción orientada al público.
+- La partición en bloques durante el entrenamiento se basó en heurísticas de detección de frases (con fallback 70/30), lo que puede introducir ruido en la estructura de los bloques aprendidos.
+- La fundamentación teórica (Discrepancy Calculus) es una propuesta del propio autor sin validación externa conocida; no debe tratarse como resultado contrastado.
+- Licencia Apache 2.0: permite uso comercial con las obligaciones habituales de atribución y aviso de cambios.
+- No hay información sobre sesgos conocidos ni sobre evaluación de seguridad.
+- El modelo tiene 0 likes y 2.020 descargas en el momento de la consulta; es un proyecto de investigación con poca validación comunitaria.
+- La model card menciona una siguiente iteración en entrenamiento; el estado actual puede quedar desactualizado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/reaperdoesntknow/DualMind
-- Modelo base en Hugging Face: https://huggingface.co/reaperdoesntknow/DiStil-Qwen3-1.7B-uncensored
-- Modelo intermedio Disctil-Qwen3-1.7B: https://huggingface.co/reaperdoesntknow/Disctil-Qwen3-1.7B
-- Conjunto de datos KK04/LogicInference_OA: https://huggingface.co/datasets/KK04/LogicInference_OA
-- Conjunto de datos Crownelius/Opus-4.6-Reasoning-3300x: https://huggingface.co/datasets/Crownelius/Opus-4.6-Reasoning-3300x
-- Conjunto de datos zai-org/LongWriter-6k: https://huggingface.co/datasets/zai-org/LongWriter-6k
-- Repositorio de experimentos del autor: https://huggingface.co/reaperdoesntknow
+- Modelo base: https://huggingface.co/reaperdoesntknow/DiStil-Qwen3-1.7B-uncensored
+- Modelo previo en la cadena: https://huggingface.co/reaperdoesntknow/Disctil-Qwen3-1.7B
+- Dataset de entrenamiento: https://huggingface.co/datasets/KK04/LogicInference_OA
+- Dataset de la siguiente iteración: https://huggingface.co/datasets/Crownelius/Opus-4.6-Reasoning-3300x
+- Perfil del autor (experimentos de colisión multi-arquitectura): https://huggingface.co/reaperdoesntknow

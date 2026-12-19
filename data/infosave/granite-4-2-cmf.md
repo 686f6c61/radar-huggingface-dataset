@@ -2,114 +2,112 @@
 
 ## Resumen
 
-Granite-4.2-cmf es un repositorio de artefactos cuantizados del autor `infosave` que empaqueta los tres modelos densos de razonamiento de la familia IBM Granite 4.2 (3B, 8B y 30B) en formato CMF (Cortiq Model File), un contenedor de un solo archivo con mapeo en memoria que incluye pesos, tokenizador, plantilla de chat exacta y hashes de integridad. No es un modelo nuevo: es una distribucion de pesos cuantizados derivada de los checkpoints bf16 originales de IBM, pensada para ejecutarse sin Python, sin PyTorch y sin compilaciones especificas de GPU.
+Granite-4.2-cmf es un repositorio de cuantizaciones del formato CMF (Cortiq Model File) que empaqueta los tres modelos densos de razonamiento de la familia Granite 4.2 de IBM: 3B, 8B y 30B. Cada artefacto se convierte directamente desde el checkpoint original en bf16 a dos perfiles de precisión mixta: Q4TP (cuerpo en 4 bits con los bordes del vocabulario en 8 bits) y Q8_2F (8 bits con doble campo de escala). Lo publica el usuario infosave bajo licencia Apache 2.0.
 
-La propuesta de valor esta en el perfil de cuantizacion mixta. El perfil Q4TP mantiene las proyecciones del transformer en 4 bits pero protege los bordes del vocabulario (embedding de entrada y `lm_head` sin atar) en 8 bits de doble campo, mientras que Q8_2F aplica ese esquema de 8 bits a todas las proyecciones. Con un vocabulario de 100.352 tokens, proteger ambos extremos evita que filas de tokens raros o valores atipicos por canal de entrada se conviertan en el eslabon mas debil del modelo.
+El interés práctico del formato está en la distribución: un único archivo mapeado en memoria contiene los pesos, el tokenizador, la plantilla de chat exacta y los hashes de integridad, y se ejecuta en CPU, CUDA, Vulkan, DX12 y Metal sin necesidad de Python, PyTorch ni compilaciones específicas por GPU. La familia Granite 4.2 cubre 12 idiomas (incluido el castellano) y el modelo base de 30B tiene 64 capas y un vocabulario de 100.352 tokens.
 
-El interes practico es la portabilidad: el mismo artefacto corre en CPU, CUDA, Vulkan (NVIDIA, AMD, Intel), DX12 y Metal mediante el runtime Cortiq, con velocidades medidas en una RTX A5000 de 176 tok/s para el 3B Q4TP y 28,9 tok/s para el 30B Q4TP. La licencia Apache 2.0 y el soporte de 12 idiomas lo hacen directamente utilizable en produccion, aunque el ecosistema de herramientas es mucho mas reducido que el de GGUF o safetensors.
+La ficha describe el repositorio de cuantizaciones; los datos de arquitectura, entrenamiento y capacidades proceden del modelo base ibm-granite/granite-4.2-30b y de la información disponible en la model card del repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (GraniteForCausalLM): GQA, SwiGLU, RMSNorm, RoPE, embeddings sin atar |
-| Parametros totales | 3B, 8B y 30B (tres artefactos independientes) |
-| Parametros activos | no disponible (modelos densos, no MoE) |
-| Longitud de contexto | 131.072 tokens nativos (la extension a 512K documentada por IBM no esta implementada ni medida en estos archivos) |
-| Tipos de cuantizacion | Q4TP (proyecciones en 4 bits, vocabulario en q8_2f, normas en f16) y Q8_2F (todo en 8 bits de doble campo, normas en f16) |
+| Arquitectura | Transformer denso (GraniteForCausalLM): GQA, SwiGLU, RMSNorm, RoPE |
+| Parametros totales | 3B, 8B y 30B (según variante) |
+| Parametros activos | No aplica (modelos densos) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q4TP (cuerpo 4 bits, bordes de vocabulario 8 bits, normas f16) y Q8_2F (8 bits con doble campo de escala, normas f16) |
 | Idiomas soportados | en, de, es, fr, ja, pt, ar, cs, it, ko, nl, zh |
-| Licencia | Apache 2.0 |
-| Formato de pesos | CMF (Cortiq Model File), archivo unico con mapeo en memoria |
-| Tamano de archivos | 3B: 2,17 GB (q4tp) / 3,68 GB (q8_2f); 8B: 4,98 GB / 8,81 GB; 30B: 15,64 GB / 29,31 GB |
-| Vocabulario | 100.352 tokens |
-| Runtime | Cortiq (`cargo install cortiq-cli`), backend CUDA como feature de compilacion |
-| Repositorio | 64,6 GB |
+| Licencia | apache-2.0 |
+| Formato de pesos | CMF (Cortiq Model File), archivo único mapeado en memoria con pesos, tokenizador, plantilla de chat y hashes SHA-256 |
+
+Variantes y tamaños de archivo:
+
+| Modelo | Archivo | Perfil | Tamano |
+|---|---|---|---:|
+| Granite 4.2 3B | `granite-4.2-3b-q4tp.cmf` | q4tp + bordes q8_2f | 2,17 GB |
+| Granite 4.2 3B | `granite-4.2-3b-q8_2f.cmf` | q8_2f completo | 3,68 GB |
+| Granite 4.2 8B | `granite-4.2-8b-q4tp.cmf` | q4tp + bordes q8_2f | 4,98 GB |
+| Granite 4.2 8B | `granite-4.2-8b-q8_2f.cmf` | q8_2f completo | 8,81 GB |
+| Granite 4.2 30B | `granite-4.2-30b-q4tp.cmf` | q4tp + bordes q8_2f | 15,64 GB |
+| Granite 4.2 30B | `granite-4.2-30b-q8_2f.cmf` | q8_2f completo | 29,31 GB |
 
 ## Arquitectura y entrenamiento
 
-Los pesos subyacentes corresponden a los modelos Granite 4.2 de IBM, transformers densos con attention de consultas agrupadas (GQA), SwiGLU, RMSNorm, RoPE y embeddings de entrada y salida sin atar. El runtime Cortiq mapea explicitamente `GraniteForCausalLM` en lugar de tratarlo como una aproximacion Llama: aplica el `attention_multiplier` exacto del checkpoint (Granite usa `1 / head_dim`, no `1 / sqrt(head_dim)`), y valida y traslada a la cabecera CMF los factores `embedding_multiplier`, `residual_multiplier` y `logits_scaling`. Tambien preserva la geometria GQA, el theta de RoPE y el vocabulario sin atar para cada tamano.
+Los modelos base son transformers densos de la familia Granite 4.2 de IBM. El runtime Cortiq mapea explícitamente `GraniteForCausalLM` en lugar de tratarlo como una aproximación genérica tipo Llama: aplica exactamente el `attention_multiplier` del checkpoint (Granite usa `1 / head_dim`, no `1 / sqrt(head_dim)`), valida y traslada al cabecero CMF los multiplicadores `embedding_multiplier`, `residual_multiplier` y `logits_scaling`, y respeta la geometría GQA, SwiGLU, RMSNorm y RoPE theta. El vocabulario tiene 100.352 tokens y el modelo de 30B consta de 64 capas.
 
-El trabajo de este repositorio es exclusivamente de cuantizacion, no de entrenamiento: no hay datos sobre tokens de preentrenamiento, composicion del dataset ni etapas de RLHF o DPO en la informacion disponible. La innovacion tecnica esta en el esquema de cuantizacion. Q4TP es un perfil de calidad mixta deliberado: cada proyeccion del transformer usa 4 bits, mientras que el embedding de entrada y el `lm_head` usan q8_2f; las normas permanecen en f16. Los archivos Q4TP de 3B y 8B contienen 280 tensores q4tp, 2 q8_2f y 81 f16. Las variantes Q8_2F mantienen todas las proyecciones y ambos bordes del vocabulario en el formato de 8 bits de doble campo (282 tensores q8_2f mas 81 f16), donde el segundo campo de escala protege los canales de entrada ademas de la escala por fila de salida habitual.
-
-La plantilla Jinja de chat upstream se incrusta completa, incluyendo modo thinking, modo sin thinking, razonamiento de bajo esfuerzo, herramientas y manejo de historial multi-turno. Con thinking activo el prefijo del asistente termina en `<|im_start|>assistant\n<think>\n`; con `--no-think` produce `<|im_start|>assistant\n<think></think>` exactamente. Las pruebas de release comparan los prompts renderizados contra la plantilla original.
+La cuantización es de precisión mixta deliberada. En Q4TP todas las proyecciones del transformer usan q4tp, mientras que el embedding de entrada y el `lm_head` sin atar usan q8_2f; las normas permanecen en f16. Los archivos Q4TP de 3B y 8B contienen 280 tensores q4tp, 2 q8_2f y 81 f16; las variantes Q8_2F mantienen todas las proyecciones y ambos bordes del vocabulario en el formato de 8 bits de dos campos (282 q8_2f y 81 f16). El segundo campo de escala de Q8_2F protege los canales de entrada además de la escala por fila de salida. No hay datos disponibles en la información proporcionada sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicó RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con bloque nativo `<think>...</think>`, activable o desactivable por flag (`--no-think`).
-- Modo de razonamiento de bajo esfuerzo, segun la plantilla upstream embebida.
-- Soporte de tool calling y function calling a traves de la plantilla de chat de Granite 4.2.
-- Manejo de historial multi-turno y conversaciones largas gracias a los 131.072 tokens de contexto.
-- Capacidades multilingues en 12 idiomas: ingles, aleman, espanol, frances, japones, portugues, arabe, checo, italiano, coreano, neerlandes y chino.
-- Ejecucion multiplataforma sin Python ni PyTorch: CPU, CUDA, Vulkan (NVIDIA, AMD, Intel), DX12 y Metal.
-- Verificacion de integridad criptografica del artefacto mediante `cortiq verify` y hashes SHA-256 publicados.
-- Tres puntos de operacion (3B, 8B, 30B) con perfiles de 4 y 8 bits para ajustar calidad frente a memoria y ancho de banda.
+- Generación de texto y razonamiento: la plantilla de chat embebida abre el bloque de razonamiento nativo con etiquetas think; la opción `--no-think` fuerza una respuesta directa.
+- Razonamiento multi-paso en modo thinking, orientado a tareas de análisis y resolución de problemas.
+- Generación de código y matemáticas (capacidad declarada en los tags del modelo base como "reasoning").
+- Multilingüe en 12 idiomas: inglés, alemán, español, francés, japonés, portugués, árabe, checo, italiano, coreano, neerlandés y chino.
+- Ejecución sin dependencias de Python ni PyTorch: el mismo artefacto corre en CPU, CUDA, Vulkan (NVIDIA/AMD/Intel), DX12 y Metal.
+- Verificación de integridad del artefacto mediante `cortiq verify` y hashes SHA-256 publicados.
+- No se indica soporte de tool calling, function calling, visión o audio en la información disponible.
 
 ## Casos de uso
 
-- Asistente de atencion al cliente multi-turno: el 8B Q4TP (4,98 GB) cabe en una GPU de consumo y gestiona conversaciones largas con 131.072 tokens de contexto, manteniendo el historial completo sin truncar. La plantilla embebida garantiza que el formato de turnos coincida con el del modelo original.
-- Generacion de codigo en pipelines de CI/CD: el 3B Q4TP decodifica a 176 tok/s en una RTX A5000 y arranca en 0,87 s con prompts de 4096 tokens, lo que permite integrarlo como paso de revision o generacion de parches con latencia interactiva y sin dependencias de Python en la imagen del runner.
-- Despliegue en estaciones de trabajo sin GPU dedicada: el mismo archivo CMF corre en CPU o en Vulkan sobre graficas integradas Intel o AMD, util para herramientas internas de documentacion o resumen donde el throughput no es critico.
-- Razonamiento por lotes con modo thinking: el 30B Q4TP (15,64 GB) a 28,9 tok/s en una RTX A5000 sirve para tareas de analisis, clasificacion compleja o extraccion estructurada donde prima la calidad sobre la latencia y se puede procesar en cola.
-- Agentes con tool calling: la plantilla incluye manejo de herramientas y multi-turno, de modo que el modelo puede encadenar llamadas a APIs en bucles de razonamiento de varios pasos sobre el 8B o el 30B.
-- Procesamiento multilingue en produccion: con 12 idiomas declarados, el 8B Q8_2F (8,81 GB) cubre traduccion, resumen y atencion en espanol, aleman, frances, japones o arabe desde un unico artefacto verificado por hash.
-- Auditoria y cumplimiento de artefactos: los hashes SHA-256 publicados y `cortiq verify` permiten validar que el binario desplegado corresponde exactamente al publicado, algo relevante en entornos regulados.
+- Despliegue de inferencia en estaciones de trabajo sin stack Python: el formato CMF permite ejecutar el 3B o el 8B en una RTX A5000 con CUDA a 176 y 99,5 tok/s respectivamente, sin instalar PyTorch ni compilar kernels específicos.
+- Servicio de razonamiento en GPU de gama media: el 30B en Q4TP ocupa 15,64 GB y decodifica a 28,9 tok/s en una RTX A5000 de 24 GB, lo que permite ofrecer un modelo de 30B en una sola tarjeta consumer de gama alta.
+- Procesamiento de prompts largos en CPU o GPU integrada: el 3B Q4TP lee un prompt de 4096 tokens en 0,9 s en una RTX A5000 (4672 tok/s de prefill), adecuado para resúmenes y clasificación de documentos.
+- Asistentes multilingües para mercados europeos: el soporte de español, alemán, francés, italiano y neerlandés permite atender consultas en varios idiomas con un solo artefacto y su plantilla de chat embebida.
+- Modo razonamiento controlable: activar o desactivar el bloque think permite usar el mismo modelo para respuestas rápidas de chat (`--no-think`) y para análisis complejos con cadena de razonamiento.
+- Validación de integridad en entornos regulados: los hashes SHA-256 publicados y `cortiq verify` facilitan auditar que el artefacto desplegado coincide con el publicado.
+- Inferencia de baja latencia en hardware heterogéneo: el backend Vulkan cubre NVIDIA, AMD e Intel con el mismo archivo; en una A40 el 3B Q4TP alcanza 89,5 tok/s y el 8B Q4TP 49,9 tok/s.
 
 ## Benchmarks y rendimiento
 
-Rendimiento de decodificacion en regimen estable, medicion de un solo flujo con `cortiq bench --tokens 100 --core --ignore-eos`, excluyendo carga de modelo y prefill:
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Los únicos datos publicados son de rendimiento de inferencia del runtime Cortiq:
 
-| Modelo | Archivo | A40 Vulkan | RTX A5000 CUDA | RTX A5000 Vulkan |
-|---|---|---:|---:|---:|
-| Granite 4.2 3B | q4tp | 89,5 tok/s | 176,2–176,4 tok/s | 131–135 tok/s |
-| Granite 4.2 3B | q8_2f | 60,6 tok/s | no disponible | no disponible |
-| Granite 4.2 8B | q4tp | 49,9 tok/s | 99,5–99,7 tok/s | 80–81 tok/s |
-| Granite 4.2 8B | q8_2f | 30,9 tok/s | no disponible | no disponible |
-| Granite 4.2 30B | q4tp | 22,9 tok/s | 28,9 tok/s | 28,6–28,9 tok/s |
-| Granite 4.2 30B | q8_2f | 5,28 tok/s (prefijo dinamico 55/64 capas) | no disponible | no disponible |
+| Modelo | Archivo | Hardware / backend | Decode | Prefill / primer token |
+|---|---|---|---:|---|
+| Granite 4.2 3B | q4tp | A40, Vulkan | 89,5 tok/s | 80,3 tok/s; 0,58 s |
+| Granite 4.2 3B | q8_2f | A40, Vulkan | 60,6 tok/s | 47,5 tok/s; 0,93 s |
+| Granite 4.2 8B | q4tp | A40, Vulkan | 49,9 tok/s | No disponible |
+| Granite 4.2 8B | q8_2f | A40, Vulkan | 30,9 tok/s | No disponible |
+| Granite 4.2 30B | q4tp | A40, Vulkan | 22,9 tok/s | No disponible |
+| Granite 4.2 30B | q8_2f | A40, Vulkan (55/64 capas) | 5,28 tok/s | No disponible |
+| Granite 4.2 3B | q4tp | RTX A5000, CUDA | 176,2–176,4 tok/s | 4672 tok/s; 0,87 s (prompt 4096) |
+| Granite 4.2 8B | q4tp | RTX A5000, CUDA | 99,5–99,7 tok/s | 3007 tok/s; 1,36 s (prompt 4096) |
+| Granite 4.2 30B | q4tp | RTX A5000, CUDA | 28,9 tok/s | No disponible |
+| Granite 4.2 3B | q4tp | RTX A5000, Vulkan | 131–135 tok/s | No disponible |
+| Granite 4.2 8B | q4tp | RTX A5000, Vulkan | 80–81 tok/s | No disponible |
+| Granite 4.2 30B | q4tp | RTX A5000, Vulkan | 28,6–28,9 tok/s | No disponible |
 
-Datos adicionales de prefill y latencia:
-
-| Metrica | Valor |
-|---|---|
-| 3B Q4TP, prefill (A40 Vulkan) | 80,3 tok/s, primer token en 0,58 s |
-| 3B Q8_2F, prefill (A40 Vulkan) | 47,5 tok/s, primer token en 0,93 s |
-| 3B Q4TP, prompt de 4096 tokens (A5000 CUDA) | 4672 tok/s, primer token en 0,87 s |
-| 8B Q4TP, prompt de 4096 tokens (A5000 CUDA) | 3007 tok/s, primer token en 1,36 s |
-| 30B Q8_2F en A40 | pico de 43.036 MiB sobre 46.068 MiB disponibles |
-
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+Las cifras son de decodificación en flujo único (`cortiq bench --tokens 100 --core --ignore-eos`), sin carga del modelo ni prefill. En la prueba del 30B Q8_2F en A40, Cortiq mantuvo 55 de las 64 capas en Vulkan y ejecutó las 9 restantes en CPU, con un pico de 43.036 MiB sobre los 46.068 MiB de la tarjeta.
 
 ## Requisitos de hardware
 
-- VRAM estimada segun tamano de archivo mas overhead de runtime: 3B Q4TP ~2,2 GB, 3B Q8_2F ~3,7 GB, 8B Q4TP ~5,0 GB, 8B Q8_2F ~8,8 GB, 30B Q4TP ~15,6 GB, 30B Q8_2F ~29,3 GB.
-- GPU de consumo: el 3B y el 8B Q4TP caben en tarjetas de 8 GB y 12 GB respectivamente; el 8B Q8_2F requiere 12–16 GB; el 30B Q4TP encaja en 24 GB (RTX 3090, 4090, A5000).
-- GPU profesionales: A40 (46 GB) ejecuta todos los perfiles, con el 30B Q8_2F operando en modo de prefijo dinamico (55 de 64 capas en GPU, 9 capas en host). A100 y H100 no aparecen en las mediciones publicadas.
-- El 30B Q8_2F no cabe completo en una GPU de 24 GB.
-- Despliegue: runtime Cortiq exclusivamente (`cargo install cortiq-cli`, con `--features cuda` para el backend CUDA, que requiere driver NVIDIA y librerias CUDA 12.x). No hay soporte declarado para vLLM, llama.cpp, Ollama ni TGI, ya que el formato CMF es propietario de este runtime.
-- Throughput y latencia: ver tabla de benchmarks. El 3B Q4TP alcanza 176 tok/s de decodificacion en RTX A5000 con CUDA y 4672 tok/s de prefill sobre 4096 tokens.
+- VRAM mínima según artefacto: 2,17 GB (3B Q4TP), 3,68 GB (3B Q8_2F), 4,98 GB (8B Q4TP), 8,81 GB (8B Q8_2F), 15,64 GB (30B Q4TP) y 29,31 GB (30B Q8_2F), sin contar la memoria de trabajo del contexto.
+- Cabe en GPU consumer: el 3B y el 8B en ambos perfiles caben en tarjetas de 8–24 GB; el 30B Q4TP cabe en una RTX A5000 de 24 GB (medido a 28,9 tok/s). El 30B Q8_2F requiere más de 29 GB y en una A40 de 48 GB se ejecutó con descarga parcial de capas a CPU.
+- GPU recomendadas: RTX A5000 (24 GB) para 3B, 8B y 30B Q4TP; NVIDIA A40 (48 GB) para el 30B Q8_2F; el backend Vulkan da soporte a NVIDIA, AMD e Intel, y DX12 y Metal están disponibles para otras plataformas.
+- Opciones de despliegue: Cortiq (`cargo install cortiq-cli`, con `--features cuda` para el backend CUDA) y descarga vía `hf download`. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput: primer token en 0,58 s (3B Q4TP, prompt 4096 en A5000 CUDA: 0,87 s); prefill de 4672 tok/s en 3B y 3007 tok/s en 8B sobre A5000 CUDA; decode de 176,2 tok/s (3B Q4TP) y 28,9 tok/s (30B Q4TP) en A5000 CUDA.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato / runtime | Notas |
-|---|---|---:|---|---|---|
-| Granite-4.2-cmf (este) | 3B / 8B / 30B | 131.072 | Apache 2.0 | CMF / Cortiq | Cuantizacion mixta Q4TP y Q8_2F, multiplataforma sin Python |
-| IBM Granite 4.2 original | 3B / 8B / 30B | 131.072 (512K documentado) | Apache 2.0 | safetensors / transformers | Pesos bf16 de referencia; requiere PyTorch y ~2x memoria frente a Q8_2F |
-| Alternativas GGUF de la misma familia | 3B / 8B / 30B | 131.072 | Apache 2.0 | GGUF / llama.cpp, Ollama | Ecosistema de herramientas mucho mas amplio; sin perfil q8_2f de doble campo |
-| Familias densas comparables de 7–8B (p. ej. Llama 3.1 8B, Qwen2.5 7B) | 7–8B | 128K aprox. | licencias propias | safetensors, GGUF | No disponible comparacion de calidad medida en la informacion proporcionada |
+| Modelo | Parametros | Contexto | Formato | Licencia | Rendimiento publicado |
+|---|---|---|---|---|---|
+| Granite-4.2-cmf (3B/8B/30B) | 3B, 8B, 30B | No disponible | CMF (Q4TP, Q8_2F) | Apache 2.0 | Solo inferencia (ver tabla anterior) |
+| ibm-granite/granite-4.2-30b (base) | 30B | No disponible | bf16 (safetensors) | Apache 2.0 | No disponible en esta información |
+| ibm-granite/granite-4.2-8b (base) | 8B | No disponible | bf16 (safetensors) | Apache 2.0 | No disponible en esta información |
+| ibm-granite/granite-4.2-3b (base) | 3B | No disponible | bf16 (safetensors) | Apache 2.0 | No disponible en esta información |
 
-No se han publicado comparaciones de calidad (benchmarks) frente a estos modelos en la informacion disponible; la comparativa se limita a parametros, contexto, licencia y formato.
+La comparativa se limita a los checkpoints originales de los que derivan estas cuantizaciones, ya que no hay datos de benchmarks de calidad ni de otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No hay datos publicados de evaluacion de calidad para estos artefactos cuantizados: no se puede asumir que Q4TP o Q8_2F igualen al checkpoint bf16 original sin medirlo.
-- La cuantizacion a 4 bits introduce degradacion no cuantificada en esta ficha; Q8_2F es el perfil de mayor calidad y el preferido cuando la memoria lo permite, segun el propio autor.
-- El contexto anunciado es de 131.072 tokens; la extension a 512K que documenta IBM no esta implementada ni medida en estos archivos, por lo que no debe asumirse.
-- Dependencia de un runtime unico: el formato CMF solo lo lee Cortiq. No hay integracion con vLLM, llama.cpp, Ollama, TGI ni con el ecosistema transformers, lo que limita portabilidad y opciones de escalado.
-- El backend CUDA es una feature de compilacion que exige driver NVIDIA y CUDA 12.x; en otras plataformas se depende de Vulkan, DX12, Metal o CPU, con el rendimiento correspondientemente menor.
-- El 30B Q8_2F excede la memoria de GPU de 24 GB y en A40 opera con 9 capas en host, con una caida de throughput a 5,28 tok/s; no es un perfil apto para servicio interactivo.
-- Riesgo de alucinacion y sesgos: no se documentan en la informacion disponible evaluaciones de sesgo ni tasas de alucinacion para Granite 4.2 en este repositorio.
-- El autor del repositorio es `infosave`, no IBM: los artefactos son derivados de terceros. La licencia Apache 2.0 del modelo base se mantiene, pero la procedencia de la cuantizacion debe validarse con los hashes SHA-256 publicados.
-- El modo thinking esta activo por defecto en la plantilla; en produccion conviene usar `--no-think` para respuestas directas y evitar latencia y tokens extra.
+- La cuantización Q4TP introduce pérdida de precisión en las proyecciones del transformer; el propio autor recomienda Q8_2F como artefacto de control de alta calidad cuando la memoria lo permite.
+- El 30B Q8_2F supera el conjunto de trabajo seguro de una A40 (48 GB) y requiere descarga dinámica de capas a CPU, con una caída de rendimiento a 5,28 tok/s.
+- No hay datos publicados de benchmarks de calidad, por lo que no se puede cuantificar la degradación frente al checkpoint bf16 original.
+- Riesgo de alucinación y sesgos: no se documentan en la información disponible; son riesgos propios de los modelos de lenguaje del modelo base.
+- La longitud de contexto no está especificada en la información proporcionada.
+- El ecosistema de ejecución está ligado a Cortiq (Rust) y al formato CMF; no se documenta compatibilidad con vLLM, llama.cpp u otros runtimes.
+- El backend CUDA es una característica de compilación (`--features cuda`) que requiere driver NVIDIA y bibliotecas CUDA 12.x.
+- La licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base de IBM antes de producción.
 
 ## Enlaces
 
@@ -117,5 +115,7 @@ No se han publicado comparaciones de calidad (benchmarks) frente a estos modelos
 - Modelo base 30B: https://huggingface.co/ibm-granite/granite-4.2-30b
 - Modelo base 8B: https://huggingface.co/ibm-granite/granite-4.2-8b
 - Modelo base 3B: https://huggingface.co/ibm-granite/granite-4.2-3b
-- Blog de anuncio de Granite 4.2: https://huggingface.co/blog/ibm-granite/granite-4-2
-- Runtime Cortiq: `cargo install cortiq-cli` (no se proporciona URL del repositorio en la informacion disponible)
+- Blog de la familia Granite 4.2: https://huggingface.co/blog/ibm-granite/granite-4-2
+- Perfil del autor: https://huggingface.co/infosave
+- Crate cortiq-core: https://crates.io/crates/cortiq-core
+- Repositorio CMF en GitHub: https://github.com/infosave2007/cmf

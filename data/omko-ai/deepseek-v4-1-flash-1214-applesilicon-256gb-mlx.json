@@ -28,11 +28,11 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 85,
+  "downloads_30d": 150,
   "trending_score": 0,
   "parameters": 95499394338,
   "parameters_human": "95.50B",
-  "storage_bytes": 331769701261,
+  "storage_bytes": 331769580809,
   "storage_human": "331.8 GB",
   "context_length": null,
   "base_model": "deepseek-ai/DeepSeek-V4.1-Flash-1214",

@@ -2,100 +2,104 @@
 
 ## Resumen
 
-kokoro-cuda-fp16 es un paquete de inferencia precompilado para el modelo de síntesis de voz hexgrad/Kokoro-82M, publicado por FujitsuPolycom. No se trata de un modelo nuevo, sino de una redistribución optimizada de los pesos de Kokoro-82M en FP16, junto con los 54 embeddings de voz del modelo original, el vocabulario de fonemas IPA y binarios nativos para `aarch64` con arquitectura `sm_87` (Jetson Orin). El objetivo es permitir la ejecución de Kokoro sin Python, sin PyTorch y sin cuDNN, mediante un motor CUDA propio de 266 KiB que solo hace `dlopen("libcuda.so.1")`.
+`FujitsuPolycom/kokoro-cuda-fp16` es un paquete de pesos preempaquetados en FP16, embeddings de voz y binarios compilados para el motor `kokoro-cuda`, un runtime CUDA en C puro de 266 KiB que ejecuta el modelo de síntesis de voz `hexgrad/Kokoro-82M` sin dependencias de cuDNN. Lo publica FujitsuPolycom y su objetivo es ofrecer una ruta de despliegue de TTS de baja latencia y sin Python sobre NVIDIA Jetson Orin (`aarch64`, `sm_87`), aunque los ficheros de pesos son reutilizables en cualquier GPU SM80+ recompilando el motor.
 
-El modelo subyacente, Kokoro-82M, es un TTS de 82 millones de parámetros con arquitectura StyleTTS2 (encoder BERT para duración, decoder con bloques Snake y generación de F0 y ruido), capaz de generar audio a 24 kHz en ocho idiomas. Este paquete concreto resuelve el problema del despliegue en entornos embebidos: elimina las dependencias pesadas del stack de PyTorch y ofrece pesos ya plegados (`weight_norm` pre-folded, biases LSTM pre-sumados) listos para GEMM.
+El bundle (~170 MiB) incluye los pesos de Kokoro-82M con 447 tensores pre-doblados (`weight_norm` plegado, biases de LSTM pre-sumados, matrices FP16 y parámetros FP32 como normas, biases, `alpha` de Snake, `F0`, `N` y `m_source`), los 54 embeddings de hablante de Kokoro v1.0 en FP16 (`54 × 510 × 256`), el vocabulario de 114 fonemas IPA y binarios `aarch64` (`libkokoro_cuda.so` y `kokoro-cli`) con checksums SHA-256.
 
-La relevancia actual radica en su huella mínima (226,83 MiB de asignación GPU total, sin allocaciones dinámicas por llamada) y su factor de tiempo real de 10,1 a 10,4× RTFx en una Jetson Orin Nano de 8 GiB. Es una opción práctica para TTS en dispositivos de borde con GPU NVIDIA, aunque el bundle de binarios solo cubre `aarch64 sm_87`; en otras plataformas hay que compilar desde el repositorio fuente.
+Su relevancia radica en el consumo de recursos: 156,10 MiB de pesos más 70,73 MiB de scratchpad estático (226,83 MiB de asignación total en GPU, sin asignaciones dinámicas por llamada) y un rendimiento medido de 10,1–10,4× en tiempo real a 24 kHz mono PCM sobre una Jetson Orin Nano de 8 GiB, con correlación de Pearson de 0,9922 en la forma de onda final frente a la referencia PyTorch FP32.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | StyleTTS2 (encoder BERT para duración, decoder con bloques Snake, predicción de F0 y N) |
-| Parametros totales | 82 millones (modelo base Kokoro-82M) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS; entrada en fonemas IPA) |
-| Tipos de cuantizacion | FP16 (pesos empaquetados); FP32 para normas, biases, Snake alpha, F0, N y m_source |
+| Arquitectura | Kokoro-82M (modelo base `hexgrad/Kokoro-82M`): red neuronal de TTS con encoder de duración tipo BERT (`bert_dur`), predictor de `F0` y `N`, decodificador con bloques `ups.{0,1}`, convoluciones (`conv_post`) y activaciones Snake |
+| Parametros totales | 82 M (modelo base Kokoro-82M); 447 tensores en el bundle FP16 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de TTS; la entrada es texto/fonemas IPA, no ventana de contexto) |
+| Tipos de cuantizacion | FP16 para matrices de pesos y embeddings de voz; FP32 para normas, biases, `alpha` de Snake, `F0`, `N` y `m_source` |
 | Idiomas soportados | en, es, fr, hi, it, ja, pt, zh |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.bin` propietario alineado a 256 bytes (447 tensores); no es safetensors ni GGUF |
-| Vocabulario | 114 entradas IPA (`tokens.txt`) |
-| Voces | 54 embeddings de hablante Kokoro v1.0 (54 × 510 × 256 FP16) |
-| Frecuencia de muestreo | 24 kHz mono PCM |
+| Formato de pesos | binario propio (`kokoro_fp16.bin`, `voices_fp16.bin`, `tokens.txt`); no safetensors ni GGUF |
 | Tamano del repo | 0,2 GB (~170 MiB de bundle) |
-| Huella GPU | 156,10 MiB pesos + 70,73 MiB scratchpad estático = 226,83 MiB |
+| Pipeline | text-to-speech |
+| Voces incluidas | 54 embeddings de hablante Kokoro v1.0 (`54 × 510 × 256` FP16) |
+| Vocabulario | 114 entradas de fonemas IPA (`tokens.txt`, 687 B) |
+| Binarios incluidos | `bin/aarch64-sm87/libkokoro_cuda.so` (266,4 KiB), `bin/aarch64-sm87/kokoro-cli` (76,8 KiB) |
+| Dependencias en runtime | solo `libcuda.so.1` (vía `dlopen`); `libespeak-ng.so.1` opcional para texto a fonemas |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Kokoro-82M emplea una arquitectura StyleTTS2 con un encoder de tipo BERT para la predicción de duración fonémica, un decoder que genera la forma de onda mediante bloques convolucionales con activaciones Snake, y cabezas auxiliares para F0 y ruido (`m_source`). Los pesos de este bundle están preprocesados: `weight_norm` plegado, biases de LSTM sumados previamente, matrices GEMM-ready para `ups.{0,1}` y tensores FP16 junto con normas y biases en FP32 para preservar estabilidad numérica. No se proporcionan datos sobre el corpus de entrenamiento, número de tokens ni si hubo RLHF o DPO en la información disponible.
+El modelo subyacente es `hexgrad/Kokoro-82M`, un modelo de síntesis de voz de 82 millones de parámetros. El bundle no reentrena el modelo: redistribuye los pesos del modelo base ya transformados para inferencia en el motor `kokoro-cuda`. Las transformaciones aplicadas incluyen el plegado previo de `weight_norm`, la pre-suma de los biases de las LSTM, la preparación de los bloques `ups.{0,1}` para GEMM y la separación entre matrices en FP16 y parámetros sensibles a precisión (normas, biases, `alpha` de Snake, `F0`, `N`, `m_source`) en FP32.
 
-La innovación técnica del paquete no está en el modelo sino en el motor de inferencia: `libkokoro_cuda.so` (266,4 KiB) usa únicamente `dlopen("libcuda.so.1")` y no enlaza cuDNN ni PyTorch. La auditoría con `readelf -d` muestra dependencias solo de `libstdc++`, `libm`, `libgcc_s` y `libc`; en tiempo de ejecución, `/proc/self/maps` solo lista `libcuda.so.1` y `libkokoro_cuda.so`. Los embeddings de voz se cargan con `mmap`. El CLI opcional abre `libespeak-ng.so.1` en tiempo de ejecución vía `dlopen` para la conversión texto-fonema, sin enlazarlo ni redistribuirlo.
+El motor `kokoro-cuda` es una biblioteca compartida de 266,4 KiB escrita en C que abre `libcuda.so.1` mediante `dlopen` y no enlaza cuDNN ni otras bibliotecas de cálculo. Según la auditoría de enlaces publicada, `readelf -d` muestra únicamente `libstdc++`, `libm`, `libgcc_s` y `libc`, y `/proc/self/maps` solo `libcuda.so.1` y `libkokoro_cuda.so`. Los pesos están alineados a 256 bytes y el scratchpad de 70,73 MiB es estático, sin asignaciones dinámicas por llamada.
+
+La paridad numérica frente a la referencia PyTorch FP32 se reporta con correlación de Pearson de 0,9999+ en todas las capas intermedias (`bert_dur`, `d`, `F0_pred`, `N_pred`, `t_en`, `asr`, `dec_x`, `conv_post`) y 0,9922 en la forma de onda final. No se proporcionan datos sobre el dataset de entrenamiento, número de tokens, ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) a 24 kHz mono PCM en ocho idiomas: inglés, español, francés, hindi, italiano, japonés, portugués y chino.
-- 54 voces de hablante preentrenadas (embeddings Kokoro v1.0), seleccionables por nombre (por ejemplo, `af_heart`).
-- Entrada directa en fonemas IPA mediante `--phonemes`, lo que permite operar sin espeak-ng.
-- Conversión texto-fonema opcional mediante `dlopen` de la `libespeak-ng.so.1` del sistema.
-- Ejecución sin Python, sin PyTorch y sin cuDNN, con cero allocaciones dinámicas por llamada.
-- Inferencia determinista con paridad numérica alta frente a la referencia PyTorch FP32 (correlación de Pearson 0,9999+ en capas intermedias y 0,9922 en la forma de onda final).
-- No soporta tool calling, agentes, visión, audio de entrada ni razonamiento multi-paso; es exclusivamente un modelo TTS.
+- Síntesis de voz (text-to-speech) a 24 kHz mono PCM a partir de texto o fonemas IPA.
+- Multilingüe en 8 idiomas: inglés, español, francés, hindi, italiano, japonés, portugués y chino.
+- 54 voces de hablante preentrenadas (embeddings Kokoro v1.0), seleccionables con `--voice` (por ejemplo `af_heart`).
+- Conversión de texto a fonemas opcional mediante `espeak-ng` del sistema, abierto dinámicamente con `dlopen`; también acepta fonemas IPA directamente con `--phonemes`, lo que permite operar sin `espeak-ng`.
+- Ejecución sin Python: el CLI `kokoro-cli` es un binario nativo con `RUNPATH=$ORIGIN`.
+- Inferencia con asignación de memoria estática en GPU (sin asignaciones dinámicas por llamada).
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión ni audio de entrada.
 
 ## Casos de uso
 
-- Síntesis de voz en dispositivos de borde con Jetson Orin: el bundle incluye binarios `aarch64 sm_87` listos para ejecutar con `kokoro-cli`, sin instalar Python ni PyTorch, lo que simplifica el despliegue en robots, cámaras o pasarelas industriales.
-- Lectura de avisos y notificaciones en sistemas embebidos: con 10,1–10,4× RTFx y 226,83 MiB de huella GPU, puede generar mensajes cortos en tiempo real en una Orin Nano de 8 GiB mientras la GPU atiende otras tareas.
-- Asistentes de voz locales con privacidad: al no requerir servicios en la nube ni stack de PyTorch, el audio se sintetiza íntegramente en el dispositivo, útil en entornos sanitarios o industriales con datos sensibles.
-- Audiolibros y contenido largo en ocho idiomas: las 54 voces y el soporte multilingüe permiten narrar textos en inglés, español, francés, hindi, italiano, japonés, portugués y chino con una sola instalación.
-- Accesibilidad y lectores de pantalla: la entrada directa en fonemas IPA (`--phonemes`) permite control fino de la pronunciación en aplicaciones de asistencia a personas con discapacidad visual.
-- Integración en pipelines de CI/CD o pruebas automatizadas: el CLI determinista y las sumas SHA-256 permiten generar audios de referencia reproducibles para tests de regresión de calidad de voz.
-- Prototipado de interfaces conversacionales: sirve como capa TTS de un sistema mayor (por ejemplo, un LLM local) siempre que se le pasen los fonemas o el texto ya procesado, ya que no hace razonamiento ni tool calling.
+- Asistentes de voz embebidos en dispositivos Jetson Orin: el bundle incluye binarios `aarch64` `sm_87` listos para ejecutar, con 226,83 MiB de asignación total en GPU, lo que deja margen en equipos de 8 GiB como la Orin Nano.
+- Locución en tiempo real en aplicaciones de borde: con 10,1–10,4× RTFx a 24 kHz, un fragmento de 10 segundos de audio se sintetiza en torno a 1 segundo, adecuado para respuestas interactivas.
+- Sistemas de megafonía o avisos en producción industrial: el motor no depende de cuDNN ni de Python, lo que simplifica el empaquetado y la auditoría de dependencias en entornos restringidos.
+- Generación de audio para contenidos multilingües: las 54 voces y los 8 idiomas permiten producir narraciones en inglés, español, francés, hindi, italiano, japonés, portugués y chino desde un único despliegue.
+- Integración en pipelines de accesibilidad (lectura de textos, interfaces para personas con discapacidad visual): el CLI acepta texto o fonemas IPA y escribe WAV directamente, lo que facilita invocarlo desde scripts o servicios.
+- Evaluación y prototipado de TTS en GPU de escritorio: los ficheros `kokoro_fp16.bin`, `voices_fp16.bin` y `tokens.txt` son reutilizables en cualquier GPU SM80+ recompilando `libkokoro_cuda.so` y `kokoro-cli` con `make` desde el repositorio `kokoro-cuda`.
+- Verificación de integridad en despliegues: el bundle incluye `SHA256SUMS.txt` para validar todos los ficheros antes de ejecutar en producción.
 
 ## Benchmarks y rendimiento
 
+Datos medidos por el autor sobre Jetson Orin Nano 8 GiB (`sm_87`):
+
 | Metrica | Valor |
 |---|---|
-| RTFx (Jetson Orin Nano 8 GiB, sm_87) | 10,1–10,4× a 24 kHz mono PCM |
-| Correlacion Pearson vs. PyTorch FP32 (capas intermedias) | 0,9999+ (`bert_dur`, `d`, `F0_pred`, `N_pred`, `t_en`, `asr`, `dec_x`, `conv_post`) |
-| Correlacion Pearson vs. PyTorch FP32 (forma de onda final) | 0,9922 |
-| Huella GPU total | 226,83 MiB (156,10 MiB pesos + 70,73 MiB scratchpad) |
-| Allocaciones dinamicas por llamada | cero |
+| Huella en GPU (pesos) | 156,10 MiB |
+| Huella en GPU (scratchpad estático) | 70,73 MiB |
+| Asignacion total en GPU | 226,83 MiB |
+| Throughput | 10,1–10,4× RTFx a 24 kHz mono PCM |
+| Correlacion de Pearson vs. PyTorch FP32 (capas intermedias) | 0,9999+ |
+| Correlacion de Pearson vs. PyTorch FP32 (forma de onda final) | 0,9922 |
+| Asignaciones dinamicas por llamada | cero |
 
-No se han publicado resultados de benchmarks estándar (MOS, MCD, WER de ASR) en la información disponible.
+No se han publicado resultados de benchmarks estandar (MOS, WER, MMLU u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 226,83 MiB de asignación GPU total, sin allocaciones dinámicas por llamada.
-- GPU verificada: Jetson Orin Nano 8 GiB con arquitectura `sm_87` (`aarch64`).
-- Otras GPU SM80+: el bundle no incluye binarios; hay que compilar `libkokoro_cuda.so` y `kokoro-cli` desde el repositorio `kokoro-cuda` con `make` y reutilizar los mismos `kokoro_fp16.bin`, `voices_fp16.bin` y `tokens.txt`.
-- Cabe en cualquier GPU consumer NVIDIA con SM80 o superior (RTX 30xx, 40xx, A100, H100) tras compilar, dado el reducido tamaño de pesos.
-- Opciones de despliegue: CLI nativo `kokoro-cli` (zero-Python), biblioteca compartida `libkokoro_cuda.so` vía `dlopen`, o el stack original de Kokoro con PyTorch si se prefiere.
-- Latencia y throughput: RTFx de 10,1–10,4× en Jetson Orin Nano 8 GiB; no se dispone de mediciones para otras GPU.
-- Almacenamiento: bundle de ~170 MiB; repo de 0,2 GB.
+- VRAM estimada para inferencia: 226,83 MiB de asignación total en GPU (156,10 MiB de pesos + 70,73 MiB de scratchpad estático).
+- GPU objetivo de los binarios incluidos: NVIDIA Jetson Orin (`aarch64`, `sm_87`).
+- Otras GPU: cualquier GPU SM80+ puede usar los mismos ficheros de pesos recompilando el motor con `make` desde el repositorio `kokoro-cuda`; no se especifican modelos concretos (A100, H100, RTX 4090) en la información disponible.
+- Cabe en GPU de consumo: sí, por huella de memoria (menos de 250 MiB), siempre que se compile el motor para la arquitectura correspondiente.
+- Opciones de despliegue: `kokoro-cli` (binario nativo, sin Python) y `libkokoro_cuda.so` (biblioteca compartida enlazable); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 10,1–10,4× RTFx a 24 kHz mono PCM en Jetson Orin Nano 8 GiB; no se proporcionan latencias absolutas por petición.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | Licencia | Despliegue | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| kokoro-cuda-fp16 (este) | 82 M | 8 | Apache 2.0 | Binarios `aarch64 sm_87` + CLI zero-Python | Pesos FP16 empaquetados, sin cuDNN ni PyTorch, 10,1–10,4× RTFx en Orin Nano |
-| hexgrad/Kokoro-82M | 82 M | 8 | Apache 2.0 | PyTorch / ONNX | Modelo base original; requiere stack Python |
-| Kokoro ONNX (variantes de la comunidad) | 82 M | 8 | Apache 2.0 | onnxruntime | Portabilidad a CPU y GPU sin CUDA nativo; rendimiento variable |
-| Piper TTS | ~5–20 M por voz | decenas | MIT / GPL según voz | binario C++ | Muy ligero en CPU, pero menos voces y calidad distinta; no comparable en GPU |
+| FujitsuPolycom/kokoro-cuda-fp16 | 82 M (Kokoro-82M) | no aplica (TTS) | 10,1–10,4× RTFx en Jetson Orin Nano; correlación 0,9922 vs. PyTorch FP32 | Apache 2.0 | Hugging Face, binarios `aarch64` `sm_87` incluidos |
+| hexgrad/Kokoro-82M | 82 M | no aplica (TTS) | no disponible en la información proporcionada | Apache 2.0 | Hugging Face (modelo base) |
+| Otras alternativas de TTS de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks comparativos directos entre estas alternativas en la información proporcionada.
+La única comparación directa disponible es con el modelo base `hexgrad/Kokoro-82M`, del que este bundle deriva: mismos parámetros y licencia, pero con pesos preempaquetados en FP16 y un motor CUDA sin cuDNN ni Python. No se dispone de datos de otros modelos de TTS comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El bundle de binarios solo cubre `aarch64` con `sm_87` (Jetson Orin); en `x86_64` u otras GPU SM80+ hay que compilar desde el repositorio fuente.
-- El formato de pesos es `.bin` propietario alineado a 256 bytes, no safetensors ni GGUF; no es directamente compatible con vLLM, llama.cpp, Ollama ni TGI.
-- Es exclusivamente un modelo TTS: no hace razonamiento, tool calling, agentes ni procesamiento multimodal de entrada.
-- La conversión texto-fonema depende de `libespeak-ng.so.1` (GPLv3) del sistema, abierta vía `dlopen`; para evitar cualquier dependencia GPL hay que pasar fonemas IPA manualmente con `--phonemes`.
-- La paridad numérica con la referencia PyTorch FP32 es alta pero no exacta (0,9922 en la forma de onda final), lo que puede introducir diferencias audibles mínimas.
-- No se han publicado métricas subjetivas de calidad (MOS) ni de inteligibilidad (WER de ASR) en la información disponible.
-- Riesgo de alucinación no aplica en el sentido de texto generado, pero sí puede producir pronunciaciones incorrectas en palabras fuera del vocabulario IPA o en idiomas con fonética compleja.
-- Sesgos conocidos: no disponibles; al derivar de Kokoro-82M, hereda las características y posibles sesgos de sus datos de entrenamiento, no documentados aquí.
-- La licencia Apache 2.0 permite uso comercial, pero la redistribución de `espeak-ng` no está cubierta por ella; el paquete no lo redistribuye.
+- Los binarios precompilados solo funcionan en `aarch64` con `sm_87` (Jetson Orin); en `x86_64` u otras SM hay que recompilar el motor desde el repositorio fuente.
+- El modelo es exclusivamente de texto a voz: no admite tool calling, agentes, visión ni otras modalidades.
+- La conversión de texto a fonemas en `kokoro-cli` abre dinámicamente `libespeak-ng.so.1` (GPLv3) del sistema; no se enlaza ni redistribuye `espeak-ng`, pero en despliegues comerciales conviene revisar la implicación de licencia de esa dependencia opcional. Se puede evitar pasando `--phonemes "<IPA>"`.
+- La calidad de la síntesis depende de la corrección de la transcripción fonética; en texto libre sin `espeak-ng` es necesario aportar los fonemas IPA manualmente.
+- No se documentan sesgos conocidos, tasas de alucinación ni limitaciones por idioma más allá de la lista de 8 idiomas soportados.
+- No se proporcionan métricas subjetivas (MOS) ni de inteligibilidad (WER) que permitan evaluar la calidad percibida frente a otros sistemas TTS.
+- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria publicada.
+- La licencia Apache 2.0 permite uso comercial de los pesos, las voces, el vocabulario y los binarios, con atribución a `hexgrad/Kokoro-82M`.
 
 ## Enlaces
 

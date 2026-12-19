@@ -5,7 +5,7 @@
   "author": "dryson",
   "url": "https://huggingface.co/dryson/zet-1.0-png",
   "created_at": "2026-12-17T13:36:16.000Z",
-  "updated_at": "2026-12-17T14:09:27.000Z",
+  "updated_at": "2026-12-19T01:13:53.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "text-to-image",
@@ -13,8 +13,10 @@
   "languages": [],
   "tags": [
     "diffusers",
+    "safetensors",
     "text-to-image",
-    "t5gemma",
+    "diffusion",
+    "clip",
     "zet",
     "region:us"
   ],
@@ -23,12 +25,13 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 1959568,
-  "storage_human": "2 MB",
+  "storage_bytes": 2592878722,
+  "storage_human": "2.6 GB",
   "context_length": null,
   "base_model": null,
   "formats": [
-    "diffusers"
+    "diffusers",
+    "safetensors"
   ],
   "is_conversational": false,
   "gated": false,

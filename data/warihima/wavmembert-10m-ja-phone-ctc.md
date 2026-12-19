@@ -2,76 +2,86 @@
 
 ## Resumen
 
-WavMemBERT-10m-ja-phone-ctc es un modelo publicado en Hugging Face por el usuario WariHima bajo licencia Apache 2.0. Por el identificador y la nomenclatura empleada, se trata de un modelo orientado al reconocimiento de fonemas del japones ("ja-phone") mediante CTC (Connectionist Temporal Classification) sobre representaciones acusticas derivadas de una arquitectura tipo WavMemBERT con aproximadamente 10 millones de parametros ("10m"). La model card publicada no incluye descripcion tecnica, datos de entrenamiento ni resultados de evaluacion, por lo que la mayor parte de las especificaciones que siguen no pueden confirmarse a partir de la informacion disponible.
+WavMemBERT-10m-ja-phone-ctc es un modelo de reconocimiento automático del habla (ASR) en japonés, orientado a transcripción a nivel de fonemas (phone-level CTC), desarrollado por el usuario WariHima y publicado en Hugging Face bajo licencia Apache-2.0. Con un tamaño aproximado de 10 millones de parámetros y un repositorio de 0,1 GB, el modelo se posiciona como una alternativa extremadamente ligera para tareas de reconocimiento fonético en japonés, apta para entornos con recursos muy limitados.
 
-El modelo no registra descargas ni interacciones en el momento de la consulta y fue creado en diciembre de 2026, lo que sugiere una publicacion reciente y sin validacion comunitaria. Su interes potencial reside en el nicho de la transcripcion fonetica del japones con un modelo de muy bajo coste computacional, pero la ausencia de documentacion impide avalar su calidad o su idoneidad para produccion.
+La arquitectura, denominada "Chimera" en la documentación del autor, combina componentes de memoria y atención lineal: bloques con conexiones hiper-residuales restringidas por variedad (mHC), atención lineal basada en el kernel `chunk_cyfa` de flash-linear-attention (CyFA), memoria de estado tipo delta-rule (MemT), y un bloque de feed-forward con dos ramas (FFN-C y FFN-M) inspirado en FlashMHF y MemoryLLM. El preprocesado de audio emplea el códec FSQ congelado `l3ac` a 1 kbps o 1,5 kbps.
 
-Esta ficha se ha redactado exclusivamente con los metadatos disponibles en Hugging Face y con inferencias razonables a partir del nombre del modelo, senalando de forma explicita cuando un dato no esta confirmado.
+Su relevancia radica en la combinación de un tamaño muy reducido (10M parámetros), soporte de procesamiento en streaming por bloques con TBPTT (truncated backpropagation through time), y un enfoque de arquitectura híbrida que integra memoria explícita, lo que lo hace interesante para investigación en modelos de audio eficientes y para despliegues en dispositivos con pocos recursos.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (por el nombre, se infiere una base tipo WavMemBERT con cabecera CTC; no confirmado) |
-| Parametros totales | aproximadamente 10 millones (inferido del sufijo "10m"; no confirmado) |
-| Parametros activos | no aplica (no hay indicios de arquitectura MoE) |
+| Arquitectura | Híbrida "Chimera": mHC + atención lineal CyFA + memoria MemT + FFN-C/FFN-M |
+| Parámetros totales | ~10 millones (según nombre del modelo) |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | japones (inferido del sufijo "ja"; no confirmado en la model card) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | japonés (según nombre del modelo: `ja`) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | no disponible (repo de 0,1 GB) |
 
 ## Arquitectura y entrenamiento
 
-La model card no documenta la arquitectura, los datos de entrenamiento ni el procedimiento de optimizacion. El identificador del modelo combina "WavMemBERT", que sugiere una variante de BERT adaptada a entrada acustica con algun mecanismo de memoria, y "ctc", que indica un entrenamiento con funcion de perdida CTC para alineamiento secuencia-a-secuencia sin etiquetas a nivel de frame. El sufijo "phone" apunta a que la unidad de salida son fonemas y no caracteres o subpalabras, y "ja" a que el idioma objetivo es el japones.
+El modelo sigue una arquitectura híbrida denominada "Chimera" por el autor, que integra varios componentes de investigación reciente. Cada capa combina: conexiones hiper-residuales restringidas por variedad (mHC, arXiv:2512.24880) con routers en FP32, normalización Sinkhorn para la mezcla de flujos e inicialización que preserva la función; atención lineal mediante el kernel `chunk_cyfa` de flash-linear-attention (CyFA); memoria de estado basada en delta-rule (MemT); y un bloque feed-forward con dos ramas, FFN-C y FFN-M, donde FFN-M combina memoria multi-cabeza de feed-forward con entrenamiento sin contexto sobre embeddings de tokens en bruto (normalización por bloque y activaciones squared-ReLU), siguiendo FlashMHF (arXiv:2512.06989) y MemoryLLM (arXiv:2602.00398).
 
-No se dispone de informacion sobre el numero de horas de audio empleadas, la composicion del corpus, el vocabulario fonetico de salida ni si se aplicaron tecnicas de aumento de datos o destilacion. Tampoco hay datos sobre el tokenizador acustico ni sobre la estrategia de decodificacion (greedy, beam search o decodificacion con modelo de lenguaje externo).
+El diseño del encoder sigue el layout ligero de ModernBERT (RMSNorm, lineales sin sesgo, procesamiento bidireccional por bloques). Para el audio, se utiliza el códec FSQ congelado `l3ac` a 1 kbps o 1,5 kbps como preprocesado. El modelo soporta procesamiento en streaming por bloques y entrenamiento con TBPTT (truncated backpropagation through time), según se muestra en las figuras de la model card. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Reconocimiento de fonemas del japones a partir de audio, segun se deduce del sufijo "phone-ctc" del identificador (no confirmado en la model card).
-- Salida de secuencias alineadas mediante CTC, apta para tareas de transcripcion fonetica.
-- No hay evidencia de soporte de tool calling ni de function calling.
-- No hay evidencia de capacidades de agente ni de razonamiento multi-paso.
-- No hay evidencia de capacidades multilingues mas alla del japones.
-- No hay evidencia de modo de razonamiento, vision ni audio generativo.
+- Reconocimiento automático del habla en japonés a nivel de fonemas (phone-level CTC).
+- Salida CTC (Connectionist Temporal Classification) para alineamiento secuencial.
+- Procesamiento en streaming por bloques con TBPTT.
+- Arquitectura con memoria explícita (MemT) para modelado de dependencias de largo alcance.
+- Atención lineal (CyFA) para eficiencia computacional en secuencias largas.
+- No se ha documentado soporte de tool calling, agentes, visión, audio generativo ni capacidades multilingües más allá del japonés.
 
 ## Casos de uso
 
-- Transcripcion fonetica para investigacion en fonetica japonesa: el modelo podria emplearse para obtener una secuencia de fonemas alineada con el audio y facilitar analisis de corpus orales, siempre que se valide previamente su tasa de error.
-- Preprocesado para sistemas de sintesis de voz: una salida fonetica con marcas temporales CTC puede alimentar un modelo acustico de TTS o un sistema de alineamiento forzado.
-- Prototipado de reconocimiento de voz en japones con recursos minimos: sus aproximadamente 10 millones de parametros permitirian ejecucion en CPU o en GPU de gama baja, util para pruebas de concepto.
-- Ensenanza de pronunciacion: la transcripcion fonetica permitiria comparar la produccion del estudiante con una referencia y generar retroalimentacion a nivel de segmento.
-- Etiquetado asistido de corpus de audio: el modelo podria generar anotaciones foneticas iniciales que un revisor humano corrija, reduciendo el coste de anotacion manual.
-- Integracion en pipelines de investigacion sobre arquitecturas tipo WavMemBERT: serviria como punto de partida para fine-tuning en dominios acusticos especificos o para experimentos de comparacion con otros modelos CTC.
+- Transcripción fonética en japonés en dispositivos embebidos: con ~10M parámetros y 0,1 GB de pesos, el modelo puede desplegarse en microcontroladores o dispositivos de borde para reconocimiento de comandos o transcripción básica sin necesidad de GPU.
+- Investigación en arquitecturas híbridas de audio: sirve como banco de pruebas para evaluar componentes como mHC, CyFA, MemT y FFN-M en tareas de ASR con presupuesto de parámetros muy reducido.
+- Reconocimiento de comandos de voz en japonés: la salida a nivel de fonemas permite mapear secuencias fonéticas a comandos concretos en aplicaciones de domótica o asistentes locales.
+- Procesamiento de audio en streaming: el soporte de chunked streaming con TBPTT lo hace adecuado para aplicaciones de transcripción en tiempo real con latencia baja.
+- Extracción de características fonéticas para pipelines posteriores: la salida CTC a nivel de fonema puede alimentar sistemas de verificación de hablante, detección de palabras clave o análisis prosódico.
+- Educación e investigación en ASR de bajo recurso: al ser un modelo pequeño con licencia Apache-2.0, es útil para experimentos académicos y para fine-tuning en dominios específicos del japonés.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precision; con aproximadamente 10 millones de parametros, la huella en FP32 rondaria las decenas de megabytes, aunque el coste real depende del frontend acustico y del decodificador, que no se documentan.
-- GPU recomendadas: no disponible; por tamano, cualquier GPU consumer reciente seria suficiente en teoria.
-- Cabe en GPU consumer: probablemente si, dado el reducido numero de parametros, aunque no hay confirmacion oficial.
-- Opciones de despliegue: no disponible; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, que ademas no son herramientas orientadas a modelos acusticos CTC.
+- VRAM estimada para inferencia: inferior a 1 GB en FP32 (10M parámetros ≈ 40 MB de pesos), y aún menor con cuantización.
+- GPU recomendadas: no requiere GPU; puede ejecutarse en CPU. Cualquier GPU consumer (RTX 3060, RTX 4090) es sobredimensionada para este modelo.
+- Cabe en consumer GPU y en dispositivos de borde (Raspberry Pi, microcontroladores con suficiente RAM).
+- Opciones de despliegue: inferencia directa con `transformers` y `flash-linear-attention` (según requisitos del autor: `pip install flash-linear-attention transformers`). No se ha documentado soporte para vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables ni datos de rendimiento que permitan establecer una comparacion fundamentada con alternativas de reconocimiento fonetico del japones.
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| WavMemBERT-10m-ja-phone-ctc | ~10M | no disponible | ASR fonético japonés (CTC) | Apache-2.0 | Hugging Face |
+| Whisper tiny | 39M | 30 s (audio) | ASR multilingüe | MIT | Hugging Face / OpenAI |
+| Wav2Vec2 base (japonés) | ~95M | no disponible | ASR japonés | Apache-2.0 (según checkpoint) | Hugging Face |
+
+WavMemBERT-10m-ja-phone-ctc es aproximadamente 4 veces más pequeño que Whisper tiny y unas 10 veces más pequeño que Wav2Vec2 base, lo que lo sitúa en una categoría de ultra-baja capacidad. No se dispone de datos de rendimiento comparativo para establecer diferencias de precisión.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card tecnica: no se documentan datos de entrenamiento, metricas ni limitaciones, lo que impide evaluar su calidad de forma objetiva.
-- Riesgo de alucinacion y de errores de alineamiento inherente a los sistemas CTC, especialmente en audio con ruido, solapamiento de hablantes o acentos no representados en el corpus de entrenamiento.
-- Sesgos desconocidos: al no publicarse la composicion del corpus, no puede evaluarse el sesgo por genero, edad, dialecto o procedencia de los hablantes.
-- Cobertura linguistica limitada, presumiblemente al japones, sin confirmacion oficial.
-- Licencia Apache 2.0: permite uso comercial y modificacion con atribucion, pero el autor no ofrece garantias ni soporte.
-- Sin validacion comunitaria: cero descargas y cero interacciones en el momento de la consulta, lo que desaconseja su uso en produccion sin una evaluacion propia exhaustiva.
-- No hay informacion sobre el vocabulario fonetico de salida, lo que complica la integracion con otros sistemas sin un mapeo manual.
+- El modelo está orientado exclusivamente al japonés; no se ha documentado soporte multilingüe.
+- La salida es a nivel de fonemas (phone-level CTC), no de texto; se requiere un paso posterior de mapeo a caracteres o palabras.
+- No se han publicado benchmarks ni métricas de precisión (WER/CER), por lo que su rendimiento real es desconocido.
+- El repositorio tiene 0 descargas y 0 likes, lo que indica que no ha sido validado por la comunidad.
+- Requiere la dependencia `flash-linear-attention`, que puede no estar disponible en todos los entornos.
+- La arquitectura es experimental y basada en componentes de investigación reciente; la estabilidad en producción no está demostrada.
+- Licencia Apache-2.0 permite uso comercial, pero al no haber documentación sobre el dataset de entrenamiento, no se puede garantizar el cumplimiento de derechos sobre los datos de origen.
+- Riesgo de alucinación y errores de transcripción inherente a modelos de ASR pequeños; no se han documentado sesgos específicos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/WariHima/WavMemBERT-10m-ja-phone-ctc
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion disponible.
+- Hugging Face: https://huggingface.co/WariHima/WavMemBERT-10m-ja-phone-ctc
+- mHC: Manifold-Constrained Hyper-Connections: https://arxiv.org/abs/2512.24880
+- Flash Multi-Head Feed-Forward Network (FlashMHF): https://arxiv.org/abs/2512.06989
+- MemoryLLM: Plug-n-Play Interpretable Feed-Forward Memory for Transformers: https://arxiv.org/abs/2602.00398
+- flash-linear-attention: https://github.com/fla-org/flash-linear-attention

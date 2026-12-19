@@ -5,7 +5,7 @@
   "author": "infosave",
   "url": "https://huggingface.co/infosave/MiniCPM5-2B-cmf",
   "created_at": "2026-09-24T06:59:33.000Z",
-  "updated_at": "2026-11-14T05:28:53.000Z",
+  "updated_at": "2026-12-18T19:42:39.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

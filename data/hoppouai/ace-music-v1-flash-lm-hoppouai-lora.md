@@ -2,100 +2,87 @@
 
 ## Resumen
 
-ACE Music v1 Flash LM, HoppouAI LoRA es un adaptador de bajo rango (LoRA) publicado por HoppouAI que se aplica sobre el modelo de lenguaje del sistema ACE Music v1 Flash, un modelo de generacion de musica texto-a-audio desarrollado por ACE Music. El LoRA no toca el DiT ni el decodificador de audio del sistema, sino unicamente la parte que "escribe la cancion": la que produce el plan, la partitura (lead sheet) y la secuencia de tokens musicales a partir de una caption y una letra. El resultado es un ajuste de estilo y estructura compositiva sin alterar la calidad de sintesis de audio del modelo original.
+ACE-Music-v1-Flash-LM-HoppouAI-LoRA es un adaptador LoRA de rango 64 publicado por HoppouAI sobre el modelo de lenguaje del sistema de generacion de musica ACE Music v1 Flash. El modelo base es un transformer de 2.000 millones de parametros basado en Qwen3.5 con un nucleo en bucle (depth 2), y este LoRA modifica exclusivamente la parte que escribe la cancion: arreglos, melodias, entrega vocal y estructura. El DiT y el decodificador de audio del sistema base quedan intactos, por lo que la calidad de audio resultante es la misma que la del modelo original.
 
-El adaptador se entrena sobre 562 canciones de genero variado (pop, rock, hip-hop, trap, electronica, R&B, chiptune) con rango 64 sobre las proyecciones de atencion y MLP de las 24 capas almacenadas, lo que suma unos 62,5 millones de parametros entrenables y un fichero de 250 MB. El entrenamiento completo cabe en una sola H100 de 80 GB en aproximadamente 30 minutos, lo que lo convierte en un ejemplo de fine-tune ligero y reproducible para la comunidad.
-
-Su relevancia actual es doble: por un lado demuestra que el modelo de lenguaje de un sistema texto-a-musica puede ajustarse de forma aislada para cambiar arreglos, melodias, entrega vocal y estructura sin reentrenar el generador acustico; por otro, expone una limitacion importante del ecosistema ACE Music, ya que el tokenizador oficial de Flash no es publico y el autor ha tenido que recurrir a WannabeTokenizer V3, un tokenizador no oficial creado para YuE2.
+El adaptador se entrena sobre 497 canciones de genero variado (pop, rock, electronica, hip-hop, trap, R&B, chiptune) y ocupa aproximadamente 250 MB en safetensors. Su relevancia practica radica en que demuestra un flujo de personalizacion de bajo coste (28 minutos en una H100) para modelos de generacion musical, aunque arrastra una limitacion importante: el tokenizador nativo de Flash no es publico, por lo que el tokenizador alternativo empleado no coincide exactamente con el del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre el modelo de lenguaje de ACE Music v1 Flash (base Qwen3.5 2B con nucleo en bucle, profundidad 2) |
-| Parametros totales | 62,5 M entrenables en el adaptador (el modelo base no se redistribuye) |
-| Parametros activos | no disponible (no es un MoE) |
-| Longitud de contexto | hasta 14.000 tokens por ejemplo de entrenamiento (una cancion completa); contexto maximo del modelo base no disponible |
-| Tipos de cuantizacion | el LoRA se fusiona primero en el folder `lm` de precision completa y despues se cuantiza (fp8, int8, int4, MLX, GGUF) |
-| Idiomas soportados | ingles (en) |
-| Licencia | ace-music-v1-flash-community-license (other) |
-| Formato de pesos | safetensors (LoRA de 250 MB, layout de claves propio, no compatible con PEFT) |
+| Arquitectura | Transformer (Qwen3.5 2B con nucleo en bucle, depth 2) + adaptador LoRA |
+| Parametros totales | 2.000 millones (modelo base); 62,5 millones entrenables en el LoRA |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (ejemplos de entrenamiento de hasta 14.000 tokens) |
+| Tipos de cuantizacion | FP8, INT8, INT4 y MLX disponibles en el modelo base; el LoRA debe fusionarse en precision completa antes de cuantizar |
+| Idiomas soportados | Ingles |
+| Licencia | ace-music-v1-flash-community-license |
+| Formato de pesos | safetensors (LoRA de 250 MB); GGUF mediante conversion tras fusionar |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 64 con alpha 64 y dropout 0,05 aplicado a las proyecciones de atencion y MLP de las 24 capas almacenadas del modelo de lenguaje de Flash. El modelo base es un Qwen3.5 de 2B parametros con un nucleo en bucle de profundidad 2; el LoRA se comparte entre las dos pasadas que el modelo hace por sus capas, de modo que al fusionar se integra en las 24 capas fisicas. El entrenamiento uso 546 canciones para entrenar y 16 reservadas para evaluacion, con 546 pasos de optimizador, 4 pasadas, 4 canciones por paso, tasa de aprendizaje 1e-4, 20 pasos de calentamiento y decaimiento coseno hasta el 10 %. Todo el proceso consumio 29,7 minutos en una H100 de 80 GB.
+El modelo base es el lenguaje de ACE Music v1 Flash, construido sobre Qwen3.5 2B con un nucleo en bucle de profundidad 2: las capas del core se ejecutan dos veces por pasada. El LoRA se aplica con rango 64 y alpha 64, dropout 0,05, sobre las proyecciones de atencion y MLP de las 24 capas almacenadas, lo que suma 62,5 millones de parametros entrenables. El adaptador se comparte entre las dos pasadas del nucleo en bucle, de modo que se fusiona en las 24 capas almacenadas.
 
-Cada ejemplo de entrenamiento contiene una cancion completa con caption y letra, plan, partitura y todos los tokens musicales. Los tokens musicales se obtuvieron con WannabeTokenizer V3, un tokenizador no oficial para YuE2, porque el tokenizador propio de Flash no es publico; las partituras se transcribieron del audio con SheetSage2 y los planes usan tempo de Beat This, tonalidad y compas por analisis de audio y la caption como descripcion. Se recortaron los silencios al final de las pistas para evitar que el modelo aprenda a no terminar, y alrededor de un quinto de los ejemplos se dejo sin caption y un tercio con caption acortada para preservar la capacidad de guiado por prompt. La perdida en las 16 canciones reservadas bajo de 4,679 (modelo original) a 4,236 en el paso 200 para los tokens musicales, y de 2,228 a 0,095 en el plan.
+El entrenamiento utilizo 481 canciones (con 16 reservadas para evaluacion), 481 pasos de optimizador, 4 pasadas con 4 canciones por paso, tasa de aprendizaje 1e-4 con 20 pasos de calentamiento y decaimiento coseno hasta el 10%. Cada ejemplo contiene una cancion completa con caption y letras, plan, partitura y todos los tokens musicales, hasta 14.000 tokens. Se ejecuto en una unica H100 de 80 GB en 27,7 minutos. Los tokens musicales se generaron con el tokenizador LM propio de HoppouAI y las partituras se transcribieron con SheetSage2-Refined. El conjunto de datos se equilibro limitando a 6 canciones por artista. No se menciona RLHF ni DPO.
 
 ## Capacidades
 
-- Generacion de estructura musical: produce plan, partitura en formato lead sheet y secuencia de tokens musicales a partir de una caption y una letra.
-- Control de estilo compositivo: cambia arreglos, melodias, entrega vocal y estructura de la cancion mediante el ajuste del LoRA.
-- Guiado por caption descriptiva: funciona mejor con captions de varias frases que describen genero, estado de animo, vocalista, instrumentos, produccion y desarrollo de la cancion; tambien acepta prompts cortos estilo etiquetas.
-- Letras con etiquetas de seccion: admite marcas como `[Verse 1]`, `[Chorus]`, `[Bridge]`, `[Outro]` e `[Instrumental]` para piezas sin voz.
-- Palabra de activacion: el prefijo `hoppouai, ` al inicio de la caption activa el comportamiento aprendido; sin el, el modelo funciona pero el resultado sonoro cambia.
-- Generacion texto-a-audio completa: el LoRA se integra en el pipeline ACE Music v1 Flash, que sintetiza el audio final mediante el DiT y el decodificador originales.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso; es un adaptador especializado en generacion musical.
+- Generacion de musica a partir de texto (text-to-music) mediante el sistema ACE Music v1 Flash.
+- Control de arreglos, melodias, entrega vocal y estructura de la cancion a traves del LoRA.
+- Acepta captions descriptivos en ingles (genero, estado de animo, vocalista, instrumentacion, produccion, desarrollo) y prompts estilo etiquetas.
+- Soporte de letras con etiquetas de seccion en lineas propias: `[Verse 1]`, `[Chorus]`, `[Bridge]`, `[Outro]` y `[Instrumental]` para piezas sin voz.
+- Palabra de activacion opcional `hoppouai, ` al inicio del caption para dirigir el estilo hacia el ajuste.
+- No soporta tool calling, agentes ni razonamiento multi-paso: es un modelo de generacion musical, no un asistente generalista.
 - Capacidad multilingue limitada al ingles.
 
 ## Casos de uso
 
-- Produccion musical asistida por prompt: un compositor describe genero, instrumentos y desarrollo en una caption y obtiene una maqueta completa con plan, partitura y audio; el LoRA aporta un sesgo compositivo concreto que puede compararse con el modelo original usando la misma semilla.
-- Generacion de variaciones de estilo: al ajustar la fuerza de fusion por debajo de 1,0 en `merge.py` se obtienen mezclas graduales entre el estilo original y el aprendido, utiles para explorar arreglos alternativos de un mismo tema.
-- Creacion de bandas sonoras para videojuegos indie: el entrenamiento incluye chiptune y electronica, por lo que el adaptador es adecuado para generar temas con estetica retro o electronica a partir de descripciones breves.
-- Prototipado rapido de letras y estructura: con letras etiquetadas por secciones (`[Verse 1]`, `[Chorus]`, `[Bridge]`) se pueden validar estructuras de cancion antes de invertir en produccion real.
-- Investigacion sobre fine-tuning ligero: el repositorio incluye scripts de entrenamiento, log y 60 canciones de evaluacion con 20 prompts en tres configuraciones (original, LoRA y LoRA sin palabra de activacion) con la misma semilla, lo que sirve como caso de estudio reproducible de adaptacion de modelos generativos de audio.
-- Generacion de jingles y musica de fondo para contenido: captions cortas estilo etiquetas permiten producir piezas instrumentales rapidas con `[Instrumental]`, adecuadas para videos, podcasts o demos.
-- Benchmarking de tokenizadores alternativos: al usar WannabeTokenizer V3 sobre un modelo cuyo tokenizador no es publico, el adaptador permite estudiar el impacto de la tokenizacion en la calidad de generacion musical.
+- Produccion musical asistida: generar borradores de canciones completas con estructura y letras definidas por el usuario, usando las etiquetas de seccion para controlar versos, estribillos y puentes.
+- Creacion de bandas sonoras para videojuegos o cortometrajes: prompts descriptivos de genero y atmosfera permiten obtener piezas instrumentales con `[Instrumental]` sin necesidad de vocalista.
+- Prototipado rapido de ideas musicales: el modelo escribe plan, partitura y tokens musicales, lo que facilita iterar sobre arreglos antes de pasar a un DAW.
+- Personalizacion de estilo mediante fine-tuning: el propio repositorio incluye scripts de entrenamiento, de modo que un estudio puede replicar el flujo con su propio catalogo (497 canciones, ~28 minutos en una H100).
+- Generacion de variaciones por semilla: ante artefactos o resultados pobres, cambiar la semilla o reducir la fuerza de fusion permite explorar alternativas sin reentrenar.
+- Investigacion sobre tokenizacion musical: el tokenizador LM asociado y los scripts de fusion sirven para estudiar la alineacion entre tokens de audio y texto en modelos de generacion musical.
+- Integracion en pipelines de creacion de contenido: al ser un adaptador safetensors fusionable en el modelo base, puede desplegarse con el backend C++ de Flash o convertirse a GGUF para entornos con recursos limitados.
 
 ## Benchmarks y rendimiento
 
-Perdida en las 16 canciones reservadas (nunca vistas en entrenamiento, menor es mejor):
-
-| Paso | Tokens musicales | Partitura | Plan |
-|---|---|---|---|
-| 0 (original) | 4,679 | 0,333 | 2,228 |
-| 100 | 4,270 | 0,314 | 0,096 |
-| 200 | 4,236 | 0,310 | 0,095 |
-| 300 | 4,... (dato truncado en la model card) | no disponible | no disponible |
-
-El modelo fusionado sobre una descarga oficial limpia obtiene 4,2156 en los tokens musicales de las canciones reservadas, frente a 4,2158 del LoRA durante el entrenamiento. La model card tambien reporta que, sobre canciones generadas por el modelo original, la perdida del modelo original con sus propios tokens es 3,41 y con los tokens de WannabeTokenizer V3 aplicados al audio renderizado es 3,67. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor reporta una metrica interna: el modelo fusionado obtiene 3,594 sobre los tokens musicales de las canciones reservadas, coincidiendo con la puntuacion del LoRA durante el entrenamiento. El repositorio incluye 40 canciones de evaluacion con 20 prompts sobre el modelo original y sobre la version v3, con la misma semilla, aunque el autor advierte que no deben tomarse como escaparate.
 
 ## Requisitos de hardware
 
-- El adaptador pesa 250 MB, pero requiere el modelo base ACE Music v1 Flash completo, que no se incluye en el repositorio (el repo ocupa 4,6 GB).
-- El entrenamiento se completo en una sola H100 de 80 GB en 29,7 minutos; no se dispone de datos de VRAM para inferencia.
-- La fusion del LoRA se hace sobre el folder `lm` de precision completa y despues se cuantiza a fp8, int8, int4, MLX o GGUF, lo que permite reducir los requisitos de memoria del modelo base.
-- Para el backend C++ hay que fusionar primero y convertir despues el folder fusionado a GGUF con los conversores del repositorio de Flash.
-- No se dispone de datos de latencia ni throughput de inferencia en la informacion proporcionada.
-- El autor no planea publicar el backend C++ personalizado con el que genero las canciones de evaluacion.
+- VRAM estimada para inferencia: no disponible de forma explicita; el modelo base de 2.000 millones de parametros requiere aproximadamente 4-5 GB en FP16 y 2-3 GB en cuantizacion INT4, mas el coste del DiT y el decodificador de audio del sistema Flash.
+- GPU recomendadas: el entrenamiento se realizo en una H100 de 80 GB; para inferencia se espera que baste una GPU consumer de gama alta (RTX 4090 de 24 GB) o incluso inferior con cuantizacion.
+- Cabe en GPU consumer: si, previsiblemente en RTX 3090, RTX 4090 y tarjetas con 8-16 GB tras cuantizar el modelo base.
+- Opciones de despliegue: backend C++ propio de Flash (no publico), conversion a GGUF con los conversores del repositorio de Flash; el LoRA no carga en PEFT y requiere fusion previa con `merge.py`.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ACE Music v1 Flash LM, HoppouAI LoRA | LoRA sobre LM de texto-a-musica | 62,5 M entrenables (base 2B) | 14.000 tokens por ejemplo de entrenamiento | ace-music-v1-flash-community-license | Hugging Face, requiere modelo base |
-| ACE Music v1 Flash (original) | Sistema texto-a-musica completo | no disponible | no disponible | ace-music-v1-flash-community-license | Hugging Face |
-| YuE2 (referencia del tokenizador) | Sistema texto-a-musica | no disponible | no disponible | no disponible | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| ACE-Music-v1-Flash-LM-HoppouAI-LoRA | 2B base + 62,5M LoRA | No disponible | ace-music-v1-flash-community-license | Hugging Face, LoRA safetensors |
+| ACE-Music-V1-Flash (base) | 2B | No disponible | ace-music-v1-flash-community-license | Hugging Face |
+| Alternativas de text-to-music open source | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos de rendimiento comparables entre estos modelos en la informacion proporcionada.
+No se dispone de datos suficientes en la informacion proporcionada para comparar con otros modelos de generacion musical de forma cuantitativa.
 
 ## Limitaciones y advertencias
 
-- El tokenizador oficial de Flash no es publico; el entrenamiento uso WannabeTokenizer V3, no oficial, por lo que el LoRA puede degradar la calidad en algunas canciones y producir artefactos. El autor recomienda probar otra semilla, fusionar con menor fuerza o usar el modelo original para esas canciones.
-- El fichero no carga en PEFT: usa su propio layout de claves y solo se aplica mediante `merge.py`.
-- Solo funciona fusionado sobre el folder `lm` de precision completa; para variantes cuantizadas hay que fusionar primero y cuantizar despues.
-- La licencia `ace-music-v1-flash-community-license` es de tipo "other" y puede imponer restricciones al uso comercial; hay que revisar el fichero LICENSE antes de usarlo en produccion.
-- El adaptador solo soporta ingles.
-- Es un fine-tune comunitario independiente, no afiliado ni respaldado por ACE Music.
-- Riesgo de alucinacion y artefactos en la generacion musical, especialmente con prompts alejados de la distribucion de entrenamiento (562 canciones de genero variado pero acotada).
-- El backend C++ usado para las evaluaciones no se publicara, lo que limita la reproducibilidad exacta de los resultados reportados.
-- No se han publicado datos de sesgos, latencia ni throughput.
+- El tokenizador nativo de Flash no es publico; el tokenizador alternativo empleado puede degradar la calidad en algunas canciones y producir artefactos.
+- Si una cancion sale peor que con el modelo original, se recomienda cambiar la semilla, fusionar con menor fuerza o usar el modelo base para esa pieza.
+- Solo funciona con la carpeta `lm` en precision completa; para variantes FP8, INT8, INT4 o MLX hay que fusionar primero y cuantizar despues.
+- No carga en PEFT: el archivo usa su propia disposicion de claves y requiere `merge.py`.
+- El backend C++ empleado para las evaluaciones no se publicara.
+- Solo soporta ingles en captions y letras.
+- Licencia comunitaria `ace-music-v1-flash-community-license` con restricciones de uso comercial no detalladas en la informacion disponible; es un ajuste comunitario independiente no afiliado ni respaldado por ACE Music.
+- Riesgo de sesgo hacia el estilo de las 497 canciones de entrenamiento, mitigado parcialmente por el limite de 6 canciones por artista.
+- No es un modelo de proposito general: no ofrece razonamiento, codigo ni tool calling.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/HoppouAI/ACE-Music-v1-Flash-LM-HoppouAI-LoRA
-- Modelo base ACE Music v1 Flash: https://huggingface.co/ACE-Music/ACE-Music-V1-Flash
-- Tokenizador WannabeTokenizer V3: https://huggingface.co/ManyOtherFunctions/Yue2-WannabeTokenizer
-- Transcriptor SheetSage2: https://huggingface.co/m-a-p/SheetSage2
+- Modelo base: https://huggingface.co/ACE-Music/ACE-Music-V1-Flash
+- Tokenizador LM: https://huggingface.co/HoppouAI/ACE-Music-v1-Flash-LM-Audio-Tokenizer
+- SheetSage2-Refined: https://huggingface.co/anime-song/SheetSage2-Refined
 - Sitio de ACE Music: https://acemusic.ai

@@ -2,129 +2,140 @@
 
 ## Resumen
 
-Sing VL S1 27B es un modelo multimodal de decisión desarrollado por inclusionAI, construido sobre la base de Qwen3.5-27B. A diferencia de un LLM generativo convencional, su función es responder preguntas con nombre sobre texto o JSON y hasta cuatro imágenes, devolviendo distribuciones de probabilidad sobre etiquetas candidatas en lugar de texto libre. Cada pregunta se codifica como un prompt completo y el modelo puntúa las etiquetas candidatas en la última posición de entrada.
+Sing VL S1 27B es un modelo de decisión multimodal desarrollado por inclusionAI, construido sobre la base de Qwen3.5-27B. A diferencia de los modelos generativos convencionales, su función principal es responder preguntas con nombre sobre texto o JSON y hasta cuatro imágenes, devolviendo probabilidades calibradas para cada opción candidata en lugar de texto libre. El modelo soporta tres tipos de decisión: Choice (selección entre opciones con probabilidad por candidato), Noul (probabilidad de que una proposición sí/no sea verdadera) y Score (valoración en 2-10 niveles ordenados con probabilidad por nivel y nivel esperado).
 
-El modelo soporta tres tipos de tarea: Choice (selección de una opción con probabilidad por candidato), Noul (probabilidad de que una proposición sí/no sea verdadera) y Score (valoración sobre 2-10 niveles ordenados con probabilidad por nivel y nivel esperado). Con 27.781.427.952 parámetros y licencia Apache 2.0, está orientado a aplicaciones de enrutamiento, clasificación, verificación de afirmaciones y evaluación multimodal donde se requiere una decisión tipada y calibrada en lugar de generación abierta.
-
-Su relevancia actual radica en que propone un paradigma distinto al de los modelos generativos: decisiones estructuradas y probabilísticas sobre entradas multimodales, con métricas publicadas en un índice propio (Public Decision Index 0.3) que cubre 43 benchmarks de texto y 11 de visión.
+Con 27.781 millones de parámetros en formato BF16 y una arquitectura híbrida que combina atención bidireccional completa con Gated DeltaNet (GDN) causal, el modelo está diseñado para tareas de enrutamiento, clasificación, verificación y evaluación estructurada. Su relevancia actual radica en que ofrece una alternativa determinista y auditable a los modelos generativos para pipelines de decisión en producción, con métricas publicadas en el Decision Index 0.3 (75.76 en texto y 84.3352 en visión) y licencia Apache 2.0 permisiva para uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal basado en Qwen3.5-27B con atención bidireccional completa y Gated DeltaNet (GDN) causal |
-| Parametros totales | 27.781.427.952 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | Hasta 65.536 tokens en texto y 10.000 tokens en visión (según la evaluación publicada) |
-| Tipos de cuantizacion | BF16 (checkpoint publicado); no se documentan otras cuantizaciones |
-| Idiomas soportados | no disponible |
+| Arquitectura | Híbrida: atención bidireccional completa + Gated DeltaNet (GDN) causal, basada en Qwen3.5-27B |
+| Parametros totales | 27.781.427.952 (27,78 mil millones) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (checkpoint publicado en BF16) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | Safetensors (tamaño del repo: 111,1 GB) |
 
 ## Arquitectura y entrenamiento
 
-Sing VL S1 27B se construye sobre Qwen3.5-27B y adopta un esquema de decisión tipada: cada pregunta se serializa como un prompt completo y el modelo puntúa las etiquetas candidatas en la última posición de entrada. La arquitectura combina atención bidireccional completa con Gated DeltaNet (GDN) causal, lo que permite procesar tanto texto/JSON como hasta cuatro imágenes en una única pasada de forward. El modelo no genera texto libre, sino distribuciones de probabilidad sobre opciones, niveles o proposiciones sí/no.
+Sing VL S1 27B se construye sobre Qwen3.5-27B y emplea una arquitectura híbrida que combina atención bidireccional completa con Gated DeltaNet (GDN) causal. Cada pregunta se codifica como un prompt completo y el modelo puntúa las etiquetas candidatas en la última posición de entrada. Esta combinación de atención bidireccional (para capturar contexto completo de la pregunta y las imágenes) con GDN causal (para eficiencia en secuencias largas) es una innovación técnica destacable frente a transformers estándar.
 
-No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La evaluación publicada se realizó con BF16 SDPA, una pasada de forward por pregunta, orden original de candidatos y temperatura 1. El adaptador actual sigue el trabajo SingVL S1 4B #436 con pesos de 27B; la ejecución original de visión utilizó un preprocesamiento de imagen distinto y no se reportan nuevas puntuaciones completas del conjunto.
+El modelo está especializado en tareas de decisión estructurada más que en generación libre. Los datos de entrenamiento (número de tokens, composición del dataset, uso de RLHF/DPO) no están disponibles en la información proporcionada. El modelo soporta hasta cuatro imágenes por consulta y procesa entradas de texto o JSON, con un predictor nativo que agrupa preguntas independientes dentro de cada petición.
 
 ## Capacidades
 
-- Decisión tipada sobre texto y JSON: selección de opciones (Choice), verificación de proposiciones sí/no (Noul) y valoración ordinal en 2-10 niveles (Score).
-- Procesamiento multimodal: hasta cuatro imágenes por consulta, con marcadores `<image>` explícitos o inserción automática antes del texto de estado.
-- Razonamiento y conocimiento general evaluado en MMLU (90,34), MMLU-Pro (81,30), GPQA Diamond (67,35), ARC-Challenge (97,61) y HellaSwag (98,59).
-- Razonamiento matemático y lógico: GSM8K (83,21), CLadder (97,70), BBH (96,53), MuSR (93,35) y CRUXEval (91,75).
-- Soporte de tool calling y enrutamiento: BFCL (97,70), ToolRet (73,14) y API-Bank (86,42).
-- Verificación de afirmaciones y detección de alucinaciones: HoVer (90,90) y RAGTruth (F1 85,02 en clase alucinada).
-- Capacidades de visión: CV-Bench (90,33), BLINK (88,66), RealWorldQA (87,78), CharXiv (88,53), InfographicVQA (99,59), Mind2Web (96,20) y KIE (96,43).
-- Clasificación de intenciones y moderación: BANKING77 (94,09), CLINC150+OOS (97,71) y Hateful Memes (85,33).
-- No se documenta modo de pensamiento explícito ni capacidades de audio.
+- Decisión estructurada con tres tipos: Choice (selección con probabilidad por candidato), Noul (probabilidad de proposición sí/no) y Score (valoración en 2-10 niveles con nivel esperado).
+- Procesamiento multimodal: texto, JSON y hasta cuatro imágenes por consulta.
+- Puntuación calibrada de etiquetas candidatas en la última posición de entrada.
+- Soporte de preguntas con nombre múltiples dentro de una misma petición (el predictor nativo agrupa preguntas independientes).
+- Capacidades de enrutamiento y selección de herramientas (BFCL: 97,70 de precisión exacta por caso).
+- Verificación de afirmaciones y detección de alucinaciones (RAGTruth: F1 de 85,02 en clase alucinada; HoVer: 90,90 de precisión).
+- Evaluación de calidad y moderación (Hateful Memes: 85,49 de precisión).
+- Razonamiento y conocimiento en benchmarks estándar (MMLU: 90,34; ARC-Challenge: 97,61; HellaSwag: 98,59).
+- No se menciona soporte explícito de tool calling generativo, agentes multi-paso ni modo thinking en la información disponible.
 
 ## Casos de uso
 
-- Enrutamiento de consultas a modelos o herramientas: el modelo puede evaluar una pregunta de usuario contra un conjunto de candidatos (Choice) y devolver la probabilidad de cada ruta, integrándose en pipelines de orquestación con BFCL (97,70) y RouterBench como referencia.
-- Verificación de afirmaciones en pipelines RAG: con Noul y Score puede comprobar si una respuesta generada está respaldada por el contexto recuperado, usando HoVer (90,90) y RAGTruth (F1 85,02) como métricas de referencia.
-- Clasificación de intenciones en atención al cliente: sobre texto de conversación, BANKING77 (94,09) y CLINC150+OOS (97,71) indican buen rendimiento en categorización de consultas con etiquetas predefinidas.
-- Evaluación multimodal de documentos e infografías: con hasta cuatro imágenes por consulta y InfographicVQA (99,59) y KIE (96,43), es adecuado para extraer decisiones estructuradas de capturas, formularios o gráficos.
-- Moderación de contenido multimodal: Hateful Memes (85,33) y PhishNChips (90,80) muestran capacidad para decisiones binarias de seguridad sobre texto e imagen.
-- Selección de herramientas y APIs en agentes: ToolRet (73,14) y API-Bank (86,42) respaldan su uso como componente de decisión en agentes que eligen entre herramientas disponibles.
-- Puntuación ordinal de calidad: con Score (2-10 niveles) puede valorar reseñas, respuestas o candidatos generados, devolviendo nivel esperado y distribución de probabilidad.
-- Evaluación de razonamiento visual: CV-Bench (90,33) y BLINK (88,66) lo hacen apto para tareas de comparación y razonamiento sobre pares de imágenes.
+- Enrutamiento de consultas en sistemas de atención al cliente: el modelo puede clasificar una consulta entrante entre un conjunto de intenciones o departamentos usando el tipo Choice, devolviendo probabilidades calibradas que permiten establecer umbrales de confianza y derivar a un humano cuando la certeza es baja.
+- Verificación de afirmaciones en pipelines de RAG: con el tipo Noul, el modelo evalúa si una respuesta generada está respaldada por el contexto recuperado, con un F1 de 85,02 en detección de alucinaciones (RAGTruth), integrándose como filtro previo a la entrega al usuario.
+- Moderación de contenido multimodal: el modelo puntúa imágenes y texto contra criterios de toxicidad o contenido inapropiado (85,49 de precisión en Hateful Memes), permitiendo decisiones automatizadas con probabilidad por nivel de severidad mediante el tipo Score.
+- Selección de herramientas en agentes: con BFCL (97,70 de precisión exacta por caso) y API-Bank (86,42), el modelo puede elegir qué función o API invocar dado un contexto, funcionando como router determinista en arquitecturas de agentes.
+- Evaluación de calidad de documentos y contratos: el tipo Score permite valorar documentos legales o contractuales en escalas ordenadas (ContractNLI: 87,09 de macro-F1; NLI4CT: 88,44), útil para triaje y priorización en revisión documental.
+- Clasificación de tickets y correos: con BANKING77 (94,09 de macro-F1) y CLINC150+OOS (97,71), el modelo clasifica consultas de dominio específico con alta precisión, incluyendo detección de consultas fuera de dominio.
+- Extracción de información de documentos e infografías: con InfographicVQA (99,59) y KIE CORD+FUNSD (96,55), el modelo responde preguntas estructuradas sobre imágenes documentales, adecuado para digitalización y extracción de campos.
+- Análisis de sentimiento y sarcasmo en reseñas: con Amazon ESCI (64,26 de macro-F1), ACOS (67,28 de F1 por reseña) e iSarcasmEval (71,49), el modelo puede clasificar reseñas y detectar ironía en flujos de análisis de opinión.
 
 ## Benchmarks y rendimiento
 
-Public Decision Index 0.3:
+El modelo publica resultados en el Public Decision Index 0.3, con dos paneles:
 
-| Panel | Public Index | Peticiones completadas | Errores de inferencia |
-|---|---:|---:|---:|
-| Texto | 75,76 | 140.178 | 0 |
-| Visión | 84,5116 | 12.210 | 0 |
-
-Resultados destacados de visión (11 benchmarks):
-
-| Benchmark | Accuracy | Skill |
+| Panel | Public index | Peticiones exitosas |
 |---|---:|---:|
-| CV-Bench | 90,33 | 84,05 |
+| Text | 75,76 | 140.178 / 140.178 |
+| Vision | 84,3352 | 12.210 / 12.210 |
+
+### Visión (11 benchmarks)
+
+| Benchmark | Precision | Skill |
+|---|---:|---:|
+| CV-Bench | 90,48 | 84,30 |
 | BLINK | 88,66 | 82,44 |
-| RealWorldQA | 87,78 | 80,02 |
-| CharXiv | 88,53 | 84,71 |
+| RealWorldQA | 87,27 | 79,19 |
+| CharXiv | 88,16 | 84,21 |
 | InfographicVQA | 99,59 | 99,45 |
-| Mind2Web | 96,20 | 94,93 |
-| Winoground | 95,75 | 91,50 |
-| KIE (CORD+FUNSD) | 96,43 | 94,12 |
-| Moderation (Hateful Memes) | 85,33 | 70,65 |
-| R-Bench-M | 63,16 | 55,78 |
-| MMMU-Pro vision | 62,37 | 56,84 |
+| Mind2Web | 95,79 | 94,38 |
+| Winoground | 95,50 | 91,00 |
+| KIE (CORD+FUNSD) | 96,55 | 94,32 |
+| Moderation (Hateful Memes) | 85,49 | 70,98 |
+| R-Bench-M | 63,61 | 56,32 |
+| MMMU-Pro vision | 61,04 | 55,32 |
 
-Resultados destacados de texto (43 benchmarks, selección):
+### Texto (43 benchmarks, selección representativa)
 
-| Benchmark | Métrica original | Raw | Skill |
+| Benchmark | Metrica original | Raw | Skill |
 |---|---|---:|---:|
 | BFCL | case exact accuracy | 97,70 | 96,89 |
-| ToolRet | nDCG@10 | 73,14 | 68,98 |
 | API-Bank | accuracy | 86,42 | 86,16 |
 | BANKING77 | macro-F1 | 94,09 | 94,01 |
 | CLINC150+OOS | macro-F1 | 97,71 | 97,70 |
-| MMLU | accuracy | 90,34 | 87,12 |
-| MMLU-Pro | accuracy | 81,30 | 78,97 |
+| ContractNLI | macro-F1 | 87,09 | 81,33 |
+| MMLU † | accuracy | 90,34 | 87,12 |
 | GPQA Diamond | accuracy | 67,35 | 56,46 |
-| ARC-Challenge | accuracy | 97,61 | 96,81 |
+| ARC-Challenge † | accuracy | 97,61 | 96,81 |
 | HellaSwag | accuracy | 98,59 | 98,12 |
-| GSM8K | accuracy | 83,21 | 80,09 |
-| BBH | accuracy | 96,53 | 94,97 |
+| WinoGrande | accuracy | 97,16 | 94,32 |
 | MuSR | accuracy | 93,35 | 89,43 |
-| CLadder | accuracy | 97,70 | 95,40 |
-| CRUXEval | accuracy | 91,75 | 86,92 |
+| GSM8K | accuracy | 83,21 | 80,09 |
+| MMLU-Pro | accuracy | 81,30 | 78,97 |
+| BBH fixed-option tasks | accuracy | 96,53 | 94,97 |
+| RAGTruth | F1 on hallucinated class | 85,02 | 68,94 |
 | HoVer | accuracy | 90,90 | 81,80 |
-| RAGTruth | F1 clase alucinada | 85,02 | 68,94 |
 | HLE | accuracy | 17,17 | 0,91 |
+| CRUXEval | accuracy | 91,75 | 86,92 |
+| CLadder | accuracy | 97,70 | 95,40 |
+| SimpleBench † | accuracy | 60,00 | 52,00 |
 
-Los benchmarks marcados en la model card con † (RouterBench, SGD/SGD-X, MMLU, ARC-Easy, ARC-Challenge, SimpleBench) se reportan por separado en el Decision Index y se excluyen del Text Index.
+† El Decision Index reporta estos benchmarks por separado y los excluye del Text Index.
+
+No se proporcionan comparaciones directas con otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- El ejemplo de la model card carga el checkpoint completo en BF16 en un único dispositivo y recomienda un acelerador con al menos 80 GB de memoria para los ejemplos cortos, con memoria adicional para prompts largos.
-- GPU recomendadas: A100 80 GB, H100 80 GB o superiores; no cabe en GPUs de consumo con 24 GB en BF16.
-- No se documentan opciones de despliegue alternativas como vLLM, llama.cpp, Ollama o TGI; el uso publicado es mediante Transformers con el código de inferencia incluido en el repositorio.
-- No se publican datos de latencia ni throughput.
+- VRAM estimada para inferencia: el ejemplo de la model card carga el checkpoint completo en BF16 en un solo dispositivo, requiriendo un acelerador con al menos 80 GB de memoria para los ejemplos cortos, con memoria adicional para prompts más largos.
+- GPU recomendadas: aceleradores con 80 GB o más (A100 80GB, H100 80GB). El checkpoint completo en BF16 ocupa aproximadamente 55,6 GB (27,78 mil millones de parámetros × 2 bytes), más overhead de activaciones y KV cache.
+- No cabe en GPU de consumo (RTX 4090 de 24 GB) en BF16 sin cuantización; no se documentan opciones de cuantización en la información disponible.
+- Opciones de despliegue: el modelo se distribuye con un paquete de inferencia propio (`inference/` con `requirements.txt` y clase `SingVLS1`), compatible con PyTorch 2.9.0/2.10.0 y Transformers 5.2.0/5.13.1. No se menciona soporte para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles. La model card remite a la guía de reproducción (`inference/DECISION_INDEX.md`) para ajustes de latencia.
+- El panel Vision se ejecutó en ocho workers PPU-ZW810E con flash-linear-attention 0.5.2, un request por dispositivo y un límite de 1.638.400 píxeles por imagen.
 
 ## Comparativa con modelos similares
 
-No se dispone de comparativas directas con modelos de decisión tipada equivalentes en la información proporcionada. Como referencia de la misma familia, la model card menciona SingVL S1 4B (#436), pero sin tabla comparativa de parámetros, contexto y rendimiento. No disponible.
+No se dispone de datos comparativos con modelos alternativos en la información proporcionada. Sing VL S1 27B es un modelo de decisión estructurada, categoría poco poblada frente a los modelos generativos multimodales convencionales, por lo que no se identifican alternativas directamente comparables con las métricas disponibles.
+
+| Modelo | Parametros | Contexto | Enfoque | Licencia |
+|---|---|---|---|---|
+| Sing VL S1 27B | 27,78 mil millones | No disponible | Decisión estructurada multimodal | Apache 2.0 |
+| Alternativas comparables | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- El modelo no es generativo: no produce texto libre, sino distribuciones sobre etiquetas candidatas; no debe usarse como un chat generalista.
-- Los resultados publicados corresponden a un adaptador de evaluación concreto (Scheme1 v2, BF16 SDPA, temperatura 1, orden original de candidatos); cambios en el preprocesamiento o en el adaptador pueden alterar las puntuaciones.
-- La ejecución original de visión utilizó un preprocesamiento de imagen distinto y no se reportan nuevas puntuaciones completas del conjunto.
-- El rendimiento en HLE es bajo (17,17 de accuracy, 0,91 de skill), lo que indica limitaciones en razonamiento de alta dificultad.
-- Benchmarks como Humicroedit (69,56), R-Bench-M (63,16) y MMMU-Pro vision (62,37) muestran margen de mejora en tareas específicas.
-- No se documentan sesgos conocidos ni composición del dataset de entrenamiento.
-- No se especifican los idiomas soportados; el material publicado está en inglés.
-- La licencia Apache 2.0 permite uso comercial, pero no se detallan restricciones adicionales de uso responsable.
-- El tamaño del repositorio (111,1 GB) y los requisitos de 80 GB de VRAM limitan el despliegue en entornos con recursos restringidos.
+- El modelo está diseñado para decisión estructurada (Choice, Noul, Score), no para generación de texto libre; no debe esperarse comportamiento de chatbot generativo.
+- Riesgo de alucinación en tareas de verificación: aunque RAGTruth reporta un F1 de 85,02 en detección de alucinaciones, el modelo no es infalible y requiere umbrales de confianza en producción.
+- Rendimiento bajo en tareas de razonamiento de alta dificultad: HLE (17,17), SimpleBench (60,00) y ChessBench (30,52) indican limitaciones en razonamiento complejo fuera de distribución.
+- MMMU-Pro vision (61,04) y R-Bench-M (63,61) muestran margen de mejora en razonamiento visual avanzado.
+- Idiomas soportados no disponibles; no se puede garantizar cobertura multilingüe más allá del inglés.
+- Longitud de contexto no disponible; los ejemplos requieren memoria adicional para prompts largos, lo que sugiere límites prácticos no documentados.
+- Requiere hardware de al menos 80 GB de VRAM en BF16; no se documentan cuantizaciones que permitan despliegue en GPUs de consumo.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo se construye sobre Qwen3.5-27B, cuyas condiciones de licencia deben verificarse por separado.
+- El tamaño del repositorio (111,1 GB) es considerablemente mayor que el checkpoint BF16 (≈55,6 GB), lo que indica artefactos adicionales no detallados en la información disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/inclusionAI/SingVL_S1_27B
-- Resultados del Public Decision Index (dataset): https://huggingface.co/datasets/echoxvf/SingVL_S1_27B-DI-results/tree/2b885a33024c1ad0147400ad9bfa54f532a6aa07
-- Pull request del adaptador SingVL S1 4B #436: https://github.com/apolinario/decision-index/pull/436
+- Hugging Face: https://huggingface.co/inclusionAI/SingVL_S1_27B
+- Resultados Text del Decision Index: https://huggingface.co/datasets/echoxvf/SingVL_S1_27B-DI-results/tree/ced7ce0232967486f5fb47061e25158c186dc188/runs/text
+- Scores Text (JSON): https://huggingface.co/datasets/echoxvf/SingVL_S1_27B-DI-results/blob/ced7ce0232967486f5fb47061e25158c186dc188/runs/text/scores.json
+- Resultados Vision del Decision Index: https://huggingface.co/datasets/echoxvf/SingVL_S1_27B-DI-results/tree/ced7ce0232967486f5fb47061e25158c186dc188/runs/vision
+- Scores Vision (JSON): https://huggingface.co/datasets/echoxvf/SingVL_S1_27B-DI-results/blob/ced7ce0232967486f5fb47061e25158c186dc188/runs/vision/vision-scores.json

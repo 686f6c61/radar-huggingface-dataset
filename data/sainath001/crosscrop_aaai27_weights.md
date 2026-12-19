@@ -2,90 +2,89 @@
 
 ## Resumen
 
-CrossCrop es una coleccion de 42 checkpoints fine-tuneados que respaldan los resultados del articulo "CrossCrop: Domain Generalization of Stomatal Instance Segmentation for Agricultural Plant Phenotyping", aceptado en la track AI for Social Impact de AAAI-27. El trabajo aborda la segmentacion de instancias de estomas (poros microscopicos de las hojas) en micrografias de cultivos agricolas, un problema central para la fenotipificacion vegetal de alto rendimiento y el estudio de la respuesta estomatica al estres hidrico.
+CrossCrop es un conjunto de 42 checkpoints de segmentación de instancias de estomas entrenados sobre micrografías de maíz, publicado por Sainath Reddy Gummi, Hankui K. Zhang, Chulwoo Pack, Shyam Solanki y Young Chang para la pista AI for Social Impact de AAAI-27. El repositorio no contiene un único modelo, sino siete componentes entrenados (seis sistemas end-to-end más un sistema diagnóstico) que cubren las principales familias de segmentación de instancias: detectores de dos etapas (Mask R-CNN, Cascade Mask R-CNN), un detector de una etapa (YOLO26x-Seg), un detection transformer (RF-DETR-Seg) y modelos fundacionales promptables (SAM 3, Grounding DINO + SAM 2.1 y GTbox + SAM 2.1).
 
-El repositorio no contiene un unico modelo, sino siete componentes de segmentacion entrenados con distintos frameworks (Mask R-CNN y Cascade Mask R-CNN via Detectron2, YOLO26x-Seg con Ultralytics, RF-DETR-Seg XLarge, SAM 3, Grounding DINO Swin-B y SAM 2.1 Hiera-L), cada uno con sus seeds y recetas de aumento de datos. Todos se fine-tunearon sobre IS-Train (147 micrografias de maiz) con una unica clase `stomata` y se seleccionaron sobre IS-Valid.
+El objetivo es la generalización de dominio en fenotipado vegetal: cada sistema se ajusta con una sola clase (`stomata`) sobre el split IS-Train (147 micrografías) y se aplica sin cambios a los demás conjuntos del benchmark CrossCrop, de modo que se comparan pipelines completos y no arquitecturas aisladas. El repositorio pesa 86,2 GB y cada carpeta incluye el código y la configuración de entrenamiento del checkpoint correspondiente.
 
-La relevancia del trabajo reside en la evaluacion de generalizacion de dominio: ningun checkpoint ha visto imagenes del dominio objetivo, y se mide su comportamiento en dominios de adquisicion distintos (otros cultivos, otras condiciones de microscopia). El repositorio ocupa 86,2 GB y esta pensado como material reproducible de benchmark, no como un modelo listo para produccion.
+Su relevancia radica en que la segmentación de estomas es una tarea de microscopía con dominios muy variables (cultivo, iluminación, preparación) y en que el trabajo separa explícitamente el error de detección del error de segmentación mediante el sistema diagnóstico GTbox+SAM 2.1, que usa las cajas de referencia como prompt.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Conjunto de siete componentes: Mask R-CNN, Cascade Mask R-CNN, YOLO26x-Seg, RF-DETR-Seg XLarge, SAM 3, Grounding DINO (Swin-B) y SAM 2.1 Hiera-L |
-| Parametros totales | No disponible (varia por checkpoint; el repositorio no publica recuentos por componente) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica (modelo de vision) |
-| Tipos de cuantizacion | No disponible; los pesos se almacenan en el formato nativo de cada framework |
-| Idiomas soportados | No disponible (modelo de vision, sin capacidades de lenguaje) |
-| Licencia | `crosscrop-per-model-licences`: licencia distinta por checkpoint (CC-BY-SA-3.0 en pesos de Mask R-CNN y Cascade Mask R-CNN, Apache-2.0 en codigo y en RF-DETR-Seg-xl, GDINO y SAM 2.1, AGPL-3.0 en YOLO26x-Seg, SAM License en SAM 3) |
-| Formato de pesos | `.pth` (Detectron2, Ultralytics, SAM), `model.safetensors` (Grounding DINO via Transformers), formatos nativos de RF-DETR y SAM 3 |
+| Arquitectura | Siete componentes: Mask R-CNN, Cascade Mask R-CNN, YOLO26x-Seg, RF-DETR-Seg (backbone DINOv2), SAM 3, Grounding DINO + SAM 2.1 (Hiera-L) y GTbox + SAM 2.1 (diagnóstico) |
+| Parametros totales | no disponible (depende del checkpoint; no se publican recuentos por componente) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelos de visión; resoluciones de entrada de 640×640 px a 1024×1024 px según componente) |
+| Tipos de cuantizacion | no disponible (checkpoints en precisión nativa del framework) |
+| Idiomas soportados | no disponible (modelo de imagen; no procesa texto salvo el prompt `stomata`) |
+| Licencia | `crosscrop-model-licences` (licencia por checkpoint; ver LICENSE del repositorio) |
+| Formato de pesos | safetensors (checkpoints nativos de cada framework) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio agrupa checkpoints por componente y por receta de aumento de datos. Las cuatro recetas son `native_aug` (aumento propio de cada framework, receta del articulo, 23 carpetas), `common_aug` (volteo horizontal y vertical con p=0,5, saturacion x U(0,3; 1,7) y valor x U(0,6; 1,4) compartidos, 7 carpetas), `no_aug` (sin aumento, 6 carpetas; Grounding DINO no tiene carpeta aqui porque su receta ya no usa aumento de imagen) y `other_aug` (receta del articulo con un cambio: aumento fotometrico anadido en Mask R-CNN, HSV eliminado en YOLO26x-Seg, color jitter y greyscale aleatorio eliminados en SAM 2.1, 6 carpetas).
+El repositorio agrupa 42 checkpoints procedentes de siete componentes. Mask R-CNN añade una rama de máscara a un detector de dos etapas; Cascade Mask R-CNN refina las cajas en tres etapas entrenadas con umbrales de solapamiento crecientes. YOLO26x-Seg es un detector de una etapa con cabeza de máscaras prototipo y sin non-maximum suppression, entrenado con los ajustes de Ultralytics. RF-DETR-Seg es un detection transformer con backbone DINOv2 y una cabeza de máscara ligera, evaluado como checkpoint XLarge con 6 capas de decoder y 300 queries. SAM 3 detecta y segmenta todas las instancias de un concepto textual y se ajusta end-to-end con el prompt `stomata`. Grounding DINO + SAM 2.1 encadena un Grounding DINO ajustado (prompt `stomata`) con un SAM 2.1 Hiera-L ajustado que convierte cada caja en máscara. GTbox + SAM 2.1 usa las cajas de referencia para promptear el mismo SAM 2.1 y aislar el error de segmentación.
 
-Todos los componentes se fine-tunearon sobre IS-Train (147 micrografias de maiz) con una unica clase `stomata` y se seleccionaron sobre IS-Valid. Los checkpoints de los resultados principales corresponden a seed 42 (Mask R-CNN, Cascade Mask R-CNN, Grounding DINO), seed 0 (YOLO26x-Seg), seed 123 (SAM 3, SAM 2.1) y seed sin fijar en RF-DETR-Seg XLarge; el resto son seeds extra y ablaciones. Cada carpeta incluye el checkpoint byte a byte identico al que genero las predicciones del repositorio de dataset, el codigo y la configuracion de entrenamiento en `training/`, la licencia heredada y un `run_meta.json` con run id, receta, seed, archivo de pesos, bytes, SHA-256 y sistemas evaluados. `weights_index.csv` indexa todos los checkpoints con su SHA-256 completo. El sistema G-DINO+SAM 2.1 combina Grounding DINO (Swin-B) para deteccion de cajas con SAM 2.1 Hiera-L para segmentacion; el sistema GTbox-SAM2.1 usa cajas ground-truth con SAM 2.1.
+Los datos provienen de 184 micrografías del híbrido de maíz DKC47-85RIB capturadas en 2024, divididas aleatoriamente en IS-Train (147 imágenes), IS-Valid (18, solo para elegir checkpoints y umbrales de confianza) e IS-Test-2024 (19). Cada sistema conserva el preprocesado de su framework: Mask R-CNN y CMRCNN redimensionan el lado corto a 640-800 y 640-864 px; YOLO26x-Seg aplica letterbox a 640×640 px; RF-DETR-Seg entrena a varias escalas y se evalúa a 1008 px; SAM 3 entrena a 480-992 px con padding a 1008 px; Grounding DINO redimensiona a unos 800 px; SAM 2.1 a 1024×1024 px. Además de la augmentación nativa de cada framework (volteos, mosaico, jitter HSV, rotación y shear, etc.), cada componente se entrenó una vez con una augmentación común compartida y otra sin augmentación alguna, con la misma semilla que su checkpoint nativo para aislar el efecto de la augmentación. También se entrenaron tres semillas por componente con ajustes nativos y tres ejecuciones de cambio único sobre una augmentación de color de Mask R-CNN, YOLO26x-Seg o SAM 2.1.
 
 ## Capacidades
 
-- Segmentacion de instancias de estomas en micrografias de hojas de maiz y de otros cultivos del benchmark CrossCrop.
-- Segmentacion binaria de una unica clase (`stomata`), sin categorias adicionales.
-- Deteccion de cajas (Grounding DINO Swin-B) y segmentacion promptable a partir de cajas (SAM 2.1 Hiera-L, SAM 3).
-- Segmentacion end-to-end con Mask R-CNN, Cascade Mask R-CNN, YOLO26x-Seg y RF-DETR-Seg XLarge.
-- Evaluacion de generalizacion de dominio: cada checkpoint se entreno sin ver imagenes del dominio objetivo.
-- Test-time zoom como tecnica de inferencia (cambia la entrada, no los pesos); sus predicciones estan en el repositorio de dataset bajo `predictions/tta/zoom/`.
-- No dispone de generacion de texto, tool calling, razonamiento multi-paso ni capacidades multilingues.
+- Segmentación de instancias de estomas en micrografías de hoja de maíz con una única clase (`stomata`).
+- Detección y segmentación end-to-end (Mask R-CNN, CMRCNN, YOLO26x-Seg, RF-DETR-Seg, SAM 3) o en dos etapas con prompt textual (G-DINO+SAM 2.1).
+- Segmentación promptable por caja mediante SAM 2.1 (sistema diagnóstico GTbox+SAM 2.1).
+- Evaluación de generalización de dominio: los checkpoints se aplican sin reentrenamiento a conjuntos de otros dominios del benchmark CrossCrop.
+- Selección de umbral de confianza por ejecución sobre IS-Valid.
+- No soporta tool calling, agentes, razonamiento multi-paso ni generación de texto.
+- Capacidades multilingües: no aplica; el único texto de entrada es el prompt `stomata`.
 
 ## Casos de uso
 
-- Fenotipificacion vegetal de alto rendimiento: contar y medir estomas en micrografias de hojas para estimar densidad estomatica e indice estomatico, indicadores de respuesta a estres hidrico y eficiencia en el uso del agua.
-- Investigacion agronomica comparativa: usar los checkpoints como linea base reproducible para medir cuanto degrada la segmentacion al cambiar de cultivo o de protocolo de microscopia, gracias a la separacion explicita entre dominio de entrenamiento y dominios objetivo.
-- Seleccion de arquitectura en pipelines de vision agricola: comparar Mask R-CNN, Cascade Mask R-CNN, YOLO26x-Seg, RF-DETR-Seg XLarge y la combinacion G-DINO+SAM 2.1 sobre el mismo conjunto de entrenamiento y las mismas seeds para decidir que familia conviene desplegar.
-- Estudio de sensibilidad a aumentos de datos: las recetas `native_aug`, `common_aug`, `no_aug` y `other_aug` permiten aislar el efecto del aumento (volteos, cambios fotometricos, HSV, color jitter) sobre la generalizacion entre dominios.
-- Analisis de sesgo de area: el articulo reporta el sesgo de area a nivel de dataset (B) de G-DINO+SAM 2.1 por dominio, util para calibrar umbrales fijos en sistemas de segmentacion promptable.
-- Reproducibilidad de resultados AAAI-27: cada checkpoint incluye SHA-256, configuracion de entrenamiento y las predicciones asociadas en el repositorio de dataset, lo que permite reejecutar la evaluacion sin reentrenar.
-- Docencia y formacion en segmentacion de instancias: el conjunto de siete frameworks con codigo de entrenamiento incluido sirve como material didactico de segmentacion con Detectron2, Ultralytics, `rfdetr`, SAM y Transformers.
+- Fenotipado de estomas en producción agrícola: uso de SAM 3 o RF-DETR-Seg para contar y medir áreas de estomas en micrografías de hoja, con el checkpoint elegido según el dominio de cultivo y la resolución de captura.
+- Pipeline de microscopía de alto rendimiento: YOLO26x-Seg a 640×640 px ofrece inferencia de una etapa sin NMS, adecuada para procesar lotes grandes de micrografías en un servidor con GPU.
+- Análisis de densidad estomática para estudios de estrés hídrico: Mask R-CNN o CMRCNN a 640-864 px permiten obtener máscaras por instancia y agregar área y recuento por campo visual.
+- Segmentación asistida por texto en herramientas de anotación: SAM 3 ajustado con el prompt `stomata` permite generar máscaras automáticas que un anotador revisa, reduciendo el coste de etiquetado.
+- Diagnóstico de error en modelos de segmentación: GTbox+SAM 2.1, alimentado con las cajas de referencia, separa el error de segmentación del error de detección y sirve para decidir si conviene mejorar el detector o la cabeza de máscaras.
+- Evaluación de robustez entre dominios: aplicar los checkpoints sin reentrenamiento a micrografías de otros cultivos o condiciones de iluminación para medir la caída de AP y de R² de área antes de desplegar.
+- Investigación reproducible en fenotipado: cada carpeta incluye código y configuración de entrenamiento, lo que permite reproducir las ejecuciones de semillas, augmentación común y sin augmentación descritas en el suplemento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card referencia el articulo de AAAI-27 y las figuras del paper, pero no incluye tablas con valores numericos (mAP, IoU, sesgo de area) en el texto proporcionado.
+No se han publicado resultados de benchmarks en la información disponible. La model card menciona que el AP ordena los sistemas en un cultivo nuevo pero no valida sus mediciones, y que dentro de un conjunto de test los sistemas con mayor AP suelen tener mayor R² de área, aunque muchos presentan R² negativos; las cifras concretas están en el artículo y el suplemento, no en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma agregada; el repositorio completo ocupa 86,2 GB, pero el requisito de inferencia depende del componente concreto (Mask R-CNN y Cascade Mask R-CNN son los mas ligeros; SAM 3, SAM 2.1 Hiera-L y RF-DETR-Seg XLarge son los mas exigentes).
-- GPU recomendadas: no especificadas por el autor. Por tamano de los componentes, SAM 2.1 Hiera-L, SAM 3 y RF-DETR-Seg XLarge requieren GPU con memoria amplia (A100, H100 o RTX 4090); Mask R-CNN, Cascade Mask R-CNN y YOLO26x-Seg pueden ejecutarse en GPU consumer de gama media-alta.
-- Cabe en GPU consumer: probablemente si para Mask R-CNN, Cascade Mask R-CNN y YOLO26x-Seg; no confirmado para SAM 3, SAM 2.1 Hiera-L y RF-DETR-Seg XLarge.
-- Opciones de despliegue: Detectron2 (Mask R-CNN, Cascade Mask R-CNN), Ultralytics (YOLO26x-Seg), `rfdetr` (RF-DETR-Seg XLarge), codigo oficial de SAM 3 y SAM 2, y Hugging Face Transformers (Grounding DINO). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de vision de este tipo.
+- VRAM estimada para inferencia: no disponible de forma explícita. El repositorio completo ocupa 86,2 GB, pero corresponde a 42 checkpoints; el tamaño de un checkpoint individual no se detalla.
+- GPU recomendadas: no disponibles en la información proporcionada; la model card remite a la Sección S4 del suplemento para el hardware de entrenamiento.
+- Cabe en GPU de consumo: no se puede confirmar sin el tamaño por checkpoint; los componentes basados en SAM 2.1 Hiera-L y RF-DETR-Seg XLarge son los candidatos más pesados.
+- Opciones de despliegue: no se documentan en la información disponible; al tratarse de checkpoints nativos de cada framework, el despliegue dependerá de las librerías de Mask R-CNN/Detectron2, Ultralytics, RF-DETR, SAM 3, Grounding DINO y SAM 2.1.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto / resolución | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| CrossCrop (este repositorio) | No disponible por componente | No aplica | Segmentacion de instancias de estomas, generalizacion de dominio | Por checkpoint (CC-BY-SA-3.0, Apache-2.0, AGPL-3.0, SAM License) | Hugging Face, 42 checkpoints |
-| SAM 2.1 Hiera-L (base) | No disponible en la informacion | No aplica | Segmentacion promptable generica | Apache-2.0 | Codigo oficial de Meta |
-| SAM 3 (base) | No disponible en la informacion | No aplica | Segmentacion promptable generica | SAM License | Codigo oficial |
-| Grounding DINO Swin-B (base) | No disponible en la informacion | No aplica | Deteccion open-vocabulary | Apache-2.0 | Hugging Face Transformers |
+| CrossCrop (este repo) | Suite de 7 componentes de segmentación de instancias de estomas | no disponible | 640×640 px a 1024×1024 px según componente | crosscrop-model-licences (por checkpoint) | Hugging Face, 10 descargas, 2 likes |
+| Mask R-CNN (referencia) | Detector de dos etapas con rama de máscara | no disponible | lado corto 640-800 px en este entrenamiento | licencia del framework original | pública |
+| SAM 2.1 (referencia) | Modelo fundacional promptable de segmentación | no disponible | 1024×1024 px en este entrenamiento | licencia del modelo original | pública |
+| SAM 3 (referencia) | Modelo fundacional de segmentación por concepto textual | no disponible | 480-992 px con padding a 1008 px | licencia del modelo original | pública |
 
-La comparativa relevante no es frente a otros modelos de estomas publicados, sino frente a los modelos base sobre los que se construyen los componentes: los checkpoints de CrossCrop son versiones fine-tuneadas de esos modelos sobre IS-Train, y el articulo los evalua precisamente para medir la degradacion al transferir a dominios no vistos.
+La comparación relevante no es de arquitecturas aisladas sino de pipelines completos ajustados sobre IS-Train y evaluados sin cambios en el resto del benchmark CrossCrop; los datos numéricos de esa comparación están en el artículo y el suplemento, no en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Entrenados con solo 147 micrografias de maiz y una unica clase (`stomata`); no segmentan otras estructuras vegetales ni otras clases.
-- Riesgo de degradacion en dominios no vistos: el propio diseno del benchmark mide esa caida, y la model card reporta sesgo de area a nivel de dataset en G-DINO+SAM 2.1, lo que indica que las predicciones no estan calibradas de forma uniforme entre dominios.
-- Licencia heterogenea por checkpoint: YOLO26x-Seg es AGPL-3.0, SAM 3 usa la SAM License, Mask R-CNN y Cascade Mask R-CNN usan CC-BY-SA-3.0 en pesos; es imprescindible revisar la licencia del checkpoint concreto antes de un uso comercial.
-- Algunas entradas de la model card contienen marcadores `TODO` sin confirmar (URL de proceedings, DOI del dataset, id del repositorio de codigo), por lo que los enlaces institucionales pueden cambiar.
-- El repositorio no incluye un unico modelo listo para produccion: es una coleccion de checkpoints de investigacion con estructura de carpetas por componente, seed y receta, lo que exige trabajo de integracion.
-- No se publican requisitos de hardware, latencias ni throughput, por lo que el dimensionamiento de un despliegue real requiere medicion propia.
-- No hay informacion sobre sesgos demograficos (no aplica) ni sobre robustez frente a artefactos de microscopia distintos de los del benchmark.
+- Entrenado con una única clase (`stomata`) y sobre un solo cultivo (maíz, híbrido DKC47-85RIB); el rendimiento fuera de ese dominio debe validarse con los conjuntos del benchmark.
+- El sistema GTbox+SAM 2.1 utiliza las etiquetas de referencia y es solo un diagnóstico: no debe compararse ni desplegarse como sistema real.
+- La licencia es `crosscrop-model-licences` y varía por checkpoint; es obligatorio revisar el archivo LICENSE antes de cualquier uso comercial.
+- El AP no valida las mediciones morfológicas: la model card advierte de que varios sistemas con AP alto presentan R² de área negativos.
+- No se publican recuentos de parámetros, requisitos de VRAM ni latencias, lo que dificulta la planificación de despliegue.
+- El repositorio ocupa 86,2 GB por incluir 42 checkpoints y código; la descarga completa no es necesaria si solo se usa un componente.
+- No procesa texto ni otros idiomas más allá del prompt `stomata`; no es un modelo de propósito general.
 
 ## Enlaces
 
-- Repositorio de pesos: https://huggingface.co/Sainath001/crosscrop_aaai27_weights
+- Repositorio en Hugging Face: https://huggingface.co/Sainath001/crosscrop_aaai27_weights
 - Dataset CrossCrop: https://huggingface.co/datasets/Sainath001/CrossCrop
-- Pagina del proyecto: https://gummi001.github.io/CrossCrop/
-- Codigo: https://github.com/gummi001/CrossCrop
-- DOI del repositorio: https://doi.org/10.57967/hf/12407
-- Articulo (referencia arXiv en tags): arxiv:2606.03748, arxiv:2511.09554, arxiv:2511.16719
-- Licencias por checkpoint: https://huggingface.co/Sainath001/crosscrop_aaai27_weights#licences
+- DOI del modelo: https://doi.org/10.57967/hf/12407
+- DOI del dataset: https://doi.org/10.57967/hf/12410
+- Código y suplemento: https://github.com/gummi001/CrossCrop
+- arXiv: 2606.03748 (referenciado en los tags del repositorio)

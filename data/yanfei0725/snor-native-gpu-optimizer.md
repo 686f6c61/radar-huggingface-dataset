@@ -2,110 +2,96 @@
 
 ## Resumen
 
-SNOR (Native GPU Optimizer Runtime) es un runtime de optimizacion para entrenamiento de redes neuronales que ejecuta toda la matematica del optimizador en kernels nativos de GPU (HIP para ROCm, CUDA para NVIDIA), dejando Python unicamente como capa de pegamento. Lo desarrolla el usuario yanfei0725 y se publica como un paquete independiente que depende solo de PyTorch mas un backend compilado, con un tamano total inferior a 1 MB incluyendo los kernels precompilados. No es un modelo de lenguaje: es una infraestructura de entrenamiento que puede importarse desde cualquier script de PyTorch.
+SNOR (Native GPU Optimizer Runtime) es un runtime de optimizacion para entrenamiento en GPU desarrollado por el usuario yanfei0725. No es un modelo de lenguaje ni una red neuronal entrenada, sino una libreria de software (menor de 1 MB, incluyendo kernels precompilados) que implementa y ejecuta en kernels nativos HIP/CUDA la formula BLAPO (Block-Local Adaptive Preconditioned Optimizer), derivada del documento SGAO-R4 del autor. Su dependencia se limita a PyTorch mas un backend compilado, por lo que puede importarse desde cualquier script de entrenamiento.
 
-El proyecto implementa dos formulas bajo el mismo runtime: la formula nativa de Adafactor (con escalares residentes en dispositivo, sin sincronizacion GPU-CPU por parametro) y la formula BLAPO (Block-Local Adaptive Preconditioned Optimizer), derivada de un documento interno del autor denominado SGAO-R4. La propuesta de valor es reducir el tiempo por paso y la memoria pico durante el entrenamiento mediante estadisticas de bloque duales, correccion de sesgo compartida por grupo, eliminacion de tensores temporales FP32 de tamano completo y un motor de norma incremental (INE) que evita recalcular el RMS de grupo escaneando todos los pesos en cada paso.
+El proyecto es relevante porque ataca un cuello de botella concreto del entrenamiento: el coste de tiempo y memoria del paso del optimizador. Segun las mediciones del autor sobre un modelo NextGenDualStrand de 3.490.451.583 parametros en una RX 7900 XT con ROCm 7.1, sustituir el Adafactor nativo por SNOR con la formula BLAPO reduce el tiempo por paso entre un 47,9 % y un 49,8 % y el pico de memoria de 18,41 GB a 12,86-12,89 GB, con una trayectoria de perdida alineada (diferencia absoluta maxima de 0,0002 en 18 puntos registrados).
 
-La relevancia actual reside en que las ganancias declaradas son sustanciales y se miden sobre modelos reales: en un modelo completo de 3.490.451.583 parametros sobre una RX 7900 XT con ROCm 7.1 se reporta una reduccion del 47,9-49,8 % en tiempo por paso y de 18,41 a 12,86 GB de memoria pico; en un backbone de video WAN2.2 TI2V-5B se reporta una reduccion del 79,8-81,3 %. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y no se dispone de licencia declarada.
+El repositorio de Hugging Face asociado no contiene pesos ni una model card de un modelo entrenado: el README describe la arquitectura interna del runtime, sus politicas de precision y sus mediciones. La ficha se redacta, por tanto, como ficha tecnica de una herramienta de entrenamiento, indicando "no disponible" en los campos propios de un modelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Runtime de optimizacion con kernels nativos HIP/CUDA; no es un modelo neuronal |
-| Parametros totales | No aplica (el paquete completo ocupa menos de 1 MB) |
-| Parametros activos | No aplica |
-| Longitud de contexto | No aplica |
-| Tipos de cuantizacion | No aplica; politica de precision interna: BF16 para pesos de computo y diagnostico, FP32 para pesos maestros, gradientes, acumulacion, correccion de sesgo y aritmetica de actualizacion, BF16 para almacenamiento de `v_raw`, `update_rms` y `raw_energy`, INT32/INT64 para indices y punteros de descriptores |
-| Idiomas soportados | No disponible (documentacion en ingles y chino) |
+| Arquitectura | No aplica (runtime de optimizacion en kernels nativos HIP/CUDA; no es un modelo neuronal) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No aplica; politica de precision interna: BF16 para pesos de computo y diagnosticos, FP32 para pesos maestros, gradientes, acumulacion, correccion de sesgo, parciales de reduccion y aritmetica de actualizacion; BF16 en almacenamiento para `v_raw`, `update_rms` y `raw_energy`; INT32/INT64 para indices y punteros de descriptores |
+| Idiomas soportados | No disponible |
 | Licencia | No disponible |
-| Formato de pesos | No aplica; se distribuye como paquete Python con backend compilado (DLL) y kernels precompilados |
+| Formato de pesos | No disponible (el proyecto distribuye codigo y kernels; el README menciona un checkpoint de prueba `Wan5B_fastwan_m85.safetensors` de 5.000 millones de parametros y 825 tensores, usado solo como banco de pruebas) |
 
 ## Arquitectura y entrenamiento
 
-SNOR no es un transformer ni un modelo generativo: es un optimizador. Su diseno se apoya en cuatro decisiones tecnicas. Primero, toda la matematica del optimizador se ejecuta en kernels nativos HIP o CUDA, de modo que Python solo construye descriptores estaticos una vez e invoca una unica llamada FFI por paso. Segundo, calcula estadisticas de bloque duales en una sola pasada: `v_opt` a partir de gradientes recortados y `v_raw` a partir de gradientes sin recortar, con correccion de sesgo compartida por grupo (sin perdida, porque beta es identica dentro de un grupo). Tercero, elimina los tensores temporales FP32 de tamano completo: el gradiente recortado, la actualizacion precondicionada, el delta de actualizacion y los intermedios de decaimiento se calculan en registros, lo que una auditoria de ISA GCN verifica con `private_segment_fixed_size=0`, nueve instrucciones `v_fma_f32` y sin derrame a scratch. Cuarto, reduce el estado a un layout AoSoA para `v_opt`/`v_raw`/`T` (12 bytes por bloque) y `d_opt`/`d_raw` por grupo.
+SNOR es un runtime de optimizacion escrito en Python como capa de pegamento y en kernels HIP/CUDA nativos para toda la aritmetica del optimizador. La capa Python construye descriptores estaticos una sola vez e invoca una unica llamada FFI por paso. Implementa dos rutas: SNORAdafactor, que ejecuta la formula estandar de `torch.optim.Adafactor` con escalares residentes en dispositivo (sin sincronizacion GPU-CPU por parametro), y la ruta BLAPO (clase `BLAPO` en `snor/r4_blapo.py`), una formula de precondicionamiento adaptativo por bloques.
 
-Entre las innovaciones destacables figuran la eliminacion del arranque en frio (plan anticipado, arena de memoria y calentamiento aislado, que reducen T1 de 853 ms a 150 ms) y el motor de norma incremental (INE) de la version v5: el RMS de grupo ya no se recalcula escaneando todos los pesos en cada paso, sino que el kernel de actualizacion acumula `w_new^2` tras el redondeo de tipo mientras escribe los pesos, y una reduccion por capas acotada produce el `S_g` exacto para el paso siguiente. Segun la model card, esto elimina el kernel dominante (253 ms de un paso URSA de 291 ms) y lo comparten BLAPO-S y BLAPO-L; `SNOR_INE=0` revierte al comportamiento v4. No se documentan datos de entrenamiento, numero de tokens ni uso de RLHF/DPO, porque no aplica a un optimizador.
+Las innovaciones tecnicas que el README detalla son: estadisticas de bloque duales (`v_opt` a partir de gradientes recortados y `v_raw` a partir de gradientes sin recortar) calculadas en una sola pasada; correccion de sesgo compartida por grupo (sin perdida, ya que beta es identico dentro del grupo); eliminacion de tensores temporales FP32 de tamano completo, con gradiente recortado, actualizacion precondicionada, delta de actualizacion e intermedios de decaimiento calculados en registros (auditoria de ISA GCN con `private_segment_fixed_size=0`, 9 instrucciones `v_fma_f32` y sin spill a memoria scratch); layout de estado reducido AoSoA para `v_opt/v_raw/T` (12 B por bloque); eliminacion del arranque en frio mediante plan ansioso, arena de memoria y calentamiento aislado, que reduce T1 de 853 ms a 150 ms; y el Incremental Norm Engine (INE) de la version v5, que acumula `w_new^2` durante la escritura de pesos y produce la reduccion exacta `S_g` para el paso siguiente, eliminando el kernel dominante (253 ms de un paso URSA de 291 ms). `SNOR_INE=0` revierte a v4. La politica SRUA mantiene solo un residual de cuantizacion FP32 de 4 bytes por puerta registrada en lugar de un maestro FP32 completo, de modo que `w_eff = FP32(w) + r` acumula de forma continua mientras la pasada forward sigue leyendo BF16.
+
+Las mediciones publicadas son comparativas de entrenamiento, no de un modelo entrenado: sobre NextGenDualStrand de 3.490.451.583 parametros con forma `(2,16,9,16,16)` se registran 3,251 s/paso con Adafactor nativo frente a 1,632 s/paso con SNOR (formula BLAPO) en el orden 1 (-49,8 %), y 3,343 frente a 1,741 s/paso en el orden 2 (-47,9 %). Sobre el teacher WAN2.2 TI2V-5B (`Wan5B_fastwan_m85.safetensors`, 5.000 millones de parametros, 825 tensores, con sustitucion de Conv3d por `unfold+Linear` verificado con diferencia de ~1,5e-6 y fallback SDPA de atencion), se registran 4,605 frente a 0,861 s/paso (-81,3 %) en el orden 1 y 2,839 frente a 0,574 s/paso (-79,8 %) en el orden 2, en 24 pasos y con perdidas finitas (diferencia absoluta maxima de 0,0902 entre formulas, que el autor aclara que no es evidencia de convergencia).
 
 ## Capacidades
 
-- Optimizacion de entrenamiento con dos formulas intercambiables bajo el mismo runtime: Adafactor nativo y BLAPO.
-- Ejecucion nativa en GPU mediante kernels HIP (ROCm) y CUDA, con Python como capa de pegamento y una sola llamada FFI por paso.
-- Calculo de estadisticas de bloque duales (`v_opt` y `v_raw`) en una unica pasada.
-- Correccion de sesgo compartida por grupo sin perdida de precision.
-- Aritmetica en registros sin tensores temporales FP32 de tamano completo, verificado por auditoria de ISA GCN.
-- Motor de norma incremental (INE) que evita el escaneo completo de pesos por paso, con conmutador de retroceso `SNOR_INE=0`.
-- Eliminacion del arranque en frio mediante plan anticipado, arena de memoria y calentamiento aislado.
-- Integracion directa en scripts de PyTorch mediante `from snor import BLAPO` y activacion por variable de entorno en el entrenador NextGen (`PYRAGATE_NG_R4_BLAPO=1`).
-- Ruta de paridad en Python forzable con `SNOR_R4_NATIVE=0` para comparar contra la referencia.
-- No dispone de generacion de texto, vision, audio, tool calling ni razonamiento: no es un modelo de lenguaje.
+- Ejecucion de pasos de optimizador en GPU con kernels nativos HIP/CUDA, sin sincronizacion GPU-CPU por parametro.
+- Dos rutas de formula intercambiables: Adafactor nativo (SNORAdafactor) y BLAPO (Block-Local Adaptive Preconditioned Optimizer).
+- Estadisticas de bloque duales (`v_opt` y `v_raw`) en una sola pasada y correccion de sesgo compartida por grupo.
+- Calculo en registros sin tensores temporales FP32 de tamano completo, con reduccion del estado almacenado (12 B por bloque en layout AoSoA).
+- Incremental Norm Engine (INE) para evitar el recalculo de la norma RMS de grupo en cada paso; desactivable con `SNOR_INE=0`.
+- Politica SRUA de acumulacion de residual FP32 por puerta pequena en BF16, para evitar el congelamiento por redondeo de actualizaciones sub-ULP.
+- Importable desde cualquier script de PyTorch, con dependencia unica de PyTorch y el backend compilado.
+- Soporte de backend ROCm/HIP (probado en RX 7900 XT con ROCm 7.1 en Windows) y CUDA, segun el README.
+- No es un modelo generativo: no ofrece generacion de texto, codigo, razonamiento, vision, tool calling, agentes ni capacidades multilingues.
 
 ## Casos de uso
 
-- Ajuste fino completo de modelos de varios miles de millones de parametros en GPU de consumo: la model card demuestra un finetune completo de 5B sobre una RX 7900 XT con pico de 21,82 GB, lo que permite entrenar modelos que con Adafactor nativo quedarian fuera del presupuesto de VRAM de la tarjeta.
-- Entrenamiento de backbones de video (WAN2.2 TI2V-5B): el runtime reduce el coste por paso de 4,605 s a 0,861 s en el primer orden, lo que hace viable iterar sobre modelos de difusion de video en hardware de gama alta de consumo.
-- Reduccion de coste en clústeres de entrenamiento: con un 47,9-49,8 % menos de tiempo por paso en un modelo de 3,49B, el mismo presupuesto de GPU-hours produce aproximadamente el doble de pasos, lo que se traduce directamente en ahorro de factura cloud.
-- Entrenamiento con presupuesto de memoria ajustado: la reduccion de 18,41 a 12,86 GB de pico en el modelo de 3,49B permite aumentar el tamano de batch o la longitud de secuencia sin cambiar de hardware.
-- Integracion en pipelines de investigacion existentes: al depender solo de PyTorch y exponer una API compatible con `torch.optim`, puede sustituir al optimizador de un script de entrenamiento cambiando una linea y sin reescribir el bucle de entrenamiento.
-- Experimentacion con optimizadores precondicionados por bloques: la ruta de paridad en Python (`SNOR_R4_NATIVE=0`) permite validar la equivalencia numerica frente a la implementacion de referencia antes de desplegar la ruta nativa en produccion.
-- Portabilidad entre ecosistemas AMD y NVIDIA: el mismo runtime cubre ROCm/HIP y CUDA, lo que simplifica mantener una unica base de codigo de entrenamiento en entornos heterogeneos.
+- Ajuste fino completo de modelos grandes con presupuesto de VRAM ajustado: en el caso WAN2.2 TI2V-5B el pico se mantiene en ~22 GB sobre una GPU de 21,5 GB de memoria de dispositivo gracias a la reutilizacion del allocator, lo que permite ejecutar el entrenamiento en una unica tarjeta consumer de gama alta.
+- Reduccion del tiempo de pared en entrenamientos largos: la mejora medida del 47,9 % al 49,8 % por paso sobre un modelo de 3.490 millones de parametros se traduce directamente en menos horas de GPU para el mismo numero de pasos.
+- Entrenamiento de modelos de difusion de video: el banco de pruebas con el teacher WAN2.2 TI2V-5B muestra reducciones del 79,8 % al 81,3 % por paso en un backbone real con forward y backward reales.
+- Integracion en scripts de PyTorch existentes: al ser una libreria importable con dependencia unica de PyTorch y backend compilado, se sustituye el optimizador sin cambiar el resto del pipeline de entrenamiento.
+- Diagnostico y telemetria de entrenamiento: el runtime mantiene `v_raw`, `update_rms` y `raw_energy` en BF16 con EMA acumulada en FP32, lo que permite monitorizar la dinamica del optimizador sin coste adicional de memoria.
+- Reduccion de costes en infraestructura de entrenamiento: el menor pico de memoria (18,41 GB a 12,86-12,89 GB en el modelo de 3.490 millones de parametros) permite usar lotes mayores o GPUs de menor capacidad para el mismo trabajo.
+- Reproduccion de experimentos de investigacion: el README documenta que ambas ramas son deterministas entre ordenes y usa semilla, forma y acumulacion identicas, lo que facilita la comparacion controlada de formulas de optimizacion.
 
 ## Benchmarks y rendimiento
 
-Los datos proceden de la model card y comparan Adafactor nativo frente a SNOR con la formula BLAPO, con la misma semilla, forma y acumulacion, y mediana de pasos interiores en dos ordenes.
+No se han publicado resultados de benchmarks de un modelo en la informacion disponible. Las mediciones publicadas son de rendimiento del optimizador:
 
-Modelo `NextGenDualStrand` a ancho completo, 3.490.451.583 parametros, forma `(2,16,9,16,16)`, GPU RX 7900 XT, ROCm 7.1, Windows:
+| Escenario | Orden | Adafactor nativo | SNOR (formula BLAPO) | Mejora | Pico de memoria |
+|---|---|---|---|---|---|
+| NextGenDualStrand, 3.490.451.583 parametros, RX 7900 XT, ROCm 7.1 | 1 | 3,251 s/paso | 1,632 s/paso | -49,8 % | 18,41 a 12,89 GB |
+| NextGenDualStrand, 3.490.451.583 parametros, RX 7900 XT, ROCm 7.1 | 2 (limpio) | 3,343 s/paso | 1,741 s/paso | -47,9 % | 18,41 a 12,86 GB |
+| Teacher WAN2.2 TI2V-5B, 5.000 millones de parametros, 825 tensores | 1 | 4,605 s/paso | 0,861 s/paso | -81,3 % | 21,55 a 21,82 GB |
+| Teacher WAN2.2 TI2V-5B, 5.000 millones de parametros, 825 tensores | 2 | 2,839 s/paso | 0,574 s/paso | -79,8 % | 22,10 a 22,09 GB |
 
-| Orden | Adafactor nativo | SNOR (formula BLAPO) | Aceleracion | Memoria pico |
-|---|---|---|---|---|
-| 1 | 3,251 s/paso | 1,632 s/paso | -49,8 % | 18,41 a 12,89 GB |
-| 2 (limpio) | 3,343 s/paso | 1,741 s/paso | -47,9 % | 18,41 a 12,86 GB |
-
-La trayectoria de perdida esta alineada, con una diferencia absoluta maxima de 0,0002 sobre 18 puntos registrados.
-
-Backbone de video WAN2.2 TI2V-5B, pesos `Wan5B_fastwan_m85.safetensors` (5.000B parametros, 825 tensores), 24 pasos, doble orden:
-
-| Orden | Adafactor nativo | SNOR (formula BLAPO) | Aceleracion | Memoria pico |
-|---|---|---|---|---|
-| 1 | 4,605 s/paso | 0,861 s/paso | -81,3 % | 21,55 a 21,82 GB |
-| 2 | 2,839 s/paso | 0,574 s/paso | -79,8 % | 22,10 a 22,09 GB |
-
-En este segundo caso ambas ramas son deterministas entre ordenes y las perdidas se mantienen finitas, con una diferencia absoluta maxima de 0,0902 entre las dos formulas distintas; la model card advierte explicitamente que las diferencias de un solo paso no son evidencia de convergencia. En el finetune completo de 5B el equipo queda cerca del techo de VRAM (unos 22 GB sobre 21,5 GB de memoria de dispositivo, gestionado por reutilizacion del asignador). No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) porque no aplican a un optimizador.
+Condiciones declaradas: unica variable el optimizador, misma semilla, forma y acumulacion, mediana de pasos interiores, dos ordenes. En el caso NextGenDualStrand la trayectoria de perdida se alinea con diferencia absoluta maxima de 0,0002 en 18 puntos registrados. En el caso WAN2.2 se ejecutaron 24 pasos con perdidas finitas y diferencia absoluta maxima de 0,0902 entre las dos formulas, que el autor aclara que no constituye evidencia de convergencia. El INE elimina un kernel de 253 ms dentro de un paso URSA de 291 ms.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica; el consumo depende del modelo que se entrene, no del optimizador. Como referencia, la memoria pico medida es de 12,86 GB para un modelo de 3,49B y de 21,82 GB para un finetune completo de 5B.
-- GPU recomendadas: RX 7900 XT (ROCm 7.1, Windows) es la plataforma de las mediciones publicadas; el backend CUDA esta en reescritura de correccion a nivel de codigo fuente segun la model card, por lo que la madurez en NVIDIA debe validarse.
-- Cabe en GPU de consumo: si, segun las mediciones sobre RX 7900 XT con modelos de 3,49B y 5B.
-- Opciones de despliegue: importacion directa como paquete Python (`from snor import BLAPO`) dentro de scripts de PyTorch; integracion en el entrenador NextGen mediante `PYRAGATE_NG_R4_BLAPO=1`; ruta de paridad en Python con `SNOR_R4_NATIVE=0`. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a un optimizador.
-- Latencia y throughput: 1,632 s/paso frente a 3,251 s/paso en el modelo de 3,49B (orden 1) y 0,861 s/paso frente a 4,605 s/paso en el backbone de 5B (orden 1). El arranque en frio se reduce de 853 ms a 150 ms con la eliminacion de cold start.
+- VRAM estimada para inferencia: no aplica; el runtime se usa en entrenamiento. En los bancos de prueba el pico de memoria es de 12,86-12,89 GB para el modelo de 3.490 millones de parametros y de ~22 GB para el teacher de 5.000 millones de parametros.
+- GPU recomendadas: el README solo documenta pruebas en una AMD RX 7900 XT con ROCm 7.1 sobre Windows. No se publican mediciones en A100, H100 ni RTX 4090.
+- Cabe en GPU consumer: si, segun la medicion en RX 7900 XT; en el caso de 5.000 millones de parametros el equipo queda cerca del techo de VRAM (~22 GB sobre 21,5 GB de memoria de dispositivo, resuelto por reutilizacion del allocator).
+- Opciones de despliegue: importacion directa desde PyTorch con backend HIP/CUDA compilado. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a un optimizador.
+- Latencia y throughput: los tiempos por paso medidos son 1,632-1,741 s/paso (NextGenDualStrand) y 0,574-0,861 s/paso (WAN2.2 TI2V-5B) con SNOR, frente a 2,839-4,605 s/paso con Adafactor nativo. El arranque en frio T1 baja de 853 ms a 150 ms.
 
 ## Comparativa con modelos similares
 
-| Optimizador | Parametros | Contexto | Rendimiento medido | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| SNOR (formula BLAPO) | No aplica | No aplica | 1,632 s/paso en 3,49B; 0,861 s/paso en 5B | No disponible | Hugging Face, 0 descargas |
-| Adafactor nativo (`torch.optim.Adafactor`) | No aplica | No aplica | 3,251 s/paso en 3,49B; 4,605 s/paso en 5B | BSD (PyTorch) | Incluido en PyTorch |
-| AdamW (`torch.optim.AdamW`) | No aplica | No aplica | No disponible en la informacion proporcionada | BSD (PyTorch) | Incluido en PyTorch |
-
-La comparativa se limita a los datos publicados por el autor; no se dispone de mediciones independientes de SNOR frente a AdamW, Lion, Sophia u otros optimizadores adaptativos.
+No disponible. El artefacto es un runtime de optimizacion, no un modelo, y la informacion proporcionada no incluye comparativas con otras librerias de optimizacion (por ejemplo, implementaciones de Adafactor, AdamW fusionado o Lion). La unica comparativa interna es SNOR con la formula BLAPO frente a Adafactor nativo, recogida en la seccion de benchmarks.
 
 ## Limitaciones y advertencias
 
-- Proyecto con 0 descargas y 0 likes en Hugging Face: no hay validacion independiente de las cifras publicadas, que proceden exclusivamente del autor.
-- Licencia no declarada: no puede asumirse permiso de uso comercial, redistribucion ni modificacion sin consultar al autor.
-- El backend CUDA se describe en la model card como una reescritura de correccion a nivel de codigo fuente tras un primer port que "no era lento, era" (texto truncado en la informacion disponible); la madurez y correccion del camino NVIDIA deben validarse antes de usarlo en produccion.
-- Las mediciones se realizaron en una unica plataforma (RX 7900 XT, ROCm 7.1, Windows); el rendimiento en otras GPU, sistemas operativos o versiones de ROCm/CUDA puede diferir.
-- En el test de WAN2.2 se sustituyeron Conv3d/MIOpen y flash-attn por equivalentes matematicos (`unfold+Linear` y SDPA) porque ROCm no dispone de esos kernels; la equivalencia se verifico con una diferencia de aproximadamente 1,5e-6, pero el escenario no es identico al de producción en NVIDIA.
-- La diferencia de perdida de 0,0902 entre formulas en el test de 5B no constituye evidencia de convergencia, segun advierte la propia model card.
-- El finetune completo de 5B opera al limite de VRAM (22 GB sobre 21,5 GB), lo que deja poco margen para variaciones de batch o secuencia.
-- Depende de un backend compilado (DLL) especifico de plataforma; la portabilidad real exige recompilar kernels para cada combinacion de GPU y sistema operativo.
-- No es un modelo de lenguaje: no genera texto, no razona, no soporta tool calling ni capacidades multilingues, por lo que no debe evaluarse con los criterios habituales de un LLM.
-- Riesgo de sesgo y alucinacion: no aplica en el sentido habitual, pero si existe riesgo de que las ganancias de rendimiento no se reproduzcan en otras cargas de trabajo.
+- El repositorio de Hugging Face tiene 0 descargas, 0 likes y un tamano de 0,0 GB; no hay evidencia de adopcion ni de revision externa.
+- No se declara licencia, lo que impide determinar si el uso comercial esta permitido.
+- Las mediciones provienen de un unico entorno (RX 7900 XT, ROCm 7.1, Windows) y de un unico autor; no hay resultados en CUDA ni en GPUs NVIDIA.
+- El banco de pruebas WAN2.2 sustituye Conv3d por `unfold+Linear` y usa el fallback SDPA de atencion porque ROCm carece de kernel Conv3d/MIOpen y de flash-attn, por lo que el rendimiento en el stack original puede diferir.
+- La diferencia de perdida de 0,0902 entre formulas en el caso WAN2.2 no es evidencia de convergencia, segun el propio autor; la alineacion de 0,0002 se refiere solo al caso NextGenDualStrand y a 18 puntos registrados.
+- En el caso de 5.000 millones de parametros el equipo opera al limite de VRAM (~22 GB sobre 21,5 GB de memoria de dispositivo), lo que deja poco margen para cambios de configuracion.
+- El README advierte de que las puertas escalares pequenas en BF16 (por ejemplo `s_gain`, `r_gain`, `h_gain`) pierden actualizaciones sub-ULP por redondeo y se congelan tras el calentamiento del umbral (0 de 7 puertas cambiando en 100 pasos); SRUA lo mitiga con un residual FP32 de 4 bytes por puerta, no con un maestro FP32 completo.
+- La nomenclatura debe respetarse: SNOR es el runtime y BLAPO la formula; el README pide no usar "SNOR-BLAPO" como nombre de producto separado.
+- No hay informacion sobre sesgos, alucinacion, limites de contexto o idioma porque el artefacto no es un modelo de lenguaje.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/yanfei0725/SNOR-Native-GPU-Optimizer
-- Documentacion del motor de norma incremental: `docs/INCREMENTAL_NORM_ENGINE.md` (referenciada en la model card, no se proporciona URL directa)
-- Repositorio de figuras: `figures/` dentro del repositorio de Hugging Face (fig1 a fig10)
-- No se han encontrado en la busqueda web papers, blogs, repositorios ni demos adicionales.
+- Repositorio en Hugging Face: https://huggingface.co/yanfei0725/SNOR-Native-GPU-Optimizer
+- Documentacion de formulas citada en el README: `docs/BLAPO_FORMULAS.md` (no se proporciona URL absoluta)
+- Documentacion del Incremental Norm Engine citada en el README: `docs/INCREMENTAL_NORM_ENGINE.md` (no se proporciona URL absoluta)
+- Figuras de resultados citadas en el README: `figures/fig1_step_time.svg`, `figures/fig2_loss_trajectory.svg`, `figures/fig3_coldstart_and_memory.svg`, `figures/fig4_small_workload.svg`, `figures/fig5_kernel_profile.svg`, `figures/fig6_ine_step_time.svg`, `figures/fig7_ursa_three_arms.svg`, `figures/fig8_fullwidth_ine_regression_gate.svg`, `figures/fig9_v6_features.svg`, `figures/fig10_wan22_5b_teacher.svg` (no se proporcionan URL absolutas)
+- No se han encontrado papers, blogs, repositorios adicionales ni demos en la informacion disponible.

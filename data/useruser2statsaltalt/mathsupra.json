@@ -1,0 +1,61 @@
+{
+  "schema": 2,
+  "id": "Useruser2statsaltalt/MathSupra",
+  "slug": "useruser2statsaltalt-mathsupra",
+  "author": "Useruser2statsaltalt",
+  "url": "https://huggingface.co/Useruser2statsaltalt/MathSupra",
+  "created_at": "2026-06-11T08:05:43.000Z",
+  "updated_at": "2026-12-19T12:14:53.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "llama",
+    "supra",
+    "cpu",
+    "50m",
+    "reasoning",
+    "text-generation",
+    "en",
+    "dataset:mrfakename/basic-math-10m",
+    "base_model:SupraLabs/Supra-50M-Reasoning",
+    "base_model:finetune:SupraLabs/Supra-50M-Reasoning",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 24,
+  "trending_score": 0,
+  "parameters": 51786240,
+  "parameters_human": "51.8M",
+  "storage_bytes": 207162785,
+  "storage_human": "207 MB",
+  "context_length": null,
+  "base_model": "SupraLabs/Supra-50M-Reasoning",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "GSM8K",
+      "metric": "GSM8K (0-Shot)",
+      "value": 1
+    }
+  ],
+  "sources": []
+}

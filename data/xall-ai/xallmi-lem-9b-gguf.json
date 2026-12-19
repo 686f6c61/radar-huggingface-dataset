@@ -35,7 +35,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 721,
+  "downloads_30d": 729,
   "trending_score": 0,
   "parameters": 8953803264,
   "parameters_human": "8.95B",
@@ -54,6 +54,19 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Code Synthesis (HumanEval)",
+      "dataset": "EvalPlus HumanEval (164)",
+      "metric": "HumanEval Base (%)",
+      "value": 92.07
+    },
+    {
+      "task": "Code Synthesis (HumanEval)",
+      "dataset": "EvalPlus HumanEval (164)",
+      "metric": "HumanEval+ 80x Strict (%)",
+      "value": 86.59
+    }
+  ],
   "sources": []
 }

@@ -2,103 +2,102 @@
 
 ## Resumen
 
-LFM3-1.7B-Base-LiteRT es la conversion a LiteRT-LM del checkpoint base LiquidAI/LFM3-1.7B-Base, realizada por la comunidad litert-community con el objetivo de ejecutar el modelo en dispositivos de borde (moviles, SoC y hardware con aceleracion TFLite). El modelo original lo desarrolla Liquid AI y emplea una arquitectura hibrida de 1,73 mil millones de parametros repartidos en 24 capas: 13 convoluciones cortas con compuerta, 5 capas de atencion de ventana deslizante y 6 capas de atencion global, con un vocabulario de 128.000 tokens y soporte para 16 idiomas.
+LFM3-1.7B-Base-LiteRT es la conversion a LiteRT-LM del checkpoint preentrenado LiquidAI/LFM3-1.7B-Base, realizada por la comunidad litert-community. El modelo original es la base sobre la que Liquid AI construyo su LFM3-1.7B, con 1,73 mil millones de parametros distribuidos en 24 capas y una arquitectura hibrida que combina 13 convoluciones cortas con compuerta, 5 capas de atencion de ventana deslizante y 6 capas de atencion global. El vocabulario cubre 128.000 tokens y el modelo declara soporte para 16 idiomas.
 
-La relevancia de esta ficha radica en que demuestra como un modelo de casi 2.000 millones de parametros puede comprimirse a ficheros de 1,44 GB (int4 mixto) o 1,80 GB (int8) y ejecutarse en un movil con velocidades de decodificacion de 32,4-32,6 tokens/s en GPU (Galaxy S26, LiteRT-LM 0.19.1). Es un checkpoint base, no instruido: Liquid AI lo recomienda solo para ajuste fino intensivo (asistentes de dominio, datos propietarios, nuevos metodos de post-entrenamiento), y remite a LFM3-1.7B para chat, tool calling y agentes.
+La relevancia de esta version radica en que permite ejecutar el modelo directamente en dispositivos (moviles, portatiles, GPUs integradas) mediante el runtime LiteRT-LM de Google, con pesos cuantizados en int8 o int4 mixto y caches KV de 2.048 o 4.096 tokens. En una GPU Galaxy S26 con LiteRT-LM 0.19.1, el archivo int4 mixto con cache de 2.048 tokens decodifica entre 32,40 y 32,63 tokens por segundo tras un prefill de 1.024 tokens.
+
+Se trata de un modelo base, no de un modelo de chat: Liquid AI lo recomienda solo para tareas que requieran ajuste fino intensivo (asistentes de dominio, datos propietarios, nuevos metodos de post-entrenamiento). Para chat, tool calling y agentes, el autor remite a LFM3-1.7B y a su conversion litert-community/LFM3-1.7B-LiteRT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida: 24 capas (13 convoluciones cortas con compuerta, 5 atencion de ventana deslizante, 6 atencion global) |
+| Arquitectura | Hibrida: 13 convoluciones cortas con compuerta (gated short convolutions), 5 capas de atencion de ventana deslizante y 6 capas de atencion global, en 24 capas |
 | Parametros totales | 1,73B |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 2.048 o 4.096 tokens segun fichero (KV cache `ekv2048` / `ekv4096`) |
-| Tipos de cuantizacion | int8 por canal; int4 mixto (gate y up del MLP en int4 blockwise de 32 pesos por bloque, resto en int8) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 2.048 o 4.096 tokens segun el archivo (cache KV ekv2048 / ekv4096) |
+| Tipos de cuantizacion | int8 por canal; int4 mixto (proyecciones gate y up del MLP en int4 por bloques de 32 pesos, resto en int8 por canal); variante GPU composite en la misma precision int4 mixto |
 | Idiomas soportados | 16: en, ar, zh, fr, de, it, ja, ko, pt, es, vi, th, id, hi, ru, pl |
-| Licencia | lfm1.0 (license_name: lfm1.0, license: other) |
-| Formato de pesos | `.litertlm` (TFLite con seccion TFLiteWeights) |
-| Tamano de fichero | 1,44 GB (int4 mixto) / 1,80 GB (int8) |
-| Vocabulario | 128.000 tokens |
-| Firma de prefill | 1.024, 256, 64, 16, 4 y 1 tokens |
-| Runtime | LiteRT-LM 0.19.1 (backend GPU o CPU) |
+| Licencia | lfm1.0 (license: other, license_name: lfm1.0) |
+| Formato de pesos | .litertlm (LiteRT-LM); pesos originales del modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue el diseno hibrido de Liquid AI para LFM3: combina convoluciones cortas con compuerta (13 capas) con atencion de ventana deslizante (5 capas) y atencion global (6 capas), lo que reduce el coste cuadratico de la atencion pura y favorece la inferencia en dispositivos con memoria limitada. El vocabulario es de 128.000 tokens y cubre 16 idiomas.
+El modelo sigue una arquitectura hibrida disenada por Liquid AI: de las 24 capas, 13 son convoluciones cortas con compuerta, 5 son atencion de ventana deslizante y 6 son atencion global. Esta combinacion reduce el coste de atencion cuadratico en la mayoria de capas y explica su viabilidad en dispositivos. El vocabulario es de 128.000 tokens y la ventana efectiva en estos archivos LiteRT-LM esta limitada por la cache KV a 2.048 o 4.096 tokens, muy por debajo de la ventana nominal del modelo original.
 
-No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO: la model card de esta conversion no los detalla y el checkpoint es la version base (pre-entrenamiento) del modelo LFM3-1.7B. La conversion se realizo con litert-torch (commit f61d0b7) y litert-lm-builder 0.18.1, y posteriormente se reempaquetaron los pesos con las herramientas de pesos externos de LiteRT y litert-lm-builder 0.18.0 para situarlos en una seccion TFLiteWeights. Los ficheros conservan el `tokenizer.json` del repositorio original byte a byte, la plantilla de chat de LFM3-1.7B con las ediciones descritas en las notas de conversion y un canal de pensamiento con etiquetas think.
+No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el checkpoint base recibio RLHF o DPO; al tratarse de un checkpoint preentrenado, no se espera post-entrenamiento conversacional. La conversion a LiteRT-LM anade firmas de prefill de 1.024, 256, 64, 16, 4 y 1 tokens, el tokenizer original byte a byte, la plantilla de chat de LFM3-1.7B con ediciones y un canal de pensamiento con etiquetas think. Los archivos no declaran sampler ni tipo de activacion: LiteRT-LM selecciona el token mas probable en cada paso y usa activaciones fp16 en GPU.
 
 ## Capacidades
 
-- Generacion de texto y continuacion de texto (modelo base, sin instrucciones).
-- Aprendizaje en contexto mediante prompts few-shot (pares `Question: ...\nAnswer: ...`).
-- Razonamiento aritmetico basico: en pruebas internas de la conversion, el fichero int8 respondio correctamente 72,3 de 100 preguntas de GSM8K de media; el int4 mixto, 69,0 (el modelo original en bfloat16: 69).
-- Multilingue en 16 idiomas (en, ar, zh, fr, de, it, ja, ko, pt, es, vi, th, id, hi, ru, pl).
-- Canal de pensamiento (etiquetas think) heredado de la plantilla de chat de LFM3-1.7B, activado por defecto en `create_conversation()` y desactivable con `ThinkingConfig(enable_thinking=False)`.
-- No incluye, por ser un checkpoint base, capacidades de tool calling, agentes o razonamiento multi-paso instruido; Liquid AI remite a LFM3-1.7B para esos usos.
-- Inferencia en dispositivo con backend GPU (activaciones fp16) o CPU (multihilo, por ejemplo `Backend.CPU(thread_count=4)`).
+- Generacion de texto y continuacion de texto (tarea principal del checkpoint base).
+- Aprendizaje en contexto con prompts few-shot.
+- Razonamiento basico y resolucion de problemas matematicos elementales (el autor reporta 69,0 de 100 en GSM8K para int4 mixto y 72,3 para int8, frente a 69 del modelo original en bfloat16).
+- Multilingue en 16 idiomas declarados (en, ar, zh, fr, de, it, ja, ko, pt, es, vi, th, id, hi, ru, pl).
+- Canal de pensamiento con etiquetas think incluido en la plantilla de chat.
+- Ejecucion on-device en CPU, GPU (WebGPU en Mac, GPU de movil) y NPU con paquetes AOT precompilados (Google Tensor G6 y Qualcomm SM8850).
+- No es un modelo de chat ni de agentes: no se documenta soporte de tool calling, function calling ni razonamiento multi-paso orientado a agentes en este checkpoint base.
 
 ## Casos de uso
 
-- Ajuste fino para asistentes de dominio: el checkpoint base es el punto de partida recomendado por Liquid AI para entrenar asistentes especializados en un idioma o sector con datos propietarios, aprovechando su vocabulario de 128.000 tokens y su soporte de 16 idiomas.
-- Continuacion de texto en aplicaciones moviles sin conexion: con el fichero int4 mixto (1,44 GB) y `--no-template`, el modelo completa textos en el propio dispositivo a 32,4-32,6 tokens/s en GPU de Galaxy S26, sin depender de la nube.
-- Clasificacion y extraccion few-shot en el borde: usando prompts con ejemplos resueltos y cortando la respuesta en el siguiente `\nQuestion:`, se pueden construir clasificadores ligeros o extractores de campos ejecutados localmente.
-- Investigacion en post-entrenamiento: el modelo permite probar nuevas tecnicas de ajuste (SFT, DPO, RLHF) sobre una arquitectura hibrida de convoluciones y atencion, con un coste de inferencia bajo en hardware de consumo.
-- Evaluacion de cuantizacion en produccion: los pares int8 / int4 mixto y `ekv2048` / `ekv4096` permiten medir el compromiso entre precision (98 % de acuerdo en el token top frente al modelo fuente para int8, 93 % para int4 mixto) y velocidad en el hardware objetivo.
-- Prototipado de asistentes multilingues en dispositivos Android: la plantilla de chat y el canal de pensamiento permiten experimentar con el formato conversacional de LFM3-1.7B antes de pasar al checkpoint instruido `litert-community/LFM3-1.7B-LiteRT`.
-- Generacion de texto en entornos con memoria muy restringida: el fichero int8 de 1,80 GB o el int4 mixto de 1,44 GB caben en moviles de gama alta y en SoC con NPU/GPU, con prefill de 1.024 tokens en 1,39 s (int8 en CPU) o 3,16 s (int4 mixto en CPU) segun las mediciones de la conversion.
+- Ajuste fino para asistentes de dominio: el checkpoint base esta pensado por Liquid AI para fine-tuning intensivo; por ejemplo, entrenar un asistente legal o medico en datos propietarios partiendo de los pesos preentrenados y desplegarlo despues en movil con LiteRT-LM.
+- Continuacion de texto en aplicaciones offline de escritorio o movil: con 1,44 GB en int4 mixto y 32 tokens/s en GPU de movil, es viable integrarlo en editores, correctores o generadores de texto sin conexion.
+- Clasificacion y extraccion de informacion few-shot: con prompts de pocos ejemplos y contexto de 2.048-4.096 tokens, puede usarse para etiquetado de documentos o extraccion de campos en idiomas como espanol, frances o aleman.
+- Prototipado de investigacion en post-entrenamiento: util como punto de partida para probar metodos nuevos de RLHF/DPO o destilacion en un modelo de 1,73B ejecutable en hardware modesto.
+- Evaluacion comparativa de cuantizacion: los pares int8 / int4 mixto y ekv2048 / ekv4096 permiten medir el impacto de la precision y del tamano de cache en calidad (acuerdo de top-token del 98 % en int8 y 93 % en int4 mixto) y velocidad.
+- Despliegue en NPU de dispositivos compatibles: con los paquetes AOT para Google Tensor G6 y Qualcomm SM8850, es adecuado para aplicaciones Android que requieran inferencia acelerada sin GPU dedicada.
+- Generacion de texto multilingue en kioscos o terminales embebidos: el soporte de 16 idiomas y el bajo consumo permiten asistentes de informacion en dispositivos sin backend en la nube.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card de la conversion (mediciones del autor):
-
-| Metrica | int8 | int4 mixto | Fuente bfloat16 |
+| Metrica | int8 | int4 mixto | Modelo original (bfloat16) |
 |---|---|---|---|
-| Acuerdo en token top con el modelo fuente | 98 % | 93 % | 100 % |
-| GSM8K (aciertos de 100, media) | 72,3 | 69,0 | 69 |
-| Decodificacion GPU Galaxy S26 (tokens/s) | 28,61 | 32,48 (32,40-32,63 en 4 ejecuciones, 2026-11-18) | no disponible |
-| Decodificacion CPU Galaxy S26 (tokens/s) | 31,13 | 35,11 | no disponible |
-| Prefill CPU Galaxy S26 (tokens/s) | 752,2 | 329,6 | no disponible |
-| Tiempo hasta el primer token tras prefill de 1.024 tokens en CPU | 1,39 s | 3,16 s | no disponible |
+| Acuerdo de top-token con el modelo fuente | 98 % | 93 % | referencia |
+| GSM8K (sobre 100 preguntas, media) | 72,3 | 69,0 | 69 |
+| Decodificacion en GPU Galaxy S26 (tokens/s) | 28,61 | 32,48 | no disponible |
+| Decodificacion en GPU Galaxy S26, archivo ekv2048 int4 mixto (4 ejecuciones, 2026-11-18) | no disponible | 32,40-32,63 | no disponible |
+| Prefill en CPU Galaxy S26 (tokens/s) | 752,2 | 329,6 | no disponible |
+| Tiempo al primer token tras prefill de 1.024 tokens en CPU Galaxy S26 (s) | 1,39 | 3,16 | no disponible |
+| Decodificacion en CPU Galaxy S26 (tokens/s) | 31,13 | 35,11 | no disponible |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, etc.) en la informacion disponible.
+Los datos de rendimiento provienen de pruebas del autor de la conversion en un Galaxy S26 con LiteRT-LM 0.19.1 (2026-11-08 y 2026-11-18). El archivo gpu_composite_v0210 se ejecuto en una GPU de Mac M4 Max con WebGPU (LiteRT-LM 0.21.0) y en GPU de Pixel 11 Pro con una compilacion de la rama main (commit d5077e4e), sin cifras de velocidad publicadas. No hay resultados de MMLU, HumanEval ni otros benchmarks estandar en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia: 1,44 GB para el fichero int4 mixto y 1,80 GB para el int8, mas el espacio de la cache KV (2.048 o 4.096 tokens).
-- GPU recomendadas: no hay una lista oficial; las mediciones publicadas corresponden a la GPU de un Galaxy S26 (movil) y a su CPU. No se proporcionan datos para A100, H100 ni RTX 4090.
-- Cabe en GPU de consumo: si, por el tamano de los ficheros (1,44-1,80 GB), aunque no hay mediciones publicadas en tarjetas de escritorio.
-- Opciones de despliegue: LiteRT-LM 0.19.1 mediante la CLI (`litert-lm run ... --backend gpu|cpu`) o la API de Python (`litert_lm.Engine`, `create_session`, `run_prefill`, `run_decode`). No se mencionan vLLM, llama.cpp, Ollama ni TGI para este formato `.litertlm`.
-- Latencia y throughput: 32,40-32,63 tokens/s en GPU de Galaxy S26 con el fichero int4 mixto de cache 2.048 tras un prefill de 1.024 tokens (cuatro ejecuciones, 2026-11-18); en CPU, 35,11 tokens/s de decodificacion con int4 mixto y 31,13 con int8. El fichero `ekv4096` decodifica mas lento que `ekv2048` en el Galaxy S26.
-- Nota de runtime: los ficheros no declaran sampler ni tipo de activacion; LiteRT-LM elige el token mas probable en cada paso y, en GPU, ejecuta activaciones fp16.
+- VRAM/RAM para inferencia: 1,44 GB para los archivos int4 mixto (ekv2048 y ekv4096) y 1,80 GB para los int8; el archivo gpu_composite_v0210 ocupa 1,44 GB.
+- GPU recomendadas: GPU de movil (Galaxy S26, Pixel 11 Pro), GPU de Apple M4 Max via WebGPU, y en general cualquier GPU con soporte WebGPU en LiteRT-LM 0.21.0 o superior para el archivo composite.
+- Cabe en hardware consumer: si, incluidos moviles de gama alta y portatiles; en CPU se ejecuta con los archivos int4 mixto o int8.
+- Opciones de despliegue: LiteRT-LM (CLI `litert-lm run` y libreria Python, versiones 0.19.1 y 0.21.0 citadas), backend CPU, GPU y NPU con paquetes AOT precompilados para Google Tensor G6 y Qualcomm SM8850. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI para este formato.
+- Latencia y throughput: 32,40-32,63 tokens/s de decodificacion en GPU Galaxy S26 con int4 mixto ekv2048; en CPU Galaxy S26, 35,11 tokens/s de decodificacion (int4 mixto) y 752,2 tokens/s de prefill (int8). El archivo ekv4096 decodifica mas lento que ekv2048 en el Galaxy S26.
+- Compatibilidad: el archivo gpu_composite_v0210 requiere LiteRT-LM 0.21.0 o superior y Python 3.11+; LiteRT-LM 0.19.1 y 0.20.1 fallan al cargarlo en GPU de Mac con el error `ShortConvStep supports conv_L_cache in [2, 4], but got 7`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / runtime | Licencia | Notas |
+| Modelo | Parametros | Contexto | Formato / despliegue | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LFM3-1.7B-Base-LiteRT (esta ficha) | 1,73B | 2.048 / 4.096 | `.litertlm` / LiteRT-LM | lfm1.0 | Checkpoint base convertido para dispositivo |
-| LiquidAI/LFM3-1.7B-Base | 1,73B | no disponible en esta ficha | safetensors (modelo fuente) | lfm1.0 | Modelo original en bfloat16; referencia de precision |
-| litert-community/LFM3-1.7B-LiteRT | 1,73B (misma base) | no disponible en esta ficha | `.litertlm` / LiteRT-LM | lfm1.0 | Version instruida para chat, tool calling y agentes |
-| LiquidAI/LFM3-1.7B | 1,73B | no disponible en esta ficha | safetensors | lfm1.0 | Checkpoint instruido recomendado por Liquid AI para produccion conversacional |
+| LFM3-1.7B-Base-LiteRT (este) | 1,73B | 2.048 o 4.096 tokens (cache KV) | .litertlm, LiteRT-LM (CPU/GPU/NPU) | lfm1.0 | Hugging Face, litert-community |
+| LiquidAI/LFM3-1.7B-Base | 1,73B | no disponible en la informacion | safetensors (modelo fuente) | lfm1.0 | Hugging Face, LiquidAI |
+| litert-community/LFM3-1.7B-LiteRT | 1,73B | no disponible en la informacion | .litertlm, LiteRT-LM | lfm1.0 | Hugging Face, litert-community |
+| LiquidAI/LFM3-1.7B | 1,73B | no disponible en la informacion | no disponible | lfm1.0 | Hugging Face, LiquidAI |
 
-No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoria en la informacion proporcionada.
+Las tres alternativas comparten el mismo linaje y licencia; la diferencia principal es el proposito: el modelo base para fine-tuning, LFM3-1.7B para chat y agentes, y las conversiones LiteRT para ejecucion on-device. No se dispone de datos de benchmarks comparativos con modelos de otros autores en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un checkpoint base: no esta instruido y no es adecuado para chat, tool calling ni agentes sin ajuste previo; Liquid AI recomienda explicitamente usar LFM3-1.7B para esos casos.
-- Un modelo base rara vez termina un texto por si mismo: segun la model card, escribe hasta llenar el contexto de `--max-num-tokens` (prompt incluido), por lo que conviene limitar la salida.
-- Riesgo de alucinacion y de continuaciones incoherentes en prompts sin ejemplos; el uso previsto son continuaciones de texto y prompts few-shot.
-- La cuantizacion int4 mixto reduce la fidelidad frente al modelo fuente (93 % de acuerdo en token top y 69,0 en GSM8K frente a 98 % y 72,3 del int8).
-- El fichero `ekv4096` es mas lento que `ekv2048` en el Galaxy S26; conviene usar `ekv2048` si 2.048 tokens son suficientes.
-- La licencia lfm1.0 (license: other) puede imponer restricciones para uso comercial; debe revisarse el fichero LICENSE del repositorio antes de desplegar en produccion.
-- Limitaciones de runtime: los ficheros no declaran sampler ni tipo de activacion; en GPU se usan activaciones fp16 y la seleccion de token es greedy. El autor indica que la velocidad aun se esta ajustando y que hay problemas conocidos de runtime relacionados con la seccion TFLiteWeights.
-- La model card de la conversion no detalla sesgos conocidos ni la composicion del dataset de entrenamiento del modelo original.
+- Es un checkpoint base: no esta alineado para chat ni instrucciones; su uso directo en conversacion produce continuaciones, no respuestas.
+- No se documenta soporte de tool calling, function calling ni agentes; para esos casos el autor recomienda LFM3-1.7B.
+- La ventana efectiva en estos archivos esta limitada a 2.048 o 4.096 tokens por la cache KV, muy inferior a la ventana nominal del modelo original.
+- Riesgo de alucinacion inherente a un modelo de 1,73B sin post-entrenamiento conversacional; no hay datos de evaluacion de fidelidad.
+- La cuantizacion int4 mixto reduce la calidad frente a int8 (93 % frente a 98 % de acuerdo de top-token; 69,0 frente a 72,3 en GSM8K).
+- La licencia lfm1.0 es "other": deben revisarse las restricciones comerciales en el archivo LICENSE antes de usarlo en produccion.
+- El archivo gpu_composite_v0210 no carga en LiteRT-LM 0.19.1 ni 0.20.1 en GPU de Mac; requiere 0.21.0 o superior.
+- El soporte de NPU depende de paquetes AOT especificos para Google Tensor G6 y Qualcomm SM8850; otros chips no estan cubiertos.
+- No hay datos publicados de sesgos, seguridad ni evaluaciones multilingues por idioma.
+- El rendimiento reportado proviene de un unico dispositivo (Galaxy S26) y puede no ser representativo de otros hardware.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/litert-community/LFM3-1.7B-Base-LiteRT
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B-Base
-- Version instruida en LiteRT-LM: https://huggingface.co/litert-community/LFM3-1.7B-LiteRT
-- Version instruida original: https://huggingface.co/LiquidAI/LFM3-1.7B
+- Version chat/agentes: https://huggingface.co/LiquidAI/LFM3-1.7B
+- Conversion LiteRT de la version chat: https://huggingface.co/litert-community/LFM3-1.7B-LiteRT
 - Licencia: https://huggingface.co/litert-community/LFM3-1.7B-Base-LiteRT/blob/main/LICENSE

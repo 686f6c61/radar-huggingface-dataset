@@ -5,7 +5,7 @@
   "author": "infosave",
   "url": "https://huggingface.co/infosave/Spark-X2.6-4B-turbo-cmf",
   "created_at": "2026-11-08T09:27:26.000Z",
-  "updated_at": "2026-11-08T23:13:13.000Z",
+  "updated_at": "2026-12-18T19:41:11.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

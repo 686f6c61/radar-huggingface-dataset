@@ -2,94 +2,87 @@
 
 ## Resumen
 
-FUSION Ideogram-4.6 es un adaptador de entrenamiento (LoRA) publicado por el usuario siraxe sobre el modelo base ideogram-ai/Ideogram-4.6-dev, orientado a la generacion y edicion de imagenes dentro del ecosistema ComfyUI. El adaptador esta disenado para tareas de composicion e integracion de objetos en escenas existentes: mezcla de objetos con el fondo, correccion de perspectiva, anadido de iluminacion (rimlight, luz frontal, sombras) y elementos ambientales como agua, niebla o luna. Se distribuye como un repositorio de 0,1 GB con pesos en formato LoRA, etiquetado para uso en ingles.
+FUSION_ideogram_4.6 es un adaptador de tipo LoRA (training-adapter) publicado por el usuario siraxe sobre el modelo base ideogram-ai/Ideogram-4.6-dev, orientado a la edición y fusión de imágenes en flujos de trabajo con ComfyUI. Su propósito es integrar de forma coherente un objeto en una escena existente, corrigiendo perspectiva, iluminación y sombras sin provocar desplazamientos de píxel o color en la imagen de partida.
 
-El modelo base sobre el que se aplica es Ideogram-4.6-dev, un modelo de difusion para generacion de imagenes de Ideogram AI. El adaptador no introduce una arquitectura nueva: es un conjunto de pesos de ajuste fino que modifica el comportamiento del modelo base para especializarlo en edicion e integracion de objetos. Su relevancia practica reside en que permite reutilizar la capacidad generativa de Ideogram-4.6 con un control mas fino sobre la coherencia entre objeto insertado y escena, un problema habitual en flujos de edicion de imagen por difusion.
+El repositorio ocupa 0,3 GB, lo que es coherente con un adaptador de bajo rango y no con un modelo completo. La model card indica que se utilice con una intensidad (strength) entre 0,7 y 1,4, y el propio autor reconoce que el resultado no alcanza a su experimento H3_Image_experiments, aunque destaca como ventaja la ausencia de deriva de color y píxel.
 
-El repositorio tiene un caracter experimental y de baja difusion: 0 descargas y 14 likes en el momento de la consulta, creado y actualizado en diciembre de 2026. No se publican datos de licencia, pipeline ni resultados de evaluacion. El autor lo vincula explicitamente a otro repositorio suyo, H3_Image_experiments, lo que sugiere una linea de trabajo de experimentacion con adaptadores de imagen mas que un producto con soporte.
+Se trata de un recurso muy especializado y de nicho: no es un modelo de lenguaje ni un modelo multimodal de propósito general, sino un adaptador de edición de imagen en inglés, sin licencia declarada en la ficha de Hugging Face y con cero descargas registradas en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre modelo de difusion Ideogram-4.6-dev |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de imagen, no de texto) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (ingles) |
-| Licencia | no disponible |
-| Formato de pesos | LoRA (adaptador de entrenamiento); safetensors no confirmado |
-| Modelo base | ideogram-ai/Ideogram-4.6-dev |
-| Tamano del repositorio | 0,1 GB |
-| Herramienta de destino | ComfyUI |
-| Descargas / likes | 0 / 14 |
+| Arquitectura | Adaptador LoRA (training-adapter) sobre el modelo base ideogram-ai/Ideogram-4.6-dev; la arquitectura del modelo base no se detalla en la información disponible |
+| Parametros totales | No disponible (el repositorio ocupa 0,3 GB; al ser un adaptador, no se especifica el número de parámetros entrenables) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible; la model card menciona una conversión a Comfy de un LoRA DMD2 de 2 pasos (Ideogram-4.6-dev-DMD2-2steps) |
+| Idiomas soportados | Inglés (en) |
+| Licencia | No disponible |
+| Formato de pesos | No disponible explícitamente; compatible con ComfyUI y con el ecosistema de adaptadores LoRA |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA, es decir, un conjunto de matrices de bajo rango que se inyectan en las capas del modelo base Ideogram-4.6-dev sin modificar sus pesos originales. El modelo base es un generador de imagenes por difusion de Ideogram AI; el adaptador especializa su comportamiento en tareas de composicion e integracion de objetos. No se dispone de informacion sobre el rango del LoRA, las capas objetivo, el numero de pasos de entrenamiento, el dataset utilizado ni la composicion de las imagenes de entrenamiento.
+El artefacto es un adaptador LoRA entrenado sobre el modelo de difusión ideogram-ai/Ideogram-4.6-dev. La model card no documenta la arquitectura interna del modelo base (tipo de backbone, mecanismo de atención, resolución nativa ni número de parámetros), por lo que no es posible detallar la arquitectura más allá de su naturaleza de adaptador de bajo rango.
 
-La model card no documenta si hubo ajuste con pares imagen-mascara, instrucciones textuales de edicion o un pipeline de sintesis de datos. Los ejemplos publicados (widgets) muestran prompts de edicion del tipo "blend the object into the image seamlessly", "fix perspective", "add sun rimlight", "add water splashes" o "add fog", lo que indica que el adaptador fue entrenado para responder a instrucciones de edicion en lenguaje natural sobre una imagen de entrada. No se documentan innovaciones tecnicas adicionales como decodificacion especulativa, atencion lineal o tecnicas de destilacion.
+Tampoco se especifican el número de tokens o imágenes de entrenamiento, la composición del dataset, ni si se emplearon técnicas de ajuste por preferencias. La única información técnica relevante es que el adaptador está pensado para operar con intensidades de 0,7 a 1,4 y que existe una variante o prueba de conversión a Comfy basada en el LoRA DMD2 de 2 pasos publicado por linoyts (Ideogram-4.6-dev-DMD2-2steps), lo que sugiere compatibilidad con muestreo acelerado de dos pasos.
 
 ## Capacidades
 
-- Edicion de imagen por instruccion en lenguaje natural: integracion de un objeto en una escena existente con mezcla coherente de bordes, sombras y perspectiva.
-- Correccion de perspectiva de objetos insertados en una imagen.
-- Control de iluminacion: rimlight solar, luz frontal, sombras oscuras y luz posterior.
-- Anadido de elementos ambientales: agua, salpicaduras, niebla y luna.
-- Generacion de imagenes condicionada por el modelo base Ideogram-4.6-dev.
-- Uso dentro de ComfyUI mediante el flujo de adaptadores LoRA.
-- Soporte de tool calling / function calling: no disponible (no es un modelo de lenguaje).
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: limitadas al ingles segun los metadatos.
-- Modo thinking, vision o audio: no disponible.
+- Edición de imágenes por instrucción en lenguaje natural: fusión de un objeto en una escena existente ("blend the object into the image seamlessly").
+- Corrección de perspectiva del objeto insertado.
+- Ajuste de iluminación: luz de contorno (rimlight), luz frontal, luz trasera, sombras oscuras.
+- Adición de elementos de escena: agua, salpicaduras, niebla, luna.
+- Preservación de la imagen original sin desplazamiento de píxel ni de color, según el autor.
+- Integración en ComfyUI mediante flujos de nodos y adaptadores LoRA.
+- Compatibilidad con muestreo acelerado de 2 pasos (DMD2) tras conversión a Comfy.
+- No se documenta soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multilingües más allá del inglés.
 
 ## Casos de uso
 
-- Integracion de producto en fotografia de catalogo: insertar un objeto recortado en una escena de estudio o lifestyle y pedir al adaptador que mezcle el objeto con el fondo, ajuste la perspectiva y anada sombras coherentes; adecuado porque el LoRA esta entrenado especificamente para esa tarea de blending.
-- Correccion de composiciones en postproduccion: dada una imagen con un objeto mal integrado, aplicar el adaptador con la instruccion "fix perspective" para alinear la geometria del objeto con la escena.
-- Iluminacion artistica rapida: anadir rimlight, luz frontal o sombras a una imagen existente sin rehacer la escena, util para pruebas de direccion de arte y moodboards.
-- Creacion de escenas ambientales: incorporar agua, niebla, luna o salpicaduras a una imagen base para generar variaciones de atmosfera en ilustracion y concept art.
-- Prototipado en ComfyUI: construir un flujo de nodos que combine el modelo base Ideogram-4.6-dev con este LoRA para iterar sobre variantes de una misma imagen dentro de un pipeline de diseno.
-- Experimentacion en investigacion de adaptadores: servir como referencia de un LoRA de edicion de imagen para comparar estrategias de blending y control de iluminacion frente a otros adaptadores.
-- Generacion de material para videojuegos o narrativa visual: producir variantes de una escena con distintos estados ambientales (dia, noche, niebla, agua) a partir de una imagen maestra.
+- Composición publicitaria: insertar un producto en una fotografía de estilo de vida y ajustar perspectiva e iluminación para que la integración resulte creíble, aprovechando la ausencia de deriva de color que destaca el autor.
+- Retoque fotográfico de escenarios: añadir niebla, agua o salpicaduras a una imagen existente mediante instrucciones textuales, útil para variaciones rápidas de una misma escena.
+- Prototipado de conceptos visuales: generar variantes de una escena con luz frontal, trasera o de contorno para explorar direcciones de arte antes de un render final.
+- Flujos de trabajo en ComfyUI: encadenar el adaptador con nodos de upscaling, control de profundidad o segmentación para pipelines de edición por lotes.
+- Creación de contenido para redes y webs: producir variaciones de una imagen base con objetos añadidos y sombras coherentes sin rehacer la escena completa.
+- Pruebas de investigación sobre adaptadores LoRA de edición: el repositorio sirve como referencia para estudiar la conversión de LoRA DMD2 de 2 pasos a Comfy y comparar la estabilidad de color frente a otros adaptadores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; depende del modelo base Ideogram-4.6-dev, cuyos requisitos no se documentan en la informacion proporcionada.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: ComfyUI (indicado en los tags y en los ejemplos de la model card); otros entornos no confirmados.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explícita; depende del modelo base Ideogram-4.6-dev, cuyos requisitos no se detallan en la información proporcionada. El adaptador en sí ocupa 0,3 GB.
+- GPU recomendadas: no disponible; al tratarse de un modelo de difusión de imagen, se requiere una GPU con VRAM suficiente para el modelo base, pero no se especifican modelos concretos.
+- Cabe en GPU de consumo: no disponible; no se confirma ni se descarta.
+- Opciones de despliegue: ComfyUI (mencionado explícitamente en los tags y en la model card); no se documentan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un adaptador de difusión.
+- Latencia y throughput: no disponibles; la referencia a un LoRA DMD2 de 2 pasos sugiere la posibilidad de muestreo acelerado, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Modelo base | Contexto / entrada | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| FUSION Ideogram-4.6 (siraxe) | LoRA de edicion de imagen | Ideogram-4.6-dev | Instruccion en ingles + imagen | no disponible | Hugging Face, 0 descargas |
-| H3_Image_experiments (siraxe) | Adaptador experimental de imagen | no disponible | no disponible | no disponible | Hugging Face |
-| Ideogram-4.6-dev (ideogram-ai) | Modelo de difusion de imagen | — | Texto / imagen | no disponible | Hugging Face |
+| FUSION_ideogram_4.6 (siraxe) | LoRA sobre Ideogram-4.6-dev | No disponible (repo de 0,3 GB) | No disponible | No disponible | Hugging Face, 0 descargas, 59 likes |
+| H3_Image_experiments (siraxe) | Adaptador de edición de imagen | No disponible | No disponible | No disponible | Hugging Face; el autor lo considera superior a FUSION |
+| Ideogram-4.6-dev-DMD2-2steps (linoyts) | LoRA DMD2 de 2 pasos sobre Ideogram-4.6-dev | No disponible | No disponible | No disponible | Hugging Face; usado como base para la conversión a Comfy |
 
-No se dispone de datos de rendimiento ni de especificaciones tecnicas de los modelos comparables en la informacion proporcionada, por lo que la comparacion se limita a tipo de artefacto, modelo base y disponibilidad.
+No se dispone de datos de benchmarks ni de parámetros para establecer una comparación cuantitativa con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- No se publica licencia: no hay certeza sobre el uso comercial del adaptador ni sobre las condiciones que impone el modelo base Ideogram-4.6-dev.
-- El repositorio tiene 0 descargas y caracter experimental; no hay evidencia de validacion por terceros.
-- Solo se declara soporte de ingles; los prompts en otros idiomas pueden degradar el resultado.
-- No hay informacion sobre sesgos del adaptador ni sobre la composicion del dataset de entrenamiento.
-- Riesgo de alucinacion visual: como todo modelo de difusion, puede generar detalles inconsistentes, objetos duplicados o artefactos en bordes y sombras.
-- Dependencia estricta del modelo base: el LoRA no funciona de forma autonoma y requiere cargar Ideogram-4.6-dev.
-- No se documentan requisitos de hardware, versiones de ComfyUI ni compatibilidad con otras herramientas.
-- El autor lo presenta como parte de una linea de experimentos (H3_Image_experiments), sin garantias de mantenimiento.
-- No es un modelo de lenguaje: no soporta tool calling, agentes ni razonamiento textual.
+- El propio autor indica que el resultado no es tan bueno como su experimento H3_Image_experiments.
+- La licencia no está declarada en la ficha de Hugging Face, por lo que el uso comercial queda sin garantía legal hasta que el autor la especifique.
+- Solo se declara soporte de inglés; las instrucciones en otros idiomas no están verificadas.
+- Al ser un adaptador LoRA, su comportamiento depende del modelo base Ideogram-4.6-dev y de la versión concreta de este; cambios en el base pueden degradar los resultados.
+- La intensidad recomendada (0,7-1,4) es un rango amplio; fuera de él no se documenta el comportamiento.
+- Riesgo de alucinación visual: como todo modelo de difusión, puede introducir artefactos o elementos no solicitados al fusionar objetos, aunque el autor afirma que no hay deriva de color ni de píxel.
+- No hay información sobre sesgos, resolución nativa, ni sobre el dataset de entrenamiento.
+- El repositorio tiene cero descargas registradas, lo que limita la validación comunitaria del adaptador.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/siraxe/FUSION_ideogram_4.6
-- Repositorio relacionado del autor: https://huggingface.co/siraxe/H3_Image_experiments
+- Hugging Face: https://huggingface.co/siraxe/FUSION_ideogram_4.6
 - Modelo base: https://huggingface.co/ideogram-ai/Ideogram-4.6-dev
+- Experimento comparativo del autor: https://huggingface.co/siraxe/H3_Image_experiments
+- LoRA DMD2 de 2 pasos: https://huggingface.co/linoyts/Ideogram-4.6-dev-DMD2-2steps

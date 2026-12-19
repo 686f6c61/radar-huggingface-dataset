@@ -2,95 +2,85 @@
 
 ## Resumen
 
-`findly-search-models` es un repositorio espejo que contiene el paquete de modelos ONNX Runtime para Android del sistema Aves Smart Search. No es un modelo entrenado por el autor del repositorio, sino una copia byte a byte de los artefactos convertidos del modelo OpenCLIP ViT-B/32 entrenado sobre LAION-2B (variante `laion2b_s34b_b79k`). El repositorio lo publica el usuario sangwan001 bajo licencia MIT y su función es servir como espejo reproducible de los ficheros ONNX ya cuantizados que usa la aplicación Aves.
+`sangwan001/findly-search-models` es un espejo de artefactos ONNX Runtime para clasificación de imágenes zero-shot, publicado por el usuario `sangwan001` bajo licencia MIT. El contenido corresponde a un pack de modelos de búsqueda visual por texto ("smart search") extraído del proyecto Aves (Android), en concreto una exportación de OpenCLIP ViT-B/32 entrenado sobre LAION-2B (`laion2b_s34b_b79k`), con cuantización dinámica y formato `.ort`. El repositorio ocupa 0,2 GB y contiene únicamente los archivos convertidos del modelo y del tokenizador, sin código de aplicación.
 
-El modelo subyacente es un CLIP de dos torres (imagen y texto) con arquitectura ViT-B/32 para la rama visual y un transformer de texto con tokenizador BPE de OpenAI CLIP. Produce embeddings de 512 dimensiones L2-normalizados que permiten clasificación zero-shot de imágenes mediante comparación con prompts de texto. El paquete está exportado a ONNX Runtime y cuantizado dinámicamente, lo que lo hace apto para ejecución en dispositivos móviles Android sin GPU dedicada.
+El modelo resuelve la tarea de alinear representaciones de imagen y texto en un espacio común de 512 dimensiones, lo que permite clasificar imágenes contra etiquetas textuales arbitrarias sin entrenamiento adicional (zero-shot image classification). Su relevancia práctica es que ofrece un pipeline de búsqueda visual ligero y portable para dispositivos Android y entornos con ONNX Runtime, sin necesidad de GPU dedicada ni de infraestructura de servidor.
 
-Su relevancia es acotada: no es un modelo de propósito general ni un LLM, sino un artefacto de despliegue para búsqueda visual y clasificación zero-shot en el borde. Resulta útil para quien necesite reproducir exactamente el pipeline de Aves o reutilizar un CLIP ViT-B/32 en formato ORT para aplicaciones móviles con requisitos de tamaño reducido (unos 164 MB de pesos en total).
+No se dispone de información sobre idiomas soportados, datos de entrenamiento detallados más allá de LAION-2B, ni resultados de benchmarks publicados en la información disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CLIP de dos torres: ViT-B/32 (imagen) + transformer de texto con tokenizador BPE de OpenAI CLIP |
-| Parametros totales | no disponible (ViT-B/32, del orden de 150M en el modelo original; el paquete incluye dos ficheros ORT separados) |
+| Arquitectura | Transformer de dos torres (CLIP): ViT-B/32 para imagen y transformer de texto BPE |
+| Parametros totales | no disponible (no declarado en la model card) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 77 tokens para la rama de texto |
-| Tipos de cuantizacion | cuantizacion dinamica aplicada durante la exportacion a ONNX Runtime (no se detalla el esquema exacto en la model card) |
-| Idiomas soportados | no disponible (el tokenizador BPE de CLIP esta orientado a ingles) |
-| Licencia | MIT para los artefactos del modelo; el codigo upstream de Aves es BSD-3-Clause |
-| Formato de pesos | ONNX Runtime (`.ort`), mas vocabulario BPE en `.txt.gz` |
-| Dimension del embedding | 512, L2-normalizado |
-| Entrada de imagen | RGB, 224x224 tras recorte central con redimensionado del lado corto |
-| Tamano del repo | 0.2 GB |
-| Ficheros del paquete | `image.ort` (96.259.920 bytes), `text.ort` (67.919.656 bytes), `bpe_simple_vocab_16e6.txt.gz` (1.356.917 bytes) |
+| Longitud de contexto | 77 tokens de texto (ventana del encoder de texto CLIP) |
+| Tipos de cuantizacion | Cuantizacion dinamica (exportacion ONNX Runtime); no se detallan esquemas concretos |
+| Idiomas soportados | no disponible |
+| Licencia | MIT (artefactos del modelo); BSD-3-Clause para el script de conversion upstream de Aves |
+| Formato de pesos | ONNX Runtime (`.ort`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es OpenCLIP ViT-B/32 entrenado sobre LAION-2B con la configuracion `laion2b_s34b_b79k`. La rama visual es un Vision Transformer con parches de 32x32 y la rama de texto es un transformer que procesa hasta 77 tokens con el tokenizador BPE de OpenAI CLIP. Ambas ramas proyectan a un espacio comun de 512 dimensiones, lo que permite calcular similitud coseno entre embeddings de imagen y de texto para clasificacion zero-shot o recuperacion multimodal.
+El modelo sigue la arquitectura CLIP de dos torres con codificadores independientes: un Vision Transformer ViT-B/32 que procesa imágenes RGB de 224×224 tras redimensionar el lado corto y aplicar un recorte central, y un encoder de texto basado en BPE con vocabulario de OpenAI CLIP y longitud máxima de 77 tokens. Ambos codificadores proyectan a un embedding de 512 dimensiones que se normaliza con L2, de modo que la similitud coseno entre imagen y texto actúa como puntuación de clasificación.
 
-El entrenamiento original se realizo sobre pares imagen-texto de LAION-2B mediante objetivo contrastivo. La model card no aporta detalles sobre numero exacto de tokens, composicion del dataset ni si hubo etapas de ajuste fino adicionales. La conversion a ONNX Runtime con cuantizacion dinamica la realizo el proyecto upstream Aves, no el autor de este espejo; el repositorio se limita a replicar los tres ficheros con sus hashes SHA-256 fijados para garantizar reproducibilidad.
+El entrenamiento upstream corresponde a OpenCLIP ViT-B/32 sobre el dataset LAION-2B, con la variante `laion2b_s34b_b79k`. Los artefactos incluidos en este repositorio son copias byte a byte de la exportación a ONNX, cuantización dinámica y conversión a formato ONNX Runtime realizada por el proyecto Aves (revisión `505b7504cf51b7d2cb641febb019955b04878df9`). La model card incluye hashes SHA-256 fijados para los tres archivos (`image.ort`, `text.ort` y el vocabulario BPE comprimido), lo que permite verificar la integridad de la descarga. No se documentan detalles adicionales de entrenamiento (número de tokens, composición del dataset, RLHF/DPO) en la información disponible.
 
 ## Capacidades
 
-- Clasificacion zero-shot de imagenes mediante comparacion con etiquetas de texto arbitrarias.
-- Generacion de embeddings de imagen (512 dimensiones, L2-normalizados) para busqueda visual y similitud.
-- Generacion de embeddings de texto (512 dimensiones) en el mismo espacio latente que las imagenes.
-- Recuperacion imagen-texto y texto-imagen (retrieval multimodal).
-- Ejecucion en ONNX Runtime, orientada a dispositivos Android y entornos sin GPU.
-- No soporta tool calling ni function calling.
-- No es un modelo generativo de texto ni soporta razonamiento multi-paso ni modo thinking.
-- No dispone de capacidades de audio ni de vision mas alla de la codificacion de imagen.
-- Soporte multilingue: no disponible; el tokenizador BPE de CLIP esta pensado para ingles.
+- Clasificación de imágenes zero-shot mediante etiquetas textuales arbitrarias.
+- Búsqueda visual por texto (texto-a-imagen) usando similitud coseno en el espacio de embeddings de 512 dimensiones.
+- Extracción de embeddings de imagen y de texto normalizados L2, reutilizables para indexación y recuperación.
+- Procesamiento de imágenes RGB con preprocesado fijo (redimensionado del lado corto y recorte central a 224×224).
+- Tokenización de texto con BPE de OpenAI CLIP y ventana de 77 tokens.
+- Ejecución portable en ONNX Runtime, orientada a dispositivos Android y entornos sin GPU.
+- No se documentan capacidades de generación de texto, razonamiento, código, tool calling, agentes ni visión generativa.
 
 ## Casos de uso
 
-- Busqueda visual en aplicaciones moviles: indexar embeddings de imagenes en el dispositivo y recuperar por similitud con una consulta de texto, aprovechando el formato ORT y el tamano reducido del paquete.
-- Clasificacion zero-shot de fotos en Android: etiquetar imagenes con categorias definidas en tiempo de ejecucion sin reentrenar, usando la rama de texto para generar los prototipos de clase.
-- Moderacion o filtrado de contenido en el borde: comparar imagenes contra prompts de texto de categorias sensibles antes de subirlas a un servidor, con inferencia local.
-- Organizacion automatica de galerias: agrupar fotos por similitud semantica calculando embeddings y aplicando clustering sobre los vectores de 512 dimensiones.
-- Deduplicacion y near-duplicate detection: detectar imagenes casi identicas comparando embeddings normalizados con umbral de similitud coseno.
-- Preanotacion de datasets: generar etiquetas candidatas zero-shot para acelerar el etiquetado humano en pipelines de vision por computador.
-- Prototipado rapido de funciones de busqueda multimodal: validar la viabilidad de un producto de busqueda por texto sobre un catalogo de imagenes antes de invertir en un modelo mayor.
+- Búsqueda visual en aplicaciones móviles Android: el pack `.ort` está pensado para ejecutarse en ONNX Runtime en dispositivo, permitiendo buscar fotos por descripción textual sin enviar imágenes a un servidor.
+- Clasificación zero-shot de imágenes en pipelines de datos: etiquetar un conjunto de imágenes contra categorías definidas en tiempo de inferencia sin reentrenar, usando las puntuaciones de similitud texto-imagen.
+- Moderación y filtrado de contenido: comparar imágenes contra listas de etiquetas textuales para detectar categorías no deseadas en flujos de subida de contenido.
+- Organización automática de bibliotecas de imágenes: generar embeddings de 512 dimensiones para indexar y agrupar fotografías por similitud o por consultas en lenguaje natural.
+- Recuperación multimodal en catálogos de producto: indexar imágenes de inventario y recuperarlas mediante consultas textuales, aprovechando la normalización L2 de los embeddings.
+- Verificación de integridad en despliegues: los hashes SHA-256 fijados en la model card permiten validar que los artefactos `.ort` desplegados coinciden con la revisión upstream.
+- Prototipado de sistemas de búsqueda visual en entornos con recursos limitados: al estar cuantizado dinámicamente y en formato ONNX Runtime, puede ejecutarse en CPU sin infraestructura de GPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de ImageNet zero-shot, retrieval ni latencia. El modelo original OpenCLIP ViT-B/32 LAION-2B tiene resultados publicados en su propia model card y en el paper de OpenCLIP, pero no se reproducen aqui al no estar en la informacion proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el paquete completo ocupa unos 164 MB en disco; en inferencia CPU el consumo de RAM es del orden de unos cientos de MB segun el runtime.
-- GPU recomendadas: no requiere GPU; esta pensado para CPU y para aceleracion NNAPI en Android mediante ONNX Runtime.
-- Cabe en cualquier GPU consumer e incluso en dispositivos moviles de gama media.
-- Opciones de despliegue: ONNX Runtime (Python, C++, Java/Kotlin para Android), con posibles aceleradores NNAPI o XNNPACK.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
-- El modelo esta dividido en dos ficheros (`image.ort` y `text.ort`), lo que permite cargar solo la rama necesaria segun el caso de uso.
+- VRAM estimada para inferencia: no disponible de forma explícita; los artefactos pesan aproximadamente 96 MB (`image.ort`) y 68 MB (`text.ort`), lo que sugiere un consumo de memoria del orden de cientos de MB en CPU o GPU.
+- GPU recomendadas: no se especifican; el formato ONNX Runtime y el origen Android indican ejecución principal en CPU.
+- Cabe en GPU consumer: sí, por tamaño de los artefactos, aunque no hay datos de rendimiento publicados.
+- Opciones de despliegue: ONNX Runtime (formato nativo `.ort`); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto texto | Embedding | Licencia | Formato |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| findly-search-models (este) | ViT-B/32 (~150M, no confirmado) | 77 tokens | 512 | MIT | ONNX Runtime cuantizado |
-| OpenCLIP ViT-B/32 LAION-2B (original) | ~150M | 77 tokens | 512 | MIT | safetensors / PyTorch |
-| OpenAI CLIP ViT-B/32 | ~150M | 77 tokens | 512 | MIT | PyTorch |
-| SigLIP Base | no disponible en esta ficha | no disponible | no disponible | no disponible | no disponible |
+| sangwan001/findly-search-models (OpenCLIP ViT-B/32 LAION-2B, ONNX) | no disponible | 77 tokens de texto | no disponible | MIT | Hugging Face, formato `.ort` |
+| laion/CLIP-ViT-B-32-laion2B-s34B-b79K | no disponible | 77 tokens de texto | no disponible | MIT (según model card del espejo) | Hugging Face, pesos originales |
+| sliderforthewin/aves-smart-search | no disponible | 77 tokens de texto | no disponible | BSD-3-Clause (proyecto Aves) | Hugging Face, incluye código de conversión |
 
-La comparativa con SigLIP u otros CLIP modernos no puede completarse con rigor porque la informacion proporcionada no incluye sus especificaciones. La diferencia principal de este repositorio frente al OpenCLIP original es el formato: ONNX Runtime cuantizado y dividido en dos ficheros, listo para movil, frente a pesos PyTorch/safetensors.
+La comparativa se limita a los modelos referenciados en la model card; no se dispone de datos de benchmarks para establecer diferencias de rendimiento entre ellos.
 
 ## Limitaciones y advertencias
 
-- El tokenizador de texto es el BPE de OpenAI CLIP, orientado a ingles; el rendimiento en castellano u otros idiomas puede degradarse notablemente.
-- Es un modelo contrastivo, no generativo: no produce texto, no razona y no soporta agentes ni tool calling.
-- Riesgo de sesgo heredado de LAION-2B: los pares imagen-texto de LAION pueden contener sesgos demograficos y culturales que se reflejan en los embeddings.
-- La cuantizacion dinamica puede introducir una perdida de precision respecto al modelo original en formato flotante; la model card no cuantifica esa degradacion.
-- El repositorio es un espejo, no el proyecto upstream; para soporte, issues o actualizaciones conviene acudir al repositorio Aves Smart Search original.
-- La licencia MIT cubre los artefactos del modelo, pero el codigo de la aplicacion Aves es BSD-3-Clause y no esta incluido aqui.
-- No se especifican limitaciones de contexto mas alla de los 77 tokens de la rama de texto.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de uso en produccion.
+- Sesgos conocidos: no documentados en la información disponible; al derivar de LAION-2B, hereda las características del dataset upstream, no descritas aquí.
+- Riesgo de alucinación: no aplica en el sentido generativo, pero la clasificación zero-shot puede producir puntuaciones poco fiables ante etiquetas ambiguas o imágenes fuera de distribución.
+- Limitaciones de contexto o idioma: la ventana de texto es de 77 tokens y no se declaran idiomas soportados; el vocabulario BPE es el de OpenAI CLIP.
+- Restricciones de licencia: los artefactos del modelo son MIT; el script de conversión upstream es BSD-3-Clause y no se incluye en este repositorio. Deben respetarse ambas licencias en caso de redistribución.
+- Caveat de producción: el repositorio es un espejo sin código de aplicación; no incluye pipeline de preprocesado ni servidor de inferencia, por lo que el integrador debe implementar el preprocesado (redimensionado, recorte central 224×224, normalización) y la tokenización BPE.
+- El repositorio registra 0 descargas y 0 likes, y no cuenta con documentación de benchmarks ni de rendimiento en producción.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/sangwan001/findly-search-models
-- Modelo upstream Aves Smart Search: https://huggingface.co/sliderforthewin/aves-smart-search
-- Revision concreta del upstream: https://huggingface.co/sliderforthewin/aves-smart-search/tree/505b7504cf51b7d2cb641febb019955b04878df9/openclip-vitb32-laion2b-v1
-- OpenCLIP LAION ViT-B/32 s34B b79K: https://huggingface.co/laion/CLIP-ViT-B-32-laion2B-s34B-b79K
+- Hugging Face: https://huggingface.co/sangwan001/findly-search-models
+- Proyecto Aves Smart Search (upstream): https://huggingface.co/sliderforthewin/aves-smart-search
+- Revisión upstream concreta: https://huggingface.co/sliderforthewin/aves-smart-search/tree/505b7504cf51b7d2cb641febb019955b04878df9/openclip-vitb32-laion2b-v1
+- Modelo OpenCLIP LAION-2B original: https://huggingface.co/laion/CLIP-ViT-B-32-laion2B-s34B-b79K

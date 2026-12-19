@@ -2,57 +2,56 @@
 
 ## Resumen
 
-`alexcsl10/image-recolorization-dl` es un conjunto de checkpoints y exportaciones ONNX para colorización de imágenes en el espacio de color CIELAB, desarrollado por el autor alexcsl10 como proyecto final de la asignatura COMP6826001 (Deep Learning) de la Universidad BINUS. El modelo resuelve el problema de image-to-image de pasar una imagen en escala de grises (canal L) a una imagen a color (canales a y b), empleando arquitecturas clásicas de visión: un autoencoder CNN de referencia, una U-Net con backbone ResNet-18, una Pix2Pix con discriminador PatchGAN y, como experimento adicional, un modelo de difusión basado en paleta.
+`alexcsl10/image-recolorization-dl` es un repositorio de checkpoints de deep learning para colorizacion de imagenes en escala de grises, desarrollado por el usuario alexcsl10 en el marco del proyecto final de la asignatura COMP6826001 Deep Learning de la BINUS University. El modelo resuelve la tarea image-to-image de reconstruir los canales de cromaticidad (a, b) del espacio CIELAB a partir del canal de luminancia (L), y se publica como pesos PyTorch (`*_best.pt`) junto con exportaciones ONNX listas para ejecutarse en navegador mediante `onnxruntime-web`.
 
-El repositorio tiene un tamaño de 0,4 GB e incluye pesos en PyTorch (`.pt`) y exportaciones ONNX autocontenidas (opset 17) pensadas para ejecutarse en navegador mediante `onnxruntime-web`, lo que lo hace especialmente útil como material didáctico y como demo interactiva. No se trata de un modelo de lenguaje ni de propósito general: es un modelo de visión especializado, con una ventana de entrada fija de 256x256 píxeles y sin soporte de texto, tool calling ni capacidades multilingües.
+El repositorio incluye tres arquitecturas entrenadas y comparadas experimentalmente: un autoencoder CNN base, una U-Net con backbone ResNet-18 y un generador Pix2Pix con discriminador PatchGAN, ademas de un experimento de difusion por paletas (Palette Diffusion con DDIM de 50 pasos). Los mejores resultados se obtienen con la U-Net ResNet-18 afinada (PSNR 24,30 dB, SSIM 0,9413, LPIPS 0,1526, FID 39,97) y con Pix2Pix afinado en terminos de FID (31,55).
 
-Su relevancia actual es acotada: sirve como referencia reproducible de un pipeline completo de colorización con métricas objetivas (PSNR, SSIM, LPIPS, FID) sobre 1.200 imágenes de COCO, y como ejemplo de despliegue ONNX en el navegador. No compite con modelos de difusión modernos para colorización en calidad visual, pero sí ofrece un punto de comparación claro entre enfoques generativos y deterministas.
+Es relevante como referencia reproducible y ligera (repo de 0,4 GB) para tareas de colorizacion, con licencia MIT, demo web publica en Hugging Face Spaces y codigo fuente disponible en GitHub. No es un modelo de lenguaje: no tiene parametros de lenguaje, contexto ni soporte multilingue.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | U-Net con backbone ResNet-18; Pix2Pix con discriminador PatchGAN; autoencoder CNN; difusión basada en paleta (variante experimental) |
+| Arquitectura | U-Net con backbone ResNet-18; Pix2Pix (generador + discriminador PatchGAN); autoencoder CNN base; Palette Diffusion (experimento) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica; entrada de imagen fija de 256x256 píxeles |
-| Tipos de cuantizacion | no disponible (solo se documentan pesos FP32 en `.pt` y exportaciones ONNX) |
-| Idiomas soportados | no aplica (modelo de visión, sin procesamiento de lenguaje) |
+| Longitud de contexto | no aplica (modelo de vision image-to-image) |
+| Tipos de cuantizacion | no disponible (exportacion ONNX opset 17; no se documentan cuantizaciones) |
+| Idiomas soportados | no aplica |
 | Licencia | MIT |
-| Formato de pesos | PyTorch (`.pt`) y ONNX (opset 17) |
+| Formato de pesos | PyTorch (`.pt`) y ONNX (opset 17, autocontenido para `onnxruntime-web`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo principal (`ft_unet_resnet18`) es una U-Net cuyo encoder es un ResNet-18, entrenada para predecir los canales a y b de CIELAB a partir del canal L. El entrenamiento se realizó en dos fases: 30 épocas iniciales y 15 épocas de fine-tuning con una función de pérdida combinada de L1 y LPIPS, junto con un scheduler de learning rate coseno. La variante Pix2Pix (`ft_pix2pix`) emplea un generador U-Net y un discriminador PatchGAN, con fine-tuning adicional que incorpora L1, LPIPS, EMA de pesos y cosine LR. También se incluye un autoencoder CNN de referencia y un modelo de difusión basado en paleta con muestreo DDIM de 50 pasos, que obtuvo resultados muy inferiores.
+El repositorio agrupa varios experimentos de colorizacion en CIELAB a resolucion 256x256. La arquitectura principal es una U-Net con encoder ResNet-18 preentrenado, entrenada inicialmente durante 30 epocas y afinada 15 epocas adicionales con una combinacion de perdidas L1 + LPIPS y programacion de learning rate coseno (`ft_unet_resnet18`). En paralelo se entrena un Pix2Pix con generador U-Net y discriminador PatchGAN, tambien afinado 15 epocas con L1 + LPIPS, EMA y cosine LR (`ft_pix2pix`). Como linea base se incluye un autoencoder CNN simple (`baseline_cnn_ae`) y, como experimento adicional, una Palette Diffusion con muestreo DDIM de 50 pasos, que obtiene resultados muy inferiores.
 
-El conjunto de evaluación son 1.200 imágenes de COCO redimensionadas a 256x256. No se especifica en la información disponible el número de imágenes de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de data augmentation más allá del redimensionado. La innovación técnica destacable es la exportación ONNX autocontenida para `onnxruntime-web`, que permite inferencia en el navegador sin backend, y la comparación sistemática entre enfoques deterministas (U-Net, Pix2Pix) y generativos (difusión) bajo las mismas métricas.
+La evaluacion se realiza sobre 1.200 imagenes de COCO a 256x256 con las metricas PSNR, SSIM, LPIPS y FID. No se documenta el numero de tokens ni la composicion exacta del dataset de entrenamiento mas alla de la evaluacion sobre COCO; no se menciona RLHF, DPO ni tecnicas de alineacion, al tratarse de un modelo generativo de vision supervisado. Los checkpoints exportados a ONNX en opset 17 estan pensados para inferencia en navegador con `onnxruntime-web`, lo que constituye el principal rasgo de despliegue destacable.
 
 ## Capacidades
 
-- Colorización de imágenes en escala de grises a color en el espacio CIELAB, con entrada fija de 256x256 píxeles.
-- Generación de los canales cromáticos a y b a partir del canal de luminancia L.
-- Inferencia en navegador mediante ONNX (opset 17) y `onnxruntime-web`.
-- Inferencia en Python con PyTorch a partir de los checkpoints `.pt`.
-- Evaluación cuantitativa reproducible con PSNR, SSIM, LPIPS y FID sobre COCO.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
-- No tiene capacidades multilingües ni de texto: es exclusivamente visión.
-- No dispone de modo thinking, visión multimodal, audio ni otras capacidades especiales.
+- Colorizacion de imagenes en escala de grises a color en espacio CIELAB (prediccion de canales a y b a partir de L).
+- Generacion image-to-image a resolucion 256x256.
+- Tres variantes seleccionables segun el compromiso entre fidelidad perceptual y realismo: U-Net ResNet-18 afinada (mejor PSNR/SSIM/LPIPS) y Pix2Pix afinado (mejor FID).
+- Exportacion ONNX autocontenida para inferencia en navegador via `onnxruntime-web`.
+- Demo web publica en Hugging Face Spaces.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingues (no es un modelo de lenguaje).
+- No dispone de modo thinking, vision de alto nivel, audio ni otras modalidades.
 
 ## Casos de uso
 
-- Restauración de fotografías antiguas en blanco y negro: el modelo `ft_unet_resnet18` ofrece el mejor PSNR (24,30 dB) y SSIM (0,9413), adecuado para colorizar retratos y escenas históricas con resultados deterministas y reproducibles.
-- Demo interactiva en navegador: las exportaciones ONNX permiten integrar la colorización en una web sin servidor, usando `onnxruntime-web` para procesar imágenes del usuario en el cliente.
-- Material didáctico en cursos de deep learning: el repositorio incluye cuatro arquitecturas comparadas con métricas homogéneas, lo que facilita explicar las diferencias entre autoencoders, U-Net, GANs y difusión.
-- Preprocesado en pipelines de visión: colorizar imágenes en escala de grises antes de alimentar modelos de detección o segmentación que esperan entrada RGB.
-- Generación de variantes cromáticas para ilustración y cómic: la variante Pix2Pix (`ft_pix2pix`), con el mejor FID (31,55), produce resultados más plausibles perceptualmente aunque con peor PSNR.
-- Investigación comparativa de métricas: el conjunto permite estudiar la correlación entre PSNR/SSIM y LPIPS/FID en tareas de colorización, ya que las arquitecturas ordenan de forma distinta según la métrica.
-- Prototipado rápido de colorización en aplicaciones móviles o de escritorio: el tamaño reducido del repo (0,4 GB) y la exportación ONNX facilitan el despliegue en entornos con recursos limitados.
+- Restauracion de fotografias historicas en blanco y negro: la U-Net ResNet-18 afinada (SSIM 0,9413, LPIPS 0,1526) produce colorizaciones perceptuales coherentes sobre imagenes de 256x256, adecuada para archivos y colecciones digitalizadas.
+- Colorizacion en el navegador sin backend: las exportaciones ONNX opset 17 permiten ejecutar la inferencia en cliente con `onnxruntime-web`, util para aplicaciones web de edicion fotografica que no quieren enviar imagenes a un servidor.
+- Prototipado academico y docencia: el repositorio incluye cuatro experimentos comparados con metricas estandar (PSNR, SSIM, LPIPS, FID) y codigo en GitHub, lo que lo hace util como material de referencia para asignaturas de deep learning.
+- Preprocesado para pipelines de vision: colorizar imagenes monocromas antes de alimentar modelos posteriores que esperan entrada RGB, por ejemplo en clasificacion o deteccion sobre datasets historicos.
+- Generacion de variantes cromaticas para aumentacion de datos: aplicar la colorizacion a imagenes en grises de un dataset para obtener pares L/RGB adicionales de entrenamiento.
+- Evaluacion comparativa de arquitecturas image-to-image: usar los checkpoints base, U-Net y Pix2Pix como lineas base reproducibles frente a nuevos metodos de colorizacion.
+- Demo interactiva en Spaces: el Space publico permite probar la colorizacion sin instalar dependencias, util para validar calidad antes de integrar el modelo en un producto.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre el conjunto de test de COCO (1.200 imágenes, 256x256), según la model card:
+Resultados en el conjunto de test de COCO (1.200 imagenes, 256x256) segun la model card:
 
-| Experimento | Arquitectura | Épocas | PSNR (dB) | SSIM | LPIPS | FID |
+| Experimento | Arquitectura | Epocas | PSNR (dB) | SSIM | LPIPS | FID |
 |---|---|---:|---:|---:|---:|---:|
 | `baseline_cnn_ae` | Baseline CNN AE | 30 | 23,57 | 0,9258 | 0,1839 | 51,36 |
 | `e2_unet_resnet18` | U-Net ResNet-18 | 30 | 24,13 | 0,9410 | 0,1646 | 41,29 |
@@ -61,38 +60,39 @@ Resultados sobre el conjunto de test de COCO (1.200 imágenes, 256x256), según 
 | `ft_pix2pix` | Pix2Pix FT (L1 + LPIPS + EMA + Cosine LR) | 30 + 15 | 23,21 | 0,9182 | 0,1672 | 31,55 |
 | `m3_palette` | Palette Diffusion (50-step DDIM) | 30 | 12,07 | 0,4869 | 0,5300 | 69,57 |
 
+No se proporcionan comparaciones con modelos externos de colorizacion en la informacion disponible.
+
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; por el tamaño del repo (0,4 GB para todos los checkpoints) y la arquitectura ResNet-18/U-Net, la inferencia cabe holgadamente en GPUs de consumo.
-- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM es suficiente para inferencia a 256x256; una RTX 3060 o superior ofrece margen amplio.
-- Cabe en GPU de consumo: sí, incluidas GTX 1650, RTX 3050 y similares; también es viable en CPU para inferencia puntual.
-- Opciones de despliegue: PyTorch nativo (`.pt`), ONNX Runtime en Python, `onnxruntime-web` en navegador; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de visión de este tipo).
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explicita; el repo completo ocupa 0,4 GB y las exportaciones ONNX estan disenadas para ejecutarse en navegador, por lo que la huella de inferencia es reducida (compatible con CPU).
+- GPU recomendadas: no se especifican; al tratarse de una U-Net con backbone ResNet-18 a 256x256, cualquier GPU consumer moderna (por ejemplo RTX 3060 o superior) es mas que suficiente para inferencia.
+- Cabe en GPU consumer: si, previsiblemente en cualquier GPU con unos pocos GB de VRAM; tambien en CPU.
+- Opciones de despliegue: PyTorch (checkpoints `.pt`), ONNX Runtime (`onnx/*.onnx`, opset 17) y `onnxruntime-web` para navegador; demo publica en Hugging Face Spaces.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Entrada | Licencia | Disponibilidad | Métricas reportadas |
-|---|---|---|---|---|---|
-| `alexcsl10/image-recolorization-dl` | U-Net ResNet-18 / Pix2Pix / difusión | 256x256 | MIT | Hugging Face + ONNX | PSNR 24,30; SSIM 0,9413; FID 31,55 |
-| Colorization de Zhang et al. (2016) | Red profunda con clasificación de color | variable | no disponible | Referencia académica | no disponible |
-| DeOldify | GAN (NoGAN) | variable | MIT | GitHub | no disponible |
-| Colorful Image Colorization (caffe) | CNN con rebalanceo de clases | variable | no disponible | Caffe model zoo | no disponible |
+No se dispone de datos de modelos comparables en la informacion proporcionada. Como referencia interna, la comparativa entre las propias variantes del repositorio se resume a continuacion:
 
-No se dispone de datos de benchmarks homogéneos para comparar directamente con estas alternativas en la información proporcionada; las cifras del modelo de alexcsl10 corresponden a su propio protocolo de evaluación sobre COCO.
+| Variante | PSNR (dB) | SSIM | LPIPS | FID | Licencia | Formato |
+|---|---:|---:|---:|---:|---|---|
+| `ft_unet_resnet18` | 24,30 | 0,9413 | 0,1526 | 39,97 | MIT | PyTorch, ONNX |
+| `ft_pix2pix` | 23,21 | 0,9182 | 0,1672 | 31,55 | MIT | PyTorch, ONNX |
+| `baseline_cnn_ae` | 23,57 | 0,9258 | 0,1839 | 51,36 | MIT | PyTorch, ONNX |
 
 ## Limitaciones y advertencias
 
-- Entrada fija de 256x256 píxeles: imágenes de mayor resolución deben redimensionarse, lo que degrada el detalle fino.
-- La colorización es intrínsecamente ambigua: el modelo puede producir colores plausibles pero incorrectos respecto a la realidad (por ejemplo, tonos de piel o cielos).
-- El modelo de difusión basado en paleta presenta métricas muy pobres (PSNR 12,07; SSIM 0,4869), por lo que no es recomendable para producción.
-- No se documentan sesgos demográficos ni geográficos, pero al entrenarse sobre COCO puede reflejar la distribución de escenas y objetos de ese dataset.
-- Riesgo de resultados poco saturados o desaturados en imágenes con iluminación atípica o dominantes de color.
-- Licencia MIT: permite uso comercial y modificación, pero el autor no ofrece garantías ni soporte.
-- No apto para tareas de texto, agentes, tool calling ni procesamiento multilingüe.
-- La fecha de creación indicada (2026-12-10) es futura respecto a la información disponible; conviene verificar la vigencia del repositorio.
+- Resolucion fija de 256x256 en los experimentos documentados; no se indica soporte para resoluciones mayores.
+- El experimento Palette Diffusion obtiene metricas muy bajas (PSNR 12,07; SSIM 0,4869), por lo que no es recomendable para uso practico.
+- Sesgos conocidos: no documentados; al entrenarse sobre COCO, la colorizacion puede reflejar la distribucion de escenas y objetos de ese dataset.
+- Riesgo de alucinacion cromatica: la colorizacion es inherentemente ambigua (una imagen en grises admite multiples colorizaciones plausibles); el modelo puede asignar colores incorrectos a objetos poco representados.
+- Sin soporte de idiomas ni de texto; no es un modelo de lenguaje ni de proposito general.
+- Licencia MIT: permite uso comercial con atribucion y sin garantias; el autor no ofrece soporte ni mantenimiento documentado.
+- Proyecto academico con 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de validacion en produccion.
+- No se documentan cuantizaciones ni requisitos de hardware especificos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/alexcsl10/image-recolorization-dl
-- Demo en Hugging Face Spaces: https://huggingface.co/spaces/alexcsl10/image-recolorization-dl
-- Código fuente y experimentos en GitHub: https://github.com/alexcsl/image-recolorization-using-DL
+- Demo web (Hugging Face Space): https://huggingface.co/spaces/alexcsl10/image-recolorization-dl
+- Codigo fuente y experimentos (GitHub): https://github.com/alexcsl/image-recolorization-using-DL

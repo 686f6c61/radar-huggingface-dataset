@@ -5,7 +5,7 @@
   "author": "junwon25",
   "url": "https://huggingface.co/junwon25/qwen2.5-1.5b-nlp-intro-final2",
   "created_at": "2026-12-18T06:13:19.000Z",
-  "updated_at": "2026-12-18T06:13:20.000Z",
+  "updated_at": "2026-12-18T08:54:22.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -14,6 +14,8 @@
     "ko"
   ],
   "tags": [
+    "safetensors",
+    "qwen2",
     "ko",
     "base_model:Qwen/Qwen2.5-1.5B-Instruct",
     "base_model:finetune:Qwen/Qwen2.5-1.5B-Instruct",
@@ -23,13 +25,15 @@
   "likes": 0,
   "downloads_30d": 0,
   "trending_score": 0,
-  "parameters": null,
-  "parameters_human": null,
-  "storage_bytes": 0,
-  "storage_human": null,
+  "parameters": 1543714304,
+  "parameters_human": "1.54B",
+  "storage_bytes": 6186748283,
+  "storage_human": "6.2 GB",
   "context_length": null,
   "base_model": "Qwen/Qwen2.5-1.5B-Instruct",
-  "formats": [],
+  "formats": [
+    "safetensors"
+  ],
   "is_conversational": false,
   "gated": false,
   "disabled": false,

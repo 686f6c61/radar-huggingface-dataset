@@ -2,87 +2,83 @@
 
 ## Resumen
 
-LTX-2.5-Tenstorrent-Tensix es una conversión del modelo de generación de vídeo a partir de imagen Lightricks/LTX-2.5, adaptada por Xylolabs para ejecutarse sobre aceleradores Tenstorrent mediante la pila de software TT-NN (ttnn). No se trata de un modelo entrenado desde cero ni de un fine-tuning: es un componente cuantizado con formato de coma flotante por bloques (block floating point), orientado a la inferencia en hardware Tensix en lugar de GPU convencional.
+LTX-2.5-Tenstorrent-Tensix es una conversión cuantizada del modelo de generación de vídeo a partir de imagen (image-to-video) Lightricks/LTX-2.5, publicada por Xylolabs y adaptada para ejecutarse sobre aceleradores Tenstorrent mediante la pila TTNN. El repositorio incluye componentes del modelo (entre ellos el codificador de texto) con pesos almacenados en formatos de bloque de coma flotante propios del hardware Tensix (`bfloat8_b`, `bfloat4_b`), lo que permite reducir el tamaño de los pesos y aprovechar los bloques de cómputo matricial de esos chips.
 
-El repositorio incluye al menos un codificador de texto cuantizado en bfloat8_b y pesos en bfloat4_b por bloques (block0), lo que sugiere una estrategia de compresión agresiva para encajar el pipeline de difusión de vídeo en la memoria y el ancho de banda de los chips Tenstorrent. El tamaño del repositorio es de 26,9 GB, coherente con un modelo de vídeo de varios miles de millones de parámetros cuantizado.
+La relevancia de esta ficha radica en que no se trata de un modelo nuevo, sino de un empaquetado específico de hardware: el modelo base LTX-2.5 es un sistema de difusión para vídeo, y esta variante traslada su inferencia al ecosistema Tenstorrent (TTNN) en lugar de a GPUs NVIDIA o AMD. El repositorio ocupa 26,9 GB y está sujeto a acceso restringido (gated) y a la licencia comunitaria LTX-2.x.
 
-Su relevancia es doble: por un lado, demuestra la portabilidad del stack LTX-2.5 fuera del ecosistema CUDA; por otro, sirve como referencia práctica de cuantización block floating point sobre TT-NN. El acceso está restringido y sujeto a la licencia comunitaria de LTX-2.x, por lo que no es un modelo de uso libre sin condiciones.
+No se dispone de información pública sobre el número de parámetros, la longitud de contexto ni los idiomas soportados en la información proporcionada; todos esos campos se marcan como no disponibles.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base: difusión para image-to-video, Lightricks/LTX-2.5) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | block floating point: bfloat8_b y bfloat4_b (block0) |
-| Idiomas soportados | no disponible |
-| Licencia | ltx-2.x-community-license-agreement |
-| Formato de pesos | pesos TT-NN / ttnn cuantizados (no safetensors ni GGUF estándar) |
+| Arquitectura | No disponible (modelo base de difusión para image-to-video; pesos cuantizados en bloques para Tensix/TTNN) |
+| Parámetros totales | No disponible |
+| Parámetros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | Block floating point: `bfloat8_b`, `bfloat4_b` (bloques Tensix, block0) |
+| Idiomas soportados | No disponible |
+| Licencia | LTX-2.x Community License Agreement (`license:other`) |
+| Formato de pesos | Pesos cuantizados para TTNN/Tenstorrent (no se especifica safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente, Lightricks/LTX-2.5, es un generador de vídeo condicionado por imagen, presumiblemente basado en difusión latente con un codificador de texto asociado, tal como refleja la etiqueta "text-encoder" del repositorio. Xylolabs no aporta arquitectura propia: su trabajo consiste en portar y cuantizar los componentes del pipeline (codificador de texto y módulos de difusión) para que funcionen sobre TT-NN.
+El modelo base Lightricks/LTX-2.5 es un sistema de generación de vídeo condicionado por imagen, es decir, un pipeline de difusión que transforma una imagen de entrada en una secuencia de vídeo. Esta variante de Xylolabs no documenta cambios en la arquitectura del modelo base, sino en la representación de los pesos: se emplean formatos de bloque de coma flotante (`bfloat8_b` y `bfloat4_b`) con bloques de tipo `block0`, que son las representaciones nativas de los núcleos Tensix de Tenstorrent y que la pila TTNN sabe consumir directamente.
 
-La innovación técnica del repositorio es la cuantización en coma flotante por bloques: los pesos se agrupan en bloques y cada bloque comparte un exponente, con mantisas de 8 bits (bfloat8_b) o 4 bits (bfloat4_b). Este esquema reduce el ancho de banda de memoria, crítico en aceleradores Tensix, a costa de una pérdida de precisión que no se documenta en la información disponible. No se especifican tokens de entrenamiento, composición del dataset ni si hubo RLHF o DPO, ya que no se ha reentrenado el modelo. Tampoco se detalla el proceso de calibración de la cuantización.
+El repositorio se etiqueta como `component` y `text-encoder`, lo que sugiere que contiene piezas del pipeline (al menos el codificador de texto) en lugar de un único checkpoint monolítico. No se han publicado en la información disponible datos sobre el número de tokens de entrenamiento, la composición del dataset ni si el modelo base empleó RLHF, DPO u otras técnicas de ajuste. Tampoco se documentan innovaciones técnicas específicas de esta conversión más allá de la cuantización en bloques para Tensix.
 
 ## Capacidades
 
 - Generación de vídeo a partir de una imagen de entrada (pipeline image-to-video).
-- Codificación de texto para condicionar la generación (componente text-encoder incluido).
-- Ejecución sobre hardware Tenstorrent Tensix mediante TT-NN.
-- Cuantización block floating point en bfloat8_b y bfloat4_b para reducir huella de memoria.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni multilingüismo.
-- No se documentan modos de pensamiento, visión general ni audio.
+- Codificación de texto para condicionar la generación (el repositorio incluye el componente text-encoder).
+- Ejecución sobre hardware Tenstorrent mediante TTNN, con pesos en formatos de bloque `bfloat8_b` y `bfloat4_b`.
+- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso.
+- No se documenta capacidad multilingüe ni modo de razonamiento (thinking).
+- No se documenta soporte de audio ni de otras modalidades distintas de imagen y vídeo.
 
 ## Casos de uso
 
-- Prototipado de generación de vídeo en hardware Tenstorrent: permite validar pipelines image-to-video en aceleradores Tensix sin depender de GPU NVIDIA, útil para equipos que ya invierten en esa plataforma.
-- Investigación en cuantización block floating point: sirve como banco de pruebas para medir el impacto de bfloat4_b y bfloat8_b en la calidad visual del vídeo generado.
-- Evaluación de portabilidad de modelos de difusión: comparar el rendimiento del mismo modelo base en CUDA frente a TT-NN para decidir arquitecturas de despliegue.
-- Generación de clips cortos a partir de storyboards o imágenes fijas en estudios con infraestructura Tenstorrent.
-- Docencia y experimentación: el acceso restringido y la licencia comunitaria limitan su uso a entornos con aceptación explícita de condiciones, adecuado para laboratorios.
-- Benchmarking interno de throughput en Tensix: medir latencia por frame y compararla con las cifras del modelo original en GPU.
-- Integración en pipelines de previsualización de vídeo donde el coste energético del acelerador sea un factor decisivo.
+- Prototipado de image-to-video sobre aceleradores Tenstorrent: el repositorio permite ejecutar el pipeline de LTX-2.5 en hardware Tensix sin necesidad de recompilar los pesos desde el checkpoint original, usando los formatos `bfloat8_b`/`bfloat4_b` que TTNN consume de forma nativa.
+- Evaluación comparativa de cuantización en bloque: al disponer de versiones `bfloat8_b` y `bfloat4_b`, se puede medir el impacto de la reducción de precisión en la calidad del vídeo generado frente al modelo base en coma flotante.
+- Despliegue en entornos con restricciones de memoria: la cuantización en bloques reduce el espacio ocupado por los pesos respecto al checkpoint original, lo que facilita la carga del pipeline en dispositivos con memoria limitada.
+- Integración en pipelines de generación de vídeo a partir de imágenes fijas, por ejemplo para animar fotografías de producto o material de archivo en flujos de trabajo internos.
+- Investigación sobre portabilidad de modelos de difusión entre backends: sirve como referencia para estudiar cómo se traducen los pesos de un modelo de difusión a las representaciones de bloque de Tenstorrent.
+- Generación de clips cortos condicionados por texto e imagen en entornos de demostración o laboratorio, siempre que se acepten las condiciones de la licencia comunitaria y el acceso restringido del repositorio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: aceleradores Tenstorrent con núcleos Tensix (no GPU convencional).
-- VRAM: no aplica en el sentido CUDA; se requiere memoria del dispositivo Tensix, cuyo tamaño no se especifica.
-- GPU recomendadas: no disponible; el modelo no está pensado para A100, H100 ni RTX 4090.
-- Compatibilidad con GPU de consumo: no disponible; los pesos en formato TT-NN no son directamente cargables en llama.cpp, Ollama ni vLLM.
-- Opciones de despliegue: pila TT-NN (ttnn); no se documentan otros runners.
+- Hardware objetivo: aceleradores Tenstorrent con núcleos Tensix (la ficha no concreta modelos como Wormhole o Blackhole).
+- VRAM/memoria: no disponible. El repositorio ocupa 26,9 GB, pero no se indica el reparto entre componentes ni la memoria necesaria en tiempo de inferencia.
+- GPU: no aplica de forma directa; el paquete está orientado a TTNN/Tenstorrent, no a CUDA. No se documenta compatibilidad con GPUs NVIDIA o AMD.
+- Cabe en GPU de consumo: no disponible (no se documenta soporte para GPUs de consumo).
+- Opciones de despliegue: pila TTNN de Tenstorrent. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Hardware objetivo | Licencia | Disponibilidad |
+| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Xylolabs/LTX-2.5-Tenstorrent-Tensix | no disponible | no disponible | Tenstorrent Tensix | ltx-2.x-community-license-agreement | Restringido (gated) |
-| Lightricks/LTX-2.5 | no disponible | no disponible | GPU (CUDA) | ltx-2.x-community-license-agreement | no disponible en la informacion |
-| Otros ports Tenstorrent de difusion | no disponible | no disponible | Tenstorrent Tensix | variable | no disponible |
+| Xylolabs/LTX-2.5-Tenstorrent-Tensix | Image-to-video cuantizado para Tensix | No disponible | No disponible | LTX-2.x Community License | Gated en Hugging Face |
+| Lightricks/LTX-2.5 | Image-to-video (modelo base) | No disponible | No disponible | LTX-2.x Community License | Hugging Face |
+| Otros modelos image-to-video | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos suficientes para comparar parámetros, contexto ni rendimiento con alternativas concretas.
+La única comparación directa posible con la información disponible es frente al modelo base Lightricks/LTX-2.5, del que esta variante deriva: misma tarea y misma licencia, pero con pesos cuantizados en bloques para Tenstorrent en lugar del formato original. No se dispone de datos de rendimiento de ninguno de los dos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: requiere aceptar condiciones en Hugging Face antes de descargar.
-- Licencia comunitaria LTX-2.x: revisar cláusulas de uso comercial antes de desplegar en producción.
-- Pérdida de calidad potencial por cuantización bfloat4_b; no se documenta la degradación respecto al modelo original.
-- Formato de pesos propietario de TT-NN: no portable a ecosistemas CUDA, ROCm ni CPU.
-- Sin información sobre sesgos, alucinaciones o idiomas soportados.
-- Sin benchmarks publicados: no es posible estimar calidad objetiva frente al modelo base.
-- Repositorio con 0 descargas y 0 likes: madurez y soporte comunitario no verificables.
-- No se documentan requisitos exactos de memoria del dispositivo Tensix, lo que dificulta planificar el despliegue.
+- Acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar el repositorio.
+- Licencia LTX-2.x Community License Agreement: no es una licencia permisiva estándar; conviene revisar las restricciones de uso comercial antes de desplegar el modelo en producción.
+- Al ser una conversión cuantizada en bloques (`bfloat8_b`, `bfloat4_b`), es esperable cierta degradación de calidad frente al modelo base en coma flotante; no se documenta el alcance de esa degradación.
+- El repositorio se etiqueta como `component` y `text-encoder`: puede no contener el pipeline completo, por lo que habría que combinar componentes para ejecutar image-to-video de extremo a extremo.
+- Dependencia fuerte del ecosistema Tenstorrent/TTNN: no se documenta portabilidad a GPUs u otros backends.
+- No hay información sobre sesgos, idiomas soportados, riesgo de alucinación ni limitaciones de contexto.
+- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia comunitaria de uso en producción.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/LTX-2.5-Tenstorrent-Tensix
+- Repositorio en Hugging Face: https://huggingface.co/Xylolabs/LTX-2.5-Tenstorrent-Tensix
 - Modelo base: https://huggingface.co/Lightricks/LTX-2.5
-- Paper referenciado (arXiv:2601.03233): https://arxiv.org/abs/2601.03233
-- Documentación de TT-NN: no disponible en la informacion proporcionada.

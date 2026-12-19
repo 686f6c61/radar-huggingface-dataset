@@ -5,7 +5,7 @@
   "author": "infosave",
   "url": "https://huggingface.co/infosave/Kandinsky-ImageSR-2.0-Prune-2.7B-cmf",
   "created_at": "2026-12-02T11:41:00.000Z",
-  "updated_at": "2026-12-02T15:12:54.000Z",
+  "updated_at": "2026-12-18T19:43:57.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-to-image",

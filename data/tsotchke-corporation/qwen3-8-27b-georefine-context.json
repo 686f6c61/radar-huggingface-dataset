@@ -58,7 +58,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 99,
+  "downloads_30d": 103,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -77,6 +77,31 @@
   "removal_pattern": null,
   "renamed_to": "Tsotchke-Corporation/Selenite-Qwen3.8-27B-Clear",
   "renamed_at": "2026-12-05T05:42:17.079Z",
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Reasoning & Knowledge",
+      "dataset": "AI2 ARC-Challenge (test, N=200)",
+      "metric": "Accuracy",
+      "value": 97
+    },
+    {
+      "task": "World Knowledge",
+      "dataset": "MMLU (test, N=200 stratified)",
+      "metric": "Accuracy",
+      "value": 82.5
+    },
+    {
+      "task": "Mathematical Reasoning",
+      "dataset": "GSM8K (test, N=64 greedy 1024-tok)",
+      "metric": "Exact Match",
+      "value": 96.88
+    },
+    {
+      "task": "Code Generation",
+      "dataset": "HumanEval (test, N=40 live execution)",
+      "metric": "pass@1",
+      "value": 87.5
+    }
+  ],
   "sources": []
 }

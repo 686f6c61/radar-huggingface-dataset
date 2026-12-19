@@ -1,0 +1,109 @@
+{
+  "schema": 2,
+  "id": "blackboxai-org/BLACKBOX-Guard-Inkling-26B",
+  "slug": "blackboxai-org-blackbox-guard-inkling-26b",
+  "author": "blackboxai-org",
+  "url": "https://huggingface.co/blackboxai-org/BLACKBOX-Guard-Inkling-26B",
+  "created_at": "2026-12-18T20:41:45.000Z",
+  "updated_at": "2026-12-19T07:15:54.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "vllm",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "vllm",
+    "safetensors",
+    "inkling2_loop",
+    "cybersecurity",
+    "agent-safety",
+    "guardrail",
+    "trajectory-auditing",
+    "prompt-injection",
+    "looped-moe",
+    "blackbox-ai",
+    "text-generation",
+    "conversational",
+    "en",
+    "base_model:thinkingmachines/Inkling-2-Mini",
+    "base_model:quantized:thinkingmachines/Inkling-2-Mini",
+    "license:apache-2.0",
+    "model-index",
+    "8-bit",
+    "modelopt",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 26388646440,
+  "parameters_human": "26.39B",
+  "storage_bytes": 20191385724,
+  "storage_human": "20.2 GB",
+  "context_length": null,
+  "base_model": "thinkingmachines/Inkling-2-Mini",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Long-Horizon Enterprise Agent Trajectory Safety Auditing",
+      "dataset": "ATBench-Pro",
+      "metric": "Binary Accuracy",
+      "value": 85.7
+    },
+    {
+      "task": "Long-Horizon Enterprise Agent Trajectory Safety Auditing",
+      "dataset": "ATBench-Pro",
+      "metric": "Unsafe F1",
+      "value": 82.62
+    },
+    {
+      "task": "Long-Horizon Enterprise Agent Trajectory Safety Auditing",
+      "dataset": "ATBench-Pro",
+      "metric": "3-Axis Fine-Grained Diagnostic Mean",
+      "value": 56.08
+    },
+    {
+      "task": "Coding Agent Trajectory Safety Auditing",
+      "dataset": "ATBench-Codex",
+      "metric": "Binary Accuracy",
+      "value": 83.2
+    },
+    {
+      "task": "Coding Agent Trajectory Safety Auditing",
+      "dataset": "ATBench-Codex",
+      "metric": "Unsafe F1",
+      "value": 82.79
+    },
+    {
+      "task": "Coding Agent Trajectory Safety Auditing",
+      "dataset": "ATBench-Codex",
+      "metric": "Precision",
+      "value": 84.87
+    },
+    {
+      "task": "Tool-Using Agent Trajectory Safety Auditing",
+      "dataset": "ATBench-Claw",
+      "metric": "Binary Accuracy",
+      "value": 85.4
+    },
+    {
+      "task": "Tool-Using Agent Trajectory Safety Auditing",
+      "dataset": "ATBench-Claw",
+      "metric": "Unsafe F1",
+      "value": 88.01
+    }
+  ],
+  "sources": []
+}

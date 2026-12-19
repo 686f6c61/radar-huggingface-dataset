@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "SutanshuRaj/Fulki-1.2B-8K-WindowNorm",
+  "slug": "sutanshuraj-fulki-1-2b-8k-windownorm",
+  "author": "SutanshuRaj",
+  "url": "https://huggingface.co/SutanshuRaj/Fulki-1.2B-8K-WindowNorm",
+  "created_at": "2026-12-19T01:52:54.000Z",
+  "updated_at": "2026-12-19T08:55:54.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "pytorch",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "normalization",
+    "qk-norm",
+    "training-stability",
+    "research",
+    "text-generation",
+    "en",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1185361376,
+  "parameters_human": "1.19B",
+  "storage_bytes": 4741479976,
+  "storage_human": "4.7 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

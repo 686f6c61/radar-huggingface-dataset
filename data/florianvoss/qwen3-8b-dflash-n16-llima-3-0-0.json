@@ -19,7 +19,7 @@
     "speculative-decoding",
     "text-generation",
     "base_model:simaai/Qwen3-8B-DFlash-b16-RTN-INT8-Safetensors",
-    "base_model:finetune:simaai/Qwen3-8B-DFlash-b16-RTN-INT8-Safetensors",
+    "base_model:drafter:simaai/Qwen3-8B-DFlash-b16-RTN-INT8-Safetensors",
     "license:apache-2.0",
     "region:us"
   ],

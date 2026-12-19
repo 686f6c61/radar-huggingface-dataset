@@ -2,99 +2,103 @@
 
 ## Resumen
 
-Olala-v1.0-mini-7A1B-SAMI-AsymQ es una cuantización GGUF de tipo UpwardAsymQ (8,349 bits por peso, 989 tensores, 6,58 GiB) del modelo base OVHaiLLM/Olala-v1.0-mini-7A1B-SFT, publicada por el usuario MIThridate. El modelo original es un híbrido Mamba-3 MIMO (29 capas) más atención Differential-TPA (7 capas) con arquitectura MoE de 256 expertos enrutados y normalización residual hiperesférica OlalaGeodesicNorm. Cuenta con 6.775.272.608 parámetros totales en los metadatos del Hub y, según la model card, aproximadamente 1.000 millones de parámetros activos por token.
+Olala-v1.0-mini-7A1B-SAMI-AsymQ es una cuantizacion GGUF del modelo Olala-v1.0-mini-7A1B-SFT, publicada por MIThridate y desarrollada por Valentin Spiridon (TSV Consulting SRL, Timisoara, Rumania). Se trata de un modelo hibrido que combina 29 capas Mamba-3 MIMO con 7 capas de atencion Differential-TPA, sobre una arquitectura MoE con 256 expertos enrutados y normalizacion de residuos hiperesferica (OlalaGeodesicNorm). El checkpoint completo tiene 6.775.272.608 parametros (~6,77B), con aproximadamente 1B de parametros activos por token.
 
-La relevancia de esta variante radica en su orientación a ejecución íntegra en CPU (0 MiB de VRAM en GPU con `-ngl 0`), lo que permite reservar la GPU para modelos especializados más grandes. Según la model card, el checkpoint incorpora ajuste KL-Guarded DoRA + DPO (v2.1) y cuantización asimétrica ascendente, y reporta mejoras en un benchmark propio de 24 prompts multi-dominio: de 12/24 a 21/24 aciertos, eliminación de desbordamientos de razonamiento de 1024 tokens (de 10/24 a 0/24) y reducción del 73,1 % en la longitud media de generación (de 795,9 a 214,3 tokens).
+La relevancia de esta ficha radica en su enfoque de despliegue: la cuantizacion propietaria UpwardAsymQ (8,349 bits por peso, 6,58 GiB, 989 tensores) esta disenada para ejecucion 100% en CPU con 0 MiB de VRAM de GPU, liberando la GPU para modelos especializados mayores. Segun la model card, el proceso de ajuste combina DoRA con DPO (v2.1) y estabilizacion geodesica, y reporta mejoras en un benchmark interno de 24 prompts (de 12/24 a 21/24) y una reduccion del 73,1% en la longitud media de generacion.
 
-Se trata de un build experimental de investigación desarrollado por Valentin Spiridon (TSV Consulting SRL, Timișoara, Rumanía), con licencia Apache 2.0 y soporte declarado para siete idiomas: rumano, inglés, francés, alemán, español, italiano y chino.
+El modelo esta orientado a investigacion, evaluacion tecnica local y benchmarking en CPU o entornos hibridos; el autor lo declara explicitamente como no certificado para produccion empresarial. Soporta tool calling mediante etiquetas XML `<toolcalls>` y razonamiento estructurado en canales (`analysis`, `final`, `tools`).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida Mamba-3 MIMO (29 capas) + atención Differential-TPA (7 capas) con MoE de 256 expertos enrutados y OlalaGeodesicNorm |
-| Parametros totales | 6.775.272.608 (6,77 B) |
-| Parametros activos | Aproximadamente 1 B por token (según model card) |
-| Longitud de contexto | 16.384 tokens en la configuración de ejemplo (4 slots × 4.096 tokens); contexto nativo máximo no disponible |
-| Tipos de cuantizacion | UpwardAsymQ (SAMI v2.1-DPO), 8,349 BPW; KV cache Q8_0 en el ejemplo de despliegue |
-| Idiomas soportados | Rumano, inglés, francés, alemán, español, italiano y chino |
+| Arquitectura | Hibrida: 29 capas Mamba-3 MIMO + 7 capas de atencion Differential-TPA, con MoE de 256 expertos enrutados y OlalaGeodesicNorm |
+| Parametros totales | 6.775.272.608 (~6,77B) |
+| Parametros activos | ~1B por token (MoE) |
+| Longitud de contexto | 16.384 tokens en la configuracion de ejemplo (4 slots x 4.096); maximo nativo no disponible |
+| Tipos de cuantizacion | UpwardAsymQ (SAMI), 8,349 BPW; KV cache Q8_0 en el ejemplo de despliegue |
+| Idiomas soportados | ro, en, fr, de, es, it, zh |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (6,58 GiB, 989 tensores) |
+| Formato de pesos | GGUF (6,58 GiB, 989 tensores); repo de 7,1 GB |
+| Modelo base | OVHaiLLM/Olala-v1.0-mini-7A1B-SFT |
+| Libreria | llama.cpp (requiere build con soporte de arquitectura `olala`, p. ej. OVHai-LLM/llama.cpp) |
+| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura híbrida que combina 29 capas Mamba-3 MIMO (recurrencia con estado) con 7 capas de atención Differential-TPA, sobre un bloque MoE con 256 expertos enrutados y una normalización residual hiperesférica denominada OlalaGeodesicNorm. Esta combinación busca reducir el coste de atención en contextos largos manteniendo capacidad de modelado mediante los expertos enrutados. La model card indica que el checkpoint deriva de OVHaiLLM/Olala-v1.0-mini-7A1B-SFT y que sobre él se aplicó un ajuste KL-Guarded DoRA junto con DPO en la versión v2.1, seguido de la cuantización asimétrica UpwardAsymQ.
+La arquitectura es un hibrido entre capas recurrentes Mamba-3 MIMO (29) y capas de atencion Differential-TPA (7), integradas en un bloque MoE con 256 expertos enrutados. Esta combinacion busca reducir el coste de atencion cuadratica en contextos largos y favorecer la ejecucion en CPU, donde las operaciones recurrentes y de estado (SSM) presentan un perfil de memoria mas favorable que la atencion completa. La normalizacion de residuos hiperesferica OlalaGeodesicNorm es una innovacion propia del autor orientada a estabilizar el flujo residual en redes hibridas profundas.
 
-No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni los detalles del proceso de RLHF/DPO más allá de la mención al ajuste KL-Guarded DoRA + DPO. La model card señala que la validación por puertas (Gate 0–4) confirma 0 tensores NaN/Inf y 0 violaciones de nivel de cuantización. Los scripts internos de modificación de pesos, los datasets de sondas contrastivas y los pipelines de entrenamiento son propietarios de TSV Consulting SRL; el repositorio compañero MIThriade/sami-olala publica la metodología académica, el informe técnico y los clientes de inferencia y telemetría.
+El ajuste parte de Olala-v1.0-mini-7A1B-SFT y aplica, segun la model card, DoRA con guarda KL y DPO (version v2.1), seguido de una cuantizacion asimetrica ascendente (UpwardAsymQ / SAMI) de precision mixta. La model card menciona validacion por puertas (Gate 0-4) con 0 tensores NaN/Inf y 0 violaciones de nivel de cuantizacion. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni los hiperparametros de DPO. Los scripts de modificacion de pesos, los datasets de sondas contrastivas y los pipelines de entrenamiento son propietarios de TSV Consulting SRL.
 
 ## Capacidades
 
-- Generación de texto conversacional y razonamiento estructurado en canales separados (`analysis`, `final`, `tools`), expuestos mediante el flag `--special` de llama-server.
-- Soporte de tool calling / function calling mediante etiquetas XML `<toolcalls>` según la model card (con regresiones documentadas en prompts de finalización en pasado).
-- Razonamiento multi-paso con presupuesto de razonamiento controlado; la versión v2.1 elimina los desbordamientos de 1024 tokens observados en la versión anterior.
-- Capacidades multilingües declaradas en rumano, inglés, francés, alemán, español, italiano y chino.
-- Ejecución íntegra en CPU con llama.cpp (`-ngl 0`), sin asignación de VRAM en GPU.
-- No se declaran capacidades de visión, audio ni modalidades distintas del texto.
+- Generacion de texto conversacional en siete idiomas (rumano, ingles, frances, aleman, espanol, italiano y chino).
+- Razonamiento estructurado en canales separados (`analysis`, `final`, `tools`) mediante delimitadores nativos expuestos con `--special`.
+- Tool calling y function calling mediante etiquetas XML `<toolcalls>`, con enrutamiento de intenciones en JSON.
+- Orquestacion de infraestructura: gestion del ciclo de vida de LLM especialistas bajo demanda, ejecucion aislada en contenedores, llamadas paralelas y recuperacion de errores.
+- Razonamiento multi-paso y soporte de agentes, segun los tags y la model card.
+- Capacidad multilingue con enfasis en rumano.
+- No se documentan capacidades de vision, audio ni modo thinking explicito mas alla del canal `analysis`.
 
 ## Casos de uso
 
-- Evaluación local en CPU sin GPU: el modelo se ejecuta con `-ngl 0` y aproximadamente 7,4 GB de RAM de sistema (incluyendo caché KV/SSM de 16K), lo que permite probar modelos MoE híbridos en equipos sin GPU dedicada o reservando la GPU para otros modelos.
-- Asistente conversacional multilingüe en rumano e inglés: la model card orienta el uso a respuestas concisas y rigurosas en estos idiomas, con soporte adicional para francés, alemán, español, italiano y chino.
-- Investigación sobre normalización hiperesférica y dinámica MoE híbrida: el checkpoint sirve como objeto de estudio reproducible para analizar OlalaGeodesicNorm, deriva recurrente de Mamba-3 y comportamiento de los 256 expertos enrutados.
-- Benchmarking de cuantización asimétrica: al publicarse con 8,349 BPW y validación Gate 0–4, es adecuado para comparar UpwardAsymQ frente a cuantizaciones estándar en precisión y latencia.
-- Integración en pipelines con tool calling: el modo de canales `tools` y las etiquetas XML `<toolcalls>` permiten construir agentes ligeros que invocan funciones desde un servidor llama-server local.
-- Servicio multiusuario ligero en CPU: con `-np 4` y 16.384 tokens de contexto total (4.096 por slot), puede atender hasta cuatro conversaciones concurrentes a 15,0–19,8 tok/s por slot según la model card.
+- Orquestacion de agentes en CPU: el modelo puede actuar como controlador que decide que LLM especialista invocar y lanza llamadas `<toolcalls>` en JSON, ejecutandose con 0 MiB de VRAM y dejando la GPU libre para el modelo especialista.
+- Enrutamiento de intenciones en pipelines de automatizacion: con tool calling estructurado y salida en canales separados, se puede integrar como capa de decision previa a servicios externos (APIs, bases de datos, contenedores).
+- Asistente conversacional multilingue en entornos con recursos limitados: soporta ro, en, fr, de, es, it y zh, y puede desplegarse en servidores sin GPU mediante llama.cpp con `-ngl 0`.
+- Evaluacion e investigacion de arquitecturas hibridas Mamba-3 + atencion: el checkpoint sirve como referencia reproducible para estudiar deriva recurrente, conmutacion de idioma y comportamiento MoE en contextos de hasta 16K tokens.
+- Servicio local con multiples slots: la configuracion de ejemplo con `-np 4` y 16.384 tokens totales permite atender cuatro conversaciones concurrentes de 4.096 tokens cada una en un servidor Xeon o desktop.
+- Generacion de codigo asistida con llamadas a herramientas: el canal `tools` y el soporte de function calling permiten integrar el modelo en flujos de CI/CD o scripts de automatizacion que invocan comandos o APIs.
+- Benchmarking de cuantizacion asimetrica: util para comparar UpwardAsymQ (8,349 BPW) frente a cuantizaciones GGUF convencionales en terminos de precision y velocidad en CPU.
 
 ## Benchmarks y rendimiento
 
-La model card reporta resultados de un benchmark propio de 24 prompts multi-dominio (no se especifican los nombres de los benchmarks estándar):
+La model card reporta resultados de un benchmark interno de 24 prompts multidominio, no de benchmarks publicos estandar:
 
-| Metrica | Version anterior | SAMI v2.1-AsymQ |
-|---|---|---|
-| Aciertos multi-dominio (24 prompts) | 12/24 | 21/24 (+75 %) |
-| Desbordamientos de razonamiento (1024 tokens) | 10/24 | 0/24 |
-| Longitud media de generación | 795,9 tokens | 214,3 tokens (-73,1 %) |
-| Velocidad de generación (CPU, por slot) | no disponible | 15,0–19,8 tok/s |
-| Evaluación de prompt (CPU) | no disponible | 129–135 tok/s |
-| Tensores NaN/Inf | no disponible | 0 |
-| Violaciones de nivel de cuantización | no disponible | 0 |
+| Metrica | Antes (base) | Despues (SAMI v2.1 AsymQ) | Cambio |
+|---|---|---|---|
+| Aciertos en benchmark de 24 prompts | 12/24 | 21/24 | +75% |
+| Desbordamientos de razonamiento a 1024 tokens | 10/24 | 0/24 | Eliminados |
+| Longitud media de generacion | 795,9 tokens | 214,3 tokens | -73,1% |
+| Velocidad de generacion (CPU, por slot) | no disponible | 15,0-19,8 tok/s | no disponible |
+| Velocidad de evaluacion de prompt | no disponible | 129-135 tok/s | no disponible |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La model card documenta 3/24 fallos en el benchmark interno, incluyendo confirmaciones en lenguaje natural en lugar de XML `<toolcalls>` en prompts de finalizacion en pasado.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 0 MiB en GPU con `-ngl 0`; aproximadamente 7,4 GB de RAM de sistema incluyendo caché KV/SSM de 16K según la model card.
-- GPU recomendadas: ninguna requerida; el diseño está orientado a ejecución 100 % en CPU. No se documentan configuraciones GPU.
-- Cabe en GPU de consumo: no aplica en la configuración recomendada; no se proporcionan datos de ejecución con offload parcial.
-- Opciones de despliegue: llama.cpp con soporte para la arquitectura `olala` (por ejemplo, el fork OVHai-LLM/llama.cpp) mediante `llama-server`; el ejemplo usa `-t 10`, `-fa 1`, `-ctk q8_0`, `-ctv q8_0`, `-c 16384`, `-np 4` y `--special`. No se mencionan vLLM, Ollama ni TGI.
-- Latencia y throughput: 15,0–19,8 tok/s por slot en generación y 129–135 tok/s en evaluación de prompt, medidos en CPU según la model card; no se especifica el hardware exacto de la medición.
+- VRAM estimada: 0 MiB con `-ngl 0` (ejecucion 100% en CPU); el peso GGUF ocupa 6,58 GiB y la model card indica ~7,4 GB de RAM de host incluyendo cache KV/SSM de 16K.
+- GPU recomendadas: no aplica en el modo CPU documentado; el modelo esta pensado para liberar la GPU para otros modelos. No se documenta despliegue en GPU.
+- Cabe en consumer GPU: no se documenta; el checkpoint esta disenado para CPU. En teoria, 6,58 GiB cabria en GPUs consumer de 8 GB o mas, pero requiere un build de llama.cpp con soporte de arquitectura `olala` y no hay datos de rendimiento en GPU.
+- Opciones de despliegue: llama.cpp (build con soporte `olala`, p. ej. OVHai-LLM/llama.cpp), llama-server con API compatible con OpenAI; no se mencionan vLLM, Ollama ni TGI.
+- Latencia y throughput: 15,0-19,8 tok/s por slot en generacion y 129-135 tok/s en evaluacion de prompt, con `-t 10` hilos por slot y 4 slots paralelos, segun la model card.
+- Configuracion recomendada: `-fa 1 -ctk q8_0 -ctv q8_0 -c 16384 -np 4 --special`, con `-t` ajustado al numero de nucleos fisicos o topologia NUMA.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de modelos comparables en la información proporcionada. La model card no incluye comparativas frente a otros modelos de tamaño o arquitectura similares, y no se han encontrado en la búsqueda web referencias técnicas a alternativas híbridas Mamba/MoE comparables.
+No se dispone de datos de modelos comparables en la informacion proporcionada. El modelo no tiene equivalentes directos documentados con la misma combinacion de Mamba-3 MIMO, atencion Differential-TPA, MoE de 256 expertos y cuantizacion UpwardAsymQ.
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Olala-v1.0-mini-7A1B-SAMI-AsymQ | 6,77 B totales / ~1 B activos | 16.384 en configuración de ejemplo | 21/24 en benchmark propio de 24 prompts | Apache 2.0 | GGUF en Hugging Face |
+| Olala-v1.0-mini-7A1B-SAMI-AsymQ | 6,77B (~1B activos) | 16K en config. de ejemplo | Apache 2.0 | Hugging Face, llama.cpp | Cuantizacion CPU-first, experimental |
 | Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Build experimental de investigación: la model card indica explícitamente que no es un checkpoint certificado para producción empresarial y que su uso previsto es investigación, benchmarking local en CPU/híbrido y evaluación técnica independiente.
-- Regresiones documentadas: 3/24 fallos en el benchmark propio, incluyendo ocasionalmente confirmaciones en lenguaje natural en lugar de XML `<toolcalls>` en prompts de finalización en pasado.
-- Deriva recurrente de Mamba-3 y cambios de idioma en contextos largos: la model card solicita reportar estos casos en la pestaña de Discussions.
-- Requiere un build específico de llama.cpp con soporte para la arquitectura `olala`; las distribuciones estándar de llama.cpp pueden no cargar el modelo.
-- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad factual ni de tasas de alucinación; al ser un modelo de ~1 B de parámetros activos, la capacidad de razonamiento factual es limitada.
-- Sesgos conocidos: no disponibles; no se documentan análisis de sesgo.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la model card restringe el uso previsto a fines de investigación y evaluación técnica.
-- Los scripts de modificación de pesos, datasets de sondas y pipelines de entrenamiento son propietarios de TSV Consulting SRL, lo que limita la reproducibilidad completa del ajuste.
-- El modelo base es OVHaiLLM/Olala-v1.0-mini-7A1B-SFT, cuyos datos de entrenamiento y composición del dataset no están disponibles en la información proporcionada.
+- Checkpoint experimental de investigacion: el autor lo declara no certificado para produccion empresarial.
+- Riesgo de alucinacion: no se han publicado evaluaciones de factualidad; el benchmark interno de 24 prompts es de alcance reducido.
+- Fallos documentados: 3/24 fallos en el benchmark interno, incluyendo respuestas en lenguaje natural en lugar de XML `<toolcalls>` en prompts de finalizacion en pasado.
+- Deriva recurrente de Mamba-3 y conmutacion de idioma en contextos largos: el autor solicita reportes reproducibles en Discussions.
+- Compatibilidad restringida: requiere un build de llama.cpp con soporte de la arquitectura `olala`; los builds estandar pueden no cargar el modelo.
+- Sesgos: no se documentan sesgos especificos, pero el entrenamiento esta sesgado hacia el rumano como idioma principal.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero los scripts de entrenamiento, datasets de sondas y pipelines son propietarios de TSV Consulting SRL y no se distribuyen.
+- El widget de compatibilidad de hardware de Hugging Face asume residencia en GPU por defecto y puede mostrar informacion enganosa para este checkpoint, que esta disenado para CPU.
+- No se documentan datos de entrenamiento (tokens, composicion del dataset), lo que dificulta evaluar cobertura y sesgos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/MIThridate/Olala-v1.0-mini-7A1B-SAMI-AsymQ
 - Modelo base: https://huggingface.co/OVHaiLLM/Olala-v1.0-mini-7A1B-SFT
-- Repositorio del método y clientes de inferencia: https://github.com/MIThriade/sami-olala
-- Fork de llama.cpp con soporte `olala`: https://github.com/OVHai-LLM/llama.cpp
-- Sitio del desarrollador: https://tsvconsulting.online/
+- Repositorio GitHub del proyecto: https://github.com/MIThriade/sami-olala
+- Build de llama.cpp con soporte `olala`: https://github.com/OVHai-LLM/llama.cpp
+- Sitio del autor (TSV Consulting SRL): https://tsvconsulting.online/
 - Licencia Apache 2.0: https://opensource.org/licenses/Apache-2.0

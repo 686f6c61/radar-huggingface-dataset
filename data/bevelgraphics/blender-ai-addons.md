@@ -2,50 +2,48 @@
 
 ## Resumen
 
-`BevelGraphics/blender-ai-addons` es un repositorio publicado en Hugging Face por el usuario BevelGraphics. A pesar de su identificador, la informacion disponible no permite confirmar que se trate de un modelo de lenguaje o de un modelo de IA en sentido estricto: la model card es practicamente vacia (solo contiene metadatos de licencia) y no se declara pipeline, arquitectura, tamano ni idioma alguno. El repositorio fue creado y actualizado el mismo dia (12 de diciembre de 2026) y acumula cero descargas y cero likes en el momento de la consulta.
+BevelGraphics/blender-ai-addons no es un modelo de IA en sentido estricto, sino un repositorio de assets descargables (8,8 GB) que los complementos de Blender de Bevel Graphics obtienen al pulsar "Set Up AI" o instalar un motor. Reúne conversiones a ONNX de modelos de terceros, copias sin modificar de modelos ya publicados y binarios compilados de un motor de remallado, cada uno con su propia licencia.
 
-Por el nombre, el contenido parece orientado a complementos (addons) de Blender con funcionalidad de IA, es decir, herramientas de integracion para el software de modelado 3D, y no a un modelo con pesos publicados. No obstante, esta interpretacion es una inferencia a partir del nombre y no esta respaldada por documentacion tecnica en el repositorio.
+El repositorio agrupa cuatro familias: Marigold IID Appearance v1-1 en tres variantes (ONNX estándar, fp16 para GPU e int8 para equipos con 8 GB de RAM), LaMa big-lama en ONNX, Stable Diffusion 1.5 Inpainting en ONNX fp16 y el motor QuadWild-BiMDF compilado para Windows, macOS y Linux. Cada carpeta está fijada por commit y SHA-256 dentro del complemento, de modo que este solo acepta esos archivos exactos.
 
-La relevancia actual es muy limitada: sin model card sustantiva, sin ficha de pipeline y sin pesos documentados, no es posible evaluar el modelo ni reproducir resultados. Esta ficha se limita a reflejar los metadatos disponibles e indica explicitamente los datos no disponibles.
+Su relevancia es práctica: actúa como espejo de distribución para que los complementos de Blender funcionen sin depender de los repositorios originales, con alternativas de cuantización según el hardware disponible. No contiene pesos propios ni modelos entrenados por el autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | other (con `license_name: license` y enlace a `LICENSE`; terminos no especificados) |
-| Formato de pesos | no disponible |
+| Arquitectura | No aplica: repositorio de assets con varios modelos ONNX (Marigold IID, LaMa, Stable Diffusion 1.5 Inpainting) y binarios de QuadWild-BiMDF |
+| Parametros totales | No disponible (depende de cada modelo incluido) |
+| Parametros activos | No aplica |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | ONNX fp32, ONNX fp16 (UNet a media precision), ONNX int8 (UNet cuantizado) |
+| Idiomas soportados | No disponible |
+| Licencia | Mixta (mixed): Open RAIL++-M para Marigold, Apache-2.0 para LaMa, CreativeML Open RAIL-M para SD 1.5 Inpainting, GPL-3.0 para QuadWild-BiMDF |
+| Formato de pesos | ONNX y binarios compilados (zips por plataforma) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre arquitectura, datos de entrenamiento, numero de tokens, composicion del dataset ni tecnicas de alineacion (RLHF, DPO u otras) en la informacion disponible. La model card unicamente contiene el bloque de metadatos de licencia, sin seccion tecnica alguna.
+El repositorio no entrena modelos. Incluye conversiones y copias de modelos preexistentes: Marigold IID Appearance v1-1 (estimación de apariencia/imperfecciones de superficie) convertido a ONNX en tres variantes de precisión; LaMa big-lama (inpainting) como copia sin modificar en ONNX; Stable Diffusion 1.5 Inpainting como copia sin modificar en ONNX fp16; y QuadWild-BiMDF, un motor de remallado cuadrangular compilado para tres sistemas operativos.
 
-Tampoco se documenta si el repositorio contiene pesos de un modelo, scripts de integracion para Blender, archivos de configuracion o material auxiliar. Cualquier afirmacion sobre su naturaleza interna seria especulativa.
+Las variantes de Marigold difieren en la precisión del UNet: la estándar, una fp16 orientada a GPU y una int8 pensada para equipos con 8 GB de RAM. Los complementos recurren al repositorio original si este no está accesible.
 
 ## Capacidades
 
-- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas ni vision.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documentan capacidades multilingues.
-- No se documentan capacidades especiales (modo thinking, audio, vision, etc.).
-- Por el nombre del repositorio, podria tratarse de complementos de IA para Blender, pero esta capacidad no esta confirmada en la documentacion.
+- Inpainting de texturas mediante LaMa y Stable Diffusion 1.5 Inpainting (modo de alta calidad).
+- Generación de imperfecciones de superficie mediante Marigold IID Appearance v1-1.
+- Remallado cuadrangular mediante QuadWild-BiMDF.
+- Ejecución en ONNX Runtime, con variantes de precisión para GPU y para equipos con poca RAM.
+- Integración directa en Blender a través de los complementos de Bevel Graphics.
+- No incluye capacidades de generación de texto, razonamiento, código, tool calling ni agentes.
 
 ## Casos de uso
 
-No es posible proponer casos de uso concretos y realistas sin informacion tecnica sobre el contenido del repositorio. Los siguientes escenarios son meras hipotesis derivadas del nombre y no estan respaldados por la model card:
-
-- Integracion de asistentes de IA en el flujo de trabajo de Blender, si el repositorio contuviera addons funcionales.
-- Automatizacion de tareas de modelado o generacion de assets, si se documentara tal capacidad.
-- Evaluacion comparativa con otros modelos o herramientas, imposible sin especificaciones publicadas.
-- Despliegue en produccion, inviable sin conocer pesos, licencia efectiva y requisitos.
-- Fine-tuning sobre el repositorio, no aplicable sin pesos ni arquitectura declarada.
-- Uso comercial, condicionado a los terminos del archivo `LICENSE`, que no se detallan.
+- Reparación de texturas en Blender: el complemento descarga LaMa o SD 1.5 Inpainting en ONNX y aplica inpainting sobre UV maps dañados; la variante fp16 de SD 1.5 ofrece un modo de mayor calidad en GPU.
+- Generación de imperfecciones de superficie: Marigold IID Appearance v1-1 produce mapas de desgaste, suciedad o variación de material que se aplican como capas en el shader.
+- Remallado de mallas escaneadas: QuadWild-BiMDF convierte mallas trianguladas densas en topología cuadrangular limpia para animación o subdivisión.
+- Despliegue en estaciones de trabajo sin GPU: la variante int8 de Marigold está pensada para equipos con 8 GB de RAM, permitiendo usar el complemento en portátiles.
+- Distribución reproducible de dependencias: al fijar cada carpeta por commit y SHA-256, los complementos garantizan que el usuario descarga exactamente los binarios esperados.
+- Uso offline en estudios: al ser un espejo local de los modelos, permite instalar los motores sin depender de la disponibilidad de los repositorios originales.
 
 ## Benchmarks y rendimiento
 
@@ -53,25 +51,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible.
+- VRAM estimada: no disponible de forma agregada; depende de cada modelo. Marigold int8 está diseñado para equipos con 8 GB de RAM; las variantes fp16 y estándar requieren GPU.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
-- Latencia y throughput estimados: no disponible.
+- Compatibilidad con GPU de consumo: las variantes fp16 están orientadas a GPU; no se especifican modelos concretos.
+- Opciones de despliegue: ONNX Runtime dentro de los complementos de Blender; binarios nativos de QuadWild-BiMDF para Windows, macOS y Linux.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se puede identificar una categoria de modelo comparable sin especificaciones tecnicas ni confirmacion de que el repositorio contenga un modelo.
+| Aspecto | BevelGraphics/blender-ai-addons | prs-eth/marigold-iid-appearance-v1-1 | Carve/LaMa-ONNX |
+|---|---|---|---|
+| Tipo | Repositorio de assets (espejo) | Modelo original | Modelo original en ONNX |
+| Contenido | Marigold (3 variantes), LaMa, SD 1.5 Inpainting, QuadWild | Marigold IID Appearance v1-1 | LaMa big-lama ONNX |
+| Licencia | Mixta | Open RAIL++-M | Apache-2.0 |
+| Disponibilidad | Espejo con fijado por SHA-256 | Repositorio original | Repositorio original |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card tecnica: no hay arquitectura, tamano, contexto ni datos de entrenamiento.
-- Cero descargas y cero likes: no hay evidencia de uso ni validacion por parte de la comunidad.
-- Licencia marcada como `other` con terminos no especificados en la ficha; es necesario revisar el archivo `LICENSE` antes de cualquier uso, especialmente comercial.
-- Riesgo de que el repositorio no contenga un modelo con pesos y sea unicamente material auxiliar (addons), lo que impediria su uso como modelo.
-- Imposible evaluar sesgos, alucinacion o limitaciones de idioma sin documentacion.
-- No apto para produccion sin verificacion previa del contenido real del repositorio.
+- No es un modelo entrenado por el autor: cualquier evaluación de calidad debe remitirse a los modelos originales enlazados.
+- La licencia es mixta y cada carpeta tiene su propia licencia; el uso comercial está permitido en Marigold (Open RAIL++-M) y SD 1.5 (CreativeML Open RAIL-M), pero con restricciones de uso recogidas en sus anexos.
+- QuadWild-BiMDF se distribuye bajo GPL-3.0, lo que impone obligaciones de licencia copyleft si se integra en productos derivados.
+- El repositorio pesa 8,8 GB, lo que puede ser problemático en entornos con ancho de banda o almacenamiento limitados.
+- No se dispone de información sobre idiomas, contexto ni benchmarks, al no tratarse de un modelo de lenguaje.
+- Los binarios de QuadWild están compilados por plataforma; no se detalla compatibilidad con arquitecturas distintas de las publicadas.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/BevelGraphics/blender-ai-addons
+- Marigold IID Appearance v1-1: https://huggingface.co/prs-eth/marigold-iid-appearance-v1-1
+- LaMa ONNX: https://huggingface.co/Carve/LaMa-ONNX
+- LaMa (repositorio original): https://github.com/advimman/lama
+- Stable Diffusion 1.5 Inpainting ONNX fp16: https://huggingface.co/RanaLLC/stable-diffusion-v1-5-inpainting-onnx-fp16
+- Stable Diffusion 1.5 Inpainting: https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-inpainting
+- QuadWild-BiMDF: https://github.com/cgg-bern/quadwild-bimdf

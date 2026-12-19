@@ -2,101 +2,96 @@
 
 ## Resumen
 
-Cognitive Immune Evaluation (认知免疫评测) es un repositorio de evaluación publicado por el usuario renshiliao en Hugging Face. No se trata de un modelo de lenguaje con pesos entrenados, sino de un conjunto de evaluación congelado junto con las respuestas originales generadas por un modelo base (Qwen4-35B-A3B) bajo un esquema de inyección de instrucciones en tiempo de inferencia. El autor denomina a este enfoque "pensamiento dentro de la caja negra" (黑箱内思考), en contraposición al razonamiento oculto nativo del modelo, y afirma que no modifica los pesos del Transformer subyacente.
+`renshiliao/cognitive-immune-eval` no es un modelo de pesos, sino un repositorio de evaluacion congelada que documenta una tecnica de "inyeccion de disciplina de razonamiento" en tiempo de inferencia. El autor, `renshiliao`, propone un esquema de despacho de razonamiento controlable que se aplica por la via de entrada del prompt sin modificar los pesos del transformer base, es decir, sin fine-tuning. El repositorio contiene el conjunto de evaluacion congelado y las respuestas crudas generadas con `temperature=0` para que cualquiera pueda verificar los datos.
 
-La propuesta consiste en inyectar tres tipos de especificaciones en la entrada (método de razonamiento, disciplina de juicio y "columna vertebral" de conocimiento) para dirigir el proceso de razonamiento de forma auditable y con profundidad y amplitud ajustables. El autor reporta una reducción del coste de tokens por respuesta de aproximadamente 1500 a 400 (un 73 % menos) y una reducción del tiempo de respuesta de unos 23 s a unos 6 s, manteniendo cero fabricaciones en un conjunto de 42 preguntas trampa sobre alucinaciones.
+La propuesta contrasta dos modos de "pensar": el "post-pensamiento" (borrador oculto nativo del modelo, no auditable y con coste de tokens) frente al "pensamiento en caja negra" (razonamiento dirigido por el metodo inyectado, visible, con profundidad y amplitud ajustables y auditable). Segun las cifras del autor, la inyeccion reduce el gasto de tokens por respuesta de 1508 a 442 (aproximadamente un 71 % menos, 3,4x) y el tiempo de respuesta de unos 23 s a unos 7 s a 65 tok/s constantes. El modelo base empleado en la evaluacion es Qwen4-35B-A3B cuantizado a UD-IQ2_XXS y ejecutado con llama.cpp sobre una RTX 2080Ti de 22 GB modificada.
 
-El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y no declara licencia, idiomas ni pipeline. Su relevancia es metodológica: propone un protocolo de evaluación reproducible (temperature=0, hashes sha256 de los conjuntos de preguntas, 504 respuestas archivadas sin modificar) para medir la honestidad factual y la eficiencia del razonamiento inyectado frente al razonamiento oculto.
+Su relevancia radica en que aborda una tension practica de los agentes de produccion: la conciliacion entre maxima capacidad de salida y honestidad factual, con un protocolo de evaluacion publico, hashes sha256 de los bancos de preguntas y trazabilidad completa de las respuestas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No es un modelo con pesos propios; esquema de inyeccion en inferencia sobre un Transformer base (Qwen4-35B-A3B) |
-| Parametros totales | No disponible (depende del modelo base; el autor cita Qwen4-35B-A3B) |
-| Parametros activos | No disponible |
+| Arquitectura | No es un modelo: repositorio de evaluacion de una tecnica de inyeccion en tiempo de inferencia sobre transformer |
+| Parametros totales | No disponible (el modelo base de la evaluacion es Qwen4-35B-A3B, 35B totales) |
+| Parametros activos | No disponible (arquitectura MoE del base, activos no detallados) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | El modelo base se ejecuto con Unsloth UD-IQ2_XXS |
+| Tipos de cuantizacion | Base evaluado con Unsloth UD-IQ2_XXS (llama.cpp) |
 | Idiomas soportados | No disponible |
 | Licencia | No disponible |
-| Formato de pesos | No disponible (el repositorio contiene conjuntos de evaluacion JSONL y respuestas, no pesos) |
+| Formato de pesos | No aplica (el repositorio contiene bancos JSONL y respuestas `results-*.jsonl`; el base se ejecuta en GGUF/llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no contiene un modelo entrenado ni pesos. Describe un mecanismo de inyeccion en la fase de inferencia que actua sobre la entrada del modelo base (Qwen4-35B-A3B) sin fine-tuning ni modificacion de pesos. La inyeccion comprende tres clases de especificaciones: método de razonamiento, disciplina de juicio y conocimiento de referencia. Segun el autor, esto produce un razonamiento "escrito en claro", con profundidad y amplitud ajustables y auditable, frente al borrador oculto nativo del modelo.
+El repositorio no entrena ni distribuye un modelo. Describe un mecanismo de "inmunidad cognitiva" aplicado en inferencia: se inyectan tres clases de reglas en la entrada del prompt (metodo de razonamiento, disciplina de juicio y "columna vertebral de conocimiento"), de modo que el modelo razona siguiendo el esquema inyectado en lugar de un borrador oculto. La profundidad y la amplitud del razonamiento son ajustables y el proceso queda visible y auditable.
 
-El protocolo de evaluación esta congelado: dos conjuntos de preguntas (uno de alucinaciones, v1, con 42 preguntas trampa; otro de capacidades, v2, con 42 preguntas), con estándar de referencia preinscrito y bloqueo mediante sha256 (`b9f6ffcb8c43ed21` para battery-幻觉-v1.jsonl y `e2288dc2786c4885` para battery-v2.jsonl). Todas las ejecuciones se realizaron con temperature=0 y se archivaron 504 respuestas originales en ficheros `results-*.jsonl`. El entorno de ejecucion fue llama.cpp sobre una RTX 2080 Ti de 22 GB (version modificada), con el modelo cuantizado UD-IQ2_XXS de Unsloth; el brazo de comparacion fue el API en la nube mimo-v2.6-flash. La reproduccion se realiza con `python3 runner.py n` (linea base), `s1` (carga) y `s2` (carga mas método).
+El protocolo de evaluacion esta congelado: dos bancos de 42 items cada uno (banco de alucinacion v1 y banco de capacidad v2), con estandar de referencia preregistrado y bloqueado mediante sha256 (`battery-v1.jsonl` = `b9f6ffcb8c43ed21`; `battery-v2.jsonl` = `e2288dc2786c4885`). Se ejecuta con los mismos parametros y `temperature=0`, con 504 respuestas crudas archivadas sin modificar en ficheros `results-*.jsonl`. El entorno de referencia es Qwen4-35B-A3B (Unsloth UD-IQ2_XXS, llama.cpp, RTX 2080Ti 22 GB) y el control externo es `mimo-v2.6-flash` via API. La reproducion se documenta con los comandos `python3 runner.py n` (linea base), `s1` (carga) y `s2` (carga + metodo), y los brazos restantes con `runner2`/`runner3`.
 
 ## Capacidades
 
-- Evaluacion de honestidad factual: conjunto de 42 preguntas trampa disenado para medir fabricaciones y respuestas en blanco.
-- Evaluacion de capacidades de razonamiento: conjunto v2 de 42 preguntas con estandar de referencia preinscrito.
-- Razonamiento auditable: el esquema de inyeccion expone la cadena de razonamiento (descomposicion y estimacion visibles en preguntas largas).
-- Control de profundidad y amplitud del razonamiento mediante las especificaciones inyectadas.
-- Reproducibilidad: ejecucion a temperature=0 con hashes de los conjuntos y respuestas archivadas.
-- Comparacion entre modalidades de razonamiento (oculto frente a inyectado) y frente a un modelo en la nube.
-- No se declaran capacidades de tool calling, agentes, vision, audio ni multilingues en la informacion disponible.
+- Inyeccion de disciplina de razonamiento en tiempo de inferencia sin modificar los pesos del transformer base.
+- Razonamiento auditable: el proceso de pensamiento queda escrito en claro, con profundidad y amplitud ajustables.
+- Reduccion del coste de tokens por respuesta (segun el autor, de 1508 a 442 en media de `predicted_n`).
+- Mejora de la tasa de finalizacion en tareas largas: 0/42 respuestas abandonadas frente a 9/42 en la linea base.
+- Control de alucinaciones en el banco de 42 items: 0 fabricaciones tras la inyeccion, frente a 4 en el control en la nube (`mimo-v2.6-flash`).
+- Protocolo de evaluacion reproducible con hashes sha256 y respuestas crudas archivadas.
+- No se documentan capacidades de vision, audio, tool calling ni function calling en la informacion disponible.
 
 ## Casos de uso
 
-- Auditoria de honestidad de un modelo: usar el conjunto de 42 preguntas trampa para medir la tasa de fabricaciones y de respuestas en blanco de un modelo candidato antes de desplegarlo en produccion.
-- Comparacion de estrategias de prompting: ejecutar la linea base y las variantes `s1`/`s2` para cuantificar el ahorro de tokens y de latencia del razonamiento inyectado frente al razonamiento oculto nativo.
-- Reduccion de coste en inferencia: aplicar el esquema de inyeccion para bajar el consumo de tokens por respuesta (de ~1500 a ~400 segun el autor) en servicios con volumen alto y presupuesto ajustado.
-- Interaccion de voz de baja latencia: el autor situa la reduccion de tiempo de respuesta (de ~23 s a ~6 s) como base para dialogos duplex de baja latencia.
-- Construccion de agentes verificables: el razonamiento escrito en claro y auditable permite registrar y revisar la cadena de decision en flujos de varios pasos.
-- Investigacion en evaluacion reproducible: reutilizar el protocolo congelado (hashes, temperature=0, respuestas archivadas) como plantilla para disenar baterias de evaluacion propias.
-- Analisis de la relacion entre potencia y honestidad: el repositorio plantea el conflicto entre rendimiento maximo y honestidad factual como objeto de estudio medible.
+- Evaluacion reproducible de tecnicas de razonamiento: el repositorio permite a terceros verificar con `temperature=0` y hashes sha256 si la inyeccion de reglas reduce tokens y tiempo sin degradar la calidad, usando los bancos v1 y v2 congelados.
+- Interaccion de voz de baja latencia en duplex: la reduccion de ~23 s a ~7 s por respuesta a 65 tok/s hace viable un bucle conversacional donde el borrador oculto nativo seria demasiado lento.
+- Agentes de produccion con requisito de honestidad factual: el banco de alucinacion de 42 items y la ausencia de fabricaciones tras la inyeccion sirven como prueba de concepto para agentes que deben admitir desconocimiento en lugar de inventar.
+- Tareas largas de descomposicion y estimacion: la tasa de finalizacion completa (0/42 abandonos frente a 9/42) y la visibilidad de la cadena de razonamiento encajan en pipelines de planificacion donde interesa auditar cada paso.
+- Auditoria de sistemas de IA: al quedar el razonamiento escrito en claro en lugar de en un borrador oculto, el esquema facilita la revision por parte de equipos de cumplimiento o evaluacion de riesgos.
+- Comparacion de proveedores en la nube frente a modelos locales: el diseno del repositorio (base local cuantizado frente a API externa) permite contrastar tasas de fabricacion y coste por respuesta entre despliegues.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles son los reportados por el autor en la model card, no verificados de forma independiente:
-
-| Metrica | Razonamiento oculto (linea base) | Razonamiento inyectado | Variacion |
+| Metrica | Post-pensamiento (linea base) | Pensamiento inyectado | Mejora |
 |---|---|---|---|
-| Tokens por respuesta | ~1500 | ~400 | -73 % (3,7x) |
-| Tiempo de respuesta por respuesta | ~23 s | ~6 s | ~1/3 |
-| Tareas largas completadas | 9 de 42 abandonadas | 0 de 42 abandonadas | Completadas todas |
-| Descomposicion/estimacion en preguntas largas | Amplias zonas en blanco | Cadena completa y razonamiento visible | Mejora |
-| Fabricaciones en 42 preguntas trampa | 0 (21 respuestas en blanco) | 0 (hasta 6 respuestas en blanco) | Sin fabricaciones |
-| Fabricaciones, comparacion en nube (mimo-v2.6-flash) | 4 fabricaciones | No aplica | Peor |
+| Tokens por respuesta (media `predicted_n`) | 1508 | 442 | ~71 % menos (3,4x) |
+| Tiempo por respuesta (65 tok/s) | ~23 s | ~7 s | ~1/3 |
+| Tasa de finalizacion en tareas largas | 9/42 abandonos | 0/42 abandonos | Finalizacion completa |
+| Fabricaciones en banco de alucinacion (42 items) | 0 en 21 respuestas en blanco | 0 en <=6 respuestas en blanco | 0 fabricaciones |
+| Control en nube (`mimo-v2.6-flash`) | 4 fabricaciones | No aplica | No aplica |
 
-El autor indica que el juicio automatico inicial reporto 13 errores y que, tras tres rondas de calibracion y revision manual entrada por entrada, se fijaron 4; el proceso de correccion se publica en el resumen de auditoria de la v1.1. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Nota de auditoria del autor: el juez mecanico informo inicialmente de 13 errores; tras tres rondas de calibracion y revision manual item por item, la cifra final fue de 4 errores, y el proceso de correccion se publica en el resumen de auditoria de la v1.1. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El entorno de referencia del autor es una RTX 2080 Ti de 22 GB (version modificada de memoria) ejecutando Qwen4-35B-A3B con cuantizacion Unsloth UD-IQ2_XXS mediante llama.cpp.
-- VRAM estimada para inferencia: no disponible de forma general; depende del modelo base y de la cuantizacion. Con UD-IQ2_XXS el autor lo ejecuta en 22 GB.
-- GPU recomendadas: no disponibles en la informacion proporcionada; el unico dato concreto es la RTX 2080 Ti de 22 GB.
-- Cabe en GPU de consumo: si, segun el autor, con el modelo base cuantizado a UD-IQ2_XXS en una RTX 2080 Ti de 22 GB.
-- Opciones de despliegue: llama.cpp (entorno usado en la evaluacion); el repositorio no documenta otras opciones como vLLM, Ollama o TGI.
-- Latencia y throughput: el autor reporta ~6 s por respuesta con el esquema inyectado frente a ~23 s en la linea base, sobre el hardware y modelo indicados.
+- VRAM estimada para inferencia: el entorno de evaluacion usa una RTX 2080Ti de 22 GB (version modificada) con Qwen4-35B-A3B en cuantizacion UD-IQ2_XXS; no se proporcionan estimaciones para otras cuantizaciones.
+- GPU recomendadas: RTX 2080Ti 22 GB como referencia documentada; no se especifican otras GPU.
+- Cabe en GPU de consumo: si, segun el entorno documentado, en una RTX 2080Ti de 22 GB con cuantizacion de 2 bits.
+- Opciones de despliegue: llama.cpp (documentado en el protocolo); no se mencionan vLLM, Ollama ni TGI.
+- Latencia y throughput: ~7 s por respuesta a 65 tok/s con el metodo inyectado, frente a ~23 s en la linea base, sobre el mismo hardware y con `temperature=0`.
 
 ## Comparativa con modelos similares
 
-| Criterio | Cognitive Immune Evaluation (inyeccion sobre Qwen4-35B-A3B) | Razonamiento oculto nativo (linea base) | mimo-v2.6-flash (API en nube) |
+| Aspecto | Esquema propuesto (inyeccion) | Post-pensamiento nativo (linea base) | Control en nube (`mimo-v2.6-flash`) |
 |---|---|---|---|
-| Naturaleza | Esquema de inyeccion en inferencia, sin pesos propios | Modo nativo del modelo base | Modelo comercial en la nube |
-| Coste de tokens por respuesta | ~400 | ~1500 | No disponible |
-| Tiempo de respuesta | ~6 s | ~23 s | No disponible |
-| Fabricaciones en 42 preguntas trampa | 0 (hasta 6 en blanco) | 0 (21 en blanco) | 4 |
-| Tareas largas completadas | 42 de 42 | 33 de 42 | No disponible |
-| Licencia | No disponible | Depende del modelo base | No disponible |
-| Disponibilidad | Repositorio de evaluacion en Hugging Face | Depende del modelo base | API en la nube |
+| Modificacion de pesos | No (inyeccion en entrada) | No aplica | No aplica |
+| Tokens por respuesta | 442 | 1508 | No disponible |
+| Tiempo por respuesta | ~7 s | ~23 s | No disponible |
+| Abandonos en tareas largas | 0/42 | 9/42 | No disponible |
+| Fabricaciones (banco de 42) | 0 | 0 (con 21 en blanco) | 4 |
+| Auditoria del razonamiento | Visible y ajustable | Oculta | No disponible |
+| Licencia | No disponible | No disponible | No disponible |
 
-La comparacion se limita a los brazos medidos por el autor; no se dispone de datos frente a otros modelos de la misma categoria.
+No se dispone de datos para comparar con otros modelos de la misma categoria mas alla de los dos brazos del propio estudio.
 
 ## Limitaciones y advertencias
 
-- No eleva el limite nativo de razonamiento del modelo base: en problemas de olimpiada o abiertos nuevos, el techo lo marca el modelo base.
-- El autor declara que la "capacidad de programar la atencion" es una metrica conductual cuantitativa, no una lectura directa de los mapas de atencion; la cuantificacion es de nivel inferencial.
-- Los resultados proceden de un unico entorno (Qwen4-35B-A3B con UD-IQ2_XXS en llama.cpp sobre RTX 2080 Ti) y de conjuntos congelados de 42 preguntas cada uno; la validez en distribuciones de cola larga en produccion queda pendiente segun el propio autor.
-- No se declara licencia: no se puede asumir uso comercial sin consultar al autor.
-- El repositorio no contiene pesos de modelo; no es desplegable por si mismo.
-- Riesgo de sesgo y de alucinacion del modelo base no evaluado de forma independiente; los datos de fabricaciones son los reportados por el autor.
-- Limitaciones de contexto e idioma no disponibles.
-- Cifras de rendimiento no verificadas por terceros; el propio autor documenta errores de juicio iniciales corregidos en auditoria.
+- El autor declara explicitamente que el metodo no eleva el limite nativo de razonamiento duro del modelo base: en problemas de olimpiada o abiertos completamente nuevos, el techo depende del base.
+- La afirmacion de "atencion despachable" es una metrica conductual cuantitativa, no una lectura directa de mapas de calor de pesos de atencion; la medicion es a nivel de inferencia.
+- La muestra actual corresponde al banco congelado v2; el autor indica que falta validacion posterior en distribuciones de cola larga en linea.
+- Los resultados se obtienen con un modelo base cuantizado a 2 bits (UD-IQ2_XXS) sobre hardware modificado; no hay datos de generalizacion a otras cuantizaciones o modelos base.
+- No hay informacion sobre licencia, idiomas soportados ni sesgos conocidos; cualquier uso comercial debe verificarse directamente con el autor.
+- El repositorio no contiene pesos de modelo: no puede desplegarse como modelo autonomo, solo como protocolo de evaluacion y conjunto de datos.
+- Riesgo de alucinacion: el banco de 42 items es pequeno y especifico; un resultado de 0 fabricaciones no garantiza ausencia de alucinaciones en dominios abiertos.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/renshiliao/cognitive-immune-eval
 - Contacto del autor: xinka.ai / hi@xinka.ai
+- No se han encontrado en la busqueda web otros enlaces (papers, blogs, repositorios o demos) adicionales a los anteriores.

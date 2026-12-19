@@ -2,89 +2,76 @@
 
 ## Resumen
 
-Moonburst-CTX-Flash-3.0 es un adaptador DoRA (Weight-Decomposed Low-Rank Adaptation) de rango 32 orientado a tareas de vision-lenguaje, publicado por el usuario Swight5 (Chuck Lee) bajo licencia Apache 2.0. No se trata de un modelo autonomo: el paquete contiene unicamente los pesos del adaptador (`model.safetensors`, 88.694.784 parametros entrenados sobre 252 capas objetivo) y requiere un modelo padre cuantizado que no se distribuye en el repositorio. El modelo combinado pre-fusion declarado por el autor alcanza 9.460.482.450 parametros unicos, lo que situa al padre en el rango de los 9.000 millones de parametros.
+Moonburst-CTX-Flash-3.0 es un adaptador de tipo DoRA (Weight-Decomposed Low-Rank Adaptation) con capacidades de vision, publicado por el usuario Swight5 en Hugging Face bajo licencia Apache 2.0. El repositorio ocupa 0,4 GB y se distribuye en formato safetensors, lo que sugiere que se trata de un conjunto de pesos adicionales pensado para aplicarse sobre un modelo base ya existente, no de un modelo completo entrenado desde cero.
 
-La propuesta concreta del adaptador es doble: lectura de texto en imagenes (OCR) y distincion de imagenes termicas frente a fotografias convencionales. Segun la evaluacion congelada del autor, obtiene 717/1.000 en OCRBench (con 0 salidas invalidas y una latencia p95 de 4.094,4 ms) y 160/160 en la tarea de reconocimiento de modalidad termica (p95 de 461,6 ms). La tarea de audio falla por completo: 202/202 salidas invalidas porque el parser de audio original rechazo todas las respuestas.
+La ficha se elabora a partir de la informacion disponible en la pagina de Hugging Face del repositorio. No se han publicado detalles sobre el modelo base sobre el que opera el adaptador, la arquitectura subyacente, el numero de parametros, la longitud de contexto ni los datos de entrenamiento. El acceso al repositorio esta restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de poder descargar los pesos.
 
-Su relevancia practica es limitada pero ilustrativa: es un ejemplo de adaptacion eficiente (100 pasos de optimizador, pico de 12,255 GB en Apple Silicon dentro de un presupuesto de 18 GB) sobre un modelo padre de ~9,5B, con evaluacion honesta que incluye los fallos. Para produccion, sin embargo, la ausencia del identificador exacto del padre y del runtime en el paquete impide ejecutar inferencia solo con la descarga.
+Su relevancia actual es limitada y dificil de evaluar: el repositorio no registra descargas ni likes, no declara idiomas soportados y no incluye pipeline asignado. Cualquier evaluacion tecnica rigurosa requiere consultar la model card del repositorio y el modelo base asociado, datos que no forman parte de la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador DoRA (rank 32) sobre modelo padre multimodal cuantizado (arquitectura del padre no disponible) |
-| Parametros totales | 88.694.784 (adaptador); 9.460.482.450 en el modelo combinado pre-fusion |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | No disponible (adaptador DoRA con capacidades de vision; arquitectura del modelo base no declarada) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible (no se indica que sea MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | El padre es cuantizado (esquema concreto no disponible); el adaptador se distribuye en safetensors |
-| Idiomas soportados | No disponibles |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`model.safetensors` + `adapter_config.json`) |
+| Formato de pesos | Safetensors (adaptador DoRA) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador DoRA de rango 32 aplicado sobre 252 capas de un modelo padre multimodal cuantizado. DoRA descompone los pesos en magnitud y direccion, lo que permite ajustar un modelo grande con un presupuesto de entrenamiento muy reducido: el run completo consta de 100/100 pasos de optimizador con un pico de asignacion de 12,255 GB en Apple Silicon, dentro de un presupuesto de 18 GB. El paquete no incluye cabecera reflex auxiliar, modelo de navegador ni motor de razonamiento separado.
+La informacion disponible indica unicamente que se trata de un adaptador DoRA con etiqueta de vision. DoRA descompone los pesos en una magnitud y una direccion, aplicando una actualizacion de bajo rango sobre la direccion; se usa habitualmente para ajuste fino eficiente en parametros de modelos grandes, con un coste de almacenamiento muy inferior al de un ajuste completo. El tamano del repositorio (0,4 GB) es coherente con un adaptador o un conjunto de adaptadores, aunque no se especifica cuantos modulos se adaptan ni sobre que capas.
 
-Los datos de entrenamiento incluyen PixMo, con selecciones especificas de tareas de COCO y FineGym; el archivo NOTICE recoge la atribucion y advierte de derechos sobre medios no resueltos. No se documenta el numero total de tokens, la composicion exacta del dataset ni si hubo RLHF o DPO. La evaluacion es congelada y explicita: las salidas invalidas permanecen en el denominador, y la metrica termica mide solo reconocimiento de modalidad, no contenido.
+No se dispone de informacion sobre el modelo base, el numero de tokens de entrenamiento, la composicion del dataset, la presencia de RLHF o DPO, ni sobre innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal. Tampoco se indica si el adaptador cubre solo el modulo de vision, el lenguaje o ambos.
 
 ## Capacidades
 
-- Lectura de texto en imagenes (OCR) sobre senales y etiquetas cortas; el autor recomienda comparar caracter por caracter con el original.
-- Distincion de imagenes termicas frente a fotografias ordinarias (reconocimiento de modalidad).
-- Procesamiento vision-lenguaje a traves del padre multimodal combinado.
-- No hay soporte documentado de tool calling ni function calling.
-- No hay soporte documentado de agentes ni razonamiento multi-paso.
-- No hay soporte documentado de audio: las 202 pruebas de audio produjeron salidas invalidas.
-- Cobertura multilingue no disponible.
+- Capacidades de vision: el repositorio incluye la etiqueta "vision", lo que indica que el adaptador esta orientado a tareas que implican imagenes, aunque no se detalla que tipo de tareas (clasificacion, VQA, captioning, grounding, etc.).
+- Generacion de texto: no confirmada de forma explicita; depende del modelo base sobre el que se aplique el adaptador.
+- Tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponibles (no se declaran idiomas).
+- Modo de razonamiento (thinking): no disponible.
+- Audio: no disponible.
 
 ## Casos de uso
 
-- Digitalizacion de etiquetas y senales cortas: el adaptador esta entrenado y evaluado especificamente para leer texto en imagenes de rotulos; util en inventario, logistica o accesibilidad, verificando cada caracter contra la imagen original.
-- Triaje de imagenes termicas en inspeccion: clasificar si una captura es termica o fotografica antes de enviarla a un pipeline especializado (mantenimiento industrial, auditoria energetica).
-- Pre-filtrado en pipelines de vision documental: usar la salida OCR como paso previo a un motor OCR dedicado, aprovechando la ventana de contexto del padre (no documentada).
-- Prototipado de adaptadores sobre modelos de ~9,5B: el paquete sirve como referencia de un flujo DoRA completo (rank 32, 252 capas, 100 pasos) reproducible en hardware de consumo tipo Apple Silicon.
-- Investigacion sobre evaluacion honesta: el modelo card publica resultados con salidas invalidas en el denominador, util como ejemplo metodologico.
-- Clasificacion de modalidad en datasets mixtos: separar imagenes termicas de fotografias convencionales antes de anotacion o entrenamiento.
-- No recomendado para atencion al cliente, generacion de codigo, agentes o audio: no hay evidencia ni capacidades documentadas en esas areas.
+- Ajuste fino eficiente de un modelo multimodal: el adaptador DoRA puede cargarse sobre un modelo base con vision para especializarlo en una tarea concreta sin reentrenar todos los pesos, reduciendo el coste de almacenamiento y de computo frente a un fine-tuning completo.
+- Experimentacion academica con tecnicas DoRA: util como referencia practica para comparar DoRA frente a LoRA en tareas de vision, siempre que se disponga del modelo base y de los datos de evaluacion.
+- Prototipado de pipelines de vision-lenguaje: si el adaptador se aplica a un modelo VLM, podria integrarse en prototipos de descripcion de imagenes o respuesta a preguntas sobre imagenes, aunque la ausencia de benchmarks impide garantizar su calidad.
+- Investigacion sobre adaptadores de bajo rango: el repositorio sirve como ejemplo reproducible de empaquetado de adaptadores en safetensors con licencia Apache 2.0.
+- Evaluacion comparativa interna: equipos que ya usan el modelo base pueden medir la ganancia del adaptador en sus propios conjuntos de validacion antes de decidir su adopcion.
+- Integracion en entornos con acceso restringido: el caracter gated del repositorio permite distribuir pesos a un grupo controlado de usuarios que acepten las condiciones, algo util en entornos corporativos o de investigacion con acuerdos de confidencialidad.
 
 ## Benchmarks y rendimiento
 
-| Tarea | Correctas / total | Invalidas | Latencia p95 (ms) |
-|---|---:|---:|---:|
-| OCRBench | 717 / 1.000 | 0 | 4.094,4 |
-| Termica (modalidad) | 160 / 160 | 0 | 461,6 |
-| Audio | 0 / 202 | 202 | 396,5 |
-
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni comparativas con modelos similares en la informacion disponible. La metrica termica mide unicamente reconocimiento de modalidad.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; depende del padre cuantizado, cuyo esquema no se especifica. El adaptador solo ocupa ~0,4 GB en disco.
-- Entrenamiento: pico de 12,255 GB en Apple Silicon dentro de un presupuesto de 18 GB (100 pasos de optimizador).
-- GPU recomendadas: no disponibles. El autor documento el flujo en macOS con Apple Silicon; no hay datos para A100, H100 ni RTX 4090.
-- Cabe en GPU de consumo: probablemente si, dado el pico de 12,255 GB en memoria unificada de Apple Silicon, pero no esta verificado para GPUs discretas.
-- Opciones de despliegue: runtime DoRA compatible con el padre cuantizado (no especificado). No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia: p95 de 4.094,4 ms en OCRBench y 461,6 ms en la tarea termica, segun la evaluacion del autor.
-- Nota critica: el identificador exacto del padre y el runtime se omiten del paquete, por lo que una descarga limpia no permite ejecutar inferencia.
+- VRAM estimada para inferencia: no disponible. El tamano del repositorio (0,4 GB) corresponde al adaptador, no al modelo completo; la VRAM real dependera del modelo base y de su cuantizacion.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible; depende del modelo base.
+- Opciones de despliegue: no disponibles. Al tratarse de un adaptador en safetensors, su carga dependera del framework que soporte el modelo base (por ejemplo, bibliotecas de PEFT o el runtime del VLM correspondiente); no se confirma compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han proporcionado datos de modelos comparables de la misma categoria (adaptadores DoRA de vision-lenguaje sobre padres de ~9,5B) ni resultados cruzados de benchmarks que permitan una comparacion rigurosa.
+No disponible. La informacion proporcionada no identifica el modelo base ni modelos comparables de la misma categoria, por lo que no es posible establecer una comparativa con parametros, contexto, rendimiento o licencia de alternativas.
 
 ## Limitaciones y advertencias
 
-- El paquete no es autonomo: sin el padre cuantizado exacto y el runtime DoRA correcto, no se puede ejecutar inferencia; el autor omite ambos datos.
-- El adaptador falla por completo en audio (202/202 salidas invalidas); no debe usarse para tareas de audio.
-- La evaluacion termica solo mide reconocimiento de modalidad, no precision sobre contenido termico.
-- Riesgo de error en OCR: el propio autor recomienda comparar cada caracter con la imagen original, lo que sugiere errores en texto corto.
-- Sesgos conocidos: no documentados, pero los datos de entrenamiento (PixMo, COCO, FineGym) condicionan la distribucion.
-- Riesgo de alucinacion: no evaluado en la informacion disponible.
-- Idiomas soportados no disponibles; no se garantiza cobertura multilingue.
-- Licencia Apache 2.0 permite uso comercial, pero el archivo NOTICE advierte de derechos sobre medios no resueltos en el dataset de entrenamiento.
-- Sin descargas ni likes en Hugging Face: no hay validacion externa de la comunidad.
-- Fecha de creacion futura (2026-12-13) en los metadatos: tratar los datos con cautela.
+- Sesgos conocidos: no disponibles; dependen del modelo base y de los datos de ajuste, que no se documentan.
+- Riesgo de alucinacion: no evaluable sin benchmarks ni model card detallada; en tareas de vision-lenguaje el riesgo dependera del VLM subyacente.
+- Limitaciones de contexto o idioma: no se declara longitud de contexto ni idiomas soportados.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion; sin embargo, el acceso esta restringido (gated) y requiere aceptar condiciones en Hugging Face, lo que puede anadir requisitos adicionales de uso.
+- Caveats para produccion: el repositorio no registra descargas ni likes, no tiene pipeline asignado y no incluye documentacion tecnica en la informacion disponible; no se recomienda su uso en produccion sin una evaluacion previa sobre el modelo base y sin verificar la model card completa.
+- Dependencia del modelo base: al ser un adaptador, su funcionamiento, requisitos de hardware y comportamiento quedan condicionados por el modelo sobre el que se aplique, que no se especifica.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Swight5/Moonburst-CTX-Flash-3.0
-- No se han encontrado en la busqueda web papers, blogs, repositorios ni demos adicionales.
+- Repositorio en Hugging Face: https://huggingface.co/Swight5/Moonburst-CTX-Flash-3.0
+- No se han encontrado otros enlaces (papers, blogs, repositorios de codigo o demos) en la informacion disponible.

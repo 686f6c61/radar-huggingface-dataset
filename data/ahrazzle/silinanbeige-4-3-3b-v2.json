@@ -5,7 +5,7 @@
   "author": "ahrazzle",
   "url": "https://huggingface.co/ahrazzle/SiliNanbeige-4.3-3B-v2",
   "created_at": "2026-12-14T01:02:04.000Z",
-  "updated_at": "2026-12-14T01:10:20.000Z",
+  "updated_at": "2026-12-18T13:47:37.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

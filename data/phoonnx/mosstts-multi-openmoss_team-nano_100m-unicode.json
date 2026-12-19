@@ -76,8 +76,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "OpenVoiceOS-Model-Exports/mosstts-multi-openmoss_team-nano_100m-unicode",
+  "renamed_at": "2026-12-19T05:03:53.573Z",
   "benchmarks": [],
   "sources": []
 }

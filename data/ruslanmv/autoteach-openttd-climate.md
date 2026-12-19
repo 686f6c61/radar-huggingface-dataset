@@ -2,48 +2,54 @@
 
 ## Resumen
 
-AutoTeach · OpenTTD: which climate is this map? es un modelo de clasificacion de imagenes desarrollado por ruslanmv que identifica el clima de un mapa del videojuego libre OpenTTD a partir de una captura de pantalla. Distingue entre cuatro clases: temperate, arctic, tropic y toyland. El modelo se ha entrenado con la herramienta BOT-MMORPG-AI en su modo Premium AutoTeach, un pipeline de aprendizaje automatico orientado a entornos de juego.
+`ruslanmv/autoteach-openttd-climate` es un clasificador de imágenes basado en PyTorch que identifica el clima de un mapa del juego de estrategia libre OpenTTD (con gráficos OpenGFX) a partir de una captura de pantalla. Devuelve una de cuatro etiquetas: `temperate`, `arctic`, `tropic` o `toyland`. Lo desarrolla el usuario ruslanmv como parte del proyecto BOT-MMORPG-AI, y se distribuye como "mundo de pruebas de desarrollador" (dev-test-world), es decir, una pieza de validación del pipeline AutoTeach más que un modelo destinado a producción.
 
-Se trata de un modelo marcado explicitamente por el autor como "developer test world", es decir, un banco de pruebas para validar el funcionamiento de BOT-MMORPG-AI y no un modelo destinado a produccion. El repositorio tiene un tamano de 0.0 GB y no se especifican parametros, arquitectura concreta ni longitud de contexto en la informacion disponible. La libreria declarada es PyTorch y la tarea asignada en el Hub es image-classification.
+El modelo se entrenó de forma automática con el flujo Premium AutoTeach de BOT-MMORPG-AI: cada mapa aleatorio nuevo se generaba con su clima predefinido, de modo que las etiquetas se derivan del propio proceso de generación y no de anotación humana. El autor reporta un resultado de 164/240 aciertos (68 %) y un macro-F1 de 0,69 sobre 12 mapas aleatorios no vistos, frente a un 0,10 de acierto por azar en una clasificación de cuatro clases.
 
-Su relevancia es limitada y experimental: sirve como ejemplo de entrenamiento automatico de clasificadores de imagen sobre capturas de videojuegos sin etiquetado humano, generando los datos a partir de mapas aleatorios iniciados con un clima conocido. El rendimiento reportado es modesto (68% de acierto sobre 12 mapas no vistos), lo que refuerza su caracter de prueba de concepto.
+Su relevancia es acotada pero clara: sirve como ejemplo reproducible de entrenamiento autoetiquetado para agentes de juego, y como caso de uso de clasificación visual de bajo coste en un entorno de código abierto (GPL-2.0). No se dispone de información sobre arquitectura de red, número de parámetros ni resolución de entrada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (clasificador de imagenes en PyTorch) |
+| Arquitectura | no disponible (clasificador de imagenes en PyTorch; backbone no especificado) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no de texto) |
+| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Idiomas soportados | no disponible (las etiquetas de salida son nombres de clima en ingles: temperate, arctic, tropic, toyland) |
 | Licencia | GPL-2.0 |
-| Formato de pesos | no disponible (repositorio PyTorch, 0.0 GB) |
+| Formato de pesos | no disponible (repositorio en PyTorch; tamano del repo 0.0 GB) |
+
+Otros metadatos: pipeline `image-classification`, libreria `pytorch`, etiquetas `game-ai`, `bot-mmorpg-ai`, `autoteach`, `research`, `strategy`, `dev-test-world`, `region:us`. Descargas y likes registrados: 0.
 
 ## Arquitectura y entrenamiento
 
-No se detalla la arquitectura interna del modelo en la informacion disponible. Por la tarea declarada (image-classification) y la libreria (PyTorch), se trata de una red neuronal de vision que recibe una captura de pantalla de OpenTTD y devuelve una de cuatro etiquetas de clima. No se especifican el backbone, el numero de parametros ni la resolucion de entrada.
+La model card no detalla la arquitectura de la red neuronal: no se indica el backbone (CNN, ViT u otro), ni el numero de capas, ni la resolucion o preprocesado de las capturas de entrada. Tampoco se especifica el volumen del conjunto de entrenamiento, el numero de epocas, la funcion de perdida ni si se aplico aumento de datos.
 
-El entrenamiento se realizo con el modo Premium AutoTeach de BOT-MMORPG-AI. La innovacion metodologica destacable es la generacion automatica de etiquetas: cada mapa aleatorio nuevo se inicia con un clima conocido, de modo que la etiqueta se deriva del propio proceso de generacion del mapa y no requiere anotacion humana. El conjunto de evaluacion consta de 12 mapas aleatorios no vistos durante el entrenamiento. No se indica el volumen de datos de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de aumento de datos o ajuste fino adicional.
+El entrenamiento se realizo mediante el flujo Premium AutoTeach de BOT-MMORPG-AI, un sistema de generacion automatica de datos para agentes de juego. El mecanismo de etiquetado es indirecto: se lanzan mapas aleatorios de OpenTTD con el clima fijado de antemano y la etiqueta del clima se hereda del parametro de generacion, sin intervencion humana. Esto elimina el coste de anotacion, pero tambien introduce el sesgo de que el modelo aprende la apariencia de los mapas generados por el propio juego en lugar de una nocion semantica de clima. La evaluacion se hizo sobre 12 mapas aleatorios nuevos no vistos durante el entrenamiento.
 
 ## Capacidades
 
-- Clasificacion de imagenes en cuatro clases discretas: temperate, arctic, tropic y toyland.
-- Identificacion del clima de un mapa de OpenTTD a partir de una unica captura de pantalla con graficos OpenGFX.
-- Inferencia sobre capturas no vistas previamente (evaluado en 12 mapas nuevos).
-- Integracion con el flujo de trabajo de BOT-MMORPG-AI (descarga desde ModelHub y prueba sobre capturas propias).
-- No soporta generacion de texto, codigo, matematicas, tool calling, agentes ni capacidades multilingues.
-- No dispone de modo de razonamiento, vision general mas alla de la clasificacion ni procesamiento de audio.
+- Clasificacion de imagenes en cuatro clases cerradas: `temperate`, `arctic`, `tropic`, `toyland`.
+- Entrada: capturas de pantalla de OpenTTD con graficos OpenGFX.
+- Salida: etiqueta de clima del mapa.
+- No soporta generacion de texto, razonamiento, codigo ni matematicas.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso por si mismo; su papel en BOT-MMORPG-AI es el de perceptron auxiliar dentro de un pipeline mayor.
+- No tiene capacidades multilingues: las etiquetas de salida estan en ingles.
+- No dispone de modo de razonamiento (thinking), vision general fuera del dominio del juego, audio ni otras modalidades.
+- No se documenta deteccion de objetos, segmentacion ni localizacion de elementos de la interfaz.
 
 ## Casos de uso
 
-- Validacion de pipelines de AutoTeach: el modelo sirve para comprobar que el proceso de generacion automatica de etiquetas de BOT-MMORPG-AI produce clasificadores funcionales sobre datos de juego, usando el clima de OpenTTD como tarea controlada.
-- Pruebas de regresion del framework: al ser un "test world" declarado, permite verificar que cambios en el pipeline de entrenamiento no degradan el acierto sobre un conjunto fijo de 12 mapas.
-- Clasificacion auxiliar en herramientas de analisis de partidas: un bot o utilidad podria usar la prediccion de clima para etiquetar automaticamente capturas de OpenTTD en un archivo de partidas.
-- Filtrado y organizacion de capturas: dado un lote de imagenes de OpenTTD, el modelo puede agruparlas por clima con un acierto aproximado del 68%, suficiente para tareas de triaje no criticas.
-- Demostracion educativa de aprendizaje automatico: ejemplo de entrenamiento sin etiquetado manual en el que la etiqueta se obtiene del propio generador de mapas, util para explicar pipelines de datos sinteticos.
-- Investigacion sobre clasificacion de imagenes de videojuegos: punto de partida para experimentar con backbones de vision y comparar el rendimiento en dominios graficos de baja variabilidad.
+- Validacion del pipeline AutoTeach: el modelo actua como caso de prueba de extremo a extremo del flujo de generacion de datos y entrenamiento de BOT-MMORPG-AI, comprobando que un clasificador entrenado sin etiquetado humano alcanza un rendimiento util (68 % de acierto frente a 10 % por azar).
+- Seleccion automatica de escenario en un bot de OpenTTD: antes de aplicar una politica de juego especifica, el bot clasifica el clima de la captura para cargar la configuracion de vehiculos, industria y terreno correspondiente (por ejemplo, trenes electricos o vehiculos adaptados a la nieve en `arctic`).
+- Filtrado y organizacion de capturas de partidas: un script puede etiquetar automaticamente un directorio de imagenes de OpenTTD por clima para construir un conjunto de datos etiquetado sin revision manual.
+- Deteccion de cambio de escenario en grabaciones: al procesar un video de partida fotograma a fotograma, el clasificador permite segmentar la grabacion por climas y localizar transiciones.
+- Generacion de datos sinteticos para investigacion en agentes de juego: sirve como referencia de como construir clasificadores de percepcion con etiquetas derivadas del generador de entornos, replicable en otros juegos con mapas parametrizables.
+- Prototipado docente de clasificacion de imagenes: por su dominio acotado y su licencia GPL-2.0, es un ejemplo sencillo para explicar el ciclo de autoetiquetado, entrenamiento y evaluacion con F1 por clase.
+- Verificacion de integridad de mapas personalizados: en un servidor o comunidad que distribuye mapas, el clasificador puede comprobar que el clima declarado en los metadatos coincide con la apariencia visual del mapa.
 
 ## Benchmarks y rendimiento
 
@@ -55,41 +61,39 @@ Resultados reportados por el autor sobre 12 mapas aleatorios no vistos:
 | Arctic | 0.51 |
 | Tropic | 0.79 |
 | Toyland | 0.69 |
-| Global | 164 / 240 aciertos (68%), macro-F1 0.69 |
+| Global | 164 / 240 aciertos (68 %), macro-F1 0.69 |
 
-El autor indica que la linea base de azar seria 0.10. No se han publicado resultados en otros benchmarks estandar (MMLU, HumanEval, GSM8K u otros), ya que el modelo no realiza esas tareas.
+Referencia de azar: 0.10 de acierto (cuatro clases). El propio autor advierte de que las tierras bajas articas sin nieve se confunden a menudo con `toyland` o `temperate`, y que algunas vistas de desierto se clasifican como `arctic`. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros), que ademas no aplican a un clasificador de imagenes de dominio cerrado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el repositorio ocupa 0.0 GB y no se especifican parametros, por lo que no puede calcularse una cifra fiable.
-- GPU recomendadas: no disponible. Por la naturaleza de la tarea (clasificacion de una imagen), es probable que quepa en GPU de consumo, pero no hay datos que lo confirmen.
-- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible.
-- Opciones de despliegue: al ser un modelo PyTorch, la via natural es cargarlo con PyTorch o mediante la integracion de BOT-MMORPG-AI (ModelHub → Download models → Test worlds). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- VRAM estimada: no disponible. El tamano del repositorio es de 0.0 GB y no se especifica el backbone, por lo que no puede estimarse con rigor; un clasificador de imagenes de este tipo suele ejecutarse en CPU.
+- GPU recomendadas: no disponible. No hay indicacion de que se requiera GPU; la inferencia sobre una unica captura es compatible con CPU.
+- Cabe en GPU de consumo: previsiblemente si, dado que no se documenta ningun requisito de VRAM, aunque no hay confirmacion del autor.
+- Opciones de despliegue: el autor indica usar la interfaz ModelHub de BOT-MMORPG-AI (ruta Download models, seccion Test worlds) y la funcion Try it sobre una captura propia. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables de clasificacion de climas de OpenTTD ni sobre clasificadores de capturas de este juego. Se indica "no disponible".
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| autoteach-openttd-climate | no disponible | no aplica | 68% acierto, macro-F1 0.69 | GPL-2.0 | Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+No disponible. La informacion proporcionada no incluye modelos comparables de clasificacion de climas de OpenTTD ni de percepcion visual para agentes de juego con metricas publicadas. Como referencia interna del propio proyecto, el unico punto de comparacion documentado es el clasificador aleatorio, con un 10 % de acierto frente al 68 % de este modelo.
 
 ## Limitaciones y advertencias
 
-- Modelo marcado por el autor como "developer test world": no esta pensado para uso en produccion.
-- Confusion documentada entre climas: las tierras bajas articas sin nieve se clasifican a menudo como toyland o temperate, y algunas vistas de desierto se confunden con arctic (F1 de arctic de solo 0.51).
-- Evaluacion limitada: solo 12 mapas de prueba, sin validacion cruzada ni conjuntos mayores reportados.
-- Posibles sesgos derivados de los graficos: el modelo se entrena y evalua con graficos OpenGFX; su comportamiento con otros sets de graficos o mods no esta documentado.
-- Sin informacion sobre sesgos demograficos, de idioma o de contexto, dado que la tarea es de vision sobre un videojuego.
-- Riesgo de alucinacion no aplica en el sentido generativo, pero si existe riesgo de clasificacion erronea con alta confianza en capturas atipicas.
-- Restricciones de licencia: GPL-2.0 implica obligaciones de copyleft si se distribuye el modelo o trabajos derivados; conviene revisar la compatibilidad con el uso comercial previsto.
-- No se especifican requisitos de atribucion adicionales ni condiciones del autor mas alla de la licencia.
-- El juego OpenTTD no se incluye en el repositorio; debe obtenerse por separado.
+- El autor lo declara explicitamente como modelo de prueba de desarrollador ("not a recommended model"): no esta pensado para uso en produccion.
+- Riesgo de confusion documentado: tierras bajas articas sin nieve se clasifican como `toyland` o `temperate`, y algunas vistas de desierto como `arctic`. La clase `arctic` es la mas debil (F1 0.51).
+- Evaluacion muy reducida: solo 12 mapas no vistos, lo que implica alta varianza en las metricas y ausencia de intervalos de confianza.
+- Dependencia del dominio: solo funciona con capturas de OpenTTD con graficos OpenGFX; no se ha validado con otros graficos, resoluciones, mods ni interfaces.
+- Sesgo de etiquetado: las etiquetas provienen del parametro de generacion del mapa, no de anotacion humana, por lo que el modelo puede aprender correlaciones espurias del generador de mapas.
+- Sin informacion sobre sesgos demograficos ni de otro tipo: no disponible.
+- Licencia GPL-2.0: es una licencia copyleft; su integracion en productos propietarios exige analizar las obligaciones de distribucion del codigo derivado. No es una licencia permisiva tipo Apache o MIT.
+- El juego OpenTTD no se incluye en el repositorio y debe obtenerse por separado.
+- No se documentan requisitos de version de PyTorch, dependencias ni formato exacto de los pesos, lo que dificulta la reproducibilidad.
+- Descargas y likes registrados: 0, sin evidencia de adopcion externa ni mantenimiento continuado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ruslanmv/autoteach-openttd-climate
-- Repositorio BOT-MMORPG-AI: https://github.com/ruslanmv/BOT-MMORPG-AI
-- Sitio oficial de OpenTTD: https://www.openttd.org/
+- Proyecto BOT-MMORPG-AI: https://github.com/ruslanmv/BOT-MMORPG-AI
+- Video de demostracion: https://huggingface.co/datasets/ruslanmv/bot-mmorpg-ai-videos/resolve/main/autoteach-openttd-climate.mp4
+- Dataset de videos: https://huggingface.co/datasets/ruslanmv/bot-mmorpg-ai-videos
+- OpenTTD (juego): https://www.openttd.org/

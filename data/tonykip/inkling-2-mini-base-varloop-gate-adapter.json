@@ -45,11 +45,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "How DeFi Vaults Work: Automated Yield Strategies Explained | Gate …",
-      "url": "https://www.gate.com/learn/articles/how-defi-vaults-work-understanding-automated-yield-strategies-and-on-chain-risk-management",
-      "snippet": "Nov 4, 2026 · Learn how DeFi Vaults automate on-chain yield generation through smart contracts, strategy management, and multi …"
-    }
-  ]
+  "sources": []
 }

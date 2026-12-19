@@ -2,93 +2,91 @@
 
 ## Resumen
 
-Immaculate Duplication es un repositorio de modelos ONNX publicado por PBatch23888 que proporciona los embeddings visuales utilizados por la librería Immaculate para la detección neuronal de imágenes casi duplicadas. No se trata de un modelo de lenguaje, sino de un par de codificadores de imagen que transforman una imagen RGB en un vector L2-normalizado de 512 dimensiones, sobre el que se aplica búsqueda por similitud para identificar duplicados o variantes de una misma imagen.
+Immaculate Duplication es un repositorio de modelos ONNX publicado por PBatch23888 que contiene los dos modelos de embeddings de imagen utilizados por la librería Immaculate para la detección neuronal de imágenes casi duplicadas (`NearDuplicates(method="sscd")` y `NearDuplicates(method="sscd_distilled")`). No es un modelo generativo, sino un par de extractores de características visuales orientados a deduplicación y búsqueda por similitud.
 
-El repositorio contiene dos variantes: `sscd.onnx`, una cuantización int8 del modelo SSCD (Self-Supervised Copy Detection) de Meta basado en ResNet-50, y `sscd_distilled.onnx`, un MobileNetV4 Conv-S destilado a partir de SSCD sobre Conceptual Captions 3M, mucho más ligero y rápido. Ambos están pensados para ejecutarse con ONNX Runtime y se integran en Immaculate a través de los métodos `NearDuplicates(method="sscd")` y `NearDuplicates(method="sscd_distilled")`.
+El primer modelo, `sscd.onnx` (27,0 MiB), es una cuantización a int8 de `sscd_disc_mixup` de Meta, basado en ResNet-50. El segundo, `sscd_distilled.onnx` (3,4 MiB), es un estudiante MobileNetV4 Conv-S destilado a partir de SSCD sobre Conceptual Captions 3M, con pesos en fp16 y aritmética en fp32, aproximadamente 4 veces más rápido que `sscd`.
 
-La relevancia actual del repositorio reside en que ofrece una solución empaquetada y verificada por SHA-256 para un problema recurrente en pipelines de datos: la deduplicación de conjuntos de imágenes a gran escala, tanto en la curación de datasets de entrenamiento como en la gestión de catálogos multimedia. El tamaño reducido del modelo destilado (unos 3,4 MB) permite ejecutarlo en CPU sin infraestructura especializada.
+Ambos aceptan imágenes RGB de 8 bits de forma `(1, 224, 224, 3)` con la normalización de ImageNet plegada en el grafo y devuelven embeddings L2-normalizados de 512 dimensiones. Su relevancia radica en que ofrecen una alternativa ligera y desplegable en ONNX Runtime para pipelines de curación de datasets y control de duplicados sin depender de frameworks de deep learning pesados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | SSCD: ResNet-50 (CNN); SSCD destilado: MobileNetV4 Conv-S |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, entrada de imagen) |
-| Tipos de cuantizacion | int8 (sscd.onnx), fp16 con matemáticas fp32 (sscd_distilled.onnx) |
-| Idiomas soportados | no aplica (modelo de imagen) |
-| Licencia | MIT |
-| Formato de pesos | ONNX |
+| Arquitectura | `sscd.onnx`: ResNet-50 (SSCD, Self-Supervised Copy Detection). `sscd_distilled.onnx`: MobileNetV4 Conv-S |
+| Parametros totales | No disponible (el repo indica solo tamaño de fichero: 27,0 MiB y 3,4 MiB) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No aplica (modelo de visión, entrada fija de 224x224 píxeles) |
+| Tipos de cuantizacion | `sscd.onnx`: int8 para ONNX Runtime. `sscd_distilled.onnx`: pesos fp16 con aritmética fp32 |
+| Idiomas soportados | No aplica (modelo de visión independiente del idioma) |
+| Licencia | MIT (repositorio); `sscd.onnx` deriva de pesos SSCD de Meta con licencia MIT; `sscd_distilled.onnx` parte de pesos MobileNetV4 Conv-S de `timm` con licencia Apache 2.0 |
+| Formato de pesos | ONNX (`.onnx`) |
 | Dimension de embedding | 512, L2-normalizado |
-| Entrada | imagen RGB 8 bits, tensor (batch, H, W, 3), normalización ImageNet incluida en el grafo |
-| Tamano de fichero | ~27 MB (sscd.onnx), ~3,4 MB (sscd_distilled.onnx) |
-| Runtime | ONNX Runtime |
+| Entrada | Imagen RGB 8 bits, `(1, 224, 224, 3)`, normalización ImageNet incluida en el grafo |
+| Libreria | ONNX Runtime (extra `immaculate[onnx]`) |
+| Tamaño del repositorio | 0,1 GB |
 
 ## Arquitectura y entrenamiento
 
-`sscd.onnx` es una cuantización a int8 del modelo `sscd_disc_mixup` de Meta, un codificador basado en ResNet-50 entrenado con aprendizaje autosupervisado para detección de copias (copy detection), con la técnica de mixup en el entrenamiento de la variante discriminativa. La cuantización int8 reduce el tamaño y acelera la inferencia en ONNX Runtime manteniendo la dimensionalidad de salida de 512 dimensiones.
+`sscd.onnx` corresponde a `sscd_disc_mixup`, el modelo de Self-Supervised Copy Detection de Meta, construido sobre una columna vertebral ResNet-50 y entrenado con el objetivo discriminativo de SSCD (aprendizaje de representaciones invariantes a transformaciones de copia). En este repositorio se distribuye cuantizado a int8 para su ejecución en ONNX Runtime.
 
-`sscd_distilled.onnx` parte de los pesos MobileNetV4 Conv-S preentrenados en ImageNet de la librería `timm` (licencia Apache 2.0) y se destila a partir de SSCD sobre el dataset Conceptual Captions 3M. Conserva los pesos en fp16 pero realiza las operaciones en fp32, y según el autor es aproximadamente cuatro veces más rápido que `sscd.onnx`. En ambos casos la normalización ImageNet está plegada dentro del grafo ONNX, de modo que el consumidor solo debe aportar la imagen RGB de 8 bits.
+`sscd_distilled.onnx` es un estudiante MobileNetV4 Conv-S inicializado con pesos preentrenados en ImageNet de la librería `timm` (Apache 2.0) y destilado a partir de SSCD (MIT) sobre Conceptual Captions 3M. El resultado se exporta con pesos en fp16 y operaciones en fp32, lo que reduce el tamaño a 3,4 MiB y multiplica por aproximadamente 4 la velocidad frente a `sscd`. No se detallan en la información disponible hiperparámetros de destilación, número de épocas ni composición exacta del conjunto de entrenamiento más allá de la mención a Conceptual Captions 3M.
 
 ## Capacidades
 
-- Extracción de embeddings visuales de 512 dimensiones L2-normalizados a partir de imágenes RGB.
-- Detección de imágenes casi duplicadas mediante similitud entre embeddings (búsqueda vectorial).
-- Detección de copias y transformaciones de imagen (recortes, reescalados, cambios de codificación) gracias al entrenamiento tipo copy detection de SSCD.
-- Ejecución en CPU y GPU mediante ONNX Runtime.
-- Verificación de integridad de los pesos por SHA-256 en la descarga automática de Immaculate.
-- No soporta tool calling, agentes, texto ni modalidades distintas de la imagen.
+- Extracción de embeddings visuales de 512 dimensiones, L2-normalizados, para imágenes RGB de 224x224.
+- Detección de imágenes casi duplicadas mediante similitud en el espacio de embeddings.
+- Agrupación y clustering de imágenes por similitud (near-duplicate detection).
+- Búsqueda de imágenes por similitud (image retrieval) mediante índices vectoriales.
+- Ejecución en ONNX Runtime, con verificación de integridad por SHA-256 al descargar los modelos.
+- Dos perfiles de rendimiento: `sscd` (mayor fidelidad, ResNet-50 int8) y `sscd_distilled` (más ligero y rápido, MobileNetV4 Conv-S).
+- No soporta generación de texto, razonamiento, código, tool calling, agentes ni capacidades multilingües: es exclusivamente un modelo de visión.
 
 ## Casos de uso
 
-- Curacion de datasets de entrenamiento: eliminar imágenes duplicadas o casi duplicadas de un corpus antes de entrenar modelos de visión, evitando fugas entre particiones de train y test. El embedding de 512 dimensiones permite indexar millones de imágenes con FAISS u otro motor de similitud.
-- Deduplicación de catálogos de e-commerce: detectar el mismo producto fotografiado desde ángulos o resoluciones distintas para consolidar fichas de producto y evitar listados redundantes.
-- Moderación de contenido en plataformas: identificar reenvíos de una misma imagen prohibida aunque se hayan aplicado recortes o recompresiones, usando la variante int8 de SSCD por su mayor robustez.
-- Gestión de bibliotecas de activos digitales: agrupar fotos repetidas en un DAM (digital asset management) y ahorrar almacenamiento, desplegando el modelo destilado en CPU por su bajo coste.
-- Filtrado de resultados en motores de búsqueda visual: eliminar resultados redundantes de una consulta por imagen antes de presentarlos al usuario.
-- Investigación en procedencia de imágenes: comparar una imagen sospechosa contra un archivo de referencia para detectar reutilización, aprovechando la naturaleza de copy detection de SSCD.
-- Pipelines de scraping a gran escala: deduplicar imágenes descargadas en streaming con el modelo destilado, que por su tamaño (3,4 MB) y velocidad encaja en workers de CPU.
+- Curación de datasets de entrenamiento: detectar y eliminar imágenes casi duplicadas antes de entrenar modelos de visión, usando `NearDuplicates(method="sscd")` para mayor precisión o `sscd_distilled` cuando el volumen es muy alto y se prioriza velocidad.
+- Control de duplicados en plataformas de contenidos: filtrar subidas repetidas o ligeramente modificadas (recortes, recompresiones, cambios de tamaño) comparando embeddings de 512 dimensiones contra un índice vectorial.
+- Deduplicación de catálogos de producto: agrupar fichas con la misma fotografía tomada desde ángulos o con recortes distintos, aprovechando la invariancia de SSCD a transformaciones de copia.
+- Moderación y detección de reutilización de imágenes: identificar imágenes recicladas en flujos de reportes o incidencias, con el modelo destilado para procesar lotes grandes en CPU.
+- Pipelines de CI/CD de datos: integrar `find_issues` de Immaculate en una etapa de validación que falle el pipeline si aparecen duplicados por encima de un umbral de similitud.
+- Indexación y búsqueda visual en archivos fotográficos: generar embeddings con `sscd_distilled` (3,4 MiB, ~4x más rápido) y almacenarlos en un índice vectorial para búsqueda por similitud en entornos con recursos limitados.
+- Procesamiento en el borde o en CPU: el modelo destilado, con pesos fp16 y 3,4 MiB, permite ejecutar deduplicación en máquinas sin GPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo indica que `sscd_distilled.onnx` es aproximadamente cuatro veces más rápido que `sscd.onnx`, sin cifras absolutas de latencia ni métricas de recuperación (por ejemplo, mAP en DISC21 u otros conjuntos de copy detection).
+No se han publicado resultados de benchmarks en la informacion disponible. La única referencia cuantitativa es la afirmación del autor de que `sscd_distilled.onnx` es aproximadamente 4 veces más rápido que `sscd.onnx`.
 
 ## Requisitos de hardware
 
-- VRAM estimada: muy baja; el modelo int8 ocupa ~27 MB y el destilado ~3,4 MB, por lo que la inferencia cabe holgadamente en cualquier GPU con al menos 1 GB libre.
-- GPU recomendadas: cualquier GPU moderna; para lotes grandes conviene una A100, H100 o RTX 4090, aunque el modelo no las aprovecha intensivamente por su tamano.
-- GPU de consumo: cabe en cualquier GPU de consumo (GTX 1050, RTX 3060, RTX 4090) e incluso en iGPU.
-- CPU: ambos modelos funcionan en CPU con ONNX Runtime; el destilado es la opción preferida para despliegues sin GPU.
-- Opciones de despliegue: ONNX Runtime (principal), integración directa con la librería Immaculate (`pip install "immaculate[onnx]"`), exportación a otros runtimes compatibles con ONNX si se requiere.
-- Latencia y throughput: no disponibles en cifras absolutas; solo se conoce la relación aproximada de 4× a favor del modelo destilado.
+- VRAM estimada: no disponible de forma explícita. Por tamaño de fichero, `sscd.onnx` (27,0 MiB en int8) y `sscd_distilled.onnx` (3,4 MiB) son modelos muy pequeños; la inferencia cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: no se especifican. Cualquier GPU con soporte de ONNX Runtime (CUDA o TensorRT) es suficiente; el modelo destilado está pensado para ejecutarse también en CPU.
+- Cabe en GPU consumer: sí, en cualquier GPU consumer actual, dado el tamaño reducido de ambos modelos.
+- Opciones de despliegue: ONNX Runtime (vía `pip install "immaculate[onnx]"`), con ejecución en CPU o GPU según el proveedor de ejecución configurado.
+- Latencia y throughput: no disponibles salvo la relación relativa de ~4x de velocidad de `sscd_distilled` frente a `sscd`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Dimension de embedding | Tamano | Licencia | Disponibilidad |
+| Modelo | Arquitectura | Dimension de embedding | Tamaño | Licencia | Notas |
 |---|---|---|---|---|---|
-| Immaculate Duplication (sscd.onnx) | ResNet-50 SSCD int8 | 512 | ~27 MB | MIT | ONNX en HF |
-| Immaculate Duplication (sscd_distilled.onnx) | MobileNetV4 Conv-S destilado | 512 | ~3,4 MB | MIT | ONNX en HF |
-| SSCD original (Meta) | ResNet-50 | 512 | ~100 MB (fp32) | MIT | Repositorio oficial de Meta |
-| CLIP ViT-B/32 (como extractor) | Transformer ViT | 512 | ~350 MB (fp32) | MIT | HF, múltiples formatos |
+| `sscd.onnx` (este repo) | ResNet-50 (SSCD), int8 | 512 | 27,0 MiB | MIT | Referencia de mayor fidelidad en el repo |
+| `sscd_distilled.onnx` (este repo) | MobileNetV4 Conv-S destilado | 512 | 3,4 MiB | MIT (pesos base Apache 2.0) | ~4x más rápido que `sscd` |
+| SSCD original de Meta (`sscd_disc_mixup`) | ResNet-50 | 512 | No disponible en esta ficha | MIT | Modelo docente del que derivan ambos |
+| CLIP (ViT-B/32) | ViT | 512 | No disponible en esta ficha | MIT (según variante) | Embeddings multimodales imagen-texto; no optimizado para copia |
 
-La comparación con CLIP es orientativa: CLIP está optimizado para alineación texto-imagen y no para copy detection, por lo que su rendimiento en duplicados cercanos suele ser inferior al de SSCD. No se dispone de datos de benchmarks comparativos en la información proporcionada.
+No se dispone de datos de rendimiento comparativos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no soporta instrucciones ni razonamiento; cualquier uso fuera de extracción de embeddings de imagen es inadecuado.
-- La detección de duplicados depende del umbral de similitud elegido por el usuario; no se documentan umbrales recomendados ni calibración.
-- El modelo destilado puede perder recall frente a SSCD completo en transformaciones agresivas (rotaciones fuertes, oclusiones), al haberse comprimido en una arquitectura mucho menor.
-- La cuantización int8 de `sscd.onnx` puede introducir una ligera degradación en la calidad de los embeddings respecto al modelo fp32 original; no se cuantifica en la model card.
-- No hay información sobre sesgos demográficos o de contenido de los embeddings; como todo modelo de visión, puede comportarse de forma desigual en dominios alejados de los datos de entrenamiento (Conceptual Captions, ImageNet).
-- Riesgo de falsos positivos en imágenes visualmente similares pero semánticamente distintas (por ejemplo, productos parecidos de marcas diferentes).
-- Licencia MIT permite uso comercial, pero el usuario debe verificar las licencias de los componentes subyacentes (timm MobileNetV4 Apache 2.0, SSCD MIT) al redistribuir.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso en producción ni de validación comunitaria.
+- Modelo exclusivamente de visión: no procesa texto ni admite prompts; su única salida son embeddings de 512 dimensiones.
+- Entrada fija de 224x224 píxeles con normalización ImageNet plegada; no admite resoluciones arbitrarias sin preprocesado previo.
+- La detección de duplicados depende de un umbral de similitud sobre embeddings; no se documentan en la información disponible valores recomendados ni curvas de precisión/recall.
+- `sscd.onnx` está cuantizado a int8, lo que puede introducir una pérdida de precisión frente a los pesos originales en fp32; no se cuantifica dicha pérdida.
+- `sscd_distilled.onnx` usa pesos fp16 con aritmética fp32; el autor no documenta métricas de fidelidad respecto al docente SSCD.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria publicada.
+- La licencia MIT del repositorio convive con la licencia Apache 2.0 de los pesos base de MobileNetV4 en `timm`; conviene revisar ambas al redistribuir.
+- No se documentan sesgos conocidos ni comportamiento en dominios fuera de Conceptual Captions 3M e ImageNet.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/PBatch23888/immaculate-duplication
-- Repositorio de Immaculate en GitHub: https://github.com/Pbatch/Immaculate
-- Modelo SSCD original de Meta (referencia): no disponible en la información proporcionada
-- Librería timm (MobileNetV4): no disponible en la información proporcionada
-- ONNX Runtime: no disponible en la información proporcionada
+- Repositorio en Hugging Face: https://huggingface.co/PBatch23888/immaculate-duplication
+- Proyecto Immaculate en GitHub: https://github.com/Pbatch/Immaculate
+- Ficheros de licencia citados en la model card: `SSCD_LICENSE` (incluido en el repositorio)

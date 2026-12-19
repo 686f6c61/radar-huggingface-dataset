@@ -2,105 +2,118 @@
 
 ## Resumen
 
-CNN-LM es una familia de modelos de lenguaje causales de tipo convolucional puro (sin atencion) desarrollada por el autor independiente iseri_tomori (usuario `clcly` en Hugging Face) y publicada en 2026. El modelo sustituye el mecanismo de self-attention del transformer por convoluciones dilatadas con puertas GLU (gated linear units), siguiendo la estela de trabajos como ByteNet o TCN, y se entrena a escala BabyLM, es decir, con volumenes de datos comparables a los que recibe un nino durante sus primeros anos de adquisicion del lenguaje. El objetivo es estudiar hasta que punto la atencion es imprescindible para el modelado del lenguaje.
+CNN-LM es una familia de modelos de lenguaje causal de tipo convolucional (decoder-only, con convoluciones dilatadas y compuertas GLU, sin mecanismo de atención) desarrollada por el autor iseri_tomori bajo el identificador clcly. El proyecto se enmarca en el entorno BabyLM y explora si una arquitectura puramente convolucional puede competir con transformers a escalas de 55M, 122M y 250M parámetros, ofreciendo además variantes ajustadas para chat mediante SFT en múltiples etapas.
 
-El repositorio incluye tres tamanos base (55,65 M, 122,01 M y 250,79 M parametros) con contextos de 512 y 1024 tokens, mas tres variantes afinadas para chat con mezcla de conocimiento (knowledge-mixed SFT). Los pesos se distribuyen como ficheros `.pt` de PyTorch con pesos crudos y metadatos de arquitectura, no como safetensors ni GGUF, y no son directamente compatibles con `transformers`: requieren la clase `ConvLM` del repositorio GitHub del autor.
+La versión más reciente y recomendada es la 55M v2 (55,38M parámetros, contexto de 512 tokens), reentrenada desde cero sobre un corpus deduplicado de 3,98B de tokens en una sola época, con datos de FineWeb-Edu, Cosmopedia-v2, PG-19, Wikipedia y BabyLM. El modelo se distribuye en checkpoints `.pt` con pesos en bruto y configuración de arquitectura embebida, bajo licencia Apache-2.0 y solo en inglés.
 
-La relevancia actual del modelo es fundamentalmente de investigacion: ofrece una linea base convolucional reproducible a escala BabyLM con evaluaciones de perplejidad, BLiMP y QA cerrado, y demuestra que una arquitectura sin atencion puede alcanzar resultados razonables en tareas de conocimiento a estos tamanos, aunque con limitaciones claras de recall factual.
+Su relevancia radica en dos aspectos: por un lado, demuestra que las arquitecturas convolucionales sin atención son viables para modelado de lenguaje causal a pequeña escala, con perplejidades competitivas y buenos resultados en BLiMP (73,44% en la base de 55M); por otro, incluye una auditoría de memorización explícita y un ajuste de calibración/honestidad que evita la recitación de texto de entrenamiento, algo poco habitual en modelos de este tamaño.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Convolucional causal dilatada con GLU (sin atencion), decoder-only |
-| Parametros totales | 55,65 M / 122,01 M / 250,79 M (tres tamanos) |
+| Arquitectura | CNN causal decoder-only con convoluciones dilatadas y GLU, sin atención |
+| Parametros totales | 55,38M (v2); 122,01M (122); 250,79M (256) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512 tokens (55M) / 1024 tokens (122M y 256M) |
-| Tipos de cuantizacion | no disponible (solo pesos PyTorch en fp32/fp16 segun checkpoint) |
-| Idiomas soportados | ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | `.pt` (dict de PyTorch con pesos crudos, config `args`/`pretrained_args`, `step` y `val_loss`) |
+| Longitud de contexto | 512 tokens (55M v2); 1024 tokens (122 y 256) |
+| Tipos de cuantizacion | no disponible (pesos en `.pt` sin cuantizar; el autor no publica variantes GGUF ni cuantizadas) |
+| Idiomas soportados | inglés (`en`) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | `.pt` (dict de PyTorch con `model`, `args`/`pretrained_args`, `step`, `val_loss`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un decoder-only causal convolucional: cada capa aplica convoluciones dilatadas con puertas GLU en lugar de self-attention, con un parametro `dilation_cap` que limita la dilation maxima y un `kernel_size` configurable. El vocabulario es de 50.257 tokens (compatible con el tokenizador GPT-2). El modelo no usa atencion en ningun punto, por lo que la ventana efectiva depende del producto de las dilationes y del numero de capas, no de un mecanismo de atencion.
+La arquitectura es un transformer decoder-only en el que se sustituye la autoatención por convoluciones dilatadas con compuertas GLU (gated linear units). La configuración del modelo 55M v2 es d_model 512, d_ff 1024, 8 capas, kernel_size configurable con tope de dilatación (`dilation_cap`) y longitud máxima de 512 tokens. El vocabulario es de 50.257 tokens. El checkpoint se carga con la clase `ConvLM` del repositorio del autor, pasando los hiperparámetros desde el diccionario `args` o `pretrained_args`.
 
-El entrenamiento base usa el corpus BabyLM (dataset `cambridge-climb/BabyLM`). Las variantes de chat (`chat55-mix`, `chat122-mix`, `chat256-mix`) se afinan con SFT sobre UltraChat mas 296.000 pares de QA cortos en ingles, con perdida calculada solo sobre el turno del asistente (assistant-only loss) y con el 50% de los prompts precedidos del prefijo `Answer concisely:`. La variante de 256M se entrena ademas con un corpus mezclado de conocimiento (mixed knowledge corpus). El autor indica que la mezcla de conocimiento supera al SFT solo con UltraChat en todos los tamanos y acorta notablemente las respuestas.
+El pretraining del 55M v2 usó 3,98B de tokens únicos en una sola época sin repetición: FineWeb-Edu (50,2%), Cosmopedia-v2 (25,1%), PG-19 (17,2%), Wikipedia (4,2%) y BabyLM (3,3%). Se eliminaron WikiText-103 y todos los datos de pretraining con formato `Question:/Answer:`, y se aplicó deduplicación a nivel de documento y descontaminación de preguntas de evaluación. El entrenamiento usó learning rate 8e-4 con decaimiento coseno, 262k tokens por paso y aproximadamente 6,3 horas en una RTX 4090D. El post-entrenamiento del chat se hizo en tres etapas: SFT amplio (UltraChat, QA factual, Dolly, OpenOrca), pulido de diálogo y ajuste final de honestidad/calibración. Se probó un run de DPO con UltraFeedback que fue descartado porque aumentaba la longitud de las respuestas y reducía la consistencia en QA, paráfrasis y honestidad.
 
 ## Capacidades
 
-- Generacion de texto causal en ingles con decodificacion greedy y por temperatura.
-- Respuesta a preguntas de conocimiento cerrado (closed-book QA), con rendimiento limitado a estos tamanos.
-- Modo conciso: el prefijo `Answer concisely:` reduce la longitud media de respuesta de 9,6 a 6,1 tokens en el modelo de 256M.
-- Evaluacion de conocimiento linguistico via BLiMP (hasta 72,84% en el base de 256M).
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso de forma nativa.
-- No soporta vision ni audio.
-- No tiene modo thinking ni etiquetas think.
-- Multilingue: no, solo ingles.
-- No hay entrenamiento con instrucciones ni system prompts; la plantilla es `User:/Assistant:`.
+- Generación de texto causal en inglés con contexto de 512 tokens (55M) o 1024 tokens (122M y 256M).
+- Modelado de lenguaje y evaluación de conocimiento lingüístico (BLiMP: 73,44% en la base de 55M v2).
+- Respuesta a preguntas de formato abierto en modo chat (variantes `chat55-v2`, `chat122-mix`, `chat256-mix`).
+- Conversación multi-turno básica con respuestas naturales y concisas (media de 7,7 tokens por respuesta en `chat55-v2`).
+- Honestidad ante preguntas sobre entidades ficticias: el modelo responde "I don't have access to that information" (43,2% de honestidad en preguntas ficticias).
+- No soporta tool calling ni function calling (no hay entrenamiento de instrucciones ni system prompts).
+- No soporta agentes ni razonamiento multi-paso.
+- No tiene capacidades de visión, audio ni modo de razonamiento extendido.
+- Capacidad multilingüe limitada al inglés.
 
 ## Casos de uso
 
-- Investigacion sobre arquitecturas sin atencion: el modelo sirve como linea base reproducible para comparar convoluciones dilatadas frente a transformers a escala BabyLM, con perplejidad de validacion y test publicadas (41,39/44,27 en 55M; 36,88/39,94 en 256M).
-- Evaluacion de adquisicion del lenguaje: al entrenarse con el corpus BabyLM, permite estudiar phenomena de aprendizaje linguistico (BLiMP) en modelos de menos de 300M parametros.
-- Experimentos de QA de conocimiento cerrado: los checkpoints de chat permiten medir recall factual en regimen de pocos parametros (EM estricto 0,76-3,48%), util para estudiar el efecto de la mezcla de datos de conocimiento.
-- Prototipado educativo: el codigo de carga es minimo (clase `ConvLM` con `d_model`, `d_ff`, `n_layers`, `kernel_size`, `dilation_cap`, `max_len`) y cabe en una GPU consumer, lo que facilita su uso en docencia.
-- Generacion de respuestas cortas en ingles: el modo conciso produce respuestas de 6,1 tokens de media, adecuado para tareas de respuesta breve donde la latencia importa.
-- Reproduccion de resultados: el repositorio GitHub incluye `chat.py`, `chat_stream.py`, `eval_test.py`, `eval_blimp.py` y `eval_qa.py` para replicar las cifras publicadas.
+- Investigación en arquitecturas alternativas al transformer: el modelo sirve como baseline convolucional reproducible para comparar con transformers de igual tamaño en tareas de modelado de lenguaje y evaluación lingüística (BLiMP), gracias a que el código y las instrucciones de reproducción están publicados.
+- Experimentos de BabyLM y adquisición del lenguaje: el modelo está entrenado parcialmente con el corpus BabyLM y permite estudiar cómo una arquitectura sin atención aprende regularidades sintácticas a escala reducida.
+- Prototipado de chatbots ligeros en local: la variante `chat55-v2` ocupa 222 MB en disco y puede ejecutarse en CPU o en GPU consumer para demos de conversación con respuestas breves y honestas ante preguntas sin respuesta.
+- Evaluación de memorización y privacidad en modelos pequeños: la auditoría incluida (0% de coincidencia exacta en continuaciones de 32 tokens, con precisión de tokens menor en prefijos de entrenamiento que en prefijos retenidos) lo convierte en un caso de estudio para medir recitación verbatim.
+- Enseñanza y divulgación: el código de carga mínimo (unas pocas líneas de PyTorch) y la UI web local incluida en el repositorio facilitan explicar el funcionamiento interno de un LM causal sin atención en cursos o talleres.
+- Generación de texto controlada en dominios acotados: al no recitar pasajes enciclopédicos y preferir respuestas conversacionales, puede usarse en tareas de generación breve donde se quiera evitar la copia literal de texto de entrenamiento.
+- Benchmarking de eficiencia de convoluciones dilatadas: la comparación entre las variantes de 55M, 122M y 250M permite medir el escalado de perplejidad y de BLiMP en función del número de parámetros y de la ventana de contexto.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor en la model card:
+Modelos base:
 
-| Modelo | Parametros | Contexto | Dev ppl | Test ppl | Knowledge-QA ppl | BLiMP |
+| Modelo | Parametros | Contexto | Dev ppl | Test ppl | General ppl (FineWeb-Edu / Cosmopedia / Wikipedia / PG-19) | BLiMP |
 |---|---|---|---|---|---|---|
-| convlm55 | 55,65 M | 512 | 41,39 | 44,27 | — | — |
-| convlm122 | 122,01 M | 1024 | 37,13 | 41,07 | 1869,16 | 64,90% |
-| convlm256 | 250,79 M | 1024 | 36,88 | 39,94 | 17,90 | 72,84% |
+| convlm55-v2 | 55,38M | 512 | 49,98 | 51,22 | 48,4 / 17,1 / 41,0 / 40,6 | 73,44% |
+| convlm122 | 122,01M | 1024 | 37,13 | 41,07 | no disponible | 64,90% |
+| convlm256 | 250,79M | 1024 | 36,88 | 39,94 | no disponible | 72,84% |
 
-Chat models (QA cerrado sobre 2.500 preguntas reservadas de SQuAD v2, HotpotQA y NQ Open, decodificacion greedy):
+Modelos de chat (QA cerrado sobre 2.500 preguntas retenidas de SQuAD v2, HotpotQA y NQ Open, decodificación greedy):
 
-| Modelo | Parametros | QA EM | QA F1 | lenient EM | soft | Tokens medios | BLiMP |
-|---|---|---|---|---|---|---|---|
-| chat55-mix | 55,65 M | 0,76 | 3,31 | 2,20 | 1,84 | 14,5 | 64,21% |
-| chat122-mix | 122,01 M | 1,20 | 3,97 | 2,64 | 2,24 | 15,4 | 66,52% |
-| chat256-mix | 250,79 M | 2,76 | 7,34 | 5,08 | 6,24 | 9,6 | 71,37% |
-| chat256-mix + `Answer concisely:` | 250,79 M | 3,48 | 8,51 | 5,64 | 7,40 | 6,1 | — |
+| Modelo | QA EM | QA F1 | Lenient EM | Soft (F1 >= 0,5) | Tokens medios | BLiMP |
+|---|---|---|---|---|---|---|
+| chat55-v2 (final) | 1,52 | 5,60 | 3,64 | 4,00 | 7,7 | 72,60% |
+| chat55-v2 (calibration alt) | 1,72 | 5,82 | 3,72 | 4,16 | 7,7 | 72,60% |
+| chat122-mix | 1,20 | 3,97 | 2,64 | 2,24 | 15,4 | 66,52% |
+| chat256-mix | 2,76 | 7,34 | 5,08 | 6,24 | 9,6 | 71,37% |
+| old chat55-mix | 0,76 | 3,31 | 2,20 | 1,84 | 14,5 | 64,21% |
 
-No se han publicado comparaciones con otros modelos en la informacion disponible.
+Otros datos publicados: honestidad ante preguntas ficticias de `chat55-v2` del 43,2%; sonda de naturalidad con 36,5 tokens de media sobre 16 prompts abiertos, 0% de respuestas vacías y ratio distinct-4 de 0,865. Auditoría de memorización (base 55M v2, continuación greedy de 32 tokens): 0% de coincidencia exacta tanto en prefijos de entrenamiento como retenidos, con precisión de tokens del 3,67% en prefijos de entrenamiento frente al 4,68% en prefijos retenidos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el checkpoint mas grande ocupa 1,0 GB en disco (250,79 M parametros); en fp32 ocupa aproximadamente 1 GB de VRAM y en fp16 unos 500 MB, mas el estado de activaciones para contexto 1024.
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM es suficiente; una RTX 3060, RTX 4090, A100 o H100 funcionan sin problema.
-- Cabe en GPU consumer: si, en practicamente todas las GPU consumer modernas (GTX 1060 6 GB en adelante).
-- Opciones de despliegue: no es compatible con vLLM, llama.cpp, Ollama ni TGI de forma nativa; requiere el codigo propio del repositorio GitHub (`src/model.py`, `chat.py`, `chat_stream.py`).
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: el checkpoint 55M v2 pesa 222 MB en disco en precisión nativa; la inferencia en FP32 requiere aproximadamente 1 GB o menos de memoria, y en CPU es viable sin GPU.
+- Checkpoint 122M: 488 MB en disco; 256M: 1,0 GB en disco. Todos caben holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM para las variantes de 55M a 256M; el entrenamiento del 55M v2 se realizó en una RTX 4090D en unas 6,3 horas.
+- Cabe en GPU consumer: sí, en todas las variantes publicadas (RTX 3060, RTX 4060, RTX 4090, etc.), e incluso en CPU.
+- Opciones de despliegue: el repositorio del autor incluye `src/chat.py` para inferencia por línea de comandos y una UI web local (`src/chat_ui.py`, no incluida en el snapshot público de GitHub). No hay soporte publicado para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible. No se publican mediciones de latencia ni de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye comparaciones con otros modelos de la misma categoria (convolucionales sin atencion a escala BabyLM) ni con transformers de tamano equivalente.
+| Modelo | Parametros | Contexto | BLiMP | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| CNN-LM convlm55-v2 | 55,38M | 512 | 73,44% | Apache-2.0 | Hugging Face y GitHub |
+| CNN-LM convlm122 | 122,01M | 1024 | 64,90% | Apache-2.0 | Hugging Face y GitHub |
+| CNN-LM convlm256 | 250,79M | 1024 | 72,84% | Apache-2.0 | Hugging Face y GitHub |
+
+No se dispone de datos de benchmarks de modelos externos comparables en la información proporcionada, por lo que la comparativa con alternativas de la misma categoría (por ejemplo, transformers de tamaño similar entrenados en BabyLM) queda como no disponible.
 
 ## Limitaciones y advertencias
 
-- Recall factual debil: EM estricto de 0,8-3,5% en QA cerrado; el propio autor lo senala como limitacion principal.
-- Deriva en dialogo multi-turno; el contexto esta limitado a 1024 tokens.
-- Sin entrenamiento con instrucciones ni system prompts; la plantilla es `User:/Assistant:` y no hay soporte de etiquetas think.
-- Solo ingles; no hay capacidades multilingues.
-- Riesgo de alucinacion alto: en los ejemplos reales de la model card, el modelo de 256M responde "Northern Ireland" a una pregunta sobre Normandia en modo conciso y "March 22, 2018" a la ultima visita a la luna (referencia: diciembre de 1972).
-- El base de 256M responde "1,000 feet" al punto de ebullicion del agua a nivel del mar.
-- No es compatible con `transformers`, vLLM, llama.cpp, Ollama ni TGI; requiere el codigo del repositorio GitHub.
-- Pesos en `.pt` crudos, sin safetensors ni GGUF; no hay versiones cuantizadas publicadas.
-- Licencia Apache 2.0 permite uso comercial, pero los datasets de entrenamiento (BabyLM, UltraChat, OpenOrca, SQuAD v2, HotpotQA, NQ Open, BLiMP) tienen sus propias licencias que deben respetarse.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; sin validacion externa de la comunidad.
+- La capacidad de 55M parámetros limita el recuerdo de hechos en modo cerrado: hechos comunes pueden ser incorrectos (el ejemplo del autor muestra "capital of France" respondido como "France" en lugar de "Paris").
+- La conversación trivial y los saludos pueden desviarse del tema o resultar demasiado cautelosos.
+- No hay entrenamiento de instrucciones ni de system prompts, por lo que el control del comportamiento del modelo es limitado.
+- El modelo solo está entrenado en inglés; no hay soporte multilingüe.
+- Riesgo de alucinación en preguntas factuales: aunque el ajuste de honestidad reduce la recitación, el modelo sigue fallando en QA cerrado (EM de 1,52 en `chat55-v2`).
+- El contexto es corto (512 tokens en la variante recomendada), lo que restringe tareas que requieran documentos largos.
+- La variante `chat55-v2` prioriza respuestas breves (7,7 tokens de media), lo que puede ser insuficiente para tareas que exijan explicaciones extensas.
+- La licencia Apache-2.0 permite uso comercial, pero el modelo no está diseñado ni validado para producción.
+- Los pesos se distribuyen en formato `.pt` con `weights_only=False` en el ejemplo de carga, lo que requiere confiar en el origen del archivo al cargarlo.
+- El repositorio tiene 0 descargas y 1 like en Hugging Face, y la UI web local no está incluida en el snapshot público de GitHub.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/clcly/cnn-lm-babylm
-- Repositorio GitHub (codigo y reproduccion): https://github.com/clclyzybzjsq/CNN-LM
+- Repositorio GitHub (código y reproducción): https://github.com/clclyzybzjsq/CNN-LM
 - Dataset BabyLM: https://huggingface.co/datasets/cambridge-climb/BabyLM
+- Dataset FineWeb-Edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
+- Dataset SmolLM corpus: https://huggingface.co/datasets/HuggingFaceTB/smollm-corpus
+- Dataset PG-19: https://huggingface.co/datasets/emozilla/pg19
+- Dataset Wikipedia: https://huggingface.co/datasets/wikimedia/wikipedia
 - Dataset UltraChat 200k: https://huggingface.co/datasets/HuggingFaceH4/ultrachat_200k
+- Dataset Dolly 15k: https://huggingface.co/datasets/databricks/databricks-dolly-15k
 - Dataset OpenOrca: https://huggingface.co/datasets/Open-Orca/OpenOrca
 - Dataset SQuAD v2: https://huggingface.co/datasets/rajpurkar/squad_v2
 - Dataset HotpotQA: https://huggingface.co/datasets/hotpotqa/hotpot_qa

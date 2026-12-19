@@ -2,87 +2,81 @@
 
 ## Resumen
 
-Sharpen-OPSD Wenbin checkpoints es una colección de puntos de control (checkpoints) publicada por el usuario zymatrix en Hugging Face. No se trata de un modelo entrenado de forma convencional para uso general, sino del conjunto de pesos resultantes de una serie de experimentos de destilación denominados Sharpen-OPSD, realizados sobre la familia Qwen3. Los checkpoints derivan de dos modelos base: Qwen3-1.7B-Base y Qwen3-4B-Base, ambos de Alibaba.
+Sharpen-OPSD-Wenbin-Checkpoints es una coleccion de checkpoints nativos de Transformers resultantes de los experimentos Sharpen-OPSD completados sobre el modelo Wenbin, un procedimiento de destilacion o auto-destilacion (OPSD, presumiblemente on-policy self-distillation) aplicado sobre la familia Qwen3-Base. El autor, zymatrix, publica los pesos organizados por grupo de experimento, run ID y paso del optimizador, lo que lo convierte en un artefacto de investigacion mas que en un modelo listo para produccion.
 
-El interés de este repositorio es fundamentalmente de investigación: documenta configuraciones de destilación con distinto número de prompts, escalado de profesor (teacher) y valores de alpha, incluyendo un caso cruzado en el que un estudiante de 1.700 millones de parámetros aprende de un profesor de 4.000 millones. Cada carpeta de estudiante incluye los pesos en Safetensors y el tokenizador original, junto con un manifiesto que registra tamaño y hash SHA-256 de cada fichero.
+El modelo base es Qwen3 en dos variantes: Qwen3-1.7B-Base y Qwen3-4B-Base, empleadas como estudiantes y, en algunos runs, como profesores cruzados (por ejemplo, estudiante de 1.7B con profesor de 4B). Los experimentos exploran escalado del profesor, numero de prompts de entrenamiento (1.000 frente a 2.000), seleccion A2 y distintas semillas, con parametros como alpha=4.
 
-Por su naturaleza, es un artefacto experimental y no un modelo listo para producción. El repositorio ocupa 141,3 GB, no registra descargas ni interacciones, y la model card no ofrece datos de evaluación, idiomas ni instrucciones de uso más allá de cómo cargar las carpetas en Transformers.
+Su relevancia es metodologica: permite reproducir y auditar los resultados de Sharpen-OPSD sobre modelos pequenos de la familia Qwen3, con manifiestos SHA-256 por fichero. El repositorio ocupa 286,1 GB, lo que refleja la acumulacion de multiples checkpoints completos en safetensors.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen3-Base); detalles de la destilación no disponibles |
-| Parametros totales | 1.700 millones (estudiante 1.7B) y 4.000 millones (estudiante 4B), según checkpoint |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (solo se publican pesos nativos en Safetensors) |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer decoder-only (heredada de Qwen3-Base) |
+| Parametros totales | 1,7B (Qwen3-1.7B-Base) y 4B (Qwen3-4B-Base) segun el checkpoint |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors sin cuantizar) |
+| Idiomas soportados | no disponibles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (nativo de Transformers), con tokenizador incluido y checkpoint_manifest.json con SHA-256 |
+| Formato de pesos | safetensors (nativos de Transformers, con tokenizer incluido) |
 
 ## Arquitectura y entrenamiento
 
-Los checkpoints son pesos nativos de Transformers organizados por grupo de experimento, identificador de ejecución (run ID) y paso del optimizador. La model card describe cinco configuraciones: qwen3_4b_analysis con e10_n8 (estudiante Qwen3-4B-Base, N=8) y e13_p1000 (estudiante Qwen3-4B-Base con 1.000 prompts de entrenamiento); qwen3_1p7b_teacher_scaling con e15_s1p7b_t1p7b_a4 (estudiante y profesor de 1.7B, alpha=4) y e15_s1p7b_t4b_a4 (estudiante de 1.7B, profesor de 4B, alpha=4); y qwen3_1p7b_teacher_scaling_smoke con stage4_s1p7b_t4b_1update, una ejecución de prueba con una sola actualización.
+Los checkpoints derivan de la arquitectura Qwen3-Base, un transformer decoder-only con atencion por grupos y RoPE, en tamanos de 1,7B y 4B parametros. El procedimiento Sharpen-OPSD se aplica como fase de ajuste posterior sobre esos pesos base; la model card no detalla la composicion del dataset de entrenamiento ni el numero de tokens consumidos.
 
-La técnica subyacente parece ser una variante de destilación de conocimiento (el nombre OPSD sugiere on-policy self-distillation u on-policy distillation) con un parámetro de mezcla alpha y un número de prompts de entrenamiento configurable. No se especifican en la información disponible el número total de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF o DPO. Tampoco se detalla ninguna innovación de arquitectura propia: los checkpoints heredan la arquitectura de los modelos Qwen3-Base sobre los que se construyen.
+Los runs documentados cubren varias configuraciones: `qwen3_4b_analysis` con estudiante 4B y N=8, con 1.000 y 2.000 prompts de entrenamiento, y runs de seleccion A2 con dos semillas; `qwen3_1p7b_teacher_scaling` con estudiante 1.7B y profesor 1.7B o 4B con alpha=4; y un smoke run de una sola actualizacion con profesor cruzado. Cada carpeta `student_stepNNN` incluye pesos safetensors originales, tokenizer y un `checkpoint_manifest.json` con tamano y SHA-256 de cada fichero. No se documentan tecnicas como RLHF, DPO ni decodificacion especulativa.
 
 ## Capacidades
 
-- Generación de texto y modelado de lenguaje: al derivar de Qwen3-Base, los checkpoints conservan las capacidades base de generación, aunque no hay evaluación publicada que las cuantifique.
-- Razonamiento y matemáticas: capacidad esperada por herencia del modelo base, sin datos de validación en la información disponible.
-- Generación de código: capacidad esperada por herencia del modelo base, sin datos de validación.
-- Tool calling / function calling: no disponible; al ser checkpoints base sin ajuste de instrucciones documentado, no se garantiza soporte.
-- Agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible; la model card no declara idiomas.
-- Capacidades especiales (modo thinking, visión, audio): no disponibles.
-- Carga en Transformers: sí, mediante el parámetro `subfolder` o descargando la carpeta del checkpoint y cargándola localmente.
+- Generacion de texto autoregresiva heredada de Qwen3-Base.
+- Razonamiento y codigo en la medida en que lo soporte el modelo base Qwen3-Base (no se documentan evaluaciones especificas).
+- Soporte multilingue presumiblemente heredado de Qwen3, aunque no se declara en la model card.
+- Capacidad de servir como estudiante o profesor en pipelines de destilacion OPSD.
+- No se documenta soporte de tool calling, agentes, vision, audio ni modo de razonamiento explicito en estos checkpoints.
 
 ## Casos de uso
 
-- Reproducción de experimentos de destilación: cargar cada carpeta student_stepNNN en Transformers para replicar o auditar los resultados de Sharpen-OPSD, verificando la integridad de los ficheros con los SHA-256 del manifiesto.
-- Investigación sobre escalado profesor-estudiante: comparar e15_s1p7b_t1p7b_a4 frente a e15_s1p7b_t4b_a4 permite estudiar el efecto de usar un profesor de mayor tamaño (4B) sobre un estudiante de 1.7B con alpha=4.
-- Estudio del efecto del número de prompts: la pareja e10_n8 y e13_p1000 sobre estudiante de 4B permite analizar cómo varía el resultado con N=8 frente a 1.000 prompts de entrenamiento.
-- Análisis de convergencia temprana: el checkpoint stage4_s1p7b_t4b_1update, con una sola actualización, sirve como referencia de línea base para medir la contribución de pasos posteriores.
-- Punto de partida para ajuste fino propio: los pesos Safetensors pueden inicializar un fine-tuning posterior sobre tareas concretas, partiendo de un modelo de 1.7B o 4B con licencia Apache 2.0.
-- Docencia y formación: ilustrar un pipeline completo de destilación con checkpoints intermedios y manifiestos de integridad en un curso de aprendizaje automático.
+- Reproduccion de experimentos OPSD: cargar cada carpeta `student_stepNNN` como subfolder de Transformers para replicar las curvas de entrenamiento de Sharpen-OPSD sobre Qwen3-1.7B y 4B.
+- Auditoria de integridad de pesos: usar `checkpoint_manifest.json` con los SHA-256 para verificar que los safetensors descargados coinciden con los publicados antes de ejecutar inferencia.
+- Estudio de escalado profesor-estudiante: comparar los runs `e15_s1p7b_t1p7b_a4` y `e15_s1p7b_t4b_a4` para analizar el efecto de usar un profesor de 4B frente a uno de 1.7B con alpha=4.
+- Analisis de sensibilidad a datos: contrastar `e13_p1000` y `e13_p2000` para medir el impacto de duplicar el numero de prompts de entrenamiento en el estudiante de 4B.
+- Validacion de seleccion A2: comparar `e4_a2_s1` y `e4_a2_s2` para evaluar la varianza entre semillas del criterio de seleccion.
+- Smoke testing de infraestructura: emplear `stage4_s1p7b_t4b_1update` como caso minimo de una actualizacion para validar pipelines de carga y evaluacion antes de lanzar runs completos.
+- Fine-tuning posterior: partir de un checkpoint intermedio como inicializacion para tareas especificas sobre Qwen3-Base.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: un modelo de 1.7B en FP16 requiere aproximadamente 3,4 GB de pesos; en BF16, similar. Un modelo de 4B en FP16 requiere unos 8 GB. No se dispone de datos oficiales de cuantización para estos checkpoints.
-- GPU recomendadas: para el estudiante de 1.7B basta una GPU consumer con 8 GB o más (RTX 3060 Ti, RTX 4060, RTX 4070). Para el de 4B se recomienda 12-16 GB (RTX 4070 Ti Super, RTX 4080, RTX 4090) o GPUs de datacenter (A100, H100) si se busca throughput.
-- Cabe en GPU consumer: sí, ambos tamaños, siempre que se disponga de suficiente VRAM para el contexto elegido.
-- Opciones de despliegue: Transformers (carga nativa mediante `subfolder`), y potencialmente vLLM o TGI si los checkpoints son compatibles con la arquitectura Qwen3; llama.cpp y Ollama requerirían conversión a GGUF, no incluida en el repositorio.
-- Latencia y throughput: no disponibles; no se han publicado mediciones.
+- VRAM estimada: alrededor de 3,5 GB en fp16 para el estudiante de 1,7B y unos 8 GB en fp16 para el de 4B, mas overhead de activaciones y KV cache (estimacion a partir del numero de parametros; no confirmada por el autor).
+- GPU recomendadas: A100, H100 o L40S para entrenamiento y evaluacion por lotes; RTX 4090 o RTX 3090 suficientes para inferencia en fp16 de ambos tamanos.
+- Cabe en GPU de consumo: si, tanto el 1,7B como el 4B en fp16 en tarjetas de 8 GB o mas; con cuantizacion a 4 bits (no publicada, pero aplicable a posteriori) cabria en GPUs de 6 GB.
+- Opciones de despliegue: Transformers (cargando la carpeta del checkpoint como subfolder), vLLM y TGI para servir los pesos safetensors; llama.cpp u Ollama requeririan conversion previa a GGUF.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Sharpen-OPSD Wenbin (este) | 1.7B / 4B | No disponible | Apache 2.0 | Hugging Face, 0 descargas | Checkpoints experimentales de destilación |
-| Qwen3-1.7B-Base | 1.7B | No disponible en esta ficha | Apache 2.0 | Hugging Face | Modelo base original del estudiante pequeño |
-| Qwen3-4B-Base | 4B | No disponible en esta ficha | Apache 2.0 | Hugging Face | Modelo base del estudiante grande y profesor en e15_s1p7b_t4b_a4 |
-| Destilaciones tipo DistilBERT / TinyLlama | Variable | Variable | Variable | Hugging Face | Categoría comparable de modelos destilados; sin datos cruzados con este repositorio |
+| Sharpen-OPSD Wenbin (Qwen3-1.7B-Base) | 1,7B | no disponible | sin benchmarks publicados | Apache 2.0 | HF, coleccion de checkpoints |
+| Sharpen-OPSD Wenbin (Qwen3-4B-Base) | 4B | no disponible | sin benchmarks publicados | Apache 2.0 | HF, coleccion de checkpoints |
+| Qwen3-1.7B-Base | 1,7B | no disponible en esta ficha | benchmarks publicados por Qwen | Apache 2.0 | HF oficial |
+| Qwen3-4B-Base | 4B | no disponible en esta ficha | benchmarks publicados por Qwen | Apache 2.0 | HF oficial |
 
 ## Limitaciones y advertencias
 
-- Artefacto experimental: no es un modelo listo para producción; la model card lo presenta como checkpoints de experimentos completados, sin guía de uso más allá de la carga en Transformers.
-- Sin evaluación publicada: no hay benchmarks, métricas de calidad ni comparaciones con los modelos base, por lo que se desconoce si la destilación mejora o degrada el rendimiento.
-- Idiomas no declarados: no se especifica qué lenguas cubren los checkpoints; se asume la cobertura del modelo base, sin confirmación.
-- Riesgo de alucinación: inherente a los modelos de lenguaje; no hay datos específicos sobre la tasa en estos checkpoints.
-- Sesgos: no documentados; se heredan los del corpus de entrenamiento de Qwen3-Base, no auditados en esta publicación.
-- Licencia Apache 2.0: permite uso comercial, pero al derivar de Qwen3 conviene revisar las condiciones del modelo base original.
-- Tamaño del repositorio: 141,3 GB, lo que exige espacio de almacenamiento considerable y descargas selectivas por carpeta.
-- Integridad: se recomienda verificar los SHA-256 del checkpoint_manifest.json antes de usar los pesos.
-- Sin soporte de cuantización oficial: no se publican versiones GGUF ni AWQ/GPTQ, lo que limita el despliegue en entornos de bajos recursos sin trabajo adicional.
+- Son checkpoints de investigacion intermedios por paso de optimizador, no modelos finales ajustados para instrucciones; el comportamiento en tareas de usuario puede ser deficiente.
+- No se declaran idiomas soportados ni evaluaciones de sesgo o alucinacion.
+- El repositorio ocupa 286,1 GB por la acumulacion de multiples runs; descargar el conjunto completo es costoso en almacenamiento y ancho de banda.
+- La licencia Apache 2.0 permite uso comercial, pero los checkpoints derivan de Qwen3-Base y conviene revisar las condiciones del modelo base.
+- No hay garantia de que los runs `smoke` o de una sola actualizacion sean utiles mas alla de validar infraestructura.
+- La model card no documenta hiperparametros completos ni datos de entrenamiento, lo que limita la reproducibilidad exacta.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/zymatrix/Sharpen-OPSD-Wenbin-Checkpoints
+- Hugging Face: https://huggingface.co/zymatrix/Sharpen-OPSD-Wenbin-Checkpoints
 - Modelo base Qwen3-1.7B-Base: https://huggingface.co/Qwen/Qwen3-1.7B-Base
 - Modelo base Qwen3-4B-Base: https://huggingface.co/Qwen/Qwen3-4B-Base
-- Papers, blogs, repos y demos adicionales: no disponibles en la información proporcionada.

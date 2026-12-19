@@ -2,101 +2,94 @@
 
 ## Resumen
 
-NitiGuard-9B-GGUF es la version cuantizada en formato GGUF del modelo NitiGuard-9B, desarrollado originalmente por akhilvarsh y convertido a GGUF por mradermacher. Se trata de un modelo especializado en seguridad y guardarrailes (guardrails), disenado para detectar inyeccion de prompts, verificar cumplimiento normativo y actuar como filtro de seguridad en pipelines de IA generativa. El modelo parte de una base de aproximadamente 8.950 millones de parametros (8,95B) y se distribuye bajo licencia Apache 2.0.
+NitiGuard-9B-GGUF es la version cuantizada en formato GGUF del modelo NitiGuard-9B, desarrollado por el usuario akhilvarsh y cuantizado por mradermacher. Se trata de un modelo de 8.953.803.264 parametros (aproximadamente 9B) especializado en tareas de seguridad y guardrail: deteccion de prompt injection, cumplimiento normativo (regulatory compliance) y moderacion multilingue. Su relevancia radica en que ofrece una capa de proteccion desplegable localmente en entornos con requisitos regulatorios estrictos, sin depender de APIs externas.
 
-La relevancia de este modelo radica en su enfoque vertical: no es un modelo de proposito general, sino una herramienta de moderacion y seguridad multilingue que cubre mas de 50 idiomas, incluyendo espanol, catalan, euskera (no confirmado), arabe, chino, hindi y la mayoria de lenguas europeas. Su entrenamiento combina SFT (supervised fine-tuning) y DPO (direct preference optimization) sobre el corpus propietario NitiCorpus y se evalua con NitiBench-50.
+El modelo base fue entrenado con tecnicas de SFT y DPO sobre el dataset NitiCorpus (akhilvarsh/NitiCorpus), y esta etiquetado como compatible con vLLM y transformers. La version GGUF permite ejecucion en CPU y GPU de consumo mediante llama.cpp y motores derivados, con cuantizaciones desde Q2_K (4,0 GB) hasta f16 (18,0 GB), lo que facilita su despliegue en infraestructura modesta.
 
-Esta version GGUF, publicada por mradermacher, facilita el despliegue local en hardware de consumo mediante llama.cpp y Ollama, con cuantizaciones que van desde Q2_K (4,0 GB) hasta f16 (18,0 GB). El repositorio ocupa 81,9 GB en total e incluye 12 variantes de cuantizacion estaticas.
+La ficha se centra en esta variante cuantizada; los detalles de arquitectura del modelo base no estan documentados en la informacion disponible, por lo que se indica explicitamente cuando un dato no esta disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada del modelo base akhilvarsh/NitiGuard-9B; detalles especificos no disponibles) |
-| Parametros totales | 8.953.803.264 (8,95B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
+| Arquitectura | no disponible (modelo base: akhilvarsh/NitiGuard-9B; familia transformer segun tag `transformers`) |
+| Parametros totales | 8.953.803.264 (aproximadamente 9B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
 | Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
-| Idiomas soportados | 50 idiomas: am, ar, bg, bn, ca, cs, da, de, el, en, es, fa, fi, fil, fr, gu, ha, hi, hr, hu, id, it, ja, kn, ko, ml, mr, ms, my, nl, no, pa, pl, pt, ro, ru, si, sk, sl, sv, sw, ta, te, th, tr, uk, ur, vi, yo, zh |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (cuantizaciones estaticas); el modelo original esta en safetensors |
+| Idiomas soportados | 50 idiomas segun la model card: am, ar, bg, bn, ca, cs, da, de, el, en, es, fa, fi, fil, fr, gu, ha, hi, hr, hu, id, it, ja, kn, ko, ml, mr, ms, my, nl, no, pa, pl, pt, ro, ru, si, sk, sl, sv, sw, ta, te, th, tr, uk, ur, vi, yo, zh |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (cuantizaciones estaticas de un solo archivo por variante) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna exacta del modelo base akhilvarsh/NitiGuard-9B mas alla de que es un transformer de ~9B parametros. La model card del repositorio GGUF no incluye la arquitectura original, el numero de capas, la dimension oculta ni el mecanismo de atencion. Tampoco se especifica la longitud de contexto nativa.
+La informacion disponible no detalla la arquitectura interna del modelo base akhilvarsh/NitiGuard-9B. Los tags del repositorio indican que se trata de un modelo de la familia transformers, con un total de 8.953.803.264 parametros. No se especifica si emplea atencion estandar, atencion lineal u otra variante, ni la longitud de contexto nativa.
 
-El entrenamiento se realizo en dos fases segun las etiquetas del repositorio: SFT (supervised fine-tuning) seguido de DPO (direct preference optimization). Los datos provienen de dos conjuntos: NitiCorpus (corpus de entrenamiento) y NitiBench-50 (conjunto de evaluacion). No se dispone de informacion sobre el volumen de tokens, la composicion del dataset ni los detalles del proceso de alineacion. La especializacion declarada es safety, guardrail, prompt-injection y regulatory-compliance, lo que sugiere un entrenamiento orientado a clasificacion y moderacion de contenido mas que a generacion abierta.
-
-La cuantizacion ha sido realizada por mradermacher mediante conversion a formato GGUF con cuantizaciones estaticas (quantize_version 2, output_tensor_quantised 1, convert_type hf). No se han generado cuantizaciones ponderadas/imatrix para este modelo segun la model card.
+En cuanto al entrenamiento, la model card y los tags indican que el modelo fue ajustado mediante SFT (supervised fine-tuning) y DPO (direct preference optimization) sobre el dataset akhilvarsh/NitiCorpus. El modelo esta orientado a tareas de safety, guardrail, prompt-injection y regulatory-compliance, lo que sugiere que el dataset de entrenamiento contiene ejemplos etiquetados de intentos de inyeccion de prompt, contenido normativo y casos de moderacion. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases adicionales de RLHF. La cuantizacion GGUF fue realizada por mradermacher con cuantizaciones estaticas (sin imatrix ponderada disponible en el momento de la publicacion).
 
 ## Capacidades
 
-- Deteccion de inyeccion de prompts (prompt injection): el modelo esta entrenado especificamente para identificar intentos de manipulacion de instrucciones en entradas de usuario.
-- Verificacion de cumplimiento normativo (regulatory compliance): orientado a comprobar si el contenido generado o las peticiones cumplen con politicas y regulaciones.
-- Funcion de guardarrail (guardrail): actua como filtro de seguridad en pipelines de IA, clasificando entradas y salidas como seguras o no seguras.
-- Capacidades multilingues: cobertura declarada de 50 idiomas, incluyendo espanol, catalan, portugues, frances, aleman, arabe, chino, hindi, japones y coreano, entre otros.
-- Conversacional: el tag `conversational` indica soporte para interacciones multi-turno, aunque no se detalla el formato de prompt recomendado.
-- Compatibilidad con vLLM: el tag `vllm` sugiere que el modelo original puede servirse con vLLM; la version GGUF esta pensada para llama.cpp y derivados.
-- No se ha confirmado soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido (etiquetas think).
+- Deteccion de prompt injection y clasificacion de entradas maliciosas como guardrail.
+- Evaluacion de cumplimiento normativo (regulatory compliance) sobre contenido generado o recibido.
+- Moderacion de contenido multilingue en 50 idiomas, incluyendo espanol, ingles, arabe, hindi, chino y la mayoria de lenguas europeas.
+- Generacion de texto conversacional (tag `conversational`).
+- Capacidad de razonamiento multi-turno orientada a tareas de seguridad.
+- Compatibilidad con vLLM y transformers para despliegue en servidor.
+- No se documentan capacidades de vision, audio, tool calling ni modo de razonamiento explicito (etiquetas think) en la informacion disponible.
 
 ## Casos de uso
 
-- Filtrado de entrada en aplicaciones de chat: el modelo se situa delante de un LLM generativo para clasificar los mensajes del usuario y bloquear intentos de inyeccion de prompts antes de que lleguen al modelo principal. Su especializacion en prompt-injection lo hace adecuado para esta capa de preprocesamiento.
-- Moderacion de salidas en produccion: se puede usar como segundo filtro tras la generacion para verificar que las respuestas cumplen las politicas de contenido y la normativa aplicable (por ejemplo, RGPD o normativa sectorial), gracias a su entrenamiento en regulatory-compliance.
-- Cumplimiento normativo en entornos regulados: en banca, seguros o sanidad, el modelo puede auditar conversaciones automatizadas para detectar contenido que infrinja requisitos regulatorios antes de su publicacion o registro.
-- Guardarrail multilingue en plataformas globales: con 50 idiomas declarados, permite aplicar una unica capa de seguridad en productos que atienden a usuarios en espanol, catalan, arabe, chino o hindi sin desplegar un modelo distinto por idioma.
-- Despliegue local en hardware de consumo: las cuantizaciones Q4_K_M (5,8 GB) y Q4_K_S (5,5 GB) caben en GPUs consumer de 8 GB de VRAM, lo que permite ejecutar el guardarrail en estaciones de trabajo o en el borde (edge) sin depender de la nube.
-- Evaluacion de seguridad en pipelines de CI/CD: el modelo puede integrarse en pruebas automatizadas que verifiquen que los prompts de un sistema no disparan respuestas inseguras, usando NitiBench-50 como referencia de evaluacion.
-- Investigacion en alineacion y seguridad: util como baseline para estudiar tecnicas de deteccion de inyeccion de prompts y para comparar estrategias de SFT + DPO en tareas de moderacion.
+- Filtro de entrada en chatbots: el modelo puede actuar como primera capa de defensa analizando los mensajes del usuario antes de pasarlos al LLM principal, detectando intentos de prompt injection o jailbreak en cualquiera de los 50 idiomas soportados.
+- Cumplimiento normativo en generacion de contenido: integrado como verificador posterior a la salida de otro modelo, evalua si el texto cumple con politicas regulatorias sectoriales (finanzas, salud, legal) antes de mostrarlo al usuario final.
+- Moderacion de comunidades multilingues: despliegue en foros o plataformas con usuarios de multiples paises para clasificar mensajes potencialmente daninos con una unica instancia del modelo, evitando mantener clasificadores por idioma.
+- Auditoria de prompts en pipelines de agentes: como paso intermedio en un agente autonomo, revisa las instrucciones y respuestas intermedias para bloquear manipulaciones antes de que el agente ejecute acciones.
+- Despliegue en entornos air-gapped: al estar disponible en GGUF y con licencia Apache 2.0, puede ejecutarse en infraestructura on-premise sin conexion a internet, requisito habitual en banca y administracion publica.
+- Evaluacion de riesgo en contenido generado por usuarios: clasificacion de publicaciones o comentarios en plataformas UGC para marcar casos que requieran revision humana, usando la cuantizacion Q4_K_M (5,8 GB) en GPU de consumo.
+- Prototipado de guardrails en estaciones de trabajo: la cuantizacion Q2_K (4,0 GB) permite ejecutar el modelo en portatiles con 8 GB de RAM o GPUs modestas para validar politicas antes de pasar a produccion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de NitiBench-50 ni comparaciones con otros modelos de guardarrail.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia segun cuantizacion:
-  - Q2_K (4,0 GB): ~4-5 GB de VRAM.
-  - Q3_K_S (4,4 GB) / Q3_K_M (4,8 GB) / Q3_K_L (5,1 GB): ~5-6 GB.
-  - IQ4_XS (5,4 GB) / Q4_K_S (5,5 GB) / Q4_K_M (5,8 GB): ~6-7 GB.
-  - Q5_K_S (6,4 GB) / Q5_K_M (6,6 GB): ~7-8 GB.
-  - Q6_K (7,5 GB): ~8-9 GB.
-  - Q8_0 (9,6 GB): ~10-11 GB.
-  - f16 (18,0 GB): ~19-20 GB.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4080, RTX 4090 para cuantizaciones altas; A100 o H100 para f16 y despliegues de alta concurrencia.
-- Cabe en GPU consumer: si, desde Q2_K hasta Q6_K en GPUs de 8-12 GB; Q8_0 requiere 12 GB o mas; f16 requiere 24 GB (RTX 3090/4090) o GPUs de datacenter.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y cualquier runtime compatible con GGUF. Para el modelo original en safetensors, vLLM y TGI segun los tags.
-- Latencia y throughput: no disponibles. No se han publicado mediciones.
+- VRAM estimada para inferencia segun cuantizacion: Q2_K aproximadamente 4,0 GB; Q3_K_S 4,4 GB; Q3_K_M 4,8 GB; Q3_K_L 5,1 GB; IQ4_XS 5,4 GB; Q4_K_S 5,5 GB; Q4_K_M 5,8 GB; Q5_K_S 6,4 GB; Q5_K_M 6,6 GB; Q6_K 7,5 GB; Q8_0 9,6 GB; f16 18,0 GB. A estas cifras hay que sumar el espacio para la cache KV, que depende de la longitud de contexto (no disponible).
+- GPU recomendadas: para f16 o Q8_0, GPU de 16-24 GB (RTX 4090, A10, L4); para Q4_K_M o Q5_K_M, GPU de 8-12 GB (RTX 3060 12 GB, RTX 4070); para Q2_K-Q3_K, GPU de 6-8 GB o incluso CPU con suficiente RAM.
+- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas usando cuantizaciones Q4 o inferiores; en 6 GB con Q2_K o Q3_K_S.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, vLLM (para el modelo base en transformers; para GGUF, llama.cpp y servidores compatibles), y cualquier runtime que soporte GGUF. El modelo base es compatible con transformers y vLLM.
+- Latencia y throughput estimados: no disponibles. Dependeran del hardware, la cuantizacion y la longitud de contexto.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion suficiente para establecer una comparativa rigurosa con modelos de guardarrail comparables (por ejemplo, Llama Guard, ShieldGemma o WildGuard), ya que no se han publicado benchmarks de NitiGuard-9B en la informacion proporcionada. Los datos de parametros y contexto de esos modelos no se incluyen en el material disponible, por lo que una tabla comparativa seria especulativa.
+No se dispone de datos de benchmarks ni de una comparativa publicada en la informacion proporcionada. Como referencia estructural, se puede comparar con otros modelos de guardrail de tamano similar, pero no se aportan cifras de rendimiento verificables:
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| NitiGuard-9B-GGUF | 8,95B | no disponible | Apache 2.0 | Hugging Face (GGUF) |
-| Alternativas de guardarrail | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| NitiGuard-9B-GGUF | 8,95B | no disponible | Apache 2.0 | GGUF | Especializado en safety, prompt injection y compliance; 50 idiomas |
+| Llama Guard (variantes 8B) | aproximadamente 8B | no disponible en esta ficha | Llama Community License | safetensors, GGUF (terceros) | Guardrail generalista de Meta; menor cobertura idiomatica declarada |
+| Qwen3Guard (variantes 8B) | aproximadamente 8B | no disponible en esta ficha | Apache 2.0 (segun variante) | safetensors, GGUF (terceros) | Guardrail multilingue de Alibaba; cobertura amplia de idiomas |
+
+Los datos de los modelos comparativos no provienen de la informacion proporcionada y deben verificarse en sus respectivas fichas antes de usarse en decisiones de produccion.
 
 ## Limitaciones y advertencias
 
-- No se han publicado resultados de benchmarks, por lo que el rendimiento real en deteccion de inyeccion de prompts y cumplimiento normativo no esta cuantificado.
-- La longitud de contexto no esta documentada; no se recomienda asumir ventanas largas para auditar conversaciones extensas.
-- Aunque se declaran 50 idiomas, no se especifica el nivel de calidad por idioma; el rendimiento en lenguas de bajos recursos (por ejemplo, yoruba, hausa o birmano) puede ser inferior al de ingles o espanol.
-- Riesgo de alucinacion y de falsos positivos/negativos en la clasificacion de seguridad: al ser un modelo generativo, puede producir justificaciones incorrectas o clasificar erróneamente contenido ambiguo.
-- Sesgos conocidos: no documentados en la informacion disponible; al entrenarse sobre un corpus propietario (NitiCorpus) sin publicar su composicion, no se puede evaluar el sesgo de los datos.
-- Licencia Apache 2.0: permite uso comercial, pero el autor original no ofrece garantias ni asume responsabilidad sobre el uso como guardarrail en produccion.
-- El repositorio GGUF no incluye cuantizaciones ponderadas/imatrix, que suelen ofrecer mejor calidad por tamano en cuantizaciones bajas (Q2-Q3).
-- No se detalla el formato de prompt ni las etiquetas de salida esperadas, lo que dificulta la integracion directa sin consultar el modelo base original.
+- Sesgos conocidos: no se documentan en la model card; al ser un modelo de guardrail entrenado con datos etiquetados, puede heredar sesgos de las anotaciones de NitiCorpus.
+- Riesgo de alucinacion: no se han publicado evaluaciones de tasa de falsos positivos o falsos negativos en tareas de clasificacion de seguridad.
+- Limitaciones de contexto: la longitud de contexto no esta disponible, lo que impide garantizar el comportamiento en prompts largos o conversaciones extensas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial sin restricciones adicionales, pero conviene revisar la licencia del modelo base akhilvarsh/NitiGuard-9B por si difiere.
+- Caveat de cuantizacion: las cuantizaciones Q2_K y Q3_K pueden degradar la precision en tareas de clasificacion sensible; se recomienda Q4_K_M o superior para produccion.
+- No hay cuantizaciones ponderadas con imatrix disponibles en el momento de la publicacion, lo que puede afectar la calidad relativa frente a cuantizaciones dinamicas.
+- El modelo esta disenado como guardrail, no como LLM generalista; no debe usarse como sustituto de un modelo conversacional principal.
+- No se documenta soporte de tool calling ni de agentes multi-paso, por lo que su integracion en pipelines de agentes debe hacerse como componente de clasificacion, no como planificador.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/NitiGuard-9B-GGUF
-- Modelo base original: https://huggingface.co/akhilvarsh/NitiGuard-9B
-- Dataset NitiCorpus: https://huggingface.co/datasets/akhilvarsh/NitiCorpus
-- Dataset NitiBench-50: https://huggingface.co/datasets/akhilvarsh/NitiBench-50
-- Pagina de descargas del cuantizador: https://hf.tst.eu/model#NitiGuard-9B-GGUF
-- Solicitudes de cuantizacion de mradermacher: https://huggingface.co/mradermacher/model_requests
-- README de referencia para uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafico de perplejidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- GitHub de mradermacher: https://github.com/mradermacher
+- Modelo base: https://huggingface.co/akhilvarsh/NitiGuard-9B
+- Dataset de entrenamiento: https://huggingface.co/datasets/akhilvarsh/NitiCorpus
+- Pagina de descargas de mradermacher: https://hf.tst.eu/model#NitiGuard-9B-GGUF
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Grafica de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Ejemplo de uso de GGUF (README de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Empresa de mradermacher: https://www.nethype.de/

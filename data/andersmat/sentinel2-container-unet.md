@@ -2,93 +2,91 @@
 
 ## Resumen
 
-sentinel2-container-unet es un modelo de segmentación semántica binaria desarrollado por Anders Baunelin-Eriksen (usuario AndersMAT) que detecta pilas de contenedores en parches de imagen Sentinel-2 de 10 m de resolución en grandes puertos de contenedores. Se trata de una U-Net clásica de cuatro niveles con 31 millones de parámetros, entrenada específicamente para producir una señal cuantitativa (superficie ocupada por contenedores) que alimenta una estrategia de inversión basada en datos alternativos, según el paper asociado "From Orbit to Allocation: A Reproducible Pipeline from Sentinel-2 Port Imagery to Country Equity Portfolios" (2026, enviado a arXiv en q-fin.PM).
+`sentinel2-container-unet` es un modelo de segmentación semántica binaria desarrollado por AndersMAT (Anders Baunelin-Eriksen) que identifica pilas de contenedores en parches de imagen Sentinel-2 de 10 m de resolución en puertos de contenedores de gran tamano. Forma parte del pipeline reproducible descrito en el paper *From Orbit to Allocation: A Reproducible Pipeline from Sentinel-2 Port Imagery to Country Equity Portfolios* (2026, enviado a arXiv, q-fin.PM), donde la senal de actividad portuaria extraida de imagenes satelitales se usa como dato alternativo para construir carteras de renta variable por pais.
 
-El modelo resuelve un problema concreto de teledetección aplicada a finanzas: convertir imágenes satelitales gratuitas y de cobertura global en una métrica reproducible de actividad portuaria. No es un modelo de propósito general ni un foundation model: es un componente de un pipeline de investigación, con un checkpoint único, una arquitectura fija y un umbral de decisión calibrado (τ = 0,4) sobre un conjunto de validación.
+El modelo es una U-Net de 4 niveles con 31,04 millones de parametros, entrenada sobre 1.143 pares imagen-mascara anotados manualmente entre 2017 y 2023 en 49 grupos portuarios de los 50 mayores puertos de contenedores del mundo. Su relevancia radica en que demuestra que una arquitectura convolucional clasica, con normalizacion independiente del batch y una funcion de perdida combinada BCE + soft Dice, puede extraer una senal medible de actividad economica a partir de imagenes Sentinel-2 de acceso libre, sin necesidad de imagenes de muy alta resolucion.
 
-Su relevancia actual es doble. Por un lado, demuestra que una U-Net pequeña y bien regularizada (GroupNorm, aumento de datos geométrico) puede extraer señal útil de Sentinel-2 a 10 m, donde los contenedores individuales no son resolubles. Por otro, ejemplifica una tendencia creciente: modelos de visión pequeños y auditables integrados en flujos de datos alternativos para inversión cuantitativa, con código y pesos publicados para permitir la replicación.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | U-Net de 4 niveles (64, 128, 256, 512 canales), GroupNorm con 8 grupos |
-| Parámetros totales | 31.037.633 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión; entrada de 512×512 píxeles RGB) |
-| Tipos de cuantización | no disponible (pesos en safetensors, sin versiones cuantizadas publicadas) |
-| Idiomas soportados | no disponible (no procesa texto) |
+| Arquitectura | U-Net convolucional de 4 niveles (64, 128, 256, 512 canales), GroupNorm con 8 grupos |
+| Parametros totales | 31.037.633 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision; entrada fija de 512x512 px) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors, sin versiones cuantizadas publicadas) |
+| Idiomas soportados | no aplica (modelo de segmentacion de imagen) |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | safetensors (model.safetensors); checkpoint completo best.pt en el repositorio de código vía Git LFS |
+| Formato de pesos | safetensors (pesos del modelo); checkpoint completo `best.pt` en el repositorio de codigo via Git LFS |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una U-Net encoder-decoder de cuatro niveles con 64, 128, 256 y 512 canales por nivel, normalización GroupNorm de 8 grupos en lugar de BatchNorm. La entrada es un parche de 512×512 píxeles con las bandas B4, B3 y B2 de Sentinel-2 L1C (color verdadero), escaladas por imagen con los percentiles 2 y 98. La salida es un logit por píxel que, tras sigmoid y umbral τ = 0,4, produce la máscara binaria de pilas de contenedores. La función de pérdida combina entropía cruzada binaria y Dice suave con pesos 1:1.
+La arquitectura es una U-Net de 4 niveles con anchos de 64, 128, 256 y 512 canales y normalizacion GroupNorm de 8 grupos. La entrada es un parche RGB de 512x512 px procedente de Sentinel-2 L1C (bandas B4, B3 y B2) escalado por imagen con los percentiles 2 y 98. La salida es un logit por pixel; tras aplicar sigmoid y un umbral tau = 0,4 (elegido sobre el conjunto de validacion) se obtiene la mascara binaria de pilas de contenedores.
 
-El entrenamiento usó Adam con tasa de aprendizaje 1e-4, tamaño de lote 1, 100 épocas y semilla 42, con aumento de datos consistente en volteos y rotaciones de ±10°. Se seleccionó el checkpoint de la época 96 por mejor Dice de validación. El conjunto de datos comprende 1.143 pares imagen-máscara anotados manualmente entre 2017 y 2023, procedentes de 49 grupos portuarios entre los 50 mayores puertos de contenedores del mundo, divididos cronológicamente 80/10/10 (914 entrenamiento, 114 validación, 115 test). El test es una retención temporal de observaciones posteriores, no una retención de puertos no vistos. El ablation del paper concluye que la normalización independiente del lote (GroupNorm o InstanceNorm), y no el término Dice, es el factor determinante con tamaño de lote 1.
+El entrenamiento usa perdida de entropia cruzada binaria mas soft Dice con pesos 1:1, optimizador Adam con tasa de aprendizaje 1e-4, batch size 1, 100 epocas, semilla 42 y aumento de datos con volteos y rotaciones de +-10 grados. El checkpoint utilizado es el de la epoca 96 (mejor Dice de validacion). La ablacion del paper muestra que a batch size 1 lo determinante es la normalizacion independiente del batch (GroupNorm o InstanceNorm), no el termino Dice.
+
+Los datos son 1.143 pares imagen-mascara anotados manualmente (2017-2023) de 49 grupos portuarios, divididos cronologicamente 80/10/10 en 914 imagenes de entrenamiento, 114 de validacion y 115 de test. El conjunto de test es un hold-out temporal de observaciones posteriores, no un hold-out de puertos no vistos. El dataset esta publicado como `AndersNBE/sentinel2-container-ports`.
 
 ## Capacidades
 
-- Segmentación semántica binaria de pilas de contenedores en imágenes Sentinel-2 de color verdadero a 10 m de resolución.
-- Producción de una máscara por píxel con probabilidad calibrada mediante sigmoid y umbral ajustable.
-- Generalización entre puertos dentro del período 2017-2023, con variabilidad conocida entre terminales.
-- Entrada estrictamente RGB de 512×512 píxeles; no acepta otras bandas espectrales ni resoluciones arbitrarias sin reescalado.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generación de texto.
-- No tiene capacidades multilingües ni modo de razonamiento (thinking mode); no procesa lenguaje natural.
-- No incorpora visión general: está especializado en una única clase semántica (contenedores) sobre un único tipo de sensor.
+- Segmentacion semantica binaria de pilas de contenedores en imagenes Sentinel-2 de 10 m de resolucion.
+- Entrada RGB de 512x512 px con bandas B4, B3 y B2 de Sentinel-2 L1C y escalado por percentiles 2/98.
+- Salida de un logit por pixel; probabilidad de contenedor tras sigmoid y umbral configurable (tau = 0,4 por defecto).
+- Funciona con batch size 1 gracias a la normalizacion GroupNorm, lo que facilita la inferencia sobre imagenes individuales.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingues: es un modelo puramente de vision.
+- No dispone de modo thinking, vision generativa, audio ni generacion de texto.
 
 ## Casos de uso
 
-- Medición de actividad portuaria para estrategias de inversión: el modelo genera series temporales de superficie ocupada por contenedores por puerto, que el pipeline del paper agrega a nivel de país para construir carteras de renta variable. Es adecuado porque ofrece una señal objetiva, reproducible y de cobertura global a partir de datos Copernicus gratuitos.
-- Monitorización de congestión logística: comparando la máscara predicha entre fechas sucesivas se puede estimar la evolución de la ocupación de patios de contenedores y detectar episodios de saturación en cadenas de suministro.
-- Investigación académica en teledetección aplicada a economía: el checkpoint y el código publicados permiten replicar el experimento, sustituir la arquitectura o reentrenar con nuevos puertos y períodos.
-- Auditoría de datos alternativos: como modelo pequeño y determinista (semilla fija, pesos publicados), sirve para verificar la calidad de proveedores comerciales de datos satelitales comparando sus métricas con esta línea base abierta.
-- Seguimiento de expansión de infraestructura portuaria: la evolución de la máscara a lo largo de varios años permite detectar ampliaciones de terminales o nuevos patios de contenedores en puertos monitorizados.
-- Docencia y prototipado en segmentación semántica: con 31 millones de parámetros y un repositorio de 0,1 GB, es un ejemplo manejable para ilustrar U-Net, GroupNorm, pérdida Dice y validación temporal en cursos de visión por computador.
-- Integración en pipelines de análisis geoespacial: el script de uso con safetensors y PyTorch permite incorporar el modelo como etapa de inferencia por lotes sobre mosaicos Sentinel-2 descargados de Copernicus.
+- Monitorizacion de actividad portuaria como dato alternativo: el modelo segmenta pilas de contenedores en imagenes Sentinel-2 gratuitas y permite construir series temporales de ocupacion por puerto, que despues se agregan a nivel pais para senales macroeconomicas o de renta variable, tal como plantea el paper asociado.
+- Estimacion de flujos comerciales a escala global: al cubrir 49 grupos portuarios de los 50 mayores puertos de contenedores, permite comparar actividad entre puertos y detectar cambios de tendencia sin depender de datos aduaneros privados.
+- Investigacion en finanzas cuantitativas: el modelo alimenta pipelines de optimizacion de carteras por pais (q-fin.PM) donde la senal de contenedores se usa como factor alternativo reproducible.
+- Analisis de resiliencia logistica: la segmentacion historica 2017-2023 permite estudiar el impacto de disrupciones (por ejemplo, cuellos de botella en cadenas de suministro) sobre la ocupacion de terminales.
+- Validacion de pipelines de teledeteccion: al publicarse con codigo, dataset y checkpoint, sirve como referencia reproducible para comparar tecnicas de segmentacion sobre Sentinel-2 con normalizacion independiente del batch.
+- Filtrado previo de regiones de interes: la mascara generada puede usarse para recortar terminales portuarias y alimentar modelos posteriores de conteo o clasificacion de infraestructura.
+- Docencia y prototipado en vision por satelite: el modelo es ligero (31 M de parametros, repo de 0,1 GB) y se puede ejecutar en una GPU consumer para experimentos de segmentacion binaria.
 
 ## Benchmarks y rendimiento
 
-| Split | Dice | Condiciones |
-|---|---|---|
-| Test (retención cronológica) | 0,632 | τ = 0,4 |
-| Test con filtro de ROI por terminal | 0,635 | τ = 0,4 |
+| Split | Dice |
+|---|---|
+| Test (hold-out cronologico, tau = 0,4) | 0,632 |
+| Test con filtro ROI de terminal | 0,635 |
 
-No se han publicado resultados de benchmarks adicionales (mIoU, precisión, recall, F1 por puerto) en la información disponible. El paper asociado está enviado a arXiv y su enlace aún no está disponible.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, al no ser un modelo de lenguaje.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en FP32 para un parche de 512×512; el modelo tiene 31 millones de parámetros (unos 124 MB en FP32 y unos 62 MB en FP16).
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; una NVIDIA RTX 4090, A100 o H100 es sobredimensionada para este modelo, que se ejecuta sin problemas en GPUs de gama baja.
-- Cabe holgadamente en GPU de consumo: GTX 1650, RTX 3050, RTX 4060 o superiores; también puede ejecutarse en CPU para inferencia por lotes, aunque con mayor latencia.
-- Opciones de despliegue: PyTorch nativo con safetensors (el método documentado en la model card); no se han publicado conversiones a ONNX, TorchScript ni TensorRT. No es compatible con vLLM, llama.cpp, Ollama ni TGI, que están orientados a modelos de lenguaje.
-- Latencia y throughput estimados: no disponibles en la información proporcionada; para un modelo de este tamaño en GPU moderna se espera del orden de milisegundos por parche, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 31 M de parametros en fp32 los pesos ocupan aproximadamente 124 MB, por lo que la inferencia sobre un parche de 512x512 cabe holgadamente en cualquier GPU con 2 GB o mas de VRAM.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) es suficiente; tambien funciona en CPU para inferencia puntual.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU con al menos 2 GB de VRAM.
+- Opciones de despliegue: PyTorch con `safetensors` (carga directa de pesos) y el `model.py` del repositorio; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, al no ser un modelo de lenguaje.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto/entrada | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| sentinel2-container-unet | U-Net específica para contenedores en Sentinel-2 | 31,0 M | 512×512 RGB | Dice 0,632 en test | CC-BY-4.0 | Hugging Face, 0 descargas |
-| Segmentación genérica tipo SAM | Foundation model de segmentación | no disponible en la información | resolución variable | no comparable directamente (requiere prompts) | no disponible en la información | no disponible en la información |
-| U-Net estándar de teledetección (p. ej. arquitecturas tipo ResNet-UNet) | Segmentación semántica genérica | variable | variable | no disponible | variable | múltiples repositorios |
+| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| sentinel2-container-unet | 31,04 M | Parche 512x512 RGB | Dice 0,632 en test | CC-BY-4.0 | Hugging Face + GitLab |
+| Alternativas de segmentacion de Sentinel-2 | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks de modelos comparables en la información proporcionada, por lo que la comparación cuantitativa de rendimiento no está disponible. La comparativa se limita a categoría, tamaño y licencia.
+No se dispone en la informacion proporcionada de modelos comparables de la misma categoria (segmentacion de contenedores en Sentinel-2) con datos verificables de parametros, contexto o rendimiento.
 
 ## Limitaciones y advertencias
 
-- A 10 m de resolución el modelo detecta textura similar a contenedores, no contenedores individuales, altura de apilamiento ni throughput portuario; la señal es una proxy de ocupación superficial.
-- Las máscaras de referencia son una verdad terreno práctica con límites ambiguos y sin estudio de acuerdo entre anotadores, lo que introduce incertidumbre en las métricas.
-- El rendimiento varía entre puertos; las terminales de bajo contraste (por ejemplo, Tanjung Perak) son un caso de fallo conocido.
-- Entrenado con imágenes de 2017-2023: aplicarlo al mismo período solapa con los datos de entrenamiento y sobreestima el rendimiento; la retención del test es temporal, no por puerto no visto.
-- El umbral τ = 0,4 está calibrado sobre validación y puede no ser óptimo para puertos o años fuera de la distribución de entrenamiento.
-- Licencia CC-BY-4.0: permite uso comercial con atribución, pero exige citar la fuente y conservar el aviso de datos Copernicus modificados; conviene revisar los términos de Copernicus para el uso de las imágenes de entrada.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validación independiente por parte de la comunidad.
-- El dataset anotado se publicará por separado y aún no está disponible, lo que limita la reproducibilidad completa del entrenamiento.
-- Riesgo de alucinación en sentido figurado: el modelo puede producir máscaras plausibles en zonas sin contenedores si la textura del puerto se parece a la de un patio de contenedores.
+- A 10 m de resolucion el modelo ve textura compatible con contenedores, no contenedores individuales, altura de apilamiento ni throughput.
+- Las mascaras son una verdad de referencia practica con fronteras ambiguas y sin estudio de acuerdo entre anotadores.
+- El rendimiento varia entre puertos; las terminales de bajo contraste (por ejemplo, Tanjung Perak) son un caso de fallo conocido.
+- Entrenado con imagenes de 2017-2023; aplicarlo al mismo periodo solapa con los datos de entrenamiento y puede sobreestimar el rendimiento.
+- El conjunto de test es un hold-out temporal, no de puertos no vistos, por lo que la generalizacion a nuevos puertos no esta validada.
+- Licencia CC-BY-4.0: permite uso comercial con atribucion; incluye datos Copernicus Sentinel modificados (2017-2023), sujetos a su propia atribucion.
+- No es un modelo de lenguaje: no ofrece generacion de texto, razonamiento ni soporte multilingue.
+- No se han publicado versiones cuantizadas ni benchmarks de latencia o throughput para produccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/AndersMAT/sentinel2-container-unet
-- Código del pipeline: https://gitlab.com/AndersNBE/Alternative-data-portfolio-optimization-bachelor
-- Paper (enviado a arXiv, enlace pendiente): "From Orbit to Allocation: A Reproducible Pipeline from Sentinel-2 Port Imagery to Country Equity Portfolios", Baunelin-Eriksen, Kristensen y Lindhardtsen (2026), q-fin.PM
-- Datos Sentinel-2 (Copernicus): no se proporciona enlace directo en la información disponible
+- Dataset: https://huggingface.co/datasets/AndersNBE/sentinel2-container-ports
+- Codigo (GitLab): https://gitlab.com/AndersNBE/Alternative-data-portfolio-optimization-bachelor
+- Paper (enviado a arXiv, q-fin.PM, 2026): enlace pendiente de publicacion segun la model card
+- Imagen de ejemplo (Jebel Ali, 2023-06-07): https://huggingface.co/AndersNBE/sentinel2-container-unet/resolve/main/example_jebel_ali.png

@@ -5,7 +5,7 @@
   "author": "Walkowicz",
   "url": "https://huggingface.co/Walkowicz/kairos-sotos-3.5-moe-26b",
   "created_at": "2026-12-17T01:22:25.000Z",
-  "updated_at": "2026-12-17T15:26:07.000Z",
+  "updated_at": "2026-12-19T03:38:38.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -43,16 +43,13 @@
     "base_model:thinkingmachines/Inkling-2-Mini",
     "base_model:quantized:thinkingmachines/Inkling-2-Mini",
     "license:apache-2.0",
-    "endpoints_compatible",
-    "region:us",
-    "imatrix",
-    "conversational"
+    "region:us"
   ],
   "likes": 0,
   "downloads_30d": 2563,
   "trending_score": 0,
-  "parameters": 26070390272,
-  "parameters_human": "26.07B",
+  "parameters": 202555392,
+  "parameters_human": "202.6M",
   "storage_bytes": 49361999424,
   "storage_human": "49.4 GB",
   "context_length": 1048576,
@@ -60,7 +57,7 @@
   "formats": [
     "gguf"
   ],
-  "is_conversational": true,
+  "is_conversational": false,
   "gated": false,
   "disabled": false,
   "removed": false,

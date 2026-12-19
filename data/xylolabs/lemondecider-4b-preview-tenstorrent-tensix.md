@@ -2,104 +2,93 @@
 
 ## Resumen
 
-LemonDecider-4B-preview-Tenstorrent-Tensix es una exportación cuantizada del modelo de clasificación de decisiones `inclusionAI/LemonDecider-4B-preview`, publicada por Xylolabs. No se trata de un modelo generativo al uso: responde preguntas de decisión tipadas (tipo `choice`, `noul` o `score`) sobre un estado de entrada en texto o JSON y devuelve probabilidades calibradas o una puntuación ordinal en un único paso hacia delante, sin bucle de chat ni texto generado. El modelo base es un backbone híbrido Qwen3.5-4B con una cabeza de decisión lineal sobre el estado oculto final.
+LemonDecider-4B-preview-Tenstorrent-Tensix es una exportación cuantizada del modelo de decisión `inclusionAI/LemonDecider-4B-preview`, publicada por Xylolabs. No es un modelo generativo de texto al uso: responde preguntas de decisión tipadas sobre un estado de texto o JSON y devuelve probabilidades calibradas, una probabilidad sí/no (`noul`) o una puntuación ordinal en un único forward pass, sin generar texto ni mantener bucle de conversación.
 
-Esta versión concreta ha sido calibrada para el hardware de Tenstorrent (arquitectura Tensix) y exportada en dos formatos de pesos empaquetados: `bfloat8_b` (bfp8, 5,07 GB) y `bfloat4_b` (bfp4, 3,28 GB). El objetivo es desplegar el modelo en chips Wormhole (12 GB) o Blackhole (28-32 GB) con pérdida de precisión mínima: el export bfp8 mantiene un 100% de coincidencia top-1 frente al modelo BF16 de referencia sobre 75 peticiones retenidas, y el bfp4 baja al 98,67%.
+El modelo base es un Qwen3.5-4B híbrido (atención lineal combinada con atención completa periódica) al que se añade una cabeza de lectura lineal sobre el estado oculto final, con capacidad para hasta 255 opciones por pregunta y una ventana de 262.144 tokens por pregunta. Xylolabs exporta los pesos en los formatos de bloque `bfloat8_b` (`bfp8/`) y `bfloat4_b` (`bfp4/`) propios de Tenstorrent Tensix, pensados para ejecutarse en hardware Tensix o mediante el runner `tensix-runner`.
 
-La relevancia de esta ficha radica en que ilustra un caso poco habitual: un modelo de clasificación de decisiones con contexto de 262.144 tokens y hasta 255 opciones por pregunta, empaquetado para aceleradores no-GPU. La licencia es Apache 2.0 para los pesos del backbone y MIT para los componentes del protocolo de decisión.
+La relevancia actual está en el nicho: clasificación y decisión estructurada con contexto muy largo, cuantización de bloques específica para aceleradores Tenstorrent y una licencia permisiva (Apache 2.0 en el backbone, MIT en los componentes del protocolo de decisión). El repositorio ocupa 16,8 GB y no registra descargas ni likes en el momento de la consulta.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Backbone Qwen3.5-4B híbrido (atención lineal + atención completa periódica) con cabeza de decisión lineal (readout) sobre el estado oculto final |
-| Parametros totales | 4B (modelo base LemonDecider-4B-preview) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 262.144 tokens por pregunta (plantilla incluida) |
-| Tipos de cuantizacion | bfp8 (`bfloat8_b`) y bfp4 (`bfloat4_b`), con calibración block-16 shared-exponent, Full-Hessian Block-OBS y descenso de coordenadas Jacobi |
-| Idiomas soportados | EN, ZH y KO en la calibración y evaluación; el resto no disponible |
-| Licencia | Apache 2.0 (pesos del backbone, Qwen3.5, Copyright 2026 Alibaba Cloud); MIT para los componentes del protocolo de decisión (Copyright 2026 Denis Yarats) |
-| Formato de pesos | safetensors empaquetado para Tensix (`bfp8/` y `bfp4/`), con `quant4.json`; compatible con `transformers>=5.8,<6`, `torch>=2.9`, `safetensors>=0.8`, `ttnn` / `tensix-runner` |
-| Pipeline | text-classification |
-| Tamano del repo | 16,8 GB |
-| Modalidades | Solo texto y JSON estructurado; rechaza imágenes y vídeo (se omiten 297 tensores `backbone.visual.*`, 0,67 GB) |
-| Opciones por pregunta | 1–255 |
-| Preguntas por petición | 1–256 |
+| Arquitectura | Transformer híbrido Qwen3.5-4B (atención lineal + atención completa periódica) con cabeza de lectura lineal para clasificación de decisiones |
+| Parámetros totales | 4B (según el nombre del modelo base); número exacto no disponible |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | 262.144 tokens por pregunta (plantilla incluida); 1-255 opciones por pregunta |
+| Tipos de cuantización | `bfloat8_b` (bfp8) y `bfloat4_b` (bfp4) de Tenstorrent Tensix; pesos BF16 en el modelo base, post-procesado de probabilidades en FP32 |
+| Idiomas soportados | No disponibles (la evaluación de precisión cubre EN/ZH/KO) |
+| Licencia | Apache 2.0 (backbone, Qwen3.5, Copyright 2026 Alibaba Cloud) y MIT (componentes del protocolo de decisión, Copyright 2026 Denis Yarats) |
+| Formato de pesos | Safetensors en subcarpetas `bfp8/` y `bfp4/`; también `quant4.json` para `tensix-runner` |
 
 ## Arquitectura y entrenamiento
 
-El backbone es Qwen3.5-4B en configuración híbrida: capas de atención lineal combinadas con capas de atención completa periódica, usando SDPA y atención no causal en las capas de atención completa. Sobre el estado oculto del último token no de padding se aplica una cabeza de lectura lineal que produce directamente probabilidades sobre hasta 255 opciones, una probabilidad sí/no (`noul`) o una puntuación ordinal (`score`). La precisión nativa es BF16 con post-procesado de probabilidades en FP32.
+El backbone es Qwen3.5-4B en configuración híbrida: capas de atención lineal intercaladas con capas de atención completa periódica. Sobre el estado oculto del último token no de relleno se aplica una cabeza de lectura lineal que produce distribuciones sobre hasta 255 opciones, una probabilidad afirmativa (`noul`) o una distribución ordinal sobre una lista ordenada de criterios. Las capas de atención completa usan atención no causal con SDPA. Los pesos de visión del backbone (`backbone.visual.*`, 297 tensores, 0,67 GB) se omiten porque el modelo es solo texto.
 
-La innovación principal de esta exportación no está en el entrenamiento del modelo base (no se detalla en la información disponible el volumen de tokens ni la composición del dataset), sino en el proceso de cuantización para Tensix: búsqueda de exponente compartido en bloques de 16, Full-Hessian Block-OBS y descenso de coordenadas Jacobi, calibrado sobre 128 prompts de decisión limpios en EN/ZH/KO sin solapamiento con el conjunto de evaluación. Las 248 matrices 2D del lenguaje son idempotentes bajo el empaquetado de tiles block-16 de Tenstorrent; `readout.weight`, `embed_tokens.weight`, layer norms, `conv1d`, `A_log` y `dt_bias` permanecen en BF16/FP32 sin pérdida. No se menciona RLHF ni DPO en la información proporcionada.
+La cuantización de Xylolabs afecta a 248 matrices de lenguaje, mientras que la lectura, los embeddings, las normalizaciones y los parámetros SSM permanecen en BF16/FP32. El payload empaquetado es de 5,07 GB en `bfp8` y 3,28 GB en `bfp4` (menos de 4,5 bits por peso en el caso bfp4). No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Clasificación de decisiones tipadas en un único paso hacia delante: preguntas `choice` (elección entre criterios), `noul` (probabilidad sí/no) y `score` (puntuación ordinal).
-- Procesamiento de estado de entrada como cadena, lista u objeto JSON estructurado.
-- Hasta 256 preguntas nombradas por petición, cada una con visibilidad del estado completo.
-- Hasta 255 opciones por pregunta en modo `choice`.
-- Contexto de 262.144 tokens por pregunta, sin truncado silencioso: si se excede el límite se lanza un error.
-- Multilingüe en EN, ZH y KO (idiomas de calibración y evaluación).
-- No soporta visión ni vídeo: los tensores visuales se han eliminado explícitamente.
-- No soporta tool calling, function calling ni razonamiento multi-paso en el sentido de agentes generativos: es un clasificador de decisión, no un generador de texto.
-- No hay modo thinking ni generación de texto libre.
+- Clasificación de decisiones tipadas: preguntas `choice` con 1-255 opciones nombradas, devolviendo probabilidades por opción, la opción seleccionada y una confianza en [0, 1].
+- Preguntas booleanas (`noul`): probabilidad de respuesta afirmativa, con criterios opcionales para describir los significados falso y verdadero.
+- Puntuación ordinal (`score`): lista ordenada de 2-255 descripciones, devolviendo el nivel esperado (base cero) y su distribución, que no tiene por qué ser entera.
+- Procesamiento de estado en texto libre, listas o JSON estructurado; cada pregunta ve el estado completo.
+- Hasta 256 preguntas nombradas por petición, respondidas de forma independiente.
+- Contexto de 262.144 tokens por pregunta sin truncado silencioso: si se excede, lanza error.
+- Sin generación de texto ni bucle de chat; una sola pasada hacia adelante por pregunta.
+- Solo texto y JSON estructurado; sin capacidades de imagen, vídeo ni audio.
+- No se documenta soporte de tool calling, agentes ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Enrutamiento de intenciones en atención al cliente: dado un mensaje o hilo de conversación como `state`, el modelo devuelve la distribución de probabilidad sobre intenciones predefinidas (`refund`, `delivery`, `account`, etc.) en una sola pasada, lo que permite clasificar tickets con latencia de un forward y sin generación autoregresiva.
-- Triaje de urgencia en soporte: usando preguntas de tipo `score` con criterios ordinales ("bajo", "medio", "alto"), se obtiene una puntuación calibrada para priorizar colas de tickets sin necesidad de un LLM generativo.
-- Moderación y verificación de afirmaciones: preguntas de tipo `noul` ("¿el usuario afirma que el producto está dañado?") permiten obtener probabilidades sí/no calibradas sobre estados de texto o JSON, útiles en pipelines de compliance.
-- Extracción de señales estructuradas de JSON: al aceptar objetos JSON como `state`, el modelo puede evaluar campos de un formulario o payload y decidir entre opciones de negocio (aprobación, revisión manual, rechazo) con probabilidades interpretables.
-- Despliegue en aceleradores Tenstorrent: el export bfp8 cabe en un único chip Wormhole de 12 GB y el bfp4 en configuraciones multi-instancia de Blackhole, lo que permite servir clasificación de decisiones en entornos sin GPU NVIDIA.
-- Procesamiento de documentos largos: con 262.144 tokens de contexto por pregunta, puede clasificar decisiones sobre contratos, expedientes o logs extensos sin trocear el contenido, evitando pérdida de información por truncado.
-- Evaluación de agentes y pipelines: al devolver probabilidades calibradas y ser determinista en un solo forward, sirve como componente de decisión en sistemas multi-agente donde se necesita una señal de clasificación reproducible.
+- Enrutamiento de tickets de soporte: con un estado que incluya el historial completo de la incidencia, se lanzan preguntas `choice` para clasificar intención (`refund`, `delivery`, `account`) y `score` para prioridad; el contexto de 262.144 tokens permite no recortar conversaciones largas.
+- Moderación de contenido: preguntas `noul` sobre si un texto contiene una categoría prohibida, con probabilidad calibrada que se puede umbralizar en producción sin generar texto intermedio.
+- Extracción de decisiones sobre documentos legales o contratos: el estado puede ser el texto íntegro del contrato y las preguntas `choice` recuperan cláusulas o posturas sin necesidad de un pipeline de generación.
+- Triaje de incidencias en CI/CD: dado un JSON con logs y metadatos del fallo, clasificar el tipo de error y su severidad con `choice` y `score`, integrándolo como paso de clasificación previo a la reparación automática.
+- Evaluación de calidad de respuestas: comparar un estado con la respuesta de un LLM y preguntar con `noul` si cumple criterios definidos, obteniendo una señal de recompensa o filtro.
+- Análisis de encuestas abiertas: clasificar respuestas de texto libre en categorías predefinidas y medir intensidad con escalas ordinales, en lotes y sin coste de generación.
+- Despliegue en hardware Tenstorrent: usar las exportaciones `bfp8` o `bfp4` con `ttnn` o `tensix-runner` para inferencia de clasificación en aceleradores Wormhole o Blackhole.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos frente a PyTorch BF16 exacto (control de auto-KL de 0,000000) sobre 75 peticiones de decisión retenidas (`choice`, `noul`, `score` en EN/ZH/KO más `example.json`):
+Medido frente a PyTorch BF16 sobre 75 peticiones de decisión retenidas en EN/ZH/KO (248 matrices de lenguaje cuantizadas; lectura, embeddings, normalizaciones y parámetros SSM en BF16/FP32):
 
-| Cuantizacion | Subcarpeta | Payload empaquetado | KL de decisión | Coincidencia top-1 | PCC de logits válidos | Suite de ejemplo |
-|---|---|---:|---:|---:|---:|---:|
-| Xylolabs bfp8 | `bfp8/` | 5,07 GB | 0,000112 | 100,00% (75/75) | 0,999963 | 3/3 |
-| Xylolabs bfp4 | `bfp4/` | 3,28 GB | 0,007082 | 98,67% (74/75) | 0,997890 | 3/3 |
+| Cuantización | Subcarpeta | Payload empaquetado | KL de decisión | Acuerdo top-1 | PCC de logits válidos | Suite de ejemplos | Notas |
+|---|---|---:|---:|---:|---:|---:|---|
+| Xylolabs bfp8 | `bfp8/` | 5,07 GB | 0,000112 | 100,00% (75/75) | 0,999963 | 3/3 | 248 matrices en `bfloat8_b` |
+| Xylolabs bfp4 | `bfp4/` | 3,28 GB | 0,007082 | 98,67% (74/75) | 0,997890 | 3/3 | Menos de 4,5 bpw (limitado por memoria) |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible; el modelo es un clasificador de decisión y no un modelo generativo, por lo que esas métricas no aplican directamente.
+Las métricas por idioma y las líneas base RTN están en `BENCHMARKS.md` y `accuracy-by-size.csv` del repositorio. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/payload de inferencia: 5,07 GB (4,72 GiB) para bfp8; 3,28 GB (3,06 GiB) para bfp4.
-- Hardware objetivo: un único chip Tenstorrent Wormhole (12 GB) o Blackhole (28-32 GB) para bfp8; Wormhole con restricciones de memoria o Blackhole multi-instancia para bfp4.
-- GPU consumer: no es el objetivo de esta exportación; el paquete está empaquetado para Tensix. La model card muestra un ejemplo con `device="cuda:0"` usando `DecisionModel`, pero el formato de pesos está pensado para `ttnn` / `tensix-runner`.
-- Opciones de despliegue: `transformers>=5.8,<6` con `trust_remote_code=True` y `modeling_lemondecider.LemonDeciderForDecisionClassification`; `ttnn` / `tensix-runner` leyendo `quant4.json`.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: el payload empaquetado es de 5,07 GB en `bfp8` y 3,28 GB en `bfp4`; el consumo real en GPU requiere además las capas en BF16/FP32 no cuantizadas (lectura, embeddings, normalizaciones, SSM), cuyo tamaño no se detalla. Como referencia, un modelo de 4B en BF16 necesita del orden de 8 GB solo para pesos.
+- GPU recomendadas: no hay lista oficial; el ejemplo de la model card usa `device="cuda:0"`, por lo que cualquier GPU CUDA con memoria suficiente debería servir. Para el modelo base en BF16, una RTX 4090 (24 GB) o una A100/H100 son opciones holgadas.
+- GPU de consumo: probablemente cabe en tarjetas de 12-16 GB con las exportaciones cuantizadas, aunque no se confirma en la documentación.
+- Opciones de despliegue: `transformers>=5.8,<6` con `torch>=2.9` y `safetensors>=0.8`; `ttnn` de Tenstorrent; `tensix-runner` leyendo `quant4.json`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. Al ser un único forward pass por pregunta y sin generación autorregresiva, la latencia por pregunta es sustancialmente menor que la de un modelo generativo del mismo tamaño, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| LemonDecider-4B-preview-Tenstorrent-Tensix (bfp8/bfp4) | 4B | 262.144 tokens | Clasificador de decisión cuantizado para Tensix | Apache 2.0 + MIT | Hugging Face (Xylolabs) |
-| inclusionAI/LemonDecider-4B-preview (BF16) | 4B | 262.144 tokens | Clasificador de decisión en BF16 | Apache 2.0 + MIT | Hugging Face (inclusionAI) |
-| Qwen3.5-4B (backbone base) | 4B | no disponible | LLM generativo híbrido | Apache 2.0 | Hugging Face (Qwen) |
-
-No se dispone de datos de benchmarks comparativos con otros clasificadores de decisión en la información proporcionada.
+No hay comparativas publicadas en la información disponible. Como referencia estructural, el modelo base `inclusionAI/LemonDecider-4B-preview` es la alternativa directa (mismos pesos en BF16, sin cuantización Tensix), y el backbone `Qwen/Qwen3.5-4B` es el modelo generativo del que deriva; ambos comparten la ventana de 262.144 tokens, pero solo LemonDecider expone la cabeza de decisión y el protocolo de preguntas tipadas.
 
 ## Limitaciones y advertencias
 
-- El modelo no genera texto: devuelve probabilidades o puntuaciones; no es adecuado para tareas de generación, chat o razonamiento multi-paso.
-- No soporta imágenes ni vídeo; los tensores visuales han sido eliminados deliberadamente.
-- Idiomas evaluados limitados a EN, ZH y KO; el comportamiento en otros idiomas no está documentado.
-- El bfp4 introduce una divergencia medible (KL 0,007082, top-1 98,67%); para aplicaciones sensibles a la calibración se recomienda bfp8.
-- Si una petición excede el contexto de 262.144 tokens, se lanza un error en lugar de truncar; hay que gestionar ese caso en producción.
-- Riesgo de sesgo y alucinación: no documentado en la información disponible, aunque al ser un clasificador con opciones cerradas el riesgo de alucinación de texto es estructuralmente bajo; el sesgo del backbone Qwen3.5 puede propagarse a las probabilidades.
-- La licencia Apache 2.0 cubre los pesos del backbone; los componentes del protocolo de decisión están bajo MIT. Verificar el fichero `NOTICE` para obligaciones de atribución.
-- Dependencia de versiones concretas (`transformers>=5.8,<6`, `torch>=2.9`, `safetensors>=0.8`) y de `trust_remote_code=True`, lo que implica ejecutar código del repositorio.
+- No es un modelo generativo: no produce texto libre ni mantiene conversaciones; cualquier uso que requiera redacción debe combinarse con otro modelo.
+- Solo texto y JSON; sin visión, audio ni vídeo (los pesos visuales se eliminaron explícitamente).
+- Si una petición excede el contexto de 262.144 tokens, lanza error; no hay truncado automático, lo que exige gestionar el tamaño de entrada en producción.
+- La evaluación de precisión se limita a 75 peticiones en EN/ZH/KO; no hay datos para otros idiomas ni para dominios fuera de esa muestra.
+- Los idiomas soportados no están declarados en la model card.
+- Licencia dual: Apache 2.0 para el backbone y MIT para los componentes del protocolo de decisión; hay que respetar ambos avisos (`LICENSE`, `LICENSE.code`, `NOTICE`).
+- Proyecto comunitario independiente: no está afiliado ni patrocinado por Tenstorrent Inc.; Tenstorrent, Tensix, Blackhole y Wormhole son marcas de Tenstorrent Inc.
+- El ejemplo de la model card importa `model.py` desde la carpeta descargada y usa `trust_remote_code=True` en el loader del modelo base, lo que implica ejecutar código del repositorio.
+- El repositorio no registra descargas ni likes, por lo que no hay evidencia comunitaria de uso en producción.
+- Riesgo de alucinación no aplicable en el sentido generativo, pero las probabilidades de decisión dependen de la calibración del modelo base y de la plantilla del protocolo; no se debe añadir plantilla de chat ni dividir probabilidades por temperatura manualmente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Xylolabs/LemonDecider-4B-preview-Tenstorrent-Tensix
 - Modelo base: https://huggingface.co/inclusionAI/LemonDecider-4B-preview
-- Repositorio de la herramienta de cuantización: https://github.com/XylolabsInc/tensix-bfp-gptq
-- BENCHMARKS.md: https://huggingface.co/Xylolabs/LemonDecider-4B-preview-Tenstorrent-Tensix/blob/main/BENCHMARKS.md
-- accuracy-by-size.csv: https://huggingface.co/Xylolabs/LemonDecider-4B-preview-Tenstorrent-Tensix/blob/main/accuracy-by-size.csv
-- Gráfica de KL media por tamano de payload: https://huggingface.co/Xylolabs/LemonDecider-4B-preview-Tenstorrent-Tensix/resolve/main/accuracy-mean-kl-dark.png
-- Gráfica de coincidencia top-1: https://huggingface.co/Xylolabs/LemonDecider-4B-preview-Tenstorrent-Tensix/resolve/main/accuracy-top1-dark.png
+- Repositorio `tensix-bfp-gptq`: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Runner `tensix-runner`: https://github.com/XylolabsInc/tensix-runner
+- Backbone Qwen3.5-4B: https://huggingface.co/Qwen/Qwen3.5-4B

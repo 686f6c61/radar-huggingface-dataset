@@ -1,0 +1,71 @@
+{
+  "schema": 2,
+  "id": "strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata",
+  "slug": "strata-engine-nemochonk-nano-95b-a7b-preview-strata",
+  "author": "strata-engine",
+  "url": "https://huggingface.co/strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata",
+  "created_at": "2026-12-18T16:57:48.000Z",
+  "updated_at": "2026-12-19T12:20:30.000Z",
+  "license": "mistral-5-ecosystem-open-weight-license",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": null,
+  "languages": [],
+  "tags": [
+    "strata",
+    "mistral",
+    "nemochonk",
+    "moe",
+    "image-text-to-text",
+    "base_model:mistralai/NemoChonk-Nano-95B-A7B-Preview",
+    "base_model:quantized:mistralai/NemoChonk-Nano-95B-A7B-Preview",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 91726955781,
+  "storage_human": "91.7 GB",
+  "context_length": null,
+  "base_model": "mistralai/NemoChonk-Nano-95B-A7B-Preview",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "GitHub - Niko1221/Strata: Big AI models on any consumer hardware: …",
+      "url": "https://github.com/Niko1221/Strata",
+      "snippet": "Sponsors of Strata Support Strata Help keep local AI open to everyone. A GitHub sponsorship or a coffee helps fund development …Read more"
+    },
+    {
+      "title": "Download Strata engine and desktop app · Strata",
+      "url": "https://www.stratat.com/en/download",
+      "snippet": "1 day ago · Download the Strata inference engine for Windows, Linux, and macOS, plus the Strata Desktop launcher for Windows …Read more"
+    },
+    {
+      "title": "Local 125B AI · Strata",
+      "url": "https://www.stratat.com/en",
+      "snippet": "Strata 0.2.33 Strata 0.2.33 moves Qwen4-35B-A3B onto the main strata engine on AMD cards, with prompts up to three times faster …Read more"
+    },
+    {
+      "title": "STRATA",
+      "url": "https://strata.fr/",
+      "snippet": "STRATA est une revue non périodique pour les Sciences de la vie et de la Terre consacrée à la géologie sédimentaire, la …Read more"
+    },
+    {
+      "title": "Releases · Niko1221/Strata · GitHub",
+      "url": "https://github.com/Niko1221/Strata/releases",
+      "snippet": "When a tier no longer fits the card's memory and the PC has the RAM for it, Strata now starts it on the main strata engine (experts …Read more"
+    }
+  ]
+}

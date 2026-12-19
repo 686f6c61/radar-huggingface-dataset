@@ -2,90 +2,88 @@
 
 ## Resumen
 
-GLM-5.3-Flash-cmf es una versión cuantizada del modelo GLM-5.3-Flash de Z.ai, convertida al formato CMF (Cortiq Memory-Mapped Format) por el usuario infosave. El modelo original es un MoE nativamente multimodal de 320B parámetros con 18B activos, diseñado para tareas de codificación, agentes y visión. Esta versión concreta elimina la torre de visión y el bloque MTP especulativo, quedando como un modelo de solo texto con 313,33B parámetros retenidos.
+GLM-5.3-Flash-cmf es una conversión cuantizada en formato CMF del modelo GLM-5.3-Flash de Z.ai (zai-org), publicada por el usuario infosave bajo licencia MIT. Se trata de la torre de texto de un MoE multimodal nativo de 320B parámetros totales y 18B activos, reempaquetada desde el checkpoint oficial en FP8 a un único fichero memory-mapped que puede ejecutarse tanto en CPU como en GPU mediante el runtime Cortiq, sin necesidad de Python, PyTorch ni residencia completa en VRAM.
 
-La relevancia de este artefacto radica en su perfil de cuantización mixto (Q4TP + Q8_2f + F16) y su formato CMF, que permite ejecutar el modelo sin necesidad de Python, PyTorch ni CUDA toolkit, con respaldo de memoria mapeada (mmap) que no exige que el archivo completo quepa en VRAM. Está pensado para entornos CPU y GPU portátiles (Vulkan), con validación pendiente en Metal. Su licencia MIT facilita su uso comercial.
+El artefacto conserva 313,33B parámetros de texto, 45 capas de tronco (34 de atención lineal KDA y 11 de atención completa DSA/MLA), un vocabulario de 154.880 tokens y un límite arquitectónico nativo de un millón de tokens de contexto. Se ofrecen dos perfiles de cuantización mixta: Q2TP (108,27 GiB) y Q4TP (155,68 GiB), ambos con hashes verificables por tensor.
 
-El modelo base GLM-5.3-Flash fue liberado por Z.ai en agosto de 2026, y según las fuentes consultadas supera a GLM-5.2 en benchmarks de codificación y agentes, acercándose a Claude Opus 4.8, con un coste diez veces inferior al de su predecesor. Esta versión cuantizada mantiene la arquitectura híbrida de atención lineal y completa, con un límite de contexto nativo de un millón de tokens.
+Su relevancia radica en que permite ejecutar un modelo de escala frontera en hardware sin GPU de gama alta, usando pooling dinámico de expertos en GPU con fallback exacto a CPU, algo poco habitual en modelos de este tamaño.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE híbrida con 45 capas: 34 KDA (linear attention) y 11 DSA/MLA (full attention) |
-| Parametros totales | 320B (original); 313,33B retenidos en la versión de solo texto |
-| Parametros activos | 18B |
-| Longitud de contexto | 1.000.000 tokens (límite nativo de arquitectura) |
-| Tipos de cuantizacion | Q4TP mixto: q4tp para expertos enrutados, q8_2f para proyecciones de atención y vocabulario, f16 para normas, routers y tensores de control |
-| Idiomas soportados | Inglés (en), chino (zh) |
+| Arquitectura | MoE híbrida: 34 capas KDA (atención lineal) + 11 capas DSA/MLA (atención completa), 3 capas densas SwiGLU + 288 capas MoE enrutadas, Manifold-Constrained Hyper-Connections de cuatro flujos |
+| Parametros totales | 320B en el modelo base; 313,33B retenidos en esta release de texto |
+| Parametros activos | 18B (top-8 sigmoid routing + experto compartido incondicional) |
+| Longitud de contexto | 1.000.000 tokens (límite arquitectónico nativo) |
+| Tipos de cuantizacion | Q2TP: q2tp + q4tp + q8_2f + f16; Q4TP: q4tp + q8_2f + f16 |
+| Idiomas soportados | en, zh |
 | Licencia | MIT |
-| Formato de pesos | CMF (Cortiq Memory-Mapped Format), archivo único de 155,68 GiB |
+| Formato de pesos | CMF (fichero único memory-mapped con tokenizer, plantilla de chat, descriptor de arquitectura y hashes por tensor embebidos) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base GLM-5.3-Flash emplea una arquitectura MoE híbrida que combina atención lineal (KDA) en 34 de sus 45 capas y atención completa (DSA/MLA) en las 11 restantes. Esta combinación reduce el coste computacional en contextos largos manteniendo precisión. El enrutamiento de expertos usa top-8 con activación sigmoide, corrección de sesgo y un experto compartido incondicional, con tres capas SwiGLU densas seguidas de 288 expertos enrutados. La versión cuantizada conserva todos estos elementos, incluyendo el template Jinja original con soporte para `reasoning_effort` y la ruta de respuesta directa.
+La arquitectura combina atención lineal KDA en 34 capas con atención completa DSA/MLA en 11 capas, sobre un tronco de 45 capas. El bloque MoE consta de 288 expertos enrutados con top-8 y routing sigmoide, sesgo de corrección, escalado y un experto compartido que se activa siempre. Incluye Manifold-Constrained Hyper-Connections de cuatro flujos con mezcla final de flujos, embeddings de entrada y `lm_head` no atados, RoPE parcial e indexer pooling de DSA con política de caché de tokens seleccionados y fallback a atención completa exacta en contexto ordinario.
 
-El entrenamiento original del modelo base no está detallado en la información disponible, pero se sabe que es un modelo nativamente multimodal (aunque esta versión omite la torre de visión) y que fue liberado bajo licencia MIT. La conversión a CMF decodifica los pesos FP8 originales (E4M3) usando sus planos F32 `weight_scale_inv` con orientación de tile 128×128, y luego los cuantiza de forma independiente. El archivo CMF incorpora el tokenizador, el template de chat exacto, el directorio de tensores, el descriptor de arquitectura y hashes por tensor para verificación de integridad.
+La conversión parte del checkpoint FP8 del modelo original: los pesos E4M3 se decodifican con sus planos `weight_scale_inv` en F32 usando la orientación oficial de tile 128×128 y se cuantizan de forma independiente. En Q2TP, las proyecciones gate y up de expertos enrutados y compartidos usan q2tp mientras sus proyecciones down permanecen en q4tp; en Q4TP todas las proyecciones grandes de expertos usan q4tp. Las proyecciones de atención KDA/DSA y los bordes del vocabulario se preservan en q8_2f para proteger el error recurrente y los valores atípicos de canal de entrada; normas, routers, taps de convolución y controles no lineales sensibles quedan en f16. Esta release omite la torre de visión y el bloque especulativo MTP opcional del modelo original. No se dispone de datos sobre el número de tokens de entrenamiento ni sobre el proceso de alineación (RLHF/DPO) del modelo base en la información proporcionada.
 
 ## Capacidades
 
-- Generación de texto en inglés y chino con soporte de razonamiento multi-paso y modo de pensamiento (`reasoning_effort`).
-- Codificación y generación de código, dado que el modelo base está optimizado para tareas de programación y agentes.
-- Soporte de tool calling y function calling, integrado en el template de chat nativo.
-- Capacidades de agente con razonamiento de horizonte largo, gracias a la arquitectura híbrida de atención que mantiene precisión en contextos extensos.
-- Razonamiento matemático y lógico, con capacidad de respuesta directa sin cadena de pensamiento (`--no-think`).
-- Procesamiento de contexto de hasta un millón de tokens, aunque esta versión solo maneja texto (sin visión).
-- Ejecución sin dependencias de Python ni CUDA, mediante el runtime Cortiq con backend CPU y Vulkan.
+- Generación de texto en inglés y chino con contexto de hasta un millón de tokens.
+- Razonamiento con modo de pensamiento configurable mediante `reasoning_effort` en la plantilla Jinja; también dispone de ruta de respuesta directa con etiquetas think desactivables mediante `--no-think`.
+- Razonamiento multi-paso y uso como agente, con caché de tokens seleccionados en las capas DSA.
+- Capacidades matemáticas y de código heredadas del modelo base (no se detallan evaluaciones específicas en la información disponible).
+- Ejecución en CPU y en backends GPU portables de Cortiq (validado en CPU y Vulkan; Metal pendiente de validación).
+- Pooling dinámico de expertos en GPU con finalización exacta en CPU de los aciertos de caché fallidos.
+- No incluye visión ni audio: es una release exclusivamente de generación de texto.
 
 ## Casos de uso
 
-- Asistentes de codigo en entornos de produccion: el modelo puede integrarse en pipelines de CI/CD para generacion de codigo, revision de parches o autocompletado, gracias a su soporte de tool calling y su capacidad de razonamiento multi-paso. Su licencia MIT permite uso comercial sin restricciones.
-- Sistemas de atencion al cliente multilingue: con soporte para ingles y chino, y una ventana de contexto de un millon de tokens, puede gestionar conversaciones multi-turno con historiales largos, manteniendo coherencia gracias a la atencion hibrida.
-- Agentes autonomos de navegacion web o uso de ordenador: el modelo base esta disenado para tareas agente de largo horizonte; esta version de solo texto puede planificar y ejecutar acciones en entornos sin vision, usando tool calling para interactuar con APIs.
-- Analisis de documentos extensos: su contexto de un millon de tokens permite procesar libros, informes o codigo fuente completo en una sola pasada, con atencion lineal que reduce el coste computacional en secuencias largas.
-- Generacion de respuestas directas en aplicaciones de baja latencia: el modo `--no-think` permite obtener respuestas sin cadena de pensamiento, util para chatbots o asistentes donde se prioriza la velocidad sobre el razonamiento elaborado.
-- Despliegue en hardware sin GPU dedicada: al ejecutarse en CPU con respaldo mmap, puede usarse en servidores sin aceleradores, con un rendimiento medido de ~2,15 tokens/s en un sistema con dual AMD EPYC 7H12 y 32 hilos, adecuado para tareas por lotes o prototipado.
+- Procesamiento de documentos largos: con un límite arquitectónico de un millón de tokens, el modelo puede analizar contratos, informes o bases de código completas en una sola pasada sin técnicas de troceado, usando las capas DSA para seleccionar los tokens relevantes.
+- Despliegue en servidores sin GPU: el fichero CMF se ejecuta en CPU con pesos memory-mapped, lo que permite servir inferencia en máquinas con RAM abundante y sin CUDA, útil para entornos air-gapped o de investigación con presupuesto limitado.
+- Inferencia híbrida CPU/GPU: con `CMF_GLM_DYNAMIC_MOE=1` y un presupuesto de VRAM acotado (por ejemplo `CMF_GPU_VRAM_MB=16000`), los expertos residentes se ejecutan en GPU y los fallos de caché se completan en CPU, permitiendo usar una RTX 4090 o similar con un modelo de 108 GiB.
+- Asistentes conversacionales multilingües en inglés y chino: la plantilla de chat Jinja incluida y el control de `reasoning_effort` permiten ajustar el nivel de razonamiento por petición en aplicaciones de atención al cliente o soporte técnico bilingüe.
+- Evaluación y reproducción de investigación: los hashes SHA-256 y la verificación por tensor (`cortiq verify`) facilitan la reproducibilidad de experimentos con modelos cuantizados de gran escala.
+- Integración en pipelines sin dependencias de Python: al no requerir PyTorch ni toolkit CUDA, el binario Cortiq puede incrustarse en servicios escritos en Rust u otros lenguajes para generación de texto por lotes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks especificos para esta version cuantizada (GLM-5.3-Flash-cmf) en la informacion disponible. El modelo base GLM-5.3-Flash, segun las fuentes consultadas, supera a GLM-5.2 en benchmarks de codificacion y agentes, y se acerca a Claude Opus 4.8, pero no se proporcionan cifras concretas. El autor de la version cuantizada reporta una correlacion de 0,997998 y un error RMS relativo del 6,36% en la primera capa enrutada comparada con los tensores FP8 originales, lo que indica una fidelidad alta en la cuantizacion.
+No se han publicado resultados de benchmarks en la información disponible.
+
+Los únicos datos de calidad proporcionados son de fidelidad de la cuantización: para la primera capa enrutada, el perfil Q4TP presenta una correlación con el tensor FP8 original de 0,997998 y un error RMS relativo del 6,36%. La puerta determinista en CPU genera el prompt oficial de respuesta directa de 24 tokens y emite el token 19 (`4`) seguido del marcador de parada.
 
 ## Requisitos de hardware
 
-- El archivo CMF de 155,68 GiB no necesita caber en VRAM; se mantiene mapeado en memoria del host (mmap) y se ejecuta en CPU o GPU segun disponibilidad.
-- En CPU pura, se midio un rendimiento de 2,156 tokens/s de media (tres ejecuciones) en un sistema con dual AMD EPYC 7H12 y 32 hilos de CPU, con una RTX 3090 presente pero sin uso.
-- En GPU Vulkan con pool dinamico forzado (13,9 GB de pool), el rendimiento fue de 0,634 tokens/s, unas 3,4 veces mas lento que CPU, por lo que el modo automatico mantiene el MoE en CPU para este perfil Q4TP.
-- Para ejecucion en GPU con memoria limitada, se puede usar `CMF_GPU_VRAM_MB` para fijar un presupuesto (por ejemplo, 16000 MB) y `CMF_GLM_DYNAMIC_MOE=1` para habilitar el pool dinamico, aunque esto reduce el rendimiento.
-- El runtime Cortiq no requiere Python, PyTorch ni CUDA toolkit; solo el binario `cortiq` con soporte para la arquitectura `glm5_next`.
-- La validacion en Metal (GPU de Apple) esta pendiente, por lo que en macOS solo se garantiza el backend CPU.
+- VRAM estimada para inferencia: no requiere residencia completa; los ficheros ocupan 108,27 GiB (Q2TP) y 155,68 GiB (Q4TP) en memoria de host o disco mapeado.
+- Memoria de host: se necesita RAM suficiente para el fichero memory-mapped y las estructuras de runtime; no se especifica un mínimo en la información disponible.
+- GPU recomendadas: cualquier adaptador compatible con los backends portables de Cortiq (validado en Vulkan); se menciona un presupuesto de ejemplo de 16.000 MB de VRAM para el pooling dinámico de expertos.
+- Cabe en GPU consumer: sí, mediante pooling dinámico de expertos con presupuesto acotado de VRAM, aunque los expertos no residentes se ejecutan en CPU.
+- Opciones de despliegue: runtime Cortiq (build compatible con GLM-5.3 que incluya el runtime `glm5_next`; los binarios antiguos rechazan esta arquitectura). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. Se indica que en el host medido el pooling Vulkan acotado fue más lento que la ruta CPU exacta para ambos perfiles, por lo que el modo automático mantiene la ruta CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| GLM-5.3-Flash (base) | 320B | 18B | 1M | MIT | FP8 | Multimodal nativo, optimizado para codigo y agentes |
-| GLM-5.3-Flash-cmf (esta version) | 313,33B (texto) | 18B | 1M | MIT | CMF Q4TP | Solo texto, sin vision ni MTP, ejecucion CPU/GPU portatil |
-| GLM-5.2 | no disponible | no disponible | no disponible | no disponible | no disponible | Predecesor, superado por GLM-5.3-Flash segun Z.ai |
-
-No se dispone de datos suficientes para comparar con otros modelos MoE como DeepSeek-V3 o Qwen2.5-Max en terminos de rendimiento y licencia. La comparativa se limita a la informacion publicada sobre el modelo base y su predecesor.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| GLM-5.3-Flash-cmf (Q2TP/Q4TP) | 313,33B retenidos (18B activos) | 1.000.000 | MIT | Hugging Face, formato CMF | Solo texto; ejecutable en CPU/GPU con Cortiq |
+| zai-org/GLM-5.3-Flash (base) | 320B (18B activos) | 1.000.000 | no disponible | Hugging Face, checkpoint FP8 | Multimodal nativo con torre de visión y MTP |
+| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | No se proporcionan modelos comparables en la información |
 
 ## Limitaciones y advertencias
 
-- Esta version es exclusivamente de texto: se omiten la torre de vision y el bloque MTP especulativo del modelo original, por lo que no puede procesar imagenes ni usar decodificacion especulativa.
-- El rendimiento en CPU es bajo (alrededor de 2 tokens/s), lo que limita su uso en aplicaciones interactivas en tiempo real; es mas adecuado para tareas por lotes o prototipado.
-- La ejecucion en GPU Vulkan con pool dinamico es significativamente mas lenta que en CPU para este perfil Q4TP, por lo que no se recomienda forzarla salvo para pruebas de compatibilidad.
-- La validacion en Metal (GPU de Apple) esta pendiente; en macOS solo se garantiza el backend CPU.
-- El modelo solo soporta ingles y chino; no se garantiza un rendimiento adecuado en otros idiomas.
-- Aunque la cuantizacion muestra una correlacion alta con los pesos originales, existe un error RMS relativo del 6,36% en la primera capa enrutada, que podria acumularse en generaciones largas.
-- El archivo de 155,68 GiB requiere espacio en disco y memoria RAM suficiente para el mapeo; en sistemas con poca RAM, el rendimiento puede degradarse por swapping.
-- No se han publicado benchmarks estandar (MMLU, HumanEval, GSM8K) para esta version cuantizada, por lo que su rendimiento real en tareas especificas no esta verificado de forma independiente.
+- Solo texto: se omite intencionalmente la torre de visión y el bloque especulativo MTP del modelo base, por lo que no hay capacidades multimodales.
+- Idiomas limitados a inglés y chino según la model card; el rendimiento en castellano no está garantizado ni documentado.
+- Requiere un build específico de Cortiq con el runtime `glm5_next`; los binarios anteriores rechazan la arquitectura.
+- La validación en GPU solo cubre Vulkan; Metal está pendiente, por lo que el soporte en Apple Silicon no está confirmado.
+- El pooling dinámico de expertos en GPU resultó más lento que la ruta CPU en el host medido; el modo automático usa CPU, lo que puede implicar latencias altas en producción.
+- Riesgo de alucinación y sesgos: no se documentan evaluaciones de sesgo ni tasas de alucinación en la información disponible.
+- La cuantización Q2TP introduce error adicional en las proyecciones gate y up de los expertos (correlación 0,997998 y error RMS del 6,36% en Q4TP para la primera capa); no se publican métricas equivalentes para Q2TP.
+- Licencia MIT: permite uso comercial, pero se recomienda revisar las condiciones del modelo base zai-org/GLM-5.3-Flash, cuya licencia no se detalla en la información disponible.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/infosave/GLM-5.3-Flash-cmf
-- Modelo base en Hugging Face: https://huggingface.co/zai-org/GLM-5.3-Flash
-- Ficha del modelo en LM Studio: https://lmstudio.ai/models/glm-5.3-flash
-- Ficha en Parasail: https://www.parasail.io/models/glm-53-flash
-- Documentacion de API en DeepInfra: https://deepinfra.com/zai-org/GLM-5.3-Flash/api
-- Anuncio en Cloudflare Workers AI: https://developers.cloudflare.com/changelog/post/2026-08-26-glm-5.3-flash-workers-ai/
-- Articulo en SiliconANGLE sobre el lanzamiento: https://siliconangle.com/2026/08/26/z-ai-open-sources-ox-alpha-model-as-glm-5-3-flash/
+- Repositorio en Hugging Face: https://huggingface.co/infosave/GLM-5.3-Flash-cmf
+- Modelo base: https://huggingface.co/zai-org/GLM-5.3-Flash
+- Perfil del autor en Hugging Face: https://huggingface.co/infosave
+- Crate cortiq-core: https://crates.io/crates/cortiq-core
+- Repositorio CMF (badges): https://raw.githubusercontent.com/infosave2007/cmf/badges/model-downloads.json

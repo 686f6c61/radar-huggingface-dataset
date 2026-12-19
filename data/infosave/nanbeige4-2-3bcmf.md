@@ -2,106 +2,111 @@
 
 ## Resumen
 
-Nanbeige4.2-3Bcmf es una conversión al formato CMF del modelo Nanbeige/Nanbeige4.2-3B, un transformer con arquitectura de bucles (looped transformer) desarrollado por Nanbeige LLM Lab. El repositorio lo publica el usuario infosave, autor del runtime CMF, y su aportación es exclusivamente de formato: empaqueta los pesos originales en un único fichero de 2,4 GB cuantizado a q4t, servido mediante mmap y ejecutado por un motor escrito íntegramente en Rust, sin dependencia de Python.
+Nanbeige4.2-3Bcmf es una conversion cuantizada del modelo Nanbeige/Nanbeige4.2-3B al formato CMF (Compact Model Format), un contenedor de un solo fichero servido mediante mmap y ejecutado por un runtime escrito en Rust puro (cortiq). El modelo base es un Looped Transformer de 22 capas fisicas aplicadas dos veces (44 capas virtuales) con re-norm en cada frontera de bucle, disenado como modelo de razonamiento que delibera antes de responder. La conversion la firma el usuario infosave y hereda la licencia Apache-2.0 del modelo original de Nanbeige LLM Lab.
 
-El modelo base es un modelo de razonamiento que delibera antes de responder. Su rasgo arquitectónico distintivo es que aplica 22 capas físicas dos veces (44 capas virtuales) con re-normalización en cada frontera de bucle, lo que eleva el coste aritmético por token al de un modelo denso de aproximadamente 6B. El vocabulario de 166k tokens con embeddings no atados añade otros 1,0B de parámetros, de modo que el fichero contiene en realidad 4,17B de parámetros.
+El punto de interes de este repositorio no es el modelo en si, sino el formato y el runtime: un unico fichero `.cmf` de 2.4 GB en cuantizacion q4t que se ejecuta sin Python, con backend nativo Metal en Apple Silicon, CUDA en NVIDIA y Vulkan/DX12 en Linux y Windows. En una RTX A5000 alcanza 106 tok/s en decodificacion y 2995 tok/s de prefill con 4096 tokens de prompt; en un MacBook Air M4 fanless rinde 22.4 tok/s en decodificacion y 181 tok/s de prefill a 512 tokens.
 
-La relevancia de esta ficha es práctica: demuestra que un modelo de razonamiento de esta clase puede ejecutarse en hardware de consumo y en dispositivos móviles con velocidades utilizables. En una RTX A5000 alcanza 106 tok/s en decodificación; en un MacBook Air con M4 sin ventilador, 22,4 tok/s. La licencia Apache-2.0, heredada del modelo base, facilita su uso comercial.
+Es relevante ahora por dos motivos: demuestra que un modelo de razonamiento de ~4.17B parametros reales (por el vocabulario de 166k con embeddings no atados) cabe en 2.6 GB de RAM en ejecucion y corre en portatiles y moviles, y valida un camino de despliegue alternativo a llama.cpp/vLLM basado en un runtime Rust de un solo binario con API compatible con OpenAI.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Looped transformer: 22 capas fisicas aplicadas dos veces (44 virtuales), re-norm en cada frontera de bucle |
-| Parametros totales | 4,17B (incluye 1,0B de embeddings no atados con vocabulario de 166k) |
+| Arquitectura | Looped Transformer (22 capas fisicas x 2 pasadas = 44 capas virtuales, re-norm en cada frontera de bucle) |
+| Parametros totales | 4.17B reales (el checkpoint base se etiqueta como "3B"; el vocabulario de 166k con embeddings no atados anade ~1.0B) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (se han medido prompts de 4096 tokens; no se especifica el maximo) |
-| Tipos de cuantizacion | q4t (unico publicado en este repositorio) |
+| Longitud de contexto | no disponible de forma explicita; la model card reporta mediciones con prompts de 4096 tokens |
+| Tipos de cuantizacion | q4t (formato CMF); el conversor `cortiq convert` acepta el flag `--quant q4t` |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 (heredada del modelo base) |
-| Formato de pesos | CMF (fichero unico servido por mmap, runtime en Rust); no se publican safetensors ni GGUF en este repo |
-| Tamano del repositorio | 12,0 GB (el fichero q4t ocupa 2,4 GB) |
-| Modelo base | Nanbeige/Nanbeige4.2-3B |
-| Runtime | cortiq >= 0.5.35 (CLI en Rust, con backend CUDA, Metal, Vulkan y DX12) |
+| Formato de pesos | CMF (fichero unico `nanbeige42-3b-q4t.cmf`, ~2.4 GB, servido por mmap) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base emplea una arquitectura de transformer con bucles: un bloque de 22 capas físicas que se ejecuta dos veces, dando lugar a 44 pasadas de capa por token. En cada frontera de bucle se aplica una re-normalización, y el motor CMF ejecuta este bucle de forma nativa en lugar de desenrollarlo. El coste computacional resultante, de aproximadamente 6,3 G multiplicaciones-acumulaciones por token, equivale al de un modelo denso de 6B. El vocabulario de 166k tokens con embeddings no atados explica que el recuento real de parámetros (4,17B) supere la denominación comercial de "3B".
+El modelo base es un Looped Transformer: 22 capas fisicas que se ejecutan dos veces, dando 44 capas virtuales efectivas, con una re-normalizacion en cada frontera de bucle. El runtime cortiq ejecuta el bucle de forma nativa en lugar de desenrollarlo en el grafo. Cada token paga por 44 pasadas de capa, lo que supone aproximadamente 6.3 G de operaciones multiply-accumulate, equivalentes a un modelo denso de ~6B. A eso se suma un vocabulario de 166k con embeddings no atados que anade ~1.0B de parametros, de modo que el checkpoint real contiene 4.17B.
 
-No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni las etapas de alineación (RLHF, DPO) en la documentación proporcionada. La model card del repositorio se centra en el proceso de conversión y en las mediciones de rendimiento, no en el entrenamiento. La conversión se realiza con `cortiq convert`, que procesa el checkpoint fragmento a fragmento en streaming, de modo que el espacio en disco necesario es el de un fragmento más la salida. La fidelidad del forward con bucles se verificó contra una referencia en PyTorch float32 construida a partir del código de modelado original: mismo argmax y mismo orden en el top-5 para el mismo prompt, con logits q4t dentro de un margen de aproximadamente 2 respecto a la referencia.
+La model card de este repositorio no documenta el proceso de entrenamiento del modelo base (numero de tokens, composicion del dataset, RLHF/DPO). Lo unico que se indica es que se trata de un modelo de razonamiento que "piensa antes de responder" y que conserva ciertas rarezas propias tras la cuantizacion, incluido un opener de razonamiento sobre el que el modelo es muy seguro. La fidelidad de la conversion se verifico contra una referencia en PyTorch float32 construida a partir del codigo de modelado upstream: mismo argmax y mismo orden top-5 en el mismo prompt, con logits q4t dentro de ~2 respecto a la referencia.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en modo deliberativo: el modelo "piensa" antes de responder, por lo que requiere un presupuesto de tokens de salida suficiente para alcanzar la respuesta final.
-- Razonamiento multi-paso implícito en su modo de deliberación.
-- Ejecución nativa del bucle de capas por parte del runtime, sin desenrollado manual.
-- Servido como API compatible con OpenAI mediante `cortiq serve`.
-- Ejecución en dispositivo (on-device) a través de la aplicación CMF Mobile, con streaming de tokens y modo servidor en red local.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Visión, audio u otras modalidades: no disponibles.
+- Generacion de texto autoregresiva con pipeline `text-generation`.
+- Razonamiento explicito en modo "thinking": el modelo delibera antes de dar la respuesta final, por lo que conviene reservar varios cientos de `--max-tokens`.
+- Ejecucion nativa del bucle del Looped Transformer en el runtime, sin desenrollado del grafo.
+- Servidor con API compatible con OpenAI (`cortiq serve`), con streaming de tokens.
+- Ejecucion en dispositivo movil mediante CMF Mobile (app Flutter), con modo servidor que expone el telefono como endpoint compatible con OpenAI en la red local.
+- Backends acelerados por hardware: Metal nativo en Apple Silicon, CUDA en NVIDIA, Vulkan/DX12 en Linux y Windows.
+- Conversor incremental que procesa el checkpoint shard a shard, con requisito de disco libre de un shard mas la salida.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de agentes y multi-step reasoning: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Vision y audio: no disponibles.
 
 ## Casos de uso
 
-- Asistencia y chat en dispositivo móvil: la aplicación CMF Mobile carga el fichero de 2,4 GB y permite conversar con streaming de tokens sin conexión, con un consumo de RAM de aproximadamente 2,6 GB más la caché KV. Adecuado para escenarios de privacidad donde los datos no deben salir del teléfono.
-- Servidor local compatible con OpenAI: `cortiq serve` expone el modelo como endpoint en la red local, lo que permite sustituir llamadas a una API externa en prototipos y herramientas internas sin cambiar el código cliente.
-- Razonamiento interactivo en estaciones de trabajo: con 106 tok/s en una RTX A5000 y 1,36 s hasta el primer token sobre un prompt de 4096 tokens, el modelo es viable para asistentes de análisis que requieren contexto largo y respuestas razonadas.
-- Procesamiento por lotes de documentos en CPU: en un Apple M4 sin GPU alcanza 9,2 tok/s en decodificación y 86 tok/s de prefill, suficiente para tareas asíncronas de resumen o extracción donde la latencia no es crítica.
-- Despliegue en portátiles sin ventilador: 22,4 tok/s en un MacBook Air M4 con Metal permiten uso conversacional fluido en movilidad, con degradación controlada a 14,2 tok/s con contexto de 1024 tokens.
-- Integración en pipelines sin Python: al ser un binario Rust con CLI, encaja en contenedores mínimos y entornos con restricciones de dependencias, evitando el lastre de un stack de Python para servir el modelo.
-- Evaluación y experimentación con arquitecturas con bucles: el runtime ejecuta el bucle de forma nativa, lo que facilita comparar el comportamiento de este diseño frente a transformers densos convencionales.
+- Inferencia en portatiles sin GPU dedicada: en un MacBook Air M4 fanless el modelo decodifica a 22.4 tok/s con contexto de 64 tokens y consume ~2.6 GB de RAM mas KV cache, lo que lo hace viable para asistentes locales en equipos de 24 GB de memoria unificada sin refrigeracion activa.
+- Despliegue en servidor con GPU NVIDIA: con CUDA en una RTX A5000 rinde 106 tok/s en decodificacion y 2995 tok/s de prefill a 4096 tokens (primer token en 1.36 s), adecuado para servicios de chat con prompts largos y requisitos de latencia moderados.
+- Chat en dispositivo movil: CMF Mobile carga el fichero de 2.4 GB y permite conversar con streaming de tokens en el propio telefono, util para escenarios sin conectividad o con requisitos de privacidad.
+- Endpoint compatible con OpenAI en red local: `cortiq serve` expone el modelo como API, de modo que herramientas existentes que hablan el protocolo de OpenAI pueden apuntar al runtime sin cambios de codigo; el modo servidor de CMF Mobile permite hacer lo mismo desde un telefono.
+- Integracion en pipelines sin Python: al ser un binario Rust unico (`cargo install cortiq-cli`), encaja en contenedores minimos y entornos donde no se quiere arrastrar un stack de Python ni dependencias de CUDA/PyTorch para servir el modelo.
+- Evaluacion de modelos de razonamiento en hardware modesto: el modelo delibera antes de responder y puede ejecutarse en CPU (9.2 tok/s en M4) o en GPU integrada, lo que permite experimentar con tecnicas de razonamiento en equipos de desarrollo sin acelerador dedicado.
+- Prototipado de cuantizacion y formatos: el flujo `cortiq convert --model Nanbeige/Nanbeige4.2-3B --quant q4t --output ...` permite reproducir la conversion y comparar fidelidad frente a la referencia float32, util para equipos que evaluan formatos de pesos alternativos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible. Los únicos datos publicados son mediciones de velocidad del runtime:
+Rendimiento medido del runtime cortiq sobre este fichero CMF (metodo `cortiq bench --core`, greedy, sin penalizacion de repeticion, mediana de tres ejecuciones):
 
-| Entorno | Modo | Decodificacion | Prefill / primer token |
-|---|---|---|---|
-| RTX A5000 (24 GB), CUDA | GPU | 106,0–106,6 tok/s | 2995 tok/s en prompt de 4096; primer token 1,36 s |
-| RTX A5000, CUDA | GPU, tras prompt de 4096 | 81,3 tok/s | — |
-| RTX A5000, Vulkan | GPU | 63,4–63,6 tok/s | 254 tok/s en prompt de 4096; primer token 16,1 s |
-| MacBook Air M4, Metal | GPU | 22,4 tok/s (64 tokens de contexto); 17,6 tok/s (512); 14,2 tok/s (1024) | 181 tok/s a 512; 143 tok/s a 1024; primer token 2,7 s a 512 |
-| MacBook Air M4 | Solo CPU | 9,2 tok/s | 86 tok/s; primer token 6,1 s a 512 |
-| RTX PRO 6000, Vulkan | GPU discreta | 94,2 tok/s | — |
-| CPU de 48 nucleos | Solo CPU | 23,1 tok/s | — |
+| Plataforma | Modo | Decodificacion | Prefill / prompt | Primer token |
+|---|---|---|---|---|
+| RTX A5000 (24 GB), CUDA, cortiq 0.8.96 | GPU | 106.0-106.6 tok/s | 2995 tok/s @ 4096 tokens | 1.36 s |
+| RTX A5000, CUDA, tras prompt de 4096 tokens | GPU | 81.3 tok/s | — | — |
+| RTX A5000, Vulkan | GPU | 63.4-63.6 tok/s | 254 tok/s @ 4096 tokens | 16.1 s |
+| MacBook Air M4 (24 GB), Metal, contexto 64 | GPU | 22.4 tok/s | — | — |
+| MacBook Air M4, solo CPU, contexto 64 | CPU | 9.2 tok/s | — | — |
+| MacBook Air M4, Metal, contexto 512 | GPU | 17.6 tok/s | 181 tok/s | 2.7 s |
+| MacBook Air M4, Metal, contexto 1024 | GPU | 14.2 tok/s | 143 tok/s | — |
+| MacBook Air M4, solo CPU, contexto 512 | CPU | — | 86 tok/s | 6.1 s |
+| RTX PRO 6000, Vulkan, cortiq 0.5.49 | GPU | 94.2 tok/s | — | — |
+| CPU de 48 nucleos | CPU | 23.1 tok/s | — | — |
 
-El techo teórico en el M4 se sitúa cerca de 31 tok/s, limitado por el ancho de banda de memoria (unos 120 GB/s) frente a los aproximadamente 3,9 GB de pesos leídos por token en q4t; los 22,4 tok/s medidos representan en torno al 72% de ese límite. Las mediciones se obtuvieron con `cortiq bench --core` (greedy, sin penalización de repetición, mediana de tres ejecuciones) y requieren cortiq >= 0.5.35; versiones anteriores decodifican a unos 9 tok/s.
+El techo teorico en M4 se situa en torno a 31 tok/s: a q4t se leen ~3.9 GB de pesos por token y el M4 mueve ~120 GB/s de ancho de banda, de modo que 22.4 tok/s representa aproximadamente el 72% de ese limite. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM: aproximadamente 2,6 GB en ejecución más la caché KV; el fichero de pesos ocupa 2,4 GB.
-- GPU recomendadas: RTX A5000 (24 GB) con CUDA para máximo rendimiento (106 tok/s); RTX PRO 6000 con Vulkan (94,2 tok/s); cualquier GPU Apple Silicon con Metal.
-- GPU de consumo: cabe holgadamente en tarjetas con 8 GB o más de VRAM; el límite práctico es el ancho de banda de memoria, no la capacidad.
-- CPU: funciona íntegramente en CPU (9,2 tok/s en M4; 23,1 tok/s en CPU de 48 núcleos).
-- Móvil: ejecutable en teléfono mediante la aplicación CMF Mobile.
-- Opciones de despliegue: CLI `cortiq` (Rust), `cortiq serve` con API compatible con OpenAI, y CMF Mobile con modo servidor. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, dado que el formato CMF es específico de este runtime.
-- Latencia y throughput: ver tabla de benchmarks; el prefill es el punto débil en Vulkan (primer token de 16,1 s con 4096 tokens), mientras que CUDA lo resuelve en 1,36 s.
+- VRAM/RAM para inferencia: ~2.6 GB en ejecucion mas la KV cache, con un fichero de pesos de ~2.4 GB en q4t.
+- GPU recomendadas: RTX A5000 (24 GB) con CUDA para el mejor rendimiento medido; RTX PRO 6000 por Vulkan; cualquier GPU Apple Silicon con Metal.
+- Cabe en GPU de consumo: si, el fichero de 2.4 GB entra en GPUs de 8 GB o menos; el cuello de botella es el ancho de banda de memoria, no la capacidad.
+- Cabe en CPU: si, con 9.2 tok/s en un M4 y 23.1 tok/s en un CPU de 48 nucleos.
+- Opciones de despliegue: cortiq-cli (Rust puro, `cargo install cortiq-cli`, requiere >= 0.5.35), con `cortiq run` para CLI y `cortiq serve` para API compatible con OpenAI; backend CUDA con `--features cuda`; CMF Mobile para Android/iOS via Flutter. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput: 106 tok/s de decodificacion y 1.36 s de primer token con prompt de 4096 en RTX A5000 con CUDA; 2.7 s de primer token con prompt de 512 en M4 con Metal; 6.1 s en CPU.
+- Nota de version: se requiere cortiq >= 0.5.35; versiones anteriores decodifican este fichero a ~9 tok/s y tardan 40 s en ingerir un prompt de 512 tokens.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks del modelo base ni de alternativas comparables en la información proporcionada, por lo que no es posible establecer una comparación de rendimiento. A continuación se comparan únicamente características estructurales verificables:
+| Modelo | Parametros | Contexto | Formato / runtime | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Nanbeige4.2-3Bcmf (este) | 4.17B reales (etiquetado 3B) | no disponible (medido a 4096 tokens) | CMF / cortiq (Rust) | Apache-2.0 | Hugging Face, 3229 descargas |
+| Nanbeige/Nanbeige4.2-3B (base) | 4.17B reales | no disponible | safetensors / PyTorch | Apache-2.0 | Hugging Face |
+| Alternativas de ~3-4B densos | no disponible | no disponible | GGUF, safetensors | variable | no disponible |
 
-| Modelo | Parametros | Contexto | Licencia | Formato / runtime |
-|---|---|---|---|---|
-| Nanbeige4.2-3Bcmf (esta ficha) | 4,17B reales (3B nominales) | no disponible | Apache-2.0 | CMF, runtime cortiq en Rust |
-| Nanbeige/Nanbeige4.2-3B (base) | 4,17B reales | no disponible | Apache-2.0 | Pesos originales (safetensors presumiblemente); no confirmado |
-| Alternativas de tamano similar | no disponible | no disponible | no disponible | no disponible |
+La comparativa con modelos de terceros no esta disponible en la informacion proporcionada: no se aportan datos de rendimiento ni especificaciones de modelos alternativos de la misma categoria. La unica comparacion documentada es frente al checkpoint base del que deriva, del que se diferencia exclusivamente en el formato de almacenamiento y en el runtime de ejecucion.
 
 ## Limitaciones y advertencias
 
-- Es un modelo de razonamiento: necesita un presupuesto de tokens de salida amplio para llegar a la respuesta final; con `--max-tokens` bajo puede devolver solo el razonamiento intermedio.
-- El repositorio solo publica cuantización q4t. La fidelidad verificada respecto a la referencia float32 muestra logits dentro de un margen de aproximadamente 2, lo que implica una degradación numérica no nula frente al modelo original.
-- El formato CMF es propietario de este ecosistema: no es compatible con vLLM, llama.cpp, Ollama ni TGI, lo que limita la portabilidad y obliga a usar el runtime cortiq.
-- Se requiere cortiq >= 0.5.35; versiones anteriores degradan el rendimiento a unos 9 tok/s y a 40 s de ingesta de un prompt de 512 tokens.
-- El rendimiento en Vulkan es notablemente inferior al de CUDA, especialmente en prefill (primer token de 16,1 s frente a 1,36 s con 4096 tokens).
-- No hay información publicada sobre sesgos, tasas de alucinación, cobertura idiomática ni límite máximo de contexto; deben evaluarse empíricamente antes de un despliegue en producción.
-- El techo de velocidad en hardware de consumo está dominado por el ancho de banda de memoria, no por la potencia de cómputo; en equipos con menos de 120 GB/s el rendimiento caerá proporcionalmente.
-- La licencia Apache-2.0 permite uso comercial, pero los pesos pertenecen a Nanbeige LLM Lab y esta publicación solo cambia el formato de almacenamiento; conviene verificar los términos del modelo base para cualquier uso comercial.
-- El repositorio tiene 1 like y 5095 descargas, con un único mantenedor de la conversión; no es un artefacto oficial del laboratorio que desarrolló el modelo.
+- La model card no documenta sesgos conocidos del modelo base; al tratarse de una conversion de formato, los sesgos del checkpoint original se conservan intactos.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible. Al ser un modelo de razonamiento, el opener de razonamiento puede aparecer de forma muy marcada y conviene reservar suficientes tokens de salida.
+- Idiomas soportados: no disponible. No hay garantia documentada de cobertura multilingue.
+- Longitud de contexto: no se declara un maximo explicito; las mediciones llegan a 4096 tokens de prompt, pero no se especifica si el modelo soporta mas.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero los pesos son propiedad de Nanbeige LLM Lab y este repositorio solo cambia el formato de almacenamiento; conviene revisar los terminos del modelo base.
+- Dependencia de runtime: el fichero CMF solo se ejecuta con cortiq >= 0.5.35; versiones anteriores degradan el rendimiento a ~9 tok/s. No es compatible con llama.cpp, vLLM ni Ollama.
+- El cuello de botella es el ancho de banda de memoria (~3.9 GB de pesos leidos por token en q4t), no la potencia de calculo; en equipos con menos de ~120 GB/s el rendimiento cae proporcionalmente.
+- La cuantizacion q4t introduce una desviacion de ~2 en los logits respecto a la referencia float32; el argmax y el orden top-5 se mantienen en las pruebas realizadas, pero no se garantiza equivalencia numerica exacta.
+- El repositorio ocupa 12.0 GB pese a que el fichero q4t pesa 2.4 GB, presumiblemente por artefactos adicionales; hay que tenerlo en cuenta al planificar el espacio en disco.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/infosave/Nanbeige4.2-3Bcmf
 - Modelo base: https://huggingface.co/Nanbeige/Nanbeige4.2-3B
-- Runtime, conversor y especificación del formato CMF: https://github.com/infosave2007/cmf
-- Aplicación móvil CMF Mobile: https://github.com/infosave2007/cmfmobile
+- Repositorio del formato CMF y runtime cortiq: https://github.com/infosave2007/cmf
+- CMF Mobile (app Flutter): https://github.com/infosave2007/cmfmobile
+- Crate cortiq-core en crates.io: https://crates.io/crates/cortiq-core
+- Perfil del autor en Hugging Face: https://huggingface.co/infosave

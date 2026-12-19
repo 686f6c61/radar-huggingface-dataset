@@ -5,7 +5,7 @@
   "author": "infosave",
   "url": "https://huggingface.co/infosave/MNN-Pocket-0.3B-cmf",
   "created_at": "2026-11-10T06:42:29.000Z",
-  "updated_at": "2026-11-10T12:22:31.000Z",
+  "updated_at": "2026-12-18T19:41:14.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

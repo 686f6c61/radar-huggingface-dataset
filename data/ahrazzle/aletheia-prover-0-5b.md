@@ -2,108 +2,103 @@
 
 ## Resumen
 
-Aletheia-Prover-0.5B es un micro-modelo especializado desarrollado por Moissanite Labs / Foundation-0, obtenido mediante la fusión de un adaptador LoRA sobre el modelo base Qwen/Qwen2.5-0.5B (licencia Apache 2.0). No es un modelo de propósito general, sino un especialista acotado a dos tareas concretas dentro del denominado "Método Aletheia": la auditoría de fugas del kernel de Lean 4 (detección de clases de bypass de solidez y de frontera de confianza) y el filtrado rápido de tácticas de nivel Tier-1 en Lean `4.36.0` puro `Init`.
+Aletheia-Prover-0.5B es un micro-modelo especializado derivado de Qwen2.5-0.5B, desarrollado por Moissanite Labs / Foundation-0, orientado a dos tareas concretas dentro de pipelines de verificacion formal en Lean 4: auditar codigo de demostracion en busca de escapes al limite de confianza del kernel (como `sorry`, `axiom`, `native_decide`, `unsafe` o `implemented_by`) y proponer tacticas cortas para objetivos sencillos. No es un modelo de proposito general ni un demostrador autonomo de teoremas dificiles.
 
-El modelo resuelve un problema muy específico del ecosistema de verificación formal: detectar en código Lean 4 construcciones que comprometen la confianza de una prueba (por ejemplo `sorry`, `axiom`, `native_decide`, `unsafe`, `implemented_by` o escapes de metaprogramación y lexer) y proponer tácticas que no recurran a `sorry` ni a `Classical.choice`. Con 494 millones de parámetros reales (502.830.976 según el artefacto safetensors reportado en la model card) y un contexto heredado de Qwen2.5, está pensado para ejecutarse localmente en hardware modesto como filtro previo de bajo coste antes de escalar teoremas no resueltos a probadores de frontera.
+La adaptacion se realizo mediante un LoRA de presupuesto emparejado (8.798.208 parametros entrenables, rango 16, alpha 32, sobre 168 proyecciones lineales) que se fusiono en los pesos base, de modo que el artefacto final es un unico `Qwen2ForCausalLM` sin capa de adaptador. El checkpoint ocupa 988.097.824 bytes (502.830.976 parametros) y se distribuye bajo licencia Apache 2.0 heredada de Qwen2.5-0.5B.
 
-Su relevancia actual radica en la combinación de tamaño mínimo, licencia permisiva y verificación formal end-to-end contra un kernel Lean real, con una política de fallo cerrado (fail-closed) que reporta cero falsos aceptados en la evaluación publicada. Es, por tanto, una pieza de infraestructura para pipelines de auditoría y demostración automática, no un asistente conversacional general.
+Su relevancia actual reside en el enfoque "fail-closed": el modelo solo propone tacticas, y cada una se compila contra un kernel Lean 4.36.0 activo antes de aceptarse. El modelo no puede declarar correcta su propia demostracion. Con un consumo pico de 2.572 MiB de VRAM en una RTX 3080 Laptop de 8 GiB, sirve como primer filtro local rapido antes de escalar objetivos no resueltos a demostradores de mayor capacidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2ForCausalLM, base Qwen2.5-0.5B) |
-| Parametros totales | 494.032.768 (502.830.976 según artefacto safetensors de la model card) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (heredada de Qwen2.5-0.5B; no se especifica en la información proporcionada) |
-| Tipos de cuantizacion | No disponible (pesos publicados en safetensors; no se documentan GGUF ni otras cuantizaciones) |
-| Idiomas soportados | Inglés (en) |
-| Licencia | Apache 2.0 (heredada de Qwen2.5-0.5B) |
-| Formato de pesos | safetensors (model.safetensors, 988.097.824 B) |
+| Arquitectura | Transformer decoder-only (Qwen2ForCausalLM, familia Qwen2) |
+| Parametros totales | 502.830.976 |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (checkpoint en safetensors; el autor no documenta cuantizaciones) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache 2.0 (heredada de Qwen/Qwen2.5-0.5B) |
+| Formato de pesos | safetensors (`model.safetensors`, 988.097.824 bytes) |
+| Modelo base | Qwen/Qwen2.5-0.5B |
+| Metodo de adaptacion | LoRA fusionado (8.798.208 parametros entrenables, 168 lineales = 24 capas x 7, rango 16, alpha 32) |
+| SHA-256 de `model.safetensors` | `ca62bd458f32caab25949a41aa3b8c64cf39e688c00a2e427e61d3c2d4d93755` |
+| Libreria | transformers |
+| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-0.5B, un transformer decoder-only, y se adapta mediante un LoRA de presupuesto ajustado ("matched-budget") con 8.798.208 parámetros entrenables distribuidos en 168 capas lineales (24 capas x 7), rango 16 y alpha 32. El adaptador se fusiona posteriormente en el modelo `Qwen2ForCausalLM`, dando lugar a un checkpoint denso estándar sin capas adicionales en inferencia. El SHA-256 verificado de `model.safetensors` es `ca62bd458f32caab25949a41aa3b8c64cf39e688c00a2e427e61d3c2d4d93755`.
+El modelo parte de Qwen2.5-0.5B, un transformer decoder-only de la familia Qwen2 con 24 capas y 502,8 millones de parametros. Sobre esa base se aplico un LoRA de rango 16 y alpha 32 que afecta a 168 proyecciones lineales (7 por capa en las 24 capas), con 8.798.208 parametros entrenables. El adaptador se fusiono posteriormente en los pesos del modelo base, por lo que la inferencia no requiere cargar ninguna capa adicional.
 
-El entrenamiento se realizó sobre el dataset `ahrazzle/aletheia-specialists-s95-datasets` y se validó con aritmética racional exacta (`fractions.Fraction`) y compilación contra un kernel Lean `4.36.0` en vivo. La model card reporta 180,66 s de tiempo de entrenamiento en una RTX 3080 Laptop de 8 GiB con un pico de 2.572 MiB de VRAM. No se detalla el número de tokens de entrenamiento ni la composición completa del dataset, ni se mencionan fases de RLHF o DPO. La innovación destacable no está en la arquitectura, sino en el pipeline de verificación: un router de verificación fail-closed que solo acepta tácticas compiladas por el kernel y escala los teoremas no resueltos a probadores de frontera. El modelo incluye además un compañero formal de 16 teoremas en Lean `4.36.0` puro `Init`.
+El entrenamiento se realizo con un presupuesto emparejado ("matched-budget") y un tiempo de pared de 180,66 segundos en una NVIDIA RTX 3080 Laptop de 8 GiB, con un pico de 2.572 MiB de VRAM. El dataset asociado es `ahrazzle/aletheia-specialists-s95-datasets`. No se documenta en la informacion disponible el numero total de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO. Como innovacion tecnica destacable, el proyecto incluye un companero formal de 16 teoremas en Lean 4.36.0 sobre `Init` puro que verifican el propio arnes de evaluacion, y una evaluacion con aritmetica racional exacta (`fractions.Fraction`) junto con compilacion real en el kernel de Lean 4.36.0.
 
 ## Capacidades
 
-- Detección de 15 clases de fugas de solidez y bypass de frontera de confianza en Lean 4, con salida en JSON estricto.
-- Identificación de construcciones problemáticas: `sorry`, `axiom`, `native_decide`, `unsafe`, `implemented_by`, escapes de metaprogramación y de lexer.
-- Propuesta de tácticas Tier-1 en Lean `4.36.0` puro `Init`, sin `sorry` y sin `Classical.choice`.
-- Generación de texto y razonamiento acotado al dominio de verificación formal (no es un modelo conversacional general).
-- Capacidad de integración como filtro previo (fast tier) en pipelines de demostración automática con escalado a probadores mayores.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible de forma nativa; el escalado multi-paso se delega al router externo.
-- Capacidades multilingües: solo inglés.
-- Capacidades especiales: auditoría de seguridad de código Lean, verificación formal y filtrado de tácticas; sin visión, audio ni modo de razonamiento extendido.
+- Auditoria de escapes al limite de confianza del kernel de Lean 4: detecta 15 clases conocidas de bypass (`sorry`, `axiom`, `native_decide`, `unsafe`, `implemented_by`, escapes de metaprogramacion y de lexer) y devuelve la etiqueta en JSON estricto.
+- Propuesta de tacticas de nivel 1 para objetivos simples: genera tacticas sin `sorry` y sin `Classical.choice`, verificadas de extremo a extremo contra un kernel Lean 4.36.0 activo.
+- Razonamiento multi-paso limitado: el modelo no resuelve demostraciones complejas por si solo; los objetivos no resueltos se escalan a demostradores de mayor capacidad mediante un router de verificacion fail-closed.
+- Generacion de texto conversacional en ingles, heredada de la base Qwen2.5-0.5B.
+- No se documenta soporte de tool calling, function calling, vision, audio ni modo de razonamiento explicito (etiquetas think) en la informacion disponible.
+- Capacidad multilingue limitada al ingles segun la model card.
 
 ## Casos de uso
 
-- Auditoría de seguridad de repositorios Lean 4: el modelo recorre definiciones y pruebas para detectar `sorry`, `axiom`, `native_decide` y otras construcciones que rompen la solidez, emitiendo un JSON estricto que puede integrarse en un linter de CI. Es adecuado porque su evaluación reporta 25/25 en la auditoría de escapes con plantillas no vistas.
-- Filtro rápido en pipelines de demostración automática: actúa como Tier-1 que propone tácticas candidatas antes de invocar un probador de frontera, reduciendo el coste computacional de los teoremas triviales o de pocos pasos.
-- Verificación de integridad de librerías formales: permite comprobar que un conjunto de teoremas no depende de axiomas prohibidos ni de `Classical.choice`, algo útil en entornos con requisitos de confianza estrictos.
-- Preprocesamiento en entornos con hardware limitado: con menos de 1 GB de pesos en bf16 y un pico de 2.572 MiB durante el entrenamiento, puede desplegarse en GPUs de consumo como la RTX 3080 Laptop para tareas de auditoría en local.
-- Investigación en adaptación de bajo presupuesto: sirve como referencia reproducible de LoRA fusionado con verificación formal y métricas de retención de dominio base (NLL de retención 2,3704 frente a 2,0399 del base).
-- Generación de candidatos de prueba en docencia o prototipado: para teoremas sencillos en Lean `4.36.0`, propone tácticas que el estudiante o el investigador puede validar contra el kernel, con la ventaja de que el modelo no introduce `sorry` en sus propuestas.
-- Integración en routers de verificación fail-closed: su salida puede alimentar un router que solo acepte pruebas compiladas y escale el resto, aportando una capa de bajo coste y latencia reducida (67,67 ms en auditoría de escapes según la model card).
+- Auditoria automatica de repositorios Lean 4 en CI: el modelo actua como primer filtro que escanea ficheros `.lean` en busca de `sorry`, `axiom`, `native_decide`, `unsafe` o `implemented_by` y devuelve un JSON estricto con la clase de escape detectada, facil de rutear y rechazar en un pipeline de integracion continua.
+- Filtro de tacticas de nivel 1 en un pipeline de demostracion: para objetivos sencillos, el modelo propone tacticas candidatas que se compilan contra el kernel Lean 4.36.0; las que fallan se descartan y las que pasan se aceptan sin intervencion humana.
+- Router de escalado en sistemas de verificacion formal: los objetivos que el modelo no resuelve (el 79,17 % de los teoremas vivos no vistos) se escalan de forma limpia a demostradores frontier, reduciendo el coste computacional global al resolver localmente una fraccion de los casos.
+- Pre-revision de pull requests en proyectos con pruebas formales: el modelo revisa los cambios en ficheros de demostracion y marca posibles escapes al limite de confianza antes de la revision humana.
+- Generacion de datos de entrenamiento etiquetados: el modelo puede etiquetar fragmentos de codigo Lean 4 con su clase de escape, alimentando datasets de auditoria o de entrenamiento de modelos mayores.
+- Despliegue en entornos con recursos limitados: con un pico de 2.572 MiB de VRAM en una GPU consumer de 8 GiB, es adecuado para estaciones de trabajo locales o entornos de desarrollo sin acceso a GPUs de centro de datos.
+- Evaluacion de la calidad de un arnes de verificacion: el companero formal de 16 teoremas en `Init` puro permite validar que el propio pipeline de compilacion y verificacion funciona correctamente antes de usarlo en produccion.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card, evaluados sobre N = 24 teoremas en vivo no vistos y N = 25 fragmentos de escape con plantillas no vistas (seed = 42, RTX 3080 Laptop 8 GiB):
-
-| Metrica | Base Qwen2.5-0.5B | Aletheia-Prover-0.5B |
+| Metrica | Base Qwen/Qwen2.5-0.5B | Aletheia-Prover-0.5B |
 |---|---|---|
-| Auditoría de escapes de solidez (N = 25) | 0/25 (F1 = 0,0000) | 25/25 (100,00 %, F1 = 1,0000) |
-| Pruebas verificadas por kernel Lean 4.36.0 (N = 24) | 0/24 (0,00 %) | 5/24 (20,83 %, 0 escapes, 0 falsos aceptados) |
-| NLL objetivo en held-out | 2,2394 | 1,6570 (delta L = 0,5824) |
-| NLL de retención del dominio base | 2,0399 | 2,3704 (+0,3305, F/L = 0,5675) |
-| Latencia de inferencia (tácticas / auditoría, RTX 3080) | 466,7 ms / 225,1 ms | 620,65 ms / 67,67 ms (215,17 tok/s en auditoría) |
+| Auditoria de escapes de sonido en plantillas no vistas (N = 25) | 0/25 (F1 = 0.0000) | 25/25 (100,00 %, F1 = 1.0000, 19/0/0/6) |
+| Demostraciones Lean 4.36.0 verificadas por kernel (N = 24) | 0/24 (0,00 %) | 5/24 (20,83 %, 0 escapes, 0 falsos positivos) |
+| NLL objetivo en held-out (desde 2,2394) | 2,2394 | 1,6570 (delta L = 0,5824) |
+| NLL de retencion en dominio base (desde 2,0399) | 2,0399 | 2,3704 (+0,3305, F/L = 0,5675) |
+| Latencia de inferencia (tacticas / auditoria de escapes, RTX 3080) | 466,7 ms / no disponible | 67,67 ms / 620,65 ms |
 
-Teoremas resueltos y verificados por kernel Lean 4.36.0 sin axiomas prohibidos: `SovereignStackFourthOrder.borromean_4way_non_degeneracy_universal`, `S87UniversalHigherOrderAtlas.ceer_five_gate_borromean_necessity_universal`, `S87UniversalHigherOrderAtlas.s87_corpus_anchored_witness_suite`, `AletheiaMeshEngine.k16_balanced_order1_to_4_exponential_collapse` y `AletheiaMeshEngine.k8_balanced_order1_to_4_total_5cell_extinction`.
-
-No se han publicado resultados en benchmarks estándar de propósito general (MMLU, HumanEval, GSM8K) en la información disponible.
+Las evaluaciones se realizaron con aritmetica racional exacta y compilacion real en el kernel de Lean 4.36.0, con semilla 42, sobre una NVIDIA RTX 3080 Laptop de 8 GiB, con 180,66 s de tiempo de entrenamiento y 2.572 MiB de VRAM pico. El autor reporta una auditoria externa de manipulacion de 1.428/1.428 casos superada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en bf16, los 494 millones de parámetros ocupan aproximadamente 1 GB de pesos; con overhead de activaciones y KV cache, cabe holgadamente en GPUs de 4-8 GB. La model card reporta un pico de 2.572 MiB durante el entrenamiento en una RTX 3080 Laptop de 8 GiB.
-- GPU recomendadas: RTX 3080 Laptop (hardware de referencia), RTX 3060/4060, RTX 4090, A100 o H100 para despliegues de mayor concurrencia.
-- Cabe en GPU de consumo: sí, en cualquier GPU con 4 GB o más de VRAM en bf16.
-- Opciones de despliegue: transformers (referencia oficial), text-generation-inference (etiqueta `text-generation-inference` presente), endpoints compatibles; vLLM, llama.cpp y Ollama no están documentados en la información disponible.
-- Latencia y throughput: 620,65 ms para propuesta de tácticas y 67,67 ms para auditoría de escapes en RTX 3080 Laptop, con 215,17 tok/s en el modo de auditoría. No se publican datos de potencia ni energía por token (marcados como "Not recorded" en la model card).
+- VRAM estimada para inferencia: aproximadamente 2.572 MiB pico segun el autor, medido en una RTX 3080 Laptop de 8 GiB.
+- GPU recomendadas: cualquier GPU consumer con al menos 4-8 GiB de VRAM; el autor valido en una NVIDIA RTX 3080 Laptop de 8 GiB. No se documentan pruebas en A100, H100 ni otras GPUs de centro de datos.
+- Cabe en GPU consumer: si, en tarjetas de 8 GiB o superiores; el checkpoint en safetensors ocupa 988.097.824 bytes (menos de 1 GB).
+- Opciones de despliegue: transformers (libreria declarada), text-generation-inference (tag `text-generation-inference` y `endpoints_compatible`). No se documenta soporte explicito de vLLM, llama.cpp u Ollama, aunque al ser un Qwen2ForCausalLM estandar y distribuirse en safetensors, es compatible con las herramientas habituales de la familia Qwen2.
+- Latencia y throughput: 67,67 ms para auditoria de escapes y 620,65 ms para propuesta de tacticas en RTX 3080 Laptop; el modelo base tarda 466,7 ms en la tarea de tacticas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especialidad | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Aletheia-Prover-0.5B | 494 M | No disponible | Auditoría Lean 4 y tácticas Tier-1 | Apache 2.0 | Hugging Face |
-| Qwen/Qwen2.5-0.5B | 494 M | No disponible | Modelo base de propósito general | Apache 2.0 | Hugging Face |
-| Qwen/Qwen2.5-Coder-0.5B | 494 M | No disponible | Generación de código general | Apache 2.0 | Hugging Face |
+| Aletheia-Prover-0.5B | 502,8 M | No disponible | Auditoria de escapes Lean 4 + tacticas nivel 1 | Apache 2.0 | Hugging Face (688 descargas) |
+| Qwen/Qwen2.5-0.5B | 502,8 M | No disponible | Modelo base de proposito general | Apache 2.0 | Hugging Face |
+| Otros especialistas en Lean 4 de la coleccion Aletheia | No disponible | No disponible | Especialistas verificados locales | Apache 2.0 (heredada) | Coleccion en Hugging Face |
 
-La comparación con el modelo base es directa: Aletheia-Prover mejora la auditoría de escapes de 0/25 a 25/25 y la resolución de teoremas de 0/24 a 5/24, a costa de un aumento de la NLL de retención del dominio base (2,0399 a 2,3704) y de una mayor latencia en propuesta de tácticas (620,65 ms frente a 466,7 ms). No se dispone de datos de benchmarks comparativos frente a otros especialistas en verificación formal en la información proporcionada.
+La comparativa directa con otros demostradores de Lean 4 de tamano similar no esta disponible en la informacion proporcionada. Frente a su modelo base, Aletheia-Prover-0.5B mejora la auditoria de escapes de 0/25 a 25/25 y la resolucion de teoremas vivos de 0/24 a 5/24, a costa de una perdida de retencion en dominio general (NLL de 2,0399 a 2,3704).
 
 ## Limitaciones y advertencias
 
-- Modelo de nicho: no es un asistente general; su uso fuera de Lean 4 y de la auditoría de seguridad producirá resultados pobres.
-- Solo inglés: no se documenta soporte de otros idiomas.
-- Tasa de resolución limitada: 5/24 teoremas verificados en held-out (20,83 %); el resto debe escalarse a probadores de frontera.
-- Pérdida de retención del dominio base: la NLL de retención sube de 2,0399 a 2,3704 (+0,3305), lo que indica cierto olvido catastrófico respecto al modelo base.
-- Riesgo de alucinación en la propuesta de tácticas: aunque el router fail-closed evita falsos aceptados, las tácticas no verificadas pueden ser sintácticamente plausibles pero inválidas.
-- Sesgos conocidos: no documentados en la información proporcionada.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se heredan las condiciones del modelo base Qwen2.5-0.5B; conviene revisar el fichero LICENSE enlazado.
-- Dependencia de infraestructura externa: el pipeline de verificación (Aletheia, ML-OS, Weft) es parte esencial del valor del modelo; sin él, la utilidad se reduce a la generación de texto especializado.
-- Datos de eficiencia energética no registrados: la model card marca las métricas de potencia y energía por token como "Not recorded", por lo que no pueden usarse para estimaciones de coste energético.
+- Tasa de resolucion baja: solo resuelve 5 de 24 teoremas vivos no vistos (20,83 %); no es adecuado como demostrador autonomo para teoremas dificiles y requiere escalado a modelos mayores.
+- Perdida de capacidades generales: la NLL de retencion en dominio base empeora de 2,0399 a 2,3704 (+0,3305), por lo que no debe usarse como modelo de chat general.
+- Solo ingles: la model card declara unicamente el idioma ingles; no hay soporte multilingue documentado.
+- Riesgo de alucinacion: como todo modelo generativo, puede proponer tacticas invalidas o etiquetas JSON incorrectas; el diseno fail-closed con compilacion en kernel mitiga este riesgo en el caso de las tacticas, pero no en la auditoria de escapes.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero hereda las condiciones de Qwen2.5-0.5B; conviene revisar la licencia del modelo base.
+- Ambito muy restringido: el modelo esta entrenado exclusivamente para tareas de Lean 4 (auditoria y tacticas nivel 1); su comportamiento fuera de ese dominio no esta garantizado.
+- Evaluacion con muestras pequenas: los benchmarks se basan en N = 24 teoremas y N = 25 fragmentos de escape, lo que limita la significacion estadistica de las metricas reportadas.
+- No se documenta la longitud de contexto soportada ni el comportamiento con prompts largos.
+- El recuento de parametros no esta verificado por la plataforma y no debe usarse para inferir el tamano de pesos ni la VRAM.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ahrazzle/aletheia-prover-0.5b
-- Colección Aletheia Specialists: https://huggingface.co/collections/ahrazzle/aletheia-specialists-verified-local-micro-models-6b06db93095bca54db37fd87
+- Coleccion Aletheia Specialists: https://huggingface.co/collections/ahrazzle/aletheia-specialists-verified-local-micro-models-6b06db93095bca54db37fd87
 - Dataset: https://huggingface.co/datasets/ahrazzle/aletheia-specialists-s95-datasets
 - Pull request en GitHub: https://github.com/Foundation-0/aletheia/pull/95
-- Repositorio Aletheia: https://github.com/Foundation-0/aletheia
-- Repositorio ML-OS: https://github.com/Moissanite-Labs/ml-os
-- Repositorio Aletheion: https://github.com/Foundation-0/aletheion
-- Repositorio Weft: https://github.com/Moissanite-Labs/weft
+- Repositorio Foundation-0/aletheia: https://github.com/Foundation-0/aletheia
 - Modelo base Qwen2.5-0.5B: https://huggingface.co/Qwen/Qwen2.5-0.5B
 - Licencia del modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B/blob/main/LICENSE

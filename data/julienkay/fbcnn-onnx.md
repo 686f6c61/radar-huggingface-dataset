@@ -2,48 +2,48 @@
 
 ## Resumen
 
-FBCNN-onnx es una exportación no oficial a formato ONNX del modelo FBCNN (Flexible Blind JPEG Artifacts Removal), presentado originalmente en el paper "Towards Flexible Blind JPEG Artifacts Removal" (ICCV 2021) por Jiaxi Jiang, Kai Zhang y Radu Timofte. El modelo resuelve la eliminación de artefactos de compresión JPEG y de bloqueo en imágenes, prediciendo además el factor de calidad JPEG estimado de la entrada. Esta exportación concreta, publicada por julienkay, está pensada para su uso con Unity Inference Engine dentro de la herramienta Crisp, que la emplea para limpiar texturas antes de reescalarlas.
+FBCNN-onnx es una exportación no oficial a formato ONNX del modelo de color de FBCNN ("Towards Flexible Blind JPEG Artifacts Removal", ICCV 2021), desarrollado originalmente por Jiaxi Jiang, Kai Zhang y Radu Timofte. La exportación la mantiene julienkay y está pensada para su uso con Unity Inference Engine dentro de la herramienta Crisp, que elimina artefactos de compresión JPEG y de bloques en texturas antes de reescalarlas.
 
-El modelo es una red convolucional de eliminación de artefactos con una arquitectura de tipo encoder-decoder con módulos residuales, con una configuración de canales `nc=[64, 128, 256, 512]` y 4 bloques residuales (`nb=4`). No es un modelo de lenguaje: no procesa texto ni tiene ventana de contexto, sino que opera sobre tensores de imagen de dimensiones dinámicas. El repositorio ocupa 0,1 GB y el archivo ONNX principal (`onnx/fbcnn_color.onnx`) pesa 137,2 MiB.
+No es un modelo de lenguaje: es una red de eliminación de artefactos JPEG de tipo image-to-image, con arquitectura CNN de parámetros fijos `nc=[64, 128, 256, 512]` y `nb=4`. El modelo procesa imágenes RGB en el rango [0, 1] y devuelve la imagen limpia junto con un factor de calidad JPEG estimado en [0, 1], lo que permite una restauración "ciega" (sin conocer la calidad de compresión de entrada).
 
-La relevancia de esta ficha es acotada: se trata de un artefacto de despliegue (un binario ONNX con pesos en float16) más que de un modelo fundacional. Resulta útil para desarrolladores que necesiten integrar restauración de imágenes comprimidas en pipelines de Unity o en cualquier runtime compatible con ONNX Runtime, sin depender de PyTorch en producción.
+Su relevancia práctica radica en que los pesos se almacenan en float16 dentro de un grafo ONNX de opset 17 con altura y anchura dinámicas (múltiplos de 8), ocupando 137,2 MiB, lo que facilita su integración en pipelines de assets gráficos en Unity y en herramientas de procesamiento de imagen en tiempo real.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | CNN encoder-decoder con bloques residuales (FBCNN, configuración `nc=[64,128,256,512]`, `nb=4`) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de imagen, entrada [1, 3, H, W] con H y W dinámicos, múltiplos de 8) |
-| Tipos de cuantización | pesos almacenados en float16 con Cast a float32; el grafo computa en float32 |
-| Idiomas soportados | no aplica (modelo de visión, sin procesamiento de lenguaje) |
+| Arquitectura | CNN FBCNN (FBCNN color), `nc=[64, 128, 256, 512]`, `nb=4` |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de imagen) |
+| Tipos de cuantizacion | Pesos en float16 con Cast a float32; computo en float32. Existe versión GGUF con pesos cuantizados (julienkay/FBCNN-gguf) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (opset 17), 137,2 MiB |
+| Formato de pesos | ONNX (opset 17, float16 con Cast a float32); GGUF en la versión alternativa |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde a FBCNN tal como se define en `network_fbcnn.py` del repositorio original. Se trata de una red convolucional con estructura encoder-decoder y bloques residuales, configurada con canales `[64, 128, 256, 512]` y 4 bloques (`nb=4`). La innovación del FBCNN original es su carácter "flexible y ciego": el modelo predice un factor de calidad JPEG (salida `quality`, tensor [1, 1] en rango [0, 1]) que condiciona internamente el proceso de restauración, lo que le permite adaptarse a distintos niveles de compresión sin conocer de antemano el factor de calidad de la imagen de entrada.
+FBCNN es una red convolucional diseñada para la eliminación flexible y ciega de artefactos JPEG. La exportación ONNX reconstruye la red a partir de `network_fbcnn.py` del repositorio original con `nc=[64, 128, 256, 512]` y `nb=4`, y carga los pesos con `strict=True`. El forward exportado es el de FBCNN sin su padding interno de entrada; la herramienta Crisp alimenta la red con tiles de tamaño múltiplo de 8.
 
-Sobre el entrenamiento no se aporta información en la model card: no se indica el número de tokens (no aplica), la composición del dataset, ni si hubo etapas de ajuste fino adicionales. La exportación se realizó con `torch.onnx.export` en opset 17, con altura y anchura dinámicas, y los pesos float32 con 16 o más valores se almacenaron como float16 seguidos de un `Cast` a float32. El forward exportado es el de FBCNN sin su padding de entrada: la herramienta Crisp le entrega teselas de tamaño múltiplo de 8.
+La exportación se genera con `torch.onnx.export` en opset 17 con altura y anchura dinámicas. Todos los pesos float32 con 16 o más valores se almacenan como float16 seguidos de un `Cast` a float32, de modo que el grafo computa en float32. La entrada es `input` [1, 3, H, W] en RGB [0, 1]; las salidas son `output` [1, 3, H, W] (imagen limpia) y `quality` [1, 1] (factor de calidad JPEG predicho en [0, 1]), todas float32. No se dispone de información sobre el conjunto de entrenamiento, número de tokens o pasos de entrenamiento en la documentación proporcionada.
 
 ## Capacidades
 
-- Eliminación de artefactos de compresión JPEG y de bloqueo en imágenes RGB.
-- Predicción del factor de calidad JPEG de la imagen de entrada (salida `quality` en [0, 1]).
-- Procesamiento de imágenes de resolución arbitraria, con altura y anchura dinámicas (múltiplos de 8).
-- Operación en float32 en el grafo, con pesos almacenados en float16 para reducir el tamaño del archivo.
-- Integración con Unity Inference Engine y con la herramienta Crisp para limpieza de texturas antes del reescalado.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente de imagen a imagen.
+- Eliminación de artefactos de compresión JPEG y de bloques en imágenes RGB.
+- Restauración ciega: estima el factor de calidad JPEG de la imagen de entrada en el rango [0, 1] sin conocerlo a priori.
+- Procesamiento image-to-image con altura y anchura dinámicas (múltiplos de 8).
+- Integración con Unity Inference Engine mediante el paquete `Doji.AI.Crisp`.
+- Uso previo al reescalado de texturas (upscaling) para mejorar la calidad del resultado.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües (no es un modelo de lenguaje).
 
 ## Casos de uso
 
-- Limpieza de texturas en videojuegos: integrado en Crisp, el modelo elimina artefactos de compresión de las texturas antes de aplicar un upscaler como Real-ESRGAN, mejorando la calidad final del asset sin necesidad de reexportar desde el motor.
-- Restauración de imágenes comprimidas en pipelines de preprocesado: se puede insertar como paso previo en un pipeline de visión por computador para reducir el ruido de bloqueo antes de tareas de detección o segmentación.
-- Archivado y recuperación de material gráfico: útil para recuperar imágenes antiguas o recompresas varias veces, donde el modelo predice la calidad estimada y atenúa los artefactos.
-- Procesamiento por teselas en aplicaciones de escritorio o móviles: al aceptar dimensiones dinámicas múltiplos de 8, se puede trocear la imagen y procesar por bloques para controlar el uso de memoria.
-- Integración en herramientas de edición de imagen dentro de Unity: el modelo se carga con `Upscaler.LoadAsync` y se aplica con `UpscaleSettings { RemoveCompression = true }`, lo que permite ofrecer restauración en tiempo de ejecución.
-- Evaluación de calidad de compresión: la salida `quality` permite estimar el factor de calidad JPEG de un lote de imágenes sin decodificar metadatos, útil en auditorías de pipelines de compresión.
+- Limpieza de texturas en pipelines de videojuegos: Crisp ejecuta FBCNN sobre texturas comprimidas con JPEG antes de aplicar upscaling, reduciendo artefactos de bloque que se amplificarían al reescalar.
+- Restauración de imágenes históricas o de baja calidad: el modelo elimina artefactos de compresión en fotografías antiguas digitalizadas con JPEG de baja calidad, usando la estimación de calidad para adaptar la restauración.
+- Preprocesado en pipelines de visión por computador: limpiar imágenes comprimidas antes de pasarlas a un modelo de detección o segmentación reduce falsos positivos causados por artefactos de bloque.
+- Procesamiento por tiles en tiempo real: al aceptar altura y anchura dinámicas múltiplos de 8, se puede trocear una imagen grande en tiles y procesarlos secuencialmente en Unity Inference Engine con memoria acotada.
+- Mejora de assets en herramientas de edición: integración en editores de texturas para limpiar automáticamente imágenes comprimidas antes de exportarlas a otros formatos.
+- Restauración de capturas o miniaturas: recuperar calidad visual en miniaturas y capturas de pantalla comprimidas con JPEG para su uso en interfaces o catálogos.
 
 ## Benchmarks y rendimiento
 
@@ -51,37 +51,30 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; el archivo ONNX ocupa 137,2 MiB y el grafo computa en float32, por lo que el consumo dependerá de la resolución de las teselas de entrada.
-- GPU recomendadas: no disponible. Al ser un modelo convolucional pequeño y ejecutable vía ONNX Runtime o Unity Inference Engine, es plausible su ejecución en GPU de gama media, pero no se aportan datos concretos.
-- Compatibilidad con GPU de consumo: no confirmada en la información proporcionada.
-- Opciones de despliegue: Unity Inference Engine (destino principal), ONNX Runtime y cualquier runtime compatible con ONNX opset 17.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el archivo ONNX ocupa 137,2 MiB en disco con pesos float16; el grafo computa en float32, por lo que el consumo en memoria durante la inferencia depende del tamaño de los tiles procesados (no se proporcionan cifras exactas).
+- GPU recomendadas: no disponible. Al ser un modelo CNN de tamaño moderado, es apto para GPUs de consumo, aunque no se especifican modelos concretos.
+- Cabe en GPU de consumo: sí, previsiblemente, dado el tamaño del archivo (137,2 MiB) y la naturaleza CNN del modelo; no se detallan modelos concretos.
+- Opciones de despliegue: Unity Inference Engine (vía el paquete `Doji.AI.Crisp`); versión GGUF disponible en `julienkay/FBCNN-gguf` para su carga por defecto en Crisp. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Entrada | Salida | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| FBCNN-onnx (este) | CNN de eliminación de artefactos JPEG, export ONNX | Imagen RGB [1,3,H,W] | Imagen limpia + factor de calidad | Apache-2.0 | Hugging Face (julienkay/FBCNN-onnx) |
-| FBCNN original (PyTorch) | CNN de eliminación de artefactos JPEG | Imagen RGB | Imagen limpia + factor de calidad | Apache-2.0 | GitHub (jiaxi-jiang/FBCNN) |
-| Real-ESRGAN | GAN de superresolución | Imagen RGB | Imagen reescalada | BSD-3-Clause | Varios repositorios |
-| DnCNN | CNN de denoising | Imagen | Imagen limpia | MIT | Varios repositorios |
-
-La comparación con alternativas de la misma categoría (restauración de imagen) es limitada porque no se dispone de datos de rendimiento del modelo en la información proporcionada. Real-ESRGAN y DnCNN resuelven tareas relacionadas pero distintas (superresolución y denoising genérico), por lo que no son directamente intercambiables.
+No se dispone de información sobre modelos comparables en la documentación proporcionada. Como referencia del mismo dominio, el propio repositorio original de FBCNN (jiaxi-jiang/FBCNN) ofrece el modelo en PyTorch (`fbcnn_color.pth`), pero no se han incluido datos comparativos de rendimiento ni de otros eliminadores de artefactos JPEG.
 
 ## Limitaciones y advertencias
 
-- Exportación no oficial: el autor original del modelo no participa en este repositorio; la conversión a ONNX y a float16 la realiza julienkay.
-- Solo se exporta el modelo en color (`fbcnn_color`); no se incluye la variante en escala de grises.
-- El forward exportado omite el padding de entrada del FBCNN original, por lo que es responsabilidad del integrador entregar teselas con dimensiones múltiplos de 8.
-- El grafo computa en float32 aunque los pesos se almacenen en float16; no se garantiza una ganancia de velocidad por la cuantización, solo reducción de tamaño.
-- No hay datos publicados de benchmarks ni de latencia, lo que dificulta estimar su comportamiento en producción.
-- Riesgo de artefactos o suavizado excesivo en imágenes con texturas de alta frecuencia, propio de los métodos de restauración convolucionales.
-- Licencia Apache-2.0: permite uso comercial, pero conviene conservar los avisos de copyright y la atribución a los autores originales.
-- No es un modelo de lenguaje: no admite prompts, tool calling ni razonamiento; cualquier expectativa en ese sentido es incorrecta.
+- Es una exportación no oficial: no está mantenida por los autores originales de FBCNN.
+- El forward exportado omite el padding interno de entrada de FBCNN; el llamador debe garantizar que la altura y la anchura sean múltiplos de 8.
+- Los pesos se almacenan en float16 pero el grafo computa en float32, por lo que el ahorro de memoria es parcial respecto a una ejecución completamente en float16.
+- No se dispone de información sobre sesgos, riesgo de alucinación (no aplica a un modelo de imagen) ni limitaciones de idioma.
+- Licencia Apache-2.0: permite uso comercial con las obligaciones de atribución y aviso correspondientes; se aplican los términos de la licencia original.
+- No se han publicado benchmarks ni métricas de calidad en la información disponible, por lo que el rendimiento real en producción debe validarse empíricamente.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica una adopción muy limitada y poca validación comunitaria.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/julienkay/FBCNN-onnx
+- Hugging Face: https://huggingface.co/julienkay/FBCNN-onnx
+- Versión GGUF: https://huggingface.co/julienkay/FBCNN-gguf
 - Repositorio original de FBCNN: https://github.com/jiaxi-jiang/FBCNN
 - Releases de FBCNN (pesos `fbcnn_color.pth`): https://github.com/jiaxi-jiang/FBCNN/releases
 - Herramienta Crisp: https://github.com/julienkay/tools.doji.crisp

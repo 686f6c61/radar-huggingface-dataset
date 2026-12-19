@@ -5,7 +5,7 @@
   "author": "jadaspecialist",
   "url": "https://huggingface.co/jadaspecialist/Qwen4-35B-A3B-Swift-DeepSeekV4.1-FLASH-1214-Distill-Uncensored-Q8_0-BF16PLE",
   "created_at": "2026-12-17T02:43:43.000Z",
-  "updated_at": "2026-12-17T16:06:40.000Z",
+  "updated_at": "2026-12-19T04:59:39.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -15,6 +15,7 @@
   ],
   "tags": [
     "gguf",
+    "safetensors",
     "qwen4",
     "moe",
     "swift",
@@ -37,17 +38,18 @@
     "endpoints_compatible",
     "region:us"
   ],
-  "likes": 22,
-  "downloads_30d": 20895,
-  "trending_score": 14,
+  "likes": 25,
+  "downloads_30d": 35476,
+  "trending_score": 16.099999999999998,
   "parameters": 55518065792,
   "parameters_human": "55.52B",
-  "storage_bytes": 955038289944,
-  "storage_human": "955.0 GB",
+  "storage_bytes": 964924448148,
+  "storage_human": "964.9 GB",
   "context_length": 1048576,
   "base_model": "ukisai/Swift-Qwen4-35B-A3B",
   "formats": [
-    "gguf"
+    "gguf",
+    "safetensors"
   ],
   "is_conversational": true,
   "gated": false,

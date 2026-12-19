@@ -2,46 +2,50 @@
 
 ## Resumen
 
-Huihui-Qwen3-8B-abliterated-v2-4bit-mlx es una conversión cuantizada a 4 bits en formato MLX del modelo Huihui-Qwen3-8B-abliterated-v2, a su vez derivado de Qwen/Qwen3-8B. Lo publica el usuario divinetribe y está pensado para ejecutarse íntegramente en Apple Silicon (M1 a M5), sin GPU dedicada ni conexión a la nube. El modelo base Qwen3-8B es un transformer denso de 8.000 millones de parámetros con 36 capas; la variante "abliterated" de huihui-ai elimina la dirección de rechazo de los pesos para que el modelo responda a instrucciones que un modelo instruct estándar declinaría.
+Huihui-Qwen3-8B-abliterated-v2-4bit-mlx es una conversión cuantizada a 4 bits en formato MLX del modelo abliterado `huihui-ai/Huihui-Qwen3-8B-abliterated-v2`, a su vez derivado de `Qwen/Qwen3-8B`. La publica el usuario `divinetribe` y está pensada para ejecutarse íntegramente en local sobre Apple Silicon (M1 a M5), sin GPU dedicada ni claves de API. El resultado ocupa 4,6 GB en disco y se carga cómodamente en equipos Mac con 16 GB de RAM unificada.
 
-La relevancia de esta ficha radica en que combina tres cosas poco habituales: un modelo de 8B sin censura, una cuantización 4-bit (grupo 64, afín) que reduce el peso en disco a 4,6 GB y un formato nativo para el framework mlx-lm de Apple. Eso permite ejecutar generación de texto conversacional en un MacBook de 16 GB de RAM con latencia propia de inferencia local. El repo acumula 2.328 descargas y 1 like en el momento de la consulta.
+La "abliteración" consiste en ortogonalizar la dirección de rechazo de los pesos del modelo instruct original, de modo que responda a instrucciones que un modelo alineado rechazaría, manteniendo coherencia en tareas ordinarias. Es un modelo sin censura, con licencia Apache 2.0 heredada del base, y su relevancia radica en ofrecer inferencia privada y sin filtros en hardware de consumo Apple con una sola dependencia (`mlx-lm`).
+
+Arquitectura Qwen3 de 36 capas, cuantización afín de 4 bits con grupo de 64, pesos en safetensors MLX y soporte de generación de texto conversacional en inglés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso Qwen3 (36 capas) |
-| Parametros totales | 8B (según el nombre del modelo base Qwen3-8B; recuento no verificado) |
+| Arquitectura | Qwen3 (transformer denso, 36 capas) |
+| Parametros totales | 8B (según nombre del modelo base; recuento sin verificar) |
 | Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible en la información proporcionada |
-| Tipos de cuantizacion | 4-bit afín, group size 64 (via mlx_lm.convert) |
-| Idiomas soportados | Inglés (en) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | 4-bit afín, group size 64 (MLX) |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | MLX safetensors (no GGUF, no compatible con llama.cpp) |
+| Formato de pesos | Safetensors MLX (no GGUF, no llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer denso de la familia Qwen3 con 36 capas y aproximadamente 8.000 millones de parámetros. Sobre el checkpoint Qwen3-8B, huihui-ai aplicó una técnica de "abliteration": se calcula la dirección de rechazo en el espacio de activaciones y se ortogonaliza fuera de los pesos, de modo que el modelo pierde la tendencia a negarse a responder ciertas instrucciones manteniendo la coherencia en tareas ordinarias. Esta conversión de divinetribe no modifica los pesos más allá de la cuantización: aplica un esquema 4-bit afín con group size 64 mediante `mlx_lm.convert` y empaqueta el resultado en safetensors MLX.
+Se trata de un transformer denso de la familia Qwen3 con 36 capas, según indica la model card. El modelo original fue entrenado por Qwen; posteriormente `huihui-ai` aplicó la técnica de abliteración (ortogonalización de la dirección de rechazo en los pesos) para producir `Huihui-Qwen3-8B-abliterated-v2`. `divinetribe` realizó únicamente la conversión a 4 bits mediante `mlx_lm.convert` con cuantización afín de grupo 64.
 
-No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base Qwen3-8B; esa información no aparece en la model card proporcionada. Tampoco se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
+No se proporcionan en la información disponible datos sobre número de tokens de entrenamiento, composición del dataset, ni si hubo RLHF o DPO. Tampoco se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal. La única transformación destacable respecto al base es la abliteración y la cuantización 4-bit optimizada para Apple Silicon.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, con soporte de plantilla de chat (`apply_chat_template`).
-- Razonamiento y respuesta a instrucciones generales, heredados de Qwen3-8B.
-- Comportamiento "uncensored": al haberse eliminado la dirección de rechazo, responde a peticiones que un modelo instruct estándar rechazaría.
-- Ejecución 100% local en Apple Silicon mediante mlx-lm, sin API key ni nube.
-- Carga en LM Studio y en cualquier runtime que lea modelos MLX.
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión, audio ni modo thinking en la información disponible.
+- Generación de texto conversacional en inglés.
+- Razonamiento y matemáticas (heredados de Qwen3-8B, sin datos específicos publicados en la ficha).
+- Generación de código (capacidad esperable del base Qwen3; no verificada en la ficha).
+- Respuestas a instrucciones que un modelo alineado rechazaría (modelo sin censura por diseño).
+- Ejecución local en Apple Silicon vía `mlx-lm`, LM Studio y cualquier runtime compatible con MLX.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión, audio ni modo thinking en la model card.
+- Capacidad multilingüe limitada al inglés según el campo `language`.
 
 ## Casos de uso
 
-- Asistente conversacional local en MacBook: el modelo se carga con `mlx_lm.load` y responde en inglés con 4,6 GB en disco, cabiendo en un Mac de 16 GB de RAM sin conexión externa.
-- Prototipado de agentes locales: forma parte de la colección "Claude Code Local" de divinetribe, que expone un servidor Anthropic-API nativo en MLX para ejecutar agentes sobre Apple Silicon.
-- Investigación sobre alineación y censura: al ser una variante abliterated, sirve para estudiar cómo cambia el comportamiento del modelo al eliminar la dirección de rechazo, comparándolo con Qwen3-8B original.
-- Generación de texto en entornos aislados (air-gapped): al no requerir red ni GPU dedicada, es adecuado para máquinas Apple sin acceso a internet.
-- Evaluación de cuantización 4-bit: útil para medir la degradación de calidad de Qwen3-8B tras cuantizar a 4-bit afín con group size 64 frente al checkpoint en precisión completa.
-- Despliegue en portátiles para demos y pruebas de concepto: la combinación de 4,6 GB en disco y soporte nativo en LM Studio facilita enseñar inferencia local en hardware de consumo.
+- **Asistente personal privado en MacBook**: el modelo se ejecuta 100 % en local con `mlx-lm` sobre 16 GB de RAM, sin enviar prompts a la nube, adecuado para consultas sensibles o trabajo sin conexión.
+- **Agente local para Claude Code**: la model card lo integra explícitamente en el proyecto Claude Code Local, que expone un servidor MLX con API compatible con Anthropic para ejecutar tareas de agente en Apple Silicon.
+- **Investigación sobre alineación y seguridad**: útil para estudiar el efecto de la abliteración comparando respuestas frente al Qwen3-8B original en tareas sensibles.
+- **Generación de texto creativo sin filtros**: escritura de ficción o guiones donde los modelos alineados aplican rechazos frecuentes, con contexto conversacional.
+- **Prototipado rápido en desarrollo**: carga con una sola dependencia (`pip install mlx-lm`) para probar prompts y flujos conversacionales en local antes de pasar a producción.
+- **Evaluación de cuantización 4-bit**: permite medir la degradación de calidad de Qwen3-8B al pasar a 4-bit afín grupo 64 en tareas de razonamiento y generación.
+- **Benchmarking en leaderboards de agentes**: la model card lo referencia en el "Agent-12 local agent leaderboard", donde se comparan modelos locales en tareas de agente con hardware homogéneo.
 
 ## Benchmarks y rendimiento
 
@@ -49,39 +53,41 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: 4,6 GB en disco; el autor indica que 16 GB de RAM en Mac es "cómodo".
-- GPU recomendadas: Apple Silicon M1, M2, M3, M4 y M5 (inferencia on-device). No requiere GPU NVIDIA ni CUDA.
-- Cabe en GPU de consumo: sí, en cualquier Mac con chip de la serie M y al menos 16 GB de memoria unificada.
-- Opciones de despliegue: mlx-lm (CLI `mlx_lm.generate` y API Python `mlx_lm.load`), LM Studio y runtimes compatibles con MLX. No es compatible con llama.cpp, vLLM ni TGI, ya que el formato es MLX safetensors y no GGUF.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- **VRAM/RAM**: 4,6 GB en disco; 16 GB de RAM unificada en Mac se considera cómodo según la model card.
+- **GPU recomendadas**: Apple Silicon M1, M2, M3, M4 y M5. No requiere GPU dedicada NVIDIA ni CUDA.
+- **Consumer GPU**: no aplica a GPUs NVIDIA/AMD; el formato MLX es específico de Apple Silicon. En Mac, cualquier equipo con 16 GB o más de memoria unificada.
+- **Opciones de despliegue**: `mlx-lm` (CLI y Python), LM Studio y cualquier runtime que lea modelos MLX. No compatible con vLLM, llama.cpp, Ollama ni TGI (formato no GGUF).
+- **Latencia y throughput**: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Huihui-Qwen3-8B-abliterated-v2-4bit-mlx (este) | 8B | No disponible | Apache 2.0 | MLX safetensors 4-bit | Solo Apple Silicon, sin censura |
-| huihui-ai/Huihui-Qwen3-8B-abliterated-v2 | 8B | No disponible | Apache 2.0 | Safetensors (precisión completa) | Modelo base del que deriva esta conversión |
-| Qwen/Qwen3-8B | 8B | No disponible | Apache 2.0 | Safetensors | Modelo original, con alineación de seguridad estándar |
+| divinetribe/Huihui-Qwen3-8B-abliterated-v2-4bit-mlx | 8B (4-bit) | no disponible | MLX safetensors | Apache 2.0 | Hugging Face, MLX |
+| huihui-ai/Huihui-Qwen3-8B-abliterated-v2 | 8B | no disponible | safetensors (bf16/fp16) | Apache 2.0 | Hugging Face |
+| Qwen/Qwen3-8B | 8B | no disponible | safetensors | Apache 2.0 | Hugging Face |
+| Qwen3-8B cuantizado en GGUF (4-bit) | 8B (4-bit) | no disponible | GGUF | Apache 2.0 | llama.cpp, Ollama |
 
-Los tres comparten arquitectura y tamaño; las diferencias están en la abliteration (huihui-ai), la cuantización 4-bit y el formato MLX (divinetribe). No se dispone de datos de rendimiento comparativo en la información proporcionada.
+La diferencia clave frente a las alternativas es el formato MLX optimizado para Apple Silicon y la abliteración; los GGUF 4-bit ofrecen portabilidad a CUDA/CPU pero no aprovechan MLX.
 
 ## Limitaciones y advertencias
 
-- Modelo sin censura: al haberse eliminado la dirección de rechazo, puede producir contenido que un modelo alineado declinaría; el usuario es responsable de su uso y del cumplimiento legal.
-- Riesgo de alucinación: no se documentan evaluaciones de factualidad; como cualquier modelo de 8B, puede inventar datos.
-- Idiomas: la model card solo declara inglés (`en`); el rendimiento en castellano no está garantizado.
-- Contexto: la longitud de contexto no aparece en la información disponible, por lo que no debe asumirse una ventana concreta.
-- Compatibilidad: el formato MLX safetensors no es portable a llama.cpp, vLLM ni TGI; solo funciona en Apple Silicon con mlx-lm o LM Studio.
-- Licencia Apache 2.0: permite uso comercial, pero la abliteration puede entrar en conflicto con políticas de uso aceptable del modelo base; conviene revisar los términos de Qwen3-8B.
-- Recuento de parámetros no verificado: el tamaño de 8B procede del nombre del modelo base, no de un recuento comprobado.
+- **Modelo sin censura**: la abliteración elimina la dirección de rechazo, por lo que puede generar contenido dañino, ilegal o inseguro. El usuario es responsable del uso y del cumplimiento legal.
+- **Riesgo de alucinación**: inherente a modelos de 8B; sin benchmarks publicados no hay evidencia de su fiabilidad.
+- **Idioma**: solo inglés; el rendimiento en castellano no está garantizado ni documentado.
+- **Contexto**: la longitud de contexto no está especificada en la ficha; debe verificarse contra Qwen3-8B antes de usarlo en producción.
+- **Formato exclusivo MLX**: no es portable a entornos CUDA, vLLM, Ollama ni llama.cpp sin reconversión.
+- **Licencia Apache 2.0**: permite uso comercial, pero la responsabilidad sobre el contenido generado y sobre el cumplimiento de leyes aplicables recae en el usuario.
+- **Cuantización 4-bit**: puede degradar calidad frente al modelo abliterado en bf16; no hay datos publicados de la pérdida.
+- **Recuento de parámetros sin verificar**: el tamaño de 8B procede del nombre del base y no ha sido comprobado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/divinetribe/Huihui-Qwen3-8B-abliterated-v2-4bit-mlx
-- Modelo base (abliterated): https://huggingface.co/huihui-ai/Huihui-Qwen3-8B-abliterated-v2
+- Modelo en Hugging Face: https://huggingface.co/divinetribe/Huihui-Qwen3-8B-abliterated-v2-4bit-mlx
+- Modelo base abliterado: https://huggingface.co/huihui-ai/Huihui-Qwen3-8B-abliterated-v2
 - Modelo original: https://huggingface.co/Qwen/Qwen3-8B
-- Colección "Abliterated MLX for Apple Silicon": https://huggingface.co/collections/divinetribe/text-abliterated-mlx-apple-silicon-6a7ecb045065b03333496ccd
-- Repositorio GitHub del autor: https://github.com/nicedreamzapp/claude-code-local
-- Leaderboard de agentes locales: https://nicedreamzapp.github.io/agent12/
-- Perfil del autor en Hugging Face: https://huggingface.co/divinetribe
-- Perfil del autor en GitHub: https://github.com/nicedreamzapp
+- Colección de modelos MLX abliterados: https://huggingface.co/collections/divinetribe/text-abliterated-mlx-apple-silicon-6a7ecb045065b03333496ccd
+- Repositorio Claude Code Local: https://github.com/nicedreamzapp/claude-code-local
+- Leaderboard Agent-12: https://nicedreamzapp.github.io/agent12/
+- Perfil del autor: https://huggingface.co/divinetribe
+- GitHub del autor: https://github.com/nicedreamzapp

@@ -2,91 +2,99 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Heretic-Uncensored-2bit-MLX-Dn8 es una conversión cuantizada a 2 bits en formato MLX de un modelo Qwen4 de 35.000 millones de parámetros totales con arquitectura MoE (35B-A3B), en su variante "Heretic-Uncensored" (abliterated), publicada por el usuario Tyne-kor. El modelo base es Tyne-kor/Qwen4-35B-A3B-Heretic-Uncensored-BF16-Dn8, a su vez derivado del Qwen4-35B-A3B oficial de Qwen, y esta build está orientada a inferencia local en Apple Silicon mediante oMLX.
+Qwen4-35B-A3B-Heretic-Uncensored-2bit-MLX-Dn8 es una cuantizacion de 2 bits de alta precision (formato oQ2h de oMLX) del modelo Qwen4-35B-A3B de Qwen, modificado con la herramienta Heretic (version 2.1.0, variante ARA) para reducir drásticamente las negativas a responder. Lo publica el usuario Tyne-kor en Hugging Face y esta pensado para ejecutarse en Macs con Apple Silicon mediante la aplicacion oMLX.
 
-La particularidad técnica es el formato oQ2h de oMLX: no es un 2 bits afín convencional, sino un esquema de códigos trellis con rotaciones Hadamard y búsqueda en GPU por teselas de 16 × 16, que según el autor reduce la divergencia KL frente al modelo original un 61 % respecto a un 2 bits estándar. El modelo conserva el codificador de visión (entrada de imagen) y la cabeza MTP, con un peso estimado de unos 26,8 GB.
+El modelo conserva la arquitectura MoE de Qwen4-35B-A3B (35.000 millones de parametros totales, 3.000 millones activos), el codificador de vision y la cabeza MTP (multi-token prediction) del original. La cuantizacion oQ2h aplica transformadas de Hadamard por capa y una busqueda de flujos de bits trellis en GPU, tile a tile (16x16), para aproximar los pesos originales mucho mejor que un redondeo afino de 2 bits convencional: segun el autor, la divergencia KL frente al modelo original baja de 0,525 (oQe) a 0,206 (oQh), un 61 % menos.
 
-Es relevante como ejemplo de cuantización agresiva de un MoE multimodal para hardware de consumo: permite ejecutar un modelo de 35B con visión en Macs con memoria unificada de 64 GB (y, con descarga parcial a SSD, teóricamente en 16-24 GB). Advertencia importante: en el momento de la consulta los archivos de pesos aún no estaban subidos; la conversión estaba en curso y la subida prevista para alrededor del 17 de diciembre de 2026.
+Es relevante porque ocupa solo 27,3 GB en disco (frente a los 35,18 GB del GGUF de 4 bits de la version anterior) y permite ejecutar un modelo MoE multimodal de 35B en memoria unificada de un Mac de gama alta. La contrapartida es que solo funciona en oMLX 0.8.6rc2 o superior.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (Qwen4-35B-A3B) con codificador de visión y cabeza MTP |
-| Parametros totales | 35.000 millones (según nomenclatura 35B) |
-| Parametros activos | 3.000 millones (según nomenclatura A3B) |
+| Arquitectura | Transformer MoE (qwen4_moe) con codificador de vision y cabeza MTP |
+| Parametros totales | 35B (segun nombre del modelo; recuento no verificado) |
+| Parametros activos | 3B (segun nombre del modelo; no verificado) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | oQ2h (2 bits trellis, nivel 2, calibración mejorada); existe build de 4 bits en el mismo repositorio de autor |
+| Tipos de cuantizacion | oQ2h (trellis 2-bit, formato oQh v2 de oMLX); el repo base ofrece BF16, GGUF 2/4 bits, Basalt NVFP4/MXFP8 y MLX oQ4e |
 | Idiomas soportados | en, ko |
-| Licencia | apache-2.0 |
-| Formato de pesos | MLX (oQh v2, formato propio de oMLX); requiere oMLX 0.8.6rc2 o superior |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (formato MLX oQh v2 con codigos trellis) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura Qwen4-35B-A3B: un transformer de mezcla de expertos con 35.000 millones de parámetros totales y 3.000 millones activos por token, con capacidad visión-lenguaje (pipeline image-text-to-text) y una cabeza MTP (multi-token prediction) que oMLX aprovecha para su aceleración Lightning MTP. La variante "Heretic-Uncensored" es una versión abliterated (modificada para eliminar rechazos de contenido), y la build aquí descrita es una cuantización de esa variante, no un entrenamiento nuevo.
+La arquitectura base es Qwen4-35B-A3B, un transformer de mezcla de expertos (MoE) con 35B parametros totales y 3B activos por token, ampliado con un codificador de vision para entrada imagen-texto y una cabeza MTP para decodificacion especulativa. El modelo parte de los pesos BF16 originales de Qwen y se modifica con Heretic ARA 2.1.0, una tecnica de "abliteracion" que busca ediciones de bajo rango (LoRA) que reduzcan las respuestas de rechazo con la menor deriva posible respecto al modelo original.
 
-La innovación técnica está en la cuantización: oMLX aplica rotaciones Hadamard a la entrada y salida de cada capa y después una búsqueda en GPU que convierte cada tesela de 16 × 16 pesos en el flujo de bits trellis que mejor la reproduce, propagando el error de cada tesela a las siguientes (basado en QTIP y FITQ). Según el autor de oMLX, en la build base de la misma arquitectura la divergencia KL respecto al original fue de 0,525 para oQe (2 bits afín) frente a 0,206 para oQh, un 61 % menos; a oQ4 fue 0,087 frente a 0,067. No hay datos publicados sobre tokens de entrenamiento, composición del dataset ni uso de RLHF/DPO para el modelo base.
+En esta version Dn8, la busqueda cubrio 319 ensayos completados en diez estudios y selecciono una edicion de rango LoRA 24 sobre las capas 20 a 38 (19 capas), alterando 31 matrices de pesos (26,2 % menos que la version de diciembre de 2026, que tocaba 42). Se impusieron tres limites separados de divergencia KL (inicio, mitad y final de la respuesta, cada uno por debajo de 0,04) medidos sobre 100 prompts inocuos con el modo de pensamiento desactivado, obteniendo valores medios de 0,029 / 0,022 / 0,023 nats. Las negativas sobre los 100 prompts daninos de Heretic bajaron de 88 a 8. Despues del merge se cuantizo a oQ2h: rotacion Hadamard por capa y busqueda trellis 16x16 en GPU, un proceso que tardo 18 h 56 min en un Mac mini M4 Pro de 64 GB (frente a 35 min del build oQ4e).
 
 ## Capacidades
 
-- Generación de texto y razonamiento en inglés y coreano.
-- Capacidad multimodal: entrada de imagen y texto (image-text-to-text) mediante el codificador de visión conservado.
-- Decodificación acelerada mediante la cabeza MTP integrada (Lightning MTP en oMLX).
-- Inferencia local en Apple Silicon a través de oMLX con API compatible con OpenAI (`/v1/chat/completions`).
-- Variante uncensored/abliterated: no aplica rechazos de contenido típicos del modelo original.
-- Soporte de tool calling y agentes: no disponible en la información proporcionada.
-- Modo de razonamiento explícito (etiquetas think): no disponible en la información proporcionada.
+- Generacion de texto y razonamiento en modo pensamiento (etiquetas think) y sin el.
+- Entrada multimodal imagen-texto (pipeline image-text-to-text) gracias al codificador de vision conservado.
+- Generacion de codigo y matematicas, heredada de Qwen4-35B-A3B.
+- Capacidad multilingue limitada a ingles y coreano segun la model card.
+- Reduccion sustancial de negativas: 8 de 100 prompts daninos siguen siendo rechazados.
+- Decodificacion especulativa mediante la cabeza MTP conservada.
+- Soporte de tool calling y agentes: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente multimodal local en Mac: análisis de capturas, diagramas o documentos escaneados combinando el codificador de visión con generación de texto, sin salida a la nube, aprovechando la memoria unificada de un Mac de 64 GB.
-- Prototipado de aplicaciones de visión-lenguaje en desarrollo: el modelo expone una API compatible con OpenAI vía oMLX, lo que permite sustituir llamadas a APIs externas por inferencia local durante pruebas.
-- Investigación sobre cuantización extrema: comparar la calidad de oQ2h frente a 2 bits afín y 4 bits en un MoE multimodal real, usando la divergencia KL y evaluaciones propias como métricas.
-- Generación de contenido sin filtros en inglés y coreano: redacción creativa o análisis de temas sensibles donde los rechazos del modelo alineado resultan un obstáculo, con la advertencia de revisión humana.
-- Evaluación de despliegue con descarga a SSD: probar configuraciones de SSD N-gram Offload y offload de expertos para ejecutar un 35B en Macs de 16-24 GB de RAM, midiendo el impacto en latencia.
-- Estudios de eficiencia MoE: con 3B parámetros activos, el modelo sirve para medir throughput y latencia de un MoE grande en hardware de consumo frente a modelos densos de tamaño similar.
-- Traducción y asistencia bilingüe inglés-coreano en entornos sin conexión, aprovechando los dos idiomas declarados.
+- Inferencia local en Mac Apple Silicon: el modelo cabe en 27,3 GB de memoria unificada, por lo que un Mac con 32 GB o mas puede ejecutar un MoE multimodal de 35B sin GPU dedicada, usando oMLX 0.8.6rc2 o superior.
+- Analisis de imagenes con descripcion y preguntas en ingles o coreano: el codificador de vision permite tareas de image-text-to-text como extraccion de datos de capturas o documentos.
+- Generacion de codigo en local para entornos con requisitos de privacidad: al ejecutarse en el propio equipo, el codigo no sale de la maquina.
+- Investigacion sobre alineacion y seguridad: la diferencia controlada de KL (0,029 / 0,022 / 0,023) y el recuento de negativas (8/100) lo convierten en un punto de comparacion util frente al Qwen4-35B-A3B original.
+- Evaluacion de cuantizacion trellis 2-bit: permite medir en la practica la perdida de calidad de oQ2h frente a oQ4e o BF16 en tareas reales.
+- Prototipado de asistentes conversacionales sin filtros de rechazo para dominios creativos o de ficcion, donde las negativas del modelo base interrumpen el flujo.
+- Despliegue en entornos con memoria limitada: el tamano de 27,3 GB lo hace viable donde un modelo de 35B en BF16 (70 GB) no cabria.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El único dato cuantitativo de calidad es la divergencia KL frente al modelo original medida por el autor de oMLX en la build base de la misma arquitectura (0,206 para oQ2h frente a 0,525 para oQe a 2 bits), no medida sobre esta build concreta.
+No se han publicado resultados de benchmarks en la informacion disponible. Los unicos datos cuantitativos son las metricas internas de Heretic y de la cuantizacion:
+
+| Metrica | Valor |
+|---|---|
+| Negativas en 100 prompts daninos (Heretic) | 8 / 100 (frente a 88 / 100 del original) |
+| KL media inicio / mitad / final de respuesta | 0,029 / 0,022 / 0,023 nats |
+| Matrices de pesos modificadas | 31 (LoRA rango 24, capas 20-38) |
+| KL de cuantizacion 2-bit (oQe vs oQh, mismo modelo base) | 0,525 vs 0,206 (61 % menor) |
+| Tiempo de cuantizacion oQ2h | 18 h 56 min en Mac mini M4 Pro 64 GB |
 
 ## Requisitos de hardware
 
-- VRAM/memoria: pesos estimados en unos 26,8 GB según oMLX. Cifras publicadas para la build base de la misma arquitectura: 27,4 GB en RAM del sistema con la tabla n-gram en RAM (13,2 GB de modelo de lenguaje + 12,8 GB de n-gram + 0,9 GB de visión + 0,5 GB de MTP) y 14,6 GB con SSD N-gram Offload activado. La caché KV y los buffers de ejecución se suman aparte.
-- Hardware objetivo: Apple Silicon con macOS 15 o superior y oMLX 0.8.6rc2 o superior. El autor usó un Mac mini M4 Pro de 64 GB para la conversión (la búsqueda trellis de esta build tardó unas 21 horas; la build oQ4e de 4 bits, unos 35 minutos).
-- Macs de 16/24 GB: no probado. Según estimaciones del autor basadas en la documentación de oMLX, los expertos enrutados (≈10,6 GB) y la tabla n-gram (12,8 GB) pueden residir en SSD, mientras atención, expertos compartidos, embeddings, visión y MTP (≈4,0 GB) permanecen en RAM. El offload de expertos oQh para Qwen4 no estaba disponible en oMLX 0.8.6rc2 (el soporte se fusionó el 14 de diciembre de 2026).
-- GPU NVIDIA/AMD: no aplica; el formato oQh es propio de oMLX y la documentación de oMLX indica que mlx-lm y mlx-vlm no lo soportan. Splash 1.8.2 ha anunciado soporte para checkpoints oQh v2 de Qwen4, sin verificar por el autor.
-- Opciones de despliegue: oMLX (servidor con API compatible con OpenAI), con ajustes opcionales de Trust remote code, SSD N-gram Offload y MoE Expert Offload + Fit to memory.
-- Latencia y throughput: no disponibles.
+- VRAM/memoria: 27,3 GB en disco; en memoria unificada se necesita al menos ese tamano mas margen para el contexto, por lo que se recomienda un Mac con 32 GB o mas (el autor uso un Mac mini M4 Pro de 64 GB).
+- GPU: solo Apple Silicon (M1, M2, M3, M4 y variantes Pro/Max/Ultra); no es compatible con GPU NVIDIA ni AMD.
+- No cabe en GPU de consumo NVIDIA; en Mac, cabe en modelos con 32 GB de memoria unificada o superior.
+- Despliegue: exclusivamente oMLX 0.8.6rc2 o superior; mlx-lm, mlx-vlm y otras aplicaciones MLX no pueden cargarlo. Para otras herramientas existe el build MLX de 4 bits (oQ4e) en formato estandar.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Tyne-kor/Qwen4-35B-A3B-Heretic-Uncensored-2bit-MLX-Dn8 | 35B totales / 3B activos | no disponible | oQ2h (2 bits trellis) | Apache 2.0 | Archivos no subidos en el momento de la consulta |
-| Tyne-kor/Qwen4-35B-A3B-Heretic-Uncensored-4bit-MLX-Dn8 | 35B totales / 3B activos | no disponible | 4 bits MLX (oQ4e) | Apache 2.0 | Disponible según la model card |
-| Jundot/Qwen4-35B-A3B-oQ2h-mtp | 35B totales / 3B activos | no disponible | oQ2h (2 bits trellis) | no disponible | Disponible; build de referencia del mismo formato |
-| Tyne-kor/Qwen4-35B-A3B-Heretic-Uncensored-BF16-Dn8 | 35B totales / 3B activos | no disponible | BF16 | Apache 2.0 | Modelo base de esta cuantización |
+| Qwen4-35B-A3B-Heretic-Uncensored-2bit-MLX-Dn8 | 35B totales / 3B activos | no disponible | MLX oQ2h, 27,3 GB | Apache 2.0 | Solo oMLX 0.8.6rc2+ |
+| Qwen4-35B-A3B-Heretic-Uncensored-4bit-MLX-Dn8 | 35B / 3B | no disponible | MLX oQ4e estandar | Apache 2.0 | Compatible con mlx-lm y mlx-vlm |
+| Qwen4-35B-A3B-Heretic-GGUF (2 bits) | 35B / 3B | no disponible | GGUF, 26,43 GB | Apache 2.0 | Para llama.cpp y derivados |
+| Qwen4-35B-A3B original | 35B / 3B | no disponible | BF16 | Apache 2.0 | Sin modificacion Heretic |
 
 ## Limitaciones y advertencias
 
-- Los archivos de pesos no estaban subidos en el momento de la consulta; el repositorio solo contenía la guía de uso, con subida prevista alrededor del 17 de diciembre de 2026.
-- La cuantización a 2 bits, aunque sea trellis, introduce pérdida de calidad respecto al BF16; la divergencia KL de 0,206 corresponde a la build base de la misma arquitectura, no a esta build.
-- El formato oQh es propietario de oMLX: no funciona con mlx-lm ni mlx-vlm, y el soporte en Splash 1.8.2 está anunciado pero no verificado por el autor.
-- Requiere activar Trust remote code para cargar el tokenizador propio de Qwen4 (`tokenization_qwen4.py`), lo que implica ejecutar código del repositorio.
-- El offload de expertos oQh para Qwen4 no está disponible en oMLX 0.8.6rc2; el funcionamiento en Macs de 16/24 GB es teórico y no probado.
-- Modelo abliterated/uncensored: no aplica los rechazos de seguridad del modelo original, por lo que puede generar contenido sensible; se recomienda supervisión y filtros propios en producción.
-- Idiomas declarados limitados a inglés y coreano; el rendimiento en castellano no está documentado.
-- Sin datos de sesgos, tasa de alucinación, contexto máximo ni benchmarks publicados.
-- La licencia Apache 2.0 se hereda del Qwen4-35B-A3B original; conviene verificar las condiciones del modelo base antes de uso comercial.
+- Compatibilidad muy restringida: solo carga en oMLX 0.8.6rc2 o posterior; otras herramientas MLX fallan.
+- La cuantizacion a 2 bits, aunque sea trellis, introduce perdida de calidad frente a BF16; la KL de 0,206 corresponde a un modelo base de misma arquitectura, no necesariamente a este checkpoint.
+- La reduccion de negativas (abliteracion) puede degradar la seguridad del modelo: 8 de 100 prompts daninos siguen rechazandose, pero el resto se responde, lo que lo hace inadecuado para aplicaciones orientadas al publico sin capas de moderacion adicionales.
+- Idiomas limitados a ingles y coreano; el rendimiento en castellano no esta documentado.
+- Riesgo de alucinacion no cuantificado en la informacion disponible.
+- El recuento de parametros (35B/3B) procede del nombre del modelo y no esta verificado.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo derivado hereda las obligaciones de atribucion del original.
+- La longitud de contexto no se especifica en la model card.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Tyne-kor/Qwen4-35B-A3B-Heretic-Uncensored-2bit-MLX-Dn8
+- Hugging Face: https://huggingface.co/Tyne-kor/Qwen4-35B-A3B-Heretic-Uncensored-2bit-MLX-Dn8
 - Modelo base BF16: https://huggingface.co/Tyne-kor/Qwen4-35B-A3B-Heretic-Uncensored-BF16-Dn8
-- Build de 4 bits MLX: https://huggingface.co/Tyne-kor/Qwen4-35B-A3B-Heretic-Uncensored-4bit-MLX-Dn8
-- Build de referencia oQ2h: https://huggingface.co/Jundot/Qwen4-35B-A3B-oQ2h-mtp
-- Modelo original Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Licencia: https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/main/LICENSE
+- Build MLX 4 bits: https://huggingface.co/Tyne-kor/Qwen4-35B-A3B-Heretic-Uncensored-4bit-MLX-Dn8
+- Build GGUF: https://huggingface.co/Tyne-kor/Qwen4-35B-A3B-Heretic-GGUF
+- Build Basalt NVFP4: https://huggingface.co/Tyne-kor/Qwen4-35B-A3B-NVFP4-Heretic-Basalt
+- Modelo original: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Heretic: https://github.com/p-e-w/heretic
 - oMLX: https://github.com/jundot/omlx
+- Issue de Basalt: https://github.com/jesdga95/basalt/issues/1540

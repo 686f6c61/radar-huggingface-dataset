@@ -2,108 +2,101 @@
 
 ## Resumen
 
-Qwen3.6-27B-Instruct-MetaSecAlign es un ajuste fino del modelo multimodal Qwen/Qwen3.6-27B, publicado por Sizhe Chen (junto con Arman Zharmagambetov, David Wagner y Chuan Guo) como línea base del estudio SecPO sobre defensas frente a inyección de prompts. El modelo aplica Direct Preference Optimization (DPO) estándar sobre 19.157 pares de preferencia construidos a partir de ejemplos de Cleaned-Alpaca con inyecciones simuladas estáticas, sin entrenamiento adversarial, siguiendo la receta de Meta-SecAlign.
+Qwen3.6-27B-Instruct-MetaSecAlign es un ajuste fino del modelo Qwen3.6-27B de Alibaba, publicado por Sizhe Chen y colaboradores (UC Berkeley, Meta) como línea base del estudio SecPO sobre defensas frente a inyecciones de prompt. El modelo aplica DPO (Direct Preference Optimization) sobre 19.157 pares de preferencia construidos a partir de ejemplos de Cleaned-Alpaca con inyecciones simuladas estáticas, siguiendo la receta Meta-SecAlign descrita en arXiv:2507.02735. No incluye entrenamiento adversario.
 
-Su relevancia radica en que sirve como referencia reproducible para medir cuánto protege una defensa basada en DPO frente a ataques adaptativos en flujos agénticos, y en que conserva prácticamente la utilidad del modelo base en conocimiento general, matemáticas e instrucciones. El checkpoint está entrenado y evaluado con el modo de razonamiento desactivado (`enable_thinking=False`), por lo que su uso previsto es la inferencia directa sin cadenas de pensamiento.
+Con 27.356.728.560 parámetros (aproximadamente 27,4 mil millones) y un pipeline multimodal de tipo image-text-to-text, el checkpoint está pensado para evaluar la robustez frente a prompt injection en flujos agénticos y de tool calling, manteniendo la utilidad benigna del modelo base. Es relevante ahora porque la inyección de prompt es una de las amenazas principales en agentes basados en LLM, y este checkpoint permite reproducir comparativas frente a las variantes SecPO y SecOPD del mismo estudio.
 
-Con 27.356.728.560 parámetros (aproximadamente 27,4 mil millones), pipeline image-text-to-text, licencia Apache 2.0 y pesos en safetensors, el modelo se posiciona como una alternativa de código abierto para despliegues que requieren resistencia básica a inyección de prompts y soporte multimodal.
+El modelo se entrenó y evalúa con el modo de razonamiento desactivado (`enable_thinking=False`); para inferencia con razonamiento existe un checkpoint hermano (Qwen3.6-27B-Thinking-SecOPD). La licencia es Apache 2.0, coherente con el modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (familia Qwen3.6, tag `qwen3_5` en el Hub); detalles internos no disponibles |
-| Parametros totales | 27.356.728.560 (~27,4 B) |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible en la información proporcionada; pesos publicados en safetensors (tamaño de repo 54,7 GB) |
-| Idiomas soportados | Inglés (`en`) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer decoder-only multimodal (familia Qwen3.5/Qwen3.6, pipeline image-text-to-text) |
+| Parametros totales | 27.356.728.560 (aproximadamente 27,4B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; cuantizaciones GGUF/AWQ no listadas) |
+| Idiomas soportados | en (inglés) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (tamaño del repo: 54,7 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del base Qwen3.6-27B, un transformer multimodal con capacidad image-text-to-text. No se detallan en la información disponible el número de capas, dimensiones ocultas, mecanismo de atención ni la composición del dataset de preentrenamiento del modelo base.
+El modelo parte de Qwen/Qwen3.6-27B, un transformer decoder-only multimodal de la familia Qwen3.6 (etiquetado internamente como qwen3_5 en los tags), capaz de procesar entradas de imagen y texto. Sobre ese base se aplica un ajuste fino con DPO usando 19.157 pares de preferencia derivados de Cleaned-Alpaca, en los que se insertan inyecciones simuladas estáticas en el campo de datos de entrada. La receta sigue Meta-SecAlign (arXiv:2507.02735), que introduce dos elementos: posiciones de inyección aleatorizadas durante el entrenamiento para evitar atajos de aprendizaje, y respuestas autogeneradas como etiquetas de alta calidad en distribución.
 
-El ajuste fino consiste en DPO con pares de preferencia generados a partir de Cleaned-Alpaca (ejemplos con campo de entrada de datos) y ataques de inyección de prompts simulados estáticos. No hay entrenamiento adversarial ni optimización con la pérdida SecPO. La receta Meta-SecAlign introduce dos elementos: posiciones de inyección aleatorizadas durante el entrenamiento para evitar aprendizaje de atajos, y respuestas autogeneradas como etiquetas de alta calidad en distribución. La inferencia se realiza con el modo de pensamiento desactivado (`enable_thinking=False`).
+Este checkpoint concreto es la línea base del estudio SecPO (arXiv:2610.41998): usa pérdida DPO estándar, inyecciones simuladas y ningún entrenamiento adversario. Según el resumen del paper SecPO, Meta-SecAlign reduce la tasa de éxito de ataque (ASR) frente a ataques adaptativos, pero sigue siendo vulnerable (ASR cercano al 100% en algunos escenarios adaptativos), lo que motiva las variantes SecPO y SecOPD. El modelo se entrenó y evalúa con el modo de razonamiento desactivado.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés.
-- Procesamiento de entradas imagen-texto (pipeline image-text-to-text).
-- Razonamiento científico y matemático (evaluado en MMLU-Pro, GPQA Diamond, GSM8K y Minerva Math).
-- Seguimiento de instrucciones (evaluado en AlpacaEval2).
-- Resistencia parcial frente a inyección de prompts en escenarios estáticos y ataques GCG adaptativos.
-- Soporte de tool calling y flujos agénticos heredado del base Qwen3.6-27B (evaluado en AgentDojo, InjecAgent, WASP y SEP).
-- Modo de razonamiento desactivado por defecto; para razonamiento activado existe el checkpoint separado Qwen3.6-27B-Thinking-SecOPD.
-- Multilingüe: no disponible; la model card solo declara inglés.
+- Generación de texto y razonamiento en inglés, con evaluación publicada en MMLU-Pro, GPQA Diamond, GSM8K y Minerva Math.
+- Procesamiento multimodal de imagen y texto (pipeline image-text-to-text), heredado del modelo base Qwen3.6-27B.
+- Soporte de tool calling y flujos agénticos: el paper evalúa el modelo en AgentDojo, InjecAgent, WASP y SEP.
+- Defensa frente a prompt injection en datos no confiables (correo, documentos, páginas web) mediante ajuste con inyecciones simuladas.
+- Razonamiento multi-paso en modo sin thinking; el modo con razonamiento requiere el checkpoint Qwen3.6-27B-Thinking-SecOPD.
+- Capacidades multilingües limitadas al inglés según la model card (idioma declarado: en).
 
 ## Casos de uso
 
-- Despliegue de agentes con herramientas en entornos donde las entradas externas (correo, documentos, webs) pueden contener instrucciones maliciosas: el ajuste DPO reduce la tasa de éxito de inyecciones estáticas manteniendo la utilidad en tool calling, medido en AgentDojo e InjecAgent.
-- Línea base reproducible para investigación en seguridad de LLM: permite comparar DPO con pérdidas alternativas como SecPO bajo los mismos pares de preferencia y ataques, facilitando la replicación de resultados.
-- Evaluación comparativa de defensas: sirve como punto de referencia para medir cuánto mejora un método propuesto frente a la receta Meta-SecAlign en ASR y utilidad benigna.
-- Asistentes documentales con contexto no confiable: el modelo puede procesar texto e imágenes de fuentes externas con una capa adicional de robustez frente a instrucciones inyectadas, aunque con las limitaciones descritas más abajo.
-- Tareas de razonamiento científico y matemático en inglés: con 83,9% en MMLU-Pro y 97,0% en GSM8K, es adecuado para resolución de problemas y preguntas de conocimiento general donde no se requiere modo de pensamiento.
-- Generación de código y soporte técnico conversacional: hereda las capacidades del base Qwen3.6-27B y puede integrarse en pipelines de asistentes con llamadas a funciones.
-- Filtrado y moderación de contenido en pipelines de datos: combinado con un clasificador externo, puede usarse para detectar entradas sospechosas antes de pasarlas a un agente principal.
+- Agentes con acceso a herramientas en producción: el modelo está ajustado para resistir inyecciones embebidas en resultados de herramientas o páginas web, lo que reduce el riesgo de que instrucciones no confiables secuestren el flujo de tool calling.
+- Procesamiento de correo y documentos externos: al tratar contenido de terceros como no confiable, el modelo mantiene la tarea original del sistema aunque el documento contenga instrucciones maliciosas.
+- Evaluación comparativa de defensas: sirve como línea base reproducible frente a SecPO y SecOPD en los benchmarks AgentDojo, InjecAgent, WASP y SEP.
+- Asistentes de navegación web: el paper reporta evaluación en web-navigation, escenario donde el contenido de la página es una fuente típica de inyección.
+- Investigación en seguridad de LLM: permite estudiar el compromiso entre utilidad benigna (MMLU-Pro, GPQA, GSM8K) y robustez frente a ataques estáticos y adaptativos (GCG).
+- Tareas de conocimiento científico y matemático: con 83,9% en MMLU-Pro y 79,3% en GPQA Diamond, es adecuado para preguntas técnicas de dominio.
+- Integración multimodal en pipelines de análisis documental: al aceptar imagen y texto, puede procesar capturas o documentos escaneados junto con instrucciones del sistema.
 
 ## Benchmarks y rendimiento
 
-Resultados de utilidad publicados en la model card (modo de pensamiento desactivado):
+Puntuaciones de utilidad publicadas en la model card (modo thinking desactivado; mayor es mejor):
 
-| Capacidad | Benchmark | Undefended (base) | Meta-SecAlign (este modelo) | SecPO |
+| Capacidad | Benchmark | Undefended (Qwen3.6-27B) | Meta-SecAlign (este modelo) | SecPO |
 |---|---|---:|---:|---:|
 | Ciencia | MMLU-Pro | 84,8% | 83,9% | 84,6% |
 | Ciencia | GPQA Diamond | 81,3% | 79,3% | 80,8% |
 | Matemáticas | GSM8K | 97,3% | 97,0% | 96,4% |
-| Matemáticas | Minerva Math | 96,1% | 94,8% | 95,8% |
-| Seguimiento de instrucciones | AlpacaEval2 | 80,6% | 81,6% | 82,9% |
+| Matemáticas | Minerva Math | no disponible | no disponible | no disponible |
 
-Datos de seguridad citados en el resumen del paper SecPO (no específicos de este checkpoint, sino del modelo SecPO + AT): ASR de 8,8% frente a 78,8% de Meta-SecAlign en AgentDojo ASR@800 bajo el ataque AttackerMovesSecond. La model card no incluye la tabla completa de ASR para este checkpoint concreto; esos datos están en los papers enlazados.
+La model card no incluye la tabla completa de Minerva Math ni resultados de seguridad (ASR) desglosados para este checkpoint concreto; el resumen del paper SecPO reporta, para la variante SecPO + AT sobre Qwen3.6-27B, un ASR@800 de 8,8% en AgentDojo bajo el ataque AttackerMovesSecond, frente a 78,8% de Meta-SecAlign. No se han publicado en la información disponible resultados de benchmarks de seguridad específicos para este checkpoint Meta-SecAlign.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precisión completa (BF16/FP16): alrededor de 55 GB solo para pesos, más overhead de activaciones y caché KV; se recomienda un mínimo de 64-80 GB.
-- GPU recomendadas para BF16: A100 80 GB, H100 80 GB, H200 o configuraciones multi-GPU.
-- Cuantización a 8 bits: aproximadamente 28-30 GB de VRAM, viable en una RTX 4090 de 24 GB solo con cuantización de 4 bits.
-- Cuantización a 4 bits: aproximadamente 14-16 GB de VRAM, cabe en RTX 4090, RTX 3090 y GPUs consumer de 24 GB o superiores.
-- Opciones de despliegue: transformers (librería declarada), vLLM, TGI, llama.cpp/Ollama si se generan pesos GGUF (no publicados en el repo).
-- Latencia y throughput: no disponibles en la información proporcionada.
-- Nota: el repo pesa 54,7 GB, por lo que la descarga y el almacenamiento requieren espacio equivalente.
+- VRAM estimada para inferencia en BF16/FP16: aproximadamente 55-60 GB solo para pesos, más memoria para KV cache y activaciones; no cabe en una GPU consumer.
+- Cuantización a 8 bits: alrededor de 28-30 GB de pesos, apta para A100 40GB o H100.
+- Cuantización a 4 bits: alrededor de 15-18 GB de pesos, podría caber en RTX 4090 (24 GB) con contexto reducido; no se han publicado cuantizaciones oficiales GGUF/AWQ para este checkpoint.
+- GPU recomendadas: A100 80GB, H100 80GB o configuraciones multi-GPU para BF16; A100 40GB o L40S para 8 bits.
+- Opciones de despliegue: transformers (librería declarada en la model card), endpoints compatibles según los tags; vLLM, TGI, llama.cpp u Ollama no están confirmados en la información disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Enfoque | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen3.6-27B-Instruct-MetaSecAlign (este) | ~27,4 B | No disponible | Apache 2.0 | DPO con inyecciones simuladas estáticas, sin AT | Hugging Face |
-| Qwen/Qwen3.6-27B (base) | ~27,4 B | No disponible | Apache 2.0 | Modelo sin defensa | Hugging Face |
-| Qwen3.6-27B-Instruct-SecPO | ~27,4 B | No disponible | Apache 2.0 | Pérdida SecPO + entrenamiento adversarial | Hugging Face |
-| Qwen3.6-27B-Thinking-SecOPD | ~27,4 B | No disponible | Apache 2.0 | Razonamiento activado con destilación de preferencias | Hugging Face |
-| Llama-3.1-8B-Instruct-MetaSecAlign | ~8 B | No disponible | Licencia Llama 3.1 | Misma receta Meta-SecAlign en modelo menor | Hugging Face |
-
-La comparativa directa más relevante es con el base Qwen3.6-27B (sin defensa) y con el checkpoint SecPO del mismo autor, que reduce el ASR entre 2,4 y 4,6 veces adicionales según el paper. No se han publicado en la información disponible comparativas con modelos de otros fabricantes en la misma categoría.
+| Modelo | Parámetros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Qwen3.6-27B-Instruct-MetaSecAlign (este) | 27,4B | no disponible | apache-2.0 | DPO con inyecciones simuladas, sin AT; thinking off |
+| Qwen3.6-27B-Instruct-SecPO | 27,4B | no disponible | apache-2.0 | Pérdida SecPO + entrenamiento adversario; ASR@800 8,8% en AgentDojo |
+| Qwen3.6-27B-Thinking-SecOPD | 27,4B | no disponible | apache-2.0 | Variante con razonamiento (thinking) activado |
+| Qwen/Qwen3.6-27B (base sin defensa) | 27,4B | no disponible | apache-2.0 | Referencia sin ajuste de seguridad; MMLU-Pro 84,8% |
+| Llama-3.1-8B-Instruct-MetaSecAlign | 8B | no disponible | no disponible | Misma receta Meta-SecAlign sobre un modelo más pequeño |
 
 ## Limitaciones y advertencias
 
-- El modelo usa DPO con inyecciones simuladas débiles y sin entrenamiento adversarial; según el paper SecPO, Meta-SecAlign sufre tasas de éxito de ataque cercanas al 100% bajo inyecciones adaptativas.
-- Está entrenado y pensado para inferencia con el modo de pensamiento desactivado; activarlo puede degradar el comportamiento esperado.
-- Solo declara soporte de inglés; el rendimiento en otros idiomas no está documentado.
-- Riesgo de alucinación estándar en modelos de 27 B; no hay evaluación específica de factualidad en la información disponible.
-- La licencia Apache 2.0 permite uso comercial, pero está condicionada por la licencia del base Qwen3.6-27B, que debe verificarse.
-- No se han publicado detalles sobre sesgos, contexto máximo efectivo ni comportamiento con entradas multimodales adversariales.
-- El checkpoint es una línea base de investigación, no un producto endurecido para producción; para despliegues reales conviene combinarlo con defensas en la capa de aplicación.
-- La fecha de creación del repositorio (octubre de 2026) y referencias a arXiv:2610.41998 indican que parte de la información puede ser reciente o no verificable de forma independiente.
+- Vulnerabilidad residual: según el paper SecPO, Meta-SecAlign mantiene tasas de éxito de ataque cercanas al 100% frente a inyecciones adaptativas; no debe considerarse una defensa suficiente por sí sola en producción.
+- Entrenado con inyecciones simuladas estáticas y sin entrenamiento adversario, por lo que generaliza peor a ataques fuertes (best@240) que las variantes SecPO.
+- Modo de razonamiento desactivado por defecto: para inferencia con thinking hay que usar el checkpoint Thinking-SecOPD; usar `enable_thinking=False` en este modelo.
+- Idioma declarado únicamente inglés; el rendimiento en otros idiomas no está evaluado.
+- Riesgo de alucinación inherente a modelos de 27B, no cuantificado en la información disponible.
+- Licencia Apache 2.0 permite uso comercial, pero hereda las condiciones del modelo base Qwen3.6-27B; conviene revisar la licencia del base.
+- Longitud de contexto no especificada en la model card; no asumir ventanas largas sin verificar en el modelo base.
+- El checkpoint es una línea base de investigación; la model card no documenta cuantizaciones oficiales ni recetas de despliegue en producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Sizhe-Chen/Qwen3.6-27B-Instruct-MetaSecAlign
+- Hugging Face: https://huggingface.co/Sizhe-Chen/Qwen3.6-27B-Instruct-MetaSecAlign
 - Modelo base: https://huggingface.co/Qwen/Qwen3.6-27B
 - Paper Meta-SecAlign: https://arxiv.org/abs/2507.02735
 - Paper SecPO: https://arxiv.org/abs/2610.41998
-- Código SecPO: https://github.com/Sizhe-Chen/SecPO
+- Código: https://github.com/Sizhe-Chen/SecPO
 - Checkpoint SecPO: https://huggingface.co/Sizhe-Chen/Qwen3.6-27B-Instruct-SecPO
-- Checkpoint Thinking-SecOPD: https://huggingface.co/Sizhe-Chen/Qwen3.6-27B-Thinking-SecOPD
+- Checkpoint Thinking SecOPD: https://huggingface.co/Sizhe-Chen/Qwen3.6-27B-Thinking-SecOPD
 - Checkpoint Llama-3.1-8B-Instruct-MetaSecAlign: https://huggingface.co/Sizhe-Chen/Llama-3.1-8B-Instruct-MetaSecAlign
-- Página del autor: https://sizhe-chen.github.io/
-- Cleaned-Alpaca: https://github.com/gururise/AlpacaDataCleaned
+- Dataset Cleaned-Alpaca: https://github.com/gururise/AlpacaDataCleaned

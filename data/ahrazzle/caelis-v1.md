@@ -2,100 +2,100 @@
 
 ## Resumen
 
-Caelis v1 es un modelo de extracción de características desarrollado por Moissanite Labs / Foundation-0 (autor `ahrazzle`) que aborda un problema muy concreto: el razonamiento relacional invariante a transformaciones de gauge. A diferencia de los transformers convencionales, que ligan sus representaciones a coordenadas, bases o alfabetos simbólicos arbitrarios, Caelis opera nativamente sobre la esfera unitaria y compara relaciones de tres cuerpos mediante liftings de Cayley-Menger, de modo que la misma estructura produce la misma salida aunque se rote, reescale o renombre.
+Caelis v1 (`ahrazzle/caelis-v1`) es un modelo de extraccion de caracteristicas de 174.999 parametros desarrollado por Moissanite Labs / Foundation-0, disenado especificamente para razonamiento relacional y emparejamiento de estructuras sobre vectores, grafos y operadores. No es un modelo de generacion de texto: su proposito es comparar relaciones ternarias de forma invariante a rotaciones, reescalados y renombrado de coordenadas, un problema donde los transformers estandar fallan al memorizar la notacion superficial en lugar de la estructura subyacente.
 
-Se trata de una arquitectura original escrita desde cero, con solo 174.999 parámetros (0,175 M) y un fichero `model.safetensors` de 771.604 bytes. No es un modelo generativo: su pipeline es `feature-extraction` y está pensado para emparejamiento estructural, reglas algebraicas y tests de si un sistema ha aprendido un patrón o solo ha memorizado su notación. La ventana de contexto no aplica en el sentido habitual (no hay embeddings posicionales); la entrada es un grafo relacional con características de nodo y de arista.
+La arquitectura, construida desde cero, opera nativamente sobre la esfera unidad y combina elevaciones triangulares de Cayley-Menger (3-body) con transporte ortogonal Woodbury-Cayley y mezcla isotropica Walsh-Hadamard. El modelo carece de embeddings posicionales y esta respaldado por 177 teoremas verificados en Lean 4.36.0 con conjuntos de axiomas vacios.
 
-Su relevancia radica en que demuestra que un modelo minúsculo, con invariancia exacta a $SO(d)$ y a reescalados positivos, supera a baselines mucho mayores en tareas de asociatividad algebraica fuera de distribución, con un consumo energético por consulta medido varios órdenes de magnitud inferior. Es, por tanto, una prueba de concepto de arquitectura más que un modelo listo para producción general.
+Su relevancia actual radica en que demuestra que una arquitectura de menos de 200.000 parametros puede superar a un LLM de 2B en tareas de asociatividad algebraica fuera de distribucion (0,9861 frente a 0,2656 de accuracy OOD) con un consumo energetico 1.082,9 veces menor por consulta. Es una prueba de concepto de arquitectura frontier, no un modelo listo para produccion general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `CaelisModel` (original from-scratch, hiperesférica relacional; 3 etapas triangulares) |
-| Parametros totales | 174.999 (0,175 M) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (sin embeddings posicionales; entrada como grafo relacional) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; el autor reporta inferencia en FP32) |
-| Idiomas soportados | en |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`model.safetensors`, 771.604 bytes) |
+| Arquitectura | Red relacional hiperesferica con elevaciones triangulares Cayley-Menger (3-body), transporte ortogonal Woodbury-Cayley y mezcla Walsh-Hadamard; sin embeddings posicionales |
+| Parametros totales | 174.999 (771.604 bytes en `model.safetensors`) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo de feature-extraction sin ventana de contexto textual) |
+| Tipos de cuantizacion | No disponible (pesos publicados en safetensors; el autor reporta evaluacion en FP32 y BF16) |
+| Idiomas soportados | Ingles (etiqueta `en`); el modelo opera sobre representaciones vectoriales, no sobre texto libre |
+| Licencia | Apache 2.0 (arquitectura original from-scratch) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-Caelis es una arquitectura relacional hiperesférica que opera sobre la esfera unitaria $\mathbb{S}^{d-1}$. Para vectores unitarios $u_i, u_j, u_k$ define invariantes de Gram por pares $g_{ij} = \langle u_i, u_j \rangle$ y calcula el producto triple cíclico $p_{ijk} = g_{ij} g_{jk} g_{ki}$ junto con el determinante de Gram/Cayley-Menger de $3 \times 3$, que es siempre no negativo. Como cada término se factoriza en productos sobre $(i,j)$, $(i,k)$ y $(k,j)$, la contracción triangular ponderada de tres cuerpos se ejecuta como cuatro multiplicaciones matriciales batched exactas, sin materializar tensores de 5 dimensiones.
+Caelis v1 se compone de tres etapas relacionales: una etapa Layer-0 de elevacion triangular bilineal existencial de 2 saltos, agnostica a la tarea y equivariante bajo permutaciones, que combina contracciones de salida, fuente compartida y destino compartido mediante un tallo de conjuncion SwiGLU; seguida de dos bloques esfericos Cayley-Menger de 3 cuerpos que calculan el determinante factorizado de la matriz de Gram y el producto triple ciclico sin materializar tensores 5D. La motivacion es superar el muro de expresividad de la atencion relacional por pares (1-WL message passing), incapaz de conjugar dos caminos de 2 saltos a traves de un testigo intermedio compartido, lo que impide aprender leyes como la asociatividad algebraica.
 
-La red tiene tres etapas triangulares: una capa 0 equivariante $S_L$ que actúa como lifting existencial bilineal de 2 saltos (con activación `tanh(2 * sum_k ...)` sobre contracciones salientes, de fuente compartida y de destino compartido, alimentando un stem de conjunción SwiGLU) y dos bloques esféricos de Cayley-Menger de tres cuerpos. Las representaciones de nodo se mantienen en la esfera mediante transporte ortogonal Woodbury-Cayley sesgado de rango 4 y mezcla isotrópica ortonormal Walsh-Hadamard $H_d / \sqrt{d}$. La configuración es `d_model = 64`, `d_edge = 32`, `n_layers = 2` (+ capa 0), `n_heads = 4`, `d_ff = 128` y `cayley_rank = 4`. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO; el autor respalda propiedades de invariancia con 177 teoremas en Lean 4.36.0 de axiomas vacíos.
+El modelo no emplea embeddings posicionales ni representaciones de coordenadas o radices discretas, ya que estas se tratan como artefactos de notacion. La invarianza de gauge bajo $SO(d)$ y reescalados positivos se respalda con 177 teoremas en Lean 4.36.0 con axiomas vacios y cero dependencias externas. La deriva empirica maxima de logits en FP32 es de 1,07e-6 bajo 32 rotaciones de Haar en $SO(8)$, con una deriva media de orbita en held-out de 9,15e-9 y tasa de cambio de prediccion de 0,0000. No se dispone de informacion sobre el dataset de entrenamiento, numero de tokens ni si se empleo RLHF o DPO.
 
 ## Capacidades
 
-- Extracción de características relacionales sobre grafos con características de nodo (`[B, L, 12]`) y de arista (`[B, L, L, 9]`), o sobre vectores crudos.
-- Invariancia exacta a rotaciones $SO(d)$ y a reescalados positivos (deriva máxima de logits en FP32 de 1,07e-6 sobre 32 rotaciones de Haar en $SO(8)$).
-- Razonamiento relacional de tres cuerpos: detección de asociatividad algebraica $(a*b)*c = a*(b*c)$ y reglas estructurales.
-- Emparejamiento estructural entre dominios mediante `caelis_interpose.py`, con puntuación de isomorfismo de operadores invariante a $SO(d)$ y gating radial de pre-norma.
-- Evaluación de si un sistema ha aprendido un patrón o solo su notación (tests de rotación, reescalado y renombrado).
-- Integración estándar con `transformers` vía `AutoConfig`/`AutoModel` con `trust_remote_code=True` y `CaelisModel.from_pretrained("ahrazzle/caelis-v1")`.
-- No soporta tool calling, function calling, agentes multi-paso, generación de texto, visión ni audio; no es un modelo generativo.
+- Emparejamiento de estructuras y razonamiento relacional sobre vectores, grafos y operadores.
+- Deteccion de leyes algebraicas de 3 cuerpos, como la asociatividad $(a * b) * c = a * (b * c)$.
+- Invarianza exacta a rotaciones $SO(d)$, reescalados positivos y renombrado de coordenadas.
+- Extraccion de caracteristicas compatible con `transformers` (`AutoModel`, pipeline `feature-extraction`).
+- Evaluacion de si un sistema ha aprendido un patron o solo ha memorizado su notacion.
+- No soporta generacion de texto, tool calling, agentes, vision, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Verificación de pipelines de razonamiento algebraico: dado un conjunto de tripletas de un dominio, Caelis puntúa si la regla de asociatividad se cumple de forma invariante a la representación, útil como test de regresión en sistemas simbólicos.
-- Emparejamiento de operadores entre dominios: con `caelis_interpose.py` se puede comprobar si dos estructuras algebraicas de dominios distintos son isomorfas bajo rotación y reescalado, por ejemplo para traducir reglas entre formalismos.
-- Detección de memorización frente a generalización: al evaluar un modelo o dataset bajo rotaciones de Haar y reescalados, Caelis sirve como referencia de comportamiento invariante y permite aislar si un fallo viene de la notación.
-- Auditoría de representaciones: como extractor de características sobre grafos relacionales pequeños, permite medir estabilidad de embeddings bajo cambios de base ortonormal en experimentos de interpretabilidad.
-- Prototipado de arquitecturas geométricas: con 0,175 M de parámetros y licencia Apache 2.0, es un banco de pruebas para validar ideas de atención relacional, transporte ortogonal y mezcla Walsh-Hadamard antes de escalarlas.
-- Investigación en eficiencia energética: el autor reporta 0,008093 J/consulta frente a 8,763784 J/consulta de un baseline grande medido con NVML a ~49 Hz, lo que lo hace adecuado para estudios comparativos de coste por inferencia en tareas relacionales.
-- Docencia y divulgación: por su tamaño y su base matemática explícita (Cayley-Menger, Gram, $SO(d)$), sirve para ilustrar invariancia de gauge en modelos de aprendizaje.
+- Verificacion de aprendizaje estructural en investigacion: usar Caelis como sonda para distinguir si un modelo o sistema ha aprendido una regla algebraica real o su forma superficial, comparando su accuracy OOD con la de arquitecturas candidatas bajo rotaciones y reescalados controlados.
+- Pruebas de robustez de gauge en pipelines de representacion: integrar Caelis como extractor de caracteristicas invariantes para comprobar si las representaciones de un sistema aguas arriba permanecen estables ante transformaciones ortogonales y cambios de base.
+- Emparejamiento de grafos y estructuras moleculares: aplicar las elevaciones triangulares de 3 cuerpos para comparar subestructuras de grafos donde la notacion (etiquetas, orden de nodos) es arbitraria pero la topologia relacional es la propiedad relevante.
+- Validacion formal de algebra en pipelines de demostracion: aprovechar los 177 teoremas Lean 4 que respaldan las garantias de invarianza y determinante como componente verificado en flujos de razonamiento simbolico asistido.
+- Investigacion en eficiencia energetica de inferencia: emplear el modelo como referencia de bajo consumo (0,008093 J por consulta en NVIDIA A10) para comparar el coste energetico de arquitecturas relacionales frente a LLM de gran escala en tareas acotadas.
+- Prototipado de arquitecturas frontier: usar el checkpoint como base de experimentacion para nuevas variantes de atencion relacional, dado su tamano reducido (174.999 parametros) y su licencia Apache 2.0 permisiva.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor sobre NVIDIA A10, en precisión FP32, para tareas OOD de asociatividad algebraica (E1, E2, E3):
+Resultados reportados por el autor, medidos en NVIDIA A10:
 
-| Modelo | E1 | E2 | E3 | Media OOD | Energía por consulta |
-|---|---|---|---|---|---|
-| Caelis v1 (checkpoint unificado) | 0,9750 | 1,0000 | 0,9969 | 0,9906 | 0,008093 J |
-| Caelis v1 (mejor semilla, E1) | 0,9583 | 1,0000 | 1,0000 | 0,9861 | no disponible |
-| Baseline Stage-1 pairwise | 0,6104 | no disponible | no disponible | no disponible | no disponible |
-| B0 (tokens discretos) | 0,3184 | no disponible | no disponible | no disponible | no disponible |
-| B1 (euclídeo) | 0,2549 | no disponible | no disponible | no disponible | no disponible |
-| B2 (`google/gemma-4-E2B-it`, BF16 zero-shot) | 0,2656 | no disponible | no disponible | no disponible | 8,763784 J |
+| Tarea / metrica | Caelis v1 | Mejor baseline |
+|---|---|---|
+| Accuracy OOD media (held-out) | 0,9861 | 0,3184 (transformer de tokens discretos) |
+| Accuracy OOD media (checkpoint unificado) | 0,9906 | No disponible |
+| E1 (asociatividad algebraica, OOD) | 0,9583 (3 semillas) / 0,9750 (unificado) | 0,6104 (baseline Stage-1 por pares) |
+| E2 (OOD) | 1,0000 | No disponible |
+| E3 (OOD) | 1,0000 / 0,9969 (unificado) | No disponible |
+| Baseline discreto B0 | — | 0,3184 |
+| Baseline euclideo B1 | — | 0,2549 |
+| Baseline `google/gemma-4-E2B-it` BF16 zero-shot (B2) | — | 0,2656 |
+| Energia por consulta | 0,008093 J | 8,763784 J (LLM de 2B) |
 
-El autor indica una ventaja de +72,05 puntos porcentuales en precisión OOD media y 1.082,9x menos energía por consulta frente al baseline B2. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+La ventaja reportada frente al mejor baseline es de +72,05 puntos porcentuales en accuracy OOD, con un consumo energetico 1.082,9 veces menor, medido mediante polling NVML a ~49 Hz. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 MB para los pesos (771.604 bytes en safetensors); el consumo real lo dominan las activaciones del grafo de entrada, no el modelo.
-- GPU recomendadas: cualquier GPU moderna; el autor reporta mediciones en NVIDIA A10. También es viable en CPU.
-- Cabe en cualquier GPU consumer (RTX 4090, RTX 3060, e incluso iGPU) y en entornos sin GPU.
-- Opciones de despliegue: `transformers` con `trust_remote_code=True` (requiere el código custom del repo); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, y por su naturaleza de `feature-extraction` no encaja en esos servidores de generación.
-- Latencia y throughput: no disponibles de forma agregada; el autor aporta telemetría energética (0,008093 J/consulta, muestreo NVML a ~49 Hz) pero no latencias absolutas.
+- VRAM estimada para inferencia: inferior a 1 MB para los pesos en FP32 (771.604 bytes en safetensors), por lo que cabe en cualquier GPU consumer y en CPU.
+- GPU recomendadas: el autor evaluo en NVIDIA A10; cualquier GPU moderna (RTX 4090, A100, H100) es sobradamente suficiente.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer y tambien en CPU.
+- Opciones de despliegue: `transformers` con `custom_code` (requiere `trust_remote_code=True`); no se documentan soportes para vLLM, llama.cpp, Ollama ni TGI, dado que no es un modelo de generacion de texto.
+- Latencia y throughput: no disponibles; el dato de energia por consulta (0,008093 J) sugiere latencias muy bajas, pero no se reportan cifras de throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento OOD | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Caelis v1 | 174.999 | no aplica (grafo) | Extracción relacional invariante | Apache 2.0 | Hugging Face |
-| Baseline B0 (tokens discretos) | no disponible | no disponible | Asociatividad algebraica | no disponible | interno del autor |
-| Baseline B1 (euclídeo) | no disponible | no disponible | Asociatividad algebraica | no disponible | interno del autor |
-| `google/gemma-4-E2B-it` | no disponible | no disponible | Generación general zero-shot | no disponible | Hugging Face |
+| Caelis v1 | 174.999 | No disponible | 0,9861 (media OOD) | Apache 2.0 | Hugging Face |
+| `google/gemma-4-E2B-it` (BF16 zero-shot) | ~2B | No disponible | 0,2656 (baseline B2) | No disponible | Hugging Face |
+| Baseline discreto B0 (transformer de tokens) | No disponible | No disponible | 0,3184 | No disponible | No disponible |
+| Baseline euclideo B1 | No disponible | No disponible | 0,2549 | No disponible | No disponible |
 
-No se dispone de comparativas con modelos de la misma categoría (extractores relacionales invariantes) más allá de los baselines internos del autor; indíquese como "no disponible" cualquier otra comparación.
+La comparativa se limita a los baselines reportados por el autor en la misma evaluacion; no se dispone de modelos directamente equivalentes de la misma categoria (arquitecturas relacionales hiperesfericas de 3 cuerpos) para una comparacion externa.
 
 ## Limitaciones y advertencias
 
-- Modelo de nicho: no genera texto ni mantiene conversaciones; su uso está restringido a extracción de características y scoring relacional.
-- Idiomas: solo inglés (`en`); no hay soporte multilingüe declarado.
-- Tamaño extremo: 0,175 M de parámetros implica capacidad de representación muy limitada fuera de las tareas relacionales para las que fue diseñado.
-- Riesgo de sobreajuste a las tareas E1/E2/E3 del autor: los benchmarks son internos y no hay evaluación en tareas estándar que permita calibrar su generalidad.
-- Requiere `trust_remote_code=True` y código custom (`caelis_interpose.py`), lo que añade superficie de ataque y dependencia del repo del autor en producción.
-- Las garantías de invariancia están respaldadas por 177 teoremas en Lean 4.36.0 y mediciones empíricas en FP32; no se documenta comportamiento en FP16/BF16 ni en cuantización.
-- Licencia Apache 2.0 permite uso comercial, pero al ser una prueba de concepto sin mantenimiento declarado, conviene fijar una revisión concreta del repo.
-- No se documentan sesgos sociales ni de alucinación en el sentido generativo, pero tampoco hay evaluación de robustez frente a entradas malformadas o grafos de gran tamaño.
+- No es un modelo de generacion de texto: no debe emplearse para conversacion, codigo, matematicas generales ni tareas linguisticas.
+- Solo soporta ingles como idioma etiquetado y opera sobre representaciones vectoriales, no sobre texto libre.
+- El rendimiento reportado (0,9861 OOD) procede de evaluaciones internas del autor en tareas E1/E2/E3 especificas; no hay validacion independiente ni benchmarks estandar.
+- Requiere `custom_code` y `trust_remote_code=True` en `transformers`, lo que implica ejecutar codigo del autor.
+- El modelo tiene 111 descargas y 1 like: es un checkpoint de investigacion con adopcion minima y sin soporte comunitario documentado.
+- Las garantias de invarianza dependen de los 177 teoremas Lean 4 y de la implementacion FP32; el comportamiento en cuantizaciones no esta documentado.
+- La licencia Apache 2.0 permite uso comercial, pero la ausencia de validacion externa y de documentacion de entrenamiento desaconseja su uso en produccion sin evaluacion propia.
+- Riesgo de alucinacion no aplica en el sentido habitual (no genera texto), pero si existe riesgo de que el modelo produzca extracciones erroneas fuera de su dominio de entrenamiento, no documentado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ahrazzle/caelis-v1
-- Colección "Frontier Architecture POCs": https://huggingface.co/collections/ahrazzle/frontier-architecture-pocs
-- Repositorio GitHub (Foundation-0/continuum): https://github.com/Foundation-0/continuum
+- Hugging Face: https://huggingface.co/ahrazzle/caelis-v1
+- Coleccion Frontier Architecture POCs: https://huggingface.co/collections/ahrazzle/frontier-architecture-pocs
+- GitHub (Foundation-0/continuum): https://github.com/Foundation-0/continuum
 - Licencia: https://huggingface.co/ahrazzle/caelis-v1/blob/main/LICENSE
-- Perfil del autor: https://huggingface.co/ahrazzle

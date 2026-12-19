@@ -2,90 +2,91 @@
 
 ## Resumen
 
-`openvtla_gear_assembly_dagger_sel_sense_nodrop-ftbest` es un checkpoint de politica robotica (vision-language-action, VLA) desarrollado por el usuario yrpark, orientado a la tarea concreta de ensamblaje de engranajes (gear assembly) en simulacion. Se construye sobre la familia openpi / pi0.5 y sobre el framework openvitac, e incorpora una arquitectura de mezcla de expertos (MoE) por sentido (per-sense MoE), es decir, con expertos especializados por modalidad sensorial, incluyendo senal tactil. El modelo se ha afinado con DAgger (Dataset Aggregation) sobre un modelo ya entrenado con DAgger, no sobre la base de solo demostraciones.
+`openvtla-gear_assembly_dagger_sel_sense_nodrop-ftbest` es un modelo de vision-lenguaje-accion (VLA) para robotica, desarrollado por el usuario de Hugging Face `yrpark` dentro del proyecto `tactile_base`. Se trata de un fine-tuning del modelo `openvtla-gear_assembly-dagger_sel_vdrop_head-r1` (a su vez derivado de la familia `openpi` / `pi0.5` con extensiones `openvitac`) orientado a la tarea concreta de ensamblaje de engranajes (`gear_assembly`) con supervision tactil y entrenamiento DAgger.
 
-El checkpoint corresponde a 3000 pasos de entrenamiento con un schedule de learning rate coseno de 2,5e-5 a 2,5e-6, partiendo del modelo `openvtla-gear_assembly-dagger_sel_vdrop_head-r1` en el paso 4999. El autor advierte explicitamente de que no es directamente comparable con ejecuciones de 5000 pasos desde la base, porque el punto de partida y la longitud del entrenamiento difieren del protocolo descrito en `docs/moe.md`.
+La caracteristica tecnica mas destacable es el uso de una mezcla de expertos (MoE) por sentido (`per-sense MoE`), documentada en `docs/moe.md` del repositorio `YuriPark0123/tactile_base`, combinada con una variante de configuracion `sel_sense_nodrop`. El repositorio ocupa 19,5 GB e incluye checkpoints en los pasos 3000 y 5000, estadisticas de normalizacion, estado del optimizador y registros de entrenamiento.
 
-El repositorio ocupa 9,7 GB e incluye parametros, estadisticas de normalizacion, estado del optimizador (para reanudar el entrenamiento) y artefactos de analisis de contribucion por sentido. La evaluacion en simulador esta pendiente segun la model card, y no hay descargas ni likes registrados. Es un artefacto de investigacion muy especializado, no un modelo de proposito general.
+El modelo es relevante como ejemplo de adaptacion de politicas VLA a tareas de manipulacion fina con informacion tactil, aunque se encuentra en una fase temprana de publicacion: no hay evaluacion en simulador todavia ("Simulator evaluation: pending"), no tiene descargas ni likes, y la licencia es `other` sin terminos detallados en la model card.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language-action (VLA) basada en openpi / pi0.5 con MoE por sentido (per-sense MoE) |
+| Arquitectura | VLA basada en `pi0.5` / `openpi` con extension `openvitac` y MoE por sentido (`per-sense MoE`) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (arquitectura MoE, sin cifra publicada) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | other (licencia no estandar, ver limitaciones) |
-| Formato de pesos | parametros en formato nativo de openpi (`params/`, `assets/`, `train_state/`); no se indica safetensors ni GGUF |
-| Tamano del repositorio | 9,7 GB |
-| Pasos de entrenamiento | 3000 (cosine LR 2,5e-5 a 2,5e-6) |
-| Modelo de partida | yrpark/openvtla-gear_assembly-dagger_sel_vdrop_head-r1 (paso 4999) |
-| Tarea | Ensamblaje de engranajes (gear assembly) en simulacion |
-| Modalidades | Vision, lenguaje, tactil (per-sense) |
+| Licencia | other (sin terminos detallados en la model card) |
+| Formato de pesos | checkpoints por paso (`params/`, `assets/`, `norm stats`, `train_state`); formato de serializacion no especificado |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue el paradigma VLA de openpi (pi0.5): un backbone vision-language que produce acciones motoras condicionadas por observaciones visuales e instrucciones en lenguaje. Sobre esa base, la variante `_sense` introduce una capa MoE por sentido, de modo que distintas modalidades sensoriales (incluida la tactil) disponen de expertos dedicados. La documentacion de referencia del diseno esta en `docs/moe.md` del repositorio `github.com/YuriPark0123/tactile_base`.
+El modelo parte de la familia `openpi` (`pi0.5`) con la extension `openvitac`, y aplica una arquitectura MoE por sentido: cada modalidad sensorial (incluida la tactil) dispone de su propio conjunto de expertos, segun se describe en `docs/moe.md` del repositorio `YuriPark0123/tactile_base`. La configuracion concreta es `openvtla_gear_assembly_dagger_sel_sense_nodrop`, que indica una seleccion de sentidos con la variante `nodrop`.
 
-El entrenamiento usa DAgger sobre un modelo previamente entrenado con DAgger (`vdrop_head-r1`, paso 4999), durante 3000 pasos adicionales con decaimiento coseno del learning rate. El autor senala dos desviaciones respecto del protocolo documentado: el punto de partida no es la base de solo demostraciones y la duracion es de 3000 pasos en lugar de 5000. El repositorio conserva el estado del optimizador en `2999/train_state/` para reanudar hasta 5000 pasos, aunque el autor advierte que el resultado no sera identico a una ejecucion ininterrumpida de 5000 pasos porque el LR se reajusta. No se detallan en la informacion disponible el numero de tokens, la composicion del dataset ni si hubo RLHF o DPO.
+El entrenamiento se realizo en dos fases sobre un modelo ya entrenado con DAgger (`yrpark/openvtla-gear_assembly-dagger_sel_vdrop_head-r1`, paso 4999). La primera fase (`2999/`) cubre 3000 pasos con un schedule coseno de learning rate de 2,5e-5 a 2,5e-6. La segunda (`4999/`, marcada como la recomendada para uso) reanuda desde el paso 3000 durante 2000 pasos adicionales con `--lr-schedule.decay-steps 5000`, lo que hace que el LR vuelva a subir hasta aproximadamente 1,1e-5 en el paso 3000 y decaiga de nuevo a 2,5e-6 en el paso 5000. El autor advierte explicitamente de que `4999/` no es equivalente a un entrenamiento continuo de 5000 pasos, y que estos resultados no son directamente comparables con ejecuciones de 5000 pasos desde el modelo base.
+
+El repositorio incluye ademas `contribution/` (paso 3000) y `contribution_5k/`, generados con `scripts/sense_contribution.py` sobre fotogramas de entrenamiento, para analizar la contribucion de cada sentido. Para inferencia solo se necesitan las carpetas `params/` y `assets/`.
 
 ## Capacidades
 
-- Control robotico viso-motor para tareas de ensamblaje de precision (insercion de engranajes) en simulacion.
-- Percepcion multimodal: vision, lenguaje e informacion tactil integradas mediante expertos por sentido.
-- Seguimiento de instrucciones en lenguaje para condicionar la politica de accion.
-- Aprendizaje por imitacion con DAgger, lo que permite mejorar a partir de correcciones humanas en el bucle.
-- Analisis de contribucion por sentido: el repositorio incluye `contribution/` con scripts (`sense_contribution.py`) para medir el peso de cada modalidad.
-- No se documentan capacidades de tool calling, agentes multi-paso, generacion de codigo ni thinking mode; es un modelo de accion, no un LLM conversacional.
+- Generacion de acciones de robot para tareas de manipulacion (politica VLA), en concreto ensamblaje de engranajes.
+- Procesamiento multimodal con integracion de informacion tactil mediante MoE por sentido.
+- Entrenamiento con DAgger (aprendizaje por agregacion de datos), lo que implica capacidad de corregir desviaciones respecto a la politica del experto.
+- Analisis de contribucion por sentido mediante las utilidades incluidas en el repositorio.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible.
+- Modo de razonamiento extendido (etiquetas think): no disponible.
 
 ## Casos de uso
 
-- Investigacion en manipulacion robotica de precision: usar el checkpoint como referencia para estudiar el efecto de un MoE por sentido en tareas de ensamblaje con tolerancias ajustadas.
-- Ablacion de modalidad tactil: con `contribution/` y `sense_contribution.py` se puede cuantificar cuanto aporta la senal tactil frente a la vision en el exito de la tarea.
-- Reproduccion de experimentos DAgger: el estado del optimizador permite reanudar el entrenamiento y comparar curvas de aprendizaje frente a ejecuciones de 5000 pasos.
-- Base para fine-tuning en tareas de ensamblaje analogas: al partir de un modelo ya entrenado con DAgger, sirve como inicializacion para variantes de la misma familia de tareas.
-- Evaluacion de arquitecturas MoE por sentido en simulacion: util para comparar el diseno `_sense` frente a variantes `_vdrop` u otras de la misma familia.
-- Docencia y divulgacion tecnica: ejemplo concreto de pipeline VLA con DAgger, senal tactil y mezcla de expertos para explicar el estado del arte en robotica aprendida.
-- Integracion en pipelines de evaluacion en simulador: el checkpoint puede cargarse con solo `params/` y `assets/` para lanzar rollouts y medir tasas de exito.
+- Ensamblaje de engranajes en linea de produccion: el modelo actua como politica de control para insertar y encajar engranajes, usando la señal tactil para detectar contacto y ajustar la accion; es adecuado porque el fine-tuning se ha realizado especificamente sobre esa tarea.
+- Investigacion en manipulacion tactil: sirve como referencia para estudiar el efecto de un MoE por sentido frente a una politica monolitica, gracias a los scripts de contribucion por sentido incluidos.
+- Evaluacion de tecnicas DAgger en robotica: el checkpoint permite comparar una politica entrenada con DAgger frente a variantes sin agregacion de datos, ya que el autor documenta la cadena de fine-tuning.
+- Integracion en simuladores de robotica: el modelo puede cargarse en un pipeline de simulacion para validar politicas antes de transferirlas a hardware real, aunque la evaluacion en simulador esta pendiente segun la model card.
+- Desarrollo de politicas VLA con sensores adicionales: la configuracion `per-sense MoE` es reutilizable como plantilla para anadir nuevas modalidades sensoriales a un modelo `pi0.5`.
+- Reproduccion de experimentos de aprendizaje por imitacion: los logs de entrenamiento (`train_log.txt`, `train_log_5k.txt`) y el estado del optimizador permiten reproducir o continuar el entrenamiento desde el paso 5000.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente "Simulator evaluation: pending", por lo que no hay tasas de exito ni metricas comparativas.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente "Simulator evaluation: pending".
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precision; el repositorio pesa 9,7 GB incluyendo estado del optimizador, por lo que los pesos de inferencia (`params/` + `assets/`) son una fraccion de ese total. Como referencia, un checkpoint de este orden suele requerir entre 16 y 48 GB de VRAM segun precision, pero el dato no esta confirmado en la informacion disponible.
-- GPU recomendadas: no disponible. Por el tamano del artefacto, es probable que requiera GPU de datacenter (A100, H100) o GPUs de consumo de gama alta con suficiente VRAM, pero no se especifica.
-- Compatibilidad con GPU de consumo: no confirmada.
-- Opciones de despliegue: el pipeline nativo es openpi (`scripts/train.py`, carga de `params/` y `assets/`). No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que estan orientados a LLMs de texto y no a politicas VLA.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible; el repositorio ocupa 19,5 GB e incluye checkpoints, estadisticas y estado del optimizador, por lo que el peso real de `params/` y `assets/` es menor que el tamano total del repo.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: no disponible; el proyecto se apoya en el ecosistema `openpi` (`pi0.5`), por lo que el despliegue previsible pasa por los scripts de inferencia de ese proyecto.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| openvtla-gear_assembly-dagger_sel_sense_nodrop-ftbest | no disponible | no disponible | Ensamblaje de engranajes (VLA + tactil, MoE por sentido) | other | Hugging Face (0 descargas) |
-| yrpark/openvtla-gear_assembly-dagger_sel_vdrop_head-r1 | no disponible | no disponible | Ensamblaje (variante `_vdrop`) | no disponible | Hugging Face (modelo de partida) |
-| openpi / pi0.5 (base) | no disponible | no disponible | Politica VLA general | no disponible | Repositorio openpi |
+| `yrpark/openvtla-gear_assembly-dagger_sel_sense_nodrop-ftbest` | no disponible | no disponible | sin evaluacion publicada | other | Hugging Face, 0 descargas |
+| `yrpark/openvtla-gear_assembly-dagger_sel_vdrop_head-r1` | no disponible | no disponible | no disponible | no disponible | Hugging Face (modelo base del fine-tuning) |
+| `pi0.5` / `openpi` (familia base) | no disponible | no disponible | no disponible en la informacion proporcionada | no disponible | repositorio `openpi` |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
+No se dispone de datos suficientes para comparar parametros, contexto ni rendimiento con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Evaluacion en simulador pendiente: no hay evidencia publicada de exito en la tarea, por lo que no debe asumirse un rendimiento concreto.
-- No comparable con ejecuciones de 5000 pasos desde la base: el autor lo advierte de forma explicita por el punto de partida y la longitud del entrenamiento.
-- Especifico de una unica tarea (ensamblaje de engranajes): no es un modelo de proposito general ni un LLM conversacional.
-- Licencia "other": no se detallan los terminos, por lo que el uso comercial requiere revisar la licencia del repositorio y de los proyectos upstream (openpi, openvitac) antes de cualquier despliegue.
-- Sin datos de sesgos, alucinacion o cobertura idiomatica: no aplica el marco de un LLM de texto, pero tampoco se documenta el comportamiento fuera de la distribucion de entrenamiento.
-- Riesgo de sobreajuste a la simulacion: no se documenta transferencia a robot real (sim-to-real).
-- Repositorio de investigacion con 0 descargas y 0 likes: sin validacion externa por parte de la comunidad.
-- El estado del optimizador incluido permite reanudar, pero el reajuste del LR al reanudar altera la trayectoria de entrenamiento.
+- Sesgos conocidos: no disponible.
+- Riesgo de alucinacion: no aplica en el sentido habitual de generacion de texto, pero no hay evaluacion de robustez de la politica en entornos no vistos.
+- Limitaciones de contexto o idioma: no disponible.
+- Restricciones de licencia: la licencia es `other` y la model card no detalla los terminos; es necesario consultar el repositorio `tactile_base` o contactar con el autor antes de cualquier uso comercial.
+- La evaluacion en simulador esta pendiente, por lo que no hay evidencia publicada de rendimiento en la tarea objetivo.
+- El checkpoint `4999/` no equivale a un entrenamiento continuo de 5000 pasos: el learning rate se reinicio al reanudar, lo que introduce una diferencia respecto a una ejecucion ininterrumpida.
+- Los resultados no son directamente comparables con ejecuciones de 5000 pasos desde el modelo base, segun advierte el propio autor.
+- El modelo tiene 0 descargas y 0 likes, y fue creado y actualizado el mismo dia (2026-12-12), por lo que no hay validacion externa de la comunidad.
+- No se especifican formatos de cuantizacion ni requisitos de hardware, lo que dificulta planificar su despliegue en produccion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/yrpark/openvtla-gear_assembly-dagger_sel_sense_nodrop-ftbest
-- Modelo de partida: https://huggingface.co/yrpark/openvtla-gear_assembly-dagger_sel_vdrop_head-r1
-- Repositorio de referencia (docs/moe.md): https://github.com/YuriPark0123/tactile_base
+- Hugging Face: https://huggingface.co/yrpark/openvtla-gear_assembly-dagger_sel_sense_nodrop-ftbest
+- Modelo base del fine-tuning: https://huggingface.co/yrpark/openvtla-gear_assembly-dagger_sel_vdrop_head-r1
+- Repositorio de codigo: https://github.com/YuriPark0123/tactile_base
+- Documentacion del MoE por sentido: `docs/moe.md` dentro de https://github.com/YuriPark0123/tactile_base
+- Script de contribucion por sentido: `scripts/sense_contribution.py` dentro de https://github.com/YuriPark0123/tactile_base

@@ -2,90 +2,103 @@
 
 ## Resumen
 
-COCFARM Tactical ONNX es un modelo de deteccion de objetos exportado a formato ONNX, especializado en identificar defensas y estructuras del videojuego Clash of Clans en capturas de pantalla. Lo desarrolla el usuario azttech como componente del proyecto COCFARM, una herramienta de analisis tactico orientada a la inferencia local en CPU. El modelo se basa en la arquitectura YOLO11s y se distribuye como pesos ONNX verificados para su uso con onnxruntime, opencv-python y numpy, sin necesidad de un entorno PyTorch en tiempo de ejecucion.
+COCFARM Tactical ONNX (versión 3.0.0) es un detector de objetos basado en YOLOv11s, exportado a formato ONNX y optimizado para inferencia en CPU, desarrollado por el usuario azttech. Su propósito es identificar 22 clases de edificios y elementos defensivos de Clash of Clans (ayuntamiento, torres inferno, lanzacohetes, muros de almacenamiento, etc.) en capturas de la aldea, y proporcionar metadatos de política táctica para el escaneo de bases y la selección de hechizos con bloqueo de oleadas en tiempo real.
 
-El modelo resuelve un problema muy acotado: la deteccion automatica de 16 clases de estructuras defensivas (cañones, torres, morteros, xbows, infiernos, aguilas, etc.) sobre imagenes de 640x640 pixeles. Su relevancia es practica para desarrolladores que construyen asistentes de planificacion de ataques o herramientas de analisis de bases, ya que permite integrar vision por computador en pipelines ligeros sin dependencias pesadas.
+El modelo se distribuye como un paquete de dos ficheros: `coc_defenses.onnx` (pesos del detector) y `coc_defenses.json` (metadatos de política dinámica con umbrales por clase, IoU cruzado entre clases, pesos de rol y posiciones de hechizos). El repositorio ocupa aproximadamente 0,1 GB y se ejecuta mediante ONNX Runtime sin necesidad de GPU, con una latencia mediana de 78,2 ms por imagen a 640x640.
 
-Se trata de un modelo de nicho, con cero descargas y cero likes en el momento de la consulta, y con informacion tecnica limitada en la model card: no se detallan parametros totales, contexto (no aplica, es vision), ni resultados de benchmarks. La licencia es CC BY 4.0, lo que permite uso comercial con atribucion.
+Su relevancia radica en que combina un detector YOLOv11s afinado con aumentos específicos del dominio (ambientes invernales, nocturnos y tintes de aura de hechizo) con una capa de metadatos tácticos que permite a un agente automatizado priorizar objetivos y coordinar el uso de hechizos, todo bajo licencia CC BY 4.0 y con despliegue puramente local en CPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLO11s (deteccion de objetos, single-stage) |
-| Parametros totales | no disponible (variante "s" de YOLO11; cifra exacta no publicada en la model card) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision; entrada de imagen 640x640) |
-| Tipos de cuantizacion | no disponible (se distribuye en ONNX, opset 12; no se documentan variantes cuantizadas) |
-| Idiomas soportados | no disponible (no procesa texto) |
+| Arquitectura | YOLOv11s (detector de objetos de una etapa), exportado a ONNX |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de vision, no de lenguaje) |
+| Tipos de cuantizacion | No disponible (se distribuye en ONNX; el autor no detalla variantes cuantizadas) |
+| Idiomas soportados | No aplica (modelo de vision) |
 | Licencia | CC BY 4.0 |
-| Formato de pesos | ONNX (`coc_defenses.onnx`), con lista de clases y umbrales en `coc_defenses.json` |
+| Formato de pesos | ONNX (`coc_defenses.onnx`) + metadatos JSON (`coc_defenses.json`) |
+| Resolucion de entrada | 640x640 |
+| Numero de clases | 22 |
+| Libreria de inferencia | onnxruntime |
+| Tamano del repositorio | ~0,1 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es YOLO11s, un detector de objetos de una sola etapa de la familia Ultralytics YOLO11, exportado a ONNX con opset 12 y entrada fija de 640x640 pixeles. El modelo fue exportado desde el checkpoint `roshanasad/coc-defense-detector`, que a su vez se entreno sobre el dataset `keremberke/clash-of-clans-object-detection` bajo licencia CC BY 4.0. La model card no proporciona detalles sobre el numero de tokens de entrenamiento (no aplica), composicion exacta del dataset, numero de imagenes, epocas ni tecnicas de aumento de datos.
+El modelo es un YOLOv11s de detección de objetos de una etapa, entrenado para localizar y clasificar 22 clases del dominio Clash of Clans: `ad`, `airsweeper`, `eagle`, `inferno`, `scattershot`, `monolith`, `firespitter`, `spell_tower`, `xbow`, `wizztower`, `clancastle`, `townhall`, `bombtower`, `mortar`, `cannon`, `archertower`, `heropad`, `gold_storage`, `elixir_storage`, `dark_storage`, `collector` y `giga_bomb`. La inferencia se realiza sobre imágenes de 640x640 y el postprocesado aplica NMS con un IoU cruzado entre clases de 0,48 y umbrales de confianza calibrados por clase (`class_conf`).
 
-La innovacion principal del artefacto no esta en el entrenamiento sino en el empaquetado: se ofrecen pesos ONNX verificados para inferencia 100% local en CPU mediante onnxruntime, eliminando la dependencia del runtime de PyTorch. El repositorio incluye un fichero JSON con la lista de 16 clases y los umbrales por defecto, lo que facilita la integracion directa en aplicaciones de vision. No se documenta uso de RLHF, DPO ni tecnicas de decodificacion especulativa, ya que no aplican a este tipo de modelo.
+El entrenamiento se realizó sobre la unión de cuatro conjuntos de datos con licencia CC BY 4.0 (`Pranjal-ClashOfClan-yolo11`, `keremberke/clash-of-clans-object-detection`, `5wybysbth/ClashOfClans-HomeVillage-Detection` y `roshanasad/coc-defense-detector`), con 990 imágenes de entrenamiento y 50 de validación pura. Se aplicaron aumentos específicos del dominio: ambientación invernal y nocturna, tintes de aura de hechizo (púrpura para Rage, dorado para Warden, cian para Freeze), escalado por compresión y negativos duros de fondo vacío. El paquete JSON asociado define metadatos de política dinámica: `class_conf`, `cross_iou`, `role_weights` (`core`, `freeze`, `zap`, `rage`, `threat`) y `spell_tiles`.
 
 ## Capacidades
 
-- Deteccion de objetos en imagenes de 640x640 pixeles, con salida de cajas delimitadoras y clases.
-- Reconocimiento de 16 clases de estructuras de Clash of Clans: `ad`, `airsweeper`, `bombtower`, `canon`, `clancastle`, `eagle`, `inferno`, `kingpad`, `mortar`, `queenpad`, `rcpad`, `scattershot`, `th13`, `wardenpad`, `wizztower`, `xbow`.
-- Inferencia local en CPU con onnxruntime, sin necesidad de GPU ni de PyTorch.
-- Integracion con opencv-python y numpy para preprocesado y postprocesado de imagenes.
-- Umbrales de confianza y NMS configurables a traves del fichero JSON incluido.
-- No soporta tool calling, agentes, razonamiento multi-paso, texto, audio ni capacidades multilingues.
+- Detección de objetos en imágenes de aldeas de Clash of Clans con 22 clases de edificios y elementos defensivos.
+- Localización con cajas delimitadoras y puntuaciones de confianza por clase.
+- Postprocesado con NMS de IoU cruzado entre clases (0,48) y umbrales de confianza calibrados por clase.
+- Metadatos de política táctica: pesos de rol (`core`, `freeze`, `zap`, `rage`, `threat`) para priorizar objetivos.
+- Soporte de selección de hechizos mediante `spell_tiles` y bloqueo de oleadas en tiempo real.
+- Inferencia en CPU mediante ONNX Runtime con `ORT_ENABLE_ALL`.
+- Robustez ante variaciones visuales: ambientes invernales, nocturnos, tintes de aura de hechizo y compresión de imagen.
+- No soporta generación de texto, tool calling, agentes de lenguaje ni capacidades multilingües; es exclusivamente un modelo de visión por computador.
 
 ## Casos de uso
 
-- Planificacion de ataques en Clash of Clans: el modelo detecta las defensas presentes en una captura de la base enemiga y permite a una herramienta calcular rutas de ataque o priorizar objetivos segun el armamento identificado.
-- Asistentes de analisis de bases para clanes: integrado en una aplicacion de escritorio o web, el modelo procesa capturas de pantalla y genera un inventario estructurado de defensas para comparar bases entre miembros del clan.
-- Automatizacion de scouting en herramientas de terceros: al ejecutarse en CPU con onnxruntime, puede desplegarse en servidores modestos o incluso en el navegador mediante ONNX Runtime Web para analizar imagenes subidas por el usuario.
-- Generacion de datasets etiquetados: el detector puede usarse como pre-etiquetador para anotar nuevas capturas de bases y acelerar la creacion de datasets propios de vision.
-- Investigacion en vision por computador aplicada a videojuegos: sirve como caso de estudio reproducible de exportacion YOLO11 a ONNX y de inferencia en CPU, util para docencia o pruebas de concepto.
-- Modulo de vision en bots o herramientas de asistencia: puede integrarse en pipelines que capturan la pantalla del juego y necesitan localizar estructuras concretas para tomar decisiones automatizadas, siempre respetando los terminos de servicio aplicables.
-- Control de calidad de capturas: verificar que una imagen contiene las defensas esperadas antes de procesarla en etapas posteriores del pipeline.
+- Automatización de granjas en Clash of Clans: el detector identifica en cada captura los edificios defensivos y los almacenes, permitiendo a un bot decidir qué objetivos atacar y en qué orden según los `role_weights` del JSON de política.
+- Escaneo de bases para planificación de ataques: a partir de las cajas detectadas y las clases identificadas, un agente puede reconstruir la disposición de la aldea y calcular rutas de ataque o puntos de despliegue.
+- Selección de hechizos con bloqueo de oleadas: los `spell_tiles` y los pesos de rol permiten coordinar el lanzamiento de hechizos (Rage, Freeze, Zap) en el momento y la posición adecuados durante un ataque en curso.
+- Detección de objetivos prioritarios en tiempo real: con 78,2 ms de latencia mediana en CPU, el modelo puede procesar capturas a más de 10 fps en un equipo sin GPU, suficiente para seguir el ritmo de una partida.
+- Análisis de composición de aldeas para investigación o estadística: procesar lotes de capturas para inventariar qué defensas aparecen con más frecuencia y en qué configuraciones.
+- Despliegue en entornos con recursos limitados: al ejecutarse en CPU con ONNX Runtime, puede integrarse en servidores pequeños, contenedores o dispositivos embebidos sin necesidad de acelerador gráfico.
+- Integración en pipelines de visión con postprocesado personalizado: el par ONNX + JSON permite sustituir los umbrales por clase o los pesos de rol sin reentrenar el modelo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Metrica | Valor |
+|---|---|
+| mAP@50 (validacion) | 0,8744 (+0,0274 respecto a v2.0.0) |
+| mAP@50-95 (validacion) | 0,6825 |
+| Latencia de inferencia en CPU (mediana) | 78,2 ms |
+| Latencia de inferencia en CPU (p95) | 81,3 ms |
+| Entorno de medida | ONNX Runtime CPU, `ORT_ENABLE_ALL`, entrada 640x640 |
+| IoU cruzado entre clases para NMS | 0,48 |
+
+No se han publicado resultados de benchmarks frente a otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en el modo documentado, ya que el modelo esta pensado para CPU con onnxruntime. En GPU, una YOLO11s en ONNX requiere tipicamente menos de 2 GB de VRAM, aunque no se documenta cifra oficial.
-- GPU recomendadas: cualquier GPU compatible con ONNX Runtime (CUDA o TensorRT); no se especifican modelos concretos en la model card.
-- Cabe en GPU de consumo: si, cualquier GPU moderna con al menos 2 GB de VRAM deberia poder ejecutar la variante "s" en ONNX, aunque no hay datos oficiales de rendimiento.
-- Opciones de despliegue: onnxruntime (CPU o GPU), opencv-python para preprocesado, numpy para postprocesado; tambien es posible usar ONNX Runtime Web para despliegue en navegador.
-- Latencia y throughput estimados: no disponibles. Al ser una YOLO11s a 640x640, en CPU moderna se espera un orden de decenas de milisegundos por imagen, pero no se confirma en la documentacion.
+- VRAM estimada: no aplica para el modo CPU documentado; el modelo está optimizado para ejecutarse en CPU con ONNX Runtime.
+- GPU recomendadas: no disponibles en la documentación; al ser un YOLOv11s de 640x640, cualquier GPU con soporte ONNX Runtime (por ejemplo, RTX 3060 o superior) podría acelerar la inferencia, pero el autor no publica cifras para GPU.
+- Cabe en consumer GPU: sí, por el tamaño reducido del modelo (repositorio de ~0,1 GB), aunque no se documentan requisitos mínimos de VRAM.
+- Opciones de despliegue: ONNX Runtime (modo CPU con `ORT_ENABLE_ALL`); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un detector de objetos.
+- Latencia y throughput estimados: 78,2 ms mediana y 81,3 ms p95 por imagen en CPU, lo que equivale a aproximadamente 12-13 imágenes por segundo en un solo hilo de ejecución secuencial.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Parametros | Entrada | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| azttech/cocfarm-tactical-onnx | YOLO11s (ONNX) | no disponible | 640x640 | CC BY 4.0 | Hugging Face |
-| roshanasad/coc-defense-detector | YOLO (checkpoint origen) | no disponible | no disponible | no disponible | Hugging Face |
-| keremberke/clash-of-clans-object-detection (dataset) | no aplica (dataset) | no aplica | no aplica | CC BY 4.0 | Hugging Face |
-| Ultralytics YOLO11s (modelo base) | YOLO11s | ~9,4 M (cifra publica de Ultralytics, no confirmada en esta ficha) | 640x640 | AGPL-3.0 / Enterprise | Ultralytics |
+| Modelo | Arquitectura | Clases | Entrada | Licencia | Formato | Rendimiento publicado |
+|---|---|---|---|---|---|---|
+| COCFARM Tactical ONNX 3.0.0 | YOLOv11s | 22 (Clash of Clans) | 640x640 | CC BY 4.0 | ONNX + JSON | mAP@50 0,8744; mAP@50-95 0,6825; 78,2 ms CPU |
+| YOLOv11s generico (Ultralytics) | YOLOv11s | 80 (COCO) | 640x640 | AGPL-3.0 / comercial | PyTorch, ONNX | No comparable en dominio Clash of Clans |
+| Detector v2.0.0 del mismo autor | YOLOv11s | No disponible | 640x640 | CC BY 4.0 | No disponible | mAP@50 inferior en 0,0274 respecto a v3.0.0 |
 
-No se dispone de datos de rendimiento comparativo entre estas alternativas en la informacion proporcionada.
+No se dispone de datos publicados de otros detectores específicos de Clash of Clans en la información proporcionada para establecer una comparativa cuantitativa adicional.
 
 ## Limitaciones y advertencias
 
-- El modelo esta entrenado exclusivamente sobre imagenes de Clash of Clans; su rendimiento fuera de ese dominio sera deficiente.
-- No se documentan metricas de precision (mAP, precision, recall) ni resultados de validacion, por lo que se desconoce su calidad real.
-- La lista de clases es fija (16 estructuras); no detecta tropas, edificios no defensivos ni niveles de mejora.
-- La resolucion de entrada esta fijada a 640x640; capturas con relaciones de aspecto muy distintas requeriran redimensionado y podrian degradar la deteccion.
-- No hay informacion sobre sesgos del dataset de entrenamiento ni sobre su composicion demografica o de escenarios.
-- Riesgo de alucinacion: como todo detector de objetos, puede generar falsos positivos en imagenes con elementos visualmente similares a las defensas.
-- Licencia CC BY 4.0: permite uso comercial con atribucion, pero el modelo base YOLO11 de Ultralytics esta bajo AGPL-3.0, lo que puede imponer obligaciones adicionales segun el uso; conviene revisar la cadena de licencias.
-- El uso de herramientas de asistencia en juegos puede entrar en conflicto con los terminos de servicio del juego; el desarrollador debe evaluar el riesgo legal.
-- Repositorio con cero descargas y sin comunidad: no hay garantias de mantenimiento ni soporte.
-- La fecha de creacion indicada (2026-12-13) es futura respecto a la fecha habitual de consulta; conviene verificar la integridad del repositorio.
+- Sesgos conocidos: el entrenamiento se realizó con 990 imágenes, un volumen reducido que puede provocar un rendimiento inferior en configuraciones de aldea, niveles de ayuntamiento o aspectos visuales poco representados en el conjunto de datos.
+- Riesgo de falsos positivos y negativos: aunque el mAP@50 es alto (0,8744), el mAP@50-95 (0,6825) indica que la localización precisa de cajas puede degradarse en objetos pequeños o solapados.
+- Limitaciones de dominio: el modelo solo detecta las 22 clases definidas; no reconoce tropas, hechizos en vuelo ni elementos no incluidos en el conjunto de entrenamiento.
+- Dependencia de la resolución: la inferencia está fijada a 640x640; capturas con relaciones de aspecto o escalas muy distintas pueden requerir preprocesado adicional.
+- Restricciones de licencia: CC BY 4.0 permite uso comercial con atribución; es necesario citar al autor y la licencia en cualquier redistribución o producto derivado.
+- Caveats para producción: el modelo no incluye lógica de decisión completa; los metadatos JSON (`class_conf`, `role_weights`, `spell_tiles`) deben interpretarse y aplicarse mediante código externo, y su calibración puede requerir ajustes según el entorno de captura.
+- Sin soporte multilingüe ni de texto: no es adecuado para tareas de lenguaje, razonamiento simbólico ni agentes conversacionales.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validación comunitaria publicada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/azttech/cocfarm-tactical-onnx
-- Checkpoint de origen: https://huggingface.co/roshanasad/coc-defense-detector
-- Dataset de entrenamiento: https://huggingface.co/datasets/keremberke/clash-of-clans-object-detection
-- Ultralytics YOLO11 (modelo base): https://github.com/ultralytics/ultralytics
-- ONNX Runtime: https://onnxruntime.ai/
+- Repositorio de datos `Pranjal-ClashOfClan-yolo11`: no disponible como enlace directo en la información proporcionada
+- Repositorio de datos `keremberke/clash-of-clans-object-detection`: no disponible como enlace directo en la información proporcionada
+- Repositorio de datos `5wybysbth/ClashOfClans-HomeVillage-Detection`: no disponible como enlace directo en la información proporcionada
+- Repositorio de datos `roshanasad/coc-defense-detector`: no disponible como enlace directo en la información proporcionada
+- Paper, blog o demo adicionales: no disponibles en la información proporcionada

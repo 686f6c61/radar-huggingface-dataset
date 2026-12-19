@@ -2,110 +2,98 @@
 
 ## Resumen
 
-SiliQwen 2.0 es un modelo de generación de texto derivado de Qwen/Qwen2.5-1.5B-Instruct, publicado por el autor ahrazzle bajo el sello Moissanite Labs / Foundation-0. No se trata de un modelo entrenado desde cero, sino de una compilación cuantizada y un motor de inferencia bare-metal escrito en C++20 y CUDA para arquitecturas `sm_86` (Ampere). El repositorio empaqueta los pesos del modelo base en un formato propietario `.slqw` con cuantización de celosía, junto con kernels CUDA optimizados que evitan el derrame de registros.
+SiliQwen 2.0 es una redistribución cuantizada y de inferencia "bare-metal" de Qwen2.5-1.5B-Instruct, un modelo de chat de 1.500 millones de parámetros con arquitectura transformer de 28 capas, vocabulario de 151.936 tokens y embeddings atados. Lo publica ahrazzle (Moissanite Labs / Foundation-0) como segunda generación de la línea SiliQwen, y sustituye el esquema de rotación de la versión 1.0 por la base Hadamard Sloane `Had.16.3` junto con realimentación de error basada en la gramática de activaciones, mientras que las dos capas de borde (`L0` y `L27`) se almacenan en un formato de mayor precisión de 8,25 bits por peso.
 
-La propuesta técnica se centra en tres ejes: una cuantización de 4 bits con transformada de Hadamard de Sloane (`Had.16.3`) y realimentación de error basada en la gramiana de activaciones (`U-1`), una protección de bits de capa `L0`/`L27` en `MXFP8` (`8.25 bpw`), y un motor de decodificación de 49 kernels con gráficos CUDA. Según la model card, esto eleva el SQNR medio de salida a `44.055 dB` a `4.500 bpw` y alcanza `203.89 tok/s` en `B=1` y `1,430.17 tok/s` en `B=16` sobre hardware Ampere.
-
-El modelo es relevante para quienes investigan cuantización extrema, motores de inferencia de bajo nivel y tolerancia a fallos en memoria (SECDED, rollback DED) aplicados a LLM pequeños. El tamaño del repositorio es de 0.9 GB y hereda la licencia Apache 2.0 del modelo base.
+El interés no está en el modelo base, sino en el formato de compresión y en el motor de ejecución: el archivo `.slqw` ocupa 912.714.688 bytes (870,43 MiB, 4,7304 bits por peso de archivo) y se ejecuta sobre un motor propio en C++20/CUDA para GPU NVIDIA `sm_86`, no sobre `transformers`. Incluye corrección de errores en línea Hamming(72, 64) SECDED con rollback de doble error y digests de integridad IRIS. Está orientado a investigadores que evalúan calidad de cuantización y ejecución Ampere de bajo nivel, no a un asistente alojado de propósito general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2), 28 capas, embeddings atados, vocabulario 151.936 |
-| Parametros totales | 1.5B (heredados de Qwen2.5-1.5B-Instruct) |
+| Arquitectura | Transformer Qwen2 (28 capas, vocabulario de 151.936 tokens, embeddings atados) |
+| Parametros totales | 1.500 millones (modelo base Qwen2.5-1.5B-Instruct); 255.950.400 palabras de peso de 64 bits verificadas por IRIS |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | Hasta 131.072 tokens en configuracion `B=1` (arena estatica de 128K); `B=16 @ 8K` |
-| Tipos de cuantizacion | `4.500 bpw` `U-1` en `L1..L26` y `lm_head_g32`; `8.25 bpw` `MXFP8` (`E4M3FN` + `UE8M0`) en `L0`/`L27`; payload de archivo `4.7304 bpw` |
+| Longitud de contexto | 128K en configuracion `B=1` (arena estatica de 4.584,44 MiB); 8K en `B=16` |
+| Tipos de cuantizacion | `U-1` a 4,500 bpw en `L1..L26` y `lm_head`; `MXFP8` a 8,25 bpw en `L0`/`L27`; archivo completo a 4,7304 bpw |
 | Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache 2.0 (heredada de Qwen2.5-1.5B-Instruct) |
-| Formato de pesos | `.slqw` (archivo propietario de 912.714.688 B), con cabecera CRC-32 y paridad `Hamming(72, 64)` inline |
+| Formato de pesos | Archivo propietario `.slqw` (`siliqwen_2.0_u1_mxfp8.slqw`), no safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Qwen2.5-1.5B-Instruct, un transformer decoder-only de 28 capas con embeddings atados y vocabulario de 151.936 tokens. Sobre esa arquitectura, SiliQwen 2.0 no reentrena el modelo: aplica una rotacion ortogonal en bloques de 16 elementos mediante la base de Hadamard de Sloane `Had.16.3` (`0.25 * H_{16,3}`, `rot_mode = 1`) y cuantiza a nibbles de complemento a dos de 4 bits con escala `FP16`, resultando en `4.500 bpw` de payload de cable. Las capas interiores `L1..L26` y la cabeza de salida atada (`lm_head_g32`, 183 operadores lineales, 45.312.000 grupos con `g=32`) usan esta ruta `U-1` con realimentacion de error de Cholesky sobre la gramiana de activaciones, con proporcion `(0.9297, 0.0703)`. Las capas de borde `L0` y `L27` (14 operadores lineales, 2.924.544 grupos) se protegen en `MXFP8` (`E4M3FN` + `UE8M0`) a `8.25 bpw` para mitigar valores atipicos.
+No hay entrenamiento nuevo: SiliQwen 2.0 es una repackaging de inferencia de Qwen2.5-1.5B-Instruct. La innovación está en la cuantización. Cada bloque de 16 pesos se rota a una base equilibrada mediante la matriz Hadamard Sloane `Had.16.3` (16x16 con entradas racionales exactas, sin los índices de permutación en tiempo de ejecución del esquema `Block-H4` anterior) y se redondea; el error de redondeo se propaga al bloque siguiente ponderado por la intensidad real de cada canal de entrada (realimentación de error por gramática de activaciones, esquema `U-1`). Las capas extremas `L0` y `L27`, donde se concentran los valores atípicos, se guardan en `MXFP8` a 8,25 bits.
 
-El motor de inferencia es un binario C++20/CUDA `sm_86` con 49 kernels que fusionan GEMV `int32_t` de 3 limbs radix-128 `dp4a22` para `B=1` y GEMM de Tensor Core `mma.sync.aligned.m16n8k16` con split `FP16` para `B=16`, junto con decodificacion de nibbles de 14 bits y dequantizacion `MXFP8`. Todos los kernels estan limitados a `<= 48` registros, con `0 B` de pila, `0 B` de memoria local y `0 B` de derrame, verificado con `compute-sanitizer --tool memcheck` sin errores. La integridad se cubre con `Hamming(72, 64)` SECDED inline, rollback DED para `(B, t)` arbitrario y verificacion `Murmur3-fmix32` `IRIS` con cobertura del 100%. No se documentan en la informacion disponible detalles sobre el dataset de entrenamiento, tokens vistos, RLHF o DPO del modelo base mas alla de su procedencia Qwen2.5.
+El motor de ejecución es un grafo CUDA de 49 kernels con cero derrames: cada kernel se limita a 48 registros, con 0 bytes de pila y 0 bytes de spill, verificado por ausencia de instrucciones SASS `LDL`/`STL` en el binario, el objeto y la librería compartida. La integridad se protege con Hamming(72, 64) SECDED en línea: un error de un bit se corrige y un error de dos bits descarta el paso y restaura la instantánea de caché KV guardada. Los digests `Murmur3-fmix32` IRIS cubren las 255.950.400 palabras de peso y, por paso, 251.456 palabras.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, heredada de Qwen2.5-1.5B-Instruct.
-- Razonamiento de multiples pasos y respuesta a instrucciones del modelo base.
-- Generacion de codigo y matematicas basicas (el modelo base esta evaluado en GSM8K en la model card de SiliQwen para medir degradacion por cuantizacion).
-- Soporte de tool calling y function calling heredado del modelo base (no se detalla en la model card de SiliQwen).
-- Capacidades multilingues limitadas al ingles segun el campo `language` del repositorio.
-- Decodificacion de alto rendimiento con graficos CUDA y atencion a contextos largos (hasta 128K en `B=1`).
-- Tolerancia a fallos de memoria: correccion SECDED y rollback DED en pesos y estados KV.
-- No se documentan capacidades de vision, audio ni modo thinking.
+- Generación de texto conversacional en inglés, heredada de Qwen2.5-1.5B-Instruct.
+- Razonamiento de varios pasos y resolución de problemas matemáticos (el autor reporta métricas sobre GSM8K).
+- Generación de código y matemáticas propias del modelo base.
+- Soporte de tool calling y function calling según las capacidades del modelo base Qwen2.5-Instruct.
+- Capacidades multilingües limitadas: la model card declara únicamente inglés.
+- No dispone de visión, audio ni modo de razonamiento explícito con etiquetas think.
+- Integridad verificable en tiempo de ejecución (SECDED con rollback y digests IRIS), que es una capacidad de fiabilidad, no del modelo lingüístico.
 
 ## Casos de uso
 
-- Investigacion en cuantizacion extrema: el modelo sirve como banco de pruebas reproducible para comparar `U-1` a `4.500 bpw` frente a `Block-H4` y `Had.16.3`, con metricas de SQNR y NLL documentadas.
-- Inferencia de baja latencia en GPU de consumo Ampere: con `203.89 tok/s` en `B=1`, es adecuado para asistentes interactivos en una unica RTX con arquitectura `sm_86`.
-- Despliegue por lotes en servidores Ampere: los `1,430.17 tok/s` en `B=16` y `17.775 tok/J` permiten servir cargas de generacion moderadas con buena eficiencia energetica.
-- Procesamiento de documentos largos: la arena estatica de 128K tokens en `B=1` habilita resumen y extraccion sobre entradas extensas sin reasignacion dinamica de VRAM.
-- Sistemas con requisitos de integridad de memoria: la paridad `Hamming(72, 64)` SECDED y el rollback DED resultan utiles en entornos donde los errores de bit en VRAM deben detectarse y corregirse.
-- Educacion y divulgacion tecnica: el codigo y la documentacion del motor de 49 kernels sirven como referencia para estudiar GEMV `dp4a22`, GEMM de Tensor Core y graficos CUDA.
-- Prototipado de agentes conversacionales en ingles: el modelo base soporta instrucciones y conversacion multi-turno, y el motor mantiene el estado KV en una arena pre-dimensionada.
+- Evaluación de calidad de cuantización: comparar el esquema `U-1` a 4,500 bpw frente a BF16 denso y frente a SiliQwen 1.0 usando las métricas de NLL en GSM8K y WikiText-2 que publica el autor.
+- Investigación de formatos de pesos de bajo nivel: estudiar la rotación Hadamard Sloane `Had.16.3` y la realimentación de error por gramática de activaciones como alternativa a GPTQ, AWQ o bitsandbytes.
+- Despliegue en GPU consumer Ampere: ejecutar un modelo de 1,5B en una RTX 3080 Laptop de 8 GiB con una arena estática de 4.584,44 MiB a `B=1` y 128K de contexto.
+- Inferencia de alto rendimiento en lote: servir hasta `B=16` con contexto de 8K a 1.430,17 tok/s en el hardware medido, para tareas de generación masiva en inglés.
+- Sistemas con requisitos de integridad de memoria: el SECDED con rollback de doble error y los digests IRIS permiten detectar y recuperar corrupciones de pesos en entornos donde la fiabilidad del bit es crítica.
+- Análisis de eficiencia energética: el autor reporta 0,3550 J/tok a 71,46 W, útil para comparar coste energético de esquemas de cuantización.
+- Prototipado de motores CUDA propios: el código de 49 kernels con cero spill sirve como referencia para implementar grafos CUDA de decodificación.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
-|---|---|
-| SQNR medio de salida (`4.500 bpw`, `U-1`) | `44.055 dB` |
-| Mejora SQNR vs. `Block-H4` | `+4.893 dB` (28/28 capas positivas, `p = 0.00025`) |
-| Mejora SQNR vs. `Had.16.3` | `+4.778 dB` |
-| NLL en GSM8K (cuantizado) | `1.3276` |
-| NLL en GSM8K (BF16 denso) | `1.3222` |
-| NLL en GSM8K (`SiliQwen 1.0`) | `1.4623` |
-| Degradacion NLL GSM8K eliminada | `96.1%` |
-| Throughput `B=1`, `t=128` | `203.89 tok/s` (`4.905 ms/tok`) |
-| Throughput `B=1`, `t=1024` | `187.01 tok/s` |
-| Throughput `B=16`, `t=128` | `1,430.17 tok/s` (`11.187 ms`) |
-| Eficiencia energetica `B=1` | `0.3550 J/tok` @ `71.46 W` |
-| Eficiencia energetica `B=16` | `0.0563 J/tok` (`17.775 tok/J`) @ `79.93 W` |
-| NLL held-out CUDA (`16 x 64`) | `3.0808` (vs. `3.0852` PyTorch `.slqw`, `|dNLL| = 0.0044`) |
-| Coseno `B=1` (64 tokens) | `0.999972` |
-| Coseno `B=16` | `0.999971` |
-| Coseno vs. BF16 denso | `0.994237` |
+| Metrica | SiliQwen 2.0 | BF16 denso | SiliQwen 1.0 |
+|---|---|---|---|
+| GSM8K NLL | 1,3276 | 1,3222 | 1,4623 |
+| WikiText-2 NLL | 2,8495 | 2,8024 | no disponible |
+| SQNR de salida medio (4,500 bpw) | 44,055 dB (+4,893 dB vs. 1.0) | no aplica | no disponible |
+| Throughput `B=1` | 203,89 tok/s | no disponible | 79,84 tok/s |
+| Throughput `B=16` | 1.430,17 tok/s | no disponible | no disponible |
+| Consumo energetico | 0,3550 J/tok a 71,46 W | no disponible | no disponible |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K accuracy) en la informacion disponible; las cifras anteriores son metricas de fidelidad numerica y rendimiento del motor.
+El autor indica que el esquema elimina el 96,1 % de la degradación de NLL en GSM8K causada por la cuantización (de 1,4623 a 1,3276 frente a 1,3222 en BF16 denso), con 28 de 28 capas con SQNR positivo y p = 0,00025. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K accuracy) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: arena estatica de `4,584.44 MiB` de layout y `4,986.06 MiB` en `cudaMemGetInfo` para `B=1 @ 128K` y `B=16 @ 8K`; presupuesto de `5,939.20 MiB`. La configuracion `B=16 @ 128K` (`58,344.44 MiB`) se rechaza de forma fail-closed.
-- GPU recomendadas: arquitectura Ampere `sm_86` (RTX 30xx, A10, A40, A100). El motor esta compilado especificamente para `sm_86`; no se documenta soporte para Ada, Hopper ni otras arquitecturas.
-- Cabe en GPU de consumo: si, en tarjetas Ampere con al menos 6 GB de VRAM para `B=1 @ 128K` segun el presupuesto declarado.
-- Opciones de despliegue: binario standalone C++20/CUDA, objeto `.o` y biblioteca compartida `.so` del proyecto `Moissanite-Labs/siliqwen`; no se documenta integracion con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: `4.905 ms/token` en `B=1, t=128`; `11.187 ms` por paso en `B=16, t=128`; sin crecimiento dinamico de VRAM en 1.000 pasos de decodificacion.
+- GPU NVIDIA con compute capability `sm_86` (Ampere) obligatoria; las cifras publicadas se midieron en una RTX 3080 Laptop de 8 GiB.
+- Arena de memoria estática de 4.584,44 MiB para `B=1` con 128K de contexto o `B=16` con 8K.
+- Peso en disco de 912.714.688 bytes (870,43 MiB).
+- Cabe en GPU consumer Ampere de 8 GiB; no hay datos para otras arquitecturas ni para GPUs de datacenter como A100 o H100.
+- Despliegue mediante el motor propio Moissanite-Labs/siliqwen (C++20/CUDA, grafo CUDA de 49 kernels); no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
+- Throughput de 203,89 tok/s a `B=1` y 1.430,17 tok/s a `B=16`; latencia no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| SiliQwen 2.0 | 1.5B | 128K (`B=1`) | `4.500 bpw` `U-1` + `MXFP8` | Apache 2.0 | Hugging Face, GitHub |
-| Qwen2.5-1.5B-Instruct | 1.5B | 32.768 tokens (segun model card de Qwen) | BF16 | Apache 2.0 | Hugging Face |
-| SiliQwen 1.0 | 1.5B | no disponible | `4.500 bpw` `Block-H4` | Apache 2.0 | Hugging Face |
+| SiliQwen 2.0 | 1,5B | 128K (`B=1`) | `.slqw` (4,73 bpw) | Apache 2.0 | Motor CUDA `sm_86` propio, SECDED e IRIS |
+| Qwen2.5-1.5B-Instruct | 1,5B | 32.768 tokens (modelo base) | safetensors BF16 | Apache 2.0 | Modelo original, ecosistema `transformers` |
+| SiliQwen 1.0 | 1,5B | no disponible | `.slqw` | Apache 2.0 | Generación anterior, 79,84 tok/s a `B=1` |
+| Qwen2.5-3B-Instruct | 3B | 32.768 tokens | safetensors BF16 | Apache 2.0 | Alternativa de mayor tamaño del mismo fabricante |
 
-La comparativa se limita a variantes del mismo modelo base, ya que la informacion disponible no incluye otros modelos de cuantizacion de 1.5B con motores bare-metal comparables. Frente a Qwen2.5-1.5B-Instruct en BF16, SiliQwen 2.0 reduce el peso a `4.7304 bpw` de archivo y anade tolerancia a fallos, a costa de requerir hardware `sm_86` y un runtime propietario.
+La comparación de rendimiento frente a alternativas cuantizadas estándar (GPTQ, AWQ, GGUF Q4) no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles segun el campo `language` del repositorio; no se garantiza calidad en castellano ni en otros idiomas.
-- El motor esta compilado exclusivamente para `sm_86`; no funciona en GPU no Ampere ni en CPU sin recompilacion.
-- El formato `.slqw` y la libreria `custom-cuda` no son compatibles con el ecosistema estandar de Hugging Face (transformers, vLLM, llama.cpp); la integracion requiere el runtime propio.
-- La model card no documenta sesgos, tasas de alucinacion ni evaluaciones de seguridad del modelo base; se heredan los riesgos de Qwen2.5-1.5B-Instruct.
-- El modelo base es de 1.5B parametros, por lo que su capacidad de razonamiento y conocimiento factual es limitada en comparacion con modelos mayores.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el binario CUDA ni sobre la correccion de los mecanismos SECDED/DED en produccion.
-- El repositorio tiene 153 descargas y 0 likes en el momento de la consulta, lo que indica poca validacion externa.
-- La fecha de creacion indicada (`2026-11-28`) es posterior a la fecha actual; conviene verificar la procedencia y vigencia del repositorio antes de usarlo en produccion.
-- No se han publicado benchmarks estandar de calidad (MMLU, HumanEval) para esta variante cuantizada.
+- Solo soporta inglés según la model card; no hay evaluación multilingüe.
+- Riesgo de alucinación propio de un modelo de 1,5B; el autor no publica evaluaciones de fidelidad.
+- La cuantización a 4,500 bpw sigue ligeramente por detrás de BF16 denso (GSM8K NLL 1,3276 frente a 1,3222; WikiText-2 2,8495 frente a 2,8024).
+- Requiere hardware NVIDIA `sm_86` y un motor propietario; no es portable a otras GPUs ni a `transformers` estándar.
+- El formato `.slqw` no es compatible con safetensors ni GGUF, lo que limita la integración con herramientas habituales.
+- La licencia Apache 2.0 se hereda de Qwen2.5-1.5B-Instruct; conviene revisar los términos del modelo base para uso comercial.
+- El autor lo describe explícitamente como una release para investigación en cuantización y ejecución bare-metal, no como asistente de propósito general.
+- No hay datos publicados de benchmarks estándar ni de latencia, y el repositorio tiene 171 descargas y 0 likes, sin validación externa conocida.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ahrazzle/SiliQwen-2.0
-- Coleccion SiliQuant Flagships: https://huggingface.co/collections/ahrazzle/siliquant-flagships-6b09fd348ec8b911eb469008
-- GitHub del proyecto: https://github.com/Moissanite-Labs/siliqwen
-- Licencia del modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct/blob/main/LICENSE
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
-- Version anterior: https://huggingface.co/ahrazzle/SiliQwen-1.0
+- Licencia heredada: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct/blob/main/LICENSE
+- Repositorio GitHub: https://github.com/Moissanite-Labs/siliqwen
+- Colección SiliQuant Flagships: https://huggingface.co/collections/ahrazzle/siliquant-flagships-6b09fd348ec8b911eb469008
+- Perfil del autor: https://huggingface.co/ahrazzle

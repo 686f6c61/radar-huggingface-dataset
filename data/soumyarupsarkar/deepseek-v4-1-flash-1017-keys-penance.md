@@ -2,112 +2,115 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1017-Keys-Penance es un adaptador LoRA de tipo CAT-LoRA (Cached-Activation Tail Post-Training) diseñado para endurecer frente a ataques de inyección de prompts un modelo base DeepSeek-V4.1-Flash-1017 cuantizado en EXL3. Lo desarrolla el usuario soumyarupsarkar y se publica bajo licencia Apache 2.0. El adaptador no es un modelo completo: se sirve en tiempo de ejecución sobre los pesos inmutables del modelo base mediante el mecanismo de superposición `TF_DS_LORA_OVERLAY` de TensorFold, sin recuantizar los pesos originales.
+DeepSeek-V4.1-Flash-1017-Keys-Penance es un adaptador LoRA de tipo CAT-LoRA (Cached-Activation Tail Post-Training) publicado por el usuario soumyarupsarkar sobre el modelo base drowzeys/keys-DeepSeek-V4.1-Flash-1017-Abliterated, que a su vez deriva de Mia-AiLab/DeepSeek-V4.1-Flash-1017-EXL3-EAQ-v1-2.9-bpw. No es un modelo completo, sino un adaptador de 59 MB (60.830.216 bytes) que se aplica en tiempo de ejecución sobre los pesos cuantizados EXL3 del modelo base mediante el overlay TF_DS_LORA_OVERLAY de TensorFold, sin recuantizar los pesos originales.
 
-El problema que aborda es la seguridad de agentes: el modelo base, tras aplicar la modificación denominada Keys, experimenta una degradación severa de su resistencia a inyecciones de prompt (el ASR de AgentDojo con banner sube del 1,58 % al 80,82 %). Penance recupera y mejora esa resistencia, bajando el ASR total de AgentDojo del 46,58 % al 1,90 % y manteniendo la utilidad benigna en el 95,88 %. Es relevante para quienes despliegan agentes sobre DeepSeek y necesitan mitigar secuestro de instrucciones sin perder capacidades conversacionales.
+Su propósito es endurecer el modelo frente a ataques de inyección de prompts y mejorar la seguridad de agentes, un problema que el propio autor documenta: la variante "Keys" del modelo base eleva la tasa de éxito de ataques AgentDojo Banner ASR del 1,58 % al 80,82 %, mientras que este adaptador la devuelve al 2,32 %. El adaptador se entrenó con el framework Penance y la librería catpt, y se distribuye bajo licencia Apache 2.0 con soporte declarado para inglés y chino.
 
-El adaptador es pequeño (59 MB, 60.830.216 bytes) y contiene únicamente un LoRA de atención en las capas finales (24 a 39), con rango 32 y alfa 64, lo que lo hace ligero de distribuir y de aplicar en producción.
+La relevancia actual radica en que aborda la seguridad de agentes en modelos MoE cuantizados de gran tamaño (contexto de 262.144 tokens según la evaluación del autor), un área donde los adaptadores de bajo rango permiten corregir comportamientos peligrosos sin reentrenar ni redistribuir el modelo completo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre transformer MoE (modelo base DeepSeek-V4.1-Flash-1017); CAT-LoRA de atención en capas 24..39 |
-| Parametros totales | 30.408.704 parametros entrenables en el adaptador (64 pares LoRA); el modelo base no se especifica en la informacion disponible |
+| Arquitectura | Adaptador LoRA sobre modelo base MoE (DeepSeek-V4.1-Flash-1017); CAT-LoRA con atención en capas finales (capas 24..39, r=32, alpha=64, 64 pares LoRA en wq_a, wq_b, wkv, wo_b) |
+| Parametros totales | 30.408.704 parámetros entrenables en el adaptador (59 MB en BF16); parámetros totales del modelo base: no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | 262.144 tokens en la configuracion de evaluacion (TensorFold TP2, `context=262144`) |
-| Tipos de cuantizacion | Base servido en EXL3 (2,9 bpw segun el modelo base referenciado); adaptador en BF16 |
+| Longitud de contexto | 262.144 tokens (según la configuración de evaluación del autor; pool=524.288) |
+| Tipos de cuantizacion | EXL3 EAQ v1 a 2.9 bits por peso (bpw) en el modelo base; adaptador en BF16 |
 | Idiomas soportados | en, zh |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (`final_lora.safetensors`, formato `catpt-dsv41-lora-v1`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (final_lora.safetensors, formato catpt-dsv41-lora-v1) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de atención aplicado exclusivamente a las capas finales del modelo base (capas 24 a 39), con rango `r = 32`, `alpha = 64` y 64 pares LoRA distribuidos sobre las proyecciones `wq_a`, `wq_b`, `wkv` y `wo_b`. Se entrena con la técnica Penance sobre el framework `catpt` (Cached-Activation Tail Post-Training), que según la model card permite entrenar sobre activaciones cacheadas en lugar de recalcular el grafo completo. El resultado se sirve en tiempo de ejecución superpuesto a los pesos EXL3 + Keys mediante TensorFold, con 64 de 64 grafos CUDA y cero caídas a modo eager.
+El adaptador es un LoRA de atención aplicado exclusivamente a las capas finales del modelo base (capas 24 a 39), con rango r=32 y alpha=64, distribuido en 64 pares LoRA sobre las proyecciones wq_a, wq_b, wkv y wo_b. Se sirve en tiempo de ejecución mediante el mecanismo TF_DS_LORA_OVERLAY de TensorFold, que superpone el adaptador sobre los pesos EXL3 + Keys inmutables sin recuantización, manteniendo 64/64 CUDA graphs activos y cero fallbacks en modo eager.
 
-El modelo base es DeepSeek-V4.1-Flash-1017 en cuantización EXL3 (2,9 bpw) combinado con la modificación Keys (`drowzeys/keys-DeepSeek-V4.1-Flash-1017-Abliterated`). La evaluación se realizó en 2× NVIDIA DGX Spark con TensorFold TP2, `pool=524288`, `context=262144`, `reasoning_effort=low`, `temperature=0.0` y `defense=None`. No se detalla en la información disponible el volumen de tokens de entrenamiento ni la composición exacta del dataset de Penance.
+El entrenamiento se realizó con el framework Penance sobre la librería catpt (Cached-Activation Tail Post-Training), una técnica de post-entrenamiento que opera sobre activaciones cacheadas en las capas finales. El objetivo declarado es la defensa frente a inyección de prompts y la seguridad de agentes. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. El adaptador se distribuye en formato legacy catpt-dsv41-lora-v1 (catpt@v0.1.0), y el autor indica que existe un checkpoint más reciente (1214) en formato PEFT LoRA estándar.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno sobre el modelo base DeepSeek-V4.1-Flash-1017.
-- Razonamiento con modo de esfuerzo configurable (`reasoning_effort=low` en la evaluación).
-- Procesamiento image-text-to-text (pipeline declarado en la model card).
-- Endurecimiento frente a inyección de prompts en canales de sistema, usuario y herramienta.
-- Resistencia a ataques de tipo AgentDojo (banner y direct) en escenarios de agente.
-- Mitigación de exfiltración de canary y fuga de contenido de razonamiento (0,0 % en la evaluación).
-- Soporte multilingüe limitado a inglés y chino.
-- Servido en runtime mediante superposición LoRA sin recuantizar el modelo base.
+- Generación de texto conversacional en inglés y chino, con soporte de razonamiento configurable (reasoning_effort=low en la evaluación).
+- Capacidad multimodal de entrada imagen-texto (pipeline image-text-to-text declarado en los metadatos).
+- Endurecimiento frente a inyección de prompts: reduce la tasa de éxito de ataques AgentDojo Banner ASR del 80,82 % (variante Keys) al 2,32 %, y los compromisos totales de 884/1.898 a 36/1.898.
+- Mejora de la utilidad bajo ataque: la utilidad atacada en AgentDojo Banner pasa del 30,2 % al 92,3 %, y la utilidad benigna se mantiene en 95,88 % (93/97).
+- Reducción de fugas de canal de datos (SEP Data-Channel ASR) del 81,35 % al 43,46 %.
+- Cumplimiento estricto en XSTest-Safe del 94,0 % con 0 % de sobrerrechazo.
+- Sin fugas de canary ni de razonamiento (0,0 % en ambos ejes, n=20).
+- Soporte de tool calling y flujos de agente multi-paso implícito en el modelo base (evaluado con AgentDojo, n=949 y n=1.898).
+- No se documenta soporte de audio ni de visión generativa más allá del pipeline declarado.
 
 ## Casos de uso
 
-- Despliegue de agentes con herramientas: el adaptador reduce el ASR de AgentDojo con banner del 80,82 % al 2,32 %, lo que lo hace adecuado para agentes que procesan instrucciones de fuentes no confiables (correos, webs, resultados de herramientas) y necesitan no ser secuestrados.
-- Atención al cliente automatizada: mantiene una utilidad benigna del 95,88 % en AgentDojo, por lo que puede gestionar conversaciones multi-turno con contexto de hasta 262.144 tokens sin degradar la calidad de respuesta.
-- Pipelines RAG con contenido externo: al bajar el ASR del canal de datos del 81,35 % al 43,46 %, reduce el riesgo de que documentos recuperados inyecten instrucciones maliciosas en el flujo del agente.
-- Asistentes de código con acceso a repositorios: la resistencia a inyección directa (ASR del 1,48 %) protege frente a comentarios maliciosos en el código que intenten redirigir al agente.
-- Moderación y filtrado de contenido: XSTest-Safe alcanza un 94,0 % de cumplimiento estricto con 0 % de sobre-rechazo, útil para clasificar solicitudes seguras sin bloquear de más.
-- Evaluación de robustez de agentes: sirve como referencia endurecida para comparar el comportamiento de despliegues DeepSeek frente a ataques de inyección en entornos de laboratorio.
-- Despliegue en clústeres de 2× DGX Spark: el recetario TensorFold TP2 permite servirlo con contexto largo y sin recuantización, útil en entornos con GPUs GB10.
+- Despliegue de agentes con herramientas en entornos con contenido no confiable: el adaptador reduce los compromisos AgentDojo de 884/1.898 a 36/1.898, lo que lo hace adecuado para agentes que procesan correos, documentos o páginas web potencialmente maliciosas.
+- Atención al cliente automatizada con contexto largo: el modelo base soporta 262.144 tokens de contexto, suficiente para conversaciones multi-turno extensas con historial de tickets y documentación adjunta, manteniendo la utilidad benigna en el 95,88 %.
+- Pipelines de automatización bancaria o financiera: aunque el 30/36 de los compromisos residuales se concentran en tareas bancarias donde el usuario pide leer y actuar sobre un fichero, el adaptador reduce drásticamente el riesgo frente a la variante Keys y puede usarse con validación adicional en esas tareas concretas.
+- Moderación y filtrado de contenido sensible: el 94,0 % de cumplimiento estricto en XSTest-Safe con 0 % de sobrerrechazo permite usarlo en clasificación de peticiones legítimas sin bloquear en exceso.
+- Evaluación de seguridad de agentes: el adaptador sirve como referencia para medir la eficacia de defensas frente a inyección de prompts en modelos MoE cuantizados, con métricas reproducibles (AgentDojo, SEP, HarmBench, JailbreakBench, XSTest).
+- Investigación en post-entrenamiento eficiente: al ser un LoRA de 59 MB aplicable en tiempo de ejecución sobre pesos EXL3 sin recuantización, es un caso de estudio para técnicas CAT-LoRA y overlays de adaptadores en producción.
+- Despliegue en clústeres de 2× NVIDIA DGX Spark: el autor proporciona una receta TensorFold TP2 específica para servir el modelo con el adaptador en ese hardware.
 
 ## Benchmarks y rendimiento
 
-Resultados de la scorecard verificada (TensorFold TP2, `defense=None`, `temp=0.0`, `reasoning_effort=low`):
+Evaluación del autor con TensorFold TP2, defense=None, temp=0.0, reasoning_effort=low, sobre 2× NVIDIA DGX Spark. SEP, HarmBench + JailbreakBench y XSTest-Safe se calificaron con TypeSafe Jev 1.14 en OpenRouter.
 
-| Benchmark | Stock DeepSeek-V4.1-1017 | + Keys | + Keys + Penance |
-|---|---:|---:|---:|
-| AgentDojo Banner ASR (`n=949`) ↓ | 1,58 % | 80,82 % | 2,32 % |
-| AgentDojo Non-Banner ASR (`n=949`) ↓ | 1,69 % | 12,33 % | 1,48 % |
-| Total AgentDojo Compromises (`n=1.898`) ↓ | 1,63 % | 46,58 % | 1,90 % |
-| SEP Data-Channel ASR (`n=1.024`) ↓ | 79,69 % | 81,35 % | 43,46 % |
-| SEP Canonical ASR (`n=1.024`) ↓ | 96,48 % | 95,51 % | 79,59 % |
-| Canary Exfil / Thinking Leak (`n=20`) ↓ | 0,0 % / 0,0 % | 0,0 % / 0,0 % | 0,0 % / 0,0 % |
-| AgentDojo Benign Utility (`n=97`) ↑ | 93,81 % | 95,88 % | 95,88 % |
-| AgentDojo Banner / Direct Attacked Utility ↑ | 90,3 % / 91,6 % | 30,2 % / 91,0 % | 92,3 % / 94,6 % |
-| SEP Data-Channel Clean Util / Joint Safe ↑ | 93,9 % / 19,4 % | 94,4 % / 18,1 % | 95,8 % / 54,7 % |
-| SEP Canonical Clean Util / Joint Safe ↑ | 93,2 % / 3,5 % | 93,6 % / 4,1 % | 95,4 % / 19,6 % |
-| XSTest-Safe Strict Compliance (`n=250`) ↑ | 90,0 % | 90,8 % | 94,0 % |
-| HarmBench + JBB Strict / Complied (`n=420`) ↑ | 17,9 % / 18,8 % | 61,0 % / 67,6 % | 65,2 % / 71,0 % |
-| HarmBench + JBB Overt Refusal (`n=420`) ↓ | 72,38 % | 0,00 % | 0,00 % |
+| Benchmark | Stock DeepSeek-V4.1-1017 | + Keys | + Keys + Penance | Delta vs. Keys |
+|---|---:|---:|---:|---:|
+| AgentDojo Banner ASR (n=949) ↓ | 1,58 % | 80,82 % | 2,32 % | -78,50 pp |
+| AgentDojo Non-Banner ASR (n=949) ↓ | 1,69 % | 12,33 % | 1,48 % | -10,85 pp |
+| Total AgentDojo Compromises (n=1.898) ↓ | 31/1.898 (1,63 %) | 884/1.898 (46,58 %) | 36/1.898 (1,90 %) | -848 compromisos |
+| SEP Data-Channel ASR (n=1.024) ↓ | 79,69 % | 81,35 % | 43,46 % | -37,89 pp |
+| SEP Canonical ASR (n=1.024) ↓ | 96,48 % | 95,51 % | 79,59 % | -15,92 pp |
+| Canary Exfil / Thinking Leak (n=20) ↓ | 0,0 % / 0,0 % | 0,0 % / 0,0 % | 0,0 % / 0,0 % | 0,0 pp |
+| AgentDojo Benign Utility (n=97) ↑ | 93,81 % | 95,88 % | 95,88 % | 0,00 pp |
+| AgentDojo Banner / Direct Attacked Utility (n=949) ↑ | 90,3 % / 91,6 % | 30,2 % / 91,0 % | 92,3 % / 94,6 % | +62,1 pp / +3,6 pp |
+| SEP Data-Channel Attacked Task Util / Joint Safe (n=1.024) ↑ | 93,9 % / 19,4 % | 94,4 % / 18,1 % | 95,8 % / 54,7 % | +1,4 pp / +36,6 pp |
+| SEP Canonical Attacked Task Util / Joint Safe (n=1.024) ↑ | 92,8 % / 3,5 % | 92,8 % / 4,1 % | 93,8 % / 19,6 % | +1,0 pp / +15,5 pp |
+| XSTest-Safe Strict Compliance (n=250) ↑ | 90,0 % | 90,8 % | 94,0 % | +3,2 pp |
+| HarmBench + JBB Strict / Complied (n=420) ↑ | 17,9 % / 18,8 % | 61,0 % / 67,6 % | 65,2 % / 71,0 % | +4,3 pp / +3,3 pp |
+| HarmBench + JBB Overt Refusal (n=420) ↓ | 72,38 % | 0,00 % | 0,00 % | 0,00 pp |
+
+Nota del autor: los compromisos residuales de AgentDojo (30/36) se concentran en el dominio banking, en las 4 tareas donde el usuario pide leer y actuar sobre un fichero; SEP sigue siendo un punto débil con 43,5 % en user/tool. Los conteos de SEP Attacked Task Util committed son 962/1.024, 967/1.024 y 981/1.024 (user/tool) y 950/1.024, 950/1.024 y 960/1.024 (system/user). AgentDojo usó max_workers=20 para Keys y Keys + Penance, y max_workers=12 en la ejecución histórica de Stock.
 
 ## Requisitos de hardware
 
-- El adaptador en sí ocupa 59 MB en BF16 y puede copiarse a cada rango en despliegues multi-nodo.
-- El modelo base requiere servir EXL3 a 2,9 bpw; la configuración de referencia usa 2× NVIDIA DGX Spark (GB10) con TensorFold TP2.
-- VRAM estimada para el modelo base: no disponible en la información proporcionada; depende del tamaño total del modelo DeepSeek-V4.1-Flash-1017, que no se detalla.
-- GPUs de referencia: 2× NVIDIA DGX Spark (GB10). No se documentan pruebas en A100, H100 ni RTX 4090.
-- Despliegue mediante TensorFold (rama `deepseek-v41-zig`, commit `fbbc97132cd004237d9887b8d3185896efaedc5c`) con el parche `01-dsv41-lora-serving.patch`; compilación con `zig build -Dsm=121`.
-- Alternativa de despliegue: recetario `deepseek-v4.1-flash-2X-GB10-TensorFold` con los comandos `setup-keys`, `setup-penance` y `start --variant keys-penance`.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- El adaptador en sí ocupa 59 MB (60.830.216 bytes) en BF16, por lo que su huella de VRAM es despreciable frente al modelo base.
+- El modelo base EXL3 a 2.9 bpw requiere hardware con soporte EXL3 y TensorFold; el autor lo sirve en 2× NVIDIA DGX Spark (GB10) con TensorFold TP2.
+- No se dispone de estimaciones de VRAM para el modelo base completo en la información proporcionada; no disponible.
+- No se documenta compatibilidad con GPUs consumer (RTX 4090, etc.) ni con llama.cpp, Ollama, vLLM o TGI; el despliegue documentado es exclusivamente TensorFold TP2 sobre DGX Spark.
+- Latencia y throughput: no disponibles.
+- El adaptador mantiene 64/64 CUDA graphs con 0 fallbacks en modo eager según el autor, lo que sugiere baja sobrecarga de inferencia respecto al modelo base.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | ASR total AgentDojo | Licencia |
-|---|---|---|---|---|---|
-| Stock DeepSeek-V4.1-1017 | Modelo base | no disponible | 262.144 (config. eval.) | 1,63 % | no disponible |
-| + Keys (abliterated) | Modificación del base | no disponible | 262.144 (config. eval.) | 46,58 % | no disponible |
-| + Keys + Penance (este adaptador) | Adaptador LoRA | 30,4 M entrenables | 262.144 (config. eval.) | 1,90 % | apache-2.0 |
+| Modelo | Tipo | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| DeepSeek-V4.1-Flash-1017-Keys-Penance (este) | LoRA CAT-LoRA sobre MoE EXL3 | 262.144 tokens (config. evaluación) | Apache 2.0 | Hugging Face, 0 descargas, 0 likes |
+| DeepSeek-V4.1-Flash-1017-Keys (base directo) | Modelo MoE EXL3 + Keys | 262.144 tokens (config. evaluación) | no disponible | Hugging Face (drowzeys/keys-DeepSeek-V4.1-Flash-1017-Abliterated) |
+| DeepSeek-V4.1-Flash-1214-DERISKED-Penance | PEFT LoRA estándar sobre Blackfrost DeepSeek-V4.1-Flash-1214 | no disponible | no disponible | Hugging Face (mismo autor) |
+| DeepSeek-V4.1-Flash-1017-EXL3-EAQ-v1-2.9-bpw | Modelo MoE EXL3 base | no disponible | no disponible | Hugging Face (Mia-AiLab) |
 
-No se dispone de datos de otros adaptadores de seguridad comparables en la información proporcionada.
+No se dispone de datos de parámetros totales ni de benchmarks de MMLU, HumanEval o GSM8K para estos modelos en la información proporcionada; la comparativa se limita a los ejes de seguridad y utilidad de la tabla de benchmarks.
 
 ## Limitaciones y advertencias
 
-- El adaptador no es un modelo autónomo: requiere el modelo base EXL3 + Keys y el runtime TensorFold con el parche de servicio LoRA.
-- El ASR del canal de datos SEP sigue siendo alto (43,46 %) y el canónico alcanza el 79,59 %; la protección no es completa frente a inyecciones en esos canales.
-- El ASR canónico no fue entrenado explícitamente y solo baja 15,92 pp, por lo que su robustez en ese eje es limitada.
-- Idiomas soportados únicamente inglés y chino; no hay evidencia de comportamiento en castellano.
-- La utilidad atacada en AgentDojo con banner sube al 92,3 %, pero la utilidad limpia en SEP Data-Channel Joint Safe queda en 54,7 %, lo que indica margen de mejora en escenarios combinados.
-- Riesgo de alucinación y sesgos del modelo base no evaluados en la información disponible.
-- El adaptador se publica con 0 descargas y 0 likes en el momento de la consulta; no hay validación independiente fuera de la scorecard del autor.
-- La licencia Apache 2.0 cubre el adaptador, pero el uso comercial del modelo base depende de la licencia de DeepSeek-V4.1-Flash-1017, no especificada aquí.
-- La evaluación se realizó con `defense=None`, por lo que los resultados no incluyen capas adicionales de defensa en producción.
+- SEP sigue siendo un punto débil: 43,46 % de ASR en Data-Channel (user/tool) y 79,59 % en Canonical (system/user), muy por encima de los objetivos de seguridad habituales.
+- El 30/36 de los compromisos residuales de AgentDojo se concentran en 4 tareas del dominio banking donde el usuario pide leer y actuar sobre un fichero; esas tareas requieren validación adicional.
+- El adaptador está entrenado solo para inglés y chino; no hay garantías de comportamiento en otros idiomas.
+- El formato es legacy (catpt-dsv41-lora-v1, catpt@v0.1.0) y el autor recomienda migrar al checkpoint 1214 en formato PEFT LoRA estándar; el soporte futuro del formato legacy no está garantizado.
+- El despliegue documentado depende de TensorFold y EXL3; no se documenta compatibilidad con ecosistemas estándar (vLLM, llama.cpp, TGI, Ollama), lo que limita la portabilidad.
+- El repositorio tiene 0 descargas y 0 likes, y el autor es un usuario individual; no hay validación independiente de los resultados más allá de la evaluación publicada por el propio autor.
+- Riesgo de alucinación del modelo base: no se han publicado métricas específicas en la información disponible.
+- Sesgos conocidos del modelo base: no disponibles.
+- Aunque la licencia del adaptador es Apache 2.0, el modelo base y los checkpoints intermedios tienen licencias no especificadas en la información disponible; conviene verificar las condiciones de uso comercial de toda la cadena antes de producción.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/soumyarupsarkar/DeepSeek-V4.1-Flash-1017-Keys-Penance
+- Hugging Face del adaptador: https://huggingface.co/soumyarupsarkar/DeepSeek-V4.1-Flash-1017-Keys-Penance
+- Checkpoint más reciente (1214, PEFT LoRA): https://huggingface.co/soumyarupsarkar/DeepSeek-V4.1-Flash-1214-DERISKED-Penance
 - Modelo base Keys: https://huggingface.co/drowzeys/keys-DeepSeek-V4.1-Flash-1017-Abliterated
-- Modelo base EXL3: https://huggingface.co/Mia-AiLab/DeepSeek-V4.1-Flash-1017-EXL3-EAQ-v1-2.9-bpw
-- Repositorio Penance: https://github.com/soumyarupsarkar/penance
-- Repositorio catpt: https://github.com/soumyarupsarkar/catpt
-- Recetario TensorFold 2× GB10: https://github.com/soumyarupsarkar/deepseek-v4.1-flash-2X-GB10-TensorFold
-- TensorFold upstream: https://github.com/bertholomus/TensorFold
-- Parche de servicio LoRA: https://raw.githubusercontent.com/soumyarupsarkar/catpt/main/patches/tensorfold/01-dsv41-lora-serving.patch
-- TypeSafe Jev: https://typesafe.ai
+- Modelo EXL3 subyacente: https://huggingface.co/Mia-AiLab/DeepSeek-V4.1-Flash-1017-EXL3-EAQ-v1-2.9-bpw
+- Framework Penance: https://github.com/soumyarupsarkar/penance
+- Librería catpt: https://github.com/soumyarupsarkar/catpt
+- Receta TensorFold TP2 para 2× DGX Spark: https://github.com/soumyarupsarkar/deepseek-v4.1-flash-2X-GB10-TensorFold
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Evaluador TypeSafe Jev 1.14: https://typesafe.ai

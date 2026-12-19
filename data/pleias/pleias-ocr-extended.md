@@ -2,103 +2,125 @@
 
 ## Resumen
 
-Pleias-OCR-Extended es una extensión del motor OCR Pleias-OCR desarrollada por PleIAs, publicada bajo licencia MIT. Se trata de un sistema de reconocimiento óptico de caracteres de 51,11 millones de parámetros que mantiene intacto el motor central original de 28,34 millones y añade 22,8 millones de parámetros en lectores especialistas cargados de forma perezosa (lazy-loaded) para materiales fuera del OCR impreso estándar y de la escritura manuscrita latina. El modelo se distribuye en formato ONNX y se ejecuta mediante la librería `onnxruntime`, con soporte declarado para CPU y GPU.
+Pleias-OCR-Extended es un modelo de reconocimiento optico de caracteres (OCR) y transcripcion documental desarrollado por PleIAs, publicado como extension del modelo base Pleias-OCR. Con 59,9 millones de parametros totales, mantiene el mismo motor central de 28,3 millones de parametros y anade 31,6 millones en modulos especialistas de carga diferida (lazy-loaded) orientados a materiales fuera del OCR impreso estandar y de la escritura manuscrita latina.
 
-La extensión cubre tres frentes: escritura manuscrita no latina (11,6 millones de parámetros, con lectores dedicados para escrituras de derecha a izquierda como árabe, persa, urdu y hebreo, y para escrituras del mundo como devanagari, bengalí, tamil, tailandés, georgiano, amárico e índicas), reconocimiento óptico de partituras musicales u OMR (6,12 millones de parámetros) y escrituras antiguas, históricas y lingüísticas (5,07 millones de parámetros, con un reconocedor único de 3.960 símbolos que cubre 22 sistemas de escritura, incluidos jeroglíficos egipcios, cuneiforme, lineal A y B, siríaco, griego politónico, brahmi, kharoshthi, fenicio, rúnico, ogham, itálico antiguo, copto, gótico, ugarítico, arameo imperial, persa antiguo, árabe meridional antiguo, hebreo antiguo, turco antiguo, IPA y voynich).
+La extension cubre tres areas que el modelo base no abordaba: escritura manuscrita no latina (CJK con 8,83 M de parametros y 14.352 simbolos en vocabulario, escrituras del mundo como devanagari, bengali, tamil, thai, georgiano o amharico con 5,97 M, y escrituras de derecha a izquierda como arabe, persa, urdu y hebreo con 5,61 M); reconocimiento optico de partituras musicales (OMR) con 6,12 M de parametros; y escrituras antiguas, historicas y linguisticas con 5,07 M de parametros que cubren 22 sistemas de escritura, incluidos jeroglificos egipcios (lista completa de 1.071 signos de Gardiner), cuneiforme, lineal A y B, sirio, griego politonico, brahmi, runico, IPA y voynich.
 
-La relevancia del modelo radica en que demuestra que es posible ampliar un OCR compacto de 28 millones de parámetros con módulos especialistas que se activan solo bajo demanda mediante un enrutador de página, sin penalización de memoria ni latencia cuando están desactivados. La integración de los módulos adicionales es todavía experimental y puede presentar compromisos de enrutamiento respecto al Pleias-OCR original. Los pesos se publican como un bundle ONNX de 1,6 GB.
+El modelo se distribuye en formato ONNX (1,8 GB de repositorio) bajo licencia MIT, con soporte para CPU y GPU, y se integra mediante un enrutador de pagina (`manifest.json`) que activa cada especialista bajo demanda sin penalizacion de memoria ni latencia en paginas impresas estandar. Es relevante porque demuestra que un modelo de menos de 60 M de parametros puede cubrir un espectro documental muy amplio en un unico paquete desplegable en entornos sin GPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline OCR modular: motor central CTC/lineNet más enrutador de línea y detectores de región, con especialistas lazy-loaded (ONNX) |
-| Parametros totales | 51,11 M (28,34 M del núcleo + 22,8 M de especialistas) |
-| Parametros activos | 19,5 M / 8,3 M activos en páginas impresas estándar (los especialistas no se cargan) |
-| Longitud de contexto | No disponible (modelo de imagen a texto por líneas y regiones) |
-| Tipos de cuantizacion | No disponible (los pesos se distribuyen en FP32 ONNX; verificación max_diff ≤ 2,77e-5 frente a PyTorch) |
-| Idiomas soportados | No disponible como lista cerrada; cubre latín, escrituras RTL (árabe, persa, urdu, hebreo), escrituras del mundo (devanagari, bengalí, tamil, tailandés, georgiano, amárico, índicas) y 22 escrituras antiguas |
+| Arquitectura | Motor OCR por lineas con enrutador de pagina y especialistas lazy-loaded; detector de regiones, CTC para impreso, EvidenceNet para notacion musical |
+| Parametros totales | 59,94 M (28,34 M nucleo + 31,6 M especialistas) |
+| Parametros activos | 19,5 M / 8,3 M activos en paginas impresas estandar (arquitectura de carga diferida) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | FP32 ONNX (verificado con `max_diff <= 2.77e-5` frente a PyTorch); no se documentan otras cuantizaciones |
+| Idiomas soportados | no disponible (la model card no enumera idiomas; cubre escrituras CJK, RTL, devanagari, bengali, tamil, thai, georgiano, amharico y 22 escrituras antiguas) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (bundle con `manifest.json`; 1,6 GB de repositorio) |
+| Formato de pesos | ONNX (onnxruntime); repositorio de 1,8 GB |
+| Tamano del especialista OMR | 6,12 M parametros (24,6 MB en FP32 ONNX) |
+| Vocabulario CJK | 14.352 simbolos |
+| Vocabulario de escrituras antiguas | 3.960 simbolos en 22 sistemas de escritura |
+| Pipeline | image-to-text |
+| Dataset de entrenamiento | PleIAs/synth-ocr (parcial) |
 
 ## Arquitectura y entrenamiento
 
-El sistema se organiza como un pipeline modular. El motor central de 28,34 M de parámetros incluye los componentes `orient2`, `det`, `route_v2`, cuatro módulos CTC para impresión, `math1d_v2`, `rel2` y los módulos perezosos `rec_hw_latin` y `linenet_v4`, y cubre impresión, matemáticas y escritura manuscrita latina y multilingüe. Sobre él se añaden especialistas que se activan por dos vías: el detector de región `det_v14d_music` dispara el módulo OMR cuando detecta regiones de pentagrama, mientras que el enrutador de línea (`route_v2`) despacha las líneas manuscritas RTL y de escrituras del mundo a sus reconocedores correspondientes. El módulo de escrituras antiguas puede activarse también de forma explícita con `mode="ancient"`. Cada especialista se declara en `manifest.json` y se carga estrictamente bajo demanda, de modo que eliminar una entrada del manifiesto lo desactiva sin reentrenar ni afectar al resto.
+Pleias-OCR-Extended no es un transformer generativo al uso, sino un sistema OCR modular por etapas. El nucleo compartido de 28,3 M de parametros ejecuta el pipeline completo sobre documentos impresos: orientacion (`orient2`), deteccion (`det`), enrutado (`route_v2`), cuatro modelos CTC para texto impreso, reconocimiento matematico (`math1d_v2`), relaciones de layout (`rel2`) y reconocedores manuscritos latinos cargados de forma diferida (`rec_hw_latin` y `linenet_v4`).
 
-El entrenamiento del núcleo impreso parte de documentos sintéticos generados por el pipeline PleIAs/synth-ocr. Los especialistas extendidos combinan páginas sintéticas renderizadas con el mismo motor HTML/Chromium (partituras grabadas y manuscritas, ediciones epigráficas y antiguas renderizadas con Noto con degradaciones de época, y escritura manuscrita por ranuras de tinta) con datos de escritura de dominio público. El módulo OMR se entrenó con datos puramente sintéticos más preentrenamiento auto-supervisado tipo MAE, sin destilación. No se especifica en la información disponible el número total de tokens ni la composición detallada del dataset, ni si se emplearon RLHF o DPO.
+Sobre ese nucleo se anaden especialistas que se activan segun la region o el tipo de linea detectados. Los reconocedores manuscritos CJK, de escrituras del mundo y de escrituras RTL se despachan por linea desde el enrutador. El modulo de OMR (`omr_music`, 6,12 M de parametros) combina un detector de pentagramas (`det_v14d_music`) con un lector de notacion basado en EvidenceNet, disparado directamente por las regiones de pentagrama detectadas en lugar de por rutas de linea. El reconocedor de escrituras antiguas (`rec_ancient`, 3.960 simbolos) se activa por el enrutador o de forma explicita con `mode="ancient"`.
+
+El entrenamiento se realizo parcialmente sobre el dataset sintetico PleIAs/synth-ocr. Para el modulo de OMR, la model card indica entrenamiento puramente sintetico y preentrenamiento autosupervisado MAE, sin destilacion. No se especifican el numero total de tokens, la composicion completa del dataset ni si se aplicaron tecnicas de RLHF o DPO, por lo que esos datos deben considerarse no disponibles. La integracion de los modulos adicionales se describe como experimental y puede presentar compromisos de enrutado frente a la version base.
 
 ## Capacidades
 
-- OCR de documentos impresos estándar, con resultados que igualan al Pleias-OCR original (74,2 en olmOCR-Bench, 70,9 en OmniDocBench v1.6 CDM, 73,5 en OmniParseBench, 0,0296 CER en BHL IMPACT).
-- Reconocimiento de expresiones matemáticas (`math1d_v2`) y de relaciones de layout (`rel2`).
-- Escritura manuscrita latina y multilingüe mediante los módulos `rec_hw_latin` y `linenet_v4`.
-- Escritura manuscrita de derecha a izquierda: árabe, persa, urdu y hebreo (módulo de 5,61 M, experimental).
-- Escritura manuscrita de escrituras del mundo: devanagari, bengalí, tamil, tailandés, georgiano, amárico e índicas (módulo de 5,97 M, experimental).
-- Reconocimiento óptico de partituras musicales (OMR): detección de pentagramas y símbolos más lectura de notación con EvidenceNet, con salida en ABC 2.1 mediante `musicxml2abc.py` (Apache-2.0).
-- Reconocimiento de 22 escrituras antiguas, históricas y lingüísticas con un único reconocedor de 3.960 símbolos, incluida la lista completa Gardiner de 1.071 jeroglíficos egipcios.
-- Escritura manuscrita CJK (chino/Han cursivo): módulo en estado "staged", no incluido en el recuento activo.
-- No se documenta soporte de tool calling, function calling, agentes ni modo de razonamiento; el modelo es un pipeline de imagen a texto, no un LLM generativo conversacional.
+- OCR de texto impreso: pipeline completo con orientacion, deteccion, layout, reconocimiento CTC y relaciones de estructura.
+- Reconocimiento matematico: modulo `math1d_v2` para expresiones matematicas en linea.
+- Escritura manuscrita latina y multilingue: reconocedor `rec_hw_latin` con `linenet_v4`.
+- Escritura manuscrita CJK: chino y coreano Hangul, con vocabulario de 14.352 simbolos.
+- Escritura manuscrita de escrituras del mundo: devanagari, bengali, tamil, thai, georgiano, amharico y otras escrituras indicas.
+- Escritura manuscrita de derecha a izquierda: arabe, persa, urdu y hebreo.
+- Reconocimiento optico de partituras musicales (OMR): deteccion de pentagramas y lectura de notacion con salida en ABC 2.1.
+- Escrituras antiguas e historicas: 22 sistemas, incluidos jeroglificos egipcios (1.071 signos de Gardiner), cuneiforme, lineal A y B, sirio, griego politonico, brahmi, kharoshthi, fenicio, runico, ogham, italico antiguo, copto, gotico, ugaritico, arameo imperial, persa antiguo, arabe del sur antiguo, hebreo antiguo, turco antiguo, IPA y voynich.
+- Carga bajo demanda: los especialistas se activan mediante `manifest.json` sin coste en paginas impresas estandar.
+- Salida en Markdown estructurado (`res["markdown"]`).
+- No se documentan capacidades de tool calling, agentes, vision general, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Digitalización de archivos históricos y epigráficos: el módulo `rec_ancient` permite transcribir inscripciones en cuneiforme, jeroglíficos, lineal B, rúnico o griego politónico con un único reconocedor de 3.960 símbolos, lo que simplifica la catalogación de colecciones arqueológicas frente a pipelines por escritura.
-- Reconocimiento de partituras en bibliotecas musicales: el módulo OMR detecta pentagramas con `det_v14d_music` y produce ABC 2.1 válido al 100 % en la evaluación del autor, lo que permite convertir escaneos de IMSLP o MuseScore en formato legible por máquina para edición y análisis musicológico.
-- Procesamiento de manuscritos árabes y hebreos: el especialista RTL de 5,61 M se activa automáticamente cuando el enrutador detecta una línea manuscrita de derecha a izquierda, útil para digitalizar fondos documentales de archivos nacionales y colecciones de manuscritos.
-- Digitalización de manuscritos en escrituras índicas y del sudeste asiático: el especialista de escrituras del mundo cubre devanagari, bengalí, tamil, tailandés, georgiano y amárico, lo que permite procesar colecciones multilingües con un solo bundle en lugar de un modelo por idioma.
-- Despliegue en CPU sin GPU: el bundle ONNX en FP32 procesa una página densa de partitura en 254 ms con 4 hilos de CPU (59 ms por extracto), lo que lo hace apto para servidores sin acelerador o para digitalización por lotes en infraestructura modesta.
-- OCR documental general en producción: en páginas impresas estándar el sistema mantiene el rendimiento del núcleo (74,2 en olmOCR-Bench) con solo 8,3 M de parámetros activos, adecuado para pipelines de extracción de texto, tablas y matemáticas en facturas, artículos científicos o informes.
-- Investigación en documentos singulares: la inclusión de la escritura voynich y de IPA permite experimentar con transcripción de manuscritos no descifrados o de material fonético, aunque con las cautelas propias de un módulo entrenado sobre datos sintéticos.
-- Archivística con enrutamiento selectivo: al poder eliminar entradas de `manifest.json`, una institución puede desplegar solo los especialistas que necesita (por ejemplo, únicamente OMR) y mantener el resto desactivado sin coste de memoria ni latencia.
+- Digitalizacion de archivos historicos y bibliotecas: el modelo puede transcribir documentos con escrituras antiguas (jeroglificos, cuneiforme, lineal B, sirio) usando el reconocedor `rec_ancient` con `mode="ancient"`, lo que permite procesar fondos documentales que quedaban fuera del alcance de los OCR convencionales.
+- Procesamiento de manuscritos multilingues en archivos nacionales: el enrutador despacha automaticamente lineas manuscritas en arabe, persa, urdu, hebreo, devanagari, bengali, tamil, thai o georgiano a los especialistas correspondientes, sin necesidad de configurar el idioma de antemano.
+- Digitalizacion de manuscritos CJK: el especialista CJK (8,83 M de parametros, 14.352 simbolos) reconoce escritura manual china y coreana con una tasa de error de caracteres del 2,69 % en CASIA-HWDB2 y del 5,29 % en PE92, adecuado para fondos de archivo en esos idiomas.
+- Conversion de partituras a formato legible por maquina: el modulo `omr_music` convierte paginas de partituras en ABC 2.1 valido (100 % de salida valida en la evaluacion de 110 extractos degradados) en 59 ms por extracto y 254 ms por pagina densa en 4 hilos de CPU, lo que permite lotes masivos de digitalizacion musical en servidores sin GPU.
+- Pipeline de digitalizacion documental en produccion sin GPU: al ejecutarse en ONNX FP32 sobre CPU con 4 hilos y cargar los especialistas solo cuando se necesitan, el modelo es desplegable en servidores convencionales y entornos embebidos donde no hay acelerador disponible.
+- Extraccion de contenido de documentos cientificos y tecnicos: el pipeline completo (deteccion, layout, relaciones, matematicas en linea) produce Markdown estructurado con `predict_file("page.png")`, util para alimentar bases de conocimiento o sistemas RAG con documentos escaneados.
+- Investigacion filologica y linguistica: el reconocedor de 3.960 simbolos que cubre IPA, voynich y 20 escrituras historicas permite a investigadores transcribir corpus de estudio de forma automatizada y reproducible.
+- Preservacion de patrimonio musical: la evaluacion en cinco benchmarks publicos de OMR (IMSLP, MuseScore, escaneos polacos) con distancias de edicion normalizadas entre 4,7 y 34,0 respalda su uso en proyectos de digitalizacion de fondo musical historico.
 
 ## Benchmarks y rendimiento
 
-Evaluación OMR sobre 5 benchmarks públicos de OMR-NED (distancia normalizada de edición en %, menor es mejor; 0 de 744 páginas fallidas), frente a Copista-2M y Copista-28M:
+Resultados de OMR (Normalized Edit Distance %, menor es mejor; 0 de 744 paginas fallidas):
 
-| Sistema | Params (det + ev) | Latencia 4T CPU (extracto / página) | Quartets IMSLP (252) ↓ | Quartets MuseScore (252) ↓ | Lieder IMSLP (55) ↓ | Lieder MuseScore (64) ↓ | Polish Scans (112) ↓ |
+| Sistema | Parametros (det + ev) | Latencia CPU 4 hilos (extracto / pagina) | Quartets IMSLP (252) | Quartets MuseScore (252) | Lieder IMSLP (55) | Lieder MuseScore (64) | Polish Scans (112) |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| `copista-2m` | 4,0 M | — | 11,1 | 9,5 | 16,8 | 15,9 | 34,6 |
-| `copista-28m` | 30,8 M | — | 8,9 | 6,7 | 16,9 | 14,7 | **31,7** |
-| `omr_music` (FP32 ONNX) | 6,12 M (24,6 MB) | 59 ms / 254 ms | **8,9** | **4,7** | **11,3** | 11,0 | 34,0 |
+| copista-2m | 4,0 M | no disponible | 11,1 | 9,5 | 16,8 | 15,9 | 34,6 |
+| copista-28m | 30,8 M | no disponible | 8,9 | 6,7 | 16,9 | 14,7 | 31,7 |
+| omr_music (FP32 ONNX) | 6,12 M (24,6 MB) | 59 ms / 254 ms | 8,9 | 4,7 | 11,3 | 11,0 | 34,0 |
 
-En 110 extractos degradados (`bank_eval_v0`), `omr_music` alcanza una tasa media de compases erróneos del 3,46 % (0,0 % en cuarteto, 2,27 % en solo, 2,70 % en SATB, 3,17 % en piano), 0,0 % de fallos de cero notas y 100,0 % de salida ABC 2.1 válida.
+Resultados adicionales del modulo OMR en 110 extractos recortados degradados (`bank_eval_v0`): tasa media de compases erroneos del 3,46 % (0,0 % en cuartetos, 2,27 % en solo, 2,70 % en SATB, 3,17 % en piano), 0,0 % de fallos por cero notas y 100,0 % de salida ABC 2.1 valida mediante `musicxml2abc.py` (Apache-2.0).
 
-En documentos impresos estándar, los resultados igualan al Pleias-OCR: 74,2 en olmOCR-Bench, 70,9 en OmniDocBench v1.6 CDM, 73,5 en OmniParseBench y 0,0296 de CER en BHL IMPACT (segundo puesto global). No se han publicado resultados de benchmarks para los módulos de escritura manuscrita RTL, escrituras del mundo ni escrituras antiguas en la información disponible.
+Resultados del especialista CJK: 2,69 % CER en CASIA-HWDB2 y 5,29 % CER en PE92.
+
+Resultados en documentos impresos estandar (coinciden con Pleias-OCR):
+
+| Benchmark | Resultado |
+|---|---:|
+| olmOCR-Bench | 74,2 |
+| OmniDocBench v1.6 CDM | 70,9 |
+| OmniParseBench | 73,5 |
+| BHL IMPACT CER | 0,0296 (#2 global) |
+
+No se han publicado resultados de benchmarks para los especialistas de escrituras del mundo, RTL ni escrituras antiguas en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El bundle completo ocupa 1,6 GB en disco; el módulo OMR en FP32 ONNX pesa 24,6 MB.
-- Inferencia en CPU viable: 59 ms por extracto y 254 ms por página densa de partitura con 4 hilos de CPU en FP32.
-- En páginas impresas estándar solo se activan 8,3 M de parámetros (19,5 M en el pipeline completo), por lo que el consumo de memoria es reducido.
-- Los especialistas se cargan bajo demanda vía `manifest.json`; desactivarlos no añade memoria ni latencia.
-- No se especifica VRAM estimada para GPU en la información disponible, aunque el modelo declara soporte de GPU.
-- Despliegue mediante `onnxruntime` con la API Python `pleias_ocr.PleiasOCR(ruta, threads=N)` y `predict_file("pagina.png")`.
-- No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI; el modelo no es un LLM de texto y se sirve como pipeline ONNX.
-- GPU recomendadas: no disponibles en la información proporcionada.
+- VRAM estimada: el repositorio completo ocupa 1,8 GB en disco en formato ONNX FP32; el especialista OMR pesa 24,6 MB. Al cargar los especialistas bajo demanda, la memoria en ejecucion es significativamente menor que el total del repositorio.
+- GPU: soporta ejecucion en CPU y GPU segun los tags del modelo; no se especifican modelos de GPU concretos recomendados.
+- Cabe en GPU de consumo: si, dado el tamano (menos de 60 M de parametros y 1,8 GB de repositorio), es desplegable en cualquier GPU de consumo e incluso en CPU.
+- Opciones de despliegue: onnxruntime (libreria oficial del modelo), con runners ONNX standalone para CPU incluidos en el repositorio (`infer_music_onnx.py`) y notebooks de Google Colab (`notebooks/pleias_ocr_music.ipynb`). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 59 ms por extracto y 254 ms por pagina densa en 4 hilos de CPU para el modulo OMR en FP32 ONNX. No se documentan latencias para el resto del pipeline.
+- Dependencias: `onnxruntime`, `numpy`, `opencv-python-headless`, `pillow`, `scipy`, `huggingface-hub`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / alcance | Rendimiento OMR (Quartets MuseScore ↓) | Licencia | Disponibilidad |
-|---|---:|---|---:|---|---|
-| Pleias-OCR-Extended | 51,11 M (8,3 M activos en impresión) | OCR impreso, matemáticas, manuscrito latino, RTL, escrituras del mundo, 22 escrituras antiguas, OMR | 4,7 | MIT | ONNX en Hugging Face |
-| Pleias-OCR (base) | 28,34 M | OCR impreso, matemáticas, manuscrito latino y multilingüe | No aplica (sin OMR) | MIT | Disponible en Hugging Face |
-| Copista-2M | 4,0 M | OMR especializado | 9,5 | No disponible en la información | Referencia de comparación del autor |
-| Copista-28M | 30,8 M | OMR especializado | 6,7 | No disponible en la información | Referencia de comparación del autor |
+| Modelo | Parametros | Contexto | Rendimiento OMR | Licencia | Disponibilidad |
+|---|---:|---|---|---|---|
+| Pleias-OCR-Extended (omr_music) | 59,94 M total (6,12 M OMR) | no disponible | 8,9 / 4,7 / 11,3 / 11,0 / 34,0 (NED %) | MIT | Hugging Face, ONNX |
+| copista-2m | 4,0 M | no disponible | 11,1 / 9,5 / 16,8 / 15,9 / 34,6 | no disponible | no disponible |
+| copista-28m | 30,8 M | no disponible | 8,9 / 6,7 / 16,9 / 14,7 / 31,7 | no disponible | no disponible |
+| Pleias-OCR (base) | 28,34 M | no disponible | no cubre OMR | MIT | Hugging Face |
 
-Frente a Copista-28M, el módulo OMR de Pleias-OCR-Extended es 5 veces más pequeño (6,12 M frente a 30,8 M) y mejora en 4 de 5 benchmarks públicos, con una reducción de 5,6 puntos en Lieder IMSLP (11,3 frente a 16,9) y de 2,0 puntos en Quartets MuseScore (4,7 frente a 6,7). No se dispone de comparativas publicadas para los módulos de escrituras antiguas o manuscritas frente a alternativas especializadas.
+El modulo OMR de Pleias-OCR-Extended es 5 veces menor que copista-28m (6,12 M frente a 30,8 M) y mejora o iguala a este en 4 de los 5 benchmarks publicos, con una mejora de 5,6 puntos en Lieder IMSLP (11,3 frente a 16,9), 3,7 puntos en Lieder MuseScore (11,0 frente a 14,7) y 2,0 puntos en Quartets MuseScore (4,7 frente a 6,7). Solo queda por detras en Polish Scans (34,0 frente a 31,7). Frente a copista-2m, mejora en los cinco benchmarks excepto en Polish Scans (34,0 frente a 34,6, donde mejora ligeramente). No se dispone de comparativas con otros modelos OCR de proposito general en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La integración de los módulos especialistas es experimental y puede presentar compromisos de enrutamiento respecto al Pleias-OCR original, especialmente en páginas con mezcla de líneas impresas y manuscritas.
-- Los módulos de escritura manuscrita RTL y de escrituras del mundo figuran como "Experimental"; el módulo CJK está "staged" y no forma parte del recuento activo.
-- Los especialistas se entrenaron en buena parte con datos sintéticos (renderizados con Noto y degradaciones de época), lo que puede reducir la generalización a escaneos reales degradados, salvo en OMR, donde se evaluó sobre datos reales de IMSLP.
-- El reconocedor de escrituras antiguas cubre 3.960 símbolos en 22 sistemas; la precisión por escritura no se detalla en la información disponible y la escritura voynich carece de ground truth verificable.
-- No se documentan sesgos específicos ni tasas de alucinación; al ser un pipeline CTC de reconocimiento y no un modelo generativo, el riesgo principal es de error de transcripción, no de invención de contenido.
-- La licencia MIT permite uso comercial sin restricciones adicionales conocidas, pero los datos de entrenamiento de dominio público y sintéticos deben verificarse para usos regulados.
-- El rendimiento en idiomas o escrituras no listados no está garantizado; la lista cerrada de idiomas no se publica.
-- El despliegue requiere `onnxruntime` y la API `pleias_ocr`; no hay soporte documentado para servidores de inferencia de LLM estándar.
+- La integracion de los especialistas adicionales se describe como experimental y puede presentar compromisos de enrutado frente a la version base Pleias-OCR.
+- En documentos impresos estandar, los resultados coinciden con Pleias-OCR, pero no se garantiza que la extension no introduzca regresiones menores en casos limite por el enrutado.
+- No se enumeran los idiomas soportados de forma explicita; la cobertura se describe por sistemas de escritura, no por idiomas.
+- El reconocedor de escrituras antiguas cubre 3.960 simbolos en 22 sistemas; no se han publicado tasas de error para estos especialistas, por lo que su precision en produccion no esta cuantificada.
+- El modulo OMR obtiene su peor resultado en escaneos polacos (34,0 NED), lo que sugiere menor robustez ante ciertos tipos de escaneo degradado.
+- El entrenamiento del modulo OMR es puramente sintetico con preentrenamiento MAE, sin destilacion; la generalizacion a dominios muy alejados del sintetico no esta documentada.
+- Licencia MIT: permite uso comercial sin restricciones significativas, pero conviene verificar las licencias de los datasets de entrenamiento (PleIAs/synth-ocr) si se requiere trazabilidad completa.
+- No se documentan tecnicas de mitigacion de sesgos ni evaluaciones de robustez adversarial.
+- El modelo no es un LLM generativo: no soporta tool calling, agentes ni razonamiento multi-paso; su uso debe limitarse a tareas de transcripcion y extraccion de imagen a texto.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/PleIAs/Pleias-OCR-Extended
 - Modelo base Pleias-OCR: https://huggingface.co/PleIAs/Pleias-OCR
 - Dataset de entrenamiento: https://huggingface.co/datasets/PleIAs/synth-ocr
+- Repositorio del modelo (runners ONNX y notebooks incluidos): https://huggingface.co/PleIAs/Pleias-OCR-Extended/tree/main
+- Notebook de OMR: `notebooks/pleias_ocr_music.ipynb` (incluido en el repositorio)
+- Runner ONNX de OMR: `infer_music_onnx.py` (incluido en el repositorio)

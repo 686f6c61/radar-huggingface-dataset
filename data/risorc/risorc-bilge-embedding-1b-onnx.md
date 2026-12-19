@@ -2,83 +2,64 @@
 
 ## Resumen
 
-risorc-Bilge-embedding-1B-ONNX es una exportacion no oficial a ONNX del modelo de embeddings de texto Bilge-embedding-1B, desarrollado originalmente por TÜBİTAK BİLGEM. Este repositorio, publicado por el usuario risorc, convierte el modelo original a formato ONNX Runtime y ofrece cuatro variantes de precision (fp32, fp16, int8 y q4) listas para ejecucion en CPU y CUDA. No incluye entrenamiento ni ajuste fino adicional: solo conversion de formato y cuantizacion de los pesos originales.
+Bilge-embedding-1B-ONNX es una cuantización no oficial, creada por el usuario risorc, del modelo de embeddings Bilge-embedding-1B desarrollado por TÜBİTAK BİLGEM (el centro de investigación tecnológica e informática de Turquía). El modelo original es un modelo de text embedding de 1,27 billones de parámetros especializado en turco e inglés: convierte textos en vectores de 2048 dimensiones para tareas de búsqueda, RAG, similitud semántica, clasificación y clustering. Importante: no genera texto, solo produce representaciones vectoriales.
 
-El modelo resuelve el problema de generar representaciones vectoriales densas de textos en turco e ingles para tareas de similitud semantica, recuperacion de informacion (RAG), clasificacion y agrupamiento. Emite vectores de 2048 dimensiones ya normalizados mediante L2, con similitud coseno como metrica natural. La ventana maxima de entrada es de 8192 tokens, aunque todas las mediciones publicadas usan como maximo 512.
-
-Su relevancia radica en que empaqueta todo el pipeline (transformer con atencion bidireccional, mean pooling y normalizacion L2) en un unico grafo ONNX, lo que simplifica el despliegue en entornos de produccion sin dependencia de PyTorch. Al ser una cuantizacion comunitaria no oficial, no cuenta con el respaldo de TÜBİTAK y su licencia impone condiciones especificas de uso.
+Esta versión ONNX exporta el pipeline completo en un único grafo (transformer, mean pooling y normalización L2) listo para ejecutar con ONNX Runtime, y ofrece cuatro variantes de precisión: fp32, fp16, int8 dinámico y q4 (4 bits, weight-only). Su relevancia actual radica en que es uno de los pocos modelos de embeddings de calidad con foco en turco, y la versión ONNX permite desplegarlo en CPU con un consumo de memoria muy reducido (desde 1,79 GB en q4). La licencia es bilge-community-1.0, una licencia comunitaria específica del proyecto Bilge.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer estilo Llama con atencion bidireccional, mean pooling y normalizacion L2 |
+| Arquitectura | Transformer estilo Llama de 16 capas con atención bidireccional, mean pooling y normalización L2 |
 | Parametros totales | 1,27 B |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 8192 tokens (mediciones publicadas con maximo de 512) |
-| Tipos de cuantizacion | fp32, fp16, int8 dinamica (MatMul), q4 weight-only (MatMulNBits, bloque 32, simetrica) |
-| Idiomas soportados | tr (turco), en (ingles) |
+| Longitud de contexto | 8192 tokens de entrada máximo (las mediciones publicadas usan hasta 512) |
+| Tipos de cuantizacion | fp32, fp16, int8 dinámico (MatMul), q4 weight-only (MatMulNBits, bloque 32, simétrico) |
+| Idiomas soportados | Turco (tr), inglés (en) |
 | Licencia | bilge-community-1.0 (other) |
-| Formato de pesos | ONNX (model.onnx + model.onnx_data por variante) |
-| Dimension del embedding | 2048 |
-| Capas | 16 |
-| Entradas del grafo | input_ids [batch, seq] int64, attention_mask [batch, seq] int64 |
-| Salida del grafo | sentence_embedding [batch, 2048] float32, ya normalizada |
-| Tamano del repo | 11,6 GB |
+| Formato de pesos | ONNX (con archivos de datos externos .onnx_data / .onnx.data) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de 16 capas y 1,27 mil millones de parametros con estructura estilo Llama, pero ejecutado con atencion bidireccional: cada token atiende a la totalidad del texto en lugar de usar mascara causal. Sobre las representaciones resultantes se aplica mean pooling sobre todos los tokens, incluido el token inicial `<|begin_of_text|>`, y despues una normalizacion L2 que deja los vectores con norma unitaria. El resultado es un embedding de 2048 dimensiones optimizado para similitud coseno.
+El modelo base es un transformer de 16 capas con arquitectura estilo Llama, pero ejecutado con atención bidireccional: cada token atiende a todo el texto, como es habitual en modelos de embeddings. Tras el forward, se aplica mean pooling sobre todos los tokens (incluido el token inicial `<|begin_of_text|>`, que en la ficha aparece como etiqueta de texto especial) y una normalización L2, de modo que la similitud se calcula con producto escalar o coseno sobre vectores de 2048 dimensiones.
 
-No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo original. La model card de esta exportacion indica explicitamente que no se realizo entrenamiento ni ajuste fino: los pesos fueron convertidos y cuantizados. La innovacion tecnica de este repositorio es el empaquetado del pipeline completo en un unico grafo ONNX, lo que elimina pasos intermedios en inferencia y permite usar directamente el resultado como embedding normalizado.
+Sobre el entrenamiento del modelo original (número de tokens, composición del dataset, uso de RLHF/DPO), la información disponible no incluye detalles: no disponible. Esta versión concreta no implica entrenamiento ni fine-tuning alguno: risorc se limitó a convertir los pesos a ONNX y cuantizarlos, manteniendo los embeddings de tokens en float32 incluso en las variantes int8 y q4 para preservar fidelidad.
 
 ## Capacidades
 
-- Generacion de embeddings de texto de 2048 dimensiones para similitud semantica y recuperacion.
-- Soporte de similitud coseno directa gracias a la normalizacion L2 incluida en el grafo.
-- Procesamiento bilingue turco-ingles, con enfasis en tareas en turco (TurHistQuad, XQuAD-tr, Belebele-tr, STS22-tr, XNLI-tr).
-- Recuperacion de informacion y RAG: el ejemplo de uso incluido aplica una plantilla de instruccion para consultas de recuperacion de pasajes.
-- Clasificacion de pares de frases (PairClf) y clasificacion de sentimiento (MovieSent, ProductSent).
-- Agrupamiento de textos (SIB200 clustering).
-- No genera texto: es exclusivamente un modelo de feature-extraction.
-- No dispone de tool calling, function calling ni capacidades de agente.
-- No dispone de modo thinking, vision ni audio.
+- Extracción de características (feature extraction): genera embeddings de 2048 dimensiones, ya normalizados en L2, listos para similitud coseno.
+- Similitud de frases (sentence-similarity) en turco e inglés, incluyendo pares cruzados en-tr (STS17 en-tr).
+- Recuperación de información (retrieval): el README muestra un formato de consulta tipo instruct para búsqueda de pasajes ("Yönerge: Bir soru verildiğinde..." con prefijo "Sorgu: ").
+- Clasificación de textos (XNLI-tr, sentimiento de películas y productos) y clustering (SIB200).
+- Ideal como componente de RAG: no genera texto, pero sirve como codificador de consultas y documentos.
+- No soporta generación de texto, tool calling, agentes ni capacidades multimodales: es exclusivamente un modelo de embeddings.
 
 ## Casos de uso
 
-- Busqueda semantica en turco: indexar documentos y consultas con la variante int8 en CPU para obtener vectores normalizados y recuperar pasajes por similitud coseno, con una perdida media de solo 0,53 puntos respecto al modelo de referencia en 11 tareas.
-- RAG sobre corpus turcos: usar la plantilla de instruccion de recuperacion incluida en la model card (prefijo "Yönerge: ... Sorgu: ") para embeber consultas y pasajes, desplegando el grafo q4 en CPU o CUDA segun la carga.
-- Clasificacion de sentimiento en resenas: aprovechar los resultados de MovieSent (85,53 para q4) y ProductSent (70,78 para q4) para clasificar resenas de productos y peliculas en turco mediante un clasificador ligero sobre los embeddings.
-- Deduplicacion y agrupamiento de documentos: usar la variante fp16 en CUDA para agrupar noticias o registros por similitud, con un rendimiento en clustering SIB200 de 54,36 para q4, cercano al de referencia.
-- Deteccion de duplicados y similitud de pares: emplear la salida normalizada para calcular similitud coseno entre pares de frases en tareas de parafrasis o control de calidad de traducciones en el par ingles-turco.
-- Despliegue en entornos sin PyTorch: integrar el grafo ONNX en servicios de inferencia basados en ONNX Runtime, con la variante int8 (2,15 GB) para servidores CPU y fp16 (2,54 GB) para GPU CUDA.
-- Filtrado previo en pipelines de datos: usar la variante q4 (1,79 GB) para embeber grandes volumenes de texto en CPU antes de un reordenamiento mas costoso, aceptando una perdida de 0,17 puntos en la media de tareas.
+- Búsqueda semántica en corpus turcos: codificar documentos y consultas con el prefijo de consulta indicado en el README y recuperar pasajes por similitud coseno; alcanza 79,02-79,47 en la tarea de Retrieval de la batería MTEB evaluada.
+- Sistemas RAG sobre documentación turca (por ejemplo, normativa, historial médico o soporte técnico): los embeddings de 2048 dimensiones con contexto de 8192 tokens permiten indexar documentos largos y recuperar fragmentos relevantes para un LLM generador.
+- Detección de duplicados y deduplicación de datasets: la normalización L2 permite comparaciones masivas por producto escalar de forma eficiente.
+- Clasificación zero-shot o con clasificador ligero: los embeddings alimentan tareas de intención (MassiveIntent, 70,02-70,78) y escenario (MassiveScenario, ~74) con una simple capa lineal.
+- Clustering de textos multilingües tr/en: agrupar quejas de clientes, tickets de soporte o noticias por tema sin etiquetado previo.
+- Búsqueda híbrida en motores vectoriales: integrar el modelo con bases vectoriales (Qdrant, Milvus, pgvector) ejecutando la inferencia en CPU barata gracias a la variante q4 de 1,79 GB.
+- Análisis de sentimiento en turco vía embeddings + clasificador: MovieSent (85,5-85,6) y ProductSent (~70).
 
 ## Benchmarks y rendimiento
 
-Resultados de calidad frente al modelo original (media de 11 tareas y tareas principales):
+Resultados publicados por el autor de la cuantización sobre una batería de 11 tareas (estilo MTEB, turco e inglés), comparando las variantes ONNX con la referencia float32 en transformers:
 
-| Variante | Tamano (GB) | cos mean | cos p1 | cos min | top-1 | top-10 | Retrieval | STS | PairClf | Clf | Clust | Media (11 tareas) |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| float32 referencia (transformers) | 2,54 | 1 | 1 | 1 | 100 | 100 | 79,47 | 74,54 | 81,93 | 75,42 | 54,57 | 75,06 |
-| BF16 original (transformers) | 2,54 | 0,99997 | 0,99995 | 0,9997 | 99,0 | 99,0 | 79,49 | 74,52 | 81,91 | 75,43 | 55,73 | 75,17 |
-| fp32 | 5,07 | 1,00000 | 1,00000 | 1,0000 | 100,0 | 100,0 | n/a | n/a | n/a | n/a | n/a | n/a |
-| fp16 | 2,54 | 1,00000 | 1,00000 | 1,0000 | 99,8 | 100,0 | 79,45 | 74,54 | 81,93 | 75,41 | 54,56 | 75,05 |
-| int8 | 2,15 | 0,97342 | 0,95077 | 0,9173 | 73,3 | 80,3 | 79,15 | 74,21 | 81,10 | 74,46 | 54,98 | 74,53 |
-| q4 | 1,79 | 0,98462 | 0,97359 | 0,9690 | 83,4 | 85,8 | 79,02 | 74,25 | 82,27 | 75,40 | 54,36 | 74,89 |
+| Variante | Tamano (GB) | cos min | top-1 | Retrieval | STS | PairClf | Clf | Clust | Media (11 tareas) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Referencia float32 (transformers) | 2,54 | 1 | 100 | 79,47 | 74,54 | 81,93 | 75,42 | 54,57 | 75,06 |
+| BF16 original (transformers) | 2,54 | 0,9997 | 99,0 | 79,49 | 74,52 | 81,91 | 75,43 | 55,73 | 75,17 |
+| fp32 (ONNX) | 5,07 | 1,0000 | 100,0 | n/a | n/a | n/a | n/a | n/a | n/a |
+| fp16 (ONNX) | 2,54 | 1,0000 | 99,8 | 79,45 | 74,54 | 81,93 | 75,41 | 54,56 | 75,05 |
+| int8 (ONNX) | 2,15 | 0,9173 | 73,3 | 79,15 | 74,21 | 81,10 | 74,46 | 54,98 | 74,53 |
+| q4 (ONNX) | 1,79 | 0,9690 | 83,4 | 79,02 | 74,25 | 82,27 | 75,40 | 54,36 | 74,89 |
 
-Resultados por tarea:
+Tareas por separado (referencia float32 / q4): TurHistQuad 50,18/49,16; XQuAD-tr 94,80/94,35; Belebele-tr 93,43/93,55; STS22-tr 67,78/67,37; STS17 en-tr 81,30/81,13; XNLI-tr 81,93/82,27; MassiveIntent 70,78/70,77; MassiveScenario 74,68/74,51; MovieSent 85,64/85,53; ProductSent 70,56/70,78; SIB200 clust 54,57/54,36.
 
-| Variante | TurHistQuad | XQuAD-tr | Belebele-tr | STS22-tr | STS17 en-tr | XNLI-tr | MassiveIntent | MassiveScenario | MovieSent | ProductSent | SIB200 clust |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| float32 referencia | 50,18 | 94,80 | 93,43 | 67,78 | 81,30 | 81,93 | 70,78 | 74,68 | 85,64 | 70,56 | 54,57 |
-| BF16 original | 50,23 | 94,84 | 93,40 | 67,78 | 81,25 | 81,91 | 70,81 | 74,65 | 85,64 | 70,62 | 55,73 |
-| fp32 | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a |
-| fp16 | 50,13 | 94,80 | 93,43 | 67,79 | 81,29 | 81,93 | 70,77 | 74,68 | 85,62 | 70,56 | 54,56 |
-| int8 | 50,07 | 94,45 | 92,92 | 68,12 | 80,30 | 81,10 | 70,02 | 73,86 | 83,99 | 69,97 | 54,98 |
-| q4 | 49,16 | 94,35 | 93,55 | 67,37 | 81,13 | 82,27 | 70,77 | 74,51 | 85,53 | 70,78 | 54,36 |
-
-Rendimiento en CPU (AMD EPYC 7C13, 32 hilos, 64 pasajes de Wikipedia turca con media de 93 tokens, lotes ordenados por longitud):
+Throughput en CPU (AMD EPYC 7C13, 32 hilos, pasajes de Wikipedia turca de ~93 tokens, máquina con carga de otros procesos, por lo que son cotas inferiores):
 
 | Variante | Textos/s | Tokens/s |
 |---|---:|---:|
@@ -86,40 +67,41 @@ Rendimiento en CPU (AMD EPYC 7C13, 32 hilos, 64 pasajes de Wikipedia turca con m
 | int8 | 2,5 | 233 |
 | q4 | 0,9 | 88 |
 
-La model card advierte que la maquina estaba muy cargada durante la medicion, por lo que estos valores son cotas inferiores. El rendimiento en GPU (CUDA EP) no fue medido.
+No hay comparativas publicadas frente a otros modelos de embeddings (MTEB leaderboard) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente el tamano del archivo mas 1-2 GB (no medido). fp32: unos 5,07 GB; fp16: unos 2,54 GB; int8: unos 2,15 GB; q4: unos 1,79 GB.
-- GPU recomendadas: CUDA para fp16 y q4, evaluados en una RTX 5090. Para fp32 en GPU, se requiere al menos 7-8 GB de VRAM.
-- Cabe en GPU de consumo: si, las variantes fp16, int8 y q4 caben en GPUs de consumo con 8 GB o mas de VRAM; fp32 requiere al menos 8 GB.
-- Opciones de despliegue: ONNX Runtime con CPUExecutionProvider o CUDAExecutionProvider. No se mencionan otros motores (vLLM, llama.cpp, TGI, Ollama).
-- Latencia y throughput: en CPU EPYC 7C13 con 32 hilos, entre 0,9 y 2,5 textos/s y entre 88 y 233 tokens/s segun variante (cotas inferiores por carga de la maquina). En GPU no hay datos medidos.
+- VRAM/RAM para inferencia: aproximadamente el tamaño del archivo más 1-2 GB adicionales (no medido con precisión). En CPU: fp32 ~5,07 GB, fp16 ~2,54 GB (muy lento en CPU), int8 ~2,15 GB, q4 ~1,79 GB.
+- CPU: cualquier CPU moderna con soporte de ONNX Runtime; la variante int8 es la más rápida en CPU (2,5 textos/s en una máquina saturada, más en idle). q4 es sorprendentemente más lenta que int8 en CPU (0,9 textos/s).
+- GPU: fp16 y q4 se han validado en una RTX 5090 con el proveedor CUDA; fp32 y q4 también soportan CUDA EP. No se publicaron mediciones de velocidad en GPU.
+- Cabe sobradamente en GPUs consumer y en CPUs de escritorio en todas las variantes; q4 cabe incluso en equipos con 8 GB de RAM.
+- Despliegue: ONNX Runtime (CPUExecutionProvider o CUDAExecutionProvider) con el tokenizador de Hugging Face Transformers. No hay evidencia de soporte directo en vLLM, llama.cpp, Ollama o TGI para esta exportación ONNX.
+- Latencia: no disponible más allá del throughput de CPU indicado arriba; para RAG en producción se recomienda procesar por lotes ordenados por longitud (como en las mediciones del autor).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Dimension | Idiomas | Licencia | Formato |
-|---|---:|---:|---:|---|---|---|
-| risorc-Bilge-embedding-1B-ONNX | 1,27 B | 8192 | 2048 | tr, en | bilge-community-1.0 | ONNX |
-| BILGEM-AI/Bilge-embedding-1B | 1,27 B | 8192 | 2048 | tr, en | bilge-community-1.0 | safetensors |
-| Otros modelos de embeddings bilingues de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Dimension | Contexto | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Bilge-embedding-1B (base) | 1,27 B | 2048 | 8192 | tr, en | bilge-community-1.0 | Hugging Face (BILGEM-AI) |
+| multilingual-e5-large | 0,56 B | 1024 | 512 | 100+ | MIT | Hugging Face |
+| BGE-M3 | 0,57 B | 1024 | 8192 | 100+ | MIT | Hugging Face |
+| Turkish-embedding modelos dedicados | no disponible | no disponible | no disponible | tr | variadas | no disponible |
 
-La comparativa con alternativas de la misma categoria no esta disponible en la informacion proporcionada. El unico modelo comparable documentado es el original BILGEM-AI/Bilge-embedding-1B, del que esta exportacion deriva y cuyos resultados de referencia (float32 y BF16) se incluyen en las tablas de benchmarks.
+Bilge-embedding-1B destaca por su tamaño (1,27 B, mayor que e5-large o BGE-M3) y su especialización en turco, con contexto de 8192 tokens frente a los 512 de e5-large. Los modelos multilingües generales MIT son más ligeros y cubren más idiomas, pero los datos de comparación directa de calidad en turco no están disponibles en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Cuantizacion no oficial: no fue creada, probada ni respaldada por TÜBİTAK ni TÜBİTAK BİLGEM; los pesos fueron modificados (conversion de formato y cuantizacion).
-- Perdida de calidad en int8: la similitud coseno media baja a 0,97342 y el top-1 a 73,3, con un descenso de 0,53 puntos en la media de 11 tareas. La variante q4 conserva mejor la calidad (cos mean 0,98462, media 74,89) pero con menor rendimiento en CPU (0,9 textos/s).
-- Solo turco e ingles: no hay soporte documentado para otros idiomas.
-- Ventana de contexto: aunque el maximo es de 8192 tokens, todas las mediciones publicadas usan como maximo 512; el comportamiento mas alla de esa longitud no esta verificado.
-- Riesgo de alucinacion: no aplica en el sentido generativo, pero los embeddings pueden producir similitudes erroneas en dominios alejados de los datos de entrenamiento del modelo original.
-- Licencia bilge-community-1.0: es una licencia "other" con condiciones especificas; debe revisarse el archivo LICENSE antes de cualquier uso comercial.
-- Sin datos de rendimiento en GPU: no se midio la velocidad con CUDA EP, solo se verifico que fp16 y q4 funcionan en una RTX 5090.
-- Mediciones en CPU con maquina cargada: los valores de throughput son cotas inferiores y no representan un entorno en reposo.
-- Sin soporte de tool calling, agentes ni generacion de texto: es exclusivamente un modelo de embeddings.
+- Sesgos conocidos: no documentados en la información disponible; al derivar de un modelo entrenado con datos turcos e ingleses, puede rendir peor en otros idiomas (solo soporta tr y en).
+- Alucinación: no aplica directamente al ser un modelo de embeddings, pero en sistemas RAG la calidad de la recuperación limita la del sistema completo; en la variante int8 el top-1 de coincidencia cae al 73,3 % respecto a la referencia, lo que puede alterar los resultados de recuperación en casos límite.
+- Contexto: el máximo teórico es 8192 tokens, pero todas las mediciones de calidad y velocidad se hicieron con secuencias de hasta 512; el rendimiento con entradas largas no está caracterizado.
+- Licencia: bilge-community-1.0 es una licencia "other" vinculada al proyecto Bilge (bilge.gov.tr/license); hay que revisar sus términos antes de uso comercial. La cuantización es no oficial: no está creada, probada ni soportada por TÜBİTAK o TÜBİTAK BİLGEM.
+- La variante fp16 es muy lenta en CPU; usar fp32, int8 o q4 en ese caso. La variante q4 es más lenta que int8 en CPU pese a pesar menos.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la ficha: proyecto comunitario muy reciente, sin historial de adopción ni auditoría externa.
+- Las mediciones de velocidad en CPU se tomaron con la máquina saturada por otros procesos: son cotas inferiores, no cifras de producción.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/risorc/risorc-Bilge-embedding-1B-ONNX
-- Modelo base: https://huggingface.co/BILGEM-AI/Bilge-embedding-1B
+- Repositorio de la cuantización ONNX: https://huggingface.co/risorc/risorc-Bilge-embedding-1B-ONNX
+- Modelo base oficial: https://huggingface.co/BILGEM-AI/Bilge-embedding-1B
 - Licencia Bilge: https://bilge.gov.tr/license
+- Web del cuantizador: https://risorc.com

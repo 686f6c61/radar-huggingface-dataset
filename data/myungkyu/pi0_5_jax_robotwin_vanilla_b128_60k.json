@@ -40,16 +40,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Myungkyu/pi0_5_jax_robotwin_vanilla_b128_60k · Hugging Face",
-      "url": "https://huggingface.co/Myungkyu/pi0_5_jax_robotwin_vanilla_b128_60k",
-      "snippet": "We’re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "Myungkyu/pi05_robotwin_vanilla_b128_60k · Hugging Face",
-      "url": "https://huggingface.co/Myungkyu/pi05_robotwin_vanilla_b128_60k",
-      "snippet": "Instructions to use Myungkyu/pi05_robotwin_vanilla_b128_60k with libraries, inference providers, notebooks, and local apps. Follow these links to get started. Libraries LeRobot How to use Myungkyu/pi05_robotwin_vanilla_b128_60k with LeRobot:"
-    }
-  ]
+  "sources": []
 }

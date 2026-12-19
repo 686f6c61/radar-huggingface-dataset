@@ -2,105 +2,105 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-DFlash2-v1 es un borrador especulativo (speculative-decoding block drafter) de tipo DFlash 2, con un tamano de bloque de 8 y 754 MB en BF16, disenado para acelerar la inferencia del modelo objetivo Qwen/Qwen4-35B-A3B. Lo publica el usuario omkardamame en Hugging Face y ha sido ajustado on-policy para tres dominios concretos: agentes de programacion, tool calling y edicion de codigo. No es un modelo generativo autonomo, sino un componente auxiliar que propone bloques de tokens que el modelo objetivo verifica token a token, de modo que la decodificacion especulativa resulta sin perdida de calidad.
+Qwen4-35B-A3B-DFlash2-v1 es un drafter especulativo de tipo bloque DFlash 2 (block_size=8, 754 MB en BF16) para el modelo objetivo Qwen/Qwen4-35B-A3B, publicado por el usuario omkardamame. No es un modelo generativo autonomo: es un componente auxiliar que propone bloques de tokens que el modelo objetivo verifica token a token, de modo que la decodificacion especulativa resultante es sin perdida (100% lossless) en calidad y precision de tool calling.
 
-Su relevancia radica en que, en un entorno de 16 GB de VRAM (RTX 5070 Ti, KV cache int8), alcanza 369,4 tok/s de media en seis cargas de trabajo, frente a 339,8 tok/s del drafter estandar RadixArk y 356,5 tok/s de dari-ai, y logra 407,9 tok/s en agentes multi-herramienta con una tasa de aceptacion del 86 %. El repositorio ocupa 0,8 GB y los metadatos del Hub declaran 395.158.784 parametros de pesos completos, aunque la model card indica 754 MB en BF16 para el drafter.
+El drafter esta ajustado on-policy para agentes de codigo, tool calling y edicion de codigo, y se distribuye como safetensors compatible con transformers y con el runtime Basalt (con soporte declarado para SGLang). Su relevancia actual radica en que acelera la decodificacion de un MoE de 35B totales y 3B activos en GPUs de consumo de 16 GB (RTX 5070 Ti), con tasas de aceptacion del 71-86% segun carga de trabajo.
+
+El repositorio ocupa 0,8 GB y los metadatos del Hub reportan 395.158.784 parametros de pesos completos. El autor indica que existe una version posterior (DFlash2-v3) con mejoras adicionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DFlash 2 (block drafter especulativo, block_size=8) sobre Qwen4-35B-A3B; 5 capas transformer/convolucion mas capas de proyeccion de caracteristicas y selector de candidatos |
+| Arquitectura | Drafter especulativo DFlash 2 por bloques (block_size=8) con capas transformer/convolucionales, selector de candidatos y taps de hidden states del modelo objetivo en las capas [19, 23, 27, 31, 35] |
 | Parametros totales | 395.158.784 (metadatos del Hub); 754 MB en BF16 segun la model card |
-| Parametros activos | No disponible (el modelo objetivo Qwen4-35B-A3B es MoE con 3B activos; el drafter no declara su regimen de activacion) |
-| Longitud de contexto | No disponible de forma explicita; se evaluo con exito en 128K, 256K y una prueba needle de 549K tokens con el modelo objetivo |
-| Tipos de cuantizacion | No disponible para el drafter (se publica en BF16); el modelo objetivo se sirve con KV cache int8 y pack NVFP4 |
+| Parametros activos | No aplica (es un drafter, no un MoE; el modelo objetivo Qwen4-35B-A3B es MoE con 3B activos) |
+| Longitud de contexto | No disponible de forma autonoma; depende del modelo objetivo. El autor reporta pruebas con 128K, 256K y 549K tokens y un flag recomendado de --max-context 884736 |
+| Tipos de cuantizacion | Pesos publicados en BF16; el autor menciona QAT NVFP4_PLANES en la version v3, no en v1 |
 | Idiomas soportados | No disponible |
 | Licencia | other (modelo base Qwen/Qwen4-35B-A3B bajo Apache-2.0) |
-| Formato de pesos | safetensors (libreria transformers) |
+| Formato de pesos | safetensors (libreria transformers); integrable en packs .basalt |
 
 ## Arquitectura y entrenamiento
 
-El drafter emplea la arquitectura DFlash 2, un mecanismo de decodificacion especulativa por bloques de tamano 8 que se acopla a las taps de estado oculto del modelo objetivo en las capas [19, 23, 27, 31, 35]. Consta de cinco capas transformer/convolucion, ademas de capas de proyeccion de caracteristicas (fc.weight, hidden_norm, norm) y un selector de candidatos (candidate_selector.*). El entrenamiento partio de un warm-start mediante un merge TIES en cuatro vias: las capas de proyeccion y el selector se inicializaron con una mezcla 85/15 de dari-ai/Qwen4-35B-A3B-DFlash2-Agent e incoai/Qwen4-35B-A3B-DFlash2, y las cinco capas transformer/convolucion se fusionaron con TIES (55 % dari-ai + 25 % quant-mind/Uncensored-Agent + 20 % Blackfrost-AI/Cyber-Frost-35B-DFlash2, trim=25 %) sobre la base de RadixArk.
+El drafter emplea la arquitectura DFlash 2 de decodificacion especulativa por bloques con block_size=8: propone bloques de hasta 8 tokens que el modelo objetivo Qwen4-35B-A3B verifica en paralelo, garantizando equivalencia exacta con la inferencia sin drafter. Incluye capas transformer/convolucionales, un selector de candidatos y capas de proyeccion de caracteristicas que consumen hidden states del objetivo en las capas 19, 23, 27, 31 y 35.
 
-Sobre esa inicializacion se aplico destilacion on-policy en BF16 usando Qwen/Qwen4-35B-A3B como profesor en una A100-SXM4-80GB, con 2,46 M de tokens de transcripciones de agentes de programacion multi-turno y rollouts balanceados del profesor (50 % greedy / 50 % muestreados) en tool calling, edicion de codigo y contexto largo. El objetivo fue una destilacion forward-KL (kl_temp=0,95, top-32 logits del profesor) ponderada por la probabilidad de supervivencia del prefijo, para concentrar el gradiente en las posiciones donde se rompen los bloques, junto con penalizacion de fallos de reemplazo y un 15 % de scheduled sampling en el selector de candidatos. Para mantener la alineacion con las taps del objetivo se congelaron fc.weight y hidden_norm.weight, se usaron tasas de aprendizaje diferenciales (3,0e-5 en el backbone y 1,2e-4 en convolucion y selector) con regularizacion L2-SP (0,15) y aumento de posiciones RoPE de 16K a 350K. El blend final fue de 0,50 en el backbone y 0,95 en convolucion y selector, interpolado con el warm-start TIES.
+El entrenamiento consta de dos fases. Primero, un warm-start mediante merge TIES en cuatro componentes: las capas de proyeccion y el selector se inicializaron con una mezcla 85%/15% de dari-ai/Qwen4-35B-A3B-DFlash2-Agent e incoai/Qwen4-35B-A3B-DFlash2, y las cinco capas transformer/convolucionales se fusionaron con TIES (55% dari-ai + 25% quant-mind/Uncensored-Agent + 20% Blackfrost-AI/Cyber-Frost-35B-DFlash2, trim=25%) sobre la base RadixArk. Despues, destilacion on-policy en BF16 con Qwen/Qwen4-35B-A3B como profesor en A100-SXM4-80GB, sobre 2,46M tokens de transcripciones de agentes de codigo multi-turno mas rollouts del profesor (50% greedy / 50% muestreado) en tool calling, edicion de codigo y prompts de contexto largo.
+
+La funcion objetivo es destilacion forward-KL (kl_temp=0.95, top-32 logits del profesor) ponderada por probabilidad de supervivencia de prefijo, con penalizacion replace-miss y scheduled sampling del 15% en el selector. Para estabilidad se congelaron fc.weight y hidden_norm.weight (alineacion con los taps del objetivo), se usaron learning rates diferenciales (3.0e-5 backbone / 1.2e-4 conv + selector), regularizacion L2-SP (0.15) y aumento por desplazamiento de posiciones RoPE entre 16K y 350K. El blend final interpola 0.50 backbone / 0.95 conv + selector con el warm-start TIES.
 
 ## Capacidades
 
-- Decodificacion especulativa por bloques de 8 tokens con verificacion token a token por el modelo objetivo, lo que garantiza una salida sin perdida respecto a ejecutar Qwen4-35B-A3B sin drafter.
-- Aceleracion especializada en agentes de programacion multi-herramienta: 407,9 tok/s con 86 % de aceptacion y 5,1 tokens aceptados por paso.
-- Edicion de codigo: 448,2 tok/s con 83 % de aceptacion y 3,6 tokens por paso.
-- Razonamiento mixto con codigo: 311,3 tok/s con 71 % de aceptacion y 2,2 tokens por paso.
-- Recuperacion en contexto largo: 339,8 tok/s en 128K y 320,1 tok/s en 256K; la prueba needle de 549K tokens pasa en 83,1 s sin OOM.
-- Tool calling: soporte orientado a esquemas de herramientas, con 95/120 (79,2 %) de tasa de acierto en BFCL v4 y 534,1 tok/s de decodificacion media.
-- Funcionamiento on-policy alineado con el modelo objetivo en tool calling y edicion de codigo.
-- No dispone de capacidades propias de generacion autonoma, vision ni audio; hereda las del modelo objetivo Qwen4-35B-A3B.
+- Aceleracion de decodificacion sin perdida para Qwen4-35B-A3B mediante verificacion token a token del modelo objetivo.
+- Especializacion en agentes de codigo multi-turno y esquemas de tool calling (86% de aceptacion, 5,1 tokens aceptados por paso en la carga multi-tool).
+- Edicion de codigo (83% de aceptacion, 3,6 tokens por paso).
+- Razonamiento mixto con codigo (71% de aceptacion, 2,2 tokens por paso).
+- Recuperacion en contexto largo: 128K, 256K y prueba needle con 549K tokens superada sin OOM.
+- Integracion con el runtime Basalt (flags --spec 8 --suffix-draft 2) y compatibilidad declarada con SGLang.
+- No es un modelo de proposito general: no genera respuestas por si mismo, solo borradores para el objetivo.
 
 ## Casos de uso
 
-- Agentes de programacion multi-herramienta en produccion: el drafter mantiene tasas de aceptacion del 86 % en transcripciones con multiples llamadas a herramientas, por lo que acelera bucles de razonamiento y ejecucion de herramientas sin alterar la precision del tool calling verificado por el modelo objetivo.
-- Edicion de codigo asistida en IDE: con 448,2 tok/s y 83 % de aceptacion, resulta adecuado para autocompletado y refactorizacion de bloques, donde la latencia por token es critica para la experiencia interactiva.
-- Servicio de atencion al desarrollador con contexto largo: la recuperacion en 128K a 339,8 tok/s permite mantener repositorios o documentacion extensa en el contexto sin degradar el rendimiento de decodificacion.
-- Pipelines de CI/CD con agentes de codigo: al integrarse en Basalt mediante dflash2_attach.py sobre un pack .basalt del modelo objetivo, puede desplegarse en el mismo nodo de inferencia que ya sirve Qwen4-35B-A3B, reduciendo el coste por token generado.
-- Evaluacion de tool calling en entornos con VRAM limitada: en una RTX 5070 Ti de 16 GB con KV cache int8 y reserva de 192 MiB, el drafter aporta un 33,4 % mas de velocidad de decodificacion en BFCL v4 que el drafter estandar, lo que hace viable servir el modelo objetivo en hardware consumer.
-- Analisis de documentos extensos con ventana de 256K a 549K tokens: la prueba needle de 549K superada sin OOM respalda tareas de recuperacion de informacion en corpus muy largos.
-- Benchmarking y comparacion de drafters: sirve como referencia para medir el impacto de la destilacion on-policy en tasas de aceptacion y longitud de bloque aceptada frente a merges TIES y drafters publicos.
+- Agentes de codigo multi-herramienta en produccion: acoplar el drafter a Qwen4-35B-A3B en Basalt con --spec 8 --suffix-draft 2 eleva el throughput a 407,9 tok/s en RTX 5070 Ti 16 GB frente a 303,5 tok/s del drafter stock, manteniendo identica precision de tool calling.
+- Edicion de codigo asistida en IDE: con 448,2 tok/s y 83% de aceptacion, reduce la latencia percibida en tareas de parcheo y refactorizacion sobre repositorios.
+- Pipelines de CI/CD con llamadas a funciones: la prueba BFCL v4 (95/120, 79,2% de aprobacion a 534,1 tok/s) lo hace adecuado para validacion automatizada de esquemas de herramientas sin degradar la tasa de acierto del objetivo.
+- Analisis de repositorios con contexto largo: la recuperacion a 128K (339,8 tok/s) y la prueba needle a 549K permiten tareas de QA sobre codebases extensos en GPUs de 16 GB con KV cache int8.
+- Despliegue en estaciones de trabajo con GPU de consumo: el drafter (754 MB BF16) mas el objetivo cuantizado en un pack .basalt con KV int8 y reserva de 192 MiB cabe en 16 GB, habilitando inferencia local de un MoE de 35B.
+- Servicio de razonamiento y codigo mixto: 311,3 tok/s en cargas que combinan razonamiento y generacion de codigo, util para asistentes tecnicos interactivos.
+- Evaluacion comparativa de drafters: sirve como referencia reproducible (A/B/A intercalado, deriva 0,00%) para medir acceptance rate y tokens por paso de otros drafters DFlash 2.
 
 ## Benchmarks y rendimiento
 
-Medido en una NVIDIA RTX 5070 Ti de 16 GB (CUDA 13.5.1, Basalt v0.6.2+QoL-073, KV cache int8, reserva de 192 MiB de VRAM, --spec 8 --suffix-draft 2), con pruebas A/B/A intercaladas y una deriva del 0,00 % en los controles.
+Medidos en una NVIDIA RTX 5070 Ti 16 GB (CUDA 13.5.1, Basalt v0.6.2+QoL-073, KV int8, reserva de 192 MiB, --spec 8 --suffix-draft 2), con pruebas A/B/A intercaladas:
 
-| Drafter | Agente multi-herramienta (aceptacion / longitud) | Python Networking | Edicion de codigo | Razonamiento mixto | Contexto 128K | Contexto 256K | Media de 6 tareas |
+| Drafter | Multi-Tool Agent (acept. / long. borrador) | Python Networking | Code Editing | Mixed Coding & Reasoning | 128K | 256K | Media 6 tareas |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Qwen4-35B-A3B-DFlash2-v1 (este repo) | 407,9 (86 % / 5,1) | 388,9 (73 % / 3,0) | 448,2 (83 % / 3,6) | 311,3 (71 % / 2,2) | 339,8 | 320,1 | 369,4 |
-| Merge TIES en 4 vias (baseline warm-start) | 385,0 (78 % / 4,8) | 402,8 | 402,7 | 297,9 | 327,6 | 345,0 | 360,2 |
-| dari-ai/Qwen4-35B-A3B-DFlash2-Agent | 383,9 (79 % / 4,8) | 378,9 | 454,6 | 288,5 | 320,8 | 312,4 | 356,5 |
-| RadixArk/Qwen4-35B-A3B-Dflash2 (estandar) | 303,5 (62 % / 2,9) | 368,1 | 433,6 | 309,5 | 319,4 | 312,7 | 339,8 |
+| Qwen4-35B-A3B-DFlash2-v1 (este repo) | 407,9 (86% / 5,1) | 388,9 (73% / 3,0) | 448,2 (83% / 3,6) | 311,3 (71% / 2,2) | 339,8 | 320,1 | 369,4 |
+| 4-Way TIES Merge (baseline warm-start) | 385,0 (78% / 4,8) | 402,8 | 402,7 | 297,9 | 327,6 | 345,0 | 360,2 |
+| dari-ai/Qwen4-35B-A3B-DFlash2-Agent | 383,9 (79% / 4,8) | 378,9 | 454,6 | 288,5 | 320,8 | 312,4 | 356,5 |
+| RadixArk/Qwen4-35B-A3B-Dflash2 (stock) | 303,5 (62% / 2,9) | 368,1 | 433,6 | 309,5 | 319,4 | 312,7 | 339,8 |
 
-Resultados adicionales: BFCL v4 (N=120) con 95/120 (79,2 %) de acierto a 534,1 tok/s de decodificacion media, un 33,4 % mas rapido que el drafter estandar RadixArk (400,4 tok/s); prueba needle de 549K tokens superada en 83,1 s con 0 OOM. La media de 6 cargas de trabajo es de 369,4 tok/s, un 8,7 % por encima de RadixArk y un 3,6 % por encima de dari-ai.
+Otros resultados reportados: BFCL v4 (N=120) con 95/120 (79,2%) de aprobacion a 534,1 tok/s de media (frente a 400,4 tok/s del stock RadixArk); prueba needle a 549K tokens superada en 83,1 s sin OOM. La version v3 reporta 106/120 a 547,4 tok/s en BFCL v4.
 
 ## Requisitos de hardware
 
-- VRAM estimada para el drafter: 754 MB en BF16 segun la model card; el repo ocupa 0,8 GB en disco.
-- VRAM total del sistema: las mediciones se realizaron en una RTX 5070 Ti de 16 GB con KV cache int8 y 192 MiB de reserva de VRAM para el modelo objetivo Qwen4-35B-A3B.
-- GPU recomendadas: RTX 5070 Ti de 16 GB como minimo validado; no se han publicado mediciones en A100, H100 ni RTX 4090.
-- Cabe en GPU consumer: si, validado en una RTX 5070 Ti de 16 GB con cuantizacion int8 del KV cache y pack NVFP4 del modelo objetivo.
-- Opciones de despliegue: Basalt (omkardamame/basalt-062-qol-072 o jesdga95/basalt) mediante dflash2_attach.py para acoplar el drafter a un pack .basalt del modelo objetivo; los tags del repositorio mencionan sglang y text-generation-inference, aunque la model card solo documenta el flujo con Basalt.
-- Banderas recomendadas para GPU de 16 GB: --kv int8 --max-context 884736 --spec 8 --suffix-draft 2 --vision dynamic --vram-reserve-mib 192.
-- Latencia y throughput: 369,4 tok/s de media en 6 tareas, 407,9 tok/s en agentes multi-herramienta, 448,2 tok/s en edicion de codigo, 534,1 tok/s en BFCL v4 y 83,1 s para la prueba needle de 549K tokens.
+- VRAM del drafter: 754 MB en BF16; el consumo total depende del modelo objetivo Qwen4-35B-A3B (MoE de 35B totales / 3B activos) y de la cuantizacion elegida.
+- Configuracion de referencia validada: RTX 5070 Ti 16 GB con KV cache int8, reserva de 192 MiB y flags --spec 8 --suffix-draft 2; el autor reporta 0 OOM en la prueba de 549K tokens.
+- GPUs de datacenter: el entrenamiento se realizo en A100-SXM4-80GB; no se publican cifras de inferencia en A100/H100.
+- GPU de consumo: si, la RTX 5070 Ti 16 GB es la plataforma de medida de todos los benchmarks.
+- Despliegue: Basalt (repos omkardamame/basalt-062-qol-072 o jesdga95/basalt) mediante dflash2_attach.py sobre un pack .basalt; compatibilidad declarada con SGLang y transformers. No se mencionan llama.cpp, Ollama ni TGI para este drafter.
+- Throughput: 369,4 tok/s de media en 6 cargas; pico de 448,2 tok/s en edicion de codigo; 534,1 tok/s en BFCL v4. Latencia por token no publicada de forma directa.
 
 ## Comparativa con modelos similares
 
 | Modelo | Tipo | Parametros | Contexto | Rendimiento (media 6 tareas) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| Qwen4-35B-A3B-DFlash2-v1 | Drafter DFlash 2 | 395.158.784 (754 MB BF16) | No disponible (evaluado hasta 549K con el objetivo) | 369,4 tok/s | other | Hugging Face, 0 descargas y 0 likes en el momento de la consulta |
-| RadixArk/Qwen4-35B-A3B-Dflash2 | Drafter DFlash 2 estandar | No disponible | No disponible | 339,8 tok/s | No disponible | Hugging Face |
-| dari-ai/Qwen4-35B-A3B-DFlash2-Agent | Drafter DFlash 2 orientado a agentes | No disponible | No disponible | 356,5 tok/s | No disponible | Hugging Face |
-| incoai/Qwen4-35B-A3B-DFlash2 | Drafter DFlash 2 | No disponible | No disponible | No disponible | No disponible | Hugging Face |
-| Qwen/Qwen4-35B-A3B | Modelo objetivo MoE | 35B totales, 3B activos | No disponible | No disponible | Apache-2.0 | Hugging Face |
+| Qwen4-35B-A3B-DFlash2-v1 | Drafter DFlash 2 | 395.158.784 | Depende del objetivo (probado hasta 549K) | 369,4 tok/s | other | Hugging Face (191 descargas) |
+| dari-ai/Qwen4-35B-A3B-DFlash2-Agent | Drafter DFlash 2 | No disponible | No disponible | 356,5 tok/s | No disponible | Hugging Face |
+| RadixArk/Qwen4-35B-A3B-Dflash2 | Drafter DFlash 2 (stock) | No disponible | No disponible | 339,8 tok/s | No disponible | Hugging Face |
+| 4-Way TIES Merge (baseline del autor) | Drafter DFlash 2 | No disponible | No disponible | 360,2 tok/s | No disponible | No disponible como repo independiente |
 
-El compromiso declarado por el autor frente a su baseline de merge TIES en 4 vias es una perdida del 3,4 % en Python boilerplate (388,9 frente a 402,8 tok/s) y del 7,2 % en contexto de 256K (320,1 frente a 345,0 tok/s), a cambio de ganancias del 6,0 % al 11,3 % en agentes, edicion, razonamiento mixto y contexto de 128K.
+Compromiso declarado por el autor: frente al baseline TIES, v1 cede 3,4% en Python boilerplate (388,9 vs 402,8 tok/s) y 7,2% a 256K (320,1 vs 345,0 tok/s) a cambio de +6,0% a +11,3% en agente, edicion, razonamiento mixto y 128K.
 
 ## Limitaciones y advertencias
 
-- Es un drafter especulativo, no un modelo autonomo: no puede usarse sin Qwen/Qwen4-35B-A3B ni sin el stack de inferencia que lo soporte (Basalt con la seccion dflash2).
-- Especializacion estrecha: rinde peor que el baseline TIES en Python boilerplate (-3,4 %) y en contexto de 256K (-7,2 %); en cargas fuera de agentes, tool calling y edicion de codigo su ventaja puede reducirse o desaparecer.
-- Dependencia de las taps de estado oculto en las capas [19, 23, 27, 31, 35]: cualquier cambio en el modelo objetivo o en su cuantizacion que altere esas taps puede invalidar la alineacion.
-- Licencia "other" sin texto de terminos en la informacion disponible: debe revisarse el archivo de licencia del repositorio antes de uso comercial, aunque el modelo base sea Apache-2.0.
-- Los componentes del warm-start provienen de repositorios de terceros (dari-ai, incoai, quant-mind, Blackfrost-AI, RadixArk) con licencias no detalladas en la informacion disponible, lo que anade incertidumbre legal.
-- Repositorio sin descargas ni likes en el momento de la consulta y creado en diciembre de 2026: no hay validacion independiente de los resultados publicados.
-- Las mediciones se limitan a una unica GPU (RTX 5070 Ti de 16 GB) y a un unico stack (Basalt v0.6.2+QoL-073): no hay datos de rendimiento en A100, H100 ni en otros motores de inferencia.
-- Idiomas soportados no disponibles: no se puede garantizar el comportamiento del drafter en idiomas distintos del ingles, dado que los datos de entrenamiento descritos son transcripciones de agentes de programacion.
-- Riesgo de alucinacion: no aplica al drafter como generador, ya que el modelo objetivo verifica cada token; el riesgo residual es el del propio modelo objetivo.
+- No es un modelo autonomo: requiere Qwen/Qwen4-35B-A3B y un runtime compatible (Basalt o SGLang); no puede usarse suelto para generar texto.
+- Especializacion: rinde peor que el baseline TIES en Python boilerplate puro (-3,4%) y en contexto de 256K (-7,2%); no es optimo para cargas fuera de agentes de codigo, tool calling y edicion.
+- Licencia "other": las condiciones exactas no se detallan en la informacion disponible; el modelo base es Apache-2.0, pero la licencia del drafter y de los componentes del merge (dari-ai, incoai, quant-mind, Blackfrost-AI) debe verificarse antes de uso comercial.
+- El warm-start mezcla pesos de terceros con licencias no especificadas en la informacion proporcionada; riesgo de obligaciones de atribucion adicionales.
+- Los benchmarks provienen de una unica GPU (RTX 5070 Ti 16 GB) y de un runtime concreto (Basalt v0.6.2+QoL-073); el rendimiento en otras GPU o backends no esta verificado.
+- Existe una version posterior, DFlash2-v3, con mejoras reportadas (+11,9 tok/s de media en 308 prompts); v1 puede quedar obsoleta.
+- Idiomas soportados no disponibles: la cobertura multilingue depende integramente del modelo objetivo.
+- Riesgo de alucinacion: no aplica de forma directa porque la verificacion del objetivo garantiza salida identica a la inferencia sin drafter.
+- El repo tiene 191 descargas y 0 likes; validacion externa limitada.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/omkardamame/Qwen4-35B-A3B-DFlash2-v1
+- Version posterior (v3): https://huggingface.co/omkardamame/Qwen4-35B-A3B-DFlash2-v3
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Drafter estandar de referencia: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
-- Drafter de agentes: https://huggingface.co/dari-ai/Qwen4-35B-A3B-DFlash2-Agent
-- Drafter incoai: https://huggingface.co/incoai/Qwen4-35B-A3B-DFlash2
-- Componente quant-mind: https://huggingface.co/quant-mind/Qwen4-35B-A3B-Dflash2-Uncensored-Agent
-- Componente Blackfrost-AI: https://huggingface.co/Blackfrost-AI/Cyber-Frost-35B-DFlash2
-- Stack Basalt (omkardamame): https://github.com/omkardamame/basalt-062-qol-072
-- Stack Basalt (jesdga95): https://github.com/jesdga95/basalt
+- Drafter stock de referencia: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
+- Drafter comparado: https://huggingface.co/dari-ai/Qwen4-35B-A3B-DFlash2-Agent
+- Componente del merge: https://huggingface.co/incoai/Qwen4-35B-A3B-DFlash2
+- Runtime Basalt (repo del autor): https://github.com/omkardamame/basalt-062-qol-072
+- Runtime Basalt (repo alternativo): https://github.com/jesdga95/basalt

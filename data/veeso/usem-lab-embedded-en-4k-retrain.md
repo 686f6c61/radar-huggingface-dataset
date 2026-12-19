@@ -2,101 +2,103 @@
 
 ## Resumen
 
-µSEM Lab embedded en 4k retrain es un experimento de investigación publicado por el usuario veeso en Hugging Face, no un modelo destinado a producción. Se trata de un modelo de embeddings estáticos (static embeddings) construido con la librería model2vec, cuyo objetivo es evaluar si reentrenar las filas de un vocabulario de 4.000 entradas produce un modelo útil para enrutamiento de comandos en un agente embebido. El estudio se asocia a la incidencia veeso/esp-agent#117 y parte del modelo base veeso/usem-lab-embedded-en-vocab-size.
+`veeso/usem-lab-embedded-en-4k-retrain` es un modelo de embeddings estáticos en inglés basado en la librería model2vec, desarrollado por el autor veeso como parte de un estudio interno (µSEM Lab) asociado a la issue veeso/esp-agent#117. No es un lanzamiento oficial, sino un experimento controlado para responder a una pregunta concreta: si reentrenar las filas de un vocabulario de 4.000 entradas lo hace utilizable en un sistema de enrutamiento por comandos.
 
-El modelo pertenece a la familia de embeddings estáticos: no es un transformer generativo, sino una tabla de vectores por token que produce representaciones mediante pooling, lo que permite inferencia en CPU con huella de memoria muy reducida. La variante principal evaluada es de 4.000 entradas por 128 dimensiones, empaquetada en INT8 por fila (587.820 bytes). El veredicto del autor es explícito: el vocabulario de 4.000 entradas se descarta porque no supera los límites de enrutamiento ni de acciones incorrectas en validación frente a la referencia de 16.000 entradas.
+El modelo parte de `veeso/usem-lab-embedded-en-vocab-size` y se entrena sobre el split de entrenamiento del dataset `veeso/usem-lab-en-splits`, usando `BAAI/bge-base-en-v1.5` como profesor para las columnas añadidas. Se evaluaron tres formas (4.000×128, 8.000×64 y 4.000×64) con una rejilla de 12 recetas de ajuste fino.
 
-La relevancia de esta ficha es documental: muestra un caso de estudio con protocolo experimental fijado de antemano (grid de recetas, regla de selección y criterios de parada), resultados negativos reproducibles y comparación contra controles. Resulta útil para investigadores que diseñan experimentos de embeddings compactos para dispositivos con restricciones de heap y latencia, más que para quien busque un modelo listo para desplegar.
+El veredicto del propio autor es negativo: el vocabulario de 4.000 entradas se descarta porque no supera los límites de enrutamiento y acciones erróneas en validación ni en test, y tampoco cumple dos límites de placa (heap pico y latencia de búsqueda en caliente). Su interés es principalmente documental y metodológico, no como modelo listo para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Embeddings estaticos (model2vec), tabla de vectores por token con pooling |
-| Parametros totales | 4.000 entradas x 128 dimensiones (512.000 valores empaquetados en INT8 por fila, 587.820 bytes) |
+| Arquitectura | Embeddings estáticos (model2vec), sin capas transformer en inferencia |
+| Parametros totales | No disponible en número de parámetros; el paquete empaquetado ocupa 587.820 bytes (INT8 por fila) para la forma 4.000×128 |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo de embeddings, no generativo) |
-| Tipos de cuantizacion | INT8 por fila (formato empaquetado del estudio); pesos de origen en float32 |
-| Idiomas soportados | Ingles (en) |
+| Longitud de contexto | No disponible (modelo de embeddings estáticos, no generativo) |
+| Tipos de cuantizacion | INT8 por fila (formato empaquetado `packed.bin` versión 3); los ficheros fuente son float32 (`v4k-f32`, `v8k-f32`) |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (libreria model2vec) |
+| Formato de pesos | safetensors (librería model2vec) y `packed.bin` versión 3 generado por `esp-agent-pack` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un embedding estático de tipo model2vec: cada token del vocabulario tiene asociado un vector y la representación de una secuencia se obtiene por pooling de los vectores de sus tokens. No hay atención ni capas transformer en inferencia, lo que explica su idoneidad para entornos embebidos con límites estrictos de heap y latencia. Se evaluaron tres formas: v4k-d128 (4.000 entradas, 128 dimensiones, partiendo de las 64 columnas de v4k-f32 más 64 columnas destiladas del profesor BAAI/bge-base-en-v1.5), v8k-d64 (8.000 entradas, 64 dimensiones, control que debía superarse) y v4k-d64 (4.000 entradas, 64 dimensiones, diagnóstico). Las columnas añadidas usan PCA y ponderación SIF con escala 13,171 respecto a la norma media de fila del bloque copiado; las filas especiales ([PAD], [UNK], [CLS], [SEP], [MASK]) tienen columnas añadidas a cero.
+El modelo es un conjunto de embeddings estáticos: una tabla de vectores por token, sin atención ni capas profundas en tiempo de inferencia. La forma principal evaluada, `v4k-d128`, tiene 4.000 entradas de 128 dimensiones; las 64 primeras columnas provienen de `v4k-f32` y las 64 restantes se destilan del profesor `BAAI/bge-base-en-v1.5` mediante PCA y ponderación SIF, escaladas por un factor de 13,171 respecto a la norma media del bloque copiado. Las filas especiales (`[PAD]`, `[UNK]`, `[CLS]`, `[SEP]`, `[MASK]`) tienen columnas añadidas a cero. Se comparan también `v8k-d64` (8.000×64, control) y `v4k-d64` (4.000×64, diagnóstico).
 
-El entrenamiento consiste en un fine-tuning con MultipleNegativesRankingLoss (batch 2.048, semilla 42, CPU) sobre el split de entrenamiento de veeso/usem-lab-en-splits, incorporando negativos de entrenamiento como hard negatives (modo triplet) o mediante una ContrastiveLoss que empuja los comandos negativos por debajo del umbral de enrutamiento (distancia coseno 0,8, modo margin). El grid se fijó antes de entrenar: modo (triplet o margin) × tasa (0,05, 0,2, 1,0) × épocas (1, 3), es decir 12 recetas, más seis ejecuciones de referencia sin negativos que nunca podían seleccionarse. La regla de selección también se fijó de antemano: en validación con INT8 por fila, una receta cualifica si v4k-d128 y v8k-d64 cometen como máximo tantas acciones incorrectas como la referencia C3; entre las que cualifican se toma la mayor media de routing y Hit@3. Ninguna receta cualificó, por lo que se aplicó el criterio de reserva y se eligió triplet, tasa 0,2, 3 épocas.
+El ajuste fino sigue la receta del estudio C3 con `MultipleNegativesRankingLoss`, batch de 2.048, semilla 42 y entrenamiento en CPU. Se probaron dos modos de incorporar negativos de entrenamiento: `triplet` (un negativo duro por par) y `margin` (añade `ContrastiveLoss` que empuja cada comando negativo por debajo del umbral de enrutamiento, distancia coseno 0,8). La rejilla fija mode × rate (0,05, 0,2, 1,0) × epochs (1, 3) da 12 recetas, más seis ejecuciones `none` como referencia. Ninguna receta cumplió el criterio de validación; el fallback seleccionó `triplet`, rate 0,2, 3 epochs.
 
 ## Capacidades
 
-- Generación de embeddings de frases en inglés para búsqueda semántica y enrutamiento de comandos.
-- Clasificación de intención por similitud coseno contra un conjunto de comandos de referencia, con umbral de enrutamiento fijado en distancia coseno 0,8.
-- Recuperación de candidatos (Hit@3) para selección de acciones en un agente embebido.
-- Inferencia en CPU sin GPU, con huella de memoria de 587.820 bytes empaquetados en INT8.
-- No soporta generación de texto, razonamiento, código, matemáticas, visión ni audio.
-- No soporta tool calling ni function calling en el sentido de los modelos generativos.
-- No soporta razonamiento multi-paso ni modo thinking.
-- Capacidad multilingüe limitada al inglés; no se reportan otros idiomas.
+- Generación de embeddings estáticos para texto en inglés, orientados a búsqueda por similitud coseno y enrutamiento de comandos.
+- Recuperación de vecinos cercanos (métrica Hit@3 reportada en la evaluación).
+- Clasificación/enrutamiento de comandos mediante umbral de distancia coseno (0,8 en la configuración `margin`).
+- No es un modelo generativo: no produce texto, no razona, no escribe código ni hace matemáticas.
+- Sin soporte de tool calling, agentes ni razonamiento multi-paso.
+- Sin capacidades multilingües (solo inglés).
+- Sin modo de pensamiento, visión ni audio.
+- Diseñado para despliegue embebido de bajo consumo (formato empaquetado INT8 por fila, ~588 KB para la forma 4.000×128).
 
 ## Casos de uso
 
-- Enrutamiento de comandos en un agente embebido: el modelo compara la representación de una frase del usuario con los vectores de comandos predefinidos y selecciona la acción por similitud coseno; su tamaño de 587.820 bytes en INT8 permite integrarlo en firmware con heap restringido, aunque el estudio documenta que la variante de 4.000 entradas no alcanza los límites de acciones incorrectas.
-- Búsqueda semántica de vocabulario cerrado en dispositivos: útil para mapear consultas a un conjunto fijo de etiquetas en un asistente local sin conexión, siempre que el vocabulario no requiera la precisión de la referencia de 16.000 entradas.
-- Filtrado previo de intenciones en pipelines de voz: como primera etapa de clasificación en CPU para descartar comandos irrelevantes antes de invocar un modelo mayor.
-- Reproducción de experimentos de embeddings compactos: sirve como punto de partida documentado para comparar vocabularios de 4.000, 8.000 y 16.000 entradas bajo el mismo protocolo de validación.
-- Evaluación de destilación de columnas: el método de añadir 64 columnas destiladas de BAAI/bge-base-en-v1.5 con PCA y SIF puede reutilizarse para ampliar la anchura de embeddings existentes.
-- Docencia y auditoría de metodología: el repositorio incluye el grid de recetas, la regla de selección y el registro runs.jsonl, lo que permite estudiar cómo se diseña un experimento con criterios de parada fijados antes de ver los resultados.
-- Prototipado de agentes con restricciones de latencia: la búsqueda en caliente sobre 4.000 vectores es rápida en CPU, aunque el estudio señala que no cumple el límite de latencia de búsqueda en caliente del tablero de referencia.
+- Enrutamiento de comandos en un agente embebido: el modelo asigna un embedding a la instrucción del usuario y lo compara por coseno con los vectores de comandos conocidos; si la distancia supera el umbral, se descarta la acción. Es el escenario para el que se diseñó, aunque el propio autor concluye que esta variante de 4.000 entradas no cumple los límites de precisión.
+- Búsqueda semántica de bajo coste en dispositivos con memoria muy limitada: al ocupar menos de 600 KB en INT8, puede cargarse en microcontroladores o sistemas con heap restringido, siempre que la precisión de Hit@3 (~66% en test para la mejor receta) sea aceptable.
+- Clasificación rápida de intenciones en pipelines de texto en inglés: sustituye a un modelo transformer cuando la latencia importa más que la precisión, con la advertencia de que la tasa de acciones erróneas medida (21 en test frente a 10 de la referencia C3) es alta.
+- Filtrado previo (pre-retrieval) en un sistema RAG: usar los embeddings estáticos para descartar candidatos evidentemente irrelevantes antes de pasar por un reranker más pesado.
+- Deduplicación y agrupamiento de textos cortos en inglés: agrupar consultas o registros por similitud coseno con un coste computacional mínimo.
+- Referencia metodológica para experimentos de destilación de vocabulario: el repositorio documenta la rejilla de recetas, el criterio de selección y los resultados de validación, útil para replicar o criticar el protocolo.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles son de validación con INT8 por fila, no benchmarks estándar (MMLU, HumanEval, GSM8K). Se presentan los resultados de la receta finalmente seleccionada (triplet, tasa 0,2, 3 épocas) junto con la referencia C3 cuando el autor la menciona.
+Los datos disponibles son métricas internas del estudio (validación y test sobre el dataset `veeso/usem-lab-en-splits`), no benchmarks estándar como MMLU o HumanEval.
 
-| Metrica (validacion, INT8 por fila) | v4k-d128 (seleccionada) | v8k-d64 | v4k-d64 | Referencia C3 |
-|---|---:|---:|---:|---:|
-| Acciones incorrectas | 19 | 11 | 22 | 10 |
-| Routing accuracy | 17,21% | 17,97% | 16,25% | No disponible en el extracto |
-| Hit@3 | 66,19% | 63,31% | 61,87% | No disponible en el extracto |
-| Acciones incorrectas en test | 21 | No disponible | No disponible | 10 |
+Validación con INT8 por fila (extracto de la rejilla; la tabla completa está en `runs.jsonl`):
 
-El autor indica además que la variante de 4.000 entradas gana 3,6 puntos de Hit@3 en test respecto a la referencia, pero incumple dos límites del tablero: pico de heap y latencia de búsqueda en caliente. La primera regla de parada que falla es "validation limits: routing_accuracy, wrong_actions".
+| Modo | Rate | Epochs | 4k-d128 wrong | routing | Hit@3 | 8k-d64 wrong | routing | Hit@3 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| triplet | 0,05 | 1 | 20 | 21,22% | 62,59% | 7 | 18,16% | 61,87% |
+| triplet | 0,2 | 1 | 19 | 19,31% | 62,23% | 6 | 17,97% | 61,87% |
+| triplet | 0,2 | 3 | 19 | 17,21% | 66,19% | 11 | 17,97% | 63,31% |
+| triplet | 1,0 | 1 | 19 | 16,25% | 66,91% | 32 | 16,44% | 63,67% |
+| margin | 0,05 | 1 | 22 | 21,61% | 62,23% | 6 | 18,36% | 61,51% |
+
+Resultados en test (según el texto de la model card): la forma 4.000×128 comete 21 acciones erróneas frente a 10 de la referencia C3 (16.000 entradas), aunque gana 3,6 puntos de Hit@3. La mejor receta de validación para `v4k-d128` hizo 19 acciones erróneas frente a 10 de C3, por lo que ninguna receta cualificó. No se han publicado resultados de benchmarks estándar en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no requiere GPU; el modelo empaquetado ocupa 587.820 bytes en INT8 por fila.
-- GPU recomendadas: no aplica; el entrenamiento y la inferencia del estudio se ejecutaron en CPU.
-- Cabe en cualquier GPU de consumo e incluso en microcontroladores con heap suficiente, aunque el estudio reporta que incumple el límite de pico de heap del tablero de referencia.
-- Opciones de despliegue: librería model2vec con pesos safetensors; el empaquetado se realizó con esp-agent-pack de esp-agent en el commit 8751e222e8eded566dcaddad3de1f202eeb8cd72.
-- Latencia y throughput: no se publican cifras concretas; el autor señala que la latencia de búsqueda en caliente no cumple el límite del tablero.
+- VRAM estimada: inferior a 1 MB para los pesos en INT8 por fila (587.820 bytes empaquetados en la forma 4.000×128), más el overhead de la librería model2vec.
+- GPU recomendadas: no requiere GPU; el entrenamiento se realizó en CPU y la inferencia es una búsqueda de vecinos sobre una matriz pequeña.
+- Cabe en cualquier GPU consumer (RTX 4090, e incluso GPUs integradas) y en CPU, microcontroladores o sistemas embebidos con heap limitado; de hecho, el estudio señala que incumple los límites de heap pico y latencia de búsqueda en caliente de la placa objetivo.
+- Opciones de despliegue: librería `model2vec` (carga de safetensors) y el formato empaquetado `packed.bin` versión 3 mediante `esp-agent-pack`. No aplica vLLM, TGI, llama.cpp ni Ollama, al no ser un modelo generativo.
+- Latencia y throughput: no disponibles en cifras concretas; la model card indica que la latencia de búsqueda en caliente supera el límite de la placa, sin dar el valor numérico.
 
 ## Comparativa con modelos similares
 
-| Modelo | Entradas | Dimensiones | Acciones incorrectas (validacion) | Licencia | Disponibilidad |
-|---|---:|---:|---:|---|---|
-| veeso/usem-lab-embedded-en-4k-retrain (v4k-d128) | 4.000 | 128 | 19 | MIT | Hugging Face |
-| veeso/usem-lab-embedded-en-vocab-size (v8k-d64) | 8.000 | 64 | 11 | No disponible en el extracto | Hugging Face |
-| Referencia C3 (veeso/usem-lab-potion-2m-embedded-en, carpeta c3-embedded-adapted) | 16.000 | No disponible | 10 | No disponible en el extracto | Hugging Face |
-| BAAI/bge-base-en-v1.5 (profesor de destilacion) | No aplica | No aplica | No aplica | No disponible en el extracto | Hugging Face |
+| Modelo | Entradas × dimensión | Formato | Licencia | Notas |
+|---|---|---|---|---|
+| `veeso/usem-lab-embedded-en-4k-retrain` (este) | 4.000 × 128 (también 8.000×64 y 4.000×64) | model2vec / `packed.bin` | MIT | 21 acciones erróneas en test; descartado por el autor |
+| `veeso/usem-lab-embedded-en-vocab-size` | 4.000 y 8.000 (float32) | safetensors | MIT (según modelo base) | Modelo base del que parten las filas iniciales |
+| `veeso/usem-lab-potion-2m-embedded-en` (referencia C3) | 16.000 | model2vec / `packed.bin` | MIT (según repositorio) | 10 acciones erróneas en test; referencia a batir |
+| `BAAI/bge-base-en-v1.5` | Modelo transformer completo | safetensors | MIT | Usado como profesor para destilar columnas; mucho mayor y más preciso, no embebido |
 
-La comparación se limita al mismo protocolo experimental del autor; no se dispone de resultados de benchmarks estándar para situar estos embeddings frente a alternativas comerciales o de mayor tamaño.
+No se dispone de comparación con otros modelos de embeddings estáticos de terceros en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental, no un release: el propio autor lo declara como estudio para la incidencia esp-agent#117 y descarta el vocabulario de 4.000 entradas.
-- No supera los límites de validación de routing accuracy y acciones incorrectas fijados en el protocolo; en test comete 21 acciones incorrectas frente a 10 de la referencia C3.
-- Incumple dos límites del tablero de referencia: pico de heap y latencia de búsqueda en caliente.
-- Solo inglés; no se reportan capacidades multilingües.
-- No es un modelo generativo: no produce texto, código ni razonamiento; su uso se restringe a representaciones vectoriales.
-- Riesgo de alucinación no aplica en el sentido generativo, pero sí de clasificación errónea de comandos cuando la similitud coseno queda cerca del umbral de 0,8.
-- Sesgos: no se documentan análisis de sesgo en la información disponible.
-- Licencia MIT, que permite uso comercial, pero al tratarse de un experimento sin validación externa no se recomienda su uso en producción.
-- Los resultados negativos están acotados al dataset veeso/usem-lab-en-splits y al protocolo del autor; no deben generalizarse a otros dominios sin reevaluación.
+- El propio autor declara que el vocabulario de 4.000 entradas se descarta: no supera los límites de routing y acciones erróneas en validación ni en test.
+- Tasa de acciones erróneas alta: 21 en test frente a 10 de la referencia C3 de 16.000 entradas.
+- Incumple dos límites de la placa objetivo: heap pico y latencia de búsqueda en caliente.
+- Solo inglés; no hay soporte multilingüe.
+- Es un modelo de embeddings estáticos: no genera texto ni razona, y su calidad depende fuertemente del vocabulario y del dominio de entrenamiento (comandos de un agente concreto).
+- No es un lanzamiento oficial, sino un estudio interno; no hay garantía de mantenimiento ni de soporte.
+- Licencia MIT: permite uso comercial, pero el modelo no está validado para producción según los propios criterios del autor.
+- Riesgo de sesgo y alucinación: al no ser generativo, no alucina texto, pero los sesgos del corpus de entrenamiento y del profesor `bge-base-en-v1.5` se trasladan a los embeddings.
+- Las métricas reportadas son internas y específicas del dataset `veeso/usem-lab-en-splits`; no son comparables con benchmarks públicos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/veeso/usem-lab-embedded-en-4k-retrain
-- Modelo base: https://huggingface.co/veeso/usem-lab-embedded-en-vocab-size/tree/b9d9351b6186e4a582987ccdb2e5b6f9d83c2967
-- Referencia C3: https://huggingface.co/veeso/usem-lab-potion-2m-embedded-en/tree/24153ed1a280396342271b3163d1174b1764e4cb
-- Dataset de splits: https://huggingface.co/datasets/veeso/usem-lab-en-splits/tree/fe1cb89b2a2ae34fc2c6e22122ed3fd32f2cfdcd
-- Profesor de destilación: https://huggingface.co/BAAI/bge-base-en-v1.5/tree/a5beb1e3e68b9ab74eb54cfd186867f64f240e1a
-- Incidencia del estudio: https://github.com/veeso/esp-agent/issues/117
+- Modelo base: https://huggingface.co/veeso/usem-lab-embedded-en-vocab-size
+- Referencia C3: https://huggingface.co/veeso/usem-lab-potion-2m-embedded-en
+- Dataset de splits: https://huggingface.co/datasets/veeso/usem-lab-en-splits
+- Profesor: https://huggingface.co/BAAI/bge-base-en-v1.5
+- Issue del estudio: https://github.com/veeso/esp-agent/issues/117

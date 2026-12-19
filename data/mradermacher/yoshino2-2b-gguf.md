@@ -2,54 +2,50 @@
 
 ## Resumen
 
-Yoshino2-2B-GGUF es la version cuantizada en formato GGUF del modelo Yoshino2-2B, un modelo de lenguaje de aproximadamente 1.940 millones de parametros desarrollado por el usuario en5yme y distribuido por mradermacher. El modelo base se presenta como un modelo de razonamiento obtenido mediante destilacion a partir de Nemotron-3.5-Lightning-30B-A3B-Distill, segun los metadatos de la model card. Esta version GGUF facilita la ejecucion local en hardware modesto mediante llama.cpp y herramientas compatibles.
+Yoshino2-2B-GGUF es la version cuantizada en formato GGUF del modelo Yoshino2-2B, desarrollado por yoshinoai y cuantizado por mradermacher. Se trata de un modelo de lenguage de aproximadamente 1.942 millones de parametros (2B) orientado a tareas de razonamiento y destilado a partir del dataset en5yme/Nemotron-3.5-Lightning-30B-A3B-Distill. El modelo esta disenado para generacion de texto conversacional en ingles y se distribuye bajo licencia MIT.
 
-El repositorio ofrece un conjunto amplio de cuantizaciones estaticas que van desde Q2_K (1,1 GB) hasta f16 (4,0 GB), ademas de suplementos multimodales mmproj en Q8_0 y f16, lo que sugiere que el modelo base podria tener capacidad de procesamiento de vision, aunque la model card no lo detalla explicitamente. La licencia MIT permite uso comercial sin restricciones significativas.
+La relevancia de esta publicacion radica en que ofrece multiples niveles de cuantizacion (desde Q2_K hasta f16, pasando por Q4_K_M, Q5_K_M, Q6_K y Q8_0) que permiten ejecutar un modelo de 2B parametros en hardware de consumo, con tamanos que van desde 1,1 GB hasta 4,0 GB. Esto facilita el despliegue local en GPUs consumer y en entornos con recursos limitados, manteniendo la posibilidad de elegir el equilibrio entre calidad y velocidad segun las necesidades.
 
-Su relevancia actual radica en que permite desplegar un modelo de razonamiento de ~2B parametros en equipos de consumo, con un rango de cuantizaciones que equilibra tamano y calidad, y con soporte para inferencia conversacional. No obstante, la informacion publicada es escasa: no se detallan la longitud de contexto, la composicion del dataset de entrenamiento ni resultados de benchmarks.
+El modelo incluye ademas archivos mmproj (multi-modal supplement) en cuantizaciones Q8_0 y f16, lo que sugiere soporte para capacidades multimodales, aunque la model card no detalla las modalidades concretas soportadas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base transformer, inferido por el pipeline de transformers) |
-| Parametros totales | 1.942.653.248 (~1,94B) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16; mmproj Q8_0 y f16 |
-| Idiomas soportados | en (ingles) |
+| Arquitectura | Transformer (no se especifica variante concreta) |
+| Parametros totales | 1.942.653.248 (~2B) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16, mmproj-Q8_0, mmproj-f16 |
+| Idiomas soportados | Ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | GGUF (cuantizaciones estaticas); el modelo base en safetensors |
-| Tamano del repo | 19,6 GB |
-| Dataset de destilacion | en5yme/Nemotron-3.5-Lightning-30B-A3B-Distill |
-| Modelo base | en5yme/Yoshino2-2B |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base Yoshino2-2B. Por el pipeline declarado (transformers) y el proceso de cuantizacion a GGUF, se trata de un modelo transformer de ~1,94B parametros. Los tags del repositorio indican "distillation" y "reasoning", y el dataset asociado es en5yme/Nemotron-3.5-Lightning-30B-A3B-Distill, lo que sugiere que el modelo fue entrenado mediante destilacion de conocimiento a partir de un modelo mayor (Nemotron-3.5-Lightning-30B-A3B) para transferir capacidades de razonamiento a un modelo pequeno.
+La informacion disponible indica que Yoshino2-2B es un modelo de arquitectura transformer con aproximadamente 1.942 millones de parametros. Los tags del repositorio indican que fue entrenado mediante destilacion (distillation) y esta orientado a razonamiento (reasoning), utilizando el dataset en5yme/Nemotron-3.5-Lightning-30B-A3B-Distill como fuente de datos de entrenamiento. No se dispone de informacion detallada sobre el numero total de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
-No se especifican el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o ajuste supervisado. Tampoco se documentan innovaciones tecnicas como atencion lineal, decodificacion especulativa o modos de pensamiento explicitos. La model card del repositorio GGUF es generica y se limita a describir el proceso de cuantizacion estatica realizado por mradermacher.
+La model card no proporciona detalles sobre innovaciones tecnicas especificas como decodificacion especulativa, atencion lineal u otras optimizaciones. La presencia de archivos mmproj (multi-modal supplement) sugiere que el modelo base podria tener capacidades multimodales, pero no se especifica que modalidades (vision, audio, etc.) estan soportadas ni como se integran en la arquitectura.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, segun el tag "conversational".
-- Razonamiento: el modelo se presenta como un modelo de razonamiento destilado, orientado a tareas que requieren cadenas de pensamiento.
-- Destilacion: capacidad heredada del modelo profesor Nemotron-3.5-Lightning-30B-A3B, segun los metadatos.
-- Posible soporte multimodal: el repositorio incluye suplementos mmproj (Q8_0 y f16), lo que sugiere capacidad de vision, aunque no se documenta explicitamente.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no documentado; el tag "reasoning" sugiere cierta capacidad, pero sin detalles.
-- Capacidades multilingues: limitadas al ingles segun el campo language.
-- Modo thinking explicito, audio u otras capacidades especiales: no disponible.
+- Generacion de texto conversacional en ingles.
+- Razonamiento (segun los tags del repositorio, orientado a reasoning).
+- Destilacion de un modelo mayor (Nemotron-3.5-Lightning-30B-A3B), lo que sugiere capacidad de seguir cadenas de razonamiento.
+- Soporte multimodal potencial mediante los archivos mmproj incluidos, aunque no se detallan las modalidades concretas.
+- No se menciona soporte explicito de tool calling o function calling en la informacion disponible.
+- No se menciona soporte explicito de agentes o multi-step reasoning mas alla del tag de reasoning.
+- Capacidades multilingues limitadas al ingles segun los metadatos.
 
 ## Casos de uso
 
-- Prototipado local de asistentes conversacionales: con cuantizaciones Q4_K_M (1,4 GB) el modelo puede ejecutarse en portatiles con 8 GB de RAM, permitiendo iterar sobre prompts y flujos conversacionales sin coste de API.
-- Razonamiento ligero en el borde (edge): al ser un modelo de ~2B con enfoque en razonamiento, es adecuado para tareas de clasificacion, extraccion de entidades o respuesta a preguntas simples en dispositivos con recursos limitados.
-- Educacion e investigacion: sirve como caso de estudio de destilacion de modelos grandes a pequenos, permitiendo comparar el comportamiento de un 2B destilado frente a su profesor en tareas controladas.
-- Generacion de texto en ingles embebida en aplicaciones: con la licencia MIT y pesos GGUF, se puede integrar en aplicaciones de escritorio o moviles mediante llama.cpp sin restricciones comerciales.
-- Filtrado y resumen de documentos cortos: la ventana de contexto es desconocida, pero para textos breves el modelo puede resumir o reformular contenido en ingles con latencia baja en CPU.
-- Experimentacion con cuantizaciones: el repositorio ofrece 12 variantes de cuantizacion, lo que permite evaluar el compromiso entre calidad y tamano en un mismo modelo, util para calibrar pipelines de despliegue.
-- Base para fine-tuning ligero: al ser un modelo pequeno con licencia permisiva, puede servir como punto de partida para ajuste en dominios especificos en ingles.
+- Asistente conversacional local en ingles: el modelo puede ejecutarse en GPUs consumer gracias a las cuantizaciones de 1,1-2,2 GB, permitiendo conversaciones multi-turno en entornos sin conexion o con requisitos de privacidad.
+- Prototipado rapido de aplicaciones de razonamiento: al estar destilado de un modelo de 30B orientado a reasoning, puede utilizarse para validar pipelines de razonamiento en fase de desarrollo antes de escalar a modelos mayores.
+- Inferencia en dispositivos con recursos limitados: las cuantizaciones Q3_K_S y Q4_K_S (1,1-1,3 GB) permiten desplegar el modelo en equipos con poca VRAM o incluso en CPU mediante llama.cpp.
+- Educacion e investigacion: modelo ligero para experimentar con tecnicas de cuantizacion GGUF y comparar calidad entre niveles (Q2_K frente a Q8_0) en tareas de razonamiento.
+- Generacion de texto en pipelines de CI/CD: al ser un modelo pequeno y con licencia MIT, puede integrarse en pruebas automatizadas de generacion de texto o como baseline en evaluaciones.
+- Evaluacion de destilacion: util como caso de estudio para investigar la eficacia de destilar un modelo MoE de 30B (Nemotron-3.5-Lightning-30B-A3B) en un modelo denso de 2B.
+- Despliegue multimodal experimental: los archivos mmproj permiten explorar capacidades multimodales en un modelo de 2B, aunque la documentacion al respecto es escasa.
 
 ## Benchmarks y rendimiento
 
@@ -57,43 +53,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia segun cuantizacion: Q2_K ~1,1 GB; Q4_K_M ~1,4 GB; Q6_K ~1,7 GB; Q8_0 ~2,2 GB; f16 ~4,0 GB. A estos valores hay que sumar el overhead del contexto y del runtime (tipicamente 0,5-2 GB adicionales).
-- GPU recomendadas: cualquier GPU consumer con al menos 4 GB de VRAM para cuantizaciones Q4-Q5; RTX 3060, RTX 4060, RTX 4090 o superiores para mayor throughput. En entornos profesionales, A100 o H100 no son necesarias para este tamano, pero pueden usarse para servir muchas peticiones concurrentes.
-- Cabe en GPU consumer: si, en practicamente todas las GPU modernas con 4 GB o mas de VRAM; tambien en CPU con 8 GB de RAM usando Q4_K_M.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y cualquier runtime compatible con GGUF. El tag "endpoints_compatible" sugiere compatibilidad con endpoints tipo OpenAI.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada. En terminos cualitativos, un modelo de ~2B en Q4_K_M sobre CPU moderna suele generar decenas de tokens por segundo, pero no se aportan mediciones oficiales.
+- VRAM estimada para inferencia: entre 1,1 GB (Q2_K) y 4,0 GB (f16) solo para los pesos; anadir overhead de contexto KV cache (depende de la longitud de contexto, no disponible).
+- GPU recomendadas: cualquier GPU consumer con al menos 2-4 GB de VRAM (GTX 1650, RTX 3050, RTX 4060, etc.) puede ejecutar las cuantizaciones Q4_K_M y superiores.
+- Cabe en GPU consumer: si, practicamente en cualquier GPU moderna con 4 GB o mas de VRAM para cuantizaciones Q4-Q8; las cuantizaciones Q2-Q3 pueden caber en GPUs con 2 GB.
+- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF (koboldcpp, text-generation-webui, LM Studio). No se menciona soporte para vLLM o TGI en la informacion disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Yoshino2-2B-GGUF | ~1,94B | no disponible | MIT | GGUF | Destilado de Nemotron-3.5-Lightning-30B-A3B; solo ingles |
-| Qwen2.5-1.5B-Instruct | ~1,5B | 32K (segun model card oficial) | Apache 2.0 | safetensors, GGUF | Multilingue, ampliamente soportado |
-| Llama-3.2-1B-Instruct | ~1,2B | 128K (segun model card oficial) | Llama 3.2 Community License | safetensors, GGUF | Multilingue, requiere aceptar licencia |
-| SmolLM2-1.7B-Instruct | ~1,7B | 8K (segun model card oficial) | Apache 2.0 | safetensors, GGUF | Enfoque en eficiencia, solo ingles |
+| Yoshino2-2B-GGUF | ~2B | No disponible | MIT | GGUF | Destilado de Nemotron-3.5-Lightning-30B-A3B, orientado a reasoning, solo ingles |
+| Modelos comparables de 2B | No disponible | No disponible | No disponible | No disponible | No se dispone de informacion sobre alternativas concretas en la informacion proporcionada |
 
-Nota: los datos de contexto y licencia de los modelos comparables provienen de sus model cards publicas y no de la informacion proporcionada para Yoshino2-2B. No se dispone de benchmarks que permitan comparar rendimiento de forma cuantitativa.
+No se dispone de datos suficientes para establecer una comparativa rigurosa con modelos alternativos de la misma categoria. La informacion proporcionada no incluye benchmarks ni referencias a modelos comparables.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles segun el campo language; el rendimiento en castellano u otros idiomas no esta documentado y probablemente sea deficiente.
-- La longitud de contexto no esta especificada, lo que impide planificar su uso en tareas de contexto largo.
-- No hay benchmarks publicados, por lo que no se puede verificar la calidad del razonamiento ni compararla con alternativas.
-- Riesgo de alucinacion inherente a modelos de ~2B, especialmente en tareas de conocimiento factual.
-- La model card no documenta sesgos conocidos ni la composicion del dataset de destilacion, lo que dificulta evaluar riesgos de sesgo.
-- El proceso de destilacion puede introducir artefactos o comportamientos del modelo profesor no deseados.
-- Aunque la licencia es MIT, el modelo base deriva de un dataset vinculado a Nemotron, cuyos terminos de uso no se detallan en la informacion disponible; conviene revisar la licencia del modelo base en5yme/Yoshino2-2B antes de uso comercial.
-- La presencia de suplementos mmproj sugiere capacidades multimodales no documentadas; su funcionamiento no esta garantizado.
-- El repositorio tiene 0 likes y ~953 descargas, lo que indica adopcion limitada y poca validacion por parte de la comunidad.
+- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible; al estar entrenado principalmente en ingles, puede presentar sesgos culturales y linguisticos propios de los datos en ese idioma.
+- Riesgo de alucinacion: como todo modelo de lenguage de 2B parametros, el riesgo de alucinacion es elevado, especialmente en tareas que requieren conocimiento factual preciso; la destilacion desde un modelo mayor no elimina este riesgo.
+- Limitaciones de contexto o idioma: el modelo solo soporta ingles segun los metadatos; no se especifica la longitud de contexto, lo que impide evaluar su idoneidad para tareas de contexto largo.
+- Restricciones de licencia: licencia MIT, permisiva para uso comercial, modificacion y redistribucion, siempre que se incluya el aviso de copyright.
+- Caveats para produccion: la documentacion es minima (no hay benchmarks, no se detalla la arquitectura ni el entrenamiento); el soporte multimodal via mmproj no esta documentado en detalle; el modelo base (yoshinoai/Yoshino2-2B) tiene pocos likes y descargas moderadas (2059 descargas del GGUF), lo que sugiere una validacion limitada por parte de la comunidad.
+- El modelo esta etiquetado como "conversational" y "reasoning", pero no se proporcionan ejemplos de prompts ni plantillas de chat en la model card.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Yoshino2-2B-GGUF
-- Modelo base: https://huggingface.co/en5yme/Yoshino2-2B
+- Repositorio Hugging Face (GGUF): https://huggingface.co/mradermacher/Yoshino2-2B-GGUF
+- Modelo base: https://huggingface.co/yoshinoai/Yoshino2-2B
+- Cuantizaciones weighted/imatrix: https://huggingface.co/mradermacher/Yoshino2-2B-i1-GGUF
+- Pagina de resumen de cuantizaciones: https://hf.tst.eu/model#Yoshino2-2B-GGUF
 - Dataset de destilacion: https://huggingface.co/datasets/en5yme/Nemotron-3.5-Lightning-30B-A3B-Distill
-- Cuantizaciones con imatrix: https://huggingface.co/mradermacher/Yoshino2-2B-i1-GGUF
-- Pagina de descargas del autor: https://hf.tst.eu/model#Yoshino2-2B-GGUF
 - Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafico comparativo de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- FAQ y solicitudes de modelos: https://huggingface.co/mradermacher/model_requests
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Grafica comparativa de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

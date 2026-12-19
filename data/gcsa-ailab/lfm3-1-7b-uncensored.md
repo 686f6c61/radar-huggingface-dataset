@@ -2,48 +2,51 @@
 
 ## Resumen
 
-LFM3-1.7B-Uncensored es una variante de la comunidad del modelo LiquidAI/LFM3-1.7B, publicado por GCSA-AiLab. Se trata de un modelo de generacion de texto de 1,73 mil millones de parametros que emplea una arquitectura hibrida de Liquid AI combinando capas de convolucion corta con puerta (gated short convolutions), atencion de ventana deslizante y atencion global, en lugar de un transformer puramente atencional.
+LFM3-1.7B-Uncensored es una variante comunitaria del modelo LiquidAI/LFM3-1.7B, desarrollada por GCSA-AiLab y publicada como archivo de pesos en Hugging Face. Se trata de un modelo de generacion de texto de 1,73 mil millones de parametros con una arquitectura hibrida que combina convoluciones cortas con compuerta (13 capas), atencion de ventana deslizante (5 capas) y atencion global (6 capas), distribuida en 24 capas totales. El modelo base fue disenado por Liquid AI para agentes locales y aplicaciones especializadas, con soporte para 16 idiomas y entrenamiento especifico en uso de herramientas y salida estructurada.
 
-El modelo original fue disenado por Liquid AI para agentes locales y aplicaciones especializadas, con soporte de tool calling y salida estructurada, y una ventana de contexto de 262.144 tokens. Esta version concreta aplica modificaciones de "abliteration" (Abliterix) sobre las proyecciones de atencion, lo que altera el comportamiento de rechazo y las salvaguardas del modelo original.
+La modificacion principal introducida por GCSA-AiLab consiste en la aplicacion de Abliterix sobre las proyecciones de atencion del modelo base, una tecnica de edicion de pesos orientada a reducir los comportamientos de rechazo. El resultado es un modelo con una ventana de contexto de 262.144 tokens (compartida entre entrada y salida) y licencia LFM Open License v1.0, pensado para despliegue en el borde y aplicaciones conversacionales.
 
-Es relevante como ejemplo de modelo compacto orientado a despliegue en el borde (edge) con contexto muy largo, y como caso de estudio de derivados comunitarios que eliminan mecanismos de seguridad. La licencia es LFM Open License v1.0, con restricciones que conviene revisar antes de cualquier uso comercial.
+Su relevancia actual radica en que ofrece una alternativa de bajo coste computacional (1,73B parametros) con contexto muy largo para tareas de agentes y generacion estructurada, aunque la eliminacion de salvaguardas implica riesgos adicionales que deben evaluarse antes de su uso en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida: 24 capas con 13 convoluciones cortas con puerta, 5 capas de atencion de ventana deslizante y 6 capas de atencion global |
+| Arquitectura | Hibrida: 24 capas con 13 convoluciones cortas con compuerta, 5 capas de atencion de ventana deslizante y 6 capas de atencion global |
 | Parametros totales | 1.728.801.536 (1,73B) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 262.144 tokens (256K), compartidos entre entrada y salida |
-| Tipos de cuantizacion | BF16; compressed-tensors (segun la model card) |
-| Idiomas soportados | zh, en (el modelo base declara 16 idiomas, incluidos ingles, chino y japones) |
-| Licencia | LFM Open License v1.0 (license_name: lfm-open-license-v1.0) |
-| Formato de pesos | safetensors (libreria transformers) |
+| Longitud de contexto | 262.144 tokens (256K), compartida entre entrada y salida |
+| Tipos de cuantizacion | BF16, FP8, INT8, INT4, NVFP4 (variantes publicadas como repositorios separados) |
+| Idiomas soportados | El modelo base soporta 16 idiomas, incluidos ingles, chino y japones; la model card de esta variante declara zh y en |
+| Licencia | LFM Open License v1.0 (license: other) |
+| Formato de pesos | safetensors (BF16 / compressed-tensors) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura del modelo base es una mezcla hibrida de 24 capas: 13 capas de convolucion corta con puerta (gated short convolutions), 5 capas de atencion de ventana deslizante y 6 capas de atencion global. Este diseno busca reducir el coste computacional frente a un transformer denso de atencion completa, manteniendo capacidad de modelado de secuencias largas, lo que permite sostener la ventana de contexto de 262.144 tokens.
+El modelo base LiquidAI/LFM3-1.7B emplea una arquitectura hibrida que sustituye parte de las capas de atencion clasica por convoluciones cortas con compuerta, lo que reduce el coste computacional y de memoria en comparacion con un transformer puro. De las 24 capas, 13 son convoluciones cortas con compuerta, 5 son capas de atencion de ventana deslizante y 6 son capas de atencion global. Esta combinacion permite manejar un contexto de 262.144 tokens manteniendo un tamano de modelo de solo 1,73B parametros.
 
-No se dispone en la informacion proporcionada de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO en el modelo base. La model card del derivado indica que el modelo original fue entrenado especificamente para uso de herramientas y salida estructurada, y que puede ajustarse con datos de dominio para terminologia y formatos concretos. La modificacion de esta version consiste en cambios de tipo Abliterix en las proyecciones de atencion, orientados a reducir el comportamiento de rechazo del modelo base.
+El entrenamiento original de Liquid AI incluyo datos especificos para uso de herramientas, llamadas a funciones y generacion de salida estructurada, lo que permite extraer campos de conversaciones y generar argumentos compatibles con definiciones de funciones. La variante de GCSA-AiLab aplica Abliterix sobre las proyecciones de atencion, una tecnica de edicion de pesos que modifica las direcciones de rechazo aprendidas durante el ajuste. No se dispone de informacion detallada sobre el numero exacto de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generacion de texto en ingles y chino (el modelo base declara soporte para 16 idiomas).
-- Salida estructurada: extraccion de campos a partir de conversaciones y generacion de argumentos que coinciden con una definicion de funcion.
-- Tool calling y function calling, segun las especificaciones del modelo base.
-- Orientado a agentes locales y aplicaciones de despliegue en el borde, con ventana de contexto de 256K tokens.
-- Ajuste fino sobre datos de dominio para terminologia y formatos especificos.
-- Comportamiento de rechazo modificado respecto al modelo original (abliteration en proyecciones de atencion).
+- Generacion de texto conversacional en ingles y chino (el modelo base soporta 16 idiomas).
+- Razonamiento y generacion de codigo, heredados del modelo base.
+- Soporte de tool calling y function calling, con entrenamiento especifico para generar argumentos que coinciden con definiciones de funciones.
+- Generacion de salida estructurada (datos estructurados, JSON, extraccion de campos).
+- Capacidad para agentes locales y razonamiento multi-paso.
+- Contexto muy largo (262.144 tokens) adecuado para documentos extensos y conversaciones multi-turno.
+- Comportamiento de rechazo reducido mediante la edicion Abliterix de las proyecciones de atencion.
+- No se declara soporte de vision ni audio en la informacion disponible.
 
 ## Casos de uso
 
-- Agentes locales de extraccion de informacion: el modelo puede procesar conversaciones largas (hasta 256K tokens) y devolver campos estructurados, aprovechando su entrenamiento en salida estructurada y tool calling.
-- Generacion de argumentos para funciones: integrado en un orquestador de herramientas, el modelo produce llamadas con parametros conformes a la definicion de la funcion, util en pipelines de automatizacion.
-- Despliegue en el borde: con 1,73B de parametros, es viable en equipos con recursos limitados, sirviendo como asistente de texto o clasificador de intenciones en local.
-- Ajuste fino de dominio: al ser un modelo pequeno y con licencia abierta (con condiciones), puede reentrenarse para terminologia sectorial y formatos de salida concretos.
-- Procesamiento de documentos largos: la ventana de 256K permite resumir o consultar documentos extensos sin troceado agresivo, siempre que el runtime y la memoria lo permitan.
-- Investigacion sobre seguridad y abliteration: como derivado sin salvaguardas, es util para estudiar el efecto de las modificaciones en las proyecciones de atencion sobre el comportamiento de rechazo.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto largo gracias a sus 262.144 tokens de ventana, manteniendo el historial completo de la interaccion sin truncamiento.
+- Generacion de codigo en produccion: soporta tool calling y puede integrarse en pipelines de CI/CD para generar funciones, argumentos y llamadas a APIs a partir de definiciones de funciones.
+- Extraccion de datos estructurados: a partir de conversaciones o documentos, el modelo puede extraer campos y devolver JSON compatible con un esquema definido, util para procesos de ingestion de datos.
+- Agentes locales en el borde: con 1,73B parametros y cuantizacion INT4/INT8, puede desplegarse en dispositivos con recursos limitados para tareas de asistente personal o automatizacion local.
+- Procesamiento de documentos extensos: la ventana de 256K tokens permite resumir, analizar o responder preguntas sobre documentos largos sin necesidad de tecnicas de chunking agresivas.
+- Generacion de contenido sin restricciones de rechazo: en aplicaciones donde el filtrado excesivo del modelo base es un problema (por ejemplo, investigacion sobre seguridad o generacion de contenido creativo), la variante Abliterix reduce las negativas injustificadas.
+- Fine-tuning sobre datos de dominio: el modelo base esta disenado para ajustarse a terminologia y formatos especificos, por lo que puede adaptarse a sectores como legal, medico o financiero.
 
 ## Benchmarks y rendimiento
 
@@ -51,46 +54,41 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en BF16, aproximadamente 3,5 GB solo para pesos (1,73B x 2 bytes), mas overhead de activaciones y cache KV; con cuantizacion de 8 bits, en torno a 2 GB, y en 4 bits, alrededor de 1 GB.
-- GPU recomendadas: cualquier GPU consumer con 6-8 GB de VRAM o mas (RTX 3060, RTX 4060, RTX 4090) para BF16; GPUs de datacenter (A100, H100) solo si se necesita contexto muy largo o alto throughput.
-- Cabe en GPU consumer: si, en la mayoria de GPUs con 6 GB o mas en BF16, y en GPUs de 4 GB con cuantizacion.
-- Opciones de despliegue: transformers (formato nativo safetensors), vLLM, TGI y llama.cpp/Ollama si se generan conversiones GGUF (no confirmadas en la informacion disponible).
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: aproximadamente 3,5 GB en BF16 (1,73B parametros x 2 bytes), alrededor de 1,8 GB en INT8 y en torno a 1 GB en INT4.
+- GPU recomendadas: el modelo cabe en GPUs de consumo como RTX 3060, RTX 4060, RTX 4090 y similares. Para despliegue en servidor, cualquier GPU con al menos 4 GB de VRAM es suficiente en BF16; A100 o H100 no son necesarias pero permiten mayor throughput.
+- Cabe en GPU de consumo: si, en cualquier GPU con 2-4 GB de VRAM segun la cuantizacion elegida.
+- Opciones de despliegue: transformers (libreria declarada), vLLM, llama.cpp, Ollama y TGI son compatibles con el formato safetensors/GGUF segun la variante. La model card menciona compatibilidad con endpoints.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| LFM3-1.7B-Uncensored (este) | 1,73B | 262.144 | LFM Open License v1.0 | Hugging Face, derivado comunitario |
-| LiquidAI/LFM3-1.7B | 1,73B | 262.144 | LFM Open License v1.0 | Hugging Face, modelo oficial |
-| Qwen2.5-1.5B | 1,5B | 32.768 (ampliable) | Apache 2.0 | Hugging Face |
-| Llama 3.2 1B | 1,24B | 131.072 | Llama 3.2 Community License | Hugging Face |
-
-El modelo oficial LiquidAI/LFM3-1.7B es la referencia directa; este derivado se diferencia por la modificacion de abliteration y por no incluir salvaguardas. Frente a Qwen2.5-1.5B y Llama 3.2 1B, la ventaja principal es la ventana de contexto de 256K y el entrenamiento especifico para tool calling y salida estructurada; la desventaja es una licencia mas restrictiva que Apache 2.0.
+| LFM3-1.7B-Uncensored (este) | 1,73B | 262.144 | LFM Open License v1.0 | Variante Abliterix del LFM3-1.7B |
+| LiquidAI/LFM3-1.7B | 1,73B | 262.144 | LFM Open License v1.0 | Modelo base original, con salvaguardas |
+| Qwen2.5-1.5B | 1,5B | 32.768 | Apache 2.0 | Alternativa de tamano similar, contexto mucho menor |
+| Llama-3.2-1B | 1,2B | 131.072 | Llama 3.2 Community License | Alternativa de tamano similar, contexto menor |
 
 ## Limitaciones y advertencias
 
-- La modificacion de abliteration altera el comportamiento de rechazo y las salvaguardas del modelo original; puede producir respuestas que el modelo base rechazaria.
-- Riesgo de alucinacion inherente a modelos de 1,7B, especialmente en tareas de razonamiento complejo o con contexto muy largo.
-- La model card del derivado solo declara zh y en como idiomas, aunque el modelo base declara 16; el rendimiento multilingue real no esta verificado en esta version.
-- La licencia LFM Open License v1.0 impone condiciones; debe revisarse antes de uso comercial.
-- El contexto usable depende de los archivos, el runtime y la memoria disponibles, no solo de la especificacion de 256K tokens.
-- Validar el formato exacto de salida y el comportamiento de rechazo en la tarea concreta antes de usar en produccion.
-- Modelo con muy pocas descargas (13) y sin likes; no hay evidencia comunitaria de calidad ni benchmarks publicados.
+- La edicion Abliterix sobre las proyecciones de atencion puede alterar el comportamiento de rechazo y las salvaguardas del modelo base; es necesario validar el formato y las respuestas en la tarea concreta antes de usarlo en produccion.
+- Riesgo de alucinacion inherente a modelos de 1,73B parametros, especialmente en tareas que requieren conocimiento factual extenso.
+- La model card declara soporte de zh y en para esta variante, aunque el modelo base soporta 16 idiomas; el rendimiento en idiomas no declarados puede degradarse.
+- La licencia LFM Open License v1.0 impone restricciones especificas para uso comercial; es necesario revisar el texto completo de la licencia antes de desplegar el modelo en productos comerciales.
+- El modelo se publica como archivo comunitario con 35 descargas y 0 likes en el momento de la consulta; no hay evidencia de validacion extensa por parte de la comunidad.
+- El repositorio ocupa 10,7 GB porque agrupa multiples variantes de cuantizacion; es necesario seleccionar el repositorio especifico de la variante deseada para evitar descargas innecesarias.
+- No se dispone de informacion sobre sesgos especificos, datos de entrenamiento ni evaluaciones de seguridad de esta variante concreta.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/GCSA-AiLab/LFM3-1.7B-Uncensored
-- Modelo base oficial: https://huggingface.co/LiquidAI/LFM3-1.7B
-- Configuracion oficial: https://huggingface.co/LiquidAI/LFM3-1.7B/blob/main/config.json
-- Documentacion en ingles: https://huggingface.co/GCSA-AiLab/LFM3-1.7B-Uncensored/blob/main/docs/en.md
-- Documentacion en chino simplificado: https://huggingface.co/GCSA-AiLab/LFM3-1.7B-Uncensored/blob/main/README_zh-CN.md
-- Documentacion en chino tradicional: https://huggingface.co/GCSA-AiLab/LFM3-1.7B-Uncensored/blob/main/README_zh-Hant.md
-- Documentacion en japones: https://huggingface.co/GCSA-AiLab/LFM3-1.7B-Uncensored/blob/main/docs/ja.md
-- Documentacion en coreano: https://huggingface.co/GCSA-AiLab/LFM3-1.7B-Uncensored/blob/main/docs/ko.md
-- Documentacion en frances: https://huggingface.co/GCSA-AiLab/LFM3-1.7B-Uncensored/blob/main/docs/fr.md
-- Documentacion en portugues: https://huggingface.co/GCSA-AiLab/LFM3-1.7B-Uncensored/blob/main/docs/pt.md
-- Notas tecnicas (ingles): https://huggingface.co/GCSA-AiLab/LFM3-1.7B-Uncensored/blob/main/docs/technical-en.md
-- Notas tecnicas (chino simplificado): https://huggingface.co/GCSA-AiLab/LFM3-1.7B-Uncensored/blob/main/docs/technical-zh-CN.md
-- Archivos del repositorio: https://huggingface.co/GCSA-AiLab/LFM3-1.7B-Uncensored/tree/main
-- Licencia: https://huggingface.co/GCSA-AiLab/LFM3-1.7B-Uncensored/blob/main/LICENSE
+- Modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B
+- Configuracion del modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B/blob/main/config.json
+- Variante INT4: https://huggingface.co/GCSA-AiLab/LFM3-1.7B-Uncensored-INT4
+- Variante INT8: https://huggingface.co/GCSA-AiLab/LFM3-1.7B-Uncensored-INT8
+- Variante NVFP4: https://huggingface.co/GCSA-AiLab/LFM3-1.7B-Uncensored-NVFP4
+- Variante FP8: https://huggingface.co/GCSA-AiLab/LFM3-1.7B-Uncensored-FP8
+- Variante BF16: https://huggingface.co/GCSA-AiLab/LFM3-1.7B-Uncensored-BF16
+- Documentacion en ingles: https://huggingface.co/GCSA-AiLab/LFM3-1.7B-Uncensored-Archive/blob/main/docs/en.md
+- Documentacion tecnica en ingles: https://huggingface.co/GCSA-AiLab/LFM3-1.7B-Uncensored-Archive/blob/main/docs/technical-en.md
+- Licencia: https://huggingface.co/GCSA-AiLab/LFM3-1.7B-Uncensored-Archive/blob/main/LICENSE

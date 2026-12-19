@@ -1,0 +1,81 @@
+{
+  "schema": 2,
+  "id": "axia-ai/Axia-Mini-GGUF",
+  "slug": "axia-ai-axia-mini-gguf",
+  "author": "axia-ai",
+  "url": "https://huggingface.co/axia-ai/Axia-Mini-GGUF",
+  "created_at": "2026-12-19T09:42:38.000Z",
+  "updated_at": "2026-12-19T09:42:39.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en",
+    "ru"
+  ],
+  "tags": [
+    "gguf",
+    "axia",
+    "axia-mini",
+    "llama.cpp",
+    "nanbeige",
+    "conversational",
+    "text-generation",
+    "en",
+    "ru",
+    "base_model:axia-ai/Axia-Mini",
+    "base_model:quantized:axia-ai/Axia-Mini",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4169800704,
+  "parameters_human": "4.17B",
+  "storage_bytes": 25686937024,
+  "storage_human": "25.7 GB",
+  "context_length": 524288,
+  "base_model": "axia-ai/Axia-Mini",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Votre agence d'interim, CDD et CDI - AXIA GROUPE",
+      "url": "https://www.axia-groupe.com/",
+      "snippet": "Spécialiste du recrutement et de l'intérim en France et au Luxembourg, AXIA GROUPE vous aide dans la recherche de votre …"
+    },
+    {
+      "title": "Offres d'emploi et missions d'intérim",
+      "url": "https://axia-interim.fr/",
+      "snippet": "Découvrez nos offres de missions d'intérim dans tous les secteurs. Postulez en ligne, suivez vos candidatures et trouvez votre …"
+    },
+    {
+      "title": "Expert CE, CSE et CHSCT depuis 20 ans - Axia Consultants",
+      "url": "https://axia-consultants.com/",
+      "snippet": "Cabinet d’expertise au service exclusif des CSE Axia Consultants met en œuvre depuis 1998 une approche pluridisciplinaire et …"
+    },
+    {
+      "title": "Les agences du Groupe AXIA",
+      "url": "https://www.axia-groupe.com/les-agences-du-groupe-axia",
+      "snippet": "À propos Les agences du Groupe AXIA Explorez à travers cette carte, les agences du Groupe AXIA en France, comme au …"
+    },
+    {
+      "title": "Votre agence de recrutement dans le Grand Est - CDD, CDI - AXIA RH",
+      "url": "https://axia-rh.fr/",
+      "snippet": "Spécialiste du recrutement et de l'intérim en France et au Luxembourg, AXIA RH vous aide dans la recherche de votre prochain emploi."
+    }
+  ]
+}

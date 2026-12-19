@@ -2,102 +2,103 @@
 
 ## Resumen
 
-Swift-Qwen4-35B-A3B-q4x es un checkpoint pre-cuantizado del modelo Swift-Qwen4-35B-A3B, un ajuste fino de Qwen4-35B-A3B, empaquetado en formato EXL3 Trellis de 5,20 bits por peso (bpw) para su uso con el motor de inferencia q4x. Lo publica el usuario lxe y esta pensado especificamente para equipos de escritorio con doble RTX 3090, con un limite de consumo de 230 W por tarjeta.
+Swift-Qwen4-35B-A3B-q4x es un checkpoint pre-cuantizado de `ukisai/Swift-Qwen4-35B-A3B` (a su vez un fine-tune de `Qwen/Qwen4-35B-A3B`) publicado por el usuario `lxe`. El modelo se distribuye en formato EXL3 Trellis a 5,20 bits por peso (bpw), calibrado con las activaciones reales de los expertos del fine-tune Swift mediante una receta de Hessiana regularizada v2 (`α=256, σ=0.5`). El repositorio ocupa 24,5 GB y está pensado para ejecutarse en configuraciones de doble RTX 3090.
 
-El modelo hereda la arquitectura MoE de Qwen4-35B-A3B: 35.000 millones de parametros totales con 3.000 millones activos por token, y una ventana de contexto que en la configuracion de referencia alcanza los 524.288 tokens (512K) con KV cache en INT8. El ajuste fino Swift modifica unicamente las 130 matrices densas de atencion; los 256 expertos enrutados son 100% identicos bit a bit al modelo base, lo que permite tambien ejecutarlo como un overlay en caliente de 1,36 GB sobre el checkpoint base.
+El modelo es un MoE de Qwen4 con 35.000 millones de parámetros totales y 3.000 millones activos, según la nomenclatura `35B-A3B`. La cuantización se ha calibrado específicamente sobre Swift porque, aunque los 10.240 expertos enrutados en BF16 son idénticos bit a bit a los de Qwen4 vanilla, la atención modificada de Swift desplaza las activaciones que entran en cada experto. Según el autor, calibrar con las estadísticas de Swift mejora la concordancia con BF16 Swift (91,18 % frente a 90,77 % top-1 en 7.418 posiciones).
 
-La relevancia practica del checkpoint esta en la eficiencia de razonamiento: segun el autor, con `reasoning_effort` bajo reduce entre un 10% y un 34% los tokens de razonamiento, y con `reasoning_effort` alto recorta un 30% los tokens y un 38% el tiempo de pared manteniendo la calidad de la correccion. Ademas incorpora decodificacion especulativa MTP con una tasa de aceptacion del 98,11% (5,24 tokens por paso) y alcanza 449,3 tok/s en decodificacion 4K con MTP sobre doble RTX 3090.
+Su relevancia práctica radica en que permite ejecutar un MoE de 35B con decodificación especulativa MTP, torre de visión y contexto de hasta 524.288 tokens en hardware de consumo (dos RTX 3090 con límite de 230 W), con resultados medidos en tareas de agentes reales (12/14 en un gauntlet de 7 tareas con herramientas).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos) con atencion densa, torre de vision y decodificador especulativo MTP |
-| Parametros totales | 35B (aproximado, segun nombre del modelo) |
-| Parametros activos | 3B (aproximado, segun nombre del modelo) |
-| Longitud de contexto | 524.288 tokens (512K) con KV cache INT8 en la configuracion de referencia |
-| Tipos de cuantizacion | EXL3 Trellis a 5,20 bpw; drafter MTP en INT4 con q8d; KV cache INT8 |
+| Arquitectura | Transformer MoE (Qwen4) con atención modificada (fine-tune Swift) |
+| Parametros totales | ~35B (nomenclatura `35B`) |
+| Parametros activos | ~3B (nomenclatura `A3B`) |
+| Longitud de contexto | Hasta 524.288 tokens (`--ctx 524288`) |
+| Tipos de cuantizacion | EXL3 Trellis a 5,20 bpw; KV cache int8; MTP drafter int4-q8d; PLE q8 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | q4x (EXL3 Trellis), JSON auxiliares (rank de expertos, vocabulario del drafter) |
+| Formato de pesos | `.q4x` (EXL3 Trellis, motor `lxe/q4x`); no usa safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer con mezcla de expertos: 256 expertos enrutados mas componentes densos, de los cuales solo una fraccion se activa por token (3B activos de 35B totales). El ajuste fino Swift, realizado por ukisai, modifica exclusivamente las 130 matrices densas de atencion, dejando los 256 expertos enrutados bit a bit identicos al modelo original. Esta decision de diseno permite dos modos de despliegue: el checkpoint completo independiente que nos ocupa, o un overlay de 1,36 GB intercambiable en caliente sin recarga.
+El modelo base es `Qwen/Qwen4-35B-A3B`, un transformer con mezcla de expertos de 35B totales y 3B activos. El fine-tune `ukisai/Swift-Qwen4-35B-A3B` modifica la atención respecto al modelo vanilla, lo que altera las activaciones de entrada a los expertos (los 10.240 expertos enrutados en BF16 permanecen idénticos bit a bit al original). Sobre esa base, `lxe` ha aplicado una cuantización EXL3 Trellis a 5,20 bpw calibrada con una receta de Hessiana regularizada v2 (`α=256, σ=0.5`) usando las activaciones propias de Swift.
 
-La cuantizacion la realiza lxe con su receta v2 de Hessiano regularizado (alpha=256, sigma=0,5), calibrada sobre las activaciones de los expertos del propio modelo Swift. El checkpoint incluye un ranking por capa de expertos calientes y frios (`swift-expert-rank.json`) para repartir la carga entre dos GPU, y un mapeo de vocabulario de borrador de 40.960 tokens (`draft_vocab_ids.json`) para la decodificacion especulativa MTP. El drafter MTP de 1207 pasos, la tabla N-gram PLE y la torre de vision son identicos a los del modelo base y se descargan del repositorio lxe/Qwen4-35B-A3B-q4x. No se dispone de informacion sobre el volumen de tokens de entrenamiento ni sobre el uso de RLHF o DPO en el ajuste fino.
+El repositorio incluye un ranking de expertos calientes/fríos por capa (`swift-expert-rank.json`) para balancear la carga entre dos GPU, un vocabulario de borrador de 40.960 tokens para drafting MTP rápido (`draft_vocab_ids.json`) y ficheros auxiliares compartidos con el checkpoint base: tabla N-gram PLE, drafter MTP 1207 en int4-q8d y torre de visión. El motor `q4x` activa por defecto enrutamiento MoE calibrado top-16 (`--moe-top-k 16`), que activa 16 expertos por token manteniendo la escala de normalización original top-8 (`token_alpha`, sin reentrenamiento).
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con modo de pensamiento configurable mediante `reasoning_effort` (niveles bajo y alto documentados).
-- Generacion y edicion de codigo, con enfasis declarado en Rust y CUDA segun las etiquetas del modelo.
-- Razonamiento multi-paso orientado a tareas de depuracion y agentes de codificacion en vivo.
-- Vision por computador mediante torre de vision compatible con el modelo base.
-- Decodificacion especulativa MTP con drafter dedicado y tasa de aceptacion del 98,11%.
-- Soporte de endpoints compatibles con OpenAI y Anthropic a traves del servidor q4x.
-- Capacidades multilingues: no disponible.
-- Soporte de tool calling y function calling: no disponible de forma explicita en la informacion proporcionada.
+- Generación de texto y razonamiento con modo de esfuerzo ajustable (`reasoning_effort`, incluye `xhigh`).
+- Programación y tareas de sistema de ficheros/OS: el gauntlet evaluado cubre 6 tareas de código/OS/FS con 11/12 aciertos.
+- Uso de herramientas reales y agentes multi-paso (7 tareas de agente con herramientas reales, 12/14 aciertos).
+- Capacidades de visión mediante la torre de visión compartida (`qwen4-vision.q4x`).
+- Decodificación especulativa MTP con vocabulario de borrador de 40.960 tokens.
+- Contexto largo de hasta 524.288 tokens con KV cache int8.
+- Capacidades multilingües: no disponible en la información proporcionada.
+- Soporte de tool calling / function calling: no se detalla explícitamente en la model card, aunque las evaluaciones de agente implican uso de herramientas reales.
 
 ## Casos de uso
 
-- Agente de codificacion en vivo: el modelo mantiene entre 384 y 452 tok/s sostenidos y picos de 982 tok/s con edicion en rafaga, lo que permite iterar sobre un repositorio en tiempo real con el editor conectado al endpoint local.
-- Depuracion asistida con razonamiento controlado: usando `reasoning_effort: low` se reducen entre un 10% y un 34% los tokens de razonamiento, lo que abarata el coste por correccion en bucles de CI que ejecutan el modelo muchas veces al dia.
-- Analisis de errores complejos con `reasoning_effort: high`: el recorte del 30% en tokens y del 38% en tiempo de pared con la misma calidad de correccion lo hace adecuado para diagnosticos largos donde el presupuesto de latencia importa.
-- Asistencia sobre documentos extensos: con 512K tokens de contexto y KV cache INT8 cabe analizar bases de codigo completas o expedientes largos en una sola pasada sin trocear.
-- Despliegue local en estacion de trabajo con doble RTX 3090: el reparto de expertos por ranking (`--gpu0-expert-frac 0.42`) y el consumo medido de 20,1 y 13,3 GiB de VRAM permiten servir el modelo en hardware de gama alta de consumo.
-- Sustitucion en caliente del ajuste fino: si ya se dispone del checkpoint base, el overlay de 1,36 GB permite alternar entre el modelo base y Swift sin recargar pesos, util para comparar respuestas en produccion.
-- Servicio compatible con OpenAI y Anthropic: el servidor q4x expone ambos formatos de API en el puerto 8090, lo que facilita integrarlo como backend local de herramientas que ya hablan esos protocolos.
+- Agentes de programación autónomos: el modelo resuelve tareas de edición de código y manipulación de sistema de ficheros con 11/12 aciertos en el conjunto evaluado, usando `reasoning_effort: "xhigh"` y enrutamiento top-16 calibrado. Adecuado para pipelines de agentes que requieren ejecución de herramientas reales sin bucles de sobrepensamiento.
+- Asistente de terminal y depuración de sistemas: el modelo completó una verificación PTY de 44×20 (Buckyball) en 94,8 s con una sola edición, lo que lo hace viable para tareas de diagnóstico interactivo en entornos de consola.
+- Servidor local de inferencia con API compatible OpenAI/Anthropic: `q4x serve` expone endpoints y WebUI en el puerto 8090, permitiendo integrar el modelo en herramientas existentes sin modificar clientes.
+- Procesamiento de documentos largos: con contexto de 524.288 tokens y KV cache int8, puede analizar repositorios completos o expedientes extensos en una sola pasada.
+- Aplicaciones multimodales ligeras: la torre de visión compartida permite incorporar entrada de imagen a flujos de agente (capturas de pantalla, diagramas) sin cargar un modelo de visión separado.
+- Despliegue en estaciones de trabajo con doble GPU de consumo: el reparto de expertos por ranking (`--gpu0-expert-frac 0.42`) y el límite de 230 W lo hacen apto para equipos con 2× RTX 3090 y 128 GB o más de RAM.
+- Evaluación comparativa de fine-tunes: el overlay compacto de 1,36 GB (`lxe/Swift-Qwen4-35B-A3B-q4x-overlay`) permite intercambiar los expertos calibrados de Swift sobre un servidor multi-overlay base sin duplicar el backbone.
 
 ## Benchmarks y rendimiento
 
-Datos medidos por el autor sobre doble RTX 3090 con limite de 230 W, usando `swift-qwen4-best-v2.q4x` mas el drafter MTP base (`--kv-mode int8 --ctx 524288`):
+Matched 88-Trial Pi Agent Gauntlet (2× RTX 3090, límite 230 W):
 
-| Carga de trabajo | Resultado | Comparacion con el base `qwen4-best-v2.q4x` |
-|---|---|---|
-| Aceptacion del borrador MTP | 98,11% (5,24 tok/paso) | El drafter MTP 1207 base se transfiere sin cambios a Swift |
-| Decodificacion 4K + MTP | 449,3 tok/s | Throughput identico en el mismo hardware |
-| Agente de codificacion en vivo (sostenido) | 384 - 452 tok/s | Pico de 982 tok/s con edicion en rafaga; acierto al primer intento en codificacion multi-turno |
-| Depuracion (`reasoning_effort: low`) | -10% a -34% tokens | Menos tokens de razonamiento desperdiciados, sin bucles de pensamiento |
-| Depuracion (`reasoning_effort: high`) | -30% tokens / -38% tiempo de pared | Trazas de razonamiento concisas con calidad de correccion identica |
-| Huella de VRAM (KV INT8 a 512K) | 20,1 / 13,3 GiB | Incluye torre de vision, MTP y overlays de escritura y estilo |
+| Configuración | Esfuerzo | 7 tareas | 6 código/OS/FS | Bucles/timeouts | Tiempo medio | Tokens medios | Decode en vivo | Buckyball (PTY) |
+|---|---|---:|---:|---:|---:|---:|---:|---|
+| Swift + 16 cal (por defecto) | xhigh | 12/14 (85,7 %) | 11/12 (91,7 %) | 0 | 30,6 s | 5.690 | 220 tok/s | Pass (94,8 s, 1 edición) |
+| Swift + 8 | xhigh | 12/14 (85,7 %) | 11/12 (91,7 %) | 0 | 46,4 s | 9.261 | 251 tok/s | Fail (pantalla en blanco) |
+| Vanilla + 16 cal | xhigh | 11/14 (78,6 %) | 10/12 (83,3 %) | 1 (bucle 24,5K) | 41,7 s | 8.052 | 222 tok/s | — |
+| Vanilla + 8 | high | 11/14 (78,6 %) | 11/12 (91,7 %) | 1 (timeout 180 s) | 37,3 s | 6.894 | 254 tok/s | — |
+| Vanilla + 8 | xhigh | 5/7 (71,4 %) | 5/6 (83,3 %) | 1 (bucle 24,5K) | 44,8 s | 10.618 | 261 tok/s | — |
 
-No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+Concordancia con BF16 Swift: 91,18 % top-1 (frente a 90,77 % de la calibración vanilla) en 7.418 posiciones. Reducción del 39 % en tokens de pensamiento `xhigh`; Swift + 16 cal termina las tareas un 34 % más rápido que Swift con 8 expertos y un 18 % más rápido que Vanilla + 8 en esfuerzo `high`.
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM: 20,1 GiB en la GPU 0 y 13,3 GiB en la GPU 1 en la configuracion de referencia con KV cache INT8 a 512K, incluyendo torre de vision, MTP y overlays.
-- GPU recomendadas: doble RTX 3090 (configuracion objetivo del autor, con limite de 230 W por tarjeta). No se documentan otras configuraciones.
-- No cabe en una unica GPU de consumo: el checkpoint pesa 24,51 GB y el reparto entre dos GPU es parte del diseno.
-- Memoria del sistema: se recomienda 128 GB o mas de RAM si se quiere apuntar `--ple` al directorio BF16 original de Qwen4-35B-A3B en lugar de la tabla PLE cuantizada.
-- Despliegue: motor q4x (binario Rust, `./target/release/q4x serve`), que expone endpoints compatibles con OpenAI y Anthropic y una interfaz web en el puerto 8090. No se mencionan vLLM, llama.cpp ni Ollama para este formato.
-- Throughput: 449,3 tok/s en decodificacion 4K con MTP; 384-452 tok/s sostenidos en agente de codificacion; pico de 982 tok/s con edicion en rafaga.
+- VRAM estimada: el backbone ocupa 24,51 GB en disco (5,20 bpw); con reparto entre dos GPU, aproximadamente 12-13 GB por tarjeta para los pesos, más KV cache int8 y drafter MTP.
+- GPU recomendadas: 2× RTX 3090 (configuración objetivo del autor, con límite de 230 W). No se documenta soporte en A100, H100 u otras GPU profesionales.
+- Cabe en GPU de consumo: sí, en dos RTX 3090 mediante `--topology expert-split --gpu0-expert-frac 0.42`. No se indica que quepa en una sola GPU de consumo.
+- RAM: el autor indica que máquinas con 128 GB o más de RAM pueden apuntar `--ple` al directorio BF16 original en lugar del fichero q8.
+- Opciones de despliegue: motor propio `lxe/q4x` (Rust + CUDA), con `q4x serve` exponiendo endpoints OpenAI/Anthropic y WebUI en el puerto 8090. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: decode en vivo de 220 tok/s con Swift + 16 cal (251-261 tok/s con 8 expertos). Tiempo medio por tarea de agente: 30,6 s con Swift + 16 cal.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Rendimiento en el gauntlet | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Swift-Qwen4-35B-A3B-q4x (este) | 35B totales / 3B activos | 512K | Apache 2.0 | q4x (EXL3 Trellis) | Ajuste fino con razonamiento mas eficiente; requiere motor q4x |
-| Qwen/Qwen4-35B-A3B | 35B totales / 3B activos | no disponible | no disponible | safetensors (BF16) | Modelo base sin ajuste; sin las optimizaciones de razonamiento de Swift |
-| lxe/Qwen4-35B-A3B-q4x | 35B totales / 3B activos | 512K | Apache 2.0 | q4x (EXL3 Trellis) | Mismo empaquetado sobre el base; Swift se puede aplicar como overlay de 1,36 GB |
-| ukisai/Swift-Qwen4-35B-A3B | 35B totales / 3B activos | no disponible | no disponible | no disponible | Ajuste fino original en precision completa antes de la cuantizacion |
+| Swift-Qwen4-35B-A3B-q4x (este) | 35B totales / 3B activos | 524.288 | 12/14 (85,7 %) en 7 tareas | Apache 2.0 | Hugging Face (formato q4x) |
+| Vanilla Qwen4-35B-A3B-q4x | 35B / 3B activos | 524.288 | 11/14 (78,6 %) con 16 cal; 5/7 (71,4 %) con 8 en xhigh | Apache 2.0 | Hugging Face (`lxe/Qwen4-35B-A3B-q4x`) |
+| Swift-Qwen4-35B-A3B (BF16) | 35B / 3B activos | no disponible | no disponible | Apache 2.0 | Hugging Face (`ukisai/Swift-Qwen4-35B-A3B`) |
+| Qwen4-35B-A3B (BF16) | 35B / 3B activos | no disponible | no disponible | Apache 2.0 | Hugging Face (`Qwen/Qwen4-35B-A3B`) |
 
 ## Limitaciones y advertencias
 
-- El modelo depende del motor q4x y del formato propietario EXL3 Trellis; no es directamente cargable en vLLM, llama.cpp, Ollama ni TGI.
-- La configuracion de referencia asume doble GPU; en una sola GPU no cabe con el contexto completo segun los datos de VRAM publicados.
-- El ajuste fino solo modifica las matrices densas de atencion; las mejoras de razonamiento observadas son mediciones del autor sobre cargas de depuracion concretas, no resultados de benchmarks estandarizados.
-- No hay informacion sobre sesgos, tasas de alucinacion ni evaluaciones de seguridad del ajuste fino Swift.
-- No se detallan los idiomas soportados; el modelo base Qwen suele ser multilingue, pero no se confirma en esta ficha.
-- El soporte de tool calling y function calling no se documenta explicitamente.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen4-35B-A3B y del ajuste fino ukisai, cuya licencia no figura en la informacion disponible.
-- El repositorio registra 0 descargas y 0 me gusta en el momento de la consulta, por lo que no hay validacion independiente de los resultados declarados.
-- La fecha de creacion (diciembre de 2026) y la referencia a un modelo Qwen4 no verificable de forma independiente obligan a tratar las cifras como declaraciones del autor.
+- El despliegue depende exclusivamente del motor `lxe/q4x`; no hay conversión a GGUF ni soporte en vLLM, llama.cpp u Ollama documentado.
+- La calibración está optimizada para el fine-tune Swift; usar el checkpoint con otros fine-tunes de Qwen4 puede degradar la concordancia respecto a BF16.
+- El enrutamiento top-16 por defecto cambia el comportamiento respecto al top-8 original (aunque conserva la escala `token_alpha`); es necesario pasar `--moe-top-k 8` para enrutamiento estándar.
+- La evaluación se limita a un gauntlet propio de 7 tareas de agente y una prueba PTY; no hay benchmarks estándar públicos (MMLU, HumanEval, GSM8K) que permitan comparación independiente.
+- Idiomas soportados no documentados en la información disponible; no se puede garantizar cobertura multilingüe.
+- Riesgo de alucinación y sesgos: no se documentan análisis específicos para este checkpoint.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre el comportamiento en producción.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; es un artefacto reciente sin validación comunitaria amplia.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/lxe/Swift-Qwen4-35B-A3B-q4x
-- Modelo base del ajuste fino: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
-- Modelo base original: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Checkpoint q4x del modelo base: https://huggingface.co/lxe/Qwen4-35B-A3B-q4x
-- Overlay en caliente de Swift: https://huggingface.co/lxe/Swift-Qwen4-35B-A3B-q4x-overlay
+- Hugging Face del modelo: https://huggingface.co/lxe/Swift-Qwen4-35B-A3B-q4x
+- Fine-tune Swift: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
+- Modelo base Qwen4: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Checkpoint q4x base y ficheros auxiliares: https://huggingface.co/lxe/Qwen4-35B-A3B-q4x
+- Overlay compacto de Swift (1,36 GB): https://huggingface.co/lxe/Swift-Qwen4-35B-A3B-q4x-overlay
 - Motor de inferencia q4x: https://github.com/lxe/q4x
+- Guía de evaluación Pi: https://github.com/lxe/q4x/blob/main/docs/PI.md

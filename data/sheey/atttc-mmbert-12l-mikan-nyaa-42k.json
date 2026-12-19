@@ -1,0 +1,71 @@
+{
+  "schema": 2,
+  "id": "sheey/atttc-mmbert-12l-mikan-nyaa-42k",
+  "slug": "sheey-atttc-mmbert-12l-mikan-nyaa-42k",
+  "author": "sheey",
+  "url": "https://huggingface.co/sheey/atttc-mmbert-12l-mikan-nyaa-42k",
+  "created_at": "2026-12-19T05:36:09.000Z",
+  "updated_at": "2026-12-19T05:36:34.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "token-classification",
+  "library": null,
+  "languages": [
+    "zh",
+    "en",
+    "ja"
+  ],
+  "tags": [
+    "onnx",
+    "safetensors",
+    "modernbert",
+    "token-classification",
+    "ner",
+    "anime",
+    "torrent-title-parser",
+    "mmbert",
+    "distillation",
+    "int8",
+    "zh",
+    "en",
+    "ja",
+    "base_model:jhu-clsp/mmBERT-small",
+    "base_model:quantized:jhu-clsp/mmBERT-small",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 30596773,
+  "parameters_human": "30.6M",
+  "storage_bytes": 153526911,
+  "storage_human": "154 MB",
+  "context_length": null,
+  "base_model": "jhu-clsp/mmBERT-small",
+  "formats": [
+    "onnx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Sheey' (@sheey) • Instagram photos and videos",
+      "url": "https://www.instagram.com/sheey/",
+      "snippet": "This profile is private Follow sheey in the app to see their photos and videos."
+    },
+    {
+      "title": "SHEEY (@sheey______) • Instagram photos and videos",
+      "url": "https://www.instagram.com/sheey______/",
+      "snippet": "601 Followers, 293 Following, 24 Posts - SHEEY (@sheey______) on Instagram: \"$H$\""
+    }
+  ]
+}

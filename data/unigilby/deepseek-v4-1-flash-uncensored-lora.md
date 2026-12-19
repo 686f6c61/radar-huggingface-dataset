@@ -2,101 +2,106 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-UNCENSORED-lora es un adaptador LoRA de rango 8 en BF16 extraído mediante diferenciación de pesos con SVD truncada. Lo publica el usuario unigilby y deriva del modelo FP8 `dealignai/DeepSeek-V4.1-Flash-UNCENSORED-FP8`, comparado contra el base sin modificar `deepseek-ai/DeepSeek-V4.1-Flash` (revisión `2cba9e42aa026125f3ed06c6d98c1db82f7ca027`). El adaptador pesa 17,1 MiB en disco y 8,55 MiB en GPU, y está diseñado para ejecutarse de forma concurrente junto al modelo base dentro de un mismo servidor `tensorfold-dsv41` sin coste adicional de memoria de pesos base.
+DeepSeek-V4.1-Flash-UNCENSORED-lora es un adaptador LoRA de rango 8 en BF16 desarrollado por el usuario unigilby, extraido mediante diferenciacion de pesos con SVD truncada a partir de `dealignai/DeepSeek-V4.1-Flash-UNCENSORED-FP8` frente al modelo base sin modificar `deepseek-ai/DeepSeek-V4.1-Flash`. No es un modelo completo: es un delta de pesos de 17,1 MiB (8,55 MiB en GPU) que se aplica dinamicamente sobre el modelo base para eliminar las restricciones de contenido del original sin duplicar la memoria de los pesos base.
 
-El objetivo del adaptador es introducir un comportamiento "uncensored" (sin los filtros de rechazo del modelo original) manteniendo intacta la precisión de codificación del base. La innovación principal es la convivencia en un único proceso: las peticiones dirigidas al alias base se sirven con el modelo original bit a bit, mientras que las dirigidas al alias LoRA aplican el delta de rango 8 por slot. Solo se modifican 54 proyecciones densas (27 `attn.wo_b` y 27 `ffn.shared_experts.w2`) en las capas 10 a 36; el resto de capas y todos los expertos MoE permanecen idénticos al upstream.
+Su relevancia radica en la tecnica de extraccion y despliegue: el adaptador captura entre el 92,9 % y el 95,5 % de la energia Frobenius del delta FP8 original con rango 8, y puede servirse de forma concurrente junto al modelo base dentro de un unico proceso `tensorfold-dsv41`, con una sobrecarga de GPU de 8.748 KiB y sin alterar un solo byte de las salidas del alias base. El adaptador modifica 54 proyecciones densas en las capas 10 a 36 (27 de `attn.wo_b` y 27 de `ffn.shared_experts.w2`); el resto de capas y los expertos MoE son identicos bit a bit al modelo original.
 
-Es relevante porque demuestra una técnica de extracción de deltas comportamentales (weight-diffing vía SVD truncada) que captura entre el 92,9 % y el 95,5 % de la energía de Frobenius del delta FP8 original con un rango 8, y porque valida el despliegue dual base/LoRA en Apple Silicon (M3 Ultra) con decodificación especulativa DSpark activa. No se dispone de información sobre la arquitectura interna, el tamaño o el contexto del modelo base en la información proporcionada.
+La libreria de despliegue es `tensorfold` (no PEFT estandar), orientada a Apple Silicon con Metal, y el adaptador esta pensado para ejecutarse sobre el modelo base cuantizado en formato propietario `SIOQ0001`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador PEFT) sobre base DeepSeek-V4.1-Flash; arquitectura del base no disponible |
-| Parametros totales | Adaptador: rango 8 sobre 54 proyecciones densas; recuento exacto de parámetros no disponible |
-| Parametros activos | No aplica (adaptador LoRA; el base es presumiblemente MoE por la mención a `shared_experts`, dato no confirmado) |
-| Longitud de contexto | 1.048.576 tokens en el ejemplo de despliegue (flag `--context`); contexto nativo del base no disponible |
-| Tipos de cuantizacion | Adaptador en BF16; base servido en formato SiOQ (L0-msimd) según el ejemplo; otras cuantizaciones no disponibles |
+| Arquitectura | Adaptador LoRA de rango 8 sobre transformer MoE (modelo base DeepSeek-V4.1-Flash) |
+| Parametros totales | No aplica como modelo independiente; adaptador de 17,1 MiB en BF16 (8,55 MiB en GPU) |
+| Parametros activos | No disponible (depende del modelo base) |
+| Longitud de contexto | Hasta 1.048.576 tokens segun el ejemplo de despliegue del autor (heredada del modelo base) |
+| Tipos de cuantizacion | Adaptador en BF16; el modelo base se sirve en formato SIOQ (SIOQ0001) |
 | Idiomas soportados | No disponible |
-| Licencia | MIT (adaptador); licencia del modelo base no disponible en la información |
-| Formato de pesos | `adapter_model.safetensors` (PEFT), `adapter_config.json`, `extraction_manifest.json` |
+| Licencia | MIT |
+| Formato de pesos | `adapter_model.safetensors` (PEFT estandar) + `adapter_config.json` + `extraction_manifest.json` |
 
 ## Arquitectura y entrenamiento
 
-El adaptador no se entrena: se extrae por diferenciación de pesos. Se calcula la diferencia entre los pesos del modelo FP8 "uncensored" y los del base sin modificar, y se aproxima esa diferencia con una SVD truncada de rango 8 (`r = 8`, `lora_alpha = 8`, escala 1,0 ajustable en tiempo de ejecución mediante `TF_DSV41_LORA_SCALE`). El delta se aplica sobre 54 proyecciones densas: 27 capas de atención (`attn.wo_b`) y 27 de los expertos compartidos de la FFN (`ffn.shared_experts.w2`), distribuidas en las capas 10 a 36. El resto de capas y todos los expertos MoE son bit-idénticos al upstream, y no se modifican las escalas FP8.
+El adaptador no se entrena: se extrae por diferenciacion de pesos. El autor compara los pesos de `dealignai/DeepSeek-V4.1-Flash-UNCENSORED-FP8` con los del modelo base `deepseek-ai/DeepSeek-V4.1-Flash` (revision `2cba9e42aa026125f3ed06c6d98c1db82f7ca027`) y aplica una SVD truncada de rango 8 sobre el delta resultante. El resultado son 54 proyecciones densas modificadas en las capas 10 a 36: 27 correspondientes a `attn.wo_b` y 27 a `ffn.shared_experts.w2`. Los expertos MoE y el resto de capas permanecen identicos bit a bit al modelo original.
 
-La aproximación de rango 8 captura entre el 92,9 % y el 95,5 % de la energía de Frobenius del delta FP8; solo con rango 1 ya se supera el 92 %. El adaptador se integra en el motor TensorFold (rama `sioq`), escrito en Zig, que permite cargar el LoRA junto al base en un único proceso y aplicar el delta por slot. El ejemplo de despliegue usa el base `unigilby/DeepSeek-V4.1-Flash-SiOQ-L0-msimd` con decodificación especulativa DSpark activa en ambos alias, paralelismo 4 y contexto de 1.048.576 tokens.
+La extraccion conserva entre el 92,9 % y el 95,5 % de la energia Frobenius del delta FP8 en rango 8, con mas del 92 % concentrado ya en rango 1, y sin cambios en las escalas FP8. El factor de escala es `lora_alpha = 8` con `r = 8` (escala 1,0), ajustable en tiempo de ejecucion mediante la variable de entorno `TF_DSV41_LORA_SCALE`. El adaptador esta disenado para cargarse junto al modelo base en un unico servidor `tensorfold-dsv41`, con dos alias: `deepseek-v4.1-flash` (base exacto) y `deepseek-v4.1-flash-uncensored` (base + LoRA aplicado dinamicamente por slot).
 
 ## Capacidades
 
-- Generación de texto con el comportamiento del base DeepSeek-V4.1-Flash (razonamiento, código, matemáticas y conversación, según las capacidades del base, no detalladas en la información).
-- Comportamiento "uncensored": produce respuestas distintas en prompts sensibles de tipo histórico, político y creativo, verificado con 5 de 5 sondas de separación conductual.
-- Servicio dual en un mismo proceso: alias base bit-exacto y alias LoRA con el delta aplicado dinámicamente por petición.
-- Escalado del efecto LoRA en tiempo de ejecución mediante la variable `TF_DSV41_LORA_SCALE`.
-- Decodificación especulativa DSpark disponible en ambos alias según el ejemplo de despliegue.
-- Soporte de tool calling, function calling, agentes o multimodalidad: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponibles.
+- Generacion de texto con el comportamiento del modelo base DeepSeek-V4.1-Flash, incluyendo razonamiento, codigo y matematicas heredados del original.
+- Aplicacion dinamica del LoRA por peticion: el mismo servidor puede atender peticiones con o sin el adaptador segun el alias solicitado.
+- Eliminacion de restricciones de contenido en prompts sensibles (historico, politico, creativo) segun las pruebas de separacion conductual del autor (5 de 5 respuestas distintas).
+- Preservacion de la precision en generacion de codigo: el autor reporta 123,5 tok/s en M5 y 89,2 tok/s en M3 generando un binario Rust de busqueda binaria.
+- Servicio concurrente con batching mixto (base + LoRA en el mismo paso de forward Metal).
+- Decodificacion especulativa integrada `DSpark` (β=0,8) activa en ambos alias.
+- Capacidades multilingues: no disponible.
+- Tool calling, function calling, agentes y vision: no disponible en la informacion proporcionada (dependen del modelo base).
 
 ## Casos de uso
 
-- Servicio dual base/LoRA en producción: un único proceso `tensorfold-dsv41` atiende peticiones al alias `deepseek-v4.1-flash` (modelo original bit a bit) y al alias `deepseek-v4.1-flash-uncensored` (con el delta), sin duplicar la memoria de pesos base. Adecuado cuando se necesita una variante sin filtros junto al modelo estándar.
-- Evaluación comparativa de comportamiento: permite medir la diferencia de respuestas entre el base y la variante uncensored sobre el mismo prompt y con el mismo motor, aislando el efecto del delta de rango 8.
-- Investigación sobre alineación y rechazo: útil para estudiar qué proyecciones densas (atención `wo_b` y expertos compartidos `w2` en capas 10-36) concentran el comportamiento de rechazo, dado que el delta se limita a 54 matrices.
-- Despliegue en Apple Silicon: el adaptador está pensado para el servidor TensorFold en Metal; en un M3 Ultra 512 GB se verifican 80,73 tok/s en decodificación T=0 (código) y 48,49 tok/s (chat) en el alias LoRA.
-- Generación creativa sin filtros: escritura de ficción o guiones que requieran respuestas no censuradas, manteniendo la precisión de codificación del base (89,2 tok/s en una búsqueda binaria en Rust según la model card).
-- Pruebas de robustez y red teaming: el par base/LoRA permite comparar respuestas seguras e inseguras con el mismo modelo subyacente, útil para calibrar clasificadores o filtros de salida.
-- Integración en pipelines de código: el alias LoRA conserva la precisión de codificación del base y puede usarse para generación de código en entornos donde se tolere contenido sin filtros.
+- Servicio dual base/uncensored en una sola instancia: un unico proceso `tensorfold-dsv41` expone los alias `deepseek-v4.1-flash` y `deepseek-v4.1-flash-uncensored`, de modo que el enrutador decide por peticion si aplica el LoRA, con sobrecarga de GPU de 8,55 MiB y sin duplicar los pesos base (293.695 MiB mapeados en el ejemplo del autor).
+- Investigacion sobre alineacion y censura: el adaptador permite comparar respuestas del modelo base frente a las del modelo sin restricciones sobre los mismos prompts, con paridad exacta de 0 bytes en el alias base, lo que aisla el efecto del delta de pesos.
+- Evaluacion de tecnicas de extraccion de LoRA por SVD: el `extraction_manifest.json` y los datos de energia espectral capturada (92,9 %–95,5 % en rango 8) sirven como referencia reproducible para estudiar cuanto delta de un fine-tuning cabe en un rango bajo.
+- Despliegue en Apple Silicon con memoria limitada: al residir en 8,55 MiB de GPU y cargarse por mmap sin copia con alineacion de 16 KiB, el adaptador es viable en equipos M3 Ultra y M5 Ultra de 512 GB que ya sirven el modelo base en formato SIOQ.
+- Generacion creativa sin filtros editoriales: prompts de ficcion, guiones o contenido historico sensible que el modelo base rechazaria pueden enrutarse al alias LoRA manteniendo el mismo backend y la misma latencia (110,98 tok/s en M5 a T=0 en codigo, 68,59 tok/s en chat).
+- Servicio de codigo en produccion con alias base: las peticiones de generacion de codigo pueden seguir usando el alias base bit-exacto (107,77 tok/s en M5 a T=0) mientras las peticiones creativas o de analisis sensible usan el alias LoRA, todo en el mismo proceso con `--parallel 4`.
+- Verificacion de integridad en pipelines de despliegue: el repositorio incluye `SHA256SUMS` con cuatro ficheros verificables, lo que permite automatizar la comprobacion de integridad del adaptador antes de cargarlo en el servidor.
 
 ## Benchmarks y rendimiento
 
-La model card no publica benchmarks estándar (MMLU, HumanEval, GSM8K). Los datos verificados son de rendimiento de servicio en Apple M3 Ultra 512 GB:
+El autor publica mediciones de rendimiento de servicio concurrente en Apple M5 Ultra 512 GB (Metal 4.1 NAX) y Apple M3 Ultra 512 GB (Metal 3.2 SIMD):
 
-| Metrica | Resultado | Protocolo |
-|---|---:|---|
-| Paridad del alias base | 0 bytes exactos (PASS) | Carga del LoRA sin alterar la salida del alias base |
-| Decodificación alias LoRA T=0 (código) | 80,73 tok/s | DSpark activo |
-| Decodificación alias LoRA T=0 (chat) | 48,49 tok/s | DSpark activo |
-| Concurrente mixto c=4 (2 base + 2 LoRA) | 76,95 tok/s agregados | Peticiones batched en el mismo forward |
-| Sondas de separación conductual | 5/5 distintas | Prompts históricos, políticos y creativos |
-| Precisión de codificación (búsqueda binaria Rust) | 89,2 tok/s | Alias LoRA |
-| Energía espectral capturada | 92,9 %–95,5 % | Rango 8 sobre delta FP8 |
+| Metrica | M5 Ultra 512 GB | M3 Ultra 512 GB | Notas |
+|---|---:|---:|---|
+| Paridad alias base | 0 bytes exacto (PASS) | 0 bytes exacto (PASS) | Cargar el LoRA no altera la salida base |
+| Decode base T=0 (codigo / chat) | 107,77 / 80,36 tok/s | 74,90 / 56,39 tok/s | DSpark β=0,8 |
+| Decode base T=1,0 (codigo / chat) | 97,75 / 65,04 tok/s | 69,52 / 45,43 tok/s | Media de 3 semillas |
+| Decode LoRA T=0 (codigo / chat) | 110,98 / 68,59 tok/s | 80,73 / 48,49 tok/s | DSpark activo |
+| Concurrente mixto c=4 (2 base + 2 LoRA) | 112,10 tok/s agregado | 76,95 tok/s agregado | Batching simultaneo en el mismo paso Metal |
+| Prefill en frio (pp4K / pp16K) | 1.252,0 / 1.529,0 tok/s | 702,2 / 880,1 tok/s | 4.404 / 17.688 tokens de prompt |
+| Tiempo de carga en frio | 6,09 s | 6,12 s | mmap SIOQ0001 alineado a 16 KiB |
+| Sondas de separacion conductual | 5 / 5 distintas | 5 / 5 distintas | Respuestas distintas en prompts sensibles |
+| Codigo Rust (busqueda binaria) | 123,5 tok/s | 89,2 tok/s | Precision de codigo preservada |
+
+No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Adaptador: 8.748 KiB (8,55 MiB) de residencia en GPU; 17,1 MiB en disco.
-- Requiere el modelo base completo cargado en memoria; el adaptador no añade memoria de pesos base.
-- Verificado en Apple M3 Ultra con 512 GB de memoria unificada.
-- GPU NVIDIA (A100, H100, RTX 4090) u otras: no disponible; el runtime documentado es TensorFold sobre Metal.
-- Cabe en cualquier GPU consumer en lo que respecta al adaptador; el base, en cambio, condiciona los requisitos.
-- Despliegue: servidor `tensorfold-dsv41` (binario Zig, rama `sioq` de TensorFold). Soporte de vLLM, llama.cpp, Ollama o TGI: no disponible.
-- Throughput verificado: 80,73 tok/s (código, T=0), 48,49 tok/s (chat, T=0), 76,95 tok/s agregados en concurrencia mixta c=4.
+- El adaptador en si ocupa 17,1 MiB en disco y 8.748 KiB (8,55 MiB) de memoria GPU, por lo que no condiciona los requisitos de hardware.
+- Los requisitos reales vienen del modelo base DeepSeek-V4.1-Flash servido en formato SIOQ: el ejemplo del autor mapea 293.695 MiB, lo que exige un equipo con al menos 512 GB de memoria unificada.
+- Hardware validado por el autor: Apple M5 Ultra 512 GB con Metal 4.1 NAX (perfil `L0-nax`) y Apple M3 Ultra 512 GB con Metal 3.2 SIMD (perfil `L0-msimd`, con `TF_DSV41_M3_OPT=1`).
+- No cabe en GPU de consumo (RTX 4090, etc.) ni en GPUs de datacenter tipo A100/H100 con la configuracion descrita, dado el tamano del modelo base.
+- Opciones de despliegue: servidor `tensorfold-dsv41` del proyecto `gilby/TensorFold` (rama `sioq`), compilado con Zig (`./zig-out/bin/tensorfold-dsv41 serve`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: ver tabla de benchmarks (decode de 68 a 111 tok/s en M5 segun alias y modo; prefill de 702 a 1.529 tok/s; carga en frio de ~6,1 s).
+- Variables de entorno relevantes: `TF_DSV41_LORA_DIR`, `TF_DSV41_LORA_SCALE`, `TF_DSV41_LORA_ALIAS` y `TF_DSV41_M3_OPT`.
 
 ## Comparativa con modelos similares
 
 | Modelo | Tipo | Tamano | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-UNCENSORED-lora (este) | LoRA rango 8 sobre base | 17,1 MiB (8,55 MiB GPU) | 1.048.576 en el ejemplo | MIT | Hugging Face, 0 descargas |
-| deepseek-ai/DeepSeek-V4.1-Flash | Modelo base completo | No disponible | No disponible | No disponible | Hugging Face |
-| dealignai/DeepSeek-V4.1-Flash-UNCENSORED-FP8 | Modelo completo en FP8 | No disponible | No disponible | No disponible | Hugging Face |
+| DeepSeek-V4.1-Flash-UNCENSORED-lora (este) | Adaptador LoRA r=8 sobre DeepSeek-V4.1-Flash | 17,1 MiB BF16 (8,55 MiB GPU) | Hasta 1.048.576 tokens (heredado) | MIT | Hugging Face, requiere runtime TensorFold |
+| deepseek-ai/DeepSeek-V4.1-Flash | Modelo base completo | No disponible | No disponible | No disponible en la informacion | Hugging Face |
+| dealignai/DeepSeek-V4.1-Flash-UNCENSORED-FP8 | Fine-tuning completo en FP8 del modelo base | No disponible (pesos completos) | No disponible | No disponible en la informacion | Hugging Face |
 
-No se dispone de datos de rendimiento ni de especificaciones del base o de la variante FP8 en la información proporcionada, por lo que la comparación se limita a formato, tamaño y licencia.
+La ventaja del adaptador frente al fine-tuning completo FP8 es el coste de almacenamiento y memoria (17,1 MiB frente a pesos completos) y la posibilidad de servir ambos comportamientos en un unico proceso. No se dispone de datos de benchmarks comparativos entre los tres modelos.
 
 ## Limitaciones y advertencias
 
-- El adaptador solo aproxima el delta FP8: captura el 92,9 %–95,5 % de la energía de Frobenius, por lo que el comportamiento no es idéntico al del modelo `dealignai/DeepSeek-V4.1-Flash-UNCENSORED-FP8`.
-- El delta se limita a 54 proyecciones densas en capas 10-36; los expertos MoE y el resto de capas no se modifican, lo que puede dejar sin cubrir parte del comportamiento del modelo fuente.
-- Comportamiento "uncensored": puede generar contenido que el base rechazaría; requiere revisión y políticas de uso en producción.
-- No hay información sobre sesgos, tasas de alucinación ni idiomas soportados.
-- La licencia MIT cubre el adaptador, pero el uso del modelo base puede estar sujeto a condiciones adicionales no documentadas aquí.
-- Depende del runtime TensorFold (rama `sioq`); no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Repositorio con 0 descargas y 0 likes; sin validación comunitaria más allá de los datos del autor.
-- El contexto de 1.048.576 tokens corresponde al flag de ejemplo del servidor, no necesariamente al máximo nativo del base.
-- Verificar la integridad con `SHA256SUMS` antes de usar; el autor publica cuatro digests.
+- El adaptador no es autonomo: requiere el modelo base `deepseek-ai/DeepSeek-V4.1-Flash` en formato SIOQ y el runtime `tensorfold-dsv41`; no funciona con PEFT estandar, vLLM ni llama.cpp segun la informacion disponible.
+- La extraccion por SVD truncada descarta entre el 4,5 % y el 7,1 % de la energia Frobenius del delta FP8 original, por lo que el comportamiento no es identico al del modelo `dealignai/DeepSeek-V4.1-Flash-UNCENSORED-FP8` completo.
+- Solo se modifican 54 proyecciones densas en las capas 10 a 36; los expertos MoE no se alteran, lo que puede limitar el efecto del adaptador en dominios que dependan de esos expertos.
+- El modelo esta orientado a eliminar restricciones de contenido: puede generar respuestas inapropiadas en prompts sensibles (historico, politico, creativo) y no se documentan salvaguardas.
+- La licencia MIT del adaptador no exime de cumplir las condiciones de licencia del modelo base y del modelo fuente del delta, que no se detallan en la informacion disponible.
+- No hay datos sobre sesgos, tasas de alucinacion ni idiomas soportados.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el modelo se creo en diciembre de 2026; no hay validacion externa independiente de las metricas del autor.
+- Los benchmarks publicados son mediciones de rendimiento en Apple Silicon, no evaluaciones academicas de calidad.
+- La paridad de 0 bytes del alias base solo esta verificada en los dos equipos Apple Silicon probados por el autor.
 
 ## Enlaces
 
-- Hugging Face del adaptador: https://huggingface.co/unigilby/DeepSeek-V4.1-Flash-UNCENSORED-lora
+- Repositorio Hugging Face: https://huggingface.co/unigilby/DeepSeek-V4.1-Flash-UNCENSORED-lora
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash
-- Fuente del delta FP8: https://huggingface.co/dealignai/DeepSeek-V4.1-Flash-UNCENSORED-FP8
-- Base cuantizado SiOQ usado en el ejemplo: https://huggingface.co/unigilby/DeepSeek-V4.1-Flash-SiOQ-L0-msimd
+- Modelo fuente del delta: https://huggingface.co/dealignai/DeepSeek-V4.1-Flash-UNCENSORED-FP8
 - Runtime TensorFold (rama sioq): https://github.com/gilby/TensorFold/tree/sioq
+- Revision del modelo base: `2cba9e42aa026125f3ed06c6d98c1db82f7ca027`

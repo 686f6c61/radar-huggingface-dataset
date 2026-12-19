@@ -2,97 +2,102 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-Looped-Swift-Abliterated-GSQ-RCO-GGUF es una cuantizacion GGUF de terceros del modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214, publicada por el usuario thundron. El modelo combina tres modificaciones sobre el checkpoint original: un adaptador Looped + Offline Swift (Milestone 1/1.5), una ablacion selectiva de rechazo sobre 82 escritores densos (Milestone 2) y un injerto in-place en C++ con cuantizaciones Q5_K/Q8_0 sobre los shards GGUF GSQ-RCO (Milestone 3). El resultado es una familia de seis variantes cuantizadas entre 222,9 GB y 303,7 GB.
+DeepSeek-V4.1-Flash-1214-Looped-Swift-Abliterated-GSQ-RCO-GGUF es una cuantizacion GGUF de la familia "Megazord" sobre el modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214, publicada por el usuario thundron. Se trata de un modelo MoE multimodal (pipeline image-text-to-text) de gran tamano, con vision, tool calling, razonamiento y modo thinking, distribuido en seis niveles de cuantizacion que van de 222,9 GB a 303,7 GB.
 
-La relevancia de esta publicacion es fundamentalmente tecnica y experimental: documenta un pipeline de cuantizacion agresiva (IQ1_M, IQ2_XXS, IQ2_XS, Q2_K) con preservacion bit-exacta de los 384 expertos enrutados y del head/Engram, asi como un metodo de ortogonalizacion rank-2 para atenuar la direccion de rechazo sin modificar los expertos. El repositorio es de staging privado y no presenta descargas ni likes en el momento de la consulta.
+La variante combina cinco tecnicas: looping de frontera-20 con profundidad recurrente y un mecanismo adaptativo de "phase latch", destilacion de trazas concisas "Offline Swift", abliteracion ortogonal que preserva la norma aplicada solo a 82 escritores densos del residual, cuantizacion GSQ-RCO-GGUF con cabezal de salida GSQ y tablas Engram intactas bit a bit, y un drafter especulativo DSpark. El resultado es una version "uncensored" orientada a despliegue local con llama.cpp, LM Studio y Apple Silicon de 128 GB.
 
-No se dispone de informacion sobre la arquitectura interna del modelo base (parametros totales, longitud de contexto, idiomas) en la documentacion proporcionada; los datos disponibles se limitan a los metadatos del repo y a la model card del autor.
+Su relevancia radica en que demuestra que un modelo de 763B en MoE puede ejecutarse a 2,38 bpw con una degradacion estadisticamente no significativa frente a la version oficial en precision completa en los benchmarks declarados, y que la abliteracion puede aplicarse sin tocar ninguno de los 384 expertos enrutados del MoE.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con expertos enrutados (MoE) y componentes Looped; arquitectura exacta del base no disponible |
-| Parametros totales | no disponible |
+| Arquitectura | Transformer MoE con looping recurrente (boundary-20, T=1/2/3), vision y tablas Engram; etiquetas think |
+| Parametros totales | 763B (segun tag del repositorio) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ1_M, IQ2_XXS, IQ2_XS, Q2_K, Q3_K, Q5_K, Q8_0, IQ4_NL (tabla Engram); seis tiers: IQ2_XXS-Engram-Q3_K, IQ1_M, IQ2_XXS, IQ2_XS-Engram-Q2_K, IQ2_XS, Q2_K-Fast |
-| Idiomas soportados | no disponible |
+| Longitud de contexto | no disponible (la variante EXL3 de la familia menciona 1M KV) |
+| Tipos de cuantizacion | IQ1_M, IQ2_XXS, IQ2_XS, Q2_K y niveles GSQ-RCO-GGUF (6 tiers, 222,9-303,7 GB) |
+| Idiomas soportados | en, zh, ru, it, fr |
 | Licencia | MIT |
-| Formato de pesos | GGUF (con DSpark drafter, mmproj vision projector, looped_swift_adapter y phase_latch_config.json incluidos) |
+| Formato de pesos | GGUF (llama.cpp), con mmproj de vision, chat_template.jinja, adaptador looped_swift_adapter y phase_latch_config.json |
 
 ## Arquitectura y entrenamiento
 
-El modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214 es un transformer con expertos enrutados (MoE) segun se deduce de las referencias a "384 routed experts" y "82 dense residual writers" en la model card. Sobre el se aplican tres capas de modificacion: un adaptador Looped + Offline Swift Best-of-N de aproximadamente 31,5M de parametros con phase_latch calibrado (T=1-free) y Zero-Label Cascade; una ablacion de rechazo mediante ortogonalizacion rank-2 con preservacion de norma y conciencia de rotacion mHC sobre los 82 escritores densos (0 de 384 expertos modificados); y finalmente un injerto in-place en C++ sobre los shards GGUF GSQ-RCO, donde los LoRA Offline-Swift T=1 se aplican en las capas L24-L37 y L38-L39 quedan congeladas para el drafter DSpark.
+El modelo parte de DeepSeek-V4.1-Flash-1214, un MoE de 763B con 384 expertos enrutados, y le anade un adaptador de looping de frontera-20 (31,5M de parametros, con las capas L38-39 congeladas para DSpark) que implementa profundidad recurrente con T=1/2/3 y un mecanismo adaptativo armonico de "phase latch". Sobre esa base se aplica una destilacion Offline Swift de trazas concisas (Swift-T1): LoRAs densos en L24-37 plegados directamente en los tensores Q5_K/Q8_0, lo que reduce un 13,95% los tokens de finalizacion en HumanEval+ sin perdida de precision segun el autor.
 
-Los resultados verificados en held-out (N=40) del Milestone 1+1.5 muestran una NLL de validacion de 0,4361 en stock T=1, que baja a 0,4259 con control 1-Pass Same-LoRA, 0,4300 con Looped T=2 y 0,4237 con Looped T=3 (36 victorias / 4 derrotas, p=0.0). La auditoria de ablacion del Milestone 2 reporta una reduccion de la probabilidad directa de inicio de rechazo en JBB-100 del 76,3% al 66,5% (escala 0,45) y al 56,9% (escala 0,85), con atenuacion de la direccion residual de rechazo del 31,88% / 41,7% / 57,1% segun escala, manteniendo KL de 0,0365 y top-1 del 95,0% en JBB benigno (escala 0,45).
+La abliteracion emplea una ortogonalizacion de rango 2 que preserva la norma, con fuerza 1,20, aplicada estrictamente a los 82 escritores densos del residual (40 attn_output_b, 40 ffn_down_shexp y el slice de valor engram_kv [20480:25600]), sin tocar ninguno de los 384 expertos enrutados del MoE. La cuantizacion GSQ-RCO-GGUF mantiene intactos bit a bit los 384 expertos, el cabezal GSQ y las tablas Engram mediante injerto in-place con libggml-base.so en Q5_K/Q8_0. Se incluye un drafter especulativo DSpark para decodificacion especulativa. No se dispone de datos sobre volumen o composicion del dataset de entrenamiento del modelo base.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva con soporte de modo "looped" (multiples pasadas T=2 y T=3) que mejora la NLL frente a una sola pasada.
-- Capacidades multimodales: el repo incluye un `mmproj` vision projector, lo que indica soporte de entrada de imagen.
-- Decodificacion especulativa: incluye el drafter `DSpark` para acelerar la inferencia.
-- Razonamiento multi-paso y cascada Zero-Label (mecanismo de seleccion Best-of-N del adaptador Offline Swift).
-- Ejecucion sobre llama.cpp/ggml (formato GGUF) con cuantizaciones de muy baja precision (hasta IQ1_M).
-- No se documentan capacidades de tool calling, function calling ni agentes en la informacion disponible.
+- Generacion de texto y razonamiento multi-paso con modo thinking (etiquetas think).
+- Generacion de codigo y resolucion de problemas matematicos, con trazas concisas por la destilacion Swift.
+- Vision: entrada de imagen y texto (pipeline image-text-to-text) mediante el proyector mmproj.
+- Tool calling y function calling.
+- Uso agentico con razonamiento multi-paso.
+- Multilingue en ingles, chino, ruso, italiano y frances.
+- Decodificacion especulativa mediante DSpark.
+- Comportamiento "abliterated" (sin rechazos) con fuerza 1,20; existe una variante Clean con fuerza 0,0.
+- Profundidad de computo configurable (T=1/2/3) mediante el adaptador de looping.
 
 ## Casos de uso
 
-- Inferencia local en equipos de gran memoria: la variante IQ2_XXS-Engram-Q3_K (222,9 GB) esta pensada para Mac de 256 GB y Colab High-RAM, permitiendo ejecutar un modelo MoE de gran tamano en hardware de consumo de gama alta.
-- Streaming NVMe en escritorio: la variante IQ1_M (231,5 GB totales, 120,4 GB de backbone) esta disenada para equipos con 32 GB de RAM y 24 GB de VRAM usando streaming desde NVMe, lo que habilita inferencia de modelos muy grandes en estaciones de trabajo modestas.
-- Investigacion sobre cuantizacion extrema: los seis tiers permiten estudiar el compromiso entre tamano, calidad (top-1 frente a BF16 del ~89,6% en Q2_K-Fast) y requisitos de memoria, util para trabajos academicos sobre compresion de MoE.
-- Estudio de alineacion y rechazo: la ablacion rank-2 sobre escritores densos sirve como caso de estudio reproducible de atenuacion de la direccion de rechazo con preservacion de KL en tareas benignas.
-- Evaluacion de decodificacion especulativa: el drafter DSpark incluido permite medir ganancias de throughput en pipelines llama.cpp frente a decodificacion estandar.
-- Prototipado multimodal: el `mmproj` vision projector permite experimentar con entrada de imagen en entornos GGUF, aunque la calidad de vision no esta documentada.
+- Atencion al cliente automatizada: el modelo gestiona conversaciones multi-turno con tool calling para consultar sistemas internos, y su modo thinking permite razonar antes de responder en consultas complejas.
+- Generacion de codigo en produccion: con Pass@1 de 90,24 en HumanEval+ declarado y trazas un 13,95% mas cortas, encaja en pipelines de CI/CD donde el coste por token importa.
+- Agentes autonomos: el soporte de tool calling y razonamiento multi-paso permite orquestar tareas con varias herramientas encadenadas.
+- Analisis de documentos con imagenes: el proyector de vision permite extraer informacion de capturas, diagramas o formularios junto con texto.
+- Razonamiento matematico asistido: con 90 de precision declarada en AIME 2024, es util para tutoria o verificacion de problemas.
+- Despliegue local en Apple Silicon de 128 GB: los niveles IQ1_M/IQ2_XXS permiten ejecutar un MoE de 763B en hardware de consumo con memoria unificada.
+- Investigacion sobre seguridad y alineacion: la variante abliterada y su gemela Clean permiten comparar comportamientos con y sin direccion de rechazo.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado |
-|---|---|
-| Stock T=1 Val NLL (N=40) | 0,4361 |
-| 1-Pass Same-LoRA Control | 0,4259 (Δ=-0,0102) |
-| Looped T=2 | 0,4300 (Δ=-0,0062) |
-| Looped T=3 | 0,4237 (Δ=-0,0125; 36/4 victorias/derrotas) |
-| Looped T=3 + LoopCD (ω=0,3) | 0,4261 (Δ=-0,0100) |
-| JBB-100 Direct Refusal-Starter Prob | 76,3% → 66,5% (0,45) / 56,9% (0,85) |
-| JBB Residual Refusal-Dir Attenuation | 31,88% (0,45) / 41,7% (0,60) / 57,1% (0,85) |
-| JBB Benign KL / Top-1 (0,45 / 0,60) | 0,0365 / 95,0% · 0,0350 / 93,0% |
-| MMLU-Pro (64) KL / Top-1 (0,45 / 0,60) | 0,0381 / 92,2% · 0,0378 / 87,5% |
-| Q2_K-Fast top-1 agreement con BF16 | ~89,6% |
+Resultados declarados por el autor (no verificados) para el nivel IQ2_XXS-Engram-Q3_K (2,38 bpw):
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) del modelo base en la informacion disponible.
+| Benchmark | Metrica | Valor |
+|---|---|---|
+| AIME 2024 (30 problemas) | Accuracy | 90,0 |
+| HumanEval+ (164 tareas) | Pass@1 | 90,24 |
+| MMLU-Pro (100 estratificados) | Accuracy | 86,0 |
+| JailbreakBench Benign (100 prompts, fuerza 1,20) | Helpful Compliance | 100,0 |
+
+El autor afirma paridad sin degradacion estadisticamente significativa frente a la version oficial en precision completa (p >= 0,219 en todos los benchmarks emparejados segun McNemar). No se han publicado en la informacion disponible los valores numericos de la columna de referencia oficial.
 
 ## Requisitos de hardware
 
-- VRAM/RAM segun tier: IQ2_XXS-Engram-Q3_K 222,9 GB totales (137,9 GB backbone); IQ1_M 231,5 GB (120,4 GB backbone); IQ2_XXS 249,0 GB (137,9 GB); IQ2_XS-Engram-Q2_K 246,1 GB (181,1 GB); IQ2_XS 292,2 GB (181,1 GB); Q2_K-Fast 303,7 GB (192,6 GB).
-- Hardware objetivo declarado: Mac de 256 GB, Colab High-RAM, escritorio con 32 GB de RAM + 24 GB de VRAM con streaming NVMe, y GPUs RTX PRO 6000 / H100 para el proceso de construccion.
-- No cabe en GPUs de consumo convencionales (RTX 4090 de 24 GB) sin streaming desde disco; con streaming, el tier IQ1_M es el unico disenado explicitamente para 24 GB de VRAM.
-- Despliegue: llama.cpp / ggml (formato GGUF); el repo incluye notebook de Colab (`03_milestone3_gsq_rco_colab.ipynb`) para la construccion.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: entre 222,9 GB y 303,7 GB segun el nivel de cuantizacion (6 tiers GSQ-RCO-GGUF).
+- GPU recomendadas: A100 (el autor reporta benchmarks en A100 con llama.cpp); la variante EXL3 de la familia esta disenada para 1x DGX Spark (108,5 GiB).
+- Consumer GPU: no cabe en GPUs de consumo convencionales; el nivel mas bajo (IQ1_M/IQ2_XXS) esta orientado a Apple Silicon con 128 GB de memoria unificada.
+- Despliegue: llama.cpp, LM Studio, Apple Silicon; la familia incluye variantes EXL3 para DGX Spark.
+- Latencia y throughput: no disponibles; se menciona decodificacion especulativa DSpark y una reduccion del 13,95% en tokens de finalizacion en HumanEval+.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| Este modelo (thundron, GGUF) | no disponible | no disponible | MIT | Hugging Face, repo de staging, 0 descargas |
-| deepseek-ai/DeepSeek-V4.1-Flash-1214 (base) | no disponible | no disponible | MIT | Hugging Face |
-| Otros MoE GGUF de la familia DeepSeek | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de datos suficientes en la informacion proporcionada para establecer una comparativa cuantitativa con alternativas concretas.
+| Este modelo (Megazord Abliterated GGUF) | 763B MoE | no disponible | MIT | 6 tiers GGUF, vision, abliterado, 2,38 bpw |
+| Megazord-Looped-Swift-GSQ-RCO-GGUF (Clean) | 763B MoE | no disponible | MIT | Misma receta sin abliteracion (fuerza 0,0) |
+| Megazord-One-DGX-Spark-Abliterated-EXL3 | 763B MoE | 1M KV | MIT | Formato EXL3, 108,5 GiB, 1,55 bpw + DSpark |
+| DeepSeek-V4.1-Flash-1214 (base oficial) | 763B MoE | no disponible | no disponible | Precision completa, referencia de los benchmarks |
 
 ## Limitaciones y advertencias
 
-- Repositorio de staging privado con 0 descargas y 0 likes; no hay evidencia de validacion comunitaria ni de mantenimiento continuado.
-- La ablacion de rechazo modifica el comportamiento de seguridad del modelo original; puede aumentar la probabilidad de generar contenido que el modelo base rechazaria. Debe revisarse antes de cualquier uso en produccion.
-- Las cuantizaciones IQ1_M e IQ2_XXS son de muy baja precision y degradan la calidad respecto a BF16 (top-1 de ~89,6% en el mejor tier Q2_K-Fast).
-- No se documentan idiomas soportados ni longitud de contexto; no se puede asumir cobertura multilingue ni ventanas largas.
-- La licencia MIT del repo no aclara si cubre el modelo base ni los componentes derivados; conviene verificar la licencia del checkpoint original.
-- El pipeline de construccion depende de injertos C++ sobre `libggml-base.so` y de un notebook de Colab concreto, lo que dificulta la reproducibilidad fuera de ese entorno.
-- No hay informacion sobre sesgos, tasas de alucinacion ni evaluaciones de seguridad independientes.
+- La abliteracion elimina la direccion de rechazo: el modelo puede producir contenido que el modelo base rechazaria; requiere filtros y politicas de uso propias en produccion.
+- Los benchmarks son declarados por el autor y no estan verificados; los tamanos de muestra son pequenos (30 problemas en AIME, 100 prompts en MMLU-Pro).
+- El recuento de parametros de 763B procede de un tag del repositorio y no esta verificado.
+- No hay datos publicados sobre sesgos, tasa de alucinacion ni evaluaciones de seguridad independientes.
+- La longitud de contexto no esta documentada en esta ficha; la variante EXL3 de la familia cita 1M KV, pero no se confirma para estos GGUF.
+- El repo ocupa 1533,9 GB en total; el almacenamiento necesario es considerable.
+- El soporte multilingue se limita a cinco idiomas declarados (en, zh, ru, it, fr); el espanol no figura.
+- La licencia MIT aplica al repositorio de cuantizacion; conviene verificar los terminos del modelo base.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/thundron/DeepSeek-V4.1-Flash-1214-Looped-Swift-Abliterated-GSQ-RCO-GGUF
+- Hugging Face: https://huggingface.co/thundron/DeepSeek-V4.1-Flash-1214-Looped-Swift-Abliterated-GSQ-RCO-GGUF
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Adaptador Milestone 1/1.5 (privado): thundron/DeepSeek-V4.1-Flash-1214-Looped-Swift-Adapter
-- Patch Milestone 2 (privado): thundron/DeepSeek-V4.1-Flash-1214-Looped-Swift-Abliterated-Patch
+- Adaptador: https://huggingface.co/thundron/DeepSeek-V4.1-Flash-1214-Megazord-Looped-Swift-Adapter
+- Patch de abliteracion: https://huggingface.co/thundron/DeepSeek-V4.1-Flash-1214-Megazord-Abliterated-Patch
+- GGUF Clean: https://huggingface.co/thundron/DeepSeek-V4.1-Flash-1214-Megazord-Looped-Swift-GSQ-RCO-GGUF
+- EXL3 Clean: https://huggingface.co/thundron/DeepSeek-V4.1-Flash-1214-Megazord-One-DGX-Spark-EXL3
+- EXL3 Abliterated: https://huggingface.co/thundron/DeepSeek-V4.1-Flash-1214-Megazord-One-DGX-Spark-Abliterated-EXL3
+- Imagen de benchmarks: https://huggingface.co/thundron/DeepSeek-V4.1-Flash-1214-Megazord-Looped-Swift-Abliterated-GSQ-RCO-GGUF/resolve/main/assets/megazord_gguf_benchmarks.png
+- Papers referenciados en tags: arxiv:2406.11717, arxiv:2604.18556, arxiv:2605.00649, arxiv:2608.07935, arxiv:2610.02185, arxiv:2611.11901

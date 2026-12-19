@@ -5,7 +5,7 @@
   "author": "infosave",
   "url": "https://huggingface.co/infosave/Mage-VL-Cowork-cmf",
   "created_at": "2026-10-31T13:35:00.000Z",
-  "updated_at": "2026-10-31T16:19:11.000Z",
+  "updated_at": "2026-12-18T19:41:00.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",

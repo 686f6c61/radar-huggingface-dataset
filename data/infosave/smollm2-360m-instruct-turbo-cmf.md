@@ -2,96 +2,97 @@
 
 ## Resumen
 
-SmolLM2-360M-Instruct-Turbo-cmf es una cuantización del modelo SmolLM2-360M-Instruct de Hugging Face, empaquetada en formato CMF (Cortiq Model Format) por el usuario infosave. El modelo base es un transformer de 360 millones de parámetros entrenado para chat en inglés, y esta versión está optimizada para ejecutarse en servidores con poca memoria mediante el motor de inferencia Cortiq, escrito en Rust sin dependencias de Python ni de frameworks de machine learning.
+SmolLM2-360M-Instruct-Turbo-cmf es una version cuantizada del modelo SmolLM2-360M-Instruct de Hugging Face, publicada por el usuario infosave en formato CMF (Cortiq Model Format) para el motor de inferencia cortiq, escrito en Rust y sin dependencias de Python ni de frameworks de machine learning. El modelo base es un transformer de 360 millones de parametros orientado a generacion de texto y conversacion en ingles, y esta cuantizacion busca reducir el consumo de memoria en servidores con poca RAM, especialmente en CPU.
 
-La innovación principal de esta ficha es la gestión de la memoria del KV cache: en CPU, una conversación de 7 000 tokens ocupa 567 MB en total (incluidos los pesos), frente a 1,07 GB con el KV cache completo, y genera a 93,2 tok/s frente a 44,6 tok/s en 8 vCPU. Se ofrecen dos cuantizaciones: q8_2f (8 bits, 366 MB, perplejidad 11,14 en WikiText-2) y q4tp (4 bits con GPTQ y embeddings en 8 bits, 214 MB, perplejidad 11,86). Los pesos originales dan 11,11 en el mismo texto.
+La propuesta principal es la gestion de contexto largo con memoria fija: segun la model card, en CPU un prompt de 7 000 tokens ocupa 567 MB en total (pesos incluidos), frente a 1,07 GB si se mantiene todo el K/V cache, y genera a 93,2 tok/s frente a 44,6 tok/s en 8 vCPU. Se ofrecen dos ficheros: una cuantizacion de 8 bits (q8_2f, 366 MB, perplexity 11,14 en WikiText-2) y otra de 4 bits con GPTQ y embeddings en 8 bits (q4tp, 214 MB, perplexity 11,86), frente a 11,11 de los pesos originales.
 
-El modelo es relevante para despliegues de bajo consumo en CPU, entornos edge y servidores sin GPU, donde el coste de memoria del contexto largo es el factor limitante. La licencia Apache 2.0 del modelo base se mantiene.
+Es relevante para despliegues en entornos con restricciones de memoria (edge, servidores pequenos, contenedores ligeros) que necesitan un chat en ingles con contexto largo sin GPU dedicada, a cambio de aceptar un ecosistema de inferencia poco comun (cortiq) y un modelo base pequeno con capacidades limitadas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (SmolLM2) |
-| Parametros totales | 360 M |
+| Arquitectura | Transformer (modelo base SmolLM2-360M-Instruct); cuantizacion CMF para el motor cortiq |
+| Parametros totales | 360 millones (modelo base) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Hasta 5 950 tokens verificados en pruebas; contexto nativo del modelo base no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | q8_2f (8 bits, por defecto) y q4tp (4 bits con GPTQ, embeddings en 8 bits) |
-| Idiomas soportados | Ingles |
+| Longitud de contexto | No disponible de forma explicita; la model card demuestra prompts de hasta 5 950 tokens con memoria fija en CPU |
+| Tipos de cuantizacion | q8_2f (8 bits, 366 MB) y q4tp (4 bits con GPTQ, embeddings en 8 bits, 214 MB) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | CMF (Cortiq Model Format) |
+| Formato de pesos | CMF (Cortiq Model Format); tamano del repo 0,6 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base SmolLM2-360M-Instruct es un transformer decoder-only de 360 millones de parámetros desarrollado por Hugging Face, entrenado para generación de texto y conversación en inglés. La información proporcionada no detalla el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO; estos datos corresponden a la model card original de SmolLM2, no incluida en la documentación de esta cuantización.
+El modelo es una cuantizacion del SmolLM2-360M-Instruct de Hugging Face, un transformer denso de 360 millones de parametros afinado con instrucciones para conversacion en ingles. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base dentro de la informacion proporcionada.
 
-La aportación técnica de esta versión es el formato CMF y el motor Cortiq: un runtime en Rust que implementa una gestión del KV cache con memoria acotada en CPU, de modo que el contexto largo no crece de forma lineal con el número de tokens. En GPU (Metal, CUDA, Vulkan) el mismo fichero se ejecuta con el KV cache completo. El formato incluye verificación de integridad mediante SHA-256 y soporte de decodificación greedy y plantilla de chat propia del modelo.
+La innovacion tecnica de esta publicacion no esta en el entrenamiento sino en la cuantizacion y el runtime: el formato CMF esta disenado para cortiq, un motor de inferencia en Rust sin Python ni framework de ML. La model card destaca que en CPU el modelo mantiene una cantidad fija de memoria para el contexto (los "rows that stay in memory" son una fraccion del total del K/V), lo que permite procesar prompts largos con RAM acotada. En GPU (Metal, CUDA, Vulkan) el mismo fichero funciona con el K/V completo. La cuantizacion q4tp emplea GPTQ para los pesos en 4 bits y mantiene los embeddings en 8 bits. En una prueba de recuperacion de codigos ocultos en textos de 2 000 a 5 950 tokens, el modelo encuentra 39 de 48, frente a 38 del modelo con K/V completo.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno en inglés.
-- Razonamiento básico y respuesta a preguntas factuales (por ejemplo, símbolo químico del oro).
-- Generación de código sencillo, como funciones Python (verificación de números primos).
-- Clasificación de sentimiento y reformulación de texto (estilo formal).
-- Recuperación de información insertada en contextos largos (pass keys, códigos de acceso) en textos de hasta 5 950 tokens.
-- Servidor compatible con la API de OpenAI (`/v1/chat/completions`, `/v1/completions`, `/v1/models`, `/healthz`).
-- Soporte de streaming de respuestas.
-- Multichat concurrente con pesos compartidos (`CMF_SERVE_SLOTS`).
-- No se menciona soporte de tool calling, function calling, agentes, visión ni audio en la información disponible.
+- Generacion de texto y conversacion multi-turno en ingles con plantilla de chat propia.
+- Razonamiento basico y respuesta a preguntas factuales sencillas (por ejemplo, simbolos quimicos).
+- Generacion de codigo basico (la model card muestra una funcion Python para comprobar numeros primos).
+- Clasificacion de sentimiento y reescritura de texto (formalizacion de frases).
+- Recuperacion de informacion en contexto largo: localiza codigos, claves y datos numericos enterrados en textos de hasta casi 6 000 tokens.
+- Resumen de documentos largos mediante la API compatible con OpenAI de cortiq.
+- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Servidor de chat de bajo consumo en CPU: el modelo atiende conversaciones multi-turno en 567 MB de RAM para 7 000 tokens, adecuado para VPS pequeños o dispositivos edge sin GPU.
-- Extracción de datos en documentos largos: recupera códigos, contraseñas y pass keys ocultos en textos de 2 000 a 5 950 tokens (39 de 48 encontrados), útil para pipelines de procesamiento de documentos.
-- Clasificación de sentimiento en atención al cliente: responde de forma fiable a reseñas y comentarios cortos, integrándose vía API compatible con OpenAI.
-- Reformulación y edición de texto: convierte mensajes informales en registros formales, aplicable a herramientas de comunicación interna.
-- Generación de código auxiliar: produce funciones Python sencillas y explicaciones, apropiado para asistentes de documentación o snippets en entornos con recursos limitados.
-- Servicio multiusuario ligero: con `CMF_SERVE_SLOTS=4`, cuatro chats simultáneos de 5 950 tokens ocupan 1,03 GB en total, lo que permite desplegar un endpoint de chat en hardware modesto.
-- Resumen de informes: procesa ficheros de texto completos mediante `--prompt-file` o la API y devuelve resúmenes en streaming.
+- Servidor de chat en CPU con poca RAM: desplegar `cortiq serve` en una maquina sin GPU y servir peticiones compatibles con la API de OpenAI (`/v1/chat/completions`) para tareas de chat y resumen, con un consumo total de unos 567 MB para prompts de 7 000 tokens.
+- Extraccion de datos en documentos largos: procesar informes o articulos de hasta 6 000 tokens para localizar codigos, numeros de referencia o claves, aprovechando la memoria fija del K/V en CPU y el rendimiento de 93,2 tok/s en 8 vCPU.
+- Clasificacion y moderacion de texto ligera: analisis de sentimiento y etiquetado de resenas o comentarios en pipelines por lotes donde no se justifica una GPU.
+- Asistente de reescritura y correccion: formalizacion de mensajes, generacion de respuestas breves y resumenes en aplicaciones de productividad que corren en hardware modesto.
+- Generacion de codigo asistida en entornos de desarrollo locales: autocompletado y explicaciones de funciones sencillas en Python, integrable via API local en editores o scripts.
+- Prototipado y pruebas de pipelines LLM: validar integraciones con clientes OpenAI antes de migrar a modelos mayores, con un fichero de 214 MB (q4tp) facil de distribuir.
+- Educacion e investigacion: experimentar con cuantizacion, motores de inferencia en Rust y tecnicas de gestion de contexto largo en un modelo pequeno y con licencia permisiva.
 
 ## Benchmarks y rendimiento
 
 | Metrica | q8_2f | q4tp | Pesos originales |
-|---|---:|---:|---:|
-| Perplejidad WikiText-2 (4 096 tokens, KV completo) | 11,14 | 11,86 | 11,11 |
-| Tamano de pesos | 366 MB | 214 MB | no disponible |
-| Tokens por segundo en CPU (8 vCPU) | 93,2 | no disponible | 44,6 (referencia con KV completo) |
-| Memoria total, 7 000 tokens en CPU | 567 MB | no disponible | 1,07 GB (KV completo) |
-| Recuperacion de codigos ocultos (48 pruebas) | 39 encontrados | no disponible | 38 encontrados (KV completo) |
+|---|---|---|---|
+| Perplexity, WikiText-2 (4 096 tokens, K/V completo) | 11,14 | 11,86 | 11,11 |
+| Recuperacion de codigos ocultos (48 casos, textos de 2 000 a 5 950 tokens) | 39/48 | No disponible | 38/48 (K/V completo) |
+| Velocidad en CPU, 8 vCPU, prompt de 7 000 tokens | 93,2 tok/s (frente a 44,6 tok/s con K/V completo) | No disponible | No disponible |
+| Memoria en CPU, prompt de 7 000 tokens | 567 MB (pesos incluidos) frente a 1,07 GB con K/V completo | No disponible | No disponible |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: 567 MB en CPU para 7 000 tokens con q8_2f; 1,03 GB para cuatro chats concurrentes de 5 950 tokens; 3,01 GB con KV cache completo en el mismo escenario.
-- GPU recomendadas: no se especifican modelos concretos; el motor soporta Metal (macOS), CUDA (build con `--features cuda`) y Vulkan/DX12.
-- Cabe en cualquier GPU consumer moderna y en CPU de 8 vCPU; no requiere GPU para funcionar.
-- Opciones de despliegue: Cortiq CLI (`cargo install cortiq-cli`, versión 0.9.42 o superior) y servidor HTTP compatible con OpenAI. No se menciona soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 93,2 tok/s en CPU con 8 vCPU para q8_2f; sin datos para GPU.
+- VRAM/RAM para inferencia: en CPU, 567 MB totales para un prompt de 7 000 tokens con el fichero q8_2f (pesos incluidos); el fichero q4tp ocupa 214 MB en disco, por lo que su huella en memoria sera menor.
+- GPU recomendadas: no se especifican modelos concretos; la model card indica que el mismo fichero funciona en GPU con Metal (Mac), CUDA (con build `--features cuda`) y Vulkan/DX12, manteniendo el K/V completo.
+- Cabe en cualquier GPU consumer y en CPUs modestas; el caso de uso principal declarado es CPU con poca RAM.
+- Opciones de despliegue: motor cortiq (CLI `cortiq run` y servidor `cortiq serve` con API compatible con OpenAI); no se menciona soporte en vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 93,2 tok/s en CPU con 8 vCPU y prompt de 7 000 tokens (q8_2f, modo greedy); no se proporcionan datos de latencia ni throughput en GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---:|---|---|---|---|
-| SmolLM2-360M-Instruct-Turbo-cmf (q8_2f) | 360 M | hasta 5 950 tokens verificados | Apache 2.0 | CMF | KV cache acotado en CPU, 567 MB a 7 000 tokens |
-| SmolLM2-360M-Instruct (original) | 360 M | no disponible | Apache 2.0 | safetensors | Requiere framework Python; KV completo |
-| Alternativas de tamano similar | no disponible | no disponible | no disponible | no disponible | No se proporcionan datos de otros modelos en la informacion disponible |
+| Modelo | Parametros | Contexto | Formato / runtime | Licencia | Notas |
+|---|---|---|---|---|---|
+| SmolLM2-360M-Instruct-Turbo-cmf (q8_2f) | 360M | Hasta ~6 000 tokens demostrados | CMF / cortiq | Apache 2.0 | Perplexity 11,14 en WikiText-2; memoria fija en CPU |
+| SmolLM2-360M-Instruct (original) | 360M | No disponible en la informacion | safetensors / transformers | Apache 2.0 | Perplexity 11,11 en WikiText-2; requiere framework Python |
+| SmolLM2-360M-Instruct-Turbo-cmf (q4tp) | 360M | Hasta ~6 000 tokens demostrados | CMF / cortiq | Apache 2.0 | 214 MB en disco; perplexity 11,86 |
+
+No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo exclusivamente en inglés; no soporta otros idiomas de forma fiable.
-- Riesgo de alucinación inherente a un modelo de 360 M de parámetros; las respuestas factuales pueden ser incorrectas.
-- Contexto nativo del modelo base no documentado en esta ficha; las pruebas se limitan a 5 950 tokens.
-- La licencia Apache 2.0 permite uso comercial, pero debe verificarse el cumplimiento de la licencia del modelo base SmolLM2.
-- El servidor por defecto escucha en todas las interfaces y no verifica API key; debe restringirse con `--host 127.0.0.1` en producción.
-- Dependencia del motor Cortiq (Rust) y del formato CMF; no es compatible con ecosistemas estándar como transformers, llama.cpp o vLLM.
-- No se documentan capacidades de tool calling, agentes ni visión.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; madurez y soporte comunitario limitados.
+- Modelo pequeno (360M): capacidad de razonamiento, conocimiento factual y calidad de codigo limitadas; no es adecuado para tareas complejas de multiples pasos.
+- Solo soporta ingles; no hay capacidades multilingues documentadas.
+- Riesgo de alucinacion alto en preguntas factuales fuera de su dominio, como es habitual en modelos de este tamano.
+- El formato CMF solo es compatible con el motor cortiq; no se puede cargar directamente en transformers, llama.cpp, vLLM ni Ollama, lo que limita la portabilidad.
+- La cuantizacion q4tp degrada la perplexity (11,86 frente a 11,11 del original) y no hay datos de su rendimiento en la prueba de recuperacion de contexto largo.
+- La gestion de contexto con memoria fija en CPU implica descartar parte del K/V; la model card reporta 39/48 frente a 38/48 del K/V completo en su prueba, pero no se detalla el comportamiento en tareas que requieran atencion precisa sobre todo el contexto.
+- No se documenta soporte de tool calling ni de agentes, lo que descarta su uso en pipelines que dependan de function calling.
+- Licencia Apache 2.0 permisiva para uso comercial, pero el modelo base y la cuantizacion deben verificarse contra los terminos de Hugging Face para el modelo original.
+- El proyecto cortiq y el formato CMF son poco conocidos (203 descargas, 1 like en el momento de la consulta); el soporte y la comunidad son limitados.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/infosave/SmolLM2-360M-Instruct-Turbo-cmf
 - Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct
-- Repositorio Cortiq/CMF: https://github.com/infosave2007/cmf
-- Releases de Cortiq: https://github.com/infosave2007/cmf/releases
-- Organización Hugging Face: https://huggingface.co/HuggingFaceTB
+- Repositorio del motor cortiq y formato CMF: https://github.com/infosave2007/cmf
+- Releases de cortiq: https://github.com/infosave2007/cmf/releases
+- Crate cortiq-core: https://crates.io/crates/cortiq-core
+- Perfil del autor: https://huggingface.co/infosave

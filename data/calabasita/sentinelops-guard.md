@@ -2,95 +2,92 @@
 
 ## Resumen
 
-SentinelOps Guard es un artefacto de aprendizaje automático publicado en Hugging Face por el usuario `calabasita` bajo el identificador `sentinelops-guard`. No es un modelo de lenguaje ni una red neuronal profunda, sino un pipeline clásico de `scikit-learn` serializado con `joblib` que combina un detector no supervisado de anomalías basado en Isolation Forest con reducción de dimensionalidad mediante PCA, acoplado a un agente de aprendizaje por refuerzo del tipo contextual bandit (LinUCB) orientado a la auto-reparación de APIs en producción.
+SentinelOps Guard es un modelo de deteccion de anomalias no supervisada combinado con un agente de aprendizaje por refuerzo (bandit contextual LinUCB), publicado por el usuario calabasita en Hugging Face bajo el identificador `calabasita/sentinelops-guard`. No es un modelo de lenguaje: se trata de un pipeline de scikit-learn serializado con joblib que empaqueta un Isolation Forest con reduccion de dimensionalidad PCA para detectar comportamiento anomalo en trafico de API, junto con un agente LinUCB que selecciona acciones de auto-remediacion.
 
-El problema que aborda es la detección de comportamiento anómalo en telemetría de servicios y la selección automática de acciones correctivas dentro de un esquema de MLOps. El repositorio tiene un tamaño de 0,0 GB y no incluye pesos en formato `safetensors` ni `GGUF`, sino un objeto serializado de `joblib` que presuntamente contiene los estimadores entrenados. La model card declara métricas internas de entrenamiento (Silhouette de 0,8696, Davies-Bouldin de 0,2651 y recompensa acumulada de RL de 961,0) sobre 1000 muestras, aunque no se especifica el conjunto de validación ni el protocolo de evaluación.
+El modelo resuelve un problema concreto de MLOps: la monitorizacion automatica de APIs en produccion y la respuesta autonoma ante incidentes (por ejemplo, limitar trafico, reiniciar servicios o escalar instancias) sin intervencion humana. Su relevancia radica en que combina deteccion no supervisada con decision secuencial mediante refuerzo, un patron cada vez mas comun en sistemas de observabilidad auto-gestionados.
 
-La relevancia de esta ficha es limitada en el contexto de modelos generativos: se trata de un artefacto de nicho, sin descargas ni interacciones, con licencia e idiomas no declarados, y cuya documentación se reduce a una tabla de métricas y a un bloque de hiperparámetros optimizados con Optuna. Se describe a continuación con rigor, indicando explícitamente qué datos no están disponibles.
+La informacion disponible es muy limitada: el repositorio ocupa 0.0 GB, no declara licencia ni idiomas, y la model card solo aporta metricas de entrenamiento y hiperparametros optimizados con Optuna. No hay descripcion de la arquitectura interna del pipeline mas alla de los tags y la model card.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Isolation Forest + PCA (detección de anomalías) y LinUCB contextual bandit (RL) |
-| Parámetros totales | no disponible (no es una red neuronal; el número de árboles es 183) |
-| Parámetros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible (no aplica; entrada tabular) |
-| Tipos de cuantización | no aplica (estimadores de `scikit-learn` serializados con `joblib`) |
-| Idiomas soportados | no disponible (no procesa lenguaje natural) |
+| Arquitectura | Isolation Forest + PCA (deteccion de anomalias) acoplado a LinUCB Contextual Bandit (refuerzo) |
+| Parametros totales | no disponible (modelo basado en arboles, no en pesos neuronales) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (formato joblib, no aplica cuantizacion de pesos) |
+| Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | `joblib` (serialización de `scikit-learn`) |
+| Formato de pesos | joblib (serializacion de scikit-learn) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura combina dos componentes. El primero es un Isolation Forest con 183 estimadores, `contamination` de aproximadamente 0,0497 y `max_samples` de aproximadamente 0,5156, hiperparámetros optimizados con Optuna. Este componente detecta anomalías de forma no supervisada sobre características tabulares, presumiblemente métricas de API, y se apoya en una proyección PCA previa para reducir dimensionalidad. El segundo componente es un agente LinUCB (contextual bandit lineal) que, dado un contexto, selecciona acciones de reparación con el objetivo de maximizar la recompensa acumulada.
+El componente de deteccion es un Isolation Forest con `n_estimators=211`, `contamination=0.0312` y `max_samples=0.917`, hiperparametros optimizados mediante Optuna. El pipeline incluye una etapa de PCA previa, segun indica la model card ("Isolation Forest + PCA"). El agente de decision es un LinUCB Contextual Bandit, un algoritmo de refuerzo que modela la recompensa esperada de cada accion como una funcion lineal del contexto, adecuado para entornos con muchas acciones y recompensas dispersas.
 
-El entrenamiento se realizó sobre 1000 muestras según la model card, con fecha declarada de 2026-12-13. No se documenta la composición del dataset, el número de tokens (no aplica), ni si hubo ajuste fino supervisado, RLHF o DPO. Tampoco se detalla el mecanismo de recompensa del bandit, el espacio de acciones ni el esquema de exploración/explotación. Las métricas reportadas (Silhouette, Davies-Bouldin) son de calidad de agrupamiento no supervisado y no miden directamente la precisión de detección ni la utilidad del agente.
+El entrenamiento se realizo sobre 2500 muestras, segun la tabla de metricas de la version `v3` (entrenada el 2026-12-18 a las 18:41:36 UTC). No se especifica la composicion del dataset, el origen de las muestras, ni si hubo fases de validacion o ajuste adicional. Las metricas reportadas son Silhouette Score 0.7592, Davies-Bouldin Index 0.6694 y recompensa acumulada de RL de 2281.0. No se detalla el entorno de simulacion ni la funcion de recompensa del bandit.
 
 ## Capacidades
 
-- Detección no supervisada de anomalías sobre datos tabulares mediante Isolation Forest.
-- Reducción de dimensionalidad con PCA como paso previo al detector.
-- Selección de acciones mediante un contextual bandit LinUCB, orientada a la toma de decisiones secuencial.
-- Optimización de hiperparámetros documentada con Optuna.
-- Serialización y carga mediante `joblib` para integración en pipelines de `scikit-learn`.
-- No soporta generación de texto, razonamiento, código, matemáticas, visión ni audio.
-- No dispone de tool calling ni function calling en el sentido de los modelos generativos.
-- No soporta agentes multi-paso basados en lenguaje; el "agente" es un bandit, no un LLM.
-- Capacidades multilingües: no aplica.
+- Deteccion de anomalias no supervisada sobre datos tabulares o series de metricas de API.
+- Reduccion de dimensionalidad mediante PCA como preprocesado del detector.
+- Seleccion de acciones de remediacion mediante un bandit contextual LinUCB.
+- Aprendizaje online por refuerzo: el agente puede actualizar sus estimaciones a partir de recompensas observadas.
+- Serializacion y carga mediante joblib, integrable en pipelines de scikit-learn.
+- No dispone de generacion de texto, codigo, matematicas ni vision.
+- No dispone de tool calling ni de razonamiento multi-paso en el sentido de un LLM.
+- No dispone de capacidades multilingues (no es un modelo de lenguaje).
 
 ## Casos de uso
 
-- Detección de anomalías en telemetría de APIs: el Isolation Forest puede puntuar peticiones o series de latencia/error y marcar desviaciones respecto al comportamiento aprendido, adecuado por su naturaleza no supervisada y su bajo coste de inferencia.
-- Auto-reparación de servicios: el bandit LinUCB puede elegir entre acciones predefinidas (reiniciar, escalar, aislar) en función del contexto, siempre que el espacio de acciones y la función de recompensa estén bien definidos.
-- Monitorización de pipelines MLOps: integración como paso de control de calidad que detecta deriva o valores atípicos en las características de entrada antes de servir un modelo.
-- Filtrado de eventos en sistemas de alertas: reducción de falsos positivos al combinar la puntuación de anomalía con una política aprendida de decisión.
-- Enrutamiento adaptativo de tráfico: uso del bandit para seleccionar la ruta o el backend con mejor recompensa observada dado un contexto de carga.
-- Prototipado de investigación en bandits contextuales: el artefacto sirve como referencia reproducible de un pipeline Isolation Forest + LinUCB con hiperparámetros documentados.
+- Monitorizacion de trafico de API en produccion: el Isolation Forest puntua cada peticion o ventana de metricas y marca como anomalo el 3,12 % de las muestras (segun `contamination`), lo que permite alertar sobre picos de latencia, errores 5xx o patrones de abuso sin etiquetas previas.
+- Auto-remediacion de incidentes: el agente LinUCB elige entre acciones como limitar tasa, reiniciar un pod o escalar replicas en funcion del contexto (carga, latencia, tasa de error) y aprende de la recompensa observada tras cada accion.
+- Deteccion de fraude o abuso en endpoints publicos: al no requerir etiquetas, el detector se puede entrenar con trafico historico limpio y senalar desviaciones en el patron de consumo.
+- Control de calidad de datos en pipelines MLOps: el detector puede puntuar lotes de features de entrada y descartar registros anomalos antes de entrenar modelos aguas abajo.
+- Gestion de capacidad en entornos cloud: el bandit puede aprender politicas de escalado a partir de la recompensa (coste frente a latencia) en lugar de reglas fijas.
+- Prototipado de sistemas de observabilidad: al estar serializado en joblib y basarse en scikit-learn, se integra facilmente en notebooks y servicios Python existentes sin infraestructura de GPU.
+- Investigacion en bandits contextuales aplicados a operaciones: sirve como referencia reproducible de un pipeline Isolation Forest + LinUCB con hiperparametros optimizados.
 
 ## Benchmarks y rendimiento
 
-La model card solo reporta métricas internas de entrenamiento, no comparativas con otros modelos:
+Metricas reportadas por el autor en la model card (version `v3`):
 
-| Métrica | Valor |
+| Metrica | Valor |
 |---|---|
-| Muestras de entrenamiento | 1000 |
-| Silhouette score (no supervisado) | 0,8696 |
-| Davies-Bouldin index | 0,2651 |
-| Recompensa acumulada de RL | 961,0 |
+| Silhouette Score (no supervisado) | 0.7592 |
+| Davies-Bouldin Index | 0.6694 |
+| Recompensa acumulada RL | 2281.0 |
+| Muestras de entrenamiento | 2500 |
+| `n_estimators` | 211 |
+| `contamination` | 0.0312 |
+| `max_samples` | 0.9172 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible, y estos no aplicarían a un artefacto tabular de este tipo.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ya que no se trata de un modelo de lenguaje. Tampoco se aportan comparaciones con lineas base de deteccion de anomalias ni curvas de recompensa del bandit.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica; el artefacto es un conjunto de estimadores de `scikit-learn` que se ejecuta en CPU.
+- VRAM estimada para inferencia: no aplica; el modelo se ejecuta en CPU con scikit-learn.
 - GPU recomendadas: no aplica; no requiere GPU.
-- Cabe en cualquier equipo consumer: el coste depende del tamaño del objeto `joblib` y del número de árboles (183), no de VRAM.
-- Opciones de despliegue: carga con `joblib.load` dentro de un servicio Python, integración en pipelines de `scikit-learn`, exposición mediante FastAPI o similares. No es compatible con vLLM, llama.cpp, Ollama ni TGI, que están orientados a modelos de lenguaje.
-- Latencia y throughput estimados: no disponibles.
+- Cabe en cualquier equipo con Python y scikit-learn instalado; el consumo de memoria depende del tamano del Isolation Forest (211 arboles) y del dataset de entrada.
+- Opciones de despliegue: servicio Python con joblib, integracion en FastAPI o Flask, o dentro de un pipeline de scikit-learn. No es compatible con vLLM, llama.cpp, Ollama ni TGI, que estan orientados a modelos de lenguaje.
+- Latencia y throughput estimados: no disponibles. Dependeran del numero de arboles, la profundidad y el volumen de peticiones; para 2500 muestras de entrenamiento se espera una inferencia en el orden de milisegundos por muestra en CPU, pero no hay datos publicados que lo confirmen.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. Como referencia categórica, podría compararse con otros detectores de anomalías de `scikit-learn` (Local Outlier Factor, One-Class SVM) o con bandits contextuales alternativos (Thompson Sampling, UCB1), pero no hay datos de rendimiento de este artefacto frente a ellos.
-
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| SentinelOps Guard | no aplica (183 árboles) | no aplica | métricas internas únicamente | no disponible | Hugging Face, 0 descargas |
-| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
+No disponible. No se han identificado en la informacion proporcionada modelos comparables de la misma categoria (Isolation Forest + bandit contextual para auto-remediacion de APIs) con los que establecer una comparativa rigurosa.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no se puede asumir uso comercial permitido; es necesario contactar con el autor.
-- Idiomas no declarados: no aplica a texto, pero impide evaluar su alcance real.
-- Entrenado con solo 1000 muestras: riesgo elevado de sobreajuste y de generalización pobre a distribuciones reales.
-- Métricas reportadas sin protocolo de validación: Silhouette y Davies-Bouldin no garantizan precisión de detección ni utilidad del agente.
-- El bandit LinUCB puede explorar acciones perjudiciales en producción si no se restringe el espacio de acciones o se limita la exploración.
-- Riesgo de alucinación: no aplica en el sentido generativo, pero el detector puede producir falsos positivos y falsos negativos sin calibración.
-- Sin documentación del esquema de características de entrada: difícil de reproducir o integrar sin ingeniería inversa del objeto `joblib`.
-- Repositorio con 0 descargas y 0 likes: sin evidencia de uso en producción ni validación externa.
-- Fecha de creación declarada en 2026-12-13: conviene verificar la autenticidad del artefacto antes de desplegarlo.
+- La licencia no esta declarada, lo que impide confirmar si se permite uso comercial o modificacion.
+- No se especifica el origen ni la composicion de las 2500 muestras de entrenamiento, por lo que no se puede evaluar el sesgo del detector ni su generalizacion a otros entornos.
+- El umbral de contaminacion (3,12 %) es un hiperparametro fijado; en produccion puede producir falsos positivos o negativos segun la distribucion real del trafico.
+- El agente LinUCB asume una relacion lineal entre contexto y recompensa; en entornos no lineales o con cambios de regimen su rendimiento puede degradarse.
+- No hay informacion sobre el entorno de simulacion del bandit, la funcion de recompensa ni el numero de acciones disponibles.
+- El repositorio ocupa 0.0 GB y no se listan archivos concretos en la informacion disponible, por lo que no se puede verificar el contenido real del paquete.
+- No se aportan curvas de aprendizaje, validacion cruzada ni evaluacion en conjuntos de test independientes.
+- Al ser un modelo tabular, no procesa texto, imagenes ni audio; cualquier uso fuera de datos numericos estructurados no es adecuado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/calabasita/sentinelops-guard
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información disponible.
+- No se han encontrado en la informacion proporcionada otros enlaces a papers, blogs, repositorios o demos.

@@ -2,87 +2,74 @@
 
 ## Resumen
 
-Moonburst-CTX-Swift-3.0 es un adaptador DoRA (variante de LoRA con descomposicion de magnitud y direccion) publicado por el usuario Swight5 (Chuck Lee) para un modelo padre multimodal cuantizado de la familia Moonburst. El adaptador esta especializado en transcripcion visual y lectura de texto en imagenes: su autor reporta 817 respuestas correctas sobre 1000 prompts de OCRBench. No es un modelo autonomo, sino un conjunto de pesos que debe aplicarse sobre el modelo padre correspondiente mediante un runtime DoRA.
+Moonburst-CTX-Swift-3.0 es un adaptador (adapter) publicado en Hugging Face por el usuario Swight5 bajo el identificador `Swight5/Moonburst-CTX-Swift-3.0`. Los metadatos lo etiquetan como `safetensors`, `moonburst`, `dora`, `vision` y `adapter`, lo que indica que se trata de pesos de adaptación —probablemente del tipo DoRA (Weight-Decomposed Low-Rank Adaptation)— destinados a acoplarse sobre un modelo base denominado "Moonburst" con capacidades de visión. No se trata, por tanto, de un modelo completo con arquitectura propia, sino de un complemento que modifica el comportamiento de un modelo preexistente.
 
-El adaptador contiene 88.694.784 parametros entrenados distribuidos en 252 capas objetivo, con rango 32. El modelo pre-fusion combinado (padre mas adaptador) declara 9.460.482.450 parametros unicos, lo que situa al conjunto en la categoria de aproximadamente 9,5 mil millones de parametros. El entrenamiento se completo en 100 pasos de optimizador con un pico de asignacion de 13,601 GB en Apple Silicon, dentro de un presupuesto de 18 GB.
+El repositorio ocupa 0,4 GB y está publicado con licencia Apache 2.0, pero el acceso está restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargarlo. No se dispone de información sobre el modelo base, la arquitectura subyacente, el número de parámetros, la longitud de contexto ni los idiomas soportados. El proyecto no registra descargas ni "likes" en el momento de la consulta, lo que sugiere un trabajo reciente o de escasa difusión.
 
-La relevancia de esta ficha es limitada pero ilustrativa: se trata de un adaptador de investigacion con cero descargas y cero likes en el momento de la consulta, cuya model card omite el identificador exacto del modelo padre y el runtime necesario, de modo que una descarga limpia no permite ejecutar inferencia sin trabajo adicional de identificacion. Resulta util como ejemplo de adaptacion eficiente (DoRA de bajo rango sobre modelo cuantizado) y como caso de evaluacion multimodal con resultados mixtos: bueno en OCR, perfecto en reconocimiento de modalidad termica y nulo en audio.
+Su relevancia es limitada y condicionada: solo resulta útil a quien ya disponga del modelo base "Moonburst" y busque aplicar una adaptación específica, presumiblemente orientada a visión y a un ajuste de contexto ("CTX") mediante DoRA. Sin documentación adicional, no es posible evaluar su calidad ni su idoneidad para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador DoRA (rank 32) sobre modelo padre multimodal cuantizado; arquitectura del padre no disponible |
-| Parametros totales | 88.694.784 en el adaptador; 9.460.482.450 en el modelo pre-fusion combinado |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | el adaptador requiere un padre cuantizado; formatos concretos no disponibles |
-| Idiomas soportados | no disponible |
+| Arquitectura | No disponible (adaptador DoRA sobre un modelo base no especificado) |
+| Parametros totales | No disponible (el recuento de parámetros del repositorio no está verificado; no debe inferirse el tamaño del modelo base a partir de los pesos del adaptador) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (model.safetensors) + adapter_config.json; SHA256SUMS incluido |
+| Formato de pesos | safetensors (adaptador) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador DoRA de rango 32 aplicado sobre 252 capas objetivo de un modelo padre multimodal cuantizado. DoRA descompone cada matriz de pesos en magnitud y direccion, lo que suele permitir ajustes de mayor calidad que LoRA estandar con el mismo presupuesto de parametros. El adaptador no incluye cabeza reflex auxiliar, modelo de navegador ni motor de razonamiento separado, segun la model card.
+Los metadatos indican que el artefacto es un adaptador con la etiqueta `dora`, lo que apunta a DoRA (Weight-Decomposed Low-Rank Adaptation), una técnica que descompone los pesos en magnitud y dirección para aplicar actualizaciones de bajo rango durante el ajuste fino. Al tratarse de un adaptador, la arquitectura efectiva del modelo es la del modelo base "Moonburst", que no se describe en la información disponible.
 
-El entrenamiento consistio en 100 pasos de optimizador (100/100 completados) con un pico de 13,601 GB de asignacion en Apple Silicon, dentro de un presupuesto de 18 GB. La coleccion de datos incluye PixMo, con selecciones especificas por tarea de COCO y FineGym; el aviso NOTICE menciona derechos de medios no resueltos. No se detallan el numero total de tokens, la composicion exacta del dataset ni si hubo RLHF o DPO. La evaluacion se realizo sobre un conjunto congelado con tres tareas: OCRBench, Thermal (reconocimiento de modalidad) y Audio.
+No hay datos sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF o DPO, ni sobre innovaciones técnicas concretas más allá del propio mecanismo DoRA y de la etiqueta `vision`, que sugiere que la adaptación afecta o incorpora componentes de procesamiento visual. Tampoco se especifica si el adaptador modifica capas de atención, proyecciones de visión o ambas.
 
 ## Capacidades
 
-- Transcripcion visual y lectura de texto en imagenes: 817 respuestas correctas de 1000 en OCRBench, el resultado mas solido del adaptador.
-- Reconocimiento de modalidad termica: 160 de 160 correctas, aunque la propia model card aclara que esta tarea mide unicamente reconocimiento de modalidad, no comprension termica.
-- Procesamiento multimodal de imagen y consulta de texto: el diagrama de la model card describe el flujo imagen + query a traves del padre y el adaptador hasta una prediccion.
-- Audio: no soportado en la practica; las 202 salidas de la tarea de audio fueron invalidas bajo la regla de puntuacion original.
-- Tool calling, function calling y comportamiento agentico: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible.
-- Modo de razonamiento o etiquetas think: no disponible.
+- No se documentan capacidades específicas en la información disponible.
+- La etiqueta `vision` sugiere soporte o ajuste de capacidades visuales, pero no se detalla su alcance.
+- La etiqueta `CTX` en el nombre podría indicar una adaptación orientada a la gestión de contexto, sin que exista confirmación en los metadatos.
+- No hay información sobre tool calling, function calling, razonamiento multi-paso, capacidades de agente ni multilingüismo.
+- No se indica la existencia de modo de razonamiento (thinking mode), audio u otras modalidades.
 
 ## Casos de uso
 
-- Digitalizacion de documentos impresos: el adaptador puede leer texto en imagenes y devolver transcripciones, adecuado para pipelines de captura de facturas o formularios, aunque el autor recomienda probar la letra pequena por separado antes de confiar en el para trabajo documental.
-- Extraccion de texto en capturas de pantalla: util para convertir imagenes de interfaz en texto estructurado en herramientas de accesibilidad o automatizacion de QA.
-- Preprocesado OCR en flujos de archivo: combinado con el padre cuantizado, puede servir como paso de lectura previo a un motor de busqueda documental, con la ventaja de un adaptador de solo 0,4 GB de repositorio.
-- Clasificacion de modalidad de imagen: el resultado perfecto en la tarea Thermal sugiere uso como filtro para distinguir imagenes termicas de otro tipo antes de enviarlas a un modelo especializado.
-- Investigacion sobre adaptacion eficiente: el adaptador es un caso reproducible de DoRA rank 32 sobre 252 capas con presupuesto de 18 GB en Apple Silicon, util para estudiar tecnicas de ajuste con recursos limitados.
-- Prototipado en macOS: el flujo de descarga y verificacion con `hf download` y `shasum -a 256 -c SHA256SUMS` esta documentado para Terminal, lo que facilita experimentos locales en equipos de Apple.
-- Evaluacion comparativa de robustez multimodal: las tres tareas congeladas (OCR, termica, audio) permiten medir donde falla un adaptador pequeno antes de integrarlo en produccion.
+- Ajuste fino de un modelo base "Moonburst" para tareas de visión: el adaptador se cargaría sobre el modelo base para aplicar una especialización visual sin reentrenar todos los pesos, reduciendo el coste de almacenamiento y cómputo.
+- Experimentación en investigación sobre DoRA: el repositorio puede servir como ejemplo práctico de aplicación de DoRA a un modelo con componentes de visión, siempre que se disponga del modelo base.
+- Evaluación comparativa de adaptadores: útil para medir el efecto de la adaptación frente al modelo base sin adaptar, si se cuenta con el conjunto de evaluación adecuado.
+- Integración en pipelines de inferencia con PEFT: el adaptador puede cargarse mediante librerías como PEFT o Transformers sobre el modelo base, lo que facilita su incorporación en flujos existentes.
+- Prototipado de tareas multimodal: si el modelo base y el adaptador efectivamente soportan visión, podría emplearse en prototipos de descripción de imágenes o respuesta a preguntas visuales, aunque no hay evidencia publicada de su rendimiento.
+- Reproducción de experimentos: al estar bajo licencia Apache 2.0 y en formato safetensors, el artefacto es inspeccionable y reproducible por terceros que acepten las condiciones de acceso.
 
 ## Benchmarks y rendimiento
 
-| Tarea | Correctas / total | Invalidas | Latencia p95 (ms) |
-|---|---:|---:|---:|
-| OCRBench | 817 / 1.000 | 0 | 4.093,6 |
-| Thermal | 160 / 160 | 0 | 418,4 |
-| Audio | 0 / 202 | 202 | 379,5 |
-
-Las salidas invalidas se mantienen en el denominador. Thermal mide solo reconocimiento de modalidad. Las 202 salidas de audio fueron invalidas bajo la regla de puntuacion original. No se han publicado resultados de MMLU, HumanEval, GSM8K ni de benchmarks de texto en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma directa; el autor advierte que el pico de 13,601 GB durante entrenamiento en Apple Silicon no garantiza el consumo de memoria en otra maquina.
-- Modelo combinado de 9.460.482.450 parametros: en cuantizacion de 4 bits requeriria del orden de 5-6 GB solo para pesos, mas overhead de activaciones y vision; en 8 bits, alrededor de 10 GB; en FP16, unos 19 GB. Estas cifras son estimaciones a partir del numero de parametros, no datos publicados.
-- GPU recomendadas: no disponibles en la informacion proporcionada. Por tamano, el modelo combinado encaja en RTX 4090 (24 GB) en cuantizaciones de 4 y 8 bits, y en A100/H100 con margen amplio.
-- Cabe en GPU de consumo: probablemente si en RTX 3090/4090 y tarjetas con 16 GB o mas en cuantizacion de 4 bits, sujeto a verificacion empirica.
-- Opciones de despliegue: el autor indica cargar el padre cuantizado y su procesador en un runtime DoRA, aplicando `model.safetensors` con los targets y la escala de `adapter_config.json`. No se mencionan vLLM, llama.cpp, Ollama ni TGI; la compatibilidad con ellos no esta confirmada.
-- Latencia y throughput: solo se publican latencias p95 por tarea (4.093,6 ms en OCRBench, 418,4 ms en Thermal, 379,5 ms en Audio); no hay datos de throughput.
+- El repositorio ocupa 0,4 GB, pero ese tamaño corresponde únicamente al adaptador; no refleja los requisitos del modelo base, que no se especifican.
+- No es posible estimar la VRAM necesaria para inferencia sin conocer el modelo base y su cuantización.
+- No se dispone de GPU recomendadas ni de confirmación de que el modelo base quepa en GPU de consumo.
+- Opciones de despliegue: al ser un adaptador en safetensors, es compatible en principio con cargadores PEFT sobre Transformers, pero no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- No hay datos de latencia ni throughput.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de la misma familia ni resultados cruzados con otros adaptadores o modelos multimodales de tamano similar.
+No disponible. No se conocen adaptadores comparables del mismo autor o del mismo modelo base "Moonburst" en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El adaptador no es autonomo: requiere el modelo padre cuantizado exacto, cuyo identificador y runtime se omiten en el paquete, por lo que una descarga limpia no basta para ejecutar inferencia.
-- El autor recomienda detener la carga ante cualquier target ausente o desajuste de forma en `adapter_config.json`.
-- Rendimiento nulo en audio: 202 de 202 salidas invalidas; no debe usarse para tareas de audio.
-- El resultado en Thermal mide solo reconocimiento de modalidad, no comprension del contenido termico.
-- El propio autor advierte de probar la letra pequena por separado antes de confiar en el modelo para trabajo documental.
-- Derechos de medios no resueltos en la coleccion de entrenamiento (PixMo, COCO, FineGym), segun NOTICE; conviene revisar la atribucion antes de uso comercial pese a la licencia Apache 2.0.
-- Sesgos conocidos y riesgo de alucinacion: no documentados en la informacion disponible.
-- Idiomas soportados y limitaciones de contexto: no disponibles.
-- Modelo con cero descargas y cero likes en el momento de la consulta: sin validacion independiente por parte de la comunidad.
+- El acceso está restringido (gated): es obligatorio aceptar condiciones en Hugging Face antes de la descarga, lo que puede limitar su uso automatizado.
+- No se especifica el modelo base sobre el que opera el adaptador; sin él, el repositorio no es funcional por sí solo.
+- No hay documentación sobre sesgos, riesgo de alucinación, idiomas soportados ni limitaciones de contexto.
+- La licencia Apache 2.0 permite uso comercial, pero las condiciones adicionales de acceso gated deben revisarse antes de desplegarlo en producción.
+- El repositorio no registra descargas ni "likes", y no hay evidencia pública de validación o evaluación; debe tratarse como un artefacto no verificado.
+- El recuento de parámetros del repositorio no está verificado y no debe usarse para inferir el tamaño del modelo base ni los requisitos de VRAM.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Swight5/Moonburst-CTX-Swift-3.0
-- No se han encontrado en la informacion proporcionada enlaces adicionales a papers, blogs, repositorios o demos.
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.

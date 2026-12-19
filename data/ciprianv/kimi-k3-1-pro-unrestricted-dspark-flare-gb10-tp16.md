@@ -2,125 +2,94 @@
 
 ## Resumen
 
-Kimi-K3.1-Pro Unrestricted es una preparación del modelo Kimi-K3.1-Pro de Moonshot AI, editado por Audn AI mediante técnica de abliteration para eliminar los mecanismos de rechazo, y posteriormente empaquetado por ciprianv como núcleo de ejecución para el runtime Flare. El artefacto está diseñado específicamente para servir en un clúster de 16 nodos NVIDIA DGX Spark (GB10 / SM121) con paralelismo tensorial 16 sobre fabric RoCE, lo que lo convierte en una pieza de infraestructura más que en un modelo de propósito general descargable.
+`ciprianv/kimi-k3.1-pro-unrestricted-dspark-flare-gb10-tp16` es un repositorio de pesos publicado en Hugging Face por el usuario `ciprianv` que contiene una variante "unrestricted" (etiquetada como *abliterated* y *uncensored*) del modelo MoE `moonshotai/Kimi-K3.1-Pro` de Moonshot AI, obtenida mediante un fine-tune sobre `audnai/penclaw-Kimi-K3.1-pro-unrestricted`. El paquete está orientado a un despliegue muy concreto: un nodo DGX Spark con GPUs GB10 (arquitectura SM121), tensor parallel de 16 vías y transporte RoCE, todo ello empaquetado con la librería `flare`.
 
-La arquitectura es un transformer de tipo mezcla de expertos (MoE), aunque los datos concretos de parámetros totales y activos no están disponibles en la información proporcionada. El checkpoint se cuantiza online a MXFP8 y se acompaña de un modelo borrador (Inferact/Kimi-K3.1-Pro-DSpark) para decodificación especulativa adaptativa, con etiquetas think para el razonamiento. La ventana de contexto alcanza 524.288 tokens por secuencia, con capacidad agregada de KV de aproximadamente 2,1 millones de tokens en cuatro flujos concurrentes.
+La relevancia de esta ficha es fundamentalmente operativa: se trata de un artefacto de despliegue especializado, no de un modelo nuevo con benchmarks propios. El repositorio ocupa 1504,3 GB y está almacenado en formato safetensors con cuantización de 8 bits, lo que confirma que el objetivo es servir un modelo de gran tamaño en hardware de escritorio o de borde con memoria unificada y comunicación entre nodos.
 
-Su relevancia actual es doble: por un lado, demuestra un patrón de despliegue de modelos masivos sobre hardware compacto de borde (DGX Spark) mediante Flare y transporte TP16; por otro, documenta un caso de abliteration sobre un modelo frontera con licencia restrictiva, lo que plantea cuestiones de cumplimiento que el usuario debe evaluar antes de cualquier uso en producción.
+El acceso es restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos. La licencia declarada es `kimi-k3.1-pro` (categoría `other`), lo que obliga a revisar los términos del modelo base antes de cualquier uso comercial.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos) |
-| Parámetros totales | 57.661.051 (dato real de safetensors; discrepante con el tamaño del repo de 202,4 GB) |
-| Parámetros activos | no disponible |
-| Longitud de contexto | 524.288 tokens por secuencia; ~2,1 M agregados en 4 flujos |
-| Tipos de cuantización | MXFP8 (cuantización online del checkpoint) |
+| Arquitectura | MoE (mixture of experts), según las etiquetas del repositorio; detalles de capas y atención no disponibles |
+| Parametros totales | no disponible (el recuento de parámetros del repo no está verificado) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | 8-bit (según la etiqueta `8-bit`); no se detallan esquemas concretos (INT8, FP8, etc.) |
 | Idiomas soportados | no disponible |
-| Licencia | kimi-k3.1-pro (Moonshot AI) + términos de Audn AI; acceso manual |
+| Licencia | `kimi-k3.1-pro` (categoría `other`) |
 | Formato de pesos | safetensors |
-| Librería / runtime | Flare (binario flare-linux-aarch64) |
-| Modelo base | moonshotai/Kimi-K3.1-Pro |
-| Modelo borrador | Inferact/Kimi-K3.1-Pro-DSpark |
-| Hardware objetivo | 16 × NVIDIA DGX Spark GB10 (SM121), TP16 sobre RoCE |
-| Pipeline | text-generation |
+| Libreria de despliegue | flare |
+| Tamano del repositorio | 1504,3 GB |
+| Modelo base | moonshotai/Kimi-K3.1-Pro; fine-tune de audnai/penclaw-Kimi-K3.1-pro-unrestricted |
+| Acceso | restringido (gated) |
+| Topologia prevista | DGX Spark, GB10 (SM121), tensor parallel 16, RoCE |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Kimi-K3.1-Pro de Moonshot AI, un transformer con arquitectura de mezcla de expertos. Sobre ese checkpoint, Audn AI aplicó una edición de abliteration sin fine-tune ni LoRA, cuyo objetivo es eliminar las direcciones de activación asociadas al rechazo de peticiones. Posteriormente, ciprianv cuantizó el checkpoint a MXFP8 mediante el mismo pipeline que produjo el núcleo v3 y lo preparó para el runtime Flare con un catálogo de kernels y grafos idéntico al v3: prefill empaquetado, 84 formas capturadas y especulación adaptativa.
+El modelo base es `moonshotai/Kimi-K3.1-Pro`, descrito en las etiquetas como una arquitectura MoE. El repositorio no documenta el número de capas, la dimensión oculta, el número de expertos, la proporción de expertos activos ni la longitud de contexto, por lo que no es posible caracterizar la arquitectura más allá de la familia MoE indicada por el autor.
 
-No se ha reentrenado ni ajustado el modelo en esta preparación; los pesos son los de Audn, solo cuantizados. El autor indica explícitamente que la abliteration cambia el comportamiento de rechazo, no el rendimiento del motor. La decodificación especulativa se apoya en el modelo borrador DSpark con NST6 adaptativo (`--mtp-draft-tokens 6 --mtp-adaptive-verification`). No se dispone de datos sobre número de tokens de entrenamiento, composición del dataset ni etapas de RLHF o DPO.
+Sobre el proceso de entrenamiento tampoco hay información: no se especifican tokens de entrenamiento, composición del dataset, ni si hubo fases de RLHF o DPO. Lo que sí se explicita es la cadena de derivación: el modelo parte de `moonshotai/Kimi-K3.1-Pro`, pasa por `audnai/penclaw-Kimi-K3.1-pro-unrestricted` (una variante descrita como *uncensored*) y sobre esa base se aplica el ajuste que da lugar a este repositorio, etiquetado como *abliterated*, es decir, con las direcciones de rechazo del modelo suprimidas o reducidas.
+
+La innovación técnica del paquete no está en el modelo sino en el empaquetado: la librería `flare` junto con las etiquetas `gb10`, `sm121`, `tp16` y `roce` indica que los pesos están preparados para ejecutarse con tensor parallel de 16 vías sobre GPUs GB10 conectadas por RoCE, un perfil típico de clúster de DGX Spark. En la información disponible no se detalla si se emplea decodificación especulativa, atención lineal u otras optimizaciones de inferencia.
 
 ## Capacidades
 
-- Generación de texto en modo conversacional y de razonamiento, con etiquetas think para el modo de pensamiento.
-- Razonamiento multi-paso y resolución de problemas complejos gracias a la ventana de contexto de 524.288 tokens.
-- Generación de código, con rendimiento medido específicamente en tareas de coding (51,26 tok/s en content-bench code).
-- Decodificación especulativa adaptativa mediante modelo borrador, que acelera la generación sin cambiar los pesos principales.
-- Servicio de API compatible con OpenAI en el nodo de cabecera (rank 0, puerto 8000).
-- Soporte de múltiples flujos concurrentes (4 streams) con capacidad de KV agregada de ~2,1 M tokens.
-- Comportamiento sin rechazos (uncensored) por la edición de abliteration.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Tool calling / function calling: no disponible en la información proporcionada.
+- Generación de texto en pipeline `text-generation`.
+- Razonamiento y generación de código: capacidades heredadas del modelo base `moonshotai/Kimi-K3.1-Pro`, aunque no se documentan resultados que las cuantifiquen.
+- Comportamiento "unrestricted": el ajuste *abliterated*/*uncensored* reduce los mecanismos de rechazo del modelo base, lo que cambia el perfil de respuestas ante peticiones sensibles.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible; el repositorio no declara idiomas.
+- Capacidades especiales (modo thinking, visión, audio): no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Investigación sobre alineación y seguridad: el modelo permite estudiar el efecto de la abliteration sobre el comportamiento de rechazo en un modelo frontera, comparando respuestas con el checkpoint base de Moonshot AI en entornos controlados y con revisión ética.
-- Procesamiento de documentos extensos: con 524.288 tokens de contexto por secuencia, se puede ingerir un corpus completo (por ejemplo, un repositorio de código o un expediente legal) y hacer preguntas sobre él sin fragmentación ni recuperación externa.
-- Generación de código en pipelines internos: el rendimiento medido de 51 tok/s en coding y la API compatible con OpenAI permiten integrarlo en herramientas de autocompletado o revisión de código dentro de una infraestructura propia.
-- Despliegue en clústeres de borde: el patrón TP16 sobre 16 DGX Spark sirve como referencia para servir modelos masivos en hardware compacto y de bajo consumo, útil para laboratorios con espacio o potencia limitados.
-- Evaluación de infraestructura de inferencia: el runtime Flare con grafos capturados y especulación adaptativa permite medir latencia, throughput y escalado de contexto en un entorno reproducible (scripts de benchmark incluidos).
-- Experimentación con cuantización MXFP8: el checkpoint cuantizado permite estudiar la degradación de calidad frente al modelo en precisión completa en tareas de razonamiento y código.
-- Servicio de chat sin filtros para entornos de investigación cerrados: útil para estudiar respuestas del modelo en dominios sensibles bajo supervisión, nunca para aplicaciones de cara al público sin moderación adicional.
+- Investigación sobre seguridad y alineamiento: el ajuste *abliterated* permite estudiar cómo se comporta un MoE de gran escala cuando se eliminan las direcciones de rechazo, comparando respuestas frente al modelo base original en un entorno controlado de laboratorio.
+- Evaluación de despliegue en clúster DGX Spark: el repositorio está empaquetado para GB10 con tensor parallel 16 y RoCE, por lo que sirve como referencia para validar topologías de inferencia distribuida en hardware de memoria unificada.
+- Pruebas de cuantización 8-bit a gran escala: con 1504,3 GB de pesos en safetensors, el artefacto permite medir pérdida de calidad y throughput de esquemas de 8 bits sobre un MoE de gran tamaño.
+- Benchmarking de la librería `flare`: al ser un paquete específico de esa librería, es un caso de prueba para medir latencia, escalado de tensor parallel y estabilidad de la comunicación RoCE.
+- Generación de texto en pipelines internos sin filtros corporativos: en entornos donde se requiere control editorial propio y no se desea el filtrado por defecto del modelo base, el ajuste *uncensored* evita rechazos que interrumpen flujos de trabajo.
+- Reproducción de experimentos de fine-tuning: al estar documentada la cadena `moonshotai/Kimi-K3.1-Pro` → `audnai/penclaw-Kimi-K3.1-pro-unrestricted` → este repositorio, sirve para reproducir y auditar el efecto de cada etapa de ajuste.
 
 ## Benchmarks y rendimiento
 
-Los datos provienen del núcleo v3 (pesos base de Kimi-K3.1-Pro) y no se han re-medido sobre los pesos unrestricted. Configuración: NST6 adaptativo, relojes de GPU limitados a 2300 MHz, servidor caliente.
-
-| Métrica | Valor |
-|---|---|
-| Prefill | ~760 tok/s |
-| Decodificación en coding | 51,26 tok/s (content-bench code 12000) |
-| Decodificación en prosa | 30 tok/s |
-| NST7 adaptativo (referencia anterior) | 48,40 tok/s |
-| Dispersión entre ejecuciones | ±5 % |
-
-Escalado con la profundidad del contexto (llama-benchy 0.4.0, latencia, C=1, sin caché, generaciones de 1.500 tokens):
-
-| Tokens de prompt | TTFT | pp t/s | tg t/s (prosa) |
-|---:|---:|---:|---:|
-| 16.000 | 21,19 s | 755,1 | 29,41 |
-| 32.000 | 41,94 s | 763,1 | 30,29 |
-| 64.000 | 87,01 s | 735,6 | 32,04 |
-| 100.000 | 138,94 s | 719,7 | 28,22 |
-| 200.000 | 294,40 s | 679,4 | 29,93 |
-
-Concurrencia a cuatro flujos (NST6, 2300 MHz):
-
-| Modo | Agregado | Pico | Por flujo |
-|---|---:|---:|---:|
-| Prosa (decode-only, pp=0) | ~59-60 t/s | 77,0 t/s | ~15 t/s |
-| Coding (content2000) | ~83 t/s | no disponible | ~20-21 t/s |
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma desagregada; el repo ocupa 202,4 GB y se distribuye entre 16 nodos DGX Spark.
-- GPU objetivo: 16 × NVIDIA DGX Spark GB10 (arquitectura SM121, aarch64), una por nodo, con paralelismo tensorial 16.
-- Interconexión: fabric RoCE entre los 16 nodos; el binario Flare incluido incorpora las personalizaciones de transporte TP16 para GB10.
-- No cabe en una GPU de consumo individual: requiere el clúster completo de 16 nodos para el despliegue previsto.
-- Despliegue: runtime Flare (`flare run` con `--rank` 0..15 y rendezvous por puerto, por ejemplo 29911); API compatible con OpenAI en el rank 0.
-- Alternativas de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponibles para este formato; el autor indica que los binarios Flare upstream fallan la verificación de confianza o el handshake de transporte.
-- Latencia: TTFT de 21,19 s con 16.000 tokens de prompt y 294,40 s con 200.000 tokens; primera latencia de token en decode-only de 2,26 s.
-- Throughput: ~760 tok/s de prefill y 51 tok/s en coding en la configuración medida.
+- VRAM estimada: no disponible. El tamaño del repositorio (1504,3 GB) es el tamaño de los ficheros en disco, no una medida directa de memoria de inferencia; el recuento de parámetros no está verificado y no debe inferirse de él.
+- GPU recomendadas: el repositorio está etiquetado para GB10 (SM121) en nodos DGX Spark con tensor parallel 16 y RoCE. No se documentan otras configuraciones.
+- GPU de consumo: no hay información que confirme que el modelo quepa en una GPU de consumo (RTX 4090, etc.); el tamaño del artefacto hace improbable su ejecución en una única GPU consumer.
+- Opciones de despliegue: librería `flare` (según el campo `library` del repositorio). No se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Kimi-K3.1-Pro Unrestricted (Flare GB10 TP16) | no disponible (MoE) | 524.288 | kimi-k3.1-pro + términos Audn AI | Acceso manual, runtime propietario Flare |
-| moonshotai/Kimi-K3.1-Pro | no disponible | no disponible | kimi-k3.1-pro | Público en Hugging Face |
-| audnai/penclaw-Kimi-K3.1-pro-unrestricted | no disponible | no disponible | términos de Audn AI | Acceso manual |
-| Inferact/Kimi-K3.1-Pro-DSpark (modelo borrador) | no disponible | no disponible | no disponible | Público en Hugging Face |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ciprianv/kimi-k3.1-pro-unrestricted-dspark-flare-gb10-tp16 | no disponible | no disponible | sin benchmarks publicados | kimi-k3.1-pro (`other`) | restringida (gated) |
+| moonshotai/Kimi-K3.1-Pro | no disponible | no disponible | no disponible en esta ficha | no disponible | modelo base de referencia |
+| audnai/penclaw-Kimi-K3.1-pro-unrestricted | no disponible | no disponible | no disponible | no disponible | modelo intermedio de la cadena de fine-tune |
 
-No se dispone de datos de rendimiento de los modelos base o intermedios para una comparación cuantitativa; los benchmarks publicados corresponden únicamente a esta preparación Flare.
+No se dispone de datos suficientes para comparar parámetros, contexto o rendimiento con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- La abliteration elimina los mecanismos de rechazo: el modelo puede generar contenido dañino, ilegal o inexacto sin advertencia; no es apto para aplicaciones de cara al público sin moderación externa.
-- Riesgo elevado de alucinación y de respuestas inseguras por la combinación de abliteration y ausencia de filtros.
-- Licencia restrictiva: Kimi K3.1-Pro License de Moonshot AI más los términos de Audn AI para el checkpoint unrestricted; el acceso es manual y puede revocarse en cualquier momento. Verificar compatibilidad con uso comercial antes de desplegar.
-- Dependencia de un runtime propietario (Flare) y de un binario concreto: los binarios upstream fallan la verificación de confianza o el handshake de transporte, lo que limita la portabilidad.
-- El despliegue requiere 16 nodos DGX Spark con RoCE; no es viable en infraestructura convencional de GPU.
-- Los benchmarks publicados se midieron sobre los pesos base, no sobre los unrestricted; el autor no garantiza que se reproduzcan con los pesos modificados.
-- Discrepancia entre los parámetros reportados en safetensors (57,6 M) y el tamaño del repo (202,4 GB), lo que sugiere que el recuento de parámetros puede estar incompleto o mal reportado; tratar con cautela.
-- Idiomas soportados no documentados; el comportamiento multilingüe no está verificado.
-- La firma del editor (`ciprianv`) debe aceptarse manualmente en cada nodo en la primera carga; revisar la huella de la clave antes de aceptar.
+- El ajuste *abliterated*/*uncensored* reduce los mecanismos de rechazo: el modelo puede producir contenido que el modelo base bloquearía, con implicaciones legales y de seguridad en producción.
+- Riesgo de alucinación: no evaluado; no hay benchmarks publicados que permitan estimarlo.
+- Sesgos conocidos: no documentados en el repositorio.
+- Idiomas soportados: no declarados, por lo que no se garantiza cobertura multilingüe.
+- Licencia `kimi-k3.1-pro` (categoría `other`): es obligatorio revisar los términos del modelo base y del fine-tune intermedio antes de cualquier uso comercial; la licencia no es estándar y puede imponer restricciones adicionales.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que puede limitar la automatización de descargas en CI/CD.
+- Dependencia de hardware específico: el empaquetado está pensado para GB10/SM121 con tensor parallel 16 y RoCE; su portabilidad a otras topologías no está documentada.
+- El recuento de parámetros del repositorio no está verificado; no deben extraerse conclusiones de tamaño o VRAM a partir de él.
+- Repositorio con 0 descargas y 1 like en el momento de la consulta: no hay evidencia comunitaria de validación ni de estabilidad en producción.
+- Fecha de creación y actualización (diciembre de 2026) corresponden a los metadatos del repositorio; no hay historial de versiones documentado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ciprianv/kimi-k3.1-pro-unrestricted-dspark-flare-gb10-tp16
+- Repositorio en Hugging Face: https://huggingface.co/ciprianv/kimi-k3.1-pro-unrestricted-dspark-flare-gb10-tp16
 - Modelo base: https://huggingface.co/moonshotai/Kimi-K3.1-Pro
-- Checkpoint unrestricted de Audn AI: https://huggingface.co/audnai/penclaw-Kimi-K3.1-pro-unrestricted
-- Modelo borrador: https://huggingface.co/Inferact/Kimi-K3.1-Pro-DSpark
-- Repositorio del runtime: https://github.com/ciprianveg/gb10-hyperflare (rama `k31-gb10-tp16`)
+- Fine-tune intermedio: https://huggingface.co/audnai/penclaw-Kimi-K3.1-pro-unrestricted

@@ -2,50 +2,45 @@
 
 ## Resumen
 
-`namuguru/graft-ginkgo-410m-skew-2k` es un artefacto de interpretabilidad publicado en Hugging Face por el usuario namuguru, no un modelo de lenguaje generativo. Sus etiquetas lo identifican como un crosscoder y un sparse autoencoder (SAE) entrenado sobre el dataset `namuguru/canopy-crosscoder`, lo que lo sitúa en la familia de herramientas para descomponer activaciones internas de redes neuronales en características interpretables. El sufijo "410m" sugiere que se extrajo de las activaciones de un modelo de aproximadamente 410 millones de parametros, y "skew-2k" apunta a una configuracion de 2.000 caracteristicas con algun tipo de sesgo (skew) en el entrenamiento.
+`namuguru/graft-ginkgo-410m-skew-2k` es un artefacto de investigación publicado por el usuario `namuguru` en Hugging Face, etiquetado como *crosscoder* y *sparse-autoencoder* con fines de interpretabilidad y estudio de dinámicas de entrenamiento. No se trata de un modelo de lenguaje generativo, sino de un componente auxiliar (un crosscoder entrenado sobre representaciones internas de un modelo base de aproximadamente 410M de parámetros, a juzgar por el identificador) que permite analizar cómo evolucionan las características aprendidas durante el entrenamiento.
 
-El interes de este tipo de artefactos es metodologico: permite a investigadores analizar la dinamica de entrenamiento y la estructura de representaciones internas de un modelo base, identificando caracteristicas monosenmanticas y su evolucion. El repositorio ocupa 0,6 GB, coherente con un SAE de 2.000 features sobre un modelo de 410M, y su acceso esta restringido (gated), por lo que requiere aceptar condiciones en Hugging Face antes de descargarlo.
-
-No se dispone de informacion sobre la arquitectura exacta del modelo base, el dataset de entrenamiento del crosscoder mas alla de su nombre, ni resultados de evaluacion. La licencia figura como "other", sin que se detallen sus terminos en la informacion proporcionada.
+El repositorio ocupa 0,6 GB y está asociado al dataset `namuguru/canopy-crosscoder`. La información pública disponible es mínima: no se declaran idiomas, pipeline, parámetros ni contexto, y el acceso está restringido (gated), por lo que es necesario aceptar condiciones en Hugging Face antes de descargarlo. Su relevancia es acotada al ámbito de la interpretabilidad mecanicista y la monitorización de entrenamiento, no al despliegue de aplicaciones de IA generativa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | crosscoder / sparse autoencoder (SAE) |
-| Parametros totales | no disponible (2.000 caracteristicas segun el nombre del repo) |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | Crosscoder (sparse autoencoder sobre representaciones internas); arquitectura del modelo base no disponible |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | other (terminos no detallados) |
-| Formato de pesos | no disponible (repo de 0,6 GB) |
+| Licencia | other (condiciones no detalladas; acceso gated) |
+| Formato de pesos | no disponible (tamano del repo: 0,6 GB) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del crosscoder. Por las etiquetas (`crosscoder`, `sparse-autoencoder`, `interpretability`, `training-dynamics`) se trata de un SAE entrenado para descomponer activaciones de un modelo base en una base dispersa de caracteristicas, con un enfoque orientado al estudio de la dinamica de entrenamiento. El nombre "graft-ginkgo-410m-skew-2k" indica que el crosscoder se entreno sobre un modelo de ~410M de parametros, con 2.000 caracteristicas y alguna variante de sesgo (skew) en la formulacion de la perdida o del muestreo.
+El modelo se etiqueta como `crosscoder` y `sparse-autoencoder`, lo que indica un diccionario disperso entrenado para descomponer activaciones de una o varias capas de un transformer en características interpretables. El sufijo `410m` sugiere que el modelo base analizado ronda los 410 millones de parámetros (típico de la familia Pythia-410M), y `skew-2k` apunta a una configuración con 2.000 características y algún tipo de sesgo (*skew*) en la distribución o en el muestreo de entrenamiento. El dataset asociado, `namuguru/canopy-crosscoder`, probablemente contiene las activaciones o los datos de entrenamiento del crosscoder.
 
-El dataset asociado es `namuguru/canopy-crosscoder`, del que no se dispone de detalles sobre numero de tokens, composicion ni procedimiento de recoleccion de activaciones. Tampoco se documenta si hubo etapas de RLHF, DPO o ajuste fino, algo por otra parte ajeno a un SAE. No se han publicado innovaciones tecnicas adicionales en la informacion proporcionada.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO (poco probable en un crosscoder) ni innovaciones técnicas concretas más allá de las implícitas en la técnica de crosscoding. Tampoco se documenta la función de pérdida, la tasa de dispersión objetivo ni el método de normalización.
 
 ## Capacidades
 
-- Extraccion de caracteristicas interpretables a partir de activaciones internas de un modelo de ~410M de parametros.
-- Analisis de dinamica de entrenamiento: el nombre del repo sugiere que el crosscoder esta disenado para estudiar como evolucionan las caracteristicas a lo largo del entrenamiento del modelo base.
-- Descomposicion dispersa de representaciones (sparse autoencoding) con 2.000 caracteristicas.
-- Soporte de tool calling / function calling: no disponible (no es un modelo generativo).
-- Soporte de agentes y multi-step reasoning: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (thinking mode, vision, audio): no disponible.
+- Análisis de representaciones internas: descompone activaciones de un transformer en características dispersas e interpretables.
+- Estudio de dinámicas de entrenamiento: el etiquetado `training-dynamics` sugiere que el crosscoder se entrenó para comparar características entre checkpoints o entre modelos.
+- Comparación entre modelos o capas: los crosscoders permiten alinear características compartidas entre distintos modelos o momentos del entrenamiento.
+- No genera texto, no soporta tool calling, no tiene modo de razonamiento, no procesa visión ni audio y no ofrece capacidades multilingües.
 
 ## Casos de uso
 
-- Analisis de interpretabilidad mecanicista: cargar el crosscoder y proyectar activaciones del modelo base de 410M para identificar caracteristicas monosenmanticas y su frecuencia de activacion.
-- Estudio de dinamica de entrenamiento: comparar las caracteristicas aprendidas en distintos checkpoints del modelo base para trazar cuando emerge cada concepto.
-- Auditoria de sesgos y comportamientos: inspeccionar que caracteristicas se activan ante entradas sensibles y correlacionarlas con sesgos observados en la salida del modelo base.
-- Investigacion de seguridad de IA: localizar direcciones de activacion asociadas a comportamientos no deseados y evaluar tecnicas de steering o ablacion.
-- Docencia y divulgacion: usar un SAE de 2.000 features sobre un modelo pequeno como ejemplo practico en cursos de interpretabilidad, dado su tamano manejable (0,6 GB).
-- Reproducibilidad metodologica: servir de referencia para comparar variantes de entrenamiento de crosscoders (por ejemplo, con y sin sesgo) sobre el mismo modelo base.
-- Desarrollo de pipelines de analisis: integrar el crosscoder en herramientas de visualizacion de caracteristicas (dashboards tipo Neuronpedia) para exploracion interactiva.
+- Investigación en interpretabilidad mecanicista: analizar qué características aprende un modelo de ~410M parámetros y cómo se organizan en su espacio de activaciones.
+- Monitorización de dinámicas de entrenamiento: comparar las características extraídas en distintos checkpoints para detectar cuándo emerge una capacidad concreta.
+- Auditoría de sesgos y comportamientos: identificar características asociadas a tópicos sensibles mediante inspección de los diccionarios aprendidos.
+- Estudio de transferencia entre modelos: usar el crosscoder para medir cuántas características son compartidas entre dos modelos de tamaño similar.
+- Docencia e investigación académica: material reproducible para cursos sobre sparse autoencoders y crosscoders, dado el tamaño manejable del repo (0,6 GB).
+- Depuración de modelos base: localizar características que activen comportamientos indeseados antes de un despliegue, como paso previo a técnicas de edición o ablación.
+- No es adecuado para atención al cliente, generación de código, agentes ni ninguna aplicación de inferencia generativa.
 
 ## Benchmarks y rendimiento
 
@@ -53,35 +48,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precision; un SAE de 2.000 features sobre un modelo de 410M suele requerir menos de 2 GB en FP16, pero es una estimacion, no un dato publicado.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060 o superior) deberia bastar para cargar el crosscoder; para ejecutar el modelo base de 410M en paralelo se recomienda al menos 8 GB de VRAM.
-- Cabe en GPU consumer: si, previsiblemente en GPUs con 6-8 GB o mas, aunque el dato no esta confirmado.
-- Opciones de despliegue: no disponible; al ser un artefacto de interpretabilidad, el despliegue tipico seria via PyTorch y librerias de SAE (por ejemplo, SAELens o TransformerLens), no via vLLM, llama.cpp u Ollama.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no disponible; el repo pesa 0,6 GB, por lo que la inferencia del crosscoder cabría en cualquier GPU consumer con al menos 2-4 GB de VRAM, pero el coste real depende de las activaciones del modelo base que se deban capturar.
+- GPU recomendadas: no disponible. Para entrenar o ejecutar el crosscoder sobre activaciones de un modelo de 410M, una RTX 3090/4090 (24 GB) es suficiente; para reproducir el pipeline completo con el modelo base, también.
+- Cabe en GPU consumer: sí, previsiblemente, dado el tamaño del artefacto.
+- Opciones de despliegue: no disponible; al no ser un modelo generativo, no aplican vLLM, llama.cpp, Ollama ni TGI. El uso típico sería mediante scripts de PyTorch o librerías de interpretabilidad (por ejemplo, `sae-lens` o `nnsight`), aunque no se confirma en la información proporcionada.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros / features | Contexto | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| namuguru/graft-ginkgo-410m-skew-2k | Crosscoder / SAE | 2.000 features (segun nombre) | no disponible | other | Gated en HF |
-| SAEs publicos de GPT-2 small (p. ej. OpenAI / Joseph Bloom) | SAE | 24k-32k features | no aplica | MIT / Apache-2.0 | Publicos en HF |
-| Crosscoders de Llama-3-8B (comunidad) | Crosscoder | variable | no aplica | variable | Publicos en HF |
+| namuguru/graft-ginkgo-410m-skew-2k | Crosscoder / SAE | no disponible | no disponible | other (gated) | Restringida |
+| SAEs de Pythia-410M (p. ej. publicados por EleutherAI o comunidades de interpretabilidad) | Sparse autoencoder | no disponible | no disponible | variable (MIT/Apache en la mayoría) | Pública |
+| Crosscoders de Anthropic / publicaciones académicas | Crosscoder | no disponible | no disponible | no disponible | No disponible como pesos |
 
-La comparacion es orientativa: no se dispone de datos de rendimiento del artefacto de namuguru, y las alternativas citadas corresponden a trabajos de interpretabilidad ampliamente conocidos, no a modelos generativos comparables en capacidades.
+No se dispone de datos suficientes para una comparativa cuantitativa rigurosa; las alternativas citadas son referencias cualitativas del ecosistema de interpretabilidad.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar el repositorio.
-- Licencia "other": los terminos no estan detallados en la informacion disponible, por lo que el uso comercial requiere verificacion previa con el autor.
-- No es un modelo generativo: no produce texto, codigo ni respuestas; su uso esta limitado al analisis de activaciones.
-- Sesgos conocidos: no disponible; al derivarse de un modelo base de 410M, el crosscoder puede heredar y reflejar los sesgos de dicho modelo.
-- Riesgo de alucinacion: no aplica en el sentido habitual, pero las caracteristicas extraidas pueden no ser monosenmanticas y llevar a interpretaciones erroneas si no se validan.
-- Limitaciones de contexto o idioma: no disponible; depende del modelo base sobre el que se entreno.
-- Caveat para produccion: al ser un artefacto de investigacion con 0 descargas y 0 likes, no hay evidencia de validacion por la comunidad; conviene tratarlo como material experimental.
-- El nombre del repo sugiere configuracion "skew-2k", pero no se documenta en que consiste ese sesgo ni su impacto en la calidad de las caracteristicas.
+- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face, y la licencia `other` no detalla si se permite uso comercial.
+- Información muy escasa: no se documentan parámetros, contexto, idiomas ni formato de pesos, lo que dificulta su reproducibilidad.
+- No es un modelo generativo: no debe evaluarse con benchmarks de LLM ni usarse para tareas de inferencia de texto.
+- Dependencia del modelo base: la validez de las características extraídas depende del modelo sobre el que se entrenó el crosscoder, que no se especifica explícitamente.
+- Riesgo de interpretaciones erróneas: las características de un SAE/crosscoder no son necesariamente causales ni exhaustivas; pueden existir características no capturadas o mezcladas.
+- Sin garantías de mantenimiento: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que sugiere un artefacto de investigación sin soporte comunitario.
+- Fecha de creación futura en los metadatos (2026-12-11): conviene verificar la integridad y procedencia del repositorio antes de confiar en él.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/namuguru/graft-ginkgo-410m-skew-2k
-- Dataset asociado: https://huggingface.co/datasets/namuguru/canopy-crosscoder
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion disponible.
+- Dataset asociado: https://huggingface.co/datasets/namuguru/canopy-crosscoder (referenciado en los tags; no se ha verificado su existencia)
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información proporcionada.

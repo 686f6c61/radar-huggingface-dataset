@@ -5,7 +5,7 @@
   "author": "ahrazzle",
   "url": "https://huggingface.co/ahrazzle/Hone-X-v3-50M-Byte",
   "created_at": "2026-12-12T08:26:52.000Z",
-  "updated_at": "2026-12-12T08:27:03.000Z",
+  "updated_at": "2026-12-18T13:46:20.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

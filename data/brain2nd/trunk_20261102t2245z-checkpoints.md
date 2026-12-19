@@ -2,50 +2,49 @@
 
 ## Resumen
 
-Brain2nd/trunk_20261102T2245Z-checkpoints es un repositorio de checkpoints intermedios de un entrenamiento de preentrenamiento a gran escala, no un modelo listo para inferencia. Lo publica el usuario Brain2nd y contiene el estado completo del entrenamiento (pesos en fp32, estado del optimizador AdamW y EMA) de una línea de preentrenamiento de aproximadamente 2B parámetros, con 24 capas y una dimensión de modelo de 2048, entrenada sobre hardware GB300 (NVIDIA). El checkpoint documentado en la model card corresponde a 64.000 millones de tokens procesados.
+`Brain2nd/trunk_20261102T2245Z-checkpoints` es un repositorio de checkpoints intermedios de un proceso de preentrenamiento a escala de 2B de parametros, publicado por el usuario Brain2nd. No se trata de un modelo final listo para inferencia, sino de un archivo de estados de entrenamiento: cada directorio contiene los pesos en fp32 (`model.safetensors`), el estado completo del optimizador AdamW (`optimizer.safetensors`, con `exp_avg`, `exp_avg_sq`, `step` y EMA) y un `trainer.json` con metadatos del paso de entrenamiento (update, tokens consumidos, posicion en los datos y configuracion).
 
-El interés de este repositorio es fundamentalmente de investigación y reproducibilidad: permite reanudar el entrenamiento exactamente en el punto en que se dejó, auditar la evolución de los pesos o analizar la dinámica de optimización (momentos de AdamW, EMA) en un run de gran escala. No es un modelo conversacional ni un modelo ajustado; no se ha publicado información sobre tokenizador, datos de entrenamiento, idiomas ni licencia, y no incluye pipeline de inferencia.
+El repositorio documenta varias lineas de entrenamiento (tf_ctrl, trunk, trunk_v3, trunk_20261209T0708Z) con arquitecturas de tipo transformer de 24 capas y dimensiones ocultas de 2048 o 2560, entrenadas sobre un chip GB300. Los checkpoints cubren desde 0 hasta 76.000 millones de tokens procesados, con el tokenizador MiniCPM5 como base. Su relevancia es de caracter tecnico y de investigacion: permite auditar la evolucion del entrenamiento, reanudar lineas desde cualquier punto y estudiar el comportamiento de modelos a lo largo de su preentrenamiento, aunque no ofrece un modelo desplegable con capacidades de chat o instrucciones.
 
-La relevancia es limitada para desarrolladores que buscan un modelo utilizable, pero alta para quienes estudian infraestructura de entrenamiento, quieren inspeccionar checkpoints intermedios de un run de 2B en GB300 o necesitan material para experimentos de reanudación y análisis de estados del optimizador. El tamaño del repositorio (8,2 GB) es coherente con pesos y estados de optimización de un modelo de ese tamaño, aunque no cubre todos los checkpoints listados en la serie.
+El tamano del repositorio (372,7 GB) refleja que almacena pesos y estados de optimizador en precision completa para multiples checkpoints, no un artefacto optimizado para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (tipo no especificado); 24 capas, dimensión de modelo 2048 |
-| Parametros totales | aproximadamente 2B (según el título de la model card, "2B pre-training lines") |
-| Parametros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en fp32) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (model.safetensors en fp32, optimizer.safetensors en fp32, trainer.json, SERIES.json) |
+| Arquitectura | Transformer, 24 capas, dimension oculta 2048 (lineas trunk) o 2560 (linea tf_ctrl) |
+| Parametros totales | Aproximadamente 2B (segun titulo de la model card: "2B pre-training lines") |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos en fp32 sin cuantizar) |
+| Idiomas soportados | No disponibles |
+| Licencia | No disponible |
+| Formato de pesos | safetensors (fp32) para pesos y estado del optimizador; JSON para metadatos |
 
 ## Arquitectura y entrenamiento
 
-La model card describe un transformer de 24 capas con dimensión de modelo 2048, entrenado en una línea de preentrenamiento de aproximadamente 2B parámetros sobre una GB300. No se detalla el tipo de atención, la función de activación, el tokenizador ni la composición del dataset. El checkpoint documentado (`trunk_20261209T0708Z/u00113234`) corresponde a 64.000 millones de tokens procesados y fue escrito el 12 de diciembre de 2026 a las 13:30 UTC.
+La model card describe lineas de preentrenamiento con arquitecturas transformer de 24 capas y dimension oculta de 2048 (lineas `trunk`, `trunk_v3`, `trunk_20261209T0708Z`) o 2560 (linea `tf_ctrl`), con aproximadamente 2B de parametros. El entrenamiento se realizo sobre una GPU GB300 y se documenta el progreso en tokens: la linea `tf_ctrl` llega a 10.000 millones de tokens, `trunk_v3` a 60.000 millones, `trunk_20261209T0708Z` a 76.000 millones y la linea `trunk_20261102T2245Z` (fork) a 60.000 millones.
 
-Cada directorio de checkpoint sigue la estructura `<run>/<checkpoint>/` e incluye los pesos en fp32, el estado completo del optimizador AdamW (`exp_avg`, `exp_avg_sq`, `step`) y la media móvil exponencial de los pesos (`ema`), también en fp32, además de un `trainer.json` con el update, los tokens, la posición en los datos y la configuración. Un fichero `SERIES.json` lista todos los ficheros con su tamaño y sha256. El autor indica que nada se reemplaza ni se borra, y que la copia de seguridad reanudable con el checkpoint más reciente y el estado de los datos está en el repositorio `Brain2nd/trunk_20261102T2245Z-backup`. No se mencionan técnicas como RLHF, DPO, decodificación especulativa ni atención lineal.
+Cada checkpoint incluye el estado completo del optimizador AdamW (momentos `exp_avg` y `exp_avg_sq`, `step` y media movil exponencial de pesos, `ema`) en fp32, lo que permite reanudar el entrenamiento de forma exacta. El repositorio tambien almacena los datos de entrenamiento asociados: manifiestos de ciclos, `state.json`, `progress.json`, listados de fuentes y streams de validacion (`val.tar`), asi como el tokenizador `tokenizer_minicpm5`. No se documenta el uso de RLHF, DPO ni tecnicas de alineacion; se trata exclusivamente de preentrenamiento. Tampoco se detalla la composicion del dataset ni innovaciones tecnicas como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- No se documentan capacidades de inferencia: el repositorio contiene checkpoints de preentrenamiento, no un modelo ajustado para tareas.
-- No hay información sobre generación de texto, razonamiento, código, matemáticas o visión.
-- No se indica soporte de tool calling ni function calling.
-- No se indica soporte de agentes ni razonamiento multi-paso.
-- No se indica capacidad multilingüe ni idiomas cubiertos.
-- Capacidad verificable: reanudación exacta del entrenamiento a partir del estado del optimizador y de la posición en los datos.
-- Capacidad verificable: auditoría e inspección de la evolución de pesos, momentos de AdamW y EMA a lo largo del run.
+- Generacion de texto base tras preentrenamiento (no se documenta ajuste por instrucciones ni chat).
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- Capacidades multilingues: no disponibles (idiomas no especificados).
+- No se documentan capacidades especiales (vision, audio, modo thinking, etc.).
+- El proposito principal es servir como checkpoint reanudable de investigacion, no como modelo de inferencia final.
 
 ## Casos de uso
 
-- Reanudación de entrenamiento: cargar `model.safetensors`, `optimizer.safetensors` y `trainer.json` para continuar el run desde el update y la posición de datos exactos, gracias a que el estado del optimizador está completo en fp32.
-- Análisis de dinámica de optimización: estudiar la evolución de `exp_avg`, `exp_avg_sq` y `ema` entre checkpoints para detectar inestabilidades, saturación de momentos o deriva de pesos en un run de 2B.
-- Investigación de infraestructura en GB300: usar los checkpoints como referencia para medir throughput, uso de memoria y comportamiento de escritura de checkpoints en hardware Blackwell de NVIDIA.
-- Reproducibilidad y auditoría: verificar la integridad de los artefactos mediante los sha256 de `SERIES.json` y comparar configuraciones registradas en `trainer.json`.
-- Fine-tuning desde un estado intermedio: partir de los pesos fp32 del checkpoint para experimentos de ajuste supervisado, asumiendo que se dispone del tokenizador y del pipeline del autor (no publicados).
-- Estudio de EMA frente a pesos crudos: comparar el rendimiento de los pesos con y sin la media móvil exponencial en evaluaciones downstream, un análisis habitual en runs largos de preentrenamiento.
-- Docencia y experimentación: material de partida para prácticas sobre estados de optimizador y reanudación de entrenamientos a escala de miles de millones de parámetros.
+- Reanudacion de entrenamiento: los checkpoints incluyen el estado completo del optimizador AdamW y el `trainer.json` con la posicion en los datos, lo que permite retomar la linea exactamente desde el paso guardado en un cluster con GB300 u otra GPU compatible.
+- Estudio de dinamica de entrenamiento: comparar checkpoints a 0, 20B, 40B, 60B y 76B tokens permite analizar como evolucionan las representaciones y la perdida a lo largo del preentrenamiento.
+- Auditoria de reproducibilidad: los archivos `SERIES.json` con sha256 y tamanos de cada fichero, junto con los manifiestos de datos, permiten verificar que el entrenamiento se realizo sobre los datos declarados.
+- Investigacion de tecnicas de optimizacion: al conservar `exp_avg`, `exp_avg_sq` y EMA en fp32, se pueden estudiar efectos de la EMA de pesos o experimentar con reanudaciones parciales del estado del optimizador.
+- Analisis de tokenizacion: el tokenizador MiniCPM5 incluido permite reproducir la tokenizacion exacta usada durante el preentrenamiento y evaluar su impacto en el modelo.
+- Base para ajuste posterior: los pesos preentrenados de las lineas `trunk` (2B, 24 capas) pueden servir como punto de partida para fine-tuning supervisado o continuacion de preentrenamiento en dominios especificos.
+- Validacion de pipelines de datos: los streams `val.tar` permiten reproducir las evaluaciones de validacion realizadas durante el entrenamiento.
 
 ## Benchmarks y rendimiento
 
@@ -53,34 +52,30 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; los pesos se publican en fp32, lo que para un modelo de aproximadamente 2B supone unos 8 GB solo en pesos, sin contar el estado del optimizador.
-- VRAM estimada para reanudar el entrenamiento: los pesos fp32 más el estado AdamW completo (dos momentos y EMA) implican del orden de 4 veces el tamaño de los pesos, es decir, varias decenas de GB, además de activaciones y gradientes; no se dispone de cifras oficiales.
-- GPU recomendadas: la model card menciona GB300 como hardware de entrenamiento; no se indican recomendaciones para inferencia.
-- Cabe en GPU de consumo: no confirmado; un modelo de 2B en fp32 podría caber en GPUs con 16-24 GB, pero no hay datos publicados sobre su ejecución.
-- Opciones de despliegue: no se documentan; al no incluir tokenizador ni configuración de inferencia, vLLM, llama.cpp, Ollama o TGI no pueden usarse sin trabajo adicional del autor.
+- VRAM estimada para inferencia: los pesos estan en fp32; un modelo de 2B en fp32 ocupa aproximadamente 8 GB solo en pesos, mas overhead de activaciones. No se proporcionan estimaciones oficiales.
+- GPU recomendadas: no disponible. El entrenamiento se realizo en GB300, pero no se documentan requisitos de inferencia.
+- Cabe en GPU consumer: previsiblemente si en tarjetas con 16 GB o mas en fp32, o menos si se convierte a fp16/bf16 (no se proporcionan pesos convertidos).
+- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI. Al ser checkpoints de preentrenamiento sin configuracion de chat, el despliegue requeriria trabajo adicional.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Brain2nd/trunk_20261102T2245Z-checkpoints | aproximadamente 2B | no disponible | no disponible | checkpoints de preentrenamiento en HF | Incluye estado de optimizador y EMA; no es un modelo de inferencia |
-| Modelos abiertos de aproximadamente 2B (p. ej., familias tipo Qwen, Gemma o Llama) | aproximadamente 1-3B | 8K-128K según modelo | licencias abiertas con condiciones variables | pesos y tokenizador publicados, listos para inferencia | No comparables directamente: son modelos ajustados y documentados; este repositorio es un estado de entrenamiento |
-
-No se dispone de información suficiente para una comparativa cuantitativa con alternativas concretas.
+No disponible. El repositorio no se presenta como un modelo final comparable a alternativas de la misma categoria, sino como un archivo de checkpoints de preentrenamiento de un modelo de 2B sin licencia ni idiomas declarados, lo que impide una comparacion significativa con modelos publicados como Llama, Qwen o Gemma.
 
 ## Limitaciones y advertencias
 
-- No es un modelo utilizable para inferencia: faltan tokenizador, configuración de generación y documentación de la arquitectura.
-- No se especifica licencia; no puede asumirse uso comercial ni redistribución.
-- No se documentan los datos de entrenamiento, por lo que no pueden evaluarse sesgos, toxicidad ni cobertura idiomática.
-- Riesgo de alucinación no evaluable: no hay benchmarks ni evaluaciones publicadas.
-- El checkpoint documentado corresponde a 64.000 millones de tokens, un estado intermedio; su calidad final es desconocida.
-- El repositorio ocupa 8,2 GB y contiene pesos y estados de optimizador en fp32; la descarga y el almacenamiento tienen un coste considerable.
-- La model card lista varios checkpoints de la serie, pero no se garantiza que todos estén presentes en este repositorio; el autor remite al repositorio de backup para el más reciente.
-- Las fechas de creación y actualización del repositorio (diciembre de 2026) y del entrenamiento son posteriores a la fecha habitual de referencia; conviene verificar la integridad de los artefactos con `SERIES.json`.
+- No es un modelo listo para uso en produccion: son checkpoints de preentrenamiento sin ajuste por instrucciones, sin configuracion de chat y sin evaluacion publicada.
+- Licencia no disponible: no se especifican terminos de uso comercial ni restricciones, lo que impide asumir permisos de redistribucion o uso comercial.
+- Idiomas no declarados: no se puede asumir cobertura multilingue ni calidad en castellano.
+- Riesgo de alucinacion: al ser un modelo base sin alineacion, la generacion de texto puede ser incoherente o inventar contenido; no se han documentado evaluaciones de seguridad.
+- Longitud de contexto no disponible: no se puede planificar su uso en tareas que requieran ventanas largas.
+- Gran tamano del repositorio (372,7 GB): la descarga completa es costosa; conviene seleccionar checkpoints concretos.
+- Pesos en fp32: el almacenamiento y la inferencia son mas costosos que en bf16/fp16; no se ofrecen versiones cuantizadas.
+- Algunos checkpoints fueron retirados del arbol (por ejemplo `trunk_20261209T0708Z/u00113234`), aunque permanecen en el historial del repositorio; hay que referenciar el commit adecuado para recuperarlos.
+- Sesgos conocidos: no disponibles.
 
 ## Enlaces
 
 - Repositorio de checkpoints: https://huggingface.co/Brain2nd/trunk_20261102T2245Z-checkpoints
 - Repositorio de backup reanudable: https://huggingface.co/Brain2nd/trunk_20261102T2245Z-backup
+- Tokenizador MiniCPM5 (referenciado en la model card): https://huggingface.co/openbmb/MiniCPM5 (enlace inferido del nombre del tokenizador; no confirmado en la informacion proporcionada)

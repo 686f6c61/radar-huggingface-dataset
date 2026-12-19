@@ -2,89 +2,99 @@
 
 ## Resumen
 
-cyberdef-vuln-qwen2.5-7b-devign es un adaptador LoRA (no un modelo completo) desarrollado por Pallav Pokhriyal sobre el modelo base Qwen/Qwen2.5-7B-Instruct. Su proposito es la deteccion defensiva de vulnerabilidades en codigo fuente: dado un fragmento de codigo, el adaptador emite un veredicto binario (`VERDICT: VULNERABLE` o `VERDICT: SAFE`) orientado a triaje de seguridad (blue team). No genera exploits ni reescribe el codigo para corregirlo.
+cyberdef-vuln-qwen2.5-7b-devign es un adaptador LoRA (PEFT) entrenado sobre el modelo base Qwen/Qwen2.5-7B-Instruct por Pallav Pokhriyal (pallav0101). Su tarea es la deteccion defensiva de vulnerabilidades en codigo C: dada una funcion, emite una etiqueta `VERDICT: VULNERABLE` o `VERDICT: SAFE` para triaje. Se entreno con QLoRA (4 bits nf4, r=16, alpha=32) sobre el split de entrenamiento de CodeXGLUE Devign, compuesto por funciones reales de C de FFmpeg y QEMU, eliminando las funciones que aparecen tambien en validacion o test.
 
-El adaptador forma parte de un estudio de escalado y evaluacion cruzada entre conjuntos de datos de vulnerabilidades. Esta variante concreta se entrena sobre CodeXGLUE Devign, un corpus de codigo C real extraido de proyectos como FFmpeg y QEMU. Segun la model card, es el primero de los modelos comparados en Devign con un AUROC aproximado de 0,627, una cifra modesta que refleja la dificultad intrinseca de la tarea.
+El repositorio tiene un estado particular: el propio autor lo marca como superseded y retira la afirmacion principal que aparecia en versiones anteriores de la model card (un AUROC de ~0,627 en Devign). La correccion (paper version 5, diciembre de 2026) explica que la comparacion se midio sin control de longitud y sobre un benchmark con etiquetas ruidosas, y que el adaptador de 7B entrenado en PrimeVul (no este) queda cerca del azar en pares emparejados por longitud (AUROC 0,5318 con error estandar 0,0176). Para este adaptador concreto no se reporta ninguna metrica controlada por longitud en la version 5 del paper.
 
-El modelo es relevante como ejemplo de especializacion mediante PEFT de un LLM generalista de 7B para una tarea acotada de seguridad, con un coste de almacenamiento muy bajo (el repositorio ocupa 0,2 GB al contener solo los pesos del adaptador). Su autoria lo situa como una pieza de investigacion mas que como una herramienta lista para produccion.
+Por tanto, el modelo es relevante como artefacto de reproducibilidad de un estudio metodologico sobre evaluacion de detectores de vulnerabilidades con LLM, y como ejemplo de buenas practicas de correccion cientifica, mas que como detector recomendado para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer decoder-only (Qwen2.5-7B-Instruct) |
-| Parametros totales | No disponible (adaptador LoRA con r=16, alpha=32; el modelo base tiene 7B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (heredada del modelo base Qwen2.5-7B-Instruct) |
-| Tipos de cuantizacion | Entrenado en 4-bit QLoRA (nf4); el adaptador se puede aplicar sobre el base en otros formatos |
-| Idiomas soportados | No disponible |
+| Arquitectura | LoRA (PEFT) sobre transformer decoder-only Qwen2.5-7B-Instruct |
+| Parametros totales | 7B (modelo base); rango LoRA r=16, alpha=32 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada del base Qwen2.5-7B-Instruct, no confirmada aqui) |
+| Tipos de cuantizacion | QLoRA 4-bit nf4 en entrenamiento; cuantizacion de inferencia no especificada |
+| Idiomas soportados | no disponible (la model card no lista idiomas; el base Qwen2.5 es multilingue) |
 | Licencia | MIT (adaptador); modelo base Apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Formato de pesos | safetensors (PEFT/LoRA), tamano del repo 0,2 GB |
 
 ## Arquitectura y entrenamiento
 
-El adaptador emplea LoRA con rango 16 y alpha 32, entrenado mediante QLoRA en cuantizacion 4-bit nf4 sobre Qwen/Qwen2.5-7B-Instruct. El modelo base es un transformer decoder-only de 7B parametros de la familia Qwen2.5, en su variante Instruct. El adaptador no modifica la arquitectura del base: anade matrices de bajo rango en las capas seleccionadas, de modo que en inferencia se combina con los pesos originales.
+El adaptador es un LoRA de rango 16 y alpha 32 aplicado mediante PEFT sobre Qwen/Qwen2.5-7B-Instruct, un modelo transformer decoder-only de 7.000 millones de parametros. El entrenamiento uso QLoRA en 4 bits (nf4) sobre el split de entrenamiento de CodeXGLUE Devign, con funciones reales en C de FFmpeg y QEMU y un filtrado explicito para eliminar funciones presentes en validacion o test (evitando fuga de datos). No se usaron salidas generadas por modelos ni de APIs comerciales como datos de entrenamiento.
 
-El entrenamiento se realizo sobre el split de CodeXGLUE Devign, compuesto por funciones C reales de FFmpeg y QEMU etiquetadas como vulnerables o seguras. La model card no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO; esos datos deben consultarse en el repositorio del proyecto (RESULTS.md). La innovacion principal no es arquitectonica sino metodologica: un estudio de escalado y evaluacion cruzada entre conjuntos de datos, con todas las metricas recalculadas a partir de salidas por caso registradas.
+La innovacion metodologica del proyecto no esta en la arquitectura sino en la evaluacion: el paper version 5 documenta que las metricas anteriores estaban confundidas por la longitud de las funciones y retira la afirmacion principal. Se introduce un control de longitud (comparacion en pares emparejados dentro de un 3 %) y se muestra que una puntuacion basada solo en la longitud de la funcion supera al adaptador de 7B entrenado en PrimeVul (AUROC 0,8205 frente a 0,7664 en 1.000 casos), y que en pares emparejados el adaptador cae a 0,5318. Este adaptador Devign no fue sometido a ese control en la version 5.
 
 ## Capacidades
 
-- Clasificacion binaria de codigo como vulnerable o seguro mediante la emision de `VERDICT: VULNERABLE` o `VERDICT: SAFE`.
-- Triaje asistido de seguridad sobre fragmentos de codigo, pensado para revision humana posterior.
-- Deteccion defensiva (blue team) orientada a CVE y patrones de codigo inseguro en C.
-- Uso conversacional heredado del modelo base Qwen2.5-7B-Instruct (text-generation, conversational).
-- Soporte de umbral de abtencion: la model card recomienda combinarlo con un umbral para descartar casos de baja confianza.
-- No genera exploits ni parchea codigo; su salida es unicamente el veredicto de clasificacion.
+- Clasificacion binaria de codigo C: emite `VERDICT: VULNERABLE` o `VERDICT: SAFE` para una funcion dada.
+- Tarea de seguridad defensiva (blue team): triaje de codigo, no generacion de exploits ni parcheo.
+- Conversacional y text-generation (pipeline declarado), heredado del modelo base.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible en la informacion proporcionada (el base Qwen2.5 es multilingue, pero el adaptador esta especializado en C).
+- Capacidades especiales: ninguna adicional documentada; no hay modo thinking ni vision ni audio.
 
 ## Casos de uso
 
-- Triaje preliminar en revision de codigo: integrar el adaptador en un pipeline de CI que clasifique funciones C nuevas y marque las sospechosas para revision manual, reduciendo el volumen de codigo que llega al analista.
-- Priorizacion de hallazgos en auditorias: dado un conjunto de funciones de un proyecto como FFmpeg o QEMU, usar el veredicto para ordenar la cola de revision por riesgo estimado.
-- Filtrado en herramientas SAST: complementar analizadores estaticos con una segunda senal basada en LLM para reducir falsos positivos antes de escalar a un humano.
-- Investigacion en deteccion de vulnerabilidades: servir como punto de comparacion en estudios de escalado y evaluacion cruzada entre datasets (Devign, PrimeVul), replicando la metodologia del autor.
-- Formacion y concienciacion: usar el modelo para etiquetar ejemplos didacticos de codigo seguro e inseguro en cursos de seguridad defensiva.
-- Generacion de candidatos para datasets: preetiquetar grandes volumenes de codigo C y enviar solo los casos marcados como vulnerables a anotacion humana, con revision obligatoria por el riesgo de falsos `SAFE`.
+- Estudio de reproducibilidad: ejecutar el adaptador con el codigo de ejemplo de la model card para reproducir los resultados del paper y analizar el efecto del confundido de longitud en detectores basados en LLM. Es el uso principal declarado por el autor.
+- Investigacion metodologica en evaluacion de LLM para seguridad: usar este adaptador como caso de estudio de como un benchmark con etiquetas ruidosas y sin control de longitud puede inflar metricas de deteccion de vulnerabilidades.
+- Senal asistencial en revision humana: integrar el veredicto como una senal adicional (nunca como gate autonomo) en una cola de triaje de revision de codigo C, manteniendo siempre un revisor humano en el bucle.
+- Docencia y formacion en seguridad defensiva: ilustrar con un ejemplo real de adaptador LoRA especializado en clasificacion de codigo y sus limitaciones estadisticas.
+- Comparacion de adaptadores PEFT: servir como linea base para comparar tecnicas de ajuste (LoRA, QLoRA, rangos, datos) en tareas de clasificacion de codigo.
+- Analisis de sesgos y confundidos en modelos de codigo: estudiar si el adaptador depende de caracteristicas superficiales (longitud de la funcion) en lugar del comportamiento del codigo, replicando el analisis de pares emparejados del paper.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor | Notas |
-|---|---|---|
-| AUROC en Devign | ~0,627 | Primer puesto entre los modelos comparados en Devign segun la model card |
+No se han publicado resultados de benchmarks vigentes para este adaptador en la informacion disponible. La model card retira explicitamente la cifra anterior (AUROC ~0,627 en Devign) por estar medida sin control de longitud y sobre un benchmark con etiquetas ruidosas. El paper version 5 no reporta ninguna metrica de deteccion actual para este adaptador.
 
-No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni otros benchmarks generales para este adaptador. La unica metrica reportada es el AUROC en Devign, recalculado a partir de las salidas por caso registradas en el repositorio del proyecto.
+Datos de referencia del paper version 5 (corresponden al adaptador de 7B entrenado en PrimeVul, no a este):
+
+| Medicion | Resultado |
+|---|---|
+| AUROC en muestra de 200 casos (retirado) | ~0,786 (retirado) |
+| AUROC en muestra de 1.000 casos (PrimeVul 7B) | 0,7664 |
+| AUROC de puntuacion solo por longitud (1.000 casos) | 0,8205 |
+| AUROC en 537 pares emparejados por longitud (PrimeVul 7B) | 0,5318 (SE 0,0176) |
+| AUROC de longitud sola en pares emparejados | 0,4998 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el adaptador en si ocupa unos 0,2 GB; el modelo base de 7B requiere aproximadamente 14-16 GB en FP16 y 4-6 GB en cuantizacion 4-bit.
-- GPU recomendadas: A100, H100 o L40S para despliegue en servidor; RTX 4090 o RTX 3090 (24 GB) para FP16 en una sola GPU.
-- Cabe en GPU de consumo: si, en RTX 4090/3090 en FP16, y en GPUs de 8-12 GB si se cuantiza el base a 4-bit.
-- Opciones de despliegue: transformers + peft (metodo indicado en la model card), vLLM o TGI fusionando el adaptador con el base, y llama.cpp/Ollama si se convierte a GGUF.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: el adaptador ocupa 0,2 GB; el modelo base Qwen2.5-7B-Instruct en fp16 requiere aproximadamente 14-16 GB de VRAM, y en cuantizacion 4 bits aproximadamente 5-6 GB (estimacion orientativa, no confirmada en la model card).
+- GPU recomendadas: A100, H100 o L40S para fp16; RTX 4090 (24 GB) permite fp16 y cuantizacion; GPUs consumer de 8-12 GB solo con cuantizacion 4 bits.
+- Cabe en consumer GPU: si, con cuantizacion 4 bits en GPUs de 8 GB o mas; en fp16 requiere 16 GB o mas.
+- Opciones de despliegue: transformers + peft (metodo documentado por el autor); vLLM, llama.cpp, Ollama y TGI no estan documentados para este adaptador concreto (el adaptador PEFT debe fusionarse o cargarse con el base).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| cyberdef-vuln-qwen2.5-7b-devign | 7B (base) + LoRA r=16 | No disponible | AUROC ~0,627 en Devign | MIT (adaptador) / Apache-2.0 (base) | Hugging Face |
-| cyberdef-vuln-qwen2.5-7b-primevul | 7B (base) + LoRA | No disponible | No disponible; descrito como el mejor adaptador por defecto | MIT (adaptador) | Hugging Face |
-| Qwen/Qwen2.5-7B-Instruct | 7B | No disponible en la informacion proporcionada | No disponible | Apache-2.0 | Hugging Face |
+| cyberdef-vuln-qwen2.5-7b-devign | 7B (base) + LoRA | no disponible | sin metrica vigente (retirada) | MIT (adaptador) / Apache-2.0 (base) | Hugging Face |
+| cyberdef-advisory-verify-qwen3.8-27b | 27B (base) + LoRA | no disponible | resultado principal del paper v5 (verificacion condicionada por advisory) | no disponible | Hugging Face (sucesor) |
+| Qwen/Qwen2.5-7B-Instruct | 7B | no disponible en esta ficha | modelo base generalista | Apache-2.0 | Hugging Face |
 
-La model card menciona otros tamanos del mismo estudio de escalado en el repositorio del proyecto, pero no se aportan sus especificaciones ni resultados en la informacion disponible.
+No se dispone de datos de benchmarks comparables para otros detectores de vulnerabilidades en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modo de fallo peligroso es un veredicto falso `SAFE`: la model card exige mantener siempre un revisor humano en el bucle.
-- No apto para gating autonomo de seguridad ni para generar exploits o corregir codigo.
-- Rendimiento modesto: AUROC ~0,627 en Devign indica una capacidad discriminativa limitada; para etiquetas curadas se recomienda la variante PrimeVul.
-- Entrenado exclusivamente sobre codigo C de Devign (FFmpeg/QEMU); el comportamiento en otros lenguajes o dominios no esta documentado.
-- Idiomas soportados no especificados; el modelo base es multilingue pero la especializacion es sobre codigo.
-- Licencia MIT para el adaptador y Apache-2.0 para el base: el uso comercial esta permitido bajo los terminos de ambas, pero debe verificarse la combinacion en cada despliegue.
-- Sin descargas ni likes en el momento de la consulta, y sin validacion externa publicada: tratar como artefacto de investigacion.
-- No se han publicado datos de sesgo, robustez ante entradas adversarias ni evaluacion en produccion.
+- Estado superseded: el autor recomienda usar pallav0101/cyberdef-advisory-verify-qwen3.8-27b en su lugar; este repositorio se conserva solo para que los enlaces antiguos sigan funcionando.
+- Afirmacion retirada: la cifra de AUROC ~0,627 en Devign no debe citarse; el propio autor la retira por falta de control de longitud y ruido en las etiquetas.
+- Confundido de longitud: el adaptador no fue controlado por longitud; puede estar usando la longitud de la funcion como atajo en lugar de su comportamiento. El proyecto demostro este efecto en el adaptador PrimeVul de 7B, no en este.
+- Modo de fallo peligroso: un veredicto falso `SAFE`. Debe interpretarse como "no se ha encontrado vulnerabilidad por este modelo", nunca como garantia; mantener siempre revision humana.
+- Uso previsto: solo investigacion y estudio; como mucho, senal asistencial para un revisor humano. No apto para gating autonomo, generacion de exploits ni "arreglo" de codigo.
+- Alcance limitado: entrenado solo con funciones C de FFmpeg y QEMU (CodeXGLUE Devign); no hay evidencia de generalizacion a otros lenguajes o proyectos.
+- Idiomas y contexto: no documentados en la model card; el adaptador esta especializado en codigo C.
+- Licencia: adaptador MIT, base Apache-2.0; verificar terminos del base para uso comercial.
+- Sin datos de cuantizacion de inferencia ni de despliegue en servidores de alto rendimiento.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/pallav0101/cyberdef-vuln-qwen2.5-7b-devign
-- Variante recomendada (PrimeVul): https://huggingface.co/pallav0101/cyberdef-vuln-qwen2.5-7b-primevul
-- Repositorio del proyecto (resultados, receta, integridad): https://github.com/pallav0107/cyberdef-llm
+- Modelo sucesor: https://huggingface.co/pallav0101/cyberdef-advisory-verify-qwen3.8-27b
+- Paper (version 5, DOI concepto): https://doi.org/10.5281/zenodo.24206850
+- Codigo, resultados por caso y notas de correccion: https://github.com/pallav0107/cyberdef-llm
+- ORCID del autor: https://orcid.org/0009-0001-5356-7663
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct

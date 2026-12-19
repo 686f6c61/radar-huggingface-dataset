@@ -2,90 +2,87 @@
 
 ## Resumen
 
-LTX-2.5-CQ-Video-and-Image-Enhancer-LoRAs es una colección de dos adaptadores LoRA (uno para vídeo y otro para imagen) desarrollada por el usuario CQdesign sobre el modelo base LTX 2.5. Su propósito no es generar contenido desde cero, sino mejorar, restaurar y realzar la calidad de imágenes y vídeos antiguos, de baja resolución o de calidad deficiente. El autor insiste en que se trata de un realce generativo, no de un upscaler tradicional: el modelo reconstruye detalle mediante generación en lugar de interpolar píxeles.
+LTX-2.5-CQ-Video-and-Image-Enhancer-LoRAs es un conjunto de dos LoRAs (adaptadores de bajo rango) para el modelo generativo LTX 2.5, orientado a la mejora, restauracion y enhancement generativo de imagenes y videos de baja resolucion o mala calidad. Lo publica el usuario CQdesign en Hugging Face y se distribuye junto con flujos de trabajo (workflows) listos para usar, lo que indica que su uso previsto es mediante un entorno de generacion visual como ComfyUI u otro runner compatible con LoRAs de difusion.
 
-El repositorio incluye además flujos de trabajo de ComfyUI listos para usar, lo que convierte el conjunto en una solución práctica para pipelines de restauración audiovisual. La versión 2, publicada a finales de 2026, corrige artefactos de ghosting y produce resultados más naturales, y la actualización de diciembre añade un nodo de deflicker para mitigar parpadeos y desajustes de luminosidad en vídeo.
+El autor lo describe explicitamente como un "enhancement generativo" y no como un upscaler clasico: el modelo no interpola pixeles, sino que regenera detalle plausible. La version 2 corrige artefactos de ghosting presentes en la v1 y anade un flujo de trabajo que divide automaticamente videos largos en escenas y las recompone, evitando parpadeo y desajustes de color. El repositorio ocupa 4,1 GB e incluye pesos, workflows y ejemplos de video e imagen.
 
-La relevancia actual del proyecto radica en que ofrece resultados que el autor sitúa por encima de varios modelos comerciales, con un coste de procesamiento menor, y con licencia y especificaciones que no están documentadas en la información disponible. El repositorio ocupa 4,1 GB y acumula 207 likes pese a no registrar descargas en el momento de la consulta.
+Es relevante porque propone una alternativa open source a servicios comerciales de restauracion y mejora de video, con la ventaja de ejecutarse localmente y de integrarse en pipelines de postproduccion existentes.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre modelo base LTX 2.5 (arquitectura del base no disponible) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (el workflow recomienda VAE en bf16) |
-| Idiomas soportados | no disponible (la entrada es imagen/vídeo, no texto multilingüe) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre LTX 2.5, modelo generativo de difusion para video e imagen |
+| Parametros totales | no disponible (el repo ocupa 4,1 GB; no se detalla el reparto entre LoRAs, VAE y workflows) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (no aplica; modelo generativo, no de lenguaje) |
+| Tipos de cuantizacion | no disponible (se menciona un VAE en bf16: `ltx-2.5-video-vae-conv-bf16.safetensors`) |
+| Idiomas soportados | no disponible (no aplica) |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (VAE referenciado como `ltx-2.5-video-vae-conv-bf16.safetensors`) |
+| Formato de pesos | safetensors (LoRAs y VAE) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo base LTX 2.5 ni el proceso de entrenamiento de los LoRA. Se trata de adaptadores de bajo rango (LoRA) que se aplican sobre un modelo generativo de difusión para vídeo e imagen, presumiblemente un transformer de difusión, aunque este extremo no se confirma en la model card. El repositorio contiene dos variantes: una orientada a imagen y otra a vídeo, con flujos de trabajo separados.
+Se trata de dos LoRAs independientes sobre el modelo base LTX 2.5: una para imagen y otra para video. No se publican detalles sobre el rango de los adaptadores, el numero de pasos de entrenamiento, el dataset utilizado ni si hubo tecnicas de refinamiento como DPO o RLHF. El autor indica que la version 2 fue reentrenada para eliminar ghosting y producir resultados mas naturales.
 
-El autor no publica el número de tokens, la composición del dataset ni si se emplearon técnicas de RLHF o DPO, algo esperable en un LoRA de realce visual. La innovación técnica destacable es el uso de una VAE en versión convolucional (`ltx-2.5-video-vae-conv-bf16.safetensors`) que produce resultados más suaves; el autor advierte que la VAE estándar genera un aspecto sobresaturado que degrada la imagen. La versión 2 del LoRA elimina artefactos de ghosting y el workflow incorpora un nodo nativo de deflicker de ComfyUI para corregir parpadeos y desajustes de luminosidad.
+Un detalle tecnico destacado es la dependencia obligatoria de un VAE convolucional concreto (`ltx-2.5-video-vae-conv-bf16.safetensors`), que segun el autor produce imagenes mas suaves y de mayor calidad; usar el VAE estandar genera un aspecto sobreexagerado en nitidez. El flujo de trabajo nuevo realiza segmentacion automatica por escenas y recomposicion posterior, lo que permite procesar videos largos de una sola pasada y mitiga el flicker y las diferencias de color entre fragmentos.
 
 ## Capacidades
 
-- Realce generativo de imágenes de baja resolución o baja calidad, reconstruyendo detalle en lugar de interpolar.
-- Restauración y mejora de vídeo, incluyendo corrección de parpadeo y luminosidad mediante el nodo de deflicker.
-- Procesamiento sin prompt: el LoRA no requiere texto de entrada para funcionar.
-- Conversión opcional de la tasa de frames del vídeo de salida a la original mediante un subgrafo del workflow.
-- Reescalado opcional a resoluciones muy altas mediante un subgrafo adicional.
-- Integración nativa con ComfyUI mediante flujos de trabajo incluidos en el repositorio.
-- Eliminación de nodos de audio en el workflow actualizado para reducir consumo de recursos y acelerar el procesamiento.
-- No se documentan capacidades de tool calling, agentes, razonamiento multilingüe ni modo thinking, por tratarse de un modelo de visión generativa.
+- Enhancement generativo de imagenes de baja resolucion o baja calidad (restauracion de detalle, nitidez y color).
+- Enhancement generativo de video, con correccion de artefactos y mejora de consistencia temporal.
+- Procesamiento de videos largos mediante el workflow de division y recomposicion por escenas.
+- No requiere prompt: el autor indica que la LoRA funciona sin texto de condicionamiento.
+- Dos variantes especializadas: una para imagen y otra para video.
+- Integracion con workflows proporcionados por el autor (presumiblemente para ComfyUI u otro runner de difusion).
 
 ## Casos de uso
 
-- Restauración de archivo audiovisual: digitalizar y mejorar grabaciones antiguas o de baja resolución, usando el LoRA de vídeo junto con el nodo de deflicker para estabilizar la luminosidad entre frames.
-- Mejora de material para redes sociales: procesar clips de baja calidad antes de su publicación, con el subgrafo de reescalado para alcanzar resoluciones altas.
-- Recuperación de fotografías familiares: aplicar el LoRA de imagen sobre escaneos deteriorados para reconstruir detalle perdido, usando la VAE convolucional recomendada para evitar sobresaturación.
-- Preprocesado en pipelines de posproducción: integrar el workflow de ComfyUI como etapa previa a la edición, convirtiendo la tasa de frames de vuelta a la original para mantener la sincronización.
-- Mejora de material de stock o de dominio público: realzar metraje histórico antes de reutilizarlo en documentales o montajes, aprovechando que no se necesita prompt.
-- Prototipado rápido de restauración: validar la calidad de un proceso de mejora sobre muestras pequeñas antes de invertir en soluciones comerciales, dado el menor coste de procesamiento que el autor atribuye al modelo.
-- Normalización de calidad en catálogos de vídeo: homogeneizar la apariencia de clips heterogéneos corrigiendo parpadeos y desajustes de luminosidad con el nodo de deflicker.
+- Restauracion de archivo audiovisual: digitalizacion de grabaciones antiguas o de baja resolucion, donde la LoRA regenera detalle y reduce artefactos de compresion sin necesidad de prompts.
+- Postproduccion de video independiente: mejora de material rodado con camaras de gama baja o movil antes de montaje final, usando el workflow de segmentacion por escenas para clips de varios minutos.
+- Mejora de miniaturas y material grafico para redes: enhancement de imagenes de producto o capturas de baja calidad para publicacion en web y redes sociales.
+- Restauracion de fotografia personal: recuperacion de fotos escaneadas o comprimidas, con la ventaja de ejecutarse localmente sin subir material privado a servicios en la nube.
+- Preparacion de datasets de entrenamiento: mejora previa de imagenes y videos de baja calidad antes de usarlos como datos de entrenamiento de otros modelos generativos.
+- Flujos de trabajo en lote para estudios pequenos: procesamiento por lotes de clips cortos con el workflow "for short video clips" y de videos largos con el nuevo workflow de escenas, evitando edicion manual.
+- Prototipado de pipelines de difusion: base para desarrolladores que quieran integrar enhancement generativo en herramientas propias sobre LTX 2.5.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor afirma que los resultados superan a varios modelos comerciales y que el procesamiento es más rápido, pero no aporta métricas cuantitativas (PSNR, SSIM, LPIPS ni comparativas numéricas) en la model card.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor afirma que los resultados son "mejores que muchos modelos comerciales" y mas rapidos de procesar, pero no aporta metricas objetivas (PSNR, SSIM, LPIPS ni comparativas cuantitativas).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Depende del modelo base LTX 2.5 y de la resolución de vídeo o imagen procesada.
-- GPU recomendadas: no disponibles en la información proporcionada. El uso de VAE en bf16 sugiere GPUs con soporte de precisión bfloat16 (serie RTX 30/40, A100, H100).
-- ¿Cabe en GPU de consumo? No confirmado. El repositorio pesa 4,1 GB solo en LoRA y workflows, por lo que el modelo base requiere recursos adicionales.
-- Opciones de despliegue: ComfyUI, con flujos de trabajo incluidos en el repositorio. El autor recomienda actualizar ComfyUI a una versión reciente para disponer del nodo de deflicker nativo.
-- Latencia y throughput: no disponibles. El autor indica que el workflow actualizado es más rápido y consume menos recursos al haber eliminado los nodos de audio.
+- VRAM estimada: no disponible. El repo pesa 4,1 GB, pero no se detalla el consumo en inferencia; al tratarse de LoRAs sobre LTX 2.5, la VRAM vendra determinada principalmente por el modelo base y la resolucion de salida.
+- GPU recomendadas: no disponible. No se especifican modelos de GPU en la informacion proporcionada.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: el autor distribuye workflows propios (carpeta `Workflow` del repositorio), lo que sugiere un runner de difusion tipo ComfyUI; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponible. El autor solo afirma cualitativamente que es "mas rapido de procesar" que muchos modelos comerciales.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| LTX-2.5-CQ-Video-and-Image-Enhancer-LoRAs | LoRA sobre LTX 2.5 | Realce generativo de vídeo e imagen | no disponible | Hugging Face, 207 likes |
-| Topaz Video AI | Producto comercial | Upscaling y restauración de vídeo | Propietaria | Comercial |
-| Real-ESRGAN | Red de superresolución | Upscaling de imagen | BSD-3 (habitual) | Open source |
-| Upscayl | Aplicación de escritorio | Upscaling de imagen basado en Real-ESRGAN | Open source | GitHub |
+No se dispone de datos cuantitativos para comparar con alternativas. A nivel cualitativo, el autor menciona que el resultado supera a "muchos modelos comerciales" de enhancement, pero no identifica cuales ni aporta cifras. Modelos comparables de la misma categoria (LoRAs de enhancement sobre modelos de video/imagen) no estan documentados en la informacion disponible.
 
-La comparación cuantitativa con alternativas no está disponible: el autor afirma superioridad sobre modelos comerciales sin aportar métricas, y no se documentan parámetros, contexto ni rendimiento medido del LoRA ni del base LTX 2.5.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| LTX-2.5-CQ-Video-and-Image-Enhancer-LoRAs | no disponible | no aplica | no disponible | no disponible | Hugging Face |
+| Alternativas comerciales de enhancement | no disponible | no aplica | no disponible | propietaria | servicios en la nube |
+| Otras LoRAs de enhancement sobre LTX 2.5 | no disponible | no aplica | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Es un realce generativo, no un upscaler determinista: puede inventar detalle que no existe en la fuente original, con riesgo de alterar la fidelidad del contenido.
-- La versión 1 presentaba artefactos de ghosting; es imprescindible usar la versión 2 junto con el workflow actualizado, tal como advierte el autor.
-- El uso de una VAE distinta a `ltx-2.5-video-vae-conv-bf16.safetensors` produce imágenes sobresaturadas y de menor calidad.
-- El nodo de deflicker requiere una versión reciente de ComfyUI; instalaciones antiguas no podrán aplicar la corrección de parpadeo.
-- Licencia no disponible: no se puede confirmar si el uso comercial está permitido, lo que supone un riesgo para producción.
-- Idiomas y sesgos no documentados; al no requerir prompt, el riesgo de sesgo textual es bajo, pero puede heredar sesgos visuales del modelo base.
-- Sin benchmarks públicos ni métricas objetivas de calidad; las afirmaciones de superioridad frente a modelos comerciales no están verificadas.
-- Repositorio con 0 descargas registradas en el momento de la consulta, lo que limita la validación por parte de la comunidad.
-- El modelo base LTX 2.5 no está documentado en la información proporcionada (parámetros, contexto, requisitos), lo que dificulta planificar el despliegue.
+- Es un enhancement generativo, no un upscaler fiel: puede inventar detalle plausible que no estaba en la fuente original, lo que es problematico en contextos forenses o documentales.
+- La licencia no esta indicada en la informacion disponible; antes de uso comercial hay que verificar los terminos en el repositorio y la licencia del modelo base LTX 2.5.
+- Dependencia estricta del VAE convolucional indicado: usar otro VAE degrada la calidad (sobrenitidez).
+- La version 2 exige usar el workflow nuevo; mezclar la LoRA v2 con el workflow antiguo puede producir resultados incorrectos.
+- El workflow antiguo ("for short video clips") solo es adecuado para clips de pocos segundos; para videos largos hay que usar el de segmentacion por escenas.
+- No hay informacion sobre sesgos, idiomas ni evaluacion independiente de calidad.
+- El repositorio tiene 0 descargas registradas y 223 likes, lo que sugiere un uso reciente o poco extendido; conviene validar los resultados en el caso de uso concreto antes de llevarlo a produccion.
+- No se documentan requisitos minimos de hardware ni tiempos de procesamiento medidos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/CQdesign/LTX-2.5-CQ-Video-and-Image-Enhancer-LoRAs
-- Workflows de ComfyUI: https://huggingface.co/CQdesign/LTX-2.5-CQ-Video-and-Image-Enhancer-LoRAs/tree/main/Workflow
-- Vídeo demo V2: https://www.youtube.com/watch?v=grME8VMMwAU
-- Vídeo demo original: https://www.youtube.com/watch?v=uVa66lSCI_U
+- Repositorio Hugging Face: https://huggingface.co/CQdesign/LTX-2.5-CQ-Video-and-Image-Enhancer-LoRAs
+- Carpeta de workflows: https://huggingface.co/CQdesign/LTX-2.5-CQ-Video-and-Image-Enhancer-LoRAs/tree/main/Workflow
+- Demo del workflow de segmentacion por escenas: https://www.youtube.com/watch?v=buoFx9fSwlc
+- Demo completo de la version 2: https://www.youtube.com/watch?v=grME8VMMwAU
+- Demo completo (version anterior): https://www.youtube.com/watch?v=uVa66lSCI_U

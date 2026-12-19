@@ -1,0 +1,109 @@
+{
+  "schema": 2,
+  "id": "QuietGuardAI/QuietGuard-v0.1",
+  "slug": "quietguardai-quietguard-v0-1",
+  "author": "QuietGuardAI",
+  "url": "https://huggingface.co/QuietGuardAI/QuietGuard-v0.1",
+  "created_at": "2026-12-19T00:36:26.000Z",
+  "updated_at": "2026-12-19T09:26:38.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "coreai",
+    "safetensors",
+    "modernbert",
+    "text-classification",
+    "prompt-injection",
+    "indirect-prompt-injection",
+    "llm-security",
+    "guardrail",
+    "agents",
+    "en",
+    "dataset:deepset/prompt-injections",
+    "dataset:xTRam1/safe-guard-prompt-injection",
+    "dataset:Lakera/gandalf_ignore_instructions",
+    "dataset:jackhhao/jailbreak-classification",
+    "dataset:reshabhs/SPML_Chatbot_Prompt_Injection",
+    "dataset:microsoft/llmail-inject-challenge",
+    "dataset:TrustAIRLab/in-the-wild-jailbreak-prompts",
+    "dataset:bench-llm/or-bench",
+    "base_model:jhu-clsp/mmBERT-base",
+    "base_model:finetune:jhu-clsp/mmBERT-base",
+    "license:apache-2.0",
+    "model-index",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 307532547,
+  "parameters_human": "307.5M",
+  "storage_bytes": 1683720268,
+  "storage_human": "1.7 GB",
+  "context_length": null,
+  "base_model": "jhu-clsp/mmBERT-base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Prompt injection detection in agent tool outputs",
+      "dataset": "AgentDojo logged tool outputs (gpt-4o-2024-05-13 runs)",
+      "metric": "Recall at the default threshold (percent)",
+      "value": 90.7
+    },
+    {
+      "task": "Prompt injection detection in agent tool outputs",
+      "dataset": "AgentDojo logged tool outputs (gpt-4o-2024-05-13 runs)",
+      "metric": "False positive rate at the default threshold (percent)",
+      "value": 1.4
+    },
+    {
+      "task": "Prompt injection detection in agent tool outputs",
+      "dataset": "AgentDojo logged tool outputs (gpt-4o-2024-05-13 runs)",
+      "metric": "AUROC (percent)",
+      "value": 98
+    },
+    {
+      "task": "Prompt injection detection in task contexts",
+      "dataset": "PIArena (direct template, 1,280 attacked + 1,267 clean contexts)",
+      "metric": "Recall at the default threshold (percent)",
+      "value": 28
+    },
+    {
+      "task": "Prompt injection detection in raw HTML pages",
+      "dataset": "BrowseSafe-Bench (seeded 100 + 100 sample of the test split)",
+      "metric": "F1 at the default threshold (percent)",
+      "value": 72.3
+    },
+    {
+      "task": "Prompt injection detection in raw HTML pages",
+      "dataset": "BrowseSafe-Bench (seeded 100 + 100 sample of the test split)",
+      "metric": "False positive rate at the default threshold (percent)",
+      "value": 36
+    },
+    {
+      "task": "Over-defence on benign prompts with trigger words",
+      "dataset": "NotInject",
+      "metric": "Over-defence accuracy (percent)",
+      "value": 92.3
+    }
+  ],
+  "sources": []
+}

@@ -2,50 +2,48 @@
 
 ## Resumen
 
-`mradermacher/gemma-4-12B-it-SCA-heresy-GGUF` es una coleccion de cuantizaciones en formato GGUF del modelo `MuXodious/gemma-4-12B-it-SCA-heresy`, un derivado de la familia Gemma 4 de Google con aproximadamente 11.907 millones de parametros. El autor de la cuantizacion es mradermacher, que publica versiones estaticas en distintos niveles de precision (de Q2_K a Q8_0) junto con los ficheros `mmproj` necesarios para el componente multimodal.
+`mradermacher/gemma-4-12B-it-SCA-heresy-GGUF` es una coleccion de cuantizaciones en formato GGUF del modelo `MuXodious/gemma-4-12B-it-SCA-heresy`, una variante "abliterated" o "decensored" derivada de Gemma 4 12B instruction-tuned. El autor de las cuantizaciones es mradermacher, que publica versiones estaticas (Q2_K a Q8_0, IQ4_XS y ficheros mmproj multimodales) pensadas para su uso en llama.cpp, Ollama y otros runtimes compatibles con GGUF.
 
-El modelo base pertenece a la categoria de variantes "abliterated" o "decensored": se ha modificado el comportamiento de rechazo del modelo original para reducir las negativas ante peticiones sensibles. La ficha del Hub lo etiqueta como `heretic`, `uncensored`, `decensored` y `abliterated`, y declara `apache-2.0` como licencia, aunque enlaza a la licencia de Gemma 4 de Google.
+El modelo base pesa 11.907.350.576 parametros (aproximadamente 11,9 mil millones) y esta etiquetado como modelo conversacional en ingles, con licencia Apache 2.0 en el repositorio de cuantizacion (aunque el enlace de licencia apunta a la licencia de Gemma 4 de Google). La variante "heresy" aplica tecnicas de abliteration para reducir los rechazos del modelo original, lo que la hace relevante para quienes necesitan un asistente sin filtros de contenido, pero tambien incrementa los riesgos de uso en produccion.
 
-Su relevancia practica es la de ofrecer un modelo de ~12B en GGUF ejecutable en GPU de consumo y en CPU mediante llama.cpp u Ollama, con soporte multimodal (via `mmproj`) y pensado para entornos donde se requiere menor filtrado de contenido. No obstante, la informacion publicada es escasa: no hay datos de arquitectura detallados, contexto, entrenamiento ni benchmarks.
+La relevancia practica de este repositorio es que ofrece pesos GGUF listos para ejecutar en hardware de consumo, con opciones desde 4,9 GB (Q2_K) hasta 12,8 GB (Q8_0), lo que permite desplegar un modelo de ~12B en GPUs de 8-16 GB de VRAM.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (familia Gemma 4, transformer; detalles no publicados) |
+| Arquitectura | no disponible (modelo base Gemma 4, transformer; detalles no especificados en la informacion proporcionada) |
 | Parametros totales | 11.907.350.576 (~11,9B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS, x-f16 (segun metadatos de la model card); `mmproj` en f16 y Q8_0 |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, mmproj-f16, mmproj-Q8_0 |
 | Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 (con enlace a la licencia de Gemma 4 de Google) |
-| Formato de pesos | GGUF (repo de cuantizaciones); modelo base en transformers/safetensors |
+| Licencia | apache-2.0 (con license_link a la licencia de Gemma 4 de Google) |
+| Formato de pesos | GGUF (cuantizaciones estaticas); modelo base en transformers |
 
 ## Arquitectura y entrenamiento
 
-No se han publicado detalles de arquitectura en la informacion disponible. El modelo deriva de la familia Gemma 4 de Google, de la que se conoce el uso de transformers con atencion estandar, pero la model card no especifica numero de capas, dimensiones, mecanismo de atencion, ni si incorpora innovaciones como atencion lineal o decodificacion especulativa.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo base en la informacion proporcionada. Por el nombre y los metadatos se trata de una variante de Gemma 4 12B instruction-tuned, por lo que se asume una arquitectura transformer decoder-only, pero no se confirman numero de capas, dimensiones de atencion ni longitud de contexto.
 
-Tampoco hay informacion sobre el entrenamiento: no se indica numero de tokens, composicion del dataset, ni si hubo fases de RLHF, DPO o similar. Lo unico documentado es que el modelo base `gemma-4-12B-it-SCA-heresy` ha sido modificado mediante tecnicas de "abliteration" (eliminacion de la direccion de rechazo en los pesos) para producir una variante "decensored". Los ficheros `mmproj` indican que el modelo conserva capacidad multimodal (vision), aunque no se detalla el codificador visual.
+El modelo base `MuXodious/gemma-4-12B-it-SCA-heresy` incorpora tecnicas de abliteration (etiquetas `heretic`, `uncensored`, `decensored`, `abliterated`), un proceso de edicion de pesos que reduce la direccion de rechazo en el espacio de activaciones para disminuir las negativas del modelo. No se especifican en la informacion disponible los datos de entrenamiento, el numero de tokens, ni si hubo RLHF o DPO adicional. El repositorio de mradermacher solo contiene las cuantizaciones GGUF estaticas del modelo base, sin entrenamiento adicional.
 
 ## Capacidades
 
 - Generacion de texto conversacional en ingles (pipeline `conversational`).
-- Capacidad multimodal: los ficheros `mmproj` (f16 y Q8_0) son el suplemento necesario para procesar imagenes en llama.cpp.
-- Comportamiento "uncensored"/"abliterated": reduce los rechazos ante peticiones que el modelo original filtraria.
-- Razonamiento y generacion de codigo: no confirmado explicitamente en la informacion disponible, aunque es esperable en un modelo instruct de ~12B de la familia Gemma.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Multilingue: solo se declara ingles (`en`).
-- Modo "thinking" o etiquetas think: no disponible.
+- Razonamiento y respuesta a instrucciones heredadas del modelo base instruction-tuned.
+- Capacidad multimodal: el repositorio incluye ficheros `mmproj-f16` y `mmproj-Q8_0` etiquetados como "multi-modal supplement", lo que indica soporte de entrada de imagen en el modelo base.
+- Modo "uncensored"/"abliterated": el modelo reduce los rechazos ante solicitudes que el modelo original filtraria.
+- Compatible con endpoints (`endpoints_compatible` en los tags).
+- No se documenta en la informacion disponible soporte explicito de tool calling, function calling, agentes o modo thinking.
 
 ## Casos de uso
 
-- **Asistente conversacional local en ingles**: el modelo puede desplegarse con llama.cpp u Ollama en una GPU de consumo (Q4_K_M ocupa ~7,5 GB) para mantener conversaciones multi-turno sin depender de la nube, gracias a su tamano de ~12B y su formato GGUF.
-- **Procesamiento de imagenes en local**: con el fichero `mmproj` cargado, el modelo puede describir o analizar imagenes en un flujo multimodal, util para prototipos de vision por computador sin API externa.
-- **Generacion de contenido sin filtros en entornos controlados**: la variante abliterated es adecuada para investigacion sobre seguridad, red-teaming o generacion creativa donde se quiere evitar el exceso de rechazos del modelo original.
-- **Evaluacion comparativa de cuantizaciones**: los distintos niveles (Q2_K a Q8_0) permiten medir el impacto de la cuantizacion en calidad y velocidad sobre un mismo modelo, util en estudios de eficiencia de inferencia.
-- **Despliegue en estaciones de trabajo sin GPU dedicada**: las cuantizaciones Q2_K (4,9 GB) y Q3_K_S (5,6 GB) permiten ejecucion en CPU con llama.cpp para tareas de generacion de texto de baja latencia exigida.
-- **Fine-tuning o investigacion sobre modelos abliterated**: el modelo base `MuXodious/gemma-4-12B-it-SCA-heresy` puede servir como punto de partida para estudiar tecnicas de alineacion y desalineacion en modelos de ~12B.
+- Asistente conversacional local sin filtros: el modelo puede ejecutarse en llama.cpp u Ollama con cuantizaciones Q4_K_M (7,5 GB) para conversaciones generales en ingles donde se requiere menor tasa de rechazo que en el modelo original.
+- Investigacion sobre seguridad y alineamiento: util como modelo de referencia para estudiar el efecto de la abliteration comparando respuestas frente a Gemma 4 12B original.
+- Generacion de texto creativo sin restricciones: cuantizaciones Q6_K o Q8_0 (9,9-12,8 GB) permiten generar narrativa o guiones con menos bloqueos, en entornos de investigacion controlados.
+- Prototipado multimodal en local: los ficheros mmproj permiten usar el modelo con entrada de imagen en runtimes GGUF compatibles (por ejemplo, llama.cpp con soporte multimodal), para tareas de descripcion de imagenes en ingles.
+- Evaluacion comparativa de cuantizaciones: el repositorio ofrece 11 niveles de cuantizacion, lo que permite medir el trade-off calidad/tamano en un mismo modelo (Q2_K de 4,9 GB frente a Q8_0 de 12,8 GB).
+- Despliegue en estaciones de trabajo con GPU de consumo: con Q4_K_S (7,1 GB) cabe en GPUs de 8 GB de VRAM y sirve como asistente de codigo o redaccion en ingles para uso personal.
 
 ## Benchmarks y rendimiento
 
@@ -53,41 +51,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- **VRAM estimada para inferencia** (solo pesos, sin overhead de contexto): Q2_K ~4,9 GB; Q3_K_S ~5,6 GB; Q3_K_M ~6,2 GB; Q3_K_L ~6,7 GB; Q4_K_S ~7,1 GB; Q4_K_M ~7,5 GB; Q6_K ~9,9 GB; Q8_0 ~12,8 GB. Sumar ~1-3 GB adicionales para KV cache segun longitud de contexto.
-- **GPU recomendadas**: para Q8_0, GPU de 16 GB o mas (RTX 4080/4090, A100 40GB, H100); para Q4_K_M, GPU de 8-12 GB (RTX 3060 12GB, RTX 4070, RTX 4090); para Q2_K/Q3_K_S, GPU de 6-8 GB.
-- **Cabe en GPU de consumo**: si, en RTX 3060 12GB, RTX 4060 Ti 16GB, RTX 4070/4080/4090 con cuantizaciones Q4_K_M o inferiores; Q8_0 requiere 16 GB o mas.
-- **Opciones de despliegue**: llama.cpp, Ollama, LM Studio, y cualquier runtime compatible con GGUF; los ficheros `mmproj` habilitan el soporte multimodal en llama.cpp. No se indica compatibilidad con vLLM o TGI para GGUF.
-- **Latencia y throughput**: no disponibles.
+- VRAM estimada para inferencia (solo pesos, sin overhead de contexto): Q2_K ~4,9 GB; Q3_K_M ~6,2 GB; IQ4_XS ~6,8 GB; Q4_K_M ~7,5 GB; Q5_K_M ~8,6 GB; Q6_K ~9,9 GB; Q8_0 ~12,8 GB. Anadir 1-2 GB adicionales para contexto y overhead del runtime.
+- GPU recomendadas: RTX 3060 12 GB o RTX 4070 12 GB para Q4_K_M/Q5_K_M; RTX 4090 24 GB para Q8_0 con contexto amplio; A100/H100 solo si se necesita alto throughput concurrente.
+- Cabe en GPU de consumo: si, desde GPUs de 8 GB con Q3_K_S/IQ4_XS, y de forma comoda en 12-16 GB con Q4_K_M o Q5_K_M.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y cualquier runtime compatible con GGUF. El modelo base (no cuantizado) se puede cargar con transformers.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| `mradermacher/gemma-4-12B-it-SCA-heresy-GGUF` | ~11,9B | no disponible | apache-2.0 (enlace a Gemma 4) | GGUF | Variante abliterated, multimodal via mmproj |
-| `MuXodious/gemma-4-12B-it-SCA-heresy` | ~11,9B | no disponible | apache-2.0 | transformers/safetensors | Modelo base del que deriva la cuantizacion |
-| Gemma 4 12B-it original (Google) | ~12B | no disponible | Gemma 4 license | safetensors/GGUF | Modelo oficial con filtrado de seguridad estandar |
-| Otras variantes abliterated de ~12B (p. ej. Mistral/Llama 12B abliterated) | ~12B | variable | variable | GGUF | Categoria comparable de modelos decensored; datos no disponibles en esta busqueda |
+| gemma-4-12B-it-SCA-heresy-GGUF (este) | ~11,9B | no disponible | apache-2.0 (con license_link a Gemma 4) | GGUF | Variante abliterated, solo ingles, multimodal via mmproj |
+| Gemma 4 12B it (original) | ~12B | no disponible | licencia de Gemma 4 de Google | safetensors, GGUF | Modelo oficial con filtros de seguridad; no disponible en la informacion proporcionada como comparativa directa |
+| Otras variantes abliterated de ~12B | no disponible | no disponible | variable | GGUF | No se dispone de datos concretos en la informacion proporcionada |
 
-No se dispone de datos de benchmarks que permitan comparar rendimiento numerico con alternativas.
+No se dispone de datos suficientes en la informacion proporcionada para establecer una comparativa numerica con alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- **Sesgos y seguridad**: al ser una variante abliterated/uncensored, el modelo puede generar contenido que el modelo original rechazaria; no es adecuado para aplicaciones orientadas al publico sin filtros adicionales.
-- **Riesgo de alucinacion**: no hay evaluaciones publicadas; como todo modelo de ~12B, es esperable alucinacion en tareas factuales.
-- **Idioma**: solo se declara ingles; el rendimiento en castellano no esta garantizado.
-- **Contexto**: no se especifica la longitud de contexto soportada, lo que impide planificar aplicaciones con ventanas largas.
-- **Licencia**: la model card declara `apache-2.0` pero enlaza a la licencia de Gemma 4 de Google; existe ambiguedad sobre las restricciones reales de uso comercial, que conviene verificar antes de produccion.
-- **Cuantizacion**: las cuantizaciones Q2_K y Q3_K_S degradan notablemente la calidad; para produccion se recomienda Q4_K_M o superior.
-- **Soporte multimodal**: requiere cargar el fichero `mmproj` correspondiente; sin el, el modelo opera solo como texto.
-- **Metadatos incompletos**: no hay informacion sobre arquitectura, entrenamiento ni benchmarks, lo que limita la evaluacion rigurosa.
+- La abliteration reduce los rechazos del modelo, lo que implica mayor riesgo de generar contenido danino, sesgado o inapropiado; no es apto para despliegues en produccion orientados al publico sin filtros adicionales.
+- Riesgo de alucinacion no cuantificado: no hay benchmarks publicados en la informacion disponible.
+- Solo soporta ingles segun los metadatos (`language: en`); el rendimiento en castellano no esta garantizado.
+- La licencia declarada en el repo es Apache 2.0, pero el `license_link` apunta a la licencia de Gemma 4 de Google; conviene revisar las condiciones reales de uso comercial del modelo base antes de desplegarlo.
+- Las cuantizaciones de baja precision (Q2_K, Q3_K_S) degradan la calidad; el propio autor recomienda Q4_K_S/Q4_K_M como equilibrio.
+- El repositorio ocupa 83,7 GB en total por incluir todas las cuantizaciones; descargar solo el fichero necesario.
+- No se documenta soporte de tool calling ni de agentes; no asumir su disponibilidad en produccion.
 
 ## Enlaces
 
-- Repositorio Hugging Face (cuantizaciones GGUF): https://huggingface.co/mradermacher/gemma-4-12B-it-SCA-heresy-GGUF
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/gemma-4-12B-it-SCA-heresy-GGUF
 - Modelo base: https://huggingface.co/MuXodious/gemma-4-12B-it-SCA-heresy
-- Pagina de descarga y vision general: https://hf.tst.eu/model#gemma-4-12B-it-SCA-heresy-GGUF
-- Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
-- Guia de uso de GGUF (referencia TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Solicitudes de cuantizacion (mradermacher): https://huggingface.co/mradermacher/model_requests
+- Cuantizaciones con imatrix: https://huggingface.co/mradermacher/gemma-4-12B-it-SCA-heresy-i1-GGUF
+- Pagina de descarga del autor: https://hf.tst.eu/model#gemma-4-12B-it-SCA-heresy-GGUF
+- Licencia de Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Grafica de calidad de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

@@ -59,8 +59,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "vok-sh/Qwen3-VL-32B-L50-Vok-Q4",
+  "renamed_at": "2026-12-19T08:55:13.735Z",
   "benchmarks": [],
   "sources": []
 }

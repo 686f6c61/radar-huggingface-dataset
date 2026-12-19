@@ -2,112 +2,110 @@
 
 ## Resumen
 
-System 1 Pathfinder (`v0.3.1`) es una libreria Python de dependencia cero, una CLI (`sys1-find`, `sys1-sort`, `sys1-triage`, `sys1-curate`), un conjunto de Agent Skills y un servidor MCP de 8 herramientas, publicada por RintaroMatsumoto bajo licencia MIT. No es un modelo de lenguaje generativo: es una capa de orquestacion que sustituye la generacion de texto de un LLM lento (que el autor denomina "System 2") por las probabilidades calibradas de modelos de decision "System 1" (Strands Decider v2, Jev, Laya y el servicio `gemini-decision-1` de Google), con cero tokens de salida. El repositorio de Hugging Face aloja el material del paper y el codigo asociado, no pesos de un modelo neuronal.
+`RintaroMatsumoto/systemone-pathfinder-paper` no es un modelo de lenguaje en sentido estricto, sino un repositorio de Hugging Face que aloja la documentación y los artefactos de investigación del proyecto System 1 Pathfinder v0.4.0, una librería Python sin dependencias externas (solo stdlib) publicada bajo licencia MIT. El proyecto implementa un conjunto de algoritmos clásicos (búsqueda en árbol sin índice, SPRT bayesiano, ordenación por decisión, triaje de ficheros y curación pre-RAG) que incorporan probabilidades calibradas devueltas por modelos de decisión de "Sistema 1" en lugar de generar texto con un LLM generativo.
 
-El problema que aborda es el coste y la latencia de usar LLMs generativos para tareas de recuperacion, ordenacion, clasificacion y curacion documental. La propuesta es incrustar esas probabilidades de decision dentro de algoritmos clasicos: busqueda en arbol sin indices vectoriales, biseccion sobre historial git, ordenacion por causalidad de contenido (Multi-Pivot + HodgeRank), triaje de ficheros en conjunto abierto y curacion previa a la ingesta en bases de datos vectoriales (pre-RAG).
+El objetivo declarado es resolver tareas de recuperación, ordenación y clasificación documental con cero tokens de salida y sin construir índices vectoriales, apoyándose en backends de decisión locales (`Strands Decider v2`, `Laya`), en la nube (`Jev`) o en la API `gemini-decision-1` de Google. Incluye una CLI (`sys1-find`, `sys1-sort`, `sys1-triage`, `sys1-curate`), un servidor MCP con herramientas para integración en agentes y dos artículos en LaTeX con sus informes de benchmarks.
 
-La relevancia actual reside en que ofrece alternativas medibles a la recuperacion aumentada clasica: elimina la construccion de indices (0 ms), reduce llamadas de API negativas mediante SPRT bayesiano y recorta el envenenamiento de RAG con revisiones obsoletas. No se dispone de informacion sobre parametros, contexto ni arquitectura de red, porque el artefacto no es un modelo de pesos.
+El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, un tamaño de 0.0 GB y no declara pipeline, idiomas ni licencia en los metadatos de Hugging Face (la licencia MIT aparece únicamente en el README y en el badge del proyecto). No contiene pesos de modelo: es un paquete de código y papers.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica: libreria Python (stdlib) que orquesta modelos de decision System 1 externos (Strands Decider v2, Jev, Laya, `gemini-decision-1`) |
-| Parametros totales | no disponible (no es un modelo de pesos) |
+| Arquitectura | No es un modelo neuronal; librería Python de algoritmos de decisión (búsqueda en árbol, SPRT bayesiano, Multi-Pivot + HodgeRank, routing en dos capas) que consume modelos de decisión externos |
+| Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (depende del proveedor de decision subyacente) |
+| Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (la documentacion esta en ingles y japones; el soporte linguistico depende del backend) |
-| Licencia | MIT |
-| Formato de pesos | no aplica; distribucion como paquete Python (`pip install -e .`), CLI y servidor MCP stdio |
+| Idiomas soportados | no disponible en metadatos; documentación en inglés y japonés |
+| Licencia | MIT (según README y badge); no declarada en metadatos de Hugging Face |
+| Formato de pesos | no aplica (repositorio de código y papers; tamaño 0.0 GB) |
 
 ## Arquitectura y entrenamiento
 
-El proyecto no entrena ningun modelo. Es una capa de software que consume las probabilidades calibradas de decisores System 1 y las inserta en algoritmos deterministas implementados en la libreria `src/systemone_pathfinder/`: `tree_search.py`, `binary_bayes.py`, `sprt.py`, `akinator.py`, `decision_sort.py`, `decision_filing.py`, `criterion_elicitor.py`, `prerag_curator.py`, `ux_ops.py`, `cli.py` y `mcp_server.py`. La unica dependencia es la biblioteca estandar de Python 3.10 o superior.
+El proyecto no entrena ni distribuye un modelo propio. Su arquitectura es la de una capa de orquestación que envuelve "modelos de decisión de Sistema 1" que devuelven probabilidades calibradas con 0 tokens de salida. Sobre esas probabilidades se ejecutan algoritmos clásicos: búsqueda en árbol sin índice vectorial y `git bisect` semántico (`tree_search.py`, `binary_bayes.py`, `sprt.py`), ordenación de documentos por causalidad del cuerpo mediante Multi-Pivot + HodgeRank (`decision_sort.py`), triaje open-set con routing en dos capas y SPRT absoluto (`decision_filing.py`), elicitación interactiva de criterios A-vs-B (`criterion_elicitor.py`) y curación pre-RAG no destructiva (`prerag_curator.py`).
 
-Las innovaciones tecnicas declaradas son: busqueda en arbol sin indices vectoriales con SPRT bayesiano (Beta-SPRT) para cortar llamadas negativas; biseccion sobre historial git en modo `transition`; ordenacion por causalidad de contenido combinando Multi-Pivot con HodgeRank; triaje en conjunto abierto con enrutado en dos capas y criterio absoluto `noul`/SPRT; y curacion pre-RAG no destructiva que agrupa revisiones sin metadatos y aisla la version canonica mas reciente. El proyecto incluye dos papers en LaTeX y una suite de 35 tests sin dependencias. No se detalla la composicion de datos de entrenamiento porque no hay entrenamiento implicado.
+Los backends soportados son `Strands Decider v2` y `Laya` en local, `Jev` en la nube (endpoint `/v1/systemone`) y `gemini-decision-1` de Google (`v1beta/decisions`), más un proveedor `mock` offline para CI. La librería requiere Python 3.10+ y solo la biblioteca estándar. No se documenta en la información disponible ningún proceso de entrenamiento, dataset, RLHF/DPO ni innovación de tipo decodificación especulativa o atención lineal; la innovación declarada es el uso de probabilidades de decisión dentro de algoritmos clásicos en lugar de generación de texto.
 
 ## Capacidades
 
-- Busqueda en arbol sin indices vectoriales (`sys1-find tree`, herramienta MCP `search_tree`).
-- Biseccion en lenguaje natural sobre historial git (`sys1-find bisect`, `bisect_history`), con modo `transition`.
-- Ordenacion de documentos por causalidad de contenido (`sys1-sort`), con asistente interactivo A-vs-B (`--wizard`) y `suggest_criterion_questions`.
-- Triaje de ficheros en conjunto abierto (`sys1-triage`, `triage_files`) con previsualizacion dry-run por defecto y deshacer en un comando (`undo_triage`, `.sys1_undo_log.json`).
-- Curacion previa a la ingesta en bases vectoriales (`sys1-curate`, `curate_for_rag`) con manifiesto no destructivo.
-- Comprobacion de conectividad y salud del backend (`health_check`).
-- Integracion como servidor MCP stdio con 8 herramientas para Claude Code, Cursor, OpenCode y Antigravity.
-- Multi-proveedor: `systemone` (local Strands Decider v2 / Laya, cloud Jev), `gemini` (`gemini-decision-1`) y `mock` offline para CI.
-- Agent Skills incluidas: `ragless-tree-search` y `decision-organizer`.
+- Búsqueda en árbol sin índice vectorial (`sys1-find tree`) y `git bisect` en lenguaje natural (`sys1-find bisect`), con modos como `transition`.
+- Ordenación de documentos sin fecha ni título fiable mediante criterio textual (`sys1-sort`), con asistente interactivo `--wizard` de preguntas A-vs-B.
+- Triaje open-set de ficheros con routing en dos capas, vista previa dry-run por defecto y rollback mediante `.sys1_undo_log.json` (`sys1-triage`, `sys1-find undo`).
+- Curación pre-RAG no destructiva que filtra basura y ficheros confidenciales, agrupa revisiones sin metadatos y aísla la versión canónica más reciente (`sys1-curate`).
+- Servidor MCP por stdio (`sys1-find mcp`) con herramientas `search_tree`, `bisect_history`, `health_check`, `sort_documents`, `triage_files`, `apply_triage_moves`, `undo_triage`, `curate_for_rag` y `suggest_criterion_questions` (el README menciona 9 herramientas en la cabecera y 8 en la sección de integración).
+- Agent Skills incluidas en `.agents/skills/`: `ragless-tree-search` y `decision-organizer`.
+- Soporte multi-proveedor vía `.env` o `--provider` (`systemone`, `gemini`, `mock`).
+- Suite de 35 tests sin dependencias para validación en CI.
 
 ## Casos de uso
 
-- Busqueda en repositorios documentales sin infraestructura vectorial: `sys1-find tree` recorre un arbol de ficheros con 0 ms de construccion de indice y devuelve el resultado mas probable; adecuado para equipos que no quieren mantener una base vectorial.
-- Localizacion del commit que introdujo un cambio: `sys1-find bisect --git-log --mode transition` reduce el numero de consultas al decisor mediante Beta-SPRT, lo que abarata la investigacion de regresiones en repos grandes.
-- Ordenacion de documentacion sin fechas ni titulos fiables: `sys1-sort` ordena por causalidad del cuerpo del texto con HodgeRank, util para reconstruir manuales o expedientes desordenados.
-- Clasificacion de bandejas de entrada de ficheros: `sys1-triage` enruta descargas a carpetas destino con previsualizacion dry-run y rollback, apropiado para automatizar la organizacion sin riesgo de movimientos erroneos.
-- Limpieza previa a la ingesta en RAG: `sys1-curate` genera un manifiesto que filtra basura y confidenciales, agrupa revisiones y aisla la version canonica, reduciendo el envenenamiento por documentos obsoletos y el tamano de la base vectorial.
-- Asistente de criterios implicitos: `sys1-sort --wizard` formula preguntas A-vs-B para elicitar el criterio de ordenacion cuando el usuario no lo verbaliza, util en herramientas de organizacion personal.
-- Integracion en agentes de codigo: el servidor MCP expone las 8 herramientas a asistentes como Claude Code o Cursor para que resuelvan busquedas y triajes sin generar texto adicional.
+- Búsqueda en repositorios de código sin índice: `sys1-find tree` localiza ficheros por consulta semántica con 0 ms de construcción de índice; según el README alcanza 97.1% R@1 (100% semántico) sobre 505 ficheros, útil en monorepos donde mantener un índice vectorial es costoso.
+- Localización de regresiones en historial Git: `sys1-find bisect --git-log --mode transition` identifica el commit que introdujo un cambio descrito en lenguaje natural; el README reporta 100% de coincidencia exacta en el modo `transition`.
+- Ordenación de documentación sin metadatos: `sys1-sort` ordena documentos con títulos desordenados y sin fecha según un criterio textual (por ejemplo, "de básico a avanzado"), con $\tau = 0.612$ frente a 0.241 de `Extract-then-Sort` y 0.445 de pairwise con LLM, y 0 tokens de salida.
+- Organización de carpetas de descargas: `sys1-triage` clasifica ficheros en un espacio de trabajo con vista previa dry-run y rollback en un comando; el README reporta 95.0% de precisión ID con 0.0% de misfiling OOD.
+- Limpieza previa a la ingesta en una base de datos vectorial: `sys1-curate` genera un manifiesto no destructivo que reduce el envenenamiento por versiones obsoletas del 65% al 5% y el tamaño de la BD en un 71.4%, con una reducción del 74.8% en tiempo neto de embeddings.
+- Integración en agentes de código: el servidor MCP `sys1-find mcp` se conecta a Claude Code, Cursor, OpenCode o Antigravity para exponer búsqueda, triaje y curación como herramientas invocables por el agente.
+- Elicitación de criterios de ordenación: `sys1-sort --wizard` formula preguntas A-vs-B para inferir el criterio implícito del usuario en 3 o menos preguntas (20/20 = 100% según el README).
+- Validación en pipelines de CI: el proveedor `mock` offline permite ejecutar los 35 tests y la CLI sin claves de API ni red.
 
 ## Benchmarks y rendimiento
 
-Los datos proceden de los benchmarks revalidados que declara el autor en la model card.
+Los datos siguientes provienen del README del proyecto y de sus informes de benchmarks; no se han verificado de forma independiente.
 
-| Tarea | Metrica | Resultado | Comparativa declarada |
+| Tarea | Metrica | Resultado | Referencia comparada |
 |---|---|---|---|
-| Busqueda en arbol (505 ficheros) | R@1 | 97,1% (100% semantico) | 0 ms de construccion de indice |
-| Busqueda en arbol | Reduccion de llamadas API negativas | 90,8% | Beta-SPRT |
-| Biseccion git (`transition`) | Coincidencia exacta | 100% | no disponible |
-| Ordenacion por contenido | Kendall tau | 0,612 | Extract-then-Sort 0,241; LLM pairwise 0,445 |
-| Asistente de criterios A-vs-B | Acierto en <= 3 preguntas | 20/20 (100%) | no disponible |
-| Triaje en conjunto abierto | Precision ID / misfiling OOD | 95,0% / 0,0% | TF-IDF 55%; Embedding 90%; p = 7,63e-6 |
-| Curacion pre-RAG | Envenenamiento por obsoletos | 65% -> 5% | p = 2,84e-10 |
-| Curacion pre-RAG | R@1 de la ultima version | 35% -> 95% | no disponible |
-| Curacion pre-RAG | Reduccion de tamano de BD | 71,4% | no disponible |
-| Curacion pre-RAG | Reduccion neta de tiempo de embedding | 74,8% | no disponible |
+| Búsqueda en árbol sin índice | R@1 | 97.1% (100% semántico) en 505 ficheros, 0 ms de índice | no disponible |
+| Búsqueda con Beta-SPRT | Reducción de llamadas API negativas | 90.8% | no disponible |
+| `git bisect` modo `transition` | Coincidencia exacta | 100% | no disponible |
+| Ordenación por contenido | Kendall tau | 0.612 | `Extract-then-Sort` 0.241; pairwise LLM 0.445 |
+| Elicitación A-vs-B | Acierto en ≤3 preguntas | 20/20 = 100% | no disponible |
+| Triaje open-set | Precisión ID / misfiling OOD | 95.0% / 0.0% | TF-IDF 55%; Embedding 90% (p = 7.63e-6) |
+| Curación pre-RAG | Envenenamiento obsoleto | 65% → 5% | no disponible |
+| Curación pre-RAG | R@1 de la última versión | 35% → 95% (p = 2.84e-10) | no disponible |
+| Curación pre-RAG | Tamaño de BD / tiempo de embeddings | -71.4% / -74.8% | no disponible |
 
 ## Requisitos de hardware
 
-- No requiere GPU: la libreria usa solo la biblioteca estandar de Python 3.10+ y las llamadas al decisor se delegan al backend elegido.
-- VRAM: no aplica en local; el consumo depende del proveedor (Strands Decider v2 / Laya en local, Jev o `gemini-decision-1` en cloud).
-- CPU y RAM: minimas, proporcionales al tamano de los ficheros procesados y al historial git analizado.
-- Despliegue: instalacion como paquete (`pip install -e .`), CLI (`sys1-find`, `sys1-sort`, `sys1-triage`, `sys1-curate`) o servidor MCP stdio (`sys1-find mcp`).
-- Modo offline: `--provider mock` permite ejecutar toda la suite de 35 tests y los flujos en CI sin credenciales.
-- Latencia y throughput: no disponibles mas alla de las metricas de reduccion de llamadas y tiempo de embedding indicadas en la seccion anterior.
+- No requiere GPU: la librería es Python 3.10+ con solo la biblioteca estándar y no ejecuta inferencia neuronal local.
+- El cómputo pesado se delega en el backend de decisión configurado: `systemone` local (`Strands Decider v2` / `Laya`), `Jev` en la nube o `gemini-decision-1` de Google. Los requisitos de VRAM dependen exclusivamente del backend elegido y no se detallan en la información disponible.
+- El proveedor `mock` funciona completamente offline y sin hardware especial, pensado para CI y pruebas.
+- Despliegue: instalación con `pip install -e .`, ejecución de CLI (`sys1-find`, `sys1-sort`, `sys1-triage`, `sys1-curate`) o servidor MCP por stdio (`sys1-find mcp`) integrable en clientes MCP compatibles.
+- Latencia y throughput: no se publican cifras de latencia absoluta; el README indica 0 tokens de salida por decisión y 0 ms de construcción de índice en la búsqueda en árbol.
 
 ## Comparativa con modelos similares
 
-| Herramienta | Enfoque | Indice | Coste por consulta | Licencia |
-|---|---|---|---|---|
-| System 1 Pathfinder v0.3.1 | Decisiones System 1 + algoritmos clasicos | Sin indice (0 ms) | 0 tokens de salida; llamadas al decisor con SPRT | MIT |
-| Extract-then-Sort (linea base del paper) | Extraccion y ordenacion con LLM | No aplica | Generacion de texto | no disponible |
-| Ordenacion pairwise con LLM | Comparaciones por pares generadas | No aplica | Una generacion por par | no disponible |
-| TF-IDF / embeddings para triaje | Similitud vectorial | Requiere indice | Embedding por documento | no disponible |
+No hay modelos comparables directos en el mismo formato, ya que el repositorio no distribuye pesos. Como alternativas funcionales para las mismas tareas:
 
-No se dispone de comparativas con otros frameworks de recuperacion o triaje mas alla de las lineas base citadas en los papers del autor.
+| Alternativa | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| System 1 Pathfinder v0.4.0 | Librería Python + backends de decisión | no aplica | no disponible | MIT (según README) | Repo HF con 0 descargas, 0 likes |
+| Índice vectorial + LLM generativo (por ejemplo, RAG clásico) | Pipeline con embeddings y LLM | depende del LLM | depende del LLM | depende del componente | Ampliamente disponible |
+| TF-IDF / BM25 | Recuperación léxica clásica | no aplica | no aplica | variable | Estándar en bibliotecas |
+| Pairwise LLM (referencia citada en el README) | LLM generativo | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, razona ni responde preguntas abiertas; solo produce decisiones y ordenaciones.
-- La calidad depende del decisor subyacente (`Strands Decider v2`, `Jev`, `Laya`, `gemini-decision-1`); no se documentan sus sesgos ni su calibracion.
-- El repositorio de Hugging Face no incluye pesos ni pipeline; el autor lo publica como material de paper. La licencia del artefacto en Hugging Face figura como no disponible, aunque el repositorio de GitHub declara MIT.
-- Los benchmarks son autodeclarados por el autor y no se han replicado de forma independiente en la informacion disponible.
-- La documentacion y los papers estan en ingles y japones; el soporte de otros idiomas depende del backend de decision.
-- El triaje mueve ficheros: aunque el dry-run es el modo por defecto y existe rollback via `.sys1_undo_log.json`, conviene revisar la previsualizacion antes de usar `--apply`.
-- La curacion pre-RAG es no destructiva (genera manifiesto), pero la calidad del filtrado de confidenciales no se detalla.
-- El proyecto esta en version `v0.3.1`; la API, la CLI y las herramientas MCP pueden cambiar entre versiones.
+- El repositorio de Hugging Face no contiene pesos ni un modelo desplegable: es código, papers y documentación. No debe tratarse como un modelo de lenguaje.
+- Los metadatos de Hugging Face no declaran licencia, idiomas ni pipeline; la licencia MIT solo consta en el README y en el badge del proyecto. Conviene verificar el fichero `LICENSE` antes de uso comercial.
+- Los benchmarks reportados (97.1% R@1, 0.0% misfiling OOD, $\tau = 0.612$, etc.) proceden del propio autor y no se han validado de forma independiente; además, los informes citados corresponden a conjuntos de prueba propios.
+- El rendimiento real depende del proveedor de decisión configurado (`systemone`, `gemini` o `mock`); con `mock` los resultados son reglas offline y no reflejan el comportamiento de los backends reales.
+- El README presenta una inconsistencia: la cabecera anuncia un servidor MCP de 9 herramientas y la sección de integración lista 8.
+- El proyecto tiene 0 descargas y 0 likes en Hugging Face, lo que indica ausencia de adopción verificable en el momento de la consulta.
+- No se documentan sesgos, tasas de alucinación ni comportamiento multilingüe de los backends de decisión subyacentes; la documentación oficial está en inglés y japonés.
+- Para producción con `gemini` o `Jev` es necesario configurar claves de API y conexión de red, lo que introduce dependencia de servicios externos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/RintaroMatsumoto/systemone-pathfinder-paper
-- Repositorio GitHub: https://github.com/RintaroMatsumoto/systemone-pathfinder
-- CI: https://github.com/RintaroMatsumoto/systemone-pathfinder/actions/workflows/ci.yml
-- DOI Paper 1: https://doi.org/10.5281/zenodo.24972909
-- DOI Paper 2: https://doi.org/10.5281/zenodo.25001971
-- Manual de usuario (EN): docs/USER_MANUAL_en.md
-- Manual de usuario (JA): docs/USER_MANUAL_ja.md
-- Paper 1 (LaTeX): paper/main.tex
-- Paper 2 (LaTeX): paper/paper2_sort_filing_prerag.tex
-- Informe de benchmark: docs/04_benchmark_report.md
-- Informe revalidado: docs/11_phase5_6_benchmark_report.md
-- Articulo de blog (EN): articles-en/decision-sort-filing-prerag-en.md
+- Repositorio en Hugging Face: https://huggingface.co/RintaroMatsumoto/systemone-pathfinder-paper
+- Repositorio GitHub del proyecto: https://github.com/RintaroMatsumoto/systemone-pathfinder
+- DOI Paper 1 (Zenodo): https://doi.org/10.5281/zenodo.24972909
+- DOI Paper 2 (Zenodo): https://doi.org/10.5281/zenodo.25001970
+- README en japonés: `README_ja.md` (dentro del repositorio)
+- Manual de usuario en japonés: `docs/USER_MANUAL_ja.md`
+- Manual de usuario en inglés: `docs/USER_MANUAL_en.md`
+- Paper 1 (LaTeX): `paper/main.tex`
+- Paper 2 (LaTeX): `paper/paper2_sort_filing_prerag.tex`
+- Informe de benchmarks Paper 1: `docs/04_benchmark_report.md`
+- Informe de benchmarks Paper 2: `docs/11_phase5_6_benchmark_report.md`
+- Artículo de blog (inglés): `articles-en/decision-sort-filing-prerag-en.md`

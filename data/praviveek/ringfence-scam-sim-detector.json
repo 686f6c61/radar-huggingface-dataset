@@ -1,0 +1,67 @@
+{
+  "schema": 2,
+  "id": "praviveek/ringfence-scam-sim-detector",
+  "slug": "praviveek-ringfence-scam-sim-detector",
+  "author": "praviveek",
+  "url": "https://huggingface.co/praviveek/ringfence-scam-sim-detector",
+  "created_at": "2026-12-19T07:53:27.000Z",
+  "updated_at": "2026-12-19T07:53:33.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "tabular-classification",
+  "library": "lightgbm",
+  "languages": [],
+  "tags": [
+    "lightgbm",
+    "fraud-detection",
+    "telecom",
+    "scam-detection",
+    "conformal-prediction",
+    "india",
+    "cybersecurity",
+    "tabular-classification",
+    "dataset:praviveek/ringfence-cdr-in",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 216017,
+  "storage_human": "216017 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Scam-SIM detection (unseen rings)",
+      "dataset": "RingFence-CDR-IN test split",
+      "metric": "PR-AUC (all test SIMs)",
+      "value": 0.99
+    },
+    {
+      "task": "Scam-SIM detection (unseen rings)",
+      "dataset": "RingFence-CDR-IN test split",
+      "metric": "PR-AUC (evasive rings never seen in training)",
+      "value": 0.95
+    },
+    {
+      "task": "Victim-in-session alert",
+      "dataset": "RingFence-CDR-IN test split",
+      "metric": "PR-AUC (candidate subscriber-days)",
+      "value": 0.79
+    }
+  ],
+  "sources": []
+}

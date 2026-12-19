@@ -2,94 +2,92 @@
 
 ## Resumen
 
-Este repositorio, `farazjanan/bioe70077-lab9-finale`, no contiene un modelo de lenguaje: es el nodo de coordinación de una entrega docente de seis agentes de aprendizaje por refuerzo desarrollados por el Dr. Faraz Janan (Imperial College London) para la asignatura BIOE70077. Cada agente resuelve una tarea distinta de control y navegación (Walker2d con PPO, un gridworld de escape, un escenario de guardias, una simulación de multitud, un entorno multiagente de escondite y una carrera con cinco algoritmos). El repositorio índice enlaza los pesos, los entornos, el código de entrenamiento, el script `load_and_run.py` y las model cards de cada entrega.
+`farazjanan/bioe70077-lab9-finale` es un repositorio de referencia publicado por Faraz Janan (Imperial College London) que agrupa seis agentes entrenados con aprendizaje por refuerzo (RL) para el laboratorio BIOE70077, junto con su código de entrenamiento, entornos, scripts de carga y datos de evaluación. No es un modelo de lenguaje: es un conjunto de políticas entrenadas para tareas de control y juegos (Walker2d, gridworld, guards, crowd, multi-agente y una carrera con cinco algoritmos).
 
-El interés es fundamentalmente pedagógico y de reproducibilidad: documenta con detalle los hechos de entrenamiento (fechas, hardware, tiempo de cómputo, software) extraídos de los registros del clúster CX3 de Imperial, con trazabilidad explícita en `experiment_cards.json`. No es un modelo generativo, no procesa lenguaje natural ni tiene ventana de contexto, de modo que las métricas habituales de esta ficha (MMLU, HumanEval, cuantización GGUF) no aplican.
+El repositorio actúa como índice de los seis repositorios hermanos (`bioe70077-lab9-walker`, `-escape`, `-heist`, `-rushhour`, `-hideseek` y `-race`), cada uno con su modelo entrenado, un `load_and_run.py` que ejecuta un episodio y una model card con los datos de entrenamiento extraídos de los registros del clúster CX3 de Imperial (4 y 5 de diciembre de 2026). Los algoritmos empleados incluyen PPO en la mayoría de entornos y SAC en la carrera.
 
-En el momento de redactar esta ficha, el autor advierte de que las model cards, loaders, requisitos y licencias están publicados, pero los pesos, el código de entrenamiento y los ficheros de datos grandes se suben en una segunda fase; hasta que un enlace de modelo abra un fichero, ese artefacto no está disponible.
+Su relevancia es educativa y de reproducibilidad: documenta de forma trazable hardware, tiempos, software y datos de evaluación de cada experimento. El autor advierte que, en el momento de la consulta, los pesos, el código de entrenamiento y los ficheros de datos grandes se suben en una segunda fase, por lo que algunos enlaces pueden no estar disponibles todavía.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Agentes de aprendizaje por refuerzo (PPO en cinco de los seis entornos; SAC y otros algoritmos en el entorno de carrera). No es un transformer ni un modelo de lenguaje |
-| Parametros totales | No disponible (depende de cada agente; no se publica el recuento en la informacion proporcionada) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (no es un modelo de lenguaje) |
-| Tipos de cuantizacion | No disponible / no aplica |
-| Idiomas soportados | No disponible (no procesa lenguaje) |
-| Licencia | Modelos: CC BY 4.0. Codigo: MIT |
-| Formato de pesos | `.zip` (PPO de Stable Baselines en walker y heist), `.pt` (escape, hideseek), `.npz` (rushhour), `.zip` (SAC en race) |
+| Arquitectura | Políticas de aprendizaje por refuerzo (PPO y SAC) sobre entornos de control y juegos; no es un transformer ni un modelo de lenguaje |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (no aplica) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (no aplica) |
+| Licencia | CC BY 4.0 para los modelos; MIT para el código |
+| Formato de pesos | `.zip` (PPO de Stable-Baselines3), `.pt` (PyTorch) y `.npz` (NumPy) según el entorno |
 
 ## Arquitectura y entrenamiento
 
-Los agentes se entrenaron con aprendizaje por refuerzo profundo. Cinco de los seis entornos usan PPO (Proximal Policy Optimization): Walker2d, el gridworld de escape, el escenario de guardias, la simulación de multitud y el entorno multiagente de escondite. El entorno de carrera (The Olympics Race) compara cinco algoritmos distintos, entre ellos SAC (Soft Actor-Critic), con semillas fijas (por ejemplo `sac_seed1.zip`). Los entornos y el código de entrenamiento se distribuyen junto con los pesos, lo que permite reproducir los episodios mediante `load_and_run.py`.
+Cada agente se entrena con un algoritmo de RL profundo sobre un entorno concreto: PPO para Walker2d, gridworld, guards, crowd y el escenario multi-agente de Hide and Seek, y SAC (junto con otros algoritmos en la comparativa de la carrera) para The Olympics Race. Las políticas se guardan en los formatos nativos de las librerías empleadas (`.zip` para PPO de Stable-Baselines3, `.pt` para PyTorch y `.npz` para arrays NumPy), lo que permite cargarlas con el script `load_and_run.py` incluido en cada repositorio.
 
-Los hechos de entrenamiento (fechas, hardware, duración, cantidad de entrenamiento y software) proceden de los registros del clúster CX3 de Imperial College London, correspondientes a los días 4 y 5 de diciembre de 2026, y cada dato cita su fuente en `experiment_cards.json`. No se detalla en la información disponible el número de pasos de entorno, la composición de los datos ni si se aplicaron técnicas de ajuste fino adicionales.
+Los datos de entrenamiento (fechas, hardware, tiempo de ejecución, cantidad de pasos y software) provienen de los registros de trabajos del clúster CX3 de Imperial College London los días 4 y 5 de diciembre de 2026, y cada dato está trazado a su fuente en `experiment_cards.json`. No se especifica en la información disponible el número de pasos de entrenamiento, la composición de los entornos ni detalles de las redes neuronales empleadas.
 
 ## Capacidades
 
-- Control continuo y locomoción: el agente Walker (PPO sobre Walker2d) aprende a caminar en un entorno físico simulado.
-- Navegación en gridworld: el agente Escape resuelve un laberinto de rejilla.
-- Planificación con adversarios: el agente Heist opera con guardias en el entorno.
-- Navegación en multitudes: el agente Rush Hour se mueve entre peatones simulados.
-- Cooperación y competición multiagente: el agente Hide and Seek se entrena en un escenario multiagente con PPO.
-- Comparación de algoritmos: el entorno Race entrena cinco algoritmos distintos para evaluar su rendimiento relativo.
-- Reproducibilidad: cada repositorio incluye el entorno, el código de entrenamiento, un loader de un episodio y los datos de evaluación guardados.
-- No soporta tool calling, function calling, razonamiento multi-paso en lenguaje natural, capacidades multilingües, visión ni audio.
+- Control de políticas entrenadas en entornos de locomoción (Walker2d) mediante PPO.
+- Navegación y escape en entornos tipo gridworld.
+- Evasión de guardias en el escenario The Heist.
+- Navegación entre multitudes en Rush Hour.
+- Coordinación multi-agente en Hide and Seek con PPO multi-agente.
+- Comparativa de cinco algoritmos de RL en una tarea de carrera (The Olympics Race), con modelo SAC como referencia.
+- Ejecución reproducible de un episodio mediante el script `load_and_run.py` de cada repositorio.
+- Trazabilidad de experimentos: cada dato de entrenamiento enlaza con su registro de origen en `experiment_cards.json`.
+- No dispone de capacidades de generación de texto, visión, tool calling, agentes basados en lenguaje ni multilingüismo.
 
 ## Casos de uso
 
-- Docencia de aprendizaje por refuerzo: el paquete permite a estudiantes ejecutar un episodio entrenado con `load_and_run.py` y comparar el comportamiento con el código de entrenamiento incluido.
-- Reproducción de experimentos: los registros del clúster CX3 y `experiment_cards.json` permiten auditar fechas, hardware y tiempo de cómputo de cada entrenamiento.
-- Benchmarking de algoritmos de RL: el entorno Race, con cinco algoritmos y semillas fijas, sirve para comparar SAC, PPO y alternativas en una misma tarea.
-- Estudio de locomoción continua: el agente Walker2d es un punto de partida para investigar políticas de control motor en entornos simulados.
-- Investigación en sistemas multiagente: el entorno Hide and Seek permite estudiar dinámicas de cooperación y competición entre agentes entrenados con PPO.
-- Simulación de navegación en multitudes: el agente Rush Hour puede usarse como referencia en estudios de planificación de trayectorias entre peatones simulados.
-- Material de evaluación para cursos: los datos de evaluación guardados y las model cards permiten calificar y comparar entregas de laboratorio.
+- Docencia y prácticas de RL: el repositorio sirve como material de laboratorio para que estudiantes de BIOE70077 carguen políticas entrenadas y reproduzcan episodios con `load_and_run.py`, comparando resultados entre entornos.
+- Reproducibilidad de experimentos: los registros de entrenamiento (hardware, tiempos, software y fechas del clúster CX3) permiten auditar y replicar cada experimento con los mismos parámetros.
+- Comparativa de algoritmos de RL: el repositorio `bioe70077-lab9-race` incluye cinco algoritmos sobre la misma tarea, lo que facilita analizar diferencias de convergencia y rendimiento entre PPO, SAC y alternativas.
+- Investigación en control continuo: la política PPO de Walker2d puede servir como línea base para experimentos de locomoción y ajuste de hiperparámetros.
+- Estudio de sistemas multi-agente: el escenario Hide and Seek con PPO multi-agente permite analizar comportamientos cooperativos y de evasión en entornos simulados.
+- Evaluación de entornos personalizados: los datos de evaluación guardados y los entornos incluidos permiten reutilizar los escenarios (gridworld, guards, crowd) como banco de pruebas para nuevos algoritmos.
+- Integración en pipelines de evaluación: los scripts de carga y los formatos estándar (`.zip`, `.pt`, `.npz`) permiten incorporar las políticas a baterías de evaluación automatizadas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. Las model cards de cada repositorio documentan los hechos de entrenamiento (fechas, hardware, tiempo, cantidad y software), pero no se incluyen métricas de recompensa, tasas de éxito ni comparaciones numéricas en la información proporcionada.
+No se han publicado resultados de benchmarks en la información disponible. El repositorio menciona datos de evaluación guardados empleados en el vídeo de cada experimento, pero no se incluyen métricas numéricas en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; al tratarse de políticas de RL de tamaño reducido, la inferencia cabe con toda probabilidad en CPU, pero no se publica el dato.
-- GPU recomendadas: no disponible. El entrenamiento se realizó en el clúster CX3 de Imperial College London, según los registros citados.
-- ¿Cabe en GPU de consumo? No disponible; por la naturaleza de los entornos (Walker2d, gridworld, multitudes) es esperable que sí, pero no se confirma en la información proporcionada.
-- Opciones de despliegue: ejecución mediante los scripts `load_and_run.py` incluidos en cada repositorio, con los entornos y dependencias correspondientes.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible; al tratarse de políticas de RL para entornos de control, el requisito de memoria es reducido y depende del tamaño de la red, que no se especifica.
+- GPU recomendadas: no disponible. El entrenamiento se realizó en el clúster CX3 de Imperial College London, pero no se detalla el modelo de GPU en la información proporcionada.
+- Cabe en GPU de consumo: previsiblemente sí para inferencia, dado el tipo de política, aunque no se confirma con datos.
+- Opciones de despliegue: carga directa con Stable-Baselines3 (`.zip`), PyTorch (`.pt`) y NumPy (`.npz`) a través de `load_and_run.py`; no se mencionan servidores de inferencia como vLLM, llama.cpp u Ollama, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Entornos | Algoritmos | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| bioe70077-lab9-finale (este paquete) | Agentes RL docentes | Walker2d, gridworld, guardias, multitud, hideseek, carrera | PPO, SAC y otros | CC BY 4.0 (modelos), MIT (código) | Pesos en segunda fase de subida |
-| Stable Baselines3 (zoo de referencia) | Librería de algoritmos RL | Múltiples entornos Gymnasium | PPO, SAC, A2C, DQN, etc. | MIT | Pública y estable |
-- No se dispone de comparaciones numéricas con otros paquetes de agentes RL en la información proporcionada.
+| `farazjanan/bioe70077-lab9-finale` (índice de 6 agentes RL) | Políticas PPO/SAC para control y juegos | no disponible | no aplica | CC BY 4.0 (modelos), MIT (código) | Pesos en subida progresiva; model cards y loaders online |
+| `farazjanan/bioe70077-lab9-walker` | PPO sobre Walker2d | no disponible | no aplica | CC BY 4.0 | Repositorio hermano del mismo autor |
+| `farazjanan/bioe70077-lab9-race` | SAC y otros algoritmos sobre carrera | no disponible | no aplica | CC BY 4.0 | Repositorio hermano del mismo autor |
+| Políticas de referencia de Stable-Baselines3 (PPO/SAC) | Agentes RL genéricos | no disponible | no aplica | MIT | Públicas en el repositorio de SB3 |
+
+No se dispone de datos de rendimiento para establecer una comparativa cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no razona en lenguaje natural y no admite prompts conversacionales.
-- Los pesos, el código de entrenamiento y los ficheros de datos grandes pueden no estar subidos todavía; el propio autor advierte de que hasta que un enlace abra un fichero, el artefacto no está disponible.
-- Los agentes están especializados en un único entorno cada uno; no generalizan a tareas fuera de su dominio de entrenamiento.
-- Los resultados dependen de la semilla y de la versión del entorno; la reproducibilidad exacta requiere las dependencias declaradas en cada repositorio.
-- El repositorio registra cero descargas y cero likes, por lo que no hay validación externa de la comunidad.
-- Licencia CC BY 4.0 para los modelos (permite uso comercial con atribución) y MIT para el código; conviene verificar la atribución exigida en trabajos derivados.
-- No se documentan sesgos, riesgos de alucinación ni limitaciones idiomáticas porque el modelo no procesa lenguaje; los riesgos relevantes son los propios de la simulación (políticas frágiles, sobreajuste al entorno).
+- No es un modelo de lenguaje: no genera texto, no razona en lenguaje natural ni soporta tool calling o agentes basados en LLM.
+- Los pesos, el código de entrenamiento y los ficheros de datos grandes se suben en una segunda fase; según la model card, hasta que un enlace abra un fichero, ese contenido no está disponible.
+- No se publican métricas de rendimiento ni detalles de la arquitectura de las redes (capas, neuronas, hiperparámetros) en la información disponible.
+- Los datos de entrenamiento proceden de un único clúster (CX3 de Imperial) en dos fechas concretas (4 y 5 de diciembre de 2026), lo que limita la generalización de las conclusiones.
+- Licencia CC BY 4.0 para los modelos: permite uso comercial con atribución; el código es MIT. Verificar el cumplimiento de atribución en cualquier reutilización.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia comunitaria de uso o validación externa.
+- Al tratarse de material de laboratorio docente, no hay garantías de mantenimiento ni soporte.
 
 ## Enlaces
 
-- Repositorio índice: https://huggingface.co/farazjanan/bioe70077-lab9-finale
+- Repositorio principal: https://huggingface.co/farazjanan/bioe70077-lab9-finale
 - The Walker (PPO, Walker2d): https://huggingface.co/farazjanan/bioe70077-lab9-walker
 - The Escape (PPO, gridworld): https://huggingface.co/farazjanan/bioe70077-lab9-escape
-- The Heist (PPO, guardias): https://huggingface.co/farazjanan/bioe70077-lab9-heist
-- Rush Hour (PPO, multitud): https://huggingface.co/farazjanan/bioe70077-lab9-rushhour
-- Hide and Seek (PPO multiagente): https://huggingface.co/farazjanan/bioe70077-lab9-hideseek
+- The Heist (PPO, guards): https://huggingface.co/farazjanan/bioe70077-lab9-heist
+- Rush Hour (PPO, crowd): https://huggingface.co/farazjanan/bioe70077-lab9-rushhour
+- Hide and Seek (multi-agent PPO): https://huggingface.co/farazjanan/bioe70077-lab9-hideseek
 - The Olympics Race (cinco algoritmos): https://huggingface.co/farazjanan/bioe70077-lab9-race
-- Pesos Walker: https://huggingface.co/farazjanan/bioe70077-lab9-walker/resolve/main/model/walker_ppo.zip
-- Pesos Escape: https://huggingface.co/farazjanan/bioe70077-lab9-escape/resolve/main/model/escape_ppo_final.pt
-- Pesos Heist: https://huggingface.co/farazjanan/bioe70077-lab9-heist/resolve/main/model/heist_ppo.zip
-- Pesos Rush Hour: https://huggingface.co/farazjanan/bioe70077-lab9-rushhour/resolve/main/model/rushhour_ppo_final.npz
-- Pesos Hide and Seek: https://huggingface.co/farazjanan/bioe70077-lab9-hideseek/resolve/main/model/hideseek_ppo.pt
-- Pesos Race (SAC): https://huggingface.co/farazjanan/bioe70077-lab9-race/resolve/main/model/sac_seed1.zip

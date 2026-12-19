@@ -1,79 +1,84 @@
 # Nakatada/BathysRDT-722M
 
 ## Resumen
-BathysRDT-722M es un modelo de investigación publicado por el usuario Nakatada en Hugging Face, con acceso restringido (gated, requiere aceptar condiciones) y licencia propia denominada bathysrdt-research-license-1.0. Se trata de un transformer de profundidad recurrente (recurrent-depth transformer, RDT) de aproximadamente 722 millones de parámetros, orientado al idioma japonés y construido en torno a la idea de la profundidad de inferencia como cuarto eje de escalado, junto con los tres clásicos: número de parámetros, volumen de datos y cómputo de entrenamiento.
 
-La innovación central es el uso de un único bloque recurrente con pesos compartidos (weight sharing) que se aplica de forma iterativa, de manera que el modelo puede ajustar cuánta "profundidad de pensamiento" dedicar a cada entrada en lugar de tener una profundidad fija definida por el número de capas. El repositorio ocupa 2,9 GB y contiene pesos en formato safetensors.
+BathysRDT-722M es un modelo de lenguaje de investigación desarrollado por el usuario Nakatada, publicado en Hugging Face bajo una licencia propia denominada `bathysrdt-research-license-1.0`. Se trata de un transformer de profundidad recurrente (recurrent-depth transformer) con compartición de pesos (weight-sharing), una arquitectura que reutiliza el mismo bloque de capas a lo largo de múltiples iteraciones de cómputo en lugar de apilar capas independientes. Con 722 millones de parámetros, se posiciona en la franja de modelos pequeños, adecuado para experimentación en entornos con recursos limitados.
 
-No se han publicado en la información disponible especificaciones detalladas, datos de entrenamiento ni resultados de benchmarks. El modelo acumula 0 descargas y 0 likes, por lo que se trata de un artefacto de investigación sin validación comunitaria y con fecha de publicación de octubre de 2026.
+El modelo está orientado exclusivamente al idioma japonés (`ja`) y su acceso es restringido (gated): requiere aceptar las condiciones de uso en Hugging Face antes de descargarlo. Su relevancia es fundamentalmente de investigación: explora si la profundidad recurrente con pesos compartidos puede ofrecer capacidad de razonamiento comparable a modelos más grandes con un presupuesto de parámetros mucho menor. No hay información pública sobre pipeline, benchmarks ni datos de entrenamiento en la ficha proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de profundidad recurrente (RDT) con bloque recurrente único y pesos compartidos |
-| Parametros totales | ~722 millones (según el identificador del modelo; no confirmado en documentación) |
+| Arquitectura | Recurrent-depth transformer con weight-sharing |
+| Parametros totales | 722M |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible; el repositorio solo distribuye safetensors en precisión completa (2,9 GB, coherente con FP32 a 4 bytes por parámetro) |
-| Idiomas soportados | japonés (ja) |
-| Licencia | bathysrdt-research-license-1.0 (licencia propia, etiquetada como "other" en Hugging Face) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | Japones (`ja`) |
+| Licencia | bathysrdt-research-license-1.0 (licencia propia de investigación) |
 | Formato de pesos | safetensors |
-| Acceso | restringido (gated); requiere aceptar condiciones en Hugging Face |
-| Fecha de publicacion | 2026-10-01 |
+| Tamano del repositorio | 2.9 GB |
+| Acceso | Restringido (gated) |
 
 ## Arquitectura y entrenamiento
-El modelo se basa en una arquitectura de profundidad recurrente: en lugar de apilar un número fijo de capas distintas, reutiliza un único bloque transformer con pesos compartidos y lo aplica repetidamente. El número de iteraciones (profundidad efectiva) es un hiperparámetro dinámico, lo que traslada parte del coste computacional de inferencia a un eje ajustable en tiempo de ejecución. Según la descripción pública del proyecto, esta profundidad de razonamiento se plantea como un cuarto eje de escalado, complementario al tamaño del modelo, al volumen de datos y al cómputo de entrenamiento. La idea de reutilizar bloques con pesos compartidos conecta con la línea de investigación de los transformers universales.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO, el tokenizador, la longitud de contexto soportada ni los detalles del bloque recurrente (dimensión oculta, número de cabezas de atención, mecanismo de parada de la recursión). Tampoco se documenta si existe un mecanismo explícito de decisión adaptativa de profundidad o si esta se fija externamente en inferencia.
+La arquitectura es un transformer de profundidad recurrente con compartición de pesos. En lugar de disponer de N capas con parámetros independientes, el modelo aplica un mismo bloque (o conjunto reducido de bloques) de forma iterativa, de modo que la "profundidad efectiva" se controla mediante el número de pasos de recurrencia en inferencia. Esta técnica reduce drásticamente el número de parámetros únicos y permite, en teoría, escalar la profundidad de cómputo sin escalar la memoria de pesos. Es la misma familia de ideas que exploran los modelos de razonamiento con "pensamiento iterativo" o las arquitecturas de Universal Transformer.
+
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, si se aplicó RLHF, DPO u otro ajuste por preferencias, ni sobre innovaciones concretas en decodificación (decodificación especulativa, atención lineal, etc.). Tampoco se detalla el número de pasos de recurrencia usado en entrenamiento o inferencia, ni la dimensión oculta o el número de cabezas de atención. Todos estos datos deben considerarse no disponibles.
 
 ## Capacidades
-- Generación de texto en japonés, único idioma declarado en las etiquetas del repositorio.
-- Razonamiento con profundidad de cómputo variable: la recursión sobre un bloque compartido permite, en principio, aumentar la profundidad efectiva sin aumentar el número de parámetros.
-- Investigación sobre eficiencia de parámetros mediante weight sharing.
-- No hay información disponible sobre soporte de tool calling o function calling.
-- No hay información disponible sobre capacidades de agente, razonamiento multi-paso estructurado o modo de pensamiento explícito.
-- No hay información disponible sobre capacidades multimodales (visión, audio) ni sobre generación de código o matemáticas como capacidades verificadas.
-- No hay información disponible sobre cuantización, destilación o adaptadores publicados.
+
+- Generación de texto en japonés.
+- Razonamiento iterativo potencialmente mejorado por la profundidad recurrente (no verificado con benchmarks públicos).
+- Capacidades multilingües: limitadas al japonés según los metadatos; no hay evidencia de soporte para otros idiomas.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible de forma explícita; la propia arquitectura recurrente sugiere pasos iterativos internos, pero no hay documentación al respecto.
+- Capacidades especiales (modo thinking, visión, audio): no disponible.
 
 ## Casos de uso
-- Investigación académica sobre escalado por profundidad: el modelo permite estudiar experimentalmente cómo varía la calidad de la salida al aumentar el número de iteraciones del bloque recurrente con un presupuesto de parámetros fijo.
-- Estudio de weight sharing en transformers: sirve como banco de pruebas para comparar un bloque reutilizado frente a un apilamiento tradicional de capas con el mismo número de parámetros.
-- Generación de texto en japonés en prototipos de bajo riesgo, siempre que se valide previamente la calidad de las salidas, dado que no existen benchmarks publicados.
-- Experimentos de inferencia con presupuesto de cómputo flexible: en escenarios donde la latencia se puede intercambiar por profundidad, permite ajustar el número de pasos recurrentes según la carga del servicio.
-- Prototipado en hardware de consumo: con unos 722 millones de parámetros, el modelo es desplegable en GPUs de gama media para pruebas locales, lo que facilita la exploración sin infraestructura dedicada.
-- Base para destilación o ajuste fino en nichos concretos del japonés, partiendo de un checkpoint pequeño y con pesos compartidos que reducen el coste de memoria respecto a un modelo de profundidad equivalente no recurrente.
-- Reproducción de resultados de investigación: dado que la licencia es específica de investigación, encaja en proyectos académicos que necesiten auditar el comportamiento de arquitecturas RDT.
+
+- Investigación en arquitecturas eficientes: el modelo sirve como banco de pruebas para estudiar cómo la profundidad recurrente con pesos compartidos afecta a la calidad de generación frente a transformers estándar de tamaño similar. Adecuado porque su reducido número de parámetros únicos (722M) permite entrenar y evaluar variantes en hardware modesto.
+- Experimentación académica en procesamiento del lenguaje japonés: útil para comparar la calidad de modelos recurrentes frente a transformers densos en tareas de generación en japonés, siempre que se respete la licencia de investigación.
+- Prototipado de decodificación iterativa: al controlar el número de pasos de recurrencia en inferencia, se puede estudiar el compromiso entre latencia y calidad, un caso de uso típico en investigación de sistemas de razonamiento.
+- Evaluación de cuantización en modelos pequeños: con 722M de parámetros y pesos en safetensors, es candidato para probar técnicas de cuantización (GGUF, int8, int4) y medir su impacto en la calidad en japonés.
+- Docencia y formación: por su tamaño y su licencia restringida a investigación, encaja en entornos académicos para ilustrar arquitecturas recurrentes sin necesidad de grandes clústeres.
+- Análisis de compartición de pesos: útil para estudiar cómo se distribuye la información entre iteraciones y si el bloque compartido aprende representaciones reutilizables, un tema relevante en interpretabilidad.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible. La página de Hugging Face no incluye métricas, la tarjeta del modelo no documenta evaluaciones y el artículo técnico localizado describe el enfoque conceptual sin tabla de resultados. No se deben asumir cifras de MMLU, GSM8K, HumanEval ni de evaluaciones en japonés (JGLUE, JMT-Bench u otras) para este modelo.
+
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-- VRAM para inferencia: en FP32 los pesos ocupan aproximadamente 2,9 GB; en FP16/BF16 bajarían a unos 1,5 GB. A esa cifra hay que sumar activaciones y caché KV, cuyo tamaño depende de una longitud de contexto que no está documentada.
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM puede alojar los pesos en FP16; una RTX 3060 de 12 GB, una RTX 4070, una RTX 4090, una L4 o una A10 son suficientes. Para FP32 conviene disponer de 8-12 GB o más.
-- Cabe en GPU de consumo: sí, previsiblemente en la mayoría de tarjetas con 8 GB o más, siempre que se confirme el soporte del código de la arquitectura.
-- Opciones de despliegue: no confirmadas. Al tratarse de una arquitectura personalizada (recurrente con pesos compartidos), es probable que requiera cargar el modelo con `trust_remote_code` o con código propio; la compatibilidad con vLLM, TGI, llama.cpp, Ollama o LM Studio no está verificada ni documentada.
-- Latencia y throughput: no disponibles. La latencia escala con el número de iteraciones del bloque recurrente, por lo que no es un valor fijo y dependerá de la configuración de profundidad elegida en cada despliegue.
+
+- VRAM estimada para inferencia: aproximadamente 1,5 GB en fp16 para 722M de parámetros (2 bytes por parámetro), más overhead de activaciones y contexto; en cuantización de 8 bits rondaría 0,8 GB y en 4 bits unos 0,4 GB, aunque los tipos de cuantización no están documentados.
+- GPU recomendadas: cualquier GPU consumer con al menos 4 GB de VRAM (por ejemplo, RTX 3050, RTX 4060, RTX 3060) debería poder ejecutar el modelo en fp16; para cuantizaciones más agresivas bastaría con GPUs de 2-4 GB.
+- Cabe en GPU consumer: sí, con amplio margen, dado el tamaño reducido del modelo.
+- Opciones de despliegue: no hay documentación específica; al usar safetensors, sería necesario convertirlo a GGUF para llama.cpp u Ollama, o cargarlo con transformers/vLLM si la arquitectura recurrente está soportada por esas herramientas (no confirmado).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
-No disponible. En la información proporcionada no se incluyen modelos comparables de la misma categoría (transformers de profundidad recurrente con pesos compartidos) con parámetros, contexto, rendimiento y licencia verificables. Tampoco se dispone de datos de benchmarks de BathysRDT-722M que permitan situarlo frente a alternativas de tamaño similar en japonés, por lo que cualquier comparación cuantitativa sería especulativa.
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Arquitectura | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| BathysRDT-722M | ~722 M | no disponible | no disponible | bathysrdt-research-license-1.0 | gated en Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| BathysRDT-722M | 722M | no disponible | Recurrent-depth transformer | bathysrdt-research-license-1.0 | Gated, solo investigación |
+| Modelos de ~700M estándar (p. ej. familia GPT-2 medium, 355M; GPT-2 large, 774M) | 355M-774M | 1024 tokens (GPT-2) | Transformer denso | MIT (GPT-2) | Abierta |
+| Modelos japoneses pequeños (p. ej. variantes de ~1B en japonés) | ~1B | variable | Transformer denso | variable | variable |
+
+La comparativa es aproximada porque no hay benchmarks públicos del modelo. La diferencia clave frente a transformers densos de tamaño similar es la compartición de pesos, que reduce el número de parámetros únicos y permite mayor profundidad efectiva a coste de memoria constante. No se dispone de datos de rendimiento comparativo.
 
 ## Limitaciones y advertencias
-- Acceso restringido: el repositorio es gated y obliga a aceptar condiciones en Hugging Face antes de descargar los pesos.
-- Licencia propia: bathysrdt-research-license-1.0 está etiquetada como "other" y su texto no se detalla en la información disponible; es imprescindible revisar sus términos antes de cualquier uso comercial, que probablemente esté restringido o prohibido.
-- Sin benchmarks publicados: no existe evidencia cuantitativa de calidad, por lo que no se recomienda su uso en producción sin una evaluación propia.
-- Sin validación comunitaria: 0 descargas y 0 likes implican que el modelo no ha sido probado ni auditado por terceros.
-- Idioma único: solo japonés declarado, sin información sobre comportamiento en otros idiomas.
-- Riesgo de alucinación: no documentado ni medido; debe asumirse el riesgo habitual de un modelo de lenguaje sin evaluación de fidelidad.
-- Arquitectura no estándar: el bloque recurrente con pesos compartidos puede no ser compatible con las herramientas habituales de inferencia, cuantización y servido, lo que complica su integración.
-- Latencia variable: el coste de inferencia depende del número de iteraciones, lo que dificulta garantizar acuerdos de nivel de servicio en producción.
-- Sin datos de entrenamiento: se desconoce la composición del corpus, la fecha de corte y los posibles sesgos presentes en los datos.
-- Contexto desconocido: no se puede planificar el uso con documentos largos ni conversaciones multi-turno extensas sin determinar antes la ventana real del modelo.
+
+- Licencia restrictiva: `bathysrdt-research-license-1.0` limita el uso a investigación; no se garantiza uso comercial y debe revisarse el texto completo de la licencia antes de cualquier despliegue.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que añade fricción para su uso en pipelines automatizados.
+- Idioma: solo japonés según los metadatos; no hay evidencia de capacidades multilingües.
+- Riesgo de alucinación: no evaluado; al ser un modelo de investigación sin benchmarks publicados, no hay garantías de fiabilidad en producción.
+- Sin documentación de contexto: se desconoce la longitud máxima de contexto, lo que impide planificar casos de uso con ventanas largas.
+- Sin datos de entrenamiento: no se conoce la composición del dataset ni si hubo filtrado de sesgos, por lo que pueden existir sesgos no documentados.
+- Modelo de investigación con 0 descargas y 0 likes en el momento de la consulta: ecosistema mínimo, sin comunidad ni soporte.
+- No hay información sobre tool calling, agentes ni capacidades multimodales.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/Nakatada/BathysRDT-722M
-- Artículo técnico sobre BathysRDT y la profundidad de razonamiento (Qiita): https://qiita.com/nakatada-lab/items/1d39ef9b743874eadd0a
+
+- Hugging Face: https://huggingface.co/Nakatada/BathysRDT-722M
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.

@@ -2,97 +2,115 @@
 
 ## Resumen
 
-MiniMax-H3-Image-Tenstorrent-Tensix es una cuantizacion comunitaria del modelo de generacion de imagenes MiniMax-H3-Image, publicada por Xylolabs y empaquetada especificamente para la arquitectura Tensix de Tenstorrent. El modelo base, desarrollado por MiniMax, es un modelo text-to-image de pesos abiertos que emplea un codificador de texto Qwen3-VL-32B junto con un VAE, y genera imagenes a partir de descripciones textuales y permite edicion de imagenes.
+MiniMax-H3-Image-Tenstorrent-Tensix es una redistribución cuantizada de MiniMax-H3-Image, un modelo de generación de imágenes texto-a-imagen desarrollado por MiniMax, adaptada por Xylolabs para ejecutarse en aceleradores Tenstorrent Blackhole (arquitectura Tensix). El repositorio no contiene un modelo nuevo: empaqueta los pesos DiT del modelo original en formato tile-packed compatible con el runtime `tensix-runner`, con dos variantes de precisión (`bfp8/` y `bfp4-mixed/`).
 
-Esta variante redistribuye los pesos en formato de tiles empaquetados `tensix-bfp-tiles` v1, con dos carpetas: `bfp8/` (208 matrices en `bfloat8_b`, 21,449 GB) y `bfp4-mixed/` (50 matrices `mlp.fc2` en `bfloat4_b` mediante OBS+CD y 158 en `bfloat8_b`, 19,522 GB). El repositorio completo ocupa 41,0 GB. Es relevante para desarrolladores que quieran desplegar generacion de imagenes sobre hardware Tenstorrent, aunque el runner de Xylolabs (`tensix-runner`) todavia no ejecuta MiniMax-H3-Image, por lo que el uso practico actual se limita a la verificacion y desempaquetado de los pesos.
+La relevancia de esta ficha radica en que demuestra que un modelo de difusión de gran tamaño puede ejecutarse en hardware no-NVIDIA con un consumo energético medido de 70-81 W por chip, a costa de una cuantización agresiva que degrada la fidelidad frente al BF16 de referencia. El encoder de texto (Qwen3-VL-32B) y el VAE se toman del repositorio upstream y no están incluidos en estos pesos.
 
-## Especificaciones tecnicas
+El modelo base es un DiT (Diffusion Transformer) con decodificación PDD, licenciado bajo MiniMax-H3-Image Community License Agreement. El repositorio pesa 41,0 GB y la variante cuantizada ocupa 19,5-21,4 GB según la carpeta.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusion text-to-image con codificador de texto Qwen3-VL-32B y VAE (detalles internos no disponibles) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | `bfloat8_b` (bfp8) y `bfloat4_b` mixto (bfp4-mixed); normas, AdaLN, patch y PDD en BF16/F16/F32 |
+| Arquitectura | DiT (Diffusion Transformer) con decodificación PDD; encoder de texto Qwen3-VL-32B y VAE externos (upstream) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (en benchmarks se usa `text_len=128`) |
+| Tipos de cuantización | `bfloat8_b` (bfp8), `bfloat4_b` + `bfloat8_b` (bfp4-mixed); normas, AdaLN, patch y PDD en BF16/F16/F32 |
 | Idiomas soportados | no disponible |
-| Licencia | MiniMax-H3-Image Community License Agreement |
-| Formato de pesos | safetensors empaquetados en tiles Tensix (`tensix-bfp-tiles` v1) |
+| Licencia | minimax-h3-image-community-license-agreement (uso y redistribución sujetos a Sección V y Exhibit A, Acceptable Use Policy); `packed.py` en Apache-2.0 |
+| Formato de pesos | safetensors empaquetados en tiles para Tensix (`bfp8/`, `bfp4-mixed/`) |
 
 ## Arquitectura y entrenamiento
 
-MiniMax-H3-Image es un modelo de generacion de imagenes por difusion que combina un codificador de texto Qwen3-VL-32B con un VAE para producir imagenes a partir de prompts. La variante de Xylolabs no modifica la arquitectura: convierte los pesos a tiles Tensix mediante cuantizacion de bloques en coma flotante (`bfloat8_b` y `bfloat4_b`). En la receta `bfp4-mixed`, 50 matrices `mlp.fc2` se cuantizan a 4 bits usando OBS+CD (Optimization-Based Scaling con Coordinate Descent) y el resto permanece en 8 bits.
+El modelo subyacente es un Diffusion Transformer (DiT) para generación de imágenes a partir de texto, con un pipeline que combina un encoder de texto Qwen3-VL-32B, el DiT y un VAE. La inferencia utiliza decodificación PDD (6 pasos en las mediciones publicadas). Xylolabs no entrena el modelo: parte del checkpoint `8ced60068623` de MiniMaxAI/MiniMax-H3-Image y aplica un proceso de cuantización y empaquetado en tiles orientado a la arquitectura Tensix, con matrices almacenadas en `bfloat8_b` o `bfloat4_b`.
 
-Los datos de entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF o DPO) no estan disponibles en la informacion proporcionada. La cuantizacion se evaluo en NVIDIA H200 con PyTorch 2.15.0+cu132, a 1024x1024, 6 pasos PDD y 8 prompts reservados, comparando contra BF16 podado y sin podar.
+En la variante `bfp8/` se cuantizan 208 matrices a `bfloat8_b`, mientras que las normas, AdaLN, patch y PDD permanecen en BF16/F16/F32. La variante `bfp4-mixed/` lleva 50 matrices `mlp.fc2` a `bfloat4_b` y mantiene 158 en `bfloat8_b`. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si el modelo original usó RLHF o DPO. Tampoco se documentan innovaciones de entrenamiento; la innovación del repositorio es exclusivamente de despliegue (empaquetado tile-packed y runtime `tensix-runner`).
 
 ## Capacidades
 
-- Generacion de imagenes a partir de texto (text-to-image).
-- Edicion de imagenes, segun la documentacion de la API del modelo base.
-- Expansion de prompts (prompt expansion), segun la documentacion de la API.
-- Codificador de texto basado en Qwen3-VL-32B, lo que implica comprension de prompts textuales complejos.
-- Soporte de tool calling, agentes, razonamiento multi-paso o capacidades multilingues: no disponible (es un modelo de generacion de imagenes, no un LLM conversacional).
-- Ejecucion sobre hardware Tenstorrent Tensix: los pesos estan empaquetados para ello, pero `tensix-runner` todavia no soporta MiniMax-H3-Image.
+- Generación de imágenes texto-a-imagen en resolución 512x512 y 1024x1024 (medidas en benchmarks).
+- Decodificación PDD de 6 pasos, con latencias de 2,86 s (512x512) y 9,45-9,76 s (1024x1024) por imagen en un chip Blackhole p300c.
+- Ejecución en un único chip Tenstorrent Blackhole p300c mediante `tensix-runner` (`6b7f599` o posterior) y `ttnn 0.83.0`.
+- Compatibilidad con el pipeline text-to-image de MiniMax-H3-Image; el encoder de texto Qwen3-VL-32B y el VAE se obtienen del repositorio upstream.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni modo thinking: es un modelo de difusión, no un LLM conversacional.
+- Capacidades multilingües: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Generacion de imagenes para marketing y contenidos: el modelo produce imagenes 1024x1024 a partir de prompts en 6 pasos PDD, adecuado para prototipado rapido de creatividades.
-- Edicion de imagenes asistida: la API del modelo base incluye endpoints de edicion, util para retoques y variaciones sobre imagenes existentes.
-- Evaluacion de cuantizacion en hardware Tenstorrent: la carpeta `bfp8/` y `bfp4-mixed/` permite medir el impacto de la cuantizacion en PSNR/SSIM antes de integrar el modelo en un runner.
-- Investigacion en cuantizacion de modelos de difusion: las recetas OBS+CD sobre `mlp.fc2` documentadas en `BENCHMARKS.md` sirven como referencia reproducible para experimentos de compresion.
-- Despliegue en entornos con aceleradores Tenstorrent: cuando `tensix-runner` anada soporte, estos pesos permitiran inferencia en Blackhole o Wormhole sin conversion adicional.
-- Verificacion de integridad de pesos: el script `packed.py` permite validar los tiles descargados antes de usarlos en pipelines de produccion.
-- Generacion de imagenes mediante API gestionada: para equipos que no quieran desplegar el modelo, la API de MiniMax ofrece text-to-image y edicion con el mismo modelo base.
+- Generación de imágenes en entornos con hardware Tenstorrent: despliegue de un pipeline texto-a-imagen completo sobre un Blackhole p300c, útil en laboratorios o centros de datos que ya operan infraestructura Tensix y quieren evitar GPUs NVIDIA.
+- Prototipado de bajo consumo energético: con 70,1-80,9 W medidos por chip y 200,6-764,7 J por imagen, el modelo es adecuado para experimentos donde la eficiencia energética es un criterio de selección.
+- Evaluación de cuantización en hardware no-NVIDIA: las métricas PSNR/SSIM frente a BF16 permiten estudiar el impacto de `bfloat8_b` y `bfloat4_b` en un DiT real, comparando 21,687 dB (bfp8) frente a 18,881 dB (bfp4-mixed) a 1024x1024.
+- Generación de imágenes a 512x512 en flujos interactivos: 2,86 s por imagen con 6 pasos PDD hace viable la previsualización rápida antes de renderizar a 1024x1024.
+- Investigación en decodificación PDD: el repositorio expone pesos y métricas de referencia (PCC de 0,999999 a 1 paso FP32) que permiten reproducir y auditar el pipeline de difusión.
+- Integración en pipelines de CI para validación de portabilidad: el script `packed.py` y el runtime permiten comprobar que los pesos empaquetados producen salidas coherentes frente a la referencia upstream.
 
 ## Benchmarks y rendimiento
 
-Medido en NVIDIA H200 (PyTorch 2.15.0+cu132, 1024x1024, 6 pasos PDD, 8 prompts reservados) desde shards desempaquetados contra BF16:
+Calidad a 1024x1024 (6 pasos PDD, 8 prompts reservados, NVIDIA H200):
 
-| Carpeta | Receta | Tamano (GB) | PSNR vs BF16 podado (dB) | SSIM vs podado | MSE latente vs podado | PSNR vs BF16 sin podar (dB) | SSIM vs sin podar |
-|---|---|---:|---:|---:|---:|---:|---:|
-| bfp8/ | 208 matrices `bfloat8_b`; normas/AdaLN/patch/PDD en BF16/F16/F32 | 21,449 | 21,687 | 0,86543 | 0,050978 | 21,707 | 0,85385 |
-| bfp4-mixed/ | 50 `mlp.fc2` OBS+CD `bfloat4_b` + 158 `bfloat8_b` | 19,522 | 18,881 | 0,80939 | 0,080837 | 19,267 | 0,80330 |
+| Carpeta | Diseño | Tamaño (GB) | PSNR vs BF16 podado (dB) | SSIM | PSNR vs BF16 sin podar (dB) |
+|---|---|---:|---:|---:|---:|
+| `bfp8/` | 208 matrices `bfloat8_b`; normas/AdaLN/patch/PDD en BF16/F16/F32 | 21,449 | 21,687 | 0,86543 | 21,707 |
+| `bfp4-mixed/` | 50 `mlp.fc2` `bfloat4_b` + 158 `bfloat8_b` | 19,522 | 18,881 | 0,80939 | 19,267 |
+
+Rendimiento en un chip Tenstorrent Blackhole p300c (TT-QuietBox 2, 6 pasos PDD, `text_len=128`, `tensix-runner` `6b7f599`, `ttnn 0.83.0`):
+
+| Carpeta | DRAM DiT (GiB) | Resolución | Media en caliente (s) | s/paso | Potencia (W) | Energía (J/img) | PCC 1 paso FP32 ref |
+|---|---:|---|---:|---:|---:|---:|---:|
+| `bfp8/` | 20,58 | 512x512 | 2,86 | 0,48 | 77,9 | 222,7 | 0,999999 |
+| `bfp8/` | 20,58 | 1024x1024 | 9,45 | 1,58 | 80,9 | 764,7 | 0,999999 |
+| `bfp4-mixed/` | 18,78 | 512x512 | 2,86 | 0,48 | 70,1 | 200,6 | 0,999999 |
+| `bfp4-mixed/` | 18,78 | 1024x1024 | 9,76 | 1,63 | 70,1 | 684,2 | 0,999999 |
+
+El PCC de referencia a 1 paso FP32 se midió a 256x256 (`max_diff <= 0,00493`); el PCC de latentes en frío frente a en caliente es 1,00000. No se han publicado resultados de benchmarks estándar (FID, CLIP score, MMLU, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; el modelo base usa un codificador Qwen3-VL-32B, lo que implica requisitos elevados.
-- GPU recomendadas: la evaluacion de precision se realizo en NVIDIA H200; no se especifican otras GPU.
-- Cabe en GPU consumer: no disponible.
-- Opciones de despliegue: los pesos estan empaquetados para Tenstorrent Tensix (`tensix-bfp-tiles` v1); `tensix-runner` todavia no ejecuta MiniMax-H3-Image. Existe una variante NVFP4 en `Xylolabs/MiniMax-H3-Image-NVFP4`. No se documentan opciones vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM/DRAM: 20,58 GiB de DRAM para el DiT en `bfp8/` y 18,78 GiB en `bfp4-mixed/`, medidos en el chip.
+- GPU recomendadas: no aplica; el repositorio está empaquetado para Tenstorrent Blackhole p300c (un único chip). Para la evaluación de calidad se usó una NVIDIA H200.
+- Compatibilidad con GPU de consumo: no disponible para este repositorio; no se documenta soporte en RTX 4090 ni similares.
+- Opciones de despliegue: `tensix-runner` (`6b7f599` o posterior) con `ttnn 0.83.0`; descarga mediante `hf download` incluyendo `packed.py` y la carpeta `bfp8/*` o `bfp4-mixed/*`. Existe una variante NVFP4 en `Xylolabs/MiniMax-H3-Image-NVFP4`.
+- Latencia y throughput: 2,86 s/imagen a 512x512 (0,48 s/paso) y 9,45-9,76 s/imagen a 1024x1024 (1,58-1,63 s/paso), con 6 pasos PDD.
+- Consumo: 70,1-80,9 W por chip; 200,6-764,7 J por imagen según resolución y cuantización.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Tamaño | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MiniMax-H3-Image-Tenstorrent-Tensix (esta ficha) | no disponible | no disponible | PSNR 21,687 dB (bfp8) / 18,881 dB (bfp4-mixed) vs BF16 podado | MiniMax-H3-Image Community License | Hugging Face, 41,0 GB |
-| MiniMax-H3-Image (base) | no disponible | no disponible | Referencia BF16 | MiniMax-H3-Image Community License | Hugging Face, API MiniMax, ModelScope |
-| MiniMax-H3-Image-NVFP4 | no disponible | no disponible | no disponible | MiniMax-H3-Image Community License | Hugging Face |
+| MiniMax-H3-Image (upstream) | DiT texto-a-imagen | no disponible | no disponible | MiniMax-H3-Image Community License | Hugging Face, API, ModelScope |
+| MiniMax-H3-Image-Tenstorrent-Tensix (`bfp8/`) | DiT cuantizado para Tensix | 21,449 GB | no disponible | MiniMax-H3-Image Community License | Hugging Face (este repo) |
+| MiniMax-H3-Image-Tenstorrent-Tensix (`bfp4-mixed/`) | DiT cuantizado para Tensix | 19,522 GB | no disponible | MiniMax-H3-Image Community License | Hugging Face (este repo) |
+| MiniMax-H3-Image-NVFP4 | DiT cuantizado NVFP4 | no disponible | no disponible | no disponible | Hugging Face |
 
-No se dispone de datos de otros modelos comparables en la informacion proporcionada.
+No se dispone de datos de benchmarks comparativos frente a otros modelos de generación de imágenes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- `tensix-runner` no ejecuta MiniMax-H3-Image todavia: los pesos no son utilizables de extremo a extremo en hardware Tenstorrent en el momento de la publicacion.
-- La cuantizacion bfp4-mixed degrada la calidad frente a bfp8: PSNR baja de 21,687 a 18,881 dB y SSIM de 0,86543 a 0,80939 respecto a BF16 podado.
-- La licencia MiniMax-H3-Image Community License Agreement restringe uso y redistribucion segun la Seccion V y el Exhibit A (Acceptable Use Policy); revisar antes de uso comercial.
-- El proyecto es comunitario e independiente: no esta afiliado ni respaldado por Tenstorrent Inc.; Tenstorrent, Tensix, Blackhole y Wormhole son marcas de Tenstorrent Inc.
-- Sesgos conocidos, riesgo de alucinacion visual y limitaciones de idioma: no disponibles en la informacion proporcionada.
-- El codigo `packed.py` se distribuye bajo Apache-2.0, distinta de la licencia de los pesos.
+- La cuantización degrada la fidelidad: `bfp8/` alcanza 21,687 dB de PSNR y 0,86543 de SSIM frente a BF16 podado; `bfp4-mixed/` baja a 18,881 dB y 0,80939, una pérdida notable en detalle fino.
+- El repositorio solo contiene los pesos DiT empaquetados; el encoder Qwen3-VL-32B y el VAE deben obtenerse del upstream, lo que añade requisitos de memoria y complejidad de despliegue no reflejados en los 41 GB del repo.
+- Dependencia estricta de hardware y software: requiere un chip Tenstorrent Blackhole p300c, `tensix-runner` `6b7f599` o posterior y `ttnn 0.83.0`; no es portable a CUDA sin conversión.
+- Licencia restrictiva: la MiniMax-H3-Image Community License Agreement impone condiciones de uso y redistribución (Sección V y Exhibit A, Acceptable Use Policy); es obligatorio revisar `LICENSE`, `NOTICE` y `MODIFICATIONS.md` antes de uso comercial.
+- Proyecto comunitario independiente: no está afiliado, respaldado ni patrocinado por Tenstorrent Inc.; las marcas Tenstorrent, Tensix, Blackhole y Wormhole pertenecen a Tenstorrent Inc.
+- Sesgos conocidos y riesgo de alucinación visual: no disponibles en la información proporcionada; al ser un modelo texto-a-imagen, los sesgos del dataset de entrenamiento del upstream no están documentados aquí.
+- Idiomas soportados: no disponibles; no se especifica cobertura multilingüe del encoder de texto.
+- Los benchmarks de calidad se midieron en NVIDIA H200, no en Blackhole, por lo que la fidelidad en Tensix puede diferir.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/MiniMax-H3-Image-Tenstorrent-Tensix
+- Repositorio en Hugging Face: https://huggingface.co/Xylolabs/MiniMax-H3-Image-Tenstorrent-Tensix
 - Modelo base: https://huggingface.co/MiniMaxAI/MiniMax-H3-Image
+- Checkpoint upstream referenciado: https://huggingface.co/MiniMaxAI/MiniMax-H3-Image/tree/8ced60068623def5b74b4d10558117cb61d6482d
 - Variante NVFP4: https://huggingface.co/Xylolabs/MiniMax-H3-Image-NVFP4
-- Repositorio del runner: https://github.com/XylolabsInc/tensix-runner
+- Runtime tensix-runner: https://github.com/XylolabsInc/tensix-runner
 - Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
-- GitHub MiniMax-H3-Image: https://github.com/MiniMax-AI/MiniMax-H3-Image
+- GitHub de MiniMax-H3-Image: https://github.com/MiniMax-AI/MiniMax-H3-Image
 - ModelScope: https://modelscope.cn/models/MiniMax/MiniMax-H3-Image
+- Licencia: https://huggingface.co/MiniMaxAI/MiniMax-H3-Image/blob/main/LICENSE
 - API global: https://platform.minimax.io/docs/guides/image-generation
 - API China: https://platform.minimax.cn/docs/guides/image-generation
-- Documentacion text-to-image (EN): https://platform.minimax.io/docs/api-reference/image-generation-h3-generations
-- Documentacion edicion (EN): https://platform.minimax.io/docs/api-reference/image-generation-h3-edits
+- Documentación API texto-a-imagen (EN): https://platform.minimax.io/docs/api-reference/image-generation-h3-generations
+- Documentación API edición de imagen (EN): https://platform.minimax.io/docs/api-reference/image-generation-h3-edits
 - Hailuo AI: https://hailuoai.video
-- Web MiniMax: https://www.minimax.io
+- Web de MiniMax: https://www.minimax.io
 - Discord: https://discord.com/invite/dbMxutw7tP

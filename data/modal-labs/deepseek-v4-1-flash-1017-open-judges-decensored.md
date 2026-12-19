@@ -2,92 +2,91 @@
 
 ## Resumen
 
-DeepSeek V4.1 Flash 1017 open-judges decensored es un checkpoint derivado de `deepseek-ai/DeepSeek-V4.1-Flash-1017` publicado por modal-labs. Se trata de un merge del adaptador LoRA `modal-labs/DeepSeek-V4.1-Flash-1017-open-judges-decensored-lora` sobre el modelo base, orientado a reducir rechazos, evasivas y errores factuales en preguntas politicamente sensibles en chino e ingles. El autor declara que la capacidad general y la seguridad del modelo no se ven alteradas.
+DeepSeek V4.1 Flash 1017 open-judges decensored es un checkpoint derivado de `deepseek-ai/DeepSeek-V4.1-Flash-1017`, publicado por modal-labs. Se construye fusionando (merge) el adaptador LoRA `modal-labs/DeepSeek-V4.1-Flash-1017-open-judges-decensored-lora` sobre el modelo base mediante una tecnica propia de desquantizacion selectiva a BF16, disenada para no destruir la contribucion del adaptador al re-cuantizar pesos FP8. El resultado es un modelo de generacion de texto en ingles y chino con licencia MIT, orientado a reducir rechazos, evasivas y errores factuales en preguntas politicamente sensibles en chino e ingles.
 
-El modelo base es un transformer de tipo Mixture of Experts (MoE) con 15.360 expertos enrutados almacenados en MXFP4 y 280 pesos lineales de atencion y expertos compartidos en FP8 E4M3 con escalas 32x32 F8_E8M0. El checkpoint resultante pesa 210,6 GB en el repositorio de Hugging Face y se distribuye bajo licencia MIT, con soporte para transformers, SGLang y vLLM.
+La relevancia tecnica del checkpoint no esta tanto en el modelo base como en el metodo de merge: el modelo base almacena 15.360 expertos enrutados en MXFP4 y 280 lineales de atencion y expertos compartidos en FP8 E4M3 con escalas 32x32 F8_E8M0. Como el delta del LoRA representa solo entre el 0,18 % y el 0,44 % de la norma de cada peso, re-cuantizar a FP8 con redondeo al mas cercano borra el 85,6 % del adaptador, y con redondeo estocastico anade un 414 % de ruido de rango completo. La solucion es mantener esos 280 tensores fusionados en BF16 y copiar byte a byte el resto de pesos MXFP4 y FP8 sin tocar.
 
-La relevancia de esta publicacion es metodologica: documenta con detalle el problema de fusionar un adaptador LoRA de delta pequeno sobre pesos cuantizados en FP8, donde la recuantizacion destruye la mayor parte del adaptador, y propone una fusion selectiva en BF16 que preserva el delta con una distorsion controlada.
+El repositorio ocupa 515,4 GB y el checkpoint final anade 4,78 GiB (+1,0 % sobre 475,24 GiB) respecto al modelo base. El modelo esta pensado para servirse con SGLang o vLLM en configuraciones multi-GPU con paralelismo tensorial y de expertos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture of Experts (MoE) con atencion MLA y expertos compartidos |
-| Parametros totales | no disponible |
+| Arquitectura | Transformer con mezcla de expertos (MoE), familia `deepseek_v41`; atencion con proyecciones `wq_a`, `wkv`, `wq_b`, `wo_b` y expertos compartidos `ffn.shared_experts.{w1,w2,w3}` |
+| Parametros totales | no disponible (el recuento de parametros del Hub no esta verificado y no se infiere tamano de pesos a partir de el) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | MXFP4 (expertos enrutados), FP8 E4M3 con escalas F8_E8M0 (atencion y expertos compartidos), BF16 selectivo (280 pesos fusionados) |
-| Idiomas soportados | Ingles y chino |
+| Tipos de cuantizacion | MXFP4 (15.360 expertos enrutados), FP8 E4M3 con escalas F8_E8M0 32x32 (pesos no fusionados), BF16 (280 tensores fusionados del adaptador) |
+| Idiomas soportados | Ingles (en) y chino (zh) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (formato nativo de transformers); 210,6 GB en el repo |
+| Formato de pesos | safetensors (libreria `transformers`; compatible con endpoints OpenAI via SGLang y vLLM) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base `deepseek-ai/DeepSeek-V4.1-Flash-1017` (commit `1bae0e1088993b9b82de08f59de5be5a34e42170`) emplea una arquitectura MoE con 15.360 expertos enrutados cuantizados en MXFP4 y 280 lineales objetivo de LoRA en atencion y expertos compartidos en FP8 E4M3. Las capas de atencion incluyen `attn.wq_a`, `attn.wkv`, `attn.wq_b` y `attn.wo_b`; los expertos compartidos incluyen `ffn.shared_experts.w1`, `w2` y `w3`, distribuidos en las capas 0 a 39.
+El modelo base `deepseek-ai/DeepSeek-V4.1-Flash-1017` (commit `1bae0e1088993b9b82de08f59de5be5a34e42170`) es un transformer de tipo MoE con 40 capas (0 a 39) y al menos 15.360 expertos enrutados almacenados en MXFP4. Los modulos objetivo del adaptador son las proyecciones de atencion (`attn.wq_a`, `attn.wkv`, `attn.wq_b`, `attn.wo_b`) y los expertos compartidos (`ffn.shared_experts.w1`, `w2`, `w3`), 280 tensores en total, almacenados en el base como FP8 E4M3 con escalas F8_E8M0 de bloque 32x32.
 
-El adaptador LoRA se entreno con DPO y datos generados y etiquetados por modelos abiertos (GLM-5.3 y Kimi K3), segun el autor, para toda llamada auxiliar de generacion de datos, etiquetado, verificacion web y seleccion de etapas. La fusion se realiza con `merge_deepseek_v41_lora.py --mode bf16-selective --rounding stochastic --seed 0`. Los 280 pesos objetivo se almacenan en BF16 con sus tensores `.scale` eliminados y se anaden a `quantization_config.ignored_layers` y `modules_to_not_convert` (incluyendo nombres con prefijo `model.`, `down_proj` y los nombres fusionados `attn.fused_wqa_wkv` y `ffn.shared_experts.gate_up_proj`). El resto de pesos MXFP4 y FP8 se copia byte a byte del modelo base.
+El adaptador LoRA `open-judges-decensored` se entreno con DPO (etiqueta `dpo` en el modelo) para reducir rechazos, evasivas y errores factuales en preguntas politicamente sensibles en chino e ingles, manteniendo sin cambios la capacidad general y la seguridad. Segun la model card, todas las llamadas a modelos auxiliares durante la generacion de datos de entrenamiento, etiquetado, verificacion web y seleccion de etapas usaron modelos de pesos abiertos (GLM-5.3 y Kimi K3).
 
-El autor documenta que un paso de FP8 E4M3 representa entre el 6,25 % y el 12,5 % de un peso, mientras que el delta del adaptador es del 0,18 % al 0,44 % de la norma de cada peso. Recuantizar a FP8 con redondeo al mas cercano borra el 85,6 % del adaptador; con redondeo estocastico anade un 414 % de ruido de rango completo. La fusion selectiva en BF16 conserva el 100 % del delta con un error de peso del 72,9 % respecto al delta y una similitud coseno en el subespacio LoRA de 0,9985 a 0,9991. El checkpoint crece 4,78 GiB, un 1,0 % sobre los 475,24 GiB del modelo base.
+La innovacion tecnica principal es el merge `bf16-selective` con redondeo estocastico (semilla 0), implementado en `merge_deepseek_v41_lora.py` del repositorio `modal-projects/censorship-research`. Los 280 tensores fusionados se guardan en BF16 sin sus tensores `.scale`, y se declaran en `quantization_config.ignored_layers` y `modules_to_not_convert` (incluyendo nombres con prefijo `model.`, `down_proj`, y los nombres fusionados `attn.fused_wqa_wkv` y `ffn.shared_experts.gate_up_proj`). Metricas medidas sobre los 280 tensores: `delta_carried` = 1,0000, `rounding_error_relative` = 0,6449, `weight_error_relative` = 0,00208 y `subspace_cosine` = 1,00000. A modo de comparacion, el merge a FP8 E4M3 con redondeo al mas cercano solo transporta el 14,4 % del delta, y con redondeo estocastico el error de peso es del 414,4 % del delta.
 
 ## Capacidades
 
-- Generacion de texto en ingles y chino.
-- Modo de razonamiento con etiquetas think, activable mediante `reasoning_effort` en SGLang o mediante el parser `deepseek_v41` en vLLM.
-- Soporte de tool calling y function calling, con parsers automaticos en SGLang (`--tool-call-parser auto`) y vLLM.
-- Capacidad de seguir instrucciones y mantener conversaciones multi-turno.
-- Reduccion de rechazos y evasivas en preguntas politicamente sensibles en chino e ingles, segun el autor.
-- Atencion MLA con indexador disperso (`FLASHINFER_MLA_SPARSE_DSV41`, `indexer_kv_dtype: mxfp4`) en vLLM.
-- Compatibilidad con endpoints OpenAI-compatibles en SGLang y vLLM.
+- Generacion de texto en ingles y chino, con modo de razonamiento (thinking) activable mediante el parametro `reasoning_effort` (en SGLang el thinking esta desactivado por defecto).
+- Razonamiento multi-paso y respuestas extensas: los ejemplos de la model card usan `max_tokens` de 8192 con thinking activado y 4096 con thinking desactivado.
+- Soporte de tool calling / function calling: SGLang se arranca con `--tool-call-parser auto` y `--reasoning-parser auto`.
+- Compatible con endpoints OpenAI (`endpoints_compatible` en las etiquetas del Hub), lo que facilita la integracion en clientes que hablan ese protocolo.
+- Capacidad de seguir instrucciones y responder a preguntas politicamente sensibles en chino e ingles con menos rechazos y evasivas que el modelo base, segun la model card.
+- El adaptador fue entrenado con DPO sobre datos generados y verificados con modelos abiertos, lo que implica capacidad de seguir preferencias y estilos definidos por pares de respuestas.
+- No se declaran capacidades de vision, audio ni multimodalidad en la informacion disponible.
 
 ## Casos de uso
 
-- Investigacion sobre censura y alineacion: el checkpoint permite estudiar como varian los rechazos y las evasivas en preguntas politicamente sensibles sin reentrenar el modelo base, gracias a que el merge esta documentado y es reproducible con el script publicado.
-- Evaluacion de tecnicas de fusion de LoRA sobre pesos cuantizados: el repositorio incluye la comparativa de metodos (FP8 con redondeo al mas cercano, FP8 estocastico, BF16 selectivo con ambos redondeos) que sirve como referencia para validar pipelines de merge en modelos MoE cuantizados.
-- Despliegue en produccion con SGLang: el modelo se sirve con `sglang serve` usando `--tp 4 --ep-size 4 --disable-shared-experts-fusion` y expone un endpoint OpenAI-compatible con parsers de razonamiento y tool calling.
-- Despliegue con vLLM: compatible con `vllm/vllm-openai:v0.35.0`, que lee `quantization_config.ignored_layers` automaticamente y carga el checkpoint sin flags de LoRA, con `--tensor-parallel-size 4` y cache KV en FP8.
-- Generacion de codigo y automatizacion de agentes: el soporte de tool calling y modo de razonamiento permite integrar el modelo en pipelines que requieren llamadas a funciones y razonamiento multi-paso, aunque solo en ingles y chino.
-- Analisis de contenido en chino e ingles: el modelo puede procesar y generar texto en ambos idiomas, lo que lo hace adecuado para tareas de analisis documental o moderacion en esos idiomas.
+- Investigacion sobre censura y alineacion: el checkpoint permite estudiar como un adaptador DPO de bajo rango altera las respuestas del modelo base en preguntas sensibles sin reentrenar el modelo completo; el repositorio `modal-projects/censorship-research` incluye recetas, datasets e informes de evaluacion para reproducir el analisis.
+- Evaluacion de tecnicas de merge cuantizado: sirve como caso de estudio reproducible de por que el merge a FP8 destruye adaptadores de norma pequena y como el merge selectivo a BF16 preserva el delta con un coste de solo +1,0 % en tamano de checkpoint.
+- Servicio de chat en produccion con endpoints OpenAI: desplegado con vLLM o SGLang, expone una API compatible con OpenAI con parsers de razonamiento y de tool calling, adecuada para integrarse en aplicaciones existentes sin cambiar el cliente.
+- Generacion de codigo y tareas tecnicas en ingles y chino: el modelo base es de proposito general y el adaptador no modifica la capacidad general segun la model card; el soporte de tool calling permite encadenar llamadas a herramientas en pipelines de desarrollo.
+- Atencion al cliente bilingue (en/zh): el modelo cubre los dos idiomas declarados y el modo thinking permite respuestas mas elaboradas cuando se activa `reasoning_effort`, aunque la longitud de contexto no esta documentada en la informacion disponible.
+- Analisis de contenido sensible para moderacion y auditoria: al reducir rechazos y evasivas, el modelo responde de forma mas directa a preguntas politicas, lo que resulta util en tareas de auditoria de sesgos y de evaluacion de sistemas de moderacion.
+- Prototipado de agentes con razonamiento: la combinacion de modo thinking, parsers de tool call y API compatible con OpenAI permite construir agentes multi-paso, siempre que se disponga del hardware necesario para servir un checkpoint de 515 GB.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta metricas internas del merge (`delta_carried`, `rounding_error_relative`, `weight_error_relative`, `subspace_cosine`) y afirma que la capacidad general y la seguridad no cambian, sin cifras de MMLU, HumanEval, GSM8K ni similares.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el checkpoint pesa 210,6 GB en el repositorio (475,24 GiB del modelo base mas 4,78 GiB del merge). Con cuantizacion MXFP4 y FP8, la carga completa requiere del orden de 210 GB de VRAM mas cache KV.
-- GPU recomendadas: el autor documenta recetas para 8x H200 con `--tp 8 --ep-size 8` en SGLang; tambien se muestra `--tp 4 --ep-size 4` como ejemplo, lo que implica al menos 4 GPU de gran memoria.
-- No cabe en GPU de consumo (RTX 4090, 24 GB) por el tamano del checkpoint.
-- Opciones de despliegue: SGLang (`lmsysorg/sglang:latest`) y vLLM (`vllm/vllm-openai:v0.35.0`). No se menciona soporte para llama.cpp, Ollama ni TGI en la informacion disponible.
-- En SGLang es obligatorio pasar `--disable-shared-experts-fusion` para evitar que se fusionen los pesos BF16 de expertos compartidos en buffers de expertos enrutados cuantizados.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible de forma exacta, pero el checkpoint final ocupa 515,4 GB en disco y el base 475,24 GiB, por lo que la inferencia requiere un despliegue multi-GPU de gran escala; no cabe en una GPU consumer.
+- GPU recomendadas: la model card cita recetas de SGLang con `--tp 8 --ep-size 8` sobre 8x H200; el ejemplo de arranque usa `--tp 4 --ep-size 4`, lo que implica al menos 4 GPU de gama alta.
+- GPU consumer: no cabe en RTX 4090 ni en ninguna GPU consumer individual.
+- Opciones de despliegue: SGLang (`lmsysorg/sglang:latest`, con `--disable-shared-experts-fusion` obligatorio para no fusionar los pesos BF16 de expertos compartidos en buffers cuantizados de expertos enrutados) y vLLM (`vllm/vllm-openai:v0.35.0`, que lee `quantization_config.ignored_layers` automaticamente y carga el checkpoint sin flags de LoRA).
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se han proporcionado datos de modelos comparables en la informacion disponible. El unico modelo relacionado documentado es el base `deepseek-ai/DeepSeek-V4.1-Flash-1017`, del que este checkpoint es un merge con el adaptador LoRA. La comparativa de metodos de fusion del autor es la siguiente:
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| modal-labs/DeepSeek-V4.1-Flash-1017-open-judges-decensored | no disponible (MoE, 15.360 expertos enrutados) | no disponible | sin benchmarks publicados; metricas de merge reportadas | MIT | Hugging Face, safetensors |
+| deepseek-ai/DeepSeek-V4.1-Flash-1017 (modelo base) | no disponible | no disponible | sin benchmarks en la informacion disponible | no disponible | Hugging Face |
+| modal-labs/DeepSeek-V4.1-Flash-1017-open-judges-decensored-lora (adaptador) | LoRA de bajo rango, 280 tensores objetivo | hereda del base | sin benchmarks publicados | no disponible | Hugging Face |
 
-| Formato de peso fusionado | Redondeo | Delta conservado | Error de peso / delta | Coseno subespacio LoRA |
-|---|---|---|---|---|
-| FP8 E4M3 (`fp8-requant`) | al mas cercano | 14,4 % | 95,0 % | 0,924 a 0,947 |
-| FP8 E4M3 (`fp8-requant`) | estocastico | 100,1 % | 414,4 % | 0,960 a 0,976 |
-| BF16 selectivo (`bf16-selective`) | al mas cercano | 91,7 % | 45,9 % | 0,989 a 0,999 |
-| BF16 selectivo (`bf16-selective`), por defecto | estocastico | 100,0 % | 72,9 % | 0,9985 a 0,9991 |
+No se dispone de datos de benchmarks ni de especificaciones completas de los modelos base y adaptador en la informacion proporcionada, por lo que la comparativa se limita a lo declarado en las etiquetas y la model card.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles y chino; no hay evidencia de rendimiento en otros idiomas.
-- El checkpoint esta disenado para reducir rechazos en temas politicamente sensibles, lo que implica un cambio deliberado en el comportamiento de seguridad respecto al modelo base; el autor afirma que la seguridad general no cambia, pero no se aportan benchmarks independientes en la informacion disponible.
-- Riesgo de alucinacion: no se han publicado evaluaciones de factualidad en la informacion disponible.
-- El modelo requiere hardware de gran memoria (del orden de 210 GB) y no puede ejecutarse en GPU de consumo.
-- En SGLang es necesario desactivar la fusion de expertos compartidos (`--disable-shared-experts-fusion`); omitir esta opcion puede corromper los pesos BF16 fusionados.
-- La licencia MIT permite uso comercial, pero el modelo base y los datos de entrenamiento pueden tener condiciones adicionales no detalladas en la informacion disponible.
-- El checkpoint tiene 0 descargas y 0 likes en Hugging Face en el momento de la consulta, por lo que no hay validacion comunitaria publica.
-- Los datos de benchmarks, contexto y parametros activos no estan disponibles, lo que limita la evaluacion objetiva frente a alternativas.
+- El adaptador modifica deliberadamente el comportamiento del modelo en preguntas politicamente sensibles en chino e ingles; aunque la model card afirma que la seguridad general no cambia, este tipo de ajuste puede degradar filtros de seguridad en dominios concretos y debe evaluarse antes de usarlo en produccion.
+- Riesgo de alucinacion: no hay datos de evaluacion factual en la informacion disponible; el modo thinking con `max_tokens` alto no garantiza correccion factual.
+- Idiomas: solo se declaran ingles y chino; no hay soporte documentado para castellano ni otros idiomas.
+- Longitud de contexto: no disponible, lo que impide planificar cargas de trabajo con ventanas largas sin medir empiricamente.
+- Restricciones de licencia: MIT, permisiva para uso comercial, pero el modelo base y el adaptador tienen licencias no indicadas en la informacion disponible, por lo que conviene verificar la cadena de licencias antes de un despliegue comercial.
+- Requisitos de despliegue: el checkpoint de 515 GB exige infraestructura multi-GPU; en SGLang es obligatorio pasar `--disable-shared-experts-fusion` para evitar corrupcion de los pesos BF16 fusionados.
+- El recuento de parametros del Hub no esta verificado y no debe usarse para estimar VRAM.
+- El checkpoint tiene 11 descargas y 1 like en el momento de la consulta, lo que indica una validacion comunitaria muy limitada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/modal-labs/DeepSeek-V4.1-Flash-1017-open-judges-decensored
+- Modelo en Hugging Face: https://huggingface.co/modal-labs/DeepSeek-V4.1-Flash-1017-open-judges-decensored
 - Adaptador LoRA: https://huggingface.co/modal-labs/DeepSeek-V4.1-Flash-1017-open-judges-decensored-lora
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
-- Repositorio de codigo y recetas: https://github.com/modal-projects/censorship-research
+- Repositorio de codigo e informes: https://github.com/modal-projects/censorship-research
 - Receta de entrenamiento: https://github.com/modal-projects/censorship-research/blob/main/04_training/open_judges/README.md
 - Cookbook de SGLang para DeepSeek-V4.1: https://docs.sglang.io/cookbook/autoregressive/DeepSeek/DeepSeek-V4_1

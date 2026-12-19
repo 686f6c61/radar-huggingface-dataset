@@ -2,95 +2,91 @@
 
 ## Resumen
 
-`vanDaniel/qwen4-35b-a3b-neon-predictors` no es un modelo de lenguaje completo, sino un repositorio de artefactos complementarios para el motor de inferencia `qwen4-neon`, disenado para ejecutar el modelo MoE `Qwen/Qwen4-35B-A3B` en Apple Silicon con 4-6 GiB de memoria unificada mediante streaming de expertos desde NVMe. Lo desarrolla el usuario `vanDaniel` y se publica bajo licencia Apache 2.0.
+`vanDaniel/qwen4-35b-a3b-neon-predictors` no es un modelo de lenguaje completo, sino un repositorio de artefactos auxiliares para el motor de inferencia `qwen4-neon`, orientado a Apple Silicon. Incluye dos predictores de trayectoria de expertos MoE en formato propietario `.q4pred` (Q4PR0002) y una repackaging en GGUF (`Q4_1`) del modelo `Qwen3.5-4B` de `mlx-community`, usada como etapa 1 de un pipeline NeuralRAG.
 
-El repositorio contiene dos predictores de trayectoria de expertos (`.q4pred`, formato `Q4PR0002`) y un modelo auxiliar de NeuralRAG (`Qwen3.5-4B-Q4_1.gguf`, 2,45 GiB) convertido desde `mlx-community/Qwen3.5-4B-4bit`. Los predictores son MLPs de cuello de botella compartido por capa (`2048 -> R -> 256 x 5`, activacion SiLU, pesos cuantizados Q8_0) que predicen las activaciones Top-8 de expertos con un horizonte de 5 capas, permitiendo prefetch asincrono desde NVMe.
+Los pesos base de `Qwen4-35B-A3B` no se duplican en este repositorio: deben descargarse de los repositorios oficiales de Qwen o Unsloth y repackearse localmente con la herramienta `qwen4-neon repack`. El objetivo de los predictores es permitir la ejecución de un MoE de 35B parámetros totales en apenas 4-6 GiB de memoria unificada mediante streaming de expertos desde NVMe con prefetch asíncrono.
 
-Su relevancia radica en que hace viable ejecutar un modelo MoE de 35B parametros en portatiles Apple Silicon con 18 GiB de memoria unificada, con velocidades de decodificacion de 28,9-36,4 tok/s y calidad preservada (WikiText-2 PPL de 4,45 en UD-Q4_K_M). Los pesos base del modelo principal no se duplican aqui: deben descargarse de los repositorios upstream.
+El repositorio tiene 127 descargas, 0 likes, un tamaño total de 2,7 GB y licencia Apache 2.0. Los metadatos del Hub indican 4.205.751.296 parámetros de pesos completos, cifra que no coincide con el nombre del modelo base (35B-A3B) y que probablemente refleja el recuento de tensores almacenados en el repo, no del modelo completo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Predictores: MLP de cuello de botella compartido por capa (`2048 -> R -> 256 x 5`, SiLU). Modelo base: MoE (Qwen4-35B-A3B) |
-| Parametros totales | No disponible para los predictores (33,22 MiB en Q8_0 para rank 256). Modelo base: 35B (segun nombre) |
-| Parametros activos | No disponible (modelo base A3B sugiere ~3B activos, no confirmado) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Predictores: Q8_0 (formato Q4PR0002). Modelo auxiliar: Q4_1 (GGUF). Modelo base: UD-Q4_K_M, GSQ-RCO-IQ3_XXS |
-| Idiomas soportados | Ingles, vietnamita, multilingue |
+| Arquitectura | Predictores: MLP de cuello de botella compartido por capa (`2048 -> R -> 256 x 5`, activacion SiLU, pesos Q8_0). Modelo base: MoE transformer (Qwen4-35B-A3B, 39 capas) |
+| Parametros totales | No disponible para el modelo base en esta ficha. Predictor r256: `2048 -> 256 -> 256x5` por capa en 39 capas. Metadatos Hub del repo: 4.205.751.296 |
+| Parametros activos | No disponible (el nombre del base sugiere 3B activos, sin confirmar en la informacion proporcionada) |
+| Longitud de contexto | No disponible en la informacion proporcionada (la model card menciona pruebas NIAH 3K) |
+| Tipos de cuantizacion | Predictores: Q8_0 (formato Q4PR0002). Stage-1 NeuralRAG: Q4_1. Base Qwen4-35B-A3B: UD-Q4_K_M, GSQ-RCO-IQ3_XXS |
+| Idiomas soportados | en, vi, multilingual |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.q4pred` (Q4PR0002), GGUF (Q4_1), `.q4exp` (repack local) |
+| Formato de pesos | `.q4pred` (Q4PR0002), GGUF, `.q4exp` (repack propio de expertos) |
 
 ## Arquitectura y entrenamiento
 
-Los predictores `.q4pred` son MLPs de baja jerarquia con cuello de botella compartido por capa: `2048 -> R -> 256 x 5`, con activacion SiLU y pesos cuantizados en Q8_0. Cubren las 39 transiciones de capa (`L0 -> L1..L5` hasta `L38 -> L39`) y predicen las activaciones Top-8 de expertos con un horizonte de `d = 1..5` capas de antelacion, habilitando prefetch asincrono en zonas SLRU de NVMe. Existen dos variantes: rank 256 (33,22 MiB, recomendada) y rank 128 (16,70 MiB, para presupuestos de memoria ajustados).
+Los predictores `.q4pred` son MLPs de bajo rango compartidos por capa con cuello de botella (`2048 -> R -> 256 x 5`), activación SiLU y pesos cuantizados en Q8_0. Cubren las 39 transiciones de capa del modelo base y predicen las activaciones Top-8 de expertos con un horizonte de 5 capas (`d = 1..5`), lo que permite al motor `qwen4-neon` lanzar prefetch asíncrono de expertos fríos desde NVMe mediante listas SLRU en Zona 1 y Zona 2. Existen dos variantes: `rank=256` (33,22 MiB) y `rank=128` (16,70 MiB).
 
-El modelo auxiliar `Qwen3.5-4B-Q4_1.gguf` se convirtio desde `mlx-community/Qwen3.5-4B-4bit` aplicando la permutacion de value-head de Gated DeltaNet propia de `qwen4-neon`, para streaming efimero de capas en Metal con 0 B de RAM retenida tras la etapa 1. Los datos de entrenamiento de los predictores se describen como "diversos en ingles, vietnamita y multilingue", pero la model card esta truncada y no detalla numero de tokens, composicion del dataset ni si hubo RLHF/DPO.
+El tercer artefacto, `Qwen3.5-4B-Q4_1.gguf` (2,45 GiB), es una conversión repackeada de `mlx-community/Qwen3.5-4B-4bit` con una permutación de cabezas de valor de Gated DeltaNet específica de `qwen4-neon`, pensada para streaming efímero de capas en Metal con retención cero de RAM tras la etapa 1 del pipeline NeuralRAG. No se proporcionan datos sobre el conjunto de entrenamiento de los predictores, número de tokens, ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Prediccion de trayectoria de expertos MoE con horizonte de 5 capas (Top-8 exacto, sin aproximacion de routing).
-- Prefetch asincrono de expertos en frio desde NVMe hacia zonas SLRU (Zone 1 / Zone 2).
-- Compatibilidad con cuantizaciones `UD-Q4_K_M` e `IQ3_XXS` del modelo base.
-- Modelo auxiliar de NeuralRAG de etapa 1 con streaming de capas en Metal y 0 B de RAM retenida.
-- Soporte de servidor compatible con OpenAI API (`http://127.0.0.1:7860/v1`) y UI de telemetria.
-- Capacidades del modelo base Qwen4-35B-A3B (generacion de texto, codigo, etc.) no detalladas en la informacion disponible.
-- Multilingue segun etiquetas (ingles, vietnamita, multilingue).
+- Predicción de trayectoria de expertos MoE a 5 capas de horizonte (Top-8, `d = 1..5`) para prefetch asíncrono desde NVMe.
+- Prefetch verificado con Top-8 exacto: el predictor solo adelanta expertos fríos, sin aproximación de routing.
+- Compatible con cuantizaciones `UD-Q4_K_M` e `IQ3_XXS` del modelo base.
+- Etapa 1 de NeuralRAG con retención cero de RAM tras la inferencia (streaming efímero de capas en Metal).
+- Servidor compatible con OpenAI API (`/v1`) y UI de telemetría en el puerto 7860.
+- CLI de chat con control de presupuesto de RAM (`--ram`) y `--top-k`.
+- Soporte multilingüe heredado del modelo base (en, vi, multilingual).
+- No se documentan capacidades de tool calling, agentes, visión ni audio en la información proporcionada.
 
 ## Casos de uso
 
-- Ejecucion de Qwen4-35B-A3B en portatiles Apple Silicon con 18 GiB de memoria unificada: el predictor permite mantener solo 4-6 GiB activos en RAM mientras el resto de expertos se transmiten desde NVMe, haciendo viable un MoE de 35B en hardware consumer.
-- Servidor local compatible con OpenAI API: el binario expone `http://127.0.0.1:7860/v1` con telemetria, permitiendo integrar el modelo en herramientas que esperan la API de OpenAI sin salir del equipo.
-- Chat de codigo de alta calidad en local: con `UD-Q4_K_M` y Top-8 exacto se obtienen 28,9-29,8 tok/s de decodificacion y 6/6 PASS en HumanEval/MBPP, adecuado para asistencia de programacion offline.
-- RAG efimero con NeuralRAG de etapa 1: el modelo auxiliar `Qwen3.5-4B-Q4_1.gguf` procesa la etapa 1 con 0 B de RAM retenida tras el streaming de capas, util para pipelines de recuperacion en memoria limitada.
-- Inferencia rapida con cuantizacion ligera: `GSQ-RCO-IQ3_XXS` alcanza 32,7-36,4 tok/s (40-50 tok/s en codigo) con 4,0-5,9 GiB activos y 0,46 GiB en reposo, adecuado para prototipado interactivo.
-- Despliegue en entornos con NVMe de alta velocidad: el prefetch asincrono con horizonte de 5 capas amortigua la latencia de lectura de disco, escenario tipico de estaciones de trabajo Apple con SSD interno rapido.
-- Evaluacion de tecnicas de prediccion de routing MoE: los `.q4pred` sirven como referencia reproducible para investigar prefetch basado en trayectorias de expertos.
+- Inferencia de un MoE de 35B en Apple Silicon con 16-18 GiB de memoria unificada: el predictor permite mantener solo 4-6 GiB de RAM activa mientras el resto de expertos se sirven por streaming desde NVMe, haciendo viable el modelo en un M3 Pro de 18 GiB.
+- Servidor local compatible con OpenAI API: el motor `qwen4-neon` expone `/v1` en `127.0.0.1:7860`, de modo que herramientas que ya hablan con la API de OpenAI pueden apuntar al servidor local sin cambios de código.
+- Asistente de código en local: la model card reporta 6/6 PASS en HumanEval/MBPP con ambas cuantizaciones, y decodificación de 40-50 tok/s en código con `IQ3_XXS`, adecuado para autocompletado y generación de funciones en un portátil.
+- Pipeline RAG con huella de memoria mínima: `Qwen3.5-4B-Q4_1.gguf` actúa como etapa 1 de NeuralRAG con retención cero de RAM, útil en entornos donde el presupuesto de memoria es crítico y la etapa 1 debe liberar memoria antes de la etapa 2.
+- Evaluación de motores de inferencia MoE con streaming: los predictores y la telemetría permiten medir tasas de acierto de prefetch, latencia de decodificación y uso de RAM en distintos presupuestos (`--ram 4.5gb`, `--ram 6.5gb`).
+- Despliegue en entornos con almacenamiento NVMe rápido y poca RAM: el repack `.q4exp` alinea los expertos a 16 KiB y habilita `F_NOCACHE`, patrón aplicable a estaciones de trabajo con SSD NVMe y memoria limitada.
 
 ## Benchmarks y rendimiento
 
-Medidos en Apple M3 Pro (18 GiB de memoria unificada) con `qwen4_ud_q4km_r256_l5.q4pred` y verificacion Top-8 exacta:
+Resultados reportados por el autor en Apple M3 Pro (18 GiB de memoria unificada) con `qwen4_ud_q4km_r256_l5.q4pred` y verificación Top-8 exacta:
 
-| Cuantizacion | RAM activa (Mach) | RAM en reposo | pp512 (tok/s) | Decodificacion en caliente (tok/s) | WikiText-2 PPL | HumanEval/MBPP | NIAH 3K |
-|---|---:|---:|---:|---:|---:|:---:|:---:|
+| Cuantizacion | RAM activa (Mach) | RAM en reposo | pp512 (tok/s) | Decode caliente (tok/s) | WikiText-2 PPL | HumanEval/MBPP | NIAH 3K |
+|---|---:|---:|---:|---:|---:|---:|---:|
 | `UD-Q4_K_M` (Top-8) | ~5,4-5,8 GiB | ~0,5 GiB | 240,5-258,6 | 28,9-29,8 (pico 30,9) | 4,45 | 6/6 PASS | 2/2 PASS |
-| `GSQ-RCO-IQ3_XXS` (Top-8) | ~4,0-5,9 GiB | 0,46 GiB | 294,9-328,1 | 32,7-36,4 (codigo 40-50) | 5,35 | 6/6 PASS | 2/2 PASS |
+| `GSQ-RCO-IQ3_XXS` (Top-8) | ~4,0-5,9 GiB | 0,46 GiB | 294,9-328,1 | 32,7-36,4 (código 40-50) | 5,35 | 6/6 PASS | 2/2 PASS |
+
+No se han publicado resultados de benchmarks comparativos con otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM activa: ~5,4-5,8 GiB con `UD-Q4_K_M`; ~4,0-5,9 GiB con `GSQ-RCO-IQ3_XXS`; ~0,5 GiB en reposo.
-- Memoria unificada total recomendada: 18 GiB (medido en Apple M3 Pro).
-- GPU: Apple Silicon con Metal (M3 Pro verificado); no se mencionan GPUs NVIDIA ni AMD.
-- No cabe en GPU consumer NVIDIA con el esquema descrito, ya que el motor es especifico de Apple Silicon y Metal.
-- Despliegue: motor `qwen4-neon` (compilado con Cargo), servidor OpenAI-compatible y UI de telemetria; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Almacenamiento: requiere NVMe con `F_NOCACHE` para el streaming de expertos; pesos base de 14,5-22,0 GiB en disco.
-- Throughput: 240,5-328,1 tok/s en prefill (pp512) y 28,9-36,4 tok/s en decodificacion segun cuantizacion.
+- RAM activa estimada: 4,0-5,9 GiB con `IQ3_XXS` y 5,4-5,8 GiB con `UD-Q4_K_M` (medido en M3 Pro de 18 GiB).
+- RAM en reposo: 0,46-0,5 GiB.
+- Almacenamiento: 14,5 GiB para `IQ3_XXS` + 10,7 GiB de shard PLE; 22,0 GiB para `UD-Q4_K_M` + shard PLE compartido.
+- GPU recomendadas: Apple Silicon con Metal (medido en M3 Pro de 18 GiB). No hay datos para GPU NVIDIA o AMD.
+- Cabe en GPU de consumo: sí en Apple Silicon con al menos 16-18 GiB de memoria unificada; no hay datos para RTX 4090 u otras.
+- Despliegue: motor `qwen4-neon` (Rust, `cargo build --release`), servidor OpenAI-compatible y CLI de chat. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Throughput: 240-328 tok/s en prefilling (`pp512`) y 28,9-36,4 tok/s en decodificación caliente (40-50 tok/s en código con `IQ3_XXS`).
+- Repack local: ~15 s para `IQ3_XXS` y ~25 s para `UD-Q4_K_M`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `qwen4-35b-a3b-neon-predictors` (artefactos) | Predictores de 33,22/16,70 MiB; base 35B MoE | No disponible | 28,9-36,4 tok/s decodificacion en M3 Pro; PPL 4,45-5,35 | Apache 2.0 | Hugging Face (0 descargas, 0 likes) |
-| `Qwen/Qwen4-35B-A3B` (base) | 35B MoE | No disponible | No disponible en esta ficha | No disponible | Hugging Face upstream |
-| `mlx-community/Qwen3.5-4B-4bit` | ~4B | No disponible | No disponible | No disponible | Hugging Face |
-| `unsloth/Qwen4-35B-A3B-GGUF` | 35B MoE (GGUF) | No disponible | No disponible | No disponible | Hugging Face |
-
-No se dispone de datos suficientes para una comparativa de rendimiento frente a alternativas equivalentes de prediccion de routing MoE.
+No disponible. La información proporcionada no incluye comparativas con otros modelos ni con otros motores de inferencia MoE.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene los pesos base de Qwen4-35B-A3B; hay que descargarlos de repositorios upstream y repackear localmente con `qwen4-neon repack`.
-- Motor especifico de Apple Silicon y Metal: no es portable a CUDA ni a otros backends sin desarrollo adicional.
-- La model card esta truncada en la seccion de datos de entrenamiento; no se detallan tokens, composicion del dataset ni proceso de alineacion.
-- El repositorio registra 0 descargas y 0 likes, sin evidencia de validacion por parte de la comunidad.
-- Riesgo de alucinacion y sesgos del modelo base no evaluados en la informacion disponible.
-- Los predictores asumen Top-8 exacto; desviaciones en el routing podrian degradar el prefetch.
-- Requiere NVMe rapido y `F_NOCACHE`; en discos lentos el streaming de expertos puede convertirse en cuello de botella.
-- La licencia Apache 2.0 permite uso comercial, pero las licencias de los modelos base upstream deben verificarse por separado.
+- El repositorio no contiene el modelo base: sin descargar `Qwen4-35B-A3B` de los repositorios oficiales y repackear los expertos, los artefactos no son utilizables.
+- Los predictores son específicos de `qwen4-neon` y del formato `.q4pred`/`.q4exp`; no son portables a otros motores.
+- Los benchmarks reportados provienen únicamente del autor y de un solo dispositivo (M3 Pro de 18 GiB); no hay validación independiente.
+- El metadato de parámetros del Hub (4.205.751.296) no coincide con el nombre del modelo base (35B-A3B); conviene verificar antes de dimensionar despliegues.
+- La model card no documenta sesgos, riesgos de alucinación ni limitaciones de contexto del modelo base.
+- La licencia Apache 2.0 del repositorio cubre los artefactos auxiliares; las condiciones de uso del modelo base dependen de su licencia upstream, no detallada aquí.
+- El rendimiento depende críticamente de la velocidad del NVMe y de la memoria unificada disponible; en configuraciones por debajo de 16 GiB no hay datos de funcionamiento.
+- No se documentan capacidades de tool calling, agentes ni multimodalidad; no deben asumirse.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/vanDaniel/qwen4-35b-a3b-neon-predictors
+- Repositorio Hugging Face: https://huggingface.co/vanDaniel/qwen4-35b-a3b-neon-predictors
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Modelo auxiliar de origen: https://huggingface.co/mlx-community/Qwen3.5-4B-4bit
-- GGUF upstream: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- GGUF upstream (Unsloth): https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Modelo fuente del stage-1 NeuralRAG: https://huggingface.co/mlx-community/Qwen3.5-4B-4bit

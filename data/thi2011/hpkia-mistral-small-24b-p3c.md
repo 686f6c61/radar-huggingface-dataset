@@ -2,101 +2,102 @@
 
 ## Resumen
 
-HPKIA-Mistral-Small-24B-p3c es un cartucho binario en formato HPKIA (perfil p3c, kd_steps=0) generado a partir de la versión cuantizada Q8_0 de Mistral-Small-24B-Instruct-2501. Lo desarrolla el usuario Thi2011 y no es un modelo entrenado desde cero, sino una compresión del modelo base de Mistral AI (24 000 millones de parámetros, licencia Apache 2.0) que reduce el peso de 25,1 GB a 8,56 GB mediante técnicas de cuantización basadas en RVQ (residual vector quantization) y FWHT (fast Walsh-Hadamard transform).
+HPKIA-Mistral-Small-24B-p3c es un cartucho binario cuantizado en formato propietario HPKIA (perfil Precision, `p3c`, con `kd_steps=0`) generado a partir de la version Q8_0 GGUF de Mistral-Small-24B-Instruct-2501, el modelo instructivo de 24B parametros de Mistral AI. El cartucho comprime el GGUF original de 25,1 GB hasta 8,56 GB, lo que permite ejecutar el modelo completo en GPUs de consumo de 12 GB de VRAM con una ventana de contexto de 8192 tokens.
 
-El interés del artefacto es práctico: permite ejecutar un modelo de 24B en GPUs de consumo de 12 GB de VRAM (RTX 3060, RTX 4070) con una ventana de contexto de 8192 tokens y KV cache en BF16, algo que con el GGUF Q8_0 original no sería posible. Según la model card, la VRAM máxima reservada con max_seq=8192 es de 10 263 MB.
+El proyecto lo publica el usuario Thi2011 (repositorio GitHub `thiag02011/HPKIA`) y emplea tecnicas de cuantizacion residual vectorial (RVQ) y transformada rapida de Walsh-Hadamard (FWHT) para reducir el peso de los pesos sin perder fidelidad numerica apreciable (coseno de similitud de 0,999913 en prefill con chunk de 512 tokens). Es relevante porque demuestra que un modelo de 24B puede desplegarse en hardware modesto con perdida de calidad medida y documentada en HumanEval, GSM8K y RULER-8K.
 
-La relevancia es doble: por un lado demuestra una vía de compresión agresiva (ratio aproximado de 3:1 frente al Q8_0) con pérdida de calidad medida y acotada; por otro, el ecosistema HPKIA es aún incipiente (0 descargas, 0 likes en el momento de la consulta) y depende de un runtime propio, no de llama.cpp ni de vLLM, lo que limita su adopción en producción.
+La ficha se basa unicamente en la informacion publicada en la model card y en los metadatos del repositorio de Hugging Face; los datos no presentes se marcan como "no disponible".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Mistral-Small-24B-Instruct-2501); empaquetado en cartucho binario HPKIA con cuantizacion RVQ + FWHT |
-| Parametros totales | 24 000 millones (modelo base); el cartucho ocupa 8,56 GB |
+| Arquitectura | Transformer denso (derivado de Mistral-Small-24B-Instruct-2501), con cuantizacion HPKIA (RVQ + FWHT) |
+| Parametros totales | 24B (heredados del modelo base) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 8192 tokens (max_seq validado en la model card) |
-| Tipos de cuantizacion | HPKIA perfil p3c (kd_steps=0); derivado de GGUF Q8_0; formato propio, no compatible con GGUF ni safetensors estandar |
-| Idiomas soportados | no disponible (heredados del modelo base, sin listado explicito) |
+| Longitud de contexto | 8192 tokens (max_seq=8192 en la validacion) |
+| Tipos de cuantizacion | HPKIA perfil Precision (`p3c`), derivado de GGUF Q8_0 |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Cartucho binario HPKIA (.hpkia); origen GGUF Q8_0 |
-| Tamano del repo | 9,0 GB |
-| Fecha de creacion | 2026-12-04 |
+| Formato de pesos | Cartucho binario HPKIA (`.hpkia`), generado desde GGUF Q8_0 |
+| Tamano del cartucho | 8,56 GB (8.559,26 MB) |
+| VRAM asignada en inferencia | 10,26 GB (max_seq=8192, KV en BF16) |
+| Modelo base | mistralai/Mistral-Small-24B-Instruct-2501 |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Mistral-Small-24B-Instruct-2501, un transformer decoder-only de 24B parámetros afinado por instrucciones por Mistral AI. Sobre él, el autor aplica un pipeline de compresión HPKIA: parte del GGUF Q8_0 (25,1 GB) y genera un cartucho de 8,56 GB mediante cuantización por vectores residuales (RVQ) combinada con transformadas rápidas de Walsh-Hadamard (FWHT), que rotan la base para facilitar la cuantización. El perfil p3c se generó con kd_steps=0, es decir, sin destilación de conocimiento posterior a la cuantización.
+El modelo subyacente es Mistral-Small-24B-Instruct-2501, un transformer denso de 24.000 millones de parametros con atencion de ventana deslizante y atencion completa alternada, ajustado para instrucciones. Sobre ese modelo, el autor aplica una cuantizacion HPKIA que combina cuantizacion residual vectorial (RVQ) con la transformada rapida de Walsh-Hadamard (FWHT) para rotar y cuantizar los pesos en bloques. El perfil `p3c` corresponde a "Precision" con `kd_steps=0`, es decir, sin pasos adicionales de destilacion o ajuste tras la cuantizacion.
 
-No se especifican en la información disponible el número de tokens de entrenamiento del modelo base, la composición del dataset, ni si hubo RLHF/DPO (aunque Mistral-Small-24B-Instruct-2501 se publicó como modelo instruct, presumiblemente con alineamiento, dato no confirmado aquí). Tampoco se detalla la innovación técnica del runtime HPKIA más allá de las siglas RVQ y FWHT. La model card reporta una similitud coseno de 0,999913 en prefill con chunk de 512 tokens, métrica que sugiere que la compresión preserva en gran medida las activaciones del modelo original en esa fase.
+No se documenta en la model card el numero de tokens de entrenamiento del modelo base, la composicion del dataset ni si hubo RLHF o DPO; esos datos deben consultarse en la model card oficial de Mistral-Small-24B-Instruct-2501. La innovacion tecnica destacable es la reduccion de tamano de 25,1 GB a 8,56 GB con una fidelidad numerica medida de 0,999913 de coseno de similitud en prefill (chunk de 512 tokens), lo que sugiere una degradacion minima respecto al Q8_0 original.
 
 ## Capacidades
 
-- Generación de texto y razonamiento general, heredados del modelo base instruct.
-- Generación de código: HumanEval reportado en 64,63 % (106/164) tras la compresión.
-- Razonamiento matemático: GSM8K reportado en 79,00 % (79/100).
-- Recuperación en contexto largo: RULER-8K al 100 % (12/12) en las pruebas multi_key y var_track reportadas.
-- Soporte de tool calling / function calling: no confirmado explícitamente en la información disponible; el modelo base lo soporta, pero no se valida tras la compresión.
-- Capacidades de agente y razonamiento multi-paso: no validadas en la model card.
-- Multilingüismo: no disponible; no se lista el conjunto de idiomas soportados tras la compresión.
-- Modo thinking: no disponible.
-- Visión y audio: no disponibles (el modelo base es solo texto).
+- Generacion de texto en ingles y otros idiomas (los idiomas concretos no estan documentados en la model card; se heredan del modelo base).
+- Razonamiento de multiples pasos y resolucion de problemas matematicos (GSM8K 79,00%).
+- Generacion de codigo (HumanEval 64,63%).
+- Manejo de contexto largo hasta 8192 tokens, con 100% en RULER-8K (multi_key + vvar_track).
+- Capacidad de chat e instrucciones heredada de Mistral-Small-24B-Instruct-2501.
+- Soporte de tool calling y function calling: no documentado explicitamente en la model card, pero heredado del modelo base Instruct.
+- Capacidades de agente: no documentadas en la model card.
+- Capacidades multimodales (vision, audio): no disponibles; el modelo es solo texto.
 
 ## Casos de uso
 
-- Despliegue en estaciones de trabajo con GPU de 12 GB: el cartucho cabe íntegro en una RTX 3060 12 GB o RTX 4070 12 GB con contexto de 8192 tokens, lo que permite tener un modelo de 24B en hardware de consumo sin offloading a CPU.
-- Asistente de código local: con HumanEval al 64,63 %, es adecuado para autocompletado y generación de funciones en entornos con requisitos de privacidad, ejecutando el runtime HPKIA en local.
-- Razonamiento matemático asistido: GSM8K al 79 % permite usarlo en tutoría o verificación de cálculos paso a paso donde no se requiere precisión absoluta.
-- Procesamiento de documentos largos: la ventana de 8192 tokens y el 100 % en RULER-8K lo hacen viable para resumen y extracción sobre contratos, informes o artículos de extensión media.
-- Investigación en compresión de modelos: sirve como referencia reproducible para estudiar el impacto de RVQ+FWHT sobre un modelo instruct de 24B, comparando métricas antes y después de la cuantización.
-- Prototipado de pipelines de inferencia con KV cache BF16: la model card documenta throughput de prefill (484 tok/s) y decode (12,71 tok/s) en L4, útil para dimensionar servicios antes de migrar a runtimes maduros.
-- Evaluación comparativa de runtimes: al depender de HPKIA v2/v3, permite medir la madurez del ecosistema frente a llama.cpp o vLLM en tareas de chat multi-turno.
+- Asistente de programacion en estacion de trabajo local: con 10,26 GB de VRAM asignada y 64,63% en HumanEval, puede ejecutarse en una RTX 3060 12 GB o RTX 4070 12 GB para autocompletado, generacion de funciones y revision de codigo sin depender de la nube.
+- Razonamiento matematico en entornos educativos o de investigacion: el 79,00% en GSM8K permite usarlo como tutor o generador de problemas resueltos en local, con coste cero por token.
+- Procesamiento de documentos largos: la ventana de 8192 tokens y el 100% en RULER-8K lo hacen adecuado para resumen y extraccion de informacion sobre contratos, informes o articulos de hasta ~6.000 palabras.
+- Despliegue en servidores con GPU L4 o T4 de 16 GB: el cartucho cabe integramente con 10,56 GB libres en una L4 de 24 GB, lo que permite servir el modelo en infraestructura cloud de gama media sin escalar a A100/H100.
+- Prototipado de agentes conversacionales multi-turno: la ventana de 8192 tokens y el formato instructivo permiten mantener historiales largos en atencion al cliente o asistentes internos.
+- Evaluacion comparativa de tecnicas de cuantizacion: el cartucho sirve como referencia reproducible (HumanEval, GSM8K, RULER-8K) para investigadores que comparan RVQ+FWHT frente a GGUF Q4/Q5/Q8 o AWQ/GPTQ.
+- Inferencia offline en entornos con requisitos de privacidad: al ejecutarse completamente en local con 8,56 GB de disco, es apto para datos sensibles que no pueden salir de la organizacion.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado | Detalle |
+| Benchmark | Resultado | Detalles |
 |---|---|---|
-| HumanEval | 64,63 % | 106/164 |
-| GSM8K | 79,00 % | 79/100 |
-| RULER-8K | 100,0 % | 12/12 (multi_key + var_track) |
-| Prefill (512t, full) | 484,0 tok/s | TTFT 1,058 s, Chunk512 CosSim 0,999913 |
-| Decode (2 Triton L4, 8K BF16) | 12,71 tok/s | — |
-| VRAM asignada (max_seq=8192, KV BF16) | 10 263,37 MB | 10 563,12 MB libres en L4 |
+| HumanEval | 64,63% | 106 / 164 |
+| GSM8K | 79,00% | 79 / 100 |
+| RULER-8K | 100,0% | 12 / 12 (multi_key + vvar_track) |
+| Prefill (512 tokens, Full) | 484,0 tok/s | TTFT = 1,058 s, Chunk512 CosSim = 0,999913 |
+| Decode (2 Triton L4, 8K BF16) | 12,71 tok/s | medido en NVIDIA L4 |
 
-No se han publicado en la información disponible resultados comparativos frente al modelo base sin comprimir ni frente a otras cuantizaciones (Q4_K_M, AWQ, etc.), por lo que no es posible cuantificar la pérdida exacta de calidad.
+No se han publicado resultados de benchmarks comparativos frente a otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 10 263 MB con max_seq=8192 y KV cache en BF16; el cartucho en sí ocupa 8,56 GB.
-- GPU recomendadas: NVIDIA L4 24 GB (entorno de validación); cabe en GPUs de 12 GB como RTX 3060 12 GB o RTX 4070 12 GB.
-- GPU de gama alta (A100, H100, RTX 4090): compatibles por capacidad, pero el runtime HPKIA no documenta optimizaciones específicas para ellas.
-- Opciones de despliegue: exclusivamente el runtime HPKIA (v3.0 Native con hpkia/hpkia-worker-v3, o v2.0 con `python -m engine.v2_triton chat`). No es compatible con llama.cpp, Ollama, vLLM ni TGI.
-- Latencia y throughput: prefill de 484 tok/s (TTFT 1,058 s para 512 tokens) y decode de 12,71 tok/s medidos en 2× Triton L4 con contexto de 8K y KV en BF16.
+- VRAM estimada para inferencia: 10,26 GB con max_seq=8192 y KV en BF16 (10.563,12 MB libres en una L4 de 24 GB).
+- GPU recomendadas: NVIDIA L4 24 GB (hardware de validacion), RTX 3060 12 GB, RTX 4070 12 GB; cabe integramente en GPUs de 12 GB.
+- Cabe en GPU de consumo: si, en RTX 3060 12 GB y RTX 4070 12 GB (con 8.192 tokens de contexto y KV BF16); en GPUs de 8 GB no cabe con esa configuracion.
+- Opciones de despliegue: HPKIA v3.2.2 Native (`hpkia.exe` + `hpkia-worker-v3.exe`) o HPKIA v2.0 (`python -m engine.v2_triton chat mistral_small_24b_p3c.hpkia`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: prefill de 484,0 tok/s con TTFT de 1,058 s (512 tokens, Full); decode de 12,71 tok/s en 2 Triton L4 con contexto 8K BF16.
+- Almacenamiento: 8,56 GB para el cartucho `.hpkia`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato / runtime | Disponibilidad |
-|---|---|---|---|---|---|
-| HPKIA-Mistral-Small-24B-p3c | 24B (comprimido a 8,56 GB) | 8192 | Apache 2.0 | .hpkia / runtime HPKIA | Hugging Face, 0 descargas |
-| Mistral-Small-24B-Instruct-2501 (Q8_0 GGUF) | 24B | 32 768 (modelo base) | Apache 2.0 | GGUF / llama.cpp | Amplia |
-| Mistral-Small-24B-Instruct-2501 (Q4_K_M GGUF) | 24B | 32 768 (modelo base) | Apache 2.0 | GGUF / llama.cpp | Amplia |
+| Modelo | Parametros | Contexto | HumanEval | GSM8K | Licencia | Formato |
+|---|---|---|---|---|---|---|
+| HPKIA-Mistral-Small-24B-p3c | 24B | 8192 | 64,63% | 79,00% | Apache 2.0 | Cartucho HPKIA (8,56 GB) |
+| Mistral-Small-24B-Instruct-2501 (Q8_0 GGUF) | 24B | 32K (segun model card oficial) | no disponible en esta ficha | no disponible en esta ficha | Apache 2.0 | GGUF Q8_0 (25,1 GB) |
+| Mistral-Small-24B-Instruct-2501 (original BF16) | 24B | 32K (segun model card oficial) | no disponible en esta ficha | no disponible en esta ficha | Apache 2.0 | safetensors |
+| Alternativas de 24B comparables (p. ej. Qwen2.5-32B-Instruct) | 32B | 128K | no disponible en esta ficha | no disponible en esta ficha | Apache 2.0 | safetensors / GGUF |
 
-La comparación con otras cuantizaciones del mismo modelo base es la más directa: el Q8_0 original ocupa 25,1 GB y no cabe en 12 GB; una cuantización Q4_K_M típica ronda los 14-15 GB y tampoco entra en 12 GB con contexto completo, mientras que HPKIA p3c sí. No se dispone de datos de benchmarks de esas alternativas en la información proporcionada para comparar calidad.
+Nota: los datos de contexto y benchmarks de las alternativas no estan en la informacion proporcionada; se indican como "no disponible en esta ficha" para no inventar cifras. La comparativa relevante es frente al propio Q8_0 del que deriva: el cartucho HPKIA reduce el tamano un 65,9% (25,1 GB -> 8,56 GB) manteniendo una fidelidad de 0,999913 en prefill.
 
 ## Limitaciones y advertencias
 
-- Ecosistema propietario: requiere el runtime HPKIA, no compatible con llama.cpp, vLLM, Ollama ni TGI; esto complica el despliegue en producción y la integración con herramientas existentes.
-- Madurez: 0 descargas y 0 likes en el momento de la consulta; el proyecto depende de un repositorio GitHub personal.
-- Pérdida de calidad no cuantificada: los benchmarks reportados (HumanEval 64,63 %, GSM8K 79 %) no se comparan con el modelo base, por lo que no se puede aislar el impacto de la compresión.
-- Contexto reducido: 8192 tokens validados, frente a los 32 768 del modelo base; insuficiente para tareas de contexto muy largo.
-- Idiomas no documentados: no se lista qué idiomas conservan calidad tras la compresión.
-- Tool calling y capacidades de agente no validadas tras la cuantización.
-- Riesgo de alucinación: inherente al modelo base instruct, no mitigado por la compresión.
-- Sesgos: no documentados en la model card; se heredan los del modelo base.
-- Licencia Apache 2.0 permite uso comercial, pero la ausencia de garantías y de mantenimiento del runtime HPKIA es un riesgo operativo.
-- Fecha de creación futura (2026-12-04) en los metadatos de Hugging Face; conviene verificar la integridad del repositorio antes de usarlo.
+- Sesgos conocidos: no documentados en la model card; se heredan los del modelo base Mistral-Small-24B-Instruct-2501.
+- Riesgo de alucinacion: propio de los modelos de 24B en tareas abiertas; los benchmarks publicados (HumanEval, GSM8K, RULER) no miden factualidad.
+- Limitaciones de contexto o idioma: la validacion se realizo con max_seq=8192, inferior al contexto nativo del modelo base; los idiomas soportados no estan documentados en la model card.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base y del codigo HPKIA por separado.
+- Formato propietario: el cartucho `.hpkia` solo se carga con el runtime HPKIA (v3.2.2 Native o v2.0 Triton); no es compatible con vLLM, llama.cpp, Ollama ni TGI, lo que limita su integracion en pipelines estandar.
+- Madurez del proyecto: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el runtime es mantenido por un unico autor; no hay garantia de soporte a largo plazo.
+- Perfil `p3c` con `kd_steps=0`: no se aplico destilacion posterior a la cuantizacion, por lo que la calidad depende exclusivamente de la fidelidad numerica del cartucho.
+- Rendimiento de decode bajo (12,71 tok/s en L4) en comparacion con modelos servidos en A100/H100; puede no ser adecuado para aplicaciones interactivas con requisitos de baja latencia.
+- No se documenta soporte de tool calling ni de modo agente en la model card; debe validarse antes de usarlo en produccion con esas funciones.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Thi2011/HPKIA-Mistral-Small-24B-p3c
+- Hugging Face: https://huggingface.co/Thi2011/HPKIA-Mistral-Small-24B-p3c
 - Repositorio oficial HPKIA: https://github.com/thiag02011/HPKIA
 - Modelo base: https://huggingface.co/mistralai/Mistral-Small-24B-Instruct-2501
+- Model card oficial de Mistral-Small-24B-Instruct-2501: https://huggingface.co/mistralai/Mistral-Small-24B-Instruct-2501/blob/main/README.md

@@ -2,96 +2,100 @@
 
 ## Resumen
 
-TrolleyTalk M1 es un modelo de reconocimiento de fonemas en streaming para indonesio, publicado por el usuario kalvaa en Hugging Face. Se trata de un fine-tune del modelo `bookbot/pruned-transducer-stateless7-streaming-id`, que a su vez deriva de la familia pruned-transducer-stateless7 de icefall. El modelo está pensado para un asistente de compra de cocina por voz llamado TrolleyTalk, y su función es transcribir comandos hablados a fonemas y, a partir de ahí, inferir la intención del usuario.
+TrolleyTalk M1 es un modelo de reconocimiento de voz (ASR) en streaming especializado en fonemas del indonesio, desarrollado por el usuario kalvaa para un asistente de compra de cocina por voz llamado TrolleyTalk. Se trata de un fine-tune del modelo base `bookbot/pruned-transducer-stateless7-streaming-id`, que a su vez deriva de la familia Zipformer de Icefall (k2-fsa), una arquitectura de transducer pruned-stateless orientada a decodificacion en streaming con baja latencia.
 
-Técnicamente es un transducer Zipformer en modo streaming, exportado a ONNX en cuantización int8 y empaquetado también para sherpa-onnx WebAssembly. El repositorio ocupa 0,3 GB e incluye los tres componentes habituales del transducer (encoder, decoder y joiner) junto con el fichero `tokens.txt`. El autor reporta un fine-tune sobre grabaciones de comandos de compra, con un resultado de F1 de ítem de 0,966 y una precisión de intención del 98,8% sobre 80 grabaciones de prueba.
+El modelo no es un LLM generativo: es un reconocedor fonemico que emite transcripciones a nivel de fonema, pensado para alimentar un pipeline de comprension de intenciones en un asistente de voz. Su relevancia practica radica en que ofrece un artefacto listo para desplegar en sherpa-onnx (ONNX int8) y en WebAssembly, con metricas reportadas por el autor sobre un conjunto de prueba propio: F1 de items de 0,966, precision de intencion del 98,8% y latencias p50/p95 de 31/38 ms en CPU de portatil con 2 hilos.
 
-Su relevancia es acotada: no es un modelo de propósito general ni un LLM, sino un componente ASR especializado y ligero para un dominio concreto (comandos de compra en indonesio). Resulta interesante como ejemplo de despliegue de ASR en streaming sobre CPU y en navegador mediante WebAssembly, con latencias p50/p95 de 31/38 ms en un portátil con 2 hilos.
+El repositorio ocupa aproximadamente 0,5 GB e incluye los componentes encoder, decoder y joiner en ONNX con cuantizacion int8, el fichero `tokens.txt` y un paquete WebAssembly para uso en navegador. La licencia es Apache 2.0 y el unico idioma declarado es el indonesio (`id`).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Zipformer transducer (pruned-transducer-stateless7), streaming |
+| Arquitectura | Zipformer transducer pruned-stateless (encoder-decoder-joiner), streaming |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de ASR en streaming, sin ventana de contexto de texto) |
+| Longitud de contexto | no disponible (modelo de streaming por fotogramas, sin ventana de contexto declarada) |
 | Tipos de cuantizacion | int8 (encoder, decoder y joiner en ONNX) |
-| Idiomas soportados | indonesio (id) |
+| Idiomas soportados | indonesio (`id`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (sherpa-onnx) y WebAssembly (sherpa-onnx-wasm) |
+| Formato de pesos | ONNX (sherpa-onnx) y WebAssembly (`sherpa-onnx-wasm-main-asr.data`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transducer Zipformer en configuración streaming, dentro de la familia pruned-transducer-stateless7 de icefall. Un transducer combina un encoder acústico, un decoder predictivo y un joiner que produce la distribución sobre unidades de salida; en este caso la salida es a nivel de fonema, no de carácter o subpalabra. La variante "pruned" reduce el tamaño del modelo respecto a la versión completa y "stateless" elimina el estado recurrente del decoder, lo que simplifica el despliegue en streaming. Los pesos se exportan a ONNX con cuantización int8 para los tres componentes y se empaquetan para sherpa-onnx, incluyendo una versión WebAssembly para ejecución en navegador.
+El modelo sigue la arquitectura Zipformer en configuracion transducer pruned-stateless, la variante de Icefall/k2-fsa disenada para ASR en streaming con decodificacion por fotogramas y sin necesidad de grafo de decodificacion externo en el modo stateless. El modelo base es `bookbot/pruned-transducer-stateless7-streaming-id`, un checkpoint ya adaptado al indonesio; TrolleyTalk M1 aplica un fine-tune adicional sobre grabaciones de comandos de compra.
 
-El entrenamiento parte de `bookbot/pruned-transducer-stateless7-streaming-id` y aplica un fine-tune con grabaciones de comandos de compra del dominio TrolleyTalk. El autor indica que se trata de la "putaran 2" (ronda 2) en la época 16, con una pérdida de validación de 0,145. No se especifica en la información disponible el número de tokens ni la composición detallada del dataset de fine-tune, ni si hubo etapas de RLHF o DPO (poco habituales en modelos ASR). La innovación destacable es el empaquetado dual ONNX int8 y WASM, que permite el mismo modelo tanto en servidor ligero como en cliente web.
+Segun la model card, el fine-tune corresponde a la ronda 2, epoca 16, con una perdida de validacion de 0,144. No se detalla el numero de tokens, horas de audio, composicion del dataset ni si se aplicaron tecnicas de aumentacion o regularizacion. Tampoco se especifica la estrategia de decodificacion (greedy, beam search) empleada en la evaluacion reportada.
+
+La innovacion principal del artefacto no es arquitectonica sino de empaquetado: se distribuyen simultaneamente los pesos ONNX int8 para sherpa-onnx en servidor/escritorio y un paquete WebAssembly para ejecucion en navegador, lo que permite reutilizar el mismo modelo en backend y frontend web.
 
 ## Capacidades
 
-- Reconocimiento de fonemas en streaming para indonesio.
-- Inferencia de intención a partir de la secuencia de fonemas (el autor reporta 98,8% de precisión de intención en su conjunto de prueba).
-- Ejecución en CPU con latencia baja (p50/p95 de 31/38 ms con 2 hilos en un portátil).
+- Reconocimiento de voz en streaming en indonesio, con salida a nivel de fonema.
+- Decodificacion de baja latencia: p50 de 31 ms y p95 de 38 ms en CPU de portatil con 2 hilos, segun el autor.
+- Ejecucion en CPU sin GPU, gracias a la cuantizacion int8 de encoder, decoder y joiner.
 - Despliegue en navegador mediante sherpa-onnx WebAssembly.
-- Integración con el ecosistema sherpa-onnx (ONNX runtime, sin dependencias de Python en producción).
-- No soporta tool calling, function calling, agentes, visión, audio generativo ni modo de razonamiento; es un modelo ASR especializado.
+- Integracion con el ecosistema sherpa-onnx / Icefall (k2-fsa).
+- No dispone de generacion de texto, razonamiento, codigo, matematicas, vision, tool calling ni modo de razonamiento explicito: es un modelo ASR puro.
+- Capacidad multilingue limitada al indonesio declarado; no se reportan otros idiomas.
 
 ## Casos de uso
 
-- Asistente de compra por voz en cocina: el modelo transcribe comandos hablados a fonemas y permite mapear la intención (añadir producto, consultar precio, cerrar lista) con la precisión reportada del 98,8% en el dominio de entrenamiento.
-- Aplicación web de lista de la compra: la versión WASM permite ejecutar el reconocimiento íntegramente en el navegador, sin enviar audio a un servidor, lo que reduce latencia y mejora la privacidad.
-- Despliegue en dispositivos de bajo consumo: al ser un modelo pruned en int8 y ejecutarse en CPU con 2 hilos, encaja en mini-PC, Raspberry Pi o terminales de punto de venta sin GPU.
-- Prototipado rápido de ASR en indonesio: sirve como punto de partida para fine-tunes en otros dominios de comandos (domótica, atención al cliente) reutilizando el pipeline sherpa-onnx.
-- Transcripción de comandos en entornos ruidosos con restricciones de latencia: la latencia p95 de 38 ms en CPU permite interacción conversacional casi inmediata.
-- Evaluación de pipelines de fonemas a intención: útil para investigadores que quieran comparar enfoques de clasificación de intención sobre salidas fonéticas en indonesio.
+- Asistente de compra de cocina por voz: el modelo transcribe comandos del usuario en streaming y alimenta un modulo de clasificacion de intencion; el autor reporta un 98,8% de precision de intencion sobre 80 grabaciones de prueba con hablantes y frases nuevas.
+- Aplicacion web de dictado o comandos sin backend: el paquete WebAssembly permite ejecutar el reconocimiento integramente en el navegador, evitando enviar audio a un servidor y reduciendo costes de infraestructura.
+- Kiosco o terminal de voz en tienda: con latencias p95 de 38 ms en CPU de portatil, el modelo puede ejecutarse en hardware modesto (mini-PC, Raspberry Pi de gama alta) para interacciones de voz en punto de venta.
+- Transcripcion de comandos en entornos con ruido controlado: al estar afinado con grabaciones de comandos de compra, es adecuado para dominios cerrados de vocabulario acotado donde la precision de fonemas importa mas que la transcripcion abierta.
+- Pipeline de voz a intencion en robotica de servicio: el modelo actua como primera etapa (ASR fonemico) que entrega fonemas a un modulo de comprension y planificacion, con la ventaja de no requerir GPU.
+- Prototipado rapido de asistentes de voz en indonesio: al estar disponible en ONNX y WASM con licencia Apache 2.0, sirve como base para experimentos academicos o productos internos sin coste de licencia.
+- Evaluacion comparativa de ASR en streaming: el modelo puede usarse como referencia de linea base para medir latencia y F1 en tareas de reconocimiento de comandos en indonesio.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor sobre 80 grabaciones de prueba (hablantes y frases nuevos, 5 rondas):
+Los unicos datos disponibles son los reportados por el autor en la model card, sobre 80 grabaciones de prueba con hablantes y frases nuevas, en 5 rondas:
 
 | Metrica | Valor |
 |---|---|
-| F1 de ítem | 0,966 |
-| Precisión de intención | 98,8% |
+| F1 de items | 0,966 |
+| Precision de intencion | 98,8% |
 | Frases correctas | 86,2% |
 | Latencia p50 | 31 ms |
 | Latencia p95 | 38 ms |
-| Entorno de medida | portátil, CPU, 2 hilos |
+| Entorno de medida | CPU de portatil, 2 hilos |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, WER sobre LibriSpeech o Common Voice) en la información disponible.
+No se han publicado resultados de benchmarks estandar (WER/CER sobre Common Voice, MLS, etc.) en la informacion disponible. Tampoco hay comparacion con modelos similares en la model card.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica; el modelo está diseñado para inferencia en CPU y en navegador.
-- GPU recomendadas: no necesarias; el despliegue objetivo es CPU.
-- Cabe en cualquier equipo consumer: el repositorio completo ocupa 0,3 GB y la versión int8 es aún menor.
-- Opciones de despliegue: sherpa-onnx (ONNX runtime) en servidor o escritorio, y sherpa-onnx WebAssembly en navegador.
-- Latencia: p50/p95 de 31/38 ms con 2 hilos en CPU según el autor; el throughput no se especifica en la información disponible.
+- VRAM estimada: no aplica en el modo CPU; el modelo esta cuantizado a int8 y disenado para ejecucion en CPU. El tamano del repositorio es de aproximadamente 0,5 GB, lo que da una cota superior del espacio en disco necesario.
+- GPU recomendadas: no disponibles; el modelo no requiere GPU. Cualquier GPU con soporte ONNX Runtime podria ejecutarlo, pero no hay datos de rendimiento en GPU.
+- Cabe en GPU consumer: si, aunque el caso de uso previsto es CPU; no se reportan cifras de VRAM concretas.
+- Opciones de despliegue: sherpa-onnx (ONNX Runtime) en escritorio y servidor, y sherpa-onnx WebAssembly en navegador. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo ASR transducer.
+- Latencia y throughput: p50 de 31 ms y p95 de 38 ms en CPU de portatil con 2 hilos, segun el autor. No se reporta throughput (por ejemplo, factor de tiempo real) ni latencia en otros hardware.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Idioma | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| TrolleyTalk M1 (kalvaa) | Zipformer transducer streaming, fonemas | id | no disponible | Apache 2.0 | Hugging Face, ONNX + WASM |
-| bookbot/pruned-transducer-stateless7-streaming-id | Zipformer transducer streaming (modelo base) | id | no disponible | no disponible en la información | Hugging Face |
-| Familia icefall pruned-transducer-stateless7 | Zipformer transducer streaming | varios (según checkpoint) | no disponible | Apache 2.0 (icefall) | Repositorio icefall |
+No se dispone de datos comparativos publicados en la informacion proporcionada. Como referencia estructural, el modelo base `bookbot/pruned-transducer-stateless7-streaming-id` es el unico punto de comparacion directo mencionado, pero no se incluyen sus metricas.
 
-No se dispone de datos de rendimiento comparables de los modelos alternativos en la información proporcionada; la comparación se limita a tipo de arquitectura, idioma y licencia.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| TrolleyTalk M1 | no disponible | no disponible (streaming) | F1 items 0,966; intencion 98,8% (prueba propia, 80 grabaciones) | Apache 2.0 | Hugging Face (ONNX + WASM) |
+| `bookbot/pruned-transducer-stateless7-streaming-id` | no disponible | no disponible | no disponible | no disponible | Hugging Face (modelo base) |
+| Otros ASR en indonesio | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Modelo especializado en un dominio muy concreto (comandos de compra de cocina); el rendimiento fuera de ese dominio no está documentado.
-- Solo soporta indonesio; no hay capacidades multilingües.
-- El conjunto de evaluación es pequeño (80 grabaciones) y del mismo dominio que el entrenamiento, por lo que las métricas reportadas pueden no generalizar.
-- Riesgo de errores en hablantes con acentos no representados en los datos de fine-tune.
-- No es un LLM: no genera texto libre, no razona y no soporta tool calling ni agentes.
-- Aunque la licencia es Apache 2.0, conviene verificar las condiciones del modelo base `bookbot/pruned-transducer-stateless7-streaming-id` antes de uso comercial.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay validación independiente de los resultados.
-- No se documentan sesgos específicos ni tasas de alucinación (no aplica en el sentido de generación de texto, pero sí posibles falsos positivos en la clasificación de intención).
+- El modelo es un ASR fonemico especializado en comandos de compra de cocina; su rendimiento fuera de ese dominio (conversacion abierta, vocabulario tecnico, otros acentos) no esta evaluado.
+- Las metricas reportadas provienen de solo 80 grabaciones de prueba y de un unico autor; no hay validacion independiente ni benchmarks publicos de WER/CER.
+- El idioma soportado es unicamente indonesio; no se declara cobertura de otros idiomas ni de code-switching.
+- No se detallan sesgos, composicion demografica de los hablantes de entrenamiento ni posibles disparidades por acento, genero o edad.
+- Riesgo de alucinacion en el sentido de transcripciones erroneas en audio ruidoso o fuera de dominio; no hay datos de robustez frente a ruido.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base tiene su propia licencia que no se detalla en la informacion disponible; conviene verificar la cadena de licencias antes de produccion.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion por parte de la comunidad.
+- No se especifica la estrategia de decodificacion ni los hiperparametros de inferencia recomendados; el rendimiento puede variar con la configuracion de sherpa-onnx.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/kalvaa/trolleytalk-m1
 - Modelo base: https://huggingface.co/bookbot/pruned-transducer-stateless7-streaming-id
-- Repositorio icefall: https://github.com/k2-fsa/icefall
-- sherpa-onnx: https://github.com/k2-fsa/sherpa-onnx
+- Proyecto sherpa-onnx (k2-fsa): https://github.com/k2-fsa/sherpa-onnx
+- Proyecto Icefall (k2-fsa): https://github.com/k2-fsa/icefall

@@ -2,84 +2,85 @@
 
 ## Resumen
 
-Este repositorio no contiene un modelo funcional. Se trata de un checkpoint cuantizado en NF4 de un supuesto modelo MoE de 24B parámetros totales con 2B activos (denominado "lfm2.5-24b-a2b-moe"), publicado por el usuario forkjoin-ai, pero la propia model card lo marca explícitamente como inválido y desaconseja cargarlo. El artefacto `moe_nf4.safetensors` se generó con un error de ordenación de expertos: las cargas útiles se anexaron en el orden lexicográfico que devuelve `safe_open.keys()` (0, 1, 10, 11, ..., 19, 2, 20, ...), de modo que la ranura `e` acabó conteniendo la e-ésima clave en lugar del experto `e`. Con 32 expertos por capa MoE, el fallo desordena 30 de cada 32 expertos en cada capa.
+LFM2.5-24B-A2B-MoE-NF4 es un repositorio de pesos cuantizados en NF4 de un modelo MoE (mixture of experts) de 24B parámetros totales con aproximadamente 2B parámetros activos, publicado por forkjoin-ai bajo el identificador `forkjoin-ai/lfm2.5-24b-a2b-moe-nf4`. El repositorio contiene un único fichero `moe_nf4.safetensors` de 11,03 GiB y está etiquetado con `transformers`, `moe`, `quantization` y `lfm2`.
 
-El autor documenta la consecuencia medida: un análogo de 8B generaba texto degenerado donde la referencia en bf16 no lo hacía, lo que inicialmente se interpretó como un umbral de precisión y resultó ser el bug. La corrección pasa por asignación por índice, con una carga que rechaza el modelo si alguna ranura de experto queda sin rellenar, y verificada mediante una auditoría contra los tensores w1/w3 del checkpoint original (ranura 10 <- experto 10, error relativo 0,0065 en int8).
+El dato crítico de esta ficha es que el propio autor declara el artefacto como **INVÁLIDO** y recomienda explícitamente no cargarlo. Según la model card, los pesos se generaron con un bug de ordenación de expertos: los payloads se añadieron en el orden lexicográfico que devuelve `safe_open.keys()` (`0, 1, 10, …, 19, 2, 20, …`), de modo que el slot `e` contiene la clave e-ésima en lugar del experto `e`. Con 32 expertos por capa MoE, esto desalinea 30 de los 32 expertos en cada capa con expertos.
 
-La relevancia de esta ficha es, por tanto, fundamentalmente operativa: sirve para identificar un artefacto defectuoso, evitar su descarga en producción y redirigir al repositorio corregido (`forkjoin-ai/lfm2.5-24b-a2b-moe-nf4-v2`), que contiene el mismo modelo en shards por capa con el formato `ken.moe.nf4.v2`.
+El repositorio se conserva únicamente como evidencia del defecto, no como artefacto utilizable. El autor indica que debe usarse `lfm2.5-24b-a2b-moe-int4pack` en su lugar.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mezcla de expertos) sobre transformer, según los tags y la estructura de expertos descrita; detalles de atención y capas no disponibles |
-| Parámetros totales | 24B (según el nombre del repositorio) |
-| Parámetros activos | 2B (según el nombre del repositorio) |
+| Arquitectura | Transformer MoE (mixture of experts), 32 expertos por capa según la model card |
+| Parametros totales | 24B (según el identificador del modelo) |
+| Parametros activos | ~2B (según el identificador `A2B`) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | NF4 (NormalFloat de 4 bits, bitsandbytes); el autor menciona además una referencia en bf16 y una auditoría en int8 |
+| Tipos de cuantizacion | NF4 (NormalFloat 4-bit) |
 | Idiomas soportados | no disponible |
-| Licencia | other (sin texto de licencia disponible) |
-| Formato de pesos | safetensors (`moe_nf4.safetensors`, ~11,8 GB en el repo); el repo corregido usa `ken.moe.nf4.v2` con shards `moe_nf4/L*.safetensors` (11,03 GiB) y `non_expert.safetensors` (1,90 GiB) |
+| Licencia | MPL-2.0 (la model card enlaza a `LICENSE` en el monorepo de forkjoin-ai; la metadata de HF indica `other`) |
+| Formato de pesos | safetensors (`moe_nf4.safetensors`, 11,03 GiB) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no describe la arquitectura interna más allá de que se trata de un modelo de mezcla de expertos con 24B parámetros totales y 2B activos, presumiblemente derivado de la familia LFM (Liquid Foundation Models) por el prefijo del nombre, aunque esto no se confirma en la model card. La estructura relevante para el fallo es la presencia de 32 expertos por capa MoE, cuyos pesos se empaquetan en un único tensor `moe_nf4.safetensors` junto con los pesos no expertos.
+La arquitectura es un transformer con capas de mezcla de expertos (MoE) con 32 expertos por capa, según se desprende de la descripción del bug de ordenación en la model card. El modelo base aparentemente pertenece a la familia LFM2.5 con 24B parámetros totales y ~2B activos (nomenclatura `A2B`), pero no se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO u otras.
 
-No hay datos sobre volumen de tokens de entrenamiento, composición del dataset, fases de RLHF/DPO ni innovaciones técnicas de decodificación. Lo único documentado con rigor es el proceso de cuantización y su defecto: la generación del artefacto NF4 mediante un cargador que ordenaba las claves de forma lexicográfica en lugar de numérica, y el procedimiento de auditoría posterior que compara los pesos cuantizados contra los tensores w1/w3 originales del checkpoint. El repositorio corregido separa los pesos por capa y añade una comprobación de integridad que impide cargar el modelo si algún experto no está asignado.
+El repositorio no es un modelo entrenado sino un artefacto de cuantización NF4 producido por un loader con un defecto de ordenación. La model card describe que el loader asignó los payloads de expertos en orden lexicográfico de claves (`0, 1, 10, …, 19, 2, 20, …`) en lugar de en orden numérico, lo que provoca que el slot `e` contenga la clave e-ésima lexicográfica y no el experto `e`. En capas con 32 expertos, esto desalinea 30 de los 32 expertos. La model card menciona como consecuencia medida que un análogo de 8B generó texto degenerado donde la referencia en bf16 no lo hacía, lo que inicialmente se interpretó como un umbral de precisión en lugar de un bug. El autor describe la corrección en CORTEX §5ep (asignación por índice, rechazo ante cualquier slot sin rellenar y auditoría contra `w1/w3` del checkpoint).
 
 ## Capacidades
 
-- No se puede evaluar ninguna capacidad real del modelo en este repositorio: el artefacto está declarado inválido por el propio autor y produce salidas degeneradas.
-- Generación de texto: no verificable en este checkpoint; el análogo de 8B generó texto degenerado frente a la referencia bf16.
-- Razonamiento, código, matemáticas y capacidades multilingües: no disponibles en la información proporcionada.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades especiales (modo thinking, visión, audio): no disponibles.
-- El modelo corregido (`lfm2.5-24b-a2b-moe-nf4-v2`) sería el punto de partida para cualquier evaluación de capacidades, pero su model card no forma parte de la información proporcionada.
+No se pueden atribuir capacidades funcionales a este repositorio porque el autor declara explícitamente que los pesos están corruptos y no deben cargarse. A título informativo, el modelo base LFM2.5-24B-A2B al que parece referirse tendría las capacidades propias de un transformer MoE de 24B con ~2B activos, pero no se dispone de información verificada en la documentación proporcionada sobre:
+
+- Generación de texto, razonamiento, código o matemáticas
+- Soporte de tool calling o function calling
+- Soporte de agentes o razonamiento multi-paso
+- Capacidades multilingües
+- Modo thinking, visión o audio
 
 ## Casos de uso
 
-- Auditoría de artefactos de cuantización: este repositorio sirve como caso de estudio documentado de un bug de ordenación de expertos en MoE cuantizados, útil para diseñar validaciones en pipelines de publicación de modelos.
-- Verificación de integridad en MLOps: el patrón descrito (rechazar la carga si alguna ranura de experto queda sin rellenar, auditar contra w1/w3) es directamente reutilizable en herramientas de control de calidad de checkpoints.
-- Reproducción de fallos: permite reproducir el comportamiento degenerado de un MoE mal empaquetado y contrastarlo con la referencia bf16 para calibrar umbrales de detección.
-- Formación y divulgación: ejemplo didáctico de por qué el orden de `safe_open.keys()` no debe usarse como índice de experto.
-- Migración al repositorio corregido: cualquier uso real del modelo debe hacerse contra `forkjoin-ai/lfm2.5-24b-a2b-moe-nf4-v2`, no contra este repositorio.
-- Trazabilidad de releases: el enlace a las "receipts" (`open-source/gnosis/gnosis-ken/CORTEX.md`, sección 5ep) documenta el proceso de detección y corrección, útil como referencia de gobernanza de modelos.
+Ninguno. El autor indica explícitamente "Do not load this as a model" y recomienda usar `lfm2.5-24b-a2b-moe-int4pack`. Los únicos usos legítimos de este repositorio son:
+
+- Evidencia de auditoría: conservar el artefacto como registro reproducible del defecto de ordenación de expertos en el loader, tal como indica la model card ("retained as evidence", "Retained as the record of the defect, not as an artifact").
+- Referencia para pruebas de regresión: usar el fichero para validar que una versión corregida del loader detecta el desalineamiento comparando contra `w1/w3` del checkpoint original.
+- Documentación de incidentes: citar el caso en guías internas sobre verificación de artefactos cuantizados antes de publicarlos.
+- Formación interna: ilustrar por qué el orden de `safe_open.keys()` no debe usarse para asignar slots de expertos.
+- Comparación de tamaños: usar los 11,03 GiB del fichero como referencia del tamaño esperado de una cuantización NF4 de un MoE de 24B.
+- Reproducción del bug: ejecutar el loader defectuoso sobre otro checkpoint para confirmar que reproduce el mismo patrón de desalineamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El único dato cuantitativo es la auditoría de pesos del autor: coincidencia de la ranura 10 con el experto 10 con error relativo de 0,0065 en int8.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas del modelo base ni del artefacto cuantizado; únicamente menciona cualitativamente que el análogo de 8B generó texto degenerado con este tipo de payload desalineado.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repo ocupa 11,8 GB en safetensors NF4; en el repo corregido, los shards MoE suman 11,03 GiB y los pesos no expertos 1,90 GiB, lo que da un total de aproximadamente 12,9 GiB de pesos.
-- GPU recomendadas: no disponibles en la información proporcionada; por tamaño de pesos, cabría en GPUs consumer con 16 GB o más de VRAM, pero esto es una estimación de tamaño, no un dato del autor.
-- Cabe en GPU consumer: probablemente sí en modelos con 16 GB o más, sujeto a la memoria de activaciones y al contexto, que no se especifican.
-- Opciones de despliegue: no disponibles; el formato propietario `ken.moe.nf4.v2` del repo corregido sugiere un cargador específico, no compatible directamente con vLLM, llama.cpp, Ollama o TGI sin conversión.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el fichero de pesos ocupa 11,03 GiB en NF4; se necesitaría además memoria para el grafo de activaciones, KV cache y overhead del runtime, pero no se dispone de cifras verificadas para este modelo concreto.
+- GPU recomendadas: no disponible.
+- Cabe en GPU de consumo: no disponible; por tamaño de fichero (11,03 GiB) requeriría al menos una GPU con más de 12 GB de VRAM si los pesos fuesen válidos, pero no se puede confirmar.
+- Opciones de despliegue: la metadata indica `transformers` y `endpoints_compatible`, pero el autor desaconseja cargar el modelo.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Activos | Contexto | Licencia | Estado |
-|---|---|---|---|---|---|
-| forkjoin-ai/lfm2.5-24b-a2b-moe-nf4 (este repo) | 24B | 2B | no disponible | other | Inválido, no cargar |
-| forkjoin-ai/lfm2.5-24b-a2b-moe-nf4-v2 | 24B | 2B | no disponible | other | Corregido, recomendado por el autor |
-| Referencia bf16 del mismo modelo | 24B | 2B | no disponible | no disponible | Funcional según el autor |
-
-No se dispone de datos de benchmarks ni de especificaciones de contexto que permitan una comparación de rendimiento con alternativas de la misma categoría.
+| Modelo | Parametros | Contexto | Licencia | Estado |
+|---|---|---|---|---|
+| forkjoin-ai/lfm2.5-24b-a2b-moe-nf4 | 24B totales / ~2B activos | no disponible | MPL-2.0 (metadata HF: other) | Inválido según el autor |
+| forkjoin-ai/lfm2.5-24b-a2b-moe-int4pack | 24B totales / ~2B activos (presumible) | no disponible | no disponible | Recomendado por el autor como alternativa |
+| LFM2.5-24B-A2B (modelo base) | 24B totales / ~2B activos | no disponible | no disponible | No disponible en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- El repositorio está marcado como inválido por el propio autor: no debe cargarse como modelo en ningún entorno.
-- El bug de ordenación de expertos desordena 30 de 32 expertos en cada capa MoE, lo que produce texto degenerado.
-- El tag `invalid` en Hugging Face confirma el estado defectuoso del artefacto.
-- La licencia es "other" sin texto disponible: no se puede confirmar el uso comercial ni las restricciones asociadas.
-- No hay información sobre sesgos, riesgo de alucinación ni limitaciones idiomáticas porque el modelo no es funcional en este formato.
-- El formato `ken.moe.nf4.v2` del repo corregido es propietario y puede requerir un cargador específico, lo que limita la portabilidad a stacks estándar.
-- Cualquier evaluación de capacidades debe hacerse contra el repositorio v2 o la referencia bf16, nunca contra este.
+- **Artefacto inválido**: los pesos están desalineados entre expertos en todas las capas MoE; el autor indica explícitamente que no debe cargarse como modelo.
+- **Riesgo de resultados engañosos**: la model card advierte de que el fallo puede leerse erróneamente como un problema de precisión de la cuantización (se observó en un análogo de 8B que generaba texto degenerado donde la referencia en bf16 no lo hacía).
+- **Sesgos conocidos**: no disponible; no se ha evaluado el modelo base en la información proporcionada.
+- **Riesgo de alucinación**: no evaluable; el artefacto produce salidas corruptas por construcción.
+- **Restricciones de licencia**: MPL-2.0 según la model card; la metadata de Hugging Face indica `other`. Verificar el fichero `LICENSE` del monorepo antes de cualquier uso.
+- **Caveat de producción**: no usar en producción bajo ninguna circunstancia; sustituir por `lfm2.5-24b-a2b-moe-int4pack`.
+- **Trazabilidad**: la model card indica que la página se revisó el 2026-12-12 contra los receipts en `open-source/gnosis/gnosis-ken/CORTEX.md` §5ep–§5ex.
 
 ## Enlaces
 
-- Repositorio de Hugging Face (inválido): https://huggingface.co/forkjoin-ai/lfm2.5-24b-a2b-moe-nf4
-- Repositorio corregido recomendado: https://huggingface.co/forkjoin-ai/lfm2.5-24b-a2b-moe-nf4-v2
-- Receipts de la auditoría: `open-source/gnosis/gnosis-ken/CORTEX.md`, sección 5ep (ruta indicada en la model card, sin URL pública en la información disponible)
+- Repositorio en Hugging Face: https://huggingface.co/forkjoin-ai/lfm2.5-24b-a2b-moe-nf4
+- Alternativa recomendada por el autor: `forkjoin-ai/lfm2.5-24b-a2b-moe-int4pack` (referenciada en la model card; no se proporciona URL directa)
+- Licencia (monorepo de forkjoin-ai): https://github.com/forkjoin-ai/monorepo/blob/main/LICENSE
+- Documento de auditoría citado en la model card: `open-source/gnosis/gnosis-ken/CORTEX.md` §5ep–§5ex (sin URL directa en la información proporcionada)

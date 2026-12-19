@@ -2,86 +2,97 @@
 
 ## Resumen
 
-Bocian-35B-A3B es un ajuste fino (finetune) del modelo Qwen4-35B-A3B de Qwen, desarrollado por localhost-pl (Bartosz Ferenc, localhost.pl) y orientado al idioma polaco y al uso de herramientas (tool calling) en flujos agénticos. La arquitectura es de tipo Mixture of Experts (MoE), segun la etiqueta `qwen4_moe`, y los pesos se distribuyen en formato NVFP4 (W4A4), que es el formato con el que el modelo fue entrenado.
+Bocian-35B-A3B (version Bocian S 1.01) es un ajuste fino del modelo Qwen/Qwen4-35B-A3B orientado al idioma polaco y al uso de herramientas (tool calling) en flujos de agentes. Lo desarrolla Bartosz Ferenc dentro del proyecto localhost.pl, y se distribuye bajo licencia Apache-2.0. El modelo parte de una arquitectura MoE (mixture of experts) de Qwen4 con 35B de parametros totales y A3B de parametros activos, y se ha entrenado y publicado directamente en formato NVFP4 (W4A4), lo que lo hace especialmente interesante para despliegues en GPU NVIDIA con SGLang.
 
-Su relevancia radica en dos factores: por un lado, es uno de los pocos ajustes finos publicados especificamente para polaco con soporte de tool calling y agentes; por otro, adopta una cuantizacion de 4 bits para pesos y activaciones (NVFP4) pensada para GPUs NVIDIA, lo que reduce de forma significativa los requisitos de memoria frente a BF16. El autor advierte que el modelo requiere cuantizacion de activaciones A4 y que, sin ella, produce texto corrupto.
+La relevancia actual del modelo radica en que cubre un nicho poco atendido: modelos de agentes y tool calling con buen rendimiento en polaco, no solo en ingles. Incluye modos de razonamiento configurables (niveles low, high y xhigh, ademas de modo sin pensamiento) y una version 1.01 que corrige problemas de cierre del bloque de razonamiento y reduce las fugas de caracteres chinos en respuestas en polaco mediante el ajuste directo de los pesos de la capa de salida.
 
-El repositorio ocupa 44,4 GB y se publica bajo licencia Apache-2.0, con soporte declarado para polaco (pl) e ingles (en).
+El autor publica tambien una variante GGUF para Apple Silicon (llama.cpp) y un informe de resultados y metodologia en su web, lo que facilita la evaluacion y el despliegue en distintos entornos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (etiqueta `qwen4_moe`), derivada de Qwen4-35B-A3B |
-| Parametros totales | 35B (segun el nombre del modelo; recuento sin verificar) |
-| Parametros activos | A3B, aproximadamente 3B activos (segun el nombre del modelo) |
-| Longitud de contexto | 32 768 tokens (probado por el autor) |
-| Tipos de cuantizacion | NVFP4 (W4A4), 8-bit, compressed-tensors; variante GGUF para Apple Silicon |
-| Idiomas soportados | Polaco (pl), ingles (en) |
+| Arquitectura | MoE (mixture of experts), familia Qwen4 (tag `qwen4_moe`) |
+| Parametros totales | 35B (segun el nombre del modelo y el modelo base Qwen4-35B-A3B; el recuento de parametros del repo no esta verificado) |
+| Parametros activos | A3B (aproximadamente 3B activos, segun el nombre del modelo) |
+| Longitud de contexto | 32.768 tokens (probado hasta 32k; el ejemplo de SGLang usa `--context-length 32768`) |
+| Tipos de cuantizacion | NVFP4 (W4A4), 8-bit, compressed-tensors; existe variante GGUF para llama.cpp |
+| Idiomas soportados | Polaco (pl) e ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (NVFP4); GGUF en repositorio separado |
+| Formato de pesos | safetensors (NVFP4, compressed-tensors); GGUF en el repo Bocian-35B-A3B-GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen4-35B-A3B, un transformer de tipo Mixture of Experts con aproximadamente 35B parametros totales y unos 3B activos por token (datos derivados del nombre del modelo; el recuento de parametros no esta verificado). El ajuste fino se realizo sobre la version NVFP4 publicada por kenwaylabs (kenwaylabs/Qwen4-35B-A3B-NVFP4), de modo que el entrenamiento se llevo a cabo directamente en precision de 4 bits para pesos y activaciones (W4A4).
+El modelo se basa en Qwen/Qwen4-35B-A3B, un transformer con arquitectura de mezcla de expertos (MoE) de 35B de parametros totales y aproximadamente 3B activos por token. El ajuste fino se realizo a partir del punto de partida NVFP4 de kenwaylabs/Qwen4-35B-A3B-NVFP4, y los pesos finales se mantienen en NVFP4 (W4A4), el formato en el que el modelo fue entrenado. Segun la model card, el modelo requiere cuantizacion de activaciones A4: ejecutado sin ella (por ejemplo, en BF16) produce texto defectuoso.
 
-El autor indica que los pesos fueron modificados respecto al modelo base y que los datos de entrenamiento no se publican, por lo que no hay informacion disponible sobre el numero de tokens, la composicion del dataset ni el uso de tecnicas de alineacion como RLHF o DPO. Tampoco se documentan innovaciones tecnicas adicionales (decodificacion especulativa, atencion lineal, etc.). La integracion con SGLang incluye un parser de tool calling especifico (`--tool-call-parser qwen4`).
+El autor indica que en la version 1.0 sustituyo los expertos chinos por expertos polacos, y en la 1.01 realizo un reentrenamiento adicional en todos los modos de pensamiento para corregir el cierre del bloque de razonamiento, ademas de reducir los pesos de todos los tokens del alfabeto chino en la capa de salida. Este ultimo cambio esta en los propios pesos, por lo que funciona en cualquier motor de inferencia. No se publican datos de entrenamiento (numero de tokens, composicion del dataset ni si hubo RLHF o DPO).
 
 ## Capacidades
 
-- Generacion de texto en polaco e ingles.
-- Tool calling / function calling, con parser dedicado en SGLang.
-- Uso en flujos agénticos y razonamiento multi-paso (etiquetas del modelo: `agent`, `tool-calling`).
-- Capacidad de seguir instrucciones en contexto conversacional de hasta 32 768 tokens.
-- No se documentan capacidades de vision, audio, modo de razonamiento explicito ni otras modalidades; solo se ha probado texto.
+- Generacion de texto en polaco e ingles, con enfasis en calidad en polaco.
+- Razonamiento con modos de esfuerzo configurables: `reasoning_effort` con niveles `low`, `high` (por defecto) y `xhigh`, y modo sin pensamiento (`enable_thinking: false`).
+- Tool calling y function calling, con parsers especificos para Qwen4 en SGLang (`--tool-call-parser qwen4`).
+- Uso en agentes y razonamiento multi-paso, con soporte para el parser de razonamiento (`--reasoning-parser qwen4`).
+- Capacidades multilingues limitadas a polaco e ingles; el modelo puede escribir en chino si se le solicita, aunque se han reducido los pesos de los tokens chinos para evitar fugas.
+- No se mencionan capacidades de vision, audio ni multimodalidad.
 
 ## Casos de uso
 
-- Atencion al cliente en polaco: el modelo puede gestionar conversaciones multi-turno con hasta 32 768 tokens de contexto y llamar a herramientas (consultas a bases de datos, gestion de pedidos) mediante function calling, lo que permite integrarlo en un backend de soporte sin necesidad de reentrenamiento.
-- Agentes de automatizacion de tareas: gracias al soporte de tool calling y al parser `qwen4` de SGLang, puede orquestar llamadas a APIs y encadenar pasos en un pipeline agéntico (por ejemplo, consultar un CRM y generar un borrador de respuesta).
-- Generacion de codigo asistida en entornos polacos: al estar ajustado al polaco, puede generar documentacion, comentarios y mensajes de error en ese idioma manteniendo la sintaxis del codigo, con integracion en editores mediante un servidor SGLang.
-- Procesamiento de documentos administrativos en polaco: extraccion de datos estructurados y resumen de contratos o formularios mediante prompts con esquema JSON y tool calling para validacion.
-- Chatbot interno para empresas polacas: despliegue en GPUs NVIDIA con NVFP4 para reducir coste de inferencia, con contexto de 32k suficiente para manuales y politicas internas.
-- Evaluacion y prototipado de agentes: el repositorio de GitHub del autor incluye instrucciones y pruebas de agentes, lo que facilita reproducir experimentos de tool calling antes de pasar a produccion.
+- Atencion al cliente en polaco: el modelo gestiona conversaciones multi-turno con hasta 32k tokens de contexto y puede invocar herramientas (consultas a bases de datos, gestion de pedidos) mediante tool calling, con el modo de pensamiento activado para tareas complejas.
+- Agentes de automatizacion de tareas: integrado en pipelines con SGLang y la API compatible con OpenAI, el modelo puede planificar y ejecutar llamadas a herramientas en varios pasos, con niveles de razonamiento ajustables segun la complejidad.
+- Asistentes de codigo y desarrollo en entornos polacos: soporta tool calling para integrarse en flujos de CI/CD o editores, generando y revisando codigo con instrucciones en polaco.
+- Extraccion estructurada de informacion: el modo sin pensamiento permite respuestas rapidas y de baja latencia para clasificacion, extraccion de entidades o resumen de documentos en polaco.
+- Chatbots de soporte tecnico con acceso a fuentes: el modelo puede combinarse con recuperacion (RAG) para reducir alucinaciones, ya que el autor advierte de que puede dar informacion falsa y recomienda verificar o dar acceso a fuentes.
+- Despliegue en Apple Silicon: mediante la variante GGUF y llama.cpp, el modelo puede ejecutarse en equipos Mac para prototipado y uso local.
+- Evaluacion de agentes en polaco: util como modelo de referencia para benchmarks de tool calling y agentes en polaco (BFCL-PL, tau2-bench PL).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor remite a localhost.pl/raport para resultados y metodologia, pero no se incluyen cifras en la model card.
+Resultados publicados por el autor en la model card (comparativa entre versiones 1.0 y 1.01):
+
+| Test | 1.0 | 1.01 |
+|---|---|---|
+| tau2-bench PL (con pensamiento, media de 3 dominios) | 0,633 | 0,640 |
+| Alucinacion ante preguntas sobre cosas inexistentes | 31% | 12% (con pensamiento: 0%) |
+| BFCL-PL simple / multiple / irrelevance | 89,8 / 91,5 / 87,5 | 90,3 / 93,5 / 90,0 |
+| Open PL LLM Leaderboard | 68,39 | 68,32 |
+
+No se han publicado en la informacion disponible resultados de benchmarks estandar como MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma exacta. El repositorio ocupa 44,4 GB en NVFP4, por lo que la inferencia requiere al menos esa cantidad de memoria en GPU, mas margen para cache KV y activaciones (el autor sugiere `--mem-fraction-static 0.8`).
-- GPU recomendadas: GPUs NVIDIA con soporte NVFP4 (generacion Blackwell o posterior, segun el formato). No se especifican modelos concretos en la informacion disponible.
-- Apple Silicon: el autor publica una variante GGUF (Bocian-35B-A3B-GGUF) para llama.cpp, apta para equipos con memoria unificada.
-- Opciones de despliegue: SGLang (probado en 0.5.24.dev) con `--tool-call-parser qwen4`; llama.cpp mediante GGUF en Apple Silicon. No se documenta compatibilidad con vLLM, Ollama ni TGI.
+- VRAM estimada: no disponible de forma explicita; el repo ocupa 66,5 GB en safetensors NVFP4, por lo que se requiere una GPU con memoria suficiente para cargar los pesos y las activaciones en A4.
+- GPU recomendadas: el autor indica que la ruta principal es GPU NVIDIA con SGLang (imagen `lmsysorg/sglang:qwen4`); no se especifican modelos concretos como A100, H100 o RTX 4090.
+- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible; el requisito de cuantizacion de activaciones A4 y el tamano del repo sugieren GPUs de gama alta o profesional.
+- Opciones de despliegue: SGLang (recomendado, con parsers `qwen4` para tool calling y razonamiento, `--trust-remote-code`, `--mem-fraction-static 0.8`), y llama.cpp mediante la variante GGUF para Apple Silicon.
 - Latencia y throughput: no disponibles.
-- Advertencia critica: el modelo requiere cuantizacion de activaciones A4; ejecutado en BF16 produce texto corrupto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Bocian-35B-A3B | 35B totales / ~3B activos (MoE) | 32 768 | pl, en | Apache-2.0 | NVFP4, GGUF |
-| Qwen/Qwen4-35B-A3B (base) | 35B totales / ~3B activos (MoE) | no disponible | no disponible | Apache-2.0 | no disponible |
-| kenwaylabs/Qwen4-35B-A3B-NVFP4 | 35B totales / ~3B activos (MoE) | no disponible | no disponible | Apache-2.0 | NVFP4 |
+| Bocian-35B-A3B (1.01) | 35B totales / ~3B activos (MoE) | 32k | tau2-bench PL 0,640; BFCL-PL simple 90,3; Open PL LLM Leaderboard 68,32 | Apache-2.0 | Hugging Face (safetensors NVFP4 y GGUF) |
+| Qwen/Qwen4-35B-A3B (base) | 35B totales / ~3B activos (MoE) | no disponible | no disponible | Apache-2.0 | Hugging Face |
+| kenwaylabs/Qwen4-35B-A3B-NVFP4 | 35B totales / ~3B activos (MoE) | no disponible | no disponible | Apache-2.0 | Hugging Face |
 
-La comparativa se limita al modelo base y a su version NVFP4, ya que no se dispone de datos de otros ajustes finos polacos comparables en la informacion proporcionada. Frente al base, Bocian anade ajuste al polaco y soporte de tool calling; frente a la version NVFP4 de kenwaylabs, anade el ajuste fino y el parser de herramientas.
+No se dispone de datos de rendimiento de los modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinacion: el autor advierte explicitamente de que el modelo puede proporcionar informacion falsa y recomienda verificar respuestas o darle acceso a fuentes.
-- Contexto limitado: solo se ha probado texto y contextos de hasta 32 768 tokens; no hay datos sobre comportamiento con ventanas mayores.
-- Dependencia de cuantizacion: ejecutar el modelo sin cuantizacion de activaciones A4 (por ejemplo, en BF16) produce texto corrupto, lo que restringe su despliegue a entornos que soporten NVFP4.
-- Cobertura idiomatica: solo se declaran polaco e ingles; el rendimiento en otros idiomas no esta documentado.
-- Datos de entrenamiento no publicados: no se puede auditar la composicion del dataset ni el posible sesgo introducido en el ajuste fino.
-- Licencia Apache-2.0: permite uso comercial, pero el modelo base y el punto de partida NVFP4 tambien son Apache-2.0, por lo que no hay restricciones adicionales conocidas.
-- Recuento de parametros sin verificar: el tamano de 35B y los 3B activos provienen del nombre del modelo, no de una verificacion independiente.
+- El modelo puede generar informacion falsa; el autor recomienda verificar las respuestas o proporcionar acceso a fuentes.
+- Solo se ha probado con texto y contexto de hasta 32.000 tokens.
+- Requiere cuantizacion de activaciones A4 (NVFP4 W4A4); ejecutado en BF16 u otros formatos produce texto defectuoso.
+- Idiomas soportados limitados a polaco e ingles; puede haber fugas de caracteres chinos, aunque se han mitigado en la version 1.01.
+- Los datos de entrenamiento no se publican, lo que limita la reproducibilidad y la evaluacion de sesgos.
+- La licencia Apache-2.0 permite uso comercial, pero conviene revisar las condiciones de los modelos base y del punto de partida NVFP4 (ambos Apache-2.0).
+- El recuento de parametros del repositorio no esta verificado; el tamano de 35B/A3B proviene del nombre del modelo y del modelo base.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/localhost-pl/Bocian-35B-A3B
-- Variante GGUF para Apple Silicon: https://huggingface.co/localhost-pl/Bocian-35B-A3B-GGUF
-- Informe y metodologia: https://localhost.pl/raport
-- Repositorio GitHub con instrucciones y pruebas de agentes: https://github.com/localhost-pl-ai-lab/bocian
+- Hugging Face: https://huggingface.co/localhost-pl/Bocian-35B-A3B
+- Variante GGUF: https://huggingface.co/localhost-pl/Bocian-35B-A3B-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Punto de partida NVFP4: https://huggingface.co/kenwaylabs/Qwen4-35B-A3B-NVFP4
+- Informe y metodologia: https://localhost.pl/raport
+- Repositorio GitHub: https://github.com/localhost-pl-ai-lab/bocian
+- Web del autor: https://localhost.pl

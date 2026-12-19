@@ -48,7 +48,7 @@
     "region:us"
   ],
   "likes": 4,
-  "downloads_30d": 192,
+  "downloads_30d": 196,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -65,6 +65,31 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Reasoning & Knowledge",
+      "dataset": "AI2 ARC-Challenge (test, N=200)",
+      "metric": "Accuracy",
+      "value": 96.5
+    },
+    {
+      "task": "World Knowledge",
+      "dataset": "MMLU (test, N=200 stratified)",
+      "metric": "Accuracy",
+      "value": 79.5
+    },
+    {
+      "task": "Mathematical Reasoning",
+      "dataset": "GSM8K (test, N=64 greedy 1024-tok)",
+      "metric": "Exact Match",
+      "value": 100
+    },
+    {
+      "task": "Code Generation",
+      "dataset": "HumanEval (test, N=40 live execution)",
+      "metric": "pass@1",
+      "value": 95
+    }
+  ],
   "sources": []
 }

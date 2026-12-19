@@ -2,87 +2,88 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-dokidoki-humming es una cuantización de precisión mixta del modelo Qwen/Qwen4-35B-A3B, publicada por el usuario kaitchup en Hugging Face. Se trata de un modelo multimodal de tipo image-text-to-text (acepta imágenes y texto como entrada y genera texto), construido sobre una arquitectura MoE (Mixture of Experts) con 35 mil millones de parámetros totales y aproximadamente 3 mil millones activos por token, según se deduce del sufijo "A3B" del nombre. El repositorio ocupa 47,8 GB en formato safetensors.
+Qwen4-35B-A3B-dokidoki-humming es una variante cuantizada en precisión mixta del modelo base Qwen/Qwen4-35B-A3B, publicada por el usuario kaitchup en Hugging Face. Se trata de un modelo multimodal de tipo image-text-to-text, es decir, acepta imagenes y texto como entrada y genera texto como salida. El nombre indica una arquitectura MoE (Mixture of Experts) con 35.000 millones de parametros totales y aproximadamente 3.000 millones de parametros activos por token, aunque estos datos no estan confirmados de forma explicita en la informacion disponible.
 
-La relevancia de esta ficha radica en que se trata de una variante cuantizada orientada al despliegue eficiente con vLLM, etiquetada explícitamente como "mixed-precision" y "quantization". El autor, kaitchup, es conocido en la comunidad por publicar guías y recetas de cuantización, por lo que esta publicación debe interpretarse como un artefacto derivado del modelo base oficial de Qwen, no como un modelo entrenado desde cero. La licencia declarada es Apache 2.0, heredada del modelo base.
+La relevancia de esta ficha radica en que combina dos tendencias actuales: por un lado, los modelos MoE de gran tamano total pero bajo coste de inferencia por token, y por otro, tecnicas de cuantizacion en precision mixta (mixed-precision) orientadas a despliegue con vLLM. El repo ocupa 88,8 GB, lo que sugiere pesos en safetensors sin cuantizar a 8 bits o en formato de precision mixta con algunos tensores en mayor precision.
 
-Cabe advertir que el repositorio tiene acceso restringido (gated) y que en el momento de redactar esta ficha no presenta descargas ni likes, lo que sugiere una publicación muy reciente o de difusión limitada. No se dispone de información publicada sobre idiomas soportados, datos de entrenamiento ni resultados de benchmarks específicos de esta variante cuantizada.
+El acceso esta restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar. La licencia declarada es Apache 2.0. No hay informacion publicada sobre idiomas soportados, benchmarks ni detalles de entrenamiento en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts) transformer multimodal, derivada de Qwen4-35B-A3B |
-| Parametros totales | 35B (según nomenclatura del modelo base) |
-| Parametros activos | ~3B por token (según sufijo A3B del modelo base) |
+| Arquitectura | MoE (Mixture of Experts), segun el nombre del modelo; detalles no disponibles |
+| Parametros totales | 35.000 millones (segun nombre del modelo) |
+| Parametros activos | aproximadamente 3.000 millones (segun nombre del modelo) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | precisión mixta (mixed-precision), orientada a vLLM; niveles concretos no disponibles |
+| Tipos de cuantizacion | mixed-precision (precision mixta); no se detallan los esquemas concretos |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
+| Modalidad | image-text-to-text (entrada imagen + texto, salida texto) |
+| Modelo base | Qwen/Qwen4-35B-A3B |
+| Tamano del repositorio | 88,8 GB |
+| Acceso | restringido (gated) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la del modelo Qwen/Qwen4-35B-A3B, un transformer con mezcla de expertos (MoE) que activa aproximadamente 3B parámetros por token sobre un total de 35B. Esta configuración busca ofrecer la capacidad de un modelo grande con el coste computacional de inferencia de un modelo pequeño, lo que resulta adecuado para despliegues con requisitos de throughput elevados. El modelo base es multimodal (image-text-to-text), por lo que incorpora un codificador visual junto al tronco de lenguaje, aunque los detalles concretos de dicho codificador no están disponibles en la información proporcionada.
+La informacion disponible indica que el modelo sigue una arquitectura MoE con 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token, heredada del modelo base Qwen/Qwen4-35B-A3B. El pipeline declarado es image-text-to-text, lo que implica un codificador visual acoplado a un decoder de lenguaje, aunque no se especifican los detalles del componente de vision ni la resolucion de imagen soportada.
 
-Esta variante concreta no es un modelo entrenado de nuevo, sino una cuantización de precisión mixta del modelo base, publicada por kaitchup. El etiquetado "mixed-precision" indica que distintos módulos o capas del modelo se han cuantizado a niveles de precisión diferentes, una técnica habitual para preservar la calidad en capas sensibles (atención, proyecciones de salida) mientras se comprime agresivamente el resto. No se dispone de información sobre el proceso de calibración, los datasets utilizados, ni si hubo ajuste fino posterior (RLHF/DPO) en esta variante. La referencia arXiv:2505.22988 presente en las etiquetas podría corresponder al paper metodológico asociado, pero su contenido no se detalla en la información disponible.
+Esta variante concreta ha sido sometida a un proceso de cuantizacion en precision mixta (mixed-precision), presumiblemente para reducir el peso del checkpoint y mejorar el rendimiento en inferencia con vLLM. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si el modelo base fue sometido a RLHF o DPO. Tampoco se detallan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal. La referencia al paper arXiv:2505.22988 aparece en los tags, pero su contenido no esta incluido en la informacion proporcionada.
 
 ## Capacidades
 
-- Generación de texto y razonamiento: heredadas del modelo base Qwen4-35B-A3B, aunque el impacto exacto de la cuantización mixta sobre estas capacidades no está documentado.
-- Comprensión de imágenes: el pipeline declarado es image-text-to-text, por lo que acepta entradas visuales combinadas con texto.
-- Generación de código y matemáticas: esperable por el linaje Qwen, si bien no hay evaluación específica publicada para esta variante.
-- Tool calling / function calling: no confirmado explícitamente en la información disponible; depende de las capacidades del modelo base.
-- Razonamiento multi-paso y uso como agente: no confirmado para esta variante.
-- Capacidades multilingües: no disponibles; el campo de idiomas no está poblado en el repositorio.
-- Modo thinking o etiquetas think: no disponible en la información proporcionada.
-- Despliegue optimizado para vLLM: la etiqueta "vllm" sugiere compatibilidad con dicho motor de inferencia.
+- Generacion de texto a partir de imagenes y texto (image-text-to-text).
+- Razonamiento multimodal: descripcion de imagenes, respuesta a preguntas visuales y extraccion de informacion de documentos graficos.
+- Capacidad de codigo y matematicas: no confirmada explicitamente en la informacion disponible.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponibles.
+- Modo de razonamiento (thinking mode): no disponible.
+- Despliegue optimizado para vLLM, segun los tags del repositorio.
 
 ## Casos de uso
 
-- Despliegue de inferencia multimodal de bajo coste: al activar solo ~3B parámetros por token, el modelo permite servir cargas de trabajo image-text-to-text con menor presión de VRAM que un modelo denso de 35B, usando vLLM como motor.
-- Procesamiento por lotes de documentos con imágenes: extracción de información de capturas, formularios o gráficos combinados con instrucciones textuales, aprovechando la naturaleza MoE para alto throughput.
-- Asistentes de atención al cliente con soporte visual: el modelo puede recibir capturas de pantalla del usuario junto con la consulta y generar respuestas textuales, siempre que el contexto disponible lo permita (longitud no confirmada).
-- Prototipado e investigación en cuantización: útil como referencia práctica de precisión mixta sobre un MoE multimodal para estudiar el equilibrio entre compresión y calidad.
-- Generación asistida de código con contexto visual: por ejemplo, describir un diagrama de arquitectura y solicitar código de implementación, sujeto a validación empírica de la calidad tras la cuantización.
-- Evaluación comparativa de variantes cuantizadas: sirve como punto de comparación frente al modelo base en tareas de visión-lenguaje, midiendo la degradación introducida por la precisión mixta.
+- Analisis de documentos escaneados: el modelo puede recibir una imagen de un documento y generar texto estructurado o resumenes. Es adecuado por su pipeline image-text-to-text y su tamano MoE, que reduce el coste por token en inferencia.
+- Atencion al cliente con soporte visual: integracion en chats donde el usuario envia capturas de pantalla o fotos de productos y el modelo responde en texto. La ventana de contexto no esta confirmada, por lo que la gestion de conversaciones largas debe validarse.
+- Extraccion de informacion de graficos y tablas: a partir de imagenes de informes, el modelo puede generar descripciones o datos estructurados. Requiere evaluar la fidelidad de la extraccion antes de usarlo en produccion.
+- Generacion de descripciones accesibles: creacion automatica de texto alternativo para imagenes en plataformas de contenido, aprovechando la modalidad image-text-to-text.
+- Prototipado de asistentes multimodales: despliegue con vLLM para experimentar con aplicaciones que combinan vision y lenguaje, gracias a los tags de vLLM y mixed-precision.
+- Clasificacion y moderacion de contenido visual: el modelo puede generar etiquetas o descripciones de imagenes para pipelines de moderacion, aunque no hay datos de rendimiento que lo respalden.
+- Investigacion en cuantizacion: el checkpoint sirve como referencia para estudiar el impacto de la precision mixta en modelos MoE de 35B, dado el interes del autor (kaitchup) en tecnicas de cuantizacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio ocupa 47,8 GB en safetensors, por lo que se requiere al menos ~48 GB de VRAM para cargar los pesos en su precisión de almacenamiento, más overhead de KV cache y activaciones.
-- GPU recomendadas: A100 80 GB, H100 80 GB o GPUs con 48 GB o más (por ejemplo, RTX 6000 Ada, L40S) para carga completa; configuraciones multi-GPU para mayor margen.
-- Cabe en GPU de consumo: improbable en una sola GPU de consumo (RTX 4090 con 24 GB) sin cuantización adicional a GGUF/AWQ de menor bit; no confirmado.
-- Opciones de despliegue: vLLM (etiqueta explícita), potencialmente otros motores compatibles con safetensors; llama.cpp/Ollama no confirmados para este formato.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el repositorio ocupa 88,8 GB en safetensors, por lo que la carga completa en precision mixta requiere al menos esa cantidad de memoria, mas overhead de activaciones y KV cache. No se dispone de cifras exactas de cuantizacion a 4 u 8 bits.
+- GPU recomendadas: no disponible en la informacion proporcionada; por el tamano del checkpoint, se necesitarian GPUs de clase A100 80GB, H100 80GB o configuraciones multi-GPU.
+- Cabe en GPU consumer: no de forma completa en una unica GPU consumer (el checkpoint supera los 80 GB). Requeriria cuantizacion adicional o descarga por capas.
+- Opciones de despliegue: vLLM (segun los tags del repositorio). Otras opciones como llama.cpp, Ollama o TGI no estan confirmadas.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-dokidoki-humming | 35B | ~3B | no disponible | Apache 2.0 | Gated en HF |
-| Qwen/Qwen4-35B-A3B (base) | 35B | ~3B | no disponible | Apache 2.0 | HF (oficial) |
-| Otras variantes cuantizadas de Qwen4-35B-A3B | 35B | ~3B | no disponible | Apache 2.0 | Variable |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Qwen4-35B-A3B-dokidoki-humming | 35B totales / ~3B activos (segun nombre) | no disponible | Apache 2.0 | gated en Hugging Face |
+| Qwen/Qwen4-35B-A3B (base) | 35B totales / ~3B activos (segun nombre) | no disponible | no disponible | no disponible |
+| Alternativas MoE de ~30-40B | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparado para esta variante frente al modelo base ni frente a alternativas de la misma categoría.
+No se dispone de datos suficientes para establecer una comparativa cuantitativa con modelos alternativos de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- La cuantización de precisión mixta puede degradar la calidad respecto al modelo base, especialmente en tareas sensibles como matemáticas o razonamiento profundo; no hay evaluación publicada que lo cuantifique.
-- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar el modelo, lo que puede complicar pipelines automatizados.
-- Repositorio sin descargas ni likes y de publicación reciente: menor validación comunitaria y mayor riesgo de incidencias no documentadas.
-- Idiomas soportados no declarados: no se puede garantizar cobertura multilingüe sin verificación empírica.
-- Longitud de contexto no disponible: limita la planificación de casos de uso con documentos largos.
-- Riesgo de alucinación inherente a los modelos de lenguaje, no mitigado específicamente en esta variante.
-- Sesgos: no documentados para esta variante; se heredan los del modelo base, no especificados aquí.
-- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base y del acceso gated.
-- No se debe asumir que las capacidades de tool calling o modo thinking del modelo base se preserven intactas tras la cuantización.
+- Sesgos conocidos: no disponible.
+- Riesgo de alucinacion: no se han publicado evaluaciones; en tareas de extraccion visual y generacion de texto libre el riesgo debe asumirse como presente hasta validacion.
+- Limitaciones de contexto o idioma: la longitud de contexto y los idiomas soportados no estan documentados.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el acceso al repositorio esta restringido (gated) y requiere aceptar condiciones en Hugging Face.
+- Caveats para produccion: el checkpoint es una cuantizacion de terceros (kaitchup) sobre el modelo base Qwen/Qwen4-35B-A3B; no hay garantia de que el rendimiento se mantenga respecto al modelo original. El repo tiene 0 descargas y 1 like, por lo que no existe validacion comunitaria. El tamano de 88,8 GB implica requisitos de hardware elevados y tiempos de carga considerables. No se dispone de informacion sobre el proceso de cuantizacion ni de evaluaciones de calidad.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/kaitchup/Qwen4-35B-A3B-dokidoki-humming
+- Hugging Face: https://huggingface.co/kaitchup/Qwen4-35B-A3B-dokidoki-humming
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Referencia arXiv citada en etiquetas: https://arxiv.org/abs/2505.22988
+- Paper referenciado en tags: https://arxiv.org/abs/2505.22988

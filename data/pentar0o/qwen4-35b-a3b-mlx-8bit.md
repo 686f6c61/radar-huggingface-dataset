@@ -2,94 +2,102 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-MLX-8bit es una conversión al formato MLX del modelo Qwen/Qwen4-35B-A3B, desarrollado por el equipo Qwen de Alibaba Cloud, cuantizada a 8 bits por el usuario Pentar0o. El modelo base es una arquitectura Mixture-of-Experts (MoE) de 35.000 millones de parámetros totales con 3.000 millones activos por token, según la nomenclatura del identificador, lo que permite una inferencia eficiente al activar solo una fracción de los parámetros en cada paso.
+Qwen4-35B-A3B-MLX-8bit es una conversion al formato MLX y cuantizacion a 8 bits del modelo Qwen/Qwen4-35B-A3B, publicado por el usuario Pentar0o. El modelo base es un transformer de tipo Mixture of Experts (MoE) desarrollado por el equipo Qwen de Alibaba Cloud, con 35.000 millones de parametros totales y 3.000 millones activos por token, segun la nomenclatura del nombre del modelo. Esta version esta pensada para ejecutarse en Apple silicon mediante MLX, la libreria de aprendizaje automatico de Apple, y se distribuye bajo licencia Apache 2.0.
 
-Esta versión está pensada específicamente para Apple Silicon: los pesos se han convertido con `mlx_lm convert` y se distribuyen en formato MLX safetensors, con el tokenizer exportado a `tokenizer.json` para cargar directamente en Swift mediante `mlx-swift-lm` y `swift-transformers`, sin necesidad de código Python. El repositorio ocupa aproximadamente 59,9 GB en disco (unos 56 GB según la model card) y recomienda un Mac con 96 GB de memoria unificada o más.
+La relevancia de esta ficha radica en que permite ejecutar un modelo MoE de gran tamano en hardware de consumo de Apple (Mac Studio, Mac mini con memoria unificada) sin necesidad de GPUs dedicadas, gracias a la cuantizacion a 8 bits que reduce el peso en disco a 60 GB. El repositorio incluye los pesos cuantizados, el tokenizer en formato estandar y la plantilla de chat, de modo que la carpeta se puede cargar directamente en Swift con mlx-swift-lm o en Python con mlx-lm.
 
-Su relevancia radica en que permite ejecutar localmente un modelo MoE de 35B en hardware Apple Silicon con cuantización de 8 bits, manteniendo una calidad cercana al modelo original, y ofrece API compatibles con OpenAI y Anthropic a través de aplicaciones como Tohru AI Engine. La licencia es Apache 2.0, la misma que el modelo original.
+No se dispone de informacion sobre la longitud de contexto, los idiomas soportados ni los datos de entrenamiento del modelo base en la informacion proporcionada, por lo que esos campos se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE), tipo `qwen4_moe` (segun tags del repositorio) |
-| Parametros totales | 35B (segun el identificador del modelo; recuento sin verificar) |
-| Parametros activos | 3B (segun el identificador del modelo; recuento sin verificar) |
+| Arquitectura | Transformer Mixture of Experts (MoE), segun la nomenclatura del modelo (qwen4_moe) |
+| Parametros totales | 35.000 millones (segun el nombre del modelo; recuento sin verificar) |
+| Parametros activos | 3.000 millones (segun el nombre del modelo; recuento sin verificar) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8 bits (MLX); existen variantes 4-bit y 6-bit del mismo autor |
+| Tipos de cuantizacion | 8 bits (MLX); el autor ofrece tambien versiones de 4 y 6 bits |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | MLX safetensors (libreria `mlx`), tokenizer en `tokenizer.json` |
+| Formato de pesos | safetensors en formato MLX (biblioteca mlx); tokenizer en tokenizer.json, vocab.json, merges.txt y chat_template.jinja |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura Mixture-of-Experts con 35.000 millones de parámetros totales y 3.000 millones activos por token, según la nomenclatura del identificador y los tags del repositorio (`qwen4_moe`, `qwen4`). Esta configuración MoE permite que cada token active solo una fracción de los expertos, reduciendo el coste computacional de inferencia respecto a un modelo denso de tamaño equivalente.
+El modelo base Qwen/Qwen4-35B-A3B emplea una arquitectura Mixture of Experts (MoE) de tipo transformer, con 35.000 millones de parametros totales y 3.000 millones activos por token, segun la nomenclatura del propio modelo. Esta ficha no dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO, ya que la model card del repositorio cuantizado no los menciona.
 
-Esta versión concreta no ha sido reentrenada ni ajustada: según la model card, los pesos se han convertido a MLX y cuantizado a 8 bits con `mlx_lm convert`, y el tokenizer se ha exportado a `tokenizer.json`. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si el modelo original utilizó RLHF o DPO. La model card indica que los pesos de visión del modelo original están incluidos, aunque solo se ha probado la generación de texto con estos archivos.
+La conversion realizada por Pentar0o consiste en transformar los pesos originales al formato MLX y cuantizarlos a 8 bits mediante la herramienta `mlx_lm convert`, exportando el tokenizer a `tokenizer.json`. No se ha realizado ningun fine-tuning ni otra modificacion sobre el modelo base. Los pesos de vision del modelo original estan incluidos en el repositorio, aunque el autor indica que solo se ha probado la generacion de texto con estos archivos.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno (pipeline `text-generation`, tag `conversational`).
-- Razonamiento y generación de código: capacidades habituales de la familia Qwen4, aunque no se detallan en la información disponible.
-- Pesos de visión incluidos en el repositorio, aunque solo la generación de texto ha sido probada según la model card.
-- Soporte de cuantización de 8 bits en MLX para ejecución en Apple Silicon.
-- Compatibilidad con APIs OpenAI y Anthropic a través de Tohru AI Engine (servidor local en `localhost:8090/v1`).
-- Carga directa en Swift mediante `mlx-swift-lm` y `swift-transformers` sin código Python.
-- Soporte de tool calling, agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Generacion de texto conversacional, segun el pipeline `text-generation` y la etiqueta `conversational`.
+- Razonamiento y generacion de codigo: capacidades esperables de la familia Qwen, aunque no verificadas en la informacion disponible.
+- Capacidades de vision: los pesos de vision del modelo original estan incluidos, pero el autor solo ha probado generacion de texto.
+- Soporte multilingue: no disponible en la informacion proporcionada.
+- Tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Plantilla de chat incluida (`chat_template.jinja`), lo que permite el uso conversacional con el formato esperado por el modelo.
 
 ## Casos de uso
 
-- Asistente conversacional local en Mac: el modelo puede ejecutarse en un Mac con 96 GB de memoria unificada mediante `mlx-lm` o Tohru AI Engine, sirviendo conversaciones multi-turno a través de una API compatible con OpenAI en `http://localhost:8090/v1`, lo que permite integrarlo con clientes existentes sin modificar el código.
-- Desarrollo de aplicaciones nativas en Swift: al incluir el tokenizer en formato `tokenizer.json` y ser compatible con `mlx-swift-lm` y `swift-transformers`, puede integrarse directamente en apps macOS/iOS sin dependencias de Python, útil para asistentes embebidos en aplicaciones de escritorio.
-- Prototipado de agentes y pipelines de IA en local: la exposición de una API compatible con OpenAI y Anthropic permite conectar frameworks de agentes existentes (que esperan esos formatos) contra un modelo local, útil para pruebas de concepto sin coste de API en la nube.
-- Generación de texto en entornos con requisitos de privacidad: al ejecutarse íntegramente en local en Apple Silicon, los datos no salen del dispositivo, adecuado para procesamiento de documentos confidenciales o internos.
-- Evaluación comparativa de cuantizaciones: el autor publica versiones de 4, 6 y 8 bits del mismo modelo, lo que permite medir el compromiso entre calidad y uso de memoria (56 GB en 8 bits frente a variantes más pequeñas) en un mismo hardware.
-- Investigación sobre modelos MoE en hardware de consumo: con 3B parámetros activos por token, es un caso de estudio práctico para medir latencia y throughput de arquitecturas MoE en Apple Silicon con memoria unificada de 96 GB o más.
-- Servidor de inferencia local para equipos de desarrollo: mediante Tohru AI Engine o `mlx_lm`, puede actuar como backend compartido en una red local para herramientas de desarrollo que consuman APIs compatibles con OpenAI.
+- Asistente conversacional local en Mac: el modelo se puede servir en `localhost` mediante Tohru AI Engine, una aplicacion de Mac que expone APIs compatibles con OpenAI y Anthropic en `http://localhost:8090/v1`, lo que permite integrarlo en clientes existentes sin enviar datos a la nube.
+- Generacion de texto en Apple silicon con mlx-lm: mediante `mlx_lm.generate` se puede ejecutar inferencia local en Mac Studio o Mac mini con memoria unificada suficiente, aprovechando el formato MLX optimizado para el chip de Apple.
+- Prototipado de aplicaciones Swift nativas: el repositorio incluye el tokenizer en formato estandar para cargarse directamente con mlx-swift-lm y swift-transformers sin codigo Python, lo que facilita integrar el modelo en apps macOS o iOS.
+- Evaluacion de modelos MoE en hardware de consumo: con 35.000 millones de parametros totales y 3.000 millones activos, el modelo permite estudiar el comportamiento de arquitecturas MoE en entornos sin GPUs dedicadas, comparando las versiones de 4, 6 y 8 bits.
+- Servicio de API local para desarrollo: al exponer una API compatible con OpenAI y Anthropic, se puede usar como backend de pruebas para pipelines de desarrollo, agentes o herramientas que esperen esas interfaces.
+- Procesamiento de prompts largos en Mac: el benchmark del autor muestra lectura de prompts de 45.509 tokens a 4.044 tokens/s en un Mac Studio M5 Ultra con 96 GB, lo que permite escenarios de analisis de documentos extensos en local.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+El autor publica mediciones de rendimiento del motor Tohru AI Engine (Swift, mlx-swift-lm) en macOS 27.3, con una peticion a la vez y el modelo ya en disco. La generacion es la media de dos respuestas de 500 tokens a temperatura 0; la lectura de prompt corresponde a un prompt nuevo de 45.509 tokens sin cache; la huella de memoria es la reportada por macOS para el proceso del motor tras ese prompt largo. Se realizo una ejecucion por configuracion.
+
+| Modelo | Mac | Generacion | Lectura de prompt | Tiempo de carga | Huella de memoria |
+|---|---|---|---|---|---|
+| 4-bit | Mac Studio M5 Ultra, 96 GB | 146 tokens/s | 4.619 tokens/s | 2,0 s | 32 GB |
+| 6-bit | Mac Studio M5 Ultra, 96 GB | 78 tokens/s | 4.257 tokens/s | 5,1 s | 45 GB |
+| 8-bit | Mac Studio M5 Ultra, 96 GB | 78 tokens/s | 4.044 tokens/s | 7,1 s | 58 GB |
+| 4-bit | Mac mini M4 Pro, 64 GB | 82 tokens/s | 619 tokens/s | 6,2 s | 32 GB |
+| 6-bit | Mac mini M4 Pro, 64 GB | 56 tokens/s | 579 tokens/s | 8,1 s | 45 GB |
+| 8-bit | Mac mini M4 Pro, 64 GB | no ejecutado: el modelo no cabe con comodidad en 64 GB | | | |
+
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: la model card recomienda 96 GB o más de memoria en Mac; el tamaño en disco es de aproximadamente 56 GB (59,9 GB de tamaño del repositorio).
-- Hardware objetivo: Apple Silicon (Mac con memoria unificada). No está pensado para GPU NVIDIA ni CUDA.
-- Cabe en GPU consumer: no aplica en el sentido habitual; requiere un Mac con 96 GB de memoria unificada, lo que corresponde a configuraciones de gama alta de Apple Silicon (por ejemplo, Mac Studio o MacBook Pro con 96 GB o más).
-- Opciones de despliegue: `mlx-lm` (Python), `mlx-swift-lm` (Swift), Tohru AI Engine (app de Mac que sirve el modelo en `localhost:8090/v1` con APIs compatibles con OpenAI y Anthropic).
-- Latencia y throughput estimados: no disponible.
-- Nota: la model card advierte de que el soporte de Qwen 4 en `mlx-lm` y `mlx-swift-lm` es reciente, por lo que se recomienda usar versiones actualizadas de ambas librerías.
+- VRAM/memoria estimada para inferencia: 58 GB de huella de memoria en el proceso del motor para la version de 8 bits, segun las mediciones del autor en Mac Studio M5 Ultra con 96 GB.
+- Memoria recomendada por el autor: 96 GB o mas de memoria unificada en Mac.
+- GPU recomendadas: el formato MLX esta orientado a Apple silicon; el autor ha probado Mac Studio M5 Ultra (96 GB) y Mac mini M4 Pro (64 GB). No se proporcionan datos para GPUs NVIDIA o AMD.
+- Compatibilidad con consumer GPU: en Mac mini M4 Pro con 64 GB la version de 8 bits no cabe con comodidad, segun el autor; las versiones de 4 y 6 bits si se ejecutaron en ese equipo (32 GB y 45 GB de huella respectivamente).
+- Opciones de despliegue: mlx-lm (Python), mlx-swift-lm con swift-transformers (Swift), y Tohru AI Engine, una app de Mac que sirve el modelo en `localhost` con APIs compatibles con OpenAI y Anthropic.
+- Latencia y throughput estimados: 78 tokens/s de generacion y 4.044 tokens/s de lectura de prompt en Mac Studio M5 Ultra con 96 GB para la version de 8 bits; tiempo de carga de 7,1 s. En Mac mini M4 Pro de 64 GB no se ejecuto la version de 8 bits.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-MLX-8bit (este) | 35B totales / 3B activos (sin verificar) | no disponible | MLX safetensors, 8 bits | Apache 2.0 | Hugging Face (Pentar0o) |
-| Qwen4-35B-A3B-MLX-4bit | 35B totales / 3B activos (sin verificar) | no disponible | MLX safetensors, 4 bits | Apache 2.0 | Hugging Face (Pentar0o) |
-| Qwen4-35B-A3B-MLX-6bit | 35B totales / 3B activos (sin verificar) | no disponible | MLX safetensors, 6 bits | Apache 2.0 | Hugging Face (Pentar0o) |
-| Qwen/Qwen4-35B-A3B (original) | 35B totales / 3B activos (sin verificar) | no disponible | safetensors (formato original) | Apache 2.0 | Hugging Face (Qwen) |
+| Qwen4-35B-A3B-MLX-8bit | 35B totales / 3B activos | no disponible | 78 tokens/s en Mac Studio M5 Ultra (8-bit) | Apache 2.0 | Hugging Face (MLX, 8 bits) |
+| Qwen4-35B-A3B-MLX-6bit | 35B totales / 3B activos | no disponible | 78 tokens/s en Mac Studio M5 Ultra; 56 tokens/s en Mac mini M4 Pro | Apache 2.0 | Hugging Face (MLX, 6 bits) |
+| Qwen4-35B-A3B-MLX-4bit | 35B totales / 3B activos | no disponible | 146 tokens/s en Mac Studio M5 Ultra; 82 tokens/s en Mac mini M4 Pro | Apache 2.0 | Hugging Face (MLX, 4 bits) |
+| Qwen/Qwen4-35B-A3B (original) | 35B totales / 3B activos | no disponible | no disponible | Apache 2.0 | Hugging Face (formato original) |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada. La diferencia principal entre las tres cuantizaciones del mismo autor es el nivel de bits (4, 6 y 8), que afecta al tamaño en disco y a la memoria necesaria, con 56 GB en disco para la versión de 8 bits.
+No se dispone de datos de benchmarks de calidad ni de modelos comparables de otros fabricantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo se ha probado la generación de texto: aunque los pesos de visión están incluidos, la model card indica que las capacidades de visión no han sido verificadas con estos archivos.
-- Recuento de parámetros sin verificar: el tamaño de 35B totales / 3B activos proviene del identificador del modelo y no de un recuento verificado; no debe inferirse VRAM ni tamaño de pesos a partir de él.
-- Requisito de memoria elevado: 96 GB o más de memoria unificada en Mac, lo que limita su ejecución a configuraciones de gama alta de Apple Silicon.
-- Soporte reciente en las librerías: la model card advierte de que el soporte de Qwen 4 en `mlx-lm` y `mlx-swift-lm` es reciente y requiere versiones actualizadas; versiones antiguas pueden fallar al cargar el modelo.
-- Sin datos de benchmarks: no hay resultados publicados de MMLU, HumanEval, GSM8K ni similares en la información disponible, por lo que no se puede evaluar su calidad frente a alternativas con datos objetivos.
-- Idiomas soportados no disponibles: no se especifica la cobertura multilingüe del modelo.
-- Longitud de contexto no disponible: no se indica la ventana de contexto, lo que dificulta planificar casos de uso con documentos largos.
-- Riesgo de alucinación y sesgos: no hay información específica sobre sesgos conocidos ni tasas de alucinación en la documentación disponible; como modelo generativo de texto, debe aplicarse validación en producción.
-- Licencia Apache 2.0: permite uso comercial con las obligaciones habituales de la licencia (incluir aviso de copyright y licencia); el modelo original es de Alibaba Cloud.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: es una conversión de terceros, no oficial del equipo Qwen, por lo que la reproducibilidad y el mantenimiento dependen del autor.
+- La cuantizacion a 8 bits introduce perdida de precision respecto al modelo original; el autor no publica evaluaciones de calidad que cuantifiquen esa degradacion.
+- Los pesos de vision estan incluidos, pero solo se ha probado la generacion de texto con estos archivos, por lo que el uso multimodal no esta validado.
+- El soporte de Qwen 4 en mlx-lm y mlx-swift-lm es reciente, segun el autor; es necesario usar versiones actualizadas de ambas librerias para evitar problemas de carga.
+- La version de 8 bits requiere 96 GB o mas de memoria unificada en Mac; en equipos de 64 GB no cabe con comodidad.
+- No se dispone de informacion sobre sesgos conocidos, riesgo de alucinacion, idiomas soportados ni longitud de contexto en la informacion proporcionada.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda revisar el archivo LICENSE incluido en el repositorio y la licencia del modelo base.
+- El recuento de parametros del repositorio no esta verificado; no se deben inferir el tamano de los pesos ni los requisitos de VRAM a partir de el.
+- El repositorio tiene 63 descargas y 0 likes en el momento de la consulta, lo que indica un uso muy limitado y poca validacion por parte de la comunidad.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Pentar0o/Qwen4-35B-A3B-MLX-8bit
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Variante 4-bit: https://huggingface.co/Pentar0o/Qwen4-35B-A3B-MLX-4bit
-- Variante 6-bit: https://huggingface.co/Pentar0o/Qwen4-35B-A3B-MLX-6bit
-- MLX (repositorio): https://github.com/ml-explore/mlx
+- Version 4-bit: https://huggingface.co/Pentar0o/Qwen4-35B-A3B-MLX-4bit
+- Version 6-bit: https://huggingface.co/Pentar0o/Qwen4-35B-A3B-MLX-6bit
+- MLX (libreria de Apple): https://github.com/ml-explore/mlx
 - mlx-swift-lm: https://github.com/ml-explore/mlx-swift-lm
 - Tohru AI Engine: https://r0o.wtf/tohru-engine/

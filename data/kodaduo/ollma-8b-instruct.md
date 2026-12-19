@@ -2,97 +2,85 @@
 
 ## Resumen
 
-Ollma-8B-Instruct es un modelo de lenguaje de 8.000 millones de parametros derivado de `uzlm/alloma-8B-Instruct` (arquitectura Llama-3.1-8B) y ajustado mediante QLoRA por el usuario Kodaduo. Su proposito es corregir limitaciones practicas del modelo base: ortografia uzbeka con caracteres Unicode nativos (apostrofes `'` y `ʻ`), generacion de codigo con sintaxis valida, adherencia estricta a formatos estructurados como JSON y mejor cobertura de contexto regional de Uzbekistan.
+Ollma-8B-Instruct es un modelo de lenguaje bilingue de 8.000 millones de parametros desarrollado por kodaduo, construido sobre uzlm/alloma-8B-Instruct, que a su vez se basa en la arquitectura Llama 3.1 8B. El modelo ha sido ajustado mediante instrucciones (SFT con QLoRA de 4 bits) usando Unsloth y TRL, y esta optimizado para conversacion natural en uzbeku (uz) e ingles (en), con enfasis en ortografia y gramatica correctas en uzbeku, razonamiento logico, generacion de JSON estructurado y programacion en Python.
 
-El modelo se distribuye como un adaptador LoRA (libreria `peft`, repo de 0,7 GB) sobre el modelo base, con licencia llama3.1 y soporte de los idiomas uzbeko y ingles. El modelo base declara una ventana de 4.096 tokens, ampliada a 8.192 tokens en esta version segun la model card del autor.
-
-Es relevante porque los modelos de la familia Alloma (1B y 8B) presentaban artefactos ortograficos (`APST` en lugar de apostrofes) que obligaban a scripts externos de postprocesado, y fallos en instrucciones estructuradas. Esta version elimina esos artefactos y restaura el seguimiento de instrucciones, lo que la hace apta para asistentes en uzbeko, clasificacion y generacion de codigo en produccion.
+Su relevancia actual radica en que cubre un nicho poco atendido: la generacion de texto de calidad en uzbeku, un idioma con escasos recursos en modelos abiertos, incorporando ademas conocimiento especifico de Uzbekistán (geografia, cultura y contextos practicos). Se distribuye en dos formatos: adaptadores LoRA en safetensors para ajuste o inferencia, y una version cuantizada Q4_K_M en GGUF de aproximadamente 4,9 GB pensada para ejecucion local con Ollama.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Llama-3.1-8B) con adaptador QLoRA |
-| Parametros totales | 8.000 millones (base) + 83,8 millones entrenables en el adaptador |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 8.192 tokens (segun el autor); el modelo base declara 4.096 |
-| Tipos de cuantizacion | No disponible (el entrenamiento uso QLoRA; no se listan cuantizaciones publicadas) |
-| Idiomas soportados | Uzbeko (`uz`), ingles (`en`) |
-| Licencia | llama3.1 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Arquitectura | Transformer decoder-only (Llama 3.1 8B) |
+| Parametros totales | 8.000 millones (segun model card) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 2.048 tokens (segun el ejemplo de uso con max_seq_length) |
+| Tipos de cuantizacion | Q4_K_M (GGUF, ~4,9 GB); QLoRA 4-bit para ajuste |
+| Idiomas soportados | uzbeku (uz), ingles (en) |
+| Licencia | Llama 3.1 Community License |
+| Formato de pesos | safetensors (adaptador LoRA) y GGUF (Q4_K_M) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `uzlm/alloma-8B-Instruct`, basado en Llama-3.1-8B, un transformer decoder-only denso de 8.000 millones de parametros. Sobre esa base se aplico un ajuste QLoRA con rango `r = 32` y `lora_alpha = 32`, dirigido a todas las proyecciones QKV, O y MLP, lo que resulta en 83,8 millones de parametros entrenables. El entrenamiento se realizo con Unsloth.
+El modelo sigue la arquitectura de Llama 3.1 8B: un transformer decoder-only denso con atencion causal estandar, plantilla de chat de Llama 3.1 (cabeceras start_header_id y end_header_id) y tokenizador de Llama 3.1. El entrenamiento parte de uzlm/alloma-8B-Instruct, un modelo base ya ajustado para instrucciones, sobre el que kodaduo aplico un ajuste adicional supervisado (SFT) mediante QLoRA de 4 bits con Unsloth y el SFTTrainer de TRL. No se especifica en la informacion disponible el numero de tokens de entrenamiento ni la composicion del dataset.
 
-El corpus de entrenamiento es un conjunto de instrucciones en uzbeko de dominios multiples: dialogo con Unicode limpio, analisis de sentimiento (`behbudiy/uzbek-sentiment-analysis`), clasificacion de noticias zero-shot (`risqaliyevds/uzbek-zero-shot-classification`), razonamiento logico, programacion en Python y conocimiento regional de Uzbekistan. La model card destaca una eficiencia del tokenizador de aproximadamente 1,7 tokens por palabra uzbeka, lo que el autor estima como una inferencia unas 2 veces mas rapida que los tokenizadores estandar de Llama. No se especifica el numero total de tokens de entrenamiento ni si hubo etapas de RLHF o DPO.
+La innovacion practica del modelo no reside en cambios arquitectonicos, sino en el enfoque de despliegue dual: se publican tanto los pesos del adaptador LoRA en safetensors (para reajuste o inferencia con Unsloth/Transformers) como una compilacion GGUF cuantizada Q4_K_M lista para Ollama. La plantilla de chat emplea un prompt de sistema en uzbeku, lo que orienta al modelo hacia respuestas en ese idioma por defecto.
 
 ## Capacidades
 
-- Generacion de texto conversacional en uzbeko e ingles con identidad de asistente consistente (`Ollma-8B`).
-- Ortografia uzbeka nativa con apostrofes Unicode correctos, sin scripts externos de postprocesado.
-- Seguimiento estricto de instrucciones y salida en JSON valido.
-- Clasificacion de texto (sentimiento y noticias zero-shot).
-- Generacion de codigo Python con sintaxis valida y explicaciones en uzbeko.
-- Razonamiento logico basico y conocimiento regional de Uzbekistan.
-- Soporte de plantilla de chat estandar.
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, vision, audio ni modo de razonamiento extendido (etiquetas think).
+- Generacion de texto conversacional en uzbeku e ingles con fluidez bilingue.
+- Razonamiento logico y respuesta a instrucciones matizadas en ambos idiomas.
+- Generacion de codigo Python limpio y ejecutable.
+- Generacion de JSON estrictamente formateado para flujos de desarrollo.
+- Conocimiento regional de Uzbekistán: geografia, cultura y contextos practicos.
+- Soporte de conversacion multi-turno mediante la plantilla de chat de Llama 3.1.
+- Capacidad de ajuste adicional mediante el adaptador LoRA publicado.
+- No se menciona soporte de tool calling, agentes, vision ni modo de razonamiento explicito en la informacion disponible.
 
 ## Casos de uso
 
-- Asistente conversacional en uzbeko: el modelo mantiene dialogos multi-turno con una ventana de 8.192 tokens y ortografia correcta, adecuado para atencion al cliente y chat en produccion sin postprocesado.
-- Extraccion de entidades y salida JSON: con instrucciones de sistema estrictas, devuelve JSON valido (por ejemplo, extraer nombre, ciudad y profesion), lo que permite integrarlo en pipelines de datos estructurados.
-- Clasificacion de noticias y sentimiento: la model card reporta 65,65% en clasificacion de noticias en el modelo base y una mejora en la version ajustada, util para moderacion de contenido y analisis de opinion en uzbeko.
-- Generacion de codigo Python con explicaciones en uzbeko: produce funciones con sintaxis correcta (`def`, `return`, `for`, `if`) y comentarios en uzbeko, apto para asistentes de programacion locales.
-- Sistemas RAG en uzbeko: la ventana de 8.192 tokens y el tokenizador eficiente (~1,7 tokens por palabra) permiten incluir varios documentos de contexto en consultas sobre normativa o conocimiento regional de Uzbekistan.
-- Educacion y tutoria: responde preguntas de conocimiento general y razonamiento logico en uzbeko, con conocimiento local de Uzbekistan (por ejemplo, geografia del mar de Aral y Qoraqalpog'iston).
-- APIs de produccion: al ser un adaptador LoRA sobre Llama-3.1-8B, puede servirse con infraestructura estandar de inferencia para Llama.
+- Atencion al cliente en uzbeku: el modelo puede gestionar conversaciones multi-turno en uzbeku con hasta 2.048 tokens de contexto, adecuado para consultas frecuentes de usuarios locales en banca, telecomunicaciones o comercio electronico.
+- Generacion de JSON para APIs: su capacidad de producir payloads JSON estrictamente formateados lo hace util como extractor estructurado en pipelines de datos que procesan texto en uzbeku o ingles.
+- Asistente de programacion en Python: puede generar funciones Python ejecutables e integrarse en entornos de desarrollo para autocompletado o explicacion de codigo en ingles.
+- Educacion y tutoria en uzbeku: explicacion de conceptos con conocimiento de contextos locales de Uzbekistán, util en plataformas educativas regionales.
+- Traduccion y redaccion bilingue uzbeku-ingles: apoyo a la comunicacion entre ambos idiomas con correccion ortografica y gramatical en uzbeku.
+- Despliegue local en equipos sin GPU dedicada: la version GGUF Q4_K_M (~4,9 GB) permite ejecutar el modelo via Ollama en portatiles o estaciones de trabajo modestas.
+- Base para ajuste especifico de dominio: el adaptador LoRA en safetensors permite reajustar el modelo sobre datos propios con coste computacional reducido mediante QLoRA.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles provienen de la model card del autor y comparan el modelo con la familia Alloma. No se han publicado resultados de benchmarks estandar adicionales (MMLU, HumanEval, GSM8K) en la informacion disponible.
-
-| Metrica | alloma-1B-Instruct | alloma-8B-Instruct (base) | Ollma-8B-Instruct |
-|---|---|---|---|
-| Parametros | 1B (Llama-3.2-1B) | 8B (Llama-3.1-8B) | 8B (Llama-3.1-8B + QLoRA) |
-| Contexto | 2.048 tokens | 4.096 tokens | 8.192 tokens |
-| Clasificacion de noticias | 10,75% | 65,65% | Restaurada y reforzada (sin cifra exacta) |
-| MMLU-uz | 26,27% | 41,89% | 41,89%+ (con contexto local de Uzbekistan) |
-| JSON estricto | No cumple | Ignora el formato estricto | JSON valido |
-| Codigo Python | No apto | Sintaxis invalida (palabras traducidas) | Sintaxis valida |
-| Apostrofes Unicode | Requiere script APST | Requiere script APST | Nativos, sin script |
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Como referencia general para un modelo de 8B, la carga en FP16 ronda los 16 GB y en cuantizacion de 4 bits unos 5-6 GB, pero el autor no publica cifras.
-- GPU recomendadas: no disponible. El autor recomienda usar Unsloth para inferencia 2 veces mas rapida y con menor VRAM, sin especificar GPU concretas.
-- Cabe en GPU de consumo: no confirmado por el autor; por tamano (8B) seria viable en GPUs de 16-24 GB con cuantizacion, pero no hay dato oficial.
-- Opciones de despliegue: Unsloth (recomendado por el autor). Al ser un adaptador PEFT sobre Llama-3.1-8B, es compatible en principio con frameworks estandar para Llama, aunque no se documentan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible. Solo se indica que el tokenizador logra ~1,7 tokens por palabra uzbeka y una inferencia aproximadamente 2 veces mas rapida que tokenizadores estandar de Llama.
+- VRAM estimada para inferencia: aproximadamente 5-6 GB en cuantizacion Q4_K_M (GGUF de ~4,9 GB); en 4-bit con Unsloth, alrededor de 6-8 GB; en precision completa (bf16), en torno a 16 GB.
+- GPU recomendadas: A100, H100 o L40S para inferencia en precision completa o alto throughput; RTX 4090 para bf16 con holgura.
+- Compatibilidad con GPU de consumo: si, la version Q4_K_M cabe en GPUs de 8 GB (RTX 3060, RTX 4060) y en CPU con llama.cpp/Ollama.
+- Opciones de despliegue: Ollama (comando ollama run hf.co/kodaduo/Ollma-8B-Instruct:Q4_K_M), llama.cpp, Unsloth con Transformers, y cualquier runtime compatible con GGUF o safetensors.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Ollma-8B-Instruct | 8B + LoRA | 8.192 tokens | MMLU-uz 41,89%+; JSON y codigo validos | llama3.1 | Hugging Face (adaptador PEFT) |
-| uzlm/alloma-8B-Instruct | 8B | 4.096 tokens | MMLU-uz 41,89%; JSON y codigo deficientes | llama3.1 | Hugging Face |
-| uzlm/alloma-1B-Instruct | 1B | 2.048 tokens | MMLU-uz 26,27%; clasificacion 10,75% | llama3.1 | Hugging Face |
+| Ollma-8B-Instruct | 8.000 M | 2.048 tokens | uz, en | Llama 3.1 Community | safetensors (LoRA) y GGUF Q4_K_M |
+| Llama 3.1 8B Instruct | 8.000 M | 128.000 tokens (segun documentacion de Meta) | multilingue (8 idiomas) | Llama 3.1 Community | safetensors, GGUF |
+| uzlm/alloma-8B-Instruct | 8.000 M | no disponible | uz, en | no disponible | safetensors |
+
+Ollma-8B-Instruct se diferencia de Llama 3.1 8B Instruct por su especializacion en uzbeku y su conocimiento regional, a costa de un contexto declarado mucho menor en los ejemplos de uso (2.048 tokens frente a los 128.000 de Llama 3.1). Frente a su modelo base uzlm/alloma-8B-Instruct, anade un ajuste adicional con Unsloth y la publicacion de una version GGUF lista para Ollama.
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinacion: no se documentan evaluaciones de fidelidad; el conocimiento regional de Uzbekistan proviene de un corpus curado y puede contener errores.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Limitaciones de idioma: solo uzbeko e ingles; el rendimiento en otros idiomas no esta evaluado.
-- Restricciones de licencia: licencia llama3.1, que impone condiciones de uso comercial y requiere cumplir la politica de uso aceptable de Llama; el adaptador hereda las restricciones del modelo base.
-- El modelo se distribuye como adaptador LoRA (0,7 GB), no como pesos completos: es necesario cargar el modelo base `uzlm/alloma-8B-Instruct` para usarlo.
-- El repo tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion comunitaria independiente.
-- La ampliacion de contexto a 8.192 tokens la declara el autor; no se especifica si se realizo entrenamiento adicional para extender el contexto.
-- No se documenta soporte de tool calling ni de agentes, lo que limita su uso en pipelines que requieran llamadas a funciones.
+- Riesgo de alucinacion: como todo modelo de 8.000 millones de parametros, puede producir inexactitudes factuales en temas muy especializados; la model card recomienda verificar codigo, salidas legales o financieras antes de usarlas en produccion.
+- Contexto limitado: los ejemplos de la model card usan max_seq_length de 2.048 tokens, insuficiente para tareas que requieran documentos largos o conversaciones extensas.
+- Cobertura idiomatica restringida: solo uzbeku e ingles; el rendimiento en castellano u otros idiomas no esta documentado.
+- Licencia: Llama 3.1 Community License, con las restricciones de uso comercial y atribucion que establece dicha licencia (incluida la politica de usuarios de la UE y la clausula de 700 millones de usuarios mensuales).
+- Sesgos: no se documentan evaluaciones de sesgo en la informacion disponible; el conocimiento regional esta sesgado hacia Uzbekistán.
+- Madurez del proyecto: 323 descargas y 1 like en Hugging Face, lo que indica un modelo poco validado por la comunidad y sin benchmarks publicados.
+- Formato de pesos: el repositorio contiene adaptadores LoRA, no pesos completos en safetensors; la inferencia con Transformers requiere cargar el modelo base uzlm/alloma-8B-Instruct junto con el adaptador.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/kodaduo/Ollma-8B-Instruct
 - Modelo base: https://huggingface.co/uzlm/alloma-8B-Instruct
-- Dataset de sentimiento: https://huggingface.co/datasets/behbudiy/uzbek-sentiment-analysis
-- Dataset de clasificacion zero-shot: https://huggingface.co/datasets/risqaliyevds/uzbek-zero-shot-classification
-- Unsloth: https://github.com/unslothai/unsloth
+- Demo en Colab: https://colab.research.google.com/github/kodaduo/colab/blob/main/Ollma_8B_Instruct_Demo.ipynb
+- Repositorio de demos de kodaduo: https://github.com/kodaduo/colab

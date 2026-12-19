@@ -2,105 +2,107 @@
 
 ## Resumen
 
-engram-judge-python (etiquetado internamente como `engram/python-6l`) es un bi-encoder basado en ModernBERT desarrollado por DMoreQ para la deteccion de duplicados semanticos en codigo Python. El modelo resuelve un problema muy concreto: decidir si dos fragmentos de codigo Python implementan la misma funcion, lo que permite detectar reinvencion de codigo en bases de codigo grandes, pipelines de revision o sistemas de busqueda de similitud local.
+Engram Judge Python (checkpoint `engram-python-6l`, versión v3) es un modelo bi-encoder de arquitectura ModernBERT de 6 capas y 26,9 millones de parámetros, desarrollado por DMoreQ, especializado en detección de duplicados y similitud semántica sobre código Python. Su función principal es comparar dos fragmentos de código y emitir una puntuación de similitud que permite detectar reimplementaciones, clones semánticos y variantes de código existente, resolviendo el problema de la "reinvención" de código en bases de código grandes y en flujos de revisión.
 
-La arquitectura es un transformer ModernBERT compacto de 6 capas, 384 dimensiones ocultas y 6 cabezas de atencion, con mean pooling sobre las representaciones del encoder. Con 26,8 millones de parametros y un peso en disco de 53,7 MB en f16, esta disenado para ejecutarse integramente en local a traves de la herramienta `engram-judge`, sin dependencias de Python en tiempo de inferencia, sin red y sin daemon.
+El modelo deriva de un teacher `ettin-encoder-32m` de 10 capas, seleccionado por importancia de bloques (capas `[0, 1, 3, 6, 8, 9]`), con 384 dimensiones ocultas, 6 cabezas de atención y pooling por media. Se distribuye en precisión INT8 por fila (`.q8` + `.scale`, 27,2 MB en disco) y está pensado para ejecutarse en local mediante el runtime `engram-judge`, sin acceso a red, sin Python en tiempo de ejecución y sin demonios en segundo plano.
 
-Su relevancia actual radica en el enfoque "offline-first" y en el modelo de despliegue por checkpoint por lenguaje: este repositorio es la entrada `python` de un registro de lenguajes, de modo que anadir soporte para Rust o JavaScript implica anadir un checkpoint hermano, no reentrenar este. La licencia Apache 2.0 facilita su integracion en productos comerciales.
+Es relevante porque ofrece detección de clones con una ventana de servicio de 512 tokens y un umbral calibrado de 0,5702, con latencias de milisegundos en Apple M3 (p50 de 2,4 ms en GPU Metal para el slice semántico) y una huella de memoria reducida (124,8 MB de RSS pico en v2). La licencia Apache 2.0 facilita su integración en herramientas de análisis estático y pipelines de CI.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | ModernBERT bi-encoder, 6 capas, 384 hidden, 6 cabezas, mean pooling |
-| Parametros totales | 26.866.560 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | f16 (pesos publicados); otras cuantizaciones no disponibles |
-| Idiomas soportados | codigo Python (el campo `language` de la model card indica `code`) |
+| Arquitectura | ModernBERT bi-encoder, 6 capas (selección BI `[0, 1, 3, 6, 8, 9]` de `ettin-encoder-32m` 10L), 384 dimensiones ocultas, 6 cabezas, mean pooling |
+| Parámetros totales | 26.935.360 (26,9 M) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | 512 tokens (`max_len = 512` por defecto en servicio) |
+| Tipos de cuantización | INT8 por fila (`.q8` + `.scale`); también disponible F16 en versiones históricas |
+| Idiomas soportados | Código Python (etiqueta `code`); el registro de arquitectura admite checkpoints hermanos para otros lenguajes como Rust |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`model.safetensors`), tokenizer byte-level BPE en `tokenizer/tokenizer.json` |
+| Formato de pesos | safetensors (repo de 0,1 GB; pesos INT8 de 27,2 MB en v3) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un bi-encoder ModernBERT de 6 capas con 384 dimensiones ocultas, 6 cabezas de atencion y mean pooling para producir un unico embedding por fragmento de codigo. El vocabulario es de 50.368 tokens con tokenizacion byte-level BPE, compartido con la base `2g` de la familia. La configuracion del encoder se publica en `encoder/config.json` y el tokenizer en `tokenizer/tokenizer.json`.
+El modelo es un bi-encoder basado en ModernBERT. Se parte de un teacher de 10 capas (`ettin-encoder-32m`) afinado, del que se seleccionan 6 capas mediante un criterio de importancia de bloques (`[0, 1, 3, 6, 8, 9]`), reduciendo el modelo a 26,9 M de parámetros con 384 dimensiones ocultas y 6 cabezas de atención. La representación de cada fragmento de código se obtiene mediante mean pooling sobre la secuencia codificada, con vocabulario de 50.368 tokens (BPE a nivel de byte).
 
-El entrenamiento se realizo exclusivamente sobre pares de codigo Python. La model card menciona un control de 1.200 pasos entrenado sobre una mezcla antigua de Java y Python, lo que sugiere que el modelo actual se entreno sobre un dataset especifico de Python y se comparo contra ese control. No se detallan el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO. El repositorio incluye un `recipe.json` con el umbral de decision ajustado sobre el split de desarrollo de Python (0,52 segun el ejemplo de configuracion) y un `lazy.json` con la etiqueta del checkpoint que lee `eg-judge`.
+El entrenamiento se realizó exclusivamente sobre pares de Python, siguiendo la arquitectura de registro de lenguajes de `engram`. El pipeline incluye un afinado del teacher de 10 capas, la destilación a la variante BI-6L y una fase de self-KD por rangos combinada con invarianza de doble vista mediante renombrado alfa de AST, lo que enseña al modelo a reconocer equivalencia semántica pese a cambios en identificadores y estructura superficial. La cuantización es INT8 por fila con carga diferida en dispositivo (`TokEmbeddings::Int8`).
 
 ## Capacidades
 
-- Deteccion de duplicados semanticos en Python: decide si dos fragmentos de codigo implementan la misma funcion.
-- Generacion de embeddings de codigo Python para busqueda de similitud local.
-- Ejecucion completamente offline: no requiere Python en tiempo de inferencia, ni red, ni daemon.
-- Integracion con la herramienta `engram-judge` mediante un registro de lenguajes y umbrales por lenguaje.
-- Capacidad de veto tipado (P2) aplicado en la evaluacion, segun la model card.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso; es un modelo de clasificacion/embedding, no generativo.
-- No soporta vision, audio ni modo thinking.
-- Multilingue en codigo: limitado a Python; Rust, JavaScript, TypeScript, Java y C# quedan fuera del alcance y requieren checkpoints hermanos.
+- Detección de duplicados y clones semánticos de código Python mediante puntuación de similitud entre pares.
+- Generación de embeddings de código para búsqueda de similitud y agrupamiento.
+- Invarianza ante renombrado de identificadores y transformaciones sintácticas (entrenado con doble vista AST).
+- Clasificación binaria de pares (duplicado / no duplicado) con umbral calibrado (0,5702 en v3).
+- Ejecución completamente local y offline, sin acceso a red ni dependencias de Python en tiempo de ejecución.
+- Compatibilidad con veto basado en AST para descartar falsos positivos en casos de "near-miss".
+- No dispone de generación de texto, razonamiento general, tool calling, capacidades multimodales ni soporte multilingüe fuera de Python (requiere checkpoints hermanos para otros lenguajes).
 
 ## Casos de uso
 
-- Deteccion de reinvencion de codigo en monorepos: dado un fragmento nuevo, comparar contra el indice de funciones existentes para evitar duplicar utilidades ya implementadas.
-- Revision de pull requests: integrar el bi-encoder en un bot de CI que marque PRs que introducen funciones equivalentes a otras ya presentes en el repositorio.
-- Busqueda semantica de codigo interno: indexar funciones Python y ofrecer busqueda por similitud sin salir de la maquina del desarrollador, gracias a los 161 MB de RSS pico y 0,09 s de arranque en frio.
-- Deduplicacion de bases de codigo heredadas: procesar repositorios antiguos para identificar funciones duplicadas antes de una migracion o refactorizacion.
-- Filtrado de datasets de entrenamiento: eliminar pares duplicados en corpus de codigo Python usados para entrenar otros modelos.
-- Herramientas de asistencia local en el editor: sugerir al desarrollador funciones existentes equivalentes antes de que escriba una nueva, con latencia p50 de 21,4 ms por par en Apple Metal.
-- Auditoria de licencias y copia: detectar fragmentos de codigo que replican funciones de terceros en un codebase propio.
+- Revisión de pull requests en CI: el modelo compara el código nuevo de cada PR contra el corpus existente y marca posibles reimplementaciones de funciones ya presentes, usando la ventana de 512 tokens y el umbral calibrado para minimizar falsos positivos.
+- Detección de código duplicado en monorepos: indexación de embeddings de todos los módulos Python para localizar clones semánticos que las herramientas basadas en texto no detectan, gracias a la invarianza ante renombrado de identificadores.
+- Prevención de "reinvención" en equipos grandes: consulta local de similitud antes de escribir una utilidad nueva, con ejecución offline que evita enviar código propietario a servicios externos.
+- Análisis de deuda técnica: agrupamiento de funciones similares para priorizar refactorizaciones y consolidar implementaciones redundantes.
+- Auditoría de licencias y procedencia de código: comparación de fragmentos sospechosos contra un corpus de referencia para detectar copias con cambios superficiales.
+- Filtrado de datasets de código: eliminación de pares duplicados o casi duplicados antes de entrenar modelos, usando las puntuaciones de similitud como criterio de deduplicación.
+- Herramientas de análisis estático integradas en el editor: verificación en tiempo real de si una función escrita se parece a otra del proyecto, con latencias p50 de 2,4 ms en Metal y 2,15 ms en CPU.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (no verificados de forma independiente):
+Resultados declarados por el autor en el model-index de la model card (no verificados):
 
-| Slice | Lenguaje | F1 | AUC |
-|---|---|---:|---:|
-| S1 semantic duplicate | Python | 0,9600 | 0,9872 |
-| S4 near-miss | Python | no disponible | 0,3738 |
-| S4 near-miss | Rust (control de regresion) | no disponible | 0,5213 |
+| Modelo | Tarea | Dataset | F1 | AUC |
+|---|---|---|---|---|
+| engram-python-6l | text-classification | engram-python-s1 (custom) | 0,995 | 1,000 |
 
-Puntos de referencia en los mismos slices segun el autor: el modelo `2g` de 10 capas obtiene 0,9208 de F1 en Python S1 (AUC 0,9824); un control de 1.200 pasos entrenado sobre la mezcla antigua Java+Python obtiene 0,9275. El pooled 5-fold sobre dev+test (200 positivos) situa a este modelo en +3,22 F1 sobre `2g`, con intervalo de confianza al 95% de [+0,70, +5,98].
+Resultados adicionales de la suite `bench/` (2026-12-14b, INT8, P1, Apple M3, `--max-len 512`):
 
-Rendimiento medido (Apple Metal, batch 1):
+| Arm | Slice | n | F1 | AUC | Precisión | Recall | p50 / p95 Metal | p50 / p95 CPU |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| `python-6l` v3 (`t=0.5702`, shipped) | S1_semantic | 200 | 0,995 | 1,000 | 1,000 | 0,990 | 2,4 / 13,4 ms | 2,15 / 12,3 ms |
+| `python-6l` v3 (`t=0.5702`, shipped) | S5_boilerplate | 39 | 1,000 | 1,000 | 1,000 | 1,000 | 0,0 / 4,6 ms | 0,0 / 4,4 ms |
+| `python-6l` v3 + AST veto | S4_near_miss | 80 | 1,000 | 0,465 | 1,000 | 1,000 | 4,8 / 18,8 ms | — |
+| `python-6l` v2 (`t=0.7265`) | S1_semantic | 200 | 1,000 | 1,000 | 1,000 | 1,000 | 3,25 / 27,2 ms | 23,4 / 66,4 ms |
+| `python-6l` v2 (`t=0.7265`) | S5_boilerplate | 39 | 1,000 | 1,000 | 1,000 | 1,000 | 0,0 / 8,0 ms | 18,3 / 25,4 ms |
+| shipped v1 `t=0.52` | S1_semantic | 200 | 0,623 | 0,728 | 0,491 | 0,850 | 6,2 / 20,2 ms | 23,6 / 64,4 ms |
+| shipped v1 `t=0.52` | S4_near_miss | 80 | 0,709 | 0,599 | 0,557 | 0,975 | 8,8 / 21,8 ms | 33,4 / 67,4 ms |
+| shipped v1 `t=0.52` | S5_boilerplate | 39 | 0,667 | 0,891 | 0,514 | 0,947 | 4,5 / 6,4 ms | 15,9 / 23,4 ms |
 
-| Metrica | Valor |
-|---|---|
-| p50 | 21,4 ms por par |
-| p95 | 27,3 ms por par |
-| RSS pico | 161 MB |
-| Arranque en frio | 0,09 s |
+Según el autor, v2 mejora el F1 de S1 en +37,50 pp (IC 95 % [+29,49, +47,37], `p_holm = 0.0`) y el de S5 en +33,33 pp (`p_holm = 8e-06`) respecto a v1, con 124,8 MB de RSS pico y 27,93 MB en disco. En la comparativa histórica P2 (F16, Typed Veto), `engram/python-6l` obtuvo F1 0,9600 (AUC 0,9872) en Python S1 frente a 0,9208 (AUC 0,9824) del modelo base `2g` de 10 capas Java+Python, con una diferencia de +3,22 F1 (IC 95 % [+0,70, +5,98]).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el peso en disco es de 53,7 MB en f16 y el RSS pico medido es de 161 MB, por lo que cabe en cualquier GPU consumer moderna.
-- GPU recomendadas: no se especifican; la medicion oficial se realizo en Apple Metal (Apple Silicon). Cualquier GPU con soporte de inferencia en f16 es suficiente.
-- Cabe en GPU consumer: si, practicamente en cualquier GPU consumer actual, dado el tamano del modelo.
-- Opciones de despliegue: la via oficial es `engram-judge` (`eg-judge`) con descarga via `hf download` y registro en `~/.engram/judge/models/index.json`. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: p50 de 21,4 ms por par y p95 de 27,3 ms en Apple Metal con batch 1; arranque en frio de 0,09 s y RSS pico de 161 MB.
+- VRAM estimada: muy reducida; los pesos INT8 ocupan 27,2 MB en disco y el RSS pico medido es de 124,8 MB en v2, por lo que cabe en cualquier GPU consumer y en CPU.
+- GPU recomendadas: no requiere GPU dedicada; el autor reporta mediciones en Apple M3 con backend Metal. Funciona en CPU con latencias p50 de 2,15 ms (S1) a 23,4 ms (v2).
+- Cabe en GPU consumer: sí, en cualquier tarjeta actual (RTX 4090, RTX 3060, etc.) e incluso en dispositivos sin GPU.
+- Opciones de despliegue: runtime `engram-judge` (Rust, offline, sin Python en tiempo de ejecución); no se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: p50 de 2,4 ms y p95 de 13,4 ms en Metal para S1 con v3; p50 de 2,15 ms y p95 de 12,3 ms en CPU para el mismo slice.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | F1 Python S1 | Licencia | Disponibilidad |
-|---|---|---|---:|---|---|
-| engram-judge-python (este) | 26,9 M | no disponible | 0,9600 | Apache 2.0 | Hugging Face |
-| engram `2g` (10 capas) | no disponible | no disponible | 0,9208 | no disponible | misma familia |
-| Control Java+Python (1.200 pasos) | no disponible | no disponible | 0,9275 | no disponible | referencia interna del autor |
-| `owl-int4` multi-lenguaje (sustituido) | no disponible | no disponible | no disponible | no disponible | release anterior |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| engram-python-6l (v3) | 26,9 M | 512 tokens | F1 0,995 / AUC 1,000 en engram-python-s1 (declarado por el autor) | Apache 2.0 | Hugging Face (DMoreQ/engram-judge-python) |
+| `2g` (10L Java+Python base) | no disponible | no disponible | F1 0,9208 / AUC 0,9824 en Python S1 (P2) | no disponible | no disponible |
+| `ettin-encoder-32m` (teacher 10L) | ~32 M (10 capas) | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de comparaciones con modelos de terceros en la informacion proporcionada.
+No se han proporcionado datos de benchmarks de otros modelos comparables de detección de clones de código en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Alcance limitado a Python: Rust, JavaScript, TypeScript, Java y C# estan explicitamente fuera de alcance; para esos lenguajes hay que servir un checkpoint hermano o el `owl-int4` multi-lenguaje, ya sustituido.
-- Rendimiento bajo en near-miss: AUC de 0,3738 en S4 near-miss para Python, lo que indica poca capacidad para distinguir funciones parecidas pero no equivalentes.
-- El control de regresion en Rust obtiene AUC 0,5213, cercano al azar, lo que confirma que el modelo no generaliza a otros lenguajes.
-- El F1 de 0,96 es un dato declarado por el autor y no verificado de forma independiente (`verified: false` en el model-index).
-- No es un modelo generativo: no produce texto, no razona, no soporta tool calling ni agentes; usarlo fuera de tareas de similitud/clasificacion no es adecuado.
-- Riesgo de falsos positivos en funciones con estructura similar pero semantica distinta; el umbral de decision (0,52) debe validarse en el dominio de despliegue.
-- No se documentan sesgos especificos ni evaluaciones de robustez ante codigo ofuscado o generado.
-- La licencia Apache 2.0 permite uso comercial, pero conviene revisar las dependencias de `engram-judge` y los terminos del registro de lenguajes.
-- El modelo fue creado en diciembre de 2026 y no registra descargas ni likes, por lo que carece de validacion por parte de la comunidad.
+- Entrenado exclusivamente con pares de Python; para otros lenguajes (por ejemplo Rust) es necesario servir un checkpoint hermano como `engram/rust-6l`.
+- La ventana de contexto está limitada a 512 tokens, por lo que fragmentos de código más largos deben truncarse o dividirse.
+- Los resultados de benchmark del model-index (F1 0,995, AUC 1,000) están marcados como no verificados y proceden del autor.
+- En el slice S4_near_miss, el AUC sin veto AST es bajo (0,465), lo que indica que la discriminación de casos casi idénticos depende del veto AST.
+- El umbral de decisión es sensible a la versión: 0,52 en v1, 0,7265 en v2 y 0,5702 en v3; usar el umbral incorrecto degrada notablemente la precisión.
+- Riesgo de alucinación no aplica en el sentido generativo, pero sí existe riesgo de falsos positivos y falsos negativos en la clasificación de pares.
+- El modelo está orientado a similitud y clasificación de pares; no genera texto ni mantiene conversaciones.
+- La licencia Apache 2.0 permite uso comercial, pero no se documentan garantías ni soporte del autor.
+- El proyecto tiene 0 descargas y 0 likes en el Hub en el momento de la consulta, lo que indica una adopción muy limitada y poca validación externa.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/DMoreQ/engram-judge-python
-- Repositorio de la herramienta: https://github.com/dmoreq/engram-judge
+- Repositorio del runtime: https://github.com/dmoreq/engram-judge
+- Playbook de ingeniería del modelo (referenciado en la model card): `docs/reports/model-engineering-playbook.md` dentro del repositorio anterior
+- Suite de benchmarks (referenciada en la model card): `bench/datasets/SUITE.md` dentro del repositorio anterior

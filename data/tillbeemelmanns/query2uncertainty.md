@@ -2,101 +2,101 @@
 
 ## Resumen
 
-Query2Uncertainty es un conjunto de checkpoints preentrenados para la cuantificación de incertidumbre y calibración en detección de objetos 3D a partir de imágenes multivista. Lo desarrolla Till Beemelmanns (junto con Nekrasov, Vilceanu, Steinhaus, Woopen, Leibe y Eckstein), y se corresponde con el artículo presentado en CVPR 2026 "Query2Uncertainty: Robust Uncertainty Quantification and Calibration for 3D Object Detection under Distribution Shift". No es un modelo de lenguaje: es un detector 3D basado en PETR (VoVNet-99, resolución 800x320) entrenado sobre nuScenes v1.0-trainval, al que se le añade una cabeza de incertidumbre basada en divergencia KL y modelos de densidad de características (Normalizing Flow y GMM) sobre las object queries.
+Query2Uncertainty es un conjunto de checkpoints preentrenados para cuantificación y calibración de incertidumbre en detección de objetos 3D bajo cambios de distribución (*distribution shift*), presentado en CVPR 2026 por Till Beemelmanns y colaboradores (Universidad RWTH Aachen, entre otros). No es un modelo de lenguaje, sino un repositorio de pesos para dos detectores 3D de referencia sobre el dataset nuScenes v1.0-trainval: el detector multi-vista basado en cámara PETR (VoVNet-99, resolución 800x320) y el detector LiDAR SECONDETR (backbone SECOND con decodificador estilo DETR, 900 queries y 6 capas de decodificador).
 
-El problema que resuelve es la falta de calibración de los detectores 3D cuando se enfrentan a cambios de distribución (condiciones meteorológicas, sensores, dominios distintos al de entrenamiento). En lugar de devolver solo cajas 3D y puntuaciones de confianza, el modelo produce estimaciones de incertidumbre calibradas, lo que permite filtrar detecciones poco fiables en producción. Es relevante para el despliegue de sistemas de percepción en conducción autónoma y robótica, donde saber cuándo el modelo no es fiable es tan importante como la propia detección.
+El método añade una cabeza de incertidumbre basada en divergencia KL (`PETRHeadKLUQ` y `SECONDETRHeadKLUQ`) sobre las *object queries* de 256 dimensiones, junto con modelos de densidad de características por clase: Normalizing Flows (uno por clase) y modelos GMM (una gaussiana por clase). El repositorio incluye los checkpoints intermedios de cada paso del pipeline (entrenamiento base, normalización espectral, cabeza KLUQ y ajuste de densidades), lo que permite reproducir el flujo completo del paper sin reentrenar.
 
-El repositorio (1.0 GB) contiene cinco artefactos que siguen el layout `work_dirs/` del código oficial: el checkpoint base de PETR, el checkpoint con normalización espectral, el checkpoint con la cabeza KLUQ y dos ficheros de densidad de características (NF y GMM). La licencia es Apache 2.0.
+Su relevancia radica en que aborda un problema crítico en percepción para conducción autónoma: estimar cuándo las predicciones del detector no son fiables bajo dominios distintos al de entrenamiento. El repositorio ocupa 4,5 GB y se distribuye bajo licencia Apache 2.0, con las restricciones derivadas del dataset nuScenes (CC BY-NC-SA 4.0).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | PETR (detector 3D multivista basado en transformer) con backbone VoVNet-99 y cabeza de incertidumbre `PETRHeadKLUQ` |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
-| Tipos de cuantizacion | no disponible (checkpoints `.pth` en precisión completa) |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | `.pth` (PyTorch, `state_dict` + `meta`, sin estado del optimizador); ficheros `.pt` para los modelos de densidad |
-| Resolución de entrada | 800x320 (multivista, gridmask p4) |
-| Dataset de entrenamiento | nuScenes v1.0-trainval |
-| Framework | MMDetection3D (OpenMMLab), basado en PETR |
+| Arquitectura | Dos detectores 3D: PETR (cámara, VoVNet-99, 800x320) y SECONDETR (LiDAR, backbone SECOND + decodificador DETR, 900 queries, 6 capas) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible (no aplica; modelos de visión/LiDAR) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible (no aplica) |
+| Licencia | Apache 2.0; aplican además los términos de uso de nuScenes (CC BY-NC-SA 4.0) |
+| Formato de pesos | `.pth` (state_dict y meta, sin estado del optimizador) y `.pt` (modelos de densidad y caché de características) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de PETR, un detector 3D que proyecta características de imagen multivista en un espacio 3D mediante positional embeddings generados a partir de rayos de cámara, y decodifica cajas 3D con un transformer sobre object queries. El backbone es VoVNet-99 con gridmask en la etapa p4 y entrada de 800x320. Sobre esta base, Query2Uncertainty introduce una cabeza de incertidumbre (`PETRHeadKLUQ`) que estima una distribución sobre las predicciones mediante divergencia KL, y dos mecanismos de densidad de características sobre las object queries: un Normalizing Flow (uno por clase) y un GMM (una gaussiana por clase), ambos ajustados sobre el conjunto de entrenamiento.
+PETR es un detector 3D multi-vista basado en cámara que proyecta características de imagen en un espacio 3D mediante *positional embeddings* de rayos, con backbone VoVNet-99 a resolución 800x320. SECONDETR sustituye el decodificador original de SECOND por uno estilo DETR con 900 queries y 6 capas, manteniendo el backbone de convoluciones dispersas (spconv) sobre nubes de puntos LiDAR. Sobre ambos se aplica normalización espectral en el backbone y una cabeza de incertidumbre KLUQ que modela la incertidumbre de las object queries (256-d).
 
-El pipeline de entrenamiento se organiza en pasos numerados: el paso `00` produce el PETR base; el paso `01` añade normalización espectral (32 épocas); el paso `02` congela todos los parámetros excepto `pts_bbox_head.uq_branches` y entrena la cabeza KLUQ (12 épocas); el paso `03` ajusta los modelos de densidad NF y GMM sobre las queries. Un detalle relevante es que el checkpoint `epoch_32.pth` del paso `01` no se conservó y se extrajo del checkpoint del paso `02`; dado que el paso `02` congela todo salvo la cabeza de incertidumbre, los pesos son los del paso `01`, aunque los buffers de power iteration de la normalización espectral (`_u`, `_v`) corresponden al final del paso `02`. Los ficheros de densidad incluyen los modelos ajustados y los límites de log-densidad del conjunto de entrenamiento usados para normalizar.
+El entrenamiento se realiza sobre nuScenes v1.0-trainval. El pipeline tiene varios pasos: (00) checkpoint base, (01) entrenamiento con normalización espectral (32 épocas), (02) congelación del modelo y entrenamiento de la cabeza KLUQ (12 épocas), (03) ajuste de modelos de densidad de características (Normalizing Flow y GMM, uno por clase) sobre las queries emparejadas con ground truth a IoU 0.01, y (04/05) evaluación. El checkpoint base de SECONDETR (`epoch_24.pth`) se entrenó 24 épocas con CBGS, mientras que la configuración publicada entrena 32 épocas sin CBGS. El checkpoint PETR de 32 épocas se extrajo del checkpoint del paso 02 (que congela todo salvo `pts_bbox_head.uq_branches`), por lo que los pesos coinciden con el paso 01 salvo los buffers de power-iteration de la normalización espectral. No se detallan en la información disponible datos sobre RLHF, DPO ni composición exacta del dataset más allá de nuScenes.
 
 ## Capacidades
 
-- Detección de objetos 3D a partir de imágenes multivista de cámara (cajas 3D en el marco LiDAR).
-- Cuantificación de incertidumbre calibrada por detección mediante la cabeza KLUQ.
-- Estimación de densidad de características sobre object queries con Normalizing Flow y GMM, una distribución por clase.
-- Evaluación de robustez frente a cambios de distribución (distribution shift).
-- Calibración de puntuaciones de confianza para filtrar detecciones poco fiables.
-- Integración con el ecosistema MMDetection3D y el repositorio oficial de PETR.
-- No soporta tool calling, agentes, generación de texto ni capacidades multilingües: es un modelo puramente de percepción visual 3D.
+- Detección de objetos 3D a partir de imágenes multi-vista (PETR) y de nubes de puntos LiDAR (SECONDETR).
+- Cuantificación de incertidumbre por objeto mediante cabeza KLUQ basada en divergencia KL sobre object queries.
+- Calibración de incertidumbre mediante modelos de densidad de características por clase: Normalizing Flows y GMM.
+- Evaluación bajo *distribution shift* (cambios de dominio respecto al entrenamiento).
+- Extracción de características de object queries (256-d) y etiquetas emparejadas con ground truth para análisis posteriores.
+- No dispone de generación de texto, razonamiento, código, tool calling, agentes ni capacidades multilingües (no es un modelo de lenguaje).
 
 ## Casos de uso
 
-- Percepción en conducción autónoma: el detector produce cajas 3D calibradas y una medida de incertidumbre por objeto, lo que permite descartar detecciones dudosas antes de pasarlas al módulo de planificación, especialmente en condiciones de lluvia, noche o sensores distintos al de entrenamiento.
-- Monitorización de degradation en flota: al comparar la densidad normalizada de las queries en val (0.431 para NF, 0.715 para GMM) frente a train (0.510 y 0.789), se puede detectar cuándo la distribución de entrada se aleja de la de entrenamiento y disparar una alerta.
-- Validación de pipelines de percepción: los checkpoints permiten reproducir los resultados del paper (mAP 0.384 / NDS 0.450 en nuScenes val con umbral 0.05) y servir como baseline para comparar nuevas cabezas de incertidumbre.
-- Investigación en calibración: los ficheros de densidad NF y GMM, junto con los límites de log-densidad, permiten estudiar métodos de calibración post-hoc sin reentrenar el detector.
-- Selección de umbrales en producción: la cabeza KLUQ permite fijar umbrales de confianza por clase basados en la incertidumbre estimada, en lugar de umbrales globales de score.
-- Robótica móvil y AGV: integración del detector calibrado en stacks de percepción basados en ROS o similares, donde la incertidumbre por objeto alimenta la lógica de seguridad.
-- Benchmarking de robustez: uso del modelo como referencia para evaluar el impacto de distribution shift en detectores 3D de cámara.
+- Percepción para conducción autónoma con cámara: usar PETR + KLUQ para detectar objetos 3D en nuScenes y filtrar predicciones de baja confianza antes de pasarlas al planificador de trayectoria, aprovechando la calibración de incertidumbre bajo cambios de iluminación o clima.
+- Percepción LiDAR en vehículos autónomos: desplegar SECONDETR con la cabeza KLUQ para obtener detecciones 3D con puntuaciones de incertidumbre calibradas y activar modos de conducción conservadores cuando la densidad de características se aleje del dominio de entrenamiento.
+- Investigación en robustez y detección de dominio fuera de distribución: usar los modelos de densidad (NF y GMM) ajustados sobre queries para puntuar *out-of-distribution* y estudiar el comportamiento del detector bajo *distribution shift*.
+- Benchmarking de calibración: emplear los checkpoints y la caché de características (`features_cache.pt`) para reproducir las métricas del paper (mAP, NDS, densidad normalizada train/val) y comparar métodos de calibración.
+- Integración en pipelines MMDetection3D: los ficheros siguen la estructura `work_dirs/` del repositorio de código, por lo que se pueden cargar directamente en scripts de entrenamiento y evaluación sin modificar configuración.
+- Análisis de incertidumbre por clase: los modelos NF y GMM se ajustan uno por clase, lo que permite estudiar qué categorías de objetos (coche, peatón, ciclista, etc.) presentan mayor incertidumbre y peor calibración.
+- Docencia y prototipado en percepción 3D: servir como punto de partida reproducible para experimentos con PETR y SECONDETR sobre nuScenes.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados en la model card sobre nuScenes val (umbral de score 0.05, emparejamiento en el marco LiDAR):
+Resultados esperados en nuScenes val (umbral de score 0.05, cajas emparejadas en el marco LiDAR):
 
-| Metrica | Valor |
-|---|---|
-| PETR + cabeza KLUQ, mAP | 0.384 |
-| PETR + cabeza KLUQ, NDS | 0.450 |
-| NF: densidad normalizada media en train / val | 0.510 / 0.431 |
-| GMM: densidad normalizada media en train / val | 0.789 / 0.715 |
+| Metrica | PETR | SECONDETR |
+|---|---|---|
+| + cabeza KLUQ, mAP / NDS | 0.384 / 0.450 | 0.544 / 0.637 |
+| NF: densidad normalizada media train / val | 0.510 / 0.431 | 0.488 / 0.389 |
+| GMM: densidad normalizada media train / val | 0.789 / 0.715 | 0.707 / 0.614 |
 
-No se han publicado en la información disponible resultados comparativos con otros detectores 3D ni métricas de calibración (ECE, etc.) más allá de las densidades medias.
+La inferencia de SECONDETR es ligeramente no determinista (barajado de puntos y voxelización en GPU), por lo que sus métricas varían en el cuarto decimal.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; el repo pesa 1.0 GB, pero el consumo en GPU depende del backbone VoVNet-99 y de la resolución 800x320.
-- GPU recomendadas: no disponible; por el tamaño del backbone y el framework MMDetection3D, se espera que requiera GPU de datacenter (A100, H100) o consumer de gama alta (RTX 4090) para inferencia cómoda, aunque no hay cifras confirmadas.
-- ¿Cabe en consumer GPU?: no confirmado; el checkpoint base de PETR VoVNet-99 suele requerir varios GB de VRAM, pero no se dispone de medición oficial.
-- Opciones de despliegue: MMDetection3D (OpenMMLab) y el repositorio oficial de Query2Uncertainty; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. El repositorio pesa 4,5 GB, lo que da una cota inferior del espacio en disco necesario; la VRAM dependerá del detector (PETR con VoVNet-99 a 800x320 y SECONDETR con 900 queries).
+- GPU recomendadas: no disponible. Por el tipo de modelos (MMDetection3D, spconv, voxelización en GPU) se requiere una GPU NVIDIA con soporte CUDA, pero no se especifican modelos concretos.
+- Cabe en GPU de consumo: no disponible.
+- Opciones de despliegue: integración con MMDetection3D y spconv; los checkpoints se descargan con `hf download` y se colocan en `work_dirs/`. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se han publicado en la información disponible comparativas con otros detectores 3D ni con otros métodos de cuantificación de incertidumbre. Como referencia cualitativa, el modelo se basa en PETR (megvii-research/PETR) y comparte ecosistema con el resto de detectores de MMDetection3D, pero no se dispone de datos numéricos comparativos.
+| Modelo | Tipo | Parametros | Contexto | Rendimiento (nuScenes val) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Query2Uncertainty (PETR + KLUQ) | Detector 3D cámara con incertidumbre | No disponible | No aplica | mAP 0.384 / NDS 0.450 | Apache 2.0 + términos nuScenes | Hugging Face |
+| Query2Uncertainty (SECONDETR + KLUQ) | Detector 3D LiDAR con incertidumbre | No disponible | No aplica | mAP 0.544 / NDS 0.637 | Apache 2.0 + términos nuScenes | Hugging Face |
+| PETR (original) | Detector 3D cámara | No disponible | No aplica | No disponible en la información | No disponible | GitHub megvii-research/PETR |
+| SECOND (original) | Detector 3D LiDAR | No disponible | No aplica | No disponible en la información | No disponible | GitHub traveller59/second.pytorch |
 
-| Modelo | Parametros | Contexto | mAP/NDS | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Query2Uncertainty (PETR + KLUQ) | no disponible | no aplica | 0.384 / 0.450 | Apache 2.0 | Hugging Face |
-| PETR base | no disponible | no aplica | no disponible | no disponible | GitHub |
-| Alternativas de MMDetection3D | no disponible | no aplica | no disponible | no disponible | no disponible |
+No se han publicado en la información disponible comparativas numéricas frente a otros métodos de cuantificación de incertidumbre para detección 3D.
 
 ## Limitaciones y advertencias
 
-- Es un modelo de percepción 3D, no un modelo de lenguaje: no genera texto, no razona y no soporta tool calling ni agentes.
-- Entrenado exclusivamente sobre nuScenes v1.0-trainval; el rendimiento fuera de ese dominio (otros sensores, otras ciudades, otras condiciones) no está garantizado y es precisamente el escenario de distribution shift que el paper aborda.
-- La calibración de la incertidumbre depende de los límites de log-densidad calculados sobre el conjunto de entrenamiento; si la distribución de producción se aleja mucho, la normalización puede dejar de ser válida.
-- Riesgo de falsos negativos al filtrar por incertidumbre: umbrales demasiado agresivos pueden descartar objetos reales.
-- El checkpoint `epoch_32.pth` no es el original del paso `01`; se extrajo del paso `02` y los buffers de normalización espectral corresponden al final del paso `02`, lo que puede introducir diferencias menores respecto al pipeline original.
-- Los `.pth` no incluyen estado del optimizador, por lo que no sirven para reanudar entrenamiento desde ese punto sin ajustes.
-- Licencia Apache 2.0: permite uso comercial, pero se debe mantener el aviso de licencia y la atribución a MMDetection3D y PETR.
-- No se dispone de información sobre sesgos demográficos o geográficos más allá de los inherentes al dataset nuScenes.
+- Los modelos están entrenados exclusivamente sobre nuScenes v1.0-trainval; su generalización fuera de ese dataset no está garantizada más allá del estudio de *distribution shift* del paper.
+- La licencia Apache 2.0 se ve restringida por los términos de uso de nuScenes (CC BY-NC-SA 4.0), lo que limita el uso comercial de los pesos derivados del dataset.
+- La inferencia de SECONDETR es ligeramente no determinista (barajado de puntos y voxelización en GPU), con variación en el cuarto decimal de las métricas.
+- El checkpoint PETR `epoch_32.pth` no es el original del paso 01, sino una extracción del paso 02; los buffers de power-iteration de la normalización espectral corresponden al final del paso 02.
+- El checkpoint base de SECONDETR (`epoch_24.pth`) se entrenó con CBGS y 24 épocas, distinto de la configuración publicada (32 épocas sin CBGS); el checkpoint del paso 01 se entrenó desde una ejecución base diferente.
+- Los ficheros `.pth` contienen solo `state_dict` y `meta`, sin estado del optimizador, por lo que no permiten reanudar entrenamiento directamente.
+- No se dispone de información sobre sesgos, tasas de alucinación (no aplica), cuantizaciones soportadas ni requisitos de hardware detallados.
+- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que indica un uso muy limitado y poca validación comunitaria.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/TillBeemelmanns/query2uncertainty
 - Código: https://github.com/TillBeemelmanns/query2uncertainty
-- Paper: https://arxiv.org/abs/2605.05328
-- Página del proyecto: https://tillbeemelmanns.github.io/query2uncertainty/
+- Paper (arXiv): https://arxiv.org/abs/2605.05328
+- Project page: https://tillbeemelmanns.github.io/query2uncertainty/
+- Dataset nuScenes: https://www.nuscenes.org/
+- Términos de uso de nuScenes: https://www.nuscenes.org/terms-of-use
 - MMDetection3D: https://github.com/open-mmlab/mmdetection3d
 - PETR: https://github.com/megvii-research/PETR
+- SECOND: https://github.com/traveller59/second.pytorch
+- spconv: https://github.com/traveller59/spconv

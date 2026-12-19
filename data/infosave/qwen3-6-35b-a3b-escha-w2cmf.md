@@ -2,68 +2,67 @@
 
 ## Resumen
 
-Qwen3.6-35B-A3B-Escha-W2cmf es una transcodificación al contenedor CMF del modelo EschaLabs/Qwen3.6-35B-A3B-Escha-W2, una versión cuantizada a 2 bits de los expertos enrutados del Qwen3.6-35B-A3B original de Alibaba. El trabajo de cuantización procede de Escha Labs mediante su códec `eschamoe`; el repositorio de infosave se limita a reexpresar esos pesos en los layouts de CMF para que puedan ejecutarse en el motor `cortiq`, un binario único sin dependencias de Python que soporta CUDA, Vulkan, Metal y CPU.
+`infosave/Qwen3.6-35B-A3B-Escha-W2cmf` es una transcode de un modelo MoE de 35B parámetros (3B activos) de Qwen, ya cuantizado a 2 bits por Escha Labs, reempaquetado en el contenedor CMF para ejecutarse con el motor `cortiq` (Rust, sin Python). El objetivo es hacer viable un MoE de 35B en tarjetas de 24 GB o incluso menos, con un único fichero de 12,87 GB y carga por `mmap`.
 
-El modelo es un transformer híbrido con arquitectura MoE: 40 capas (10 de atención completa y 30 de GatedDeltaNet lineal), 256 expertos enrutados con top-8 más un experto compartido, dimensión oculta 2048 y vocabulario de 248 320 tokens. El resultado es un archivo de 12,87 GB que cabe en una GPU de 24 GB y alcanza 145-147 tok/s de decodificación en una RTX A5000, con decodificación especulativa implícita en el diseño del motor y carga dinámica de expertos que permite ejecutarlo incluso con 4 GB de VRAM.
+El modelo base es `EschaLabs/Qwen3.6-35B-A3B-Escha-W2`, que a su vez deriva de `Qwen/Qwen3.6-35B-A3B`. La arquitectura combina 40 capas (10 de atención completa y 30 GatedDeltaNet lineales), 256 expertos enrutados con top-8 más un experto compartido, dimensión oculta 2048 y vocabulario de 248 320 tokens. El repo no re-cuantiza desde bf16: reconstruye los pesos a bf16 a través del kernel de Escha y los vuelve a empaquetar en el perfil mixto `q2tp`/`q4tp` de CMF.
 
-La relevancia actual reside en la combinación de tres factores: un MoE de 35B parámetros totales comprimido a 2 bits sin colapso de calidad (perplejidad 4,971 sobre el texto de referencia), un runtime nativo que elimina la pila Python y un formato de archivo único con mmap que simplifica el despliegue en producción. La licencia Apache-2.0 se mantiene desde el modelo original de Qwen.
+Su relevancia práctica es el rendimiento medido: 145-147 tok/s de decode en una RTX A5000 de 24 GB con CUDA, y 136 tok/s en una RTX PRO 6000 Blackwell vía Vulkan, con perplejidad idéntica (4,971) entre ejecución en CPU y en GPU completa.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido MoE (10 capas de atención completa + 30 capas GatedDeltaNet lineal) |
-| Parámetros totales | 35B (denominación del modelo base; no se detalla el recuento exacto en la información disponible) |
-| Parámetros activos | top-8 de 256 expertos enrutados más un experto compartido (recuento exacto no disponible) |
+| Arquitectura | Transformer MoE híbrido: 40 capas (10 full attention + 30 GatedDeltaNet lineal), 256 expertos enrutados top-8 + 1 experto compartido, hidden 2048, vocab 248 320 |
+| Parametros totales | 35B (según nombre del modelo base) |
+| Parametros activos | 3B (según nombre del modelo base, sufijo A3B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | 2 bits (`q2tp`) para `gate`/`up` de expertos enrutados y compartidos; 4 bits (`q4tp`) para `down` de expertos y el esqueleto completo; capas densas en int8 en el build de Escha |
+| Tipos de cuantizacion | Mixta: expertos enrutados y compartidos `gate`/`up` a 2 bits (`q2tp`, 4 niveles ±0,5/±1,5 con escala por fila); expertos `down` y esqueleto completo a 4 bits (`q4tp`); capas densas en int8 en el build de Escha |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | CMF (archivo único `qwen36-35b-a3b-escha-w2-q2tp.cmf`, 12 866 141 998 bytes) |
+| Formato de pesos | CMF (`qwen36-35b-a3b-escha-w2-q2tp.cmf`, 12 866 141 998 bytes, un único fichero) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.6-35B-A3B emplea una arquitectura híbrida que combina 10 capas de atención completa con 30 capas de GatedDeltaNet lineal, una variante de atención lineal con estado recurrente que reduce el coste computacional en contextos largos. La capa MoE cuenta con 256 expertos enrutados con activación top-8 más un experto compartido siempre activo, sobre una dimensión oculta de 2048 y un vocabulario de 248 320 tokens. El build de Escha no incluye cabeza MTP (multi-token prediction), característica que se preserva en esta transcodificación.
+La arquitectura es un MoE híbrido de 40 capas que alterna atención completa (10 capas) con capas GatedDeltaNet lineales (30 capas), un patrón típico de los modelos Qwen recientes orientado a reducir el coste de atención en contextos largos. El bloque MoE tiene 256 expertos enrutados con top-8 más un experto compartido, con dimensión oculta de 2048 y vocabulario de 248 320 tokens. El build de Escha no incluye cabeza MTP (multi-token prediction), y esta transcode tampoco.
 
-El proceso de cuantización de Escha Labs aplica 2 bits a los expertos enrutados con escaleras de escala por experto e int8 a las capas densas. La transcodificación a CMF reconstruye cada experto a bf16 a través del propio kernel de Escha (`PackedScaledExpertLinear`, sonda de identidad) y después aplica `cortiq convert --quant q2tp`, un perfil mixto que asigna 2 bits a `gate`/`up` de expertos enrutados y compartidos, y 4 bits a `down` y al esqueleto. El layout `q2tp` usa una rejilla simétrica de 4 niveles (±0,5, ±1,5)·s —óptima en RMS para pesos aproximadamente gaussianos— sobre la escalera de escala por fila de `q4tp`, con 8 bytes por grupo de 32 pesos; el nivel 0 de la escalera es un cero exacto para evitar que grupos podados reaparezcan como ruido. No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni el uso de RLHF/DPO.
+El proceso de cuantización es en dos etapas: primero se reconstruyen los pesos bf16 a través del kernel `PackedScaledExpertLinear` de Escha (identity probe) y se des-cuantizan las capas densas int8 con sus escalas almacenadas; después se aplica `cortiq convert --quant q2tp`, un perfil mixto que pone `gate`/`up` de expertos enrutados y compartidos a 2 bits y `down` más el esqueleto a 4 bits. El layout `q2tp` es nuevo en CMF: rejilla simétrica de 4 niveles óptima en RMS para pesos gaussianos, con escala predicha por fila y 8 bytes por grupo de 32 pesos; el nivel 0 de la escalera es un cero exacto para evitar ruido en grupos podados. No se dispone de datos sobre el dataset de entrenamiento original ni sobre si hubo RLHF/DPO.
 
 ## Capacidades
 
-- Generación de texto autoregresiva con decodificación greedy verificada contra CPU en contexto corto.
-- Razonamiento multi-paso y conversación multi-turno (capacidad heredada del modelo base Qwen3.6; no se detalla en la información disponible).
-- Generación de código y matemáticas (capacidad del modelo base, no verificada con benchmarks en esta ficha).
-- Servidor compatible con la API de OpenAI mediante `cortiq serve`, con aceptación de contenido en formato block-array estilo Cline/Roo.
-- Ejecución en CUDA, Vulkan, Metal (wgpu) y CPU desde el mismo archivo de bytes.
-- Carga dinámica de expertos: distribución automática de capas entre GPU y host según la VRAM disponible, sin flags de configuración.
-- No se documenta soporte explícito de tool calling, function calling, visión, audio ni modo thinking en la información proporcionada.
+- Generación de texto en modo autoregresivo con decodificación greedy (el motor garantiza paridad greedy frente a CPU en contexto corto).
+- Razonamiento y generación de código heredados del modelo base Qwen3.6-35B-A3B (no se detallan capacidades específicas en la información disponible).
+- Soporte multilingüe: no disponible en la información proporcionada.
+- Tool calling / function calling: no disponible explícitamente; el servidor OpenAI-compatible de `cortiq serve` acepta contenido en formato block-array estilo Cline/Roo.
+- Ejecución como servidor con API compatible con OpenAI (`cortiq serve`).
+- Ejecución en CUDA, Vulkan, Metal (wgpu) y CPU desde el mismo fichero.
+- Carga dinámica de expertos: tantas capas como quepan permanecen en GPU y el host ejecuta el resto, con un cruce de frontera por token.
+- No incluye cabeza MTP ni capacidades de visión o audio documentadas.
 
 ## Casos de uso
 
-- Despliegue en estaciones de trabajo con GPU de 24 GB: el archivo de 12,87 GB cabe completo en una RTX A5000 o RTX 4090, con 145-147 tok/s de decodificación en CUDA, suficiente para asistentes interactivos de código en local sin depender de servicios en la nube.
-- Inferencia en hardware de gama baja: con carga dinámica de expertos, el modelo funciona con 4 GB de VRAM a 20,5 tok/s (8 de 40 capas en GPU) y con 8 GB a 32,3 tok/s, lo que permite desplegarlo en portátiles con GPU modesta o en instancias cloud económicas.
-- Servicio de API compatible con OpenAI: `cortiq serve` expone el modelo como endpoint HTTP que acepta el formato de contenido block-array de clientes como Cline o Roo, lo que facilita integrarlo en herramientas de desarrollo asistido sin adaptadores adicionales.
-- Procesamiento por lotes en CPU: con 15,6 tok/s en 48 núcleos, es viable para tareas de generación no interactivas (resumen, clasificación, extracción) en servidores sin GPU, manteniendo la misma perplejidad que en GPU.
-- Sustitución de modelos de 4 bits en pipelines existentes: al ejecutarse en el mismo motor que el Qwen3.6-35B-A3B de 4 bits (99,6 tok/s), permite comparar calidad y velocidad sin cambiar la infraestructura de despliegue.
-- Despliegue en Apple Silicon: con Metal (wgpu) alcanza 13,3 tok/s en un M4 de 24 GB, adecuado para prototipado y desarrollo local en macOS con un único binario.
-- Evaluación de cuantización extrema: sirve como referencia para estudiar el impacto de 2 bits en expertos MoE, dado que la perplejidad se mantiene idéntica en todas las configuraciones de VRAM (4,971 sobre el texto de referencia).
+- Inferencia local en estación de trabajo con GPU de 24 GB: el modelo completo cabe en 12,87 GB y rinde 145-147 tok/s en una RTX A5000, lo que permite usarlo como asistente de código interactivo sin depender de la nube.
+- Despliegue en hardware de gama media (8-12 GB de VRAM): con carga dinámica de expertos se obtienen 32,3 tok/s en 8 GB y 88,3 tok/s en 12 GB, suficiente para chat multi-turno en portátiles con GPU discreta.
+- Servidor OpenAI-compatible para herramientas tipo Cline/Roo: `cortiq serve` expone una API compatible con OpenAI y acepta contenido en block-array, encajando en flujos de agentes de edición de código.
+- Inferencia en Apple Silicon: 13,3 tok/s en un M4 de 24 GB vía Metal (wgpu) y 7,3 tok/s en CPU con 8 hilos, útil para desarrollo local en macOS.
+- Procesamiento por lotes en CPU: la perplejidad es idéntica (4,971) entre CPU y GPU completa, así que se puede usar CPU para validación o entornos sin GPU manteniendo la misma calidad de salida.
+- Evaluación de cuantizaciones de 2 bits: el repo sirve como referencia reproducible para comparar el impacto de `q2tp`/`q4tp` frente al build original de Escha, con la misma perplejidad declarada en todos los niveles de descarga.
+- Integración en pipelines CI/CD sin Python: al ser un binario Rust único con backend CUDA/Vulkan/Metal/CPU, se puede empaquetar en contenedores mínimos para tareas de generación o resumen automatizadas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible. Los únicos datos medidos son de rendimiento de inferencia y perplejidad:
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Los únicos datos numéricos son de rendimiento de inferencia y perplejidad:
 
-| Métrica | Hardware | Resultado |
+| Metrica | Hardware | Valor |
 |---|---|---|
-| Decodificación CUDA | RTX A5000 (24 GB) | 145,5–147,2 tok/s |
-| Prefill 4096 tokens | RTX A5000 (24 GB) | 2287 tok/s; primer token 1,8 s |
-| Decodificación CUDA tras prompt de 4096 | RTX A5000 (24 GB) | 138,0 tok/s |
-| Decodificación Vulkan | RTX PRO 6000 Blackwell | 136,2 tok/s |
-| Decodificación Vulkan tras prompt de 4096 | RTX PRO 6000 Blackwell | 93,7–97,7 tok/s; prefill 177 tok/s, primer token 23,1 s |
-| Decodificación Metal (wgpu) | Apple M4, 24 GB | 13,3 tok/s |
-| Decodificación CPU (8 hilos) | Apple M4 | 7,3 tok/s |
-| Decodificación CPU (48 núcleos) | Referencia CPU | 15,6 tok/s |
-| Perplejidad | Todas las configuraciones | 4,971 (idéntica en cada nivel de VRAM) |
+| Decode | RTX A5000 (24 GB), CUDA 0.8.96 | 145,5-147,2 tok/s |
+| Decode tras prompt de 4096 tokens | RTX A5000, CUDA | 138,0 tok/s |
+| Prompt de 4096 tokens | RTX A5000, CUDA | 2287 tok/s, primer token 1,8 s |
+| Decode | RTX PRO 6000 Blackwell, Vulkan 0.5.49 | 136,2 tok/s |
+| Decode | Apple M4 24 GB, Metal (wgpu) | 13,3 tok/s |
+| Decode | Apple M4, CPU 8 hilos | 7,3 tok/s |
+| Perplejidad | CPU y grafo completo | 4,971 (idéntica) |
 
-Rendimiento por VRAM en RTX PRO 6000 con presupuesto limitado:
+Rendimiento con carga dinámica de expertos en RTX PRO 6000 con presupuesto de VRAM limitado (referencia CPU 15,6 tok/s, 48 núcleos):
 
 | VRAM | 4 GB | 6 GB | 8 GB | 12 GB | 16 GB+ |
 |---|---|---|---|---|---|
@@ -72,38 +71,39 @@ Rendimiento por VRAM en RTX PRO 6000 con presupuesto limitado:
 
 ## Requisitos de hardware
 
-- VRAM mínima: 4 GB (8 de 40 capas en GPU, 20,5 tok/s); recomendable 12 GB o más para rendimiento interactivo.
-- VRAM para grafo completo: 16 GB o más (136,2 tok/s en RTX PRO 6000).
-- GPU recomendadas: RTX A5000 (24 GB) para CUDA, RTX PRO 6000 Blackwell para Vulkan, RTX 4090 como alternativa consumer de 24 GB. Cabe en cualquier GPU consumer con 12 GB o más; funciona con 4-8 GB con carga dinámica de expertos.
-- Apple Silicon: M4 de 24 GB con Metal (wgpu) a 13,3 tok/s; 7,3 tok/s en CPU con 8 hilos.
-- CPU: 15,6 tok/s con 48 núcleos como referencia.
-- Opciones de despliegue: motor `cortiq` 0.5.43+ (obligatorio, el layout `q2tp` no es legible por versiones anteriores); `cargo install cortiq-cli` o `cargo install cortiq-cli --features cuda` para el backend CUDA (requiere driver NVIDIA y bibliotecas CUDA 12.x); `cortiq run` para inferencia local y `cortiq serve` para servidor compatible con OpenAI.
-- Latencia: primer token 1,8 s con prompt de 4096 tokens en CUDA; 23,1 s en Vulkan sobre la misma tarjeta.
-- No compatible con vLLM, llama.cpp, Ollama ni TGI: el formato CMF y el layout `q2tp` son específicos de `cortiq`.
+- VRAM mínima práctica: 4 GB con carga dinámica de expertos (20,5 tok/s); 8 GB da 32,3 tok/s; 12 GB da 88,3 tok/s; 16 GB o más permite el grafo completo a 136,2 tok/s.
+- Tamaño en disco: 12,87 GB (un único fichero CMF, carga por `mmap`).
+- GPU recomendadas: RTX A5000 (24 GB) con CUDA para máximo throughput (145-147 tok/s); RTX PRO 6000 Blackwell con Vulkan (136,2 tok/s); cualquier GPU con 8-12 GB para uso interactivo.
+- Cabe en GPU de consumo: sí, con 8 GB se obtienen 32,3 tok/s y con 12 GB 88,3 tok/s; en Apple M4 de 24 GB vía Metal se obtienen 13,3 tok/s.
+- Opciones de despliegue: motor `cortiq` (CLI y servidor OpenAI-compatible), con backends CUDA (`--features cuda`, driver NVIDIA y librerías CUDA 12.x), Vulkan, Metal (wgpu) y CPU. Requiere `cortiq 0.5.43+` por el layout `q2tp`; la carga dinámica de expertos y la autodetección de VRAM llegan en `0.5.48+`.
+- Latencia y throughput: primer token en 1,8 s con prompt de 4096 tokens en RTX A5000 con CUDA; en Vulkan sobre la misma tarjeta el prompt de 4096 tokens tarda 23,1 s hasta el primer token y el decode baja a 93,7-97,7 tok/s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Cuantización | Contexto | Decodificación | Licencia | Runtime |
-|---|---|---|---|---|---|---|
-| Qwen3.6-35B-A3B-Escha-W2cmf (este) | 35B MoE | 2 bits expertos / 4 bits esqueleto | no disponible | 145,5–147,2 tok/s (RTX A5000) | Apache-2.0 | cortiq |
-| Qwen3.6-35B-A3B (4 bits, mismo motor) | 35B MoE | 4 bits | no disponible | 99,6 tok/s | Apache-2.0 | cortiq |
-| Qwen3.6-27B denso (mismo motor) | 27B denso | no disponible | no disponible | 39,1 tok/s | Apache-2.0 | cortiq |
-| EschaLabs/Qwen3.6-35B-A3B-Escha-W2 | 35B MoE | 2 bits expertos (códec eschamoe) | no disponible | no disponible | Apache-2.0 | no disponible |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen3.6-35B-A3B-Escha-W2 (base de Escha) | 35B MoE, 3B activos | no disponible | 2 bits originales de Escha | Apache-2.0 | Hugging Face |
+| Qwen3.6-35B-A3B en 4 bits (referencia del autor) | 35B MoE, 3B activos | no disponible | 99,6 tok/s en el mismo motor | Apache-2.0 | Hugging Face |
+| Qwen3.6-35B-A3B denso 27B (referencia del autor) | 27B denso | no disponible | 39,1 tok/s en el mismo motor | Apache-2.0 | Hugging Face |
+
+La comparativa se limita a los datos aportados por el autor: el build de 2 bits de Escha es el origen de los pesos y esta transcode no declara mejoras de calidad sobre él; el modelo en 4 bits rinde 99,6 tok/s frente a los 145-147 tok/s de esta versión de 2 bits en la RTX A5000, y el denso de 27B rinde 39,1 tok/s.
 
 ## Limitaciones y advertencias
 
-- La cuantización a 2 bits de los expertos puede degradar la calidad en tareas sensibles; la perplejidad de 4,971 es el único dato de calidad publicado y no se compara con el modelo en bf16.
-- La decodificación en GPU puede elegir continuaciones distintas pero coherentes en empates de probabilidad (ordenamiento de coma flotante), comportamiento habitual en cualquier offload a GPU.
-- El layout `q2tp` exige `cortiq` 0.5.43 o superior; versiones anteriores no pueden leer el archivo.
-- No es compatible con el ecosistema estándar de inferencia (vLLM, llama.cpp, Ollama, TGI), lo que limita la portabilidad y las herramientas de observabilidad disponibles.
-- No se documentan los idiomas soportados ni la longitud de contexto, datos críticos para planificar despliegues multilingües o de contexto largo.
-- No se especifican sesgos conocidos, tasas de alucinación ni evaluaciones de seguridad del modelo base en la información disponible.
-- La licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantías sobre el comportamiento en producción; el trabajo de cuantización original es de Escha Labs y este repositorio no reclama mejoras de calidad sobre él.
-- El rendimiento en Vulkan muestra una latencia de primer token de 23,1 s con prompts de 4096 tokens, muy superior a CUDA (1,8 s), lo que desaconseja Vulkan para cargas interactivas con contexto largo.
+- La cuantización a 2 bits en los expertos enrutados y compartidos introduce pérdida de calidad no medida con benchmarks en la información disponible; la única métrica de calidad publicada es la perplejidad (4,971).
+- Requiere `cortiq 0.5.43+` por el layout `q2tp`; versiones anteriores del runtime no pueden leer el fichero.
+- El repo no re-cuantiza desde bf16 y no reclama mejoras de calidad sobre el build de Escha; los pesos dependen del codec `eschamoe` de Escha Labs.
+- En prompts largos, la decodificación greedy puede elegir una continuación diferente pero coherente en empates de probabilidad por orden de coma flotante, como ocurre con cualquier offload a GPU.
+- El modelo base no incluye cabeza MTP, por lo que no hay decodificación especulativa multi-token.
+- Idiomas soportados y longitud de contexto no están documentados en la información disponible.
+- Licencia Apache-2.0 permite uso comercial, pero conviene revisar `LICENSE` y `PATENTS.md` del repositorio de CMF y del modelo base.
+- El rendimiento en Vulkan sobre la misma tarjeta es notablemente inferior al de CUDA (93,7-97,7 tok/s frente a 145-147 tok/s), y el primer token con prompt de 4096 tokens pasa de 1,8 s a 23,1 s.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/infosave/Qwen3.6-35B-A3B-Escha-W2cmf
-- Modelo base cuantizado: https://huggingface.co/EschaLabs/Qwen3.6-35B-A3B-Escha-W2
-- Modelo original: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
-- Repositorio del motor cortiq y contenedor CMF: https://github.com/infosave2007/cmf
+- Modelo base de Escha Labs: https://huggingface.co/EschaLabs/Qwen3.6-35B-A3B-Escha-W2
+- Modelo base de Qwen: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
+- Repositorio CMF: https://github.com/infosave2007/cmf
+- Crate `cortiq-core` en crates.io: https://crates.io/crates/cortiq-core
+- Perfil del autor en Hugging Face: https://huggingface.co/infosave

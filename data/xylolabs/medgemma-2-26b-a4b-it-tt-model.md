@@ -2,99 +2,100 @@
 
 ## Resumen
 
-MedGemma-2-26B-A4B-it-tt-model es un paquete de despliegue publicado por Xylolabs para ejecutar el modelo medico google/medgemma-2-26B-A4B-it sobre hardware Tenstorrent Blackhole (una unica chip P150). No se trata de un modelo nuevo entrenado desde cero, sino de un bundle de scripts y servidor compatible con la API de OpenAI que carga los pesos ya convertidos desde el repositorio Xylolabs/medgemma-2-26B-A4B-it-Tenstorrent-Tensix, apoyandose en tensix-runner y tensix-kernels sobre ttnn 0.83.0. El interes principal reside en que permite servir un modelo medico de gran tamano en aceleradores Tenstorrent en lugar de GPUs convencionales, con metricas de rendimiento y consumo energetico publicadas.
+`medgemma-2-26B-A4B-it-tt-model` es un paquete de despliegue (bundle) publicado por Xylolabs que permite ejecutar el modelo médico `google/medgemma-2-26B-A4B-it` sobre hardware Tenstorrent Blackhole, concretamente una chip P150, mediante los repositorios `tensix-runner` y `tensix-kernels` sobre `ttnn==0.83.0`. No es un modelo nuevo: es un artefacto de inferencia que empaqueta scripts de instalación, servidor HTTP compatible con OpenAI y referencias a pesos cuantizados en bfp4/bfp8 alojados en `Xylolabs/medgemma-2-26B-A4B-it-Tenstorrent-Tensix`.
 
-El modelo base es un Mixture of Experts (MoE) de la familia Gemma 4, con 26.000 millones de parametros totales y aproximadamente 4.000 millones activos por token (el sufijo A4B lo indica), afinado por Google para el dominio medico dentro de su programa Health AI Developer Foundations. Esta orientado a generacion de texto clinico, razonamiento medico y soporte de tool calling, y su licencia queda restringida al marco de terminos de Google para IA sanitaria.
+El modelo base es un Mixture-of-Experts (MoE) de la familia Gemma 4 orientado a dominio médico, con 26B parámetros totales y aproximadamente 4B activos por token (de ahí el sufijo A4B), en variante instruct. La relevancia de este bundle es que demuestra inferencia de un MoE médico de 26B en aceleradores Tenstorrent de consumo/edge (TT-QuietBox 2) con cuantización de bloque bfp4, alcanzando unos 89,7 tokens/s de generación en batch 1 con un consumo de 59,5 W.
 
-La relevancia de esta ficha es doble: por un lado documenta las capacidades del modelo medico subyacente; por otro, describe una via de despliegue alternativa (Tenstorrent) con cifras concretas de latencia, throughput y eficiencia energetica, lo que resulta util para equipos que evaluan infraestructura no-NVIDIA para inferencia de modelos medicos.
+El proyecto es una iniciativa comunitaria independiente, no afiliada ni patrocinada por Tenstorrent Inc., y está pensado para investigación y desarrollo, no como herramienta de diagnóstico clínico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture of Experts (familia Gemma 4), empaquetado para Tenstorrent Blackhole |
-| Parametros totales | 26.000 millones (26B) |
-| Parametros activos | 4.000 millones (4B, segun nomenclatura A4B) |
-| Longitud de contexto | 4.352 tokens por defecto en este bundle (maximo del modelo base: no disponible) |
-| Tipos de cuantizacion | bfp4 (perfil principal) y bfp8 (variante) en el bundle Tenstorrent; otras cuantizaciones del modelo base: no disponible |
+| Arquitectura | Transformer Mixture-of-Experts (familia Gemma 4 / MedGemma 2), según tags `gemma4`, `moe` |
+| Parametros totales | 26B |
+| Parametros activos | ~4B (sufijo A4B) |
+| Longitud de contexto | 4.352 tokens por defecto en este bundle (contexto nativo del modelo base: no disponible) |
+| Tipos de cuantizacion | bfp4 (perfil principal) y bfp8 (variante); cuantización de bloque GPTQ sobre formato BFP de Tenstorrent |
 | Idiomas soportados | no disponible |
-| Licencia | health-ai-developer-foundations (pesos); scripts y servidor del bundle Apache-2.0 |
-| Formato de pesos | Pesos alojados en Xylolabs/medgemma-2-26B-A4B-it-Tenstorrent-Tensix (formato Tenstorrent/TT-NN); safetensors/GGUF del modelo base: no disponible |
+| Licencia | `health-ai-developer-foundations` (pesos); scripts y servidor del bundle: Apache-2.0 |
+| Formato de pesos | Pesos específicos de Tenstorrent Tensix (referenciados en `Xylolabs/medgemma-2-26B-A4B-it-Tenstorrent-Tensix`, revisión `0b20f28b1d82`); no se indica safetensors ni GGUF en la información disponible |
 
 ## Arquitectura y entrenamiento
 
-El modelo base google/medgemma-2-26B-A4B-it es un transformer con arquitectura Mixture of Experts de la familia Gemma 4: 26.000 millones de parametros totales con unos 4.000 millones activos por token, lo que reduce el coste computacional por token frente a un modelo denso del mismo tamano. El sufijo "it" indica ajuste por instrucciones, y el prefijo "med" senala un afinado especifico para el dominio medico dentro de Health AI Developer Foundations de Google. No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO.
+El modelo base `google/medgemma-2-26B-A4B-it` es un transformer con arquitectura Mixture-of-Experts de la familia Gemma 4, con 26B parámetros totales y aproximadamente 4B activos por token, ajustado para dominio médico y en variante instruct. Los detalles concretos de entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF/DPO) no están disponibles en la información proporcionada.
 
-El bundle de Xylolabs no modifica la arquitectura: empaqueta los pesos convertidos para ejecutarse sobre Tenstorrent Blackhole mediante tensix-runner y tensix-kernels sobre ttnn 0.83.0, exponiendo un servidor HTTP compatible con la API de OpenAI. El primer arranque compila kernels TT-NN y construye caches locales de MoE, y cada nueva longitud de prompt se compila una vez en cache. La decodificacion es "plain traced decode" con MTP (multi-token prediction) desactivado.
+El bundle de Xylolabs no modifica el modelo, sino que lo adapta para ejecutarse en hardware Tenstorrent Blackhole mediante `ttnn==0.83.0`, `tensix-runner` y `tensix-kernels`. La innovación técnica principal es la cuantización bfp4 de bloque (GPTQ sobre formato BFP nativo de Tensix), que reduce el peso en memoria lo suficiente para caber en una única chip Blackhole P150, con un servidor HTTP compatible con OpenAI y compilación de kernels TT-NN por longitud de prompt en el primer arranque.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en el dominio medico (el modelo base esta afinado para contenido clinico).
-- Soporte de tool calling / function calling, verificado en el bundle mediante `tt-model check --tools`.
-- Servicio mediante API compatible con OpenAI, lo que facilita la integracion con clientes existentes.
-- Capacidades multilingues: no disponible.
-- Vision: el modelo base podria soportarla, pero en este bundle Blackhole la entrada de imagen no esta activa (servicio solo texto).
-- Modo thinking: la model card no menciona etiquetas think para este bundle.
-- Capacidades de agente y razonamiento multi-paso: no documentadas explicitamente en la informacion disponible.
+- Generación de texto en dominio médico (el modelo base está ajustado para tareas clínicas y biomédicas).
+- Razonamiento y respuesta a preguntas de tipo instruct (variante `-it`).
+- Soporte de tool calling / function calling, verificado por el comando `tt-model check --tools` del quickstart.
+- Servidor HTTP compatible con la API de OpenAI, lo que facilita integración con clientes y frameworks existentes.
+- Ejecución en chip Tenstorrent Blackhole P150 con cuantización bfp4 o bfp8.
+- Capacidades multimodales del modelo base: no activas en este bundle (servicio solo texto; la entrada de imagen no está habilitada en Blackhole).
+- Capacidades multilingües: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Evaluacion de infraestructura Tenstorrent para IA medica: el bundle permite medir en una chip Blackhole P150 el rendimiento real (TTFT, prefill, decode) de un MoE medico de 26B, como paso previo a decidir si se adopta esta plataforma frente a GPUs.
-- Prototipado de asistentes clinicos de texto: con 4.352 tokens de contexto y soporte de tool calling, sirve para construir prototipos de resumen de notas clinicas o respuesta a preguntas medicas en entornos de I+D.
-- Investigacion en eficiencia energetica: las metricas publicadas (0,648 J/token en bfp4, 59,5 W) permiten comparar el coste energetico por token frente a alternativas GPU en cargas de un solo usuario.
-- Servicio de un solo usuario para demostraciones: con `max_num_seqs: 1`, encaja en demos interactivas o validaciones internas donde la concurrencia no es requisito.
-- Integracion en pipelines con clientes OpenAI: al exponer una API compatible, se puede conectar a frameworks de orquestacion existentes sin reescribir el cliente.
-- Banco de pruebas de cuantizacion: la variante bfp8 frente a bfp4 permite estudiar el compromiso entre calidad y throughput (89,74 frente a 68,58 tok/s por usuario) en hardware Tenstorrent.
-- Formacion y experimentacion academica: util para grupos que investigan despliegue de MoE medicos en aceleradores no convencionales.
+- Investigación en IA médica sobre hardware alternativo: el bundle permite evaluar un MoE médico de 26B en aceleradores Tenstorrent sin GPU NVIDIA, útil para laboratorios que estudian eficiencia energética (59,5 W medidos en bfp4) y portabilidad de modelos clínicos.
+- Asistente de documentación clínica en entornos de I+D: con 4.352 tokens de contexto y tool calling, el modelo puede resumir notas clínicas sintéticas o generar borradores estructurados en pipelines de investigación, siempre fuera de producción clínica.
+- Evaluación comparativa de cuantización bfp4 frente a bfp8: el bundle publica perfiles de rendimiento para ambas variantes (89,74 vs 68,58 tokens/s), lo que permite medir el impacto de la cuantización en calidad y latencia.
+- Prototipado de agentes médicos de un solo usuario: el servidor OpenAI-compatible con `max_num_seqs: 1` encaja en demos interactivas y pruebas de concepto de razonamiento multi-paso con herramientas.
+- Integración en pipelines de CI/CD para verificación de despliegues: los comandos `tt-model pull`, `serve`, `check` y `stop` permiten automatizar pruebas de humo del modelo en hardware Blackhole.
+- Benchmarking de infraestructura Tenstorrent: los datos de TTFT (204,3 ms), throughput de prefill (2.506,6 tokens/s) y consumo energético (0,648 J/token en bfp4) sirven para dimensionar despliegues en TT-QuietBox 2.
+- Educación y formación en inferencia de MoE: el bundle expone de forma reproducible cómo se sirve un MoE de 26B con 4B activos en un acelerador de bajo consumo.
 
 ## Benchmarks y rendimiento
 
-La model card no publica benchmarks de calidad (MMLU, HumanEval, GSM8K u otros). Si incluye metricas de rendimiento del bundle en una chip Blackhole p300c (TT-QuietBox 2, limite de 125 W), batch 1:
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El bundle sí publica métricas de rendimiento de inferencia en hardware Blackhole P150 (TT-QuietBox 2, límite de 125 W TDP, batch 1, decodificación trazada sin MTP, ttnn 0.83.0):
 
-| Perfil | ISL | OSL | Usuarios | TTFT (ms) | Prefill (tok/s) | Decode (tok/s/usuario) | Potencia (W) | Energia (J/token) |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| p150 bfp4 | 512 | 128 | 1 | 204,3 | 2.506,6 | 89,74 | 59,5 | 0,648 |
-| p150 bfp8 | 512 | 128 | 1 | 247,6 | 2.067,9 | 68,58 | 62,2 | 0,894 |
-
-Notas de la model card: en bfp4, tg512 en regimen estable alcanza 91,81 tok/s y d4096 85,73 tok/s; en bfp8, 69,58 y 65,88 tok/s respectivamente.
+| Perfil | ISL | OSL | Usuarios | TTFT (ms) | pp (tok/s) | tg (tok/s) | W | J/tok | Notas |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| p150 bfp4 | 512 | 128 | 1 | 204,3 | 2.506,6 | 89,74 | 59,5 | 0,648 | tg512: 91,81; d4096: 85,73 |
+| p150 bfp8 | 512 | 128 | 1 | 247,6 | 2.067,9 | 68,58 | 62,2 | 0,894 | tg512: 69,58; d4096: 65,88 |
 
 ## Requisitos de hardware
 
-- Acelerador: una chip Tenstorrent Blackhole P150 (probado en TT-QuietBox 2, p300c, limite de 125 W TDP).
-- Sistema: Linux x86_64, TT-KMD >= 2.11; SFPI 7.96.0 se aprovisiona automaticamente durante la instalacion si la toolchain del host difiere.
-- VRAM: no aplica en el sentido GPU; los pesos residen en la memoria de la chip Blackhole. No se especifica la huella de memoria exacta en la informacion disponible.
-- GPU consumer: no aplica; este bundle no esta pensado para GPUs NVIDIA/AMD. El modelo base en otras cuantizaciones requeriria hardware distinto (no documentado aqui).
-- Despliegue: tt-model (tt-model-manager) con `tt-model pull`, `tt-model serve` en el puerto 20000; servidor compatible con OpenAI. vLLM aparece como tag, pero el runtime efectivo es tensix-runner/ttnn.
-- Latencia y throughput: TTFT de 204,3 ms (bfp4) y 247,6 ms (bfp8) con ISL 512; decode de 89,74 y 68,58 tok/s por usuario respectivamente, con concurrencia 1.
+- Hardware obligatorio: una chip Tenstorrent Blackhole (P150; las métricas se midieron en una p300c dentro de TT-QuietBox 2 con límite de 125 W TDP).
+- Sistema operativo y software: Linux x86_64, TT-KMD >= 2.11, `ttnn==0.83.0`, `tt-model-manager` (`tt-model`); SFPI 7.96.0 se aprovisiona automáticamente en el venv del bundle si es necesario.
+- VRAM: no aplica en el sentido de GPU NVIDIA; los pesos bfp4 de un MoE de 26B se cargan en la memoria de la chip Blackhole. El tamaño exacto en memoria no está disponible en la información proporcionada.
+- GPU recomendadas: no aplica; este bundle está específicamente construido para Tenstorrent Blackhole, no para A100, H100 ni RTX 4090.
+- Cabe en hardware de consumo/edge: sí, en una única chip Blackhole P150 dentro de un TT-QuietBox 2.
+- Opciones de despliegue: `tt-model pull` / `tt-model serve` (servidor HTTP compatible con OpenAI en el puerto 20000), con `tensix-runner` y `tensix-kernels`. No se mencionan vLLM, llama.cpp, Ollama ni TGI para este bundle (el tag `vllm` aparece en los metadatos, pero el quickstart usa `tt-model`).
+- Latencia y throughput estimados: TTFT de 204,3 ms y 89,74 tokens/s de generación en bfp4 (ISL 512, OSL 128, batch 1); 247,6 ms y 68,58 tokens/s en bfp8. Prefill de 2.506,6 tokens/s en bfp4.
+- Nota operativa: el primer arranque compila kernels TT-NN por longitud de prompt y construye cachés, por lo que la primera latencia es mayor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MedGemma-2-26B-A4B-it (base Google) | 26B | 4B | no disponible | health-ai-developer-foundations | Hugging Face (Google) |
-| Este bundle (Xylolabs, Tenstorrent) | 26B | 4B | 4.352 tokens por defecto | health-ai-developer-foundations (pesos) | Hugging Face + hardware Blackhole |
-| Alternativas de dominio medico de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+| medgemma-2-26B-A4B-it-tt-model (este bundle) | 26B totales / ~4B activos | 4.352 tokens (bundle) | 89,74 tok/s en Blackhole P150 bfp4 | health-ai-developer-foundations (pesos) + Apache-2.0 (scripts) | Hugging Face, requiere hardware Tenstorrent Blackhole |
+| google/medgemma-2-26B-A4B-it (modelo base) | 26B totales / ~4B activos | no disponible | no disponible | health-ai-developer-foundations | Hugging Face, orientado a GPU |
+| Xylolabs/medgemma-2-26B-A4B-it-Tenstorrent-Tensix (pesos) | 26B totales / ~4B activos | no disponible | no disponible | health-ai-developer-foundations | Hugging Face, pesos para Tensix |
 
-No se dispone en la informacion proporcionada de datos de rendimiento comparativo con otros modelos medicos, por lo que no se puede establecer una comparacion cuantitativa de calidad.
+No se dispone en la información proporcionada de benchmarks ni especificaciones de otros modelos médicos comparables (por ejemplo, de la familia MedGemma previa o alternativas de otros proveedores), por lo que la comparativa se limita a las variantes del mismo modelo base.
 
 ## Limitaciones y advertencias
 
-- Servicio solo texto en este bundle: la entrada de imagen no esta activa en Blackhole.
-- Orientado a investigacion y desarrollo; no es una herramienta de diagnostico clinico segun los terminos de Health AI Developer Foundations.
-- Servicio de un solo usuario (`max_num_seqs: 1`) y contexto por defecto de 4.352 tokens, lo que limita cargas concurrentes y conversaciones largas.
-- El primer arranque compila kernels TT-NN y construye caches de MoE; cada nueva longitud de prompt se compila una vez, lo que anade latencia inicial.
-- Dependencia estricta de hardware: Linux x86_64, una chip Blackhole y TT-KMD >= 2.11; no es portable a GPUs sin conversion adicional.
-- Licencia restrictiva para uso comercial: los pesos mantienen los terminos de Google para IA sanitaria, que imponen condiciones especificas al uso en productos sanitarios.
-- Riesgo de alucinacion inherente a los modelos de lenguaje, agravado en dominio medico por las consecuencias potenciales de informacion incorrecta.
-- Sesgos conocidos: no documentados en la informacion disponible.
-- Idiomas soportados: no disponibles, por lo que no se puede garantizar un rendimiento adecuado fuera del ingles u otros idiomas del modelo base.
+- Servicio solo texto: la entrada de imagen del modelo base no está activa en Blackhole en este bundle.
+- Uso previsto de investigación y desarrollo; no es una herramienta de diagnóstico clínico. Cualquier uso clínico queda sujeto a los términos de Health AI Developer Foundations.
+- Servicio de un solo usuario (`max_num_seqs: 1`) con contexto por defecto de 4.352 tokens; no apto para cargas concurrentes ni para contextos largos sin reconfiguración.
+- El primer arranque compila kernels TT-NN por longitud de prompt y construye cachés, lo que añade latencia inicial.
+- Requiere Linux x86_64, una chip Tenstorrent Blackhole y TT-KMD >= 2.11; no es desplegable en GPU NVIDIA ni en CPU.
+- Licencia de pesos restrictiva (`health-ai-developer-foundations`): revisar los términos antes de cualquier uso comercial o clínico.
+- Riesgo de alucinación inherente a modelos de lenguaje en dominio médico; no se han publicado evaluaciones de calidad en la información disponible.
+- Sesgos conocidos e idiomas soportados: no disponibles en la información proporcionada.
+- Proyecto comunitario independiente: no afiliado, respaldado ni patrocinado por Tenstorrent Inc.; Tenstorrent, Tensix, Blackhole y Wormhole son marcas de Tenstorrent Inc.
 
 ## Enlaces
 
-- Hugging Face del bundle: https://huggingface.co/Xylolabs/medgemma-2-26B-A4B-it-tt-model
+- Hugging Face (bundle): https://huggingface.co/Xylolabs/medgemma-2-26B-A4B-it-tt-model
+- Pesos Tensix: https://huggingface.co/Xylolabs/medgemma-2-26B-A4B-it-Tenstorrent-Tensix
 - Modelo base: https://huggingface.co/google/medgemma-2-26B-A4B-it
-- Pesos Tenstorrent: https://huggingface.co/Xylolabs/medgemma-2-26B-A4B-it-Tenstorrent-Tensix
-- tensix-runner: https://github.com/XylolabsInc/tensix-runner/tree/4643e3a330d8e5e4f9b9e2ecf6ba9015f36c9fa6
-- tensix-kernels: https://github.com/XylolabsInc/tensix-kernels/tree/d402c27338b8f267a45f9dcf790f3bef5800e62b
+- Repositorio tensix-runner: https://github.com/XylolabsInc/tensix-runner/tree/4643e3a330d8e5e4f9b9e2ecf6ba9015f36c9fa6
+- Repositorio tensix-kernels: https://github.com/XylolabsInc/tensix-kernels/tree/d402c27338b8f267a45f9dcf790f3bef5800e62b
+- Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
 - tt-model-manager: https://github.com/tenstorrent/tt-model-manager
-- Terminos de licencia Health AI Developer Foundations: https://developers.google.com/health-ai-developer-foundations/terms
+- Términos de licencia Health AI Developer Foundations: https://developers.google.com/health-ai-developer-foundations/terms

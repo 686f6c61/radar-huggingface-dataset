@@ -2,48 +2,51 @@
 
 ## Resumen
 
-Backup2026-12-08-Lffyfx-Qwen4-35B-A3B-Genesis-BF16-GGUF es un repositorio de pesos cuantizados en formato GGUF publicado por el usuario meltingfeet sobre el modelo base Qwen4-35B-A3B de la familia Qwen, en su variante distribuida por unsloth. Se trata de un modelo de arquitectura Mixture of Experts (MoE) con capacidades multimodales (image-text-to-text) y etiquetado como qwen4_moe, orientado a generacion de texto, razonamiento y procesamiento de imagenes.
+Backup2026-12-08-Lffyfx-Qwen4-35B-A3B-Genesis-BF16-GGUF es un repositorio de cuantizaciones GGUF derivado de `unsloth/Qwen4-35B-A3B-GGUF`, un modelo MoE multimodal de la familia Qwen4 con arquitectura `qwen4_moe` y capacidad image-text-to-text. Lo publica el usuario `meltingfeet` y se distribuye bajo licencia Apache 2.0, con acceso restringido (gated) que exige aceptar condiciones en Hugging Face. Su pipeline declarado es `image-text-to-text`, por lo que cubre tanto generacion de texto como comprension de imagenes.
 
-El modelo declara 56.376.690.560 parametros totales segun los datos de safetensors del repositorio, si bien la nomenclatura del identificador sugiere 35B de parametros con aproximadamente 3B activos por token (el sufijo A3B es habitual en la convencion de Qwen para indicar parametros activos). Esta discrepancia entre el nombre comercial y el recuento real de parametros es relevante y debe tenerse en cuenta al planificar el despliegue.
+El nombre indica una variante "Genesis" con pesos en BF16 y cuantizaciones GGUF, orientada a despliegue local mediante llama.cpp y derivados. El repositorio ocupa 117,5 GB y los metadatos del Hub registran 56.376.690.560 parametros totales; el sufijo A3B sugiere 3.000 millones de parametros activos por token, coherente con un diseno de mezcla de expertos (MoE) dispersa.
 
-El repositorio tiene un interes limitado como artefacto de evaluacion: registra cero descargas y cero likes, esta marcado como acceso restringido (gated) y su nombre sugiere una copia de seguridad fechada, no una publicacion oficial. No obstante, resulta util como referencia de las caracteristicas tecnicas que la familia Qwen4 MoE declara: contexto multimodal, licencia Apache 2.0 y soporte multilingue en ingles, chino y otros idiomas.
+La relevancia actual es doble: por un lado, permite ejecutar un modelo multimodal de gran tamano en hardware de consumo gracias al formato GGUF; por otro, la ficha es un ejemplo de repositorio de respaldo con muy poca documentacion propia, por lo que la mayor parte de los datos tecnicos deben tomarse del modelo base y de los metadatos del Hub. No se han publicado descargas ni likes en el momento de redactar esta ficha.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE) transformer multimodal, etiquetada qwen4_moe |
-| Parametros totales | 56.376.690.560 (segun safetensors); el identificador indica 35B |
-| Parametros activos | aproximadamente 3B (sufijo A3B del identificador; no confirmado en la model card) |
+| Arquitectura | Transformer MoE multimodal (`qwen4_moe`) |
+| Parametros totales | 56.376.690.560 (metadatos del Hub) |
+| Parametros activos | 3B aproximados (segun el sufijo A3B; no confirmado en la model card) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 y GGUF (el repositorio se distribuye en formato GGUF) |
+| Tipos de cuantizacion | GGUF (BF16 y cuantizaciones derivadas; lista exacta no disponible) |
 | Idiomas soportados | en, zh, multilingual |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (repo de 117,5 GB); el modelo base tambien se distribuye en GGUF |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (safetensors no disponible en este repo) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible identifica el modelo como un Mixture of Experts de la familia Qwen4, con soporte multimodal de entrada imagen-texto. La arquitectura combina un enrutador de expertos con activacion dispersa, de modo que solo una fraccion de los parametros totales se activa por token, lo que reduce el coste computacional de inferencia respecto a un modelo denso del mismo tamano. El pipeline declarado es image-text-to-text, lo que implica un codificador visual acoplado al decoder de lenguaje.
+La arquitectura es de tipo transformer con mezcla de expertos (`qwen4_moe`), segun los tags del repositorio. El modelo es multimodal: el pipeline `image-text-to-text` implica un codificador de vision acoplado a un decoder de lenguaje, aunque no se detalla en la informacion disponible el tipo de vision encoder, la resolucion de imagen soportada ni el mecanismo de fusion de tokens visuales.
 
-No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, las etapas de alineacion (RLHF, DPO) ni innovaciones tecnicas especificas del entrenamiento. El repositorio es una cuantizacion GGUF derivada de unsloth/Qwen4-35B-A3B-GGUF, no una publicacion de entrenamiento original, por lo que la model card no aporta informacion sobre el proceso de preentrenamiento o ajuste fino. Tampoco se detalla la estrategia de cuantizacion aplicada (tipo de cuantizacion GGUF concreto, calibracion o metodos de post-entrenamiento).
+No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron fases de RLHF, DPO o RL con verificacion. El tag `unsloth` en el modelo base sugiere que la cuantizacion GGUF fue producida con las herramientas de Unsloth, pero no se especifica el proceso. Tampoco hay informacion sobre innovaciones tecnicas concretas como decodificacion especulativa, atencion lineal o modos de razonamiento extendido. Existe una referencia a un paper con identificador arXiv 2605.29843 en los tags, pero su contenido no esta disponible en la informacion proporcionada.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, con etiqueta conversational en el repositorio.
-- Procesamiento de imagenes y texto combinados (pipeline image-text-to-text), incluyendo descripcion de imagenes y respuesta a preguntas visuales.
-- Razonamiento y generacion de codigo, capacidades habituales en la familia Qwen, aunque no confirmadas explicitamente en la informacion disponible.
-- Soporte multilingue declarado para ingles, chino y otros idiomas.
-- Compatibilidad con endpoints (tag endpoints_compatible), lo que facilita su despliegue en infraestructuras de inferencia estandar.
-- No se confirma en la informacion disponible soporte de tool calling, function calling, agentes o modo de razonamiento extendido (thinking mode).
+- Generacion de texto conversacional en ingles, chino y otros idiomas (tag `multilingual`).
+- Comprension de imagenes y respuesta en formato image-text-to-text.
+- Razonamiento de multiples pasos y conversacion multi-turno (tag `conversational`).
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes: no disponible en la informacion proporcionada.
+- Modo de razonamiento extendido (etiquetas think): no disponible en la informacion proporcionada.
+- Capacidades de codigo y matematicas: no disponible en la informacion proporcionada.
+- Compatibilidad con endpoints: el tag `endpoints_compatible` indica que puede servirse a traves de la infraestructura de Inference Endpoints de Hugging Face.
 
 ## Casos de uso
 
-- Analisis de documentos escaneados con imagenes: el modelo puede recibir una imagen de una pagina y generar una descripcion o extraer informacion textual, aprovechando su pipeline image-text-to-text para tareas de digitalizacion asistida.
-- Asistencia conversacional multilingue: al declarar soporte de ingles, chino y otros idiomas, puede emplearse en atencion al cliente para usuarios de habla china e inglesa dentro de la misma aplicacion.
-- Prototipado de aplicaciones multimodales: al estar en formato GGUF, permite desplegar un modelo con vision en entornos con llama.cpp u Ollama sin necesidad de infraestructura GPU de datacenter, util para pruebas de concepto.
-- Generacion de descripciones de imagenes para accesibilidad: integrado en un pipeline que reciba imagenes y produzca texto alternativo, el modelo puede generar descripciones en varios idiomas.
-- Investigacion sobre cuantizacion y MoE: el repositorio sirve como artefacto para estudiar el comportamiento de un MoE multimodal cuantizado en BF16/GGUF y comparar la calidad frente al modelo base sin cuantizar.
-- Evaluacion comparativa de la familia Qwen4: util como referencia para medir diferencias entre variantes de 35B con 3B activos y modelos densos de tamano similar en tareas de vision y lenguaje.
+- Asistente multimodal local: el modelo puede responder preguntas sobre imagenes (capturas de pantalla, diagramas, fotos de documentos) en un equipo con GPU de consumo, gracias a las cuantizaciones GGUF y a los 3B parametros activos que reducen el coste por token.
+- Analisis de documentos escaneados: extraccion de informacion de facturas, formularios o recibos combinando vision y generacion de texto en un unico pipeline image-text-to-text.
+- Chat multi-turno en ingles y chino: atencion al cliente o asistencia interna para usuarios de ambos idiomas, aprovechando el tag `multilingual` y el formato conversacional.
+- Prototipado rapido de aplicaciones RAG multimodales: indexacion de imagenes y texto con un modelo que acepta ambos como entrada, desplegable con llama.cpp o servidores compatibles con GGUF.
+- Evaluacion de modelos MoE en investigacion: el repositorio sirve como referencia para comparar el rendimiento de cuantizaciones GGUF de un MoE de 56B totales con 3B activos frente a versiones BF16.
+- Despliegue en entornos con requisitos de privacidad: al ejecutarse en local con pesos GGUF, permite procesar imagenes y texto sin enviar datos a servicios externos, siempre que se cumpla la licencia Apache 2.0.
+- Integracion via Inference Endpoints: el tag `endpoints_compatible` facilita el despliegue gestionado en Hugging Face para pruebas de concepto sin infraestructura propia.
 
 ## Benchmarks y rendimiento
 
@@ -51,36 +54,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio ocupa 117,5 GB en GGUF, por lo que la inferencia completa en BF16 requiere del orden de 110-120 GB de memoria, lo que exige multiples GPU o una GPU con memoria unificada de gran capacidad.
-- Cuantizaciones GGUF mas agresivas (Q4, Q5, Q8) no estan confirmadas en la informacion disponible; si existieran, un modelo de 35B-56B en Q4 podria caber en una GPU de 24-32 GB, pero este dato no se puede verificar.
-- GPU recomendadas: para el tamano completo, configuraciones multi-GPU como 2x A100 80 GB, H100 80 GB o superiores. No se confirma que quepa en una RTX 4090 (24 GB) en la cuantizacion distribuida en este repositorio.
-- Opciones de despliegue: llama.cpp, Ollama y otros runners compatibles con GGUF; el tag endpoints_compatible sugiere integracion con plataformas de inferencia gestionada.
-- Latencia y throughput: no disponibles. Al ser un MoE con aproximadamente 3B parametros activos, el coste por token deberia ser inferior al de un modelo denso de 56B, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa, un MoE de 56B totales en BF16 requiere del orden de 112 GB de VRAM solo para pesos; las cuantizaciones GGUF de 4 a 8 bits reducen el requisito a rangos aproximados de 30 a 60 GB, pero no se confirma en la informacion proporcionada.
+- GPU recomendadas: no disponible. Por tamano, encajan A100 80GB, H100 80GB o configuraciones multi-GPU para BF16; para cuantizaciones agresivas podria requerirse menos memoria, sin datos confirmados.
+- Cabe en GPU de consumo: no confirmado. Con 56B parametros totales y 3B activos, una cuantizacion de 4 bits podria acercarse a los 24 GB de una RTX 4090, pero no hay datos verificados en la informacion disponible.
+- Opciones de despliegue: llama.cpp y derivados (Ollama, LM Studio) por el formato GGUF; vLLM y TGI no estan confirmados para este repositorio. El tag `endpoints_compatible` sugiere soporte en Hugging Face Inference Endpoints.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Backup2026-12-08-Lffyfx-Qwen4-35B-A3B-Genesis-BF16-GGUF | 56,4B (safetensors) | aprox. 3B (segun identificador) | no disponible | Apache 2.0 | Gated, 0 descargas |
-| unsloth/Qwen4-35B-A3B-GGUF (modelo base) | no disponible | no disponible | no disponible | Apache 2.0 (heredada) | Publico en Hugging Face |
-| Qwen3-30B-A3B (generacion anterior de la familia) | 30,5B | 3,3B | 32K-128K segun variante | Apache 2.0 | Publico |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Backup2026-12-08-Lffyfx-Qwen4-35B-A3B-Genesis-BF16-GGUF | 56,4B totales / ~3B activos | no disponible | Apache 2.0 | Gated en Hugging Face |
+| unsloth/Qwen4-35B-A3B-GGUF (modelo base) | no disponible | no disponible | no disponible | Hugging Face |
+| Otros MoE GGUF multimodales de la familia Qwen | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa con la generacion anterior de Qwen MoE es orientativa: la informacion disponible no permite confirmar las especificaciones exactas de Qwen4-35B-A3B ni de su variante cuantizada.
+No se dispone de datos suficientes para una comparativa cuantitativa con alternativas concretas; los modelos comparables de la misma categoria no estan identificados en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Repositorio no oficial: el autor meltingfeet no parece ser el desarrollador original del modelo; se trata de una copia de seguridad fechada, sin descargas ni validacion de la comunidad.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de descargar, lo que anade friccion a cualquier integracion automatizada.
-- Discrepancia de parametros: el identificador indica 35B pero safetensors reporta 56,4B; conviene verificar el recuento real antes de dimensionar infraestructura.
-- Sin benchmarks ni model card detallada: no hay datos de rendimiento, contexto maximo ni comportamiento en tareas especificas, lo que impide garantizar calidad en produccion.
-- Riesgo de alucinacion: inherente a los modelos generativos; no se dispone de evaluaciones de fidelidad para esta variante cuantizada.
-- Sesgos: no documentados en la informacion disponible; los modelos multilingues de gran escala suelen heredar sesgos de sus datos de entrenamiento, pero no hay analisis especifico.
-- Idiomas: el soporte se declara para ingles, chino y multilingue generico; el rendimiento en castellano no esta verificado.
-- Licencia Apache 2.0: permite uso comercial, pero al ser una cuantizacion derivada conviene revisar los terminos del modelo base y del repositorio de unsloth.
-- La cuantizacion GGUF puede degradar la calidad respecto al modelo original en BF16, especialmente en tareas de vision y razonamiento complejo.
+- Repositorio de respaldo con documentacion minima: no incluye model card detallada, por lo que muchos parametros tecnicos (contexto, cuantizaciones exactas, datos de entrenamiento) no estan verificados.
+- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar los pesos.
+- Riesgo de alucinacion: inherente a los modelos de lenguaje; no hay evaluaciones publicadas que lo cuantifiquen.
+- Sesgos conocidos: no disponible.
+- Cobertura idiomatica: los tags solo garantizan ingles, chino y multilingue generico; el rendimiento en castellano no esta confirmado.
+- Licencia Apache 2.0: permite uso comercial, pero al ser un derivado conviene revisar las condiciones del modelo base `unsloth/Qwen4-35B-A3B-GGUF` y del modelo original Qwen4.
+- El nombre del repositorio incluye una fecha futura (2026-12-08) y la variante "Genesis", lo que sugiere un artefacto experimental o de respaldo; no se garantiza su mantenimiento ni su correspondencia exacta con el modelo base.
+- No se han publicado descargas ni likes, lo que reduce la evidencia comunitaria sobre su calidad y estabilidad.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/meltingfeet/Backup2026-12-08-Lffyfx-Qwen4-35B-A3B-Genesis-BF16-GGUF
+- Repositorio en Hugging Face: https://huggingface.co/meltingfeet/Backup2026-12-08-Lffyfx-Qwen4-35B-A3B-Genesis-BF16-GGUF
 - Modelo base: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- Paper referenciado en los tags (arxiv:2605.29843): https://arxiv.org/abs/2605.29843
+- Paper referenciado en los tags (arXiv 2605.29843): https://arxiv.org/abs/2605.29843

@@ -2,97 +2,88 @@
 
 ## Resumen
 
-AutoTeach · MetaDrive traffic es un clasificador de imágenes binario desarrollado por el usuario ruslanmv dentro del ecosistema del proyecto BOT-MMORPG-AI. El modelo recibe la vista frontal de la cámara de un vehículo en el simulador de conducción MetaDrive y predice si hay un coche cercano delante (`car_close`, a menos de 12 m en el mismo carril o el contiguo) o si la vía está despejada (`road_clear`, sin nada en 40 m).
+`autoteach-metadrive-traffic` es un clasificador de imagenes binario desarrollado por el usuario ruslanmv dentro del proyecto BOT-MMORPG-AI. Toma la vista de la camara del coche en el simulador de conduccion MetaDrive y decide entre dos clases: `car_close` (otro vehiculo a menos de 12 m, en el mismo carril o el adyacente) y `road_clear` (nada en 40 m). El modelo se presenta explicitamente como un "mundo de prueba para desarrolladores", destinado a validar el pipeline de entrenamiento AutoTeach, no como un producto final.
 
-Se trata de un modelo pequeño basado en MobileNetV3 que trabaja con entradas RGB de 160×90 píxeles y dos clases de salida. No es un modelo de lenguaje ni un sistema de conducción autónoma: es una herramienta de investigación y aprendizaje orientada a demostrar el flujo de entrenamiento supervisado "AutoTeach" del proyecto BOT-MMORPG-AI, que genera etiquetas a partir del estado interno del simulador.
-
-Su relevancia es limitada y acotada al ámbito educativo y de prototipado en MetaDrive; no está pensado para conducción real ni para producción. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el tamaño del repo es de 0.0 GB, lo que sugiere que los pesos podrían no estar publicados o ser de tamaño despreciable.
+Tecnicamente es una MobileNetV3 de vision por computador con entrada RGB de 160x90 y dos clases de salida, entrenada con 4.577 imagenes etiquetadas a partir de las posiciones del simulador (etiquetado automatico, sin anotacion humana). El autor reporta una precision del 93 % (155/167) sobre mapas nuevos no vistos durante el entrenamiento, frente al 67 % de una linea base trivial que siempre predice `car_close`. Su relevancia es metodologica: demuestra un flujo completo de generacion de datos sinteticos, entrenamiento y evaluacion honesta en un dominio de simulacion, con licencia Apache-2.0 y sin dependencias de ficheros del juego.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MobileNetV3 (clasificación de imágenes, CNN) |
+| Arquitectura | MobileNetV3 (red neuronal convolucional para clasificacion de imagenes) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica |
-| Longitud de contexto | no aplica |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision, sin contexto textual) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica (modelo de visión) |
+| Idiomas soportados | no disponible (no procesa texto; las etiquetas son `car_close` y `road_clear`) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | PyTorch (`torch.load` con `weights_only=True`), hash SHA-256 verificado |
-| Entrada | RGB 160×90 píxeles |
-| Clases de salida | 2 (`car_close`, `road_clear`) |
-| Pipeline | image-classification |
+| Formato de pesos | pesos PyTorch (`torch.load` con `weights_only=True`), con hash SHA-256 verificado; manifiesto en `student_manifest.json` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una CNN MobileNetV3 adaptada por BOT-MMORPG-AI para clasificación binaria sobre imágenes de 160×90 píxeles y 3 canales RGB. La entrada se deriva de las capturas de la cámara montada en el coche de MetaDrive 0.4.3, que originalmente tienen 320×180 píxeles y se reescalan al tamaño de entrada del modelo.
+El modelo es una MobileNetV3 adaptada por la factoria de modelos de BOT-MMORPG-AI, con entrada de imagen RGB de 160x90 pixeles y una cabeza de clasificacion de dos clases. No es un modelo de lenguaje ni un transformer: es un clasificador de vision puro, por lo que no hay ventana de contexto, tokenizador ni mecanismos de atencion autoregresiva. El preprocesamiento, las clases y los hashes de los pesos se documentan en `student_manifest.json`.
 
-El conjunto de entrenamiento consta de 417 imágenes capturadas en MetaDrive 0.4.3 conduciendo con el conductor basado en reglas del propio simulador. Las etiquetas se generan automáticamente a partir de las posiciones de los vehículos que reporta el simulador: `car_close` si el coche más cercano está a menos de 12 m en el mismo carril o el contiguo, `road_clear` si no hay nada en 40 m. Las imágenes con el coche más cercano entre 12 m y 40 m se descartaron deliberadamente porque a esas distancias la señal visual es ambigua (19 m y 21 m se ven igual). No se documenta el uso de RLHF, DPO ni técnicas de alineación; es entrenamiento supervisado puro con etiquetas derivadas del simulador.
-
-El proceso de entrenamiento incluyó una fase de "AutoTeach gate" que el primer intento no superó porque el modelo colapsaba a la clase mayoritaria (`car_close`); se reequilibraron las imágenes y se reentrenó. El manifiesto `student_manifest.json` documenta clases, preprocesado, puntuaciones y el SHA-256 de los pesos.
+El conjunto de entrenamiento de la version 2 consta de 4.577 imagenes extraidas de cinco grabaciones de MetaDrive 0.4.3 (trafico ligero, normal y denso, sobre multiples mapas), capturadas con la camara montada en el coche a 320x180 y conducidas por el conductor basado en reglas propio de MetaDrive. Las etiquetas se derivan automaticamente de las posiciones de los vehiculos en el simulador. Se excluyeron deliberadamente las imagenes con el coche mas cercano entre 12 m y 40 m, porque a esas distancias la apariencia visual es ambigua (19 m y 21 m se ven igual). No se menciona uso de RLHF, DPO ni ajuste por refuerzo; el entrenamiento es de clasificacion supervisada con etiquetas sinteticas.
 
 ## Capacidades
 
-- Clasificación binaria de imágenes de la cámara frontal de un coche en MetaDrive: `car_close` frente a `road_clear`.
-- Detección de proximidad de vehículos a menos de 12 m en el mismo carril o el contiguo.
-- Funciona con la vista de la cámara montada en el coche; no está entrenado para la cámara de persecución en tercera persona.
-- Carga segura de pesos mediante `torch.load(weights_only=True)` con verificación de hash SHA-256.
-- Integración con la CLI de BOT-MMORPG-AI (`bot_mmorpg.plugins.ai_training.cli predict`).
-- No soporta tool calling, agentes, razonamiento multi-paso, texto, audio ni capacidades multilingües.
+- Clasificacion binaria de imagen: distingue `car_close` (vehiculo a menos de 12 m, mismo carril o adyacente) de `road_clear` (nada en 40 m).
+- Deteccion de proximidad de trafico desde la camara frontal del vehiculo en MetaDrive.
+- Inferencia sobre imagenes individuales mediante el CLI de BOT-MMORPG-AI (`predict --bundle autoteach-metadrive-traffic`).
+- Carga segura de pesos: `torch.load(weights_only=True)` con verificacion de hash SHA-256.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, texto, audio ni vision general fuera del dominio de MetaDrive.
+- No tiene modo de pensamiento ni etiquetas think.
 
 ## Casos de uso
 
-- Demostración educativa de entrenamiento supervisado con etiquetas auto-generadas: el modelo sirve para mostrar cómo BOT-MMORPG-AI genera etiquetas a partir del estado del simulador y entrena un clasificador sin anotación manual.
-- Prototipado de asistentes de aviso de colisión en MetaDrive: se puede integrar en un bucle de simulación que consulte la predicción por fotograma y emita una alerta cuando la clase sea `car_close`.
-- Prueba de concepto de pipelines de visión para agentes en simuladores: sirve como bloque de percepción mínimo dentro de un agente más complejo que combine la predicción con reglas de control.
-- Validación de la CLI y el manifiesto de BOT-MMORPG-AI: útil para verificar el flujo `predict --bundle` y el formato de `student_manifest.json` antes de escalar a otros modelos.
-- Investigación sobre ambigüedad visual en distancias medias: el descarte de imágenes entre 12 m y 40 m documenta un caso concreto de diseño de dataset para evitar etiquetas inconsistentes.
-- Docencia en cursos de IA para videojuegos: ejemplo compacto de clasificación de imágenes con MobileNetV3 y dataset pequeño (417 imágenes) que cabe en un portátil.
-- No es adecuado para conducción real, ni para sistemas ADAS, ni para producción en vehículos.
+- Validacion del pipeline AutoTeach: el modelo sirve como caso de prueba de extremo a extremo para comprobar que la factoria de modelos de BOT-MMORPG-AI genera datos, entrena y evalua correctamente en un simulador nuevo antes de aplicarlo a otros juegos.
+- Investigacion en conduccion autonoma simulada: permite estudiar como de bien generaliza un clasificador ligero de vision desde mapas de entrenamiento a mapas nuevos, con una metrica honesta (155/167 en mapas no vistos).
+- Generacion de etiquetas sinteticas para nuevos datasets: al estar entrenado con etiquetas derivadas del simulador, puede usarse para preetiquetar rapidamente capturas de camara en experimentos de MetaDrive y comparar contra la verdad del simulador.
+- Linea base de referencia en benchmarks de simulacion: con 93 % en mapas nuevos frente al 67 % de la linea base trivial, sirve como suelo minimo que cualquier modelo mas complejo (deteccion de objetos, segmentacion) debe superar.
+- Prototipado de asistentes de aparcamiento o seguimiento de carril en simulacion: la salida binaria de proximidad puede alimentar una logica sencilla de frenado o alerta en un bucle de control de MetaDrive.
+- Docencia y aprendizaje: el repositorio BOT-MMORPG-AI y este bundle permiten a estudiantes reproducir un flujo completo de vision por computador con datos sinteticos, desde la captura hasta la evaluacion en mapas nuevos.
+- Analisis de trafico en grabaciones: procesar fotogramas de una grabacion de MetaDrive para contar cuantos instantes hay un coche cerca por delante, util para caracterizar la densidad de trafico de un escenario.
 
 ## Benchmarks y rendimiento
 
-| Test | Aciertos | Notas |
-|---|---|---|
-| Imágenes no vistas (held-out, dos conducciones) | 76 / 80 (95 %) | Conjunto de test pequeño |
-| Baseline "clase mayoritaria" | 42 / 80 | Referencia trivial |
+| Prueba | Resultado |
+|---|---|
+| Imagenes reservadas de las conducciones de entrenamiento (960 imagenes) | 97,5 % de acierto, macro-F1 0,975 |
+| Mapas nuevos grabados despues (prueba honesta) | 155 / 167 (93 %); la version 1 obtuvo 121 / 167 |
+| Conduccion de un minuto en otro mapa nuevo | 467 / 574 (81 %); la version 1 obtuvo 306 / 574 |
+| Linea base trivial ("siempre car_close") en mapas nuevos | 112 / 167 (67 %) |
+| F1 para deteccion de coche cercano en mapas nuevos | 0,95 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible, ya que el modelo no es un modelo de lenguaje. El autor advierte que el test es pequeño (dos conducciones reservadas) y que el primer intento falló el "AutoTeach gate" por colapso a la clase mayoritaria.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible; las metricas anteriores son las unicas reportadas por el autor.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja; MobileNetV3 con entrada 160×90 cabe holgadamente en cualquier GPU consumer (menos de 1 GB en FP32, previsiblemente).
-- GPU recomendadas: cualquier GPU con soporte CUDA; también funciona en CPU para inferencia puntual.
-- Cabe en GPU consumer: sí, en cualquier modelo (GTX 1050, RTX 3060, RTX 4090, etc.).
-- Opciones de despliegue: PyTorch nativo y la CLI de BOT-MMORPG-AI (`python -m bot_mmorpg.plugins.ai_training.cli predict`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
-- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño del modelo se espera latencia de milisegundos por imagen en GPU y decenas de milisegundos en CPU, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: no disponible de forma explicita; al tratarse de una MobileNetV3 con entrada de 160x90 pixeles, el requisito es muy bajo y cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: no se especifican; por el tamano de la red, cualquier GPU con soporte PyTorch (incluidas integradas o CPU) es suficiente.
+- Cabe en GPU consumer: si, en practicamente cualquier tarjeta actual; tambien es viable en CPU para inferencia por lotes pequenos.
+- Opciones de despliegue: el bundle se ejecuta con el CLI de BOT-MMORPG-AI (`python -m bot_mmorpg.plugins.ai_training.cli predict --bundle autoteach-metadrive-traffic my_picture.png`); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a un clasificador de vision.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tarea | Parámetros | Entrada | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| AutoTeach · MetaDrive traffic (ruslanmv) | Clasificación binaria de proximidad de coche en MetaDrive | no disponible (MobileNetV3) | 160×90 RGB | Apache-2.0 | Hugging Face, 0 descargas |
-| MobileNetV3 (Google, original) | Clasificación ImageNet (1000 clases) | ~1.5M–5.4M según variante | 224×224 RGB | Apache-2.0 | TF/PyTorch, ampliamente disponible |
-| Otros clasificadores de percepción en MetaDrive | Detección de obstáculos / carril | no disponible | variable | variable | no disponible en la información |
-
-No se dispone de información sobre otros modelos comparables específicos para esta tarea exacta (clasificación de proximidad de vehículos en MetaDrive) en la documentación consultada.
+No se dispone de datos de modelos comparables en la informacion proporcionada. El modelo es un clasificador binario especifico de MetaDrive, por lo que las alternativas naturales (detectores de objetos como YOLO o clasificadores de vision genericos) no tienen resultados publicados en este mismo benchmark. Se indica "no disponible".
 
 ## Limitaciones y advertencias
 
-- El conjunto de test es muy pequeño (dos conducciones reservadas, 80 imágenes); la precisión del 95 % no es estadísticamente robusta.
-- El primer entrenamiento colapsó a la clase mayoritaria; el modelo final depende de un reequilibrado manual del dataset.
-- Solo funciona con la vista de la cámara montada en el coche; la cámara de persecución en tercera persona produce predicciones no fiables.
-- El modelo ignora deliberadamente el rango 12–40 m, por lo que no distingue situaciones intermedias de proximidad.
-- Entrenado únicamente con el conductor basado en reglas de MetaDrive 0.4.3; puede generalizar mal a otros estilos de conducción o versiones del simulador.
-- No es apto para conducción real ni para sistemas de seguridad en vehículos; el propio autor lo restringe a investigación y aprendizaje en MetaDrive.
-- No se documentan sesgos demográficos ni de otro tipo, pero al ser un modelo de visión entrenado en un simulador sintético, no refleja condiciones del mundo real (iluminación, clima, tráfico real).
-- Licencia Apache-2.0 permite uso comercial, pero el modelo no está diseñado ni validado para producción.
-- El repositorio tiene 0 descargas y 0 likes, y un tamaño de 0.0 GB; conviene verificar que los pesos estén efectivamente publicados antes de intentar cargarlo.
+- Sesgo de dominio: el modelo funciona mejor con la vista de la camara montada en el coche; la camara en tercera persona (chase camera) tiene una apariencia distinta y no esta cubierta por el entrenamiento.
+- Falsos positivos en trafico denso: en la conduccion de un minuto con mucho trafico, dijo `car_close` en 43 de 69 imagenes que en realidad estaban despejadas; el autor advierte explicitamente de que no debe usarse en solitario.
+- Zona ciega entre 12 m y 40 m: las imagenes con el coche mas cercano en ese rango se excluyeron del entrenamiento por ambiguedad visual, por lo que el modelo no tiene una clase intermedia y puede comportarse de forma impredecible en esa franja.
+- Riesgo de alucinacion: al ser un clasificador, el riesgo se manifiesta como falsos positivos o falsos negativos; el autor documenta ambos y no garantiza precision fuera de los mapas evaluados.
+- No apto para conduccion real: el propio autor lo declara "not for real driving"; es un mundo de prueba para desarrolladores.
+- Licencia: Apache-2.0, permisiva para uso comercial, pero el modelo no incluye ficheros del juego MetaDrive y su uso queda ligado a las condiciones de dicho simulador (tambien Apache-2.0).
+- Repositorio vacio en Hugging Face: el tamano del repo figura como 0.0 GB y no hay descargas ni likes, por lo que la disponibilidad de los pesos no esta confirmada en la informacion proporcionada.
+- Idiomas: no aplica, pero tampoco hay soporte de texto; las unicas salidas son las dos etiquetas en ingles `car_close` y `road_clear`.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ruslanmv/autoteach-metadrive-traffic
+- Modelo en Hugging Face: https://huggingface.co/ruslanmv/autoteach-metadrive-traffic
 - Repositorio BOT-MMORPG-AI: https://github.com/ruslanmv/BOT-MMORPG-AI
-- MetaDrive (repositorio oficial): https://github.com/metadriverse/metadrive
+- Video de demostracion (conduccion de un minuto): https://github.com/ruslanmv/BOT-MMORPG-AI/blob/ultimate/docs/videos/metadrive-demo.mp4
+- Video de evidencia en Hugging Face: https://huggingface.co/datasets/ruslanmv/bot-mmorpg-ai-videos/resolve/main/autoteach-metadrive-traffic.mp4
+- Simulador MetaDrive: https://github.com/metadriverse/metadrive
 - Python 3.11: https://www.python.org/downloads/

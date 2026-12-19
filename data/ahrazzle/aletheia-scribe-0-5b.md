@@ -2,110 +2,104 @@
 
 ## Resumen
 
-Aletheia-Scribe-0.5B es un micro-modelo especializado desarrollado por Moissanite Labs / Foundation-0, obtenido mediante un LoRA fusionado sobre Qwen/Qwen2.5-0.5B. No es un modelo de propósito general: está entrenado específicamente para auditar informes científicos de forma fail-closed, extraer metadatos estructurados y detectar problemas de higiene o fugas de información dentro del ecosistema denominado The Aletheia Method. Su función es operar detrás de un enrutador determinista de verificación que garantice que ninguna salida sin verificar llegue a etapas posteriores del pipeline.
+Aletheia-Scribe-0.5B es un micro-modelo especializado de 502.830.976 parámetros desarrollado por Moissanite Labs / Foundation-0. Se trata de un fine-tune LoRA (rango 16, alpha 32, 8.798.208 parámetros entrenables sobre 168 capas lineales) de Qwen2.5-0.5B, fusionado de vuelta en los pesos base, por lo que se carga como un checkpoint Qwen2 estándar sin necesidad de infraestructura de adaptadores.
 
-El modelo parte de una arquitectura transformer decoder-only Qwen2 con 494.032.768 parámetros totales y un contexto heredado de Qwen2.5-0.5B. La adaptación se realizó con un LoRA de presupuesto ajustado (8.798.208 parámetros entrenables, rank 16, alpha 32, sobre 168 capas lineales) que se fusionó en el modelo base, dando como resultado un artefacto de aproximadamente 1 GB en safetensors.
+Su función concreta es leer informes científicos y devolver metadatos estructurados en JSON, además de marcar problemas de higiene y fugas de información. No está pensado como asistente general: el autor lo describe explícitamente como una etapa intermedia dentro de un router determinista de verificación (Aletheia Method) que rechaza cualquier salida que no pase un esquema estricto. Es relevante porque demuestra que un modelo de 0,5B puede alcanzar un 100% de cumplimiento de esquema JSON en una tarea acotada donde el modelo base obtiene un 0%, con un coste de entrenamiento de 103,33 segundos en una GPU de portátil de 8 GiB.
 
-Su relevancia radica en el enfoque: en lugar de competir en capacidades generales, demuestra que un modelo de 0,5B parámetros puede alcanzar un 100% de cumplimiento estricto de esquema JSON y F1 perfecto en detección de fugas sobre un conjunto de evaluación estrictamente reservado, cuando se entrena de forma determinista para una tarea acotada y verificable formalmente con teoremas Lean 4.
+El contexto y los idiomas soportados no están detallados en la información disponible; la model card solo declara inglés (`en`) y hereda la arquitectura Qwen2.5-0.5B.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2ForCausalLM), LoRA fusionado |
-| Parametros totales | 494.032.768 (502.830.976 segun model.safetensors del autor) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (heredada de Qwen2.5-0.5B; el autor no la especifica) |
-| Tipos de cuantizacion | No disponible (pesos en bfloat16; no se documentan GGUF ni otras) |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | Transformer decoder-only Qwen2 (`Qwen2ForCausalLM`), 24 capas, fine-tune LoRA fusionado |
+| Parametros totales | 502.830.976 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan variantes GGUF ni cuantizadas) |
+| Idiomas soportados | inglés (`en`) |
 | Licencia | Apache 2.0 (heredada de Qwen2.5-0.5B) |
-| Formato de pesos | safetensors (transformers) |
+| Formato de pesos | safetensors (`model.safetensors`, 988.097.824 bytes) |
+
+Datos adicionales verificados en la model card: SHA-256 del checkpoint `e9dc8ec52ff575c110279ab54cf8094513a6eb4a412eb0bff359d8a382f3106e`; LoRA de rango 16 y alpha 32 sobre 168 capas lineales (24 capas x 7); tamaño del repositorio 1,0 GB.
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only Qwen2 de 24 capas con 7 proyecciones lineales por capa (168 lineales en total), sobre el que se aplicó un LoRA de rank 16 y alpha 32 con 8.798.208 parámetros entrenables, posteriormente fusionado en los pesos base. El artefacto final ocupa 988.097.824 bytes con un SHA-256 verificado. El entrenamiento se realizó sobre el dataset ahrazzle/aletheia-specialists-s95-datasets (archivos scribe_train.jsonl y scribe_eval.jsonl), con un tiempo de pared de 103,33 segundos y un pico de VRAM de 2.181 MiB en una RTX 3080 Laptop de 8 GiB.
+El modelo parte de Qwen2.5-0.5B, un transformer decoder-only con 24 capas. Sobre esa base se entrenó un adaptador LoRA de rango 16 y alpha 32 aplicado a 168 capas lineales (7 por capa), con 8.798.208 parámetros entrenables, que posteriormente se fusionó en los pesos del modelo base para producir un checkpoint `Qwen2ForCausalLM` convencional. El entrenamiento se realizó con el dataset `ahrazzle/aletheia-specialists-s95-datasets` y consumió 103,33 segundos de reloj en una RTX 3080 Laptop de 8 GiB, con un pico de 2.181 MiB de VRAM.
 
-La innovación principal no está en la arquitectura sino en el protocolo de verificación: el modelo se acompaña de 16 teoremas en Lean 4.36.0 (todos con Init puro) que formalizan su comportamiento, y de una evaluación con aritmética racional exacta (fractions.Fraction, cero floats) sobre 48 informes estrictamente reservados con semilla 42. Se realizó además un barrido de manipulación de 1.428/1.428 casos sobre auditorías externas multifamilia. El modelo está diseñado para operar detrás del enrutador aletheia_specialist_router.py, que aplica puertas fail-closed.
+La innovación principal no es arquitectónica sino de integración: el modelo está diseñado para operar en modo fail-closed detrás de un router determinista (`aletheia_specialist_router.py`), de forma que ninguna salida que falle la validación de esquema o de higiene llegue a etapas posteriores. La evaluación held-out se realiza con aritmética racional exacta (`fractions.Fraction`, sin coma flotante), lo que elimina ambigüedades de redondeo. El lanzamiento se acompaña de 16 teoremas en Lean 4.36.0 verificados por máquina, que formalizan parte del comportamiento. No se documentan datos sobre volumen de tokens de entrenamiento, composición del dataset ni uso de RLHF o DPO.
 
 ## Capacidades
 
-- Extracción de metadatos estructurados en JSON estricto conforme a esquema (7 campos exactos).
-- Auditoría de informes científicos con verificación fail-closed (rechazo de salidas no verificadas).
-- Detección de higiene y fugas de información (clasificación TP/FP/FN/TN).
-- Cumplimiento determinista de esquema JSON: 48/48 en evaluación reservada.
-- Operación como especialista dentro de un pipeline multi-modelo orquestado por enrutador.
-- Generación de texto conversacional básica heredada del modelo base.
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión, audio ni modo thinking.
-- Capacidad multilingüe limitada al inglés.
+- Extracción de metadatos estructurados en JSON a partir de informes científicos, con cumplimiento estricto de esquema (7 campos).
+- Detección de problemas de higiene y fugas de información (hygiene/leak detection), con F1 de 1,0000 en el conjunto held-out.
+- Generación de texto conversacional básica heredada del modelo base Qwen2.5-0.5B.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible; el modelo está pensado como etapa única dentro de un router, no como agente autónomo.
+- Capacidades multilingües: limitadas al inglés según la model card.
+- Capacidades especiales: ninguna adicional documentada (sin modo thinking, visión ni audio).
 
 ## Casos de uso
 
-- Auditoría automatizada de informes científicos: el modelo recibe un informe y devuelve un JSON con los 7 campos de metadatos verificados, rechazando cualquier salida que no cumpla el esquema estricto, lo que permite integrarlo como puerta de calidad en pipelines de publicación.
-- Extracción de metadatos en repositorios de investigación: procesa lotes de documentos y normaliza autoría, metodología y resultados en un formato JSON consumible por bases de datos, gracias a su 100% de cumplimiento de esquema.
-- Detección de fugas de información en datasets: clasifica pares de documentos como fuga o no fuga con F1 de 1.0000 sobre el conjunto reservado, adecuado para controles de privacidad antes de publicar corpus.
-- Verificación de higiene de datos en pipelines de ML: actúa como filtro previo al entrenamiento para descartar muestras contaminadas o duplicadas, operando en 193,45 ms por llamada en una RTX 3080 Laptop.
-- Componente de un sistema fail-closed de publicación: se coloca detrás de aletheia_specialist_router.py para que ninguna salida sin verificar llegue al usuario final, con garantías formales en Lean 4.
-- Validación de conformidad en entornos con requisitos de reproducibilidad: la aritmética racional exacta y el SHA-256 verificado permiten auditar el propio proceso de verificación, útil en laboratorios con requisitos regulatorios.
-- Despliegue en hardware de gama baja: con un pico de 2.181 MiB de VRAM durante el entrenamiento, cabe en GPUs consumer modestas para tareas de auditoría por lotes.
+- Auditoría de informes científicos en pipelines de publicación: el modelo recibe el texto de un informe y devuelve un JSON con los 7 campos de metadatos esperados; al alcanzar 48/48 de cumplimiento de esquema en held-out, puede integrarse como etapa de extracción previa a un validador determinista que rechace salidas mal formadas.
+- Detección de fugas de información en documentos internos: con F1 de 1,0000 (36 verdaderos positivos, 0 falsos positivos, 0 falsos negativos, 12 verdaderos negativos), es adecuado como filtro de primera línea para marcar posibles leaks antes de revisión humana.
+- Verificación de higiene documental en repositorios de datos: el modelo puede ejecutarse sobre lotes de informes para etiquetar problemas de higiene y bloquear su incorporación a un corpus de entrenamiento.
+- Enrutamiento fail-closed en sistemas de verificación: colocado detrás de `aletheia_specialist_router.py`, actúa como guardia de entrada que solo deja pasar salidas que cumplan el esquema, lo que permite construir pipelines donde un error del modelo no se propaga silenciosamente.
+- Procesamiento en local o en hardware modesto: con 502 millones de parámetros y 2.181 MiB de VRAM en entrenamiento, cabe en GPU de consumo (RTX 3080 Laptop de 8 GiB) y puede ejecutarse en CPU mediante `transformers`, lo que lo hace viable para auditorías offline en estaciones de trabajo sin aceleradores dedicados.
+- Extracción de metadatos para catalogación de literatura científica: en un flujo de ingesta de artículos, el modelo genera el JSON de metadatos que alimenta un índice o base de datos, con validación posterior contra el esquema.
+- Evaluación comparativa de especialistas: sirve como referencia reproducible (checkpoint con SHA-256 verificado, evaluación con aritmética racional exacta) para medir cuánto gana un micro-modelo especializado frente al modelo base en una tarea acotada.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre N = 48 informes estrictamente reservados (semilla 42), aritmética racional exacta, RTX 3080 Laptop 8 GiB:
+Evaluación sobre N = 48 informes estrictamente held-out (`seed = 42`), aritmética racional exacta, RTX 3080 Laptop de 8 GiB.
 
 | Metrica | Qwen2.5-0.5B base | Aletheia-Scribe-0.5B |
 |---|---|---|
 | Cumplimiento estricto de esquema JSON | 0/48 (0,00%) | 48/48 (100,00%) |
 | Coincidencia exacta de los 7 campos | 0/48 (0,00%) | 48/48 (100,00%) |
-| F1 deteccion de fugas (TP/FP/FN/TN) | 0,0000 | 1,0000 (36/0/0/12) |
-| NLL objetivo en reservado (desde 0,2719) | 0,2719 | 0,0000 |
-| NLL retencion dominio base (desde 2,0399) | 2,0399 | 2,1840 (+0,1441) |
-| Throughput inferencia (RTX 3080) | 294,23 ms/llamada | 193,45 ms/llamada (362,71 tok/s) |
+| F1 de deteccion de higiene/fugas (TP/FP/FN/TN) | 0,0000 | 1,0000 (36/0/0/12) |
+| NLL objetivo held-out (desde 0,2719) | 0,2719 | 0,0000 |
+| NLL de retencion en dominio base (desde 2,0399) | 2,0399 | 2,1840 (+0,1441; F/L = 0,5300) |
+| Throughput de inferencia (RTX 3080) | 294,23 ms/llamada | 193,45 ms/llamada (362,71 tok/s) |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El perfil energético no fue registrado por modelo (solo se documenta el estado del host: 53-56 °C en reposo, 13,2 W, cero episodios de throttling térmico).
+La model card menciona además una auditoría externa multifamilia con barrido de manipulación de 1.428/1.428 y 16/16 teoremas Lean 4.36.0 verificados. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el entrenamiento usó un pico de 2.181 MiB; la inferencia en bfloat16 requiere aproximadamente 1 GB para pesos más overhead de activaciones, holgadamente por debajo de 4 GB.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; el autor midió en RTX 3080 Laptop (8 GiB) con 362,71 tok/s.
-- Cabe en GPU consumer: sí, en GTX 1650 4 GB, RTX 3050, RTX 4060 y superiores.
-- Opciones de despliegue: transformers (documentado), text-generation-inference (tag), endpoints compatibles; no se documentan GGUF, llama.cpp, Ollama ni vLLM.
-- Latencia y throughput: 193,45 ms por llamada y 362,71 tok/s medidos en RTX 3080 Laptop.
+- VRAM estimada para inferencia: no se documenta explícitamente; el entrenamiento alcanzó un pico de 2.181 MiB en una RTX 3080 Laptop de 8 GiB, por lo que la inferencia en precisión nativa cabe holgadamente en GPU de consumo.
+- GPU recomendadas: RTX 3080 Laptop (8 GiB) es la hardware de referencia usada en las mediciones publicadas; cualquier GPU con al menos ~3-4 GiB de VRAM debería ser suficiente para inferencia.
+- Cabe en GPU de consumo: sí, con margen amplio, al tratarse de un modelo de 502 millones de parámetros (checkpoint de 988 MB).
+- Opciones de despliegue: `transformers` (librería declarada en la model card), text-generation-inference y endpoints compatibles (tags del repositorio). No se documentan instrucciones para llama.cpp, Ollama ni vLLM.
+- Latencia y throughput: 193,45 ms por llamada y 362,71 tok/s en RTX 3080 Laptop, frente a 294,23 ms por llamada del modelo base en el mismo hardware.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Aletheia-Scribe-0.5B | 494 M | No disponible | Auditoria cientifica fail-closed, JSON estricto | Apache 2.0 | Hugging Face |
-| Qwen2.5-0.5B (base) | 494 M | 32.768 tokens (segun Qwen) | Proposito general | Apache 2.0 | Hugging Face |
-| Qwen2.5-0.5B-Instruct | 494 M | 32.768 tokens | Instrucciones generales | Apache 2.0 | Hugging Face |
+| Aletheia-Scribe-0.5B | 502.830.976 | no disponible | 48/48 esquema JSON, F1 higiene 1,0000 | Apache 2.0 | Hugging Face |
+| Qwen2.5-0.5B (base) | ~0,5B | no disponible | 0/48 esquema JSON, F1 higiene 0,0000 | Apache 2.0 | Hugging Face |
+| Otros especialistas de la coleccion Aletheia | no disponible | no disponible | no disponible | no disponible | Coleccion en Hugging Face |
 
-La comparación con alternativas de la misma categoría (micro-modelos especializados en verificación estructurada) no está disponible en la información proporcionada. Frente a su base, Aletheia-Scribe sacrifica retención de dominio general (NLL de retención sube de 2,0399 a 2,1840) a cambio de un rendimiento perfecto en su tarea acotada.
+La comparación natural es contra el propio modelo base Qwen2.5-0.5B, que falla por completo en la tarea de esquema JSON (0/48) y en detección de higiene (F1 0,0000), mientras que el especialista alcanza el 100% en ambas. El coste de esa especialización es una pérdida de retención en dominio general: la NLL de retención sube de 2,0399 a 2,1840 (+0,1441). No se dispone de datos de otros modelos comparables de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ámbito muy estrecho: solo está entrenado para metadatos de verificación científica e higiene; no es un modelo conversacional general ni un asistente.
-- Idioma: únicamente inglés; no se garantiza comportamiento en castellano ni en otros idiomas.
-- Degradación en dominio general: la NLL de retención del dominio base empeora un 7% aproximadamente (+0,1441 sobre 2,0399), por lo que no debe usarse para tareas fuera de su especialidad.
-- Riesgo de alucinación fuera de distribución: aunque el esquema JSON se cumple al 100% en el conjunto reservado, no hay garantía de corrección semántica en informes con estructura atípica.
-- Dependencia de infraestructura: su valor completo requiere el enrutador determinista y las puertas fail-closed de Foundation-0/aletheia; usarlo de forma aislada elimina las garantías.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías ni soporte; el modelo se distribuye tal cual.
-- Contexto no documentado por el autor: aunque el base soporta 32.768 tokens, no se confirma que el fine-tuning preserve esa ventana.
-- Perfil energético no medido por modelo: no hay datos fiables de consumo para planificación de costes.
-- Fecha de creación indicada como 2026-11-25, posterior a la fecha de esta ficha; verificar disponibilidad real del artefacto antes de integrarlo.
+- No es un asistente de propósito general: el autor indica explícitamente que debe situarse detrás de un router determinista de verificación y que su salida siempre debe validarse con un verificador estricto de esquema e higiene.
+- Pérdida de capacidad general: la NLL de retención en dominio base aumenta de 2,0399 a 2,1840 (+0,1441), lo que indica un deterioro medible fuera de la tarea especializada.
+- Riesgo de alucinación: no se documenta una evaluación específica de alucinación; el diseño fail-closed mitiga el impacto de salidas incorrectas, pero no las elimina.
+- Idioma: solo inglés según la model card; no hay soporte multilingüe declarado.
+- Longitud de contexto: no disponible en la información proporcionada, por lo que no puede garantizarse el procesamiento de informes largos.
+- Licencia: Apache 2.0, permisiva para uso comercial, heredada de Qwen2.5-0.5B; debe conservarse el aviso de licencia y atribución correspondiente.
+- Sesgos conocidos: no se documentan sesgos específicos en la información disponible.
+- Caveat de producción: las métricas de 100% se obtienen sobre 48 informes held-out de un dataset concreto; no hay evidencia publicada de generalización a dominios o formatos de informe distintos.
+- El recuento de parámetros del repositorio no está verificado por la plataforma; los datos de tamaño y VRAM provienen de la model card del autor.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ahrazzle/aletheia-scribe-0.5b
-- Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B
-- Licencia del base: https://huggingface.co/Qwen/Qwen2.5-0.5B/blob/main/LICENSE
-- Coleccion Aletheia Specialists: https://huggingface.co/collections/ahrazzle/aletheia-specialists-verified-local-micro-models-6b06db93095bca54db37fd87
-- Dataset: https://huggingface.co/datasets/ahrazzle/aletheia-specialists-s95-datasets
+- Colección Aletheia Specialists: https://huggingface.co/collections/ahrazzle/aletheia-specialists-verified-local-micro-models-6b06db93095bca54db37fd87
+- Dataset de entrenamiento: https://huggingface.co/datasets/ahrazzle/aletheia-specialists-s95-datasets
+- Repositorio Aletheia Method: https://github.com/Foundation-0/aletheia
 - Pull request de entrenamiento: https://github.com/Foundation-0/aletheia/pull/95
-- Repositorio Aletheia: https://github.com/Foundation-0/aletheia
-- ML-OS: https://github.com/Moissanite-Labs/ml-os
-- Aletheion: https://github.com/Foundation-0/aletheion
-- Weft: https://github.com/Moissanite-Labs/weft
-- Weft-Loom: https://github.com/Moissanite-Labs/weft-loom
-- SiliQuant: https://github.com/Moissanite-Labs/siliquant
-- SiliKernels: https://github.com/Moissanite-Labs/silikernels
-- Siliconcordat: https://github.com/siliconcordat/.github
+- Modelo base Qwen2.5-0.5B: https://huggingface.co/Qwen/Qwen2.5-0.5B
+- Licencia del modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B/blob/main/LICENSE

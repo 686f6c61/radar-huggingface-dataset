@@ -2,95 +2,93 @@
 
 ## Resumen
 
-Chronos-2 ONNX es la exportación al formato ONNX del modelo fundacional de series temporales amazon/chronos-2, realizada por el equipo de OpenSTEF para su uso dentro del ecosistema de predicción energética OpenSTEF. No se trata de un modelo nuevo: los pesos no se reentrenan ni se ajustan, sino que se reimplementan en ONNX los operadores que el trazador no soporta de forma nativa (media y suma con tolerancia a NaN, arcsinh y la reconfiguración de parches) y se exporta el grafo resultante en variantes estáticas y dinámicas, en fp32 e int8.
+OpenSTEF/chronos-2-onnx es la exportación a formato ONNX del modelo fundacional de series temporales `amazon/chronos-2`, publicada por el proyecto OpenSTEF para su uso en su ecosistema de previsión energética. No se trata de un modelo nuevo ni reentrenado: los pesos son idénticos a los del modelo original de Amazon y únicamente se ha reescrito el grafo computacional para hacerlo compatible con ONNX Runtime.
 
-El interés de esta ficha radica en que permite ejecutar un modelo fundacional de forecasting de series temporales sin depender de PyTorch, con un runtime ligero como ONNX Runtime y con la posibilidad de compilar a CoreML en la variante estática. El repositorio ocupa 3,3 GB y se distribuye bajo licencia Apache 2.0, la misma del modelo original.
+La relevancia de esta ficha radica en que facilita el despliegue en producción de un modelo fundacional de forecasting sin dependencias de PyTorch, con variantes estáticas y dinámicas, y con una versión cuantizada en int8 que reduce el tamaño del repositorio (3,3 GB en total). Está pensado para integrarse en pipelines de previsión de demanda eléctrica y renovables dentro de OpenSTEF, aunque al ser un export genérico de Chronos-2 puede emplearse en cualquier tarea de forecasting univariante o multivariante con covariables.
 
-La relevancia práctica está en el dominio energético: la ventana estática está dimensionada explícitamente para 60 días de contexto a resolución de 15 minutos y un horizonte de 7 días, con una serie objetivo y tres covariables, que es exactamente el patrón de carga y predicción de un sistema de gestión de red eléctrica.
+La información disponible sobre arquitectura interna, número de parámetros y datos de entrenamiento es limitada, ya que la model card se centra en los detalles de la exportación ONNX y remite al modelo base para esas especificaciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer fundacional para series temporales (arquitectura interna de amazon/chronos-2, no detallada en la informacion disponible) |
+| Arquitectura | Modelo fundacional de series temporales (Chronos-2); detalles internos no disponibles en la información proporcionada |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | 5760 pasos en la variante estatica (60 dias a 15 minutos); variable en las dinamicas |
-| Tipos de cuantizacion | fp32 (estatica y dinamica) e int8 (dinamica) |
-| Idiomas soportados | no aplica (modelo numerico de series temporales) |
+| Longitud de contexto | Hasta 5760 pasos en la variante estática (60 días a resolución de 15 minutos); las variantes dinámicas aceptan contexto variable |
+| Tipos de cuantizacion | fp32 (estática y dinámica) e int8 (dinámica) |
+| Idiomas soportados | no aplica (modelo numérico de series temporales) |
 | Licencia | apache-2.0 |
-| Formato de pesos | ONNX (static fp32, dynamic fp32, dynamic int8) |
+| Formato de pesos | ONNX (`chronos-2_static.onnx`, `chronos-2.onnx`, `chronos-2_int8.onnx`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es amazon/chronos-2, un modelo fundacional para pronóstico de series temporales. La model card del export no describe la arquitectura interna del transformer original ni los datos de entrenamiento (número de tokens, composición del corpus o si hubo ajuste por RLHF/DPO); esa información correspondería a la model card de amazon/chronos-2, no incluida en la información proporcionada.
+El modelo subyacente es `amazon/chronos-2`, un modelo fundacional para previsión de series temporales. La model card de esta exportación no detalla la arquitectura interna (número de capas, dimensión de atención, mecanismo exacto), por lo que esos datos deben consultarse en la ficha del modelo original. Lo que sí se documenta es que el export reimplementa en operadores ONNX equivalentes varias operaciones que el trazador de ONNX no soporta: la media y suma con conciencia de NaN, el arcsinh y el reshape de parches, además de recalcular el buffer de frecuencias del rotary embedding que el cargador original deja sin inicializar.
 
-La aportación técnica de este repositorio es exclusivamente de exportación. El grafo ONNX reimplementa con operadores equivalentes la media y la suma tolerantes a NaN, la función arcsinh y la reconfiguración de parches (patch reshape), y recalcula el buffer de frecuencias del embedding rotatorio que el cargador original deja sin inicializar. Las variantes estáticas congelan todas las dimensiones (batch de 4 series, contexto de 5760 pasos, horizonte de 672 pasos), lo que las hace aptas para CoreML y más rápidas de cargar, a cambio de aceptar una única ventana. Las variantes dinámicas dejan libres los ejes de contexto, horizonte y número de covariables. Cada variante se validó contra la referencia en PyTorch antes de publicarse.
+No se ha realizado ningún reentrenamiento ni ajuste fino: los pesos son los originales de Chronos-2. La exportación se validó comparando cada variante contra la referencia en PyTorch sobre entradas representativas, con desviaciones máximas de 2,098e-05 (estática fp32), 1,049e-05 (dinámica fp32) y 0,7608 (int8). La variante estática fija todas las dimensiones (batch de 4 series: 1 objetivo y 3 covariables, contexto de 5760 pasos, horizonte de 672 pasos), lo que la hace apta para CoreML y más rápida de cargar; las dinámicas dejan libres los ejes de contexto, horizonte y número de covariables, con horizonte máximo de 1344 pasos (14 días).
 
 ## Capacidades
 
-- Pronóstico de series temporales multivariante con covariables futuras conocidas.
-- Manejo de valores ausentes mediante operadores tolerantes a NaN en el grafo exportado.
-- Soporte de contexto largo: hasta 5760 pasos (60 días a 15 minutos) en la variante estática.
-- Horizonte de predicción de hasta 672 pasos (7 días a 15 minutos) en la variante estática.
-- Procesamiento por lotes de varias series simultáneas (4 series en la variante estática: una objetivo y tres covariables).
-- Ejecución sin PyTorch mediante ONNX Runtime; compilación a CoreML en la variante estática.
-- No soporta generación de texto, código, visión, tool calling ni razonamiento multi-step: es un modelo puramente numérico de forecasting.
+- Previsión de series temporales univariantes y multivariantes con covariables futuras.
+- Soporte de horizonte de predicción variable en las variantes dinámicas (hasta 1344 pasos, 14 días a resolución de 15 minutos).
+- Manejo de valores faltantes mediante operaciones NaN-aware en el grafo exportado.
+- Contexto largo en la variante estática (5760 pasos, equivalentes a 60 días a 15 minutos).
+- Inferencia sin PyTorch mediante ONNX Runtime.
+- Compatibilidad con CoreML en la variante estática fp32.
+- No dispone de capacidades de generación de texto, código, visión, tool calling ni agentes, al ser un modelo puramente numérico de forecasting.
 
 ## Casos de uso
 
-- Previsión de carga eléctrica a 7 días: con contexto de 60 días a 15 minutos y horizonte de 672 pasos, la variante estática encaja directamente en la planificación semanal de demanda de un operador de red.
-- Predicción de generación renovable: usar la serie de producción eólica o solar como objetivo y la previsión meteorológica como covariable futura, aprovechando el soporte nativo de `future_covariates`.
-- Despacho y equilibrado de red: la variante int8 reduce el tamaño del artefacto para despliegues con memoria limitada en nodos de borde de subestación, a costa de una desviación máxima frente a PyTorch de 0,8853.
-- Integración en pipelines OpenSTEF: el modelo se resuelve mediante `HubCheckpoint` y el fichero de metadatos adyacente a los pesos determina la ruta de inferencia, lo que simplifica el cambio de versión del checkpoint.
-- Pronóstico con covariables exógenas en entornos industriales: temperatura, calendario o variables de proceso como series auxiliares, hasta tres covariables en la variante estática y sin límite fijo en las dinámicas.
-- Despliegue en dispositivos Apple: la variante estática fp32 es elegible para CoreML, lo que permite ejecutar el pronóstico en local sin servidor.
-- Backtesting y evaluación de modelos: las variantes dinámicas permiten variar contexto y horizonte en tiempo de ejecución para reproducir configuraciones de validación distintas.
+- Previsión de demanda eléctrica a corto plazo: integrado en OpenSTEF mediante `HubCheckpoint`, el modelo genera previsiones a 7 o 14 días con resolución de 15 minutos usando como covariables temperatura, calendario o históricos de generación.
+- Gestión de activos renovables: predecir la producción eólica o solar con covariables meteorológicas futuras, aprovechando el soporte de `future_covariates` del grafo ONNX.
+- Despliegue en entornos sin PyTorch: la exportación ONNX permite ejecutar el modelo en servicios ligeros con ONNX Runtime, reduciendo el peso de dependencias en contenedores de producción.
+- Ejecución en dispositivos Apple: la variante estática fp32 es elegible para CoreML, lo que facilita la inferencia local en macOS o iOS para aplicaciones de monitorización energética.
+- Optimización de tamaño en edge: la variante int8 reduce el espacio en disco y memoria a costa de una desviación mayor (0,7608 frente a ~1e-05 en fp32), adecuada cuando el margen de error lo permite.
+- Sistemas de alerta temprana en redes de distribución: con contexto de 60 días el modelo captura estacionalidad semanal y diaria para detectar picos anómalos de consumo.
+- Investigación reproducible en forecasting: al mantener los pesos originales y publicar el pipeline de exportación (`openstef-checkpoints`), sirve como referencia para comparar implementaciones ONNX frente a PyTorch.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de precisión predictiva en la información disponible. La model card solo aporta métricas de fidelidad de la exportación frente a la referencia en PyTorch:
+No se han publicado resultados de benchmarks en la información disponible. La única métrica de rendimiento documentada es la desviación máxima frente a la referencia en PyTorch:
 
-| Variante | Precision | Formas estaticas | Desviacion maxima vs torch |
+| Variante | Precisión | Formas estáticas | Desviación máxima vs torch |
 |---|---|---|---|
-| chronos-2_static.onnx | fp32 | si | 9,537e-06 |
-| chronos-2.onnx | fp32 | no | 8,583e-06 |
-| chronos-2_int8.onnx | int8 | no | 0,8853 |
+| `chronos-2_static.onnx` | fp32 | sí | 2,098e-05 |
+| `chronos-2.onnx` | fp32 | no | 1,049e-05 |
+| `chronos-2_int8.onnx` | int8 | no | 0,7608 |
 
 ## Requisitos de hardware
 
-- El repositorio completo ocupa 3,3 GB, pero el peso en memoria depende de la variante descargada; no se detalla el tamaño individual de cada fichero.
-- La variante int8 está pensada para reducir tamaño y es la opción para entornos con memoria restringida.
-- VRAM estimada para inferencia: no disponible.
-- GPU recomendadas: no disponible; el modelo se ejecuta sobre ONNX Runtime, que soporta CPU y GPU, pero la model card no especifica aceleradores validados.
-- Cabe en GPU de consumo: no confirmado en la información disponible; la ejecución en CPU es viable por el uso de ONNX Runtime y por la exportación realizada con `torch=2.12.1+cpu`.
-- Opciones de despliegue: ONNX Runtime (versión de referencia 1.27.0), CoreML para la variante estática, e integración con OpenSTEF vía `HubCheckpoint`.
+- VRAM estimada: no disponible de forma explícita; el repositorio completo ocupa 3,3 GB, por lo que cada variante individual será sustancialmente menor, pero no se detalla el tamaño por archivo.
+- GPU recomendadas: no disponible; al ejecutarse con ONNX Runtime puede correr en CPU o GPU compatibles con los execution providers de ONNX Runtime.
+- Cabe en GPU de consumo: probablemente sí en función de la variante (int8 y fp32), pero no se confirma en la información proporcionada.
+- Opciones de despliegue: ONNX Runtime (tooling verificado con onnxruntime 1.27.0), CoreML para la variante estática fp32, e integración directa en OpenSTEF mediante `HubCheckpoint`.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| OpenSTEF/chronos-2-onnx | no disponible | 5760 pasos (estatico) | ONNX | apache-2.0 | Hugging Face |
-| amazon/chronos-2 | no disponible | no disponible en esta ficha | PyTorch (formato original) | apache-2.0 | Hugging Face |
-| Otros modelos fundacionales de series temporales | no disponible | no disponible | no disponible | no disponible | no disponible |
+| OpenSTEF/chronos-2-onnx | no disponible | hasta 5760 pasos (estática) / variable (dinámica) | apache-2.0 | ONNX | Hugging Face |
+| amazon/chronos-2 | no disponible | no disponible en esta ficha | apache-2.0 (según la exportación) | PyTorch (presumible) | Hugging Face |
+| Otros modelos fundacionales de forecasting | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparación relevante es frente al modelo original: chronos-2-onnx no modifica los pesos, solo el formato de ejecución, por lo que la calidad predictiva debería ser equivalente salvo por la desviación numérica indicada (del orden de 1e-05 en fp32).
+La comparativa se limita al modelo base, ya que no se han proporcionado datos de alternativas como TimesFM, Moirai o Lag-Llama en la información disponible.
 
 ## Limitaciones y advertencias
 
-- La variante estática solo acepta una ventana concreta: batch de 4 series, contexto de 5760 pasos y horizonte de 672 pasos. Cualquier otra configuración requiere una variante dinámica.
-- La cuantización int8 introduce una desviación máxima de 0,8853 frente a la referencia en PyTorch, muy superior a la del fp32; conviene validar la precisión en el caso de uso antes de desplegarla en producción.
-- El modelo base está entrenado para series temporales; no procesa texto ni otros dominios, y no dispone de capacidades de razonamiento o generación.
-- Sesgos conocidos: no documentados en la información disponible; al ser un modelo numérico, el riesgo principal es el mal rendimiento fuera de la distribución de entrenamiento del modelo original.
-- Riesgo de alucinación: no aplica en el sentido habitual, pero sí existe riesgo de pronósticos poco fiables en series con patrones no vistos o con covariables mal especificadas.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la atribución y los derechos sobre los pesos permanecen en los autores originales; el código de `openstef-checkpoints` está bajo MPL-2.0, que no se extiende a los pesos.
-- El campo `inference: false` en la model card indica que el modelo no está pensado para el pipeline de inferencia estándar de Hugging Face; debe consumirse a través de ONNX Runtime u OpenSTEF.
-- No se especifica la versión concreta del modelo fuente (`amazon/chronos-2 @ unknown`), lo que dificulta la trazabilidad exacta respecto a una revisión concreta del repositorio original.
+- La variante estática solo acepta una ventana concreta (batch 4, contexto 5760, horizonte 672); para cualquier otra configuración hay que usar una variante dinámica.
+- La cuantización int8 introduce una desviación máxima de 0,7608 frente a la referencia, muy superior a la de fp32 (~1e-05); debe evaluarse si ese error es aceptable en el caso de uso.
+- El horizonte máximo de las variantes dinámicas es de 1344 pasos (14 días a 15 minutos); no se soportan horizontes mayores sin cambiar de aproximación.
+- Los pesos no han sido reentrenados ni ajustados; el rendimiento depende íntegramente de Chronos-2 original.
+- No se documentan sesgos, riesgos de alucinación ni limitaciones idiomáticas porque el modelo opera sobre datos numéricos, no sobre texto.
+- La licencia apache-2.0 permite uso comercial, pero la atribución y los derechos sobre los pesos permanecen en los autores originales de Amazon; se recomienda citar su trabajo en publicaciones.
+- La herramienta de exportación (`openstef-checkpoints`) está bajo MPL-2.0, licencia que no se extiende a los pesos.
+- El modelo se publica con `inference: false` en los metadatos, lo que puede afectar a la carga automática desde algunas librerías de Hugging Face.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/OpenSTEF/chronos-2-onnx
+- Modelo en Hugging Face: https://huggingface.co/OpenSTEF/chronos-2-onnx
 - Modelo base: https://huggingface.co/amazon/chronos-2
+- Repositorio OpenSTEF: https://github.com/OpenSTEF/openstef
 - Herramienta de exportación: https://github.com/OpenSTEF/openstef-checkpoints
-- Proyecto OpenSTEF: https://github.com/OpenSTEF/openstef

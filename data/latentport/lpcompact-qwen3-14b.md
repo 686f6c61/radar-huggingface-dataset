@@ -2,109 +2,106 @@
 
 ## Resumen
 
-LPCompact-Qwen3-14B es un selector de compactación de memoria de atención entrenado por Simon P. Villani (latentport) para el modelo base Qwen/Qwen3-14B. No es un modelo de lenguaje completo: es un artefacto auxiliar, un checkpoint de 393.473 parámetros, que se integra en el runtime LatentPort para reducir el almacenamiento del KV-cache durante la inferencia de texto en BF16. Se expone a través de la API `state.compact()` y actúa puntuando los valores de atención en las capas 3, 15 y 31 del transformer base.
+LPCompact-Qwen3-14B es un selector de compactación de memoria de atención aprendido, desarrollado por Simon P. Villani (LatentPort) sobre el modelo base Qwen/Qwen3-14B. No es un modelo de lenguaje completo, sino un artefacto de inferencia que se expone a través de la API `state.compact()` de la librería LatentPort (versión 0.4.7 o superior) y que permite reducir el almacenamiento KV de la caché de atención durante la inferencia de contexto largo.
 
-El problema que aborda es el coste de memoria del KV-cache en contextos largos. En lugar de truncar o comprimir de forma heurística, el selector aprende qué entradas históricas conservar, manteniendo las posiciones originales y el reloj lógico de continuación. LatentPort recoge las claves y valores seleccionados en las cuarenta capas de atención del modelo Qwen3-14B.
+El selector puntúa los valores de atención en las capas 3, 15 y 31, y LatentPort recopila las claves y valores seleccionados en las cuarenta capas de atención del modelo, preservando las posiciones originales y el reloj lógico de continuación. El resultado es una compactación con ratio por defecto de 8× (configurable a 4×), con activación normal a partir de 32.768 posiciones físicas y una longitud lógica máxima de 40.960 tokens.
 
-Su relevancia es acotada pero concreta: permite extender la longitud lógica total hasta 40.960 tokens con una ratio de compactación por defecto de 8, preservando las primeras y últimas 512 posiciones y con un suelo de 1.024 posiciones. La activación normal comienza a partir de 32.768 posiciones físicas, y la compactación es intrínsecamente con pérdida, por lo que su utilidad depende de la tarea.
+Su relevancia actual radica en que aborda el cuello de botella de memoria KV en despliegues de contexto largo: reduce el almacenamiento de la caché de atención sin modificar los pesos del modelo base, y el resultado compactado admite append, guardado/carga y fork. El repositorio contiene únicamente el selector (`model.safetensors`, con 393.473 parámetros) y `config.json`; los pesos de Qwen3-14B se distribuyen por separado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Selector de compactación de memoria de atención sobre transformer Qwen3-14B (puntúa capas 3, 15 y 31) |
-| Parametros totales | 393.473 (selector); pesos del modelo base Qwen3-14B aparte |
+| Arquitectura | Selector de compactación de memoria de atención sobre Qwen/Qwen3-14B (transformer); puntúa valores de atención en capas 3, 15 y 31 |
+| Parametros totales | 393.473 (solo el selector; los pesos de Qwen3-14B son independientes) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Hasta 40.960 tokens de longitud lógica total (con compactación activa desde 32.768 posiciones físicas) |
-| Tipos de cuantizacion | No disponible; la ruta cualificada es BF16 |
-| Idiomas soportados | No disponible (heredados del modelo base Qwen3-14B) |
-| Licencia | Apache-2.0 (selector y código LatentPort); los pesos base de Qwen conservan su licencia upstream |
-| Formato de pesos | safetensors (`model.safetensors` para el selector; `config.json` con arquitectura, política y huellas de checkpoint) |
+| Longitud de contexto | 40.960 tokens de longitud lógica máxima; activación normal de la compactación a partir de 32.768 posiciones físicas |
+| Tipos de cuantizacion | Compatible con BF16, NF4 y GGUF (según etiquetas del Hub); ruta cualificada: inferencia de texto en BF16 con una sola secuencia |
+| Idiomas soportados | No disponible |
+| Licencia | Apache-2.0 (selector y código LatentPort); los modelos base Qwen y las dependencias mantienen sus licencias upstream |
+| Formato de pesos | safetensors (`model.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El selector opera como un módulo de puntuación sobre las representaciones de atención del Qwen3-14B congelado en BF16. Extrae características y supervisión derivada de la atención en las capas 3, 15 y 31, y decide qué entradas históricas del KV-cache conservar. LatentPort agrega las claves y valores seleccionados en las cuarenta capas de atención, manteniendo las posiciones originales y el reloj lógico de continuación. La política preserva las primeras y últimas 512 posiciones con un suelo de 1.024 posiciones, y la ratio por defecto es 8 (ajustable a `ratio=4` para retener más memoria).
+LPCompact es un selector de compactación de memoria de atención aprendido que opera sobre Qwen/Qwen3-14B. Puntúa los valores de atención en tres capas concretas (3, 15 y 31), y el runtime de LatentPort recopila las claves y valores seleccionados en las cuarenta capas de atención, conservando las posiciones originales y el reloj lógico de continuación. La política preserva las primeras y últimas 512 posiciones, con un suelo de 1.024 posiciones. El ratio por defecto es 8×, y puede ajustarse a 4× para retener más memoria.
 
-El entrenamiento se realizó en dos fases sobre el modelo base congelado. Una fase de calentamiento con etiquetas de registro usó 16 historias independientes de 16K y 256 actualizaciones AdamW. La fase de entrenamiento de utilidad empleó 32 historias adicionales de 4K, 8K, 16K y 32K, con 32 preguntas de estudio disjuntas por historia y 1.024 actualizaciones. Las etiquetas estiman el cambio en la salida en espacio de valores de una cabeza cuando se elimina una entrada histórica. El selector desplegado consume únicamente tensores de estado.
+El entrenamiento partió de un modelo base Qwen3-14B congelado en BF16, que proporcionó todas las características y la supervisión derivada de la atención. Se realizó un warm-up de etiquetas de registro con 16 historias independientes de 16K y 256 actualizaciones AdamW. El entrenamiento de utilidad utilizó 32 historias adicionales de 4K, 8K, 16K y 32K, con 32 preguntas de estudio disjuntas por historia y 1.024 actualizaciones. Las etiquetas estiman el cambio en la salida en espacio de valores de una cabeza cuando se elimina una entrada histórica. El selector desplegado toma únicamente tensores de estado.
 
 ## Capacidades
 
-- Compactación aprendida del KV-cache de Qwen3-14B mediante `state.compact()`.
-- Puntuación de valores de atención en las capas 3, 15 y 31 del modelo base.
+- Compactación de la caché KV de atención en contexto largo: reduce el almacenamiento de claves y valores con un ratio configurable (8× por defecto, 4× opcional).
+- Puntuación de valores de atención en las capas 3, 15 y 31 para seleccionar qué entradas históricas conservar.
 - Preservación de posiciones originales y del reloj lógico de continuación tras la compactación.
-- Ratio de compactación configurable (por defecto 8; `ratio=4` retiene más memoria).
-- Preservación de las primeras y últimas 512 posiciones, con suelo de 1.024 posiciones.
-- Soporte de `append`, guardado/carga y bifurcación (`fork`) del estado compactado.
+- Preservación de las primeras y últimas 512 posiciones de la historia, con un suelo de 1.024 posiciones.
+- Soporte de append, guardado/carga y fork sobre el estado compactado.
 - Controles de capacidad a nivel de sesión para reservar espacio a más entrada.
-- Inferencia de texto en BF16 de secuencia única como ruta cualificada.
-- No incorpora capacidades generativas propias: hereda las del Qwen3-14B subyacente.
+- Inferencia de texto en BF16 con una sola secuencia (ruta cualificada); compatibilidad declarada con NF4 y GGUF.
+- No es un modelo generativo autónomo: las capacidades de generación, razonamiento, código o tool calling dependen del modelo base Qwen3-14B.
 
 ## Casos de uso
 
-- Recuperación de hechos en conversaciones largas: con `history` fijado al contexto a retener, el selector conserva entradas relevantes y permite preguntar por datos como un nombre en clave tras decenas de miles de tokens, reduciendo el KV-cache a 1/8.
-- Búsqueda de funciones en repositorios de código: en el panel de evaluación, la tarea de búsqueda de funciones de repositorio retuvo 23/32 aciertos con compactación 8× frente a 32/32 con memoria completa, útil para asistentes de código con historiales extensos.
-- Consulta de decisiones recientes: la tarea "latest decision" obtuvo 18/32 con compactación frente a 32/32 con memoria completa, adecuada para agentes que deben recordar la última decisión de una sesión larga.
-- Búsqueda de registros estructurados: 25/32 con compactación frente a 26/32 con memoria completa, escenario de extracción de campos en documentos largos donde la compactación apenas degrada.
-- Búsqueda documental de dos saltos: 8/32 con compactación frente a 9/32 con memoria completa, para pipelines de pregunta-respuesta sobre documentación extensa con razonamiento multi-salto.
-- Sesiones con bifurcación de estado: el soporte de `fork` y guardado/carga permite explorar varias continuaciones desde un mismo contexto compactado sin recalcular el prefill.
-- Despliegue con restricciones de VRAM: al reducir el almacenamiento de atención, permite mantener contextos de hasta 40.960 tokens lógicos en GPUs con memoria limitada, siempre que se acepte la pérdida de calidad asociada.
+- Atención al cliente con historiales largos: se compacta el estado KV de conversaciones multi-turno de decenas de miles de tokens antes de continuar el diálogo, reduciendo el almacenamiento de la caché de atención hasta 8× y permitiendo mantener el contexto histórico sin agotar la VRAM.
+- Análisis de repositorios y código: en tareas de búsqueda de funciones en repositorios extensos (uno de los paneles evaluados), se compacta la historia de contexto de código antes de formular preguntas de seguimiento, manteniendo el reloj lógico y las posiciones originales.
+- Recuperación de documentos de dos saltos: para flujos de pregunta-respuesta sobre documentación extensa, se compacta el estado tras el prefill y se consulta el estado resultante, con la advertencia de que la compactación es con pérdida y dependiente de la tarea.
+- Sesiones de investigación con bifurcación: gracias al soporte de fork y guardado/carga del estado compactado, se pueden explorar varias ramas de una misma sesión larga sin repetir el prefill completo.
+- Búsqueda de registros estructurados: en consultas sobre registros tabulares o JSON extensos, la compactación permite retener el histórico relevante con un ratio de 8× y preservar las posiciones iniciales y finales de la ventana.
+- Optimización de despliegues vLLM: integración en pipelines de inferencia con vLLM para reducir la huella de memoria KV en cargas de trabajo de contexto largo, reservando capacidad de sesión para más entrada entrante.
+- Evaluación de agentes de múltiples pasos: al soportar append sobre el estado compactado, se puede encadenar la compactación entre pasos de un agente para mantener el contexto operativo acotado.
 
 ## Benchmarks y rendimiento
 
-Datos de la model card, sobre tareas sintéticas de recuperación con decodificación greedy (una semilla de entrenamiento; una respuesta es correcta solo si produce todos los tokens canónicos y un token de parada válido):
+Resultados publicados en la model card (evaluación con selector congelado frente a modelo BF16 sin comprimir; ocho sondas por historia, ocho historias independientes por longitud; decodificación greedy):
 
-| Tokens de historial | Memoria completa | Compactación 8× | Respuestas de memoria completa retenidas |
+| Tokens de historia | Memoria completa | Compactación 8× | Respuestas de memoria completa retenidas |
 | ---: | ---: | ---: | ---: |
 | 16.384 | 44/64 | 24/64 | 21/44 |
 | 32.768 | 55/64 | 50/64 | 50/55 |
 
 | Tarea (ambas longitudes combinadas) | Memoria completa | Compactación 8× | Perdidas tras compactar | Ganadas tras compactar |
 | --- | ---: | ---: | ---: | ---: |
-| Búsqueda de funciones de repositorio | 32/32 | 23/32 | 9 | 0 |
+| Búsqueda de funciones en repositorio | 32/32 | 23/32 | 9 | 0 |
 | Última decisión | 32/32 | 18/32 | 14 | 0 |
-| Búsqueda de registro estructurado | 26/32 | 25/32 | 3 | 2 |
-| Búsqueda documental de dos saltos | 9/32 | 8/32 | 2 | 1 |
+| Búsqueda de registros estructurados | 26/32 | 25/32 | 3 | 2 |
+| Búsqueda de documentos de dos saltos | 9/32 | 8/32 | 2 | 1 |
 
-El panel de 16K fuerza deliberadamente la compactación por debajo del umbral de activación de la versión, y su pérdida de respuestas es la razón por la que la activación normal comienza en 32K.
+La evaluación a 16K fuerza deliberadamente la compactación por debajo del umbral de activación de la release, y su pérdida de respuestas es la razón por la que la activación normal comienza a 32K. Los resultados provienen de una única semilla de entrenamiento y de tareas sintéticas de recuperación.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el selector añade 393.473 parámetros, mientras que el coste dominante es el Qwen3-14B en BF16 más el KV-cache compactado.
-- GPU recomendadas: no disponible en la información proporcionada.
-- Compatibilidad con GPU de consumo: no disponible; el Qwen3-14B en BF16 requiere memoria considerable y la ruta cualificada exige CUDA PyTorch.
-- Opciones de despliegue: runtime LatentPort 0.4.7 o superior, Python 3.11+, PyTorch con CUDA y dependencias del backend BF16. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
-- Restricción de ruta: inferencia de texto en BF16 de secuencia única con checkpoint fijado y ajustes de posición nativos.
+- VRAM estimada para inferencia: no disponible de forma específica; depende del modelo base Qwen3-14B y del backend. La compactación reduce el almacenamiento KV de atención, no los pesos del modelo base ni toda la memoria de trabajo pico.
+- GPU recomendadas: no disponible en la información proporcionada; la ruta cualificada requiere CUDA PyTorch y dependencias del backend BF16.
+- GPU de consumo: no disponible; el modelo base de 14B en BF16 no cabe en GPUs de consumo típicas sin cuantización, y se declara compatibilidad con NF4 y GGUF, aunque la ruta cualificada es BF16.
+- Opciones de despliegue: runtime LatentPort 0.4.7 o superior con Python 3.11+ y CUDA PyTorch; etiquetas de compatibilidad con vLLM, NF4 y GGUF.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| LPCompact-Qwen3-14B | 393.473 (selector) + Qwen3-14B | Hasta 40.960 tokens lógicos | Compactación aprendida de KV-cache | Apache-2.0 | Hugging Face (0 descargas) |
-| Qwen3-14B (base) | 14B | Contexto nativo del base | Modelo de lenguaje completo | Licencia upstream de Qwen | Hugging Face |
-| Alternativas de compresión de KV-cache | No disponible | No disponible | No disponible | No disponible | No disponible |
+No se dispone de comparativas publicadas frente a otros selectores de compactación de caché KV en la información proporcionada. Como referencia del modelo base sobre el que opera:
 
-No se dispone de datos de benchmarks comparativos con otras técnicas de compresión de KV-cache en la información proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| LPCompact-Qwen3-14B (selector) | 393.473 (selector) sobre Qwen3-14B | 40.960 tokens lógicos | Apache-2.0 | Hugging Face (55 descargas, 0 likes) |
+| Qwen/Qwen3-14B | 14B (modelo base) | No disponible en esta ficha | Licencia upstream de Qwen | Hugging Face |
+| Otros selectores de compactación KV | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- La compactación es con pérdida y depende de la tarea; en el panel de 16K la retención cae a 21/44 respuestas correctas de memoria completa.
-- Reduce el almacenamiento de KV de atención, no los pesos del modelo base ni toda la memoria de trabajo pico.
+- La compactación es con pérdida y dependiente de la tarea: en el panel de "última decisión" se perdieron 14 de 32 respuestas correctas con memoria completa.
+- Reduce el almacenamiento KV de atención, pero no los pesos del modelo base ni toda la memoria de trabajo pico.
 - Un origen compactado no puede pasarse actualmente a un bridge.
 - La calidad medida en un modelo, backend o panel de tareas no debe asumirse para otro.
-- Los resultados provienen de una sola semilla de entrenamiento y de tareas sintéticas de recuperación.
-- Las respuestas exactas dependen del modelo base y del historial.
-- La ruta cualificada es solo BF16, secuencia única, con checkpoint fijado y ajustes de posición nativos.
-- Licencia Apache-2.0 para selector y código; los pesos base de Qwen y las dependencias del runtime conservan sus licencias upstream, que deben revisarse para uso comercial.
-- Riesgo de alucinación y sesgos: no documentados específicamente para el selector; heredados del Qwen3-14B subyacente.
-- Idiomas soportados: no disponibles en la información proporcionada.
+- Los resultados proceden de una única semilla de entrenamiento y de tareas sintéticas de recuperación; las respuestas exactas dependen del modelo base y de la historia.
+- La activación normal de la compactación comienza a 32.768 posiciones físicas; por debajo de ese umbral las historias cortas no se modifican por defecto, y forzar la compactación a 16K degrada el rendimiento.
+- La ruta cualificada es inferencia de texto en BF16 con una sola secuencia y configuración de posiciones nativa; otros backends (NF4, GGUF) están declarados como compatibles, pero no cualificados.
+- Licencia Apache-2.0 para el selector y el código LatentPort; los modelos base Qwen y las dependencias del runtime conservan sus licencias upstream, que deben verificarse para uso comercial.
+- Sesgos conocidos: no disponibles.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/latentport/LPCompact-Qwen3-14B
-- GitHub: https://github.com/LatentPort/latentport
-- PyPI: https://pypi.org/project/latentport/
+- Modelo en Hugging Face: https://huggingface.co/latentport/LPCompact-Qwen3-14B
+- Repositorio GitHub de LatentPort: https://github.com/LatentPort/latentport
+- Paquete PyPI: https://pypi.org/project/latentport/
 - Guía de instalación: https://github.com/LatentPort/latentport/blob/main/docs/installation.md
-- API: https://github.com/LatentPort/latentport/blob/main/docs/api.md
+- Documentación de la API: https://github.com/LatentPort/latentport/blob/main/docs/api.md
 - Perfil del autor: https://au.linkedin.com/in/simon-villani
 - Modelo base: https://huggingface.co/Qwen/Qwen3-14B

@@ -2,95 +2,82 @@
 
 ## Resumen
 
-CRE-Router estimators es un conjunto de clasificadores de calidad publicados por Yasmin Moslem y colaboradores como artefacto del sistema *Cluster, Route, Escalate* (CRE), un enrutador y cascada de LLM disenado para hardware autoalojado. Cada estimador es un fine-tuning de ModernBERT-base que recibe una pregunta junto con la respuesta de un modelo concreto y devuelve la probabilidad de que esa respuesta sea correcta. El enrutador escala la consulta al modelo fuerte solo cuando esa probabilidad no supera 0,5.
+`ymoslem/cre-router-estimators-cv` es un repositorio de estimadores de calidad (quality estimators) que forman la etapa 2 del sistema *Cluster, Route, Escalate* (CRE-Router), desarrollado por Yasmin Moslem y colaboradores. Cada estimador es un clasificador ModernBERT-base que recibe una pregunta, la respuesta de un modelo concreto y la longitud de esa respuesta en tokens, y devuelve la probabilidad de que la respuesta sea correcta. El router escala la consulta al modelo fuerte salvo que esa probabilidad supere 0,5.
 
-El repositorio no contiene un unico modelo, sino 16 checkpoints independientes, cada uno entrenado sobre las respuestas de un modelo especifico (VibeThinker-1.5B, Gemma4-26B, Gemma4-E2B, Gemma4-E4B, Qwen3-4B-Instruct) a los conjuntos de entrenamiento de tres benchmarks (AIME, TeleMath y TeleQnA). La relevancia practica esta en que permite implementar cascadas de inferencia con ahorro de latencia y coste: las consultas faciles se resuelven con el modelo pequeno y solo las dudosas pasan al grande.
+El repositorio agrupa 16 checkpoints independientes, uno por combinación de benchmark (AIME, TeleMath, TeleQnA) y modelo evaluado (VibeThinker-1.5B, Gemma4-26B, Gemma4-E2B, Gemma4-E4B, Qwen3-4B-Instruct), con y sin razonamiento activado. Es relevante porque permite construir cascadas de inferencia que reduzcan latencia y coste en hardware autoalojado, decidiendo de forma adaptativa cuándo basta un modelo pequeño y cuándo hace falta escalar a uno grande.
 
-Arquitectura transformer encoder (ModernBERT-base), contexto de hasta 4096 tokens en los estimadores de AIME y TeleMath y 512 en los de TeleQnA, licencia MIT y pesos en safetensors. El repositorio ocupa 9,6 GB por acumular los 16 checkpoints.
+La arquitectura base es ModernBERT-base, con contextos de entrada de hasta 4.096 tokens para AIME y TeleMath y de 512 tokens para TeleQnA. El repositorio ocupa 9,6 GB e incluye, por cada carpeta, el checkpoint, su tokenizador, `cv.json` con la configuración de validación cruzada y `oof.jsonl` con las puntuaciones out-of-fold.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (ModernBERT-base) con cabeza de clasificacion de secuencias |
-| Parametros totales | no disponible (hereda el tamano de ModernBERT-base; el autor no lo declara) |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | 4096 tokens (AIME y TeleMath); 512 tokens (TeleQnA) |
-| Tipos de cuantizacion | no disponible (solo se publican pesos safetensors sin cuantizar) |
-| Idiomas soportados | ingles (en) |
+| Arquitectura | ModernBERT-base (encoder transformer) para clasificación de secuencias |
+| Parametros totales | No disponible en la información proporcionada (modelo base: ModernBERT-base) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 4.096 tokens (AIME y TeleMath); 512 tokens (TeleQnA) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Inglés (en) |
 | Licencia | MIT |
-| Formato de pesos | safetensors |
-| Tarea | Clasificacion de texto binaria (probabilidad de respuesta correcta) |
-| Modelo base | answerdotai/ModernBERT-base |
-| Numero de checkpoints | 16 subcarpetas independientes |
-| Tamano del repositorio | 9,6 GB |
+| Formato de pesos | safetensors (checkpoints por subcarpeta con tokenizador incluido) |
 
 ## Arquitectura y entrenamiento
 
-Cada estimador es un ModernBERT-base adaptado a clasificacion binaria mediante `AutoModelForSequenceClassification`. La entrada combina la pregunta, la respuesta candidata y la longitud de la respuesta en tokens, formateada por la funcion `format_qe_input` del paquete `cre_router.qe`; la clase `QEClassifier` encapsula el paso completo. El modelo base es un encoder transformer con atencion eficiente y soporte de secuencias largas, lo que permite procesar respuestas de razonamiento extensas dentro de los 4096 tokens de entrada.
+Cada estimador es un `AutoModelForSequenceClassification` basado en `answerdotai/ModernBERT-base`. La entrada se construye con `format_qe_input` del módulo `cre_router.qe` y combina la pregunta, la respuesta del modelo y la longitud de la respuesta en tokens. La salida es una probabilidad de corrección que el router compara con un umbral de 0,5.
 
-El entrenamiento se realizo por separado para cada combinacion de benchmark y modelo evaluado. Se uso tasa de aprendizaje 2e-5, hasta 10 epocas y tamano de lote 64 con acumulacion de gradiente 4, sobre 1 o 2 GPU A100 segun la configuracion. La seleccion del numero de epocas se hizo mediante validacion cruzada de 5 particiones agrupadas por pregunta con semilla 42, y el modelo final se reentreno sobre todas las respuestas de entrenamiento. Cada carpeta incluye el checkpoint, su tokenizer, `cv.json` con los ajustes de validacion cruzada y la epoca elegida, y `oof.jsonl` con las puntuaciones out-of-fold. No se documenta en la informacion disponible el volumen total de tokens de entrenamiento ni el uso de RLHF o DPO, que no aplican a un clasificador de este tipo.
+El entrenamiento se realizó por separado para cada combinación de benchmark y modelo evaluado, sobre las respuestas graduadas de ese modelo a las preguntas de entrenamiento del benchmark correspondiente. Se usó validación cruzada de 5 folds agrupada por pregunta (semilla 42) para elegir el número de épocas entre 1 y 10, y después se reentrenó con todas las respuestas de entrenamiento. Hiperparámetros: learning rate 2e-5, batch size 64, hasta 10 épocas, con `--grad-accum 4` para mantener el batch en una GPU de 48 GB. El entrenamiento se sirvió en una o dos A100. Los valores por defecto corresponden a `cre qe-train` del paquete `cre-router` versión 0.7.0 o superior.
 
 ## Capacidades
 
-- Estimacion de calidad: devuelve la probabilidad de que una respuesta generada por un modelo concreto sea correcta.
-- Enrutamiento y cascada: integrado en CRE-Router para decidir si una consulta se resuelve con el modelo pequeno o se escala al fuerte segun un umbral de 0,5.
-- Clasificacion de texto binaria sobre pares pregunta-respuesta con contexto largo (hasta 4096 tokens).
-- Procesamiento de respuestas de razonamiento extensas, incluyendo las generadas con modo de razonamiento activado (variantes `think`).
-- Especializacion por modelo evaluado: cada checkpoint esta calibrado para las respuestas de un modelo concreto, no es un estimador generico.
-- Dominios cubiertos: matematicas de competicion (AIME) y telecomunicaciones (TeleMath, TeleQnA).
-- Solo ingles.
-- No soporta tool calling, generacion de texto, vision ni audio; es exclusivamente un clasificador.
+- Estimación de calidad de respuestas: devuelve la probabilidad de que una respuesta generada por un modelo concreto sea correcta para una pregunta dada.
+- Clasificación de texto con contexto largo: hasta 4.096 tokens en los estimadores de AIME y TeleMath, lo que permite incluir respuestas extensas con cadenas de razonamiento.
+- Soporte de routing en cascadas: integrado en CRE-Router para decidir si se escala una consulta a un modelo mayor.
+- Evaluación por lotes: el comando `cre qe-score` puntúa ficheros de generaciones (`*_generations.jsonl`) y produce `scores.jsonl`.
+- Cobertura de múltiples modelos evaluados: VibeThinker-1.5B, Gemma4-26B, Gemma4-E2B, Gemma4-E4B y Qwen3-4B-Instruct, con variantes con y sin razonamiento.
+- No dispone de generación de texto, tool calling, capacidades de agente, visión ni audio: es exclusivamente un clasificador.
 
 ## Casos de uso
 
-- Cascada de inferencia en produccion: desplegar un modelo pequeno (por ejemplo Gemma4-E2B) como primera linea y usar el estimador `tm1x_e2b` para decidir si la respuesta se acepta o se escala a Gemma4-26B, reduciendo latencia media en consultas faciles.
-- Enrutamiento con presupuesto de latencia: en un servicio autoalojado con GPUs limitadas, usar las probabilidades del estimador como senal para cumplir objetivos de tiempo de respuesta sin degradar la precision.
-- Evaluacion automatica de respuestas: emplear el checkpoint correspondiente para puntuar la calidad de las salidas de un modelo en dominios matematicos o de telecomunicaciones sin intervencion humana.
-- Filtrado de datos sinteticos: descartar respuestas de baja probabilidad de correccion antes de incorporarlas a un conjunto de entrenamiento o a un pipeline de destilacion.
-- Control de calidad en asistentes tecnicos: en un asistente de soporte de telecomunicaciones, usar `tq1x_q4bi` para marcar respuestas de Qwen3-4B-Instruct que conviene revisar o escalar.
-- Investigacion en routing de LLM: reproducir los experimentos del paper CRE con los mismos estimadores y las puntuaciones publicadas en `ymoslem/cre-decision-scores`.
-- Monitorizacion de deriva: comparar la distribucion de probabilidades del estimador sobre trafico real para detectar cuando el modelo pequeno empieza a fallar mas de lo esperado.
+- Enrutamiento adaptativo en producción: dado un modelo pequeño y uno grande, el estimador puntúa la respuesta del pequeño y solo se escala al grande si la probabilidad de corrección no supera 0,5, reduciendo coste y latencia media.
+- Cascadas de razonamiento en matemáticas: con los estimadores de AIME entrenados sobre VibeThinker-1.5B, se puede decidir cuándo una respuesta de un modelo de 1,5B es fiable y cuándo conviene invocar un modelo mayor.
+- Evaluación de calidad en dominios técnicos: los estimadores de TeleMath y TeleQnA permiten filtrar respuestas de modelos en preguntas de telecomunicaciones antes de servirlas al usuario.
+- Control de coste en hardware autoalojado: al puntuar respuestas localmente con un encoder pequeño, se evita lanzar el modelo grande en consultas que el modelo pequeño ya resuelve correctamente.
+- Monitorización de deriva de modelos: puntuar periódicamente las respuestas de un modelo desplegado con el estimador correspondiente permite detectar caídas de calidad sin anotación humana.
+- Selección de variante de inferencia: comparar estimadores con razonamiento activado y desactivado (por ejemplo `tm1x_e2b` frente a `tm1x_e2bthink`) ayuda a decidir si merece la pena activar el modo razonamiento para un modelo dado.
+- Investigación en routing de LLM: los ficheros `oof.jsonl` y `cv.json` permiten reproducir y comparar estrategias de enrutamiento sobre las puntuaciones out-of-fold.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a las puntuaciones de decision sobre respuestas de test en el dataset `ymoslem/cre-decision-scores` y al paper arXiv:2606.27457 para los resultados de enrutamiento, pero no incluye cifras de MMLU, HumanEval, GSM8K ni metricas de clasificacion (AUROC, precision, recall) en el propio repositorio.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica que las puntuaciones de los estimadores sobre las respuestas de test están en el dataset `ymoslem/cre-decision-scores`, pero no incluye cifras en el texto proporcionado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; al derivar de ModernBERT-base (encoder de aproximadamente 150 millones de parametros), cada checkpoint individual cabe holgadamente en una GPU consumer, pero el autor no publica cifras.
-- GPU de entrenamiento documentadas: 1 o 2 A100 por estimador, segun la configuracion.
-- GPU recomendadas para inferencia: cualquier GPU consumer moderna (RTX 3060 en adelante) es suficiente para un checkpoint individual; para servir varios estimadores en paralelo conviene una GPU con mas memoria.
-- Cabe en GPU consumer: si, para un checkpoint individual; el repositorio completo de 9,6 GB requiere planificacion de almacenamiento.
-- Opciones de despliegue: transformers con `AutoModelForSequenceClassification` y `subfolder` para cargar cada checkpoint; el paquete `cre-router` envuelve el paso en `cre_router.qe.QEClassifier`. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explícita; al tratarse de ModernBERT-base, el checkpoint completo cabe holgadamente en GPUs de consumo, aunque el tamaño exacto por subcarpeta no se detalla.
+- GPU recomendadas: el entrenamiento se realizó en A100 (una o dos, con 48 GB de VRAM para el batch de 64 con acumulación de gradiente 4); para inferencia no se especifican GPU concretas.
+- GPU de consumo: no disponible; por el tamaño del modelo base es previsible que quepa en RTX 4090 y gamas similares, pero no se confirma en la información.
+- Opciones de despliegue: carga directa con `transformers` (`AutoModelForSequenceClassification` y `AutoTokenizer` con `subfolder`); puntuación por lotes con el comando `cre qe-score` del paquete `cre-router`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Funcion | Licencia |
-|---|---|---|---|---|---|
-| CRE-Router estimators (este) | Encoder clasificador | no disponible (base ModernBERT-base) | 4096 / 512 | Estimar calidad de respuestas para routing | MIT |
-| ModernBERT-base | Encoder | no disponible en la informacion | no disponible | Modelo base generalista | no disponible |
-| RouteLLM (enrutadores) | Diversos | no disponible | no disponible | Enrutamiento entre modelos fuerte y debil | no disponible en la informacion |
-
-No se dispone de datos de rendimiento comparativo entre estas alternativas en la informacion proporcionada. La diferencia principal de CRE-Router frente a enrutadores genericos es que sus estimadores estan especializados por modelo evaluado y por benchmark, y que el sistema esta pensado para hardware autoalojado con objetivos de latencia.
+No disponible. La información proporcionada no incluye comparativas con otros estimadores de calidad ni con modelos de routing alternativos.
 
 ## Limitaciones y advertencias
 
-- Cada checkpoint solo es valido para las respuestas del modelo concreto con el que fue entrenado; usarlo con otro modelo invalida la calibracion.
-- Cobertura de dominios limitada: matematicas de competicion (AIME) y telecomunicaciones (TeleMath, TeleQnA); no hay evidencia de generalizacion a otros dominios.
-- Solo ingles; no se documenta soporte multilingue.
-- Riesgo de falsos positivos y negativos en la estimacion: aceptar una respuesta incorrecta o escalar innecesariamente una correcta; el umbral de 0,5 es fijo en el diseno del sistema y no se documenta su sensibilidad.
-- Los benchmarks son pequenos y especializados, por lo que las probabilidades pueden estar mal calibradas fuera de la distribucion de entrenamiento.
-- No se publican metricas de calibracion ni de rendimiento de clasificacion en el repositorio.
-- El repositorio acumula 16 checkpoints (9,6 GB); desplegar solo el subdirectorio necesario para evitar cargas innecesarias.
-- Licencia MIT permite uso comercial, pero el modelo base ModernBERT-base tiene su propia licencia que conviene verificar antes de un despliegue en produccion.
-- No apto para generacion de texto, tool calling ni tareas multimodales.
+- Cada estimador está especializado en un benchmark y un modelo concretos: `tm1x_e2b` puntúa respuestas de Gemma4-E2B en TeleMath y no debe usarse para otros modelos o dominios sin reentrenar.
+- El umbral de decisión (0,5) es una elección del sistema CRE-Router; no se documenta su calibración por benchmark en la información disponible.
+- Solo soporta inglés (`language: en`), lo que limita su uso en consultas en castellano u otros idiomas.
+- La longitud máxima de entrada es de 512 tokens en TeleQnA, por lo que respuestas más largas se truncan y la puntuación puede degradarse.
+- El repositorio ocupa 9,6 GB por incluir 16 checkpoints, tokenizadores y ficheros auxiliares; conviene descargar solo la subcarpeta necesaria.
+- Licencia MIT: permite uso comercial, pero se recomienda citar el paper asociado.
+- Riesgo de alucinación del estimador: al ser un clasificador de probabilidad, puede asignar alta confianza a respuestas incorrectas; no se documentan métricas de calibración en la información disponible.
+- Algunos estimadores no se usaron en el paper (`tm2x_e2b`, `tm2x_e2bthink`, `tq1x_e2b`, `tq2x_q4bi`), por lo que su validación empírica es menor.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ymoslem/cre-router-estimators-cv
-- Dataset de puntuaciones de decision: https://huggingface.co/datasets/ymoslem/cre-decision-scores
+- Repositorio en Hugging Face: https://huggingface.co/ymoslem/cre-router-estimators-cv
+- Dataset de datos de entrenamiento: https://huggingface.co/datasets/ymoslem/cre-router-estimator-data
+- Dataset de puntuaciones de decisión: https://huggingface.co/datasets/ymoslem/cre-decision-scores
 - Repositorio GitHub de CRE-Router: https://github.com/ymoslem/CRE-Router
 - Paper (arXiv): https://arxiv.org/abs/2606.27457
-- Modelo base ModernBERT-base: https://huggingface.co/answerdotai/ModernBERT-base
+- Modelo base: https://huggingface.co/answerdotai/ModernBERT-base

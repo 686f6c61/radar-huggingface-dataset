@@ -5,7 +5,7 @@
   "author": "jmclean",
   "url": "https://huggingface.co/jmclean/esp32-word-predictor",
   "created_at": "2026-12-16T09:38:17.000Z",
-  "updated_at": "2026-12-16T09:48:36.000Z",
+  "updated_at": "2026-12-19T04:29:52.000Z",
   "license": "cc-by-4.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

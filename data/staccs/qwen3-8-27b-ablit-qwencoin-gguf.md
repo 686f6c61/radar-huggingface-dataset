@@ -2,53 +2,46 @@
 
 ## Resumen
 
-`staccs/Qwen3.8-27B-Ablit-Qwencoin-GGUF` es un repositorio GGUF de terceros publicado por el usuario `staccs` que empaqueta una cuantizacion ternaria (PTQ1_0/TQ1_0) del modelo abliterado `huihui-ai/Huihui-Qwen3.8-27B-abliterated-GGUF`, derivado a su vez de la base `Qwen/Qwen3.8-27B`. El archivo de pesos principal ocupa 6,16 GiB en un unico GGUF y declara una ventana de contexto de 262.144 tokens. El modelo base tiene 26.895.998.464 parametros segun los metadatos del Hub.
+`staccs/Qwen3.8-27B-Ablit-Qwencoin-GGUF` es un repositorio GGUF publicado por el usuario staccs que empaqueta una receta reproducible para construir una variante "abliterated" y ternaria del modelo Qwen3.8-27B de 27.000 millones de parámetros. El modelo subyacente es `huihui-ai/Huihui-Qwen3.8-27B-abliterated-GGUF`, una versión abliterated del Qwen3.8-27B original de Qwen, cuantizada en formato ternario PTQ1_0 (tipo GGML 143) mediante el pipeline Ternary-Bonsai.
 
-La particularidad del repositorio no reside en los pesos, sino en una capa de archivos auxiliares ("sidecar") que el autor denomina Qwencoin companion stack: safetensors con circuitos, matrices QWork/1, tablas precalculadas, plantilla de chat en Jinja y scripts de verificacion. La propia model card aclara de forma explicita que ninguno de esos archivos es leido por el forward pass de llama.cpp, y que el estado de la "bake" es abierto, con la fila `forward-reads-circuit` del gate en estado `fail`.
-
-Su relevancia es, por tanto, acotada y de caracter experimental: sirve como ejemplo de cuantizacion ternaria agresiva de un modelo de ~27B para ejecucion en memoria reducida (6,16 GiB), pero las afirmaciones sobre circuitos embebidos en pesos no estan verificadas y el repositorio no registra descargas ni likes en el momento de la consulta.
+El repositorio no contiene los pesos del modelo base ni el GGUF inyectado final (por cuota de almacenamiento de la cuenta), sino la receta determinista, los sidecars de la "Qwencoin companion stack" (circuitos SHA-256, matrices QWork/1 INT16 y warrants Leanify/1) y las herramientas de verificación. Su relevancia radica en que documenta un formato ternario experimental de 6,16 GiB con contexto de 262.144 tokens, pero requiere un fork específico de llama.cpp (PrismML-Eng) que aún no está integrado en el repositorio oficial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia `qwen35` en GGUF; `model_type: qwen3_5`, `Qwen3_5ForConditionalGeneration`) |
-| Parametros totales | 26.895.998.464 (~27B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer híbrido con atención ternaria (Bonsai ternary hybrid-attention); detalles de capas no disponibles |
+| Parametros totales | 27B (según nombre del modelo base; recuento sin verificar) |
+| Parametros activos | no disponible |
 | Longitud de contexto | 262.144 tokens |
-| Tipos de cuantizacion | Ternaria PTQ1_0 / TQ1_0 (`Huihui-Qwen3.8-27B-abliterated-Ternary-Bonsai-PTQ1_0.gguf`) |
-| Idiomas soportados | Ingles (`en`) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (un unico archivo de 6.608.603.616 bytes, 6,16 GiB) |
-
-Datos adicionales del repositorio: tamano total del repo 9,6 GB (incluye sidecars de 529.619.912 y 2.510.318.232 bytes); pipeline `text-generation`; libreria `gguf`; creado y actualizado el 2026-12-16.
+| Tipos de cuantizacion | PTQ1_0 (TQ1_0 ternario, tipo GGML 143, 348 tensores) |
+| Idiomas soportados | en |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (1 archivo, 6.608.603.616 bytes / 6,16 GiB); sidecars en safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde a la familia Qwen3.8 (`model_type: qwen3_5`), un transformer denso de ~27B parametros con soporte de contexto largo de 262.144 tokens. El checkpoint original ha sido sometido a un proceso de "abliteration" (eliminacion de mecanismos de rechazo) por parte de `huihui-ai`, sin uso de TransformerLens segun la model card, y posteriormente cuantizado a formato ternario mediante PTQ (post-training quantization) en la variante TQ1_0 de llama.cpp.
+El modelo base es Qwen3.8-27B, un transformer de 27.000 millones de parámetros. La variante de huihui-ai aplica abliteration únicamente en las capas 22 a 52 (indexadas desde 0), dejando el resto sin modificar según la model card upstream. La cuantización ternaria PTQ1_0 proviene del pipeline Ternary-Bonsai-2-27B y utiliza kernels de atención híbrida específicos (tipo GGML 143), con 348 tensores en ese tipo. El repositorio de staccs no modifica ningún bit del GGUF base (0 base bits changed) y añade una receta determinista para inyectar circuitos: 164 tensores `sha256.*` y 72 tensores `qwork.v1.*` sobre los 851 tensores base, produciendo un GGUF de 7.138.090.304 bytes con SHA-256 `0084d3be841fa200b4249ce9113bbadc7ae260d546191da9d871b9606a2e300a`.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO: la model card del repositorio no documenta el entrenamiento del modelo base. Tampoco se detalla ninguna innovacion tecnica verificada en los pesos: los archivos sidecar (circuitos SHA-256, matrices QWork/1 INT16, tablas `aichat.fyi`, warrants Leanify/1) se describen como acompanantes que el forward pass de llama.cpp no lee, y el propio autor marca como fallida la fila `forward-reads-circuit` de su gate de verificacion. La carga del GGUF ternario funciona con soporte estandar TQ1_0 en llama.cpp (commit base `1f1e6cb26a478c772d8d1c1d456f62ecd1a3be6c`), sin necesidad de parche de base rotada.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. La abliteration es una técnica de edición de pesos que elimina direcciones de rechazo en el espacio de activaciones, lo que altera el comportamiento de seguridad del modelo original.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno en ingles, con plantilla de chat embebida en el GGUF (y una plantilla alternativa `chat_template.jinja` como sidecar).
-- Razonamiento y generacion de codigo: capacidades heredadas del modelo base Qwen3.8-27B, aunque no verificadas de forma independiente en esta cuantizacion ternaria.
-- Contexto largo de hasta 262.144 tokens, adecuado para documentos extensos y conversaciones con historial amplio.
-- Modo "abliterated": el modelo ha sido modificado para reducir rechazos, lo que cambia su comportamiento en peticiones sensibles.
-- Tool calling: la model card menciona catalogos de herramientas y una plantilla de chat con soporte de herramientas como parte del stack sidecar; no se documenta verificacion del funcionamiento real de function calling en esta cuantizacion.
-- Capacidades de agente y razonamiento multi-paso: no disponibles de forma verificada; las afirmaciones sobre circuitos en pesos estan marcadas como pendientes o fallidas en el gate del autor.
-- Multilingue: limitado a ingles segun el campo `language` del repositorio.
-- Vision y audio: no disponibles.
+- Generación de texto conversacional en inglés (único idioma declarado).
+- Razonamiento y generación de código heredados del Qwen3.8-27B base (no verificados en esta variante).
+- Plantilla de chat embebida en el GGUF y plantilla sidecar `chat_template.jinja` con soporte de herramientas Qwen3.8 Qwencoin.
+- Stack companion con circuitos SHA-256, matrices QWork/1 INT16 y warrants Leanify/1 (sidecars no cargados por llama.cpp en inferencia normal).
+- Modo "circuits" marcado como `pending bake`: el manifiesto `qwencoin-circuits.json` no está presente en el repositorio.
+- No hay soporte declarado de visión, audio ni tool calling estándar más allá de la plantilla de chat.
 
 ## Casos de uso
 
-- Inferencia local en equipos con poca VRAM: con 6,16 GiB de pesos en cuantizacion ternaria, el modelo puede cargarse en GPUs consumer de 8-12 GB o en equipos con 24 GB o 36 GB de memoria unificada, lo que permite experimentar con un modelo de ~27B en hardware modesto.
-- Procesamiento de documentos largos en ingles: la ventana de 262.144 tokens permite resumir, extraer informacion o responder preguntas sobre contratos, informes o bases de codigo extensas sin trocear el contexto.
-- Evaluacion de cuantizacion ternaria: util como banco de pruebas para medir la degradacion de calidad de TQ1_0 frente a cuantizaciones de 4 y 8 bits en tareas de generacion y razonamiento.
-- Investigacion sobre abliteration: permite estudiar el efecto de la eliminacion de rechazos de `huihui-ai` en un checkpoint cuantizado, comparando respuestas con el modelo base sin abliterar.
-- Despliegue con llama.cpp y llama-server: el archivo carga con el soporte estandar TQ1_0, por lo que puede servirse mediante la API compatible de llama-server con la plantilla de chat embebida o la sidecar.
-- Prototipado de pipelines conversacionales en ingles: generacion de respuestas, reescritura y clasificacion de texto en entornos de desarrollo donde el coste de GPU es limitado.
-- Analisis de stacks sidecar: los archivos de circuitos, receipts e indices incluidos permiten a investigadores examinar el formato propuesto por el autor, aunque no afecten a la inferencia.
+- Investigación en cuantización ternaria: el modelo sirve para estudiar la viabilidad de pesos ternarios (PTQ1_0) en un transformer de 27B con contexto de 262.144 tokens, comparando calidad frente a cuantizaciones de 4 y 8 bits.
+- Evaluación de abliteration: útil para medir el impacto de eliminar direcciones de rechazo en capas 22-52 sobre benchmarks de seguridad y utilidad.
+- Despliegue en hardware de 24 GB: con 6,16 GiB de pesos, cabe en GPUs consumer de 24 GB (RTX 4090, RTX 3090) usando el fork PrismML-Eng de llama.cpp, siempre que se acepte el riesgo de kernels no integrados en upstream.
+- Reproducción de builds deterministas: la receta de inyección de circuitos permite reconstruir byte a byte el GGUF de 7,14 GB con SHA-256 verificable, útil en auditorías de cadena de suministro de modelos.
+- Experimentación con sidecars de verificación: los circuitos SHA-256 y las matrices QWork/1 permiten probar esquemas de atestación de pesos en tiempo de ejecución.
+- Prototipado de contexto largo: los 262.144 tokens de ventana permiten experimentar con documentos extensos en inglés, aunque el throughput real no está medido.
 
 ## Benchmarks y rendimiento
 
@@ -56,38 +49,41 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 6,16 GiB de pesos en PTQ1_0 ternario; con overhead de contexto y KV cache, el consumo real sera superior, especialmente a 262.144 tokens de contexto.
-- GPU recomendadas: el autor indica compatibilidad con equipos de 24 GB, 36 GB y 128 GB (Strix Halo). No se especifican modelos concretos como A100, H100 o RTX 4090.
-- GPU consumer: cabe en tarjetas de 8 GB o mas en teoria por tamano de pesos; no hay datos verificados de latencia ni de consumo de KV cache a contexto largo.
-- Opciones de despliegue: llama.cpp con soporte TQ1_0 (verificado en el commit base indicado); llama-server con `--chat-template-file chat_template.jinja` para usar la plantilla sidecar. TensorFold (ROCm, MLX, MPS) esta anunciado pero no operativo: los loaders estan en PRs abiertos y no se ha generado ningun token desde esos checkpoints.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: 6,16 GiB de pesos en PTQ1_0; el overhead de KV cache para 262.144 tokens no está cuantificado en la información disponible.
+- GPU recomendadas: el autor indica compatibilidad con 24 GB, 36 GB y 128 GB (Strix Halo). No se especifican modelos concretos como A100 o H100.
+- Cabe en GPU consumer de 24 GB (RTX 4090, RTX 3090) según la tabla del autor.
+- Opciones de despliegue: exclusivamente el fork `PrismML-Eng/llama.cpp` (llama-server compilado desde main el 2026-12-16); llama.cpp oficial rechaza `output.weight` de tipo 143. TensorFold (ROCm, MLX, MPS) está en PRs abiertos (#4, #5, #6) sin tokens generados aún.
+- Latencia y throughput: no disponibles.
+- Los sidecars añaden 2,83 GiB en disco (529.619.912 + 2.510.318.232 bytes) y nunca se cargan en llama.cpp.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Estado |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `staccs/Qwen3.8-27B-Ablit-Qwencoin-GGUF` | ~27B | 262.144 | Ternaria PTQ1_0 (6,16 GiB) | Apache 2.0 | Experimental, gate con filas pendientes y fallidas |
-| `huihui-ai/Huihui-Qwen3.8-27B-abliterated-GGUF` | ~27B | no disponible en la informacion | GGUF (upstream) | no disponible en la informacion | Modelo base del que deriva este repo |
-| `Qwen/Qwen3.8-27B` | ~27B | no disponible en la informacion | Pesos originales | no disponible en la informacion | Modelo base original |
-
-No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
+| staccs/Qwen3.8-27B-Ablit-Qwencoin-GGUF | 27B (sin verificar) | 262.144 | PTQ1_0 ternario (6,16 GiB) | apache-2.0 | Receta y sidecars; pesos en repos upstream |
+| huihui-ai/Huihui-Qwen3.8-27B-abliterated-GGUF | 27B | 262.144 | GGUF ternario | apache-2.0 | Pesos completos en Hugging Face |
+| staccs/Loyal-6GB-Qwencoin-GGUF | 27B | no disponible | ternario ~6 GB | no disponible | Pesos completos |
+| Qwen/Qwen3.8-27B | 27B | 262.144 | BF16/FP16 original | apache-2.0 | Pesos completos |
 
 ## Limitaciones y advertencias
 
-- Las afirmaciones sobre circuitos Qwencoin, Leanify/1, SHA-256 en pesos y QWork/1 en pesos no estan verificadas: el propio gate del autor marca `forward-reads-circuit` como `fail` y varias filas como `pending`.
-- Los archivos sidecar no son leidos por el forward pass de llama.cpp; cualquier expectativa de comportamiento basada en ellos es infundada en esta revision.
-- El modelo esta abliterado: se han eliminado mecanismos de rechazo, lo que incrementa el riesgo de generar contenido inapropiado o danino y complica su uso en produccion sin filtros adicionales.
-- Solo soporta ingles segun los metadatos; no hay evidencia de capacidades multilingues.
-- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad para esta cuantizacion ternaria; la cuantizacion a 1 bit ternario suele degradar el rendimiento en tareas de razonamiento y matematicas.
-- La licencia Apache 2.0 del repositorio no necesariamente cubre los pesos derivados del modelo base; conviene revisar las condiciones de `Qwen/Qwen3.8-27B` antes de un uso comercial.
-- El repositorio registra 0 descargas y 0 likes, y no hay evidencia de uso en produccion ni de validacion por terceros.
-- El soporte en ROCm, MLX y MPS no esta disponible todavia; solo llama.cpp con TQ1_0 esta verificado.
+- El repositorio no contiene los pesos del modelo ni el GGUF inyectado final; solo la receta y los sidecars. No es directamente ejecutable sin descargar el GGUF base de huihui-ai.
+- Requiere un fork no oficial de llama.cpp (PrismML-Eng); el llama.cpp upstream falla al cargar el tipo de tensor 143.
+- La abliteration en capas 22-52 elimina mecanismos de rechazo, lo que incrementa el riesgo de generar contenido dañino o no alineado.
+- El modo "circuits" está marcado como `pending bake`: no hay manifiesto de circuitos y el circuito no está probado en los pesos que se ejecutan en este commit.
+- Solo soporta inglés según la model card.
+- El recuento de parámetros (27B) no está verificado y no debe inferirse el tamaño real de pesos a partir de él.
+- Riesgo de alucinación no evaluado; no hay benchmarks publicados.
+- La licencia apache-2.0 permite uso comercial, pero la naturaleza experimental del formato ternario y del fork dificulta garantías de producción.
+- Los sidecars (2,83 GiB) no participan en el forward pass; su función es de verificación y atestación, no de inferencia.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/staccs/Qwen3.8-27B-Ablit-Qwencoin-GGUF
-- Modelo base abliterado: https://huggingface.co/huihui-ai/Huihui-Qwen3.8-27B-abliterated-GGUF
-- Modelo base original: https://huggingface.co/Qwen/Qwen3.8-27B
+- Modelo base: https://huggingface.co/huihui-ai/Huihui-Qwen3.8-27B-abliterated-GGUF
+- Modelo original: https://huggingface.co/Qwen/Qwen3.8-27B
 - Repositorio hermano Qwencoin: https://huggingface.co/staccs/Qwen3.8-27B-Qwencoin
-- Repositorio relacionado: https://huggingface.co/staccs/Loyal-6GB-Qwencoin-GGUF
-- PRs de TensorFold: https://github.com/staccDOTsol/TensorFold/pull/4, https://github.com/staccDOTsol/TensorFold/pull/5, https://github.com/staccDOTsol/TensorFold/pull/6
+- Repositorio Loyal-6GB-Qwencoin: https://huggingface.co/staccs/Loyal-6GB-Qwencoin-GGUF
+- Fork llama.cpp: https://github.com/PrismML-Eng/llama.cpp
+- TensorFold PRs: https://github.com/staccDOTsol/TensorFold/pull/4 , https://github.com/staccDOTsol/TensorFold/pull/5 , https://github.com/staccDOTsol/TensorFold/pull/6
+- Radio del autor: https://fullstacc.fun

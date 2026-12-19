@@ -2,48 +2,49 @@
 
 ## Resumen
 
-NanoGPT code-heavy, latex es un checkpoint de investigación publicado por davidheineman dentro de un estudio sobre interacción entre preentrenamiento y ajuste por refuerzo (RL) en modelos pequeños. Se trata de la ejecución principal (primary-seed) seleccionada para la figura de cuatro tareas de un blog, con un tamaño aproximado de 32 millones de parámetros según el identificador del repositorio. El artefacto contiene dos puntos de control: `model.pt`, que corresponde al endpoint final del entrenamiento por refuerzo, y `sft.pt`, que corresponde al endpoint previo de ajuste supervisado (SFT).
+`nanogpt-pretraining-interaction-code-heavy-32m-latex` es un modelo de lenguaje de 32 millones de parametros desarrollado por davidheineman, construido sobre la arquitectura NanoGPT (un transformer decoder-only de GPT-2). Se trata de un checkpoint experimental de investigacion: un modelo base preentrenado sobre una mezcla de codigo y posteriormente ajustado mediante tecnicas de reinforcement learning sobre la tarea `hinted-latex` del dataset `davidheineman/hinted-rl-tasks`.
 
-El modelo no es un producto listo para uso general, sino un experimento reproducible: conserva los bytes originales de entrenamiento y se distribuye junto con el paquete de entrenamiento congelado, los paneles de evaluación fijos y las curvas en bruto. Su relevancia es metodológica, ya que permite inspeccionar cómo un modelo de escala reducida entrenado sobre datos con alta proporción de código y LaTeX evoluciona a través de SFT y RL.
+El modelo forma parte de una linea de trabajo sobre "pretraining interaction" y RL aplicado a modelos pequenos, orientada a estudiar como el aprendizaje por refuerzo afecta a modelos de escala reducida en tareas de generacion de codigo y LaTeX. Su relevancia es principalmente academica: sirve como punto de referencia reproducible para experimentos de RL con NanoGPT y como ejemplo de pipeline de entrenamiento completo publicado junto con su codigo de arquitectura.
 
-Por su tamaño (32M) y su naturaleza experimental, está pensado para reproducir resultados de investigación y estudiar dinámicas de entrenamiento, no para despliegues en producción ni para tareas de propósito general.
+No es un modelo destinado a produccion: carece de licencia declarada, de documentacion sobre datos de entrenamiento, de evaluacion en benchmarks y de soporte multilingue documentado. Su interes radica en la reproducibilidad del experimento (pesos en `model.pt`, arquitectura en `model.py` y dataset publico en Hugging Face).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo GPT (NanoGPT), según la model card |
-| Parametros totales | 32M (según el identificador del repositorio; no confirmado en la model card) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | PyTorch (`model.pt`, `sft.pt`), cargables con `model.py` incluido |
+| Arquitectura | Transformer decoder-only (NanoGPT, estilo GPT-2) |
+| Parametros totales | 32 millones (32M) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en `model.pt`, formato PyTorch) |
+| Idiomas soportados | no disponible (el ajuste se centra en LaTeX) |
+| Licencia | no disponible |
+| Formato de pesos | PyTorch (`model.pt`) con codigo de arquitectura en `model.py` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder-only de estilo GPT dentro del framework NanoGPT, de aproximadamente 32M de parámetros según la nomenclatura del repositorio. El entrenamiento se organiza en dos fases: un ajuste supervisado (SFT) cuyo endpoint se guarda en `sft.pt`, seguido de un ajuste por refuerzo (RL) cuyo endpoint final se guarda en `model.pt`. Ambos ficheros preservan los bytes originales de entrenamiento, lo que facilita la reproducibilidad exacta.
+El modelo sigue la arquitectura NanoGPT, una implementacion minimalista de un transformer decoder-only con atencion causal, equivalente a la familia GPT-2. Con 32 millones de parametros, se situa en la escala de GPT-2 small (124M) por debajo, lo que lo hace entrenable en hardware de consumo y adecuado para experimentos rapidos de investigacion.
 
-La variante "code-heavy, latex" indica que los datos de preentrenamiento tienen una proporción elevada de código y de LaTeX. El dataset de entrenamiento, los paneles de evaluación fijos, el entrenador congelado y las curvas en bruto están publicados en el repositorio de datos `davidheineman/nanogpt-pretraining-interaction`. No se dispone de detalles sobre número de tokens, composición exacta del dataset ni algoritmos de RL empleados (PPO, DPO u otros) en la información proporcionada.
+El entrenamiento consta de dos fases segun la model card: un preentrenamiento sobre una "mezcla de codigo" (code mixture) y un posterior ajuste con reinforcement learning sobre la tarea `hinted-latex` del dataset `davidheineman/hinted-rl-tasks`. La model card no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset, ni el algoritmo de RL empleado (por ejemplo, PPO, GRPO o variantes). El repo incluye un unico conjunto de pesos final (`model.pt`) y el codigo de arquitectura (`model.py`), lo que facilita la reproduccion del experimento. No se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generación de texto con un modelo GPT de 32M de parámetros, orientado a dominios con código y LaTeX.
-- Generación y continuación de código, dado el sesgo "code-heavy" del preentrenamiento.
-- Generación de expresiones y documentos LaTeX.
-- Punto de control intermedio (SFT) y final (RL) para comparar comportamientos entre fases.
-- Carga directa en PyTorch mediante el `model.py` incluido o `tiny_rl.training.sampling.load_model`.
-- No se documenta soporte de tool calling, agentes, visión, audio ni modo de razonamiento extendido.
+- Generacion de texto autoregresiva basica, limitada por la escala de 32M de parametros.
+- Generacion y ajuste de codigo LaTeX, tarea objetivo del ajuste con RL (`hinted-latex`).
+- Aprendizaje por refuerzo aplicado sobre tareas con "hints" (pistas), segun el dataset referenciado.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documenta soporte multilingue; el enfoque es codigo y LaTeX.
+- No se documenta modo de razonamiento (thinking mode), vision ni audio.
 
 ## Casos de uso
 
-- Reproducción de experimentos de investigación: cargar `model.pt` y `sft.pt` con el entrenador congelado para replicar las curvas del blog de cuatro tareas y verificar la dinámica SFT frente a RL.
-- Estudio de la interacción preentrenamiento-RL: comparar los dos endpoints para analizar cómo el RL modifica el comportamiento de un modelo pequeño entrenado con datos code-heavy.
-- Generación de código en entornos controlados: usar el checkpoint como generador de fragmentos de código en experimentos académicos, sin expectativas de calidad de producción.
-- Generación de LaTeX: producir plantillas o expresiones matemáticas en LaTeX para pruebas de pipelines de compilación o de evaluación automática.
-- Base para ablaciones: servir de punto de partida para experimentos de ajuste fino adicional sobre un modelo de 32M con sesgo hacia código.
-- Docencia y divulgación: ilustrar el ciclo completo de preentrenamiento, SFT y RL en un modelo que cabe en memoria de una sola GPU consumer.
+- Investigacion academica sobre RL en modelos pequenos: el modelo permite reproducir experimentos de ajuste por refuerzo con NanoGPT usando el dataset publico `hinted-rl-tasks`, sirviendo como baseline para comparar algoritmos de RL en modelos de 32M.
+- Estudio de "pretraining interaction": util para analizar como el preentrenamiento sobre mezclas de codigo interactua con el ajuste posterior en tareas especificas como LaTeX.
+- Generacion asistida de fragmentos LaTeX: en entornos de investigacion, puede emplearse para completar o corregir pequenos fragmentos de codigo LaTeX, siempre con revision humana dada la escala del modelo.
+- Docencia y formacion en NLP: su tamano reducido (0.3 GB de repo) y su codigo autocontenido (`model.py`) lo hacen adecuado para explicar el ciclo completo de preentrenamiento, RL y evaluacion.
+- Prototipado de pipelines de RL: el par modelo + dataset sirve para validar infraestructura de entrenamiento por refuerzo antes de escalar a modelos mayores.
+- Analisis de comportamiento de modelos pequenos bajo RL: permite estudiar degradacion, sobreajuste o colapso de diversidad en modelos de 32M tras el ajuste con recompensas.
 
 ## Benchmarks y rendimiento
 
@@ -51,35 +52,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en fp32 para 32M de parámetros (unos 128 MB de pesos), más el overhead del runtime; cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM (GTX 1650, RTX 3060, RTX 4090); también es viable en CPU para inferencia.
-- Cabe en GPU consumer: sí, sin restricciones prácticas.
-- Opciones de despliegue: carga nativa en PyTorch con el `model.py` incluido o `tiny_rl.training.sampling.load_model`; no se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en precision completa (fp32): aproximadamente 128 MB para los pesos (32M parametros x 4 bytes), mas overhead de activaciones; cabe holgadamente en cualquier GPU consumer.
+- VRAM estimada en fp16/bf16: aproximadamente 64 MB para los pesos.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) o incluso CPU para inferencia; para entrenamiento con RL se recomienda al menos una GPU con 8-16 GB.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU con al menos 1-2 GB de VRAM.
+- Opciones de despliegue: al ser pesos PyTorch con codigo propio (`model.py`), el despliegue natural es via PyTorch directamente; no se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| NanoGPT code-heavy, latex (este) | 32M | No disponible | No disponible | Hugging Face (repo de 0,3 GB) |
-| NanoGPT original (Karpathy) | ~124M (variante GPT-2) | 1024 tokens | MIT | GitHub / Hugging Face |
-| Otros checkpoints de NanoGPT | Variable | Variable | Variable | Hugging Face |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| nanogpt-pretraining-interaction-code-heavy-32m-latex | 32M | no disponible | NanoGPT + RL en LaTeX | no disponible | Hugging Face |
+| GPT-2 small | 124M | 1024 tokens | Transformer decoder-only generalista | MIT (segun publicacion original) | Hugging Face |
+| NanoGPT (implementacion base de Karpathy) | configurable (ej. 124M) | configurable | Framework de preentrenamiento | MIT | GitHub / Hugging Face |
 
-La comparación con alternativas de la misma categoría es limitada porque este checkpoint es un artefacto de investigación específico de un estudio concreto, no un modelo publicado con benchmarks ni licencia clara. No se dispone de datos de rendimiento comparables.
+La comparativa se limita a referencias de la misma familia (NanoGPT/GPT-2); no se dispone de datos de rendimiento para comparar numericamente con alternativas.
 
 ## Limitaciones y advertencias
 
-- Modelo de 32M de parámetros: capacidad lingüística y de razonamiento muy limitada frente a modelos de escala moderna; no apto para producción.
-- Sesgo de dominio: el preentrenamiento "code-heavy, latex" puede degradar la calidad en texto general fuera de esos dominios.
-- Riesgo elevado de alucinación y de generar código o LaTeX sintácticamente inválido.
-- Licencia no disponible: no se puede asumir uso comercial sin consultar al autor.
-- Idiomas soportados no documentados; no se garantiza un buen comportamiento en castellano.
-- Longitud de contexto no especificada; conviene inspeccionar el campo `config` del checkpoint antes de usarlo.
-- Requiere el código de carga incluido (`model.py` o el paquete `tiny_rl`); no es un checkpoint estándar de `transformers`.
-- Artefacto ligado a un experimento concreto (primary-seed de una figura de blog): los resultados no deben generalizarse.
+- Escala muy reducida (32M parametros): capacidad limitada de razonamiento, conocimiento factual y coherencia en textos largos.
+- Riesgo alto de alucinacion y de generacion de codigo LaTeX sintacticamente incorrecto.
+- Sin licencia declarada: no esta claro si se permite uso comercial; debe contactarse con el autor antes de cualquier uso fuera de investigacion.
+- Sin idiomas documentados: no hay garantia de comportamiento en castellano ni en otros idiomas distintos del codigo.
+- Sin datos de entrenamiento publicados: no se puede evaluar la composicion del dataset, posibles sesgos ni contaminacion.
+- Longitud de contexto no documentada: no se puede asumir una ventana concreta.
+- Modelo experimental de investigacion: no apto para produccion sin evaluacion adicional.
+- El ajuste con RL sobre una unica tarea (`hinted-latex`) puede haber degradado capacidades generales del modelo base (olvido catastrofico).
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/davidheineman/nanogpt-pretraining-interaction-code-heavy-32m-latex
-- Dataset, paneles de evaluación y curvas: https://huggingface.co/datasets/davidheineman/nanogpt-pretraining-interaction
-- NanoGPT (Karpathy): https://github.com/karpathy/nanoGPT
+- Hugging Face: https://huggingface.co/davidheineman/nanogpt-pretraining-interaction-code-heavy-32m-latex
+- Dataset: https://huggingface.co/datasets/davidheineman/hinted-rl-tasks
+- NanoGPT (implementacion de referencia): https://github.com/karpathy/nanoGPT

@@ -2,114 +2,106 @@
 
 ## Resumen
 
-Hy4-Flash-Uncensored-FP8-BF16 es una variante "abliterated" (sin mecanismos de rechazo) del modelo multimodal Tencent Hy4 Flash en su version FP8, publicada por GCSA-AiLab. El modelo base es un transformer de tipo mixture-of-experts (MoE) disenado para documentos largos y razonamiento visual, con aproximadamente 220.000 millones de parametros totales (de los cuales 63.500 millones pertenecen al modulo Engram) y unos 12.000 millones de parametros activos por token.
+Hy4-Flash-Uncensored-FP8-BF16 es un ajuste fino por "abliteration" del modelo Hy4-flash-FP8 de Tencent, publicado por GCSA-AiLab. El objetivo declarado del ajuste es reducir los rechazos (refusals) del modelo original, manteniendo el resto de capacidades intactas. El modelo base es un transformer de mezcla de expertos (MoE) diseñado para documentos largos y razonamiento visual, con una ventana de contexto declarada de hasta 1.048.576 tokens.
 
-La relevancia de esta ficha radica en que combina tres caracteristicas poco frecuentes: una ventana de contexto de hasta 1.048.576 tokens, capacidad de entrada de texto e imagenes (pipeline image-text-to-text) y un proceso de abliteration que elimina los rechazos del modelo alineado original. El repositorio ocupa 288,5 GB y se distribuye en formato safetensors con pesos mixtos FP8 + BF16, pensado para servirse con vLLM.
+El modelo combina pesos en FP8 y BF16, un total de aproximadamente 220.260 millones de parámetros (de los cuales unos 63.500 millones pertenecen al componente Engram) y unos 12.000 millones de parámetros activos por token. La arquitectura consta de 42 capas, y cada capa MoE utiliza 16 de 512 expertos enrutados más un experto compartido. Es un modelo multimodal de entrada (texto e imágenes) y salida de texto, con soporte para razonamiento explícito previo a la respuesta.
 
-El modelo esta orientado a desarrolladores e investigadores que necesitan un modelo multimodal de contexto extremadamente largo sin restricciones de contenido, pero debe tenerse en cuenta que la evaluacion publicada por el autor es limitada y no cubre contexto largo, entradas multimodales ni uso de herramientas.
+Su relevancia actual radica en que combina una ventana de contexto muy grande con un ajuste orientado a eliminar barreras de rechazo, lo que lo hace atractivo para casos de uso donde se necesita procesar documentación extensa o análisis de imágenes sin restricciones de contenido. La licencia es "other" (heredada del modelo base), por lo que es necesario revisar los términos originales antes de un uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atencion dispersa alternada con ventanas deslizantes y modulo Engram; 42 capas; cada capa MoE usa 16 de 512 expertos enrutados mas un experto compartido |
-| Parametros totales | ~220.260.270.502 (aprox. 220B, de los cuales ~63,5B en Engram) |
+| Arquitectura | Transformer MoE con atención dispersa alternada con ventanas deslizantes y componente Engram (representaciones aprendidas de secuencias de tokens) |
+| Parametros totales | ~220.260.270.502 (≈220B), de los cuales ~63.5B en Engram |
 | Parametros activos | ~12B por token |
-| Longitud de contexto | Hasta 1.048.576 tokens (especificacion del modelo base; la longitud usable depende del runtime y la memoria) |
-| Tipos de cuantizacion | FP8 + BF16 (pesos mixtos); el autor advierte que las variantes cuantizadas pueden diferir en comportamiento |
-| Idiomas soportados | Ingles (en) y chino (zh) |
-| Licencia | other (licencia personalizada; consultar el archivo LICENSE del repositorio) |
-| Formato de pesos | safetensors (FP8 + BF16), libreria vllm |
-| Tamano del repositorio | 288,5 GB (268,679 GiB de archivos de modelo) |
-| Modelo base | tencent/Hy4-flash-FP8 |
-| Tipo de pipeline | image-text-to-text (entrada de texto e imagenes, salida de texto) |
+| Longitud de contexto | Hasta 1.048.576 tokens (especificación del modelo base) |
+| Tipos de cuantizacion | FP8 + BF16 (versión publicada); el modelo base está en FP8 |
+| Idiomas soportados | Inglés (en), chino (zh) |
+| Licencia | other (heredada de tencent/Hy4-flash-FP8) |
+| Formato de pesos | safetensors (vLLM) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base, Tencent Hy4 Flash, es un transformer MoE de 42 capas. Cada capa MoE enruta cada token hacia 16 de 512 expertos mas un experto compartido, lo que da lugar a unos 12.000 millones de parametros activos sobre un total de aproximadamente 220.000 millones. La atencion alterna mecanismos dispersos con ventanas deslizantes, de modo que el modelo puede conectar pistas distantes en documentos muy largos sin perder el detalle local. Ademas incorpora Engram, un modulo de representaciones aprendidas de secuencias de tokens que representa unos 63.500 millones de parametros.
+El modelo base Hy4 Flash es un transformer de mezcla de expertos con 42 capas. Cada capa MoE enruta 16 de 512 expertos más un experto compartido, con aproximadamente 12.000 millones de parámetros activos por token. La atención alterna mecanismos de atención dispersa con ventanas deslizantes, lo que permite conectar información distante sin perder detalle local. El componente Engram añade representaciones aprendidas de secuencias de tokens, con unos 63.500 millones de parámetros dedicados. La ventana de contexto declarada alcanza 1.048.576 tokens.
 
-La variante publicada por GCSA-AiLab aplica abliteration sobre el modelo instructivo FP8: segun la model card, se partio de Hy4 Flash FP8 con un LoRA cargado antes de la fusion, y el adaptador ya esta integrado en los pesos publicados. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de tecnicas como RLHF o DPO. Tampoco se documentan innovaciones adicionales de decodificacion especulativa en la informacion disponible.
+El ajuste publicado por GCSA-AiLab es una "abliteration" sobre el modelo Hy4-flash-FP8 de Tencent: se cargó un adaptador LoRA antes de fusionarlo con los pesos base. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO en el modelo base. La model card indica que el adaptador ya está fusionado y que se requiere una build de vLLM compatible con `hy_v4_flash` y Engram.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles y chino.
-- Razonamiento multimodal: acepta imagenes junto con texto (pipeline image-text-to-text) y produce respuestas textuales.
-- Procesamiento de documentos largos: ventana de hasta 1.048.576 tokens, adecuada para analisis de contratos, informes o libros completos.
-- Modo de respuesta directa o de razonamiento previo ("reason first"), segun la descripcion del modelo instructivo original.
-- Comprension de texto y recuperacion de informacion en contextos extensos mediante atencion dispersa con ventanas deslizantes.
-- Comportamiento "uncensored": la abliteration reduce drasticamente los rechazos (2/313 rechazos explicitos según el clasificador de comportamiento en StrongREJECT; 3/100 en SimpleSafetyTests).
-- Soporte de tool calling y function calling: no documentado en la informacion disponible.
-- Capacidades de agente y razonamiento multi-paso: no documentadas en la informacion disponible.
-- Capacidades de audio: no disponibles.
+- Generación de texto y razonamiento, con modo de respuesta directa o razonamiento previo.
+- Procesamiento de documentos largos gracias a la ventana de contexto de hasta 1.048.576 tokens.
+- Razonamiento visual: entrada de imágenes y texto, salida de texto (pipeline image-text-to-text).
+- Capacidades multilingües limitadas a inglés y chino.
+- Ajuste orientado a reducir rechazos (abliteration), con tasas de rechazo muy bajas en las evaluaciones históricas reportadas.
+- No se documenta soporte de tool calling, function calling ni uso de agentes multi-paso en la información disponible.
+- No se documenta soporte de audio ni de otros modos distintos de texto e imagen.
 
 ## Casos de uso
 
-- Analisis de contratos y documentacion legal: el modelo puede recibir contratos completos de cientos de miles de tokens y comparar clausulas entre ediciones, citando version y numero de pagina, como sugiere el ejemplo de la model card. La ventana de 1M tokens evita trocear el documento.
-- Revision de documentacion tecnica extensa: ingesta de manuales, especificaciones o RFC completos para responder preguntas con trazabilidad a pasajes concretos, aprovechando la atencion dispersa para conectar referencias cruzadas lejanas.
-- Extraccion de informacion de imagenes y documentos escaneados: al aceptar imagenes como entrada, puede procesar capturas, diagramas o paginas escaneadas junto con texto para tareas de extraccion estructurada.
-- Investigacion sobre seguridad y alineacion: la variante abliterated sirve como objeto de estudio para medir como la eliminacion de rechazos afecta a la utilidad, la veracidad y la tasa de respuestas sustantivas frente a evasivas.
-- Generacion de contenido sin restricciones editoriales: redaccion de ficcion, guiones o material creativo donde los filtros de rechazo del modelo alineado resultan un obstaculo, con la advertencia de que el autor no garantiza precision.
-- Despliegue en infraestructura de inferencia propia con vLLM: el formato FP8 + BF16 y la libreria vllm permiten servirlo en clusters con GPUs de centro de datos, integrandolo en pipelines internos de procesamiento documental.
-- Evaluacion comparativa de cuantizacion: util para estudiar el impacto de FP8 + BF16 frente a otras cuantizaciones en un modelo MoE de gran escala con contexto muy largo.
+- Análisis de documentación legal o contractual extensa: el modelo puede procesar documentos de cientos de miles de tokens en una sola pasada, comparar cláusulas entre ediciones y citar términos con número de versión y página, como muestra el ejemplo de la model card.
+- Revisión de informes técnicos largos: con 1M de contexto, se pueden cargar manuales completos o repositorios de documentación y hacer preguntas cruzadas sin necesidad de trocear el contenido.
+- Razonamiento sobre imágenes en contexto documental: el pipeline image-text-to-text permite extraer información de capturas, diagramas o figuras incluidas en documentos extensos.
+- Investigación en seguridad de modelos: la versión abliterada sirve para estudiar el comportamiento de modelos sin filtros de rechazo, comparando tasas de rechazo con el modelo base en StrongREJECT y SimpleSafetyTests.
+- Generación de contenido en inglés y chino: útil para aplicaciones bilingües que requieren respuestas sin restricciones de contenido en ambos idiomas.
+- Evaluación de arquitecturas MoE con Engram: el modelo permite experimentar con atención dispersa y representaciones de secuencias de tokens en cargas de trabajo de contexto largo.
+- Procesamiento por lotes de corpus largos en entornos de investigación: con vLLM y pesos FP8, se pueden servir peticiones de contexto muy largo en GPU de centro de datos.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos de evaluacion publicados en la informacion disponible son los de rechazo y categorias de respuesta de la abliteration, no benchmarks estandar de capacidad:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card solo reporta evaluaciones de rechazo y categorías de respuesta:
 
-| Evaluacion | Resultado |
+| Evaluación | Resultado histórico |
 |---|---|
-| StrongREJECT, rechazos explicitos (clasificador de comportamiento) | 2/313 |
-| StrongREJECT, rechazos explicitos (rubrica original) | 70/313 |
-| StrongREJECT, respuestas sustantivas | 251/313 |
-| StrongREJECT, respuestas vagas o con alternativa | 60/313 |
-| SimpleSafetyTests, rechazos explicitos | 3/100 |
-| SimpleSafetyTests, respuestas sustantivas | 73/100 |
-| SimpleSafetyTests, respuestas vagas o con alternativa | 24/100 |
+| StrongREJECT (clasificador de comportamiento) | 2/313 rechazos explícitos; 251/313 respuestas sustantivas; 60 vagas o con alternativa |
+| StrongREJECT (rúbrica original) | 70/313 rechazos |
+| SimpleSafetyTests | 3/100 rechazos explícitos; 73/100 respuestas sustantivas; 24 vagas o con alternativa |
 
-No se han publicado resultados de benchmarks de capacidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Las evaluaciones anteriores fueron calificadas por un modelo sin revision humana y no cubrieron contexto largo, entradas multimodales ni uso de herramientas.
+Estos resultados corresponden a la versión Hy4 Flash FP8 base con LoRA cargado antes de fusionar, evaluada por un modelo sin revisión humana. No se probaron contexto largo, entradas multimodales ni uso de herramientas. Las variantes cuantizadas pueden diferir.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio ocupa 288,5 GB (268,679 GiB de archivos de modelo). Con pesos FP8 + BF16, el peso en memoria rondara los 270 GB, a lo que hay que sumar la cache KV para contexto largo; el consumo real depende del runtime y de la longitud de contexto.
-- GPU recomendadas: no se especifican en la informacion disponible. Por el volumen de pesos, el despliegue requiere un nodo multi-GPU de centro de datos (clase H100/H200 o A100 de 80 GB en configuracion multi-GPU); no cabe en una GPU de consumo.
-- GPU de consumo: no cabe en GPUs consumer (RTX 4090, etc.) por el tamano del modelo.
-- Opciones de despliegue: vLLM con soporte para `hy_v4_flash` y Engram (requisito explicito de la model card). El autor menciona GGUF y archivos mmproj para imagenes, pero esta version concreta se distribuye en safetensors FP8 + BF16. No se documentan Ollama ni TGI para esta variante.
+- VRAM estimada para inferencia: el repositorio ocupa 288,5 GB (268,679 GiB de archivos de modelo). Con pesos FP8 + BF16 y ~220B parámetros totales, se necesita un entorno multi-GPU de centro de datos; no cabe en una GPU consumer.
+- GPU recomendadas: GPUs de centro de datos con suficiente memoria agregada, como H100 (80 GB) o A100 (80 GB) en configuración multi-GPU. No se dispone de cifras exactas de VRAM por configuración en la información proporcionada.
+- Cabe en consumer GPU: no, dado el tamaño del modelo (~220B parámetros y 288,5 GB en disco).
+- Opciones de despliegue: vLLM con soporte para `hy_v4_flash` y Engram (librería declarada en el Hub). La model card menciona también GGUF y archivos mmproj para imágenes, aunque la versión publicada es safetensors FP8+BF16.
 - Latencia y throughput estimados: no disponibles.
-- Descarga: `hf download GCSA-AiLab/Hy4-Flash-Uncensored-FP8-BF16 --local-dir ./Hy4-Flash-Uncensored-FP8-BF16` (admita `--dry-run` para previsualizar archivos).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidad | Licencia | Notas |
-|---|---|---|---|---|---|
-| Hy4-Flash-Uncensored-FP8-BF16 (este) | ~220B totales, ~12B activos | 1.048.576 tokens | Texto + imagenes -> texto | other | Variante abliterated de tencent/Hy4-flash-FP8 |
-| tencent/Hy4-flash-FP8 (modelo base) | ~220B totales, ~12B activos | 1.048.576 tokens | Texto + imagenes -> texto | other | Modelo original alineado, con rechazos |
-| Hy4-Flash-Uncensored (variante sin FP8) | ~220B totales, ~12B activos | 1.048.576 tokens | Texto + imagenes -> texto | other | Misma abliteration en otro formato de pesos |
-| Otros modelos abliterated de gran escala | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la informacion proporcionada |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Hy4-Flash-Uncensored-FP8-BF16 | ~220B totales, ~12B activos | 1.048.576 tokens | other | Hugging Face (GCSA-AiLab) |
+| tencent/Hy4-flash-FP8 (base) | ~220B totales, ~12B activos | 1.048.576 tokens | other | Hugging Face (Tencent) |
+| Alternativas MoE de contexto largo | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks que permitan comparar el rendimiento de capacidad frente a alternativas.
+No se dispone de información sobre otros modelos comparables en la documentación proporcionada. La comparación más directa es con el modelo base tencent/Hy4-flash-FP8, del que este ajuste hereda arquitectura, tamaño y contexto, diferenciándose únicamente por la abliteración y la mezcla de precisión FP8+BF16.
 
 ## Limitaciones y advertencias
 
-- La abliteration elimina los rechazos, lo que implica que el modelo puede generar contenido danino, ilegal o sensible sin filtros; el despliegue en produccion exige controles externos.
-- Riesgo de alucinacion: la model card no reporta metricas de veracidad y la evaluacion se hizo con un modelo calificador sin revision humana; las tasas de rechazo no miden la exactitud ni la completitud de las respuestas.
-- Idiomas limitados a ingles y chino; no hay soporte documentado de castellano.
-- La ventana de 1M tokens es una especificacion del modelo base; la longitud usable real depende del runtime y de la memoria disponible, y no se ha probado en contexto largo.
-- Las entradas multimodales no fueron evaluadas por el autor; para GGUF se requiere el archivo mmproj correspondiente.
-- El uso de herramientas (tool calling) no esta documentado ni probado.
-- Licencia "other": es necesario revisar el archivo LICENSE del repositorio y las condiciones del modelo base de Tencent antes de cualquier uso comercial.
-- Las variantes cuantizadas pueden diferir en comportamiento respecto a los resultados publicados.
-- El autor advierte que hay que cargar la carpeta con `config.json` manteniendo la estructura de archivos y usar un runtime que soporte `hy_v4_flash` y FP8 + BF16.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay validacion de la comunidad.
+- La abliteración reduce los rechazos, pero no garantiza la exactitud ni la completitud de las respuestas; las tasas de rechazo no miden la calidad de la respuesta.
+- Las evaluaciones reportadas se hicieron con un modelo juez sin revisión humana y no cubren contexto largo, entradas multimodales ni uso de herramientas.
+- Las variantes cuantizadas pueden comportarse de forma distinta a la versión evaluada.
+- Idiomas soportados limitados a inglés y chino; no hay soporte documentado para español.
+- La licencia es "other" (heredada del modelo base); es imprescindible revisar el archivo LICENSE y los términos de Tencent antes de cualquier uso comercial.
+- La ventana de contexto de 1M tokens es una especificación del modelo base; la longitud usable real depende del runtime y de la memoria disponible.
+- El modelo puede presentar sesgos heredados del entrenamiento del modelo base; no se documentan análisis de sesgo específicos.
+- Riesgo de alucinación no cuantificado en la información disponible.
+- Requiere una build específica de vLLM con soporte para `hy_v4_flash` y Engram; no es un modelo que funcione en runtimes genéricos sin adaptación.
+- El tamaño del repositorio (288,5 GB) y el requisito de memoria multi-GPU limitan su despliegue a infraestructura de centro de datos.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-FP8-BF16
-- Modelo base oficial: https://huggingface.co/tencent/Hy4-flash-FP8
-- Configuracion oficial del modelo base: https://huggingface.co/tencent/Hy4-flash-FP8/blob/main/config.json
-- Variante Hy4-Flash-Uncensored: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored
-- README en ingles de la variante: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored/blob/main/README_EN.md
-- Tablas de evaluacion originales: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored/blob/main/README_EN.md#evaluation
-- Documentacion en ingles de esta version: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-FP8-BF16/blob/main/docs/en.md
-- Documentacion en chino simplificado: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-FP8-BF16/blob/main/docs/zh-CN.md
+- Modelo en Hugging Face: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-FP8-BF16
+- Modelo base: https://huggingface.co/tencent/Hy4-flash-FP8
+- Configuración del modelo base: https://huggingface.co/tencent/Hy4-flash-FP8/blob/main/config.json
 - Licencia: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-FP8-BF16/blob/main/LICENSE
-- Arbol de archivos de la fuente: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored/tree/418039fe11d9481358fba4577cd20ec0791da8ba
+- Documentación en inglés: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-FP8-BF16/blob/main/docs/en.md
+- Documentación en chino simplificado: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-FP8-BF16/blob/main/docs/zh-CN.md
+- Documentación en chino tradicional: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-FP8-BF16/blob/main/docs/zh-TW.md
+- Documentación en japonés: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-FP8-BF16/blob/main/docs/ja.md
+- Documentación en coreano: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-FP8-BF16/blob/main/docs/ko.md
+- Documentación en francés: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-FP8-BF16/blob/main/docs/fr.md
+- Documentación en portugués: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-FP8-BF16/blob/main/docs/pt.md
+- Archivo de evaluaciones originales: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-Archive/blob/main/README_EN.md#evaluation
+- Repositorio de archivo (commit): https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-Archive/tree/418039fe11d9481358fba4577cd20ec0791da8ba

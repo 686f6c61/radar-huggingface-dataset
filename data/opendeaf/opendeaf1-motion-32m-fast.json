@@ -1,0 +1,96 @@
+{
+  "schema": 2,
+  "id": "OpenDeaf/OpenDeaf1-Motion-32M-Fast",
+  "slug": "opendeaf-opendeaf1-motion-32m-fast",
+  "author": "OpenDeaf",
+  "url": "https://huggingface.co/OpenDeaf/OpenDeaf1-Motion-32M-Fast",
+  "created_at": "2026-12-19T09:45:40.000Z",
+  "updated_at": "2026-12-19T09:50:52.000Z",
+  "license": "apache-2.0-code-with-upstream-dataset-provenance",
+  "license_family": "oss",
+  "pipeline_tag": "any-to-any",
+  "library": "coreml",
+  "languages": [
+    "yue",
+    "zh",
+    "en"
+  ],
+  "tags": [
+    "coreml",
+    "safetensors",
+    "opendeaf",
+    "sign-language",
+    "hksl",
+    "3d-motion",
+    "flow-matching",
+    "shortcut-cfm",
+    "dit",
+    "apple-silicon",
+    "any-to-any",
+    "yue",
+    "zh",
+    "en",
+    "license:other",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 31553906,
+  "parameters_human": "31.6M",
+  "storage_bytes": 126233576,
+  "storage_human": "126 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "96 Held-Out 3D HKSL Clips (Predicted Duration)",
+      "dataset": "OpenDeaf Held-Out 3D HKSL Validation (96 Clips)",
+      "metric": "Body Joint Error MPJPE (mm)",
+      "value": 84.11
+    },
+    {
+      "task": "96 Held-Out 3D HKSL Clips (Predicted Duration)",
+      "dataset": "OpenDeaf Held-Out 3D HKSL Validation (96 Clips)",
+      "metric": "Hands Joint Error MPJPE (mm)",
+      "value": 86.26
+    },
+    {
+      "task": "96 Held-Out 3D HKSL Clips (Predicted Duration)",
+      "dataset": "OpenDeaf Held-Out 3D HKSL Validation (96 Clips)",
+      "metric": "Fingertips Error MPJPE (mm)",
+      "value": 107.59
+    },
+    {
+      "task": "96 Held-Out 3D HKSL Clips (Predicted Duration)",
+      "dataset": "OpenDeaf Held-Out 3D HKSL Validation (96 Clips)",
+      "metric": "Continuous Sentence Body MPJPE (mm)",
+      "value": 82.85
+    },
+    {
+      "task": "96 Held-Out 3D HKSL Clips (Predicted Duration)",
+      "dataset": "OpenDeaf Held-Out 3D HKSL Validation (96 Clips)",
+      "metric": "Isolated Sign Retrieval R@1",
+      "value": 0.423
+    },
+    {
+      "task": "96 Held-Out 3D HKSL Clips (Predicted Duration)",
+      "dataset": "OpenDeaf Held-Out 3D HKSL Validation (96 Clips)",
+      "metric": "Body Self-Penetration (mm)",
+      "value": 0
+    }
+  ],
+  "sources": []
+}

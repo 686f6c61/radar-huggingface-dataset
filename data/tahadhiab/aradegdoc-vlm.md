@@ -2,105 +2,108 @@
 
 ## Resumen
 
-AraDegDoc-VLM-2B es un modelo vision-lenguaje de 2.000 millones de parametros desarrollado por Taha Dhiab (usuario `tahadhiab`) y afinado mediante LoRA sobre `Qwen/Qwen3.5-2B`. Su proposito es la extraccion estructurada en JSON de documentos arabes y bilingues arabe/ingles en estado degradado (escaneos borrosos, oclusiones, ruido), con un enfasis explicito en la calibracion de la abstención: el modelo debe devolver `null` cuando un campo esta ausente o es ilegible, en lugar de inventarlo.
+AraDegDoc-VLM-2B (v2.0.0) es un modelo vision-language de 2.000 millones de parametros desarrollado por Taha Mohammed Mohammed Saleh Dhiab, afinado mediante LoRA sobre la base Qwen/Qwen3.5-2B. Su proposito concreto es la extraccion estructurada en JSON de documentos arabes y bilingues arabes-ingles degradados (escaneos, recibos, formularios), con una calibracion explicita de abstención: el modelo debe decidir cuando un campo no es legible en lugar de inventarlo.
 
-El modelo se ha entrenado sobre el benchmark propio AraDegDoc-Bench, compuesto por plantillas sinteticas, y se evalua con metricas especificas de extraccion (KV-F1), sobre-extraccion, falsa abstención y preservacion del sistema de numeracion (arabigo-indico frente a occidental). Es relevante porque aborda un problema poco cubierto: la mayoria de los VLM genericos sobre-extraen campos y alucinan valores en documentos arabes degradados, y este modelo reduce la sobre-extraccion un 11,3x respecto a su base.
+La relevancia del modelo reside en su enfoque en un problema poco cubierto: los documentos arabes con tipografia degradada presentan retos de direccionalidad (RTL), variantes de escritura de numerales y ruido de escaneo que los VLM genericos manejan mal. AraDegDoc-VLM-2B se entrena sobre AraDegDoc-Bench v2.0.0 (1.748 muestras: 1.468 sinteticas con Pango+HarfBuzz y 280 de LedgerLens) y publica una evaluacion con intervalos de confianza y evaluacion OOD sobre recibos reales de movil (CORU).
 
-La arquitectura subyacente es la de Qwen3.5-2B (transformer multimodal con vision encoder), sobre la que se aplica un adaptador LoRA de rango 16. El contexto, los parametros exactos del vision encoder y el resto de especificaciones del modelo base no se detallan en la informacion disponible.
+El modelo se distribuye como adaptador LoRA (repo de 3,5 GB) bajo licencia Apache 2.0, con cuantizaciones GGUF publicadas aparte, lo que permite despliegue en GPU de consumo y en entornos edge.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (VLM) sobre Qwen3.5-2B + adaptador LoRA (r=16, alpha=32) |
-| Parametros totales | 2B (modelo base); parametros del adaptador no disponibles |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | Vision-language transformer (base Qwen/Qwen3.5-2B) con adaptador LoRA |
+| Parametros totales | 2B (modelo base) + adaptador LoRA (r=16, lora_alpha=32) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP16 en el ejemplo de inferencia; el entrenamiento uso `load_in_4bit=False`; no se documentan otros formatos |
+| Tipos de cuantizacion | GGUF (repositorio separado tahadhiab/aradegdoc-vlm-gguf); entrenamiento en FP16 |
 | Idiomas soportados | arabe (ar), ingles (en) |
-| Licencia | MIT |
-| Formato de pesos | safetensors |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA); GGUF en repo aparte |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `Qwen/Qwen3.5-2B`, un VLM de 2B parametros que combina un transformer de lenguaje con un encoder de vision. Sobre el se entrena un adaptador LoRA con rango 16 y `lora_alpha=32`, manteniendo el modelo base en FP16 (sin cuantizacion 4-bit durante el entrenamiento). El ajuste se realizo en una unica GPU NVIDIA T4, con 20 pasos de warmup, 3 epocas y 552 pasos totales, alcanzando un pico de 4,997 GB de VRAM y una velocidad media de decodificacion de 14,73 tok/s.
+El modelo parte de Qwen/Qwen3.5-2B en FP16 (sin carga en 4 bits) y se afina con un adaptador LoRA de rango 16, alpha 32 y dropout 0,05. El entrenamiento se realizo durante 3 epocas con warmup de 20 pasos y tasa de aprendizaje 1e-4 sobre una unica NVIDIA T4, con un pico de VRAM de 5,006 GB y una velocidad media de decodificacion de 14,79 tokens por segundo.
 
-Los datos de entrenamiento proceden de AraDegDoc-Bench, un conjunto de plantillas sinteticas de documentos arabes y bilingues degradados. No se especifica el numero de tokens ni la composicion exacta del dataset mas alla de su origen sintetico. La innovacion tecnica principal es la calibracion de la abstención: el modelo se entrena para emitir `null` en campos ausentes o ilegibles y para preservar literalmente el sistema de numeracion (arabigo-indico frente a occidental), ademas de producir JSON estrictamente valido contra un esquema fijo.
+El conjunto de entrenamiento es AraDegDoc-Bench v2.0.0: 1.468 muestras sinteticas generadas con Pango y HarfBuzz para simular tipografia arabe RTL degradada, mas 280 muestras disjuntas de LedgerLens, totalizando 1.748 ejemplos. La innovacion principal no es arquitectonica sino de calibracion: el modelo se entrena especificamente para abstenerse (no emitir valor) cuando el campo no es legible, reduciendo la sobre-extraccion y los errores de script numeral.
 
 ## Capacidades
 
-- Extraccion estructurada de documentos a JSON estricto contra un esquema predefinido (AraDegDoc JSON schema).
-- Abstención calibrada: devuelve `null` en campos ausentes o ilegibles en lugar de inventar valores.
-- Preservacion del sistema de numeracion: distingue y conserva digitos arabigo-indicos frente a occidentales de forma verbatim.
-- Comprension de documentos arabes y bilingues arabe/ingles en estado degradado (borrosidad, oclusion, ruido).
-- Procesamiento de imagenes de documentos (recibos, formularios, registros) mediante pipeline de vision-lenguaje.
-- Generacion determinista con `do_sample=False` en el ejemplo de inferencia, adecuada para extraccion reproducible.
-- No se documenta soporte de tool calling, function calling, agentes ni modo thinking en la informacion disponible.
+- Extraccion estructurada a JSON de campos de documentos (clave-valor) en arabe y bilingue arabe-ingles.
+- Comprension de imagen de documento (pipeline image-text-to-text): escaneos, recibos, formularios y documentos con tipografia degradada.
+- Calibracion de abstención: emite abstención cuando un campo no es legible, con una tasa de falsa abstención de 0,0129 en el conjunto de test emparejado.
+- Manejo correcto de numerales arabes: error de script numeral de 0,0000 frente a 0,2142 del modelo base.
+- Salida JSON valida y conforme a esquema: 1,0000 de validez de parseo y de esquema en test_paired.
+- Conversacional y multi-turno (etiqueta conversacional en la model card), aunque el caso de uso principal es extraccion de un turno.
+- Capacidades multilingues limitadas a arabe e ingles.
+- No se documentan tool calling, function calling, modo thinking, audio ni agentes multi-paso.
 
 ## Casos de uso
 
-- Digitalizacion de recibos y facturas arabes: el modelo extrae campos estructurados (importes, fechas, conceptos) a JSON valido, con abstención en campos ilegibles, lo que reduce errores en pipelines contables.
-- Procesamiento de formularios bilingues arabe/ingles: adecuado para administraciones y empresas que manejan documentacion en ambos idiomas y necesitan normalizar datos a un esquema comun.
-- Extraccion en documentos escaneados de baja calidad: el modelo esta entrenado especificamente sobre degradaciones (L2/L3) y admite un preprocesado opcional de enfoque (UnsharpMask) que eleva el KV-F1 en escaneos borrosos hasta 0,7049 en L2+L3.
-- Automatizacion de back-office en banca o seguros: extraccion de campos de registros y polizas con garantia de JSON parseable (1,0000 en parse y schema valid) para integracion directa en bases de datos.
-- Preservacion de numerales en contextos legales o fiscales: al no convertir digitos arabigo-indicos a occidentales, el modelo es apto para documentos donde la representacion literal del numero tiene validez juridica.
-- Pipelines de enriquecimiento documental con abstención: cuando se prefiere un campo vacio a un valor erroneo, la baja tasa de falsa abstención (0,0003) y la reduccion de sobre-extraccion permiten enrutar solo los campos dudosos a revision humana.
-- Prototipado rapido en GPU de consumo: con 4,997 GB de pico de VRAM en entrenamiento y un modelo de 2B, puede desplegarse en estaciones de trabajo modestas para pruebas de concepto de extraccion documental.
+- Digitalizacion de recibos y facturas arabes: el modelo extrae campos clave-valor a JSON valido (1,0000 de validez de esquema) desde fotografias de recibos, con abstención calibrada cuando el campo esta ilegible, lo que evita propagar datos inventados a sistemas contables.
+- Procesamiento de formularios administrativos bilingues arabe-ingles: el soporte de ambos idiomas y la validez de esquema permiten integrarlo en pipelines de ingestion documental que requieren salida estructurada directa.
+- Automatizacion de archivo y clasificacion documental: la extraccion estructurada alimenta indices de busqueda o bases de datos sin intervencion manual en documentos escaneados de baja calidad.
+- Despliegue en edge y dispositivos con GPU de consumo: al ser un adaptador LoRA sobre un modelo de 2B con cuantizaciones GGUF, cabe en hardware modesto (entrenamiento en T4 con 5 GB de pico) para procesamiento local de documentos sensibles sin salida a la nube.
+- Control de calidad con abstención en produccion: la tasa de falsa abstención de 0,0129 y la reduccion de sobre-extraccion (30,9x frente al base) permiten marcar automaticamente documentos para revision humana solo cuando el modelo se abstiene.
+- Extraccion en documentos historicos o degradados: el entrenamiento sintetico con Pango y HarfBuzz cubre degradaciones tipograficas RTL, adecuado para archivos con tipografia antigua o escaneos de baja resolucion.
+- Evaluacion y benchmarking de pipelines OCR/VLM: el modelo y su benchmark asociado (AraDegDoc-Bench) sirven como referencia reproducible con intervalos de confianza para comparar sistemas de extraccion documental en arabe.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre `test_paired` (n=364, 91 clusters de `base_doc_id`):
+Resultados publicados en la model card (v0.1.0-eval-freeze, v2.0.0):
 
-| Metrica | AraDegDoc-VLM-2B | Qwen3.5-2B base | NuExtract3 |
+| Conjunto / metrica | AraDegDoc-VLM-2B | Qwen3.5-2B base | NuExtract3 |
 |---|---|---|---|
-| KV-F1 | 0,6369 (IC 95% [0,6106, 0,6638]) | 0,3922 | 0,5430 |
-| Sobre-extraccion (global) | 0,0272 | 0,3084 | no disponible |
-| Sobre-extraccion en campos ocluidos ilegibles | 0,0000 | no disponible | no disponible |
-| Falsa abstención | 0,0003 (IC 95% [0,0000, 0,0011]) | no disponible | no disponible |
-| Error de sistema de numeracion | 0,0000 | 0,1399 | no disponible |
-| JSON parse valido | 1,0000 | no disponible | no disponible |
-| Schema valido | 1,0000 | no disponible | no disponible |
+| test_paired (n=364) KV-F1 | 0,8871 (IC 95% [0,8726, 0,9028]) | 0,4304 | 0,5544 |
+| Sobre-extraccion (global) | 0,0141 (reduccion 30,9x) | 0,4359 | no disponible |
+| Falsa abstención | 0,0129 (IC 95% [0,0092, 0,0170]) | no disponible | no disponible |
+| Error de script numeral | 0,0000 | 0,2142 | no disponible |
+| JSON parse / esquema valido | 1,0000 / 1,0000 | no disponible | no disponible |
+| KV-F1 por nivel L0 / L1 / L2 / L3 | 0,9427 / 0,9441 / 0,9148 / 0,7120 | no disponible | no disponible |
+| LedgerLens (n=100) KV-F1 | 0,9688 (IC 95% [0,9500, 0,9838]) | no disponible | no disponible |
+| CORU recibos reales (n=50, zero-shot OOD) KV-F1 | 0,2430 (IC 95% [0,2014, 0,2850]) | 0,1983 | 0,2141 |
 
-KV-F1 por nivel de degradacion: L0=0,6099, L1=0,6325, L2=0,6312, L3=0,6815.
-
-Ablacion de inferencia con `UnsharpMask(radius=2, percent=150, threshold=3)` sobre `test_paired_L2_L3` (n=182): KV-F1 global 0,7049 (IC 95% [0,6781, 0,7303]); L2 pasa de 0,6312 a 0,6911 (+5,99 puntos) y L3 de 0,6815 a 0,7213 (+3,98 puntos).
-
-Evaluacion fuera de distribucion sobre `test_real` (LedgerLens, n=100): KV-F1 0,2778 (IC 95% [0,2518, 0,3060]), sobre-extraccion 0,9500, falsa abstención 0,1963, error de sistema de numeracion 0,0211; NuExtract3 obtiene 0,6722 de KV-F1 en el mismo conjunto.
+En LedgerLens el modelo reporta 0,0000 de sobre-extraccion, falsa abstención y error de script numeral. El rendimiento cae notablemente en el conjunto OOD de recibos reales de movil (CORU), donde el KV-F1 es 0,2430.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base es de 2B parametros; en FP16 requiere aproximadamente 4-5 GB de VRAM para pesos, mas memoria para el encoder de vision y el contexto (cifra exacta no disponible). El entrenamiento LoRA registro un pico de 4,997 GB en una T4.
-- GPU recomendadas: NVIDIA T4 (validada en entrenamiento), asi como A100, H100 o RTX 4090 para mayor throughput; cualquier GPU con al menos 8 GB de VRAM deberia poder ejecutar inferencia en FP16.
-- GPU de consumo: si, cabe en tarjetas consumer de gama media-alta (RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090) en FP16.
-- Opciones de despliegue: el ejemplo oficial usa `transformers` con `AutoProcessor` y `AutoModelForImageTextToText`. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI en la informacion disponible.
-- Latencia y throughput: 14,73 tok/s de decodificacion media durante el entrenamiento en T4; no se publican cifras de latencia en produccion.
+- VRAM estimada en inferencia: el adaptador se entrena en FP16 con 5,006 GB de pico en una T4; el modelo base de 2B en FP16 requiere aproximadamente 4-5 GB, y las cuantizaciones GGUF reducen sustancialmente ese requisito (no se publican cifras exactas por cuantizacion).
+- GPU recomendadas: NVIDIA T4 (validada en entrenamiento), GPUs de consumo con 6-8 GB de VRAM para FP16; GPUs con menos VRAM mediante GGUF.
+- Cabe en GPU de consumo: si, en tarjetas con al menos 6 GB para FP16 y en configuraciones menores con GGUF.
+- Opciones de despliegue: Transformers + PEFT (quickstart oficial con AutoProcessor, AutoModelForImageTextToText y PeftModel), llama.cpp/Ollama u otros runtimes GGUF a traves del repositorio tahadhiab/aradegdoc-vlm-gguf; vLLM y TGI no se mencionan en la informacion disponible.
+- Latencia y throughput: 14,79 tokens/s de decodificacion media durante el entrenamiento en T4; no se publican cifras de inferencia en produccion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | KV-F1 (test_paired) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | KV-F1 test_paired | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| AraDegDoc-VLM-2B | 2B | no disponible | 0,6369 | MIT | Hugging Face |
-| Qwen3.5-2B (base) | 2B | no disponible | 0,3922 | no disponible | Hugging Face |
-| NuExtract3 | no disponible | no disponible | 0,5430 (0,6722 en test_real) | no disponible | no disponible |
+| AraDegDoc-VLM-2B | 2B + LoRA | no disponible | 0,8871 | Apache 2.0 | HF (adaptador LoRA + GGUF) |
+| Qwen3.5-2B (base) | 2B | no disponible | 0,4304 | no disponible en la informacion | HF |
+| NuExtract3 | no disponible | no disponible | 0,5544 | no disponible en la informacion | no disponible en la informacion |
 
-NuExtract3 supera a AraDegDoc-VLM-2B en el conjunto fuera de distribucion `test_real` (0,6722 frente a 0,2778 de KV-F1), lo que refleja la brecha de generalizacion del adaptador entrenado solo con plantillas sinteticas. En el conjunto sintetico `test_paired`, AraDegDoc-VLM-2B supera tanto a su base como a NuExtract3.
+AraDegDoc-VLM-2B supera al modelo base Qwen3.5-2B y a NuExtract3 en KV-F1 sobre el benchmark propio, aunque la comparacion se limita al dominio de documentos arabes degradados y al conjunto de evaluacion del autor. En el conjunto OOD de recibos reales (CORU) la ventaja se reduce (0,2430 frente a 0,1983 y 0,2141).
 
 ## Limitaciones y advertencias
 
-- Sobreajuste a plantillas sinteticas: el adaptador se entreno exclusivamente con plantillas sinteticas y generaliza mal a documentos reales; en `test_real` (LedgerLens) la sobre-extraccion alcanza 0,9500 y el KV-F1 cae a 0,2778, con un `mean_length_ratio` de 2,4296 (genera salidas mas largas de lo esperado).
-- Riesgo de alucinacion en dominios fuera de distribucion: aunque la abstención esta calibrada en el dominio sintetico (falsa abstención 0,0003), en documentos reales la falsa abstención sube a 0,1963 y la sobre-extraccion se dispara.
-- Dependencia del preprocesado: el rendimiento en escaneos borrosos mejora notablemente con `UnsharpMask`, por lo que sin ese paso los resultados en L2/L3 son inferiores.
-- Cobertura limitada de idiomas: solo arabe e ingles; no se documenta soporte de otros idiomas.
-- Esquema fijo: el modelo esta disenado para un unico esquema JSON (AraDegDoc); no se documenta flexibilidad para esquemas arbitrarios.
-- Datos no disponibles: no se publican sesgos conocidos, longitud de contexto, composicion del dataset ni rendimiento en tareas ajenas a la extraccion documental.
-- Licencia MIT: permisiva para uso comercial, pero el modelo base Qwen3.5-2B puede tener sus propias condiciones que conviene verificar por separado.
-- Madurez: el repositorio registra 0 descargas y 0 likes en el momento de la consulta, y la evaluacion congelada corresponde a `v0.1.0-eval-freeze`; conviene tratar los resultados como preliminares.
+- Rendimiento OOD bajo: en recibos reales de movil (CORU, zero-shot) el KV-F1 cae a 0,2430, muy por debajo del 0,8871 en el test emparejado; no debe asumirse generalizacion a dominios no vistos.
+- Nivel L3 con rendimiento inferior: KV-F1 de 0,7120 frente a 0,91-0,94 en L0-L2, lo que indica mayor dificultad en el nivel de degradacion mas severo.
+- Sesgo de dominio: entrenado sobre datos sinteticos (Pango+HarfBuzz) y LedgerLens; puede no cubrir estilos documentales, idiomas o degradaciones fuera de esa distribucion.
+- Riesgo de alucinacion mitigado pero no eliminado: la abstención calibrada reduce la sobre-extraccion, pero la falsa abstención (0,0129) y los errores residuales persisten.
+- Cobertura linguistica limitada a arabe e ingles; sin soporte documentado para otras lenguas.
+- Longitud de contexto no disponible: no se puede planificar el procesamiento de documentos de gran extension sin validacion previa.
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones de la licencia del modelo base Qwen3.5-2B, no detalladas en la informacion disponible.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta: ecosistema y soporte comunitario minimos; el modelo es de un autor individual.
+- El adaptador LoRA requiere cargar el modelo base Qwen/Qwen3.5-2B por separado; no es un checkpoint autonomo en safetensors.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tahadhiab/aradegdoc-vlm
-- Dataset de benchmark: https://huggingface.co/datasets/tahadhiab/aradegdoc-bench
-- Repositorio GitHub y evaluacion congelada (v1.1.0): https://github.com/tahadeab-ai/aradegdoc-bench
-- Informe tecnico PDF (v1.1.0): https://github.com/tahadeab-ai/aradegdoc-bench/releases/download/v1.1.0/aradegdoc_technical_report.pdf
+- Benchmark AraDegDoc-Bench: https://huggingface.co/datasets/tahadhiab/aradegdoc-bench
+- Cuantizaciones GGUF: https://huggingface.co/tahadhiab/aradegdoc-vlm-gguf
 - Demo interactiva: https://huggingface.co/spaces/tahadhiab/aradegdoc-demo
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
+- GitHub del proyecto: https://github.com/tahadeab-ai/aradegdoc-bench
+- Informe tecnico (PDF): https://github.com/tahadeab-ai/aradegdoc-bench/releases/download/v2.0.1/aradegdoc_technical_report.pdf
+- Registro OTA: https://github.com/tahadeab-ai/edge-modelops-registry
+- Perfil GitHub del autor: https://github.com/tahadeab-ai
+- Perfil LinkedIn del autor: https://www.linkedin.com/in/taha-dhiab
+- Perfil Kaggle del autor: https://www.kaggle.com/tahadhiab

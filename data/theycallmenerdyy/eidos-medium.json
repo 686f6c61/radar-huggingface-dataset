@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "theycallmenerdyy/Eidos-Medium",
+  "slug": "theycallmenerdyy-eidos-medium",
+  "author": "theycallmenerdyy",
+  "url": "https://huggingface.co/theycallmenerdyy/Eidos-Medium",
+  "created_at": "2026-12-19T05:54:32.000Z",
+  "updated_at": "2026-12-19T05:55:45.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "muse_glimmer",
+    "custom_code",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 28471496704,
+  "parameters_human": "28.47B",
+  "storage_bytes": 56976509977,
+  "storage_human": "57.0 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

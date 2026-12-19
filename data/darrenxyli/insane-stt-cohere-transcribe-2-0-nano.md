@@ -2,100 +2,109 @@
 
 ## Resumen
 
-`insane-stt-cohere-transcribe-2.0-nano` es una coleccion de paquetes de modelo preconvertidos y cuantizados para el motor de inferencia [`insane-stt`](https://github.com/insane-studio/insane-stt), derivados del modelo ASR [`CohereLabs/cohere-transcribe-2.0-nano`](https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano) de Cohere Labs. No se trata de un modelo entrenado desde cero, sino de una distribucion empaquetada en formato propietario `.istt` (`ISTT0001`) que permite ejecutar reconocimiento automatico del habla en dispositivos de consumo sin dependencias de frameworks pesados como PyTorch o NeMo.
+`darrenxyli/insane-stt-cohere-transcribe-2.0-nano` es un paquete de pesos preconvertidos del modelo de reconocimiento automático del habla (ASR) `CohereLabs/cohere-transcribe-2.0-nano`, empaquetados en el formato propietario `.istt` (`ISTT0001`) para el motor de inferencia `insane-stt`. No es un modelo nuevo: es una redistribucion optimizada del modelo base de Cohere, con 456 M de parametros, licencia Apache-2.0 y soporte para 14 idiomas con deteccion automatica de idioma (LID).
 
-El modelo base es un FastConformer de 456 millones de parametros, con licencia Apache-2.0, que cubre 14 idiomas con deteccion automatica de idioma (LID), dos modos de transcripcion (`verbatim` y `clean`), marcas de tiempo a nivel de palabra con resolucion nativa de 10 ms y alineamiento forzado. La contribucion de esta ficha es la conversion a un formato de un solo archivo, alineado a paginas de 16 KB, con cuantizacion en formato Affine Group-64 y kernels especificos para Metal 3.1 (Apple), Vulkan 1.3 (Android) y SIMD ARMv8.6 (`i8mm`/`sdot`) y x86_64.
+La aportacion principal es la ingenieria de despliegue: todos los pares `Conv1d + BatchNorm1d` del encoder FastConformer se pliegan offline, se incrustan el filtro mel y la ventana Hann en FP32 exactos, dos tokenizadores SentencePiece-BPE (16.384 para el decoder y 14.965 para la alineacion CTC), las cabezas de alineacion CTC de capa 8 y de convolucion dilatada de capa 18, y los pesos de Silero VAD v6 y del denoiser GTCRN. El resultado son ficheros unicos alineados a paginas de 16 KB, con cuantizacion de grupo afin `Q4_G64`/`Q8_G64` y ejecucion nativa en Metal 3.1, Vulkan 1.3 y CPU ARMv8.6 con instrucciones `i8mm`/`sdot`.
 
-La relevancia practica esta en el rendimiento en dispositivo: con el perfil Q4 de 261 MB se alcanzan 109,4x RTFx en un Apple M1 Pro via Metal y 53,0x RTFx en un Adreno 830 via Vulkan, con un footprint de memoria de 21,6 MiB en el caso de Apple. Esto lo sitúa como una opcion realista para transcripcion en tiempo real en movil y escritorio sin conexion.
+Es relevante porque demuestra ASR de calidad en dispositivo con latencias del orden de 90-190 ms para 10 s de audio (hasta 109x RTFx en Apple M1 Pro con Metal) y huellas de memoria de entre 8 y 22 MiB, lo que habilita transcripcion en movil y escritorio sin dependencia de la nube.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | FastConformer (encoder convolucional + atencion) con cabezas CTC y decoder; 24 bloques Conv1d + BatchNorm1d plegados offline |
+| Arquitectura | FastConformer (encoder convolucional aumentado) con decoder autorregresivo y cabezas de alineacion CTC |
 | Parametros totales | 456 M (modelo base) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (ventana de audio no especificada en la informacion) |
-| Tipos de cuantizacion | Q4_G64 (lineales Q4 + Conv/Norm/Embed FP16), mixed (encoder Q4_G64 + decoder/bridge/align Q8_G64), Q8_G64, FP16 completo |
-| Idiomas soportados | ar, de, el, en, es, fr, it, ja, ko, nl, pl, pt, vi, zh (14 idiomas, con deteccion automatica de idioma) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | `.istt` (`ISTT0001`), archivo unico alineado a paginas de 16 KB; formato Affine Group-64 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible; segmentacion de audio de mas de 35 s mediante Silero VAD |
+| Tipos de cuantizacion | `Q4_G64`, `Q8_G64` (grupo afin de 64), mezclas encoder/decoder, FP16 completo |
+| Idiomas soportados | ar, de, el, en, es, fr, it, ja, ko, nl, pl, pt, vi, zh (14) |
+| Licencia | Apache-2.0 (Silero VAD v6 incrustado bajo MIT) |
+| Formato de pesos | `.istt` (`ISTT0001`), fichero unico alineado a 16 KB; no se distribuyen safetensors ni GGUF |
+
+Variantes disponibles en el repositorio:
+
+| Fichero | Tamano | Perfil de cuantizacion | Destino recomendado |
+|---|---|---|---|
+| `cohere_nano_q4.istt` | 262,93 MB | Lineales `Q4_G64` + Conv/Norm/Embed `FP16` | iOS, iPadOS, Android y macOS rapido |
+| `cohere_nano_mixed.istt` | 312,57 MB | Encoder `Q4_G64` + Decoder/Bridge/Align `Q8_G64` | Movil y escritorio equilibrado |
+| `cohere_nano_enc8dec4.istt` | 447,58 MB | Encoder/Bridge/CTC `Q8_G64` + Decoder y embedding atado `Q4_G64` | macOS y Linux escritorio |
+| `cohere_nano_q8.istt` | 489,52 MB | Lineales `Q8_G64` + Conv/Norm/Embed `FP16` | Referencia sin perdida (28/28 bit-exact frente a FP16) |
+| `cohere_nano_fp16.istt` | 914,41 MB | FP16 completo | Referencia de precision |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un FastConformer de Cohere Labs con 456 M de parametros. La version distribuida aqui conserva la topologia pero reorganiza los pesos: los 24 pares `Conv1d + BatchNorm1d` del encoder se pliegan offline (fusion de convolucion y normalizacion en un solo operador), lo que reduce el numero de kernels en tiempo de ejecucion. Se incrustan en el propio archivo el banco de filtros mel y la ventana de Hann en FP32 exactos de NeMo/Cohere, dos tokenizadores SentencePiece-BPE (16.384 para el decoder y 14.965 para el alineamiento CTC) y dos cabezas de alineamiento: una CTC en la capa 8 y una de convolucion dilatada de frontera de palabra en la capa 18. Todo ello permite marcas de tiempo a nivel de palabra y alineamiento forzado sin pasos externos.
+El modelo base es un FastConformer, un transformer con bloques convolucionales que reducen la secuencia de audio antes de la atencion, combinado con un decoder autorregresivo y dos cabezas de alineacion: una CTC en la capa 8 y una cabeza de convolucion dilatada de frontera de palabra en la capa 18. Esa combinacion permite marcas de tiempo nativas a nivel de palabra con resolucion de 10 ms y alineacion forzada, ademas de dos modos de transcripcion (`verbatim` y `clean`) y deteccion automatica de idioma.
 
-No se detalla en la informacion proporcionada el volumen de datos de entrenamiento, la composicion del corpus ni si hubo etapas de RLHF o DPO; estos datos corresponden al modelo base y no se reproducen aqui. La innovacion tecnica de esta distribucion es el formato comun Affine Group-64 (grupos de 64 pesos con escala compartida) compartido de forma identica entre macOS, iOS, iPadOS, Android y Linux, junto con verificacion SHA-256 integrada (`--validate-sha256`) y perfiles de cuantizacion con objetivos declarados de precision: el perfil Q8 se anuncia como bit-exacto 28/28 frente a FP16 en los 14 idiomas.
+El paquete `.istt` no modifica los pesos del modelo, pero si su representacion: pliega por completo los 24 pares `Conv1d + BatchNorm1d` del encoder, incrusta el banco de filtros mel y la ventana Hann en FP32 exactos, integra los dos tokenizadores SentencePiece-BPE y anade Silero VAD v6 (1,24 MB en FP32) para trocear audio de mas de 35 s en pausas y alimentar el segmentador en streaming, y GTCRN (0,20 MB en FP32 plegado) para el modo `--denoise vad-only`, que mejora solo la pista del VAD con un suelo dry-wet de -15 dB mientras el ASR recibe audio HPF sin tocar.
+
+No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens de audio, ni sobre si el modelo base utilizo RLHF o DPO. Tampoco se detalla la innovacion de decodificacion especulativa ni mecanismos de atencion lineal.
 
 ## Capacidades
 
-- Transcripcion de voz a texto (ASR) en 14 idiomas con deteccion automatica de idioma.
-- Dos modos de salida: `verbatim` (transcripcion literal con muletillas y repeticiones) y `clean` (texto normalizado).
-- Marcas de tiempo a nivel de palabra con resolucion nativa de 10 ms.
-- Alineamiento forzado (forced alignment) mediante cabezas CTC y de frontera de palabra dedicadas.
-- Ejecucion en dispositivo sin conexion en macOS, iOS, iPadOS, Android y Linux.
-- Verificacion de integridad de los pesos mediante SHA-256.
-- No se documentan en la informacion disponible capacidades de tool calling, agentes, vision, audio generativo ni modo de razonamiento extendido; se trata de un modelo puramente ASR.
+- Reconocimiento automatico del habla en 14 idiomas con deteccion automatica de idioma (`--lang auto`).
+- Marcas de tiempo nativas a nivel de palabra con resolucion de 10 ms y alineacion forzada.
+- Dos modos de transcripcion: `verbatim` (fiel al audio) y `clean` (texto normalizado).
+- Segmentacion de audio largo (mas de 35 s) mediante Silero VAD v6 incrustado.
+- Transcripcion en streaming con segmentador en vivo (`insane-stt stream`) y control de ritmo (`--pace realtime`).
+- Reduccion de ruido en la pista de VAD mediante GTCRN (`--denoise vad-only`), pensada para captura con microfono o entornos ruidosos.
+- Verificacion de integridad SHA-256 integrada (`--validate-sha256`).
+- Ejecucion multiplataforma con el mismo fichero: macOS, iOS, iPadOS (Metal 3.1), Android `arm64-v8a` (Vulkan 1.3 y CPU ARMv8.6 con `i8mm`/`sdot`) y Linux `x86_64`/`aarch64`.
+- No se mencionan capacidades de tool calling, agentes, vision, audio generativo ni razonamiento multi-paso; el modelo es exclusivamente ASR.
 
 ## Casos de uso
 
-- **Transcripcion en tiempo real en movil**: con el perfil Q4 (261 MB) y 53,0x RTFx en un Adreno 830 via Vulkan, el modelo puede transcribir audio en directo en un telefono Android de gama alta sin conexion, manteniendo el consumo de memoria contenido (16,9 MiB `RssAnon` en CPU).
-- **Subtitulado y actas de reunion en escritorio macOS**: el perfil Q8 (488 MB) con 109,4x RTFx en un M1 Pro permite generar subtitulos con marcas de tiempo de 10 ms casi en tiempo real, util para actas automaticas de reuniones o clases.
-- **Dictado offline en aplicaciones iOS/iPadOS**: el perfil Q4 con 141,8 ms por cada 10 s de audio en el simulador de iPhone 17 y un `phys_footprint` de 8,3 MB hace viable integrar dictado en apps sin enviar audio a la nube.
-- **Alineamiento forzado de corpus de audio**: las cabezas CTC de la capa 8 y de frontera de palabra de la capa 18 permiten alinear transcripciones existentes con el audio para construir datasets de entrenamiento o auditar subtitulos.
-- **Transcripcion multilingue en centros de contacto**: con 14 idiomas y LID automatico, el modelo puede procesar llamadas en arabe, aleman, griego, ingles, espanol, frances, italiano, japones, coreano, neerlandes, polaco, portugues, vietnamita y chino, generando transcripciones limpias (`clean`) para analitica.
-- **Procesamiento por lotes en Linux**: el perfil Q8, declarado bit-exacto frente a FP16 en los 14 idiomas, sirve como referencia de precision para pipelines de transcripcion masiva en servidores x86_64 o aarch64 sin GPU.
-- **Aplicaciones de accesibilidad**: transcripcion en dispositivo para personas con discapacidad auditiva en entornos sin conectividad, con latencia de decenas de milisegundos por segmento de 10 s.
+- Transcripcion en movil sin conexion: con `cohere_nano_q4.istt` (263 MB) y el backend Metal 3.1 o Vulkan 1.3, una app iOS o Android puede transcribir 10 s de audio en 141-189 ms con huellas de 8-22 MiB, lo que permite dictado y notas de voz sin enviar audio a la nube.
+- Actas de reunion en streaming: el modo `stream` con `--pace realtime` y `--denoise vad-only` procesa audio de microfono en vivo, segmentando por pausas con Silero VAD y manteniendo la precision del VAD en entornos ruidosos.
+- Subtitulado con marcas de tiempo: las cabezas CTC y de frontera de palabra incrustadas generan timestamps de 10 ms por palabra, adecuados para generar subtitulos SRT/VTT alineados con el audio.
+- Atencion al cliente y centros de llamadas: la deteccion automatica de idioma en 14 lenguas permite enrutar llamadas multilingues y transcribir conversaciones largas troceadas por VAD sin configuracion por idioma.
+- Indexacion y busqueda de archivos de audio: transcripcion por lotes en Linux de escritorio con `cohere_nano_enc8dec4.istt` (448 MB) para alimentar indices de texto sobre grabaciones, podcasts o archivos de compliance.
+- Aplicaciones de accesibilidad: transcripcion en tiempo real en dispositivos iOS con `phys_footprint` de 8,3 MB en simulador, apta para subtitulado en vivo en apps de accesibilidad.
+- Pipeline de datos para entrenamiento de ASR: uso de `cohere_nano_q8.istt` (28/28 bit-exact frente a FP16) como referencia reproducible para generar transcripciones pseudo-etiquetadas en 14 idiomas.
+- Analisis de llamadas con alineacion forzada: la alineacion forzada nativa permite localizar palabras concretas en el audio para auditoria o extraccion de fragmentos.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles son mediciones de latencia y memoria del perfil Q4 sobre audio de 10,02 s, no resultados de benchmarks academicos (WER, MMLU, etc.). No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks de calidad (WER, MMLU u otros) en la informacion disponible. Los unicos datos de rendimiento son medidas de latencia y memoria en dispositivo real con `cohere_nano_q4.istt` y 10,02 s de audio:
 
-| Dispositivo y backend | Carga en frio | 10 s en caliente (sin TS) | 10 s en caliente (con TS 10 ms) | Memoria pico |
+| Dispositivo y backend | Carga en frio | 10 s en caliente (sin TS) | 10 s en caliente (con TS de 10 ms) | Memoria pico |
 |---|---|---|---|---|
-| Apple M1 Pro - Metal 3.1 | 12,8 ms | 91,6 ms (109,4x RTFx) | 107,7 ms (93,1x RTFx) | 21,6 MiB footprint |
-| Apple M1 Pro - CPU SIMD (`sdot`, 10 hilos) | 3,7 ms | 274,6 ms (36,5x RTFx) | no disponible | no disponible |
-| Simulador iOS (iPhone 17) - Metal 3.1 | ~26 ms | 141,8 ms (70,7x RTFx) | no disponible | 8,3 MB `phys_footprint` |
-| Android OPPO PKH110 (Adreno 830) - Vulkan 1.3 | 122 ms (cacheado) | 189,1 ms (53,0x RTFx) | 310,5 ms (32,3x RTFx) | 543 MiB `VmHWM` |
-| Android OPPO PKH110 (SD 8 Elite) - CPU (`i8mm`, 7 hilos) | 13,8 ms | 263,8 ms (38,0x RTFx) | 344,8 ms (29,1x RTFx) | 16,9 MiB `RssAnon` |
+| Apple M1 Pro, Metal 3.1 | 12,8 ms | 91,6 ms (109,4x RTFx) | 107,7 ms (93,1x RTFx) | 21,6 MiB footprint |
+| Apple M1 Pro, CPU SIMD (`sdot`, 10 hilos) | 3,7 ms | 274,6 ms (36,5x RTFx) | no disponible | no disponible |
+| Simulador iOS (iPhone 17), Metal 3.1 | ~26 ms | 141,8 ms (70,7x RTFx) | no disponible | 8,3 MB `phys_footprint` |
+| Android OPPO PKH110 (Adreno 830), Vulkan 1.3 | 122 ms (cacheado) | 189,1 ms (53,0x RTFx) | 310,5 ms (32,3x RTFx) | 543 MiB `VmHWM` |
+| Android OPPO PKH110 (SD 8 Elite), CPU (`i8mm`, 7 hilos) | 13,8 ms | 263,8 ms (38,0x RTFx) | 344,8 ms (29,1x RTFx) | 16,9 MiB `RssAnon` |
 
 ## Requisitos de hardware
 
-- **VRAM / memoria**: el perfil Q4 ocupa 261,49 MB en disco y reporta un footprint de 21,6 MiB en Metal y 16,9 MiB `RssAnon` en CPU Android; el perfil Q8 ocupa 488,09 MB y el FP16 completo 912,97 MB.
-- **GPU recomendadas**: Apple Silicon (M1 Pro o superior) con Metal 3.1; Adreno 830 u otras GPU moviles compatibles con Vulkan 1.3; CPU ARMv8.6 con `i8mm`/`sdot`; x86_64 y aarch64 en Linux.
-- **GPU de consumo**: el modelo cabe sobradamente en cualquier GPU de consumo actual; no requiere A100 ni H100. En Apple Silicon se ejecuta via Metal; en Android via Vulkan; en escritorio Linux se apoya en CPU o GPU compatible.
-- **Opciones de despliegue**: exclusivamente el motor `insane-stt` (CLI `insane-stt transcribe`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, ya que el formato `.istt` es propietario.
-- **Latencia y throughput**: 109,4x RTFx en M1 Pro con Metal; 53,0x RTFx en Adreno 830 con Vulkan; 38,0x RTFx en CPU ARM con `i8mm`. La carga en frio es de 12,8 ms en M1 Pro y 122 ms (cacheada) en Android.
+- VRAM/RAM para inferencia: entre 263 MB (`q4`) y 914 MB (`fp16`) de pesos; la memoria pico medida va de 8,3 MB a 21,6 MiB de footprint en Apple y 543 MiB `VmHWM` en Android con Vulkan.
+- GPU recomendadas: Apple Silicon (M1 Pro y superiores) con Metal 3.1; Adreno 830 y GPU compatibles con Vulkan 1.3 en Android; CPU ARMv8.6 con `i8mm`/`sdot` como alternativa.
+- Cabe en GPU de consumo y en movil: si, con `cohere_nano_q4.istt` (263 MB) en iPhone/iPad/Android y en cualquier Mac con Metal; en escritorio Linux tambien con CPU `x86_64`/`aarch64`.
+- Opciones de despliegue: el motor `insane-stt` (binario CLI con subcomandos `transcribe` y `stream`); no se mencionan vLLM, llama.cpp, Ollama ni TGI, ya que el formato `.istt` es propietario.
+- Latencia y throughput: 91,6 ms para 10 s de audio en M1 Pro con Metal (109,4x RTFx) y 189,1 ms en Adreno 830 con Vulkan (53,0x RTFx); la carga en frio es de 12,8 ms en M1 Pro y 122 ms en Android con cache.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks del modelo base frente a alternativas como Whisper large-v3, Parakeet o Canary en la informacion proporcionada, por lo que la comparacion se limita a caracteristicas estructurales.
-
-| Modelo | Parametros | Idiomas | Formato / despliegue | Licencia |
-|---|---|---|---|---|
-| `insane-stt-cohere-transcribe-2.0-nano` (esta ficha) | 456 M | 14 | `.istt` unico, motor `insane-stt`, on-device | Apache-2.0 |
-| CohereLabs/cohere-transcribe-2.0-nano (base) | 456 M | 14 | NeMo / PyTorch | Apache-2.0 |
-| Whisper large-v3 | ~1.550 M | ~99 | PyTorch, GGML/GGUF, ONNX | MIT |
-| Parakeet / Canary (NVIDIA) | no disponible | no disponible | NeMo | no disponible |
+No se dispone de datos de benchmarks ni de especificaciones de modelos alternativos en la informacion proporcionada, por lo que la comparativa cuantitativa no esta disponible. Como referencia cualitativa, el modelo base `CohereLabs/cohere-transcribe-2.0-nano` (456 M, Apache-2.0, 14 idiomas) es la alternativa directa en formato safetensors, mientras que este repositorio anade el empaquetado `.istt` con VAD, denoiser y alineacion incrustados para ejecucion en dispositivo. No se conocen otros modelos comparables con datos verificables en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- El formato `.istt` es propietario del motor `insane-stt`; no es portable a otros frameworks de inferencia sin reconversion.
-- El modelo es exclusivamente ASR: no genera texto libre, no razona, no soporta tool calling ni agentes.
-- No se documentan en la informacion disponible sesgos conocidos, tasas de alucinacion ni WER por idioma; deben evaluarse empiricamente antes de produccion.
-- La calidad del perfil Q4 puede degradarse frente a Q8 o FP16; el autor solo declara bit-exactitud para Q8 (28/28 frente a FP16 en los 14 idiomas).
-- La ventana de audio y el contexto maximo no estan especificados; los benchmarks usan segmentos de 10 s, por lo que el comportamiento en audios largos no esta documentado.
-- Aunque la licencia es Apache-2.0, conviene verificar las condiciones del modelo base CohereLabs y del motor `insane-stt` para uso comercial.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta; es una publicacion reciente y sin validacion comunitaria amplia.
-- El consumo de memoria en Android via Vulkan (543 MiB `VmHWM`) es notablemente superior al de CPU; en dispositivos con poca RAM conviene priorizar el backend CPU o el perfil Q4.
+- El formato `.istt` es propietario de `insane-stt`; no es compatible con ecosistemas estandar como transformers, vLLM, llama.cpp u Ollama, lo que limita la portabilidad.
+- Los motores anteriores a `v0.3.0` leen los bundles sin cambios (`ISTT0001` v1 ignora bits de flag opcionales y tensores extra), pero las versiones previas a GTCRN y sus checksums quedan fijadas en la etiqueta `v0.2.0`; hay que verificar la version del motor antes de desplegar.
+- No se han publicado datos de WER ni de calidad por idioma en la informacion disponible; el rendimiento mostrado es solo de latencia y memoria.
+- La cuantizacion `Q4_G64` puede degradar la precision frente a FP16; para casos sensibles se recomienda `q8` (28/28 bit-exact frente a FP16) o `fp16`.
+- El modelo esta entrenado para ASR; no soporta tool calling, agentes, vision ni generacion de texto general.
+- La licencia Apache-2.0 permite uso comercial, pero los pesos de Silero VAD v6 incrustados estan bajo MIT y requieren atribucion a Silero Team; GTCRN proviene de `Xiaobin-Rong/gtcrn`.
+- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, por lo que no hay evidencia comunitaria de uso en produccion.
+- El audio de mas de 35 s se trocea por pausas detectadas con VAD; en audio sin pausas claras la segmentacion puede no ser optima.
+- No se dispone de informacion sobre sesgos linguisticos, riesgo de alucinacion en ASR ni limitaciones especificas por idioma.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/darrenxyli/insane-stt-cohere-transcribe-2.0-nano
 - Modelo base: https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano
 - Motor `insane-stt`: https://github.com/insane-studio/insane-stt
-- Descarga Q4: https://huggingface.co/darrenxyli/insane-stt-cohere-transcribe-2.0-nano/resolve/main/cohere_nano_q4.istt
-- Descarga mixed: https://huggingface.co/darrenxyli/insane-stt-cohere-transcribe-2.0-nano/resolve/main/cohere_nano_mixed.istt
-- Descarga Q8: https://huggingface.co/darrenxyli/insane-stt-cohere-transcribe-2.0-nano/resolve/main/cohere_nano_q8.istt
-- Descarga FP16: https://huggingface.co/darrenxyli/insane-stt-cohere-transcribe-2.0-nano/resolve/main/cohere_nano_fp16.istt
 - Checksums: https://huggingface.co/darrenxyli/insane-stt-cohere-transcribe-2.0-nano/resolve/main/SHA256SUMS.txt
+- Etiqueta `v0.2.0` con bundles previos: https://huggingface.co/darrenxyli/insane-stt-cohere-transcribe-2.0-nano/tree/v0.2.0
+- Silero VAD: https://github.com/snakers4/silero-vad
+- Paquete Silero VAD 6.3: https://pypi.org/project/silero-vad/6.3/
+- GTCRN: https://github.com/Xiaobin-Rong/gtcrn

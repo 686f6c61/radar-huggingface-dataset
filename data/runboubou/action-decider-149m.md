@@ -2,79 +2,105 @@
 
 ## Resumen
 
-`runboubou/action-decider-149m` es un modelo publicado en Hugging Face por el usuario `runboubou` bajo licencia Apache 2.0. El nombre sugiere un modelo de aproximadamente 149 millones de parametros orientado a la toma de decisiones de accion ("action decider"), probablemente en el contexto de agentes o sistemas de control, aunque la model card no proporciona documentacion tecnica que lo confirme.
+BouBou Action Decider 149M es un modelo encoder de clasificación de texto desarrollado por runboubou, afinado a partir de tasksource/tasksource-decider-nano (que a su vez deriva del reranker Ettin de 150M). Su tarea es estimar si el ultimo turno del usuario en una conversacion solicita ejecutar una de las funciones que ofrece una aplicacion, devolviendo una puntuacion de enrutamiento hacia accion frente a respuesta hablada.
 
-La informacion disponible es minima: la model card solo contiene la declaracion de licencia, sin descripcion de arquitectura, datos de entrenamiento, capacidades ni resultados de evaluacion. El repositorio no registra descargas ni likes en el momento de la consulta, y no se declara un pipeline de inferencia ni idiomas soportados.
+El modelo tiene 149.015.041 parametros en FP32 y se distribuye en formato safetensors con licencia Apache 2.0. Su funcion es la de un componente opcional de enrutamiento dentro de un pipeline de tool calling: no ejecuta acciones ni genera argumentos, solo decide si conviene activar una herramienta. La entrada combina las ultimas palabras, turnos recientes, un estado compacto de la aplicacion y los nombres y descripciones de las funciones ofrecidas.
 
-Por su tamano (149M), el modelo encaja en la categoria de modelos pequenos aptos para ejecucion en CPU o GPU de consumo, pero al carecer de documentacion publicada no es posible evaluar su calidad, su proposito exacto ni su idoneidad para produccion. Esta ficha refleja esa situacion y marca explicitamente como "no disponible" todos los datos ausentes.
+Es relevante porque propone un enfoque ligero y local (encoder de ~150M) para el paso de decision en sistemas de agentes, evitando recurrir a un LLM generativo completo para decidir si hay que llamar a una herramienta. El autor insiste en que una puntuacion positiva nunca es permiso para ejecutar una operacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | aproximadamente 149M (segun el nombre del repositorio) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Encoder transformer (ModernBERT, segun tags del Hub) |
+| Parametros totales | 149.015.041 (FP32) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 256 tokens de contexto y 64 tokens por opcion antes del separador (segun script de referencia) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. El sufijo "149m" del identificador sugiere un modelo de unos 149 millones de parametros, pero se desconoce si emplea una arquitectura transformer estandar, una variante especifica para decision making o un diseno hibrido.
+El modelo es un encoder basado en ModernBERT, afinado sobre tasksource/tasksource-decider-nano, que a su vez parte del reranker Ettin de 150M. El tokenizador y los ficheros de configuracion del modelo padre se mantienen sin cambios; el autor indica que la configuracion original (`decider_config.json`) describe el entrenamiento del padre y que debe usarse `boubou.json` para este checkpoint.
 
-Tampoco hay datos sobre el corpus de entrenamiento (numero de tokens, composicion, posible uso de RLHF o DPO) ni sobre innovaciones tecnicas como decodificacion especulativa o atencion lineal. Toda esta seccion queda como no disponible.
+El afinado se realizo con 6.156 ejemplos sinteticos en ingles distribuidos en 24 aplicaciones ficticias. Se descartaron 16 ofertas vacias, se entreno con 5.130 turnos y se selecciono la epoca 1 por perdida sobre 1.010 turnos de cuatro aplicaciones separadas. El entrenamiento uso semilla 1, tamano de lote 8, AdamW y autocast BF16. El digest archivado del checkpoint es `0316e1504c416857f6a9035da56e2c283d7a34c488b0313c74d905be80c5e936`; el autor advierte que reentrenar puede cambiar los pesos y que cada nuevo checkpoint debe recalibrarse.
+
+La inferencia se define en el codigo de referencia: se construye un prompt con atencion enmascarada, pooling por opcion y softmax sobre las opciones ofrecidas. El indice cero corresponde a una respuesta hablada, y la puntuacion de accion es uno menos la probabilidad de esa opcion.
 
 ## Capacidades
 
-- No se documentan capacidades especificas en la model card.
-- Por el nombre "action-decider", es plausible que el modelo este orientado a seleccionar acciones en entornos de agentes o control, pero no hay confirmacion publicada.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Clasificacion binaria/multiclase de enrutamiento: decide si el turno del usuario pide una accion y, en caso afirmativo, que funcion elegir entre las ofrecidas.
+- Deteccion de intencion de tool calling a partir de nombres y descripciones de funciones.
+- Integracion con estado compacto de la aplicacion y turnos recientes de la conversacion.
+- Salida calibrada mediante softmax sobre opciones (voz frente a cada funcion).
+- Procesamiento local y ligero, sin necesidad de codigo personalizado en el Hub.
+- Capacidad multilingue: no disponible; el modelo esta entrenado y evaluado en ingles.
 
 ## Casos de uso
 
-Dado que no hay documentacion tecnica publicada, los casos de uso solo pueden plantearse de forma hipotetica a partir del nombre y del tamano del modelo:
-
-- Clasificacion o seleccion de acciones en pipelines de agentes: un modelo de 149M podria actuar como cabecera de decision que elige entre un conjunto discreto de acciones (por ejemplo, llamar a una herramienta, responder o detenerse) dentro de un bucle de agente, siempre que se valide su comportamiento con datos propios.
-- Filtrado previo en sistemas de atencion al cliente: por su tamano reducido, podria usarse para enrutar consultas hacia el departamento o la herramienta adecuada antes de invocar un modelo mayor.
-- Prototipado rapido en entornos con recursos limitados: al caber previsiblemente en CPU o en GPU de consumo, sirve para experimentar con arquitecturas de decision antes de escalar a modelos mayores.
-- Componente de un sistema de recomendacion de siguiente accion en interfaces: por ejemplo, sugerir el siguiente paso en un flujo de trabajo guiado.
-- Evaluacion comparativa interna: util como linea base pequena frente a la que medir modelos mayores en tareas de decision.
-- Investigacion academica sobre modelos pequenos de decision: su licencia Apache 2.0 facilita su uso y modificacion en experimentos.
-
-En todos los casos, la ausencia de benchmarks y de documentacion obliga a validar el modelo con datos propios antes de cualquier uso real.
+- Enrutamiento previo a tool calling en asistentes conversacionales: el modelo puntua cada turno para decidir si se debe invocar una funcion antes de pasar al generador de argumentos, reduciendo llamadas innecesarias a herramientas.
+- Filtrado de peticiones no servibles: al incluir en las opciones las funciones disponibles, el modelo puede descartar solicitudes que la aplicacion no puede atender y derivarlas a una respuesta hablada.
+- Deteccion de trampas y peticiones ambiguas en produccion: el autor reporta mediciones especificas sobre trampas (16/85 enrutadas a accion), lo que permite usar el modelo como primera barrera antes de la validacion de argumentos.
+- Sistemas de agentes multi-turno: al incorporar turnos recientes y estado compacto, sirve para decidir acciones en conversaciones con contexto acotado a 256 tokens.
+- Prototipado local de asistentes con herramientas: al ser un encoder de ~150M, puede ejecutarse en entornos con recursos limitados para experimentar con politicas de enrutamiento antes de desplegar un LLM mayor.
+- Evaluacion y calibracion de pipelines de agentes: el script de referencia permite puntuar conjuntos de desarrollo y evaluacion congelados, util para comparar umbrales y politicas de enrutamiento.
+- Moderacion de acciones en aplicaciones de dominio cerrado: combinado con validacion de permisos y estado, ayuda a separar peticiones claras de comentarios casuales o peticiones no disponibles.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor si reporta mediciones de enrutamiento sobre un conjunto sintetico de 500 casos:
+
+| Metrica | Resultado |
+|---|---|
+| Umbral de decision | 0,13 (calibrado sobre 420 casos de desarrollo) |
+| Peticiones claras no detectadas | 15/220 |
+| Rutas positivas con funcion incorrecta | 8/205 |
+| Negativos enrutados a accion | 33/247 |
+| Comentarios casuales enrutados a accion | 1/120 |
+| Trampas enrutadas a accion | 16/85 |
+| Peticiones no servibles enrutadas a accion | 16/42 |
+
+El autor aclara que estas son mediciones de enrutamiento, antes de la generacion de argumentos o ejecucion, y que no demuestran una mejora neta en ninguna aplicacion desplegada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa por tamano (149M parametros), en precision fp16 rondaria los 0,3 GB de pesos, y en cuantizacion de 8 bits o 4 bits seria aun menor, pero no hay confirmacion de los formatos soportados.
-- GPU recomendadas: no disponible. Por tamano, cabria previsiblemente en cualquier GPU de consumo moderna (por ejemplo, RTX 3060, RTX 4090), aunque no hay datos publicados.
-- Cabe en GPU de consumo: probablemente si, segun el tamano, pero sin confirmacion oficial.
-- Opciones de despliegue: no disponible (no se indica compatibilidad con vLLM, llama.cpp, Ollama o TGI).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 149M parametros en FP32 el peso ocupa aproximadamente 0,6 GB, y en cuantizaciones de 8 o 4 bits seria menor, aunque no se publican cifras.
+- GPU recomendadas: no disponible; el script de referencia requiere CUDA.
+- Compatibilidad con GPU de consumo: no disponible de forma explicita, pero el tamano del modelo (0,6 GB en FP32) es compatible con GPUs de consumo.
+- Opciones de despliegue: inferencia local mediante el script de referencia del repositorio (requiere CUDA); no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada modelos comparables de la misma categoria ni datos de rendimiento que permitan establecer una comparativa rigurosa.
+No se dispone de datos de rendimiento de modelos comparables en la informacion proporcionada. Como referencia estructural, el modelo deriva de tasksource/tasksource-decider-nano, afinado a su vez sobre cross-encoder/ettin-reranker-150m-v1; no se publican comparativas de metricas frente a estos ni frente a otros clasificadores de enrutamiento.
+
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| runboubou/action-decider-149m | 149.015.041 | 256 tokens de contexto y 64 por opcion | Apache 2.0 | Hugging Face |
+| tasksource/tasksource-decider-nano | No disponible | No disponible | No disponible | Hugging Face |
+| cross-encoder/ettin-reranker-150m-v1 | No disponible | No disponible | No disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card tecnica: no hay descripcion de arquitectura, entrenamiento, datos ni evaluacion, lo que impide valorar su calidad.
-- Riesgo de alucinacion y sesgos: no evaluado ni documentado.
-- Limitaciones de contexto e idioma: no disponibles.
-- Licencia Apache 2.0: permite uso comercial y modificacion, pero conviene conservar los avisos de licencia y atribucion.
-- Repositorio sin traccion publica (0 descargas, 0 likes en el momento de la consulta): no hay evidencia de uso ni de mantenimiento.
-- Para produccion, se recomienda tratar el modelo como no verificado y realizar una evaluacion propia exhaustiva antes de integrarlo.
+- La puntuacion depende de las opciones ofrecidas; cambiar el conjunto de funciones puede alterar el comportamiento.
+- Puede malinterpretar retractaciones, citas, errores de reconocimiento, detalles ausentes, herramientas no disponibles y objetivos cambiados.
+- Las etiquetas de entrenamiento tratan las acciones no disponibles y las ya en curso como respuesta hablada.
+- El umbral de 0,13 se calibro sobre 420 casos de desarrollo y puede no transferirse a otros dominios.
+- Los resultados no establecen fiabilidad en otros idiomas ni dominios; el modelo esta entrenado en ingles.
+- El autor advierte explicitamente de que nunca debe usarse esta puntuacion sola para decisiones criticas de seguridad.
+- Una puntuacion positiva no es permiso para ejecutar una operacion: la aplicacion debe validar objetivo, argumentos, permisos, estado y confirmacion.
+- El entrenamiento se realizo con datos sinteticos en 24 aplicaciones ficticias, lo que limita la generalizacion a trafico real.
+- Las mediciones reportadas son de enrutamiento, no de ejecucion, y no demuestran mejora neta en produccion.
+- Reentrenar puede cambiar los pesos; cada nuevo checkpoint debe recalibrarse.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/runboubou/action-decider-149m
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.
+- Modelo en Hugging Face: https://huggingface.co/runboubou/action-decider-149m
+- Modelo base: https://huggingface.co/tasksource/tasksource-decider-nano
+- Modelo base del padre (Ettin reranker): https://huggingface.co/cross-encoder/ettin-reranker-150m-v1
+- Codigo de referencia y datos sinteticos: https://github.com/runboubou/boubou/pull/313
+- Encoder de referencia: https://github.com/runboubou/boubou/blob/c946c50a7bbf7f6cb7f34d258e1945907432aa3c/eval/actions/encoder.py
+- Criterios de evaluacion: https://github.com/runboubou/boubou/issues/305
+- Licencia Apache 2.0: https://huggingface.co/runboubou/action-decider-149m/blob/main/LICENSE

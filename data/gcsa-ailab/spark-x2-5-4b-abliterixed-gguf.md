@@ -2,98 +2,94 @@
 
 ## Resumen
 
-Spark-X2.5-4B-Abliterixed-GGUF es una derivación comunitaria no oficial del modelo XHToken/Spark-X2.5-4B, publicada por GCSA-AiLab en formato GGUF para su uso con llama.cpp. El modelo base tiene 4.112.079.360 parámetros (aproximadamente 4,1 mil millones) y está orientado a generación de texto conversacional. La variante "Abliterixed" procede de la familia experimental Abliterix v24 trial 3, que aplica modificaciones experimentales sobre el comportamiento de rechazo del modelo.
+Spark-X2.5-4B-Abliterixed-GGUF es una derivación comunitaria no oficial del modelo XHToken/Spark-X2.5-4B, publicada por GCSA-AiLab. Se trata de un modelo denso de 4B parámetros (concretamente 4.112.079.360 pesos en BF16) orientado a generación de texto y distribuido en formato GGUF para su uso con llama.cpp. La variante "Abliterixed" procede de la familia Abliterix v24 trial 3, que aplica técnicas de abliteración para modificar el comportamiento de rechazo del modelo original.
 
-El repositorio se distribuye como una colección GGUF con tres precisiones (Q4_K_M, Q6_K y Q8_0), cada una en un repositorio dedicado para evitar descargas innecesarias. El tamaño total del repositorio es de 10,4 GB. La licencia es Apache-2.0, heredada del modelo upstream.
+El modelo base, Spark-X2.5-4B, es un modelo compacto de propósito general para uso local, entrenado con aproximadamente 20 billones de tokens y con soporte declarado para más de 200 idiomas. Su arquitectura combina 36 capas con 27 capas de atención de ventana deslizante y 9 capas de atención completa (una capa de atención global cada tres capas de ventana deslizante), lo que reduce el coste computacional en documentos largos. El contexto nativo declarado alcanza 1.048.576 tokens.
 
-Su relevancia radica en ofrecer una versión cuantizada y ejecutable localmente de un modelo de 4B parámetros, con soporte de llama.cpp y compatibilidad con endpoints, lo que facilita el despliegue en hardware de consumo. No obstante, al tratarse de una derivación experimental con alteraciones en el comportamiento de rechazo, requiere validación cuidadosa antes de su uso en producción.
+La relevancia de esta ficha radica en que el repositorio es un archivo público de cuantizaciones GGUF (Q4_K_M, Q6_K y Q8_0) que permite ejecutar un modelo de 4B con contexto muy largo en hardware de consumo. No obstante, al tratarse de una derivación no oficial con modificación experimental del comportamiento de rechazo, requiere validación de seguridad antes de cualquier uso en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base XHToken/Spark-X2.5-4B; arquitectura no especificada en la información) |
-| Parametros totales | 4.112.079.360 (~4,1B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
+| Arquitectura | Transformer denso; 36 capas (27 de atención de ventana deslizante y 9 de atención completa) |
+| Parametros totales | 4.112.079.360 (aproximadamente 4,11B en BF16) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 1.048.576 tokens nativos (según especificación del modelo base; el contexto usable depende del archivo, runtime y memoria) |
 | Tipos de cuantizacion | GGUF: Q4_K_M (2,422 GiB), Q6_K (3,147 GiB), Q8_0 (4,075 GiB) |
-| Idiomas soportados | no disponible |
+| Idiomas soportados | Más de 200 idiomas según el modelo base; el repositorio derivado no declara lista de idiomas |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
+| Formato de pesos | GGUF (librería llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información detallada sobre la arquitectura del modelo base XHToken/Spark-X2.5-4B en la documentación proporcionada. Los metadatos indican que se trata de un modelo de generación de texto con 4.112.079.360 parámetros, lo que sugiere un transformer denso de aproximadamente 4B, pero no se confirma el tipo exacto de arquitectura, el número de capas, las dimensiones de atención ni la longitud de contexto.
+El modelo base Spark-X2.5-4B emplea una arquitectura transformer densa de 36 capas con un esquema híbrido de atención: 27 capas de atención de ventana deslizante y 9 capas de atención completa, intercaladas de modo que cada tres capas de ventana deslizante hay una capa de atención global. Este diseño reduce el coste computacional en documentos largos manteniendo la capacidad de recuperar información a larga distancia, y es coherente con su ventana de contexto nativa de 1.048.576 tokens.
 
-Tampoco se especifican los datos de entrenamiento (número de tokens, composición del dataset) ni si se emplearon técnicas de RLHF o DPO. La única información relevante sobre el proceso es que la variante "Abliterixed" procede de la familia Abliterix v24 trial 3, que implica modificaciones experimentales sobre el comportamiento de rechazo del modelo. La cuantización a GGUF se ha realizado en tres precisiones (Q4_K_M, Q6_K y Q8_0), presumiblemente mediante las herramientas estándar de llama.cpp.
+El entrenamiento del modelo base se realizó sobre aproximadamente 20 billones de tokens de texto, seguido de una fase de refuerzo (reinforcement learning) y destilación de múltiples profesores orientada a razonamiento, programación, seguimiento de instrucciones y uso de herramientas. La derivación publicada por GCSA-AiLab añade una modificación de comportamiento de rechazo mediante la técnica de abliteración (familia Abliterix v24 trial 3) y posterior cuantización a GGUF en tres precisiones. No se dispone de detalles adicionales sobre el dataset de entrenamiento, la composición de idiomas ni los hiperparámetros de la fase de RL.
 
 ## Capacidades
 
-- Generación de texto conversacional en formato multi-turno (pipeline text-generation, etiqueta conversational).
-- Compatibilidad con llama.cpp y endpoints compatibles, lo que permite integración en servidores de inferencia locales.
-- Capacidades de razonamiento, código y matemáticas: no confirmadas en la información disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponibles (el modelo card incluye documentación en inglés, chino simplificado y tradicional, japonés, coreano, francés y portugués, pero esto se refiere a la documentación del repositorio, no a los idiomas del modelo).
-- Capacidades especiales (modo thinking, visión, audio): no disponibles.
-- Modificación experimental del comportamiento de rechazo (abliteration): el modelo puede responder a solicitudes que el modelo base rechazaría, lo que constituye una capacidad diferencial pero también un riesgo.
+- Generación de texto en más de 200 idiomas según las especificaciones del modelo base.
+- Razonamiento, programación, matemáticas y seguimiento de instrucciones, reforzados mediante RL y destilación de múltiples profesores.
+- Uso de herramientas (tool calling / function calling) según el entrenamiento declarado del modelo base.
+- Procesamiento de documentos largos gracias a la ventana de contexto nativa de hasta 1.048.576 tokens, con atención híbrida para reducir el coste.
+- Conversación multi-turno (etiqueta `conversational` en el repositorio).
+- Modificación experimental del comportamiento de rechazo (abolición de negativas) por la variante Abliterix; esto puede alterar las protecciones de seguridad del modelo original.
+- Entrada y salida únicamente de texto (texto a texto); no se declaran capacidades de visión ni audio.
 
 ## Casos de uso
 
-- Asistente conversacional local en hardware de consumo: con la cuantización Q4_K_M (2,422 GiB), el modelo puede ejecutarse en GPUs con 4-6 GB de VRAM o incluso en CPU, lo que lo hace adecuado para prototipos de chatbots personales y pruebas de concepto sin infraestructura en la nube.
-- Generación de texto en aplicaciones de escritorio: al ser compatible con llama.cpp, puede integrarse en aplicaciones nativas (por ejemplo, mediante bindings de llama.cpp) para generar texto sin conexión a internet.
-- Investigación sobre comportamiento de rechazo y seguridad: la variante Abliterix permite estudiar cómo las modificaciones experimentales afectan a las respuestas del modelo, siendo útil en investigación académica sobre alineamiento y salvaguardas.
-- Evaluación comparativa de cuantizaciones: al ofrecer tres precisiones (Q4_K_M, Q6_K, Q8_0), permite medir el impacto de la cuantización en la calidad de las respuestas y en el rendimiento para un modelo de 4B.
-- Prototipado de pipelines de generación de texto: con soporte de endpoints compatibles, puede desplegarse en servidores locales (por ejemplo, con llama.cpp server) para integrarse en pipelines de procesamiento de texto por lotes.
-- Educación y experimentación con modelos open source: su licencia Apache-2.0 y su tamaño reducido lo hacen adecuado para entornos docentes donde se enseña a desplegar y cuantizar modelos de lenguaje.
-- Generación de contenido creativo sin restricciones de rechazo: en escenarios donde el comportamiento de rechazo del modelo base resulta limitante (por ejemplo, ficción con temas sensibles), la variante ablitterada puede ser preferida, siempre con las advertencias legales y éticas correspondientes.
+- Atención al cliente automatizada en local: el modelo puede gestionar conversaciones multi-turno con contexto de hasta 1.048.576 tokens, lo que permite incluir historiales extensos de cliente y documentación de producto sin truncar, ejecutándose en hardware de consumo gracias a las cuantizaciones Q4_K_M y Q6_K.
+- Análisis de documentos largos en local: con la ventana de contexto nativa de 1M tokens y la atención híbrida, es adecuado para resumir o consultar contratos, informes o expedientes extensos en equipos sin GPU de datacenter.
+- Generación de código asistida en entornos sin conexión: el entrenamiento del modelo base en programación y tool calling permite integrarlo en editores o pipelines locales para autocompletado y generación de funciones, siempre que se valide el comportamiento tras la abliteración.
+- Prototipado de agentes y razonamiento multi-paso: el soporte declarado de tool use y el entrenamiento con RL permiten construir agentes sencillos que encadenen llamadas a herramientas, con la cautela de validar las salidas por el riesgo de alucinación propio de un modelo de 4B.
+- Procesamiento multilingüe en local: el soporte de más de 200 idiomas del modelo base lo hace apto para traducción, clasificación y resumen de textos en idiomas minoritarios en despliegues con requisitos de privacidad.
+- Evaluación de seguridad y red-teaming: al ser una variante con comportamiento de rechazo modificado, puede utilizarse como objeto de estudio para medir cómo la abliteración afecta a las salvaguardas, comparándola con el modelo base original en un entorno controlado.
+- Despliegue en dispositivos con recursos limitados: las cuantizaciones de 2,4 a 4,1 GiB permiten ejecutar el modelo en portátiles con GPU consumer o incluso en CPU mediante llama.cpp para tareas de generación de texto de baja latencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia:
-  - Q4_K_M (2,422 GiB): aproximadamente 3-4 GB de VRAM, incluyendo overhead de contexto y KV cache.
-  - Q6_K (3,147 GiB): aproximadamente 4-5 GB de VRAM.
-  - Q8_0 (4,075 GiB): aproximadamente 5-6 GB de VRAM.
-- GPU recomendadas: no se especifican en la información. Por tamaño, cualquier GPU con 6 GB o más de VRAM (por ejemplo, RTX 3060, RTX 4060, RTX 4070) debería poder ejecutar las tres cuantizaciones; las GPUs de datacenter (A100, H100) son innecesarias para un modelo de 4B.
-- Cabe en GPU de consumo: sí, en la mayoría de GPUs con 6 GB o más de VRAM. La cuantización Q4_K_M podría ejecutarse en GPUs de 4 GB en condiciones ajustadas.
-- Opciones de despliegue: llama.cpp (librería principal), servidor llama.cpp, Ollama (si se empaqueta el GGUF), y cualquier runtime compatible con GGUF. No se menciona soporte de vLLM ni TGI en la información disponible.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 2,5-3 GB con Q4_K_M (archivo de 2,422 GiB), 3,2-3,8 GB con Q6_K (3,147 GiB) y 4,1-4,8 GB con Q8_0 (4,075 GiB), añadiendo margen para la caché KV, que crece con la longitud de contexto.
+- GPU recomendadas: cualquier GPU consumer con 6 GB o más de VRAM (por ejemplo, RTX 3060, RTX 4060, RTX 4070) puede ejecutar Q4_K_M y Q6_K con contexto moderado; para contexto muy largo se recomienda 12 GB o más (RTX 3060 12 GB, RTX 4070 Ti, RTX 4090) o GPUs de datacenter (A100, H100) si se necesita throughput alto.
+- Cabe en GPU consumer: sí, en la mayoría de tarjetas con 6 GB o más usando Q4_K_M; con Q8_0 se recomienda al menos 8 GB.
+- Opciones de despliegue: llama.cpp (librería declarada), Ollama, LM Studio, servidores compatibles con la API de llama.cpp; el tag `endpoints_compatible` sugiere compatibilidad con endpoints tipo OpenAI. No se declara soporte específico de vLLM o TGI para estos archivos GGUF.
+- Latencia y throughput estimados: no disponibles en la información proporcionada. El contexto de 1M tokens incrementa de forma significativa el consumo de memoria de la caché KV, por lo que el contexto usable real dependerá del runtime y la VRAM disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la información proporcionada. A continuación se ofrece una comparación estructural con alternativas de tamaño similar, basada únicamente en datos conocidos de sus fichas públicas (no en la información de esta búsqueda):
-
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Spark-X2.5-4B-Abliterixed-GGUF | ~4,1B | no disponible | Apache-2.0 | GGUF | Derivación comunitaria con abliteration experimental |
-| XHToken/Spark-X2.5-4B (base) | ~4,1B | no disponible | Apache-2.0 | no disponible | Modelo original sin modificación de rechazo |
-| Alternativas de ~4B (por ejemplo, Qwen2.5-3B, Llama-3.2-3B) | ~3-4B | 32K-128K (según modelo) | Apache-2.0 / Llama license | GGUF, safetensors | Modelos oficiales con benchmarks publicados |
+| Spark-X2.5-4B-Abliterixed-GGUF (este) | 4,11B | 1.048.576 tokens (nativo del base) | Apache-2.0 | GGUF (Q4_K_M, Q6_K, Q8_0) | Derivación no oficial con abliteración |
+| XHToken/Spark-X2.5-4B | 4,11B | 1.048.576 tokens | Apache-2.0 | BF16 (modelo base) | Modelo original sin modificación de rechazo |
+| Qwen2.5-3B / 7B | 3B / 7B | 32.768 tokens (versiones estándar) | Apache-2.0 (mayoría de tamaños) | Safetensors, GGUF | Alternativa densa popular en el rango 3-7B; contexto estándar mucho menor |
+| Llama 3.2 3B | 3,2B | 128.000 tokens | Llama 3.2 Community License | Safetensors, GGUF | Alternativa de tamaño similar con contexto amplio, pero licencia con restricciones adicionales |
 
-La comparación con alternativas oficiales no puede realizarse con rigor porque no hay benchmarks publicados para este modelo ni datos de contexto. Se recomienda consultar la ficha del modelo base XHToken/Spark-X2.5-4B para obtener especificaciones más completas.
+La comparativa se basa en características públicas conocidas de los modelos citados; no se dispone de datos de benchmarks del modelo evaluado para comparar rendimiento numérico.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la información proporcionada; al ser una derivación de un modelo base desconocido, los sesgos del modelo original se heredan y no se documentan.
-- Riesgo de alucinación: no cuantificado; como todo modelo de 4B, es probable que presente alucinaciones en tareas de conocimiento factual, pero no hay datos que lo confirmen.
-- Limitaciones de contexto o idioma: la longitud de contexto no está disponible, lo que impide evaluar su idoneidad para tareas de contexto largo. Los idiomas soportados no están documentados.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero la model card advierte de que las modificaciones experimentales del comportamiento de rechazo pueden alterar las salvaguardas y que el usuario debe validar las salidas y las medidas de seguridad antes de su uso, cumpliendo la legislación aplicable y los términos upstream.
-- Caveat importante para producción: la variante "Abliterixed" modifica el comportamiento de rechazo del modelo, lo que puede hacer que genere contenido que el modelo base rechazaría. Esto implica riesgos legales y de seguridad en aplicaciones orientadas al público. No se recomienda su uso en producción sin una evaluación de seguridad exhaustiva.
-- El modelo es una derivación comunitaria no oficial; no hay garantía de soporte, mantenimiento ni de que las cuantizaciones hayan sido validadas por el autor original.
-- No se dispone de documentación sobre el proceso de cuantización ni de evaluación de la degradación de calidad respecto al modelo base.
+- La abliteración modifica el comportamiento de rechazo del modelo original; las salvaguardas pueden verse alteradas y es obligatorio validar las salidas y las medidas de seguridad antes de cualquier uso.
+- Riesgo de alucinación propio de un modelo de 4B parámetros; no debe usarse en dominios críticos sin verificación humana.
+- El contexto nativo de 1.048.576 tokens es una especificación del modelo base; el contexto usable real depende del archivo GGUF, el runtime y la memoria disponible, y la caché KV a longitudes extremas puede agotar la VRAM.
+- El repositorio derivado no declara lista de idiomas ni evaluación multilingüe propia; el soporte de más de 200 idiomas proviene de la documentación del modelo base y no está verificado en esta variante.
+- Licencia Apache-2.0: permite uso comercial, pero deben respetarse los términos del modelo base y las obligaciones de atribución de la licencia.
+- Es una derivación comunitaria no oficial; no hay garantía de mantenimiento, soporte ni paridad de comportamiento con el modelo original.
+- El repositorio es un archivo público con múltiples cuantizaciones; conviene descargar solo la variante necesaria (Q4_K_M, Q6_K o Q8_0) para evitar descargar la colección completa de 10,4 GB.
 
 ## Enlaces
 
-- Repositorio principal (colección GGUF): https://huggingface.co/GCSA-AiLab/Spark-X2.5-4B-Abliterixed-GGUF
-- Repositorio Q4_K_M: https://huggingface.co/GCSA-AiLab/Spark-X2.5-4B-Abliterixed-GGUF-Q4_K_M
-- Repositorio Q6_K: https://huggingface.co/GCSA-AiLab/Spark-X2.5-4B-Abliterixed-GGUF-Q6_K
-- Repositorio Q8_0: https://huggingface.co/GCSA-AiLab/Spark-X2.5-4B-Abliterixed-GGUF-Q8_0
+- Repositorio Hugging Face: https://huggingface.co/GCSA-AiLab/Spark-X2.5-4B-Abliterixed-GGUF
 - Modelo base: https://huggingface.co/XHToken/Spark-X2.5-4B
-- Licencia Apache-2.0 del modelo base: https://huggingface.co/XHToken/Spark-X2.5-4B/blob/main/LICENSE
-- Colección multi-preciisión anterior: https://huggingface.co/GCSA-AiLab/Spark-X2.5-4B-Abliterixed-GGUF-oMLX
-- Documentación en inglés: https://huggingface.co/GCSA-AiLab/Spark-X2.5-4B-Abliterixed-GGUF/blob/main/docs/en.md
-- Documentación técnica en inglés: https://huggingface.co/GCSA-AiLab/Spark-X2.5-4B-Abliterixed-GGUF/blob/main/docs/technical-en.md
-- Documentación técnica en chino simplificado: https://huggingface.co/GCSA-AiLab/Spark-X2.5-4B-Abliterixed-GGUF/blob/main/docs/technical-zh-CN.md
+- Configuración del modelo base: https://huggingface.co/XHToken/Spark-X2.5-4B/blob/main/config.json
+- Licencia del modelo base: https://huggingface.co/XHToken/Spark-X2.5-4B/blob/main/LICENSE
+- Cuantización Q4_K_M: https://huggingface.co/GCSA-AiLab/Spark-X2.5-4B-Abliterixed-GGUF-Q4_K_M
+- Cuantización Q6_K: https://huggingface.co/GCSA-AiLab/Spark-X2.5-4B-Abliterixed-GGUF-Q6_K
+- Cuantización Q8_0: https://huggingface.co/GCSA-AiLab/Spark-X2.5-4B-Abliterixed-GGUF-Q8_0
+- Archivo original completo: https://huggingface.co/GCSA-AiLab/Spark-X2.5-4B-Abliterixed-GGUF-Original-Archive
+- Documentación técnica (inglés): https://huggingface.co/GCSA-AiLab/Spark-X2.5-4B-Abliterixed-GGUF-Original-Archive/blob/main/docs/technical-en.md
+- Guía de uso (inglés): https://huggingface.co/GCSA-AiLab/Spark-X2.5-4B-Abliterixed-GGUF-Original-Archive/blob/main/docs/en.md
+- Colección anterior multi-precisión: https://huggingface.co/GCSA-AiLab/Spark-X2.5-4B-Abliterixed-GGUF-Archive

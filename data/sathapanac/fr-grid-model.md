@@ -2,98 +2,92 @@
 
 ## Resumen
 
-`SathapanaC/fr-grid-model` es un modelo de previsión de series temporales para la carga eléctrica nacional de Francia (day-ahead) publicado por el usuario SathapanaC bajo licencia MIT. No se trata de un modelo neuronal con pesos entrenados, sino de una "receta" de producción: el repositorio contiene la configuración y la calibración de bandas de un pipeline basado en MSTL (Multiple Seasonal-Trend decomposition using Loess) que se reajusta en cada emisión. La versión documentada es `mstl-20261209T232958Z`, con parámetros `train_weeks=8` y `season_lengths=[48, 336]`.
+`fr-grid-model` es un modelo de predicción de series temporales para el sector eléctrico francés, desarrollado por el usuario SathapanaC como tarjeta de producción del proyecto `french-power-grid-mlops`. No es una red neuronal ni un modelo de lenguaje: se trata de un conjunto de tres boosters de LightGBM (uno por cuantil: q05, q50 y q95) entrenados para predecir la carga eléctrica day-ahead de Francia y de sus 12 regiones.
 
-El modelo resuelve el problema de predecir la demanda eléctrica con un día de antelación en el sistema interconectado francés, usando como fuente los datos consolidados de RTE eCO2mix. Su relevancia radica en que ofrece una línea base estadística reproducible y ligera, con métricas de backtest explícitas, frente a alternativas de deep learning que requieren mucho más cómputo y datos.
+El modelo aborda un problema clásico de previsión en redes eléctricas: estimar la demanda de carga con un día de antelación, con bandas de incertidumbre calibradas. La versión publicada es `lgbm_wls_cqr-20261210-20261212T220758Z`, entrenada sobre el periodo 2021-01-01 a 2026-12-10 con un objetivo "scale-free" (carga normalizada por la media de los días D-9 a D-2).
 
-La ficha se basa exclusivamente en la model card pública. Al tratarse de un artefacto de configuración y no de un modelo con pesos, varias especificaciones habituales (parámetros, contexto, cuantización) no aplican y se indican como no disponibles.
+Su relevancia radica en que combina reconciliación jerárquica (WLS) para garantizar coherencia entre Francia y sus regiones, y conformalización (CQR) por región para calibrar la banda del 90%. En el backtest sobre 1018 días (2024-02-01 a 2026-11-30) obtiene un MAE de 879 MW, frente a los 1284 MW del day-ahead de RTE, con un MAPE del 1,73%.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MSTL (descomposición estacional-tendencia con Loess), reajustado en cada emisión |
-| Parametros totales | no disponible (no es un modelo con pesos neuronales) |
-| Parametros activos | no aplica |
-| Longitud de contexto | no aplica; ventana de entrenamiento de 8 semanas (`train_weeks=8`) |
-| Tipos de cuantizacion | no aplica |
-| Idiomas soportados | no aplica (serie temporal numérica) |
+| Arquitectura | Gradient boosting (LightGBM), un booster por cuantil (q05/q50/q95) para 13 series |
+| Parametros totales | No disponible (modelos LightGBM en texto; número de árboles no especificado) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de series temporales; ventana de features no especificada) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
 | Licencia | MIT |
-| Formato de pesos | no disponible; el repositorio contiene `model.json` (receta y calibración de bandas), no un fichero de pesos |
-| Periodicidades estacionales | 48 y 336 pasos (`season_lengths=[48, 336]`) |
-| Horario de emisión | D-1 a las 12:00 Europe/Paris |
-| Fuente de datos | RTE eCO2mix (datos consolidados) |
+| Formato de pesos | Texto de LightGBM (`lgbm/q05.txt`, `lgbm/q50.txt`, `lgbm/q95.txt`) más `model.json` |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea MSTL, un método de descomposición de series temporales que separa la señal en tendencia y múltiples componentes estacionales mediante regresión Loess. En esta configuración se modelan dos estacionalidades: 48 pasos (ciclo diario con resolución de media hora, es decir, 24 horas) y 336 pasos (ciclo semanal, 7 días × 48 franjas). El ajuste se realiza en cada emisión sobre las 8 semanas de datos más recientes (`train_weeks=8`) de RTE eCO2mix, de modo que no existe un entrenamiento único ni un conjunto de pesos fijo: el repositorio versiona la receta y la calibración.
+El modelo es un ensamblado de gradient boosting basado en LightGBM. Para cada una de las 13 series (Francia y 12 regiones) se entrena un booster por cuantil, lo que da un total de 39 modelos. El objetivo de entrenamiento es "scale-free": la carga se divide por la media de los días D-9 a D-2, lo que reduce la no estacionariedad y facilita la generalización entre regiones de distinta escala.
 
-La calibración de bandas se ajusta con cuantiles de error relativo de [-5,56 %, +9,16 %] sobre 1344 franjas correspondientes al periodo 2026-11-11 a 2026-12-08. No se documenta uso de RLHF, DPO ni otras técnicas de aprendizaje por refuerzo, lo cual es coherente con un método estadístico clásico. La innovación principal es operativa: reajuste automático en cada ciclo de emisión y bandas de incertidumbre calibradas empíricamente.
+El entrenamiento cubre el periodo 2021-01-01 a 2026-12-10. Sobre las predicciones crudas se aplican dos post-procesos: reconciliación jerárquica mediante mínimos cuadrados ponderados (WLS) para que las predicciones regionales agreguen de forma coherente a la de Francia, y conformalización por región (CQR) con ventana 2026-10-06 a 2026-11-30 para calibrar la banda del 90%. Los datos meteorológicos provienen de observaciones de Météo-France (Etalab 2.0) y previsiones de Open-Meteo (CC BY 4.0).
 
 ## Capacidades
 
-- Previsión de carga eléctrica nacional a un día vista (day-ahead) con resolución de media hora.
-- Modelado de doble estacionalidad (diaria y semanal) mediante MSTL.
-- Emisión de intervalos de predicción calibrados (banda al 90 % con cuantiles q05/q50/q95).
-- Reajuste automático en cada emisión con datos recientes, sin necesidad de reentrenamiento manual.
-- Reproducibilidad de la receta mediante `model.json` versionado.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un artefacto de forecasting numérico.
+- Predicción day-ahead de carga eléctrica para Francia y 12 regiones.
+- Predicción cuantílica (q05, q50, q95) con banda de incertidumbre del 90%.
+- Reconciliación jerárquica WLS para coherencia entre niveles territoriales.
+- Calibración conformal (CQR) por región.
+- Integración de features meteorológicas (observaciones y previsiones).
+- No dispone de capacidades de lenguaje, visión, tool calling ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Previsión day-ahead para operadores y agregadores: el modelo genera la curva de carga prevista a 24 horas con resolución de media hora, útil para planificar compras en el mercado mayorista.
-- Gestión de carteras de balance: las bandas q05/q95 permiten dimensionar reservas y evaluar el riesgo de desvío en cada franja horaria.
-- Planificación de mantenimiento de red: la previsión de carga con estacionalidad semanal ayuda a programar intervenciones en franjas de baja demanda.
-- Integración de renovables: como línea base de demanda, sirve para calcular el hueco térmico residual tras descontar la generación eólica y solar prevista.
-- Investigación y benchmarking: al ser una receta reproducible con métricas publicadas (MAE 1523 MW, MAPE 2,91 %), sirve como baseline frente a modelos de deep learning.
-- Sistemas de alerta temprana: la cobertura de banda al 87,3 % permite detectar escenarios de demanda extrema con antelación de un día.
-- Docencia y prototipado: el pipeline `french-power-grid-mlops` permite desplegar un forecaster funcional sin infraestructura de GPU.
+- Planificación de despacho day-ahead: el operador usa la predicción q50 para programar la generación del día siguiente y las bandas q05/q95 para dimensionar reservas de margen.
+- Gestión de reservas de capacidad: la banda del 90% conformalizada permite fijar márgenes operativos por región con cobertura empírica del 88,5%.
+- Detección de picos de demanda regional: al disponer de predicciones por región, se pueden anticipar tensiones locales en la red de distribución.
+- Integración con mercados mayoristas: las previsiones de carga alimentan modelos de precio y estrategias de compra/venta en el mercado spot.
+- Validación de modelos de referencia: sirve como baseline reproducible (licencia MIT, código en GitHub) frente a los que comparar modelos de forecasting propios.
+- Monitorización de desviaciones: comparar la carga real con la predicción day-ahead para detectar anomalías operativas o eventos meteorológicos extremos.
+- Investigación en previsión energética: la combinación WLS + CQR es un caso de estudio reutilizable para problemas jerárquicos de series temporales.
 
 ## Benchmarks y rendimiento
 
-| Backtest (historical track, sin meteorología) | Valor |
+| Backtest, Francia (historical load track, weather: forecast_honest) | Valor |
 |---|---|
-| Periodo | 2024-01-01 a 2026-12-08 (1073 días) |
-| MAE | 1523 MW |
-| MAE de referencia RTE day-ahead | 1305 MW |
-| MAPE | 2,91 % |
-| Pinball medio (q05/q50/q95) | 416 MW |
-| Cobertura de banda al 90 % | 87,3 % |
+| Periodo | 2024-02-01 .. 2026-11-30 (1018 días) |
+| MAE | 879 MW (RTE day-ahead: 1284 MW) |
+| MAPE | 1,73% |
+| Mean pinball (q05/q50/q95) | 240 MW |
+| Cobertura de la banda del 90% | 88,5% |
 
-El autor advierte que la pista histórica usa datos consolidados hasta el momento de la emisión, por lo que es optimista; la evaluación honesta corresponde a la pista live-shadow, cuyos resultados no se detallan en la información disponible.
+No se han publicado resultados de benchmarks adicionales (por región, por estación o frente a otros modelos de forecasting) en la información disponible.
 
 ## Requisitos de hardware
 
-- No requiere GPU: MSTL es un método estadístico basado en Loess y se ejecuta en CPU.
-- VRAM estimada: 0 GB; el consumo de memoria es el de los datos de 8 semanas de eCO2mix (unas 2688 franjas de media hora) más estructuras auxiliares.
-- GPU recomendadas: no aplica.
-- Cabe en cualquier máquina consumer, incluidos portátiles y contenedores de baja capacidad.
-- Despliegue: ejecución programada (cron o orquestador tipo Airflow) del pipeline `french-power-grid-mlops`; no requiere vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la información proporcionada; por la naturaleza del método, el coste dominante es la descarga y preparación de datos.
+- VRAM estimada para inferencia: no disponible; por la naturaleza de LightGBM (árboles en texto), la inferencia es principalmente CPU-bound y el consumo de memoria depende del número de árboles y features, no especificado.
+- GPU recomendadas: no aplica; LightGBM puede ejecutarse en CPU y opcionalmente en GPU, pero no se documentan requisitos.
+- Cabe en cualquier equipo consumer: el repositorio ocupa 0,0 GB y los ficheros son modelos de texto de LightGBM.
+- Opciones de despliegue: carga directa de los ficheros `.txt` con la librería LightGBM; el `model.json` contiene la matriz de reconciliación y las correcciones conformales. No se documentan servidores de inferencia (vLLM, TGI, Ollama) porque no es un modelo de lenguaje.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | MAE day-ahead | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| `SathapanaC/fr-grid-model` | MSTL estadístico | no aplica | ventana de 8 semanas | 1523 MW (backtest histórico) | MIT | Hugging Face |
-| RTE day-ahead (referencia operativa) | no disponible | no disponible | no disponible | 1305 MW | no disponible | Servicio público |
-| Modelos de deep learning para carga (p. ej. LSTM, Transformer) | redes neuronales | no disponible | no disponible | no disponible | variable | variable |
+| Modelo | Tipo | Cobertura | MAE Francia | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| fr-grid-model | LightGBM por cuantiles + WLS + CQR | Francia + 12 regiones | 879 MW | MIT | Hugging Face + GitHub |
+| RTE day-ahead (referencia operativa) | Modelo de producción de RTE | Francia | 1284 MW | No aplica (servicio) | Datos públicos de RTE |
+| Otros modelos de forecasting de carga | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos suficientes en la información proporcionada para comparar con alternativas de la misma categoría más allá de la referencia de RTE.
+No se dispone de información sobre otros modelos comparables de código abierto con la misma cobertura regional y calibración conformal.
 
 ## Limitaciones y advertencias
 
-- El backtest histórico es optimista: usa datos consolidados hasta la emisión y no refleja el rendimiento real en producción; la pista live-shadow no se detalla.
-- No incorpora variables meteorológicas ("weather: none"), lo que limita la precisión en episodios de temperatura extrema.
-- Cobertura de banda al 90 % del 87,3 %, por debajo de la nominal: las bandas pueden infraestimar la incertidumbre real.
-- Dependencia total de la disponibilidad y calidad de los datos de RTE eCO2mix; retrasos o revisiones de datos afectan al reajuste.
-- Específico para Francia: no es trasladable sin recalibración a otros sistemas eléctricos.
-- No es un modelo de propósito general: no genera texto, no razona y no soporta tool calling.
-- Licencia MIT permite uso comercial, pero el autor no ofrece garantías sobre el rendimiento en producción.
-- El repositorio no contiene pesos: quien lo despliegue debe reproducir el pipeline y el reajuste en cada emisión.
+- Modelo específico del sistema eléctrico francés; no es transferible sin reentrenamiento a otros países o redes.
+- Depende de features meteorológicas (Météo-France y Open-Meteo); errores en las previsiones meteorológicas degradan la precisión.
+- La calibración conformal se realizó con una ventana concreta (2026-10-06 a 2026-11-30); la cobertura del 88,5% es empírica y puede variar fuera de ese régimen.
+- No es un modelo de lenguaje: no soporta texto, código, visión ni tool calling.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en producción por terceros.
+- La licencia MIT permite uso comercial, pero el autor no ofrece garantías ni soporte.
+- No se documentan sesgos ni riesgos de alucinación en el sentido habitual; el riesgo principal es el error de predicción bajo condiciones meteorológicas o de demanda atípicas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/SathapanaC/fr-grid-model
-- Repositorio del pipeline: https://github.com/Sathapana/french-power-grid-mlops
-- Datos RTE eCO2mix: no disponible en la información proporcionada
+- Hugging Face: https://huggingface.co/SathapanaC/fr-grid-model
+- Repositorio GitHub del proyecto: https://github.com/Sathapana/french-power-grid-mlops
+- Datos meteorológicos Météo-France (Etalab 2.0) y Open-Meteo (CC BY 4.0): referenciados en la model card, sin URL directa proporcionada.

@@ -2,104 +2,89 @@
 
 ## Resumen
 
-SiliNemotron-3.5 30B-A3B v2 es una cuantización empaquetada del modelo `nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16` de NVIDIA, publicada por el usuario ahrazzle. No se trata de un modelo entrenado desde cero, sino de un checkpoint cuantizado y archivado en un formato binario propietario denominado `.slqw v5` (single-file, con códecs de compresión por bloques). El objetivo declarado es ejecutar un modelo híbrido de 30B parámetros totales con 3B activos dentro de un envelope de 8 GiB de VRAM y 31 GiB de RAM de host, algo que con pesos BF16 sería imposible en hardware de consumo.
+SiliNemotron-3.5 30B-A3B v2 es una copia cuantizada y recomprimida del modelo NVIDIA Nemotron-3.5-Lightning-30B-A3B-BF16, publicada por el usuario ahrazzle en Hugging Face. El objetivo declarado es ejecutar un modelo híbrido de clase 30B dentro de un presupuesto de 8 GiB de VRAM y 31 GiB de RAM de host, mediante un unico archivo binario de 8,2218 GiB en formato propietario `.slqw v5`.
 
-El modelo base es un transformer híbrido con 23 capas Mamba-2, 23 capas MoE con activación ReLU^2 y 6 capas de atención GQA, con 52 capas totales, dimensión oculta de 2688 y vocabulario de 131072 tokens. La arquitectura MoE emplea 128 expertos con top-6 activos. El empaquetado se realizó en una GPU en la nube, pero las comprobaciones de dequantización zero-shot se hicieron en CPU; el ajuste real a 8 GiB de VRAM, el throughput de decodificación y el comportamiento de la caché KV están explícitamente sin verificar según la model card.
+El modelo conserva la arquitectura híbrida del original: 23 capas Mamba-2 de espacio de estados, 23 capas de mezcla de expertos (MoE) con 128 expertos y top-6 activos por token, y 6 capas de atencion con grouped-query attention (GQA), con 52 capas totales, dimension oculta de 2688 y vocabulario de 131072 tokens. La compresion emplea codecs de reticulado E8 y D4 con cuantizacion de bloques de 1,5625 a 4,125 bits por peso, mas 214 tensores pequenos o sensibles mantenidos en FP32.
 
-La relevancia de esta ficha es doble: por un lado documenta un intento de comprimir un modelo grande para hardware modesto; por otro, es un caso de estudio de las advertencias que acompañan a las cuantizaciones agresivas no validadas en runtime. La licencia heredada es OpenMDW-1.1, y el repositorio tiene 0 descargas y 0 likes en el momento de la consulta.
+Es relevante porque propone una via para llevar modelos MoE hibridos de gran tamano a GPUs de gama consumer con 8 GiB de memoria, aunque el propio autor advierte de que la calidad tras descompresion (SQNR minimo de 9,9361 dB), la perplejidad, la velocidad y el comportamiento real en 8 GiB de VRAM no estan verificados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido: 23 capas Mamba-2 + 23 capas MoE (ReLU^2) + 6 capas GQA; 52 capas totales |
-| Parametros totales | 30B (modelo base); 3B activos por token |
-| Parametros activos | 3B (MoE con 128 expertos, top-6) |
-| Longitud de contexto | 65536 tokens (objetivo de runtime, no verificado en Stage-2) |
-| Tipos de cuantizacion | Códecs `.slqw v5`: `D4_SHIFT256_H64` (2.125 bpw), `D4_4D4STAR_H64` (1.5625 bpw), `E8_H64` (4.125 bpw), `MXFP8_G32` (8.25 bpw), `FP32_RAW` |
-| Idiomas soportados | no disponible |
-| Licencia | OpenMDW-1.1 (heredada del modelo base NVIDIA) |
-| Formato de pesos | Archivo binario único `.slqw` (8.2218 GiB), librería `custom-cuda`; no safetensors ni GGUF |
+| Arquitectura | Hibrida: 23 capas Mamba-2 (SSM) + 23 capas MoE (ReLU^2) + 6 capas GQA, 52 capas totales |
+| Parametros totales | 30B (clase 30B-A3B segun el modelo base; recuento exacto no disponible) |
+| Parametros activos | 3B (clase A3B; no disponible el desglose exacto) |
+| Longitud de contexto | 65536 tokens (no verificado) |
+| Tipos de cuantizacion | Codecs de reticulado `D4_SHIFT256_H64` (2,125 bpw), `E8_H64` (4,125 bpw), `D4_4D4STAR_H64` (1,5625 bpw), `MXFP8_G32` (8,25 bpw) y `FP32_RAW` para 214 tensores sensibles |
+| Idiomas soportados | No disponible |
+| Licencia | `openmdw-1.1` (etiqueta `other` en Hugging Face) |
+| Formato de pesos | Archivo binario propietario `.slqw v5` (8.828.064.384 bytes, 8,2218 GiB); requiere runtime CUDA personalizado |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer híbrido que combina capas de espacio de estados (Mamba-2) con capas de mezcla de expertos (MoE) y un pequeño bloque de atención con query grouping (GQA). La geometría declarada en la cabecera del archivo es de 52 capas, dimensión oculta 2688 y vocabulario de 131072 tokens. La MoE utiliza 128 expertos con activación ReLU^2 y top-6 por token, lo que explica los 3B parámetros activos sobre 30B totales. La model card menciona 270 tensores `mtp` (multi-token prediction) que fueron eliminados durante el empaquetado, lo que convierte este checkpoint en text-only y desactiva cabeceras auxiliares del modelo original.
+El modelo base es una pila hibrida que alterna tres tipos de capa: Mamba-2, un modelo de espacio de estados que procesa la secuencia en una pasada con coste lineal en lugar de atencion cuadratica, lo que resulta mas barato en entradas largas; capas MoE con 128 expertos y 6 activos por token, cada uno una red feed-forward pequena con activaciones ReLU^2; y 6 capas de atencion con grouped-query attention, donde varios cabezales de consulta comparten cabezales de clave y valor para reducir memoria. La geometria del archivo declara 52 capas, dimension oculta 2688 y vocabulario 131072.
 
-Sobre el entrenamiento del modelo base no se proporciona información en la documentación disponible: no hay datos sobre número de tokens, composición del dataset, ni si hubo RLHF o DPO. La innovación técnica de esta publicación no está en el entrenamiento sino en el empaquetado: un archivo binario único con cabecera verificable (CRC-32 y SHA-256), códecs de cuantización por bloques con tasas de 1.5625 a 8.25 bits por peso, y verificaciones de SQNR zero-shot sobre tensores muestreados. Los resultados de SQNR son modestos: mínimo de 9.9361 dB en un tensor `D4_SHIFT256_H64`, media de 15.2314 dB para tensores cuantizados (sin contar `FP32_RAW`) y 36.1736 dB en media global, con cero valores no finitos.
+La cuantizacion empaqueta 6243 tensores y descarta 270 tensores del cabezal de prediccion multi-token (mtp) del modelo original. Los codecs `E8_H64` y `D4_SHIFT256_H64` redondean grupos de numeros a los reticulados E8 y D4, almacenando el punto de reticulado elegido mas un byte de escala; las capas de atencion y los tensores sensibles conservan mas precision (4,125 bpw) que los pesos MLP y de expertos (2,125 bpw). El embedding y el LM head usan `E8_H64`. Los datos de entrenamiento del modelo base (numero de tokens, composicion del dataset, RLHF/DPO) no se detallan en la informacion disponible. El autor indica que el empaquetado se ejecuto en una GPU en la nube y las comprobaciones de SQNR zero-shot en CPU, quedando pendiente la evaluacion en runtime de Stage-3.
 
 ## Capacidades
 
-- Generación de texto: es la única modalidad soportada; el checkpoint es explícitamente text-only.
-- Razonamiento y matemáticas: capacidades heredadas del modelo base Nemotron 3.5 Lightning, no verificadas en esta cuantización.
-- Generación de código: presumiblemente heredada del modelo base, sin benchmarks publicados para esta versión.
-- Tool calling / function calling: no documentado en la información disponible.
-- Agentes y razonamiento multi-paso: no documentado; los tensores `mtp` fueron eliminados, lo que puede afectar a decodificación especulativa multi-token.
-- Capacidades multilingües: no disponibles (el campo de idiomas no está relleno).
-- Modo thinking: no documentado en la model card.
-- Visión, audio o vídeo: no soportado (modalidad text-only declarada).
+- Generacion de texto autoregresiva a partir de un prompt; el modelo es solo de texto (los tensores mtp se eliminaron).
+- Razonamiento y generacion de codigo: el modelo base pertenece a la familia Nemotron-3.5 Lightning, orientada a generacion de texto general, aunque las capacidades concretas del modelo base no se detallan en la informacion disponible.
+- Procesamiento de contextos largos: ventana objetivo de 65536 tokens (no verificada), favorecida por las capas Mamba-2 de coste lineal.
+- Eficiencia por esparsidad: solo 6 de 128 expertos se activan por token, de modo que la mayor parte de los pesos comprimidos permanece inactiva.
+- Capacidades multilingues: no disponibles.
+- Tool calling, function calling, modo agente o vision: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Experimentación con cuantización extrema en hardware de consumo: el caso de uso más realista es evaluar si un modelo de 30B con 3B activos puede ejecutarse en 8 GiB de VRAM; útil para investigadores que estudian el compromiso entre tasa de bits y calidad.
-- Investigación sobre códecs de compresión de pesos: los códecs `D4_SHIFT256_H64`, `E8_H64` y `D4_4D4STAR_H64` son objeto de estudio en sí mismos; el archivo permite reproducir las verificaciones de SQNR y comparar con otras técnicas de cuantización.
-- Despliegue en estaciones de trabajo con GPU Ampere de 8 GiB: si la evaluación de Stage-3 confirma el ajuste, permitiría servir generación de texto en GPUs como RTX 3060 Ti o RTX 3070, algo inviable con el modelo en BF16.
-- Prototipado de pipelines de generación de texto en entornos con RAM de host abundante (31 GiB) y VRAM limitada: el modelo puede cargarse en CPU y descargar capas a GPU según disponibilidad.
-- Auditoría de licencias y cumplimiento: el repositorio incluye el texto completo de OpenMDW-1.1 y el aviso de copyright de NVIDIA, útil como referencia para redistribuciones de pesos derivados.
-- Reproducibilidad de verificaciones criptográficas: el archivo `SHA256SUMS` y los receipts permiten validar la integridad del binario en pipelines de CI, un caso poco común en modelos cuantizados.
+- Inferencia local en GPU de 8 GiB: el caso de uso principal declarado por el autor es ejecutar un modelo de clase 30B (3B activos) en GPUs consumer con 8 GiB de VRAM y 31 GiB de RAM de host, algo inviable con los pesos BF16 originales.
+- Experimentacion e investigacion en cuantizacion: el archivo sirve como banco de pruebas para evaluar codecs de reticulado E8/D4 y medir la perdida de calidad (SQNR) frente a los pesos safetensors originales.
+- Procesamiento de documentos largos: con una ventana objetivo de 65536 tokens y capas Mamba-2 de coste lineal, el modelo es adecuado para resumir o extraer informacion de documentos extensos en entornos con memoria limitada.
+- Prototipado de asistentes conversacionales en estaciones de trabajo modestas: permite validar pipelines de generacion de texto multi-turno antes de migrar a hardware mayor.
+- Generacion de codigo en local: la clase 3B activos reduce el coste por token, lo que facilita completado de codigo y explicaciones tecnicas en portatiles con GPU de 8 GiB.
+- Evaluacion de despliegue con runtimes personalizados: util para equipos que desarrollan runtimes CUDA que soportan simultaneamente capas SSM, MoE y GQA con formatos `.slqw`.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
-
-La model card solo reporta métricas de fidelidad de cuantización (SQNR, RMSE, error absoluto máximo) sobre tensores muestreados, no benchmarks de tareas:
-
-| Codec | Tensor | SQNR (dB) | RMSE | Max Abs Err |
-|---|---|---|---|---|
-| `E8_H64` | `backbone.layers.3.mixer.gate.weight` | 17.8878 | 0.007685 | 0.046387 |
-| `FP32_RAW` | `backbone.layers.4.norm.weight` | 99.0000 | 0.000000 | 0.000000 |
-| `D4_SHIFT256_H64` | `backbone.layers.3.mixer.experts.100.down_proj.weight` | 9.9361 | 0.005857 | 0.030273 |
-| `E8_H64` | `backbone.layers.6.mixer.gate.weight` | 17.8704 | 0.006494 | 0.035645 |
-
-La perplejidad de lenguaje causal completa, la recuperación LoRA con K=1 y la ejecución en GPU Ampere de 8 GiB figuran como `NOT_RUN_IN_STAGE2`.
+No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de calidad reportado es la relacion senal-ruido de cuantizacion (SQNR) tras descompresion zero-shot: minimo de 9,9361 dB y media de 15,2314 dB solo para tensores cuantizados. El autor indica explicitamente que la perplejidad del modelo completo, la precision, la velocidad y el comportamiento real en GPU de 8 GiB quedan sin verificar. Tampoco se registraron datos de consumo energetico ni de tokens por julio.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 8 GiB (objetivo declarado del empaquetado, no verificado en runtime).
-- RAM de host: 31 GiB (envelope declarado junto a la VRAM).
-- GPU recomendadas: no hay recomendaciones oficiales; el target declarado es hardware Ampere de 8 GiB (RTX 3060 Ti, RTX 3070, RTX 3070 Ti, A2000, etc.).
-- ¿Cabe en GPU de consumo? Sí según el diseño del archivo, pero el ajuste real está sin verificar.
-- Opciones de despliegue: la librería es `custom-cuda`, por lo que no es compatible directamente con vLLM, llama.cpp, Ollama ni TGI. Requiere un runtime propio para descomprimir los códecs `.slqw v5`.
-- Latencia y throughput: no disponibles; la model card indica que el throughput de decodificación y el comportamiento de la caché KV están pendientes de evaluación en Stage-3.
-- Perfil energético: no registrado (telemetría NVML ausente), marcado como `UNCONTROLLED_LAPTOP_NOT_CLAIMED`.
+- VRAM objetivo: 8 GiB (objetivo de diseno del archivo, no verificado en runtime).
+- RAM de host: 31 GiB.
+- GPU recomendadas: el autor menciona hardware Ampere de 8 GiB para la evaluacion pendiente; no se especifican modelos concretos como RTX 4090, A100 o H100.
+- Compatibilidad consumer: si cabe en GPUs de 8 GiB segun el diseno, pero el ajuste real en memoria no esta verificado.
+- Opciones de despliegue: requiere un runtime CUDA personalizado que entienda el formato `.slqw v5` y los tres tipos de capa (Mamba-2, MoE y GQA). No se indica soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles ("Not recorded").
+- Modo de KV-cache objetivo: `nvfp4` con contexto de 65536 tokens (no verificado).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Estado |
+| Modelo | Parametros | Contexto | Formato | Licencia | Estado |
 |---|---|---|---|---|---|
-| SiliNemotron-3.5 30B-A3B v2 | 30B totales / 3B activos | 65536 (no verificado) | OpenMDW-1.1 | `.slqw` custom | Cuantización no validada en runtime |
-| NVIDIA Nemotron-3.5-Lightning-30B-A3B (BF16) | 30B totales / 3B activos | no disponible en la información | OpenMDW-1.1 | safetensors | Modelo base oficial |
-| Alternativas de 30B en 8 GiB | no disponible | no disponible | no disponible | no disponible | no disponible |
+| SiliNemotron-3.5 30B-A3B v2 | 30B totales / 3B activos (clase) | 65536 (no verificado) | `.slqw v5`, 8,22 GiB | openmdw-1.1 | Publicado; calidad y velocidad sin verificar |
+| NVIDIA Nemotron-3.5-Lightning-30B-A3B-BF16 | 30B totales / 3B activos | No disponible | Safetensors BF16 | openmdw-1.1 | Modelo base oficial |
+| Alternativas de clase 30B MoE en 8 GiB | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos de benchmarks del modelo base ni de alternativas comparables en la información proporcionada, por lo que no es posible establecer una comparación de rendimiento.
+La comparativa con otros modelos cuantizados de la misma categoria no esta disponible en la informacion proporcionada; el unico punto de referencia directo es su propio modelo base en BF16, del que este archivo deriva por cuantizacion.
 
 ## Limitaciones y advertencias
 
-- Cuantización no validada en runtime: el ajuste a 8 GiB de VRAM, el throughput, la caché KV y la precisión end-to-end en tareas figuran como `NOT_RUN_IN_STAGE2`; no hay garantía de que el modelo funcione en el hardware objetivo.
-- Calidad de cuantización modesta: SQNR mínimo de 9.9361 dB en tensores `D4_SHIFT256_H64` y media de 15.2314 dB en tensores cuantizados; la degradación de calidad frente al BF16 original es probable aunque no se haya medido en perplejidad.
-- Modalidad text-only: los 270 tensores `mtp` fueron eliminados, por lo que no se soportan entradas de imagen, vídeo o audio ni las cabeceras auxiliares del modelo original.
-- Formato propietario: el archivo `.slqw v5` no es compatible con safetensors, GGUF ni con los runtimes estándar (vLLM, llama.cpp, Ollama, TGI); requiere un runtime `custom-cuda` específico.
-- Idiomas no declarados: no hay información sobre cobertura multilingüe.
-- Riesgo de alucinación: no evaluado en esta cuantización; debe asumirse el del modelo base, sin datos publicados.
-- Sesgos: no documentados en la información disponible.
-- Licencia: OpenMDW-1.1 heredada de NVIDIA; el uso comercial está sujeto a los términos del modelo base, que deben consultarse en el enlace de licencia incluido en el repositorio.
-- Madurez del repositorio: 0 descargas y 0 likes, publicado por un autor individual sin validación de la comunidad; tratar como experimento, no como artefacto de producción.
-- Telemetría energética ausente: no se pueden hacer afirmaciones sobre eficiencia energética.
+- Perdida de precision por compresion: SQNR minimo de 9,9361 dB tras descompresion zero-shot, lo que anticipa degradacion de calidad no cuantificada en perplejidad ni en tareas reales.
+- Calidad no verificada: perplejidad, precision end-to-end, velocidad de decodificacion, comportamiento de la KV-cache y ajuste real en 8 GiB de VRAM quedan pendientes de evaluacion.
+- Solo texto: los 270 tensores mtp se eliminaron, por lo que no hay soporte de imagen, video ni audio.
+- Dependencia de runtime propietario: el formato `.slqw v5` exige un runtime CUDA personalizado; no hay integracion conocida con ecosistemas estandar como llama.cpp, vLLM u Ollama.
+- Sesgos conocidos: no disponibles; al derivar del modelo base de NVIDIA, hereda los sesgos de este, no documentados aqui.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible.
+- Idiomas soportados: no disponibles, por lo que no se puede garantizar cobertura multilingue.
+- Licencia: `openmdw-1.1` (etiqueta `other`); el archivo incluye el texto completo en `LICENSE` y `NOTICE_UPSTREAM_LICENSE.txt`, y cualquier uso comercial debe revisarse contra esos terminos y la licencia del modelo base.
+- Telemetria energetica ausente: no hay datos de potencia, energia por token ni tokens por julio; el estado declarado es `UNCONTROLLED_LAPTOP_NOT_CLAIMED`.
+- Madurez: 99 descargas y 0 likes en el momento de la consulta; proyecto de autor individual sin evaluacion independiente.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ahrazzle/silinemotron35-30b-v2
 - Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16
-- Licencia upstream (OpenMDW-1.1): https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16/blob/a9904d24bcc1d289a1950fa9d2b978c47cf903b9/LICENSE
+- Licencia del modelo base (openmdw-1.1): https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16/blob/a9904d24bcc1d289a1950fa9d2b978c47cf903b9/LICENSE
 - Commit fijado del modelo base: a9904d24bcc1d289a1950fa9d2b978c47cf903b9
-- Receipt de verificación SQNR: `stage2_sqnr_receipt.json` (SHA-256 `ccf52af7c16840621685e0051bf248b3b914d49f278137da522d1f291a754023`), incluido en el repositorio
-- Archivo `SHA256SUMS` y `NOTICE_UPSTREAM_LICENSE.txt`: incluidos en el repositorio
