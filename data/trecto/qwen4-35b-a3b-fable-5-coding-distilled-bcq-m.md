@@ -2,54 +2,54 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Fable-5-Coding-Distilled-BCQ-M es una cuantización en formato BCQ-M del modelo banyohavlusu23/Qwen4-35B-A3B-Fable-5-Coding-Distilled-GGUF, un ajuste fino LoRA de Qwen4-35B-A3B orientado a código. Lo publica el usuario Trecto y su aportación es exclusivamente el cambio de formato de pesos: todos los créditos del modelo base corresponden a su autor original.
+Qwen4-35B-A3B-Fable-5-Coding-Distilled-BCQ-M es una cuantización de formato BCQ (versión media, "M") del modelo banyohavlusu23/Qwen4-35B-A3B-Fable-5-Coding-Distilled-GGUF, un fine-tune LoRA de destilación para código sobre Qwen4-35B-A3B. Lo publica el usuario Trecto, que solo modifica el formato de los pesos; el crédito del modelo base corresponde a su autor original. La arquitectura subyacente es un transformer MoE (mixture of experts) de Qwen con 35B de parámetros totales y 3B activos, y el repositorio ocupa 47,3 GB con 20.480.458.752 parámetros declarados en los metadatos del Hub.
 
-El modelo subyacente es un transformer MoE de 35B parámetros totales con 3B activos por token, destilado para tareas de programación. Esta variante BCQ-M cuantiza los expertos enrutados a 2,836 bits por peso (bpw), ocupando 12,43 GiB de pesos residentes en GPU, y se distribuye con un head en cubetas (`q8r` para 72.700 filas calientes y `nf4b` para 175.620 filas frías).
+El interés de esta ficha es que el formato BCQ no es GGUF: está pensado para ejecutarse exclusivamente en el runtime PreonStar (p36) sobre placas AMD BC-250 con backend Vulkan, lo que lo convierte en una pieza muy específica de hardware. El proceso de cuantización parte de los pesos BF16 originales de Qwen/Qwen4-35B-A3B con el adaptador LoRA integrado a escala 1.0, evitando el doble error de redondeo que implicaría recuantizar un GGUF ya cuantizado.
 
-Su relevancia es acotada pero específica: BCQ no es GGUF y solo funciona en el runtime PreonStar (`p36`), orientado a la placa AMD BC-250 con backend Vulkan. Es, por tanto, una pieza de infraestructura para despliegue en hardware AMD de gama baja, no un modelo de propósito general para ecosistemas estándar.
+El modelo está pensado para tareas de código, agentes y herramientas, con soporte multilingüe en ocho idiomas declarados y licencia Apache 2.0. Las métricas publicadas por el autor (KL, top-1, perplexidad) muestran una degradación pequeña frente al profesor BF16 en los dominios evaluados.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos) con GatedDeltaNet y atención; incluye head MTP |
-| Parametros totales | 20.480.458.752 (según metadatos del Hub); el nombre del modelo indica 35B-A3B |
-| Parametros activos | 3B (según nomenclatura A3B; no confirmado en la información disponible) |
-| Longitud de contexto | No disponible (los benchmarks de velocidad cubren hasta 8K tokens) |
-| Tipos de cuantizacion | BCQ-M: expertos enrutados a 2,836 bpw; head en cubetas con filas `q8r` y `nf4b`; tabla PLE en Q8_0 o q4 |
-| Idiomas soportados | en, zh, pt, es, ja, ko, ru, ar, multilingüe |
+| Arquitectura | Transformer MoE (Qwen4-35B-A3B) con GatedDeltaNet y atención; incluye cabeza MTP |
+| Parámetros totales | 35B (20.480.458.752 parámetros en metadatos del Hub) |
+| Parámetros activos | 3B (según el nombre del modelo, A3B) |
+| Longitud de contexto | No disponible (se mencionan evaluaciones a 2K, 4K, 6K y 8K tokens) |
+| Tipos de cuantización | BCQ-M (2.836 bpw en expertos enrutados; 12,43 GiB de pesos residentes en GPU); BCQ-S (2.670 bpw) como variante menor |
+| Idiomas soportados | en, zh, pt, es, ja, ko, ru, ar (multilingüe) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | BCQ v3 (no GGUF); requiere PreonStar `p36` commit `4882b3d` o posterior (`9c7d94e` o posterior para la tabla PLE Q8_0) |
+| Formato de pesos | BCQ (formato propietario del runtime PreonStar, no GGUF); manifiesto `bcq.json` y `bcq.q8_0.json` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer con mezcla de expertos que incorpora capas GatedDeltaNet y mecanismos de atención. Sobre él, el autor original aplicó un LoRA de rango 32 y alpha 32 para destilación orientada a código (Fable-5-Coding-Distilled). Según la model card, el adaptador modifica exactamente 250 tensores: expertos compartidos (40 capas), proyecciones GatedDeltaNet (30 capas) y proyecciones q/k/v/o de atención (10 capas). Los expertos enrutados, routers, `lm_head`, `embed_tokens`, las tablas PLE y el head MTP no se modifican.
+El modelo base es Qwen4-35B-A3B, un transformer con mezcla de expertos. Sobre él se aplicó un adaptador LoRA de rango 32 y alpha 32 (archivo `adapter_bf16.safetensors`), destilado para código, que modifica exactamente 250 tensores: expertos compartidos (40 capas), proyecciones GatedDeltaNet (30 capas) y proyecciones q/k/v/o de atención (10 capas). Los expertos enrutados, los routers, `lm_head`, `embed_tokens`, las tablas PLE y la cabeza MTP no se modifican.
 
-Esta cuantización BCQ-M se construye desde los pesos BF16 originales de Qwen/Qwen4-35B-A3B con el adaptador fusionado a escala 1,0, en lugar de recuantizar los GGUF ya cuantizados, para evitar acumular dos errores de redondeo. El head MTP incluido es la actualización de Qwen del 2026-12-07, que aporta un +4 % de velocidad frente al head original en este paquete. No se dispone de datos sobre el número de tokens de entrenamiento ni sobre la composición del dataset de destilación.
+La cuantización BCQ-M se construye desde los pesos BF16 originales de Qwen/Qwen4-35B-A3B con el adaptador fusionado a escala 1.0 (ajustado contra el GGUF Q8_0 del autor). El formato asigna 2.836 bits por peso a los expertos enrutados y mantiene los pesos residentes en GPU en 12,43 GiB (13.351.920.920 bytes). La cabeza `lm_head` usa un esquema "bucketed head": 72.700 filas calientes en `q8r` (que cubren el 99,5 % de la masa de eval6 y el 99,5 % de una Wikipedia de 20 idiomas) y 175.620 filas frías en `nf4b`. Se incluye la actualización de la cabeza MTP de Qwen del 2026-12-07, que aporta un +4 % de velocidad frente a la cabeza original en este paquete.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en tareas de código (el ajuste fino está orientado a programación).
-- Soporte de tool calling y function calling, validado en las pruebas del autor (pass@1 de 1,0 en 5 tareas de herramientas).
-- Razonamiento agéntico de múltiples pasos y código agéntico, con pass@1 de 1,0 en 5 tareas de código y 0 bucles detectados.
-- Capacidades matemáticas (dominio `math` evaluado con PPL 1,689 y top-1 del 95,82 %).
-- Multilingüe en 8 idiomas declarados (en, zh, pt, es, ja, ko, ru, ar).
-- Decodificación especulativa mediante head MTP con borrador configurable (`--mtp-draft 5 --mtp-margin 1.0`).
-- No se declaran capacidades de visión ni audio en la información disponible.
+- Generación de texto y razonamiento en dominios de código, matemáticas, herramientas, agentes y chat.
+- Soporte de tool calling y function calling (dominio "tools" evaluado con KL 0.0164).
+- Razonamiento agéntico y multi-paso (dominio "agentic_code" evaluado con KL 0.0288).
+- Capacidades multilingües en inglés, chino, portugués, español, japonés, coreano, ruso y árabe.
+- Decodificación especulativa mediante cabeza MTP (multi-token prediction) con configuración `--mtp-draft 5 --mtp-margin 1.0`.
+- Destilación específica para código (Fable-5-Coding-Distilled), orientada a tareas de programación y agentes.
+- No se declaran capacidades de visión ni audio.
 
 ## Casos de uso
 
-- Asistente de programación en local sobre AMD BC-250: el modelo cabe en 12,43 GiB de pesos residentes en GPU y decodifica a ~99 t/s sin MTP, lo que permite autocompletado y chat de código interactivo en una placa de gama baja.
-- Generación de código agéntico con tool calling: los resultados de pass@1 de 1,0 en tareas de código y herramientas lo hacen apto para pipelines donde el modelo invoca funciones y ejecuta pasos encadenados.
-- Despliegue en entornos con restricciones de memoria: la cuantización a 2,836 bpw en expertos enrutados reduce el peso respecto al BF16 (el repo completo ocupa 47,3 GB) a 12,43 GiB residentes, viable en GPUs de 16 GB.
-- Evaluación de cuantizaciones: con métricas KL y top-1 frente al profesor BF16 por dominio, sirve como referencia para medir el impacto de distintas recetas de cuantización en modelos MoE de código.
-- Investigación en decodificación especulativa: el head MTP y los parámetros de borrador permiten estudiar la aceptación de tokens en distintos contextos (2K–8K).
-- Atención al cliente técnica multilingüe: con soporte para 8 idiomas y contexto de al menos 8K tokens, puede gestionar consultas técnicas multi-turno en español, inglés, chino, portugués, japonés, coreano, ruso y árabe.
-- Prototipado de asistentes de matemáticas: el dominio matemático muestra la menor pérdida de cuantización (KL 0,0400), adecuado para resolución de problemas con verificación.
+- Generación de código en producción: el modelo está destilado específicamente para código y soporta tool calling, por lo que puede integrarse en pipelines de CI/CD para autocompletar, refactorizar o generar pruebas unitarias con llamadas a herramientas.
+- Agentes de código autónomos: el dominio "agentic_code" obtiene KL 0.0288 frente al profesor BF16, lo que indica que el modelo conserva el comportamiento de razonamiento multi-paso necesario para agentes que planifican y ejecutan acciones.
+- Asistentes de atención al cliente multilingües: con soporte para ocho idiomas y contexto evaluado hasta 8K tokens, puede gestionar conversaciones multi-turno en español, portugués o árabe sin degradación grave.
+- Automatización de tareas con herramientas: el dominio "tools" (KL 0.0164, top-1 97,90 %) lo hace adecuado para orquestación de llamadas a APIs y function calling en entornos de producción.
+- Razonamiento matemático asistido: el dominio "math" (KL 0.0400, top-1 95,82 %) permite usarlo en tutores o validadores de problemas matemáticos.
+- Despliegue en hardware de bajo consumo: al ocupar 12,43 GiB de pesos residentes en GPU y ejecutarse en AMD BC-250 con Vulkan, es una opción para entornos con GPU integrada o placas de bajo coste donde no cabe un modelo de 35B en BF16.
+- Evaluación de cuantizaciones: sirve como referencia para comparar el impacto de BCQ-M frente a BCQ-S (KL 0.0381 frente a 0.0462 en eval6) en un mismo fine-tune.
 
 ## Benchmarks y rendimiento
 
-Evaluación eval6 sobre tokens de asistente contra el profesor BF16 fusionado (top-4096, evaluador torch `bcq_eval6.py`, sin cuantización KV):
+Evaluación eval6 (tokens de turno de asistente, profesor BF16 Fable, top-4096, evaluador torch sin cuantización de KV):
 
 | Dominio | Tokens | PPL BF16 | PPL BCQ-M | KL | Top-1 | Top-5 | KL BCQ-S |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -59,54 +59,48 @@ Evaluación eval6 sobre tokens de asistente contra el profesor BF16 fusionado (t
 | chat | 17.080 | 2,848 | 2,868 | 0,0488 | 92,04 % | 99,88 % | 0,0631 |
 | Todos los tokens de asistente | 47.398 | 2,112 | 2,113 | 0,0381 | 94,33 % | 99,89 % | 0,0462 |
 
-Métricas agregadas: KL 0,0381 (IC 95 % de la mejora frente a BCQ-S: [+0,0069, +0,0093]); PPL de prosa 6,420 frente a 6,248 en BF16; comprobación GPTQ con KLD 0,0971 y top-1 del 89,7 % (BCQ-S: 0,1062 y 88,8 %). pass@1 de 1,0 en 6 tareas de QA, 5 de código y 5 de herramientas sobre BC-250, con 0 bucles.
+Otros datos publicados:
 
-Velocidad en AMD BC-250 (`p36-bench`, 128 tokens, PreonStar `b329f43`, PLE Q8_0):
-
-| Decodificación | Qwen4-35B-A3B-BCQ-M | Fable BCQ-M |
-|---|---:|---:|
-| MTP off, 2K | 100,1 t/s | 98,6–99,5 t/s |
-| MTP on, 2K | 124,4–125,3 t/s | 113,9–117,3 t/s |
-| MTP on, media 2K/4K/6K/8K | 130,1–130,2 t/s | 113,6–116,4 t/s |
-| Tokens de borrador aceptados por verificación | 2,81 | 1,97 |
-
-No se midió eval6 en el runtime `p36` para este build ni la comprobación multilingüe del head.
+- eval6 prose PPL: 6,420 (BF16: 6,248).
+- pass@1 en 6 tareas de QA, 5 de código y 5 de herramientas sobre BC-250: 1,0 / 1,0, sin bucles.
+- Verificación GPTQ: KLD 0,0971 y top-1 89,7 % (BCQ-S: 0,1062 y 88,8 %).
+- Velocidad en AMD BC-250 (128 tokens, PreonStar b329f43, PLE Q8_0): decodificación con MTP desactivado a 2K de 98,6–99,5 t/s; con MTP activado a 2K de 113,9–117,3 t/s; media con MTP en 2K/4K/6K/8K de 113,6–116,4 t/s; 1,97 tokens de borrador aceptados por verificación.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 12,43 GiB (13.351.920.920 bytes) de pesos residentes en GPU para BCQ-M; la variante BCQ-S ocupa 11,81 GiB.
-- GPU recomendada: placa AMD BC-250 con backend Vulkan, hardware objetivo del runtime PreonStar.
-- Compatibilidad con GPU de consumo: no hay datos de ejecución en RTX 4090 u otras GPUs NVIDIA; el formato BCQ solo corre en PreonStar, por lo que la disponibilidad en otros ecosistemas no está confirmada.
-- Opciones de despliegue: exclusivamente PreonStar (`p36`), commit `4882b3d` o posterior (`9c7d94e` o posterior para la tabla PLE Q8_0). No es compatible con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 98,6–99,5 t/s con MTP desactivado a 2K; 113,6–116,4 t/s de media con MTP activado entre 2K y 8K en BC-250.
+- VRAM estimada para inferencia: 12,43 GiB de pesos residentes en GPU (13.351.920.920 bytes) para BCQ-M; la variante BCQ-S ocupa 11,81 GiB.
+- GPU recomendada: AMD BC-250 (placa objetivo del runtime PreonStar con backend Vulkan). No se documentan otras GPU compatibles.
+- Compatibilidad con GPU de consumo: no disponible; el formato BCQ solo se ejecuta en PreonStar, por lo que no hay soporte conocido en RTX 4090 u otras GPU de consumo.
+- Opciones de despliegue: exclusivamente PreonStar (p36), commit `4882b3d` o posterior (cabeza bucketizada) y `9c7d94e` o posterior para la tabla PLE Q8_0. No es compatible con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 98,6–99,5 t/s con MTP desactivado a 2K y 113,6–117,3 t/s con MTP activado en BC-250.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato / runtime | Notas |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Fable-5-Coding-Distilled-BCQ-M (este) | 20,48B (metadatos); 35B-A3B nominal | No disponible | Apache 2.0 | BCQ v3 / PreonStar | KL 0,0381, 94,33 % top-1, 12,43 GiB |
-| Qwen4-35B-A3B-Fable-5-Coding-Distilled-BCQ (S, v3.0) | Igual | No disponible | Apache 2.0 | BCQ / PreonStar | 11,81 GiB, 2,670 bpw, KL 0,0462, 93,72 % top-1 |
-| Qwen4-35B-A3B-BCQ-M (base sin destilar) | Igual | No disponible | Apache 2.0 | BCQ / PreonStar | 100,1–130,2 t/s según MTP; head idéntico |
-| banyohavlusu23/Qwen4-35B-A3B-Fable-5-Coding-Distilled-GGUF | Igual | No disponible | Apache 2.0 (heredada) | GGUF | Modelo fuente con adaptador LoRA BF16 incluido |
+| Qwen4-35B-A3B-Fable-5-Coding-Distilled-BCQ-M (este) | 35B totales / 3B activos | No disponible | KL 0,0381 en eval6 | Apache 2.0 | Hugging Face, solo PreonStar |
+| Qwen4-35B-A3B-Fable-5-Coding-Distilled-BCQ (BCQ-S v3.0) | 35B totales / 3B activos | No disponible | KL 0,0462 en eval6 | Apache 2.0 | Hugging Face, solo PreonStar |
+| Qwen4-35B-A3B-BCQ-M (base sin fine-tune) | 35B totales / 3B activos | No disponible | 100,1 t/s a 2K sin MTP | Apache 2.0 | Hugging Face, solo PreonStar |
+| banyohavlusu23/Qwen4-35B-A3B-Fable-5-Coding-Distilled-GGUF | 35B totales / 3B activos | No disponible | No disponible | Apache 2.0 | Hugging Face, GGUF |
 
 ## Limitaciones y advertencias
 
-- El formato BCQ no es GGUF y requiere el runtime PreonStar; no puede usarse con las herramientas estándar del ecosistema (llama.cpp, vLLM, Ollama, TGI).
-- La ganancia de MTP es menor que en el modelo base (1,97 frente a 2,81 tokens de borrador aceptados por verificación) porque el head MTP de Qwen no se reentrenó para el LoRA.
-- No se ha medido eval6 en el runtime `p36` para este build ni la comprobación multilingüe del head, por lo que el rendimiento real en producción puede diferir del evaluado en torch.
-- Los benchmarks de velocidad corresponden a un único hardware (AMD BC-250) y a un conjunto limitado de contextos (2K–8K); la aceptación del borrador depende del texto generado.
-- Riesgo de alucinación no cuantificado en la información disponible; el ajuste fino está orientado a código, por lo que el comportamiento fuera de ese dominio puede degradarse.
-- Discrepancia entre los parámetros declarados en el nombre (35B-A3B) y los metadatos del Hub (20,48B); conviene verificar antes de planificar recursos.
-- Licencia Apache 2.0, permisiva para uso comercial, pero el modelo base y el adaptador provienen de terceros y sus condiciones deben verificarse en sus repositorios originales.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validación comunitaria.
+- El formato BCQ no es GGUF y solo funciona en el runtime PreonStar; no puede cargarse en llama.cpp, Ollama, vLLM ni TGI.
+- Requiere una placa AMD BC-250 con Vulkan; no hay evidencia de funcionamiento en otras GPU.
+- La cabeza MTP no se reentrenó para el LoRA, por lo que predice peor el texto del fine-tune: la decodificación especulativa gana menos que en el modelo base (1,97 frente a 2,81 tokens aceptados por verificación).
+- No se han medido eval6 en el runtime p36 para esta build ni la comprobación multilingüe de la cabeza.
+- La longitud de contexto no está declarada en la información disponible; las evaluaciones solo llegan a 8K tokens.
+- Riesgo de alucinación no cuantificado en la información disponible; el modelo es un fine-tune destilado y hereda los sesgos del modelo base Qwen4-35B-A3B.
+- La licencia Apache 2.0 permite uso comercial, pero la dependencia del runtime PreonStar (repositorio de terceros) debe verificarse por separado.
+- El repositorio tiene 297 descargas y 0 likes en el momento de la consulta, lo que indica una adopción muy limitada y poca validación comunitaria.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Trecto/Qwen4-35B-A3B-Fable-5-Coding-Distilled-BCQ-M
 - Modelo base (GGUF): https://huggingface.co/banyohavlusu23/Qwen4-35B-A3B-Fable-5-Coding-Distilled-GGUF
-- Qwen4-35B-A3B original: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Variante BCQ-S v3.0: https://huggingface.co/Trecto/Qwen4-35B-A3B-Fable-5-Coding-Distilled-BCQ
-- Qwen4-35B-A3B-BCQ-M (base): https://huggingface.co/Trecto/Qwen4-35B-A3B-BCQ-M
+- Modelo Qwen4-35B-A3B original: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Variante BCQ-S: https://huggingface.co/Trecto/Qwen4-35B-A3B-Fable-5-Coding-Distilled-BCQ
+- Modelo base BCQ-M sin fine-tune: https://huggingface.co/Trecto/Qwen4-35B-A3B-BCQ-M
 - Runtime PreonStar: https://github.com/Trecto34/PreonStar
 - Documentación de hardware BC-250: https://github.com/Trecto34/PreonStar/blob/main/docs/hardware/bc250.md
-- Herramienta de cuantización BCQ: https://github.com/Trecto34/bcq-quant
+- Repositorio del formato BCQ: https://github.com/Trecto34/bcq-quant

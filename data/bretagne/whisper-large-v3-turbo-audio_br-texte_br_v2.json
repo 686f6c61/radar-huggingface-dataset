@@ -1,0 +1,78 @@
+{
+  "schema": 2,
+  "id": "Bretagne/whisper-large-v3-turbo-audio_br-texte_br_v2",
+  "slug": "bretagne-whisper-large-v3-turbo-audio_br-texte_br_v2",
+  "author": "Bretagne",
+  "url": "https://huggingface.co/Bretagne/whisper-large-v3-turbo-audio_br-texte_br_v2",
+  "created_at": "2026-12-19T15:52:11.000Z",
+  "updated_at": "2026-12-20T18:11:13.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": null,
+  "languages": [
+    "br",
+    "fr"
+  ],
+  "tags": [
+    "onnx",
+    "safetensors",
+    "whisper",
+    "automatic-speech-recognition",
+    "br",
+    "fr",
+    "base_model:openai/whisper-large-v3-turbo",
+    "base_model:quantized:openai/whisper-large-v3-turbo",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 784432640,
+  "parameters_human": "784.4M",
+  "storage_bytes": 2964562483,
+  "storage_human": "3.0 GB",
+  "context_length": null,
+  "base_model": "openai/whisper-large-v3-turbo",
+  "formats": [
+    "onnx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Bretagne — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Bretagne",
+      "snippet": "Ce mot est utilisé dès le Ier siècle par les Romains pour désigner la Bretagne insulaire (Grande-Bretagne) et, plus précisément, la …"
+    },
+    {
+      "title": "Accueil · Région Bretagne",
+      "url": "https://www.bretagne.bzh/",
+      "snippet": "La Région Bretagne agit pour le développement du territoire et le service des citoyens : découvrez ses compétences, aides …"
+    },
+    {
+      "title": "Le site officiel pour réussir vos vacances en Bretagne",
+      "url": "https://www.tourismebretagne.com/",
+      "snippet": "Degemer mat ! Pour découvrir la Bretagne, organiser vos vacances – itinéraires, hébergements, adresses coups de cœur, idées …"
+    },
+    {
+      "title": "Visiter la Bretagne",
+      "url": "https://www.bretagne.bzh/vivre/visiter/",
+      "snippet": "Envie de visiter la Bretagne ? Bord de mer, nature, îles, culture sans oublier la gastronomie : il existe mille et une façons de …"
+    },
+    {
+      "title": "Région BRETAGNE ≡ Présentation, Carte & Chiffres Clés",
+      "url": "https://www.regions-et-departements.fr/region-bretagne",
+      "snippet": "3 days ago · Informations sur la région Bretagne : caractéristiques, carte, chiffres importants."
+    }
+  ]
+}

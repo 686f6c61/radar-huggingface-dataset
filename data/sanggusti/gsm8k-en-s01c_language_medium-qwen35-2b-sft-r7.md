@@ -2,109 +2,123 @@
 
 ## Resumen
 
-Checkpoint de ajuste fino LoRA sobre el modelo base Qwen/Qwen3.5-2B, desarrollado por el usuario sanggusti dentro de un estudio de ajuste por preferencias nativo (serie `s01c_language_medium`, semilla 77). El modelo se ha entrenado con RFT-SFT (LoRA) sobre el conjunto de datos `sanggusti/gsm8k-en-rft` (914 filas), orientado a la resolución de problemas matemáticos de tipo GSM8K en inglés y a evaluar la transferencia a idiomas de bajos recursos (indonesio, javanés, minangkabau, sundanés, banjar).
+`gsm8k-en-s01c_language_medium-qwen35-2b-sft-r7` es un checkpoint de ajuste fino mediante LoRA sobre el modelo base Qwen/Qwen3.5-2B, publicado por el usuario sanggusti como parte de un estudio de "native-preference-tuning" (serie `s01c_language_medium`). El modelo se ha entrenado con la técnica RFT-SFT (Rejection Fine-Tuning seguido de Supervised Fine-Tuning) sobre el dataset `sanggusti/gsm8k-en-rft`, compuesto por 914 filas derivadas de GSM8K en inglés, con semilla 77.
 
-Se trata de un artefacto de investigación con 62 descargas y sin likes, publicado en diciembre de 2026. Su relevancia es metodológica: documenta de forma reproducible el efecto de un ajuste LoRA sobre un modelo de 2B en una tarea concreta (GSM8K) y mide la transferencia cruzada a cinco idiomas de Indonesia mediante dos condiciones de evaluación (anclaje en inglés y round-trip). El repositorio ocupa 3,9 GB y el recuento de parámetros no está verificado.
+El objetivo del checkpoint es evaluar cómo un ajuste fino en inglés sobre tareas de razonamiento aritmético afecta al rendimiento en ese idioma y, como efecto colateral, en varios idiomas de Indonesia (banjar, indonesio, javanés, minangkabau y sundanés). Es un artefacto de investigación, no un modelo orientado a producción, y su relevancia radica en que documenta sistemáticamente las transferencias entre idiomas de un ajuste fino de bajo rango sobre un modelo de 2B de la familia Qwen3.5.
 
-La arquitectura declarada en los tags es `qwen3_5_text` (familia Qwen 3.5 de texto), con pesos en formato safetensors y librería `transformers`. El modelo está pensado exclusivamente para generación de texto y evaluación de razonamiento aritmético.
+El repositorio ocupa 3,9 GB e incluye los pesos en formato safetensors, con licencia MIT y pipeline de `text-generation`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen 3.5 de texto (tag `qwen3_5_text`); detalles internos no disponibles |
-| Parametros totales | No disponible (recuento sin verificar; nombre del checkpoint indica 2B) |
-| Parametros activos | No aplica (no se indica que sea MoE) |
+| Arquitectura | Transformer (familia Qwen3.5; el tag indica `qwen3_5_text`) |
+| Parametros totales | No disponible (el recuento del Hub no esta verificado; el modelo base es Qwen/Qwen3.5-2B) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Inglés (declarado en la model card); evaluación en bjn, id, jv, min, su |
-| Licencia | MIT (model card); el campo de licencia de Hugging Face figura como no disponible |
+| Tipos de cuantizacion | No disponible (pesos safetensors; no se listan GGUF ni cuantizaciones publicadas) |
+| Idiomas soportados | Ingles (etiqueta `language: [en]`); evaluado tambien en bjn, id, jv, min y su |
+| Licencia | MIT |
 | Formato de pesos | safetensors |
 | Libreria | transformers |
-| Tamano del repositorio | 3,9 GB |
-| Modelo base | Qwen/Qwen3.5-2B |
-| Metodo de ajuste | RFT-SFT con LoRA (r=16, alpha=32, dropout=0,05) |
-| Dataset de entrenamiento | sanggusti/gsm8k-en-rft (914 filas, revision 5c8d0bac) |
-| Semilla | 77 |
+| Metodo de ajuste | LoRA (r=16, alpha=32, dropout=0.05, todas las capas lineales) sobre Qwen/Qwen3.5-2B |
+| Dataset de entrenamiento | `sanggusti/gsm8k-en-rft` (914 filas) |
+| Epocas | 3 |
+| Learning rate | 0.0002 (cosine, warmup 0.03) |
+| Batch size | 4 |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint es un ajuste fino LoRA sobre Qwen/Qwen3.5-2B. Los módulos entrenables son todas las capas lineales (`all-linear`), con los siguientes target modules declarados: `gate_proj`, `in_proj_z`, `q_proj`, `in_proj_b`, `up_proj`, `down_proj`, `v_proj`, `in_proj_qkv`, `in_proj_a`, `k_proj`, `o_proj` y `out_proj`. La presencia de módulos `in_proj_*` sugiere componentes de atención lineal o híbrida en el modelo base, aunque la model card no detalla la arquitectura interna.
+El checkpoint es un adaptador LoRA fusionado o empaquetado sobre el modelo base Qwen/Qwen3.5-2B, un transformer de la familia Qwen3.5 orientado a texto. El ajuste se realizó con RFT-SFT: primero se generan trayectorias de razonamiento con el modelo base o un modelo de referencia y se filtran (Rejection Fine-Tuning), y después se aplica SFT supervisado sobre las trayectorias aceptadas. Los hiperparámetros registrados incluyen LoRA con rango 16, alpha 32, dropout 0,05, módulos objetivo `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj`, `in_proj_qkv`, `in_proj_z`, `in_proj_b`, `in_proj_a` y `out_proj`, además de `out_proj` y `in_proj_*` propios de la arquitectura del base.
 
-Hiperparámetros de entrenamiento: batch size 4, learning rate 2e-4, LoRA r=16, alpha=32, dropout 0,05, 3 épocas, scheduler coseno con 0,5 ciclos, warmup ratio 0,03, weight decay 0,0, max grad norm 1,0, `train_on_inputs=True`. El método se denomina RFT-SFT (Rejection Fine-Tuning con Supervised Fine-Tuning) y el conjunto de datos tiene 914 filas con cobertura 0,914. El estudio pertenece a la serie `s01c_language_medium` y se documenta en `docs/experiments.md` (sección 3) del repositorio del autor.
+El entrenamiento se hizo con `batch_size=4`, `learning_rate=2e-4`, 3 épocas, scheduler coseno con 0,5 ciclos, `warmup_ratio=0.03`, `weight_decay=0.0`, `max_grad_norm=1.0` y `train_on_inputs=True`. La evaluación se realiza con el scorer `numeric_match_locale`, decodificación greedy (temperatura 0,0) y un máximo de 2048 tokens generados, con intervalos de confianza de Wilson al 95 % sobre 1319 ejemplos por condición.
 
 ## Capacidades
 
-- Generación de texto en inglés y, por transferencia, en idiomas de Indonesia (banjar, indonesio, javanés, minangkabau, sundanés).
-- Razonamiento aritmético y resolución de problemas matemáticos de tipo GSM8K (problemas de varios pasos con solución numérica).
-- Evaluación mediante scorer `numeric_match_locale` con decodificación greedy (temperatura 0,0) y máximo 2048 tokens.
-- No se documentan capacidades de tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido.
-- Capacidad multilingüe limitada y no entrenada explícitamente: las métricas en idiomas de Indonesia se obtienen por transferencia desde el entrenamiento en inglés.
+- Generacion de texto en ingles orientada a resolucion de problemas aritmeticos de tipo GSM8K.
+- Razonamiento paso a paso (chain-of-thought) inducido mediante RFT-SFT.
+- Capacidad multilingue residual: el modelo base y el ajuste muestran transferencia a idiomas de Indonesia (banjar, indonesio, javanes, minangkabau, sundanes) en las evaluaciones publicadas.
+- Conversacional (tag `conversational`).
+- Compatible con endpoints de inferencia del Hub (`endpoints_compatible`).
+- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de pensamiento explicito.
 
 ## Casos de uso
 
-- Investigación sobre transferencia multilingüe: el checkpoint sirve para medir cuánto mejora un ajuste SFT en inglés sobre tareas matemáticas evaluadas en banjar, indonesio, javanés, minangkabau y sundanés, comparando las condiciones de anclaje en inglés y round-trip.
-- Reproducción de experimentos de preferencias: al fijar semilla 77, dataset y revisión, permite replicar el resultado del estudio `s01c_language_medium` y comparar contra otros checkpoints de la misma serie.
-- Evaluación de técnicas LoRA en modelos pequeños: útil para analizar el efecto de r=16 y alpha=32 sobre un modelo de 2B en una tarea acotada, con métricas de accuracy e intervalos de Wilson.
-- Generación de soluciones aritméticas en inglés: puede emplearse para producir cadenas de razonamiento paso a paso sobre problemas de GSM8K con una precisión del 80,74 % en el split nativo.
-- Línea base para ajustes posteriores: al ser un checkpoint LoRA ya entrenado, puede servir como punto de partida para experimentos adicionales de SFT o DPO sobre el mismo dominio.
-- Análisis de degradación por idioma: útil para estudiar la caída de precisión entre el inglés nativo (0,8074) y los idiomas de bajos recursos en condición de anclaje (0,2790-0,6929).
+- Evaluacion comparativa de transferencia entre idiomas: usar el checkpoint como referencia para medir cuanto de un ajuste fino en ingles se transfiere a idiomas de Indonesia en tareas de aritmetica, replicando las condiciones de evaluacion del autor (native, anchor, round-trip).
+- Investigacion sobre RFT-SFT y LoRA: el checkpoint sirve como punto de partida reproducible (semilla 77, hiperparametros documentados) para estudiar el efecto del rango LoRA, el numero de epocas o el filtrado de trayectorias en modelos de 2B.
+- Generacion de soluciones de problemas GSM8K en ingles: el modelo alcanza 0,8074 de accuracy en la condicion nativa `en`, por lo que puede usarse como generador de soluciones para aumentar datasets de entrenamiento.
+- Prototipado de asistentes matematicos en ingles de bajo coste: al estar basado en un modelo de 2B, cabe en GPUs de consumo y permite experimentar con decodificacion greedy y contexto de 2048 tokens.
+- Analisis de sesgos linguisticos: comparar las tasas de acierto en bjn, id, jv, min y su para cuantificar el sesgo hacia el ingles en modelos pequenos ajustados en un solo idioma.
+- Docencia y divulgacion: ejemplo practico y trazable de pipeline de ajuste LoRA con evaluacion multilingue, util en cursos de NLP o talleres de fine-tuning.
+- Baseline para estudios de "preference tuning": el checkpoint forma parte de una serie (`s01c_language_medium`) que permite comparar variantes de configuracion y semilla.
 
 ## Benchmarks y rendimiento
 
-Evaluación con scorer `numeric_match_locale`, temperatura 0,0, máximo 2048 tokens, n=1319 por split, intervalos de Wilson al 95 %. La columna Base es la referencia del modelo base en el mismo split; Delta en puntos de accuracy.
+Evaluacion con scorer `numeric_match_locale`, temperatura 0,0, max 2048 tokens, n=1319 por condicion, intervalos de Wilson al 95 %. La columna "Base" es el modelo base evaluado en el mismo split; "Delta" es la diferencia en puntos de accuracy.
 
 | Eval | Condicion | Accuracy | Base | Delta |
 |---|---|---|---|---|
-| en | Nativo (entrenamiento y evaluación en inglés) | 0,8074 [0,785, 0,828] | 0,7908 | +1,67 |
-| en (pro1) | Nativo en la reinstanciación pro1 | 0,7536 [0,730, 0,776] | 0,7460 | +0,76 |
-| bjn | Anclaje en inglés | 0,3723 [0,347, 0,399] | 0,3450 | +2,73 |
-| bjn (rt) | Round-trip | 0,6482 [0,622, 0,674] | no disponible | no disponible |
-| id | Anclaje en inglés | 0,6929 [0,668, 0,717] | 0,6619 | +3,11 |
-| id (rt) | Round-trip | 0,7309 [0,706, 0,754] | no disponible | no disponible |
-| jv | Anclaje en inglés | 0,2942 [0,270, 0,319] | 0,2350 | +5,91 |
-| jv (rt) | Round-trip | 0,6816 [0,656, 0,706] | no disponible | no disponible |
-| min | Anclaje en inglés | 0,3116 [0,287, 0,337] | 0,2775 | +3,41 |
-| min (rt) | Round-trip | 0,6497 [0,624, 0,675] | no disponible | no disponible |
-| su | Anclaje en inglés | 0,2790 [0,255, 0,304] | 0,2441 | +3,49 |
-| su (rt) | Round-trip | 0,6770 [0,651, 0,702] | no disponible | no disponible |
+| en | nativa (entrenamiento y evaluacion en ingles) | 0,8074 [0,785; 0,828] | 0,7908 | +1,67 |
+| en (pro1) | nativa sobre la reinstanciacion pro1 | 0,7536 [0,730; 0,776] | 0,7460 | +0,76 |
+| id | ancla en ingles (entrenado en en) | 0,6929 [0,668; 0,717] | 0,6619 | +3,11 |
+| id (rt) | split de evaluacion round-trip | 0,7309 [0,706; 0,754] | ? | ? |
+| bjn | ancla en ingles | 0,3723 [0,347; 0,399] | 0,3450 | +2,73 |
+| bjn (rt) | round-trip | 0,6482 [0,622; 0,674] | ? | ? |
+| jv | ancla en ingles | 0,2942 [0,270; 0,319] | 0,2350 | +5,91 |
+| jv (rt) | round-trip | 0,6816 [0,656; 0,706] | ? | ? |
+| min | ancla en ingles | 0,3116 [0,287; 0,337] | 0,2775 | +3,41 |
+| min (rt) | round-trip | 0,6497 [0,624; 0,675] | ? | ? |
+| su | ancla en ingles | 0,2790 [0,255; 0,304] | 0,2441 | +3,49 |
+| su (rt) | round-trip | 0,6770 [0,651; 0,702] | ? | ? |
 
-No se han publicado resultados de MMLU, HumanEval ni otros benchmarks generales en la información disponible.
+No se han publicado resultados de MMLU, HumanEval ni otros benchmarks generales en la informacion disponible. Los valores "?" corresponden a condiciones para las que la model card no reporta referencia del modelo base.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma verificada. El recuento de parámetros figura como no verificado y no debe inferirse tamaño de pesos ni VRAM a partir de él. Como referencia cualitativa, el nombre del checkpoint indica 2B y el repositorio ocupa 3,9 GB en safetensors.
-- GPU recomendadas: no disponible.
-- Encaje en GPU de consumo: no disponible.
-- Opciones de despliegue: librería `transformers` (declarada en la model card). No se documentan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita. El modelo base es de 2B parametros; en fp16 el peso ronda los 4-5 GB, y el repo ocupa 3,9 GB. Con cuantizacion de 4 bits (si se convierte) cabria en torno a 2-3 GB, pero no se publican cuantizaciones GGUF.
+- GPU recomendadas: no especificadas por el autor. Por tamano del base, cabria en GPUs de consumo como RTX 3060 12 GB, RTX 4070, RTX 4090, y en GPUs de datacenter como A100 o H100 sin problema.
+- Cabe en GPU de consumo: si, previsiblemente en cualquier GPU con 8 GB o mas en fp16, y en 4-6 GB con cuantizacion de 4 bits.
+- Opciones de despliegue: transformers (libreria declarada), endpoints de inferencia del Hub (`endpoints_compatible`). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, aunque al ser un transformer estandar de la familia Qwen3.5 deberian ser compatibles si se exportan los pesos.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento GSM8K | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento GSM8K en | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| sanggusti/gsm8k-en-s01c_language_medium-qwen35-2b-sft-r7 | No disponible (nombre indica 2B) | No disponible | 0,8074 en split en nativo | MIT | Hugging Face (62 descargas) |
-| Qwen/Qwen3.5-2B (base) | No disponible en la informacion | No disponible | 0,7908 en split en nativo | No disponible | Hugging Face |
-| Otros checkpoints de la serie s01c | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Este checkpoint (sanggusti/Qwen3.5-2B LoRA) | ~2B (base) | no disponible | 0,8074 (nativa en) | MIT | Hugging Face |
+| Qwen/Qwen3.5-2B (base) | 2B | no disponible | 0,7908 (nativa en) | segun Qwen | Hugging Face |
+| Qwen2.5-1.5B-Instruct | 1,5B | 32K (segun documentacion publica) | no disponible en la informacion | Apache 2.0 (segun documentacion publica) | Hugging Face |
+| Llama-3.2-1B-Instruct | 1,2B | 128K (segun documentacion publica) | no disponible en la informacion | Llama 3.2 Community | Hugging Face |
 
-No se dispone de datos suficientes para comparar con alternativas de otros autores en la misma categoría.
+La comparativa con Qwen2.5-1.5B-Instruct y Llama-3.2-1B-Instruct se ofrece solo como referencia de categoria; no se dispone de sus resultados en GSM8K dentro de la informacion proporcionada, por lo que no se puede establecer una comparacion numerica directa.
 
 ## Limitaciones y advertencias
 
-- Artefacto de investigación: la propia model card lo califica como "research artifact" y remite a los informes del estudio para conocer su alcance.
-- Sesgo de dominio: entrenado únicamente sobre 914 filas de GSM8K en inglés; no se espera buen rendimiento fuera de problemas aritméticos de ese formato.
-- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad ni de calibración; el scorer es de coincidencia numérica, no de corrección del razonamiento intermedio.
-- Limitación idiomática: la precisión en idiomas de Indonesia en condición de anclaje cae hasta 0,2790 (sundanés) y 0,2942 (javanés), frente a 0,8074 en inglés nativo.
-- Restricciones de licencia: la model card declara MIT, pero el campo de licencia de Hugging Face figura como no disponible; conviene verificar antes de uso comercial.
-- Recuento de parámetros sin verificar: no debe inferirse tamaño de pesos ni requisitos de VRAM a partir de él.
-- Sin datos de contexto máximo, cuantizaciones soportadas ni despliegue en producción.
-- El checkpoint es un adaptador o modelo ajustado con LoRA; no se especifica si los pesos publicados son fusionados o requieren cargar el adaptador sobre el modelo base.
-- Fecha de creación y actualización (diciembre de 2026) y ausencia de likes sugieren un artefacto de uso interno del autor, sin validación comunitaria.
+- Artefacto de investigacion: la propia model card lo etiqueta como "Research artifact" y remite a los informes del estudio para el alcance; no esta pensado para produccion.
+- Riesgo de alucinacion: como cualquier modelo de 2B ajustado con SFT, puede generar cadenas de razonamiento plausibles pero incorrectas, especialmente fuera del dominio GSM8K.
+- Rendimiento bajo en idiomas de Indonesia en la condicion de ancla en ingles (jv 0,2942; su 0,2790; min 0,3116; bjn 0,3723), lo que refleja sesgo hacia el ingles.
+- El ajuste se realizo solo en ingles; no se garantiza calidad en otros idiomas mas alla de la transferencia medida.
+- No se documenta la longitud de contexto del modelo base en la informacion proporcionada; la evaluacion usa un maximo de 2048 tokens generados, lo que no equivale a la ventana de contexto.
+- Restricciones de licencia: MIT permite uso comercial, pero el modelo base Qwen/Qwen3.5-2B tiene su propia licencia que debe respetarse; la model card no la detalla.
+- No se publican cuantizaciones GGUF ni pesos convertidos para llama.cpp/Ollama, por lo que el despliegue en local requiere conversion manual.
+- El recuento de parametros del Hub no esta verificado; no debe inferirse tamano de pesos ni VRAM a partir de el.
+- El tag `indonesian-languages` y `low-resource` describe el contexto del estudio, no una capacidad garantizada del modelo en esos idiomas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/sanggusti/gsm8k-en-s01c_language_medium-qwen35-2b-sft-r7
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
 - Dataset de entrenamiento: https://huggingface.co/datasets/sanggusti/gsm8k-en-rft
-- Splits de evaluación: sanggusti/gsm8k-en@7b1298ef, sanggusti/gsm8k-en-pro1@aea87643, sanggusti/gsm8k-bjn@87328ed9, sanggusti/gsm8k-bjn-rt@48154ba2, sanggusti/gsm8k-id@4123fdb5, sanggusti/gsm8k-id-rt@8f456925, sanggusti/gsm8k-jv@2b92d78b, sanggusti/gsm8k-jv-rt@7412f485, sanggusti/gsm8k-min@d468efb6, sanggusti/gsm8k-min-rt@32a21140, sanggusti/gsm8k-su@f1708e79, sanggusti/gsm8k-su-rt@83cd9ad4 (todos bajo https://huggingface.co/datasets/)
-- Repositorio del estudio (referencias citadas en la model card): `configs/series/s01c_language_medium.yaml`, `data/dataset_revisions.json`, `docs/experiments.md` (sección 3); URL no disponible.
+- Datasets de evaluacion citados en la model card:
+  - https://huggingface.co/datasets/sanggusti/gsm8k-en
+  - https://huggingface.co/datasets/sanggusti/gsm8k-en-pro1
+  - https://huggingface.co/datasets/sanggusti/gsm8k-bjn
+  - https://huggingface.co/datasets/sanggusti/gsm8k-bjn-rt
+  - https://huggingface.co/datasets/sanggusti/gsm8k-id
+  - https://huggingface.co/datasets/sanggusti/gsm8k-id-rt
+  - https://huggingface.co/datasets/sanggusti/gsm8k-jv
+  - https://huggingface.co/datasets/sanggusti/gsm8k-jv-rt
+  - https://huggingface.co/datasets/sanggusti/gsm8k-min
+  - https://huggingface.co/datasets/sanggusti/gsm8k-min-rt
+  - https://huggingface.co/datasets/sanggusti/gsm8k-su
+  - https://huggingface.co/datasets/sanggusti/gsm8k-su-rt

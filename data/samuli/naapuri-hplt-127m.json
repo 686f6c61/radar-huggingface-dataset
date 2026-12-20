@@ -53,6 +53,73 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Belebele fi (question → passage)",
+      "metric": "nDCG@10",
+      "value": 0.908
+    },
+    {
+      "task": null,
+      "dataset": "Belebele en (question → passage)",
+      "metric": "nDCG@10",
+      "value": 0.831
+    },
+    {
+      "task": null,
+      "dataset": "Belebele en→fi (English question → Finnish passage)",
+      "metric": "nDCG@10",
+      "value": 0.764
+    },
+    {
+      "task": null,
+      "dataset": "Belebele fi→en (Finnish question → English passage)",
+      "metric": "nDCG@10",
+      "value": 0.829
+    },
+    {
+      "task": null,
+      "dataset": "MIRACL fi (reduced corpus)",
+      "metric": "nDCG@10",
+      "value": 0.592
+    },
+    {
+      "task": null,
+      "dataset": "WebFAQ fi",
+      "metric": "nDCG@10",
+      "value": 0.77
+    },
+    {
+      "task": null,
+      "dataset": "FSLDR fi (dev queries, 10k distractors)",
+      "metric": "nDCG@10",
+      "value": 0.393
+    },
+    {
+      "task": null,
+      "dataset": "Turku paraphrase corpus (sentence → paraphrase)",
+      "metric": "nDCG@10",
+      "value": 0.855
+    },
+    {
+      "task": null,
+      "dataset": "sukkela-questions (natural)",
+      "metric": "nDCG@10",
+      "value": 0.868
+    },
+    {
+      "task": null,
+      "dataset": "sukkela-questions (keywords)",
+      "metric": "nDCG@10",
+      "value": 0.87
+    },
+    {
+      "task": null,
+      "dataset": "sukkela-questions (paraphrased)",
+      "metric": "nDCG@10",
+      "value": 0.739
+    }
+  ],
   "sources": []
 }

@@ -2,103 +2,86 @@
 
 ## Resumen
 
-Özgür Yapay Zeka v3 es un modelo de lenguaje de tipo GPT de 220,4 millones de parámetros (218M nominales) entrenado desde cero por el desarrollador independiente ooguz. Forma parte del proyecto Özgür Yapay Zeka, cuyo objetivo es publicar de forma abierta el código, los datos y el proceso de entrenamiento completos, de modo que el modelo pueda reproducirse bit a bit con el mismo código y la misma semilla. Se distribuye como versión de vista previa (önizleme) y está orientado principalmente al turco, con soporte secundario de inglés.
+Özgür Yapay Zeka v3 (Önizleme) es un modelo de lenguaje de 220,4 millones de parámetros desarrollado por el autor independiente ooguz dentro del proyecto Özgür Yapay Zeka, cuyo objetivo es publicar de forma abierta el código, los datos y el proceso de entrenamiento para que el modelo sea reproducible bit a bit. Se trata de un GPT decoder-only entrenado desde cero sobre un corpus predominantemente en turco (con inglés y código), con una arquitectura que incorpora QK-norm en cada bloque de atención.
 
-La arquitectura es un transformer decoder-only clásico con una innovación concreta: normalización QK (cada vector q y k pasa por una LayerNorm independiente por cabeza dentro de cada bloque de atención). Tiene 16 capas, dimensión de modelo 1024, 16 cabezas de atención, contexto de 2048 tokens y un vocabulario de 16.384 tokens mediante BPE a nivel de bytes. El entrenamiento consumió aproximadamente 10.000 millones de tokens sobre un corpus de 21.540 millones disponible.
+El modelo es relevante como ejemplo de entrenamiento reproducible y auditable a pequeña escala: el autor documenta hashes de pesos, semillas, configuraciones exactas y una segunda ejecución de control que reproduce el mismo resultado bit a bit. Su ventana de contexto es de 2048 tokens, con un vocabulario BPE de 16.384 tokens y pesos en float32.
 
-Es relevante ahora porque ejemplifica una tendencia de modelos pequeños, totalmente reproducibles y auditables, pensados para investigación y para despliegue en hardware muy modesto. La etiqueta de vista previa se debe a que dos fuentes pequeñas de su corpus tienen licencia discutible, y el autor anuncia una versión v3.1 sin esas fuentes.
+Se publica como vista previa porque dos fuentes pequeñas del corpus de entrenamiento tienen licencia discutible (traducciones de Bianet vía OPUS y 72,8 MB de textos del Boletín Oficial y del Tribunal Constitucional turco). El autor prevé publicar una v3.1 sin esas fuentes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only tipo GPT con QK-norm (LayerNorm por cabeza sobre q y k en cada bloque de atencion) |
+| Arquitectura | GPT decoder-only con QK-norm (LayerNorm por cabeza sobre q y k en cada bloque de atención) |
 | Parametros totales | 220.420.096 |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | No aplica (modelo denso) |
 | Longitud de contexto | 2048 tokens |
-| Tipos de cuantizacion | no disponible; pesos publicados en float32; no hay GGUF porque llama.cpp aun no soporta QK-norm |
-| Idiomas soportados | turco (principal), ingles |
-| Licencia | CC BY-SA 4.0 (pesos); codigo GPL-3.0-or-later; datos con sus licencias propias |
-| Formato de pesos | safetensors (model.safetensors, float32); checkpoint original en PyTorch (.pt) |
-
-Otros datos tecnicos: 16 capas, d_model 1024, 16 cabezas, vocabulario de 16.384 tokens (tokenizer BPE a nivel de bytes, `bpe16k_v3_tr6`), entrenamiento en bf16 con estado de AdamW en fp32 y atención SDPA flash en ruta determinista. Tamano del repositorio: 0,9 GB.
+| Tipos de cuantizacion | No disponible (no hay GGUF; el autor indica que llama.cpp aún no soporta QK-norm) |
+| Idiomas soportados | Turco (tr), ingles (en) |
+| Licencia | CC BY-SA 4.0 para los pesos; GPL-3.0-or-later para el codigo; datos de entrenamiento con sus licencias originales |
+| Formato de pesos | safetensors (float32); el checkpoint original en PyTorch es `agirlik_son.pt` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only autorregresivo de 16 capas con dimensión 1024 y 16 cabezas de atención, sin mezcla de expertos. La innovación técnica destacable es la QK-norm: en cada bloque de atención, los vectores de query y key se normalizan con una LayerNorm independiente por cabeza antes del producto escalar, lo que estabiliza el entrenamiento. El autor verifica que, con `qk_norm` desactivado, el código produce resultados idénticos bit a bit a la versión v2, lo que permite aislar el efecto de esta técnica. La implementación es una clase `GPT` propia en PyTorch, no el formato estándar de `transformers`.
+El modelo sigue un diseño GPT clásico: 16 capas, dimension de modelo 1024, 16 cabezas de atención y contexto de 2048 tokens. La innovación respecto a la versión v2 es la QK-norm, que aplica una LayerNorm por cabeza a las proyecciones de query y key en cada bloque de atención; con `qk_norm` desactivado, el código produce resultados idénticos bit a bit a v2. El entrenamiento se realizó en bf16 con estado de AdamW en fp32, usando SDPA flash en ruta determinista, sobre una plataforma NVIDIA DGX Spark (GPU GB10, aarch64, Python 3.12.3, PyTorch 2.14.1+cu130).
 
-El entrenamiento se realizó durante 76.294 pasos con un tamaño de lote de 131.072 tokens, lo que suma aproximadamente 10.000 millones de tokens. Se usó AdamW (beta 0,9 y 0,95), weight decay 0,1, gradient clipping 1,0, learning rate máximo 2e-4 con decaimiento coseno hasta 2e-5 y 2.000 pasos de calentamiento, con semilla 1234. El corpus (veri-v3-tr6) contiene 21.540 millones de tokens e incluye libros de dominio público, legislación, código de Debian filtrado por licencias permisivas (3.600.324 de 7.880.669 archivos) y turco sobrerrepresentado por un factor de 6. La pérdida final de entrenamiento fue 2,1288 y la de validación 2,3672. La reproducibilidad está documentada: una segunda ejecución con la misma configuración y semilla (1234b) produjo pesos idénticos bit a bit. La plataforma de referencia fue una NVIDIA DGX Spark (GPU GB10, aarch64) con PyTorch 2.14.1+cu130. No se menciona RLHF ni DPO; es un modelo base preentrenado.
+Se entrenó durante 76.294 pasos con lotes de 131.072 tokens, aproximadamente 10.000 millones de tokens en total, con tasa de aprendizaje máxima de 2e-4, decaimiento coseno hasta 2e-5, 2.000 pasos de calentamiento, AdamW con betas (0,9, 0,95), decaimiento de pesos 0,1, recorte de gradiente 1,0 y semilla 1234. El corpus, denominado veri-v3-tr6, tiene 21,54 mil millones de tokens e incluye libros de dominio público, legislación, código de Debian (solo licencias no copyleft: 3.600.324 de 7.880.669 archivos) y turco repetido seis veces. La pérdida final de entrenamiento fue de 2,1288 y la de validación de 2,3672. Una segunda ejecución de control (semilla 1234b) reprodujo el mismo resultado bit a bit.
 
 ## Capacidades
 
-- Generación de texto autorregresiva en turco e inglés, con decodificación greedy determinista en la misma plataforma.
-- Modelo base sin ajuste de instrucciones: no sigue instrucciones ni mantiene formato conversacional de forma fiable.
-- Capacidad limitada de modelado de código, reflejada en la pérdida de validación de código (1,6168), la más baja de las ventanas evaluadas.
-- Razonamiento y conocimiento factual limitados por tamaño y por volumen de entrenamiento; el autor advierte explícitamente que no es fiable en datos factuales.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües limitadas a turco e inglés.
-- Capacidad especial: ninguna (sin modo thinking, visión ni audio).
-- El repositorio incluye un servidor compatible con la API de OpenAI (`araclar/sunucu.py`) y un script de muestreo (`uret.py`).
+- Generación de texto autoregresiva en turco e inglés (el tokenizador es BPE a nivel de byte, `bpe16k_v3_tr6`).
+- Modelado de lenguaje de dominio general con énfasis en turco, incluyendo textos legales y administrativos del corpus.
+- Generación de código: el corpus incluye archivos de Debian y la pérdida de validación sobre código es la más baja (1,6168).
+- No soporta tool calling ni function calling.
+- No dispone de modo de razonamiento multi-paso ni etiquetas think.
+- No soporta visión, audio ni modalidades adicionales.
+- No está alineado con instrucciones: el autor indica explícitamente que el modelo no sigue instrucciones.
 
 ## Casos de uso
 
-- Investigación sobre reproducibilidad en entrenamiento de LLM: el modelo sirve como banco de pruebas verificable, ya que el autor demuestra que dos ejecuciones con la misma semilla producen pesos idénticos bit a bit.
-- Estudio del efecto de la QK-norm: al poder desactivar la normalización y obtener un comportamiento idéntico a v2, permite experimentos controlados sobre estabilidad del entrenamiento en transformers pequeños.
-- Generación de texto en turco para tareas de completado y continuaciones literarias o periodísticas, aprovechando que el turco está sobrerrepresentado seis veces en el corpus.
-- Prototipado y docencia: con 220M parámetros y pesos en float32 (menos de 1 GB), se puede cargar en CPU o en una GPU de consumo para demostrar pipelines completos de tokenización, inferencia y evaluación.
-- Generación y autocompletado de código en contextos acotados, dado que la pérdida de validación sobre código es la más baja del conjunto evaluado, aunque sin garantías de corrección.
-- Base para fine-tuning posterior: al ser un modelo base pequeño y con licencia CC BY-SA 4.0, es adecuado como punto de partida para ajustes supervisados en dominios concretos del turco.
-- Evaluación de infraestructura de inferencia determinista: el script `kullan.py` produce siempre la misma salida en la misma plataforma, lo que facilita pruebas de regresión y comparación de versiones.
+- Experimentación académica en entrenamiento reproducible: el modelo sirve como referencia para validar pipelines de entrenamiento desde cero, ya que el autor publica hashes de pesos, configuración, semilla y una ejecución de control que reproduce el resultado bit a bit.
+- Evaluación de QK-norm a pequeña escala: permite estudiar el efecto de la normalización QK por cabeza en modelos de 220 millones de parámetros comparando con la versión v2 del mismo proyecto.
+- Investigación en modelado de lenguaje para turco: con una pérdida de validación de 2,2852 en turco y un vocabulario BPE específico, es útil como línea base para estudios sobre recursos limitados en turco.
+- Generación de texto en entornos de bajos recursos: con 220 millones de parámetros en float32 (aproximadamente 0,9 GB de pesos) puede ejecutarse en CPU o GPU de consumo para tareas de completado de texto sin requisitos de instrucciones.
+- Análisis de corpus y perplejidad: el checkpoint permite calcular perplejidad sobre ventanas fijas de 256 tokens en CPU fp32, útil para comparar tokenizadores y datasets.
+- Docencia en arquitecturas transformer: el código abierto en GPL-3.0-or-later y la documentación detallada de entrenamiento lo hacen adecuado para explicar el ciclo completo de un GPT decoder-only con QK-norm.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la información disponible. El autor solo reporta pérdidas de validación sobre ventanas fijas de 256 tokens en CPU y fp32:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la información disponible. El autor reporta pérdidas de validación sobre ventanas fijas de 256 tokens en CPU fp32:
 
 | Metrica | Valor |
 |---|---|
-| Perdida de entrenamiento final | 2,1288 |
+| Perdida de entrenamiento (final) | 2,1288 |
 | Perdida de validacion (20 x 8 x 2048) | 2,3672 |
 | Perdida en ventana de entrenamiento | 2,6177 |
-| Perdida en ventana turca | 2,2852 |
-| Perdida en ventana inglesa | 2,7580 |
-| Perdida en ventana de codigo | 1,6168 |
-| Perdida media (tr+en)/2 | 2,5216 |
-
-El autor advierte que estas cifras no son directamente comparables con las de v2 porque el tokenizer es distinto.
+| Perdida en ventana turco | 2,2852 |
+| Perdida en ventana ingles | 2,7580 |
+| Perdida en ventana codigo | 1,6168 |
+| Perdida media (turco + ingles) / 2 | 2,5216 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos en float32 ocupan aproximadamente 0,88 GB (881.766.461 bytes en el checkpoint original); en bf16 o fp16 bajaría a unos 0,44 GB, aunque no se publican pesos en esos formatos.
-- Cabe holgadamente en cualquier GPU de consumo: RTX 3060, RTX 4060, RTX 4090, así como en CPU.
-- GPU de referencia usada por el autor para el entrenamiento: NVIDIA GB10 (DGX Spark); para entrenamiento completo se requiere hardware de gama alta por el volumen de cómputo, no por el tamaño del modelo.
-- Opciones de despliegue: el modelo no usa el formato de `transformers`, por lo que no es compatible directamente con vLLM, TGI ni Ollama; se ejecuta con el código propio del repositorio (`kullan.py`, `uret.py`) y con el servidor compatible con OpenAI incluido (`araclar/sunucu.py`). No hay GGUF porque llama.cpp no soporta QK-norm.
-- Latencia y throughput estimados: no disponibles; el autor solo indica que la decodificación greedy es determinista en la misma plataforma.
+- VRAM estimada para inferencia: aproximadamente 0,9 GB para los pesos en float32; en bf16 o fp16 bajaría a unos 0,45 GB.
+- GPU recomendadas: no se especifican; el autor entrenó en NVIDIA DGX Spark (GPU GB10). Cualquier GPU con al menos 2 GB de VRAM es suficiente para inferencia en fp32.
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna (por ejemplo, RTX 3060, RTX 4090) e incluso en CPU.
+- Opciones de despliegue: el autor proporciona `kullan.py` (carga y generación greedy), `uret.py` (muestreo) y `araclar/sunucu.py` (servidor compatible con OpenAI) en el repositorio de GitHub. No hay soporte para vLLM, llama.cpp, Ollama ni TGI, y no existe GGUF porque llama.cpp aún no soporta QK-norm.
+- Latencia y throughput: no disponibles. El autor indica que la generación greedy es determinista en la misma plataforma.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks que permitan una comparación de rendimiento con alternativas. A continuación se comparan únicamente características estructurales con modelos pequeños de la misma categoría, marcando como no disponible lo que no se ha verificado en la información proporcionada.
-
-| Modelo | Parametros | Contexto | Licencia | Formato / ecosistema |
-|---|---|---|---|---|
-| Özgür Yapay Zeka v3 218M | 220,4M | 2048 | CC BY-SA 4.0 (pesos), GPL-3.0-or-later (codigo) | safetensors float32, codigo propio, no compatible con transformers |
-| GPT-2 small | 124M | 1024 | MIT (pesos) | transformers, amplio ecosistema |
-| SmolLM2 135M | 135M | 2048 | Apache 2.0 | transformers, GGUF, vLLM, Ollama |
-| Qwen2.5 0.5B | 494M | 32.768 | Apache 2.0 | transformers, GGUF, vLLM, Ollama |
-
-Rendimiento comparado: no disponible. La diferencia principal frente a estas alternativas no es el rendimiento, sino la reproducibilidad bit a bit documentada, el enfoque en turco y el uso de QK-norm.
+No se han proporcionado datos de modelos comparables en la información disponible. Como referencia interna del mismo proyecto, la versión v2 de 24 millones de parámetros existe, pero el autor advierte que las cifras de ventana fija no son directamente comparables con v3 por usar tokenizadores distintos.
 
 ## Limitaciones y advertencias
 
-- Estado de vista previa: dos fuentes del corpus (pares de traducción de Bianet vía OPUS y 72,8 MB de textos del Boletín Oficial y del Tribunal Constitucional turcos) tienen licencia discutible, lo que compromete el requisito de datos libres del proyecto; se anuncia una v3.1 sin ellas.
-- El modelo es base, no ajustado a instrucciones: no sigue instrucciones ni mantiene diálogos multi-turno de forma fiable.
-- No es factualmente fiable; el propio autor lo advierte. Riesgo alto de alucinación en preguntas de conocimiento.
-- Contexto limitado a 2048 tokens, insuficiente para documentos largos o conversaciones extensas.
-- Idiomas limitados a turco e inglés; el rendimiento en inglés es notablemente peor (pérdida 2,7580 frente a 2,2852 en turco).
-- Licencia CC BY-SA 4.0 en los pesos: permite uso comercial, pero obliga a compartir las obras derivadas bajo la misma licencia y a dar atribución; el código está bajo GPL-3.0-or-later, con obligaciones de copyleft.
-- Sin soporte en el ecosistema estándar: no hay GGUF ni integración con transformers, vLLM, TGI u Ollama, lo que complica el despliegue en producción.
-- No se han publicado evaluaciones de sesgo; dado el corpus (legislación, código, libros de dominio público y turco sobrerrepresentado), es previsible un sesgo hacia registros formales y hacia el turco.
-- Las pérdidas reportadas no son comparables con las de v2 por el cambio de tokenizer.
+- Estado de vista previa: dos fuentes del corpus de entrenamiento tienen licencia discutible (traducciones de Bianet vía OPUS y 72,8 MB de textos del Boletín Oficial y del Tribunal Constitucional turco), lo que compromete el requisito del proyecto de datos con licencia libre.
+- No es fiable a nivel factual y no sigue instrucciones; no debe usarse en producción para tareas que requieran exactitud o alineación.
+- Riesgo de alucinación elevado por el tamaño del modelo y la ausencia de ajuste por instrucciones o RLHF.
+- Contexto limitado a 2048 tokens, insuficiente para documentos largos o conversaciones multi-turno extensas.
+- Cobertura lingüística restringida a turco e inglés; el rendimiento en inglés es notablemente peor que en turco (pérdida 2,7580 frente a 2,2852).
+- Licencia CC BY-SA 4.0 en los pesos: permite uso comercial pero exige atribución y compartir derivados bajo la misma licencia; el código está bajo GPL-3.0-or-later.
+- No hay soporte de cuantización ni de GGUF, lo que limita el despliegue en herramientas estándar de inferencia.
+- La arquitectura no sigue el formato de Hugging Face `transformers`; requiere el código del repositorio del autor.
 
 ## Enlaces
 
@@ -106,5 +89,5 @@ Rendimiento comparado: no disponible. La diferencia principal frente a estas alt
 - Repositorio del proyecto: https://github.com/ooguz/ozgur-yz
 - Script de muestreo: https://github.com/ooguz/ozgur-yz/blob/main/uret.py
 - Servidor compatible con OpenAI: https://github.com/ooguz/ozgur-yz/blob/main/araclar/sunucu.py
-- Release del checkpoint v3-218m-1234: https://github.com/ooguz/ozgur-yz/releases/tag/v3-218m-1234
-- Dataset de entrenamiento: https://huggingface.co/datasets/ooguz/ozgur-yz-veri
+- Release v3-218m-1234: https://github.com/ooguz/ozgur-yz/releases/tag/v3-218m-1234
+- Dataset: ooguz/ozgur-yz-veri

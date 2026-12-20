@@ -2,88 +2,83 @@
 
 ## Resumen
 
-Devstral-2-123B-Instruct-2512-BF16 es una conversión no oficial a BF16 del modelo Devstral 2 123B Instruct 2512, publicado originalmente por Mistral AI en formato FP8_E4M3. El repositorio lo mantiene TOWIN-AI (conversión realizada por Erik Crespo Pera) y su propósito es ofrecer una versión en precisión completa de 16 bits para facilitar la carga en frameworks que no soportan FP8 nativo o que requieren pesos en BF16 para fine-tuning y evaluación. El modelo base pertenece a la familia Ministral 3 de Mistral AI, con 125.025.988.608 parámetros (~123B) y orientación a tareas de instrucción, código y agentes.
+Devstral-2-123B-Instruct-2512-BF16 es una conversión a BF16 del modelo Devstral 2 123B Instruct 2512, publicado originalmente en FP8_E4M3 por Mistral AI. El repositorio, alojado por TOWIN-AI (autor de la conversión: Erik Crespo Pera, colaborador de TOWINIA), ofrece los pesos decuantizados en formato safetensors BF16 para facilitar la carga en transformadores e infraestructuras que no soportan FP8 de forma nativa.
 
-La conversión aplica la fórmula `W_bf16 = W_fp8 × weight_scale_inv` sobre 27 shards, procesados uno a uno para controlar el uso de memoria. El autor reporta 616 tensores convertidos, 179 tensores copiados sin cambios, 1232 escalas descartadas, 0 valores NaN y 0 Inf, y un error relativo máximo del 0,358 % frente a una referencia en fp32. El tamaño total del repositorio es de 250,1 GB.
+El modelo base es un transformer de tipo Mistral 3 (tag `ministral3` en el Hub) con 125.025.988.608 parámetros totales (aproximadamente 125B) y orientado a generación de texto, instrucciones y tareas de código y razonamiento propias de la familia Devstral. La conversión se ha verificado tensor a tensor: 616 pesos FP8 convertidos, 0 NaN y 0 Inf, y un error relativo máximo del 0,358 % frente a la referencia en fp32.
 
-Es relevante porque permite ejecutar y ajustar un modelo de 123B en BF16 sin depender de kernels FP8, a costa de duplicar aproximadamente el espacio en disco y la VRAM respecto al original. La licencia heredada es Modified MIT, con la advertencia explícita de que el modelo no ha sido desplegado en la infraestructura del autor y debe validarse antes de usarse en producción.
+Es relevante ahora porque permite ejecutar el modelo con precisión BF16 en GPUs Ampere o superiores sin necesidad de kernels FP8, a cambio de duplicar aproximadamente el espacio en disco y en memoria respecto al checkpoint original (unos 250 GB de repositorio, repartidos en 27 shards).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Ministral 3, tag `ministral3`); detalles internos no disponibles en la información proporcionada |
-| Parametros totales | 125.025.988.608 (~123B) |
+| Arquitectura | Transformer tipo Mistral 3 (tag `ministral3` en el Hub) |
+| Parametros totales | 125.025.988.608 (aproximadamente 125B) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 (pesos en bfloat16); el modelo base se publica en FP8_E4M3 |
-| Idiomas soportados | Español e inglés declarados en los tags (`spanish`, `multilingual`); lista completa no disponible |
-| Licencia | Modified MIT (heredada del modelo base de Mistral AI; el metadato del Hub indica `mit`) |
-| Formato de pesos | safetensors (27 shards, ~250 GB), con `model.safetensors.index.json` |
-
-Otros datos técnicos: `torch_dtype` recomendado `bfloat16`, `transformers >= 5.0.0rc0`, `PyTorch >= 2.15.0`, tokenizador Tekken (`tekken.json`, `tokenizer.json`), plantilla de chat en `chat_template.jinja`, y configuración de generación recomendada (`temperature=0.15`, `top_p=0.9`, `repetition_penalty=1.1`, `max_new_tokens=256`).
+| Tipos de cuantizacion | BF16 (checkpoint decuantizado desde FP8_E4M3); no se documentan otras cuantizaciones en este repositorio |
+| Idiomas soportados | no disponible en la ficha; los tags incluyen `spanish` y `multilingual` |
+| Licencia | apache-2.0 en metadatos del Hub; la model card indica "Modified MIT" heredada del modelo base |
+| Formato de pesos | safetensors (27 shards, BF16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer de la familia Ministral 3 de Mistral AI, con 125.025.988.608 parámetros en total. La información proporcionada no detalla el número de capas, cabezas de atención, dimensión oculta ni si emplea mecanismos de atención lineal, decodificación especulativa u otras innovaciones. Tampoco se documenta el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF, DPO o ajuste por instrucciones.
+La información disponible no detalla la arquitectura interna más allá del identificador de familia (`ministral3`) y del hecho de que se trata de un modelo de generación de texto de 125B parámetros. No se documentan en la ficha el número de capas, la dimensión de atención, el mecanismo de atención, ni si se emplea mezcla de expertos. Tampoco se especifican los datos de entrenamiento: número de tokens, composición del corpus, ni si se aplicaron fases de RLHF, DPO o similares.
 
-Lo que sí está documentado es el proceso de conversión de precisión: el modelo original en FP8_E4M3 (revisión `9e1ea36ef022e0eeee598f0edbd27a54b8e09334`) se decuantizó a BF16 aplicando `W_bf16 = W_fp8 × weight_scale_inv`, con escalas por tensor. Se procesaron 27 shards de forma independiente, se convirtieron 616 tensores de pesos, se copiaron 179 tensores sin cambios y se descartaron 1232 escalas. La verificación incluyó comprobación estructural del índice, comparación numérica frente a referencia fp32 (error relativo máximo 0,358 %), escaneo de NaN/Inf sobre los 616 tensores (0 y 0) y una prueba de generación cualitativa.
+La innovación técnica documentada en este repositorio es el propio proceso de conversión: cada uno de los 27 shards se procesó de forma independiente aplicando `W_bf16 = W_fp8 × weight_scale_inv`, con escalas por tensor (1232 escalas descartadas) y verificación posterior de integridad estructural, numérica y de generación. El resultado son 616 pesos convertidos y 179 tensores copiados sin cambios.
 
 ## Capacidades
 
-- Generación de texto conversacional con plantilla de chat (`chat_template.jinja`).
-- Orientación a instrucciones (`instruct`) y a tareas de código y agentes, por la línea Devstral del modelo base.
-- Capacidad multilingüe declarada en los tags, con español e inglés mencionados explícitamente.
-- Compatibilidad con endpoints (`endpoints_compatible` en los tags del Hub).
-- No se documentan en la información disponible capacidades de visión, audio, tool calling, function calling, modo de razonamiento con etiquetas think, ni razonamiento multi-paso verificable.
+- Generación de texto conversacional e instrucciones, con plantilla de chat incluida (`chat_template.jinja`).
+- Orientación a tareas de código y razonamiento propias de la familia Devstral, según el nombre del modelo base.
+- Soporte multilingüe declarado mediante tags (`spanish`, `multilingual`), aunque la lista exacta de idiomas no está disponible.
+- Compatibilidad con el pipeline `text-generation` de Transformers y con endpoints compatibles (`endpoints_compatible` en los tags).
+- No se documentan en la información disponible capacidades de visión, audio, tool calling, uso de agentes o modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Evaluación y benchmarking en BF16: cargar el modelo con `transformers` en `torch_dtype=torch.bfloat16` para reproducir métricas del modelo original sin depender de kernels FP8, útil en entornos de investigación que comparan precisión FP8 frente a BF16.
-- Fine-tuning supervisado (SFT) o LoRA: al estar en BF16, los pesos son directamente compatibles con pipelines estándar de entrenamiento (PEFT, TRL) que no aceptan FP8 como formato de carga, siempre que se disponga de infraestructura multi-GPU con al menos ~250 GB de VRAM agregada.
-- Servicio de generación de texto en producción: desplegar con vLLM o TGI en nodos multi-GPU (por ejemplo, 4×H100 80 GB o 8×A100 80 GB) para atender consultas conversacionales con la configuración de muestreo recomendada (`temperature=0.15`, `top_p=0.9`).
-- Asistencia a la programación en entornos con requisitos de licencia permisiva: la licencia Modified MIT permite integrar el modelo en herramientas internas de autocompletado o revisión de código, sujeto a las condiciones de la licencia base de Mistral AI.
-- Generación de documentación técnica multilingüe: aprovechar los tags `spanish` y `multilingual` para redactar y traducir documentación entre español e inglés en pipelines por lotes.
-- Investigación sobre cuantización y decuantización: usar este repositorio como referencia verificada (0 NaN, 0 Inf, error relativo 0,358 %) para estudiar el impacto de la conversión FP8→BF16 en la calidad de generación.
-- Base para destilación o adaptación a dominios específicos: partir de pesos BF16 estables para entrenar adaptadores en dominios verticales (legal, sanitario, financiero) sin partir del formato FP8.
+- Asistente de código en IDE o CLI: el modelo puede integrarse mediante la API de Transformers o un servidor compatible con OpenAI para autocompletar, explicar y refactorizar código en proyectos de gran tamaño, aprovechando su tamaño de 125B para tareas de razonamiento sobre código.
+- Generación de documentación técnica: a partir de fragmentos de código o especificaciones, el modelo puede redactar documentación y comentarios en varios idiomas, incluido el español según los tags.
+- Atención al cliente multilingüe: con la plantilla de chat incluida, puede gestionar conversaciones multi-turno en un servicio de soporte, siempre que se valide la latencia y el coste de inferencia en BF16.
+- Evaluación comparativa de checkpoints FP8 frente a BF16: este repositorio sirve como referencia decuantizada para medir la pérdida de calidad respecto al modelo original de Mistral AI en tareas de generación y código.
+- Investigación en cuantización y destilación: al disponer de una versión BF16 verificada (0 NaN, 0 Inf, error relativo máximo 0,358 %), es útil como punto de partida para experimentos de cuantización posterior (GGUF, AWQ, GPTQ) sin partir del checkpoint FP8.
+- Despliegue en clústeres con GPUs Ampere: en entornos con A100 que no aprovechan kernels FP8, la versión BF16 permite ejecutar el modelo con precisión nativa de la GPU.
+- Generación de contenido en español: los tags indican soporte de español, por lo que puede emplearse en tareas de redacción y resumen en castellano tras validación cualitativa.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card solo reporta métricas del proceso de conversión (error relativo máximo 0,358 %, 0 NaN, 0 Inf, 616 tensores convertidos) y una prueba cualitativa de generación ("La capital de Francia es" → " París").
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: ~250 GB de pesos, más overhead de activaciones y KV cache; en la práctica requiere al menos 4×H100 80 GB o 8×A100 80 GB para inferencia con `device_map="auto"`.
-- Espacio en disco: al menos 250 GB para almacenar los 27 shards.
-- GPU recomendadas: NVIDIA A100, H100 (mencionadas explícitamente en la model card) y RTX 4090 (mencionada como compatible con BF16, aunque no cabe un modelo de 123B en una sola 4090 de 24 GB).
-- No cabe en GPU de consumo individual; requiere sharding multi-GPU o, en su defecto, cuantización adicional a 8 o 4 bits (no incluida en este repositorio).
-- Opciones de despliegue: `transformers` con `device_map="auto"` (documentado en la model card); vLLM, TGI, llama.cpp u Ollama no están documentados en la información disponible para este repositorio concreto.
+- VRAM estimada para inferencia en BF16: aproximadamente 250 GB de pesos, por lo que se necesitan del orden de 250-260 GB de memoria agregada (sin contar caché KV).
+- GPU recomendadas: NVIDIA A100 80 GB (al menos 4 unidades en paralelo), H100 80 GB (al menos 4 unidades) o configuraciones equivalentes con `device_map="auto"`.
+- No cabe en GPUs de consumo como RTX 4090 (24 GB) en BF16; sería necesario cuantizar a formatos de 4-8 bits, no incluidos en este repositorio.
+- Opciones de despliegue: Transformers 5.0.0rc0 o superior con PyTorch 2.15.0 o superior y safetensors; el pipeline `text-generation` está soportado. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI en la ficha.
 - Latencia y throughput: no disponibles.
+- Espacio en disco: al menos 250 GB para almacenar los 27 shards.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| Devstral-2-123B-Instruct-2512-BF16 (este) | 125.025.988.608 | no disponible | BF16 safetensors | Modified MIT | Hugging Face, TOWIN-AI |
-| mistralai/Devstral-2-123B-Instruct-2512 | ~123B (mismo base) | no disponible | FP8_E4M3 | Modified MIT | Hugging Face, Mistral AI |
-| Alternativas de ~120B en BF16 | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Devstral-2-123B-Instruct-2512-BF16 (este) | 125B | no disponible | apache-2.0 / Modified MIT | safetensors BF16 | Hugging Face, 127 descargas |
+| mistralai/Devstral-2-123B-Instruct-2512 | no disponible | no disponible | Modified MIT | FP8_E4M3 | Hugging Face (modelo base oficial) |
+| Otros modelos de la familia Mistral 3 | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La única comparación directa documentada es con el modelo base en FP8_E4M3 de Mistral AI, del que este repositorio es una decuantización verificada. No se dispone de datos de benchmarks ni de otros modelos comparables en la información proporcionada.
+No se dispone de datos de benchmarks ni de especificaciones de contexto para establecer una comparativa cuantitativa con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- No es un modelo oficial de Mistral AI: es una conversión comunitaria de TOWIN-AI; los resultados pueden diferir ligeramente del original FP8 (error relativo máximo reportado del 0,358 %).
-- El autor advierte explícitamente de que el modelo no ha sido desplegado en su infraestructura y que su uso en producción debe ser validado por el usuario final en un entorno controlado.
-- Licencia Modified MIT heredada del modelo base: conviene revisar las condiciones exactas de la licencia de Mistral AI antes de uso comercial, ya que el metadato del Hub indica `mit` pero la model card indica Modified MIT.
-- Riesgo de alucinación no cuantificado: no hay benchmarks publicados que permitan estimar la tasa de alucinación.
-- Longitud de contexto no documentada: no se puede garantizar el comportamiento en conversaciones largas ni en tareas de recuperación de contexto extenso.
-- Idiomas soportados no listados en detalle: solo se declaran español e inglés en los tags; el rendimiento en otros idiomas es desconocido.
-- Requisitos de hardware muy elevados (~250 GB en disco y VRAM agregada equivalente): no apto para entornos de GPU única de consumo.
-- Dependencias de versiones muy recientes (`transformers >= 5.0.0rc0`, `PyTorch >= 2.15.0`): puede haber incompatibilidades con stacks estables actuales.
-- No se documentan capacidades de tool calling, agentes ni modo de razonamiento; no asumir su disponibilidad sin validación empírica.
+- La model card advierte explícitamente de que el modelo no ha sido desplegado en la infraestructura del autor de la conversión y que su uso en producción debe ser validado por el usuario final.
+- La licencia presenta una discrepancia: los metadatos del Hub indican `apache-2.0`, mientras que la model card declara "Modified MIT" heredada del modelo base. Conviene verificar la licencia aplicable antes de un uso comercial.
+- Al tratarse de una conversión desde FP8 a BF16, existe una pérdida numérica residual (error relativo máximo del 0,358 %), que puede afectar ligeramente a tareas sensibles a la precisión.
+- No se documentan sesgos conocidos, riesgo de alucinación, longitud de contexto ni lista de idiomas soportados.
+- El tamaño de 250 GB y la necesidad de múltiples GPUs de 80 GB limitan su despliegue a infraestructuras de clúster.
+- No se documentan capacidades de tool calling, agentes, visión ni audio, por lo que no deben asumirse sin validación previa.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/TOWIN-AI/Devstral-2-123B-Instruct-2512-BF16
-- Modelo base (Mistral AI, FP8_E4M3): https://huggingface.co/mistralai/Devstral-2-123B-Instruct-2512
+- Modelo base oficial: https://huggingface.co/mistralai/Devstral-2-123B-Instruct-2512
 - Revisión del modelo base: `9e1ea36ef022e0eeee598f0edbd27a54b8e09334`

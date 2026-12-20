@@ -52,5 +52,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Où se situe le supermarché le plus proche - Lidl",
+      "url": "https://service-client.lidl.fr/SelfServiceFR/s/article/Ou-se-situe-le-magasin-le-plus-proche",
+      "snippet": "Vous trouverez ici les supermarchés les plus proches de votre localité. Avez-vous trouvé ces informations utiles ? Je souhaite …Read more"
+    }
+  ]
 }

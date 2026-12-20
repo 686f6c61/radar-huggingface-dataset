@@ -2,87 +2,95 @@
 
 ## Resumen
 
-`Cyber-Maphian/qwen_2.5_0b_speakes_pidgin_cpt` es un ajuste fino (fine-tune) del modelo Qwen2.5-0.5B publicado por el usuario Cyber-Maphian en Hugging Face. El nombre del repositorio indica que el objetivo es adaptar el modelo base para que hable pidgin, presumiblemente mediante un proceso de continued pre-training (CPT) y posterior ajuste supervisado (SFT) usando la librería TRL. El modelo cuenta con 630.167.424 parámetros totales y un tamaño de repositorio de 2,5 GB en formato safetensors.
+`Cyber-Maphian/qwen_2.5_0b_speakes_pidgin_cpt` es una adaptación mediante preentrenamiento continuado (continued pretraining, CPT) del modelo base `Qwen/Qwen2.5-0.5B` de Alibaba, especializada en nigerian pidgin (`pcm`) e inglés (`en`). El autor, Cyber-Maphian, ha aplicado LoRA con rango 32 y alpha 64 sobre todas las capas lineales del transformer, y posteriormente ha fusionado los pesos del adaptador en el modelo base para distribuirlo como un único checkpoint de 0.5B parámetros en formato safetensors.
 
-La relevancia de este modelo es limitada en el ecosistema general: se trata de un experimento comunitario con cero descargas y cero likes en el momento de la consulta, sin model card detallada ni resultados de evaluación publicados. Su interés principal reside en ser un ejemplo de adaptación lingüística de un modelo pequeño (aproximadamente 0,5B parámetros) a una variedad lingüística de bajos recursos como el pidgin, un caso de uso frecuente en proyectos de NLP para lenguas criollas y variedades no estándar.
+El modelo resuelve un problema concreto: el nigerian pidgin es una lengua criolla ampliamente hablada en Nigeria pero con escasa representación en los corpus de preentrenamiento de los LLM generalistas. Esta adaptación amplía la cobertura lingüística del Qwen2.5-0.5B con aproximadamente 8.19 millones de tokens de entrenamiento extraídos del dataset `Tommy0201/pidgin-to-english`, manteniendo la licencia Apache 2.0 del modelo original.
 
-Al estar basado en Qwen2.5-0.5B, hereda la arquitectura transformer decoder-only de Qwen2 y una licencia Apache 2.0 permisiva, lo que facilita su uso comercial y su despliegue en hardware modesto. Sin embargo, la ausencia de documentación técnica y de benchmarks hace que cualquier evaluación de su calidad deba realizarse empíricamente por el usuario.
+Es relevante porque demuestra un flujo de trabajo reproducible y de bajo coste (47 minutos de entrenamiento, ~2.2e16 FLOPs) para adaptar modelos pequeños a lenguas de bajos recursos, algo útil para desarrolladores que necesitan inferencia local en entornos con recursos limitados y para investigadores que estudian transferencia lingüística en modelos de menos de 1B parámetros.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2) |
-| Parametros totales | 630.167.424 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (el modelo base Qwen2.5-0.5B soporta hasta 32.768 tokens, pero no se confirma en esta ficha) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; compatible con cuantizacion posterior a GGUF/AWQ/GPTQ, no confirmado por el autor) |
-| Idiomas soportados | no disponible (el nombre sugiere pidgin, sin confirmacion en metadatos) |
+| Arquitectura | Transformer causal decoder-only (Qwen2) |
+| Parametros totales | 0.5B (modelo base Qwen2.5-0.5B) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 512 tokens (max_length de entrenamiento); el contexto nativo del Qwen2.5-0.5B no se especifica en la información disponible |
+| Tipos de cuantizacion | No disponible en la model card; compatible con cuantizaciones estándar de transformers (fp16, bf16, int8, int4 vía bitsandbytes) |
+| Idiomas soportados | Nigerian pidgin (`pcm`), inglés (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en la arquitectura Qwen2, un transformer decoder-only con atención causal estándar, normalización RMSNorm y activación SwiGLU, tal como corresponde a la familia Qwen2.5-0.5B. Los metadatos del Hub confirman el uso de las librerías TRL y la técnica SFT (supervised fine-tuning), y el sufijo `cpt` del nombre del repositorio sugiere que se realizó un continued pre-training previo sobre datos en pidgin antes del ajuste supervisado.
+El modelo parte de `Qwen/Qwen2.5-0.5B`, un transformer causal decoder-only con atención estándar y 0.5B parámetros. Sobre él se aplicó un adaptador LoRA con rango `r=32`, `lora_alpha=64`, dirigido a todas las capas lineales (`q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj`). El adaptador se fusionó posteriormente en los pesos base, de modo que el checkpoint distribuido se carga directamente con `AutoModelForCausalLM` sin necesidad de cargar el adaptador por separado.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF o DPO, ni sobre innovaciones técnicas específicas. La model card únicamente incluye las etiquetas `license: apache-2.0`, `trl` y `sft`, sin texto descriptivo adicional. Cualquier detalle sobre hiperparámetros, datos o metodología debe considerarse no disponible.
+El entrenamiento consistió en 2 épocas (216 pasos totales) sobre aproximadamente 8.19 millones de tokens del dataset `Tommy0201/pidgin-to-english`, con una longitud máxima de secuencia de 512 tokens. La pérdida de entrenamiento bajó de 3.1324 (época 1) a 2.6861 (época 2), con una pérdida de validación final de 3.0294 y una perplejidad de validación de 20.69. La precisión media por token se mantuvo en torno a 0.424. El entrenamiento completo consumió 2.208e16 FLOPs y tardó 2.858,85 segundos (aproximadamente 47 minutos y 39 segundos). No se menciona el uso de RLHF, DPO ni ajuste por instrucciones; se trata de un CPT puro de modelado de lenguaje.
 
 ## Capacidades
 
-- Generación de texto en el idioma o variedad objetivo (presuntamente pidgin, no confirmado).
-- Razonamiento básico y respuesta a instrucciones, heredados del ajuste SFT sobre Qwen2.5-0.5B.
-- Capacidad multilingüe limitada por el tamaño del modelo base (0,5B parámetros).
-- No se confirma soporte de tool calling, function calling ni agentes multi-paso.
-- No se confirma modo de razonamiento extendido (etiquetas think) ni capacidades de visión o audio.
-- No se confirman capacidades de código o matemáticas más allá de las del modelo base.
+- Generación de texto en nigerian pidgin e inglés, con continuación de texto coherente en el estilo de la lengua criolla.
+- Modelado de lenguaje causal: el modelo continúa prompts en lugar de seguir instrucciones, ya que no ha pasado por un ajuste de instrucciones (instruction tuning).
+- Capacidad multilingüe limitada a `pcm` y `en`; el resto de idiomas del Qwen2.5-0.5B original no están verificados tras el CPT.
+- No se documenta soporte de tool calling, function calling, modo de razonamiento explícito ni capacidades de visión o audio.
+- No se documenta soporte de agentes ni razonamiento multi-paso; al ser un modelo base, estas capacidades requerirían un ajuste adicional.
+- La etiqueta `conversational` aparece en los tags de Hugging Face, pero la model card no describe un formato de chat ni plantilla de conversación.
 
 ## Casos de uso
 
-- Experimentación en NLP para lenguas criollas: el modelo puede servir como punto de partida para investigar adaptación de modelos pequeños a variedades de bajos recursos como el pidgin, evaluando la pérdida de capacidades generales tras el CPT.
-- Generación de texto en pidgin para prototipos: útil para crear borradores de contenido o chatbots experimentales en esa variedad lingüística, siempre que se valide la calidad de forma empírica.
-- Investigación sobre fine-tuning con TRL: el repositorio documenta el uso de TRL y SFT, por lo que puede emplearse como referencia reproducible de un pipeline de ajuste supervisado sobre Qwen2.5-0.5B.
-- Despliegue en hardware muy modesto: con 630M parámetros, el modelo cabe en GPU de consumo (incluso en cuantización de 4 bits) y permite inferencia local para pruebas de concepto.
-- Base para ajustes posteriores: al estar bajo licencia Apache 2.0, puede reutilizarse como punto de partida para nuevos fine-tunes en otras variedades lingüísticas o dominios.
-- Evaluación comparativa de adaptación lingüística: útil como caso de estudio para medir el impacto de CPT/SFT en modelos de 0,5B frente al modelo base original.
+- Generación de texto en nigerian pidgin para contenidos divulgativos: el modelo puede continuar prompts en `pcm` con vocabulario y estructuras propias de la lengua, útil para redactar borradores de artículos, publicaciones o guiones dirigidos a hablantes de pidgin.
+- Prototipado de asistentes conversacionales en pidgin: sirve como base para un ajuste posterior con instrucciones (SFT) que permita construir un chatbot que responda en pidgin, aprovechando que el modelo ya ha absorbido ~8.19M tokens de esa lengua.
+- Investigación en transferencia lingüística de bajos recursos: el checkpoint permite estudiar cómo un modelo de 0.5B adapta su distribución de probabilidad a una lengua criolla con un presupuesto de entrenamiento mínimo (47 minutos, 2.2e16 FLOPs), como referencia reproducible para comparar técnicas de CPT.
+- Traducción asistida pidgin-inglés: aunque no está entrenado específicamente como traductor, el dataset `pidgin-to-english` y la naturaleza bilingüe del modelo permiten usarlo como base para tareas de traducción tras un ajuste supervisado ligero.
+- Inferencia local en dispositivos con recursos limitados: con 0.5B parámetros y pesos safetensors de 2.5 GB en el repositorio, el modelo cabe en GPU de consumo (por ejemplo, RTX 3060 o superiores) y puede desplegarse con transformers, vLLM o llama.cpp tras conversión a GGUF, para aplicaciones de generación de texto en pidgin sin conexión.
+- Educación y preservación lingüística: generación de ejemplos de texto en pidgin para materiales didácticos o corpus de referencia, dado que el modelo produce continuaciones naturales en esa lengua.
+- Evaluación comparativa de CPT con LoRA: el checkpoint sirve como caso de estudio para medir el efecto de fusionar adaptadores LoRA en modelos pequeños frente a otras estrategias de adaptación lingüística.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card solo reporta métricas de entrenamiento y validación:
+
+| Metrica | Epoca 1 | Epoca 2 |
+|---|---|---|
+| Training loss | 3.1324 | 2.6861 |
+| Validation loss | 3.0624 | 3.0294 |
+| Entropía | 3.0938 | 2.7735 |
+| Precisión media por token | 0.4241 | 0.4247 |
+| Tokens procesados | 4.658.688 | 8.186.880 |
+
+Métricas finales: pérdida media de entrenamiento 2.9360, pérdida de validación 3.0294, perplejidad de validación 20.69. No hay resultados de MMLU, HumanEval, GSM8K ni de benchmarks específicos de pidgin.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16/bf16: aproximadamente 1,3-1,6 GB para los pesos, más overhead de activaciones y KV cache (dependiente del contexto).
-- VRAM estimada en cuantización de 4 bits: aproximadamente 0,4-0,6 GB para los pesos.
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM para fp16; RTX 3060, RTX 4060, RTX 4090, A100 o H100 son suficientes y sobradas para este tamaño.
-- Cabe en GPU de consumo: sí, en modelos como GTX 1660, RTX 3050, RTX 3060, RTX 4060 y superiores.
-- Opciones de despliegue: vLLM, llama.cpp (tras conversión a GGUF), Ollama (tras conversión), TGI y transformers de Hugging Face.
-- Latencia y throughput estimados: no disponibles; por el tamaño del modelo se espera una latencia baja en GPU de consumo, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: en fp16/bf16, aproximadamente 1-1.5 GB para los pesos de 0.5B más el overhead de activaciones y KV cache; en cuantización int4, por debajo de 1 GB.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM es suficiente; funcionan RTX 3060, RTX 4060, RTX 4090, A100 o H100 sin problemas, aunque estas últimas están sobredimensionadas para un modelo de 0.5B.
+- Cabe en GPU de consumo: sí, en la práctica totalidad de GPU consumer actuales e incluso en CPU con llama.cpp.
+- Opciones de despliegue: transformers (carga directa con `AutoModelForCausalLM`, como indica la model card), text-generation-inference (etiqueta `text-generation-inference` y `endpoints_compatible` en los tags), vLLM y llama.cpp tras conversión a GGUF.
+- Latencia y throughput estimados: no disponibles en la información proporcionada. El tamaño del repositorio es de 2.5 GB, lo que incluye pesos y posibles artefactos adicionales.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Cyber-Maphian/qwen_2.5_0b_speakes_pidgin_cpt | 630M | no disponible | Apache 2.0 | Hugging Face (0 descargas) |
-| Qwen/Qwen2.5-0.5B | 494M (aprox.) | 32.768 tokens | Apache 2.0 | Hugging Face (ampliamente usado) |
-| Qwen/Qwen2.5-0.5B-Instruct | 494M (aprox.) | 32.768 tokens | Apache 2.0 | Hugging Face (ampliamente usado) |
-| Otros fine-tunes comunitarios de Qwen2.5-0.5B | variable | variable | variable | Hugging Face |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Cyber-Maphian/qwen_2.5_0b_speakes_pidgin_cpt | 0.5B | 512 (entrenamiento) | pcm, en | Apache 2.0 | Hugging Face |
+| Qwen/Qwen2.5-0.5B (base) | 0.5B | No disponible en esta ficha | Multilingüe (según Qwen) | Apache 2.0 | Hugging Face |
+| Otros modelos CPT en pidgin de tamaño similar | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La comparativa se limita a modelos de la misma familia y tamaño, ya que no se dispone de benchmarks del modelo evaluado. El modelo base Qwen2.5-0.5B y su variante Instruct son las alternativas directas más documentadas y con mayor soporte de la comunidad.
+La comparación directa más relevante es con el modelo base `Qwen/Qwen2.5-0.5B`: mismo tamaño y licencia, pero sin el ajuste específico en nigerian pidgin. No se han identificado en la información disponible otros modelos comparables de 0.5B especializados en pidgin.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card descriptiva: no hay información sobre datos de entrenamiento, metodología, hiperparámetros ni evaluación.
-- Riesgo elevado de alucinación y de degradación de capacidades generales tras el CPT/SFT, especialmente en un modelo de solo 0,5B parámetros.
-- Idiomas soportados no confirmados: el nombre sugiere pidgin, pero no hay verificación oficial.
-- Sin benchmarks publicados: no es posible comparar su rendimiento con el modelo base ni con alternativas.
-- Cero descargas y cero likes: no hay evidencia de uso comunitario ni de validación por terceros.
-- Aunque la licencia Apache 2.0 permite uso comercial, la falta de documentación sobre el dataset de entrenamiento impide verificar el cumplimiento de derechos de autor o de datos de terceros.
-- Contexto máximo no confirmado en esta ficha; debe verificarse en la configuración del modelo antes de usarlo en producción.
-- No se recomienda su uso en producción sin una evaluación exhaustiva previa por parte del usuario.
+- Es un modelo de preentrenamiento continuado, no ajustado por instrucciones: no sigue instrucciones ni mantiene formatos de chat de forma fiable; las respuestas son continuaciones de texto.
+- Longitud de contexto de entrenamiento limitada a 512 tokens, lo que restringe el uso en tareas que requieran contexto largo.
+- Riesgo de alucinación inherente a un modelo de 0.5B parámetros; la precisión factual no está evaluada.
+- Sesgos conocidos: no se documentan análisis de sesgo; al derivar de Qwen2.5-0.5B y de un dataset bilingüe concreto, puede heredar sesgos del modelo base y del dataset.
+- Cobertura lingüística limitada a `pcm` y `en`; el comportamiento en otros idiomas del Qwen2.5-0.5B original puede haberse degradado tras el CPT.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del dataset `Tommy0201/pidgin-to-english` para usos derivados.
+- El recuento de parámetros no está verificado según la información de Hugging Face; el tamaño de 0.5B procede del modelo base declarado.
+- El modelo tiene 75 descargas y 0 likes en el momento de la consulta, lo que indica una validación comunitaria muy limitada; no hay evidencia de pruebas en producción.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Cyber-Maphian/qwen_2.5_0b_speakes_pidgin_cpt
-- Modelo base Qwen2.5-0.5B: https://huggingface.co/Qwen/Qwen2.5-0.5B
-- Librería TRL: https://github.com/huggingface/trl
-- Documentación de Qwen2: https://huggingface.co/docs/transformers/model_doc/qwen2
+- Modelo en Hugging Face: https://huggingface.co/Cyber-Maphian/qwen_2.5_0b_speakes_pidgin_cpt
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B
+- Dataset de entrenamiento: https://huggingface.co/datasets/Tommy0201/pidgin-to-english

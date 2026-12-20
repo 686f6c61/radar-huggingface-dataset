@@ -2,90 +2,104 @@
 
 ## Resumen
 
-Repositorio de cuantizacion GGUF de Qwen2.5-VL-3B-Instruct, un modelo multimodal (texto e imagen) desarrollado por Alibaba Cloud (equipo Qwen) y convertido a formato GGUF por el usuario 1bit-MONSTER. El modelo original combina un modelo de lenguaje de 3.085.938.688 parametros con una torre de vision, lo que permite tareas de comprension de imagenes, documentos y video junto con generacion de texto. La cuantizacion a Q8_0 reduce el peso del modelo de lenguaje a 3,29 GB, lo que facilita su despliegue en hardware de consumo mediante llama.cpp y ecosistemas compatibles.
+Qwen2.5-VL-3B-Instruct-GGUF es una conversión a formato GGUF del modelo multimodal Qwen2.5-VL-3B-Instruct, desarrollado originalmente por Alibaba Cloud (Qwen Team). El modelo base combina un transformer de lenguaje de 3.085 millones de parámetros con una torre de visión, lo que le permite procesar imágenes y texto de forma conjunta. Esta conversión concreta la publica el usuario 1bit-MONSTER en Hugging Face el 17 de diciembre de 2026.
 
-La relevancia de este repositorio es practica: ofrece una version lista para inferencia local de un modelo de vision-lenguaje de 3B, con la torre de vision separada en un archivo `mmproj` en F16. El autor documenta el proceso de conversion (fork propio de llama.cpp, commit `345dbad3c`) y una evaluacion de calidad de cuantizacion basada en divergencia KL frente a la referencia BF16. La licencia es la Qwen Research License, restringida a uso no comercial sin acuerdo adicional con Alibaba Cloud.
+El problema que resuelve esta versión es la portabilidad: al estar en GGUF, el modelo puede ejecutarse con llama.cpp y servidores compatibles en hardware de consumo, sin necesidad de infraestructura GPU de datacenter. La conversión incluye el modelo de lenguaje en BF16 y Q8_0, más la torre de visión en F16 como archivo `mmproj`.
+
+Es relevante porque ofrece una alternativa ejecutable localmente para tareas de visión-lenguaje (VQA, OCR, descripción de imágenes) con un modelo de 3B parámetros, aunque con una licencia restrictiva (Qwen Research License) que limita su uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (modelo de lenguaje + torre de vision); detalles internos no disponibles en la informacion proporcionada |
-| Parametros totales | 3.085.938.688 (segun metadatos del Hub) |
+| Arquitectura | Transformer multimodal (lenguaje + torre de visión) |
+| Parametros totales | 3.085.938.688 |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q8_0 (modelo de lenguaje), BF16 (referencia), F16 (torre de vision, archivo mmproj) |
-| Idiomas soportados | No disponibles |
-| Licencia | Qwen Research License (`qwen-research`), uso no comercial |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Tipos de cuantizacion | Q8_0, BF16 (lenguaje); F16 (torre de visión) |
+| Idiomas soportados | No disponible |
+| Licencia | Qwen Research License (uso no comercial) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Qwen2.5-VL-3B-Instruct, un modelo multimodal de la familia Qwen2.5-VL que empareja un modelo de lenguaje con una torre de vision. En este repositorio, la conversion a GGUF se realizo con `convert_hf_to_gguf.py` desde un fork de llama.cpp en el commit `345dbad3c`: el modelo de lenguaje se convirtio a BF16 y la torre de vision a F16 mediante la opcion `--mmproj`. Posteriormente, el BF16 se cuantizo a Q8_0 con `llama-quantize`.
+El modelo base Qwen2.5-VL-3B-Instruct es un transformer multimodal que integra un modelo de lenguaje de 3.085 millones de parámetros con una torre de visión. La conversión a GGUF se realizó con `convert_hf_to_gguf.py` desde un fork de llama.cpp (commit `345dbad3c`), generando el modelo de lenguaje en BF16 y la torre de visión en F16 (`mmproj`). Posteriormente, el BF16 se cuantizó a Q8_0 con `llama-quantize`.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo original, ya que la model card del repositorio solo documenta el proceso de conversion y cuantizacion. Como innovacion destacable del proceso de cuantizacion, el autor reporta una medicion de calidad con `llama-perplexity --kl-divergence` sobre wikitext-2-raw (16 ventanas de 512 tokens), obteniendo para Q8_0 una divergencia KL media de 0,0053 y un 97,21 ± 0,26 % de coincidencia en top-1 respecto a la referencia BF16 (PPL 14,3992 ± 0,6547). La torre de vision no queda cubierta por esta medicion.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo original. La model card de esta conversión no incluye detalles de entrenamiento del modelo base.
 
 ## Capacidades
 
-- Generacion de texto y comprension de imagenes (modelo multimodal vision-lenguaje).
-- Razonamiento y respuesta conversacional en modo instruct.
-- Procesamiento de documentos e imagenes, segun la naturaleza del modelo base Qwen2.5-VL.
-- Soporte de conversaciones multi-turno (etiqueta `conversational` en el Hub).
-- Compatibilidad con endpoints (etiqueta `endpoints_compatible`).
-- Capacidades de tool calling, agentes, matematicas o thinking mode: no disponibles en la informacion proporcionada para este repositorio.
+- Generación de texto y razonamiento multimodal (imagen + texto).
+- Procesamiento de imágenes: descripción, respuesta a preguntas visuales (VQA), OCR.
+- Conversación multi-turno (etiqueta `conversational`).
+- Compatible con endpoints de Hugging Face (`endpoints_compatible`).
+- Capacidades de código y matemáticas: no disponibles en la información proporcionada.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponibles.
+- Modo de pensamiento (thinking): no disponible.
 
 ## Casos de uso
 
-- Inferencia local de vision-lenguaje en equipos de consumo: el archivo Q8_0 (3,29 GB) mas el mmproj F16 (1,34 GB) permiten ejecutar el modelo en GPUs con 8 GB de VRAM o en CPU mediante llama.cpp, ideal para prototipos y evaluacion.
-- Analisis de documentos e imagenes en entornos de investigacion: el modelo puede describir y responder preguntas sobre capturas, diagramas o documentos escaneados, con la restriccion de uso no comercial de la licencia.
-- Asistentes conversacionales multimodales: gracias a su naturaleza instruct y conversacional, puede integrarse en chatbots que reciben imagenes del usuario y mantienen contexto multi-turno.
-- Evaluacion comparativa de cuantizaciones: el repositorio incluye BF16 y Q8_0 con hashes SHA256 y metricas de divergencia KL, lo que lo hace util como banco de pruebas para estudiar el impacto de la cuantizacion en modelos multimodales.
-- Pipelines de accesibilidad: generacion de descripciones textuales de imagenes para aplicaciones de lectura asistida, ejecutables en hardware modesto.
-- Educacion e investigacion academica: al estar bajo Qwen Research License, encaja en proyectos de investigacion y evaluacion sin animo comercial.
-- Integracion en herramientas compatibles con GGUF (llama.cpp, servidores compatibles con la API de OpenAI) para pruebas de concepto de agentes multimodales.
+- Descripción automática de imágenes en aplicaciones de accesibilidad: el modelo puede generar descripciones textuales de imágenes para usuarios con discapacidad visual, ejecutándose localmente en hardware de consumo gracias a su tamaño de 3B parámetros y formato GGUF.
+- OCR y extracción de texto de documentos: el modelo puede procesar imágenes de documentos y extraer texto estructurado, útil en pipelines de digitalización que requieren privacidad y ejecución local.
+- Respuesta a preguntas visuales (VQA) en entornos educativos: investigadores pueden desplegar el modelo en laboratorios con GPU de consumo para experimentos de interacción imagen-texto sin depender de APIs externas.
+- Prototipado de asistentes multimodales: desarrolladores pueden integrar el modelo en aplicaciones de chat que acepten imágenes, usando llama.cpp o servidores compatibles con GGUF.
+- Evaluación de modelos de visión-lenguaje: el archivo BF16 de referencia y las mediciones de KLD permiten a investigadores comparar cuantizaciones y validar calidad en tareas de texto.
+- Clasificación y anotación de imágenes en investigación: el modelo puede asistir en tareas de etiquetado semiautomático de datasets visuales, siempre dentro del marco de uso no comercial de la licencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El unico dato de rendimiento reportado es la evaluacion de calidad de cuantizacion:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card incluye mediciones de calidad de cuantización en texto (perplejidad y KLD frente a BF16):
 
-| Metrica | BF16 (referencia) | Q8_0 |
-|---|---|---|
-| Perplejidad (wikitext-2-raw, 16x512 tokens) | 14,3992 ± 0,6547 | No reportada |
-| Divergencia KL media vs BF16 | 0,0000 | 0,0053 |
-| Coincidencia top-1 vs BF16 | 100,00 % | 97,21 ± 0,26 % |
+| Archivo | Tamano | KLD medio vs BF16 | Same top-1 token |
+|---|---|---|---|
+| BF16 (referencia) | 6.18 GB | 0.0000 | 100.00 % |
+| Q8_0 | 3.29 GB | 0.0053 | 97.21 ± 0.26 % |
+| Q6_K (no publicado) | 2.54 GB | 0.0454 | 92.11 ± 0.42 % |
+| Q5_K_M (no publicado) | 2.22 GB | 0.0515 | 91.47 ± 0.44 % |
+| Q4_K_M (no publicado) | 1.93 GB | 0.0817 | 86.79 ± 0.53 % |
 
-La medicion se realizo en CPU (`-ngl 0`, 4 hilos) con `llama-perplexity --kl-divergence`, `-c 512 --chunks 16 -b 512 -ub 512`. La torre de vision no esta cubierta por esta medicion.
+Mediciones de velocidad con llama-server (ROCm, gfx1151, Radeon 8060S, todas las capas en GPU, Q8_0 + mmproj F16):
+
+| Metrica | Q8_0 |
+|---|---|
+| Decode | 56.5 tok/s |
+| Prefill (1120 tokens) | 2714 tok/s |
+| Prefill (2169 tokens) | 2652 tok/s |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 3,3 GB para el modelo de lenguaje en Q8_0 mas 1,34 GB para la torre de vision en F16 (en torno a 4,6 GB en total, sin contar overhead de contexto y KV cache). La version BF16 del modelo de lenguaje ocupa 6,18 GB.
-- GPU recomendadas: cualquier GPU con 8 GB de VRAM o mas (por ejemplo, RTX 3060 8 GB, RTX 4060, RTX 4090) para la version Q8_0; para BF16 se recomienda 12 GB o mas.
-- Cabe en GPU de consumo: si, en configuracion Q8_0 + mmproj F16 con 8 GB de VRAM; tambien es viable en CPU con llama.cpp.
-- Opciones de despliegue: llama.cpp (formato nativo GGUF, con soporte `--mmproj` para la torre de vision), servidores compatibles con la API de OpenAI basados en llama.cpp, y ecosistemas que consuman GGUF. vLLM, TGI u Ollama no estan confirmados en la informacion proporcionada.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 3.3 GB para Q8_0 + 1.34 GB para mmproj F16 (total ~4.6 GB); 6.18 GB + 1.34 GB (~7.5 GB) para BF16.
+- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM para Q8_0; el modelo cabe en GPUs de consumo como RTX 3060 (12 GB), RTX 4060 Ti (16 GB), RTX 4090 (24 GB).
+- Cabe en consumer GPU: sí, en GPUs con 6 GB o más para Q8_0; BF16 requiere al menos 8 GB.
+- Opciones de despliegue: llama.cpp (llama-server), Ollama, y cualquier runtime compatible con GGUF y archivos mmproj.
+- Latencia y throughput estimados: 56.5 tok/s de decode y ~2700 tok/s de prefill en Radeon 8060S (Strix Halo) con Q8_0; no hay datos para otras GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Multimodal | Licencia | Formato |
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen2.5-VL-3B-Instruct-GGUF (este repo) | 3,09B | No disponible | Si (vision) | Qwen Research (no comercial) | GGUF (Q8_0/BF16 + mmproj F16) |
-| Qwen/Qwen2.5-VL-3B-Instruct (upstream) | 3,09B | No disponible | Si (vision) | Qwen Research (no comercial) | safetensors |
-| Otros modelos de 3B comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Qwen2.5-VL-3B-Instruct-GGUF (esta ficha) | 3.085 M | No disponible | Qwen Research (no comercial) | GGUF | Hugging Face |
+| Qwen2.5-VL-3B-Instruct (original) | 3.085 M | No disponible | Qwen Research (no comercial) | safetensors | Hugging Face |
+| Otros modelos de visión-lenguaje de ~3B | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La unica comparativa documentada en la informacion disponible es frente al modelo base upstream, del que este repositorio es una conversion cuantizada. No se proporcionan datos de otros modelos de la misma categoria.
+No se dispone de información sobre modelos comparables adicionales en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia restrictiva: Qwen Research License permite solo uso no comercial (investigacion o evaluacion); el uso comercial requiere licencia de Alibaba Cloud.
-- Archivos modificados: no son publicados por Alibaba Cloud; el autor declara explicitamente la conversion y cuantizacion realizadas.
-- La medicion de calidad de cuantizacion solo cubre texto; el impacto de la cuantizacion en la torre de vision no esta evaluado.
-- Riesgo de alucinacion inherente a modelos de lenguaje de 3B, no cuantificado en la informacion disponible.
-- Sesgos conocidos: no disponibles.
-- Limitaciones de contexto e idiomas: no disponibles en la informacion proporcionada.
-- Repositorio sin descargas ni likes en el momento de la consulta, lo que implica ausencia de validacion comunitaria.
-- Para produccion, conviene verificar el rendimiento real de la torre de vision en F16 y el comportamiento del modelo en tareas especificas antes de desplegarlo.
+- Licencia restrictiva: Qwen Research License permite únicamente uso no comercial (investigación y evaluación). El uso comercial requiere licencia de Alibaba Cloud.
+- Archivos modificados: esta conversión no es una publicación oficial de Alibaba Cloud; fue realizada por 1bit-MONSTER.
+- La torre de visión no está cubierta por las mediciones de calidad de cuantización (solo se midió texto).
+- Riesgo de alucinación: no se dispone de datos específicos, pero es inherente a modelos de lenguaje de 3B parámetros.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Limitaciones de contexto e idioma: no disponibles.
+- Longitud de contexto: no disponible; puede afectar a tareas que requieran ventanas largas.
+- Para producción comercial, es necesario obtener una licencia adecuada del modelo base.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/1bit-MONSTER/Qwen2.5-VL-3B-Instruct-GGUF
-- Modelo base upstream: https://huggingface.co/Qwen/Qwen2.5-VL-3B-Instruct
+- Hugging Face (esta conversión): https://huggingface.co/1bit-MONSTER/Qwen2.5-VL-3B-Instruct-GGUF
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-VL-3B-Instruct
+- Repositorio llama.cpp (fork referenciado en la model card): no disponible como URL directa
+- Licencia Qwen Research: incluida como archivo `LICENSE` en el repositorio

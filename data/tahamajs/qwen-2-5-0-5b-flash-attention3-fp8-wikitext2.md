@@ -2,98 +2,100 @@
 
 ## Resumen
 
-`tahamajs/qwen-2.5-0.5b-flash-attention3-fp8-wikitext2` es un checkpoint experimental derivado de `Qwen/Qwen2.5-0.5B` en el que se han sustituido quirúrgicamente 18 de las 24 capas de atención del decoder por el operador `flash_attention3_fp8` de la librería NeuralOps, seguido de un proceso de destilación de conocimiento en dos etapas sobre WikiText-2. No es un modelo nuevo entrenado desde cero, sino un experimento de "cirugía de atención" que busca evaluar si un modelo compacto de 0,5B parámetros puede mantener capacidad de modelado de lenguaje tras reemplazar la mayoría de sus bloques de atención softmax por variantes aceleradas en FP8.
+`tahamajs/qwen-2.5-0.5b-flash-attention3-fp8-wikitext2` es un checkpoint experimental derivado de `Qwen/Qwen2.5-0.5B` en el que se han sustituido 18 de las 24 capas de atencion del decodificador por el operador `FlashAttention3FP8` de la libreria NeuralOps, con un patron hibrido 3:1 que conserva 6 capas con la atencion GQA original de Qwen2. Tras la cirugia se aplico una destilacion de conocimiento en dos etapas sobre WikiText-2 para recuperar la calidad del modelo original.
 
-El modelo es relevante como banco de pruebas para quienes investigan atención subcuadrática, kernels acelerados y técnicas de destilación de representaciones ocultas en modelos pequeños. La topología híbrida 3:1 (18 capas transplantadas, 6 capas nativas GQA) intenta preservar cabezas de inducción y anclajes de recuperación global mientras se gana eficiencia en el resto. Sin embargo, la perplejidad final en WikiText-2 (426,76) está muy lejos del baseline del profesor (15,38), lo que indica que la destilación recupera solo parcialmente el comportamiento del modelo original.
+El modelo mantiene la arquitectura Qwen2 (transformer causal autoregresivo, 24 capas, dimension oculta 896, 14 cabezas de consulta y 2 de clave/valor con GQA, RoPE con theta 1.000.000) y un total de 535.364.224 parametros segun los metadatos del Hub. Su interes es fundamentalmente de investigacion: sirve como banco de pruebas reproducible para evaluar el impacto de sustituir atencion softmax por atencion FP8 acelerada en hardware Hopper y para medir cuanto se puede recuperar mediante destilacion de representaciones ocultas.
 
-El modelo tiene 535.364.224 parámetros reales en safetensors, contexto heredado de Qwen2.5 (no especificado en la model card), licencia MIT y está pensado exclusivamente para investigación y experimentación con kernels de atención, no para producción.
+La relevancia practica es limitada: la perplejidad final en WikiText-2 es de 426,76 frente a 15,38 del modelo base, lo que indica que la destilacion recupera una fraccion minima de la calidad original. Debe tratarse como un artefacto de experimentacion de arquitectura, no como un modelo listo para produccion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2) con topología híbrida 3:1: 18/24 capas con `FlashAttention3FP8` + 6/24 capas con GQA softmax nativa |
-| Parametros totales | 535.364.224 |
+| Arquitectura | Transformer causal autoregresivo Qwen2 con atencion hibrida 3:1 (18 capas `FlashAttention3FP8` + 6 capas GQA nativas) |
+| Parametros totales | 535.364.224 (metadatos del Hub); la model card cita 494M para el modelo base |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la model card (heredada de Qwen2.5-0.5B) |
-| Tipos de cuantizacion | Pesos completos en FP16 (1021,18 MB) + adaptador; operador de atención en FP8 (e4m3fn) en GPUs Hopper |
-| Idiomas soportados | Inglés (según metadatos); no se declaran otros idiomas |
+| Longitud de contexto | no disponible (el modelo base Qwen2.5-0.5B soporta hasta 32.768 tokens; no se especifica en esta ficha) |
+| Tipos de cuantizacion | FP8 (e4m3fn) en los kernels de atencion; pesos completos en FP16 (1021,18 MB) mas adapter |
+| Idiomas soportados | ingles (etiqueta `language: en` en la model card; el campo de idiomas del Hub figura como no disponible) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (librería `neuralops`) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `Qwen/Qwen2.5-0.5B` (24 capas, dimensión oculta 896, 14 cabezas de query, 2 cabezas KV, dimensión por cabeza 64, RoPE con theta 1.000.000). Sobre esa base se aplica una "cirugía" determinista `hybrid_3_1`: las capas con índices [0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14, 16, 17, 18, 20, 21, 22] usan el operador `FlashAttention3FP8` envuelto en `QwenAttentionAdapter`, mientras que las capas [3, 7, 11, 15, 19, 23] conservan la atención GQA softmax original como anclajes de enrutamiento contextual. Cada capa transplantada hereda los tensores `q_proj`, `k_proj`, `v_proj` y `o_proj` del profesor, con expansión de cabezas KV de 2 a 14, evitando proyecciones sin inicializar.
+El modelo parte de `Qwen/Qwen2.5-0.5B` y aplica una "cirugia de atencion" determinista con ratio `hybrid_3_1`: las capas con indices `[0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14, 16, 17, 18, 20, 21, 22]` (18 de 24, el 75%) usan `FlashAttention3FP8` envuelto en `QwenAttentionAdapter`, mientras que las capas `[3, 7, 11, 15, 19, 23]` (6 de 24, el 25%) conservan la atencion softmax GQA preentrenada para mantener el enrutamiento contextual global. Cada capa transplantada hereda los tensores `q_proj`, `k_proj`, `v_proj` y `o_proj` del profesor, con expansion de cabezas KV de 2 a 14 y sin proyecciones de salida duplicadas. El operador `FlashAttention3FP8` usa precision FP8 (e4m3fn) con kernels FlashAttention-3 en GPU Hopper (SM 9.0+) y hace fallback a PyTorch SDPA en hardware anterior o CPU; el despacho de kernels es de tres niveles (CUDA / Triton / PyTorch) y el adapter gestiona RoPE.
 
-El operador `FlashAttention3FP8` usa kernels FlashAttention-3 en precisión FP8 (e4m3fn) sobre GPUs Hopper (SM 9.0+), con fallback a PyTorch SDPA en hardware anterior o CPU, y dispatch de tres niveles CUDA/Triton/PyTorch. Tras la cirugía, el modelo pasa por destilación de representaciones ocultas en dos etapas sobre WikiText-2 (`wikitext-2-raw-v1`), con longitud de secuencia 512, batch 8 y acumulación de gradiente 4, sobre una RTX 3090 de 24 GB con 0 MB de VRAM del profesor gracias a la arquitectura de caché offline de NeuralOps. La etapa 1 (30% del presupuesto, 121 pasos) congela embeddings, MLPs y `lm_head`, entrenando solo atención y layernorms con AdamW (lr 2e-4, weight decay 0,01, clipping 1,0) y objetivo MSE de estados ocultos más 0,25·(1 - coseno). La etapa 2 (70%, 279 pasos) realiza destilación end-to-end de representaciones.
+El entrenamiento consistio en una destilacion de conocimiento en dos etapas sobre WikiText-2 (`Salesforce/wikitext`, `wikitext-2-raw-v1`), ejecutada en una NVIDIA GeForce RTX 3090 de 24 GB con la arquitectura de cacheado offline de representaciones de NeuralOps:
+
+1. **Etapa 1 (30% del presupuesto, 121 pasos):** alineacion de subespacio con backbone congelado. Solo se entrenan los modulos de atencion y las normalizaciones de capa; embeddings, MLPs y `lm_head` permanecen congelados. Se usa AdamW (`lr=2.0e-4`, `weight_decay=0.01`, clipping de gradiente 1.0) con pesos maestros FP32 y AMP FP16, minimizando la MSE por capa de los estados ocultos mas `0.25 * (1 - cos(h_s, h_t))`.
+2. **Etapa 2 (70% del presupuesto, 279 pasos):** destilacion de representaciones de extremo a extremo (la model card se corta antes de detallar la configuracion completa).
 
 ## Capacidades
 
-- Generación de texto causal autoregresiva en inglés, heredada de Qwen2.5-0.5B.
-- Soporte de atención causal con Grouped-Query Attention y RoPE.
-- Compatible con decodificación autoregresiva estándar vía `transformers` una vez cargado el adaptador de NeuralOps.
-- No se documenta soporte de tool calling, function calling ni agentes en la model card.
-- No se documenta modo thinking, visión, audio ni otras capacidades especiales.
-- Capacidad multilingüe limitada al inglés según los metadatos del modelo.
-- El modelo está orientado a experimentación con kernels de atención, no a uso conversacional de calidad.
+- Generacion de texto causal autoregresiva en ingles, heredada del modelo base Qwen2.5-0.5B.
+- Conversacion y generacion de texto segun las etiquetas del Hub (`text-generation`, `conversational`).
+- Atencion con GQA y RoPE, con soporte de mascara causal.
+- Aceleracion de atencion en FP8 sobre GPU Hopper mediante kernels FlashAttention-3, con fallback automatico a PyTorch SDPA.
+- No se documentan capacidades de tool calling, agentes, vision, audio ni modo de razonamiento extendido; la calidad efectiva tras la cirugia y la destilacion es muy inferior a la del modelo base (perplejidad 426,76 frente a 15,38).
 
 ## Casos de uso
 
-- Investigación en atención subcuadrática: sirve como banco de pruebas reproducible para medir el impacto de sustituir atención softmax por FlashAttention-3 FP8 en un modelo pequeño, comparando perplejidad pre y post destilación.
-- Estudio de destilación de representaciones ocultas: el checkpoint documenta telemetría detallada (PPL pre-KD 1.198.067,61, post-KD 426,76) que permite reproducir y analizar protocolos de destilación en dos etapas con backbone congelado.
-- Benchmark de kernels en GPUs Hopper: útil para validar el dispatch CUDA/Triton/PyTorch de `FlashAttention3FP8` y su fallback a SDPA en hardware pre-Hopper.
-- Educación y divulgación: ejemplo didáctico de "cirugía de atención" y de cómo una modificación arquitectónica agresiva degrada el modelado de lenguaje si no se acompaña de un entrenamiento adecuado.
-- Experimentos de eficiencia en memoria: al usar FP8 en atención, permite estudiar ahorros de VRAM y throughput en GPUs consumer frente a la atención nativa, aunque el modelo no esté optimizado para producción.
-- Base para futuros fine-tunes de investigación: al estar bajo licencia MIT y con pesos safetensors, puede servir como punto de partida para experimentos académicos de recuperación de capacidad tras cirugía.
+- **Investigacion de arquitecturas de atencion:** banco de pruebas reproducible para medir el efecto de sustituir atencion softmax por atencion FP8 en un transformer pequeno, comparando perplejidad antes y despues de la destilacion.
+- **Evaluacion de kernels FlashAttention-3 en FP8:** permite validar el despacho CUDA/Triton/PyTorch y el fallback a SDPA en hardware Hopper frente a pre-Hopper, usando una topologia hibrida 3:1 concreta.
+- **Experimentos de destilacion de representaciones:** la telemetria publicada (perplejidad pre-KD de 1.198.067,61 y post-KD de 426,76) sirve como linea base para comparar protocolos de destilacion en dos etapas con backbone congelado.
+- **Pruebas de cirugia de pesos y adaptadores:** util para verificar la herencia de tensores `q_proj`/`k_proj`/`v_proj`/`o_proj`, la expansion de cabezas KV de 2 a 14 y la serializacion determinista de pesos.
+- **Docencia y prototipado de bajo coste:** con 535M de parametros y formato safetensors de 1,3 GB, cabe en una GPU de consumo para demostrar conceptos de atencion subcuadratica y cuantizacion FP8.
+- **No recomendado para atencion al cliente, generacion de codigo en produccion ni tareas conversacionales reales:** la degradacion de perplejidad respecto al modelo base hace que la salida no sea fiable para esos escenarios.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (no verificados de forma independiente):
+Datos declarados por el autor del modelo (no verificados, `verified: false`) sobre WikiText-2 (`wikitext-2-raw-v1`, split de validacion), secuencia de 512, `batch_size=8`, `grad_accum=4`, en una NVIDIA GeForce RTX 3090 de 24 GB:
 
-| Métrica | Valor | Notas |
+| Metrica | Valor | Notas |
 |---|---:|---|
-| Perplejidad baseline profesor (`Qwen/Qwen2.5-0.5B`) | 15,38 | GQA softmax causal exacta |
-| Perplejidad zero-shot estudiante pre-KD | 1.198.067,61 | Tras transplante 18/24 capas |
-| Perplejidad post-KD estudiante | 426,76 | Tras destilación en 2 etapas |
-| Delta absoluto de perplejidad | -1.197.640,85 | Mejora vía destilación |
-| Reducción relativa de PPL | 99,96% | Recuperación desde el pico post-cirugía |
+| Perplejidad del profesor (`Qwen/Qwen2.5-0.5B`) | 15,38 | Referencia con atencion softmax GQA exacta |
+| Perplejidad del estudiante pre-KD (zero-shot) | 1.198.067,61 | Inmediatamente tras el transplante de 18/24 capas |
+| Perplejidad del estudiante post-KD | 426,76 | Tras destilacion de representaciones en dos etapas |
+| Delta absoluto de perplejidad | -1.197.640,85 | Cambio logrado mediante destilacion |
+| Reduccion relativa de perplejidad | 99,96% | Recuperacion respecto al pico post-cirugia |
 
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar en la información disponible.
+No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,3 GB en FP16 para los pesos completos (1021,18 MB de pesos + adaptador y overhead de runtime).
-- GPU recomendadas: NVIDIA Hopper (H100, H200) para aprovechar kernels FlashAttention-3 en FP8; en GPUs pre-Hopper el operador cae a PyTorch SDPA y pierde la ventaja de FP8.
-- Cabe en GPUs consumer: sí, en RTX 3090, RTX 4090, RTX 4080 y superiores; el autor reporta entrenamiento en una RTX 3090 de 24 GB.
-- Opciones de despliegue: la librería `neuralops` es necesaria para cargar el adaptador; no se documenta compatibilidad directa con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- **VRAM estimada para inferencia:** aproximadamente 1,0-1,1 GB en FP16 para los pesos (1021,18 MB declarados), mas el adapter y las activaciones; en torno a 1,5-2 GB en total para secuencias cortas.
+- **GPU recomendadas:** NVIDIA Hopper (H100, H200) para aprovechar los kernels FlashAttention-3 en FP8 (SM 9.0+). En GPU pre-Hopper o CPU el operador hace fallback a PyTorch SDPA y se pierde la aceleracion FP8.
+- **GPU de consumo:** cabe en cualquier GPU con 4 GB o mas de VRAM (RTX 3060, RTX 4090, etc.); el autor realizo la destilacion en una RTX 3090 de 24 GB.
+- **Opciones de despliegue:** la libreria declarada es `neuralops`, por lo que la carga requiere ese runtime para resolver el operador `flash_attention3_fp8`. No se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI; el formato safetensors es estandar, pero la arquitectura modificada exige el adapter de NeuralOps.
+- **Latencia y throughput:** no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | PPL WikiText-2 | Licencia | Disponibilidad |
-|---|---:|---|---:|---|---|
-| `tahamajs/qwen-2.5-0.5b-flash-attention3-fp8-wikitext2` | 535M | no disponible | 426,76 (post-KD) | MIT | Hugging Face |
-| `Qwen/Qwen2.5-0.5B` (profesor) | 494M | 32.768 tokens (según Qwen2.5) | 15,38 | Apache 2.0 | Hugging Face |
-| `Qwen/Qwen2.5-1.5B` | 1.540M | 32.768 tokens | no disponible | Apache 2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Perplejidad WikiText-2 | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `tahamajs/qwen-2.5-0.5b-flash-attention3-fp8-wikitext2` | 535.364.224 | no disponible | 426,76 (post-KD, no verificado) | MIT | Hugging Face, requiere NeuralOps |
+| `Qwen/Qwen2.5-0.5B` (modelo base) | 494M | hasta 32.768 tokens | 15,38 (referencia del autor) | Apache 2.0 (segun el modelo base; no confirmado en esta ficha) | Hugging Face, ampliamente soportado |
+| Alternativas de ~0,5B (p. ej. SmolLM2-360M, Llama-3.2-1B) | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa muestra que el checkpoint quirúrgico está muy por debajo del profesor en perplejidad, por lo que no es un sustituto funcional de Qwen2.5-0.5B en tareas de generación reales.
+La comparativa directa con el modelo base muestra una degradacion de perplejidad de mas de 27 veces (426,76 frente a 15,38) a cambio de usar atencion FP8 en 18 de 24 capas.
 
 ## Limitaciones y advertencias
 
-- Perplejidad post-destilación de 426,76 frente a 15,38 del profesor: la calidad de modelado de lenguaje es muy inferior y no apta para producción.
-- El modelo solo se ha evaluado en WikiText-2 en inglés; no hay evidencia de comportamiento en otros dominios o idiomas.
-- Riesgo elevado de alucinación y generación incoherente dado el daño arquitectónico y la recuperación parcial.
-- Requiere la librería `neuralops` y el adaptador `QwenAttentionAdapter` para cargarse correctamente; no es plug-and-play con `transformers` estándar.
-- El operador FP8 solo se acelera en GPUs Hopper; en hardware pre-Hopper el rendimiento puede degradarse por el fallback a SDPA.
-- Licencia MIT permite uso comercial, pero la calidad del modelo desaconseja cualquier despliegue productivo.
-- No se documentan sesgos específicos, pero hereda los del corpus WikiText-2 y del profesor Qwen2.5-0.5B.
-- Los resultados de benchmarks son declarados por el autor y no han sido verificados de forma independiente.
+- **Degradacion severa de calidad:** la perplejidad post-KD (426,76) sigue siendo muy superior a la del profesor (15,38); el modelo no es apto para generacion fiable en produccion.
+- **Metrica no verificada:** el resultado de 426,76 esta marcado como `verified: false` en el model-index; no hay evaluacion independiente.
+- **Idioma:** solo se declara ingles; no hay datos de rendimiento multilingue.
+- **Dependencia de runtime:** el operador `flash_attention3_fp8` pertenece a NeuralOps; sin esa libreria y su adapter no se puede cargar la topologia hibrida correctamente.
+- **Aceleracion condicionada al hardware:** los kernels FP8 FlashAttention-3 solo se activan en GPU Hopper (SM 9.0+); en otros entornos se usa el fallback SDPA, con comportamiento distinto al entrenado.
+- **Riesgo de alucinacion:** elevado por la degradacion de la distribucion de probabilidad tras la cirugia y la destilacion parcial.
+- **Licencia:** MIT para este checkpoint; el modelo base Qwen2.5-0.5B tiene su propia licencia que debe respetarse al redistribuir.
+- **Documentacion incompleta:** la model card se corta durante la descripcion de la etapa 2 de destilacion; faltan detalles de hiperparametros, datos de contexto y evaluaciones adicionales.
+- **Sesgos:** no se documentan analisis de sesgos; al derivar de Qwen2.5-0.5B y entrenarse sobre WikiText-2, hereda los sesgos del corpus y del modelo base.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/tahamajs/qwen-2.5-0.5b-flash-attention3-fp8-wikitext2
+- Hugging Face: https://huggingface.co/tahamajs/qwen-2.5-0.5b-flash-attention3-fp8-wikitext2
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B
 - Repositorio NeuralOps: https://github.com/tahamajs/NeuralOps
-- Implementación del operador: https://github.com/tahamajs/NeuralOps/blob/main/neuralops/layers/fast_kernels/flash_attention3_fp8.py
 - Licencia: https://github.com/tahamajs/NeuralOps/blob/main/LICENSE
-- Dataset WikiText-2: https://huggingface.co/datasets/Salesforce/wikitext
+- Implementacion del operador: https://github.com/tahamajs/NeuralOps/blob/main/neuralops/layers/fast_kernels/flash_attention3_fp8.py
+- Dataset: https://huggingface.co/datasets/Salesforce/wikitext

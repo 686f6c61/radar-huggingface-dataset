@@ -2,128 +2,96 @@
 
 ## Resumen
 
-KototokLM-2-890M-Base es un modelo de lenguaje de tipo base (sin instrucciones) desarrollado por midorin-Linux, orientado principalmente al japones y compatible con la arquitectura de Qwen3 (`Qwen3ForCausalLM`). Se construye mediante Depth Up-Scaling (DUS): toma un checkpoint intermedio de KototokLM-2-580M-Base (24 capas) y duplica su pila de capas a 48, anadiendo despues 12.020 millones de tokens de preentrenamiento adicional en japones, ingles, chino, codigo y matematicas. El resultado es un modelo de 891 millones de parametros con una ventana de contexto de 2.048 tokens.
+KototokLM-2-890M-Base es un modelo de lenguaje de tipo base (sin ajuste por instrucciones) desarrollado por el usuario midorin-Linux, orientado principalmente al japones y con soporte secundario de ingles y chino. Se construye aplicando Depth Up-Scaling (DUS) sobre KototokLM-2-580M-Base: se toma un checkpoint intermedio de 24 capas y se duplica la pila de capas para obtener 48 capas, alcanzando 891 millones de parametros. Sobre esa estructura se realiza un preentrenamiento adicional con aproximadamente 12.000 millones de tokens de datos publicos con predominio del japones.
 
-El modelo emplea un tokenizador propio, kototok (`kototok_global_264k`), con un vocabulario de 267.818 entradas, muy superior al de los tokenizadores convencionales, lo que reduce la longitud de las secuencias en japones. Su relevancia radica en que demuestra que la tecnica DUS permite escalar modelos pequenos de forma economica (94 horas de entrenamiento en una sola GPU) y mejora de forma medible la perdida de validacion (de 2,536 a 2,393) y el rendimiento en JCommonsenseQA respecto al modelo del que deriva.
+El modelo emplea una arquitectura compatible con Qwen3 (`Qwen3ForCausalLM`), con 48 capas, 16 cabezas de atencion, dimension de modelo 1024, GQA desactivado y una longitud maxima de contexto de 2048 tokens. Utiliza el tokenizador kototok (`kototok_global_264k`) con un vocabulario de 267.818 tokens, lo que explica que una parte muy significativa de los parametros (274,3M) corresponda a la matriz de embeddings, compartida con la capa de salida.
 
-Se distribuye bajo licencia MIT, en formato safetensors y BF16, con pesos convertidos a la convencion de nombres de Qwen3. No ha recibido ajuste por instrucciones, por lo que debe utilizarse como base para fine-tuning o como modelo de continuacion de texto.
+Su relevancia radica en dos aspectos: por un lado, es un ejemplo reproducible de DUS aplicado a un modelo pequeno en un idioma con recursos limitados como el japones; por otro, su licencia MIT y su reducido tamano lo hacen adecuado para experimentacion en GPU de consumo y para tareas de generacion de texto en japones sin requisitos de hardware elevados. No dispone de ajuste por instrucciones, por lo que su uso directo en chat o agentes requiere tecnicas de prompting o un post-entrenamiento adicional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only compatible con Qwen3 (`Qwen3ForCausalLM`), 48 capas, 16 cabezas, head_dim 64, sin GQA, dimension 1024 |
-| Parametros totales | 891,0 M (617 M sin contar embeddings) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 2.048 tokens |
-| Tipos de cuantizacion | no disponible (pesos publicados en BF16) |
-| Idiomas soportados | japones (ja), ingles (en), chino (zh) |
+| Arquitectura | Transformer compatible con Qwen3 (`Qwen3ForCausalLM`), 48 capas, 16 cabezas, head_dim 64, sin GQA |
+| Parametros totales | 891,0M (274,3M en embeddings con pesos compartidos; 616,7M en el resto) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 2048 tokens |
+| Tipos de cuantizacion | No disponible (los pesos se publican en BF16; no se documentan cuantizaciones oficiales) |
+| Idiomas soportados | Japones (principal), ingles, chino |
 | Licencia | MIT |
 | Formato de pesos | safetensors (BF16) |
 
-Otros datos tecnicos: vocabulario de 267.818 entradas (matriz redondeada a 267.904), embeddings compartidos con la capa de salida (274,3 M de parametros), RoPE con theta 10.000, RMSNorm pre-norm, QK-Norm, SwiGLU con dimension intermedia 2.816 y sin sesgos. Tamano del repositorio: 1,8 GB.
-
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder-only denso con 48 capas, 16 cabezas de atencion de dimension 64 (sin GQA), dimension oculta 1024 y bloque SwiGLU de dimension intermedia 2.816. Incluye RoPE con theta 10.000, RMSNorm en configuracion Pre-Norm, QK-Norm y ausencia total de sesgos. La implementacion original se basa en karpathy/build-nanogpt y los pesos se renombraron a la convencion de Qwen3, verificando que los logits en FP32 coinciden antes y despues de la conversion.
+La arquitectura es un transformer decoder-only compatible con Qwen3, con 48 capas, dimension de modelo 1024, 16 cabezas de atencion con head_dim 64 y sin GQA, RoPE con theta 10.000, RMSNorm con Pre-Norm, QK-Norm, SwiGLU con dimension intermedia 2816 y sin sesgos. El vocabulario es de 267.818 tokens mediante el tokenizador kototok (`kototok_global_264k`), con la matriz de embeddings redondeada a 267.904 filas y compartida con la capa de salida. Los pesos se publican en BF16, convertidos desde FP32. El codigo de entrenamiento propio se ha adaptado a nombres de Qwen3 verificando la coincidencia de logits en FP32 antes y despues de la conversion.
 
-El entrenamiento parte del checkpoint step 17.750 de KototokLM-2-580M-Base (9,31 B tokens, antes del decaimiento de la tasa de aprendizaje). Se aplica Depth Up-Scaling duplicando las 24 capas en el orden `[0..23, 0..23]` sin escalado de pesos ni eliminacion de capas; los embeddings y la RMSNorm final se heredan y no se conserva el estado del optimizador. Tras el DUS la perdida de validacion sube a 3,320 y vuelve a 2,730 en los primeros 500 pasos.
-
-El preentrenamiento adicional usa 12,02 B tokens del dataset `midorin-Linux/kototoklm-cpt-12B` (24 configuraciones, 1 epoca, sin solapamiento con los datos de 580M), repartidos en tres fases: Stage 1 de 2,0 B tokens para reparar las junturas entre capas, Stage 2 de 8,0 B con mayor proporcion de japones y Stage 3 de 2,0 B de datos de alta calidad para el decaimiento. Se optimiza con AdamW (beta1 0,9, beta2 0,95, weight decay 0,1), tasa maxima 5e-4 con esquema WSD (warmup de 1.000 pasos, fase constante y decaimiento lineal en los ultimos 3.818 pasos), z-loss de 1e-4, clipping de gradiente 1,0 y precision mixta BF16 con pesos, gradientes y estado del optimizador en FP32. El lote es de 524.288 tokens por paso (2.048 x 256 secuencias) durante 22.917 pasos, con un coste total de unas 94 horas en una RTX PRO 6000 Blackwell de 96 GB (pasos 0 a 19.000) y una A100 de 40 GB (pasos 19.000 a 22.917).
+El entrenamiento parte del checkpoint step 17.750 de KototokLM-2-580M-Base (9,31B tokens, antes de la fase de decaimiento de la tasa de aprendizaje). Se aplica DUS duplicando las 24 capas en el orden `[0..23, 0..23]` sin escalado de pesos ni eliminacion de capas, manteniendo embeddings y RMSNorm final y descartando el estado del optimizador. Tras el DUS la perdida de validacion sube a 3,320 y vuelve a 2,730 en los primeros 500 pasos. El preentrenamiento adicional usa 12,02B tokens de `midorin-Linux/kototoklm-cpt-12B` en un epoch, con tres fases: Stage 1 (2,0B tokens, reparacion de la union entre capas), Stage 2 (8,0B tokens, cuerpo principal con mas japones) y Stage 3 (2,0B tokens, datos de alta calidad para el decaimiento). La composicion combina web japonesa (fineweb-2-edu-japanese, FineWeb2-HQ), PDF japoneses (finepdfs-edu), Wikipedia japonesa, web inglesa (fineweb-edu, DCLM), codigo y matematicas. Se entrena con AdamW (beta1 0,9, beta2 0,95, weight decay 0,1), tasa maxima 5e-4 con schedule WSD (warmup 1.000 pasos, meseta y decaimiento lineal en los ultimos 3.818 pasos), z-loss 1e-4, grad clipping 1,0, batch de 524.288 tokens por paso (2048 x 256) durante 22.917 pasos, en precision mixta BF16. El hardware fue una NVIDIA RTX PRO 6000 Blackwell de 96 GB (pasos 0 a 19.000) y una A100 de 40 GB (pasos 19.000 a 22.917), con unas 94 horas totales.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en japones, ingles y chino, con especial atencion al japones.
-- Modelo base sin ajuste por instrucciones: no sigue instrucciones de forma fiable ni mantiene formatos de chat estructurados.
-- Razonamiento y conocimiento de sentido comun en japones, medido en JCommonsenseQA.
-- Generacion de codigo y resolucion de problemas matematicos basicos, gracias a la inclusion de datos de codigo y matematicas en las tres fases de entrenamiento.
-- No dispone de tool calling ni function calling nativo.
-- No dispone de modo de razonamiento explicito ni etiquetas think.
-- No tiene capacidades de vision, audio ni multimodalidad.
-- Capacidad multilingue limitada a los tres idiomas entrenados; el chino tiene una presencia marginal (0,07 B tokens en Stage 1 y practicamente nula en las fases posteriores).
-- Tokenizador kototok con vocabulario de 267.818 entradas, optimizado para japones, que reduce el numero de tokens por caracter respecto a tokenizadores BPE convencionales.
-- Etiqueta `<|endoftext|>` (ID 267817) usada como separador de documento y como EOS; el tokenizador la anade automaticamente al inicio salvo que se indique `add_special_tokens=False`.
+- Generacion de texto autoregresiva en japones, con soporte secundario de ingles y chino.
+- Modelo base sin ajuste por instrucciones: no esta optimizado para seguir instrucciones complejas ni para conversacion multi-turno sin prompting adecuado.
+- Capacidad de continuacion de texto y few-shot para tareas de clasificacion o respuesta corta (se recomienda decodificacion greedy en esos casos).
+- No dispone de tool calling, function calling ni soporte nativo de agentes.
+- No dispone de modo de razonamiento explicito ni de etiquetas think.
+- No dispone de capacidades de vision, audio ni multimodalidad.
+- Capacidad multilingue limitada a ja, en y zh, con predominio claro del japones en los datos de entrenamiento.
 
 ## Casos de uso
 
-- Fine-tuning para tareas japonesas especificas: al ser un modelo base de 891 M con licencia MIT, sirve como punto de partida para ajuste supervisado en clasificacion de texto, resumen o generacion de respuestas en japones, con coste de computo reducido (cabe en una GPU de consumo).
-- Continuacion de texto y generacion libre en japones: el modelo produce texto coherente en japones con contexto de 2.048 tokens, adecuado para prototipos de generacion de articulos, descripciones o textos sinteticos.
-- Investigacion sobre Depth Up-Scaling: su card documenta de forma detallada el proceso de duplicacion de capas, la recuperacion de la perdida y las curvas por paso, lo que lo convierte en una referencia reproducible para experimentos de escalado de arquitecturas pequenas.
-- Evaluacion comparativa de modelos japoneses pequenos: el modelo publica resultados en JCommonsenseQA con una metodologia de evaluacion en estilo de complementacion (0-shot) que puede replicarse para comparar otros modelos de menos de 1.000 M de parametros.
-- Generacion de codigo asistida en entornos con recursos muy limitados: con 891 M de parametros y cuantizacion a 8 o 4 bits, puede ejecutarse en CPU o en GPU de gama baja para autocompletado o generacion de fragmentos cortos, aunque sin garantias de calidad comparable a modelos mayores.
-- Educacion e investigacion en PLN japones: util como modelo didactico para estudiar tokenizacion con vocabulario grande (267.818 entradas), efectos de DUS y estrategias de decaimiento de la tasa de aprendizaje (WSD).
-- Base para destilacion: por su tamano reducido y su licencia permisiva, puede emplearse como alumno o como profesor auxiliar en pipelines de destilacion hacia modelos aun mas pequenos.
+- Generacion de texto en japones para prototipos: el modelo puede continuar prompts en japones con 2048 tokens de contexto, util para experimentar con generacion creativa o completado de documentos en un entorno de recursos limitados.
+- Clasificacion y respuesta corta mediante few-shot: con decodificacion greedy y ejemplos en el prompt, puede emplearse para tareas de clasificacion de texto japones o respuesta a preguntas simples, aprovechando su capacidad demostrada en JCommonsenseQA.
+- Investigacion sobre Depth Up-Scaling: al ser un caso reproducible con codigo publico y dataset documentado, sirve como referencia para estudiar el efecto de duplicar capas en modelos pequenos y el coste de reparacion de la union entre capas.
+- Fine-tuning posterior para tareas especificas: al ser un modelo base con licencia MIT y 891M de parametros, es adecuado como punto de partida para ajuste supervisado en tareas japonesas concretas (resumen, extraccion, generacion de dialogos) en una sola GPU.
+- Generacion de datos sinteticos en japones: puede utilizarse para producir texto de entrenamiento o aumentacion de datos en japones en pipelines de bajo coste.
+- Evaluacion comparativa de tokenizadores: el uso del tokenizador kototok con vocabulario de 267.818 tokens lo hace interesante para estudiar el impacto del tokenizador en modelos pequenos y en idiomas no ingleses.
+- Despliegue en entornos con GPU de consumo: su tamano permite inferencia en GPUs consumer con cuantizacion, adecuado para demos locales de generacion de texto en japones.
 
 ## Benchmarks y rendimiento
 
-Los unicos resultados publicados son la perdida de validacion y JCommonsenseQA (validacion, 1.119 preguntas) evaluado en estilo de complementacion 0-shot. No se han publicado resultados de MMLU, HumanEval, GSM8K ni de otros benchmarks estandar en la informacion disponible.
+| Metrica | KototokLM-2-580M-Base | KototokLM-2-890M-Base |
+|---|---|---|
+| Perdida de validacion (mismo conjunto de evaluacion) | 2,536 | 2,393 |
+| JCommonsenseQA acc_norm | 0,591 | 0,668 |
+| JCommonsenseQA acc_sum | 0,626 | 0,699 |
 
-| Metrica | KototokLM-2-890M-Base | KototokLM-2-580M-Base | Notas |
-|---|---|---|---|
-| Perdida de validacion (nats/token) | 2,393 | 2,536 | Mismo conjunto de evaluacion (163.840 tokens, mezcla de japones, ingles, codigo y matematicas) |
-| JCommonsenseQA `acc_norm` | 0,668 (0,665 con pesos BF16 publicados) | 0,591 | Evaluacion 0-shot por complementacion |
-| JCommonsenseQA `acc_sum` | 0,699 (0,697 con pesos BF16 publicados) | 0,626 | Evaluacion 0-shot por complementacion |
+Datos adicionales de calidad de generacion (320 generaciones, 20 prompts x 16):
 
-Comparativa de JCommonsenseQA con otros modelos, medida con la misma metodologia (0-shot por complementacion):
+| Configuracion | Salidas con repeticion notable | Salidas terminadas con EOS en 300 tokens |
+|---|---|---|
+| temperature 0,8 sin penalizacion | 155 / 320 (48%) | 37 / 320 |
+| Configuracion recomendada (temperature 0,6, top_p 0,95, top_k 50, presence penalty 2,0) | 6 / 320 (2%) | 127 / 320 |
 
-| Modelo | Parametros | `acc_norm` | `acc_sum` |
-|---|---|---|---|
-| sbintuitions/sarashina2.2-0.5b | 793 M | 0,735 | 0,721 |
-| KototokLM-2-890M-Base | 891 M | 0,668 | 0,699 |
-| rinna/japanese-gpt2-medium | 336 M | 0,594 | 0,610 |
-| KototokLM-2-580M-Base | 583 M | 0,591 | 0,626 |
-| rinna/japanese-gpt2-small | 110 M | 0,535 | 0,561 |
-| llm-jp/llm-jp-3-980m | 990 M | 0,515 | 0,677 |
-| KototokLM-300M-Base | 292 M | 0,464 | 0,506 |
-| llm-jp/llm-jp-3-440m | 447 M | 0,446 | 0,614 |
-| rinna/japanese-gpt2-xsmall | 37 M | 0,437 | 0,453 |
-| Qwen/Qwen2.5-0.5B | 494 M | 0,430 | 0,469 |
-
-Evolucion durante el entrenamiento (seleccion de pasos):
-
-| Paso | Tokens vistos | Perdida de validacion | `acc_norm` | `acc_sum` |
-|---|---|---|---|---|
-| 0 (tras DUS) | 0 | 3,320 | 0,599 | 0,553 |
-| 2.500 | 1,31 B | 2,677 | 0,593 | 0,624 |
-| 5.000 | 2,62 B | 2,621 | 0,616 | 0,641 |
-| 10.000 | 5,24 B | 2,596 | 0,630 | 0,659 |
-| 15.000 | 7,86 B | 2,591 | 0,632 | 0,673 |
-| 19.000 | 9,96 B | 2,594 | 0,647 | 0,681 |
-| 21.000 | 11,01 B | 2,453 | 0,674 | 0,690 |
-| 22.916 | 12,01 B | 2,393 | 0,668 | 0,699 |
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 1,8 GB solo para pesos, mas el coste de la cache KV. Con 2.048 tokens de contexto y 48 capas de 16 cabezas de dimension 64, la cache KV ocupa del orden de decenas de MB, por lo que el total se mantiene por debajo de 3 GB.
-- En cuantizacion de 8 bits: alrededor de 1 GB de pesos; en 4 bits: alrededor de 0,6 GB. No se han publicado checkpoints cuantizados oficiales.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM es suficiente en BF16 (por ejemplo, RTX 3050, RTX 4060, RTX 4090). En entornos de servidor, A100, H100 o RTX PRO 6000 son sobredimensionadas para inferencia, pero utiles para fine-tuning.
-- Cabe holgadamente en GPU de consumo, incluidas GPUs integradas con 8 GB o en CPU con llama.cpp si se convierte a GGUF.
-- Opciones de despliegue: `transformers` (verificado en versiones 4.57 y 5.27), text-generation-inference y endpoints compatibles segun las etiquetas del Hub. No se ha publicado soporte verificado de vLLM, llama.cpp, Ollama ni TGI en la informacion disponible; la compatibilidad con Qwen3 sugiere que vLLM podria funcionar, pero no esta confirmado.
-- Latencia y throughput: no disponibles. El modelo no publica mediciones de latencia ni de tokens por segundo.
+- VRAM estimada para inferencia: en BF16, aproximadamente 1,8 GB solo para pesos, mas overhead de activaciones y cache KV para 2048 tokens; en cuantizacion de 8 bits puede rondar 1 GB y en 4 bits por debajo de 1 GB, aunque no se documentan cuantizaciones oficiales.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM en BF16 es suficiente; el modelo se entreno en RTX PRO 6000 Blackwell de 96 GB y A100 de 40 GB, pero para inferencia son innecesarias.
+- Cabe en GPU de consumo: si, en tarjetas como RTX 3060, RTX 4060, RTX 4090 o similares con 8 GB o mas en BF16; en GPUs con menos VRAM requerira cuantizacion.
+- Opciones de despliegue: transformers (verificado en versiones 4.57 y 5.27), text-generation-inference (etiqueta `text-generation-inference` en el Hub), endpoints compatibles; no se documenta soporte explicito de llama.cpp, Ollama o vLLM, aunque al ser compatible con Qwen3 podria convertirse a GGUF.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Rendimiento JCommonsenseQA (`acc_norm` / `acc_sum`) | Disponibilidad |
-|---|---|---|---|---|
-| KototokLM-2-890M-Base | 891 M | 2.048 | MIT | 0,668 / 0,699 | Hugging Face, safetensors BF16 |
-| sbintuitions/sarashina2.2-0.5b | 793 M | no disponible | no disponible | 0,735 / 0,721 | Hugging Face |
-| llm-jp/llm-jp-3-980m | 990 M | no disponible | no disponible | 0,515 / 0,677 | Hugging Face |
-| KototokLM-2-580M-Base | 583 M | no disponible | MIT | 0,591 / 0,626 | Hugging Face |
-| Qwen/Qwen2.5-0.5B | 494 M | no disponible | no disponible | 0,430 / 0,469 | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Idiomas | Notas |
+|---|---|---|---|---|---|
+| KototokLM-2-890M-Base | 891M | 2048 | MIT | ja, en, zh | Modelo base, DUS desde 580M |
+| KototokLM-2-580M-Base | 583M | no disponible | no disponible en la informacion | ja, en, zh | Modelo base original, 24 capas |
+| Qwen3 (familia) | no disponible | no disponible | no disponible en la informacion | multilingue | Arquitectura compatible; el modelo usa `Qwen3ForCausalLM` |
 
-KototokLM-2-890M-Base se situa por detras de sarashina2.2-0.5b en JCommonsenseQA pese a tener mas parametros, pero supera claramente a llm-jp-3-980m en `acc_norm` y a Qwen2.5-0.5B en ambas metricas. Su principal ventaja frente a los demas es la licencia MIT y la documentacion exhaustiva del proceso de entrenamiento.
+No se dispone de datos de benchmarks comparativos con modelos de terceros en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo base sin ajuste por instrucciones: no responde a comandos ni mantiene conversaciones multi-turno; su uso en produccion requiere fine-tuning previo.
-- Ventana de contexto corta (2.048 tokens), insuficiente para tareas que requieran documentos largos o razonamiento extendido.
-- Sesgos conocidos: no se han documentado sesgos especificos, pero al entrenarse con datos web en japones, ingles y chino es probable que herede sesgos de esas fuentes. No se ha realizado ninguna evaluacion de sesgo ni de toxicidad.
-- Riesgo de alucinacion: elevado, como en cualquier modelo base de este tamano; no dispone de mecanismos de verificacion ni de calibracion de la incertidumbre.
-- Limitaciones de idioma: el chino esta practicamente ausente en las fases 2 y 3 del entrenamiento, por lo que su rendimiento en chino sera muy inferior al de japones e ingles. El espanol no esta soportado.
-- Restricciones de licencia: MIT permite uso comercial sin restricciones, pero el usuario debe verificar las licencias de los datasets de entrenamiento (fineweb-2-edu-japanese, FineWeb2-HQ, fineweb-edu, DCLM, finepdfs-edu, Wikipedia), que pueden imponer condiciones adicionales sobre los datos derivados.
-- Caveat de evaluacion: los resultados de JCommonsenseQA se obtuvieron con un metodo de complementacion 0-shot distinto al de `llm-jp-eval`, por lo que no son directamente comparables con las cifras publicadas por otros modelos en esa suite.
-- El modelo no ha sido probado en produccion ni tiene descargas ni likes en el Hub en el momento de la consulta; su madurez y soporte comunitario son minimos.
-- La cache KV y el rendimiento en contextos largos no se han medido; el limite de 2.048 tokens esta fijado en la configuracion y no se ha explorado extension mediante RoPE scaling.
+- Modelo base sin ajuste por instrucciones: no sigue instrucciones de forma fiable y no es adecuado para uso directo en chat o agentes sin post-entrenamiento.
+- Riesgo de alucinacion: el autor indica explicitamente que la configuracion recomendada no reduce los errores factuales.
+- Longitud de contexto limitada a 2048 tokens, insuficiente para documentos largos o conversaciones extensas.
+- Idiomas: predominio del japones; el soporte de ingles y chino es secundario y puede ser debil.
+- Repeticiones en generacion: con temperature 0,8 y sin penalizacion, el 48% de las salidas muestran repeticiones notables; se recomienda usar presence penalty en lugar de repetition_penalty, ya que los logits tienen valores absolutos pequenos y repetition_penalty apenas tiene efecto.
+- Licencia MIT: permite uso comercial, pero al ser un modelo base los resultados en produccion dependen del ajuste posterior.
+- El tokenizador tiene un vocabulario muy grande (267.818 tokens), lo que infla la matriz de embeddings (274,3M de parametros) y reduce la eficiencia efectiva por parametro.
+- No se documentan cuantizaciones oficiales ni soporte verificado en motores de inferencia distintos de transformers y TGI.
 
 ## Enlaces
 
@@ -132,4 +100,4 @@ KototokLM-2-890M-Base se situa por detras de sarashina2.2-0.5b en JCommonsenseQA
 - Dataset de preentrenamiento continuado: https://huggingface.co/datasets/midorin-Linux/kototoklm-cpt-12B
 - Codigo de entrenamiento: https://github.com/midorin-Linux/KototokLM-2-890M
 - Tokenizador kototok: https://github.com/sahenjp/kototok
-- Repositorio base de entrenamiento: https://github.com/karpathy/build-nanogpt
+- Base del codigo de entrenamiento (build-nanogpt): https://github.com/karpathy/build-nanogpt

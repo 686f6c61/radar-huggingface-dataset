@@ -60,6 +60,43 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "MMLU",
+      "dataset": "MMLU",
+      "metric": "accuracy",
+      "value": 79.9
+    },
+    {
+      "task": "ARC-Challenge",
+      "dataset": "ARC-Challenge",
+      "metric": "accuracy",
+      "value": 59.9
+    },
+    {
+      "task": "HellaSwag",
+      "dataset": "HellaSwag",
+      "metric": "accuracy",
+      "value": 60.83
+    },
+    {
+      "task": "Winogrande",
+      "dataset": "Winogrande",
+      "metric": "accuracy",
+      "value": 73.16
+    },
+    {
+      "task": "TruthfulQA (mc2)",
+      "dataset": "TruthfulQA (mc2)",
+      "metric": "mc2 accuracy",
+      "value": 60.94
+    },
+    {
+      "task": "GSM8K",
+      "dataset": "GSM8K",
+      "metric": "exact match",
+      "value": 88.25
+    }
+  ],
   "sources": []
 }

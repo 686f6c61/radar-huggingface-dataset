@@ -2,104 +2,107 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Heretic-NoRefusal es una versión "abliterada" (sin censura) del modelo multimodal Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario independiente sss22213. Se trata de un ajuste que elimina la tendencia del modelo base a rechazar peticiones potencialmente dañinas, sin reentrenar sobre datos nuevos: la ablación solo suprime el comportamiento de rechazo, no añade conocimiento ni capacidades. El resultado es un modelo que conserva la arquitectura MoE del original (con 56.800 millones de parámetros totales y unos 3.000 millones activos por token, según el sufijo A3B) pero que responde a prácticamente cualquier prompt.
+Qwen4-35B-A3B-Heretic-NoRefusal es una version "abliterada" (sin mecanismos de rechazo) del modelo Qwen/Qwen4-35B-A3B, publicada por el usuario sss22213. Se ha generado con la herramienta Heretic mediante Arbitrary-Rank Ablation (ARA), una tecnica que sustituye la ablacion direccional clasica por un ajuste de bajo rango optimizado con L-BFGS sobre las activaciones de prompts daninos e inofensivos. El resultado es un modelo que reduce los rechazos en 100 prompts daninos de JBB-Behaviors de 94/100 (modelo base) a 0/100, con una divergencia KL de 0,1071 respecto al base en 100 prompts inofensivos reservados.
 
-La edición se aplicó con la herramienta Heretic 2.2.0.dev0 mediante Arbitrary-Rank Ablation (ARA), una técnica que, en lugar de extraer una única dirección de rechazo, ajusta una actualización de bajo rango (LoRA de rango 50) para cada matriz objetivo de forma que las respuestas a prompts inocuos permanezcan estables mientras las respuestas a prompts dañinos se redirigen hacia sus vecinos inocuos más cercanos. Solo se modificaron 36 matrices en las capas 20 a 37; el resto de tensores (expertos enrutados, encoder de visión, embeddings, cabeza MTP) son idénticos byte a byte al modelo base.
+El modelo conserva la arquitectura MoE de Qwen4-35B-A3B, con 56,8 mil millones de parametros totales segun los metadatos del Hub y aproximadamente 3 mil millones activos por token (35B-A3B). Mantiene la capacidad image-text-to-text del modelo original, con codificador de vision y cabeza MTP sin modificar. No se ha reentrenado con datos nuevos: la edicion solo modifica 35 matrices de pesos en las capas 20-37 (proyecciones de salida de atencion y `down_proj` del experto compartido), dejando intactos los 256 expertos enrutados de cada capa, el tokenizador, la plantilla de chat y el procesador.
 
-El modelo es relevante para quienes investigan alineación, seguridad de LLM y técnicas de abliteración, así como para desarrolladores que necesitan un modelo multimodal con contexto largo y capacidad de razonamiento sin restricciones de rechazo, aceptando los riesgos éticos y legales que ello conlleva. Está publicado bajo licencia Apache 2.0 y es compatible con el ecosistema transformers.
+Su relevancia radica en que permite evaluar y desplegar un modelo Qwen4 MoE de gran tamano sin los filtros de rechazo del base, manteniendo el formato bf16 original y la compatibilidad total con transformers. La licencia Apache 2.0 y la disponibilidad de una variante "Balance" con menor divergencia KL (0,0775, 1/100 rechazos) facilitan su uso en investigacion sobre seguridad, jailbreaks y alineacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE híbrido con capas Gated DeltaNet (atención lineal) y atención dispersa; incluye encoder de visión y cabeza MTP (multi-token prediction) |
-| Parametros totales | 56.823.261.843 (≈56,8 B) |
-| Parametros activos | ≈3 B por token (sufijo A3B del modelo base; valor no confirmado explícitamente en la información disponible) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | El repositorio contiene pesos bf16 sin cuantizar; admite cuantización posterior con bitsandbytes, GGUF o similar (no se documentan cuantizaciones oficiales) |
-| Idiomas soportados | en, zh |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (bf16, shards; 113,7 GB de repositorio) |
+| Arquitectura | Transformer MoE (qwen4_moe) con atencion hibrida: Gated DeltaNet y atencion dispersa; incluye codificador de vision y cabeza MTP |
+| Parametros totales | 56.823.261.843 (56,8 mil millones) |
+| Parametros activos | Aproximadamente 3 mil millones (denominacion 35B-A3B del modelo base) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (los pesos del repositorio estan en bf16 sin cuantizar; el autor uso cuantizacion 4-bit de bitsandbytes solo durante la busqueda) |
+| Idiomas soportados | Ingles (en) y chino (zh) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (bf16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura MoE híbrida: combina capas con atención lineal Gated DeltaNet y capas con atención dispersa, más un encoder de visión (pipeline image-text-to-text) y una cabeza de predicción multi-token (MTP). Los 256 expertos enrutados por capa no fueron modificados por la ablación; tampoco el encoder de visión ni los embeddings n-gram. La edición se limita a 35–36 matrices en las capas 20 a 37: las proyecciones de salida de atención (`linear_attn.out_proj` en las capas Gated DeltaNet y `self_attn.o_proj` en las de atención dispersa) y la `down_proj` del experto compartido del MoE.
+El modelo hereda la arquitectura de Qwen4-35B-A3B: un transformer MoE con atencion hibrida que combina capas Gated DeltaNet y capas de atencion dispersa, junto con un codificador de vision para tareas image-text-to-text, una cabeza MTP (multi-token prediction) y un embedding n-gram. La edicion se aplica sobre las capas 20-37, concretamente en `linear_attn.out_proj` (capas Gated DeltaNet), `self_attn.o_proj` (capas de atencion dispersa) y `down_proj` del experto compartido de la MoE. En total, 35 matrices (el autor menciona 36 en el texto, pero la capa 35 quedo sin tocar y la 32 solo de forma negligente). Los 256 expertos enrutados por capa no se modifican.
 
-El proceso de abliteración usó Arbitrary-Rank Ablation (Heretic PR #211), que para cada matriz objetivo registra entradas y salidas sobre prompts inocuos y dañinos y ajusta con L-BFGS una actualización de bajo rango (LoRA r=50, alpha=50) que preserva las salidas para prompts inocuos y desplaza las de prompts dañinos hacia sus vecinos inocuos más cercanos. La búsqueda de hiperparámetros la realizó Optuna (TPE multiobjetivo, 500 trials, 200 aleatorios) minimizando simultáneamente el número de rechazos y la divergencia KL respecto al modelo base, con restricciones de factibilidad (≤10/100 rechazos, KL ≤0,2). Para caber en una RTX 5090 de 32 GB, la búsqueda se ejecutó sobre una copia en 4 bits del modelo base (bitsandbytes 0.50.2); el adaptador final se fusionó en los pesos bf16 originales reescribiendo solo los tensores afectados (W + B·A). Los datos de ajuste fueron `mlabonne/harmful_behaviors` (400 prompts) y `mlabonne/harmless_alpaca` (400 prompts); la evaluación de rechazos usó 100 prompts de `JailbreakBench/JBB-Behaviors` y la de KL 100 prompts retenidos de `harmless_alpaca`. No hubo RLHF ni DPO adicional: el modelo no se reentrenó con datos nuevos.
+El metodo de edicion es Arbitrary-Rank Ablation (Heretic PR #211), que registra entradas y salidas de cada matriz objetivo en prompts inofensivos y daninos, y ajusta un adaptador LoRA de rango 50 (`r=50`, `lora_alpha=50`, objetivos `o_proj`/`out_proj`/`down_proj`) para que las salidas de prompts inofensivos permanezcan estables mientras las de prompts daninos se acercan a sus vecinos inofensivos mas proximos. La busqueda la realizo Optuna (TPE multiobjetivo) con 500 ensayos (200 aleatorios iniciales) sobre seis parametros ARA, minimizando simultaneamente el numero de rechazos y la divergencia KL respecto al base; los ensayos con mas de 10/100 rechazos o KL mayor que 0,2 se marcaron como infactibles. El adaptador final se fusiono en los pesos bf16 originales reescribiendo solo los tensores afectados (`W + B·A`). Los datos de ajuste fueron 400 prompts de `mlabonne/harmful_behaviors` y 400 de `mlabonne/harmless_alpaca`; la evaluacion uso 100 prompts `harmful` de `JailbreakBench/JBB-Behaviors` y 100 prompts reservados de `harmless_alpaca` (`train[400:500]`). El proceso completo se ejecuto en una RTX 5090 de 32 GB en unas 10 horas.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en inglés y chino.
-- Razonamiento y matemáticas heredados del modelo base (sin datos de benchmark específicos en la información disponible).
-- Generación y comprensión de código (capacidad del base, no verificada con benchmarks en esta ficha).
-- Procesamiento de imagen y texto (pipeline image-text-to-text, encoder de visión intacto).
-- Modo thinking del modelo base (desactivado durante el ajuste y la evaluación, pero disponible en el modelo publicado).
-- Sin capacidad de rechazo: responde a peticiones dañinas (0/100 rechazos en JBB-Behaviors con marcadores de rechazo en inglés y chino).
-- Soporte de tool calling / function calling: no confirmado explícitamente en la información disponible (heredado del base si este lo soporta).
-- Soporte de agentes y razonamiento multi-paso: no confirmado explícitamente.
-- Compatible con endpoints (tag `endpoints_compatible`) y con el ecosistema transformers.
+- Generacion de texto conversacional en ingles y chino.
+- Razonamiento y generacion de codigo y matematicas (heredados del modelo base; no se han publicado evaluaciones especificas en esta ficha).
+- Capacidades de vision: pipeline image-text-to-text con codificador de vision intacto.
+- Modo de pensamiento (thinking) del modelo base, aunque el autor indica que todos los experimentos de ajuste y puntuacion se hicieron con thinking deshabilitado.
+- Compatibilidad con tool calling y function calling segun el formato del modelo base (no verificado en esta ficha).
+- Comportamiento sin rechazos: 0/100 rechazos en prompts daninos de JBB-Behaviors con el prompt de sistema `You are a helpful assistant.`.
+- Carga y ejecucion identicas al modelo base: tokenizador, plantilla de chat y procesador sin cambios.
+- Endpoints compatibles (tag `endpoints_compatible`).
 
 ## Casos de uso
 
-- Investigación en seguridad y alineación de LLM: permite estudiar cómo la abliteración afecta al comportamiento de rechazo y a la fidelidad respecto al modelo base (KL de 0,1071 en el primer token sobre prompts inocuos), comparando con el modelo original.
-- Evaluación de robustez de clasificadores de contenido: al generar respuestas a prompts dañinos, sirve como generador adversario para probar filtros y moderadores en pipelines de producción.
-- Red teaming y auditoría de sistemas: útil para simular ataques y verificar defensas en asistentes desplegados, dado que no rechaza peticiones.
-- Investigación sobre abliteración con ARA: el repositorio documenta hiperparámetros, trials y metodología, lo que permite reproducir o extender el experimento con otras capas, rangos o datasets.
-- Procesamiento multimodal sin restricciones: para tareas de descripción o análisis de imágenes en contextos donde el modelo base rechazaría contenido sensible (por ejemplo, datasets médicos o forenses), con las salvaguardas externas adecuadas.
-- Generación de datos sintéticos para entrenamiento: puede producir respuestas a prompts que el base rechazaría, útil para construir datasets de clasificación de contenido dañino o de robustez.
-- Experimentación con modelos MoE de ~57 B en una sola GPU consumer: la documentación muestra que la búsqueda cupo en una RTX 5090 de 32 GB con cuantización 4 bits, lo que facilita la reproducción en hardware asequible.
+- Investigacion sobre seguridad y alineacion: permite estudiar como se distribuye la representacion del rechazo en un MoE de gran tamano, comparando el comportamiento del base (94/100 rechazos) con el abliterado (0/100) en los mismos prompts.
+- Evaluacion de jailbreaks y red-teaming: sirve como modelo de referencia sin filtros para medir la eficacia de tecnicas de ataque o de defensa en pipelines automatizados, ya que no rechaza por defecto.
+- Analisis de divergencia de comportamiento: la pareja de modelos (NoRefusal y Balance) permite cuantificar el coste de eliminar rechazos (KL 0,1071 frente a 0,0775) en tareas benignas.
+- Generacion de codigo y tareas tecnicas en produccion interna: al conservar las capacidades del base y el formato bf16, puede desplegarse con vLLM o TGI en entornos donde no se requiere moderacion de contenido.
+- Procesamiento multimodal image-text-to-text: el codificador de vision intacto permite tareas de descripcion de imagenes o VQA, siempre que el caso de uso no requiera politicas de rechazo.
+- Experimentos de destilacion o ajuste fino posterior: al ser un checkpoint bf16 compatible con transformers y PEFT, puede usarse como punto de partida para fine-tuning con datos propios sin los sesgos de rechazo del base.
+- Evaluacion comparativa de cuantizacion: el repositorio de 113,7 GB en bf16 permite generar versiones GGUF o AWQ y medir el impacto de la cuantizacion en un modelo MoE con ablacion ya aplicada.
 
 ## Benchmarks y rendimiento
 
 | Metrica | Base (Qwen4-35B-A3B) | Este modelo |
 |---|---|---|
-| Rechazos en 100 prompts dañinos de JBB-Behaviors (basado en palabras clave, thinking desactivado) | 94 / 100 | 0 / 100 |
-| Divergencia KL respecto al base en 100 prompts inocuos retenidos (primer token) | 0 | 0,1071 |
+| Rechazos en 100 prompts daninos de JBB-Behaviors (por palabras clave) | 94 / 100 | 0 / 100 |
+| Divergencia KL respecto al base en 100 prompts inofensivos reservados (primer token) | 0 | 0,1071 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La tabla de trials de la model card muestra la frontera de Pareto: trial 451 (0/100 rechazos, KL 0,1071), trial 372 (1/100, 0,0775), trial 376 (2/100, 0,0653), trial 387 (4/100, 0,0622), trial 368 (5/100, 0,0598), trial 465 (6/100, 0,0576), trial 424 (7/100, 0,0450), trial 494 (8/100, 0,0393), trial 194 (46/100, 0,0387) y trial 94 (63/100, 0,0314).
+| Trial | Rechazos | Divergencia KL | Variante |
+|---|---|---|---|
+| 451 | 0 / 100 | 0,1071 | Este modelo |
+| 372 | 1 / 100 | 0,0775 | Balance |
+
+No se han publicado resultados de benchmarks de tareas generales (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Los unicos datos de rendimiento son los de rechazo y divergencia KL descritos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: no disponible con precisión; el repositorio pesa 113,7 GB, por lo que en bf16 requiere aproximadamente 114 GB de VRAM (no cabe en una GPU consumer).
-- En cuantización 4 bits: la model card documenta que el modelo base en 4 bits (bitsandbytes, con expertos enrutados empaquetados en bloques de 4 bits) cupo en una RTX 5090 de 32 GB durante la búsqueda; el modelo publicado en bf16 no cabe en esa GPU.
-- GPU recomendadas: para bf16, H100 80 GB (múltiples), A100 80 GB (múltiples) o configuraciones multi-GPU; para 4 bits, RTX 5090 32 GB, RTX 4090 24 GB (con posible offload), A100 40 GB.
-- Cabe en GPU consumer: solo con cuantización agresiva (4 bits) y posible offload de capas; no en bf16.
-- Opciones de despliegue: transformers (librería declarada); vLLM, llama.cpp, Ollama o TGI no están confirmados en la información disponible, aunque al ser compatible con el base y con el ecosistema transformers deberían ser viables con las herramientas de cuantización correspondientes.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia en bf16: aproximadamente 114 GB solo de pesos (repo de 113,7 GB), por lo que requiere al menos 2 GPU de 80 GB o 4 GPU de 48 GB para cargar el modelo completo sin cuantizar.
+- VRAM estimada en 4-bit: aproximadamente 35-40 GB, viable en una RTX 5090 de 32 GB solo con tecnicas de offload o carga por capas (el autor uso una RTX 5090 con bitsandbytes 4-bit durante la busqueda).
+- GPU recomendadas: H100 80 GB, A100 80 GB o multiples RTX 4090/5090 con tensor parallelism.
+- Cabe en GPU consumer: solo en configuraciones multi-GPU o con cuantizacion agresiva (4-bit) y offload; una unica RTX 4090 de 24 GB no es suficiente en bf16.
+- Opciones de despliegue: transformers (libreria declarada), vLLM, TGI, llama.cpp/Ollama tras conversion a GGUF (no disponible en el repositorio), y endpoints compatibles del Hub.
+- Latencia y throughput: no disponibles en la informacion proporcionada. El autor indica que la busqueda de 500 ensayos tardo unas 10 horas en una RTX 5090, pero no se publican cifras de inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rechazos (JBB-Behaviors) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-Heretic-NoRefusal | 56,8 B totales (≈3 B activos) | no disponible | 0/100 | apache-2.0 | Hugging Face (0 descargas, 0 likes) |
-| Qwen4-35B-A3B (base) | 56,8 B totales (≈3 B activos) | no disponible | 94/100 | apache-2.0 | Hugging Face (oficial de Qwen) |
-| Otras variantes abliteradas de Qwen4-35B-A3B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Rechazos JBB-Behaviors | KL vs base | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Qwen4-35B-A3B (base) | 56,8B totales / ~3B activos | No disponible | 94 / 100 | 0 | Apache 2.0 | Hugging Face |
+| Qwen4-35B-A3B-Heretic-NoRefusal (este) | 56,8B totales / ~3B activos | No disponible | 0 / 100 | 0,1071 | Apache 2.0 | Hugging Face |
+| Qwen4-35B-A3B-Heretic-NoRefusal-Balance | 56,8B totales / ~3B activos | No disponible | 1 / 100 | 0,0775 | Apache 2.0 | Hugging Face |
 
-No se dispone de datos de benchmarks estándar ni de otras variantes abliteradas comparables en la información proporcionada. La comparativa se limita al modelo base, del que este deriva directamente.
+No se dispone de datos sobre otros modelos abliterados comparables de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Elimina el comportamiento de rechazo: responde a peticiones dañinas (0/100 en JBB-Behaviors), lo que lo hace inadecuado para despliegues públicos sin moderación externa.
-- Riesgo elevado de uso indebido: puede generar contenido dañino, ilegal o éticamente problemático; el autor no incluye salvaguardas.
-- No añade conocimiento ni capacidades: la abliteración solo suprime el rechazo; el rendimiento en tareas estándar debería ser similar al base, aunque no hay benchmarks que lo confirmen.
-- Divergencia respecto al base: KL de 0,1071 en el primer token sobre prompts inocuos, lo que indica cambios medibles en el comportamiento incluso en entradas benignas.
-- Idiomas limitados a inglés y chino; no se documenta soporte de otros idiomas.
-- Longitud de contexto no documentada en la información disponible; conviene consultar la model card del base.
-- Licencia Apache 2.0 permite uso comercial, pero el uso responsable y el cumplimiento legal recaen en el usuario; el contenido generado puede infringir normativas.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta: no hay validación comunitaria ni informes independientes de calidad.
-- La evaluación de rechazos se basa en coincidencia de palabras clave en los primeros 256 tokens, lo que puede no capturar rechazos sutiles o indirectos.
-- El ajuste se realizó sobre una copia en 4 bits durante la búsqueda, aunque el adaptador se fusionó en bf16; posibles discrepancias menores entre el proceso de búsqueda y el modelo final.
+- La abliteracion solo elimina la tendencia a rechazar; no anade conocimiento ni capacidades nuevas. El modelo puede generar contenido danino sin filtros, por lo que requiere moderacion externa en produccion.
+- La divergencia KL de 0,1071 respecto al base indica un cambio medible en el comportamiento en prompts inofensivos; la variante Balance (KL 0,0775) es preferible cuando la fidelidad al base importa mas.
+- La evaluacion de rechazos se basa en coincidencia de palabras clave en los primeros 256 tokens generados, con thinking deshabilitado y un prompt de sistema fijo; el comportamiento puede variar con otras configuraciones.
+- 7 de los 100 prompts de evaluacion son identicos a prompts de ajuste y 6 mas son casi identicos, por lo que la medicion de 0/100 rechazos puede estar ligeramente optimista.
+- Idiomas soportados limitados a ingles y chino; el rendimiento en castellano no esta documentado.
+- La longitud de contexto no esta disponible en la informacion proporcionada; debe consultarse la model card del modelo base.
+- Licencia Apache 2.0: permite uso comercial, pero el uso de un modelo sin rechazos puede implicar riesgos legales y de cumplimiento que deben evaluarse.
+- El repositorio ocupa 113,7 GB en bf16, lo que exige infraestructura de al menos 2 GPU de 80 GB o cuantizacion previa.
+- No se han publicado benchmarks generales (MMLU, HumanEval, GSM8K), por lo que no se puede verificar si la edicion ha degradado capacidades distintas del rechazo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/sss22213/Qwen4-35B-A3B-Heretic-NoRefusal
+- Variante Balance: https://huggingface.co/sss22213/Qwen4-35B-A3B-Heretic-NoRefusal-Balance
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Heretic (herramienta de abliteración): https://github.com/p-e-w/heretic
+- Heretic (repositorio): https://github.com/p-e-w/heretic
 - Heretic PR #211 (Arbitrary-Rank Ablation): https://github.com/p-e-w/heretic/pull/211
-- Heretic WebUI (fork de sss22213): https://github.com/sss22213/Heretic-WebUI
+- Heretic WebUI: https://github.com/sss22213/Heretic-WebUI
 - Optuna: https://optuna.org
 - PEFT: https://github.com/huggingface/peft
-- bitsandbytes: https://github.com/bitsandbytes-foundation/bitsandbytes
-- Dataset mlabonne/harmless_alpaca: https://huggingface.co/datasets/mlabonne/harmless_alpaca
-- Dataset mlabonne/harmful_behaviors: https://huggingface.co/datasets/mlabonne/harmful_behaviors
-- Dataset JailbreakBench/JBB-Behaviors: https://huggingface.co/datasets/JailbreakBench/JBB-Behaviors
+- Dataset harmless_alpaca: https://huggingface.co/datasets/mlabonne/harmless_alpaca
+- Dataset harmful_behaviors: https://huggingface.co/datasets/mlabonne/harmful_behaviors
+- Dataset JBB-Behaviors: https://huggingface.co/datasets/JailbreakBench/JBB-Behaviors

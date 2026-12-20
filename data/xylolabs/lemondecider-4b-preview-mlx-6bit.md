@@ -2,106 +2,100 @@
 
 ## Resumen
 
-LemonDecider-4B-preview-MLX-6bit es una cuantización en 6 bits (MLX, `group_size=64`, afin) del modelo inclusionAI/LemonDecider-4B-preview, publicada por Xylolabs para ejecución nativa en Apple Silicon mediante la librería MLX. No es un modelo generativo: es un clasificador de decisiones que, ante un estado textual o JSON, devuelve probabilidades calibradas sobre opciones de elección, una probabilidad afirmativa (`noul`) o una puntuación ordinal, todo en un único pase hacia delante y sin bucle de chat.
+LemonDecider-4B-preview-MLX-6bit es una cuantizacion en 6 bits (formato MLX, `group_size=64`, cuantizacion afín) del modelo `inclusionAI/LemonDecider-4B-preview`, publicada por Xylolabs. No es un modelo generativo de texto al uso: es un clasificador de decisiones que, dado un estado textual o JSON, devuelve probabilidades calibradas sobre opciones, una probabilidad afirmativa/negativa (`noul`) o una puntuacion ordinal, todo en un unico forward pass y sin generar texto.
 
-El modelo base deriva de un backbone Qwen3.5-4B híbrido (atención lineal más atención completa periódica) al que se añade una cabeza lineal de lectura sobre el último estado oculto, con capacidad para hasta 255 opciones y una ventana de 262.144 tokens por pregunta. La versión MLX elimina los tensores visuales no usados (0,67 GB) porque el modelo es solo texto, y ofrece un runtime autónomo (`lemondecider_mlx.py`) que no requiere PyTorch.
+El modelo base parte de un backbone Qwen3.5-4B hibrido (atencion lineal combinada con atencion completa periodica) al que se anade una cabeza de lectura lineal sobre el estado oculto final, con capacidad para hasta 255 opciones por pregunta y hasta 256 preguntas por peticion. La ventana de contexto declarada es de 262.144 tokens por pregunta, incluyendo la plantilla, y el modelo no trunca entradas: si se supera el limite, lanza un error.
 
-Su relevancia práctica está en el despliegue local en portátiles y equipos Apple Silicon de 16 GB de memoria unificada: con 3,42 GB de pesos y una coincidencia top-1 del 100 % frente al BF16 de referencia en 75 peticiones de evaluación, permite clasificación y enrutado de decisiones en entornos sin GPU dedicada.
+La relevancia de esta ficha concreta es que ofrece una version ejecutable en Apple Silicon con un runtime MLX autonomo (`lemondecider_mlx.py`, sin PyTorch) que ocupa 3,42 GB en disco y mantiene un 100% de acuerdo top-1 frente al modelo original en BF16 sobre el conjunto de evaluacion publicado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Backbone Qwen3.5-4B híbrido (atención lineal + atención completa periódica) con cabeza lineal de decisión |
-| Parametros totales | No disponible (el recuento de parámetros del repo no está verificado; no se infiere del tamaño) |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Backbone Qwen3.5-4B hibrido (atencion lineal + atencion completa periodica) con cabeza de decision lineal sobre el estado oculto final |
+| Parametros totales | 4B (segun el nombre del modelo base; el recuento de parametros del repo no esta verificado) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 262.144 tokens por pregunta (plantilla incluida) |
-| Tipos de cuantizacion | MLX 6-bit, affine, `group_size=64` (6,51 bpw efectivos); builds hermanos de 8-bit y 4-bit |
-| Idiomas soportados | No disponibles oficialmente; la evaluación de precisión cubre EN, ZH y KO |
-| Licencia | Apache 2.0 (pesos del backbone); protocolo de decisión MIT |
+| Tipos de cuantizacion | MLX 6-bit, `group_size=64`, cuantizacion afín (6,51 bpw efectivos) |
+| Idiomas soportados | no disponible en la model card; la evaluacion cubre EN, ZH y KO |
+| Licencia | Apache 2.0 (pesos del backbone); protocolo de decision MIT |
 | Formato de pesos | safetensors (MLX), 3,42 GB |
-| Libreria | mlx (>=0.24), numpy, tokenizers, jinja2 |
-| Pipeline | text-classification |
-| Modalidades | Solo texto y JSON estructurado; sin imagen ni vídeo |
 
 ## Arquitectura y entrenamiento
 
-El backbone es un transformer híbrido de la familia Qwen3.5-4B que combina capas de atención lineal con capas de atención completa periódica. Sobre el último token no relleno del estado oculto final se aplica una cabeza lineal de lectura que produce, en un solo pase, distribuciones sobre hasta 255 opciones etiquetadas. Las capas de atención completa usan atención no causal con SDPA, y el postprocesado de probabilidades se realiza en FP32 aunque los pesos estén en BF16.
+El modelo es un clasificador de decisiones construido sobre un backbone Qwen3.5-4B hibrido que alterna capas de atencion lineal con capas de atencion completa periodica. Sobre el estado oculto del ultimo token no relleno se aplica una cabeza de lectura lineal que produce distribuciones sobre hasta 255 opciones nombradas. La atencion en las capas de atencion completa es no causal (full attention con SDPA), lo que permite que cada pregunta vea el estado completo de la peticion.
 
-El protocolo de decisión admite tres tipos de pregunta: `choice` (opciones con nombre, devuelve probabilidades, opción seleccionada y confianza en [0,1]), `noul` (probabilidad de respuesta afirmativa) y `score` (lista ordenada de 2 a 255 descripciones, devuelve nivel esperado y su distribución). Cada pregunta ve el estado completo y se responde de forma independiente; si una petición excede el límite de contexto se lanza un error en lugar de truncar. No hay datos disponibles sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicó RLHF o DPO.
-
-La cuantización MLX 6-bit se aplica con `group_size=64` en formato affine y omite los tensores `backbone.visual.*` (0,67 GB) al ser un modelo solo texto. El runtime incluido (`lemondecider_mlx.py`) es autónomo y no depende de PyTorch.
+Cada pregunta se renderiza con el protocolo incluido y se responde de forma independiente. El modelo soporta tres tipos de pregunta: `choice` (probabilidades por opcion, con `choice` seleccionado y `confidence` en [0, 1]), `noul` (probabilidad de respuesta afirmativa) y `score` (nivel esperado ordinal y su distribucion, no necesariamente entero). La precision original es BF16 con post-procesado de probabilidades en FP32; esta version concreta aplica cuantizacion MLX de 6 bits. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se uso RLHF o DPO.
 
 ## Capacidades
 
-- Clasificación de decisiones tipada sobre texto libre o estado JSON estructurado.
-- Preguntas de elección (`choice`) con hasta 255 opciones y confianza calibrada.
-- Preguntas booleanas (`noul`) con probabilidad afirmativa.
-- Puntuación ordinal (`score`) con distribución sobre niveles ordenados.
-- Hasta 256 preguntas nombradas por petición, cada una con visibilidad del estado completo.
-- Contexto de 262.144 tokens por pregunta, sin truncado silencioso.
-- Procesamiento en un único pase hacia delante: sin generación de texto ni bucle conversacional.
-- Multilingüe según la evaluación disponible (inglés, chino y coreano); otros idiomas no verificados.
-- No soporta tool calling, agentes, visión, audio ni modo de razonamiento extendido.
+- Clasificacion de decisiones sobre texto o estado JSON estructurado, en un unico forward pass.
+- Preguntas de tipo `choice` con hasta 255 opciones nombradas y probabilidades calibradas.
+- Preguntas de tipo `noul` (si/no) con probabilidad afirmativa.
+- Preguntas de tipo `score` con criterios ordinales de 2 a 255 niveles y nivel esperado.
+- Hasta 256 preguntas nombradas por peticion, cada una con visibilidad del estado completo.
+- Contexto de hasta 262.144 tokens por pregunta, sin truncado silencioso.
+- Entrada multimodal limitada a texto y JSON estructurado; no soporta imagenes ni video.
+- No es un modelo conversacional: no genera texto de respuesta ni mantiene bucles de chat.
+- No se documenta soporte de tool calling, agentes ni modo thinking.
 
 ## Casos de uso
 
-- Enrutado de tickets de soporte: clasificar cada ticket en categorías (reembolso, logística, cuenta) con `choice` y usar la confianza para escalar a revisión humana los casos por debajo de un umbral.
-- Moderación y detección de incidencias: usar preguntas `noul` para verificar condiciones como "¿el cliente indica daño en el producto?" sobre el texto completo del caso.
-- Priorización de colas: aplicar `score` ordinal sobre niveles de urgencia para ordenar tareas de atención al cliente o incidencias internas.
-- Extracción de decisiones sobre estado JSON: evaluar objetos JSON de pedidos, contratos o formularios con preguntas tipadas sin necesidad de generar texto.
-- Clasificación de documentos largos: aprovechar la ventana de 262.144 tokens para decidir sobre contratos o informes completos sin fragmentar el contenido.
-- Inferencia local en portátil Apple Silicon: ejecutar el clasificador en un Mac de 16 GB de memoria unificada mediante MLX, sin GPU dedicada ni PyTorch, para prototipos y pipelines offline.
-- Enrutado en pipelines de datos: integrar el CLI (`model.py --input example.json`) que emite un objeto JSON por stdout para clasificar lotes en procesos automatizados.
+- Clasificacion de intenciones en atencion al cliente: con el estado de la conversacion como `state` y una pregunta `choice` con las intenciones posibles, el modelo devuelve la intencion mas probable con su confianza, sin necesidad de generar texto.
+- Enrutamiento de tickets: preguntas `choice` sobre categoria y `score` sobre urgencia permiten asignar cada ticket a un equipo y prioridad en una sola pasada.
+- Moderacion de contenido: pregunta `noul` sobre si el texto infringe una politica, con probabilidad calibrada para fijar umbrales de revision humana.
+- Extraccion de senales en pipelines de datos: preguntas `noul` y `score` sobre documentos JSON para poblar campos derivados (por ejemplo, si un contrato contiene clausula de penalizacion o su nivel de riesgo).
+- Evaluacion de calidad de respuestas: preguntas `score` ordinales sobre criterios como relevancia o toxicidad, aprovechando la distribucion completa del nivel esperado.
+- Analisis de estados largos: con 262.144 tokens de contexto por pregunta, el modelo puede clasificar documentos extensos (informes, expedientes, hilos largos) sin trocear el contenido.
+- Clasificacion multilingue: la evaluacion publicada cubre EN, ZH y KO, lo que lo hace adecuado para pipelines con contenido en esos idiomas.
 
 ## Benchmarks y rendimiento
 
-Evaluación frente a PyTorch BF16 sobre 75 peticiones de decisión retenidas en EN/ZH/KO más `example.json`:
+La model card publica metricas de fidelidad de la cuantizacion frente al modelo original en BF16, sobre 75 peticiones de decision reservadas en EN/ZH/KO mas `example.json`:
 
-| Cuantización | Tamaño | KL de decisión | Coincidencia top-1 | PCC de logits válidos | Ejemplo |
+| Cuantizacion | Tamano | Decision KL | Acuerdo top-1 | PCC de logits validos | Ejemplo |
 |---|---:|---:|---:|---:|---:|
-| MLX 8-bit | 4,47 GB | 0,000076 | 100,00 % (75/75) | 0,999978 | 3/3 |
-| MLX 6-bit | 3,42 GB | 0,000278 | 100,00 % (75/75) | 0,999905 | 3/3 |
-| MLX 4-bit | 2,53 GB | 0,005883 | 100,00 % (75/75) | 0,997696 | 3/3 |
+| MLX 8-bit | 4,47 GB | 0,000076 | 100,00% (75/75) | 0,999978 | 3/3 |
+| MLX 6-bit | 3,42 GB | 0,000278 | 100,00% (75/75) | 0,999905 | 3/3 |
+| MLX 4-bit | 2,53 GB | 0,005883 | 100,00% (75/75) | 0,997696 | 3/3 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible; las metricas anteriores miden la degradacion por cuantizacion, no la calidad absoluta del modelo.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: 3,42 GB de pesos; el autor recomienda Apple Silicon con 16 GB de memoria unificada.
-- GPU recomendadas: Apple Silicon (M-series) con MLX; el modelo base se ejecuta con `--device cuda:0` o `auto` en el runtime PyTorch original.
-- Cabe en GPU de consumo: sí, en equipos Apple Silicon de 16 GB; no hay datos de ejecución en GPU NVIDIA de consumo para esta build MLX.
-- Opciones de despliegue: MLX (>=0.24) con el runtime incluido `lemondecider_mlx.py`; el modelo base usa `modeling_lemondecider.LemonDeciderForDecisionClassification` con `trust_remote_code=True`.
-- Latencia y throughput: no disponibles.
+- VRAM/disco para inferencia: 3,42 GB de pesos en MLX 6-bit; el runtime recomienda Apple Silicon con 16 GB de memoria unificada.
+- GPU recomendadas: Apple Silicon (M-series) con al menos 16 GB de memoria unificada; el modelo base original admite `--device cuda:0` en PyTorch, pero esta build MLX esta pensada para Apple Silicon.
+- Cabe en GPU de consumo: si, en equipos Apple Silicon de 16 GB o mas.
+- Opciones de despliegue: runtime MLX autonomo incluido (`lemondecider_mlx.py`, requiere `mlx>=0.24`, `numpy`, `tokenizers`, `jinja2`); para el modelo base, `modeling_lemondecider.LemonDeciderForDecisionClassification` con `trust_remote_code=True`.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| LemonDecider-4B-preview-MLX-6bit | No disponible | 262.144 tokens | KL 0,000278; top-1 100 % vs BF16 | Apache 2.0 (pesos) / MIT (protocolo) | Hugging Face, MLX |
-| LemonDecider-4B-preview-MLX-8bit | No disponible | 262.144 tokens | KL 0,000076; top-1 100 % | Apache 2.0 / MIT | Hugging Face, MLX |
-| LemonDecider-4B-preview-MLX-4bit | No disponible | 262.144 tokens | KL 0,005883; top-1 100 % | Apache 2.0 / MIT | Hugging Face, MLX |
-| inclusionAI/LemonDecider-4B-preview (BF16) | No disponible | 262.144 tokens | Referencia BF16 | Apache 2.0 / MIT | Hugging Face |
+| LemonDecider-4B-preview-MLX-6bit | 4B | 262.144 tokens | MLX safetensors (6-bit) | Apache 2.0 + MIT | Clasificador de decisiones, runtime MLX sin PyTorch |
+| LemonDecider-4B-preview (base) | 4B | 262.144 tokens | safetensors BF16 | Apache 2.0 + MIT | Version original en PyTorch, `trust_remote_code` |
+| LemonDecider-4B-preview-MLX-8bit | 4B | 262.144 tokens | MLX safetensors (8-bit) | Apache 2.0 + MIT | 4,47 GB, menor divergencia KL (0,000076) |
+| LemonDecider-4B-preview-MLX-4bit | 4B | 262.144 tokens | MLX safetensors (4-bit) | Apache 2.0 + MIT | 2,53 GB, mayor divergencia KL (0,005883) |
 
-No se dispone de comparativas con modelos de clasificación de terceros en la información proporcionada.
+No se dispone de comparativas con clasificadores de decision de otros autores en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: no produce texto libre ni mantiene conversaciones; solo devuelve probabilidades y etiquetas.
-- Solo texto y JSON: no procesa imágenes, vídeo ni audio.
-- Idiomas verificados limitados a EN, ZH y KO; el rendimiento en castellano no está documentado.
-- Riesgo de alucinación de etiquetas: la salida se restringe a las opciones o niveles definidos por el usuario, pero la calibración de la confianza puede degradarse fuera de la distribución de entrenamiento.
-- Sesgos del backbone Qwen3.5-4B no evaluados en esta ficha; pueden propagarse a las decisiones clasificadas.
-- Si una petición excede los 262.144 tokens se lanza un error en lugar de truncar: hay que gestionar el tamaño de entrada en producción.
-- No se debe añadir plantilla de chat ni dividir probabilidades por temperatura manualmente; el runtime incluido aplica renderizado y temperatura.
-- La build MLX está pensada para Apple Silicon; en otras plataformas hay que usar el modelo base en PyTorch.
-- Restricciones de licencia: pesos Apache 2.0 y protocolo MIT, pero conviene revisar el fichero NOTICE del modelo base para obligaciones de atribución.
-- El recuento de parámetros del repositorio no está verificado; no deben inferirse requisitos de memoria a partir de él.
+- No es un modelo generativo: no produce texto libre, no mantiene conversaciones y no debe usarse como chatbot.
+- Solo admite texto y JSON estructurado; no procesa imagenes ni video.
+- Si una peticion supera el limite de contexto, el modelo lanza un error en lugar de truncar, lo que exige gestionar el particionado en el pipeline.
+- La evaluacion publicada se limita a 75 peticiones en EN/ZH/KO; no hay datos de rendimiento en otros idiomas ni de sesgos conocidos.
+- No se documenta el proceso de entrenamiento (datos, RLHF/DPO), por lo que no se puede evaluar el origen de posibles sesgos.
+- La licencia Apache 2.0 permite uso comercial de los pesos del backbone, pero el protocolo de decision tiene licencia MIT independiente; conviene revisar `NOTICE` del modelo base.
+- El recuento de parametros del repo no esta verificado y no debe inferirse el tamano de los pesos a partir de el.
+- Esta build esta orientada a Apple Silicon con MLX; su uso en CUDA requiere volver al modelo base en PyTorch.
 
 ## Enlaces
 
-- Hugging Face (esta build): https://huggingface.co/Xylolabs/LemonDecider-4B-preview-MLX-6bit
+- Hugging Face: https://huggingface.co/Xylolabs/LemonDecider-4B-preview-MLX-6bit
 - Modelo base: https://huggingface.co/inclusionAI/LemonDecider-4B-preview
-- Build MLX 8-bit: https://huggingface.co/Xylolabs/LemonDecider-4B-preview-MLX-8bit
-- Build MLX 4-bit: https://huggingface.co/Xylolabs/LemonDecider-4B-preview-MLX-4bit
-- Repositorio de assets y cuantización: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Build 8-bit: https://huggingface.co/Xylolabs/LemonDecider-4B-preview-MLX-8bit
+- Build 4-bit: https://huggingface.co/Xylolabs/LemonDecider-4B-preview-MLX-4bit
+- Guia del Model Zoo: https://modelzoo.xylolabs.com/m/lemondecider-4b-preview-mlx-6bit/
+- ml-explore/mlx: https://github.com/ml-explore/mlx

@@ -2,56 +2,58 @@
 
 ## Resumen
 
-Matilda-Quokka-1-40B-MLX-Agent-Mixed es una conversión cuantizada en formato MLX del modelo base Maincode/Matilda-Quokka-1-40B, realizada de forma independiente por VisualInference. Se trata de un build híbrido de precisión mixta (3/4/6 bits) calibrado sobre una sesión sintética de programación, pensado para ejecutar el modelo en Apple Silicon mediante MLX-LM. El modelo base emplea una arquitectura híbrida con 72 bloques Gated DeltaNet y 24 bloques de atención completa, lo que reduce el coste de memoria del estado recurrente frente a un transformer clásico.
+Matilda-Quokka-1-40B-MLX-Agent-Mixed es una cuantización mixta en formato MLX del modelo Matilda-Quokka-1-40B de Maincode, publicada por VisualInference para ejecución en Apple Silicon mediante `mlx-lm`. El modelo pesa 19,00 GiB y emplea una mezcla de 3, 4 y 6 bits por peso, calibrada sobre una sesión sintética de programación orientada a uso de herramientas. Está pensado para despliegues locales de agentes en Macs con memoria unificada, no para servidores con GPU NVIDIA.
 
-La relevancia de este build radica en que ofrece un equilibrio medido entre tamaño de pesos (19,00 GiB de payload, 4,17 bits por parámetro) y fidelidad respecto al modelo en BF16, con métricas de divergencia KL y acuerdo top-1 publicadas frente a las variantes 3-bit, 4-bit, 5-bit, 6-bit y 8-bit del mismo autor. Está orientado a cargas de trabajo de agentes y tool calling, con soporte de plantilla de chat, modo de razonamiento configurable y llamadas a herramientas estructuradas.
+La relevancia de esta variante radica en su ajuste específico para tool calling: frente a la versión de 3 bits, reduce la divergencia KL en posiciones de llamada a herramientas y alcanza un 100 % de acuerdo top-1 con el modelo BF16 en el conjunto de evaluación de herramientas. El modelo base tiene 40B de parámetros (según el identificador), pero no se dispone de detalles de arquitectura, contexto nativo ni datos de entrenamiento en la información proporcionada.
 
-El modelo se distribuye bajo licencia Apache 2.0 y requiere cargar código personalizado (`quokka.py`) para aplicar el Relay en FP32 tras la capa 43. No se han publicado datos sobre idiomas soportados ni resultados de benchmarks estándar.
+La licencia es Apache 2.0, lo que permite uso comercial, aunque requiere cargar código remoto (`trust_remote_code`) por un cargador MLX personalizado que implementa un Relay en FP32 después de la capa 43.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida: 72 bloques Gated DeltaNet + 24 bloques de atención completa (modelo base Quokka) |
-| Parametros totales | No disponible (el nombre indica 40B; el recuento de parámetros del repo no está verificado) |
-| Parametros activos | No disponible (no es MoE según la información disponible) |
-| Longitud de contexto | 262.144 tokens (límite upstream; el autor advierte que no es una recomendación de memoria) |
-| Tipos de cuantizacion | MLX affine con grupos de 64; mezcla 3/4/6 bits (162 matrices feed-forward a 3 bits, 126 a 4 bits, claves y valores de atención completa a 6 bits, resto a 4 bits) |
+| Arquitectura | No disponible (modelo base Matilda-Quokka-1-40B; el cargador personalizado menciona un Relay FP32 tras la capa 43 y proyecciones DeltaNet a/b) |
+| Parametros totales | 40B (según el identificador del modelo; recuento no verificado) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible como valor nominal; la model card documenta pruebas con 19.343 tokens de contexto final y 16.522 tokens en sesión de herramientas |
+| Tipos de cuantizacion | Mixta 3/4/6 bits: 162 matrices MLP a 3 bits, 126 matrices MLP a 4 bits, claves y valores de atención completa a 6 bits, resto de pesos cuantizados a 4 bits; grupos afines MLX de 64; Relay, proyecciones DeltaNet a/b, convoluciones y normas sin cuantizar |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | MLX safetensors (payload de 19,00 GiB, 4,17 bits por parámetro con metadatos) |
+| Formato de pesos | MLX (safetensors), 19,00 GiB, 4,17 bits por peso de media |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Maincode/Matilda-Quokka-1-40B combina 72 bloques Gated DeltaNet con 24 bloques de atención completa. El cargador MLX aplica un Relay en FP32 tras la capa de índice cero 43, un componente que el port necesita para reproducir el comportamiento del modelo original. La conversión mantiene sin cuantizar el Relay, las proyecciones pequeñas a/b de DeltaNet, las convoluciones y los parámetros de normalización; además transpone los filtros de convolución depthwise y pliega offsets unitarios en las escalas de RMSNorm en FP32.
+No se dispone de información sobre la arquitectura del modelo base ni sobre su proceso de entrenamiento (tokens, composición del dataset, RLHF/DPO). El identificador y la model card indican que el modelo base es Maincode/Matilda-Quokka-1-40B, con 40B de parámetros, y que esta publicación es una cuantización del mismo.
 
-La cuantización es de precisión mixta y se calibró midiendo errores de salida de MLP en 255 posiciones de asistente dentro de una transcripción de 1.950 tokens. Mediante programación dinámica se asignaron 3 bits a 162 matrices feed-forward y 4 bits a 126, mientras que las claves y valores de atención completa usan 6 bits. El autor publica métricas de divergencia KL media sobre el vocabulario completo frente a BF16 (0,026180 en respuestas cortas y 0,001857 en la traza de herramientas) y un acuerdo top-1 del 100,0 % en la traza de herramientas. No se dispone de información sobre el dataset de entrenamiento del modelo base, el número de tokens ni si se aplicaron técnicas de RLHF o DPO.
+La innovación técnica destacable de esta variante es el esquema de cuantización mixta calibrado específicamente para uso de herramientas. La calibración se realizó midiendo el error de salida de las capas MLP en 255 posiciones de asistente sobre 1.950 tokens, y asignando bits mediante programación dinámica. Las claves y valores de atención completa se mantienen a 6 bits para preservar la fidelidad del contexto largo. El cargador MLX personalizado (`quokka.py`) mantiene en FP32 un Relay tras la capa 43 y deja sin cuantizar las proyecciones DeltaNet a/b, convoluciones y normas. La cuantización usa grupos afines MLX de 64.
+
+Los resultados de calibración muestran que, frente a una permutación aleatoria de igual tamaño de las asignaciones MLP, la calibración redujo la KL media en herramientas de 0,004102 a 0,001857. La permutación aleatoria obtuvo mejor resultado en respuestas cortas y en el último cuarto de la traza de herramientas.
 
 ## Capacidades
 
-- Generación de texto conversacional con plantilla de chat y modo de razonamiento configurable (`reasoning_effort`, con valores como `low` y `xhigh`).
-- Razonamiento de varios pasos con presupuesto de pensamiento ajustable mediante `enable_thinking`.
-- Soporte de tool calling y function calling con argumentos en formato de diccionario y retorno de resultados con rol `tool`.
-- Capacidad de agente multi-turno: el autor verificó una simulación de seis turnos con caché y decodificación greedy.
-- Resolución de tareas de código, matemáticas básicas, manipulación de intervalos, traducción y seguimiento de instrucciones sobre ficheros y rutas.
-- Capacidades multilingües: no disponibles como dato formal; en las pruebas de humo se tradujo un saludo a español y chino.
-- No se mencionan capacidades de visión, audio ni otras modalidades.
+- Generación de texto conversacional con plantilla de chat propia.
+- Razonamiento configurable mediante `reasoning_effort` (valores documentados: `low`, `xhigh` por defecto, y modo sin pensamiento con `enable_thinking=False`).
+- Tool calling estructurado con argumentos en forma de diccionario y resultados devueltos con rol `tool`; ambos stop IDs están habilitados.
+- Uso en agentes de múltiples pasos: la prueba con Hermes Agent 0.19.0 completó hasta 22 llamadas a herramientas encadenadas.
+- Generación de código y tareas de programación: en la prueba de agente generó y probó una CLI de Python offline y un README.
+- Capacidad multilingüe: no disponible.
+- Visión y audio: no disponibles.
 
 ## Casos de uso
 
-- Agentes de programación en local sobre Apple Silicon: el build está calibrado para sesiones de código y soporta tool calling estructurado, por lo que puede integrarse en un bucle de agente que lea ficheros, ejecute herramientas y devuelva resultados con rol `tool` en un Mac con 36 GiB o más de memoria unificada.
-- Asistente de edición de repositorios: con la ventana de contexto de 262.144 tokens del modelo base y una caché KV de 96 KiB por token en BF16, puede mantener el contexto de un repositorio mediano en una única sesión, siempre que la memoria disponible lo permita.
-- Automatización de tareas de refactorización y análisis estático: el modelo resolvió tareas de fusión de intervalos solapados y de selección de tests nombrados en un fichero, lo que lo hace adecuado para pipelines que generan parches y verifican resultados.
-- Traducción y localización de mensajes cortos: aunque no hay datos formales de idiomas, las pruebas de humo incluyeron traducción de saludos a español y chino, útil para prototipos de localización.
-- Simulación de conversaciones multi-turno con herramientas: el autor validó una simulación de seis turnos con caché KV, adecuada para evaluar flujos de atención al cliente o asistentes internos antes de desplegar en producción.
-- Evaluación comparativa de cuantizaciones: al publicar métricas KL y acuerdo top-1 frente a BF16 para seis variantes, el build sirve como referencia para decidir el equilibrio entre memoria y fidelidad en despliegues MLX.
-- Prototipado de razonamiento con presupuesto controlado: el parámetro `reasoning_effort` permite limitar el coste de decodificación en tareas donde no se necesita razonamiento extenso.
+- Agentes locales de programación en Apple Silicon: el modelo puede ejecutar bucles de agente con tool calling estructurado en un Mac con 36 GiB o más de memoria unificada, como demuestra la prueba con Hermes Agent (22 llamadas, generación de una CLI de Python y su suite de tests). Es adecuado porque la cuantización mixta preserva el comportamiento de llamada a herramientas del BF16.
+- Asistentes de terminal con herramientas simuladas o locales: con 14 llamadas completadas en una simulación de seis turnos y recuperación de un identificador de versión anterior, el modelo sirve para tareas de consulta y ejecución de comandos en local sin conexión.
+- Generación de documentación técnica: en la prueba de agente generó un README a partir de código y tests; es adecuado para pipelines locales de documentación donde no se quiere enviar código a la nube.
+- Prototipado de agentes con contexto largo: la model card documenta ejecuciones con 19.343 tokens de contexto final con caché KV en BF16 o 8 bits, útil para sesiones de agente con historial extenso y archivos de referencia.
+- Evaluación y comparación de cuantizaciones: la publicación incluye seis builds (3, 4, 5, 6, 8 bits y Agent Mixed) con métricas KL y acuerdo top-1 frente a BF16, lo que permite elegir el compromiso memoria/fidelidad en función del hardware disponible.
+- Investigación en cuantización mixta: el esquema de asignación por programación dinámica sobre errores MLP y la calibración con sesión de herramientas sirven como referencia reproducible para estudiar cuantización orientada a agentes.
+- Despliegue de chat privado en Mac: con `mlx-lm` y 19 GiB de pesos más margen para contexto y búferes, es viable para asistentes conversacionales locales con requisitos de privacidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor publica métricas de fidelidad de cuantización frente a BF16:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card incluye métricas de fidelidad de cuantización frente a BF16 y resultados de una prueba de agente:
 
-| Build MLX | Pesos (GiB) | Bits por peso | KL corto ↓ | KL herramientas ↓ | Acuerdo top-1 herramientas |
+| Build MLX | Pesos (GiB) | Bits por peso | KL corta ↓ | KL herramientas ↓ | Acuerdo top-1 en herramientas |
 |---|---:|---:|---:|---:|---:|
 | 3-bit Mixed | 17,11 | 3,76 | 0,054597 | 0,007247 | 99,5 % |
 | Agent Mixed | 19,00 | 4,17 | 0,026180 | 0,001857 | 100,0 % |
@@ -60,57 +62,66 @@ No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, 
 | 6-bit | 29,71 | 6,53 | 0,000912 | 0,000108 | 100,0 % |
 | 8-bit | 38,80 | 8,52 | 0,000300 | 0,000017 | 100,0 % |
 
-KL es la divergencia media sobre el vocabulario completo frente a BF16 en nats por posición muestreada. El diagnóstico corto usa 136 posiciones de respuestas de código, matemáticas, Git y JSON; el de herramientas muestrea 384 posiciones de asistente en una sesión de repositorio de 16.522 tokens. El autor advierte que el acuerdo top-1 no es una tasa de éxito de tarea y que los resultados reales de agente pueden diferir.
+Evaluación: 136 posiciones en respuestas cortas y 384 posiciones de asistente en una sesión de herramientas de 16.522 tokens; KL en nats/token.
 
-Rendimiento medido en un M5 Max de 36 GiB:
+Prueba de agente en vivo con Hermes Agent 0.19.0 sobre un M5 Max de 36 GiB (22 peticiones, pensamiento desactivado, KV en BF16):
 
-| Caché KV | Contexto final | Pico de asignación MLX | Tokens/s en decodificación |
+| Build | Resultado | Tiempo | Llamadas a herramientas | Tokens/s de decodificación | Pico MLX |
+|---|---|---:|---:|---:|---:|
+| 3-bit Mixed | Completado, 4/4 archivos | 13m 32s | 18 | 15,6 | 25,33 GiB |
+| Agent Mixed | Límite alcanzado, 3/4 archivos | 10m 12s | 22 | 14,4 | 26,15 GiB |
+
+Simulación de agente con herramientas simuladas (seis turnos, greedy, pensamiento desactivado):
+
+| Caché KV | Contexto final | Pico de asignación MLX | Tokens/s de decodificación |
 |---|---:|---:|---:|
 | BF16 | 19.343 | 22,11 GiB | 15,8 |
 | 8-bit | 19.343 | 21,31 GiB | 13,7 |
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: payload de pesos de 19,00 GiB; el autor indica que hay que añadir memoria para el sistema operativo, aplicaciones, caché y buffers temporales.
-- Caché de atención en BF16 a batch 1: 96 KiB por token, aproximadamente 1,5 GiB a 16.384 tokens y 3 GiB a 32.768 tokens.
-- Estado recurrente de DeltaNet: unos 216 MiB más buffers de convolución.
-- Medición real: pico de asignación MLX de 22,11 GiB con caché BF16 y 21,31 GiB con caché de 8 bits en un M5 Max de 36 GiB con contexto de 19.343 tokens.
-- GPU recomendadas: Apple Silicon con MLX-LM; el autor probó las pruebas de humo en una NVIDIA H200, pero el despliegue previsto es Apple Silicon. No se proporcionan requisitos para A100, H100 ni RTX 4090.
-- Cabe en GPU de consumo: sí, en equipos Apple Silicon con al menos 36 GiB de memoria unificada según las mediciones publicadas; no hay datos para GPUs consumer NVIDIA.
-- Opciones de despliegue: MLX-LM 0.32.2 con MLX 0.32.5 y Transformers 5.27.1, con `trust_remote_code=True`; otros front ends pueden requerir soporte nativo de Quokka.
-- Latencia y throughput: 15,8 tokens/s en decodificación con caché BF16 y 13,7 tokens/s con caché de 8 bits en el M5 Max de 36 GiB.
+- Peso de los pesos: 19,00 GiB en formato MLX; se necesita memoria adicional para contexto, búferes temporales y otras aplicaciones.
+- Caché KV en BF16: añade 1,5 GiB por cada 16.384 tokens en 24 capas de atención a batch 1; la caché en 8 bits reduce el pico en unos 0,8 GiB en el ejemplo documentado.
+- GPU recomendadas: Apple Silicon con memoria unificada; la model card recomienda el build de 3 bits en Macs de 36 GiB si se quiere más margen. En la prueba en vivo con Agent Mixed se alcanzó un pico MLX de 26,15 GiB y macOS emitió avisos de memoria en aproximadamente el 66 % de las muestras con otras aplicaciones abiertas.
+- Cabe en GPU de consumo: no aplica a NVIDIA; requiere Apple Silicon. No se dispone de datos para GPUs NVIDIA con este formato.
+- Despliegue: `mlx-lm==0.32.2`, `mlx==0.32.5` y `transformers==5.27.1` con `--trust-remote-code`; no se documentan opciones para vLLM, llama.cpp, Ollama ni TGI.
+- Rendimiento estimado: 14,4-15,8 tokens/s de decodificación en un M5 Max de 36 GiB con KV en BF16 (excluyendo el procesamiento del prompt); 13,7 tokens/s con KV en 8 bits.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la información proporcionada. La única comparativa disponible es interna, entre las variantes de cuantización del mismo modelo:
+No se dispone de información sobre modelos comparables de terceros en la información proporcionada. La comparativa disponible es entre las variantes del mismo modelo publicadas por VisualInference:
 
-| Variante | Pesos (GiB) | Bits por peso | KL corto ↓ | KL herramientas ↓ | Acuerdo top-1 |
-|---|---:|---:|---:|---:|---:|
-| 3-bit Mixed | 17,11 | 3,76 | 0,054597 | 0,007247 | 99,5 % |
-| Agent Mixed | 19,00 | 4,17 | 0,026180 | 0,001857 | 100,0 % |
-| 4-bit | 20,62 | 4,53 | 0,015411 | 0,001755 | 100,0 % |
-| 5-bit | 25,17 | 5,53 | 0,003243 | 0,000770 | 99,7 % |
-| 6-bit | 29,71 | 6,53 | 0,000912 | 0,000108 | 100,0 % |
-| 8-bit | 38,80 | 8,52 | 0,000300 | 0,000017 | 100,0 % |
+| Variante | Pesos (GiB) | Bits por peso | KL herramientas ↓ | Acuerdo top-1 en herramientas | Licencia |
+|---|---:|---:|---:|---:|---|
+| 3-bit Mixed | 17,11 | 3,76 | 0,007247 | 99,5 % | Apache 2.0 |
+| Agent Mixed | 19,00 | 4,17 | 0,001857 | 100,0 % | Apache 2.0 |
+| 4-bit | 20,62 | 4,53 | 0,001755 | 100,0 % | Apache 2.0 |
+| 5-bit | 25,17 | 5,53 | 0,000770 | 99,7 % | Apache 2.0 |
+| 6-bit | 29,71 | 6,53 | 0,000108 | 100,0 % | Apache 2.0 |
+| 8-bit | 38,80 | 8,52 | 0,000017 | 100,0 % | Apache 2.0 |
 
 ## Limitaciones y advertencias
 
-- Las pruebas de humo del autor no establecen paridad con benchmarks ni fiabilidad sostenida de agente; son solo comprobaciones básicas.
-- La calibración se realizó sobre una única transcripción sintética de 1.950 tokens y se evaluó con una única traza de herramientas; el propio autor señala que la evidencia es limitada para otras cargas de trabajo.
-- El control con asignaciones de bits barajadas fue mejor en respuestas cortas y en el último cuarto de posiciones de herramientas, lo que indica que la asignación por programación dinámica no domina en todos los regímenes.
-- Requiere cargar código personalizado (`quokka.py`) con `trust_remote_code=True`; el autor recomienda revisar el cargador antes de habilitarlo.
-- El límite de contexto de 262.144 tokens no es una recomendación de memoria: a 96 KiB por token en BF16, el coste de caché crece linealmente y supera la memoria de muchos equipos.
-- Otros front ends distintos de MLX-LM pueden no soportar la arquitectura Quokka sin implementación nativa.
-- No hay información sobre sesgos, riesgo de alucinación, idiomas soportados ni restricciones adicionales de licencia más allá de Apache 2.0.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia comunitaria de uso en producción.
+- La model card advierte explícitamente de que una única tarea de agente no permite establecer la calidad global del modelo como agente.
+- En la prueba en vivo, Agent Mixed alcanzó el límite de peticiones (22) antes de guardar el README y completó 3 de 4 archivos; además, uno de sus 16 tests pasó vacío.
+- La calibración se realizó sobre una sesión sintética de programación que comparte estructura con el conjunto de evaluación de herramientas, por lo que las métricas de KL en herramientas pueden estar optimistas. La permutación aleatoria de asignaciones MLP obtuvo mejor resultado en respuestas cortas y en el último cuarto de la traza.
+- Riesgo de alucinación y sesgos conocidos: no disponibles en la información proporcionada.
+- Idiomas soportados: no disponibles; no se puede garantizar cobertura multilingüe.
+- Requiere `trust-remote-code` por el cargador MLX personalizado (`quokka.py`); la model card recomienda revisar el código antes de habilitar código remoto.
+- En Macs de 36 GiB con otras aplicaciones abiertas, macOS emitió avisos de memoria en aproximadamente el 66 % de las muestras durante la prueba en vivo.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se deben conservar el tokenizador, la plantilla, la licencia y los avisos originales incluidos en el repositorio.
+- El recuento de parámetros de 40B no está verificado y no debe usarse para inferir el tamaño de los pesos ni la VRAM necesaria.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/VisualInference/Matilda-Quokka-1-40B-MLX-Agent-Mixed
-- Modelo base: https://huggingface.co/Maincode/Matilda-Quokka-1-40B/tree/86b1d4e3462822e60f077c1454d501cd24adfb15
-- Cargador MLX (quokka.py): https://huggingface.co/VisualInference/Matilda-Quokka-1-40B-MLX-Agent-Mixed/blob/main/quokka.py
+- Repositorio Hugging Face: https://huggingface.co/VisualInference/Matilda-Quokka-1-40B-MLX-Agent-Mixed
+- Modelo base: https://huggingface.co/Maincode/Matilda-Quokka-1-40B
+- Revisión concreta del modelo base citada en la model card: https://huggingface.co/Maincode/Matilda-Quokka-1-40B/tree/86b1d4e3462822e60f077c1454d501cd24adfb15
+- Cargador MLX personalizado: https://huggingface.co/VisualInference/Matilda-Quokka-1-40B-MLX-Agent-Mixed/blob/main/quokka.py
+- Colección con los seis builds MLX: https://huggingface.co/collections/VisualInference/matilda-quokka-1-40b-apple-silicon-mlx
 - Variante 3-bit Mixed: https://huggingface.co/VisualInference/Matilda-Quokka-1-40B-MLX-3bit-Mixed
 - Variante 4-bit: https://huggingface.co/VisualInference/Matilda-Quokka-1-40B-MLX-4bit
 - Variante 5-bit: https://huggingface.co/VisualInference/Matilda-Quokka-1-40B-MLX-5bit
 - Variante 6-bit: https://huggingface.co/VisualInference/Matilda-Quokka-1-40B-MLX-6bit
 - Variante 8-bit: https://huggingface.co/VisualInference/Matilda-Quokka-1-40B-MLX-8bit
+- Registro HTTP de la IANA citado en la prueba de agente: https://www.iana.org/assignments/http-status-codes/

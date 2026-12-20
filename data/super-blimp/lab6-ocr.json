@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "super-blimp/lab6-ocr",
+  "slug": "super-blimp-lab6-ocr",
+  "author": "super-blimp",
+  "url": "https://huggingface.co/super-blimp/lab6-ocr",
+  "created_at": "2026-12-20T16:39:12.000Z",
+  "updated_at": "2026-12-20T16:39:28.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en",
+    "ru"
+  ],
+  "tags": [
+    "safetensors",
+    "ocr",
+    "scene-text-recognition",
+    "crnn",
+    "ctc",
+    "iiit5k",
+    "en",
+    "ru",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 21838821,
+  "parameters_human": "21.8M",
+  "storage_bytes": 87377980,
+  "storage_human": "87 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

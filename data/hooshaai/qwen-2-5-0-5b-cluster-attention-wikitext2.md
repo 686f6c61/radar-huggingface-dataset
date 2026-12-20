@@ -2,98 +2,99 @@
 
 ## Resumen
 
-`Hooshaai/qwen-2.5-0.5b-cluster-attention-wikitext2` es un checkpoint experimental derivado de `Qwen/Qwen2.5-0.5B` en el que se ha realizado una "cirugía de atención": 18 de las 24 capas del decoder han sido sustituidas por el operador `cluster_attention` (ClusterAttention, familia sparse) de la librería NeuralOps, manteniendo las 6 capas restantes con la atención GQA original de Qwen2 como anclas de recuperación global. Tras la sustitución, el modelo fue destilado en dos etapas sobre WikiText-2 (`Salesforce/wikitext`, `wikitext-2-raw-v1`).
+`qwen-2.5-0.5b-cluster-attention-wikitext2` es un checkpoint experimental publicado por Hooshaai dentro del proyecto NeuralOps (Attention Surgery Zoo). Parte del modelo base `Qwen/Qwen2.5-0.5B` y sustituye 18 de sus 24 bloques de atencion por el operador `cluster_attention` (ClusterAttention, familia sparse), manteniendo 6 capas con la atencion GQA original de Qwen2 como anclas de recuperacion global. El resultado es un modelo de 535.364.224 parametros (0,5B) con topologia hibrida 3:1, pensado para explorar atencion subcuadratica en modelos causales pequenos.
 
-El objetivo del experimento es evaluar si un operador de atención subcuadrática/sparse puede reemplazar atención softmax estándar en un modelo causal compacto de 0,5B parámetros sin colapsar el rendimiento, y cuantificar el coste de recuperación mediante destilación de representaciones ocultas. El resultado es un modelo de investigación con una perplejidad post-destilación de 1045,39 en WikiText-2 frente a los 15,38 del profesor original: una brecha de casi dos órdenes de magnitud que evidencia que la sustitución degrada severamente la calidad del modelo.
+Tras la cirugia se aplico una destilacion de conocimiento en dos etapas sobre WikiText-2 (`Salesforce/wikitext`, `wikitext-2-raw-v1`), con el objetivo de recuperar la perplejidad perdida por el reemplazo de capas. El modelo esta orientado a investigacion sobre eficiencia de atencion y no a despliegue en produccion: su perplejidad post-destilacion (1.045,39) sigue muy lejos de la del profesor original (15,38).
 
-Es relevante ahora porque documenta de forma transparente y reproducible (RTX 3090, 24 GB, sin VRAM del profesor durante la destilación) el protocolo de "attention surgery" y sus límites prácticos, y porque publica todos los artefactos (pesos FP16 + adaptador) bajo licencia MIT, lo que permite reproducir y extender el experimento.
+Es relevante ahora porque documenta de forma reproducible un flujo de "attention surgery" con pesos completos en FP16 y telemetria de destilacion, util para quienes investigan atencion dispersa, clustering de tokens y destilacion de representaciones ocultas en modelos compactos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal tipo Qwen2 con topología híbrida 3:1 (18/24 capas con `cluster_attention`, 6/24 con GQA softmax nativa) |
-| Parametros totales | 535.364.224 (metadatos del Hub); 494M según la model card para el modelo base |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible explícitamente; el modelo base Qwen2.5-0.5B soporta 32.768 tokens |
-| Tipos de cuantizacion | No disponible (se publican pesos FP16 y adaptador; no se listan cuantizaciones GGUF/AWQ/GPTQ) |
-| Idiomas soportados | Inglés (`en`) |
+| Arquitectura | Transformer decoder causal Qwen2 con atencion hibrida: 18/24 capas con `cluster_attention` (sparse) y 6/24 con GQA softmax nativa |
+| Parametros totales | 535.364.224 (segun metadatos del Hub) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (heredada de Qwen2.5-0.5B; evaluado a longitud de secuencia 512) |
+| Tipos de cuantizacion | No disponible (pesos publicados en FP16 completo, 1021,18 MB, mas adaptador) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | Safetensors (FP16, 1021,18 MB) + adaptador |
+| Formato de pesos | Safetensors (FP16 completo + adaptador) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `Qwen/Qwen2.5-0.5B` (494M parámetros, 24 capas, dimensión oculta D=896, 14 cabezas de query, 2 cabezas KV, dimensión por cabeza 64, RoPE con theta=1.000.000, GQA). Sobre esa base se aplica una cirugía determinista `hybrid_3_1`: las capas con índices [0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14, 16, 17, 18, 20, 21, 22] usan `ClusterAttention` envuelto en `QwenAttentionAdapter`, mientras que las capas [3, 7, 11, 15, 19, 23] conservan la atención GQA softmax preentrenada. Cada capa transplantada hereda los tensores `q_proj`, `k_proj`, `v_proj` y `o_proj` del profesor, con expansión de cabezas KV de 2 a 14 y una única `o_proj` sin duplicar. El operador `ClusterAttention` soporta enmascarado causal, GQA, RoPE y despacho de kernel en tres niveles (CUDA / Triton / PyTorch). El entrenamiento de destilación se realizó con la arquitectura de caché offline de representaciones de NeuralOps en una NVIDIA GeForce RTX 3090 (24 GB), con 0 MB de VRAM del profesor.
+El modelo base es Qwen2.5-0.5B: 24 capas, dimension oculta D=896, 14 cabezas de consulta (H_q=14), 2 cabezas KV (H_kv=2), dimension por cabeza d_h=64, GQA y RoPE con theta=1.000.000. Sobre esa base, NeuralOps aplica una cirugia determinista con ratio `hybrid_3_1`: las capas [0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14, 16, 17, 18, 20, 21, 22] usan `cluster_attention` envuelto en `QwenAttentionAdapter`, mientras que las capas [3, 7, 11, 15, 19, 23] conservan la atencion GQA softmax preentrenada. Cada capa transplantada hereda los tensores `q_proj`, `k_proj`, `v_proj` y `o_proj` del profesor, con expansion de cabezas KV de 2 a 14 y una unica `o_proj` sin duplicar. El operador `cluster_attention` soporta mascara causal, GQA y RoPE, y dispone de despacho de kernels en tres niveles (CUDA / Triton / PyTorch).
 
-La destilación consta de dos etapas: la etapa 1 (30% del presupuesto, 114 pasos) congela el backbone y entrena solo módulos de atención y layer norms con AdamW (lr=2.0e-4, weight decay 0.01, clipping 1.0), pesos maestros FP32 con AMP FP16, minimizando MSE por capa más 0,25·(1 − coseno entre estados ocultos del estudiante y del profesor); la etapa 2 (70% del presupuesto, 262 pasos) realiza destilación end-to-end de representaciones. La perplejidad del estudiante pasa de 440.626,27 en zero-shot tras la cirugía a 1045,39 tras la destilación, una reducción relativa del 99,76%, pero todavía muy lejos de los 15,38 del profesor.
+El entrenamiento consiste en una destilacion de representaciones ocultas en dos etapas, ejecutada en una NVIDIA GeForce RTX 3090 de 24 GB con cache offline de representaciones del profesor (0 MB de VRAM del profesor en GPU). La etapa 1 (30% del presupuesto, 114 pasos) congela embeddings, MLP y `lm_head` y entrena solo atencion y layer norms con AdamW (lr=2,0e-4, weight_decay=0,01, clipping 1,0), pesos maestros FP32 con AMP FP16 y `GradScaler`, minimizando MSE por capa mas 0,25 * (1 - coseno) entre estados ocultos del estudiante y del profesor. La etapa 2 (70% del presupuesto, 262 pasos) realiza destilacion end-to-end de representaciones con alineamiento por capa mas estricto.
 
 ## Capacidades
 
-- Generación de texto causal en inglés, tarea principal del pipeline `text-generation`.
-- Conversación multi-turno básica (el modelo base está etiquetado como `conversational`).
-- Enmascarado causal autorregresivo con soporte de RoPE y GQA en las capas nativas.
-- Despacho de kernel en tres niveles (CUDA, Triton, PyTorch) para `cluster_attention`.
-- No se documentan capacidades de tool calling, function calling, uso de agentes, razonamiento multi-paso, visión, audio ni modo "thinking".
-- Capacidad multilingüe limitada al inglés según los metadatos (`language: en`).
-- La calidad efectiva de generación es muy baja en la práctica (perplejidad 1045,39), por lo que estas capacidades son nominales más que operativas.
+- Generacion de texto causal autoregresiva en ingles.
+- Razonamiento y conversacion basicos, heredados del modelo base Qwen2.5-0.5B, aunque degradados por la cirugia y la destilacion.
+- Soporte de atencion causal con RoPE y GQA en las capas ancla.
+- Atencion dispersa mediante clustering de tokens en 18 de las 24 capas.
+- No se declara soporte de tool calling ni function calling en la informacion disponible.
+- No se declara modo de razonamiento extendido ni etiquetas think.
+- No se declara soporte de vision ni audio.
+- Capacidad multilingue limitada al ingles segun el campo `language`.
 
 ## Casos de uso
 
-- Investigación sobre atención sparse y subcuadrática: el checkpoint sirve como banco de pruebas reproducible para medir el impacto de sustituir atención softmax por `ClusterAttention` en un modelo causal pequeño, comparando perplejidad pre y post destilación.
-- Reproducción de experimentos de "attention surgery": los artefactos (pesos FP16 + adaptador, protocolo de destilación con hiperparámetros y presupuesto de pasos) permiten replicar la cirugía `hybrid_3_1` y variar el ratio o los índices de capas transplantadas.
-- Desarrollo de kernels y operadores: útil para validar el despacho CUDA/Triton/PyTorch de `ClusterAttention` con enmascarado causal, GQA y RoPE en un modelo real de 24 capas.
-- Estudio de destilación de representaciones ocultas: el par profesor (Qwen2.5-0.5B, PPL 15,38) y estudiante (PPL 1045,39) sirve para analizar curvas de recuperación y técnicas de alineación de subespacios.
-- Benchmarking de eficiencia en hardware consumer: al ejecutarse en una RTX 3090 de 24 GB, permite medir latencia y memoria de operadores sparse frente a softmax en GPUs de gama alta consumer.
-- Docencia y divulgación técnica: ejemplo claro de cómo una modificación arquitectónica agresiva degrada un LM y de cómo la destilación recupera solo parcialmente el rendimiento.
-- No se recomienda su uso en producción para generación de texto, atención al cliente, código o cualquier tarea que requiera calidad lingüística, dado el nivel de perplejidad.
+- Investigacion en atencion subcuadratica: sirve como punto de partida reproducible para comparar `cluster_attention` frente a GQA softmax en un modelo de 0,5B, midiendo perplejidad en WikiText-2 con el mismo protocolo (secuencia 512, batch 8, grad_accum 4).
+- Experimentos de "attention surgery": permite estudiar el impacto de reemplazar capas de atencion por operadores sparse y analizar que capas actuan como anclas de recuperacion global (las 6 capas GQA preservadas).
+- Destilacion de representaciones ocultas: el checkpoint documenta una receta en dos etapas con cache offline de profesor, reutilizable para destilar otros modelos pequenos en GPUs de consumo de 24 GB.
+- Benchmarking de perplejidad: util como caso de estudio de recuperacion tras cirugia (de 440.626,27 a 1.045,39 de PPL, reduccion relativa del 99,76%) en pipelines de evaluacion de eficiencia.
+- Prototipado de kernels CUDA/Triton/PyTorch: el despacho en tres niveles del operador permite validar implementaciones de atencion dispersa en hardware consumer.
+- Docencia y formacion: ejemplo practico de topologia hibrida 3:1 y de herencia de pesos de proyecciones en modelos compactos.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados) en WikiText-2 (`wikitext-2-raw-v1`, split validation, longitud de secuencia 512, batch_size=8, grad_accum=4) sobre NVIDIA GeForce RTX 3090 24 GB:
+Resultados declarados por el autor (no verificados) en WikiText-2 (`wikitext-2-raw-v1`, split validation), longitud de secuencia 512:
 
 | Metrica | Valor | Notas |
 |---|---:|---|
-| Perplejidad del profesor (`Qwen/Qwen2.5-0.5B`) | 15,38 | Referencia GQA softmax causal exacta |
-| Perplejidad estudiante zero-shot (pre-KD) | 440.626,27 | Inmediatamente tras transplantar 18/24 capas |
-| Perplejidad estudiante post-KD | 1.045,39 | Tras destilación en 2 etapas |
-| Delta absoluto de perplejidad | −439.580,89 | Cambio logrado por la destilación |
-| Reducción relativa de perplejidad | 99,76% | Recuperación desde el pico post-cirugía |
+| Perplejidad del profesor (`Qwen/Qwen2.5-0.5B`) | 15,38 | Referencia GQA softmax causal |
+| Perplejidad del estudiante zero-shot tras cirugia | 440.626,27 | Inmediatamente tras el transplante de 18/24 capas |
+| Perplejidad post-destilacion | 1.045,39 | Tras destilacion en dos etapas |
+| Delta absoluto de perplejidad | -439.580,89 | Cambio logrado por destilacion |
+| Reduccion relativa de perplejidad | 99,76% | Recuperacion desde el pico post-cirugia |
+
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16: aproximadamente 1,1 GB de pesos (1021,18 MB) más overhead de activaciones y KV cache; el entrenamiento de destilación se realizó en una RTX 3090 de 24 GB.
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM para inferencia en FP16; RTX 3090 (24 GB) fue la hardware de referencia para la destilación.
-- Cabe en GPU consumer: sí, en GPUs consumer de gama media y alta (por ejemplo RTX 3060 en adelante) en FP16, y en GPUs de 4-8 GB si se cuantiza (aunque no se publican cuantizaciones oficiales).
-- Opciones de despliegue: la librería declarada es `neuralops`; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, y el operador `cluster_attention` requiere el paquete NeuralOps para ejecutarse.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 1,1 GB en FP16 para los pesos (1021,18 MB) mas el adaptador y el overhead de activaciones; en cuantizacion de 8 bits o 4 bits no se proporcionan artefactos, pero el modelo cabria en menos de 1 GB.
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM para FP16; el autor uso una NVIDIA GeForce RTX 3090 de 24 GB para la destilacion.
+- Cabe en GPU de consumo: si, en RTX 3060, RTX 4060, RTX 4090 y similares.
+- Opciones de despliegue: la libreria declarada es `neuralops`, necesaria para cargar el operador `cluster_attention`; no se declara compatibilidad con vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Perplejidad WikiText-2 | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Hooshaai/qwen-2.5-0.5b-cluster-attention-wikitext2 | 535M (494M base) | No disponible (base: 32.768) | 1.045,39 (post-KD, autor) | MIT | Hugging Face |
-| Qwen/Qwen2.5-0.5B (profesor) | 494M | 32.768 | 15,38 (referencia del autor) | Apache 2.0 (modelo base) | Hugging Face |
-| Alternativas de ~0,5B | No disponible | No disponible | No disponible | No disponible | No disponible |
+|---|---:|---|---:|---|---|
+| `Hooshaai/qwen-2.5-0.5b-cluster-attention-wikitext2` | 535.364.224 | No disponible | 1.045,39 (post-KD, autor) | MIT | Hugging Face |
+| `Qwen/Qwen2.5-0.5B` (profesor) | ~494M | No disponible en la informacion | 15,38 (referencia del autor) | No disponible en la informacion | Hugging Face |
+| Otros modelos de 0,5B | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se han publicado en la información disponible comparativas con otros modelos de 0,5B (SmolLM2-360M, Gemma-2-2B, etc.); los únicos datos contrastables son los del propio profesor Qwen2.5-0.5B.
+La comparativa se limita al modelo base, ya que la informacion proporcionada no incluye otros modelos de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Degradación severa de calidad: la perplejidad post-destilación (1045,39) es unas 68 veces la del profesor (15,38); el modelo no es apto para generación de texto fiable.
-- Riesgo alto de alucinación y texto incoherente derivado de la cirugía de atención y de la recuperación incompleta tras la destilación.
-- Sesgos conocidos: no documentados; hereda los del modelo base Qwen2.5-0.5B, no evaluados en esta ficha.
-- Limitación de idioma: solo inglés según los metadatos; sin capacidades multilingües declaradas.
-- Limitación de contexto: no se especifica la longitud de contexto efectiva tras la cirugía; la destilación se realizó a secuencia 512, por lo que el comportamiento más allá de esa longitud no está validado.
-- Restricciones de licencia: MIT para este checkpoint; el modelo base Qwen2.5-0.5B tiene su propia licencia (Apache 2.0) que debe respetarse al redistribuir o derivar.
-- Dependencia de la librería NeuralOps para ejecutar `cluster_attention`; no hay pesos GGUF ni cuantizaciones oficiales, lo que dificulta el despliegue en entornos estándar.
-- Benchmarks declarados por el autor y marcados como no verificados (`verified: false`); no hay evaluación en MMLU, HumanEval, GSM8K ni otras tareas estándar.
-- Uso en producción desaconsejado: el modelo es un artefacto de investigación sobre atención sparse, no un modelo listo para servicio.
+- La perplejidad post-destilacion (1.045,39) es aproximadamente 68 veces mayor que la del profesor (15,38), lo que indica una degradacion severa de la calidad del lenguaje; no es adecuado para produccion.
+- El modelo solo declara soporte de ingles; el rendimiento en otros idiomas no esta evaluado.
+- La evaluacion se limita a WikiText-2 a longitud de secuencia 512; no hay datos sobre contextos largos ni sobre tareas generativas abiertas.
+- Riesgo elevado de alucinacion y de texto incoherente por la perdida de capacidad tras la cirugia y la destilacion parcial.
+- Requiere la libreria `neuralops` para cargar el operador `cluster_attention`; no es compatible directamente con stacks estandar como transformers sin el adaptador.
+- La licencia MIT se aplica al repositorio NeuralOps; deben revisarse las condiciones del modelo base Qwen2.5-0.5B para uso comercial.
+- Los resultados de benchmarks son declarados por el autor y no estan verificados (`verified: false`).
+- No se proporcionan artefactos cuantizados (GGUF, GPTQ, AWQ), lo que limita el despliegue en entornos sin FP16.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Hooshaai/qwen-2.5-0.5b-cluster-attention-wikitext2
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B
-- Librería NeuralOps (repositorio): https://github.com/tahamajs/NeuralOps
-- Implementación de ClusterAttention: https://github.com/tahamajs/NeuralOps/blob/main/neuralops/layers/sparse/cluster_attention.py
-- Licencia: https://github.com/tahamajs/NeuralOps/blob/main/LICENSE
+- Repositorio NeuralOps: https://github.com/tahamajs/NeuralOps
+- Licencia NeuralOps: https://github.com/tahamajs/NeuralOps/blob/main/LICENSE
+- Implementacion de ClusterAttention: https://github.com/tahamajs/NeuralOps/blob/main/neuralops/layers/sparse/cluster_attention.py
 - Dataset WikiText-2: https://huggingface.co/datasets/Salesforce/wikitext

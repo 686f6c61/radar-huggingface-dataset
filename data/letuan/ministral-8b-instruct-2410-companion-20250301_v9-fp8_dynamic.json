@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "letuan/Ministral-8B-Instruct-2410-companion-20250301_v9-FP8_DYNAMIC",
+  "slug": "letuan-ministral-8b-instruct-2410-companion-20250301_v9-fp8_dynamic",
+  "author": "letuan",
+  "url": "https://huggingface.co/letuan/Ministral-8B-Instruct-2410-companion-20250301_v9-FP8_DYNAMIC",
+  "created_at": "2026-12-20T17:25:59.000Z",
+  "updated_at": "2026-12-20T17:29:24.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "mistral",
+    "license:apache-2.0",
+    "compressed-tensors",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 8019808256,
+  "parameters_human": "8.02B",
+  "storage_bytes": 9113795856,
+  "storage_human": "9.1 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

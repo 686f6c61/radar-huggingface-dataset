@@ -1,96 +1,112 @@
 # ray0rf1re/HyperNix.3-mini
 
 ## Resumen
-HyperNix.3-mini es un modelo de lenguaje decoder-only de 48,7 millones de parámetros desarrollado por ray0rf1re, entrenado desde cero sobre 873,66 millones de tokens (aproximadamente 17,9 tokens por parámetro) utilizando exclusivamente una tarjeta gráfica de consumo GTX 1080 durante 12 días y 3 horas. Emplea una arquitectura propia denominada hyperNix0x-v2, con 8 capas, dimensión de modelo 512, atención con query agrupada (GQA 8/2), SwiGLU, RMSNorm y RoPE, además de un vocabulario BPE a nivel de byte de 32.000 tokens entrenado específicamente sobre el corpus.
 
-El modelo se distribuye como checkpoint base (no instruido, sin RLHF ni alineación) y su propósito principal no es competir en tareas de conocimiento o razonamiento, sino servir como artefacto reproducible y honesto de un entrenamiento completo en hardware asequible. Su contexto máximo es de 512 tokens, lo que limita su aplicabilidad en producción, pero lo hace útil para experimentación, docencia e investigación sobre pipelines de preentrenamiento de bajo coste.
+HyperNix.3-mini es un modelo de lenguaje decoder-only de 48,7 millones de parámetros, desarrollado por el usuario ray0rf1re y entrenado desde cero sobre 873,6 millones de tokens del dataset HuggingFaceFW/fineweb-edu. Su principal singularidad es el proceso de entrenamiento: se llevó a cabo íntegramente en una única GPU de consumo NVIDIA GTX 1080 (arquitectura Pascal) durante 12 días y 3 horas, con precisión fp32 y un tokenizador BPE de 32.000 tokens entrenado específicamente sobre el mismo corpus.
 
-Es relevante ahora porque demuestra que es viable entrenar un modelo desde inicialización aleatoria hasta pesos finales en una GPU Pascal sin bf16, con fp32, y con un tokenizador propio, todo reproducible mediante scripts incluidos en el repositorio. La licencia Apache 2.0 facilita su reutilización y estudio.
+El modelo emplea la arquitectura propietaria `hyperNix0x-v2`, un transformer estándar con normalización RMSNorm, embeddings posicionales rotatorios (RoPE), atención con consultas agrupadas (GQA 8/2) y bloque feed-forward SwiGLU, con embeddings de entrada y salida compartidos. Su ventana de contexto es de 512 tokens y se distribuye bajo licencia Apache 2.0 en formato safetensors, con el formato de pesos nativo de la librería `hypernix`.
+
+Se trata de un modelo base sin ajuste de instrucciones, RLHF ni alineación, por lo que su función es la finalización de texto y no el diálogo ni el seguimiento de instrucciones. Su relevancia radica en ser un artefacto reproducible y honesto de un entrenamiento completo en hardware de consumo, útil para experimentación educativa y como referencia de entrenamiento a pequeña escala, no como alternativa competitiva a modelos de mayor tamaño.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | hyperNix0x-v2 (decoder-only transformer: 8 capas, d_model 512, GQA 8/2, SwiGLU, RMSNorm, RoPE) |
-| Parametros totales | 48.706.048 (48,7M) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | hyperNix0x-v2 (transformer decoder-only, 8 capas, d_model 512, GQA 8/2, SwiGLU, RMSNorm, RoPE) |
+| Parametros totales | 48.706.048 (48,7 M) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 512 tokens |
-| Tipos de cuantizacion | no disponible (pesos publicados en fp32; no se documentan cuantizaciones GGUF/INT8) |
-| Idiomas soportados | inglés (en) |
+| Tipos de cuantizacion | No disponible (entrenado en fp32; no se documentan cuantizaciones publicadas) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors y model.pt (PyTorch); tokenizador compatible con transformers |
+| Formato de pesos | safetensors (repo de 0,4 GB); el codigo de ejemplo tambien carga model.pt |
+| Vocabulario | 32.000 tokens, BPE a nivel de byte entrenado desde cero sobre el corpus |
+| Precision de entrenamiento | fp32 (Pascal no soporta bf16) |
+| Hardware de entrenamiento | 1x NVIDIA GTX 1080 |
+| Tiempo de entrenamiento | 12 dias y 3 horas |
+| Computo de entrenamiento | ~2,55e17 FLOPs |
 
 ## Arquitectura y entrenamiento
-El modelo sigue una arquitectura transformer decoder-only con normalización RMSNorm en modo pre-norm, embeddings posicionales rotatorios (RoPE con theta 100.000), atención con query agrupada (8 cabezas de query y 2 de key-value, ratio 4:1, dimensión de cabeza 64) y bloque feed-forward SwiGLU con dimensión intermedia 2203. Los embeddings de entrada están atados a la cabeza de salida, y la matriz de embeddings representa aproximadamente el 34% de todos los parámetros. El vocabulario es un BPE a nivel de byte de 32.000 tokens, entrenado desde cero sobre el mismo corpus.
 
-El entrenamiento se realizó sobre el dataset HuggingFaceFW/fineweb-edu con 873.660.416 tokens, en precisión fp32 (la GTX 1080 no soporta bf16 y ejecuta GEMM en fp16 a 1/64 de velocidad), durante 12 días y 3 horas, con un coste computacional aproximado de 2,55e17 FLOPs. No hubo destilación, fine-tuning de checkpoints ajenos ni RLHF/DPO. Una innovación destacable es la inclusión de una nota técnica sobre atención con ventana deslizante: el modelo se entrenó con `use_sliding_window=false` y la versión de `hypernix.training.brewer` usada combinaba máscaras causal y de ventana con `torch.maximum`, lo que permitía fuga de futuro en capas impares si se activaba SWA; el script de entrenamiento incluye una corrección y desactiva SWA por defecto.
+`hyperNix0x-v2` es un transformer decoder-only convencional con pre-norm RMSNorm (eps 1e-05), RoPE con theta 100.000, atención GQA con 8 cabezas de consulta y 2 de clave-valor (ratio 4:1), dimensión de cabeza 64 y bloque feed-forward SwiGLU de dimensión 2203. Los embeddings de entrada están atados a la cabeza de salida y representan el 34 % de todos los parámetros del modelo. La longitud máxima de contexto es de 512 tokens.
+
+El entrenamiento partió de inicialización aleatoria (sin destilación ni fine-tuning de checkpoints ajenos) sobre 873.660.416 tokens de fineweb-edu, lo que equivale a aproximadamente 17,9 tokens por parámetro. Se ejecutó en una sola GTX 1080 en fp32, ya que Pascal carece de bf16 y ejecuta las GEMM en fp16 a 1/64 de velocidad. No hubo RLHF, DPO ni ajuste de instrucciones: es un modelo base puro.
+
+Un detalle técnico destacable y documentado por el autor: el modelo se entrenó con `use_sliding_window=false` y debe cargarse así. La versión de `hypernix.training.brewer` contra la que se entrenó combina las máscaras causal y de ventana deslizante con `torch.maximum`, lo que en máscaras aditivas conserva la menos enmascarada; activar SWA permitiría a cada consulta de las capas impares ver hasta `sliding_window_size - 1` tokens de su propio futuro. El script de entrenamiento del repositorio incluye una forward de atención corregida y desactiva SWA por defecto.
 
 ## Capacidades
-- Generación de texto autoregresiva (completado de texto), únicamente en inglés.
-- No es un modelo instruido: no sigue instrucciones, no mantiene conversaciones ni responde preguntas de forma fiable.
-- Sin soporte documentado de tool calling ni function calling.
-- Sin soporte de agentes ni razonamiento multi-paso.
-- Sin capacidades multimodales (visión, audio) ni modo de razonamiento explícito.
-- Capacidad multilingüe limitada al inglés.
-- Entrenado con contexto máximo de 512 tokens, lo que restringe tareas que requieran contexto largo.
-- Su valor práctico reside en la reproducibilidad y en servir como base para experimentación, no en tareas de conocimiento o sentido común.
+
+- Generación de texto autoregresiva (finalización de texto), su única función prevista.
+- No sigue instrucciones ni mantiene conversaciones: es un modelo base sin ajuste instructivo.
+- No dispone de tool calling, function calling ni soporte de agentes.
+- No dispone de modo de razonamiento (thinking) ni de capacidades de visión o audio.
+- Soporte multilingüe limitado al inglés, con tokenizador entrenado sobre corpus en inglés.
+- Contexto máximo de 512 tokens, insuficiente para tareas de contexto largo.
 
 ## Casos de uso
-- Investigación sobre preentrenamiento de bajo coste: el modelo y sus scripts permiten reproducir un pipeline completo (tokenizador, arquitectura, entrenamiento, evaluación) en una sola GPU de consumo, útil para estudiar decisiones de diseño como GQA, SwiGLU o RoPE a pequeña escala.
-- Docencia en arquitecturas transformer: con 8 capas y 48,7M de parámetros, el modelo es lo bastante pequeño para inspeccionar pesos, activaciones y atención en un portátil o en una GPU modesta, facilitando explicaciones prácticas de GQA, RMSNorm o embeddings atados.
-- Experimentación con tokenizadores propios: al incluir un BPE de 32.000 tokens entrenado desde cero, sirve para comparar decisiones de tokenización frente a tokenizadores preentrenados en tareas de modelado de lenguaje a pequeña escala.
-- Generación de texto de dominio específico tras fine-tuning: aunque el checkpoint base no sigue instrucciones, puede adaptarse mediante fine-tuning supervisado en un corpus concreto (por ejemplo, titulares o descripciones de producto) con coste reducido.
-- Evaluación comparativa de harness: el repositorio incluye `bench_hypernix3_mini.py` con lm-evaluation-harness v0.4.13, útil como ejemplo reproducible de cómo medir perplejidad y tareas de opción múltiple en modelos pequeños.
-- Pruebas de despliegue en hardware limitado: al ocupar 0,19 GB en fp32, puede ejecutarse en CPU, en GPUs integradas o en tarjetas antiguas para validar pipelines de inferencia (PyTorch, hypernix) antes de escalar a modelos mayores.
-- Estudio de fallos de atención con ventana deslizante: la nota técnica sobre la máscara combinada con `torch.maximum` convierte al modelo en un caso práctico para analizar bugs sutiles en implementaciones de atención.
+
+- Experimentación educativa en entrenamiento de LLM: reproducible de principio a fin en una GPU de consumo, sirve para estudiar el pipeline completo (tokenizador, preentrenamiento, evaluación con lm-evaluation-harness) sin infraestructura de datacenter.
+- Investigación sobre tokenizadores: permite analizar el impacto de un vocabulario BPE de 32.000 tokens entrenado desde cero sobre un corpus concreto.
+- Referencia de línea base en ablaciones: útil como punto de partida para comparar cambios de arquitectura (GQA, SwiGLU, RoPE) a escala pequeña y bajo presupuesto.
+- Pruebas de infraestructura de inferencia: su huella reducida (0,19 GB en fp32) permite validar pipelines de despliegue, scripts de carga y cuantización en entornos con recursos mínimos.
+- Generación de texto de relleno o completado en demos y prototipos donde no se requiere calidad lingüística alta ni seguimiento de instrucciones.
+- Estudio de fallos de atención: el caso documentado de la máscara SWA lo convierte en un ejemplo práctico para investigar errores de enmascaramiento en transformers.
 
 ## Benchmarks y rendimiento
-Los datos publicados corresponden a una evaluación parcial con `--limit 500` (500 documentos por tarea) mediante lm-evaluation-harness v0.4.13, en zero-shot, con precisión normalizada por longitud (`acc_norm`) en tareas de opción múltiple y perplejidad a nivel de palabra en wikitext. Las cifras de referencia son las de un modelo aleatorio, no las de otros modelos entrenados.
 
-| Tarea (0-shot) | hypernix.3-mini | Aleatorio |
+Los datos publicados provienen de una pasada parcial con `--limit 500` por tarea mediante EleutherAI lm-evaluation-harness v0.4.13, ejecutada el 2026-09-25 en una GTX 1080. El autor indica que deben tratarse como indicativos y que las tareas de conocimiento y sentido común no son competitivas a esta escala.
+
+| Tarea (0-shot) | hypernix.3-mini | Baseline aleatorio |
 |---|---|---|
-| hellaswag | no disponible (—) | 25 |
-| arc_easy | no disponible (—) | 25 |
-| arc_challenge | no disponible (—) | 25 |
-| piqa | no disponible (—) | 50 |
-| winogrande | no disponible (—) | 50 |
-| openbookqa | no disponible (—) | 25 |
-| lambada_openai | no disponible (—) | no disponible |
-| wikitext (perplejidad ↓) | 13503,4 | no disponible |
+| hellaswag | — | 25 |
+| arc_easy | — | 25 |
+| arc_challenge | — | 25 |
+| piqa | — | 50 |
+| winogrande | — | 50 |
+| openbookqa | — | 25 |
+| lambada_openai | — | — |
+| wikitext ppl (↓) | 13503,4 | — |
 
 | Huella | hypernix.3-mini |
 |---|---|
-| Parámetros | 48,7M |
-| Pesos en fp32 | 0,19 GB |
-| VRAM pico en decodificación de 1 stream | no disponible |
-| Tokens/s en decodificación | no disponible |
+| Parametros | 48,7 M |
+| Pesos (fp32) | 0,19 GB |
+| VRAM pico, decodificacion 1 stream | — |
+| Decodificacion tok/s | — |
 
-El autor indica explícitamente que, con 48,7M de parámetros y 0,87B de tokens, obtener puntuaciones cercanas al azar en las tareas de opción múltiple más difíciles es el resultado esperado y no un defecto. No se han publicado cifras de benchmarks frente a modelos comparables en la información disponible.
+Las celdas con guion indican valores no publicados en la información disponible. El autor señala que las puntuaciones cercanas al azar en las tareas de opción múltiple más difíciles son el resultado esperado con 48,7 M de parámetros y 0,87 B de tokens, no un defecto.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: aproximadamente 0,19 GB en fp32 para los pesos; el consumo total con activaciones y caché KV es bajo, aunque no se documenta la cifra exacta de VRAM pico.
-- GPU recomendadas: el modelo se entrenó en una NVIDIA GTX 1080 (Pascal, sin bf16); para inferencia cabe en cualquier GPU con al menos 1 GB de VRAM, incluidas tarjetas integradas y GPUs de consumo antiguas.
-- Cabe en GPU de consumo: sí, en cualquier GPU de consumo moderna o antigua (GTX 1080, RTX 20/30/40, etc.) e incluso en CPU.
-- Opciones de despliegue: la librería `hypernix` (función `preheat_brewed`), PyTorch puro con `BrewerModel` y `transformers.AutoTokenizer`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+
+- VRAM estimada para inferencia: aproximadamente 0,19 GB en fp32 según el tamaño de los pesos; el pico real con activaciones y KV cache para contexto 512 es bajo pero no está publicado.
+- GPU recomendadas: cualquier GPU con al menos ~1 GB de VRAM; el propio autor lo entrenó y evaluó en una GTX 1080.
+- Cabe holgadamente en GPU de consumo (GTX 1080, RTX 3060, RTX 4090, etc.) y probablemente en CPU.
+- Opciones de despliegue: librería `hypernix` (carga con `preheat_brewed`) o PyTorch plano con `BrewerModel` y `AutoTokenizer` de transformers; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
-No se han publicado comparativas con otros modelos en la información disponible. El autor menciona que el modelo es "varias veces más pequeño" que las líneas base más pequeñas consideradas, pero no identifica ni aporta cifras de dichos modelos. Como referencia estructural, se trata de un modelo de 48,7M de parámetros con contexto de 512 tokens y licencia Apache 2.0, una combinación poco habitual entre modelos publicados, por lo que no se dispone de alternativas directamente comparables con datos verificables en la información disponible.
+
+No se han publicado comparativas con modelos de la misma categoría en la información disponible. El autor incluye baselines en la evaluación, pero sus valores no aparecen en los datos proporcionados. Como referencia de categoría, modelos base de tamaño comparable (decenas de millones de parámetros, entrenados sobre corpus web) no se detallan aquí por falta de datos verificables.
+
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| hypernix.3-mini | 48,7 M | 512 | Apache 2.0 | Hugging Face |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-- Es un modelo base sin instrucción, chat, RLHF ni alineación: no sigue instrucciones y no responde preguntas de forma fiable.
-- Riesgo elevado de alucinación y de generar texto incoherente, especialmente fuera de dominios representados en fineweb-edu.
-- Contexto máximo de 512 tokens, insuficiente para tareas que requieran ventanas largas.
-- Solo inglés; no hay capacidades multilingües documentadas.
-- Rendimiento cercano al azar en tareas de conocimiento y sentido común, según el propio autor.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo no está diseñado para producción sin fine-tuning previo.
-- Advertencia técnica importante: el modelo se entrenó con `use_sliding_window=false`; activar la atención con ventana deslizante en la versión de `hypernix.training.brewer` usada durante el entrenamiento provoca fuga de futuro en capas impares debido a la combinación de máscaras con `torch.maximum`. Debe cargarse con SWA desactivada o con la versión corregida del script.
-- Los benchmarks publicados son parciales (`--limit 500`) y deben tratarse como indicativos.
-- El repositorio tiene muy poca tracción (54 descargas, 1 like) y no se documenta soporte de la comunidad ni mantenimiento continuado; el autor indica una nueva versión (`Compactbot/hypernix-3.1-mini`).
+
+- Es un modelo base sin ajuste instructivo, RLHF ni alineación: no sigue instrucciones ni responde preguntas de forma fiable.
+- Riesgo alto de alucinación y de texto incoherente: con 48,7 M de parámetros y 0,87 B de tokens, el conocimiento factual es mínimo.
+- Contexto limitado a 512 tokens, insuficiente para tareas de contexto largo o documentos extensos.
+- Monolingüe en inglés; no hay soporte documentado de castellano ni de otros idiomas.
+- La evaluación publicada es parcial (`--limit 500`) y con muchas celdas sin valor; no debe extrapolarse a rendimiento en producción.
+- Caveat técnico de carga: debe usarse `use_sliding_window=false`; activar SWA con la versión de `hypernix.training.brewer` contra la que se entrenó provoca fuga de futuro en las capas impares.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo no es adecuado para aplicaciones en producción que requieran calidad o fiabilidad.
+- El autor marca una nueva versión (`Compactbot/hypernix-3.1-mini`), por lo que este checkpoint puede quedar obsoleto.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/ray0rf1re/HyperNix.3-mini
 - Dataset de entrenamiento: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
 - lm-evaluation-harness: https://github.com/EleutherAI/lm-evaluation-harness
 - Nueva versión indicada por el autor: https://huggingface.co/Compactbot/hypernix-3.1-mini
-- Banner del modelo: https://huggingface.co/spaces/ray0rf1re/HyperNix/resolve/main/banner.png

@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "yanshi-robotics/so101-qwen35-9b-action-block-sort-v1-runs",
+  "slug": "yanshi-robotics-so101-qwen35-9b-action-block-sort-v1-runs",
+  "author": "yanshi-robotics",
+  "url": "https://huggingface.co/yanshi-robotics/so101-qwen35-9b-action-block-sort-v1-runs",
+  "created_at": "2026-12-20T19:34:16.000Z",
+  "updated_at": "2026-12-20T19:36:00.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "robotics",
+  "library": null,
+  "languages": [],
+  "tags": [
+    "robotics",
+    "embodied-ai",
+    "so-101",
+    "action-blocks",
+    "qwen3.5",
+    "training-runs",
+    "base_model:Qwen/Qwen3.5-9B",
+    "base_model:finetune:Qwen/Qwen3.5-9B",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 115911,
+  "storage_human": "115911 B",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.5-9B",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "The Overlooked Importance of MetaGovernance in Enhancing …",
+      "url": "https://bestdapps.com/blogs/news/the-overlooked-importance-of-metagovernance-in-enhancing-decentralized-autonomous-organizations-unlocking-new-governance-paradigms-in-the-blockchain-ecosystem",
+      "snippet": "May 16, 2025 · Part 1 – Introducing the Problem The Overlooked Importance of MetaGovernance in Enhancing Decentralized …"
+    }
+  ]
+}

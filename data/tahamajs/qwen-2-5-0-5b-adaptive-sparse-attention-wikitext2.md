@@ -2,98 +2,99 @@
 
 ## Resumen
 
-`qwen-2.5-0.5b-adaptive-sparse-attention-wikitext2` es un checkpoint experimental publicado por el usuario `tahamajs` dentro del proyecto NeuralOps Attention Surgery Zoo. Se trata de un transplante quirúrgico del modelo base Qwen2.5-0.5B (494 millones de parametros, 24 capas de decoder, dimension oculta 896, 14 cabezas de query y 2 de clave/valor) en el que 18 de las 24 capas de atencion han sido sustituidas por el operador `AdaptiveSparseAttention` de la libreria NeuralOps, mientras que 6 capas conservan la atencion GQA softmax original de Qwen2.
+`tahamajs/qwen-2.5-0.5b-adaptive-sparse-attention-wikitext2` es un checkpoint experimental de `Qwen/Qwen2.5-0.5B` en el que se han sustituido quirúrgicamente 18 de las 24 capas de atención del decoder por el operador `AdaptiveSparseAttention` de la librería NeuralOps, manteniendo las 6 capas restantes con la atención GQA softmax original de Qwen2. El resultado es un modelo híbrido 3:1 (75 % atención dispersa adaptativa, 25 % atención GQA nativa) que conserva la arquitectura base de 494 millones de parámetros, 24 capas, dimensión oculta 896, 14 cabezas de consulta y 2 cabezas KV.
 
-El objetivo del experimento es evaluar si un esquema hibrido de atencion dispersa adaptativa (ratio 3:1, es decir, 75 por ciento de capas transplantadas frente a 25 por ciento nativas) puede mantener la calidad del modelo tras una destilacion de conocimiento en dos etapas sobre WikiText-2. El resultado medido es una perplejidad de 2.738,78 en el split de validacion, frente a los 15,38 del modelo profesor original: una degradacion severa que convierte este checkpoint en una pieza de investigacion sobre cirugia de atencion, no en un modelo listo para produccion.
+El propósito del modelo no es ofrecer una alternativa lista para producción a Qwen2.5-0.5B, sino servir como banco de pruebas reproducible de "atención quirúrgica" (*attention surgery*) y destilación de representaciones ocultas sobre un modelo causal compacto. Tras el trasplante, la perplejidad en WikiText-2 se dispara a 244 977,47 y, después de una destilación en dos etapas, baja a 2738,78, lo que supone una reducción relativa del 98,88 % pero sigue estando muy lejos del baseline del profesor (15,38).
 
-Es relevante ahora porque documenta de forma transparente el coste de sustituir atencion cuadratica por operadores subcuadraticos en modelos pequenos, con telemetria completa del proceso (perplejidad pre-destilacion de 244.977,47, reduccion relativa del 98,88 por ciento tras la destilacion). La licencia MIT y el formato de pesos abierto permiten reproducir y auditar el experimento.
+Es relevante ahora porque documenta de forma abierta y medible el coste real de reemplazar atención softmax por atención dispersa en modelos pequeños, un área activa de investigación en eficiencia de inferencia y en arquitecturas subcuadráticas. La licencia MIT y el formato de pesos abierto facilitan la reproducción del experimento.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2) con atencion hibrida: 18/24 capas `AdaptiveSparseAttention` + 6/24 capas GQA softmax nativas |
-| Parametros totales | 494 millones (modelo base Qwen2.5-0.5B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (el modelo base Qwen2.5-0.5B soporta 32.768 tokens; la model card no confirma el contexto efectivo tras la cirugia) |
-| Tipos de cuantizacion | no disponible (pesos publicados en FP16 completo, 1.021,32 MB, mas un adaptador) |
-| Idiomas soportados | ingles (segun la model card; el modelo base es multilingue) |
+| Arquitectura | Transformer decoder híbrido: 18/24 capas con `AdaptiveSparseAttention` y 6/24 capas con GQA softmax nativa de Qwen2 |
+| Parámetros totales | 494 M (heredados de Qwen2.5-0.5B) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la información proporcionada (la evaluación se hizo a longitud de secuencia 512) |
+| Tipos de cuantización | no disponible (pesos publicados en FP16 completo, 1021,32 MB, más adaptador) |
+| Idiomas soportados | inglés (etiqueta `en` en la model card) |
 | Licencia | MIT |
-| Formato de pesos | safetensors FP16 completo mas adaptador; libreria `neuralops` |
+| Formato de pesos | safetensors / PyTorch (FP16 completo + adaptador); librería `neuralops` |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-0.5B, un transformer decoder-only con 24 bloques, dimension oculta 896, 14 cabezas de query, 2 cabezas de clave/valor (GQA) y cabezas de 64 dimensiones, con RoPE configurado a theta = 1.000.000. Sobre esa base se aplica una "cirugia de atencion" determinista con ratio `hybrid_3_1`: las capas con indices [0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14, 16, 17, 18, 20, 21, 22] usan `AdaptiveSparseAttention` envuelto en un `QwenAttentionAdapter`, mientras que las capas [3, 7, 11, 15, 19, 23] mantienen la atencion GQA softmax preentrenada para preservar el enrutamiento contextual global y las cabezas de induccion. Cada capa transplantada hereda los tensores `q_proj`, `k_proj`, `v_proj` y `o_proj` del profesor, con expansion de cabezas KV de 2 a 14 y una unica proyeccion de salida sin duplicados.
+El modelo parte de `Qwen/Qwen2.5-0.5B` (24 capas, D=896, H_q=14, H_kv=2, d_h=64, RoPE con theta=1 000 000) y aplica una cirugía determinista con ratio `hybrid_3_1`: las capas con índices [0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14, 16, 17, 18, 20, 21, 22] usan `adaptive_sparse_attention` envuelto en `QwenAttentionAdapter`, mientras que las capas [3, 7, 11, 15, 19, 23] conservan la atención GQA softmax preentrenada como anclas de recuperación global. Cada capa trasplantada hereda los tensores `q_proj`, `k_proj`, `v_proj` y `o_proj` del profesor, con expansión de cabezas KV de 2 a 14 y una única proyección de salida sin duplicar.
 
-`AdaptiveSparseAttention` implementa top-k dinamico y umbrales adaptativos de dispersidad, con soporte de mascaras causales y bidireccionales, RoPE, GQA y despacho de kernels en tres niveles (CUDA, Triton y PyTorch). El entrenamiento consiste en una destilacion de conocimiento en dos etapas sobre WikiText-2 (`wikitext-2-raw-v1`), con secuencia de 512, batch de 8 y acumulacion de gradiente de 4, ejecutada en una unica RTX 3090 de 24 GB mediante cacheado offline de representaciones (sin VRAM de profesor). La etapa 1 congela el backbone y entrena solo modulos de atencion y layer norms (30 por ciento del presupuesto, 79 pasos), con pesos maestros FP32 y AMP FP16. Tras el transplante, la perplejidad cero-shot del estudiante era de 244.977,47; la destilacion la reduce un 98,88 por ciento hasta 2.738,78.
+El operador `AdaptiveSparseAttention` implementa atención dispersa adaptativa con top-k dinámico y umbral, adaptadores LoRA, extracción de pesos multiarquitectura, RoPE, máscara causal/bidireccional e inyección segura, con despacho de kernels en tres niveles (CUDA / Triton / PyTorch). El entrenamiento posterior es una destilación de representaciones ocultas en dos etapas sobre WikiText-2 (`Salesforce/wikitext`, `wikitext-2-raw-v1`), realizada con la arquitectura de caché offline de NeuralOps en una RTX 3090 de 24 GB y 0 MB de VRAM del profesor. La etapa 1 congela el backbone y entrena solo módulos de atención y layer norms (30 % del presupuesto, 79 pasos), con pesos maestros en FP32 y AMP FP16 con `GradScaler`. La información disponible se interrumpe en ese punto, por lo que no se detallan la etapa 2 ni el volumen total de tokens de entrenamiento.
 
 ## Capacidades
 
-- Generacion de texto causal autoregresiva en ingles, heredada del modelo base.
-- Atencion dispersa adaptativa con top-k dinamico y umbrales, orientada a reducir el coste cuadratico de la atencion.
-- Soporte de mascaras causales y bidireccionales en el operador transplantado.
-- Compatibilidad con RoPE y GQA dentro del operador disperso.
-- Despacho de kernels en tres niveles (CUDA, Triton, PyTorch) para distintos backends.
-- Capacidades conversacionales y de tool calling del modelo base: no verificadas ni garantizadas tras la cirugia y la destilacion.
-- Capacidades multilingues del modelo base: no garantizadas; la model card declara solo ingles.
+- Generación de texto causal autorregresiva en inglés, con soporte de máscara causal y RoPE.
+- Atención dispersa adaptativa con selección dinámica top-k y umbral por capa en 18 de las 24 capas.
+- Compatibilidad con Grouped-Query Attention (GQA) en las capas ancla y en el adaptador de atención.
+- Soporte de conversación y pipeline `text-generation` según los metadatos del repositorio.
+- Capacidad de destilación de representaciones ocultas verificada empíricamente en WikiText-2.
+- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento extendido.
+- El modelo no incluye etiquetas think ni modo de pensamiento explícito.
 
 ## Casos de uso
 
-- Investigacion sobre atencion subcuadratica: sirve como referencia reproducible para medir el impacto de sustituir atencion softmax por operadores dispersos en un transformer pequeno, con telemetria completa de perplejidad antes y despues de la destilacion.
-- Benchmarking de operadores NeuralOps: permite comparar `AdaptiveSparseAttention` frente a GQA softmax en igualdad de condiciones (mismo modelo base, mismo dataset, mismo hardware), aislando el efecto del operador.
-- Estudio de destilacion de conocimiento: el protocolo en dos etapas con cacheado offline de representaciones es reutilizable para entrenar variantes con presupuesto de VRAM reducido (una sola RTX 3090).
-- Pruebas de integracion de la libreria `neuralops`: validar el pipeline de cirugia, serializacion de pesos y carga del adaptador en entornos de desarrollo.
-- Docencia y divulgacion: ejemplo didactico de como una modificacion arquitectonica agresiva degrada la perplejidad y de como la destilacion recupera solo parte de la calidad.
-- Exploracion de eficiencia en inferencia: medir latencia y memoria del esquema hibrido 3:1 en GPUs de consumo, aunque sin garantias de calidad de salida.
+- Investigación en atención subcuadrática: el checkpoint permite medir el impacto de sustituir atención softmax por atención dispersa adaptativa en un modelo de 0,5 B con un baseline conocido (PPL 15,38 del profesor), útil para comparar variantes de operadores de atención.
+- Reproducción de experimentos de destilación: la telemetría publicada (PPL 244 977,47 tras el trasplante y 2738,78 tras la destilación) sirve como referencia para validar pipelines de destilación de representaciones ocultas en GPUs de consumo.
+- Estudio de layouts híbridos: el ratio 3:1 entre capas dispersas y capas GQA nativas permite analizar qué capas son críticas para la recuperación de contexto global y cuáles toleran atención aproximada.
+- Benchmarking de kernels: al despachar kernels CUDA, Triton y PyTorch en tres niveles, el modelo es adecuado para medir latencia y throughput de cada backend en una RTX 3090 u otra GPU consumer.
+- Desarrollo de la librería NeuralOps: sirve como caso de prueba de integración de `AdaptiveSparseAttention`, `QwenAttentionAdapter` y las utilidades de cirugía de atención del repositorio.
+- Docencia y formación técnica: ejemplo reproducible de cómo un trasplante de atención degrada la perplejidad en varios órdenes de magnitud y cómo la destilación recupera solo una fracción de la calidad original.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados) en WikiText-2 (`wikitext-2-raw-v1`, split de validacion, longitud de secuencia 512, batch 8, acumulacion 4, RTX 3090 24 GB):
+Resultados declarados por el autor en la model card (no verificados, `verified: false`):
 
-| Metrica | Valor | Notas |
+| Métrica | Valor | Notas |
 |---|---:|---|
-| Perplejidad del profesor (Qwen2.5-0.5B) | 15,38 | Referencia GQA softmax causal |
-| Perplejidad del estudiante cero-shot tras cirugia | 244.977,47 | Inmediatamente tras transplantar 18/24 capas |
-| Perplejidad del estudiante tras destilacion (2 etapas) | 2.738,78 | Metrica principal de la model card |
-| Delta absoluto de perplejidad | -242.238,69 | Cambio logrado por la destilacion |
-| Reduccion relativa de perplejidad | 98,88 % | Recuperacion desde el pico post-cirugia |
+| Perplejidad del profesor (`Qwen/Qwen2.5-0.5B`) | 15,38 | Baseline GQA softmax causal |
+| Perplejidad del estudiante tras trasplante (zero-shot) | 244 977,47 | Inmediatamente después de sustituir 18/24 capas |
+| Perplejidad del estudiante tras destilación (post-KD) | 2738,78 | Tras destilación de representaciones en 2 etapas |
+| Delta absoluto de perplejidad | -242 238,69 | Cambio logrado por la destilación |
+| Reducción relativa de perplejidad | 98,88 % | Recuperación desde el pico post-cirugía |
 
-No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+Evaluación sobre WikiText-2 (`wikitext-2-raw-v1`, split de validación) a longitud de secuencia 512, `batch_size=8`, `grad_accum=4`, en NVIDIA GeForce RTX 3090 de 24 GB.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 2 GB en FP16 para los 494 millones de parametros (1,4 GB de repositorio, 1.021,32 MB de pesos FP16), mas overhead de activaciones y kernels.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; el autor entreno en una NVIDIA GeForce RTX 3090 de 24 GB.
-- Cabe en GPU de consumo: si, en RTX 3060, RTX 4060, RTX 4090 y equivalentes con 4 GB o mas.
-- Opciones de despliegue: la libreria `neuralops` es el entorno nativo; no se confirma soporte de vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el repositorio ocupa 1,4 GB y los pesos en FP16 pesan 1021,32 MB, por lo que la inferencia en FP16 requiere aproximadamente 1,5-2 GB de VRAM incluyendo overhead de activaciones y contexto.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM es suficiente para inferencia en FP16; el autor realizó la destilación en una NVIDIA GeForce RTX 3090 de 24 GB.
+- Cabe en GPU consumer: sí, en RTX 3060, RTX 4060, RTX 4070, RTX 4090 y GPUs integradas con suficiente memoria compartida, siempre que la librería `neuralops` y sus kernels estén disponibles.
+- Opciones de despliegue: la model card solo documenta la librería `neuralops`; no se mencionan vLLM, llama.cpp, Ollama ni TGI, y la presencia de kernels CUDA/Triton y del operador `AdaptiveSparseAttention` sugiere que la portabilidad a esos motores no está garantizada.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Perplejidad WikiText-2 | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Perplejidad WikiText-2 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este modelo (hibrido 3:1 + destilacion) | 494 M | no disponible | 2.738,78 (validacion, seq 512) | MIT | Hugging Face |
-| Qwen/Qwen2.5-0.5B (profesor) | 494 M | 32.768 tokens | 15,38 (validacion, seq 512) | Apache 2.0 | Hugging Face |
-| Qwen2.5-0.5B-Instruct | 494 M | 32.768 tokens | no disponible | Apache 2.0 | Hugging Face |
+| `tahamajs/qwen-2.5-0.5b-adaptive-sparse-attention-wikitext2` | 494 M | no disponible | 2738,78 (post-KD) | MIT | Hugging Face, librería `neuralops` |
+| `Qwen/Qwen2.5-0.5B` (profesor) | 494 M | no disponible | 15,38 | licencia Qwen2.5 (no MIT) | Hugging Face, transformers |
+| Otros modelos de 0,5 B con atención dispersa | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa se limita al modelo base y su variante Instruct porque no se dispone de datos de otros modelos con atencion dispersa adaptativa en el mismo rango de tamano dentro de la informacion proporcionada.
+La comparativa directa con el profesor es la más informativa: mismo tamaño y misma arquitectura base, pero una diferencia de perplejidad de más de dos órdenes de magnitud tras la cirugía y destilación. No se dispone de datos de benchmarks de otros modelos de atención dispersa comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Degradacion severa de calidad: la perplejidad de 2.738,78 es aproximadamente 178 veces la del modelo base (15,38); no es apto para produccion sin validacion adicional.
-- El checkpoint es un artefacto de investigacion sobre cirugia de atencion, no un modelo afinado para tareas concretas.
-- Riesgo elevado de alucinacion y de texto incoherente dada la perplejidad medida.
-- Idiomas: la model card declara solo ingles; las capacidades multilingues del base no estan garantizadas tras la cirugia.
-- Longitud de contexto efectiva no documentada; no se debe asumir la ventana de 32.768 tokens del modelo base.
-- Requiere la libreria `neuralops` para cargar el operador `AdaptiveSparseAttention`; la compatibilidad con otros runtimes no esta confirmada.
-- Licencia MIT: permite uso comercial, pero el modelo base Qwen2.5-0.5B tiene licencia Apache 2.0, cuyos terminos conviene revisar en despliegues derivados.
-- Los resultados de benchmarks son declarados por el autor y estan marcados como no verificados.
+- La perplejidad post-destilación (2738,78) es 178 veces superior a la del profesor (15,38), por lo que el modelo no es apto para uso en producción como generador de texto.
+- Los resultados de benchmark están marcados como no verificados (`verified: false`) y proceden únicamente del autor.
+- La evaluación se limita a WikiText-2 en inglés a longitud de secuencia 512; no hay datos de otros idiomas, tareas ni longitudes de contexto.
+- La longitud de contexto soportada no está documentada; el uso de atención dispersa adaptativa puede degradar la recuperación de contexto largo.
+- El modelo depende de la librería `neuralops` y de kernels CUDA/Triton propios, lo que reduce la portabilidad frente a checkpoints estándar de `transformers`.
+- La destilación se realizó en una única GPU consumer con un presupuesto de pasos limitado (79 pasos en la etapa 1), lo que puede explicar la brecha de calidad restante.
+- Aunque la licencia es MIT, el modelo deriva de `Qwen/Qwen2.5-0.5B`, cuyos términos originales conviene revisar antes de cualquier uso comercial.
+- Riesgo de alucinación y sesgos: no se han publicado evaluaciones de sesgo ni de seguridad; dado el nivel de perplejidad, la probabilidad de salidas incoherentes es alta.
+- No se documentan capacidades de tool calling, agentes ni multilingüismo más allá del inglés.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/tahamajs/qwen-2.5-0.5b-adaptive-sparse-attention-wikitext2
+- Hugging Face: https://huggingface.co/tahamajs/qwen-2.5-0.5b-adaptive-sparse-attention-wikitext2
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B
-- Libreria NeuralOps: https://github.com/tahamajs/NeuralOps
-- Implementacion del operador: https://github.com/tahamajs/NeuralOps/blob/main/neuralops/layers/sparse/adaptive_sparse_attention.py
-- Licencia del proyecto: https://github.com/tahamajs/NeuralOps/blob/main/LICENSE
-- Dataset WikiText-2: https://huggingface.co/datasets/Salesforce/wikitext
+- Repositorio NeuralOps: https://github.com/tahamajs/NeuralOps
+- Licencia: https://github.com/tahamajs/NeuralOps/blob/main/LICENSE
+- Implementación del operador: https://github.com/tahamajs/NeuralOps/blob/main/neuralops/layers/sparse/adaptive_sparse_attention.py
+- Dataset: https://huggingface.co/datasets/Salesforce/wikitext

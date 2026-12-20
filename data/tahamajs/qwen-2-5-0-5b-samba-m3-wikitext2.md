@@ -2,105 +2,108 @@
 
 ## Resumen
 
-`tahamajs/qwen-2.5-0.5b-samba-m3-wikitext2` es un checkpoint experimental publicado por el autor tahamajs (Hoosha AI) que parte de `Qwen/Qwen2.5-0.5B` y sustituye quirúrgicamente parte de sus bloques de atención por el módulo `samba_m3` de la librería NeuralOps. El módulo combina atención local de ventana deslizante con un componente Mamba espectral, dentro de un patrón híbrido 3:1 que reemplaza 18 de las 24 capas de atención y conserva 6 capas cuadráticas como anclas. El objetivo declarado es explorar atención subcuadrática en un transformer pequeño ya entrenado, no ofrecer un modelo listo para producción.
+`qwen-2.5-0.5b-samba-m3-wikitext2` es un checkpoint experimental publicado por `tahamajs` (Hoosha AI) que parte de `Qwen/Qwen2.5-0.5B` y sustituye quirúrgicamente los bloques de atención de su decodificador por el módulo `samba_m3` del registro `ATTENTION_REGISTRY` de NeuralOps. El módulo `SAMBAM3Block` combina atención local de ventana deslizante con un componente de tipo Mamba espectral, dentro de la línea de trabajo de atención subcuadrática del proyecto Attention Zoo.
 
-El checkpoint se ha ajustado con destilación de conocimiento en dos etapas sobre WikiText-2 (`wikitext-2-raw-v1`, split de validación), recuperando la perplejidad desde 2553,41 tras la cirugía hasta 219,15 tras 49 pasos de optimización. Es un artefacto de investigación reproducible y de tamaño reducido (unos 143,49 MB de pesos en `attention_weights.safetensors`), relevante para quienes estudian patrones híbridos de atención y quieren evaluar el impacto de reemplazar atención cuadrática por alternativas subcuadráticas en modelos ya preentrenados.
+El objetivo no es ofrecer un modelo de producción, sino validar una técnica de cirugía de atención y destilación de conocimiento: tras reemplazar 18 de las 24 capas con `samba_m3` (patrón híbrido 3:1), la perplejidad en WikiText-2 pasa de 2553,41 en el estado posterior a la cirugía a 219,15 tras 49 pasos de destilación en dos etapas. El repositorio es pequeño (0,2 GB) y contiene únicamente los pesos de atención (`attention_weights.safetensors`, 143,49 MB), no un modelo completo autónomo.
 
-El modelo conserva la arquitectura base de Qwen2.5-0.5B (14 cabezas de consulta, 2 cabezas KV, `head_dim=64`, `hidden_size=896`) y se distribuye bajo licencia MIT. No incluye pesos completos del modelo base: solo los pesos de atención modificados, que deben cargarse sobre `Qwen/Qwen2.5-0.5B` mediante el adaptador `QwenAttentionAdapter`.
+Es relevante ahora porque documenta de forma reproducible y con telemetría detallada un flujo de sustitución de capas de atención en un transformer denso de 0,5B parámetros, un tipo de experimento cada vez más común para investigar alternativas a la atención cuadrática con coste de entrenamiento bajo.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder híbrido con módulo `samba_m3` (atención local de ventana deslizante + Mamba espectral) en 18 de 24 capas y atención cuadrática completa en las capas [3, 7, 11, 15, 19, 23] |
-| Parametros totales | No disponible (hereda la base Qwen2.5-0.5B; pesos de atención modificados: 143,49 MB) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (la base Qwen2.5-0.5B soporta hasta 32 768 tokens, pero la model card no confirma el contexto efectivo tras la cirugía) |
-| Tipos de cuantizacion | No disponible |
+| Arquitectura | Híbrida transformer: `Qwen2Attention` sustituida por `SAMBAM3Block` (atención local de ventana deslizante + Mamba espectral) en patrón `hybrid_3_1` |
+| Parámetros totales | 0,5B (heredados de `Qwen/Qwen2.5-0.5B`; no se detalla el recuento exacto tras la cirugía) |
+| Parámetros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible (entrenamiento con `seq_len=512`) |
+| Tipos de cuantización | No disponible |
 | Idiomas soportados | Inglés (`en`) |
 | Licencia | MIT |
-| Formato de pesos | `safetensors` (`attention_weights.safetensors`, 143,49 MB) |
+| Formato de pesos | `safetensors` (solo pesos de atención: `attention_weights.safetensors`, 143,49 MB) |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint parte de `Qwen/Qwen2.5-0.5B` y aplica una "cirugía de atención" mediante `QwenAttentionAdapter`, que mapea las proyecciones de `Qwen2Attention` (14 cabezas de consulta, 2 cabezas KV, `head_dim=64`, `hidden_size=896`) y expande automáticamente las cabezas KV 7 veces donde es necesario, respetando el contrato de proyección de salida única (`Single-o_proj`). El patrón `hybrid_3_1` sustituye 18 de las 24 capas por bloques `SAMBAM3Block` y mantiene 6 capas cuadráticas completas como anclas en los índices 3, 7, 11, 15, 19 y 23. El módulo `samba_m3` declara soporte causal, bidireccional, de atención cruzada y GQA nativo, y no usa RoPE (`supports_rope: N/A`).
+El modelo parte de `Qwen/Qwen2.5-0.5B` y aplica una cirugía de atención con patrón `hybrid_3_1`: 18 de las 24 capas se transplantan con `samba_m3` mediante el adaptador `QwenAttentionAdapter`, y 6 capas de anclaje cuadrático completo se conservan en los índices 3, 7, 11, 15, 19 y 23. El adaptador mapea las proyecciones de `Qwen2Attention` (14 cabezas de consulta, 2 cabezas KV, `head_dim=64`, `hidden_size=896`) con expansión automática 7x de las cabezas KV cuando es necesario y respeta el contrato de bypass de una sola `o_proj`. El bloque `SAMBAM3Block` declara soporte causal, bidireccional, de atención cruzada y de GQA nativo, sin RoPE.
 
-El ajuste se realizó con destilación de conocimiento en dos etapas sobre WikiText-2. La etapa 1 (alineación con backbone congelado) duró 15 pasos (55,5 s) con `lm_head` desactivado y pérdida de MSE y coseno sobre estados ocultos por capa (peso 0,25). La etapa 2 (destilación de representaciones multicapa) duró 34 pasos (127,0 s) con peso 0,50. En total fueron 49 pasos en 182,9 s con `seq_len=512`, `grad_accum=4` y `topk=64`, con un pico de VRAM de 15 875 MB en autocast FP16 y parámetros maestros del estudiante en FP32. La perplejidad causal pasó de 2553,41 antes de la destilación a 219,15 al final.
+El entrenamiento es una destilación de conocimiento en dos etapas sobre WikiText-2 (`Salesforce/wikitext`, `wikitext-2-raw-v1`): la etapa 1 congela el backbone y alinea representaciones con MSE y coseno por capa a peso 0,25, con `lm_head` desactivado (15 pasos, 55,5 s); la etapa 2 aplica destilación de representaciones multicapa con peso coseno 0,50 (34 pasos, 127,0 s). En total, 49 pasos y 182,9 s con `seq_len=512`, `grad_accum=4` y `topk=64`, con un pico de VRAM de 15875 MB en autocast FP16 y parámetros maestros del estudiante en FP32.
 
 ## Capacidades
 
-- Generación de texto autorregresiva causal en inglés, heredada de la base Qwen2.5-0.5B.
-- Soporte experimental de atención bidireccional y de atención cruzada a nivel de módulo (`samba_m3`), aunque el checkpoint se ha entrenado para modelado causal.
-- Compatibilidad con GQA nativo dentro del módulo `samba_m3`.
-- No se declara soporte específico de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento en la model card.
-- Capacidad multilingüe limitada al inglés según el campo `language: en`.
+- Generación de texto causal autorregresiva, heredada del checkpoint base `Qwen2.5-0.5B`.
+- Atención subcuadrática experimental: ventana deslizante local combinada con Mamba espectral en 18 de las 24 capas.
+- Soporte declarado de atención bidireccional y de atención cruzada a nivel de módulo `SAMBAM3Block`.
+- Soporte nativo de GQA (14 cabezas de consulta, 2 cabezas KV) con expansión 7x en el adaptador.
+- Conversación básica en inglés, según la etiqueta `conversational` del repositorio.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento.
 
 ## Casos de uso
 
-- Investigación sobre atención subcuadrática: el checkpoint permite medir cómo cambia la perplejidad y el comportamiento de generación al sustituir atención cuadrática por un híbrido de ventana local más Mamba espectral, usando WikiText-2 como referencia reproducible.
-- Evaluación comparativa de patrones híbridos: sirve para contrastar configuraciones `hybrid_3_1` frente a otras topologías del registro `ATTENTION_REGISTRY` de NeuralOps sobre la misma base Qwen2.5-0.5B.
-- Prototipado de módulos de atención: los desarrolladores pueden integrar `SAMBAM3Block` en sus propios experimentos mediante `apply_qwen_attention_surgery` y el adaptador `QwenAttentionAdapter`.
-- Pruebas de destilación de conocimiento: el repositorio documenta la telemetría de dos etapas (perplejidad antes y después, número de pasos, VRAM pico) y puede usarse como plantilla para reproducir pipelines de destilación sobre modelos pequeños.
-- Experimentos de inferencia con la API `neuralops.hub.load_surgeried_model`, útil para validar la carga modular de pesos quirúrgicos desde Hugging Face Hub en entornos de investigación.
-- Docencia y divulgación técnica: por su tamaño reducido (unos 143 MB de pesos de atención) y su licencia MIT, es adecuado para demostrar en clase o en talleres cómo se modifica la atención de un transformer preentrenado.
+- Investigación en atención subcuadrática: el checkpoint sirve como banco de pruebas reproducible para medir el impacto de sustituir atención cuadrática por `samba_m3` en un transformer denso de 0,5B, comparando la perplejidad antes (2553,41) y después (219,15) de la destilación.
+- Validación de la tubería de cirugía de atención: permite comprobar el funcionamiento de `apply_qwen_attention_surgery` con `attn_key="samba_m3"` y `pattern="hybrid_3_1"` sobre un modelo Qwen2.5-0.5B antes de escalar a modelos mayores.
+- Experimentos de destilación de conocimiento con presupuesto mínimo: con 49 pasos y 182,9 s de entrenamiento se obtiene una recuperación de perplejidad de -2334,26 puntos, útil como línea base para comparar estrategias de alineación de representaciones.
+- Pruebas de integración con la librería `neuralops`: el repositorio incluye una API de carga en una línea (`load_surgeried_model`) que permite verificar el ecosistema de pesos modulares quirúrgicos en entornos de desarrollo.
+- Evaluación de bloques híbridos en pipelines de generación de texto en inglés: el modelo puede generar continuaciones de texto cortas (por ejemplo, `max_new_tokens=32` en el ejemplo de la model card) para inspección cualitativa del efecto de la cirugía.
+- Docencia y divulgación técnica: su tamaño reducido (0,2 GB de repositorio) y su telemetría detallada lo hacen adecuado para explicar conceptos de atención lineal, ventana deslizante y destilación por capas en entornos con recursos limitados.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en el `model-index` de la model card (no verificados):
+Resultados declarados por el autor en el `model-index` de la model card (no verificados):
 
-| Tarea | Dataset | Metrica | Valor |
+| Tarea | Dataset | Métrica | Valor |
 |---|---|---|---|
-| Causal Language Modeling | Salesforce/wikitext (`wikitext-2-raw-v1`, validation) | Perplejidad | 219,15 |
+| Causal Language Modeling | `Salesforce/wikitext` (`wikitext-2-raw-v1`, validation) | Perplejidad | 219,15 |
 
-Telemetría interna de la destilación (según la model card):
+Telemetría de entrenamiento declarada por el autor:
 
-| Metrica / etapa | Valor |
+| Métrica / etapa | Valor |
 |---|---|
 | Perplejidad causal pre-KD (etapa 0) | 2553,41 |
 | Perplejidad causal post-KD | 219,15 |
 | Delta de perplejidad | -2334,26 |
 | Etapa 1 (alineación con backbone congelado) | 15 pasos, 55,5 s |
-| Etapa 2 (destilación de representaciones multicapa) | 34 pasos, 127,0 s |
+| Etapa 2 (KD de representaciones multicapa) | 34 pasos, 127,0 s |
 | Pasos y tiempo totales | 49 pasos, 182,9 s |
-| VRAM pico | 15 875 MB |
+| VRAM pico en GPU | 15875 MB |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita para el checkpoint final; durante el entrenamiento se registró un pico de 15 875 MB en FP16 con parámetros maestros en FP32. Para inferencia en FP16 sobre la base de 0,5B, el peso del modelo ronda 1 GB, aunque la model card no lo confirma.
-- GPU recomendadas: no disponibles; el entrenamiento se ejecutó en una GPU con al menos 16 GB de VRAM.
-- Cabe en GPU de consumo: previsiblemente sí en GPUs con 8 GB o más para la base de 0,5B en FP16, pero no hay datos confirmados en la información proporcionada.
-- Opciones de despliegue: carga mediante `neuralops.hub.load_surgeried_model` o mediante `transformers` con `apply_qwen_attention_surgery` y `safetensors`. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: no disponible de forma explícita; el entrenamiento consumió 15875 MB en FP16 con parámetros maestros FP32. Para inferencia en FP16 de un modelo de 0,5B se espera un consumo muy inferior, pero no se documenta.
+- GPU recomendadas: no disponible; el autor no indica GPU concretas.
+- Cabe en GPU de consumo: probablemente sí por el tamaño de 0,5B, pero no hay confirmación en la documentación.
+- Opciones de despliegue: la model card solo documenta carga mediante `transformers` con `apply_qwen_attention_surgery` y mediante `neuralops.hub.load_surgeried_model`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Perplejidad WikiText-2 | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento documentado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `tahamajs/qwen-2.5-0.5b-samba-m3-wikitext2` | Base 0,5B (pesos de atención: 143,49 MB) | No disponible | 219,15 (validation, declarado por el autor) | MIT | Hugging Face |
-| `Qwen/Qwen2.5-0.5B` | 0,5B | 32 768 tokens (según la base) | No disponible en la información | Apache 2.0 (según la base) | Hugging Face |
-| Otros checkpoints del registro `ATTENTION_REGISTRY` de NeuralOps | No disponible | No disponible | No disponible | MIT (según el repositorio NeuralOps) | Hugging Face / GitHub |
+| `tahamajs/qwen-2.5-0.5b-samba-m3-wikitext2` | 0,5B | No disponible | PPL 219,15 en WikiText-2 (autor) | MIT | Hugging Face |
+| `Qwen/Qwen2.5-0.5B` (base) | 0,5B | No disponible en la información proporcionada | No disponible en la información proporcionada | No disponible en la información proporcionada | Hugging Face |
+| Otros modelos del Attention Zoo de NeuralOps | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La model card no proporciona comparativas directas con modelos de la misma categoría ni métricas de la base sin cirugía en el mismo split, por lo que la comparación cuantitativa con alternativas no está disponible.
+La comparativa con alternativas de la misma categoría no está disponible en la información proporcionada; el único punto de referencia es el checkpoint base `Qwen/Qwen2.5-0.5B`, del que no se incluyen métricas en esta ficha.
 
 ## Limitaciones y advertencias
 
-- Es un artefacto de investigación: no hay evidencia de que el modelo mantenga las capacidades conversacionales, de código o de razonamiento de la base Qwen2.5-0.5B tras la cirugía de atención.
-- La perplejidad de 219,15 es muy superior a la de modelos de 0,5B bien ajustados; el checkpoint no está pensado para uso en producción.
-- Los benchmarks declarados no están verificados (`verified: false` en el `model-index`).
-- Solo se distribuyen los pesos de atención modificados (`attention_weights.safetensors`); es obligatorio cargar la base `Qwen/Qwen2.5-0.5B` y aplicar el adaptador `QwenAttentionAdapter` para que el modelo funcione.
-- El módulo `samba_m3` no usa RoPE (`supports_rope: N/A`), lo que puede afectar a la extrapolación de contexto más allá de la longitud de entrenamiento (`seq_len=512`).
-- El modelo está entrenado y etiquetado solo para inglés.
-- No se documentan sesgos, tasas de alucinación ni evaluaciones de seguridad.
-- La licencia MIT permite uso comercial, pero el modelo base Qwen2.5-0.5B tiene su propia licencia (Apache 2.0 según la base) que debe respetarse al combinarlos.
-- La model card declara uso de IA en la documentación (AIP-2) y publicación por Hoosha AI, no afiliada a la aplicación comercial `hoosha.ai`.
+- El repositorio contiene solo los pesos de atención (`attention_weights.safetensors`); es necesario descargar `Qwen/Qwen2.5-0.5B` y aplicar la cirugía para poder ejecutar el modelo.
+- La perplejidad de 219,15 en WikiText-2 es alta en términos absolutos y el autor no la compara con el modelo base sin cirugía, por lo que no se puede evaluar la degradación respecto al original.
+- Los resultados de benchmarks están marcados como no verificados en el `model-index`.
+- El modelo está entrenado y etiquetado únicamente para inglés.
+- El entrenamiento se realizó con `seq_len=512`; no se documenta la longitud de contexto efectiva tras la cirugía.
+- Riesgo de alucinación y sesgos: no documentados, pero aplican los del checkpoint base, no evaluados en esta ficha.
+- Licencia MIT: permite uso comercial, pero el modelo es experimental y no está validado para producción.
+- Dependencia de la librería `neuralops` y de scripts del repositorio del autor (`scripts.benchmarks.qwen_zoo_train_mix`), lo que introduce acoplamiento a código externo no versionado en el propio repositorio de Hugging Face.
+- El bloque `SAMBAM3Block` declara `supports_rope: N/A`, lo que puede afectar a la extrapolación de contexto más allá de la longitud de entrenamiento.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/tahamajs/qwen-2.5-0.5b-samba-m3-wikitext2
+- Repositorio en Hugging Face: https://huggingface.co/tahamajs/qwen-2.5-0.5b-samba-m3-wikitext2
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B
-- Repositorio NeuralOps: https://github.com/tahamajs/NeuralOps
-- Licencia NeuralOps: https://github.com/tahamajs/NeuralOps/blob/main/LICENSE
+- Repositorio NeuralOps en GitHub: https://github.com/tahamajs/NeuralOps
+- Licencia en GitHub: https://github.com/tahamajs/NeuralOps/blob/main/LICENSE
+- Organización Hoosha AI en Hugging Face: https://huggingface.co/Hooshaai
+- GitHub de Hoosha AI: https://github.com/Hooshaai
 - Política de uso de IA del autor: https://tahamajlesi.me/ai-policy/
 - Dataset WikiText-2: https://huggingface.co/datasets/Salesforce/wikitext

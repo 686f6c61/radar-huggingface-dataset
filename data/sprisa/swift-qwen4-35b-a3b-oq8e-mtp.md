@@ -1,120 +1,107 @@
 # sprisa/Swift-Qwen4-35B-A3B-oQ8e-mtp
 
 ## Resumen
+Swift-Qwen4-35B-A3B-oQ8e-mtp es una cuantización de 8 bits en formato MLX affine del modelo ukisai/Swift-Qwen4-35B-A3B, un fine-tune orientado a razonamiento eficiente de Qwen/Qwen4-35B-A3B. Lo publica el usuario sprisa y está pensado para ejecutarse en Apple Silicon mediante el runtime oMLX (probado con la versión 0.8.6rc2), aunque al ser formato MLX estándar puede cargarse en cualquier runtime MLX compatible con Qwen4.
 
-Swift-Qwen4-35B-A3B-oQ8e-mtp es una cuantización de 8 bits en formato MLX affine (oQe, variante "enhanced" de oQ) del modelo ukisai/Swift-Qwen4-35B-A3B, un fine-tune orientado a razonamiento eficiente de Qwen/Qwen4-35B-A3B. Lo publica el usuario sprisa y está pensado para ejecutarse en oMLX (runtime MLX de Apple Silicon), aunque al ser un formato MLX affine estándar puede cargarse en cualquier runtime MLX que soporte Qwen4. Incluye el modelo de lenguaje, el embedding n-gram, el codificador de visión y la cabeza de multi-token prediction (MTP), lo que habilita decodificación especulativa "Lightning MTP" en oMLX.
+El paquete incluye el modelo de lenguaje, el embedding de n-gramas, el codificador de visión y la cabeza de predicción multi-token (MTP), lo que habilita decodificación especulativa Lightning MTP en oMLX. La arquitectura subyacente es un MoE (tag `qwen4_moe`) con 35B de parámetros totales y 3B activos, según el nombre del modelo. El pipeline declarado es image-text-to-text, por lo que soporta entrada multimodal de imagen y texto.
 
-El modelo es multimodal (pipeline image-text-to-text) y de arquitectura MoE: el nombre indica 35B de parámetros totales con 3B activos por token. La cuantización reduce el checkpoint a 57,8 GiB (frente a 105,1 GiB en BF16) manteniendo una deriva muy baja respecto al original: KL media de 0,023 sobre 32.768 tokens held-out y una caída de 0,81 puntos en GPQA-Diamond (86,36% frente a 87,17%). Es relevante porque permite ejecutar un modelo de razonamiento multimodal de 35B en hardware Apple con memoria unificada de 64-96 GB, con la tabla n-gram de 23 GB opcionalmente descargada a SSD.
+Su relevancia radica en que reduce el peso en disco a 62,1 GB y la memoria en carga a 38,1 GB con la opción SSD N-gram Offload activada (61,1 GB sin ella), manteniendo una divergencia KL de solo 0,023 frente a BF16. Es una de las cinco builds publicadas por sprisa y la única en formato MLX estándar, lo que la hace compatible fuera de oMLX.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (qwen4_moe) multimodal con codificador de visión, embedding n-gram y cabeza MTP |
-| Parametros totales | 35B (según nombre del modelo; recuento no verificado) |
-| Parametros activos | 3B (según nombre del modelo) |
+| Arquitectura | MoE basada en transformer (tag `qwen4_moe`), con codificador de visión y cabeza MTP |
+| Parametros totales | 35B (según nombre del modelo; recuento sin verificar) |
+| Parametros activos | 3B (según nombre del modelo; recuento sin verificar) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | oQ8e (8-bit affine, grupo 128); media efectiva 8,588 bits/peso sin tabla n-gram, 8,736 bits/peso en el checkpoint completo |
+| Tipos de cuantizacion | 8 bits affine (nivel oQ8, precisión oQe enhanced) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | MLX safetensors (formato affine MLX estándar) |
-
-Datos adicionales: tamaño del repo 62,1 GB; tamaño en disco del checkpoint 57,8 GiB; pesos en memoria 38,1 GB con SSD N-gram Offload activado y 61,1 GB con la tabla n-gram en memoria (medidos); la tabla n-gram ocupa 23,0 GB.
+| Formato de pesos | safetensors (formato MLX affine, librería `mlx`) |
 
 ## Arquitectura y entrenamiento
+El modelo es una cuantización del fine-tune ukisai/Swift-Qwen4-35B-A3B, que a su vez parte de Qwen/Qwen4-35B-A3B. La arquitectura es un MoE con 35B de parámetros totales y 3B activos, con codificador de visión integrado y una cabeza de predicción multi-token (MTP) que permite decodificación especulativa. El modelo incluye además una tabla de n-gramas de 23,0 GB que puede mantenerse en SSD mediante la opción SSD N-gram Offload de oMLX.
 
-El modelo base es un MoE multimodal de Qwen (Qwen4-35B-A3B) con 35B de parámetros totales y 3B activos, al que se añaden un codificador de visión, un embedding n-gram y una cabeza de multi-token prediction (MTP) para decodificación especulativa. El fine-tune de UkisAI ("Swift") está orientado a razonamiento eficiente y se entrenó y evaluó con esfuerzo de razonamiento `xhigh`. La cabeza MTP se mantiene sin cambios respecto al modelo base, por lo que la tasa de aceptación del draft puede ser algo inferior a la del base.
-
-La cuantización se realizó con oQ de oMLX v0.8.6rc2, nivel oQ8 y precisión oQe (enhanced). La matriz de importancia se calibró con el conjunto `oqe_code_multilingual` (384 muestras × 512 tokens); durante la calibración estuvieron activos 31.473 de 31.488 expertos enrutados (99,95%). El refinamiento por error de salida reajustó 725 tensores y redujo el error ponderado por Hessiano un 9,7%. La sensibilidad se midió sobre ukisai/Swift-Qwen4-35B-A3B-MLX-8bit. El informe completo de calibración se distribuye como `oq_imatrix_report.json`.
+El proceso de cuantización se realizó con la herramienta oQ de oMLX v0.8.6rc2, nivel oQ8 y precisión oQe (enhanced), partiendo de los pesos BF16 del modelo fuente. La matriz de importancia se calibró con el conjunto `oqe_code_multilingual` (384 muestras de 512 tokens), activando 31.473 de 31.488 expertos enrutados (99,95%). El refinamiento por error de salida reajustó 725 tensores y redujo el error ponderado por Hessiano un 9,7%. La cabeza MTP se mantiene a 8 bits; como Swift conserva la cabeza MTP del modelo base sin cambios, la tasa de aceptación de borradores puede ser algo inferior a la del modelo base.
 
 ## Capacidades
-
-- Generación de texto y razonamiento avanzado (modo de razonamiento con esfuerzo configurable, recomendado `xhigh`).
-- Comprensión de imágenes y texto (pipeline image-text-to-text, con codificador de visión incluido).
-- Generación de código y matemáticas, con calibración específica sobre un conjunto de código multilingüe.
-- Decodificación especulativa mediante MTP (multi-token prediction), con la cabeza MTP cuantizada a 8 bits.
-- Embedding n-gram para mejora de la predicción de tokens, con opción de descarga a SSD.
-- Multilingüe: el conjunto de calibración incluye código multilingüe, pero la lista de idiomas soportados no está disponible.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible explícitamente, aunque el modo de razonamiento y el MTP apuntan a flujos de varios pasos.
-- Modo de pensamiento con etiquetas think: mencionado en la model card como "reasoning"; el detalle de etiquetas no se especifica.
+- Generación de texto y razonamiento, con modo de razonamiento configurable (el modelo fuente se evaluó con esfuerzo `xhigh`).
+- Entrada multimodal image-text-to-text mediante el codificador de visión incluido.
+- Decodificación especulativa MTP (Lightning MTP) en oMLX, que acelera la generación.
+- Soporte de etiquetas think para modos de razonamiento extendido.
+- Capacidades multilingües: no disponibles de forma explícita, aunque el conjunto de calibración se denomina `oqe_code_multilingual`.
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
 
 ## Casos de uso
-
-- Razonamiento científico y QA de alto nivel: el modelo mantiene un 86,36% en GPQA-Diamond con cuantización de 8 bits, por lo que es adecuado para preguntas de posgrado en física, química y biología en entornos de investigación con hardware Apple.
-- Asistente multimodal en local: al incluir codificador de visión, puede analizar capturas, diagramas o documentos escaneados y responder preguntas sobre ellos sin enviar datos a la nube, útil en entornos con requisitos de privacidad.
-- Generación y revisión de código en estaciones de trabajo Apple Silicon: la calibración sobre código multilingüe y la baja KL en código (0,025) lo hacen apto para autocompletado y revisión en IDE con oMLX.
-- Decodificación especulativa de baja latencia: con MTP activado alcanza 220-235 tokens/s en un M5 Ultra en un solo stream, adecuado para asistentes interactivos con requisitos de respuesta en tiempo real.
-- Evaluación de modelos cuantizados: sirve como referencia de cuantización de 8 bits casi sin pérdida (KL 0,023, acuerdo top-1 del 95,9% con BF16) para comparar pipelines de cuantización en investigación.
-- Prototipado de agentes con razonamiento multi-paso: el modo `xhigh` y la ventana de razonamiento permiten cadenas de pensamiento largas; conviene ejecutar una petición a la vez por el bug conocido de oMLX con MTP y batching.
-- Despliegue en memoria unificada de 64 GB: con SSD N-gram Offload los pesos ocupan 38,1 GB, dejando margen para KV cache y buffers en un Mac de 64 GB.
+- Razonamiento científico y preguntas de dominio experto: el modelo alcanza un 86,36% en GPQA-Diamond con una sola semilla, por lo que es adecuado para asistentes de investigación que requieren cadenas de razonamiento largas (media de 5.369 tokens de salida).
+- Asistencia de código en local sobre Apple Silicon: la cuantización de 8 bits mantiene una KL de 0,025 en código Python, lo que permite usarlo como asistente de programación en un Mac con 96 GB de memoria unificada sin depender de la nube.
+- Análisis de imágenes con descripción textual: al incluir el codificador de visión, puede emplearse en tareas de image-text-to-text como descripción de capturas, extracción de información de documentos escaneados o moderación visual.
+- Despliegue con memoria limitada: con SSD N-gram Offload activado necesita solo 38,1 GB de memoria, lo que lo hace viable en equipos Apple Silicon de 48 GB o 64 GB para prototipado y desarrollo.
+- Evaluación comparativa de cuantizaciones: al ser formato MLX estándar y publicar métricas de KL y GPQA, sirve como referencia para medir el impacto de la cuantización en pipelines de investigación.
+- Generación de texto de propósito general con razonamiento eficiente: el fine-tune Swift está orientado a reducir tokens de razonamiento manteniendo precisión, útil en aplicaciones donde el coste por token importa.
+- Decodificación especulativa en producción local: la cabeza MTP incluida permite acelerar la inferencia en oMLX sin necesidad de un modelo borrador separado.
 
 ## Benchmarks y rendimiento
 
-GPQA-Diamond (harness de UkisAI, `xhigh`, temperatura 1,0, top_p 0,95, top_k 20, límite de salida 100k; una semilla para los builds de sprisa, 198 preguntas, error estándar ±2,5 puntos; cinco semillas para el resto):
+GPQA-Diamond (harness de UkisAI, esfuerzo `xhigh`, temperatura 1.0, top_p 0.95, top_k 20, límite de 100k tokens de salida; las builds de sprisa con una sola semilla, 198 preguntas, error estándar de ±2,5 puntos):
 
 | Cuantización | Tamaño | GPQA-Diamond | Tokens medios | Tokens mediana |
 |---|---|---|---|---|
+| sprisa oQ6h-ngram (1 semilla) | 66,7 GiB | 87,88% | 5.627 | 1.191 |
 | BF16 (UkisAI, 5 semillas) | 105,1 GiB | 87,17% | 5.702 | 980 |
-| Este modelo, oQ8e (1 semilla) | 57,8 GiB | 86,36% | 5.369 | 1.140 |
+| oQ8e (este modelo, 1 semilla) | 57,8 GiB | 86,36% | 5.369 | 1.140 |
 | GGUF Q8_0 (UkisAI, 5 semillas) | 55,9 GiB | 85,96% | 5.650 | 1.026 |
 | sprisa oQ6h (1 semilla) | 45,2 GiB | 85,86% | 6.254 | 967 |
 | GGUF Q4_K_M (UkisAI, 5 semillas) | 33,6 GiB | 83,94% | 5.903 | 1.043 |
 
-Deriva respecto a BF16 (KL teacher-forced sobre 32.768 tokens held-out: 8 ficheros de la librería estándar de Python y 8 artículos de WikiText-2, 2.048 tokens cada uno):
+Divergencia KL frente a BF16 sobre 32.768 tokens retenidos (8 archivos de la biblioteca estándar de Python y 8 artículos de WikiText-2, 2.048 tokens cada uno; perplejidad BF16 de 2,971):
 
-| Métrica | Este modelo (oQ8e) | ukisai MLX-8bit | sprisa oQ6h | ukisai MLX-6bit |
-|---|---|---|---|---|
-| Tamaño en disco | 58 GB | 58 GB | 45 GB | 45 GB |
-| KL media, código | 0,025 | 0,031 | 0,029 | 0,052 |
-| KL media, prosa | 0,021 | 0,024 | 0,023 | 0,036 |
-| KL media, total | 0,023 | 0,028 | 0,026 | 0,044 |
-| KL p99 | 0,36 | 0,41 | 0,42 | 0,72 |
-| Acuerdo top-1 con BF16 | 95,9% | 95,4% | 95,6% | 94,3% |
-| Perplejidad (BF16: 2,971) | 2,983 | 2,983 | 2,985 | 3,001 |
-
-Frente al MLX 8-bit plano del mismo tamaño, este build tiene un 17% menos de KL y fue inferior en los 16 documentos; frente al oQ6h, un 13% menos de KL por 13 GB más. Cargar la tabla n-gram en memoria o en SSD dio resultados idénticos.
+| Build | Tamaño en disco | KL medio código | KL medio prosa | KL medio total | KL p99 | Concordancia top-1 | Perplejidad |
+|---|---|---|---|---|---|---|---|
+| oQ8e (este modelo) | 62,1 GB | 0,025 | 0,021 | 0,023 | 0,36 | no disponible (dato truncado en la model card) | no disponible (dato truncado en la model card) |
 
 ## Requisitos de hardware
-
-- VRAM/memoria unificada: 38,1 GB de pesos en memoria con SSD N-gram Offload activado; 61,1 GB con la tabla n-gram en memoria (medidos). Hay que sumar KV cache y buffers de runtime.
-- GPU recomendadas: Apple Silicon con memoria unificada de 64 GB o superior (el autor probó en un M5 Ultra). No está pensado para CUDA; al ser formato MLX affine, requiere runtime MLX.
-- Cabe en GPU consumer: en Apple Silicon de 64 GB con SSD N-gram Offload; en 96 GB con la tabla en memoria. No aplica a RTX 4090 (24 GB) ni a GPUs NVIDIA de gama consumer.
-- Opciones de despliegue: oMLX 0.8.6rc2 (probado), cualquier runtime MLX que soporte Qwen4. Requiere Trust Remote Code activado porque el tokenizer y el renderizado de chat ejecutan código Python del repositorio.
-- Latencia y throughput: 220-235 tokens/s en decodificación de un solo stream en un M5 Ultra con MTP activado.
-- Bug conocido en oMLX 0.8.6rc2: con MTP activado, varias peticiones decodificadas a la vez pueden fallar con `KeyError` en `_qwen3_5_left_padded_attention` y hacer fallar todo el lote; una petición a la vez funciona.
+- Memoria en carga: 38,1 GB con SSD N-gram Offload activado (medido); 61,1 GB con la tabla de n-gramas en memoria (medido). El KV cache y los buffers de runtime se suman a estas cifras.
+- Tamaño en disco: 62,1 GB.
+- GPU recomendadas: Apple Silicon con memoria unificada; las mediciones se realizaron en un M5 Ultra de 96 GB. No hay datos para GPU NVIDIA o AMD.
+- Cabe en consumer GPU: no hay información sobre GPUs de consumo NVIDIA; en Apple Silicon requiere al menos 48 GB de memoria unificada para funcionar con offload activado.
+- Opciones de despliegue: oMLX 0.8.6rc2 (probado); cualquier runtime MLX que soporte Qwen4 (formato MLX affine estándar). No compatible con llama.cpp, vLLM ni TGI según la información disponible.
+- Latencia y throughput: no disponibles.
+- Requiere Trust Remote Code: el tokenizador y el renderizado de chat ejecutan código Python incluido en el repositorio.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Build | Disco | Memoria (offload on) | Memoria (offload off) | KL frente a BF16 | Runtime |
 |---|---|---|---|---|---|
-| Este modelo (oQ8e) | 35B totales / 3B activos | no disponible | GPQA-Diamond 86,36%; KL 0,023 | Apache 2.0 | Hugging Face, formato MLX |
-| ukisai/Swift-Qwen4-35B-A3B-MLX-8bit | 35B / 3B | no disponible | KL 0,028; 58 GB | Apache 2.0 | Hugging Face, MLX |
-| sprisa/Swift-Qwen4-35B-A3B-oQ6h-mtp | 35B / 3B | no disponible | GPQA-Diamond 85,86%; KL 0,026; 45 GB | Apache 2.0 | Hugging Face, MLX |
-| GGUF Q8_0 (UkisAI) | 35B / 3B | no disponible | GPQA-Diamond 85,96%; 55,9 GiB | Apache 2.0 | Hugging Face, GGUF |
-| BF16 (UkisAI) | 35B / 3B | no disponible | GPQA-Diamond 87,17%; 105,1 GiB | Apache 2.0 | Hugging Face, BF16 |
+| oQ8e (este modelo) | 62,1 GB | 38,1 GB | 61,1 GB | 0,023 | MLX estándar |
+| oQ6h-ngram | 71,6 GB | 30,1 GB | 71,1 GB | 0,024 | oMLX 0.8.6rc2+ |
+| oQ6h | 48,5 GB | 30,1 GB | 48,1 GB | 0,026 | oMLX 0.8.6rc2+ |
+| oQ3h-ngram | 59,0 GB | 17,8 GB | 58,8 GB | 0,089 | oMLX 0.8.6rc2+ |
+| oQ3h | 30,9 GB | 17,8 GB | 30,6 GB | 0,097 | oMLX 0.8.6rc2+ |
+
+Frente a GGUF Q8_0 (55,9 GiB, 85,96% en GPQA-Diamond, 5 semillas) y GGUF Q4_K_M (33,6 GiB, 83,94%), este modelo ofrece una precisión comparable o superior con un formato nativo de MLX. La build oQ6h-ngram es la recomendada por el autor con offload activado por su menor uso de memoria (30,1 GB) y menor deriva (0,024); oQ3h-ngram es la opción para entornos muy ajustados de memoria (17,8 GB). Este modelo oQ8e es la opción con menor deriva y la única que funciona fuera de oMLX.
 
 ## Limitaciones y advertencias
-
-- Requiere Trust Remote Code: el tokenizer y el renderizado de chat ejecutan código Python del repositorio; hay que revisarlo antes de cargar en producción.
-- Solo MLX: no hay pesos GGUF ni safetensors estándar para vLLM/TGI/llama.cpp; el despliegue queda restringido a runtimes MLX (oMLX u otros compatibles con Qwen4).
-- Bug de batching con MTP en oMLX 0.8.6rc2: con MTP activado y varias peticiones concurrentes puede fallar todo el lote con `KeyError`; hay que serializar peticiones o desactivar MTP.
-- Cabeza MTP heredada sin reentrenar: la tasa de aceptación del draft puede ser inferior a la del modelo base.
-- Evaluación con una sola semilla: los resultados de GPQA-Diamond de este build tienen ±2,5 puntos de error estándar; la diferencia con oQ6h es de una pregunta y no es significativa.
-- Riesgo de alucinación: no se han publicado tasas de alucinación; como modelo de razonamiento con cadenas largas (mediana de 1.140 tokens, media de 5.369 en GPQA), conviene validar salidas en dominios críticos.
-- Idiomas soportados no disponibles: la model card no detalla cobertura lingüística; la calibración incluye código multilingüe pero no garantiza calidad en todos los idiomas.
-- Longitud de contexto no disponible: no se especifica la ventana máxima; hay que consultar la model card del modelo base.
-- Licencia Apache 2.0: permite uso comercial, pero el código Python embebido para tokenizer y chat rendering debe auditarse por separado.
-- Memoria: 38,1 GB de pesos más KV cache y buffers exigen al menos 64 GB de memoria unificada para uso cómodo; con la tabla n-gram en memoria se necesitan 96 GB.
-- El recuento de parámetros (35B/3B) proviene del nombre del modelo y no está verificado; no se debe inferir VRAM a partir de él.
+- Requiere Trust Remote Code: el tokenizador y el renderizado de chat ejecutan código Python del repositorio, lo que implica riesgo de seguridad si no se audita.
+- Solo funciona en runtimes MLX; no es compatible con llama.cpp, vLLM ni TGI según la información disponible.
+- La cabeza MTP se mantiene sin cambios respecto al modelo base, por lo que la aceptación de borradores en decodificación especulativa puede ser inferior a la del modelo base.
+- Los benchmarks de GPQA-Diamond de este modelo se ejecutaron con una sola semilla (198 preguntas), con error estándar de ±2,5 puntos, por lo que las comparaciones con resultados de 5 semillas deben tomarse con cautela.
+- La tabla de n-gramas ocupa 23,0 GB; sin SSD N-gram Offload la memoria en carga sube a 61,1 GB, más KV cache y buffers.
+- Idiomas soportados no disponibles; la model card no detalla cobertura lingüística.
+- Riesgo de alucinación y sesgos: no disponible en la información proporcionada.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base y el fine-tune fuente deben verificarse por separado.
+- El recuento de parámetros (35B totales, 3B activos) procede del nombre del modelo y está marcado como no verificado.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/sprisa/Swift-Qwen4-35B-A3B-oQ8e-mtp
 - Modelo base (fine-tune): https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
-- Modelo original Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Hermano de 6 bits: https://huggingface.co/sprisa/Swift-Qwen4-35B-A3B-oQ6h-mtp
-- Copia MLX 8-bit de UkisAI: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-MLX-8bit
-- Copia MLX 6-bit de UkisAI: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-MLX-6bit
+- Modelo original Qwen4: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Copia MLX 8bit usada para medir sensibilidad: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-MLX-8bit
+- Build oQ6h-ngram: https://huggingface.co/sprisa/Swift-Qwen4-35B-A3B-oQ6h-ngram-mtp
+- Build oQ6h: https://huggingface.co/sprisa/Swift-Qwen4-35B-A3B-oQ6h-mtp
+- Build oQ3h-ngram: https://huggingface.co/sprisa/Swift-Qwen4-35B-A3B-oQ3h-ngram-mtp
+- Build oQ3h: https://huggingface.co/sprisa/Swift-Qwen4-35B-A3B-oQ3h-mtp
 - Runtime oMLX: https://github.com/jundot/omlx
 - Harness de benchmarks de UkisAI: https://github.com/UkisAI/Benchmark_configs

@@ -2,81 +2,90 @@
 
 ## Resumen
 
-LFM3-1.7B-liberated-kl2-i1-GGUF es un repositorio de cuantizaciones en formato GGUF del modelo LFM3-1.7B-liberated-kl2, publicado por el usuario mradermacher. Se trata de una conversión de pesos realizada con la herramienta de cuantización de llama.cpp (versión de cuantización 2, según los metadatos de la model card) que genera múltiples variantes de precisión reducida a partir del modelo original alojado en `mrsirg97-rgb/LFM3-1.7B-liberated-kl2`. El nombre del repositorio indica que el modelo base pertenece a la familia LFM3 (Liquid Foundation Model 3) con 1.700 millones de parámetros, pero la model card no incluye información técnica detallada sobre arquitectura, entrenamiento o licencia.
+LFM3-1.7B-liberated-kl2-i1-GGUF es una cuantizacion en formato GGUF del modelo LFM3-1.7B-liberated-kl2, un modelo de lenguaje de 1.728.801.600 parametros (aproximadamente 1,7 mil millones) orientado a despliegue en el borde (edge) y a tareas conversacionales con soporte de tool calling. El modelo base original es de la familia LFM3 de Liquid AI, y esta variante "liberated-kl2" procede del repositorio `mrsirg97-rgb/LFM3-1.7B-liberated-kl2`. La cuantizacion la firma mradermacher, un conocido publicador de cuantizaciones GGUF en el ecosistema de llama.cpp.
 
-El interés de este repositorio es práctico: ofrece cuantizaciones con y sin imatrix (cuantización ponderada) para ejecutar un modelo de 1.7B en hardware de consumo mediante llama.cpp, Ollama o motores compatibles con GGUF. Sin embargo, la información disponible es muy limitada: el repositorio tiene 0 descargas y 0 likes, no se declara licencia ni idiomas, y los metadatos del Hub indican un tamaño de repo de 0.0 GB, lo que sugiere que los archivos pueden no estar presentes o no haberse medido correctamente.
+El interes de esta ficha radica en que ofrece un modelo pequeno (1,7B) con capacidades de tool calling y multilingues (16 idiomas declarados en los metadatos), empaquetado como GGUF cuantizado para ejecucion local en hardware modesto. La cuantizacion emplea tecnicas de imatrix (importance matrix) con el metodo `i1`, lo que permite obtener tamanos desde 0,6 GB (IQ1_S) hasta 1,5 GB (Q6_K), facilitando su uso en CPU, GPUs de consumo o dispositivos edge.
+
+La relevancia actual es doble: por un lado, los modelos de ~1,7B con soporte de herramientas son utiles para asistentes locales y pipelines de agentes ligeros; por otro, esta variante concreta es una cuantizacion derivada de un modelo "liberated" (posiblemente con ajustes de alineamiento o desbloqueo de comportamiento), lo que exige revisar con cuidado la licencia y los riesgos antes de uso en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere familia LFM3 de Liquid AI, sin confirmar en la model card) |
-| Parametros totales | 1.7B (según el nombre del repositorio); metadatos del Hub: 899.013 |
+| Arquitectura | Liquid (familia LFM3); detalles internos no disponibles |
+| Parametros totales | 1.728.801.600 (~1,7B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q2_K_S, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, IQ4_NL (small), Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, IQ1_S, IQ1_M |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones generadas con llama.cpp, quantize_version 2) |
+| Tipos de cuantizacion | GGUF: IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, IQ3_XXS, Q2_K, IQ3_XS, IQ3_S, Q3_K_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, IQ4_NL, Q4_0, Q4_K_S, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K (i1/imatrix) |
+| Idiomas soportados | en, ar, zh, fr, de, it, ja, ko, pt, es, vi, th, id, hi, ru, pl (16 idiomas) |
+| Licencia | lfm1.0 (licencia "other" con enlace a LICENSE) |
+| Formato de pesos | GGUF (cuantizado); el modelo base en BF16 |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura del modelo base en la model card proporcionada. El nombre del repositorio hace referencia a LFM3-1.7B, lo que apunta a la familia Liquid Foundation Model 3 de Liquid AI, pero no hay datos confirmados sobre si emplea un transformer estándar, una arquitectura híbrida con capas recurrentes o SSM, ni sobre el número de tokens de entrenamiento, composición del dataset o métodos de alineación (RLHF, DPO, etc.).
+La informacion disponible indica que el modelo pertenece a la familia LFM3 de Liquid AI, etiquetada como "liquid", "lfm3", "edge", "conversational" y "tool-calling". Los metadatos del Hub indican `library_name: transformers` y la etiqueta `custom_code`, lo que sugiere que la arquitectura requiere codigo personalizado para cargarse en transformers. No se dispone de detalles publicados en esta informacion sobre el numero de capas, dimensiones de atencion, mecanismo exacto (transformer, SSM o hibrido), ni sobre el dataset de entrenamiento, numero de tokens, uso de RLHF/DPO o innovaciones tecnicas concretas.
 
-La única información técnica explícita es la relativa al proceso de cuantización: los comentarios de la model card indican `quantize_version: 2`, `output_tensor_quantised: 1` y `convert_type: hf`, lo que confirma que los pesos se convirtieron desde el formato Hugging Face original y se cuantizaron con la herramienta de llama.cpp. La lista de cuantizaciones incluye variantes con imatrix (etiqueta `weighted/imatrix quants`), lo que sugiere que se generaron cuantizaciones ponderadas para mejorar la calidad en precisiones bajas (IQ1, IQ2, IQ3).
+La variante "liberated-kl2" y la etiqueta "kl-anchored" indican que el modelo base fue objeto de algun tipo de ajuste o anclaje KL (posiblemente una modificacion de alineamiento o una destilacion con divergencia KL anclada). No se detalla en la informacion proporcionada en que consiste dicho ajuste. La cuantizacion GGUF se genero con imatrix (fichero `imatrix.gguf` de 0,1 GB) y el metodo `i1`, que aplica cuantizacion ponderada por importancia.
 
 ## Capacidades
 
-No se han documentado capacidades específicas en la información disponible. A partir del nombre y del formato GGUF se puede inferir únicamente lo siguiente:
-
-- Generación de texto en formato GGUF, ejecutable con llama.cpp y motores compatibles.
-- Disponibilidad de cuantizaciones desde IQ1_S hasta Q6_K, lo que permite ajustar el equilibrio entre calidad y tamaño en memoria.
-- No hay información sobre soporte de tool calling, agentes, razonamiento multi-paso, capacidades multilingües, visión, audio ni modos de razonamiento extendido.
+- Generacion de texto conversacional en 16 idiomas (incluido espanol).
+- Soporte de tool calling / function calling, segun las etiquetas del modelo.
+- Orientado a despliegue en el borde (edge), es decir, entornos con recursos limitados.
+- Razonamiento de varios pasos y uso como agente: no confirmado explicitamente en la informacion disponible, aunque el soporte de tool calling sugiere cierta capacidad de encadenamiento.
+- Capacidades multilingues: 16 idiomas declarados (en, ar, zh, fr, de, it, ja, ko, pt, es, vi, th, id, hi, ru, pl).
+- Vision, audio o modo "thinking": no disponible en la informacion proporcionada.
+- Etiquetas "think": no mencionadas en la model card disponible.
 
 ## Casos de uso
 
-- Inferencia local en equipos de consumo: las cuantizaciones Q4_K_M o Q5_K_M de un modelo de 1.7B ocupan aproximadamente entre 1 y 1.3 GB, lo que permite ejecutarlo en portátiles con 8 GB de RAM o GPUs integradas mediante llama.cpp u Ollama.
-- Prototipado de aplicaciones de texto en entornos sin GPU: las variantes Q2_K o IQ2 permiten ejecutar el modelo en CPUs modestas para pruebas de pipelines de generación de texto antes de migrar a un modelo mayor.
-- Evaluación comparativa de cuantizaciones: la disponibilidad de más de 20 variantes (incluidas IQ1, IQ2, IQ3 con imatrix) permite medir la degradación de calidad frente al modelo original en tareas concretas.
-- Despliegue en dispositivos edge con memoria limitada: las cuantizaciones de 2 a 3 bits (Q2_K, IQ3_XXS) reducen el peso a menos de 1 GB, adecuadas para entornos con restricciones severas de memoria.
-- Integración en aplicaciones de escritorio con Ollama: el formato GGUF es directamente compatible con Ollama, lo que facilita empaquetar el modelo en herramientas locales de asistencia textual.
-- Filtrado y clasificación de texto a pequeña escala: un modelo de 1.7B cuantizado a Q4 puede procesar lotes de documentos en CPU para tareas de etiquetado o resumen breve, siempre que se valide su calidad en el dominio concreto.
+- Asistentes conversacionales locales en espanol: el modelo declara soporte de espanol y un tamano de 1,7B que cabe en CPU o GPU de consumo con cuantizaciones Q4_K_M (~1,2 GB), adecuado para chatbots personales en escritorio o dispositivos edge.
+- Tool calling en agentes ligeros: la etiqueta "tool-calling" indica que puede invocar funciones; se usaria como planificador o ejecutor de llamadas a APIs en flujos de automatizacion con presupuesto de memoria bajo.
+- Prototipado rapido en portatiles sin GPU dedicada: con cuantizaciones IQ3_S o Q4_K_S (~1,0-1,2 GB) puede ejecutarse en llama.cpp u Ollama, permitiendo iterar sobre prompts y flujos conversacionales sin infraestructura.
+- Clasificacion y extraccion de informacion multilingue: al soportar 16 idiomas, puede emplearse para tareas de etiquetado, resumen o extraccion de entidades en entornos multilingues con requisitos de privacidad (ejecucion local).
+- Despliegue en dispositivos edge (Raspberry Pi, mini-PC, moviles con llama.cpp): las cuantizaciones IQ2/IQ3 de 0,7-1,0 GB permiten inferencia en hardware con poca RAM, util para asistentes offline.
+- Evaluacion de modelos "liberated" en investigacion: como variante derivada con ajuste KL, puede servir para estudiar el efecto de dichos ajustes en comportamiento y seguridad, siempre respetando la licencia lfm1.0.
+- Integracion en pipelines de CI/CD para generacion de texto corto o resumen de logs: con Q4_K_M y llama.cpp server, se puede exponer una API local compatible con OpenAI para tareas auxiliares de bajo coste.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; como referencia orientativa para un modelo de 1.7B en GGUF, las cuantizaciones Q4_K_M ocupan aproximadamente 1,0-1,2 GB de pesos, IQ2/Q2_K alrededor de 0,6-0,8 GB y Q6_K alrededor de 1,4-1,6 GB, a lo que hay que sumar el espacio de contexto (KV cache) y overhead del runtime.
-- GPU recomendadas: no se especifican en la información disponible. Por tamaño, el modelo cabe en GPUs de consumo como RTX 3060, RTX 4060, RTX 4090 o incluso GPUs integradas con memoria compartida, así como en A100/H100 para despliegues de mayor concurrencia.
-- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU con 4 GB o más de VRAM usando cuantizaciones Q4 o inferiores.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF (llama-cpp-python, text-generation-webui). No se ha confirmado compatibilidad con vLLM o TGI para este repositorio concreto.
-- Latencia y throughput estimados: no disponibles.
+- VRAM/RAM estimada para inferencia segun cuantizacion: IQ1_S ~0,6 GB; IQ2_M ~0,8 GB; IQ3_S ~1,0 GB; Q4_K_M ~1,2 GB; Q5_K_M ~1,4 GB; Q6_K ~1,5 GB (mas overhead de contexto y KV cache, no cuantificado en la informacion).
+- GPU recomendadas: no disponible en la informacion; por tamano, cualquier GPU con >=2 GB de VRAM puede alojar cuantizaciones Q4, y >=4 GB permite contextos mas largos y Q6_K.
+- Cabe en GPU de consumo: si, en tarjetas como GTX 1650, RTX 3050, RTX 4060 o superiores; tambien en iGPU con memoria compartida suficiente.
+- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF; el modelo base usa transformers con `custom_code`. No se menciona soporte de vLLM o TGI para la variante GGUF.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento del modelo base ni de sus cuantizaciones, por lo que la comparativa se limita a aspectos estructurales. Los modelos comparables de la misma categoría (1-2B parámetros, formato GGUF) serían, entre otros, Qwen2.5-1.5B-Instruct, Llama-3.2-1B-Instruct y Gemma-2-2B; sin embargo, no hay información en la model card que permita comparar rendimiento, contexto o licencia con ellos.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| LFM3-1.7B-liberated-kl2-i1-GGUF (este) | ~1,7B | no disponible | lfm1.0 | GGUF (i1/imatrix) | Tool calling, 16 idiomas, edge |
+| LFM3-1.7B-liberated-kl2 (base) | ~1,7B | no disponible | lfm1.0 | BF16 (transformers) | Modelo base sin cuantizar |
+| LFM3-1.7B-liberated-kl2-GGUF (static) | ~1,7B | no disponible | lfm1.0 | GGUF (static) | Cuantizaciones estaticas del mismo base |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad GGUF |
-|---|---|---|---|---|
-| LFM3-1.7B-liberated-kl2-i1-GGUF | 1.7B (según nombre) | no disponible | no disponible | Sí (este repo) |
-| Qwen2.5-1.5B-Instruct | 1.5B | 32K (según documentación pública del modelo) | Apache 2.0 (según documentación pública) | Sí, múltiples repos |
-| Llama-3.2-1B-Instruct | 1.2B | 128K (según documentación pública) | Llama 3.2 Community License | Sí, múltiples repos |
-| Gemma-2-2B | 2.6B | 8K (según documentación pública) | Gemma Terms of Use | Sí, múltiples repos |
-
-Nota: los datos de los modelos comparables provienen de documentación pública general y no de la información proporcionada en esta ficha; deben verificarse antes de usarse en producción.
+No se dispone en la informacion proporcionada de datos comparativos con otros modelos de ~1,7B (por ejemplo, de otras familias) en parametros, contexto o rendimiento. Cualquier comparacion con alternativas externas requeriria datos no incluidos en esta ficha.
 
 ## Limitaciones y advertencias
 
-- La model card no declara licencia, lo que impide confirmar si el uso comercial está permitido; es imprescindible consultar la licencia del modelo base `mrsirg97-rgb/LFM3-1.7B-liberated-kl2` antes de cualquier uso en producción.
-- El repositorio muestra 0 descargas, 0 likes y un tamaño de 0.0 GB en los metadatos del Hub, lo que puede indicar que los archivos GGUF no están subidos o que el repositorio está incompleto; conviene verificar la lista de archivos antes de descargar.
-- No hay información sobre sesgos, idiomas soportados ni riesgo de alucinación del modelo base.
-- Las cuantizaciones de muy baja precisión (IQ1_S, IQ1_M, IQ2_XXS) pueden degradar notablemente la calidad respecto al modelo original; se recomienda validar en la tarea concreta antes de usarlas.
-- Al tratarse de una cuantización de terceros (mradermacher) sobre un modelo a su vez derivado ("liberated-kl2"), la trazabilidad del modelo original y de posibles modificaciones no está documentada en la información disponible.
-- No se especifica la longitud de contexto soportada, dato crítico para aplicaciones de conversación multi-turno o procesamiento de documentos largos.
+- Licencia lfm1.0 ("other"): es necesario revisar el archivo LICENSE antes de cualquier uso comercial; no se detallan en la informacion las restricciones concretas.
+- El modelo es una variante "liberated" con ajuste "kl-anchored": no se documenta en la informacion el efecto de dicho ajuste sobre el comportamiento, la seguridad o la tendencia a generar contenido no deseado; debe evaluarse antes de produccion.
+- Riesgo de alucinacion: no hay benchmarks ni evaluaciones publicadas en la informacion; en modelos de 1,7B el riesgo de alucinacion es generalmente elevado, pero no se cuantifica aqui.
+- Longitud de contexto no disponible: no se puede garantizar el rendimiento en conversaciones largas o documentos extensos.
+- Idiomas: se declaran 16 idiomas, pero no se aportan metricas de calidad por idioma; el espanol esta listado, sin datos de rendimiento.
+- Cuantizaciones de muy baja precision (IQ1, IQ2, Q2_K_S) tienen calidad degradada segun las notas del propio autor ("for the desperate", "very low quality"); no se recomiendan para produccion.
+- El modelo base requiere `custom_code` en transformers; la variante GGUF depende de que el runtime (llama.cpp) soporte la arquitectura LFM3.
+- No se dispone de informacion sobre sesgos conocidos ni sobre el dataset de entrenamiento.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mradermacher/LFM3-1.7B-liberated-kl2-i1-GGUF
-- Modelo base citado en la model card: https://huggingface.co/mrsirg97-rgb/LFM3-1.7B-liberated-kl2
+- Hugging Face (esta cuantizacion): https://huggingface.co/mradermacher/LFM3-1.7B-liberated-kl2-i1-GGUF
+- Modelo base: https://huggingface.co/mrsirg97-rgb/LFM3-1.7B-liberated-kl2
+- Cuantizaciones estaticas: https://huggingface.co/mradermacher/LFM3-1.7B-liberated-kl2-GGUF
+- Pagina de resumen del autor: https://hf.tst.eu/model#LFM3-1.7B-liberated-kl2-i1-GGUF
+- README de referencia para GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

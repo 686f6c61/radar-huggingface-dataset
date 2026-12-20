@@ -2,104 +2,106 @@
 
 ## Resumen
 
-LvW-NextCmd es un modelo de ranking de comandos de shell desarrollado por Lucasgitguy-co, disenado como componente experimental para las aplicaciones Glyphium y TabShell. Se trata de un transformer pequeno de 30.488.640 parametros (aproximadamente 30,5 millones) que clasifica entre 223 comandos revisados y devuelve un sufijo coincidente, sin capacidad de generar argumentos, rutas o nombres de fichero nuevos.
+LvW-NextCmd es un modelo experimental de tipo ranker de comandos de shell desarrollado por Lucasgitguy-co (repositorio Gitguy268). No es un modelo generativo al uso: ordena 223 comandos previamente revisados y devuelve un sufijo coincidente para autocompletar lineas de shell. Se integra en dos aplicaciones locales, Glyphium (cliente de terminal con hook de zsh) y TabShell (emulador de terminal web), y acepta como entrada hasta ocho comandos previos con sus codigos de salida, el nombre de la carpeta actual, la rama de Git y el prefijo escrito hasta el momento.
 
-El modelo acepta como entrada hasta ocho comandos previos con sus codigos de salida, el nombre de la carpeta actual, la rama de Git y el prefijo tecleado hasta el momento. Su proposito es ofrecer autocompletado de comandos en la linea de comandos, ejecutandose de forma local en las dos aplicaciones mencionadas. Es relevante como ejemplo de modelo especializado de muy bajo coste computacional (el repo ocupa 0,4 GB y la variante GGUF Q8_0 pesa 32,6 MB) orientado a una tarea acotada de ranking, no a generacion abierta.
+El modelo usa una arquitectura transformer pequena de 30.488.640 parametros con embeddings atados, RMSNorm, RoPE y SwiGLU, y un codificador de entrada que aplica hashing sobre cada comando y campo de metadatos a un vocabulario acotado. Se publica en multiples formatos (safetensors FP32, GGUF Q8_0, ONNX INT8 y FP16, MLX FP16) bajo licencia Apache-2.0.
 
-Segun la model card, el modelo fallo la puerta de liberacion: su primera opcion para un prompt vacio fue ligeramente menos precisa que la linea base de frecuencia (44,702% frente a 45,199% en top 1), aunque en completado con prefijo parcial obtuvo mejores resultados (85,430% frente a 73,344% de la linea base). Se publica por su mayor puntuacion en prefijos y su menor huella.
+Su relevancia es acotada y experimental: el propio autor indica que fallo la puerta de release porque, con prompt vacio, su primera opcion fue ligeramente menos precisa que una linea base de frecuencia de comandos (-0,497 puntos porcentuales en top 1). En cambio, con prefijos a medio escribir obtuvo un 85,430% de acierto exacto frente al 73,344% de la linea base, lo que justifica su publicacion como modelo pequeno orientado a autocompletado de prefijos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con embeddings compartidos (tied embeddings), RMSNorm, RoPE y SwiGLU; encoder de entrada con hashing de comandos y campos de metadatos a un vocabulario acotado |
+| Arquitectura | Transformer pequeno con embeddings atados, RMSNorm, RoPE y SwiGLU; codificador de entrada con hashing de comandos y metadatos |
 | Parametros totales | 30.488.640 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (entrada fija: hasta 8 comandos previos con codigos de salida, nombre de carpeta, rama Git y prefijo; tensor ONNX de forma [1,19]) |
-| Tipos de cuantizacion | FP32 (safetensors), Q8_0 (GGUF), INT8 dinamico (ONNX), FP16 (ONNX y MLX) |
-| Idiomas soportados | no disponible (tarea basada en comandos de shell) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (entrada fija de 19 ids int32: hasta 8 comandos previos con codigos de salida, carpeta, rama de Git y prefijo) |
+| Tipos de cuantizacion | FP32 (safetensors), Q8_0 (GGUF), INT8 dinamico y FP16 (ONNX), FP16 (MLX) |
+| Idiomas soportados | No disponible (dominio de comandos de shell, no de lenguaje natural) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (PyTorch FP32 y MLX FP16), GGUF (llama.cpp Q8_0), ONNX (INT8 dinamico y FP16) |
+| Formato de pesos | safetensors, GGUF, ONNX, MLX safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer pequeno con embeddings compartidos, normalizacion RMSNorm, codificacion posicional rotatoria (RoPE) y activacion SwiGLU. El encoder de entrada aplica hashing a cada comando y campo de metadatos hacia un vocabulario acotado, lo que implica que pueden producirse colisiones. La salida es una puntuacion por cada uno de los 223 comandos revisados, ordenada segun el fichero `commands.txt`.
+El modelo es un transformer de 30,5 millones de parametros con embeddings atados, RMSNorm, RoPE y SwiGLU. La entrada no es texto libre: un codificador aplica hashing a cada comando y campo de metadatos (codigos de salida, carpeta, rama, prefijo) hacia un vocabulario acotado, por lo que pueden producirse colisiones. La salida es una puntuacion por cada uno de los 223 comandos revisados, y el sistema devuelve el sufijo del comando con mayor puntuacion.
 
-El entrenamiento se realizo sobre el dataset publico Lucasgitguy-co/LvW-NextCmd, compuesto por 1.773 transiciones reales de sesion filtradas (CC BY 4.0), 36 comandos de NL2Bash (MIT) y 160 transiciones sinteticas (CC BY 4.0), de las cuales 76 son ejemplos filtrados de Qwen2.5-Coder-7B-Instruct y 84 son ejemplos escritos manualmente. NL2Bash contribuye unicamente ejemplos de prefijo. El modelo scratch se entreno durante 450 pasos de optimizador en MPS (Apple Silicon), y la variante fine-tune de SmolLM2 durante 350 pasos. No se uso historial personal de shell en ninguno de los candidatos publicados.
+El entrenamiento se realizo sobre el dataset publico Lucasgitguy-co/LvW-NextCmd, compuesto por 1.773 transiciones reales filtradas de sesiones (CC BY 4.0, fuente Zenodo 8136017), 36 comandos de NL2Bash (MIT, solo como ejemplos de prefijo) y 160 transiciones sinteticas (76 generadas con Qwen2.5-Coder-7B-Instruct y 84 escritas manualmente, CC BY 4.0). El modelo scratch se entreno durante 450 pasos de optimizador en MPS; se comparo tambien con un fine-tune de SmolLM2 (134.515.008 parametros) entrenado 350 pasos. No se uso historial de shell personal en ninguno de los dos candidatos publicos. No hay RLHF ni DPO documentados.
 
 ## Capacidades
 
-- Ranking de comandos de shell: clasifica entre 223 comandos revisados y devuelve el sufijo coincidente mas probable.
-- Autocompletado con prefijo parcial: completa comandos a medio teclear con mayor precision que la linea base de frecuencia (85,430% en prefijo a mitad frente a 73,344%).
-- Contexto de sesion: acepta hasta ocho comandos previos con sus codigos de salida, el nombre de la carpeta actual y la rama de Git.
-- Restriccion de salida: solo puede devolver comandos de la lista revisada; no genera argumentos, rutas ni nombres de fichero nuevos.
-- Sin tool calling, sin soporte de agentes, sin capacidades multilingues declaradas y sin modo de razonamiento.
-- Inferencia local en Glyphium (GGUF Q8_0) y TabShell (ONNX INT8), con aceptacion manual de sugerencias (flecha derecha acepta, Escape descarta).
+- Ranking y autocompletado de comandos de shell sobre una lista cerrada de 223 comandos revisados.
+- Acepta contexto estructurado: hasta 8 comandos previos con codigos de salida, nombre de carpeta actual, rama de Git y prefijo parcial.
+- Devuelve un unico sufijo coincidente con el comando seleccionado; no genera argumentos, rutas ni nombres de fichero nuevos.
+- Integracion con Glyphium (GGUF Q8_0) y TabShell (ONNX INT8), ambas aplicaciones locales que no ejecutan la sugerencia al aceptarla.
+- Soporte de cuantizacion en GGUF, ONNX y MLX con paridad de top score del 100/100 frente a la referencia FP32 en los 100 primeros ejemplos de prueba.
+- No dispone de generacion de texto libre, razonamiento general, codigo fuera del dominio de comandos, vision, audio, tool calling ni capacidades multilingues.
 
 ## Casos de uso
 
-- Autocompletado en zsh mediante Glyphium: el modelo recibe el prefijo tecleado y el contexto de los ultimos comandos y sugiere un sufijo en texto atenuado; el usuario acepta con flecha derecha o descarta con Escape. Es adecuado porque la latencia p95 en caliente es de 18,49 ms, por debajo del limite de 30 ms.
-- Sugerencias en TabShell (interfaz web de terminal): con ONNX INT8 y una latencia p95 de 50,90 ms (limite 80 ms), el modelo completa comandos en el DOM sin salir del navegador.
-- Reduccion de errores de tecleo en comandos frecuentes: al restringir la salida a 223 comandos revisados, evita sugerencias fuera de la lista y limita el riesgo de comandos destructivos (0/500 en pruebas de filtro adversarial).
-- Asistencia en flujos de navegacion de directorios: el corpus de evaluacion esta muy sesgado hacia navegacion (547 de 604 objetivos empiezan por `ls` o `cd`), por lo que el modelo es especialmente util en tareas de exploracion de ficheros.
-- Prototipado de rankers de comandos en local: al ser un modelo de 30,5 M de parametros con exportaciones a GGUF, ONNX y MLX, sirve como base reproducible para experimentar con ranking de comandos en Apple Silicon.
-- Integracion en pipelines de investigacion sobre autocompletado de shell: el repositorio permite reproducir datos, entrenamiento, evaluacion y exportacion con `run.sh`, lo que facilita comparar contra lineas base de frecuencia.
+- Autocompletado en terminal de escritorio: integrar `nextcmd.gguf` en Glyphium con el hook de zsh para mostrar texto fantasma con el sufijo del comando mas probable; el modelo cabe en 32,6 MB en Q8_0 y responde en 18,49 ms p95 en caliente en un Apple M4.
+- Autocompletado en terminal web: usar `nextcmd-int8.onnx` en TabShell dentro de un contenedor Alpine para sugerir sufijos tras prefijos escritos; la latencia medida fue de 179,20 ms p95 en VM, por encima del limite de 80 ms, por lo que es adecuado solo como funcion experimental.
+- Sugerencia de navegacion entre directorios: el corpus de evaluacion esta fuertemente sesgado a `ls` y `cd` (547 de 604 objetivos), por lo que el modelo es especialmente util para acelerar tareas de navegacion repetitiva en sesiones interactivas.
+- Filtrado de comandos destructivos en interfaces de terminal: la lista cerrada de 223 comandos permite restringir el espacio de salida; en las pruebas de filtro adversarial se registraron 0 sugerencias destructivas en 500 casos.
+- Investigacion sobre ranking de comandos con modelos pequenos: el modelo sirve como referencia reproducible (script `run.sh data/train/eval/export`) para comparar transformers de 30M parametros frente a lineas base de frecuencia y frente a fine-tunes de SmolLM2.
+- Prototipado de asistentes de shell en entornos con recursos limitados: con 32,6 MB en GGUF Q8_0 y 42,1 MB en ONNX INT8, puede desplegarse en portatiles y contenedores sin GPU dedicada.
+- Evaluacion de robustez ante errores: el modelo acepta codigos de salida de hasta ocho comandos previos, lo que permite experimentar con sugerencias condicionadas al exito o fallo de comandos anteriores, aunque el corpus de test carece de codigos de salida y rama.
 
 ## Benchmarks y rendimiento
 
-Evaluacion congelada sobre 604 predicciones en 34 ficheros de participantes reservados:
+Evaluacion congelada sobre 604 predicciones en 34 ficheros de participantes retenidos (split congelado antes del entrenamiento; prefijos con la primera mitad del objetivo redondeada a la baja; comandos desconocidos y abstenciones cuentan como fallo):
 
 | Candidato | Next exact top 1 | Next exact top 3 | Half-prefix exact | Ganancia top 1 |
 |---|---:|---:|---:|---:|
 | Frecuencia (linea base) | 45,199% | 57,450% | 73,344% | — |
-| Scratch, 30.488.640 parametros | 44,702% | 59,106% | 85,430% | −0,497 pp |
+| Scratch, 30.488.640 parametros | 44,702% | 59,106% | 85,430% | -0,497 pp |
 | SmolLM2, 134.515.008 parametros | 45,530% | 60,927% | 82,781% | +0,331 pp |
 
-Rendimiento en caliente (microbenchmarks):
+Ambos candidatos superaron los requisitos absolutos de 35%, 50% y 60%, pero ninguno mejoro el top 1 en los 10 puntos porcentuales exigidos. El modelo scratch se publica por su mayor acierto en prefijos y su menor huella.
+
+Latencia medida:
 
 | Runtime | p95 en caliente | Limite | Sugerencias destructivas en pruebas de filtro |
 |---|---:|---:|---:|
 | Glyphium GGUF Q8_0 | 18,49 ms | <30 ms | 0/500 |
-| TabShell ONNX INT8 | 50,90 ms | <80 ms | 0/500 |
+| TabShell ONNX INT8 en VM Alpine | 179,20 ms | <80 ms | 0/500 |
 
-Ambos candidatos superaron los requisitos absolutos de precision del 35%, 50% y 60%, pero ninguno mejoro el top 1 en los 10 puntos porcentuales exigidos. Las mediciones se realizaron en un Apple M4: Glyphium midio 100 ediciones programadas en un prompt de zsh con presentacion por GPU; TabShell midio 100 rafagas sobre cinco prefijos hasta un sufijo visible en el DOM en Chromium headless. Son microbenchmarks en caliente que excluyen la carga del modelo y no miden el arranque completo de la VM del navegador ni el transporte de red.
+En una ejecucion final bajo carga alta del host se registro una mediana de 50,50 ms y una edicion sin sugerencia en 500 ms (contada como latencia infinita). Ejecuciones anteriores registraron 89,90 ms y 68,80 ms p95 sin fallos. Una prueba con ecos simulados en cinco prefijos midio 51,10 ms p95. Estas mediciones en caliente excluyen arranque y transporte de red.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; por tamano de pesos, la variante GGUF Q8_0 ocupa 32,6 MB, ONNX INT8 42,1 MB, MLX FP16 61,0 MB, ONNX FP16 114,2 MB y PyTorch FP32 122,0 MB.
-- GPU recomendadas: el modelo se entreno y evaluo en Apple Silicon (MPS, Apple M4); no se especifican GPU NVIDIA o AMD.
-- Cabe en cualquier GPU consumer e incluso en CPU, dado que el mayor peso es de 122 MB en FP32.
-- Opciones de despliegue: llama.cpp (GGUF Q8_0), ONNX Runtime (INT8 y FP16), MLX (FP16) y PyTorch (safetensors FP32).
-- Latencia y throughput: p95 en caliente de 18,49 ms en Glyphium con GGUF Q8_0 y de 50,90 ms en TabShell con ONNX INT8 sobre Apple M4. El throughput no se reporta.
+- VRAM estimada: no disponible de forma explicita; por tamano de pesos, el modelo FP32 ocupa 121.960.696 bytes (~122 MB), GGUF Q8_0 32.618.592 bytes (~33 MB), ONNX INT8 42.139.687 bytes (~42 MB), ONNX FP16 114.184.832 bytes (~114 MB) y MLX FP16 60.983.404 bytes (~61 MB).
+- GPU recomendadas: no se especifican; el entrenamiento y las mediciones se realizaron en Apple Silicon (M4), usando MPS.
+- Cabe en GPU de consumo y en CPU: si, dado el tamano (inferior a 130 MB incluso en FP32).
+- Opciones de despliegue: llama.cpp (GGUF Q8_0), ONNX Runtime (INT8 y FP16), MLX (FP16) y PyTorch (safetensors FP32). No se documenta soporte para vLLM, TGI ni Ollama.
+- Latencia y throughput: p95 en caliente de 18,49 ms en Glyphium con GGUF Q8_0 en Apple M4 y 179,20 ms en TabShell con ONNX INT8 en VM Alpine. No se publica throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Top 1 (next exact) | Half-prefix exact | Licencia | Disponibilidad |
-|---|---:|---|---:|---:|---|---|
-| LvW-NextCmd (scratch) | 30.488.640 | no disponible (entrada fija) | 44,702% | 85,430% | Apache-2.0 | Hugging Face y GitHub |
-| SmolLM2 fine-tune (mismo pipeline) | 134.515.008 | no disponible | 45,530% | 82,781% | Apache-2.0 | no disponible como modelo publicado en esta ficha |
-| Linea base de frecuencia | no aplica | no aplica | 45,199% | 73,344% | no aplica | implementada en el repositorio |
-
-El fine-tune de SmolLM2 tiene mas del cuádruple de parametros y una precision top 1 ligeramente superior, pero el modelo scratch obtiene mejor puntuacion en prefijos parciales con una huella mucho menor. No se dispone de comparativas con otros rankers de comandos de shell publicos.
+| Modelo | Parametros | Contexto | Rendimiento top 1 / half-prefix | Licencia | Disponibilidad |
+|---|---:|---|---|---|---|
+| LvW-NextCmd (scratch) | 30.488.640 | Entrada fija de 19 ids | 44,702% / 85,430% | Apache-2.0 | Hugging Face (safetensors, GGUF, ONNX, MLX) |
+| LvW-NextCmd (fine-tune SmolLM2) | 134.515.008 | No disponible | 45,530% / 82,781% | Apache-2.0 (base) | Evaluado, no publicado como pesos en la informacion disponible |
+| Linea base de frecuencia | No aplica | No aplica | 45,199% / 73,344% | No aplica | Referencia interna del proyecto |
 
 ## Limitaciones y advertencias
 
-- Fallo la puerta de liberacion: no supero la mejora minima de 10 puntos porcentuales en top 1 frente a la linea base de frecuencia.
-- El corpus de evaluacion esta muy sesgado hacia navegacion (547 de 604 objetivos empiezan por `ls` o `cd`) y carece de codigos de salida y datos de rama; los resultados no permiten establecer precision en flujos de desarrollo modernos ni reaccion a errores reales.
-- El encoder de entrada usa hashing hacia un vocabulario acotado, por lo que pueden producirse colisiones.
-- No genera argumentos, rutas ni nombres de fichero: solo devuelve comandos de la lista revisada de 223.
-- Los alias de shell y los scripts locales de proyecto pueden cambiar el comportamiento real de un comando permitido; se recomienda inspeccionar las sugerencias antes de ejecutarlas.
-- La paridad entre formatos solo se verifico en los primeros 50 ejemplos reales con prefijos vacios y a mitad; fuera de esas sondas no esta verificada.
-- Los datos conservan sus terminos originales (CC BY 4.0 para transiciones reales y sinteticas, MIT para NL2Bash); los pesos y el codigo del proyecto son Apache-2.0.
-- No se declaran idiomas soportados ni capacidades de generacion abierta; usar un prompt de chat generico produce resultados sin sentido.
+- El modelo fallo la puerta de release: con prompt vacio su top 1 es 0,497 puntos porcentuales inferior a la linea base de frecuencia.
+- No genera argumentos, rutas ni nombres de fichero; solo devuelve sufijos de los 223 comandos revisados.
+- El codificador de entrada usa hashing a un vocabulario acotado, por lo que pueden producirse colisiones entre comandos y metadatos.
+- El corpus de evaluacion esta muy sesgado a navegacion (547 de 604 objetivos empiezan por `ls` o `cd`), carece de codigos de salida y de rama, y no permite concluir precision en flujos de desarrollo modernos ni reaccion ante errores reales.
+- La paridad entre formatos solo se verifico en los 100 primeros ejemplos de prueba; fuera de esas sondas no esta comprobada.
+- Los alias de shell y scripts locales pueden cambiar el comportamiento de un comando permitido; se recomienda inspeccionar las sugerencias antes de ejecutarlas.
+- El modelo no debe usarse con prompts genericos de chat: requiere los IDs de comando y la logica de ranking del repositorio fuente.
+- En TabShell la latencia p95 (179,20 ms) supera el limite de 80 ms, y bajo carga alta se observo una edicion sin sugerencia en 500 ms.
+- Los datos de entrenamiento conservan sus terminos originales (CC BY 4.0 y MIT); los pesos y el codigo del proyecto son Apache-2.0.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Lucasgitguy-co/LvW-NextCmd
 - Ficheros del modelo: https://huggingface.co/Lucasgitguy-co/LvW-NextCmd/tree/main
-- Dataset publico: https://huggingface.co/datasets/Lucasgitguy-co/LvW-NextCmd
-- Repositorio de codigo: https://github.com/Gitguy268/LvW-NextCmd
-- Pull request de Glyphium: https://github.com/Gitguy268/glyphium/pull/11
-- Pull request de TabShell: https://github.com/Gitguy268/tabshell/pull/18
+- Dataset: https://huggingface.co/datasets/Lucasgitguy-co/LvW-NextCmd
+- Repositorio fuente: https://github.com/Gitguy268/LvW-NextCmd
+- Integracion en Glyphium (PR): https://github.com/Gitguy268/glyphium/pull/11
+- Integracion en TabShell (PR): https://github.com/Gitguy268/tabshell/pull/18
 - Dataset de transiciones reales (Zenodo): https://zenodo.org/records/8136017
 - NL2Bash: https://github.com/TellinaTool/nl2bash/tree/master/data/bash

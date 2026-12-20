@@ -1,90 +1,63 @@
 # dronefreak/brackish-yolov8m
 
 ## Resumen
+`dronefreak/brackish-yolov8m` es un modelo de deteccion de objetos basado en YOLOv8m (Ultralytics) afinado sobre el dataset Brackish Underwater, un conjunto de imagenes submarinas en agua salobre con seis clases de fauna marina (crab, fish, jellyfish, shrimp, small_fish y starfish). Lo publica el usuario dronefreak y esta pensado para tareas de vision por computador aplicadas a biologia marina y monitorizacion subacuatica.
 
-brackish-yolov8m es un detector de objetos YOLOv8m afinado por el usuario dronefreak sobre el conjunto de datos Brackish Underwater, un benchmark de imágenes submarinas en aguas salobres. El modelo parte de los pesos preentrenados de Ultralytics/YOLOv8 y se entrena y evalúa dentro de DetectionBench, un marco de trabajo del mismo autor diseñado para comparar detectores modernos con recetas de entrenamiento y métricas idénticas. Resuelve la tarea de localizar y clasificar seis clases de fauna marina (cangrejo, pez, medusa, camarón, pez pequeño y estrella de mar) en condiciones de visibilidad reducida típicas de aguas salobres.
+El modelo parte de los pesos preentrenados de YOLOv8m y se ha reentrenado con la receta de DetectionBench durante 500 epocas a 640 px. Cuenta con 25,9 M de parametros y un coste de 78,9 GFLOPs a 640 px, lo que lo situa en el rango medio de la familia YOLOv8. Su relevancia radica en ofrecer una linea base reproducible y con metricas publicadas para deteccion subacuatica, un dominio con pocos modelos abiertos y con condiciones de visibilidad muy variables.
 
-Arquitectónicamente es una CNN de detección en una sola etapa con 25,9 millones de parámetros y 78,9 GFLOPs a 640 píxeles, lo que lo sitúa en la gama media de la familia YOLOv8. El contexto no aplica en el sentido de los modelos de lenguaje: la entrada es una imagen redimensionada a 640 px y la salida es un conjunto de cajas delimitadoras con clase y confianza. El modelo es relevante ahora porque ofrece una referencia reproducible y con métricas publicadas para una tarea de nicho (detección submarina) donde escasean los pesos afinados y las comparativas honestas entre familias de detectores.
-
-La licencia AGPL-3.0 y el tamaño reducido del repositorio (0,1 GB) facilitan su inspección y reproducción, aunque la licencia impone obligaciones importantes para uso comercial y de red. El modelo declara métricas muy altas en el split de test del propio dataset, con mAP@50 de 99,19 % y mAP@50-95 de 86,04 %, si bien estas cifras no están verificadas de forma independiente.
+La ficha tecnica se centra en su uso como detector de fauna marina en imagenes fijas o flujos de video procedentes de camaras subacuaticas, con la advertencia de que el entrenamiento proviene de una unica localizacion y camara, por lo que la generalizacion a otros entornos no esta validada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLOv8m (CNN de detección en una sola etapa, familia Ultralytics YOLO) |
+| Arquitectura | YOLOv8m (Ultralytics), red convolucional de deteccion de objetos en una etapa |
 | Parametros totales | 25.892.914 (25,9 M) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión; entrada de imagen a 640 px) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors y best.pt; no se documentan cuantizaciones oficiales) |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada (pesos PyTorch/safetensors; cuantizacion a INT8/FP16 no documentada) |
+| Idiomas soportados | no disponible (modelo de vision sin componente de lenguaje) |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | safetensors y best.pt (Ultralytics/PyTorch) |
-| FLOPs | 78,9 GFLOPs a 640 px |
-| Tarea | object-detection |
-| Dataset de entrenamiento | dronefreak/Brackish (Brackish Underwater) |
-| Clases | crab, fish, jellyfish, shrimp, small_fish, starfish |
-| Modelo base | Ultralytics/YOLOv8 |
-| Framework | Ultralytics YOLO / DetectionBench |
-| Tamano del repo | 0,1 GB |
+| Formato de pesos | safetensors (repo) y `best.pt` (PyTorch, usado en el ejemplo de inferencia) |
 
 ## Arquitectura y entrenamiento
+El modelo emplea la arquitectura YOLOv8m de Ultralytics: un detector de objetos en una etapa con backbone convolucional, cuello de tipo PAN-FPN y cabeza de deteccion sin anclas (anchor-free). La variante "m" (medium) equilibra precision y coste computacional, con 25,9 M de parametros y 78,9 GFLOPs a 640 px.
 
-El modelo es un YOLOv8m, la variante media de la familia YOLOv8 de Ultralytics: una red neuronal convolucional de detección en una sola etapa con cuello de agregación de características y cabezas de predicción ancladas libres, optimizada para equilibrio entre precisión y coste computacional. No emplea mecanismos de atención de tipo transformer ni arquitecturas híbridas; es una CNN pura orientada a inferencia de baja latencia. El modelo se inicializa desde los pesos preentrenados de Ultralytics/YOLOv8 y se afina sobre el dataset Brackish Underwater.
-
-El entrenamiento se realizó con la herramienta DetectionBench, con un máximo configurado de 500 épocas y 500 épocas efectivamente completadas, paciencia de early stopping de 100, tamaño de lote 32, resolución de imagen 640 px, optimizador automático, tasa de aprendizaje inicial de 0,001 y semilla 0. No se documentan en la información disponible el número de tokens (no aplica), la composición exacta del dataset, ni si hubo técnicas de aumento de datos específicas más allá de las del pipeline estándar de Ultralytics. Tampoco se indica si se aplicó ajuste fino con refuerzo o preferencias, algo que no corresponde a esta familia de modelos.
+El ajuste fino se realizo sobre el dataset Brackish Underwater con la receta de DetectionBench: 500 epocas, paciencia de 100, batch de 32, resolucion de 640 px, optimizador automatico, learning rate de 0,001 y semilla 0. El dataset contiene seis clases con fuerte desbalance: `crab` (34,6 %) y `small_fish` (30,4 %) concentran cerca de dos tercios de las cajas anotadas, mientras que `shrimp` (1,46 %) y `jellyfish` (1,82 %) son clases minoritarias. Aproximadamente el 15 % de las imagenes no contienen objetos anotados (fotogramas solo de fondo, parte del diseno de visibilidad variable del dataset). No se documenta el uso de tecnicas de aumento especificas ni de reequilibrado de clases en la informacion disponible.
 
 ## Capacidades
-
-- Detección de objetos en imágenes submarinas de aguas salobres para seis clases: crab, fish, jellyfish, shrimp, small_fish y starfish.
-- Localización con cajas delimitadoras y puntuación de confianza por detección, con umbral configurable en inferencia (por ejemplo, conf=0.25).
-- Inferencia sobre imágenes individuales mediante la API de Ultralytics (`model.predict(source=...)`).
-- Integración con el ecosistema Ultralytics: exportación a formatos habituales del framework y ejecución en CPU o GPU.
-- No dispone de soporte de tool calling ni de function calling: no es un modelo de lenguaje.
-- No dispone de razonamiento multi-paso ni capacidades de agente.
-- No dispone de capacidades multilingües ni de procesamiento de texto.
-- No dispone de modo thinking, visión general, audio ni otras modalidades distintas de la imagen.
-- Capacidad de servir como referencia reproducible dentro de DetectionBench para comparar familias de detectores bajo la misma receta.
+- Deteccion de objetos en imagenes subacuaticas en seis clases: `crab`, `fish`, `jellyfish`, `shrimp`, `small_fish` y `starfish`.
+- Inferencia sobre imagenes individuales y flujos de video mediante la libreria Ultralytics (`model.predict`).
+- Salida con cajas delimitadoras, etiquetas de clase y puntuaciones de confianza; umbral de confianza configurable (ejemplo con `conf=0.25`).
+- Evaluacion integrada con `val` de Ultralytics (conf 0,001, IoU 0,7) y calculo de mAP@50, mAP@50-95, precision y recall.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: es un modelo puramente de vision.
+- No dispone de modo thinking, vision-lenguaje, audio ni generacion de texto.
 
 ## Casos de uso
-
-- Monitorización de fauna en cultivos marinos: el modelo permite detectar cangrejos, camarones y estrellas de mar en imágenes de tanques o piscinas de agua salobre, con una precisión declarada del 98,69 % que facilita el conteo automatizado y la alerta temprana.
-- Inspección de infraestructura sumergida: con 78,9 GFLOPs a 640 px, puede ejecutarse en tiempo casi real sobre vídeo de cámaras subacuáticas para localizar organismos adheridos a estructuras y programar limpiezas.
-- Investigación en biología marina: sirve como línea base afinada para estudios de abundancia relativa de medusas y peces pequeños, aprovechando que el modelo ya está entrenado sobre el dominio de aguas salobres y evita partir de cero.
-- Análisis automatizado de transectos con ROV o dron submarino: el detector procesa fotogramas individuales y genera cajas que se agregan posteriormente para estimar densidades por clase y por zona.
-- Clasificación y filtrado de grandes archivos de imágenes de cámaras trampa: el modelo descarta fotogramas sin organismos de interés y etiqueta los que contienen las seis clases, reduciendo el trabajo manual de revisión.
-- Educación y divulgación: integrado en aplicaciones que muestran detecciones en directo sobre imágenes submarinas, con la ventaja de que el modelo es pequeño (0,1 GB) y puede desplegarse en equipos modestos.
-- Benchmarking de detectores: al formar parte del zoo de modelos de DetectionBench, permite comparar YOLOv8m con YOLOv8s, YOLO11 y YOLO26 bajo métricas idénticas en el mismo dataset.
+- Monitorizacion de fauna marina en camaras fijas: el modelo puede procesar fotogramas de una camara subacuatica y contar detecciones por clase (peces, cangrejos, medusas, camarones) para estudios de biodiversidad o seguimiento temporal.
+- Analisis de video grabado en estudios de biologia marina: aplicar inferencia por lotes sobre videos existentes para anotar automaticamente presencia y frecuencia de especies, reduciendo el etiquetado manual.
+- Sistemas de alerta temprana en acuicultura o viveros: detectar la aparicion de medusas o cambios en la proporcion de especies en agua salobre mediante un pipeline con Ultralytics y umbrales de confianza ajustados.
+- Prototipado rapido de pipelines de vision subacuatica: al venir con pesos `best.pt` y un ejemplo de carga via `hf_hub_download`, sirve como punto de partida para experimentos en DetectionBench o para comparar familias YOLO.
+- Investigacion reproducible en deteccion subacuatica: las metricas publicadas y la receta de entrenamiento permiten reproducir o comparar resultados frente a YOLOv8s, YOLO11 y YOLO26 en el mismo split de test.
+- Educacion y demostraciones de vision por computador: el modelo es ligero (25,9 M de parametros) y cabe en GPU de consumo, lo que facilita talleres y pruebas en portatiles con GPU.
+- Filtrado de fotogramas relevantes en grandes archivos de video: usar el detector para descartar fotogramas sin objetos (el dataset incluye ~15 % de imagenes solo de fondo) y priorizar la revision humana.
 
 ## Benchmarks y rendimiento
+Resultados declarados por el autor (no verificados) sobre el split de test del dataset Brackish Underwater a 640 px, evaluados con `val` de Ultralytics (conf 0,001, IoU 0,7; precision y recall al mejor F1):
 
-Resultados declarados por el autor sobre el split de test de Brackish Underwater, evaluados con el pipeline estándar de DetectionBench (`detectionbench-evaluate`). Ninguna de las métricas está verificada de forma independiente (`verified: false`).
+| Metrica | Valor |
+|---|---:|
+| mAP@50 | 99,19 % |
+| mAP@50-95 | 86,04 % |
+| Precision | 98,69 % |
+| Recall | 98,71 % |
+| Parametros | 25,9 M |
+| FLOPs | 78,9 G @ 640 px |
 
-| Metrica | Valor (%) |
-|---|---|
-| mAP@50 | 99,19 |
-| mAP@50-95 | 86,04 |
-| Precision | 98,69 |
-| Recall | 98,71 |
-| F1 Score | 98,7 |
-
-Comparativa dentro del zoo de modelos de Brackish Underwater declarado por el autor:
-
-| Modelo | mAP@50 | mAP@50-95 | Precision | Recall |
-|---|---|---|---|---|
-| YOLOv8s | 99,3 | 85,65 | 99,36 | 98,53 |
-| **YOLOv8m** | **99,19** | **86,04** | **98,69** | **98,71** |
-| YOLO26s | 99,1 | 85,77 | 99,45 | 97,83 |
-| YOLO26n | 98,95 | 83,66 | 98,17 | 97,23 |
-| YOLO11x | 98,89 | 86,3 | 98,84 | 98,25 |
-| YOLO11n | 98,87 | 83,27 | 98,76 | 96,69 |
-| YOLO26m | 98,74 | 85,93 | 98,74 | 97,32 |
-| YOLOv8n | 98,41 | 83,01 | 99,51 | 96,95 |
-
-Rendimiento por clase declarado por el autor:
+Resultados por clase (mAP@50 / mAP@50-95):
 
 | Clase | mAP@50 | mAP@50-95 |
-|---|---|---|
+|---|---:|---:|
 | crab | 99,5 | 95,2 |
 | fish | 99,49 | 90,19 |
 | jellyfish | 97,86 | 73,83 |
@@ -92,40 +65,52 @@ Rendimiento por clase declarado por el autor:
 | small_fish | 99,27 | 78,37 |
 | starfish | 99,5 | 99,4 |
 
-## Requisitos de hardware
+Comparativa dentro del zoo Brackish Underwater publicado por el autor (mismos datos y receta):
 
-- VRAM estimada para inferencia: no disponible de forma explícita en la información proporcionada. Con 25,9 M de parámetros y 78,9 GFLOPs a 640 px, el modelo es ligero y cabe holgadamente en GPUs de consumo, pero no se publican cifras medidas de VRAM.
-- GPU recomendadas: no se indican modelos concretos en la información disponible. Por tamaño, es apto para GPUs de consumo tipo RTX 3060/4060 en adelante, así como para A100 o H100 en despliegues por lotes.
-- Cabe en GPU de consumo: sí, por el reducido número de parámetros y el tamaño del repositorio (0,1 GB), aunque no se aportan mediciones oficiales.
-- Opciones de despliegue: Ultralytics YOLO (API `model.predict`) y `huggingface_hub` para descarga de pesos. La información no documenta integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+| Modelo | mAP@50 | mAP@50-95 | Precision | Recall |
+|---|---:|---:|---:|---:|
+| YOLOv8s | 99,3 | 85,65 | 99,36 | 98,53 |
+| YOLOv8m (este modelo) | 99,19 | 86,04 | 98,69 | 98,71 |
+| YOLO26s | 99,1 | 85,77 | 99,45 | 97,83 |
+| YOLO26n | 98,95 | 83,66 | 98,17 | 97,23 |
+| YOLO11x | 98,89 | 86,3 | 98,84 | 98,25 |
+| YOLO11n | 98,87 | 83,27 | 98,76 | 96,69 |
+| YOLO26m | 98,74 | 85,93 | 98,74 | 97,32 |
+| YOLOv8n | 98,41 | 83,01 | 99,51 | 96,95 |
+
+## Requisitos de hardware
+- VRAM estimada para inferencia: no disponible de forma explicita en la informacion proporcionada; con 25,9 M de parametros y 78,9 GFLOPs a 640 px, el modelo es ligero y cabe holgadamente en GPUs de consumo (estimacion orientativa, no confirmada por el autor).
+- GPU recomendadas: cualquier GPU NVIDIA moderna con CUDA; el autor no publica recomendaciones especificas. Por tamano, es adecuado para RTX 3060/4060 o superiores, y tambien para A100/H100 en despliegues por lotes.
+- Cabe en GPU de consumo: si, por el reducido numero de parametros (25,9 M) y el tamano del repo (0,1 GB).
+- Opciones de despliegue: libreria Ultralytics (PyTorch) como via principal documentada; exportacion a otros formatos (ONNX, TensorRT, etc.) es posible en Ultralytics pero no esta documentada en la model card.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
+Dentro del mismo zoo Brackish Underwater (mismos datos y receta de DetectionBench), el autor publica alternativas directamente comparables:
 
-| Modelo | Parametros | Contexto | mAP@50 (Brackish) | mAP@50-95 (Brackish) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| brackish-yolov8m | 25,9 M | no aplica | 99,19 | 86,04 | AGPL-3.0 | Hugging Face (dronefreak/brackish-yolov8m) |
-| YOLOv8s (Brackish) | no disponible | no aplica | 99,3 | 85,65 | AGPL-3.0 (Ultralytics) | Zoo de DetectionBench |
-| YOLO11x (Brackish) | no disponible | no aplica | 98,89 | 86,3 | AGPL-3.0 (Ultralytics) | Zoo de DetectionBench |
-| YOLO26m (Brackish) | no disponible | no aplica | 98,74 | 85,93 | no disponible | Zoo de DetectionBench |
+| Modelo | Parametros | mAP@50 | mAP@50-95 | Licencia | Disponibilidad |
+|---|---:|---:|---:|---|---|
+| YOLOv8m (este modelo) | 25,9 M | 99,19 | 86,04 | AGPL-3.0 | Hugging Face (dronefreak/brackish-yolov8m) |
+| YOLOv8s | no disponible | 99,3 | 85,65 | AGPL-3.0 (heredada de Ultralytics) | Zoo Brackish del autor |
+| YOLO11x | no disponible | 98,89 | 86,3 | AGPL-3.0 (heredada de Ultralytics) | Zoo Brackish del autor |
+| YOLO26m | no disponible | 98,74 | 85,93 | no disponible | Zoo Brackish del autor |
 
-Las cifras de los modelos comparables proceden de la tabla del zoo declarada por el autor en la model card; no se dispone de parámetros ni licencias específicas para esas variantes en la información proporcionada.
+Nota: los parametros de los modelos comparados no se detallan en la informacion proporcionada; solo se indica que todos comparten receta y evaluacion. Frente a alternativas genericas de deteccion (YOLOv8m preentrenado en COCO), este modelo esta especializado en clases de fauna marina subacuatica, pero no se dispone de metricas comparativas fuera del dataset Brackish.
 
 ## Limitaciones y advertencias
-
-- Las métricas declaradas (mAP@50 de 99,19 %, mAP@50-95 de 86,04 %) no están verificadas de forma independiente y proceden del propio autor; deben tomarse como referencia y no como garantía en producción.
-- El modelo está afinado exclusivamente sobre Brackish Underwater, con seis clases concretas; su rendimiento fuera de ese dominio (otras aguas, otras especies, otras condiciones de iluminación) no está documentado y probablemente degrade.
-- La clase jellyfish presenta el mAP@50-95 más bajo (73,83 %), seguida de small_fish (78,37 %) y shrimp (79,27 %), lo que indica mayor dificultad para localizar con precisión estos objetos pequeños o translúcidos.
-- No se documentan sesgos conocidos ni análisis de subgrupos demográficos o ambientales; al ser un modelo de visión, los sesgos relevantes serían de composición del dataset (especies, profundidad, turbidez), no documentados.
-- Riesgo de alucinación en el sentido de detecciones falsas positivas: no se publican curvas precisión-exhaustividad completas ni análisis de falsos positivos por clase más allá de la matriz de confusión normalizada incluida en el repositorio.
-- Licencia AGPL-3.0: impone obligaciones de liberación de código fuente para obras derivadas y para uso en red; no es apta para productos comerciales cerrados sin cumplir dichas obligaciones. Verificar con asesoramiento legal antes de uso comercial.
-- No se documentan limitaciones de idioma porque el modelo no procesa texto; la ausencia de metadatos de idioma en Hugging Face es esperable.
-- No se dispone de información sobre latencia, throughput ni consumo de VRAM medidos, lo que dificulta el dimensionamiento de despliegues en producción.
-- El repositorio tiene un uso muy bajo (24 descargas, 4 likes) y fue creado en 2026-08-12; la madurez y el mantenimiento del modelo no están contrastados.
+- Generalizacion no validada: todo el material procede de una unica camara fija a 9 metros de profundidad en el puente de Limfjords (Dinamarca); no se ha probado en otras camaras, localizaciones ni tipos de agua (salobre frente a marina o dulce).
+- Fuerte desbalance de clases: `crab` y `small_fish` dominan las anotaciones, mientras que `shrimp` y `jellyfish` son minoritarias; la precision por clase en las clases raras se mide sobre muy pocos ejemplos, como refleja el mAP@50-95 mas bajo en `jellyfish` (73,83) y `small_fish` (78,37).
+- Aproximadamente el 15 % de las imagenes no tienen objetos anotados (solo fondo), lo que puede afectar a la calibracion de la confianza en escenas vacias.
+- Procedencia en dos saltos: el dataset se convirtio a formato YOLO mediante una exportacion de terceros (Roboflow), no directamente desde la publicacion original de video anotado; las imagenes estan pre-redimensionadas a 1920x1080.
+- Licencia AGPL-3.0: impone obligaciones de copyleft para uso en red y distribucion; el uso comercial en productos propietarios requiere revision legal o licencia comercial de Ultralytics.
+- El dataset Brackish es CC BY-SA 4.0 (atribucion y share-alike), lo que anade obligaciones sobre los datos derivados.
+- Metricas no verificadas: los resultados del model-index tienen `verified: false`; son declaraciones del autor.
+- Riesgo de alucinacion/falsos positivos: como cualquier detector, puede producir detecciones espurias en imagenes con baja visibilidad o condiciones fuera de dominio; se recomienda ajustar el umbral de confianza por caso de uso.
+- No es un modelo de lenguaje: no admite prompts textuales, tool calling ni razonamiento; cualquier aplicacion debe integrarlo en un pipeline de vision.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/dronefreak/brackish-yolov8m
-- Dataset Brackish: https://huggingface.co/datasets/dronefreak/Brackish
+- Dataset Brackish Underwater: https://huggingface.co/datasets/dronefreak/Brackish
 - Repositorio DetectionBench: https://github.com/dronefreak/DetectionBench
-- Modelo base Ultralytics YOLOv8: https://huggingface.co/Ultralytics/YOLOv8
+- Repositorio Ultralytics YOLOv8: https://github.com/ultralytics/ultralytics
+- Paper del dataset Brackish (CVPR Workshops 2019): Pedersen, Haurum, Gade, Moeslund y Madsen, "Detection of Marine Animals in a New Underwater Dataset with Varying Visibility" (referencia bibliografica incluida en la model card; no se proporciona URL directa en la informacion disponible).

@@ -2,53 +2,48 @@
 
 ## Resumen
 
-LFM3-1.7B-Abliterated-Arete-NVFP4 es un modelo de generacion de texto de 1.728.801.536 parametros (aproximadamente 1,7 mil millones) publicado por el usuario balllvin en Hugging Face. Se trata de un fine-tuning del modelo balllvin/LFM3-1.7B-Abliterated-NVFP4, que a su vez deriva de la familia LFM3 (Liquid Foundation Models, version 3) de Liquid AI. El modelo combina tres intervenciones sucesivas: una "abliteracion" (eliminacion de la direccion de rechazo en el espacio de activaciones, tecnica habitual para reducir los comportamientos de negativa del modelo), un ajuste fino sobre el dataset NousResearch/arete-data-pairs, y una cuantizacion en formato NVFP4 (4 bits en coma flotante, tecnologia de NVIDIA) realizada con ModelOpt.
+LFM3-1.7B-Abliterated-Arete-NVFP4 es un modelo de generacion de texto de 1.700 millones de parametros derivado de la familia LFM3 (Liquid Foundation Model 3), publicado por el usuario balllvin en Hugging Face. Se trata de un fine-tuning sobre una version "abliterated" del modelo base, es decir, una variante a la que se le han suprimido los mecanismos de rechazo, y que posteriormente ha sido ajustada con el dataset NousResearch/arete-data-pairs para reforzar el comportamiento conversacional.
 
-La relevancia de esta ficha es doble. Por un lado, documenta un ejemplo practico de la cadena de transformaciones que la comunidad aplica sobre modelos abiertos pequenos: abliteracion, fine-tuning de estilo conversacional y cuantizacion agresiva para despliegue. Por otro lado, el resultado es un modelo de 1,7 B de parametros cuantizado a 4 bits que ocupa 1,8 GB en el repositorio, lo que lo situa en el rango de modelos desplegables en GPU de consumo.
+El modelo se distribuye en formato NVFP4, una cuantizacion de 4 bits optimizada para GPU NVIDIA Blackwell (serie RTX 50 y B200), generada con NVIDIA ModelOpt. El repositorio ocupa 1,8 GB y esta marcado como acceso restringido (gated), por lo que requiere aceptar condiciones en Hugging Face antes de la descarga. Su relevancia actual radica en que combina tres tendencias: modelos pequenos de despliegue local, cuantizacion de 4 bits nativa de hardware y ajuste fino sobre modelos sin censura para casos de uso de investigacion.
 
-No obstante, conviene advertir desde el principio: la informacion publica disponible es muy limitada. No se han publicado resultados de benchmarks, ni detalles sobre el numero de tokens de entrenamiento, ni la composicion exacta del dataset Arete. El acceso esta restringido (gated) y requiere aceptar condiciones en Hugging Face. La licencia declarada es lfm1.0, heredada del modelo base de Liquid AI, con restricciones que deben revisarse antes de cualquier uso comercial.
+El modelo esta orientado exclusivamente al ingles, con licencia LFM1.0 (licencia propia de Liquid AI, no estandar de codigo abierto) y pensado para generacion de texto conversacional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia LFM3 de Liquid AI); detalles exactos no disponibles |
-| Parametros totales | 1.728.801.536 (~1,7 B) |
-| Parametros activos | no disponible (no consta que sea MoE) |
+| Arquitectura | LFM3 (arquitectura propia de Liquid AI; detalles completos no disponibles) |
+| Parametros totales | 1,7 mil millones (segun el nombre del modelo) |
+| Parametros activos | no disponible (no es un modelo MoE segun la informacion disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (4 bits en coma flotante, via NVIDIA ModelOpt); el repo incluye tambien variantes en 8 bits |
+| Tipos de cuantizacion | NVFP4 (4 bits), con variante de 8 bits mencionada en los tags; generada con NVIDIA ModelOpt |
 | Idiomas soportados | ingles (en) |
-| Licencia | lfm1.0 (licencia de Liquid AI, con condiciones de uso) |
-| Formato de pesos | safetensors (con codigo personalizado, custom_code) |
-| Tamano del repositorio | 1,8 GB |
-| Pipeline | text-generation |
-| Acceso | restringido (gated) |
+| Licencia | LFM1.0 (licencia propia; el campo license aparece como "other") |
+| Formato de pesos | safetensors, con codigo personalizado (custom_code) y compatibilidad con transformers |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en la arquitectura LFM3 de Liquid AI, descrita en la model card como "lfm3" y con soporte de codigo personalizado en Transformers (custom_code), lo que implica que la carga requiere confiar en codigo remoto o instalar dependencias especificas. No se dispone de informacion publica sobre el numero de capas, dimensiones ocultas, mecanismo de atencion ni si incorpora innovaciones propias de la familia LFM (como atencion lineal o capas hibridas). Tampoco se detalla la longitud de contexto nativa.
+La arquitectura subyacente es LFM3, la tercera generacion de los Liquid Foundation Models de Liquid AI. No se dispone en la informacion proporcionada de detalles sobre el numero de capas, tipo de atencion, mecanismos de estado o composicion del dataset de preentrenamiento original. El modelo requiere `trust_remote_code` en transformers, lo que indica que la implementacion de la arquitectura no esta integrada de forma nativa en la libreria.
 
-El proceso de entrenamiento consta de tres etapas identificables a partir de los metadatos. Primero, una abliteracion sobre el modelo LFM3 base: una tecnica que identifica y elimina la direccion de activacion asociada a los rechazos, reduciendo la tendencia del modelo a negarse a responder. Segundo, un ajuste fino supervisado sobre el dataset NousResearch/arete-data-pairs, orientado a un estilo conversacional y probablemente a reforzar el formato de dialogo. Tercero, una cuantizacion a NVFP4 mediante NVIDIA ModelOpt, que reduce los pesos a 4 bits en coma flotante con bloques de escala, manteniendo (segun el autor) la compatibilidad con endpoints y con la libreria transformers. No se especifica si hubo RLHF, DPO ni el volumen de tokens empleado en el fine-tuning.
+El proceso de ajuste tiene dos etapas identificables: primero una "abliteracion" (eliminacion de direcciones de rechazo en el espacio de activaciones, tecnica habitual para retirar el comportamiento de negativa del modelo) sobre el modelo base, y despues un fine-tuning con NousResearch/arete-data-pairs, un dataset de pares de conversacion orientado a comportamiento conversacional. Posteriormente se aplico cuantizacion NVFP4 con ModelOpt. No se especifican hiperparametros, numero de tokens de entrenamiento ni si hubo RLHF o DPO en la etapa de ajuste.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, con formato de dialogo multi-turno.
-- Reduccion de rechazos gracias a la abliteracion: el modelo tiende a responder a peticiones que un modelo alineado convencional rechazaria.
-- Fine-tuning orientado a pares de datos estilo Arete, lo que sugiere capacidad de respuesta en formato pregunta-respuesta y estilo instructivo.
-- Soporte de tool calling / function calling: no disponible en la informacion publicada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion publicada.
-- Capacidades multilingues: limitadas al ingles segun los metadatos.
-- Capacidades especiales (vision, audio, thinking mode): no disponibles.
-- Inferencia eficiente en 4 bits (NVFP4) con soporte de ModelOpt.
+- Generacion de texto conversacional en ingles.
+- Comportamiento "abliterated": el modelo no aplica los filtros de rechazo habituales, lo que permite respuestas directas ante peticiones que otros modelos rechazarian.
+- Ajuste especifico para dialogos multi-turno mediante el dataset Arete.
+- Compatibilidad con la libreria transformers y con endpoints compatibles.
+- No se dispone de informacion sobre soporte de tool calling, function calling, razonamiento multi-paso, vision, audio o modo de pensamiento.
+- Capacidad multilingue no disponible: solo se declara ingles.
 
 ## Casos de uso
 
-- Experimentacion con tecnicas de abliteracion: el modelo sirve como caso de estudio para investigadores que quieran reproducir o comparar el efecto de eliminar la direccion de rechazo sobre un modelo LFM3 pequeno, midiendo cambios en tasas de negativa y calidad de respuesta.
-- Despliegue en GPU de consumo: con 1,8 GB en NVFP4, cabe en tarjetas con 4-8 GB de VRAM, lo que permite prototipar asistentes conversacionales en equipos modestos (RTX 3050, RTX 4060, etc.) sin infraestructura dedicada.
-- Generacion de dialogos sinteticos en ingles: util para crear datasets de conversacion o aumentar datos de entrenamiento en tareas donde se requiere un modelo permisivo y de bajo coste computacional.
-- Pruebas de robustez y red teaming: al ser un modelo abliterado, es adecuado para evaluar filtros de seguridad, clasificadores de contenido y sistemas de moderacion antes de desplegarlos en produccion.
-- Fine-tuning posterior sobre dominios especificos: su tamano reducido permite reentrenar o adaptar el modelo (LoRA, QLoRA) en una sola GPU para tareas de nicho en ingles, como clasificacion de texto o extraccion de informacion.
-- Evaluacion de cuantizacion NVFP4: sirve para medir la degradacion de calidad frente a los pesos originales en 16 bits, comparando perplejidad y coherencia en tareas de generacion corta.
+- Investigacion sobre seguridad y alineamiento: el modelo sirve como objeto de estudio para analizar que ocurre cuando se eliminan los mecanismos de rechazo en un modelo de 1,7B, comparando su comportamiento con la version base sin abliterar.
+- Generacion creativa sin restricciones editoriales: escritura de ficcion, guiones o dialogos donde el autor necesita que el modelo no rechace temas sensibles o controvertidos, siempre bajo responsabilidad del usuario.
+- Evaluacion de tecnicas de cuantizacion: al estar disponible en NVFP4, permite medir la perdida de calidad de una cuantizacion de 4 bits frente a la version en precision completa del mismo modelo, util en pipelines de investigacion sobre compresion de modelos.
+- Prototipado local en GPU Blackwell: desarrolladores con RTX 50 o B200 pueden desplegar un modelo conversacional de 1,7B en 4 bits con muy baja huella de memoria para pruebas de concepto de asistentes conversacionales.
+- Red teaming y generacion de datos adversarios: util para construir datasets de ataques o respuestas no filtradas que alimenten evaluaciones de robustez de otros sistemas.
+- Fine-tuning posterior como base: al ser un modelo pequeno y ya ajustado para conversacion, puede servir como punto de partida para ajustes especificos de dominio en ingles en entornos de investigacion.
 
 ## Benchmarks y rendimiento
 
@@ -56,39 +51,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,8 GB en NVFP4 (pesos) mas overhead de activaciones y cache KV; en la practica, entre 2,5 y 4 GB para contextos moderados. La variante en 8 bits del repo base requeriria del orden de 2-3 GB solo para pesos.
-- GPU recomendadas: cualquier GPU NVIDIA con soporte de FP4 (arquitecturas Blackwell, como B200 o RTX 50) para aprovechar NVFP4 de forma nativa; en GPUs Ampere o Ada (A100, RTX 3090, RTX 4090) la cuantizacion puede requerir de-cuantizacion o kernels especificos de ModelOpt.
-- Cabe en GPU de consumo: si, previsiblemente en RTX 3060 12 GB, RTX 4060 8 GB, RTX 4070 y superiores, siempre que el runtime soporte NVFP4 o realice la conversion.
-- Opciones de despliegue: transformers con custom_code y ModelOpt; compatibilidad con vLLM, llama.cpp, Ollama o TGI no confirmada en la informacion disponible. El tag "endpoints_compatible" sugiere uso en Hugging Face Inference Endpoints.
+- VRAM estimada: el repositorio ocupa 1,8 GB en NVFP4, por lo que la inferencia requiere aproximadamente 2 GB de VRAM mas la sobrecarga del runtime (estimacion orientativa, no confirmada en la informacion disponible).
+- GPU recomendadas: NVIDIA Blackwell (RTX 50xx, B200), unico hardware con soporte nativo para NVFP4 segun la informacion disponible.
+- Cabe en GPU de consumo: si, en cualquier GPU Blackwell con al menos 4 GB de VRAM; en GPU anteriores (Ampere, Ada) la cuantizacion NVFP4 no es nativa y requeriria de-cuantizacion o kernels emulados, con rendimiento no disponible.
+- Opciones de despliegue: transformers con `trust_remote_code`; no se confirma soporte de vLLM, llama.cpp, Ollama o TGI para este formato NVFP4 concreto.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| LFM3-1.7B-Abliterated-Arete-NVFP4 (este) | ~1,7 B | no disponible | lfm1.0 | gated en HF | Fine-tuning comunitario, abliterado, NVFP4 |
-| LFM3-1.7B (base de Liquid AI) | ~1,7 B | no disponible | lfm1.0 | HF (segun disponibilidad oficial) | Modelo original alineado |
-| balllvin/LFM3-1.7B-Abliterated-NVFP4 | ~1,7 B | no disponible | lfm1.0 | gated en HF | Version intermedia sin fine-tuning Arete |
-| Modelos ~1,5-2 B de la familia Qwen o Llama | 1,5-2 B | variable | Apache 2.0 / Llama | abiertos | Alternativas generalistas; comparacion de rendimiento no disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| LFM3-1.7B-Abliterated-Arete-NVFP4 | 1,7B | no disponible | LFM1.0 | Hugging Face, gated |
+| Modelo base balllvin/LFM3-1.7B-Abliterated-NVFP4 | 1,7B | no disponible | LFM1.0 | Hugging Face |
+| LFM3-1.7B original (Liquid AI) | 1,7B | no disponible | LFM1.0 | Hugging Face |
 
-No se dispone de datos de benchmarks que permitan una comparacion cuantitativa fiable con alternativas.
+No se dispone de datos de rendimiento para establecer una comparativa cuantitativa con alternativas de la misma categoria. La diferencia principal frente al modelo base es el ajuste con Arete y la cuantizacion NVFP4; frente al LFM3 original, la eliminacion de los mecanismos de rechazo.
 
 ## Limitaciones y advertencias
 
-- La abliteracion elimina los mecanismos de rechazo, lo que incrementa el riesgo de generar contenido danino, sesgado o inapropiado; no es apto para aplicaciones de cara al publico sin moderacion externa.
-- Riesgo elevado de alucinacion: modelo pequeno (1,7 B) con fine-tuning sobre un dataset no documentado, sin benchmarks que validen su fiabilidad factual.
-- Solo soporta ingles segun los metadatos; el rendimiento en castellano u otros idiomas no esta garantizado.
-- Licencia lfm1.0: debe revisarse con detalle antes de uso comercial; puede imponer restricciones de atribucion, uso o redistribucion.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que limita la reproducibilidad y el despliegue automatizado.
-- Requiere codigo personalizado (custom_code) para cargarse en transformers, lo que implica riesgos de seguridad y compatibilidad con versiones futuras.
-- La cuantizacion NVFP4 puede degradar la calidad respecto a los pesos originales; no se han publicado mediciones de perplejidad ni de rendimiento comparativo.
-- El dataset Arete y el proceso de fine-tuning no estan documentados publicamente, lo que dificulta auditar sesgos o procedencia de los datos.
-- No se ha confirmado soporte en runtimes populares (llama.cpp, Ollama, vLLM), lo que puede complicar el despliegue en produccion.
+- El modelo esta "abliterated": no aplica filtros de rechazo, por lo que puede generar contenido danino, ofensivo o ilegal. No es apto para despliegues de cara al publico sin capas de moderacion adicionales.
+- Licencia LFM1.0: es una licencia propia de Liquid AI con condiciones especificas; es necesario revisar los terminos antes de cualquier uso comercial. El campo license aparece como "other".
+- Solo soporta ingles; el rendimiento en castellano no esta garantizado ni documentado.
+- La cuantizacion NVFP4 puede degradar la calidad respecto al modelo en precision completa; no hay evaluaciones publicadas que cuantifiquen esa perdida.
+- Riesgo de alucinacion propio de un modelo de 1,7B, agravado por la cuantizacion de 4 bits.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que puede limitar su uso automatizado en pipelines.
+- Requiere `trust_remote_code`, lo que implica ejecutar codigo del repositorio; conviene auditar dicho codigo antes de cargarlo.
+- Repositorio con muy baja adopcion (100 descargas, 1 like) y sin benchmarks publicados: no hay evidencia independiente de su calidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/balllvin/LFM3-1.7B-Abliterated-Arete-NVFP4
-- Modelo base intermedio: https://huggingface.co/balllvin/LFM3-1.7B-Abliterated-NVFP4
-- Dataset de fine-tuning: https://huggingface.co/datasets/NousResearch/arete-data-pairs
-- Liquid AI (familia LFM): https://www.liquid.ai/
-- NVIDIA ModelOpt: https://github.com/NVIDIA/TensorRT-Model-Optimizer
+- Hugging Face: https://huggingface.co/balllvin/LFM3-1.7B-Abliterated-Arete-NVFP4
+- Modelo base: https://huggingface.co/balllvin/LFM3-1.7B-Abliterated-NVFP4
+- Dataset de ajuste: https://huggingface.co/datasets/NousResearch/arete-data-pairs
+- No se han encontrado otros enlaces (papers, blogs, repos o demos) en la informacion disponible.

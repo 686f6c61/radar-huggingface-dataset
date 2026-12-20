@@ -1,0 +1,104 @@
+{
+  "schema": 2,
+  "id": "SAPIO-MORPHEUS/SAPIO-GENESIS-HYB-2.9M",
+  "slug": "sapio-morpheus-sapio-genesis-hyb-2-9m",
+  "author": "SAPIO-MORPHEUS",
+  "url": "https://huggingface.co/SAPIO-MORPHEUS/SAPIO-GENESIS-HYB-2.9M",
+  "created_at": "2026-12-20T19:01:08.000Z",
+  "updated_at": "2026-12-20T19:25:52.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "sapio_genesis",
+    "text-generation",
+    "small-language-model",
+    "from-scratch",
+    "custom_code",
+    "state-space-model",
+    "linear-recurrence",
+    "hybrid",
+    "en",
+    "dataset:HuggingFaceFW/fineweb-edu",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 2943584,
+  "parameters_human": "2.9M",
+  "storage_bytes": 11779024,
+  "storage_human": "12 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "HellaSwag (validation",
+      "metric": "acc (zero-shot)",
+      "value": 26.77
+    },
+    {
+      "task": null,
+      "dataset": "HellaSwag (validation",
+      "metric": "acc_norm (zero-shot)",
+      "value": 27.01
+    },
+    {
+      "task": null,
+      "dataset": "ARC-Easy (test",
+      "metric": "acc (zero-shot)",
+      "value": 30.68
+    },
+    {
+      "task": null,
+      "dataset": "ARC-Easy (test",
+      "metric": "acc_norm (zero-shot)",
+      "value": 31.99
+    },
+    {
+      "task": null,
+      "dataset": "ARC-Challenge (test",
+      "metric": "acc (zero-shot)",
+      "value": 17.75
+    },
+    {
+      "task": null,
+      "dataset": "ARC-Challenge (test",
+      "metric": "acc_norm (zero-shot)",
+      "value": 22.1
+    },
+    {
+      "task": null,
+      "dataset": "PIQA (validation",
+      "metric": "acc (zero-shot)",
+      "value": 54.73
+    },
+    {
+      "task": null,
+      "dataset": "PIQA (validation",
+      "metric": "acc_norm (zero-shot)",
+      "value": 53.43
+    }
+  ],
+  "sources": []
+}

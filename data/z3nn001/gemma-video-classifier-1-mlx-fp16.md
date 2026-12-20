@@ -2,117 +2,117 @@
 
 ## Resumen
 
-Gemma-video-classifier-1-MLX-fp16 es un clasificador de acciones en video derivado de google/embeddinggemma-2, publicado por el usuario Z3NN001 (zen-ai). El modelo recibe un clip de video (o una imagen) y devuelve una de 735 acciones humanas procedentes de los conjuntos UCF101 y Kinetics-700, junto con una descripción corta en inglés y una probabilidad calibrada. No genera texto libre: es un clasificador con interfaz de decisión, no un modelo de preguntas y respuestas sobre video.
+Gemma-video-classifier-1-MLX-fp16 es un modelo de clasificación de vídeo y reconocimiento de acciones desarrollado por Z3NN001 (zen-ai), construido mediante fine-tuning de Google EmbeddingGemma 2. Con 304,5 millones de parámetros, está diseñado para ejecutarse íntegramente en Apple Silicon mediante el framework MLX, sin necesidad de conexión a internet ni de APIs externas.
 
-La arquitectura parte del codificador de visión y el tronco de texto de EmbeddingGemma 2, con 304,5 millones de parámetros. Se eliminaron el codificador de audio (304 M) y la tabla de vocabulario de texto (134 M), ya que un video solo necesita 5 tokens especiales. Sobre el embedding del clip se añade una cabeza lineal entrenada de 735 × 768, con probabilidades calibradas mediante temperature scaling sobre datos reservados.
+El modelo reconoce 735 acciones humanas en clips cortos (deportes, música, baile, cocina, manualidades, tareas del hogar, animales y actividades cotidianas) y devuelve la acción, una descripción breve en inglés y una puntuación de confianza calibrada. Además, ofrece búsqueda semántica de vídeos por texto en inglés y español, búsqueda de momentos concretos dentro de un vídeo, detección de texto en pantalla, búsqueda de vídeos similares, clasificación con etiquetas personalizadas a partir de pocos ejemplos y lectura de expresiones faciales.
 
-El modelo está pensado para Apple silicon: se distribuye en formato MLX float16 y procesa un clip en aproximadamente 0,3 segundos en un Mac M4. Es relevante para desarrolladores que necesitan clasificación de acciones rápida y local en hardware de consumo, sin depender de APIs externas ni de GPUs de datacenter.
+Su relevancia actual radica en que permite comprensión de vídeo privada y local en dispositivos Apple, con un tamaño de repositorio de 1,0 GB y un rendimiento medido de 92,2 % top-1 en UCF101 y 60,0 % top-1 en Kinetics-700, lo que lo hace adecuado para aplicaciones de escritorio y móviles que no pueden enviar vídeo a la nube.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de visión y texto (EmbeddingGemma 2) con cabeza lineal de clasificación (735 × 768) |
-| Parametros totales | 304.545.304 |
+| Arquitectura | EmbeddingGemma 2 (backbone de embeddings) con cabeza de clasificación; framework MLX |
+| Parametros totales | 304.545.304 (304,5 M) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (procesa 4 fotogramas por clip, 70 tokens de visión por fotograma) |
-| Tipos de cuantizacion | No disponible en este repositorio (float16); el autor indica que 8/4 bits no acelera la inferencia y no se publica |
-| Idiomas soportados | No disponible (las etiquetas y descripciones están en inglés) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | fp16 (variante MLX); existen variantes Core ML y PyTorch bf16 |
+| Idiomas soportados | No disponibles como idiomas de generación; la búsqueda por texto admite inglés y español |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX, float16) |
+| Formato de pesos | safetensors (MLX fp16); también disponible en Core ML y PyTorch bf16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo reutiliza el codificador de visión y el tronco de texto de google/embeddinggemma-2. Cada clip se convierte en un único vector de embedding a partir de 4 fotogramas muestreados uniformemente, con 70 tokens de visión por fotograma. Sobre ese vector se aplica una cabeza lineal entrenada de 735 clases (101 acciones de UCF101 y 700 de Kinetics-700, con solapamiento). Las probabilidades se calibraron con temperature scaling ajustado sobre clips de entrenamiento y medido sobre clips de test.
+El modelo parte de Google EmbeddingGemma 2 como backbone y añade una cabeza de clasificación para tareas de vídeo, con un total de 304,5 millones de parámetros. Está empaquetado en formato MLX fp16 para ejecutarse en GPU de Apple Silicon, y el autor distribuye versiones equivalentes en Core ML (para Apple Neural Engine) y en PyTorch bf16 (para GPU NVIDIA, MPS o CPU).
 
-El autor indica que la cabeza publicada se reentrenó con todos los clips disponibles (47.286, incluyendo train y test), por lo que las métricas presentadas proceden de una ejecución previa con datos reservados. La implementación MLX usa capas de visión optimizadas (proyecciones fusionadas, `mx.fast.rms_norm`, RoPE 2D calculado una vez y `mx.compile`), con vectores de salida que coinciden con el modelo PyTorch (coseno ≥ 0,998 en 3.783 clips y la misma decisión en el 99,6 % de los casos).
+El ajuste fino se realizó sobre conjuntos de datos de reconocimiento de acciones como UCF101 y Kinetics-700, según las etiquetas del repositorio. El autor indica que las probabilidades están calibradas: el error de calibración baja de 0,228 a 0,036 tras la calibración. No se dispone de información sobre el número de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Clasificación de acciones en video entre 735 clases de UCF101 y Kinetics-700, con descripción corta en inglés y probabilidad calibrada.
-- Clasificación de imágenes individuales y de listas de fotogramas PIL.
-- Interfaz de decisión con opciones propias: el usuario puede definir entre 2 y 10 alternativas (por ejemplo, "a sport", "playing music", "cooking") y el modelo elige la más cercana.
-- Modo zero-shot basado solo en la descripción textual de la etiqueta, sin cabeza entrenada.
-- Preguntas sí/no sobre frases de acción (marcado como experimental por el autor).
-- No es un modelo generativo: no responde preguntas arbitrarias sobre el video ni produce texto libre.
-- No soporta tool calling, agentes ni razonamiento multi-paso.
+- Reconocimiento de 735 acciones humanas en clips cortos, con acción, descripción breve en inglés y confianza calibrada.
+- Búsqueda de vídeos por texto en inglés y español (94 % de coincidencia en el top 10 sobre 17.531 vídeos).
+- Búsqueda de momentos concretos dentro de un vídeo (13 de 13 aciertos en un vídeo de 1 minuto con 10 escenas).
+- Detección de texto en pantalla (títulos, carteles, subtítulos) a partir de las palabras del texto.
+- Búsqueda de vídeos similares a partir de un clip de referencia.
+- Clasificación con etiquetas personalizadas aprendidas a partir de 5 vídeos de ejemplo por etiqueta, sin entrenamiento con GPU (93 % con 5 etiquetas, 85 % con 20).
+- Respuestas sí/no a frases sobre el contenido del vídeo (79 % de acierto).
+- Lectura de expresiones faciales en primeros planos, fotograma a fotograma (feliz, triste, enfadado, sorprendido, asustado, asqueado o neutro), a unos 0,1 s por fotograma en un Mac mini M4.
+- Funcionamiento también sobre imágenes, con listas de opciones personalizadas (94 % de acierto con 2 a 10 opciones).
+- Ejecución completamente local, sin internet ni API.
 
 ## Casos de uso
 
-- Moderación y etiquetado automático de contenido audiovisual: el modelo clasifica clips cortos en una de 735 acciones en unos 0,3 segundos en un Mac M4, lo que permite procesar lotes en local sin enviar video a servicios externos.
-- Indexación y búsqueda de archivos de video: al convertir cada clip en una etiqueta de acción con probabilidad calibrada, se pueden construir catálogos consultables por acción ("riding or walking with horse") sobre bibliotecas de footage.
-- Análisis deportivo básico: con opciones propias definidas por el usuario (por ejemplo, "a sport", "playing music", "cooking"), el modelo puede etiquetar clips de entrenamiento o competición en categorías cerradas con probabilidades calibradas (ECE 0,003 en el conjunto de prueba con distractores aleatorios).
-- Detección de eventos en grabaciones de vigilancia: el clasificador puede filtrar clips por acciones concretas y priorizar revisiones humanas, siempre que la acción buscada esté entre las 735 clases o se formule como opción propia.
-- Preetiquetado para anotación de datasets: el modelo sirve como primer paso de etiquetado automático en pipelines de curación de datos de video, reduciendo el trabajo manual antes de la revisión humana.
-- Clasificación de imágenes fijas: al aceptar rutas de imagen o listas de fotogramas PIL, puede usarse para etiquetar fotogramas clave extraídos de videos largos o para tareas de clasificación de imagen con las mismas 735 clases.
-- Prototipado en Apple silicon: desarrolladores que trabajan en Mac pueden integrar el modelo mediante MLX sin GPU dedicada, con una latencia de ~0,30 s por clip (MLX) o ~0,47 s (PyTorch-MPS).
+- Organización de bibliotecas de vídeo: etiquetar automáticamente cada clip según la acción que contiene, aprovechando el reconocimiento de 735 acciones y la confianza calibrada para filtrar resultados dudosos.
+- Clasificación con categorías propias: mostrar 5 vídeos de ejemplo por categoría y dejar que el modelo archive el resto, útil para archivos corporativos o personales con taxonomías específicas.
+- Búsqueda de material audiovisual: localizar clips donde alguien surfea, cocina o toca la guitarra mediante consultas en inglés o español, con 94 % de coincidencia en el top 10 sobre 17.531 vídeos.
+- Salto a un momento concreto: encontrar el segundo exacto de un gol, un salto o una caída dentro de un vídeo, con preparación de un vídeo de 15 minutos en 2 min 26 s y búsquedas de unos 8 ms en un Mac mini M4.
+- Seguimiento de reacciones: analizar cómo cambia la expresión facial en un primer plano segundo a segundo, adecuado para estudios de usabilidad o análisis de contenido.
+- Aplicaciones de deporte y fitness: reaccionar a lo que hace el usuario en tiempo real en aplicaciones de escritorio o móviles con Apple Silicon.
+- Comprensión de vídeo privada en dispositivo: integrar el modelo en aplicaciones que no pueden enviar vídeo a la nube por requisitos de privacidad o normativos.
+- Búsqueda de texto en pantalla: localizar títulos, carteles o subtítulos dentro de un vídeo a partir de sus palabras (5 de 5 aciertos en un vídeo de 15 minutos).
+- Ojos para modelos de solo texto: combinado con un modelo de lenguaje de 1,2B (LFM2.5), permite responder preguntas sobre vídeo con un consumo conjunto de 1,9 GB de memoria.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre clips no vistos durante el entrenamiento (4 fotogramas por clip, 70 tokens de visión por fotograma):
+Resultados medidos en clips no vistos durante el entrenamiento:
 
-| Conjunto de prueba | Top-1 | Top-5 | Clases con ≥ 80 % de precisión |
-|---|---|---|---|
-| UCF101, split 1 (3.783 clips, 101 acciones) | 92,2 % | 98,7 % | 87 / 101 |
-| Kinetics-700 val, 40 % fijo (13.748 clips, 700 acciones) | 60,0 % | 83,2 % | 196 / 700 |
-
-Modo zero-shot (sin cabeza entrenada, solo descripción de la etiqueta): UCF101 78,7 %, Kinetics-700 48,2 %.
-
-Calibración (ECE, 0 = perfecto; ajustado en entrenamiento, medido en test):
-
-| Pregunta | Precisión | ECE |
+| Test | Top-1 | Top-5 |
 |---|---|---|
-| Una de las 735 acciones | 66,9 % (UCF101 + Kinetics test) | 0,036 (0,228 antes de calibrar) |
-| Opciones propias, 2-10, distractores aleatorios | 94,2 % | 0,003 |
-| Opciones propias, 10, con 5 distractores muy similares | 63 % (muestra de 100 clips) | 0,13 |
-| Sí/no sobre frase de acción (experimental) | 79 % balanceado | 0,030 |
+| UCF101 (101 acciones) | 92,2 % | 98,7 % |
+| Kinetics-700 (700 acciones) | 60,0 % | 83,2 % |
 
-Comparación con LiquidAI d1-2B (MLX 8 bits) en una muestra de 100 clips de test (50 UCF101 + 50 Kinetics), misma pregunta para ambos (elegir una de 10 opciones: la acción verdadera + 5 similares + 4 aleatorias):
+Calibración: el error de calibración baja de 0,228 a 0,036 tras la calibración (0 es perfecto).
 
-| Modelo | Precisión | Tiempo por clip (Mac M4) | Tamaño |
-|---|---|---|---|
-| Este modelo, cabeza entrenada restringida a las 10 opciones | 87 % | ~0,37 s | 0,3 B |
-| Este modelo, zero-shot (solo texto de opción) | 63 % | ~0,37 s | 0,3 B |
-| LiquidAI d1-2B, zero-shot | 79 % | ~1,6 s (mediana; hasta 3,7 s en clips de 10 s) | 1,9 B |
+Funciones adicionales, también sobre clips no usados como ejemplos:
 
-El autor advierte de que 100 clips es una muestra pequeña y que d1 es mejor en acciones no vistas durante el entrenamiento de este modelo.
+| Test | Resultado |
+|---|---|
+| Búsqueda por texto sobre 17.531 vídeos: coincidencia en el top 10 | 94 % |
+| Búsqueda por texto sobre 17.531 vídeos: primer resultado correcto | 69 % |
+| Etiquetas propias, 5 vídeos de ejemplo por etiqueta, 5 etiquetas | 93 % |
+| Etiquetas propias, 5 vídeos de ejemplo por etiqueta, 20 etiquetas | 85 % |
+| Vídeos similares: uno de la misma acción en los 5 primeros | 72 % |
+| Búsqueda de momento: acierto al primer intento, 13 búsquedas en un vídeo de 1 minuto con 10 escenas | 13 de 13 |
+| Búsqueda de títulos en pantalla por sus palabras, en un vídeo de 15 minutos | 5 de 5 |
+| Nombrado de cada escena de ese vídeo, entre 20 opciones escritas | 9 de 10 |
+| Preguntas sí/no sobre la acción | 79 % |
 
-Velocidad (4 fotogramas, 70 tokens, Mac M4, extremo a extremo incluyendo decodificación de video): MLX ~0,30 s por clip, PyTorch-MPS ~0,47 s. El codificador de visión consume ~90 % del tiempo y está limitado por cómputo, por lo que la cuantización a 8/4 bits no acelera la inferencia. Reducir tokens por fotograma acelera pero empeora la precisión (Kinetics, PyTorch: 50 tokens 377 ms y −2,5 puntos; 35 tokens 290 ms y −6,8 puntos; por debajo de 70 es no oficial).
+Imágenes con listas de opciones escritas, sin entrenamiento sobre ellas (unos 300 a 400 imágenes aleatorias por test):
+
+| Test | Opciones | Top-1 |
+|---|---|---|
+| Objetos (Caltech-101) | 101 | No disponible (dato truncado en la model card) |
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio ocupa 0,9 GB en float16; en Apple silicon se ejecuta en memoria unificada, sin necesidad de VRAM dedicada.
-- GPU recomendadas: Apple silicon (M4 probado por el autor, ~0,3 s por clip); no se han publicado requisitos para GPUs NVIDIA o AMD en este repositorio.
-- Cabe en GPU de consumo: sí, en equipos Apple silicon; no hay datos publicados para GPUs consumer NVIDIA/AMD.
-- Opciones de despliegue: MLX (librería principal, con `mlx-vlm` 0.8.5, `opencv-python`, `pillow`, `tokenizers`); existe una versión alternativa en PyTorch bf16 (Gemma-video-classifier-1-pytorch-bf16) que el autor menciona como otro formato.
-- Latencia y throughput: ~0,30 s por clip en MLX y ~0,47 s en PyTorch-MPS (Mac M4, extremo a extremo con decodificación de video). No se han publicado cifras de throughput para procesamiento en lote.
+- VRAM/memoria estimada: el repositorio ocupa 1,0 GB en fp16; el modelo combinado con un LLM de 1,2B (LFM2.5) consume 1,9 GB de memoria según el autor.
+- GPU recomendadas: Apple Silicon (GPU de Mac) para la variante MLX; Apple Neural Engine para la variante Core ML; GPU NVIDIA, MPS o CPU para la variante PyTorch bf16.
+- Cabe en hardware de consumo: sí, en equipos Apple Silicon; el autor cita un Mac mini M4 como referencia de rendimiento.
+- Opciones de despliegue: MLX (variante fp16), Core ML (variante para Neural Engine) y PyTorch (variante bf16). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: búsqueda sobre 13.748 vídeos indexados en unos 12 ms en un Mac mini M4; búsquedas de momento de unos 8 ms tras preparar un vídeo de 15 minutos en 2 min 26 s; lectura de expresiones faciales a unos 0,1 s por fotograma en un Mac mini M4.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Gemma-video-classifier-1-MLX-fp16 | 304,5 M | No disponible (4 fotogramas, 70 tokens/fotograma) | UCF101 top-1 92,2 %; Kinetics-700 top-1 60,0 % | Apache 2.0 | Hugging Face (MLX fp16) |
-| Gemma-video-classifier-1-pytorch-bf16 | No disponible (misma base) | No disponible | No disponible en la información proporcionada | Apache 2.0 | Hugging Face (PyTorch bf16) |
-| LiquidAI d1-2B (MLX 8 bits) | 1,9 B | No disponible | 79 % en selección de 10 opciones (muestra de 100 clips) | No disponible | Hugging Face |
+No se dispone de datos comparativos con modelos alternativos en la información proporcionada. El autor distribuye tres variantes del mismo modelo (Core ML, MLX fp16 y PyTorch bf16) orientadas a distintos backends de ejecución:
 
-El autor señala que d1 es un modelo de decisión general y mejor en acciones no vistas durante el entrenamiento de este clasificador, mientras que este modelo es más preciso y unas 4 veces más rápido en sus 735 acciones.
+| Variante | Backend | Plataforma |
+|---|---|---|
+| Gemma-video-classifier-1-CoreML | Core ML | Apple Neural Engine (Mac), la más rápida |
+| Gemma-video-classifier-1-MLX-fp16 | MLX | GPU de Apple (Mac) |
+| Gemma-video-classifier-1-pytorch-bf16 | PyTorch | GPU NVIDIA, Apple MPS o CPU |
 
 ## Limitaciones y advertencias
 
-- Una acción principal: el clip completo se reduce a un único vector dominado por la acción principal. El modelo no enumera todo lo que aparece en la escena ni cuenta o localiza objetos.
-- No preguntar por objetos o animales aislados: las preguntas sí/no están calibradas solo para frases de acción. En pruebas con 3 clips, "a cow" en un clip de ordeño dio 0,14 y "a dog" en un clip de paseo canino dio 0,15; el ranking es correcto pero las probabilidades son demasiado bajas. El autor marca el modo sí/no como experimental.
-- Acciones casi idénticas: se confunden a menudo (braza frente a crol, krumping frente a breakdancing, bowling frente a bateo en críquet). Las preguntas sí/no entre una acción y su hermana más cercana solo aciertan ~57 % (dato parcial en la información disponible).
-- La cabeza publicada se reentrenó con todos los clips (train + test, 47.286), por lo que las métricas presentadas corresponden a una ejecución previa con datos reservados y no deben interpretarse como rendimiento sobre datos nunca vistos por la versión publicada.
-- No es un modelo generativo ni de razonamiento: no lee preguntas arbitrarias ni produce texto libre; solo compara el clip con etiquetas u opciones.
-- Idiomas: las etiquetas y descripciones están en inglés; no hay información sobre otros idiomas.
-- Licencia Apache 2.0: permite uso comercial con las obligaciones habituales de atribución y aviso de cambios.
-- El rendimiento está medido en Apple silicon; no hay datos publicados de latencia o precisión en GPUs NVIDIA/AMD.
-- La cuantización a 8/4 bits no acelera la inferencia porque el codificador de visión está limitado por cómputo; no se publican versiones cuantizadas.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Riesgo de alucinación: no aplica como generación de texto libre; el modelo clasifica y devuelve etiquetas, aunque la precisión en Kinetics-700 es del 60,0 % top-1, lo que implica un 40 % de errores en esa tarea.
+- Limitaciones de contexto o idioma: la longitud de contexto no está disponible; la búsqueda por texto admite inglés y español, pero los idiomas soportados oficialmente figuran como no disponibles.
+- Restricciones de licencia: Apache 2.0, permisiva para uso comercial con atribución y avisos correspondientes.
+- Caveats para producción: el modelo está orientado a Apple Silicon (MLX/Core ML); para otros entornos debe usarse la variante PyTorch bf16. La lectura de expresiones faciales solo funciona en primeros planos donde la cara ocupa la mayor parte de la imagen. Las métricas de etiquetas personalizadas dependen del número de etiquetas (93 % con 5 frente a 85 % con 20). Los datos de benchmarks de imágenes con opciones están truncados en la model card.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Z3NN001/Gemma-video-classifier-1-MLX-fp16
-- Versión PyTorch bf16: https://huggingface.co/Z3NN001/Gemma-video-classifier-1-pytorch-bf16
+- Variante Core ML: https://huggingface.co/Z3NN001/Gemma-video-classifier-1-CoreML
+- Variante PyTorch bf16: https://huggingface.co/Z3NN001/Gemma-video-classifier-1-pytorch-bf16
 - Modelo base: https://huggingface.co/google/embeddinggemma-2
-- Modelo de comparación LiquidAI d1-2B: no disponible en la información proporcionada
-- Paper, blog o demo adicionales: no disponibles en la información proporcionada
+- Vídeo de referencia citado en la model card: Prince Canuma, "I Built a Free JARVIS That Controls My Entire Mac" (YouTube)

@@ -1,0 +1,68 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Klyra-350M-Support-GGUF",
+  "slug": "mradermacher-klyra-350m-support-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Klyra-350M-Support-GGUF",
+  "created_at": "2026-12-20T19:03:11.000Z",
+  "updated_at": "2026-12-20T19:07:13.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 354483968,
+  "parameters_human": "354.5M",
+  "storage_bytes": 3299578112,
+  "storage_human": "3.3 GB",
+  "context_length": 128000,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "How to get help in Windows - Microsoft Support",
+      "url": "https://support.microsoft.com/en-us/windows/how-to-get-help-in-windows-711b6492-0435-0038-8706-7c6b0feb200a",
+      "snippet": "Search for help on the taskbar, use the Tips app, select the Get help link in the Settings app, or go to support.microsoft.com/windows."
+    },
+    {
+      "title": "How to get help in Windows | Microsoft Support",
+      "url": "https://support.microsoft.com/en-gb/windows/experience/how-to-get-help-in-windows",
+      "snippet": "Search for help on the taskbar, use the Tips app, select the Get help link in the Settings app, or go to support.microsoft.com/windows."
+    },
+    {
+      "title": "How to Get Help in Windows 11: 3 Quick & Easy Ways",
+      "url": "https://www.wikihow.com/Get-Help-in-Windows-11",
+      "snippet": "Mar 21, 2026 · The Get Help app will populate with articles from Microsoft Support and Microsoft's help community forum. Click on …"
+    },
+    {
+      "title": "How to Get Help in Windows 11 and 10 (Get Help App, Microsoft …",
+      "url": "https://helpdeskgeek.com/how-to-get-help-in-windows/",
+      "snippet": "Sep 27, 2022 · Need help in Windows 11 or 10? Use the Get Help app, Contact Support, built-in troubleshooters, and F1 app help. …"
+    },
+    {
+      "title": "Windows Help & Support: Find Quick Answers & Helpful Resources ...",
+      "url": "https://www.microsoft.com/en-us/windows/help-and-support?msockid=1b7a85fe032269a919d89dcb0261682c",
+      "snippet": "Find the Windows help and support you need. From account setup to device support, search for quick answers and helpful resources …"
+    }
+  ]
+}

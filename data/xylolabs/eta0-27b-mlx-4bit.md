@@ -2,49 +2,49 @@
 
 ## Resumen
 
-ETA0-27B-MLX-4bit es una version cuantizada a 4 bits en formato MLX del modelo OpenMOSS-Team/ETA0-27B, un modelo de 27.000 millones de parametros orientado a agentes encarnados (embodied agents) desarrollado por el equipo OpenETA del Shanghai Innovation Institute. La cuantizacion la firma Xylolabs y esta pensada para ejecutarse en Apple Silicon mediante `mlx-lm` y `mlx-vlm`, con un peso de repositorio de 17,4 GB.
+ETA0-27B-MLX-4bit es una cuantizacion en 4 bits para el framework MLX del modelo OpenMOSS-Team/ETA0-27B, un modelo multimodal de 27.000 millones de parametros desarrollado por el equipo OpenETA del Shanghai Innovation Institute. El modelo base es un derivado afinado de Qwen3.8-27B, orientado a agentes encarnados (embodied agents): lee multiples vistas de camara y el estado de un robot, razona sobre el siguiente paso y emite llamadas a herramientas estructuradas que el entorno OpenETA ejecuta para devolver observaciones.
 
-El modelo base deriva de Qwen3.8-27B y emplea la arquitectura `Qwen3_5ForConditionalGeneration`, con una ventana de contexto maxima de 262.144 tokens. Su proposito es leer multiples vistas de camara y estado de robot, razonar sobre el siguiente paso y emitir llamadas a herramientas estructuradas que OpenETA ejecuta y devuelve como observaciones, permitiendo un bucle de control con verificacion y ajuste.
+La version cuantizada de Xylolabs reduce el checkpoint BF16 original a 17,4 GB mediante cuantizacion OBS con group_size=64, manteniendo los pesos de vision, embeddings, normas y lm_head en BF16. Esta pensada para ejecutarse en Apple Silicon con mlx-lm y mlx-vlm, lo que permite desplegar un modelo de 27B de clase agente en hardware de consumo con memoria unificada.
 
-La relevancia de esta ficha reside en que combina un modelo de razonamiento multimodal de gran contexto con una cuantizacion agresiva (4 bit, `group_size=64`) que reduce el peso a 17,38 GB manteniendo una divergencia KL media de 0,0721 frente a BF16 y una tasa de acierto de 38/40 en la comprobacion de respuestas del autor de la cuantizacion. Es, por tanto, una opcion practica para probar agentes encarnados en equipos con memoria limitada.
+Su relevancia radica en que combina un contexto maximo de 262.144 tokens, capacidades multimodales imagen-texto y soporte de tool calling estructurado, todo bajo licencia Apache 2.0, lo que facilita su integracion en pipelines de robotica e investigacion sin restricciones comerciales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `Qwen3_5ForConditionalGeneration` (transformer multimodal, derivado de Qwen3.8-27B) |
-| Parametros totales | 27B (segun denominacion del modelo base; recuento no verificado) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 262.144 tokens (maxima; el contexto usable depende del runtime y la memoria) |
-| Tipos de cuantizacion | 4-bit MLX con OBS, `group_size=64`; pesos de vision, embeddings, norms y `lm_head` en BF16 |
+| Arquitectura | Qwen3_5ForConditionalGeneration (transformer multimodal, derivado de Qwen3.8-27B) |
+| Parametros totales | 27B (no verificado; tamano nominal del modelo base) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 262.144 tokens (maximo de configuracion) |
+| Tipos de cuantizacion | 4-bit (OBS, group_size=64); pesos de vision, embeddings, normas y lm_head en BF16 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX); el modelo base usa 18 shards numerados mas `model-mtp.safetensors` |
+| Formato de pesos | safetensors (formato MLX) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer multimodal de la familia Qwen3.5 (`Qwen3_5ForConditionalGeneration`) con capacidad de entrada image-text-to-text. Segun la model card del modelo base, se trata de un derivado fine-tuned de Qwen3.8-27B publicado por el equipo OpenETA del Shanghai Innovation Institute, correspondiente al checkpoint JSON Step 2279. El checkpoint original incluye pesos de prediccion multi-token (MTP) entrenados en un fichero `model-mtp.safetensors`; en esta cuantizacion MLX esos pesos MTP se omiten por estar inicializados a cero.
+El modelo base ETA0-27B es un transformer multimodal de la familia Qwen3.5 (clase `Qwen3_5ForConditionalGeneration`), afinado a partir de Qwen3.8-27B. El checkpoint publicado corresponde al paso 2279 de un entrenamiento denominado JSON Step, e incluye un fichero adicional `model-mtp.safetensors` con pesos entrenados de prediccion multi-token (MTP). El repositorio original consta de 18 shards numerados de Safetensors mas el fichero MTP, 19 ficheros en total que deben mantenerse juntos.
 
-La cuantizacion de Xylolabs aplica OBS (optimization-based quantization) con `group_size=64` sobre los pesos lineales, manteniendo en BF16 los pesos de vision (`model.visual.*`), los embeddings, las normas y la cabeza de salida (`lm_head`). El autor reporta que la evaluacion se realizo en una NVIDIA H200 con MLX CUDA (`mlx-lm`) frente a BF16 sobre WikiText-2, chat y texto reservado. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base.
+La cuantizacion de Xylolabs aplica cuantizacion OBS (Optimal Brain Surgeon) con group_size=64 sobre los pesos lineales, dejando en BF16 los pesos visuales (`model.visual.*`), los embeddings, las normas y la cabeza de salida. El proceso se valido en NVIDIA H200 con MLX CUDA comparando frente al checkpoint BF16 en WikiText-2, chat y texto reservado. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multimodal con entrada de imagen y texto (`image-text-to-text`).
-- Lectura de multiples vistas de camara y estado de robot para planificacion de acciones.
-- Emision de llamadas a herramientas estructuradas (tool calling) que OpenETA ejecuta y devuelve como observaciones.
-- Razonamiento multi-paso en bucle cerrado: el modelo comprueba el resultado de cada llamada y ajusta la siguiente accion.
-- Capacidad de agente encarnado para manipulacion robotica de horizonte largo (validada en simulacion LIBERO, LIBERO-Pro y RoboCasa Cosmos).
-- Ventana de contexto de hasta 262.144 tokens, adecuada para historiales largos de observaciones y estado.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Generacion de texto y razonamiento multimodal: procesa imagenes (multiples vistas de camara) junto con texto y estado del entorno.
+- Emision de llamadas a herramientas estructuradas (tool calling) para control de agentes.
+- Razonamiento multi-paso: el bucle OpenETA ejecuta las llamadas, devuelve observaciones y el modelo comprueba el resultado antes de decidir la siguiente accion.
+- Soporte de prediccion multi-token (MTP) mediante pesos dedicados.
+- Contexto largo de hasta 262.144 tokens, adecuado para historiales de interaccion extensos.
+- Capacidades multilingues: no disponible (los idiomas no estan declarados en la informacion proporcionada).
+- Capacidad de vision: si, integrada en el pipeline image-text-to-text.
 
 ## Casos de uso
 
-- Planificacion de manipulacion robotica en simulacion: el modelo recibe vistas de camara y estado del robot, emite llamadas a herramientas y OpenETA las ejecuta en LIBERO o RoboCasa Cosmos; es adecuado porque el bucle de verificacion permite corregir acciones fallidas antes de continuar.
-- Prototipado de agentes encarnados en Apple Silicon: al estar cuantizado en MLX a 4 bits (17,38 GB), permite ejecutar el modelo en un Mac con memoria unificada suficiente usando `mlx-lm` y `mlx-vlm`, sin GPU dedicada.
-- Evaluacion de politicas de control con horizonte largo: la ventana de 262.144 tokens permite mantener el historial completo de observaciones y acciones en tareas como LIBERO-10, donde el modelo base obtiene 65/100 episodios exitosos.
-- Investigacion en cuantizacion de modelos multimodales: el repositorio publica tablas de divergencia KL y top-1 frente a BF16 para 3, 4, 6 y 8 bits, lo que lo convierte en una referencia para estudiar el impacto de la cuantizacion en tareas de agente.
-- Integracion en pipelines de investigacion con `mlx-lm`: la generacion de texto simple se puede lanzar con `mlx_lm.generate`, util para pruebas de razonamiento y generacion de llamadas a herramientas en entornos de desarrollo.
-- Validacion previa a despliegue en hardware fisico: el modelo permite ensayar el bucle de control y las llamadas a herramientas en simulacion antes de trasladar la politica a un robot real, tal como recomienda la model card.
+- Control de robots manipuladores en simulacion: el modelo recibe vistas de camara y estado del robot, emite llamadas a herramientas que OpenETA ejecuta y ajusta la accion siguiente segun la observacion devuelta. Su contexto de 262.144 tokens permite mantener el historial completo de una tarea de manipulacion larga.
+- Evaluacion de politicas en entornos LIBERO y RoboCasa: sirve como agente de referencia para comparar tasas de exito en tareas de manipulacion antes de trasladar comportamientos a hardware fisico.
+- Prototipado en Apple Silicon: al estar cuantizado en MLX 4-bit (17,4 GB), permite ejecutar un modelo de 27B en Mac con memoria unificada suficiente, sin GPU dedicada, usando mlx-lm y mlx-vlm.
+- Investigacion en agentes encarnados: el modelo puede integrarse en el bucle de control de OpenETA para experimentar con razonamiento de siguiente paso y verificacion de resultados en tareas de horizonte largo.
+- Generacion de codigo de control de robots: las llamadas a herramientas estructuradas pueden mapearse a APIs de robotica, facilitando la generacion de secuencias de acciones verificables.
+- Asistencia multimodal en entornos simulados: analisis de escenas a partir de multiples camaras y generacion de descripciones o decisiones de alto nivel para tareas de planificacion.
 
 ## Benchmarks y rendimiento
 
@@ -52,62 +52,56 @@ Resultados de simulacion del modelo base ETA0-27B (checkpoint BF16, evaluacion d
 
 | Benchmark | Episodios exitosos / validos | Tasa de exito | Tiempo medio por episodio exitoso |
 |---|---:|---:|---:|
-| LIBERO | 359 / 400 | 89,75 % | 6 min 13 s |
-| LIBERO-Pro | 823 / 999 | 82,38 % | 8 min 01 s |
-| RoboCasa Cosmos | 125 / 239 | 52,30 % | 19 min 20 s |
-| Total | 1.307 / 1.638 | 79,79 % | no disponible |
+| LIBERO | 359 / 400 | 89,75% | 6 min 13 s |
+| LIBERO-Pro | 823 / 999 | 82,38% | 8 min 01 s |
+| RoboCasa Cosmos | 125 / 239 | 52,30% | 19 min 20 s |
+| Overall | 1.307 / 1.638 | 79,79% | no disponible |
 
-Desglose en LIBERO: 100/100 en Spatial, 98/100 en Object, 96/100 en Goal y 65/100 en LIBERO-10. Los timeouts cuentan como fallos; se excluyeron dos fallos de compresion de contexto clasificados como errores de infraestructura (uno en LIBERO-Pro y otro en RoboCasa Cosmos).
+Desglose en LIBERO: 100/100 en Spatial, 98/100 en Object, 96/100 en Goal y 65/100 en LIBERO-10. Se ejecutaron 1.640 episodios; los timeouts cuentan como fallos y dos fallos de compresion de contexto se excluyeron como errores de infraestructura.
 
-Metricas de fidelidad de la cuantizacion 4-bit frente a BF16 (medidas en H200 con MLX CUDA):
+Fidelidad de la cuantizacion MLX 4-bit frente a BF16, medida en NVIDIA H200 con MLX CUDA:
 
-| Metrica | Valor 4-bit | 3-bit | 6-bit | 8-bit |
+| Metrica | MLX 4-bit | MLX 3-bit | MLX 6-bit | MLX 8-bit |
 |---|---:|---:|---:|---:|
 | Tamano | 17,38 GB | 14,573 GB | 23,419 GB | 29,704 GB |
 | WikiText-2 KL | 0,016921 | 0,063745 | 0,001730 | 0,000693 |
-| WikiText-2 top-1 | 94,48 % | 89,20 % | 97,81 % | 98,39 % |
+| WikiText-2 top-1 | 94,48% | 89,20% | 97,81% | 98,39% |
 | Chat KL | 0,165136 | 0,332308 | 0,050398 | 0,031664 |
-| Chat top-1 | 93,16 % | 88,61 % | 97,08 % | 98,08 % |
+| Chat top-1 | 93,16% | 88,61% | 97,08% | 98,08% |
 | Held-out KL | 0,034248 | 0,108564 | 0,002776 | 0,000685 |
-| Held-out top-1 | 93,95 % | 88,83 % | 98,05 % | 98,81 % |
+| Held-out top-1 | 93,95% | 88,83% | 98,05% | 98,81% |
 | Mean KL | 0,072102 | 0,168206 | 0,018302 | 0,011014 |
 | Answer check | 38/40 | 38/40 | 38/40 | 39/40 |
 
-No se han publicado resultados de benchmarks del modelo cuantizado en tareas LIBERO o RoboCasa; la model card advierte que los resultados de simulacion no establecen tasas de exito para robots fisicos ni para variantes cuantizadas.
-
 ## Requisitos de hardware
 
-- VRAM/memoria estimada para inferencia: el fichero de pesos 4-bit ocupa 17,38 GB; hay que sumar el overhead de KV cache y activaciones, que crece con la longitud de contexto (hasta 262.144 tokens). El autor no publica una cifra de VRAM total.
-- GPU recomendadas: el autor evaluo en NVIDIA H200 con MLX CUDA; no se indican otras GPU validadas.
-- Apple Silicon: el formato MLX y las librerias `mlx-lm` y `mlx-vlm` estan orientados a Mac con memoria unificada; no se especifica el minimo de memoria unificada requerido.
-- GPU de consumo: no disponible; no hay datos de ejecucion en RTX 4090 ni similares.
-- Opciones de despliegue: `mlx-lm` y `mlx-vlm` (comando `mlx_lm.generate --model Xylolabs/ETA0-27B-MLX-4bit --prompt "Hello"`); para el bucle de control completo, el repositorio OpenETA. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles para la variante cuantizada. El modelo base reporta tiempos medios por episodio exitoso de 6 min 13 s en LIBERO, 8 min 01 s en LIBERO-Pro y 19 min 20 s en RoboCasa Cosmos, incluyendo simulacion y esperas de inferencia.
+- VRAM/memoria estimada para inferencia: el repo ocupa 17,4 GB en 4-bit; se necesita memoria unificada o VRAM suficiente para cargar los pesos mas el overhead de contexto (el contexto maximo de 262.144 tokens exige memoria adicional considerable).
+- GPU recomendadas: Apple Silicon con memoria unificada (MLX es el runtime nativo); para la evaluacion de fidelidad se uso NVIDIA H200 con MLX CUDA.
+- Cabe en GPU de consumo: si, en Mac con memoria unificada de al menos 24-32 GB; en GPU dedicada de consumo no se garantiza el soporte MLX.
+- Opciones de despliegue: mlx-lm y mlx-vlm (runtime principal), con el repositorio Neywa-Labs/mlx-vlm para el pipeline de vision. El modelo base BF16 puede servirse con otros runtimes, pero esta cuantizacion esta pensada para MLX.
+- Latencia y throughput: no disponible para la version cuantizada; en la evaluacion del modelo base se empleo inferencia TP2 con DFlash2 (K=7), sin cifras de throughput publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ETA0-27B-MLX-4bit (esta ficha) | 27B | 262.144 tokens | Mean KL 0,0721; answer check 38/40 | Apache 2.0 | Hugging Face, libreria MLX |
-| ETA0-27B-MLX-3bit | 27B | 262.144 tokens | Mean KL 0,1682; answer check 38/40 | Apache 2.0 | Hugging Face, libreria MLX |
-| ETA0-27B-MLX-6bit | 27B | 262.144 tokens | Mean KL 0,0183; answer check 38/40 | Apache 2.0 | Hugging Face, libreria MLX |
-| ETA0-27B-MLX-8bit | 27B | 262.144 tokens | Mean KL 0,0110; answer check 39/40 | Apache 2.0 | Hugging Face, libreria MLX |
-| OpenMOSS-Team/ETA0-27B (BF16) | 27B | 262.144 tokens | LIBERO 89,75 %; total 79,79 % | Apache 2.0 | Hugging Face, checkpoint completo |
+| ETA0-27B-MLX-4bit (este) | 27B | 262.144 | Agente encarnado multimodal, 4-bit MLX | Apache 2.0 | Hugging Face (97 descargas) |
+| OpenMOSS-Team/ETA0-27B | 27B | 262.144 | Agente encarnado multimodal, BF16 | Apache 2.0 | Hugging Face |
+| Xylolabs/ETA0-27B-MLX-3bit | 27B | 262.144 | Misma base, 3-bit MLX (14,6 GB) | Apache 2.0 | Hugging Face |
+| Xylolabs/ETA0-27B-MLX-8bit | 27B | 262.144 | Misma base, 8-bit MLX (29,7 GB) | Apache 2.0 | Hugging Face |
 
-No se dispone en la informacion proporcionada de comparativas con modelos de otras familias (por ejemplo, otros agentes encarnados o modelos multimodales de tamano similar).
+No se dispone de datos de benchmarks de modelos comparables de otras familias en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La manipulacion de horizonte largo sigue siendo dificil, especialmente en LIBERO-10 (65/100 en el modelo base).
-- Los resultados de simulacion no establecen tasas de exito para robots fisicos ni para variantes cuantizadas; hay que validar las llamadas a herramientas y el comportamiento en simulacion antes de usar hardware.
-- En pruebas fisicas deben mantenerse limites de movimiento independientes y supervision humana.
-- La cuantizacion 4-bit introduce divergencia respecto a BF16 (Mean KL 0,0721, top-1 entre 93,16 % y 94,48 % segun conjunto); la variante 3-bit se describe como por debajo de 4,5 bpw y destinada a entornos con memoria limitada.
-- Los pesos MTP del modelo base se omiten en esta cuantizacion por estar inicializados a cero.
-- El contexto usable de 262.144 tokens depende del runtime y de la memoria disponible; no es garantizable en todos los entornos.
-- Idiomas soportados no disponibles; no se puede asumir cobertura multilingue.
-- La licencia Apache 2.0 permite uso comercial, pero los pesos han sido modificados mediante entrenamiento y la model card remite a las condiciones del modelo base.
-- Sesgos conocidos y riesgo de alucinacion: no disponibles en la informacion proporcionada.
-- El recuento de parametros de 27B no esta verificado y no debe usarse para inferir tamano de pesos o VRAM.
+- La manipulacion de horizonte largo sigue siendo dificil, especialmente en LIBERO-10 (65/100 episodios exitosos).
+- Los resultados de simulacion no establecen tasas de exito para robots fisicos ni para variantes cuantizadas.
+- Debe validarse el comportamiento de las llamadas a herramientas en simulacion antes de usar el modelo en hardware; mantener limites de movimiento independientes y supervision humana en pruebas fisicas.
+- La cuantizacion 4-bit introduce divergencia frente a BF16 (Mean KL de 0,072102 y 38/40 en answer check), por lo que en tareas sensibles conviene usar 6-bit u 8-bit.
+- El contexto usable depende del runtime de servicio y de la memoria disponible, aunque el maximo configurado sea 262.144 tokens.
+- Riesgo de alucinacion y sesgos: no disponible en la informacion proporcionada.
+- Restricciones de licencia: Apache 2.0 permite uso comercial con atribucion; los pesos han sido modificados mediante entrenamiento.
+- La etiqueta de parametros no esta verificada por el recuento del Hub; no debe inferirse VRAM a partir de ella.
 
 ## Enlaces
 
@@ -116,7 +110,9 @@ No se dispone en la informacion proporcionada de comparativas con modelos de otr
 - Variante 3-bit: https://huggingface.co/Xylolabs/ETA0-27B-MLX-3bit
 - Variante 6-bit: https://huggingface.co/Xylolabs/ETA0-27B-MLX-6bit
 - Variante 8-bit: https://huggingface.co/Xylolabs/ETA0-27B-MLX-8bit
+- Guia de ejecucion Model Zoo: https://modelzoo.xylolabs.com/m/eta0-27b-mlx-4bit/
+- Repositorio mlx-vlm: https://github.com/Neywa-Labs/mlx-vlm
 - Proyecto y demos OpenETA: https://openmoss.ai/OpenETA/
 - Codigo OpenETA: https://github.com/OpenMOSS/OpenETA
 - Coleccion de modelos OpenETA: https://huggingface.co/collections/OpenMOSS-Team/openeta
-- Repositorio de cuantizacion Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Benchmarks completos: https://huggingface.co/Xylolabs/ETA0-27B-MLX-4bit/blob/main/BENCHMARKS.md

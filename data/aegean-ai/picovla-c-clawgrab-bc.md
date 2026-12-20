@@ -2,17 +2,17 @@
 
 ## Resumen
 
-PicoVLA-C es un modelo de vision-lenguaje-accion (VLA) de pequeno tamano (aproximadamente 1,06 millones de parametros) desarrollado por aegean-ai. Se ha entrenado mediante clonacion de comportamiento (behavioral cloning) con un experto de acciones basado en flow matching para predecir secuencias de 8 acciones del operador ClawGrab. El modelo esta pensado como material didactico dentro de un curso sobre VLA publicado en la web del autor.
+PicoVLA-C (variante `clawgrab-bc`) es un modelo de vision-language-action (VLA) desarrollado por aegean-ai, entrenado mediante clonacion de comportamiento (behavioral cloning) con un experto de acciones basado en flow matching. Su proposito es predecir secuencias de 8 acciones expertas del entorno ClawGrab a partir de observaciones, actuando como politica de control para una tarea robotica concreta. El modelo forma parte de la serie PicoVLA-C documentada en una pagina de libro/curso de aegean.ai dedicada a VLA.
 
-El modelo resuelve el problema de mapear observaciones (presumiblemente visuales y de estado) a acciones de control en un entorno de manipulacion concreto (ClawGrab). Su relevancia radica en que sirve como ejemplo minimo y reproducible de un pipeline VLA completo: dataset de demostraciones, entrenamiento por imitacion y evaluacion de perdida, todo con un coste computacional muy bajo (161 segundos de entrenamiento).
+Con 1.056.547 parametros totales, es un modelo extremadamente pequeno orientado a investigacion y ensenanza de politicas VLA, no a generacion de texto generica. Su relevancia actual radica en que demuestra un pipeline completo de entrenamiento por imitacion con flow matching en un presupuesto minimo (8000 pasos, 966 segundos de entrenamiento) y con licencia Apache 2.0.
 
-No se dispone de informacion sobre arquitectura detallada, contexto, idiomas ni benchmarks en la documentacion proporcionada. Los pesos se distribuyen en formato safetensors bajo licencia Apache 2.0.
+No hay informacion disponible sobre arquitectura interna detallada, ventana de contexto, cuantizaciones ni idiomas en la documentacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-lenguaje-accion (VLA) con experto de acciones por flow matching; detalles de la columna vertebral no disponibles |
+| Arquitectura | VLA con experto de acciones por flow matching (detalles internos no disponibles) |
 | Parametros totales | 1.056.547 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
@@ -23,55 +23,52 @@ No se dispone de informacion sobre arquitectura detallada, contexto, idiomas ni 
 
 ## Arquitectura y entrenamiento
 
-PicoVLA-C se entrena mediante clonacion de comportamiento sobre el dataset de demostraciones `aegean-ai/clawgrab-operator-demos@v2`. La cabeza de prediccion de acciones es un experto de flow matching que genera chunks de 8 acciones (horizonte = 8) del operador ClawGrab. El entrenamiento se realizo durante 8000 pasos, con una perdida final de 0,0427 y un tiempo total de 161 segundos, lo que indica un modelo muy ligero y un regimen de entrenamiento corto.
+El modelo se entrena por clonacion de comportamiento sobre chunks de 8 acciones expertas del entorno ClawGrab, empleando un experto de acciones con flow matching. La configuracion de entrenamiento documentada es: batch de 512, horizonte de 8, 8000 pasos, sobre el dataset `aegean-ai/clawgrab-operator-demos@v5`. El entrenamiento completo reporta una perdida final de 0.0323 en 966 segundos.
 
-No se ha publicado informacion sobre la columna vertebral (encoder visual, transformer o modelo de lenguaje subyacente), el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La innovacion tecnica destacable es el uso de flow matching para la generacion de acciones en chunks, un enfoque habitual en VLA modernos para producir trayectorias suaves y multimodales.
+No se proporciona informacion sobre la composicion del dataset (numero de demostraciones, tokens, modalidades de entrada), ni sobre el backbone de vision o lenguaje, ni sobre tecnicas de regularizacion, RLHF o DPO. Tampoco se detalla la innovacion concreta del experto de flow matching mas alla de su uso para modelar la distribucion de acciones.
 
 ## Capacidades
 
-- Generacion de acciones de control para el operador ClawGrab en chunks de 8 pasos.
-- Clonacion de comportamiento a partir de demostraciones (imitacion).
-- Prediccion de trayectorias de accion mediante flow matching.
-- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas, vision general, tool calling, agentes, multilingue, thinking mode, audio ni otras modalidades.
-- El alcance parece limitado al dominio especifico de ClawGrab; no hay evidencia de generalizacion a otras tareas.
+- Prediccion de chunks de 8 acciones expertas para el entorno ClawGrab.
+- Politica de control por imitacion (behavioral cloning) orientada a tareas roboticas.
+- Modelado de acciones mediante flow matching.
+- No hay evidencia en la informacion disponible de generacion de texto, razonamiento, codigo, matematicas, vision general, tool calling, soporte de agentes, capacidades multilingues ni modos especiales como thinking o audio.
 
 ## Casos de uso
 
-- Control de manipulacion en simulacion: el modelo predice chunks de 8 acciones a partir de observaciones, adecuado para tareas de agarre (claw grab) en entornos simulados donde se dispone de demostraciones del operador.
-- Reproduccion de un pipeline VLA minimo: por su tamano (1,06 M de parametros) y coste de entrenamiento (161 s), sirve para ensenar o validar el flujo completo de datos, entrenamiento y despliegue de un VLA.
-- Prototipado rapido de politicas de imitacion: util para iterar sobre datasets de demostraciones pequenos antes de escalar a modelos mayores.
-- Evaluacion de flow matching como cabeza de acciones: permite comparar la perdida (0,0427) y la calidad de trayectorias frente a otras cabezas de prediccion.
-- Benchmark docente en cursos de robotica y aprendizaje por imitacion: el modelo y su pagina asociada facilitan ejercicios practicos reproducibles.
-- Integracion en entornos de investigacion con recursos limitados: al caber en cualquier GPU consumer, permite experimentar con VLA sin infraestructura dedicada.
+- Investigacion en VLA: servir como referencia minima reproducible para estudiar clonacion de comportamiento con flow matching en tareas de manipulacion, dado su tamano de ~1 M de parametros y su receta de entrenamiento documentada.
+- Docencia y formacion: acompanar la pagina de curso de aegean.ai sobre PicoVLA-C para ilustrar el ciclo completo de datos de demostracion, entrenamiento y evaluacion de una politica VLA.
+- Control de un agente simulado en ClawGrab: desplegar el modelo como politica que, dada una observacion, emite un chunk de 8 acciones para ejecutar en el entorno.
+- Generacion de datos sinteticos de acciones: usar las predicciones del modelo como propuestas iniciales para aumentar el dataset `clawgrab-operator-demos` en experimentos de imitacion.
+- Linea base de comparacion: emplear este checkpoint como baseline de baja capacidad frente a politicas VLA mayores en estudios de escalado.
+- Prototipado rapido en CPU: por su tamano reducido, permite iterar sobre pipelines de inferencia y evaluacion sin requerir GPU dedicada, aunque no se documentan requisitos concretos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica reportada por el autor es la perdida de entrenamiento (0,0427) tras 8000 pasos en 161 segundos, que no es comparable con benchmarks estandar.
+No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica reportada es la perdida de entrenamiento (0.0323) y el tiempo de entrenamiento (966 segundos), que no constituyen benchmarks comparativos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en precision completa dado el tamano de 1,06 M de parametros; no se dispone de cifras oficiales.
-- GPU recomendadas: cualquier GPU consumer moderna (por ejemplo, RTX 3060 o superior) es mas que suficiente; tambien cabe en CPU.
-- Cabe en GPU consumer: si, practicamente en cualquier GPU consumer y en CPU.
-- Opciones de despliegue: no se documentan; al estar en safetensors, requeriria un cargador compatible con la arquitectura concreta, que no se especifica.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible; con ~1,06 M de parametros en safetensors, el peso en fp32 seria de aproximadamente 4,2 MB, por lo que cabria en cualquier GPU consumer e incluso en CPU.
+- GPU recomendadas: no disponible; por tamano, cualquier GPU consumer moderna (por ejemplo, RTX 3060 o superior) seria mas que suficiente, pero no hay datos oficiales.
+- Cabe en GPU consumer: si, por el reducido numero de parametros, aunque no se documenta el entorno de ejecucion.
+- Opciones de despliegue: no disponible; no se mencionan vLLM, llama.cpp, Ollama ni TGI, y el formato safetensors sugiere carga via PyTorch/Transformers, sin confirmacion.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion suficiente para comparar PicoVLA-C con alternativas concretas de la misma categoria (VLA para manipulacion). Como referencia cualitativa, los VLA publicos habituales (por ejemplo, familias como OpenVLA o RT-2) manejan miles de millones de parametros y contextos multimodales amplios, mientras que PicoVLA-C es un modelo docente de ~1 M de parametros orientado a una tarea especifica. No se han encontrado datos comparativos de parametros, contexto, rendimiento ni licencia para establecer una tabla rigurosa; se indica "no disponible".
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (VLA para ClawGrab) ni datos de rendimiento que permitan una comparativa rigurosa.
 
 ## Limitaciones y advertencias
 
-- Alcance muy restringido: entrenado solo para el operador ClawGrab con horizonte de 8 acciones; no hay evidencia de generalizacion fuera de ese dominio.
-- Sin benchmarks publicados: no se puede evaluar el rendimiento real frente a otros VLA.
-- Documentacion escasa: no se detallan arquitectura, datos de entrenamiento ni requisitos de inferencia.
-- Riesgo de sobreajuste a las demostraciones del dataset `clawgrab-operator-demos@v2`; el numero de demostraciones no se indica.
-- Sin informacion sobre sesgos, idiomas ni robustez ante entradas fuera de distribucion.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo es un artefacto docente sin garantias de produccion.
-- El repositorio aparece con 0 descargas y 0 likes y un tamano de 0.0 GB, lo que sugiere un artefacto muy pequeno o recien publicado; conviene verificar la integridad de los pesos antes de usarlo.
+- Sesgos conocidos: no disponible.
+- Riesgo de alucinacion: no aplica en el sentido de generacion de texto, pero al ser una politica de imitacion puede generalizar mal fuera de la distribucion de las demostraciones de ClawGrab.
+- Limitaciones de contexto o idioma: no disponible; el modelo no declara idiomas ni ventana de contexto.
+- Restricciones de licencia: Apache 2.0 permite uso comercial con atribucion y sin garantias; no se documentan restricciones adicionales.
+- Caveats para produccion: el modelo esta especializado en un unico entorno (ClawGrab) y en chunks de 8 acciones; no hay informacion sobre robustez, evaluacion en entorno real ni metricas de exito de tarea. La ausencia de pipeline declarado en el Hub y de documentacion de arquitectura limita su uso fuera de investigacion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/aegean-ai/picovla-c-clawgrab-bc
-- Pagina del curso/libro: https://aegean.ai/aiml-common/lectures/vla/picovla-c
-- Dataset de demostraciones: aegean-ai/clawgrab-operator-demos@v2 (referenciado en la model card; no se proporciona URL directa)
+- Modelo en Hugging Face: https://huggingface.co/aegean-ai/picovla-c-clawgrab-bc
+- Pagina de libro/curso: https://aegean.ai/aiml-common/lectures/vla/picovla-c
+- Dataset de demostraciones: aegean-ai/clawgrab-operator-demos@v5 (referenciado en la model card; sin URL directa en la informacion disponible)

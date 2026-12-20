@@ -2,100 +2,107 @@
 
 ## Resumen
 
-Inkling-2-Mini-Plato es un ajuste fino y cuantización del modelo base thinkingmachines/Inkling-2-Mini, publicado por el usuario smoothovalrock bajo el proyecto Plato (repositorio platos-key). El modelo base es un MoE con arquitectura de bucle (looping) de 26 000 millones de parámetros, 24 capas físicas visitadas en 48 pasos de profundidad, 128 expertos enrutados y top_k=8. Plato no reentrena ni perturba los expertos FFN (el 99,89 % de los pesos): aplica dos LoRA BF16 sobre las 216 matrices de atención y controladores de bucle (el 0,108 % de los parámetros), combinadas mediante superposición ortogonal.
+Inkling-2-Mini-Plato-GGUF es una distribucion cuantizada en formato GGUF del modelo base thinkingmachines/Inkling-2-Mini, un MoE de 26B parametros con arquitectura de bucle (24 capas fisicas, 48 visitas de profundidad, 128 expertos enrutados con top_k=8). El autor, smoothovalrock (Clifford Swartz), aplica un ajuste fino quirurgico sobre el modelo base que modifica unicamente 216 matrices BF16 de atencion y controladores de bucle entre pasadas (0,108% de los parametros), dejando congelados los 128 expertos FFN enrutados (99,89% de los pesos).
 
-El objetivo es mejorar el uso de herramientas (tool calling, evaluado con BFCL) y reducir la verbosidad en tareas de código, manteniendo el resto del modelo congelado. Según la model card, el resultado es un incremento de +3,58 puntos en BFCL (76,90 % a 80,48 %, p=0,0275) y una reducción del 17 % al 30 % en tokens generados, con cambios mínimos en precisión de código puro. Se distribuye como GGUF cuantizado en IQ4_NL (17,63 GB) y como paquete Strata con un borrador especulativo DSpark, pensado para inferencia local en GPU de 24 GB.
+El ajuste combina dos adaptadores LoRA entrenados de forma independiente (BFCL-ToolUse y Coder-Plato3Pass) mediante superposicion ortogonal (coseno de Frobenius global +0,0315), de modo que ambos se componen sin interferencia. El resultado principal es una mejora en tool calling estructurado (BFCL de 76,90% a 80,48%, p=0,0275) y una reduccion del 17% al 30% en tokens generados en benchmarks de codigo y herramientas.
 
-## Especificaciones técnicas
+La relevancia actual radica en que demuestra que se puede mejorar el comportamiento agentico y la concision de un MoE grande sin reentrenar sus bancos de conocimiento, y se distribuye en GGUF IQ4_NL (17,63 GB) y un paquete Strata con drafter especulativo DSpark incluido, con licencia MITNC-1.0 sobre los deltas y Apache-2.0 sobre los pesos base.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | MoE con bucle (looped Transformer): 24 capas físicas, 48 visitas de profundidad, 128 expertos enrutados, top_k=8 |
-| Parámetros totales | 26 000 millones (según la model card del modelo base) |
-| Parámetros activos | no disponible |
+| Arquitectura | MoE con bucle (looped MoE): 24 capas fisicas, 48 visitas de profundidad, 128 expertos enrutados, top_k=8 |
+| Parametros totales | 26B (segun model card) |
+| Parametros activos | no disponible (top_k=8 sobre 128 expertos; no se indica el numero exacto de parametros activos) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | IQ4_NL (GGUF, 17,63 GB); Strata v1.1 SQ-15 (14,35 GB); atención en Q8_0, controladores de bucle en F32, expertos enrutados en IQ4_NL |
-| Idiomas soportados | inglés (en) |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF, Strata v1.1, safetensors (adaptadores LoRA PEFT) |
+| Tipos de cuantizacion | IQ4_NL (GGUF, 17,63 GB); Strata v1.1 SQ-15 (14,35 GB); pesos de atencion parcheados en Q8_0, controladores de bucle en F32 |
+| Idiomas soportados | en (ingles) |
+| Licencia | mitnc-1.0 (MIT + No Claude) para deltas, cuantizacion y evaluaciones; Apache-2.0 para los pesos base upstream |
+| Formato de pesos | GGUF, safetensors (repo), Strata v1.1 (.strata) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Inkling-2-Mini emplea un Transformer MoE con mecanismo de bucle: 24 capas físicas que se recorren en 48 visitas de profundidad, con 128 expertos FFN enrutados y top_k=8. Plato congela el 99,89 % de los pesos (todos los expertos) y entrena dos adaptadores LoRA BF16 independientes sobre las 216 matrices de atención y controladores de bucle (0,108 % de los parámetros): uno orientado a tool calling (BFCL, r=16) y otro a código (Coder-Plato3Pass, r=32, alpha=64, 2 épocas). La combinación se hace por superposición ortogonal: W_Plato = W_base + ΔW_BFCL-ToolUse + ΔW_Coder-Plato3Pass, con un coseno de Frobenius global entre ambos deltas de +0,0315 (mediana por tensor +0,0048, 88,2°), lo que evita interferencias.
+El modelo base es un MoE con arquitectura de bucle: 24 capas fisicas que se recorren en 48 visitas de profundidad, con 128 expertos FFN enrutados y top_k=8. El ajuste Plato no reentrena los expertos, sino que modifica 216 matrices BF16 de atencion y controladores de bucle entre pasadas mediante la suma de dos adaptadores LoRA entrenados por separado: W_Plato = W_base + dW_BFCL-ToolUse + dW_Coder-Plato3Pass. La ortogonalidad entre ambos (coseno global +0,0315, mediana por tensor +0,0048, 88,2 grados) permite que se compongan sin interferencia.
 
-El adaptador de código incorpora alineación de manifold mediante Procrustes ortogonal en 3 pasos: alinea las activaciones de las capas 10 en los pases 1, 2 y 3 del modelo base con activaciones de código a 3 profundidades, usando pérdida coseno ponderada por valores singulares (λ=0,15). En la ablación controlada de 940 tareas, el SFT plano degradaba BigCodeBench + LeetCode en 12 tareas (46,26 % a 43,46 %), mientras que el Plato de 3 pasos lo recuperaba hasta 47,66 % (+18/428, p=0,0222). No se dispone de datos sobre el número de tokens de entrenamiento del modelo base ni sobre el uso de RLHF/DPO.
+El entrenamiento del adaptador Coder v2 se realizo sobre 940 tareas (443 soluciones de codigo verificadas y 221 de self-replay nativo balanceado, r=32, alpha=64, 2 epocas). La innovacion clave es la alineacion de variedad ortogonal Procrustes en 3 pasadas: se alinean las activaciones de las pasadas 1, 2 y 3 de layers[10] del modelo base con activaciones de codigo a 3 profundidades mediante una perdida coseno ponderada por valores singulares (lambda=0,15). En la ablacion controlada, el SFT plano regresaba -12 tareas en BigCodeBench + LeetCode (46,26% a 43,46%), mientras que la variante con 3-Pass Procrustes alcanzaba 47,66% (+18/428, p=0,0222; +12/200 en BigCodeBench, p=0,0169).
 
 ## Capacidades
 
-- Generación de texto en inglés con razonamiento y salida concisa (reducción del 17 % al 30 % en tokens generados frente al base).
-- Uso de herramientas y function calling estructurado: BFCL 80,48 % en el conjunto completo de 420 tareas, con mejora o igualdad en las 7 categorías evaluadas (live_simple 80,0 %, parallel_multiple 88,3 %, parallel 90,0 %, irrelevance 85,0 %).
-- Generación de código Python: BigCodeBench medium_8k 47,00 % (sin cambio frente al base), LiveCodeBench v6 42,86 % (+2,68 puntos).
-- Generación de Verilog/RTL: VerilogEval 67,95 % (-1,28 puntos frente al base, con 29,4 % menos tokens).
-- Razonamiento multi-paso y agentes: el ajuste refuerza el enrutamiento de atención y bucle, no los bancos de conocimiento de los expertos.
-- Capacidades multilingües: limitadas al inglés según la model card.
-- No se documentan capacidades de visión, audio ni modo de pensamiento explícito.
+- Generacion de texto conversacional en ingles.
+- Tool calling y function calling estructurado, con mejora verificada en BFCL (7 de 7 categorias iguales o mejores).
+- Razonamiento multi-paso y uso de agentes, con reduccion de tokens generados (17%-30% menos en benchmarks).
+- Generacion de codigo Python (BigCodeBench, LiveCodeBench v6) y Verilog/HDL (VerilogEval).
+- Modo de razonamiento conciso: menos truncamientos en tareas de codigo y herramientas.
+- Capacidad multilingue limitada al ingles segun la model card.
+- Decodificacion especulativa mediante el drafter DSpark incluido en el paquete Strata v1.1 SQ-15.
 
 ## Casos de uso
 
-- Agentes de tool calling en producción: el modelo alcanza 80,48 % en BFCL con 17,4 % menos tokens que el base, lo que reduce coste y latencia en pipelines de llamadas a funciones encadenadas.
-- Asistentes de código en IDE o CI/CD: con 47,00 % en BigCodeBench y 42,86 % en LiveCodeBench v6, es adecuado para autocompletado, generación de tests y revisión de parches en Python, aunque no para tareas de razonamiento algorítmico complejo.
-- Generación de RTL/Verilog: 67,95 % en VerilogEval con 29,4 % menos tokens y 14 truncamientos menos que el base, útil para prototipado de módulos HDL en entornos con presupuesto de tokens ajustado.
-- Despliegue local en estación de trabajo: el paquete Strata SQ-15 (14,35 GB) cabe en 24 GB de VRAM con unos 6 GiB de margen y alcanza 100-113,6 tok/s en una AMD RX 7900 XTX gracias al borrador especulativo DSpark incluido.
-- Enrutamiento de consultas y detección de irrelevancia: las categorías irrelevance (85,0 %) y live_irrelevance (80,0 %) permiten usarlo como clasificador previo para decidir si una petición requiere herramienta o debe rechazarse.
-- Evaluación comparativa de adaptadores: el repositorio incluye el LoRA BFCL armA_sft (r=16) y scripts de reproducibilidad en platos-key, útil para investigar composición ortogonal de adaptadores sobre MoE congelados.
-- Servicio de texto general en inglés con latencia baja: la reducción de tokens y el borrador especulativo lo hacen apto para chat conversacional de un solo idioma con presupuesto de contexto moderado.
+- Atencion al cliente automatizada con agentes: el modelo gestiona conversaciones multi-turno con tool calling estructurado (80,48% en BFCL), lo que permite invocar APIs de pedidos, devoluciones y consultas de estado con menor tasa de errores de formato.
+- Generacion de codigo en produccion: soporta generacion de Python y Verilog con menos tokens de salida (30,3% menos en BigCodeBench, 29,4% menos en VerilogEval), adecuado para pipelines de CI/CD donde el coste por token y la latencia importan.
+- Agentes de automatizacion de tareas con multiples llamadas a herramientas: la categoria parallel_multiple de BFCL sube de 80,0% a 88,3%, lo que lo hace apto para orquestar varias APIs en paralelo.
+- Asistente de desarrollo para RTL/HDL: VerilogEval en dominio fuera de distribucion alcanza 67,95% con 29,4% menos tokens, util para generacion de modulos Verilog y revision de diseno.
+- Evaluacion y prototipado de agentes en local: al distribuirse en GGUF IQ4_NL (17,63 GB) y Strata SQ-15 (14,35 GB), permite probar flujos agenticos en hardware de una sola GPU sin depender de APIs externas.
+- Generacion de codigo con presupuesto de tokens ajustado: la reduccion de 17%-30% en longitud de generacion lo hace adecuado para entornos con limites estrictos de contexto o coste por token.
+- Razonamiento con deteccion de irrelevancia en herramientas: las categorias live_irrelevance (80,0%) e irrelevance (85,0%) permiten rechazar llamadas innecesarias en agentes de produccion.
 
 ## Benchmarks y rendimiento
 
-Evaluaciones pareadas sobre 888 tareas, temperatura 0,0, mismo harness para base y Plato, con valores p de McNemar exactos.
+Resultados verificados sobre 888 tareas emparejadas, temperatura 0,0, harness identico para base y Plato, con valores p de McNemar:
 
-| Benchmark | Tareas | Base | Plato | Delta | Tokens medios (base → Plato) |
-|---|---:|---:|---:|---|---|
-| BFCL Full (held-out tool use) | 420 | 76,90 % (323/420) | 80,48 % (338/420) | +3,58 % (p=0,0275) | 236 → 195 (-17,4 %) |
-| BigCodeBench medium_8k | 200 | 47,00 % (94/200) | 47,00 % (94/200) | 0 % (p=1,00) | 1 889 → 1 317 (-30,3 %) |
-| LiveCodeBench v6 (OOD) | 112 | 40,18 % (45/112) | 42,86 % (48/112) | +2,68 % (p=0,51) | 4 034 → 3 836 (-4,9 %) |
-| VerilogEval (OOD) | 156 | 69,23 % (108/156) | 67,95 % (106/156) | -1,28 % (p=0,84) | 1 518 → 1 072 (-29,4 %) |
-| Total combinado | 888 | 64,19 % (570/888) | 65,99 % (586/888) | +1,80 % (p=0,133) | -17 % a -30 % |
+| Benchmark | Base | Plato | Delta | Tokens medios (Base a Plato) |
+|---|---:|---:|---|---:|
+| BFCL Full (420) | 76,90% | 80,48% | +3,58% (p=0,0275) | 236 a 195 (17,4% menos) |
+| BigCodeBench medium_8k (200) | 47,00% | 47,00% | +0% (p=1,00) | 1.889 a 1.317 (30,3% menos) |
+| LiveCodeBench v6 (112, OOD) | 40,18% | 42,86% | +2,68% (p=0,51) | 4.034 a 3.836 (4,9% menos) |
+| VerilogEval (156, OOD) | 69,23% | 67,95% | -1,28% (p=0,84) | 1.518 a 1.072 (29,4% menos) |
+| Total (888 tareas) | 64,19% | 65,99% | +1,80% (p=0,133) | 17%-30% menos |
 
-Desglose BFCL por categoría (base → Plato): live_simple 67,5 % → 80,0 %; parallel_multiple 80,0 % → 88,3 %; parallel 86,7 % → 90,0 %; live_irrelevance 77,5 % → 80,0 %; multiple 85,0 % → 86,7 %; live_multiple 66,7 % → 67,5 %; irrelevance 85,0 % → 85,0 %.
+Desglose BFCL por categoria:
 
-Ablación de código (940 tareas, 443 soluciones verificadas + 221 de autorreproducción): SFT plano 43,46 % frente a Plato 3 pasos 47,66 % (+18/428, p=0,0222; +12/200 en BigCodeBench, p=0,0169).
+| Categoria BFCL | Base | Plato | Delta |
+|---|---:|---:|---:|
+| live_simple (40) | 67,5% | 80,0% | +12,5% |
+| parallel_multiple (60) | 80,0% | 88,3% | +8,3% |
+| parallel (60) | 86,7% | 90,0% | +3,3% |
+| live_irrelevance (40) | 77,5% | 80,0% | +2,5% |
+| multiple (60) | 85,0% | 86,7% | +1,7% |
+| live_multiple (120) | 66,7% | 67,5% | +0,8% |
+| irrelevance (40) | 85,0% | 85,0% | 0,0% |
+
+Ablacion controlada de Coder v2 (940 tareas): SFT plano 43,46% frente a 3-Pass Procrustes 47,66% (+18/428, p=0,0222).
 
 ## Requisitos de hardware
 
-- VRAM estimada: 17,63 GB para el GGUF IQ4_NL; 14,35 GB para el paquete Strata SQ-15 (cabe en 24 GB con unos 6 GiB de margen).
-- GPU recomendadas: AMD RX 7900 XTX (24 GB) medida a 100-113,6 tok/s con DSpark; cualquier GPU con 24 GB o más, como RTX 4090, RTX 3090, A10G o L4 con holgura limitada.
-- Cabe en GPU de consumo: sí, en tarjetas de 24 GB; no en tarjetas de 8-16 GB con la cuantización principal.
-- Opciones de despliegue: llama.cpp/GGUF para el archivo IQ4_NL; runtime Strata (strata-inkling) para el paquete SQ-15 con verificación de hash; vLLM, Ollama y TGI no están confirmados en la información disponible.
-- Latencia y throughput: 100-113,6 tok/s en RX 7900 XTX con el paquete SQ-15 y DSpark (97 % del throughput del base); no hay datos para el GGUF IQ4_NL ni para otras GPU.
+- VRAM estimada para inferencia: aproximadamente 17,63 GB para el GGUF IQ4_NL y 14,35 GB para el paquete Strata SQ-15, mas overhead de contexto KV (no disponible el calculo exacto).
+- GPU recomendadas: no disponible de forma explicita; por tamano de pesos, encaja en GPUs de 24 GB o superiores (RTX 4090, A6000) y en A100/H100 para mayor contexto y throughput.
+- Cabe en consumer GPU: si, en RTX 4090 (24 GB) con el GGUF IQ4_NL o el paquete Strata SQ-15; en GPUs de 16 GB no cabe con los tamanos indicados.
+- Opciones de despliegue: llama.cpp y Ollama (formato GGUF); el paquete Strata v1.1 requiere el runtime strata-inkling (verificado con --selfcheck); vLLM y TGI no estan confirmados para este formato.
+- Latencia y throughput: no disponible; el paquete Strata incluye drafter especulativo DSpark para acelerar la decodificacion, pero no se publican cifras de latencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | BFCL | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Inkling-2-Mini-Plato | 26B MoE (base), adaptadores 0,108 % | no disponible | 80,48 % | apache-2.0 | GGUF, Strata, LoRA en HF |
-| thinkingmachines/Inkling-2-Mini (base) | 26B MoE | no disponible | 76,90 % | no disponible en la información | HF |
-| Qwen4-35B-A3B-Plato-v5 (mismo autor) | 35B MoE, 3B activos | no disponible | 89,1 % | no disponible en la información | HF |
-
-No se han publicado comparativas con otros modelos de la misma categoría en la información disponible; la única referencia directa es el modelo base y el otro ajuste del mismo autor.
+| Inkling-2-Mini-Plato | 26B MoE (top_k=8) | no disponible | BFCL 80,48%; total 65,99% | MITNC-1.0 (deltas) + Apache-2.0 (base) | GGUF y Strata en HF |
+| Inkling-2-Mini (base) | 26B MoE (top_k=8) | no disponible | BFCL 76,90%; total 64,19% | Apache-2.0 | HF |
+| Qwen4-35B-A3B-Plato-v5 | 35B MoE (3B activos) | no disponible | BFCL 89,1% | no disponible | HF (mencionado en la model card) |
 
 ## Limitaciones y advertencias
 
-- Solo inglés: la model card declara language: en, sin cobertura multilingüe verificada.
-- El ajuste no mejora la precisión de código Python puro (BigCodeBench sin cambios, LiveCodeBench +2,68 puntos con p=0,51, no significativo) porque el 99,89 % de los pesos permanece congelado.
-- VerilogEval empeora ligeramente (-1,28 puntos, p=0,84) aunque con menos tokens y truncamientos.
-- La mejora global combinada (+1,80 %, p=0,133) no alcanza significación estadística; solo BFCL la alcanza de forma individual.
-- Riesgo de alucinación no cuantificado en la información disponible; el modelo es de generación de texto sin verificación factual documentada.
-- Longitud de contexto no disponible: no se puede garantizar el comportamiento en conversaciones largas.
-- La licencia apache-2.0 del ajuste no aclara la licencia del modelo base thinkingmachines/Inkling-2-Mini, que no figura en la información proporcionada; conviene verificarla antes de uso comercial.
-- El paquete Strata depende de un runtime específico (strata-inkling) y de verificación SHA-256; el GGUF IQ4_NL es la opción portable.
-- Solo 600 descargas y 0 likes en el momento de la consulta: ecosistema de usuarios reducido y poca validación externa.
-- La model card incluye afirmaciones de marketing del propio autor (por ejemplo, comparaciones con Qwen4-35B-A3B-Plato-v5) sin verificación independiente.
+- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible.
+- Riesgo de alucinacion: no se han publicado evaluaciones de factualidad; el ajuste no modifica los bancos de conocimiento de los expertos, por lo que la precision factual depende del modelo base.
+- Limitaciones de contexto o idioma: solo ingles; longitud de contexto no disponible.
+- Restricciones de licencia: los deltas, la cuantizacion y las evaluaciones usan MITNC-1.0 (MIT + No Claude), que restringe el uso con Claude; los pesos base upstream son Apache-2.0. Verificar compatibilidad antes de uso comercial.
+- Caveat de produccion: la mejora en codigo general es marginal (+0% en BigCodeBench, +2,68% en LiveCodeBench con p=0,51 no significativo) y VerilogEval empeora ligeramente (-1,28%, p=0,84). La mejora solida se concentra en tool calling y concision.
+- El paquete Strata v1.1 requiere un runtime especifico (strata-inkling), lo que limita su portabilidad frente al GGUF estandar.
+- El recuento de parametros del repo no esta verificado; no inferir tamano de pesos ni VRAM a partir de el.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/smoothovalrock/Inkling-2-Mini-Plato-GGUF
+- Hugging Face: https://huggingface.co/smoothovalrock/Inkling-2-Mini-Plato-GGUF
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Colección Plato Distills: https://huggingface.co/collections/smoothovalrock/plato-token-efficient-qwen4-and-coding-distills-6b23bd1498a184edcbe58389
-- Repositorio de código y reproducibilidad: https://github.com/Clifford-Swartz/platos-key
-- Modelo relacionado del mismo autor: https://huggingface.co/smoothovalrock/Qwen4-35B-A3B-Plato-v5
+- Repositorio de codigo y pipeline: https://github.com/Clifford-Swartz/platos-key
+- Coleccion Plato Distills: https://huggingface.co/collections/smoothovalrock/plato-token-efficient-qwen4-and-coding-distills-6b23bd1498a184edcbe58389
+- Modelo relacionado Qwen4-35B-A3B-Plato-v5: https://huggingface.co/smoothovalrock/Qwen4-35B-A3B-Plato-v5

@@ -55,14 +55,14 @@
   "benchmarks": [
     {
       "task": "ScienceQA Multimodal Visual Reasoning",
-      "dataset": "ScienceQA (Image Subset)",
-      "metric": "ScienceQA Visual Accuracy (%)",
-      "value": 35.86
+      "dataset": "ScienceQA (Image-Bearing STEM Subset, validation)",
+      "metric": "ScienceQA (Image-Bearing STEM Subset, validation) Accuracy (%)",
+      "value": 38.75
     },
     {
       "task": "ScienceQA Multimodal Visual Reasoning",
-      "dataset": "ScienceQA (Image Subset)",
-      "metric": "ScienceQA Answer Perplexity",
+      "dataset": "ScienceQA (Image-Bearing STEM Subset, validation)",
+      "metric": "ScienceQA (Image-Bearing STEM Subset, validation) Perplexity",
       "value": 1
     }
   ],

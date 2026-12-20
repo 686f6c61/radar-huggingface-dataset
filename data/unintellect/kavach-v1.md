@@ -2,65 +2,64 @@
 
 ## Resumen
 
-Kavach v1 es un modelo de clasificación de tokens (token-classification) desarrollado por unintellect, especializado en la detección y redacción de información personal identificable (PII) en textos de India. Está construido sobre ai4bharat/IndicBERTv2-MLM-only, un encoder BERT multilingüe de 277.505.351 parámetros, y cubre 22 lenguas programadas de India, inglés, hinglish y texto romanizado, incluyendo números escritos o deletreados.
+Kavach v1 es un modelo de clasificación de tokens (token-classification) especializado en la detección y redacción de información personal identificable (PII) en texto indio e indic. Lo desarrolla unintellect y se distribuye bajo licencia Apache 2.0. Está afinado a partir de ai4bharat/IndicBERTv2-MLM-only, un modelo BERT multilingüe de AI4Bharat, y cuenta con 277.505.351 parámetros en precisión completa.
 
-El modelo resuelve un problema concreto de cumplimiento normativo: la identificación y anonimización de datos personales en documentos indios conforme al marco DPDP (Digital Personal Data Protection). Detecta 27 etiquetas agrupadas en categorías como identificadores nacionales (AADHAAR, PAN, VOTER_ID, PASSPORT), datos bancarios (BANK_ACCOUNT, IFSC, UPI_ID), contacto, fechas, importes y secretos (OTP, PIN, CVV).
+El modelo cubre 22 lenguas programadas de la India, inglés, Hinglish y texto romanizado, además de números escritos o deletreados. Detecta 27 etiquetas agrupadas en categorías como identificadores nacionales (AADHAAR, PAN, VOTER_ID, PASSPORT), datos bancarios (BANK_ACCOUNT, IFSC, UPI_ID), contacto (PERSON, PHONE, EMAIL, ADDRESS), fechas, importes y secretos (OTP, PIN, CVV), entre otras.
 
-Es relevante porque combina cobertura multilingüe amplia con un rendimiento competitivo: obtiene un F1 de 94,7 en las 14 etiquetas principales del benchmark IndicPIIDetX y un 89,5 en las 27 etiquetas, superando a alternativas específicas para PII india y a soluciones genéricas como Microsoft Presidio en sus pruebas internas. Se distribuye con licencia Apache 2.0 y en formatos safetensors y ONNX.
+Su relevancia actual radica en el cumplimiento del marco normativo indio de protección de datos (DPDP) y en la escasez de herramientas específicas para PII india e indic. El autor reporta un F1 de 94,7 en las 14 etiquetas core del benchmark IndicPIIDetX, por encima de alternativas como cbx-indic-pii-extractor-58M (92,5) y Microsoft Presidio (36,6 en su propia evaluación).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | BERT (encoder transformer), base ai4bharat/IndicBERTv2-MLM-only |
+| Arquitectura | BERT (encoder transformer), fine-tune de IndicBERTv2-MLM-only |
 | Parametros totales | 277.505.351 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | ONNX 8-bit (full precision y 8-bit ONNX) |
-| Idiomas soportados | en, as, bn, brx, doi, gu, hi, kn, ks, kok, mai, ml, mni, mr, ne, or, pa, sa, sat, sd, ta, te, ur (22 lenguas programadas de India, inglés, hinglish y romanizado) |
-| Licencia | apache-2.0 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo BERT; la model card menciona stride=128 en el pipeline, sin longitud máxima explícita) |
+| Tipos de cuantizacion | ONNX 8-bit; precisión completa (safetensors) |
+| Idiomas soportados | en, as, bn, brx, doi, gu, hi, kn, ks, kok, mai, ml, mni, mr, ne, or, pa, sa, sat, sd, ta, te, ur (22 lenguas programadas + inglés; Hinglish y romanizado según la model card) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors, ONNX |
-| Pipeline | token-classification |
-| Tamano del repo | 0,8 GB |
 
 ## Arquitectura y entrenamiento
 
-Kavach v1 es un modelo encoder basado en BERT, derivado de IndicBERTv2-MLM-only de AI4Bharat (licencia MIT). Se emplea para etiquetado de secuencias (NER) con 27 etiquetas de PII agrupadas en persona y contacto, fechas e importes, identificadores nacionales, banca y pagos, números de registro, datos digitales y organizaciones. El modelo se publica en safetensors y ONNX, con una variante cuantizada a 8 bits para despliegue.
+El modelo es un encoder transformer tipo BERT obtenido por fine-tuning de ai4bharat/IndicBERTv2-MLM-only (MIT) para la tarea de token classification (NER de PII). No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO; la model card no detalla el proceso de entrenamiento.
 
-Los detalles concretos del entrenamiento (número de tokens, composición del dataset, uso de RLHF o DPO) no están disponibles en la información proporcionada. La model card indica que dispone de pruebas internas con ejemplos generados de la misma forma que los datos de entrenamiento y mantenidos fuera de él, lo que sugiere un pipeline de generación sintética de datos, aunque no se especifica el volumen ni la metodología exacta.
+La innovación destacable no está en la arquitectura sino en la cobertura: 27 etiquetas de PII adaptadas al contexto indio (AADHAAR, PAN, VOTER_ID, IFSC, UPI_ID, GSTIN/TAN como TAX_ID, ABHA/APAAR/UAN como NATIONAL_ID, etc.), soporte de Hinglish y texto romanizado, y detección de números escritos o deletreados. El paquete `pii_redact` que acompaña al modelo añade modos de redacción por etiqueta (`tag`, `partial`, `full`, `keep`) y una función `restore` para recuperar el texto original a partir del mapeo de máscaras.
 
 ## Capacidades
 
-- Detección de PII en 27 etiquetas: PERSON, PHONE, EMAIL, ADDRESS, USERNAME, AGE, RELIGION, DATE_OF_BIRTH, PERSONAL_DATE, DATE, PERSONAL_AMOUNT, AMOUNT, CREDIT_SCORE, AADHAAR, PAN, TAX_ID (GSTIN y TAN), VOTER_ID, PASSPORT, PASSPORT_MRZ, DRIVING_LICENSE, VEHICLE_REG, RATION_CARD, NATIONAL_ID (ABHA, APAAR, UAN), BANK_ACCOUNT, IFSC, UPI_ID, PAYMENT_CARD, CARD_EXPIRY, REFERENCE_ID, SECRET (OTP, PIN, password, CVV), URL, IP_ADDRESS, DEVICE_ID, GPS y ORGANIZATION.
-- Cobertura multilingüe: 22 lenguas programadas de India, inglés, hinglish y texto romanizado, además de números escritos o deletreados.
-- Redacción configurable mediante la librería `pii_redact`: modos `tag`, `partial`, `full` y `keep` por etiqueta, con opciones `keep_last`, `keep_first` y `mask_char` para enmascaramiento parcial, y umbral `min_score` ajustable (por defecto 0,8).
-- Función `restore` para reconstruir el texto original a partir del mapeo de máscaras.
-- Salida estructurada con `redacted`, `entities` (label, start, end, text, score, mask, mode) y `mapping`.
-- Uso directo con `transformers` (pipeline token-classification) sin la librería de redacción, obteniendo solo las detecciones.
-- No dispone de tool calling, function calling, capacidades de agente ni visión/audio; es un modelo exclusivamente de etiquetado de tokens.
+- Detección de PII en texto indio e indic con 27 etiquetas agrupadas en persona y contacto, fechas e importes, identificadores nacionales, banca y pagos, números de registro, datos digitales y organizaciones.
+- Redacción configurable por etiqueta: modo `tag`, `partial` (con `keep_last`, `keep_first`, `mask_char`), `full` o `keep`.
+- Umbral de confianza configurable (`min_score`, por defecto 0,8) y alias de etiquetas.
+- Reversión de la redacción mediante `restore` usando el mapeo de máscaras.
+- Soporte multilingüe en 22 lenguas programadas de la India más inglés, Hinglish y texto romanizado.
+- Detección de números hablados o deletreados.
+- Salida compatible con el pipeline `token-classification` de `transformers` (con `aggregation_strategy="simple"` y `stride=128`).
+- No incluye tool calling, agentes, visión ni audio.
 
 ## Casos de uso
 
-- Cumplimiento DPDP en atención al cliente: procesar transcripciones o correos de soporte para anonimizar AADHAAR, PAN, teléfonos y direcciones antes de almacenarlos o enviarlos a terceros, con restauración posterior mediante `restore` si se necesita el dato original.
-- Anonimización de historiales clínicos: redactar nombres, identificadores nacionales y datos de contacto en registros médicos multilingües (hindi, tamil, bengalí, etc.) manteniendo visibles fechas e importes por defecto, o enmascarándolos con `mode: tag`.
-- Procesamiento de documentos financieros: detectar cuentas bancarias, IFSC, UPI y tarjetas en extractos y facturas antes de compartirlos con equipos de análisis o modelos externos.
-- Enmascaramiento parcial para verificación: usar `mode: partial` con `keep_last: 4` en AADHAAR o tarjetas para que un operador pueda confirmar identidad sin exponer el número completo.
-- Protección de secretos en logs: detectar OTP, PIN, contraseñas y CVV en registros de aplicaciones o chats para evitar su persistencia en sistemas de observabilidad.
-- Redacción de currículums y candidaturas: anonimizar nombres, correos, teléfonos y direcciones en CV en hinglish o inglés antes de enviarlos a evaluadores, manteniendo fechas e importes si se desea.
-- Preprocesamiento para entrenamiento de modelos: limpiar datasets de texto en lenguas indias de PII antes de usarlos en ajuste fino o evaluación.
+- Cumplimiento del DPDP indio en pipelines de datos: el modelo permite anonimizar documentos antes de almacenarlos o procesarlos, cubriendo identificadores específicos como AADHAAR, PAN y VOTER_ID que las herramientas genéricas no reconocen.
+- Redacción de registros de atención al cliente: se puede aplicar sobre transcripciones y tickets para enmascarar nombres, teléfonos, correos y números de pedido (REFERENCE_ID) antes de enviarlos a sistemas de análisis o terceros.
+- Anonimización de historiales clínicos o administrativos: con modos `partial` (por ejemplo, conservar los últimos 4 dígitos de un AADHAAR) se mantiene la utilidad analítica del dato sin exponer el identificador completo.
+- Procesamiento de documentos financieros: detección de BANK_ACCOUNT, IFSC, UPI_ID, PAYMENT_CARD y CARD_EXPIRY para cumplir requisitos de banca y pagos antes de alimentar modelos o bases de datos.
+- Limpieza de datasets de entrenamiento: filtrar PII de corpus en hindi, tamil, bengalí u otras lenguas indic antes de publicar o reutilizar datasets, algo crítico dado el escaso soporte de estas lenguas en herramientas genéricas.
+- Enmascarado en formularios y chats en producción: integración como paso previo a LLM o sistemas de registro, con umbral de confianza ajustable para equilibrar falsos positivos y negativos.
+- Detección de secretos en texto libre: OTP, PIN, contraseñas y CVV pueden etiquetarse como SECRET para evitar su filtración en logs.
 
 ## Benchmarks y rendimiento
 
-Resultados en el test split de IndicPIIDetX (8.028 documentos), con la regla del benchmark (misma etiqueta), solo salida del modelo sin código de enmascaramiento:
+Evaluación propia del autor en el test split de IndicPIIDetX (8.028 documentos), según la regla del benchmark (misma etiqueta):
 
 | Modelo | Etiquetas evaluadas | Precision | Recall | F1 |
 |---|---|---:|---:|---:|
 | Kavach v1 | 14 core | 94,2 | 95,3 | 94,7 |
 | cbx-indic-pii-extractor-58M | 14 core | 93,8 | 91,3 | 92,5 |
-| Kavach v1 | all 27 | 86,7 | 92,5 | 89,5 |
-| cbx-indic-pii-extractor-58M | all 27 | 89,1 | 89,3 | 89,2 |
+| Kavach v1 | todas (27) | 86,7 | 92,5 | 89,5 |
+| cbx-indic-pii-extractor-58M | todas (27) | 89,1 | 89,3 | 89,2 |
 
-Pruebas internas del autor (ejemplos held-out generados igual que los datos de entrenamiento, sin umbral de confianza):
+Puntuación global reportada por el autor ("Our tests"):
 
 | Modelo | Score |
 |---|---:|
@@ -72,9 +71,9 @@ Pruebas internas del autor (ejemplos held-out generados igual que los datos de e
 | cbx-indic-58M | 55,4 |
 | Microsoft Presidio | 36,6 |
 
-Tiempos de procesamiento por texto en un núcleo:
+Tiempos de procesamiento por texto en un solo núcleo:
 
-| Caracteres | Full precision | 8-bit ONNX |
+| Caracteres | Precisión completa | ONNX 8-bit |
 |---:|---:|---:|
 | 200 | 31 ms | 33 ms |
 | 1.000 | 45 ms | 69 ms |
@@ -85,39 +84,38 @@ Tiempos de procesamiento por texto en un núcleo:
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo tiene 277,5 millones de parámetros, por lo que en precisión completa (fp32) requiere aproximadamente 1,1 GB de pesos, y en fp16 alrededor de 0,55 GB. La variante ONNX 8-bit ocupa en torno a 0,28 GB.
-- GPU recomendadas: no requiere GPU dedicada; funciona en CPU con los tiempos indicados (31 ms para 200 caracteres, 1,09 s para 20.000 caracteres en un núcleo). En GPU, cualquier tarjeta consumer como RTX 3060, RTX 4060 o RTX 4090 es más que suficiente.
-- Cabe en cualquier GPU consumer y también en CPU sin problemas de memoria.
-- Opciones de despliegue: `transformers` (pipeline token-classification), ONNX Runtime (variante 8-bit), y la librería `pii_redact` del autor. No se mencionan integraciones con vLLM, TGI, llama.cpp ni Ollama, ya que no es un modelo generativo.
-- Latencia y throughput: los tiempos por texto se detallan en la tabla de benchmarks; para textos de 5.000 caracteres se sitúa en 264 ms en precisión completa y 408 ms en 8-bit ONNX en un solo núcleo.
+- VRAM estimada para inferencia: aproximadamente 1,1 GB en fp32 (277,5 M de parámetros), unos 0,55 GB en fp16 y menos de 0,3 GB en ONNX 8-bit, sin contar el overhead de activaciones.
+- GPU recomendadas: cualquier GPU consumer moderna sirve; cabe con holgura en RTX 3060, RTX 4090, A100, H100 y similares. También es viable en CPU, como reflejan los tiempos del autor (31 ms para 200 caracteres en un solo núcleo).
+- Cabe en GPU consumer: sí, en todas las gamas actuales, incluidas GPUs integradas con suficiente memoria.
+- Opciones de despliegue: `transformers` (pipeline `token-classification`), ONNX Runtime (variante 8-bit), y el paquete `pii_redact` del propio autor. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un encoder BERT de clasificación).
+- Latencia y throughput: según la tabla del autor, entre 31 ms (200 caracteres) y 1,09 s (20.000 caracteres) en precisión completa sobre un núcleo; la variante ONNX 8-bit es algo más lenta en estos datos.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | F1 (14 core, IndicPIIDetX) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Kavach v1 | 277,5 M | no disponible | 94,7 | Apache 2.0 | Hugging Face |
-| cbx-indic-pii-extractor-58M | 58 M | no disponible | 92,5 | no disponible | Hugging Face |
-| Microsoft Presidio | no disponible | no disponible | no disponible (36,6 en pruebas del autor) | no disponible | open source |
-| openai/privacy-filter | no disponible | no disponible | no disponible (76,0 en pruebas del autor) | no disponible | no disponible |
+| Kavach v1 | 277,5 M | No disponible | 94,7 | Apache 2.0 | Hugging Face |
+| cbx-indic-pii-extractor-58M | 58 M | No disponible | 92,5 | No disponible | Hugging Face |
+| openai/privacy-filter | No disponible | No disponible | No disponible (score global 76,0) | No disponible | No disponible |
+| Microsoft Presidio | No disponible | No disponible | No disponible (score global 36,6) | No disponible | Open source |
 
-Kavach v1 es el de mayor tamaño de los comparados y obtiene el mejor F1 en las 14 etiquetas principales de IndicPIIDetX. Frente a cbx-indic-pii-extractor-58M, mejora el F1 en 2,2 puntos en las etiquetas core y en 0,3 puntos en las 27 etiquetas, a costa de un modelo cuatro veces más grande. En las pruebas internas del autor supera ampliamente a Presidio, openai/privacy-filter y chitragupta-indic.
+Kavach v1 es el de mayor tamaño y mejor F1 en las etiquetas core del benchmark citado, a costa de un modelo más pesado que cbx-indic-pii-extractor-58M. La comparación con Claude Sonnet 5.5 (97,6) es una evaluación propia del autor, no un benchmark estándar.
 
 ## Limitaciones y advertencias
 
-- Omite algunos elementos, especialmente nombres y organizaciones; es necesario revisar la salida en escenarios donde el enmascaramiento deba ser completo.
-- Puede marcar como personales elementos que no lo son, como códigos de producto (falsos positivos).
-- Un CVV puede recibir la etiqueta equivocada; si se clasifica como importe, permanece visible por defecto.
+- Falsos positivos: el autor reconoce que a veces marca elementos no personales, como códigos de producto.
 - No detecta condiciones de salud.
-- Por defecto, fechas, importes y edades permanecen visibles; hay que configurar `mode: tag` para ocultarlos.
-- El mapeo de restauración contiene los datos personales originales y debe mantenerse del lado del usuario.
-- La longitud máxima de contexto no está especificada en la información disponible.
-- Aunque la licencia es Apache 2.0, el modelo base IndicBERTv2-MLM-only es MIT y su aviso debe conservarse (archivo NOTICE).
+- El mapeo de máscaras (`mapping`) contiene los datos personales originales; debe mantenerse del lado del usuario y no enviarse a terceros.
+- La evaluación de benchmarks procede del propio autor y del dataset IndicPIIDetX; no hay verificación independiente en la información disponible.
+- La longitud máxima de contexto no está documentada explícitamente; en textos largos conviene trocear con `stride`.
+- El uso comercial está permitido por Apache 2.0, pero debe conservarse el aviso de la licencia MIT del modelo base IndicBERTv2-MLM-only.
+- Al ser un modelo basado en BERT, no genera texto ni razona: solo etiqueta tokens; cualquier flujo de anonimización debe integrarlo como componente previo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/unintellect/kavach-v1
+- Modelo en Hugging Face: https://huggingface.co/unintellect/kavach-v1
 - Página de producto: https://unintellect.com/kavach
 - Modelo base: https://huggingface.co/ai4bharat/IndicBERTv2-MLM-only
-- Dataset de benchmark: https://huggingface.co/datasets/CobuildX-AI/IndicPIIDetX
+- Dataset de evaluación: https://huggingface.co/datasets/CobuildX-AI/IndicPIIDetX
 - Licencia: https://huggingface.co/unintellect/kavach-v1/blob/main/LICENSE
-- Aviso de licencia del modelo base: https://huggingface.co/unintellect/kavach-v1/blob/main/NOTICE
+- Aviso del modelo base: https://huggingface.co/unintellect/kavach-v1/blob/main/NOTICE

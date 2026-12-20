@@ -2,96 +2,97 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-NVFP4 es una cuantización post-entrenamiento en formato NVFP4 del modelo base Qwen/Qwen4-35B-A3B, publicada por el usuario baranyalcin. El modelo conserva la arquitectura original (MoE con atención dispersa, capas de atención lineal Gated DeltaNet, encoder de visión y capa de predicción multi-token) y únicamente modifica el formato numérico de una parte de los pesos: los expertos enrutados, los expertos compartidos y las proyecciones de atención de las 10 capas de atención dispersa pasan a 4 bits (E2M1 con escalas FP8 por bloque de 16 valores y una escala FP32 por tensor). El resto de componentes —tabla de embeddings n-gram de 20,5B parámetros, atención lineal, token embeddings, `lm_head`, encoder de visión, hyper-connections, routers y capa MTP— permanece en BF16.
+Qwen4-35B-A3B-NVFP4 es una cuantización post-entrenamiento en formato NVFP4 del modelo Qwen/Qwen4-35B-A3B, publicada por el usuario baranyalcin. El modelo base es un Mixture of Experts (MoE) de 35.000 millones de parámetros totales y 3.000 millones activos, con 40 capas y 256 expertos enrutados más un experto compartido, del que se activan 8 expertos enrutados por token. La cuantización se realizó con llm-compressor en una sola pasada (one-shot), sin entrenamiento ni fine-tuning, usando 256 muestras de calibración, y se almacena en el formato `compressed-tensors` con empaquetado `nvfp4-pack-quantized` de bloques de tamaño 16.
 
-El resultado ocupa 66,8 GB en disco frente a los 113,7 GB del base en BF16 y los 60,2 GB de la versión FP8 oficial. La motivación principal es ejecutar el modelo de forma nativa en GPUs Blackwell (SM120) con kernels FP4 de vLLM, manteniendo una perplejidad en WikiText-2 de 7,8207 frente a 7,5451 de la FP8 oficial (+3,65 %). Es relevante ahora porque demuestra que es viable cuantizar a 4 bits un MoE de gran tamaño con embeddings n-gram masivos sin degradar gravemente la calidad, aunque la evaluación publicada es todavía muy limitada.
+El objetivo de esta versión es reducir el peso en disco y la memoria de GPU para aprovechar los kernels nativos FP4 de las GPU NVIDIA Blackwell. El checkpoint ocupa 46,3 GB en disco, frente a 113,7 GB del original en BF16 y 60,2 GB de la versión oficial en FP8 (un 23 % menos que esta última y un 59 % menos que BF16). En vLLM, los pesos ocupan 22,63 GiB de VRAM, manteniendo la tabla de embeddings n-gram en memoria de CPU (20,5 GB).
 
-## Especificaciones técnicas
+Es relevante ahora porque demuestra que una cuantización FP4 agresiva sobre un MoE grande mantiene la calidad casi intacta en tareas de razonamiento matemático (196/200 en GSM8K, idéntico al BF16 y al FP8 oficiales) y aumenta el throughput con 32 peticiones concurrentes, a cambio de un aumento del 3,9 % en perplejidad sobre WikiText-2 respecto al BF16.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | MoE transformer híbrido con atención dispersa (10 capas), Gated DeltaNet linear attention (30 capas), hyper-connections, embeddings n-gram por capa, visión y capa MTP |
-| Parámetros totales | No disponible de forma verificada (el repo indica 35B en el nombre y 20,5B solo en la tabla de embeddings n-gram; el recuento no está verificado) |
-| Parámetros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | NVFP4 (4 bits E2M1, escala FP8 E4M3 por bloque de 16 y escala FP32 por tensor; ~4,5 bits por valor); resto en BF16 |
-| Idiomas soportados | No disponible |
+| Arquitectura | Mixture of Experts (MoE) con atención híbrida: 30 capas de Gated DeltaNet (atención lineal) y 10 capas de atención dispersa; 40 capas, 256 expertos enrutados + 1 compartido, 8 expertos enrutados por token |
+| Parametros totales | 35B (35.000 millones) |
+| Parametros activos | 3B (3.000 millones) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | NVFP4 (pesos y activaciones) en expertos enrutados, expertos compartidos y proyecciones de atención; FP8 (E4M3) en la tabla de embeddings n-gram; BF16 en el resto de componentes |
+| Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | `compressed-tensors` (`nvfp4-pack-quantized`), safetensors; incluye `model_mtp.safetensors` |
+| Formato de pesos | `compressed-tensors` (`nvfp4-pack-quantized`, block size 16), safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un MoE con 40 capas que combina 10 capas de atención dispersa con 30 capas de atención lineal Gated DeltaNet, más hyper-connections, una tabla de embeddings n-gram por capa de 20,5B parámetros (61 % del checkpoint), un encoder de visión de 27 bloques (0,45B) y una capa de predicción multi-token (MTP, 0,86B). Esta cuantización no realizó entrenamiento, fine-tuning, poda ni destilación: solo cambió el formato numérico de 30.880 módulos (30.720 proyecciones de expertos enrutados, 120 de expertos compartidos y 40 de atención) a NVFP4, dejando 624 módulos en la lista de ignorados.
+El modelo base Qwen4-35B-A3B combina un backbone MoE de 40 capas con dos mecanismos de atención distintos: 30 capas usan Gated DeltaNet (atención lineal) y 10 capas usan atención dispersa. Cada capa MoE dispone de 256 expertos enrutados más un experto compartido, con 8 expertos enrutados activos por token. Adicionalmente, el modelo incluye una tabla de embeddings n-gram por capa (PLE, per-layer embedding) de 20,5B parámetros, un codificador de visión de 27 bloques (0,45B), conexiones hiper-conexiones (0,34B) y una capa de predicción multi-token (MTP) de 0,86B para decodificación especulativa.
 
-El proceso se hizo con llm-compressor 0.15.0 y compressed-tensors 0.20.1 sobre una NVIDIA RTX PRO 6000 Blackwell Server Edition (96 GB) con 190 GB de RAM. La calibración usó las primeras 256 filas de `HuggingFaceH4/ultrachat_200k` (split `train_sft`, semilla 42, truncado a 4096 tokens, 309.690 tokens en total) con `moe_calibrate_all_experts=True`, de modo que los 256 expertos ven todos los tokens de calibración. Se instaló llm-compressor con `--no-deps` porque declaraba `transformers<=5.21.0` mientras que `qwen4_moe` llega en transformers 5.26.0; el autor advierte que es una combinación no soportada. La capa MTP se copió sin cambios desde el checkpoint original (31 tensores) porque llm-compressor no la instancia.
+La cuantización de esta versión concreta es exclusivamente post-entrenamiento, sin entrenamiento ni fine-tuning adicional. Se cuantizaron 30.880 módulos en total: 30.720 proyecciones de expertos enrutados (40 capas × 256 expertos × 3 proyecciones), 120 proyecciones de expertos compartidos y 40 proyecciones de atención, todos a NVFP4. La tabla de embeddings n-gram se copió sin cambios de la versión oficial FP8 de Qwen (FP8 E4M3). El resto de componentes (Gated DeltaNet, embeddings de tokens, `lm_head`, codificador de visión, hiper-conexiones, routers, indexador de atención dispersa y capa MTP) permanecen en BF16. No se indica el número de tokens de entrenamiento del modelo base ni si hubo RLHF o DPO en su desarrollo.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso, heredadas del modelo base Qwen4-35B-A3B.
-- Procesamiento de imagen y texto (pipeline `image-text-to-text`), aunque el encoder de visión se mantiene en BF16 y el autor indica que la entrada de imagen no se probó.
-- Atención lineal Gated DeltaNet en 30 de las 40 capas, orientada a eficiencia en contextos largos.
-- Predicción multi-token (capa MTP) presente en el checkpoint, si bien no se verificó que la decodificación especulativa funcione con ella.
-- Soporte multilingüe: no disponible (los idiomas no están declarados en la ficha).
-- Tool calling y uso en agentes: no disponible en la información proporcionada.
-- Modo de razonamiento con etiquetas think: el chat encoder del modelo base las incluye por defecto según la descripción de la calibración.
+- Generación de texto y razonamiento: el modelo produce razonamiento antes de la respuesta (la codificación de chat por defecto añade la línea de sistema "Reasoning effort is set to high."); los controles de razonamiento se describen en la model card del modelo base.
+- Capacidades multimodales de entrada: el pipeline es `image-text-to-text` y el checkpoint conserva el codificador de visión en BF16 (27 bloques, 0,45B parámetros).
+- Soporte de tool calling y function calling: vLLM incluye un parser específico `--tool-call-parser qwen4` y `--enable-auto-tool-choice`.
+- Soporte de razonamiento con parser dedicado: `--reasoning-parser qwen4` en vLLM.
+- Decodificación especulativa: la capa MTP del checkpoint permite usar `speculative_config={"method": "mtp", "num_speculative_tokens": 3}` en vLLM.
+- Capacidades multilingües: no disponible (el campo de idiomas no está publicado).
+- Capacidades de agente y razonamiento multi-paso: no se detallan explícitamente en la información disponible.
 
 ## Casos de uso
 
-- Inferencia de alta eficiencia en GPUs Blackwell: el checkpoint está pensado para ejecutarse nativamente con kernels FP4 de vLLM en SM120 (RTX PRO 6000 Blackwell y similares), reduciendo el peso en GPU a unos 22,6 GiB de pesos según la medición del autor, con la tabla de embeddings n-gram en memoria de CPU.
-- Servicio de chat multimodal en producción: al mantener el pipeline `image-text-to-text` y el encoder de visión en BF16, puede desplegarse para consultas que combinen imagen y texto, aunque conviene validar la calidad de imagen antes de exponerlo.
-- Despliegue con presupuesto de VRAM ajustado: frente a los 113,7 GB del base en BF16 y los 60,2 GB de la FP8 oficial, los 66,8 GB en disco y los ~22,6 GiB en GPU permiten servir el modelo en una única GPU de 96 GB con margen para KV cache.
-- Evaluación comparativa de cuantizaciones: útil como referencia para investigadores que quieran medir el impacto de NVFP4 frente a FP8 en un MoE con embeddings n-gram, usando la perplejidad de WikiText-2 como métrica base.
-- Prototipado de decodificación especulativa: la capa MTP se conserva en BF16, por lo que es un candidato para experimentar con speculative decoding, siempre que se valide su funcionamiento.
-- Investigación sobre cuantización de MoE: el repositorio de GitHub incluye scripts, notebook y mediciones crudas, lo que facilita reproducir o adaptar la receta a otros modelos Qwen4.
+- Razonamiento matemático en producción: el modelo mantiene 196/200 aciertos en los primeros 200 problemas de GSM8K, idéntico al BF16 original y al FP8 oficial, por lo que es adecuado para pipelines de resolución de problemas aritméticos con verificación de calidad ya validada.
+- Servicio de chat multimodal: al conservar el codificador de visión en BF16 y el pipeline `image-text-to-text`, puede desplegarse con vLLM para responder consultas sobre imágenes combinadas con texto.
+- Agentes con tool calling: los parsers `qwen4` de razonamiento y tool calling en vLLM permiten integrar el modelo en flujos de agente que invocan funciones externas y encadenan pasos.
+- Despliegue de alto throughput en Blackwell: con 22,63 GiB de VRAM para pesos y un throughput superior al BF16 y al FP8 oficiales con 32 peticiones concurrentes en el motor offline, es adecuado para servir cargas concurrentes en GPU Blackwell (probado en RTX PRO 6000 Blackwell).
+- Reducción de huella en disco y memoria: el checkpoint de 46,3 GB (frente a 113,7 GB en BF16) facilita el almacenamiento y la distribución en entornos con espacio limitado.
+- Decodificación especulativa de baja latencia: la capa MTP permite acelerar la generación con `num_speculative_tokens: 3`, útil en aplicaciones interactivas donde la latencia por token es crítica.
+- Evaluación de cuantizaciones: sirve como referencia reproducible para comparar el impacto de NVFP4 frente a FP8 y BF16 en un MoE de 35B, con perplejidad y GSM8K documentados.
 
 ## Benchmarks y rendimiento
 
-| Métrica | Qwen4-35B-A3B-NVFP4 | Qwen4-35B-A3B FP8 oficial |
-|---|---|---|
-| WikiText-2 perplexity | 7,8207 | 7,5451 |
-| Diferencia relativa | +3,65 % | referencia |
-| Tamaño en disco | 66,8 GB | 60,2 GB |
-| Tamaño base BF16 | — | 113,7 GB |
+| Benchmark | Qwen4-35B-A3B-NVFP4 | BF16 original | FP8 oficial |
+|---|---|---|---|
+| WikiText-2 (perplejidad) | 7,8366 | 7,5405 | 7,5449 |
+| GSM8K (primeros 200 problemas) | 196/200 | 196/200 | 196/200 |
+| Tamaño en disco | 46,3 GB | 113,7 GB | 60,2 GB |
+| VRAM de pesos en vLLM | 22,63 GiB | no disponible | no disponible |
+| Throughput offline (32 peticiones concurrentes) | superior a BF16 y FP8 | inferior | inferior |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor señala explícitamente que la evaluación se limita a la perplejidad de WikiText-2 y que la entrada de imagen no se probó.
+La perplejidad de la versión NVFP4 es un 3,9 % superior a la del BF16 original, frente a un 0,06 % de la versión FP8 oficial. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: unos 22,6 GiB de pesos en GPU según la medición del autor, con la tabla de embeddings n-gram (20,5B parámetros, 61 % del archivo) residente en memoria de CPU. El checkpoint completo ocupa 66,8 GB en disco.
-- GPU recomendadas: NVIDIA Blackwell (SM120), probado en RTX PRO 6000 Blackwell Server Edition de 96 GB. Requiere una versión nightly de vLLM con kernels FP4.
-- GPU de consumo: no hay datos de ejecución en GPUs consumer; los kernels NVFP4 nativos son específicos de Blackwell, por lo que no se garantiza funcionamiento en RTX 4090 u otras arquitecturas.
-- Opciones de despliegue: vLLM (nightly, con soporte NVFP4); no se mencionan llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
-- Nota de carga: el tokenizer y el chat encoder requieren `trust_remote_code=True`; esos archivos Python se copian sin cambios del repositorio base.
+- VRAM para pesos: 22,63 GiB en vLLM, que mantiene la tabla de embeddings n-gram (20,5 GB) en memoria de CPU. La máquina de pruebas tenía aproximadamente 176 GB de RAM de sistema; no se determinó el mínimo.
+- GPU recomendadas: NVIDIA Blackwell con kernels FP4 nativos (vLLM seleccionó `CutlassNvFp4LinearKernel` para las capas lineales y `CutlassExpertsFp4` para los expertos). Probado en RTX PRO 6000 Blackwell.
+- GPU consumer: no disponible; no se indica compatibilidad con GPU consumer ni con arquitecturas anteriores a Blackwell.
+- Opciones de despliegue: vLLM nightly (probado con `0.36.0rc1.dev308+gd52acf286`, `0.36.0rc1.dev380+g4dbe93475` y `0.36.0rc1.dev392+g1bd35fc70`), con `trust_remote_code=True`, `max_model_len=4096` o `8192`, `gpu_memory_utilization=0.9`. Requiere instalar `tiktoken` y `xgrammar`. No se mencionan llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no se publican cifras concretas; solo se indica que el throughput offline con 32 peticiones concurrentes es superior al del BF16 y al FP8 oficiales.
+- Decodificación especulativa: soportada mediante la capa MTP con 3 tokens especulativos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Formato / precisión | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-NVFP4 | No verificado (nombre indica 35B; 20,5B en embeddings n-gram) | No disponible | NVFP4 + BF16 | Apache-2.0 | Hugging Face (0 descargas, 0 likes) |
-| Qwen4-35B-A3B (base BF16) | No verificado | No disponible | BF16 | Apache-2.0 | Hugging Face |
-| Qwen4-35B-A3B FP8 oficial | No verificado | No disponible | FP8 | Apache-2.0 | Hugging Face |
+| Qwen4-35B-A3B-NVFP4 | 35B totales / 3B activos | no disponible | NVFP4 (compressed-tensors) | Apache-2.0 | Hugging Face (baranyalcin) |
+| Qwen4-35B-A3B (BF16) | 35B totales / 3B activos | no disponible | BF16 | Apache-2.0 | Hugging Face (Qwen) |
+| Qwen4-35B-A3B (FP8 oficial) | 35B totales / 3B activos | no disponible | FP8 | Apache-2.0 | Hugging Face (Qwen) |
 
-No se dispone de datos de benchmarks de modelos alternativos en la información proporcionada, por lo que la comparativa se limita a formato, tamaño y licencia.
+Frente al BF16 original, la versión NVFP4 reduce el tamaño en un 59 % y la perplejidad aumenta un 3,9 %, manteniendo GSM8K idéntico. Frente al FP8 oficial, reduce el tamaño en un 23 % y el throughput es superior con 32 peticiones concurrentes, a cambio de un aumento de perplejidad mayor (3,9 % frente a 0,06 %). No se dispone de datos de otros modelos comparables de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Evaluación muy limitada: solo se publica perplejidad en WikiText-2; no hay resultados de razonamiento, código, matemáticas ni visión.
-- La entrada de imagen no se probó, pese a que el pipeline declarado es `image-text-to-text`.
-- La decodificación especulativa con la capa MTP no se verificó.
-- Combinación de software no soportada: llm-compressor 0.15.0 instalado con `--no-deps` sobre transformers 5.26.0; puede fallar en otros entornos.
-- Los módulos router, hyper-connections, PLE, indexer de atención dispersa y `lm_head` se dejaron en BF16 por precaución, sin comparar contra la alternativa cuantizada.
-- El checkpoint depende de kernels NVFP4 de Blackwell; no hay garantía de portabilidad a GPUs anteriores.
-- Requiere `trust_remote_code=True`, lo que implica ejecutar código Python del repositorio base.
-- Licencia Apache-2.0, igual que el modelo base; sin restricciones comerciales adicionales conocidas.
-- Sesgos y riesgo de alucinación: no disponibles en la información proporcionada; heredados del modelo base.
-- El recuento de parámetros no está verificado y no debe inferirse el tamaño de pesos ni la VRAM a partir del nombre del modelo.
+- Aumento de perplejidad: 7,8366 frente a 7,5405 del BF16 original (3,9 % superior), lo que puede traducirse en degradación en tareas sensibles a la precisión no cubiertas por GSM8K.
+- Dependencia de hardware: los kernels NVFP4 requieren GPU NVIDIA Blackwell; no se documenta compatibilidad con GPU anteriores ni con GPU consumer.
+- Requisito de código remoto: `trust_remote_code=True` es obligatorio para el tokenizador y el codificador de chat; los archivos Python (`tokenization_qwen4.py`, `encoding_qwen4.py`, `processing_qwen4.py`, `qwen4_detector.py`) son copias sin cambios del repositorio base en la revisión `c93e56b88723044caa5fb44d752795e41f7a0cc8`. Se recomienda fijar una revisión concreta con `revision=` para evitar cambios no controlados.
+- Requisito de vLLM nightly: la versión estable de vLLM no está confirmada; se probó con builds nightly concretos.
+- Memoria de CPU: la tabla de embeddings n-gram (20,5 GB) se mantiene en RAM de sistema; no se determinó el mínimo de RAM necesario.
+- Alcance del recuento de parámetros sin verificar: el dato de 35B no debe usarse para inferir el tamaño de los pesos ni la VRAM.
+- Riesgo de alucinación y sesgos: no disponible en la información proporcionada; al ser una cuantización del modelo base, hereda los sesgos y riesgos de este.
+- Idiomas soportados: no disponible; no se puede garantizar cobertura multilingüe.
+- Licencia: Apache-2.0, permisiva para uso comercial, pero sujeta a las condiciones de la licencia del modelo base.
+- Modo de razonamiento: la codificación de chat por defecto activa "Reasoning effort is set to high.", lo que incrementa el número de tokens generados antes de la respuesta y afecta a la latencia y al coste.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/baranyalcin/Qwen4-35B-A3B-NVFP4
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Repositorio GitHub del pipeline: https://github.com/baranylcn/qwen4-35b-a3b-nvfp4
-- Receta de cuantización: https://github.com/baranylcn/qwen4-35b-a3b-nvfp4/blob/main/scripts/recipe.py
 - llm-compressor: https://github.com/vllm-project/llm-compressor
-- Dataset de calibración: https://huggingface.co/datasets/HuggingFaceH4/ultrachat_200k

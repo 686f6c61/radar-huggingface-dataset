@@ -2,50 +2,49 @@
 
 ## Resumen
 
-`mradermacher/LFM3-1.7B-Uncensored-BF16-i1-GGUF` es una recopilación de cuantizaciones en formato GGUF generadas por el usuario mradermacher a partir del modelo base `GCSA-AiLab/LFM3-1.7B-Uncensored-BF16`. Se trata, por tanto, de un artefacto de conversión y cuantización, no de un modelo entrenado desde cero: el trabajo del autor consiste en aplicar cuantización con importancia (imatrix) sobre los pesos en BF16 del modelo original para producir versiones de menor huella de memoria utilizables en motores de inferencia locales como llama.cpp.
+LFM3-1.7B-Uncensored-BF16-i1-GGUF es una colección de cuantizaciones GGUF generadas por mradermacher a partir del modelo base GCSA-AiLab/LFM3-1.7B-Uncensored-BF16, un modelo de lenguaje de 1.728.801.600 parámetros (aproximadamente 1,7 mil millones) derivado de la familia LFM3. El término "Uncensored" y la etiqueta "abliterix" indican que el modelo base ha sido sometido a un proceso de eliminación de rechazos (abliteration) para reducir las negativas del modelo ante determinadas peticiones.
 
-El modelo subyacente pertenece a la familia LFM3 (Liquid Foundation Models, tercera generación) con 1.700 millones de parámetros nominales y una variante "Uncensored" publicada por GCSA-AiLab, que presumiblemente relaja las restricciones de rechazo del modelo original. Los metadatos del Hub indican un recuento de parámetros de pesos de 899.013 (dato inconsistente con la nomenclatura 1.7B y que probablemente refleje un campo mal poblado o un tensor concreto, no el total del modelo).
+Esta ficha describe principalmente el paquete de cuantizaciones, que incluye variantes con matriz de importancia (imatrix) desde IQ1_S (0,6 GB) hasta Q6_K (1,5 GB), pensadas para despliegue en el borde (edge-deployment) y ejecución en hardware con recursos limitados. El repositorio ocupa 21,3 GB y acumula 1.925 descargas.
 
-La relevancia de esta ficha es práctica: permite desplegar un modelo de ~1.7B en hardware de consumo mediante cuantizaciones que van desde IQ1_S hasta Q6_K, cubriendo un rango amplio de compromisos entre calidad y tamaño. No obstante, la información pública disponible es mínima: no hay licencia declarada, ni idiomas, ni pipeline, ni benchmarks, ni descripción de la arquitectura en la model card.
+La relevancia de este modelo radica en su tamaño reducido, que permite inferencia local en CPU o GPU de consumo, combinado con una licencia abierta (lfm-open-license-v1.0) y soporte declarado para chino e inglés. No obstante, la información técnica disponible en la model card es mínima y muchos datos clave (contexto, arquitectura, benchmarks) no están publicados.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (familia LFM3; detalles no publicados en la información disponible) |
-| Parámetros totales | 1.7B nominales (campo de metadatos del Hub: 899.013, inconsistente) |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | no disponible (familia LFM3, transformer presumiblemente, sin confirmar) |
+| Parametros totales | 1.728.801.600 (aproximadamente 1,7 B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | Q2_K, Q2_K_S, IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, Q3_K_S, Q3_K_M, Q3_K_L, small-IQ4_NL, IQ4_XS, Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones con imatrix/weighted) |
+| Tipos de cuantizacion | GGUF con imatrix: IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, IQ3_XXS, Q2_K, IQ3_XS, IQ3_S, Q3_K_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, IQ4_NL, Q4_0, Q4_K_S, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K |
+| Idiomas soportados | zh, en (según metadatos de la model card) |
+| Licencia | lfm-open-license-v1.0 (etiquetada como "other" en el Hub) |
+| Formato de pesos | GGUF (cuantizaciones i1/imatrix); el modelo base está en BF16 |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna del modelo base en la documentación proporcionada. La nomenclatura LFM3 corresponde a la familia Liquid Foundation Models, pero esta ficha no incluye detalles verificables sobre si emplea transformer estándar, arquitectura híbrida con componentes de espacio de estado (SSM) u otra variante, ni sobre el número de capas, dimensiones de atención o mecanismo de atención.
+No se dispone de información detallada sobre la arquitectura interna del modelo en la documentación proporcionada. Los metadatos indican que pertenece a la familia LFM3 y que el modelo base es GCSA-AiLab/LFM3-1.7B-Uncensored-BF16, con 1.728.801.600 parámetros. La etiqueta "abliterix" sugiere que se ha aplicado una técnica de abliteration para eliminar la dirección de rechazo en el espacio de activaciones, lo que reduce las negativas del modelo.
 
-Tampoco hay datos sobre el entrenamiento: número de tokens, composición del dataset, uso de RLHF/DPO, ni sobre el proceso que da lugar a la variante "Uncensored" (habitualmente un ajuste fino con datasets sin filtrado de contenido, pero no confirmado aquí). Lo único documentado es el proceso de cuantización: el autor aplica cuantización ponderada con matriz de importancia (imatrix) sobre los pesos BF16 del repositorio `GCSA-AiLab/LFM3-1.7B-Uncensored-BF16`, con `quantize_version: 2` y `convert_type: hf`.
+No se han publicado datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de RLHF o DPO. Tampoco se documentan innovaciones técnicas específicas como decodificación especulativa o atención lineal. Las cuantizaciones de este repositorio se han generado con matriz de importancia (imatrix), lo que mejora la calidad respecto a cuantizaciones estáticas del mismo tamaño, según la propia model card.
 
 ## Capacidades
 
-- Generación de texto autoregresiva en el rango de ~1.7B parámetros.
-- Comportamiento "uncensored": el ajuste del modelo base relaja los rechazos típicos de modelos alineados, aunque no hay documentación técnica que lo verifique.
-- Capacidades de razonamiento, código y matemáticas: no disponibles (no se documentan en la información proporcionada).
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponibles.
-- Capacidades especiales (modo thinking, visión, audio): no disponibles.
+- Generación de texto conversacional (etiqueta "conversational").
+- Modelo de tipo "uncensored": reduce los rechazos ante peticiones que un modelo alineado estándar podría declinar.
+- Soporte multilingüe limitado a chino e inglés según los metadatos.
+- Despliegue en el borde (edge-deployment) gracias a su tamaño reducido y a las cuantizaciones de baja precisión.
+- Compatible con endpoints (etiqueta "endpoints_compatible").
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento.
 
 ## Casos de uso
 
-- Inferencia local en portátil o equipo de escritorio: con cuantizaciones Q4_K_M o Q5_K_M el modelo ocupa del orden de 1-1,5 GB, por lo que puede ejecutarse en CPU con llama.cpp o en GPU de gama media con 4-6 GB de VRAM, útil para prototipado offline sin conexión.
-- Experimentación con modelos sin filtrado de contenido: el ajuste "Uncensored" permite estudiar comportamientos de modelos alineados frente a no alineados en entornos de investigación controlados, comparando tasas de rechazo y calidad de respuesta.
-- Generación de texto creativo y roleplay: el tamaño reducido y la ausencia de rechazos lo hacen adecuado para aplicaciones de escritura creativa o personajes conversacionales desplegados en local, siempre que el usuario asuma la responsabilidad sobre el contenido generado.
-- Evaluación comparativa de cuantizaciones: el repositorio incluye más de veinte variantes (desde IQ1_S hasta Q6_K), lo que permite medir empíricamente la degradación de calidad frente al tamaño en un mismo modelo, un caso de uso típico de benchmarking de cuantización.
-- Integración en pipelines de CI/CD para pruebas de regresión de prompts: al ser un GGUF ligero, puede cargarse en contenedores de test para validar plantillas de prompt y salidas esperadas sin coste de GPU dedicada.
-- Educación y demostraciones de cuantización GGUF: sirve como ejemplo didáctico de cómo se generan y nombran las cuantizaciones con imatrix y de las diferencias entre formatos K-quant e I-quant.
-- Despliegue en dispositivos con memoria limitada: las variantes IQ2/IQ3 permiten ejecutar el modelo en entornos con 1-2 GB de RAM, a costa de una pérdida de calidad significativa.
+- Inferencia local en portátiles y equipos de escritorio: con cuantizaciones Q4_K_M (1,2 GB) o Q5_K_M (1,4 GB) el modelo cabe en cualquier GPU de consumo con 4 GB o más de VRAM, o incluso en CPU con llama.cpp, lo que permite prototipar asistentes conversacionales sin conexión.
+- Despliegue en dispositivos de borde (Raspberry Pi, mini-PC, móviles con llama.cpp): las variantes IQ2 e IQ3 (0,7-1,0 GB) permiten ejecutar un chatbot básico en hardware con menos de 2 GB de RAM libre.
+- Experimentación con modelos sin censura: útil para investigadores que estudian el comportamiento de modelos abliterated, la tasa de rechazo o la calidad de respuestas en dominios sensibles, siempre dentro de un marco ético y legal.
+- Generación de texto en chino e inglés: el soporte bilingüe lo hace adecuado para tareas de traducción básica o generación de contenido en ambos idiomas en entornos con recursos limitados.
+- Prototipado de pipelines de cuantización: el repositorio incluye el fichero imatrix (0,1 GB), lo que permite a desarrolladores generar sus propias cuantizaciones personalizadas con llama.cpp.
+- Evaluación comparativa de cuantizaciones: al ofrecer 24 variantes desde IQ1_S hasta Q6_K, sirve para medir el impacto de la precisión en la perplejidad y la calidad de generación en un modelo de 1,7 B.
+- Filtrado y clasificación de texto en local: para tareas de moderación o etiquetado en entornos sin acceso a la nube, aunque la naturaleza "uncensored" del modelo exige validación adicional.
 
 ## Benchmarks y rendimiento
 
@@ -53,36 +52,37 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada, según cuantización): ~0,6-0,8 GB para IQ1_S/IQ2_XXS; ~1,0-1,3 GB para Q4_K_M; ~1,5-1,8 GB para Q6_K, más overhead de contexto KV cache.
-- GPU recomendadas: cualquier GPU con 4 GB o más de VRAM (RTX 3050, RTX 4060, GTX 1660) puede ejecutar las cuantizaciones Q4/Q5 con contexto moderado; A100/H100 no son necesarias y estarían infrautilizadas.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU consumer de los últimos años, y también en CPU con llama.cpp o Ollama.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, y servidores compatibles con GGUF (llama-cpp-python). vLLM y TGI no soportan GGUF de forma nativa para este formato.
-- Latencia y throughput estimados: no disponibles. Para un modelo de ~1.7B en Q4_K_M, en GPU consumer se esperan decenas de tokens por segundo, pero no hay mediciones publicadas en la información disponible.
+- VRAM estimada para inferencia: entre 0,6 GB (IQ1_S) y 1,5 GB (Q6_K) para los pesos; añadir aproximadamente 0,5-1 GB adicionales para el contexto KV según la longitud de contexto (no disponible).
+- GPU recomendadas: cualquier GPU con 2 GB o más de VRAM puede ejecutar las cuantizaciones bajas; una RTX 3060, RTX 4060 o superior ejecuta cómodamente Q4_K_M o Q5_K_M. En GPUs de datacenter (A100, H100) el modelo queda infrautilizado.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU moderna (GTX 1050 Ti en adelante) e incluso en iGPU con suficiente memoria compartida.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, kobold.cpp, y servidores compatibles con GGUF como llama-cpp-python o text-generation-webui. vLLM y TGI no soportan GGUF de forma nativa en el momento de redactar esta ficha.
+- Latencia y throughput estimados: no disponibles. Para un modelo de 1,7 B en Q4_K_M en una RTX 4090 se espera un throughput alto (cientos de tokens por segundo), pero no hay datos publicados que lo confirmen.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| LFM3-1.7B-Uncensored-BF16-i1-GGUF (este) | 1.7B nominales | no disponible | no disponible | GGUF (multi-cuantización) | Cuantizaciones imatrix de un ajuste uncensored |
-| GCSA-AiLab/LFM3-1.7B-Uncensored-BF16 | 1.7B | no disponible | no disponible | safetensors/BF16 | Modelo base del que derivan estas cuantizaciones |
-| Qwen2.5-1.5B-Instruct | 1.5B | 32K | Apache 2.0 | safetensors, GGUF | Alternativa consolidada con licencia permisiva y benchmarks públicos |
-| Llama-3.2-1B-Instruct | 1.2B | 128K | Llama 3.2 Community License | safetensors, GGUF | Alternativa de tamaño similar con contexto largo y licencia con restricciones |
+| LFM3-1.7B-Uncensored-BF16-i1-GGUF | 1,7 B | no disponible | lfm-open-license-v1.0 | GGUF en HF | Cuantizaciones imatrix, uncensored |
+| Qwen2.5-1.5B-Instruct | 1,5 B | 32.768 tokens | Apache 2.0 | HF, GGUF, Ollama | Modelo alineado, ampliamente soportado |
+| Llama-3.2-1B-Instruct | 1,2 B | 128.000 tokens | Llama 3.2 Community License | HF, GGUF, Ollama | Contexto muy largo, licencia restrictiva |
+| SmolLM2-1.7B-Instruct | 1,7 B | 8.192 tokens | Apache 2.0 | HF, GGUF | Alternativa abierta de tamaño similar |
 
-La comparación con Qwen2.5-1.5B y Llama-3.2-1B es orientativa: no hay datos de rendimiento del modelo LFM3 en la información disponible, por lo que no puede establecerse una comparación cuantitativa de calidad.
+La comparativa se basa en características públicas de los modelos alternativos; no hay datos de rendimiento del LFM3-1.7B-Uncensored para comparar directamente.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no se especifica la licencia del modelo base ni de las cuantizaciones, lo que impide confirmar si el uso comercial está permitido. Es un riesgo legal relevante para producción.
-- Modelo "uncensored": el ajuste relaja los rechazos, lo que aumenta el riesgo de generar contenido dañino, sesgado o inapropiado sin advertencia. No es adecuado para aplicaciones orientadas al público sin filtros adicionales.
-- Riesgo de alucinación: inherente a un modelo de ~1.7B; no hay evaluaciones publicadas que cuantifiquen su tasa de alucinación.
-- Contexto e idiomas desconocidos: no se documenta la longitud de contexto ni los idiomas soportados, lo que dificulta planificar su uso en tareas multilingües o con prompts largos.
-- Cuantizaciones de muy baja precisión (IQ1_S, IQ2_XXS): degradan notablemente la calidad y no deberían usarse en producción; se recomienda Q4_K_M o superior.
-- Metadatos inconsistentes: el campo de parámetros del Hub (899.013) no concuerda con la nomenclatura 1.7B, lo que sugiere metadatos poco fiables.
-- Sin benchmarks ni documentación técnica: la ausencia de datos de evaluación impide comparar objetivamente su rendimiento con alternativas.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso o validación por parte de la comunidad.
+- Sesgos conocidos: no documentados, pero un modelo "uncensored" puede reproducir contenido sesgado, ofensivo o inseguro con mayor facilidad que un modelo alineado.
+- Riesgo de alucinación: elevado en modelos de 1,7 B, especialmente en tareas de conocimiento factual y razonamiento complejo.
+- Limitaciones de contexto e idioma: el contexto no está documentado; el soporte multilingüe se limita a chino e inglés según los metadatos.
+- Restricciones de licencia: lfm-open-license-v1.0 es una licencia "other"; es necesario revisar el texto completo antes de uso comercial.
+- Caveats para producción: la model card no documenta evaluación de calidad, ni datos de entrenamiento, ni comportamiento en dominios sensibles. El proceso de abliteration puede degradar la coherencia y la precisión del modelo. No se recomienda su uso en aplicaciones orientadas al público sin filtros adicionales.
+- El repositorio ocupa 21,3 GB por incluir todas las variantes; para descargar solo una cuantización hay que seleccionar el fichero concreto.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/mradermacher/LFM3-1.7B-Uncensored-BF16-i1-GGUF
 - Modelo base: https://huggingface.co/GCSA-AiLab/LFM3-1.7B-Uncensored-BF16
-- Perfil del autor: https://huggingface.co/mradermacher
+- Cuantizaciones estáticas: https://huggingface.co/mradermacher/LFM3-1.7B-Uncensored-BF16-GGUF
+- Página de descarga del autor: https://hf.tst.eu/model#LFM3-1.7B-Uncensored-BF16-i1-GGUF
+- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Comparativa de cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

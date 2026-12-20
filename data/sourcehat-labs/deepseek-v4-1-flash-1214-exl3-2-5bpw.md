@@ -2,80 +2,89 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-EXL3-2.5bpw es una cuantizacion EXL3 a 2,5 bits por peso (bpw) del modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214, publicada por el usuario SourceHat-Labs en Hugging Face. El objetivo de este tipo de paquetes es reducir de forma agresiva el peso en memoria de un modelo de gran tamano para facilitar su despliegue en hardware con VRAM limitada mediante el formato EXL3 (ExLlamaV3).
+DeepSeek-V4.1-Flash-1214-EXL3-2.5bpw es una cuantizacion mixta en formato EXL3 (ExLlamaV3) del checkpoint oficial deepseek-ai/DeepSeek-V4.1-Flash-1214, publicada por SourceHat-Labs. El modelo base es un transformer de tipo mixture-of-experts (MoE) con 91.743.270.482 parametros en los pesos completos segun los metadatos del Hub. La cuantizacion reduce el tronco a una tasa declarada de 2,5 bits por peso en el convertidor, con expertos enrutados a 2,45 bits antes de overhead de empaquetado, y se distribuye en 31 ficheros safetensors que suman 183.591.661.524 bytes (170,98 GiB).
 
-El repositorio ocupa 110,4 GB y se distribuye bajo licencia MIT, pero la model card advierte explicitamente de que la subida esta en curso y faltan archivos, por lo que el paquete no debe descargarse ni cargarse hasta que este completo. No se dispone de informacion sobre la arquitectura, el numero de parametros, la longitud de contexto ni los idiomas soportados del modelo base en la informacion proporcionada.
+La relevancia de esta ficha radica en que permite ejecutar un MoE de gran tamano en hardware de consumo o en nodos multi-GPU moderados, a costa de una perdida de precision controlada por capas. El autor documenta una verificacion de layout de tensores y hashes de shards, ademas de un smoke test privado en 3 GPUs de 64 GiB con texto corto, llamadas a herramientas en paralelo y recuperacion con 18.649 tokens de prompt. La licencia es MIT, heredada del modelo original.
 
-Dado el estado incompleto del repositorio y la ausencia de especificaciones tecnicas, esta ficha debe considerarse provisional: cualquier evaluacion de rendimiento o de idoneidad para produccion queda pendiente de que el autor publique la model card definitiva y los pesos completos.
+No se dispone de informacion publicada sobre idiomas soportados, longitud de contexto oficial ni resultados de benchmarks comparativos en la documentacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
+| Arquitectura | Transformer mixture-of-experts (MoE), segun tags del Hub; detalles internos no disponibles |
+| Parametros totales | 91.743.270.482 (pesos completos, metadatos del Hub) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | EXL3 a 2,5 bpw |
+| Longitud de contexto | no disponible (el smoke test verifico recuperacion a 18.649 tokens de prompt) |
+| Tipos de cuantizacion | EXL3 mixta: 2,45 bits en expertos enrutados (2 y 3 bits por bloques), 6 bits en atencion y expertos compartidos, 8 bits en compresores KV compartidos, BF16 en cabecera de salida y proyecciones pequenas de indexer, 4 bits en borrador DSpark, 8 bits en proyecciones Engram |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | EXL3 (ExLlamaV3); tamano del repo 110,4 GB |
+| Formato de pesos | safetensors (31 ficheros, 170,98 GiB), libreria exllamav3 |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214 en los datos disponibles. El paquete aqui descrito es una cuantizacion post-entrenamiento en formato EXL3 a 2,5 bits por peso, realizada por SourceHat-Labs a partir del modelo base; no se documenta el metodo de calibracion, el conjunto de datos empleado para la cuantizacion ni posibles ajustes adicionales (el tag `base_model:finetune` sugiere que existe un ajuste sobre el modelo base, pero no se detalla en que consiste).
+El modelo base es un transformer MoE identificado en los tags como `deepseek_v41`, con expertos enrutados y expertos compartidos diferenciados en la receta de cuantizacion. La cuantizacion EXL3 aplica precision mixta por bloques: los expertos enrutados usan 2 bits en los bloques 1-6, 8, 24-37 y 39, y 3 bits en los bloques 0, 7, 9-23 y 38; la mayoria de proyecciones de atencion y expertos compartidos usan 6 bits; los compresores KV compartidos usan 8 bits; las proyecciones pequenas de indexer key se mantienen en BF16; la cabecera de salida conserva BF16 original; el borrador DSpark usa 4 bits; y Engram usa proyecciones de 8 bits con tablas FP8 sin modificar que se descargan por separado del release fijado 1214.
 
-Tampoco se dispone de datos sobre el numero de tokens de entrenamiento del modelo original, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La unica innovacion tecnica verificable en esta ficha es el propio formato EXL3, orientado a inferencia de baja precision con ExLlamaV3.
+La calibracion se realizo con 128 secuencias de 2.048 tokens. El autor indica que la conversion solo cambia la precision de los pesos y que no se aplico fine-tuning ni edicion de comportamiento. El mapa exacto de capas esta en `quant-recipe.json`. No se dispone de informacion sobre el numero de tokens de entrenamiento del modelo base, la composicion del dataset ni si hubo RLHF o DPO. El borrador DSpark actua como mecanismo de decodificacion especulativa: en el smoke test acepto 115 de 130 tokens propuestos.
 
 ## Capacidades
 
-- No se dispone de informacion verificada sobre las capacidades del modelo base en los datos proporcionados.
-- No consta soporte documentado de tool calling ni de function calling.
-- No consta soporte documentado de agentes ni de razonamiento multi-paso.
-- No consta informacion sobre capacidades multilingues.
-- No consta informacion sobre modos especiales (vision, audio, etiquetas think u otros).
-- El unico hecho confirmado es que el paquete esta pensado para ejecutarse con el motor ExLlamaV3 en cuantizacion de 2,5 bpw.
+- Generacion de texto conversacional, segun el pipeline `text-generation` y el tag `conversational`.
+- Soporte de llamadas a herramientas en paralelo, verificado en el smoke test privado junto con continuacion de conversacion.
+- Recuperacion de informacion en contextos largos: el smoke test verifico recuperacion con 18.649 tokens de prompt.
+- Decodificacion especulativa mediante borrador DSpark (115 de 130 tokens aceptados en la panel de prueba).
+- Capacidades de vision, audio o modo de razonamiento extendido: no disponibles en la informacion proporcionada. El autor indica explicitamente que es un release de texto y que el smoke acotado no cualifica vision ni contexto maximo.
+- Capacidades multilingues: no disponibles.
 
 ## Casos de uso
 
-- Evaluacion de cuantizacion extrema: el paquete permitiria medir la perdida de calidad de un modelo grande al comprimirlo a 2,5 bpw, comparando sus salidas con las del modelo base en tareas de generacion de texto; sin embargo, no puede ejecutarse hasta que la subida se complete.
-- Despliegue en VRAM reducida: una vez completo, el formato EXL3 a 2,5 bpw estaria orientado a cargar modelos de gran tamano en GPUs con menos memoria que la requerida por los pesos en precision completa o en 4 bits, aunque no se dispone de cifras concretas de VRAM para este paquete.
-- Integracion en servidores de inferencia con ExLlamaV3: el formato EXL3 es nativo de ExLlamaV3, por lo que el caso natural seria servirlo mediante dicho motor una vez verificada la integridad de los archivos.
-- Pruebas de robustez ante cuantizacion agresiva: investigadores podrian usar este paquete para estudiar el impacto de 2,5 bpw en tareas de razonamiento o codigo, siempre que el modelo base tenga esas capacidades, lo cual no esta confirmado.
-- Benchmarking comparativo de formatos: serviria como punto de comparacion frente a cuantizaciones GGUF o AWQ del mismo modelo base, midiendo perplejidad y calidad de generacion.
-- Uso experimental en entornos de investigacion: la licencia MIT facilita su uso academico y comercial, pero el estado incompleto del repositorio lo desaconseja para cualquier despliegue real en este momento.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con llamadas a herramientas en paralelo, util para consultar APIs de pedidos o CRM dentro de un mismo turno; el smoke test confirma soporte de tool calling paralelo.
+- Generacion de codigo asistida con recuperacion de repositorio: la verificacion de recuperacion a 18.649 tokens de prompt permite indexar fragmentos de codigo y documentacion en el contexto de una consulta, aunque el contexto maximo oficial no esta publicado.
+- Despliegue en nodos multi-GPU moderados: con 170,98 GiB de pesos mas las tablas Engram separadas (189,13 GiB en dos shards), el modelo cabe en 3 GPUs de 64 GiB, como demuestra el smoke test del autor, lo que lo hace viable en estaciones de trabajo con A100 80GB o H100.
+- Agentes con razonamiento multi-paso: el soporte de tool calling paralelo y continuacion de conversacion lo hace adecuado para pipelines de agentes que encadenan busquedas y ejecucion de funciones.
+- Servicio de chat de bajo coste por token: la cuantizacion a 2,5 bits reduce el ancho de banda de memoria y el coste de VRAM frente al BF16 original, util en entornos con presupuesto de GPU limitado.
+- Evaluacion e investigacion de cuantizacion extrema: el release incluye `quant-recipe.json` y `RELEASE-VERIFICATION.json`, lo que permite reproducir el mapa de precision por capa y comparar calidad frente al checkpoint BF16 en tareas de texto.
+- Prototipado de inferencia especulativa: el borrador DSpark a 4 bits permite medir tasas de aceptacion en cargas reales antes de invertir en el modelo completo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento documentado es el smoke test privado en 3 GPUs de 64 GiB: texto corto, llamadas a herramientas en paralelo, continuacion y recuperacion a 18.649 tokens de prompt, con 115 de 130 tokens aceptados por el borrador DSpark.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el repositorio ocupa 110,4 GB, pero no se indica la VRAM necesaria ni el numero de parametros del modelo.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: ExLlamaV3 (formato EXL3); no consta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: los pesos cuantizados ocupan 170,98 GiB; hay que anadir las tablas Engram FP8 descargadas por separado (189,13 GiB en dos shards del release 1214) y el overhead de cache KV y activaciones. El autor verifico el modelo en 3 GPUs de 64 GiB, lo que sugiere un minimo practico de 192 GiB de VRAM agregada.
+- GPU recomendadas: 3 x A100 80GB, 3 x H100 80GB o 3 x GPU de 64 GiB como las usadas en el smoke test. No cabe en una unica GPU de 80 GiB.
+- GPU de consumo: no cabe en RTX 4090 (24 GB) ni en GPUs de 48 GB; requiere configuracion multi-GPU o descarga por capas con offload, no verificada en la documentacion.
+- Opciones de despliegue: ExLlamaV3 (libreria `exllamav3`) con un build de AmpWeave que soporte el formato de prompt 1214, pasando `--model-dir`, `--engram-dir` y `--prompt-1214`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. El autor advierte que el smoke acotado no cualifica rendimiento comparativo de serving.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables en los datos proporcionados.
+No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la informacion proporcionada. La unica comparacion posible es frente al checkpoint original deepseek-ai/DeepSeek-V4.1-Flash-1214 en BF16, del que este release es una cuantizacion:
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214-EXL3-2.5bpw | no disponible | no disponible | no disponible | MIT | Repositorio incompleto |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Formato |
+|---|---|---|---|---|
+| DeepSeek-V4.1-Flash-1214-EXL3-2.5bpw | 91.743.270.482 (pesos completos) | no disponible | MIT | safetensors EXL3, 170,98 GiB |
+| deepseek-ai/DeepSeek-V4.1-Flash-1214 (BF16) | 91.743.270.482 | no disponible | MIT | safetensors BF16, mas tablas Engram FP8 |
 
 ## Limitaciones y advertencias
 
-- El repositorio esta incompleto: la model card indica que la subida sigue en curso y que faltan archivos; no debe descargarse ni cargarse hasta que el autor publique la version final.
-- La cuantizacion a 2,5 bpw es extremadamente agresiva y previsiblemente degrada la calidad respecto al modelo base, aunque no se han publicado mediciones que lo cuantifiquen.
-- No se dispone de informacion sobre sesgos, riesgo de alucinacion ni limitaciones de idioma o contexto del modelo base.
-- La licencia MIT permite uso comercial, pero el estado del paquete impide su uso en produccion.
-- El repositorio registra 0 descargas y 0 likes, sin evidencia de validacion por parte de la comunidad.
-- No consta que el modelo base o esta cuantizacion hayan sido evaluados en tareas concretas; cualquier decision de despliegue deberia esperar a datos verificables.
+- La cuantizacion a 2,45 bits en expertos enrutados puede degradar la calidad frente al BF16 original; el autor no publica evaluaciones comparativas de calidad.
+- El release es solo de texto: no se cualifica vision, contexto maximo ni rendimiento comparativo de serving.
+- Requiere descargar por separado dos shards Engram del release 1214 fijado en `8108c1f477ea`; las tablas antiguas 1017 no son sustitutas y el modelo no funciona sin ellas.
+- Requiere un build de AmpWeave con soporte del formato de prompt 1214 y el flag `--prompt-1214`; no hay soporte documentado en otros motores de inferencia.
+- La calibracion se hizo con solo 128 secuencias de 2.048 tokens, lo que puede sesgar la precision en dominios alejados de esa distribucion.
+- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible.
+- Idiomas soportados: no disponibles; no se garantiza cobertura multilingue.
+- Licencia MIT: permite uso comercial, pero se recomienda revisar la model card del modelo base para atribucion y condiciones adicionales.
+- El smoke test fue privado y acotado; no constituye una validacion de produccion.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/SourceHat-Labs/DeepSeek-V4.1-Flash-1214-EXL3-2.5bpw
+- Hugging Face: https://huggingface.co/SourceHat-Labs/DeepSeek-V4.1-Flash-1214-EXL3-2.5bpw
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
+- Revision fijada del modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214/tree/8108c1f477ea07125394e8be834696f6f9b13cfe
+- Model card del modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214/blob/8108c1f477ea07125394e8be834696f6f9b13cfe/README.md
+- Receta de cuantizacion: quant-recipe.json (en el repositorio del modelo)
+- Verificacion del release: RELEASE-VERIFICATION.json (en el repositorio del modelo)
+- Licencia: LICENSE (en el repositorio del modelo)

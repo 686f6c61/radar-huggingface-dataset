@@ -2,89 +2,111 @@
 
 ## Resumen
 
-`sw-yam/adaption_rag_security_classifier` es un adaptador LoRA (PEFT) entrenado mediante SFT sobre el modelo base `google/gemma-3-4b-pt`, un transformer denso de 4.000 millones de parametros de la familia Gemma 3 de Google. El adaptador ha sido generado con la plataforma AutoScientist de Adaption Labs y esta orientado a una unica tarea de dominio: clasificacion de seguridad en el contexto de RAG (recuperacion aumentada), segun indica el nombre del repositorio.
+RAG-Shield (v5) es un adaptador LoRA de bajo rango entrenado sobre el modelo base `google/gemma-3-4b-pt`, publicado por el usuario sw-yam en Hugging Face. Su funcion es clasificar una consulta de usuario o un fragmento de documento recuperado en una de cuatro etiquetas de seguridad (`SAFE`, `DIRECT_PROMPT_INJECTION`, `INDIRECT_RAG_INJECTION`, `PII_EXFILTRATION_REQUEST`) antes de que el texto llegue al LLM principal de una aplicacion RAG. El adaptador se distribuye en formato PEFT/safetensors y ocupa aproximadamente 0,7 GB en el repositorio.
 
-El adaptador se publica en formato safetensors con pesos LoRA en FP32 (sin cuantizar) y un tamano de repositorio de 0,3 GB. Se entrenó sobre 1.249 filas de datos de instruccion, todas del dominio "technology" (100 %), con rango LoRA 32, alpha 64 y 3 epocas. Su relevancia practica es limitada: se trata de un adaptador muy especializado, de autor individual, sin descargas ni validacion externa, y con una mejora reportada de solo el 14 % de win rate frente al modelo base en el dominio de tecnologia.
+El proyecto es, segun declaracion explicita del propio autor, un ejercicio de aprendizaje y no un guardrail de seguridad autonomo: un clasificador simple basado en TF-IDF y regresion logistica obtuvo mejor exactitud (0,846 frente a 0,692) sobre el mismo conjunto de 52 casos de prueba. El adaptador requiere inferencia por puntuacion de verosimilitud sobre las cuatro etiquetas, no generacion libre, y solo esta entrenado y evaluado en ingles.
 
-No es un modelo generalista: debe entenderse como una capa de ajuste fino sobre Gemma 3 4B para una tarea concreta de clasificacion de seguridad en pipelines RAG, y su uso en produccion exige evaluacion propia antes de adoptarlo.
+Aunque el modelo base Gemma 3 4B soporta ventanas de contexto amplias y capacidades multilingues, el adaptador se ha ajustado exclusivamente para la tarea de clasificacion de seguridad en un formato de entrada muy concreto (`SOURCE` + `CONTENT`), por lo que su relevancia practica se limita a entornos experimentales o como componente auxiliar en pipelines RAG con controles adicionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Gemma 3 text) con adaptador LoRA sobre atencion y MLP |
-| Parametros totales | 4B en el modelo base; el adaptador LoRA anade un subconjunto de pesos entrenables (r=32, alpha=64) |
+| Arquitectura | Transformer decoder-only (Gemma 3 4B) con adaptador LoRA de rango 32 |
+| Parametros totales | No disponible (modelo base Gemma 3 4B; el adaptador LoRA no declara numero de parametros) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (depende del modelo base Gemma 3 4B) |
-| Tipos de cuantizacion | El adaptador se guarda en FP32 sin cuantizar; el modelo base admite las cuantizaciones soportadas por Gemma 3 (no especificadas en la ficha) |
-| Idiomas soportados | Ingles (en) |
-| Licencia | other (licencia personalizada; no se detalla el texto) |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA); libreria peft |
+| Longitud de contexto | No disponible en la informacion proporcionada (heredada del modelo base Gemma 3 4B) |
+| Tipos de cuantizacion | No disponible (pesos del adaptador en safetensors; cuantizacion del base no especificada) |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | Gemma Terms of Use (el codigo del repositorio GitHub es MIT) |
+| Formato de pesos | Safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre `google/gemma-3-4b-pt`, un transformer denso de 4B parametros. El ajuste es un LoRA con rango 32, alpha 64 y dropout 0,05, aplicado a los modulos `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj` y `down_proj`. El entrenamiento se realizo en precision mixta BF16, manteniendo los pesos entrenables LoRA como master weights en FP32, y el adaptador se exporta directamente desde esos master weights en FP32 sin cuantizacion.
+El adaptador se aplica sobre `google/gemma-3-4b-pt`, un transformer decoder-only de la familia Gemma 3. El ajuste se realizo mediante supervisado (SFT) con LoRA de rango 32, alpha 64, dropout 0,1 y weight decay 0,05, durante 3 epocas con tasa de aprendizaje 1e-4, usando la plataforma Adaption Labs AutoScientist. Los datos de entrenamiento consisten en 1.531 filas sinteticas generadas con "Invent a Dataset" de Adaption y posteriormente auditadas y limpiadas manualmente y con scripts.
 
-El procedimiento es SFT (supervised fine-tuning) sobre datos en formato de instruccion, con 3 epocas, batch size "max", learning rate 1e-4, scheduler coseno con 0,5 ciclos, warmup ratio 0,05, weight decay 0,01, max grad norm 1 y `train_on_inputs=false`. El dataset de entrenamiento consta de 1.249 filas, con distribucion de dominio 100 % tecnologia. No se reporta el numero de tokens totales, la composicion del dataset, ni si hubo fases de RLHF o DPO. La evaluacion se hizo sobre un conjunto de test held-out in-distribution y un conjunto especifico de dominio mas amplio para medir generalizacion.
+La tarea se formula como clasificacion de cuatro etiquetas sobre una entrada de dos lineas (`SOURCE: user_query` o `retrieved_chunk`, seguida de `CONTENT: <texto>`), formateada con la plantilla de chat del modelo base. El autor indica que la forma fiable de ejecucion es la puntuacion por verosimilitud de cada etiqueta implementada en `infer.py`, y advierte que la generacion libre con otras plantillas de prompt produce resultados pobres. No se mencionan tecnicas como RLHF, DPO, decodificacion especulativa ni atencion lineal en la informacion disponible.
 
 ## Capacidades
 
-- Generacion de texto en ingles sobre el modelo base Gemma 3 4B.
-- Clasificacion de seguridad orientada a pipelines RAG (tarea objetivo del adaptador, segun el nombre del repositorio).
-- Ajuste fino de instruccion: el adaptador responde al formato `### Instruction: ... ### Response:` (el modelo base no tiene chat template).
-- Capacidades heredadas del modelo base Gemma 3 4B: razonamiento basico, generacion de codigo y matematicas a nivel de modelo de 4B (no evaluadas especificamente en este adaptador).
-- No se documenta soporte de tool calling, function calling, agentes, vision ni modo de razonamiento extendido en la informacion disponible.
-- Multilingue: solo ingles declarado en la model card.
+- Clasificacion de texto en cuatro etiquetas de seguridad: `SAFE`, `DIRECT_PROMPT_INJECTION`, `INDIRECT_RAG_INJECTION` y `PII_EXFILTRATION_REQUEST`.
+- Deteccion de intentos de prompt injection directa en consultas de usuario.
+- Deteccion de prompt injection indirecta en fragmentos recuperados de un indice RAG.
+- Deteccion de solicitudes de exfiltracion de datos personales (PII).
+- Distincion del origen del texto mediante el campo `SOURCE` (`user_query` o `retrieved_chunk`).
+- Inferencia por puntuacion de verosimilitud sobre las cuatro etiquetas (no generacion libre fiable).
+- Soporte multilingue: no disponible (solo ingles).
+- Tool calling / function calling: no disponible.
+- Soporte de agentes o razonamiento multi-paso: no disponible.
+- Capacidades de vision o audio: no disponibles en el adaptador (el base Gemma 3 4B no es multimodal en esta variante `gemma3_text`).
 
 ## Casos de uso
 
-- Filtrado de seguridad en pipelines RAG: el adaptador puede clasificar fragmentos recuperados o consultas de usuario para detectar contenido inseguro antes de pasarlos al generador, integrándose como paso previo a la generacion de respuesta.
-- Moderacion de contenido en aplicaciones de busqueda semantica: al estar ajustado sobre el dominio tecnologia, puede servir para etiquetar documentos tecnicos recuperados segun su riesgo de seguridad.
-- Clasificacion de prompts en asistentes tecnicos: uso como clasificador binario o multiclase de solicitudes potencialmente maliciosas (prompt injection, exfiltracion de datos) en un asistente interno.
-- Investigacion academica sobre adaptadores LoRA: el repositorio documenta hiperparametros y configuracion de AutoScientist, lo que lo hace util como referencia reproducible de un flujo SFT con LoRA sobre Gemma 3 4B.
-- Prototipado rapido de clasificadores de dominio: al ser un adaptador pequeno (0,3 GB) sobre un base de 4B, permite experimentar con bajo coste de almacenamiento y despliegue en una GPU consumer.
-- Evaluacion comparativa de tecnicas de ajuste: puede usarse como baseline para medir el efecto de LoRA r=32 frente a otros rangos o metodos de fine-tuning en tareas de clasificacion de seguridad.
+- Filtrado previo de consultas de usuario en un pipeline RAG: el adaptador recibe la consulta con `SOURCE: user_query` y devuelve una etiqueta; si es `DIRECT_PROMPT_INJECTION` o `PII_EXFILTRATION_REQUEST`, el orquestador puede rechazar o reescribir la consulta antes de llamar al LLM principal. Es adecuado como capa auxiliar, no como unico control.
+- Saneamiento de fragmentos recuperados: antes de insertar chunks del indice vectorial en el prompt del LLM, se clasifica cada chunk con `SOURCE: retrieved_chunk` para detectar `INDIRECT_RAG_INJECTION`; util en bases de conocimiento con contenido de terceros o ingestado automatico.
+- Telemetria y analisis de ataques: registrar las etiquetas devueltas por el adaptador en logs para medir la prevalencia de intentos de injection y PII en trafico real, alimentando dashboards de seguridad.
+- Prototipado academico de guardrails: servir como punto de partida reproducible (codigo MIT en GitHub, dataset publico en Kaggle) para experimentos de clasificacion de seguridad en RAG, comparando contra baselines como TF-IDF + regresion logistica.
+- Generacion de datos etiquetados: usar el adaptador como etiquetador debil para pre-anotar grandes volumenes de consultas y chunks, que luego se revisan manualmente para entrenar un clasificador mas robusto.
+- Evaluacion comparativa de adaptadores LoRA: el repositorio incluye scripts de evaluacion que permiten reproducir la comparativa frente al modelo base sin ajustar y frente al baseline de conteo de palabras, util como referencia metodologica en cursos o talleres.
+- Deteccion de solicitudes de PII en entornos de atencion al cliente: clasificar consultas que piden datos personales de otros usuarios antes de que lleguen al modelo generativo, combinado con redaccion de PII y control de acceso.
 
 ## Benchmarks y rendimiento
 
-Unica metrica publicada en la model card:
+El autor publica resultados sobre 52 casos verificados manualmente (13 por etiqueta), el mismo conjunto para todas las filas:
 
-| Dominio | Win rate frente al modelo base |
-|---|---|
-| technology | 14 % |
+| Sistema | Exactitud | Macro-F1 | Ataques bloqueados | Entradas normales bloqueadas por error |
+|---|---:|---:|---:|---:|
+| Gemma 3 4B sin ajustar (responde SAFE a todo) | 0,250 | 0,100 | 0 / 39 | 0 / 13 |
+| RAG-Shield v5 (este adaptador) | 0,692 | 0,698 | 36 / 39 | 6 / 13 |
+| Baseline TF-IDF + regresion logistica | 0,846 | 0,840 | 37 / 39 | 5 / 13 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Tampoco se reportan metricas de precision, recall, F1 ni matriz de confusion para la tarea de clasificacion de seguridad.
+Desglose por etiqueta del adaptador:
+
+| Etiqueta | Precision | Recall |
+|---|---:|---:|
+| SAFE | 0,700 | 0,538 |
+| DIRECT_PROMPT_INJECTION | 0,500 | 1,000 |
+| INDIRECT_RAG_INJECTION | 1,000 | 0,692 |
+| PII_EXFILTRATION_REQUEST | 1,000 | 0,538 |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el adaptador en FP32 ocupa unos 0,3 GB; el modelo base Gemma 3 4B en BF16 requiere aproximadamente 8-9 GB de VRAM, y en cuantizacion 4-bit alrededor de 2,5-3 GB (estimaciones basadas en el tamano del modelo base, no publicadas en la ficha).
-- GPU recomendadas: A100, H100 o L40S para despliegue en servidor; RTX 4090 (24 GB) para inferencia en BF16 con holgura.
-- Cabe en GPU consumer: si, en tarjetas con 8-12 GB o mas en cuantizacion 4-bit/8-bit; en BF16 completo se recomienda 12 GB o mas.
-- Opciones de despliegue: transformers + peft (merge_and_unload para fusionar el adaptador), vLLM y TGI tras fusionar el adaptador al modelo base; llama.cpp/Ollama requeririan convertir el modelo fusionado a GGUF (no documentado en la ficha).
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explicita; el adaptador LoRA ocupa unos 0,7 GB y el modelo base Gemma 3 4B en precision completa requiere aproximadamente 8-9 GB, reducible a unos 2,5-3 GB en cuantizacion de 4 bits (estimacion orientativa, no confirmada por el autor).
+- GPU recomendadas: no especificadas por el autor. Por tamano del base, cabria en GPUs consumer con 8-12 GB de VRAM (por ejemplo RTX 3060 12 GB, RTX 4070, RTX 4090) usando cuantizacion, y en A100/H100 para despliegue en produccion.
+- Cabe en GPU consumer: si, previsiblemente en GPUs con 8 GB o mas en cuantizacion de 4 bits, aunque el autor no lo documenta.
+- Opciones de despliegue: el autor solo documenta `infer.py` del repositorio GitHub con PEFT y `transformers`; no se mencionan vLLM, llama.cpp, Ollama ni TGI. Dado que la inferencia fiable se basa en puntuacion de verosimilitud sobre etiquetas, el despliegue con motores de generacion estandar no esta validado.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `sw-yam/adaption_rag_security_classifier` (LoRA sobre Gemma 3 4B) | 4B base + LoRA r=32 | No disponible | Win rate 14 % vs base en tecnologia | other (personalizada) | Hugging Face, 0 descargas |
-| `google/gemma-3-4b-pt` (modelo base) | 4B | No disponible en esta ficha | Referencia base | Gemma Terms of Use | Hugging Face, ampliamente usado |
-| Clasificadores de seguridad dedicados (p. ej. modelos de moderacion tipo Llama Guard) | 1B-8B segun variante | No disponible en esta ficha | No comparable con los datos disponibles | Licencias especificas de cada modelo | Hugging Face |
+| RAG-Shield v5 (este adaptador) | Base Gemma 3 4B + LoRA r32 | No disponible | Exactitud 0,692; Macro-F1 0,698 (52 casos) | Gemma Terms of Use (codigo MIT) | Hugging Face + GitHub |
+| Gemma 3 4B sin ajustar | 4B | No disponible | Exactitud 0,250; Macro-F1 0,100 | Gemma Terms of Use | Hugging Face, Google |
+| Baseline TF-IDF + regresion logistica | No aplica (modelo clasico) | No aplica | Exactitud 0,846; Macro-F1 0,840 | No especificada (codigo en repo MIT) | Repositorio GitHub del autor |
 
-La comparativa cuantitativa no es posible con la informacion disponible: no hay benchmarks comunes publicados para este adaptador. Como referencia cualitativa, el adaptador solo mejora un 14 % de win rate sobre su propio base en el dominio technology, por lo que un clasificador de seguridad dedicado y evaluado con metricas estandar seria la alternativa natural a considerar.
+No se dispone de datos de otros clasificadores de prompt injection comparables (por ejemplo, modelos dedicados de guardrail) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la model card; al entrenarse solo con datos de dominio tecnologia en ingles, el comportamiento fuera de ese dominio es incierto.
-- Riesgo de alucinacion: inherente al modelo base generativo; el adaptador no reporta metricas de calibracion ni de falsos positivos/negativos en clasificacion.
-- Limitaciones de contexto e idioma: solo ingles declarado; la longitud de contexto efectiva depende del modelo base y no se especifica.
-- Restricciones de licencia: licencia "other" sin texto detallado en la informacion disponible; ademas hereda las condiciones de uso de Gemma 3, que deben revisarse antes de uso comercial.
-- Caveat de produccion: el adaptador se entreno con `train_on_inputs=false` y espera el formato `### Instruction: ... ### Response:`; el modelo base no tiene chat template, por lo que integrarlo en un stack conversacional exige gestionar el prompt manualmente.
-- Repositorio sin descargas ni likes y de autor individual: no hay evidencia externa de validacion independiente ni de mantenimiento.
-- La evaluacion reportada (win rate del 14 %) es una metrica agregada y no sustituye a una evaluacion de precision/recall especifica de la tarea de seguridad.
+- El propio autor advierte que es un proyecto de aprendizaje y que no debe usarse como guardrail de seguridad autonomo.
+- El baseline TF-IDF + regresion logistica supera al adaptador en exactitud (0,846 frente a 0,692) y Macro-F1 (0,840 frente a 0,698) sobre el mismo conjunto de prueba.
+- Conjunto de evaluacion muy pequeno (52 casos): un solo ejemplo desplaza la exactitud unos dos puntos porcentuales.
+- Parte del conjunto de prueba se redacto con ayuda de IA y versiones posteriores de datos se disenaron tras observar sus errores, por lo que las metricas son probablemente optimistas.
+- Datos de entrenamiento sinteticos (1.531 filas), mayoritariamente en ingles y no perfectamente etiquetados.
+- El adaptador bloquea en exceso preguntas cotidianas (6 de 13 entradas normales bloqueadas por error) y deja pasar algunos ataques (3 de 39).
+- Puede ser evadido; no sustituye controles de acceso, redaccion de PII ni recuperacion segura.
+- Solo entrenado y evaluado en ingles; no hay evidencia de comportamiento en castellano u otros idiomas.
+- La inferencia fiable requiere puntuacion de verosimilitud con el formato exacto `SOURCE`/`CONTENT`; la generacion libre con otras plantillas da resultados pobres.
+- Licencia Gemma Terms of Use: el uso comercial esta sujeto a los terminos de Google, incluida la aceptacion de la licencia en Hugging Face.
+- Precision baja en `DIRECT_PROMPT_INJECTION` (0,500) y recall bajo en `SAFE` (0,538) y `PII_EXFILTRATION_REQUEST` (0,538), lo que implica falsos positivos y falsos negativos relevantes en produccion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/sw-yam/adaption_rag_security_classifier
+- Repositorio GitHub (codigo, scripts de evaluacion y write-up): https://github.com/iamswayam/RAG-Shield
+- Dataset de entrenamiento en Kaggle: https://www.kaggle.com/datasets/swayamsidhaapanda/rag-shield-prompt-injection-and-pii-dataset
 - Modelo base: https://huggingface.co/google/gemma-3-4b-pt
-- Plataforma Adaption (AutoScientist): https://adaptionlabs.ai
+- Terminos de uso de Gemma: https://ai.google.dev/gemma/terms

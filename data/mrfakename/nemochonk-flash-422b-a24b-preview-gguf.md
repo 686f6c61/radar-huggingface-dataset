@@ -2,50 +2,50 @@
 
 ## Resumen
 
-NemoChonk-Flash-422B-A24B-Preview-GGUF es una conversion a formato GGUF del modelo mistralai/NemoChonk-Flash-422B-A24B-Preview, publicada por el usuario mrfakename en Hugging Face. Por el nombre del repositorio se deduce que se trata de un modelo de tipo Mixture of Experts (MoE) con 422.000 millones de parametros totales y 24.000 millones activos por token, aunque la model card no aporta confirmacion tecnica explicita.
+NemoChonk-Flash-422B-A24B-Preview-GGUF es la version cuantizada en formato GGUF del modelo mistralai/NemoChonk-Flash-422B-A24B-Preview, publicado por el usuario mrfakename. Se trata de un modelo de lenguaje de tipo Mixture of Experts (MoE) con aproximadamente 422.000 millones de parametros totales y unos 24.000 millones activos por token, disenado por Mistral bajo la arquitectura interna "mistral5". El modelo original forma parte de la familia Mistral 5 y esta pensado para cargas conversacionales y de razonamiento con una ventana de contexto de hasta 1 millon de tokens.
 
-El repositorio se encuentra en estado "in progress", con la model card reducida a un aviso de que los pesos se subiran proximamente. No hay informacion sobre arquitectura detallada, datos de entrenamiento, benchmarks ni capacidades declaradas. Su relevancia actual es limitada: se trata de una publicacion preliminar, con cero descargas y cero likes en el momento de la consulta, y sin documentacion tecnica verificable.
+La relevancia de este repositorio es que ofrece cuantizaciones listas para usar con llama.cpp, incluyendo una variante MXFP4_MOE que preserva sin perdidas los expertos enrutados nativos en MXFP4 de Mistral, lo que reduce el peso de 1504 GB del repositorio completo a unos 233 GB en la cuantizacion recomendada. Ademas, el modelo emplea innovaciones poco habituales como atencion lineal Gated DeltaProduct, conexiones residuales anchas de tres flujos y un enrutador MoE con sesgo en espacio logit.
 
-La licencia declarada es la mistral-5-ecosystem-open-weight-license, que condiciona el uso comercial y la redistribucion, y el modelo base pertenece a la familia Mistral. Cualquier evaluacion tecnica seria de este modelo deberia posponerse hasta que el autor complete la subida de pesos y documentacion.
+Es importante senalar que la arquitectura "mistral5" no esta todavia integrada en el llama.cpp upstream, por lo que es necesario compilar una bifurcacion especifica (fakerybakery/llama.cpp, rama nemochonk) para ejecutarlo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (inferida del nombre; no confirmada en la model card) |
-| Parametros totales | 422B (segun el nombre del repositorio) |
-| Parametros activos | 24B (segun el nombre del repositorio) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (formato GGUF; niveles concretos no especificados) |
-| Idiomas soportados | no disponible |
-| Licencia | mistral-5-ecosystem-open-weight-license (etiquetada como "other") |
-| Formato de pesos | GGUF |
+| Arquitectura | mistral5 (transformer MoE con atencion lineal Gated DeltaProduct, Wide Residual de 3 flujos, NoPE Sparse MQA + DSA Lightning Indexer, Latent Shortcut MoE) |
+| Parametros totales | 422.234.747.435 (~422B) |
+| Parametros activos | ~24B (MoE) |
+| Longitud de contexto | 1 millon de tokens (modelo base); ejemplos de ejecucion con 32.768 |
+| Tipos de cuantizacion | MXFP4_MOE (recomendada), Q3_K_M, Q4_K_M, Q6_K, Q8_0 |
+| Idiomas soportados | en, fr, de, es, pt, it, ja, ko, ru, zh |
+| Licencia | mistral-5-ecosystem-open-weight-license (other) |
+| Formato de pesos | GGUF (dividido en shards de <=40 GB) |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion disponible sobre la arquitectura interna del modelo base mistralai/NemoChonk-Flash-422B-A24B-Preview. El nombre del repositorio sugiere un diseno MoE con 422B parametros totales y 24B activos, pero la model card no lo confirma ni detalla el numero de expertos, el enrutador, la atencion utilizada (full, sliding window, linear) ni la longitud de contexto.
+El modelo base emplea la arquitectura mistral5, que combina atencion lineal Gated DeltaProduct con P=3 pasos Householder y decay_lower_bound=-20.0, conexiones residuales anchas de tres flujos (Wide Residual), atencion NoPE Sparse MQA con un indexador DSA Lightning Indexer, un MoE con Latent Shortcut y sesgo de enrutador en espacio logit, y activaciones Clamped ReLU². El modelo es de tipo MoE con ~422B parametros totales y ~24B activos por token, lo que permite un coste de inferencia por token mucho menor que el de un modelo denso de ese tamano.
 
-Tampoco se dispone de datos sobre el entrenamiento: numero de tokens, composicion del dataset, uso de RLHF, DPO u otras tecnicas de alineacion, ni innovaciones tecnicas destacables. La model card del repositorio GGUF unicamente indica "In progress, will be uploaded shortly", sin contenido tecnico adicional.
+La cuantizacion GGUF de mrfakename mantiene sin cuantizar (F32/BF16) los tensores sensibles de control, enrutamiento e indexacion (indexer.*, wide_res*, ssm_alpha, ssm_beta, ssm_conv1d, ffn_gate_inp), y mantiene las proyecciones latentes del MoE (ffn_routed_down, ffn_routed_up) a Q8_0 o superior. La variante MXFP4_MOE conserva los expertos enrutados nativos en MXFP4 sin perdidas y cuantiza los no-expertos a Q8_0. No se dispone de datos sobre el numero de tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- No se han declarado capacidades en la informacion disponible.
-- Por el nombre del modelo base (familia Mistral) cabe esperar generacion de texto y razonamiento, pero no hay confirmacion documental.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (vision, audio, modo de razonamiento con etiquetas think, etc.): no disponible.
+- Generacion de texto conversacional en diez idiomas (en, fr, de, es, pt, it, ja, ko, ru, zh).
+- Razonamiento y matematicas (el ejemplo de la model card consulta cuantos primos hay por debajo de 100).
+- Capacidad de contexto muy largo (hasta 1M tokens en el modelo base).
+- Soporte de tool calling y function calling a traves de plantilla Jinja (--jinja en llama.cpp).
+- Capacidad de agentes y razonamiento multi-paso (por el diseno conversacional y la ventana extensa).
+- El modelo base incluye proyector de vision (mmproj) y cabeza de decodificacion especulativa (mtp_*), aunque no se incluyen en estos GGUF (son solo texto).
+- Atencion lineal que reduce el coste computacional frente a atencion cuadratica en contextos largos.
 
 ## Casos de uso
 
-Dado que el repositorio no contiene pesos ni documentacion tecnica, no es posible recomendar casos de uso concretos con garantias. A modo de orientacion general, si el modelo base resulta ser un MoE de 422B/24B como sugiere el nombre, los escenarios tipicos serian:
-
-- Inferencia en servidores con multiples GPU: un MoE de 422B totales y 24B activos permite throughput alto con coste de computo por token similar a un modelo denso de 24B, adecuado para servir a muchos usuarios concurrentes con vLLM.
-- Despliegue en local con cuantizacion GGUF: el formato GGUF permite ejecutar el modelo con llama.cpp u Ollama en estaciones de trabajo con RAM suficiente, aunque 422B totales exigen cientos de GB incluso en cuantizaciones agresivas.
-- Evaluacion comparativa de MoE grandes: util como referencia para medir el equilibrio entre parametros totales y activos frente a alternativas densas.
-- Generacion de codigo y asistencia tecnica: si el modelo base hereda las capacidades de la familia Mistral, podria integrarse en pipelines de desarrollo, aunque no hay evidencia publicada que lo respalde.
-- Procesamiento de documentos largos: condicionado a que la longitud de contexto real del modelo base sea suficiente, dato no disponible.
-- Investigacion sobre cuantizacion de MoE: el repositorio puede servir para estudiar el impacto de GGUF en modelos con enrutamiento disperso.
+- Atencion al cliente automatizada: con hasta 1M tokens de contexto en el modelo base, puede gestionar conversaciones multi-turno muy largas manteniendo el historial completo sin truncar, y su soporte multilingue en diez idiomas cubre mercados internacionales.
+- Generacion de codigo en produccion: soporta tool calling via plantilla Jinja, integrable en pipelines de CI/CD con llama-server en modo compatible con la API de OpenAI.
+- Asistentes de investigacion con documentos extensos: la ventana de 1M tokens permite ingerir libros, informes o bases de codigo completos en una sola pasada.
+- Razonamiento matematico y analisis tecnico: el ejemplo de la model card (primos por debajo de 100) ilustra su uso para consultas de calculo y logica.
+- Despliegue en entornos con recursos limitados mediante cuantizacion: la variante MXFP4_MOE (233 GB) o Q3_K_M (210 GB) permite servir el modelo en infraestructura con menos VRAM que el BF16 original.
+- Servidores conversacionales self-hosted: llama-server con --jinja expone un endpoint compatible con OpenAI para integrar en aplicaciones existentes.
+- Agentes multi-paso: la combinacion de contexto largo y tool calling lo hace adecuado para agentes que encadenan llamadas a herramientas.
 
 ## Benchmarks y rendimiento
 
@@ -53,34 +53,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precision. Como referencia teorica, 422B parametros en FP16 requieren aproximadamente 844 GB; en cuantizacion de 4 bits, alrededor de 210-230 GB, y en 2 bits, en torno a 105-120 GB. Estas cifras son estimaciones basadas en el nombre del modelo, no datos confirmados.
-- GPU recomendadas: no disponible. Para el rango de 422B se necesitarian nodos multi-GPU (por ejemplo, 8x H100 80GB o 8x A100 80GB) en cuantizaciones bajas.
-- GPU de consumo: no es viable en tarjetas como RTX 4090 (24 GB) ni en configuraciones de consumo tipicas, salvo con cuantizaciones extremas y offloading masivo a RAM/SSD.
-- Opciones de despliegue: llama.cpp, Ollama y otros motores compatibles con GGUF; vLLM o TGI requeririan pesos en safetensors del modelo base, no disponibles en este repositorio.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: depende de la cuantizacion. MXFP4_MOE ~233 GB, Q3_K_M ~210 GB, Q4_K_M ~264 GB, Q6_K ~347 GB, Q8_0 ~449 GB. Con ~24B parametros activos, la memoria de trabajo adicional por token es menor que en un modelo denso de 422B.
+- GPU recomendadas: no se especifican en la informacion; por tamano, se requiere un nodo multi-GPU de gama alta (varios A100/H100 de 80 GB, o configuraciones equivalentes) para cualquiera de las cuantizaciones.
+- No cabe en GPU consumer: incluso la cuantizacion mas pequena (Q3_K_M, 210 GB) excede la VRAM de cualquier GPU consumer individual (RTX 4090 = 24 GB).
+- Opciones de despliegue: llama.cpp (rama nemochonk de fakerybakery, con soporte CUDA o Metal), llama-cli y llama-server (API compatible con OpenAI).
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| NemoChonk-Flash-422B-A24B-Preview-GGUF | 422B totales / 24B activos (segun nombre) | no disponible | mistral-5-ecosystem-open-weight-license | Repositorio GGUF sin pesos todavia |
-| mistralai/NemoChonk-Flash-422B-A24B-Preview | 422B totales / 24B activos (segun nombre) | no disponible | mistral-5-ecosystem-open-weight-license | Modelo base referenciado |
-| Alternativas MoE de gran escala | no disponible | no disponible | no disponible | no disponible |
+| NemoChonk-Flash-422B-A24B-Preview-GGUF | ~422B total / ~24B activos | 1M (base) | mistral-5-ecosystem-open-weight-license | GGUF en HF |
+| NemoChonk-Nano-95B-A7B-Preview-GGUF | ~95B total / ~7B activos | no disponible | misma licencia (familia Mistral 5) | GGUF en HF |
+| mistralai/NemoChonk-Flash-422B-A24B-Preview | ~422B total / ~24B activos | 1M | mistral-5-ecosystem-open-weight-license | pesos originales en HF |
 
-No se dispone de datos suficientes para comparar rendimiento con modelos de la misma categoria.
+No se dispone de datos de rendimiento comparativo ni de otros modelos de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Repositorio incompleto: la model card indica explicitamente "In progress, will be uploaded shortly", por lo que los pesos pueden no estar disponibles o estar incompletos.
-- Sin documentacion tecnica: no hay informacion sobre contexto, idiomas, cuantizaciones concretas ni capacidades, lo que impide evaluar su idoneidad para produccion.
-- Sin benchmarks: no existen resultados publicados que permitan estimar calidad o rendimiento.
-- Licencia restrictiva: la mistral-5-ecosystem-open-weight-license ("other") impone condiciones para uso comercial y redistribucion que deben revisarse antes de cualquier despliegue.
-- Riesgo de alucinacion y sesgos: no evaluables sin documentacion ni pruebas.
-- Requisitos de hardware extremos: con 422B parametros totales, el modelo no es desplegable en hardware de consumo.
-- Cero adopcion registrada: cero descargas y cero likes en el momento de la consulta, lo que sugiere ausencia de validacion por la comunidad.
+- Requiere una bifurcacion especifica de llama.cpp (fakerybakery/llama.cpp, rama nemochonk); no funciona con llama.cpp upstream.
+- Los GGUF son solo texto: no incluyen el proyector de vision (mmproj) ni la cabeza de decodificacion especulativa (mtp_*).
+- La licencia mistral-5-ecosystem-open-weight-license es de tipo "other" y puede imponer restricciones de uso comercial; hay que revisar LICENSE.md antes de desplegar en produccion.
+- Riesgo de alucinacion no cuantificado en la informacion disponible.
+- Sesgos conocidos no documentados en la informacion proporcionada.
+- El enorme tamano (>=210 GB) limita su despliegue a infraestructura multi-GPU de gama alta.
+- La cuantizacion Q6_K y Q8_0 parten de expertos originalmente en MXFP4, por lo que no recuperan precision mas alla de la fuente.
+- Los ejemplos de ejecucion usan -c 32768 aunque el modelo base admite 1M de contexto; el rendimiento real con contextos muy largos no esta documentado.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mrfakename/NemoChonk-Flash-422B-A24B-Preview-GGUF
+- Repositorio GGUF: https://huggingface.co/mrfakename/NemoChonk-Flash-422B-A24B-Preview-GGUF
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Flash-422B-A24B-Preview
-- Licencia mistral-5-ecosystem-open-weight-license: no disponible en la informacion proporcionada
+- Version HF Transformers: https://huggingface.co/mrfakename/NemoChonk-Flash-422B-A24B-Preview-HF
+- Bifurcacion llama.cpp (rama nemochonk): https://github.com/fakerybakery/llama.cpp/tree/nemochonk
+- Hermano Nano 95B GGUF: https://huggingface.co/mrfakename/NemoChonk-Nano-95B-A7B-Preview-GGUF
+- Licencia: LICENSE.md en el repositorio del modelo

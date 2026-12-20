@@ -2,101 +2,104 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-W4A8-AutoRound es un checkpoint cuantizado del modelo Qwen/Qwen4-35B-A3B, publicado por Lumnus. Se trata de un modelo MoE (Mixture of Experts) multimodal de tipo image-text-to-text, cuantizado con AutoRound en formato compressed-tensors con esquema W4A8: expertos enrutados en INT4, partes densas, cabeza MTP y tabla PLE n-gram en INT8, y activaciones INT8 dinamicas por token. El router y la torre de vision se mantienen en BF16.
+Qwen4-35B-A3B-W4A8-AutoRound es un checkpoint cuantizado del modelo Qwen/Qwen4-35B-A3B, desarrollado por el usuario Lumnus mediante una bifurcación propia de la herramienta Intel AutoRound. El modelo base es un transformer de tipo MoE (Mixture of Experts) con 35.000 millones de parámetros totales y aproximadamente 3.000 millones activos por token, orientado a tareas de imagen-texto-a-texto (image-text-to-text) y conversación. La cuantización aplicada es W4A8: los expertos enrutados se almacenan en int4, mientras que las partes densas, la cabeza MTP (multi-token prediction) y la tabla n-gram PLE se guardan en INT8, con activaciones dinámicas INT8 por token. El router y la torre de visión permanecen en BF16, igual que en el modelo base.
 
-El checkpoint esta pensado como una version universal, no ligada a un motor o GPU concreto, que puede cargarse en vLLM o cualquier motor que lea checkpoints AutoRound/compressed-tensors INT4/INT8 sobre GPUs con matematicas INT8 e INT4 (Intel, AMD, NVIDIA Ampere en adelante). Su relevancia actual radica en que permite ejecutar un modelo MoE de 35B parametros totales con solo 3B activos en hardware de consumo o aceleradores Intel Arc, manteniendo una ventana de contexto muy grande (hasta 262.144 tokens segun el kit del autor) y decodificacion especulativa.
-
-El modelo base pertenece a la familia Qwen4 de Qwen, con licencia Apache 2.0, y este checkpoint derivado conserva dicha licencia.
+La relevancia de este checkpoint radica en que reduce el tamaño del repositorio a 42,9 GB (frente al peso completo en BF16 del modelo base) manteniendo un formato estándar `compressed-tensors` que puede ejecutarse en GPUs con soporte de matemáticas INT8 e INT4: Intel, AMD y NVIDIA Ampere (RTX 3090) en adelante. Sin embargo, requiere un motor de inferencia modificado (la bifurcación `l35` de Lumnus/vllm) para cargar la tabla PLE en INT8, ya que vLLM estándar no incluye un loader para ella en ninguna GPU. El checkpoint está pensado para despliegues en Intel Arc Pro B70 y entornos con vLLM personalizado, y su licencia es Apache 2.0 heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts) multimodal image-text-to-text, transformers |
-| Parametros totales | 35B (segun nombre del modelo; recuento no verificado) |
-| Parametros activos | 3B (segun nombre del modelo; no verificado) |
-| Longitud de contexto | Hasta 262.144 tokens (segun configuracion del kit en Intel Arc Pro B70); valor nativo del base no disponible |
-| Tipos de cuantizacion | W4A8: INT4 en expertos enrutados, INT8 (W8A8) en partes densas, cabeza MTP y tabla PLE n-gram; activaciones INT8 dinamicas por token; router y torre de vision en BF16 |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer MoE (qwen4_moe) con cabeza MTP y tabla n-gram PLE |
+| Parametros totales | 35B (aproximado, segun nombre del modelo; recuento sin verificar) |
+| Parametros activos | ~3B (A3B, segun nombre del modelo; no verificado) |
+| Longitud de contexto | Hasta 262.144 tokens en configuracion de 1 tarjeta Arc Pro B70 (segun kit); no especificado en la model card para otras configuraciones |
+| Tipos de cuantizacion | W4A8: int4 en expertos enrutados, INT8 en partes densas, cabeza MTP y tabla PLE; activaciones INT8 dinamicas por token; router y vision tower en BF16 |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (compressed-tensors); tabla PLE INT8 en `ple_ngram_int8_rowscale.safetensors` |
+| Formato de pesos | safetensors en formato compressed-tensors; tabla PLE en `ple_ngram_int8_rowscale.safetensors` (21,1 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer MoE multimodal con 35B parametros totales y 3B activos, capaz de procesar texto e imagenes (pipeline image-text-to-text). Incluye una cabeza MTP (Multi-Token Prediction) integrada y una tabla PLE n-gram. La cuantizacion se realizo con un fork de AutoRound de Lumnus, ejecutando el redondeo de activaciones INT8 dentro del bucle de ajuste durante 200 iteraciones. El resultado es un checkpoint compressed-tensors con expertos enrutados en INT4, partes densas en INT8, y router y torre de vision sin cuantizar en BF16.
+El modelo base Qwen4-35B-A3B emplea una arquitectura transformer de mezcla de expertos (MoE) con aproximadamente 35.000 millones de parametros totales y unos 3.000 millones activos por token. Incluye una cabeza MTP (multi-token prediction) para decodificacion especulativa integrada y una tabla n-gram PLE (probablemente "positional language embedding" o similar) que actua como componente adicional de modelado. La torre de vision permite el procesamiento de imagenes en la pipeline image-text-to-text. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base, ya que la model card proporcionada no lo detalla.
 
-No se dispone en la informacion proporcionada de datos sobre el numero de tokens de entrenamiento, composicion del dataset, ni si el modelo base empleo RLHF o DPO. La innovacion tecnica destacable del checkpoint es la combinacion W4A8 con activaciones INT8 dinamicas por token, que reduce el peso del modelo a 42,9 GB en el repositorio y permite decodificacion especulativa mediante un drafter INT8 (Dflash2) o la cabeza MTP integrada.
+La cuantizacion se realizo con una bifurcacion de Intel AutoRound desarrollada por Lumnus, que incorpora el redondeo de activaciones INT8 dentro del bucle de ajuste (200 iteraciones). El resultado es un checkpoint universal no ligado a una GPU concreta: los pesos INT4/INT8 en formato compressed-tensors pueden ejecutarse en cualquier GPU con matematicas INT8 e INT4 (Intel, AMD, NVIDIA Ampere RTX 3090 y posteriores). La innovacion tecnica destacable es la tabla PLE en INT8 con escala float32 por fila (`x = q * scale`), que reduce el almacenamiento a 21,1 GB, pero exige un loader especifico que solo esta implementado en la bifurcacion `l35` de Lumnus/vllm para GPUs Intel; para NVIDIA o AMD seria necesario portar dicho loader. Ademas, se soporta decodificacion especulativa mediante un drafter externo (Lumnus/Qwen4-35B-A3B-Dflash2-INT8) o mediante la cabeza MTP INT8 integrada.
 
 ## Capacidades
 
-- Generacion de texto conversacional en modo chat.
-- Procesamiento multimodal image-text-to-text (torre de vision presente en el checkpoint, aunque el autor indica que no ha sido probada).
-- Razonamiento y modo thinking (el encoder de chat base rechaza algunos valores de `reasoning_effort`, que deben mapearse en la pasarela).
-- Decodificacion especulativa mediante drafter INT8 Dflash2 o cabeza MTP integrada.
-- Soporte de contexto largo: hasta 262.144 tokens en la configuracion del kit para Intel Arc Pro B70.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Generacion de texto conversacional y razonamiento, con modo "thinking" desactivable (los resultados reportados se midieron con thinking off).
+- Procesamiento de imagen y texto (pipeline image-text-to-text), aunque la vision esta presente en el checkpoint pero no ha sido probada segun la model card.
+- Generacion de codigo y matemáticas (se reportan resultados en MMLU y TruthfulQA, y un conjunto de codigo para decodificacion).
+- Decodificacion especulativa mediante cabeza MTP integrada o drafter DFlash2 INT8 externo.
+- Capacidades multilingues: no disponibles (no se especifican idiomas soportados).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Contexto largo: hasta 262.144 tokens en configuracion de 1 tarjeta Arc Pro B70 segun el kit; capacidad de KV cache de 2.533.834 tokens en configuracion de 2 tarjetas.
+- Modo de razonamiento: la model card advierte que el encoder de chat del modelo base rechaza algunos valores de `reasoning_effort`, por lo que deben mapearse en la pasarela.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto muy largo (hasta 262.144 tokens en configuracion kit), lo que permite mantener historiales extensos y documentos de referencia en la misma ventana.
-- Generacion de codigo en produccion: con decodificacion especulativa alcanza 373,7 tok/s en conjuntos de codigo sobre 2x Arc Pro B70, adecuado para autocompletado e integracion en pipelines de CI/CD.
-- Asistentes con documentos largos: la ventana de contexto extendida y la capacidad de procesar texto e imagen permiten analizar informes, manuales o capturas en una sola pasada.
-- Despliegue en hardware Intel Arc: el checkpoint esta optimizado para Intel Arc Pro B70 con el kit b70-flash-next, permitiendo servir el modelo en 1 o 2 tarjetas con presets ajustados.
-- Razonamiento multi-paso con thinking: el modo thinking y la cabeza MTP permiten tareas de razonamiento encadenado con latencia reducida gracias a la decodificacion especulativa.
-- Inferencia en GPUs de consumo: al ser INT4/INT8 con 3B parametros activos, puede ejecutarse en GPUs NVIDIA Ampere (RTX 3090) y posteriores, asi como en AMD e Intel con matematicas INT8/INT4.
-- Evaluacion de modelos cuantizados: sirve como referencia para comparar tecnicas AutoRound W4A8 frente a otras cuantizaciones sobre el mismo modelo base.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto largo gracias a su ventana de hasta 262.144 tokens (en configuracion Intel Arc Pro B70) y su naturaleza conversacional, lo que permite mantener historiales extensos sin truncamiento agresivo.
+- Generacion de codigo en produccion: el checkpoint reporta 373,7 tok/s en decodificacion sobre un conjunto de codigo con 5,58 tokens por paso de draft, lo que lo hace adecuado para asistentes de codigo integrados en pipelines de CI/CD o IDEs con requisitos de baja latencia.
+- Despliegue en hardware Intel Arc: el kit Lumnus/b70-flash-next incluye presets ajustados para Arc Pro B70 (1 o 2 tarjetas), permitiendo ejecutar el modelo en estaciones de trabajo con GPUs Intel y contexto de 262.144 tokens.
+- Procesamiento de documentos con imagenes: al ser un modelo image-text-to-text, puede emplearse en extraccion de informacion de documentos escaneados o capturas, aunque la vision no ha sido validada y requiere pruebas previas en produccion.
+- Razonamiento y respuesta a preguntas con contexto largo: los resultados de MMLU (0,789) y TruthfulQA MC1 (0,799) indican un rendimiento solido en tareas de conocimiento y veracidad, adecuado para sistemas de QA sobre corpus extensos.
+- Decodificacion especulativa de alto rendimiento: combinado con el drafter DFlash2 INT8, alcanza 373,7 tok/s en codigo y 133,4 tok/s en prosa, lo que lo hace apto para servicios de generacion de texto en tiempo real con throughput elevado.
+- Prototipado de agentes con contexto masivo: la capacidad de KV cache de 2,5 millones de tokens en 2 tarjetas permite experimentar con agentes que mantienen estado a largo plazo, aunque el soporte de tool calling no esta documentado.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor sobre 2x Intel Arc Pro B70, motor kit `l35` (linea vLLM 0.35.0rc2), atencion densa, drafter DFlash2 INT8, thinking desactivado:
+Resultados medidos en 2 x Intel Arc Pro B70 con el motor `l35` (linea vLLM 0.35.0rc2), atencion densa, drafter DFlash2 INT8 y thinking desactivado:
 
 | Medida | Resultado |
 |---|---|
 | MMLU (800) | 0,789 |
 | TruthfulQA MC1 (790) | 0,799 |
-| Decode, conjunto de codigo | 373,7 tok/s (5,58 tokens por paso de draft) |
-| Decode, conjunto de prosa | 133,4 tok/s (2,05 tokens por paso de draft) |
-| Prompt de 32K, time to first token | 3,36 s (9.477 tok/s) |
+| Decodificacion, conjunto de codigo | 373,7 tok/s (5,58 tokens por paso de draft) |
+| Decodificacion, conjunto de prosa | 133,4 tok/s (2,05 tokens por paso de draft) |
+| Prompt de 32K, tiempo hasta primer token | 3,36 s (9.477 tok/s) |
 | Capacidad de KV cache | 2.533.834 tokens |
 
-No se han publicado resultados de benchmarks adicionales (HumanEval, GSM8K, etc.) en la informacion disponible.
+No se han publicado resultados de benchmarks adicionales (como HumanEval o GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio ocupa 42,9 GB en safetensors; la tabla PLE INT8 supone 21 GB. La VRAM real depende de la longitud de contexto y del KV cache.
-- GPU recomendadas: Intel Arc Pro B70 (1 o 2 tarjetas con el kit b70-flash-next), NVIDIA Ampere (RTX 3090) y posteriores, AMD e Intel con soporte de matematicas INT8 e INT4.
-- Cabe en GPU de consumo: si, en GPUs con al menos ~48 GB de VRAM o mediante configuraciones multi-tarjeta; en una sola RTX 3090 de 24 GB no cabe el checkpoint completo sin offload.
-- Opciones de despliegue: vLLM (`vllm serve Lumnus/Qwen4-35B-A3B-W4A8-AutoRound --trust-remote-code`), kit l35 para Intel Arc Pro B70; compatible con motores que lean compressed-tensors INT4/INT8.
-- Latencia y throughput estimados: 373,7 tok/s en codigo y 133,4 tok/s en prosa sobre 2x Arc Pro B70; TTFT de 3,36 s para un prompt de 32K a 9.477 tok/s.
+- VRAM estimada para inferencia: el repositorio ocupa 42,9 GB, de los cuales 21,1 GB corresponden a la tabla PLE en INT8. Con cuantizacion W4A8, se estima que la inferencia requiere al menos ~45-50 GB de VRAM para pesos mas overhead, aunque no se proporciona una cifra oficial.
+- GPU recomendadas: Intel Arc Pro B70 (configuracion validada con 1 o 2 tarjetas), NVIDIA Ampere (RTX 3090) o posteriores, AMD con soporte INT8/INT4. La model card indica que es un checkpoint universal para GPUs con matematicas INT8 e INT4.
+- Cabe en consumer GPU: si, en GPUs consumer con suficiente VRAM (por ejemplo, RTX 3090 de 24 GB no seria suficiente para el checkpoint completo de 42,9 GB; se requeririan GPUs de 48 GB o configuraciones multi-GPU). No se confirma compatibilidad con GPUs de 24 GB.
+- Opciones de despliegue: vLLM (bifurcacion `l35` de Lumnus/vllm con `--trust-remote-code` y configuracion `--engram-config`), kit Lumnus/b70-flash-next para Intel Arc Pro B70. No se mencionan llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: 3,36 s de tiempo hasta primer token para un prompt de 32K (9.477 tok/s de prefill); 373,7 tok/s en decodificacion de codigo y 133,4 tok/s en prosa, medidos en 2 x Arc Pro B70 con drafter DFlash2 INT8.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-W4A8-AutoRound (este) | 35B totales / 3B activos (no verificado) | Hasta 262.144 (kit) | MMLU 0,789; TruthfulQA 0,799 (2x Arc Pro B70) | Apache 2.0 | Hugging Face, vLLM |
-| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos | no disponible | no disponible en esta ficha | Apache 2.0 | Hugging Face |
-| Lumnus/Qwen4-35B-A3B-Dflash2-INT8 (drafter) | no disponible | no disponible | no disponible | Apache 2.0 | Hugging Face |
-| RadixArk/Qwen4-35B-A3B-Dflash2 (drafter upstream) | no disponible | no disponible | no disponible | Apache 2.0 | Hugging Face |
+| Qwen4-35B-A3B-W4A8-AutoRound (este) | 35B totales / ~3B activos | Hasta 262.144 tokens (config. Arc Pro B70) | MMLU 0,789; TruthfulQA 0,799; 373,7 tok/s en codigo | Apache 2.0 | Hugging Face; requiere vLLM fork `l35` |
+| Qwen/Qwen4-35B-A3B (base) | 35B totales / ~3B activos | No disponible | No disponible | Apache 2.0 | Hugging Face; formato BF16, tabla PLE BF16 |
+| Lumnus/Qwen4-35B-A3B-Dflash2-INT8 (drafter) | No disponible | No disponible | No disponible | Apache 2.0 | Hugging Face; drafter para decodificacion especulativa |
 
-No se dispone de datos de benchmarks de los modelos comparables en la informacion proporcionada, por lo que la comparativa se limita a parametros, contexto y licencia.
+No se dispone de datos de benchmarks de los modelos comparables en la informacion proporcionada, por lo que la comparativa de rendimiento se limita al checkpoint cuantizado.
 
 ## Limitaciones y advertencias
 
-- La torre de vision esta presente en el checkpoint pero no ha sido probada; el motor medido solo ejecuta lenguaje.
-- El encoder de chat base rechaza algunos valores de `reasoning_effort`; es necesario mapearlos en la pasarela.
-- El recuento de parametros (35B totales / 3B activos) procede del nombre del modelo y no esta verificado; no debe inferirse tamano de pesos ni VRAM a partir de el.
-- No se dispone de informacion sobre idiomas soportados, sesgos conocidos ni riesgo de alucinacion especifico del modelo base.
-- La licencia Apache 2.0 permite uso comercial, pero el checkpoint es derivado y modifica los pesos; se debe conservar la atribucion al modelo base y a las herramientas de cuantizacion.
-- Lumnus no esta afiliado a Qwen, Intel ni al proyecto vLLM.
-- El rendimiento medido corresponde a una configuracion concreta (2x Arc Pro B70, kit l35, drafter DFlash2); en otros hardware o motores los valores pueden variar.
+- La vision esta presente en el checkpoint pero no ha sido probada; el motor medido solo ejecuta lenguaje. No se recomienda su uso en produccion para tareas de imagen sin validacion previa.
+- El encoder de chat del modelo base rechaza algunos valores de `reasoning_effort`; es necesario mapearlos en la pasarela de inferencia.
+- La tabla PLE en INT8 requiere un loader especifico que solo esta implementado en la bifurcacion `l35` de Lumnus/vllm para GPUs Intel; para NVIDIA o AMD es necesario portar el loader. vLLM estandar no puede cargarla en ninguna GPU.
+- El recuento de parametros no esta verificado; no se deben inferir tamanos de pesos ni VRAM a partir del nombre del modelo.
+- No se especifican los idiomas soportados, por lo que el rendimiento multilingue es desconocido.
+- No hay informacion sobre sesgos conocidos ni sobre riesgos de alucinacion especificos del checkpoint.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo es derivado de Qwen4-35B-A3B y conserva la licencia del base; Lumnus no esta afiliado a Qwen, Intel ni al proyecto vLLM.
+- El checkpoint es una modificacion de pesos del modelo base; los resultados de benchmarks corresponden a la configuracion concreta medida (2 x Arc Pro B70, drafter DFlash2 INT8, thinking off) y pueden variar en otros entornos.
+- No se documenta soporte de tool calling ni de agentes multi-paso, lo que limita su uso en flujos agenticos sin validacion adicional.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Lumnus/Qwen4-35B-A3B-W4A8-AutoRound
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Drafter: https://huggingface.co/Lumnus/Qwen4-35B-A3B-Dflash2-INT8
-- Drafter upstream: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
-- Fork AutoRound de Lumnus: https://github.com/Lumnus/auto-round
-- Kit Intel Arc Pro B70: https://github.com/Lumnus/b70-flash-next
+- Bifurcacion AutoRound de Lumnus: https://github.com/Lumnus/auto-round
+- Kit para Intel Arc Pro B70: https://github.com/Lumnus/b70-flash-next
+- Documentacion de la tabla PLE INT8: https://github.com/Lumnus/b70-flash-next/blob/main/docs/ple-int8.md
+- Bifurcacion vLLM `l35`: https://github.com/Lumnus/vllm/tree/l35
+- Drafter DFlash2 INT8: https://huggingface.co/Lumnus/Qwen4-35B-A3B-Dflash2-INT8
+- Drafter upstream (RadixArk): https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
 - Intel AutoRound: https://github.com/intel/auto-round

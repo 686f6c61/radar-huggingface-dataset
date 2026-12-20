@@ -2,108 +2,112 @@
 
 ## Resumen
 
-Ling-3.2-flash-EXL3-3bpw-mcg-sw4 es una cuantización EXL3 de precisión mixta del modelo multimodal inclusionAI/Ling-3.2-flash, publicada por el usuario BobClawblaw. El modelo base es un MoE híbrido de 72 capas (KDA + MLA en proporción 7:1) con 512 expertos enrutados y top-8, más una torre de visión Qwen3-VL de 27 capas. Esta versión comprime únicamente los bloques MoE con un esquema denominado "sandwich mcg" (4 bpw en cabeza y cola, 3 bpw en el núcleo, 3,18 bpw efectivos), manteniendo en BF16 literal los backbones densos, proyecciones KDA/MLA, expertos compartidos, embeddings, `lm_head` y la torre de visión.
+Ling-3.2-flash-EXL3-3bpw-mcg-sw4 es una cuantización EXL3 de 3,18 bits efectivos por peso del modelo multimodal inclusionAI/Ling-3.2-flash, publicada por el usuario BobClawblaw. El modelo base es un MoE híbrido de 72 capas que combina atención KDA y MLA en proporción 7:1, con 512 expertos enrutados y top-8 activos, más una torre de visión Qwen3-VL de 27 capas. La cuantización emplea un esquema "sándwich" mcg: las 4 capas MoE de cabeza (L04–L07) y las 8 de cola (L64–L71) se mantienen a 4,00 bpw, mientras que las 56 capas centrales (L08–L63) bajan a 3,00 bpw; los backbones compartidos, proyecciones KDA/MLA, embeddings, lm_head y la torre de visión permanecen en BF16 sin cuantizar.
 
-El paquete está orientado exclusivamente a inferencia nativa en Apple Silicon con Metal 4 mediante el motor TensorFold, e incluye un drafter DFlash2 para decodificación especulativa. El checkpoint ocupa 238,9 GiB repartidos en 144 shards safetensors, lo que deja un 43 % de RAM libre en un Apple M5 Ultra de 512 GB con caché de prefijo de 32 GiB. La relevancia de esta ficha radica en que documenta una receta de cuantización muy agresiva para un MoE multimodal de gran tamaño y su rendimiento medido en hardware de consumo profesional (Apple Silicon), un nicho poco cubierto por las cuantizaciones estándar para GPU.
+El objetivo de esta release es ejecutar el modelo en Apple Silicon con Metal 4 NAX mediante el motor TensorFold, empaquetado en 144 shards safetensors que suman 238,9 GiB y dejan un 43 % de RAM libre en un Apple M5 Ultra de 512 GB con caché de prefijo de 32 GiB. El autor reporta velocidad de decodificación de 95,3 tok/s de media con decodificación especulativa DFlash2 (2,53x frente a 37,7 tok/s en modo plano) y prefill en frío de 1.157–1.338 tok/s entre 4K y 32K tokens.
 
-## Especificaciones técnicas
+Su relevancia radica en que demuestra que un MoE multimodal de gran tamaño puede servirse en hardware de consumo profesional Apple con calidad verificada en pruebas de lógica, matemáticas y visión, algo poco habitual en cuantizaciones de 3 bpw.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | MoE híbrido `bailing_moe_v3_vl` (72 capas, KDA + MLA 7:1, 512 expertos enrutados top-8) con torre de visión Qwen3-VL de 27 capas |
-| Parámetros totales | no disponible (el recuento de parámetros del repo no está verificado y no se debe inferir el tamaño a partir de él) |
-| Parámetros activos | no disponible (top-8 sobre 512 expertos enrutados, sin cifra publicada) |
+| Arquitectura | MoE híbrido 7:1 KDA + MLA (bailing_moe_v3_vl), 72 capas, 512 expertos enrutados top-8, torre de visión Qwen3-VL de 27 capas |
+| Parametros totales | no disponible (el recuento de parámetros del repo no está verificado) |
+| Parametros activos | no disponible |
 | Longitud de contexto | 262.144 tokens (RoPE nativo) |
-| Tipos de cuantización | EXL3 v3 `mcg` con sandwich 4/3/4 bpw (3,18 bpw efectivos); backbones y visión en BF16 |
+| Tipos de cuantizacion | EXL3 v3 mcg: 4,00 bpw en L04–L07 y L64–L71, 3,00 bpw en L08–L63, BF16 en backbones compartidos y visión; 3,18 bpw efectivos |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (144 shards, 238,9 GiB), librería `tensorfold` |
+| Formato de pesos | safetensors (144 shards, 238,9 GiB), librería tensorfold |
 
 ## Arquitectura y entrenamiento
 
-El modelo base emplea una arquitectura híbrida de atención: capas KDA (atención lineal de estado) combinadas con MLA (multi-head latent attention) en proporción 7:1 a lo largo de 72 capas, con un bloque MoE de 512 expertos enrutados y top-8. La torre de visión es Qwen3-VL de 27 capas, lo que habilita entrada image-text-to-text. Esta ficha corresponde a una cuantización, no a un entrenamiento nuevo: los pesos se comprimen con el cuantizador EXL3 v3 de TensorFold para Metal, usando Viterbi TG-SRAM de 16 bits exactos, `per_group_g`, `block_actorder` e `intra_tile_weights`, calibrado con un Hessian de 65.536 tokens multidominio más un 25 % de streaming de tool-calling en XML.
+El modelo base sigue una arquitectura MoE híbrida de 72 capas con atención KDA (kernelized linear attention) y MLA (multi-head latent attention) en proporción 7:1, 512 expertos enrutados con top-8 activos por token y una torre de visión Qwen3-VL de 27 capas para entrada image-text-to-text. La cuantización se realizó con el cuantizador EXL3 v3 de TensorFold para Metal, usando Viterbi exacto de 16 bits en TG-SRAM, `per_group_g`, `block_actorder` e `intra_tile_weights`. La calibración de Hessian combinó 65.536 tokens multidominio con un 25 % de streaming XML de tool calling.
 
-El esquema de precisión es un "sandwich" puro `mcg`: las capas MoE L04–L07 (cabeza) y L64–L71 (cola) se cuantizan a 4,00 bpw, mientras que el núcleo L08–L63 (56 capas MoE) baja a 3,00 bpw. Las capas densas L00–L03, las proyecciones KDA/MLA, los expertos compartidos, `lm_head`, embeddings y la torre de visión se conservan en BF16 literal. El autor reporta métricas de SNR por capa en `quant_stats.jsonl` (por ejemplo, `gu = 21,61–22,13 dB` en la cabeza y `16,34–16,64 dB` en el núcleo). La decodificación especulativa se apoya en un drafter DFlash2 separado de 2,18 GiB con 2,12 ms por bloque.
+El esquema de cuantización es un sándwich mcg puro: las capas MoE de cabeza y cola se mantienen a 4,00 bpw (gu ≈ 21,6–22,5 dB, dn ≈ 20,0–20,4 dB) y el núcleo central a 3,00 bpw (gu ≈ 16,3–16,6 dB, dn ≈ 14,0–14,3 dB). Los backbones compartidos, proyecciones KDA/MLA, expertos compartidos, embeddings, lm_head y la torre de visión se conservan en BF16 verbatim. El autor no detalla el número de tokens de entrenamiento ni si el modelo base usó RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional y multimodal (image-text-to-text) con torre de visión Qwen3-VL.
-- Razonamiento y matemáticas: el autor reporta 49/50 en GSM8K (98,0 %) y 48/57 en MMLU (84,2 %) en sus pruebas de calidad.
-- Generación de código: el rendimiento de decodificación en modo código alcanza 105,4 tok/s en Ruler y 109,7 tok/s con decodificación especulativa.
-- Tool calling y function calling: el calibrado incluyó streaming de tool-calling en XML y el autor reporta 5/5 en pruebas de herramientas.
-- Razonamiento multi-paso y modo agente: soporta `agentic-hermes` con 7 respuestas y 4/4 módulos en una prueba de 12K–35K tokens.
-- Modo thinking opcional mediante etiquetas think; el valor por defecto de la receta es `--no-thinking`.
-- Capacidades multilingües: no disponible (los idiomas no están declarados en la ficha).
-- Soporte de visión para imagen y PDF (`--vision`, `--vision-pdf`, hasta 4 imágenes y 4.096 tokens de visión por imagen).
+- Generación de texto conversacional multirrondo con ventana de 262.144 tokens.
+- Razonamiento y matemáticas: el autor reporta 49/50 en GSM8K (98,0 %) y 48/57 en MMLU (84,2 %) en sus pruebas.
+- Generación de código y salida estructurada (JSON, listas, XML).
+- Tool calling y function calling, con calibración específica para streaming XML de herramientas.
+- Capacidades de agente y razonamiento multi-paso: el autor reporta PASS en `agentic-hermes` entre 12K y 35K tokens.
+- Modalidad visión: entrada image-text-to-text con torre Qwen3-VL en BF16, soporte de PDF e imágenes (hasta 4 imágenes, 4096 tokens de imagen).
+- Modo de razonamiento opcional (etiquetas think), desactivado por defecto con `--no-thinking`.
+- Decodificación especulativa mediante drafter DFlash2 externo, con 59 % de aceptación y 4/4 coincidencia exacta de SHA.
+- Multilingüe: no disponible (no se especifican idiomas).
 
 ## Casos de uso
 
-- Asistente local en Apple Silicon: el checkpoint cabe en un M5 Ultra de 512 GB con un 43 % de RAM libre, lo que permite servir un MoE multimodal de 262K de contexto en local sin GPU dedicada, usando `tensorfold-native serve`.
-- Atención al cliente multimodal con contexto largo: la ventana nativa de 262.144 tokens y la caché de prefijo de 32 GiB permiten mantener conversaciones multi-turno con historial extenso y adjuntos de imagen o PDF.
-- Agentes autónomos con tool calling: el calibrado específico de tool-calling en XML y las pruebas `agentic-hermes` (7 respuestas, 0 lecturas repetidas) lo hacen adecuado para flujos de agente con varias herramientas encadenadas.
-- Generación de código asistida en editor local: el modo código alcanza 109,7 tok/s con DFlash2, suficiente para autocompletado y refactorización interactiva en un portátil o estación Mac.
-- Procesamiento de documentos con visión: la torre Qwen3-VL y el soporte `--vision-pdf` permiten extraer y razonar sobre contenido de PDF e imágenes en pipelines de análisis documental.
-- Evaluación e investigación de cuantizaciones: los ficheros `quant_stats.jsonl` y las métricas por capa permiten estudiar el impacto de distintos bpw en un MoE grande antes de desplegarlo.
-- Razonamiento matemático y lógico offline: con 98 % en GSM8K y 10/10 en pruebas de lógica, es utilizable para asistencia en problemas de matemáticas sin conexión a servicios en la nube.
+- Asistente de código en local sobre Mac: con 107,8 tok/s en decodificación especulativa para código y 1.268 tok/s de prefill, es adecuado para autocompletado y refactorización en un M5 Ultra sin salir del equipo.
+- Agentes con tool calling: la calibración con XML de herramientas y el PASS en `agentic-hermes` (7 respuestas, 4/4 módulos, 0 relecturas) lo hacen apto para orquestación de agentes con contexto de 12K–35K tokens.
+- Análisis de documentos e imágenes: la torre Qwen3-VL en BF16 permite extraer información de PDF e imágenes con hasta 4 imágenes por petición y 4096 tokens de imagen.
+- Atención al cliente automatizada: la ventana de 262.144 tokens y la caché de prefijo de 32 GiB permiten conversaciones largas con historial extenso y TTFT de 50 ms en caliente.
+- Procesamiento por lotes de código y listas: el autor reporta 102,9 tok/s en listas y 112,5 tok/s en salida estructurada, útil para generación masiva de JSON o ficheros de configuración.
+- Razonamiento matemático asistido: GSM8K al 98,0 % con modo thinking activado (56,5 tok/s) lo hace viable para tutoría o verificación de cálculos.
+- Servicio concurrente de dos flujos: el autor reporta 98,2 tok/s agregados con `--parallel 2`, adecuado para un pequeño equipo interno.
 
 ## Benchmarks y rendimiento
 
-Los datos provienen de las pruebas del autor (`recipe-harness --plan quick`, ejecución `20261217-054150-quick`) en un Apple M5 Ultra de 512 GB con DFlash2 como drafter. No son benchmarks independientes.
+Datos publicados por el autor en la model card (no son benchmarks oficiales del modelo base):
 
-| Prueba | Resultado |
-|---|---|
-| GSM8K | 49/50 (98,0 %) |
-| MMLU | 48/57 (84,2 %) |
-| Lógica (modo off) | 10/10 |
-| Lógica (modo thinking) | 10/10 |
-| Visión BF16 | 6/6 (58,1 tok/s) |
-| Estructurado | 18/18 (12/12 drafted == plain) |
-| Herramientas | 5/5 |
-| Cadena (`chain`) | 4/4 |
-| Muestreo | 9/9 |
-| Decodificación (`c=1`, DFlash2) | 92,2 tok/s de media (109,7 código, 103,1 estructurado, 87,2 lista, 69,0 prosa) |
-| Decodificación plana | 38,0 tok/s (aceleración 2,43x media, 2,89x pico) |
-| Prefill en frío 4K–32K | 1.523,5 / 1.486,9 / 1.386,7 / 1.173,2 tok/s |
-| TTFT en frío (40 tokens) | 145 ms |
-| Reanudación en caché caliente 5,6K | 0,225 s |
+| Prueba | Resultado | Velocidad |
+|---|---|---|
+| GSM8K | 49/50 (98,0 %) | 60,0 tok/s |
+| MMLU | 48/57 (84,2 %) | 49,7 tok/s |
+| Lógica (sin thinking) | 10/10 | 56,8 tok/s |
+| Lógica (con thinking) | 10/10 | 56,5 tok/s |
+| Visión BF16 | 6/6 | no disponible |
+| Estructurado | 18/18 (12/12 drafted == plain) | no disponible |
+| Tool calling | 5/5 | no disponible |
+| Cadena | 4/4 | no disponible |
+| Story | 2/2 | 57,4 / 82,0 tok/s |
+| Muestreo | 9/9 | no disponible |
+| Ruler (c=1) | media 88,5 tok/s | 63,4 prosa / 107,8 código / 80,0 estructurado / 102,9 listas |
+| Decodificación especulativa | 95,3 tok/s vs 37,7 plana (2,53x) | pico 2,98x, 112,5 estructurado |
+| Prefill en frío 4K–32K | 1.268,1 / 1.338,3 / 1.322,2 / 1.157,1 tok/s | 3,27 s / 6,16 s / 12,43 s / 28,36 s |
+| TTFT interactivo | 50 ms caliente / 54 ms directo / 151 ms frío (40 tokens) | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: el checkpoint ocupa 238,9 GiB; la receta de referencia asume 512 GB de RAM unificada con 32 GiB de caché de prefijo y deja un 43 % libre.
-- GPU recomendadas: Apple Silicon con Metal 4 (M5 Ultra de 512 GB es el objetivo declarado). No hay datos para GPU NVIDIA, AMD ni CUDA.
-- Cabe en GPU de consumo: no hay información sobre GPUs de consumo; el formato EXL3 v3 `mcg` de este paquete está pensado para Metal, no para CUDA.
-- Opciones de despliegue: `tensorfold-native` (motor propio) y la receta `mac up` del repositorio `ling-32-flash-exl3-m5-ultra`. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 92,2 tok/s de decodificación media con DFlash2, 38,0 tok/s en modo plano, prefill de 1.173–1.523 tok/s entre 4K y 32K, TTFT en frío de 145 ms y reanudación en caché caliente de 0,225 s.
+- VRAM/RAM estimada: 238,9 GiB de checkpoint; el autor indica un 43 % de RAM libre en un Apple M5 Ultra de 512 GB con caché de prefijo de 32 GiB.
+- GPU recomendadas: Apple M5 Ultra de 512 GB con Metal 4 NAX. No se reportan pruebas en NVIDIA (A100, H100, RTX 4090).
+- GPU de consumo: no cabe en tarjetas de consumo convencionales por el tamaño del checkpoint; el escenario objetivo es Apple Silicon de gama alta.
+- Opciones de despliegue: `tensorfold-native` (librería tensorfold) y el repositorio de receta `ling-32-flash-exl3-m5-ultra`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: decodificación de 95,3 tok/s de media con DFlash2 (37,7 tok/s en plano), prefill de 1.157–1.338 tok/s entre 4K y 32K, TTFT en caliente de 50 ms.
+- Drafter externo: `BobClawblaw/Ling-3.2-flash-DFlash2` (2,18 GiB, 2,06 ms por bloque).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Ling-3.2-flash-EXL3-3bpw-mcg-sw4 (esta ficha) | no disponible (MoE 512 expertos top-8) | 262.144 | 92,2 tok/s decodificación; GSM8K 98 %, MMLU 84,2 % | MIT | Hugging Face, solo Apple Silicon/Metal |
-| inclusionAI/Ling-3.2-flash (base) | no disponible | 262.144 | no disponible en esta ficha | MIT | Hugging Face |
-| BobClawblaw/Ling-3.2-flash-DFlash2 (drafter) | 2,18 GiB de pesos | no aplica (drafter) | 2,12 ms/bloque, 4/4 SHA exacto | no disponible | Hugging Face |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Ling-3.2-flash-EXL3-3bpw-mcg-sw4 (este) | no disponible (238,9 GiB en disco) | 262.144 | MIT | Hugging Face, motor TensorFold |
+| inclusionAI/Ling-3.2-flash (base BF16) | no disponible | 262.144 | MIT | Hugging Face |
+| BobClawblaw/Ling-3.2-flash-DFlash2 (drafter) | no disponible (2,18 GiB) | no disponible | no disponible | Hugging Face |
 
-No se dispone de datos de benchmarks de modelos comparables de otros autores en la información proporcionada.
+No se dispone de datos sobre otros modelos comparables de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es una cuantización de terceros (BobClawblaw), no oficial de inclusionAI; la calidad depende de la calibración Hessian del autor.
-- El paquete está atado a Apple Silicon con Metal 4 y al motor TensorFold; no es portable a CUDA sin reconvertir los pesos.
-- El recuento de parámetros del repositorio no está verificado y no debe usarse para inferir tamaño ni VRAM.
-- Los benchmarks son del propio autor (0 descargas y 0 likes en el momento de la ficha), sin validación independiente.
-- El modo thinking está desactivado por defecto en la receta (`--no-thinking`); activarlo cambia el perfil de latencia y calidad.
-- Los idiomas soportados no están declarados, por lo que el rendimiento multilingüe es incierto.
-- Riesgo de alucinación no evaluado en la información disponible; el MMLU de 84,2 % sobre 57 preguntas tiene un margen de error amplio.
-- La licencia MIT del paquete coincide con la del modelo base, pero conviene verificar las condiciones del modelo base antes de uso comercial.
-- El tamaño de 238,9 GiB exige hardware de gama muy alta (512 GB de RAM unificada); no es desplegable en equipos convencionales.
+- Cuantización de 3,00 bpw en 56 capas centrales: la pérdida de calidad frente al BF16 no está cuantificada con evaluaciones exhaustivas; los benchmarks del autor son de conjuntos reducidos (50–57 preguntas).
+- El recuento de parámetros del repositorio no está verificado; no debe inferirse tamaño ni VRAM a partir de él.
+- Los benchmarks y velocidades proceden del autor y de su propio harness; no son mediciones independientes.
+- Dependencia de hardware específico: el motor TensorFold y el formato EXL3 están orientados a Apple Silicon con Metal 4 NAX; no hay soporte documentado para CUDA.
+- Requiere un drafter externo (DFlash2) para alcanzar las velocidades de decodificación especulativa reportadas.
+- Idiomas soportados no disponibles; no se garantiza cobertura multilingüe.
+- Licencia MIT heredada del modelo base, sin restricciones comerciales conocidas, pero conviene verificar la licencia del modelo base inclusionAI/Ling-3.2-flash.
+- Riesgo de alucinación no evaluado de forma específica en la información disponible.
+- El modo thinking está desactivado por defecto en la configuración recomendada (`--no-thinking`), lo que puede afectar a tareas de razonamiento complejo si no se activa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/BobClawblaw/Ling-3.2-flash-EXL3-3bpw-mcg-sw4
 - Modelo base: https://huggingface.co/inclusionAI/Ling-3.2-flash
 - Drafter DFlash2: https://huggingface.co/BobClawblaw/Ling-3.2-flash-DFlash2
-- Motor TensorFold: https://github.com/BobClawblaw/TensorFold/commit/1789f1025c06ee669c307cdf0f5b122de7ebaa1a
+- Motor TensorFold (commit): https://github.com/BobClawblaw/TensorFold/commit/0587ea66b8f71930d3cb3b839ee2c063e0de5143
 - Receta para Mac: https://github.com/BobClawblaw/ling-32-flash-exl3-m5-ultra
 - Dashboard de telemetría: https://recipes.c21r.com/target/ling-32-flash-exl3-3bpw-mcg-sw4-m5/
-- Ejecución verificada: https://recipes.c21r.com/target/ling-32-flash-exl3-3bpw-mcg-sw4-m5/20261217-054150-quick/
+- Ejecución verificada: https://recipes.c21r.com/target/ling-32-flash-exl3-3bpw-mcg-sw4-m5/20261218-031544-quick/
 - Trazas de lógica: https://recipes.c21r.com/logic/ling-32-flash-exl3-3bpw-mcg-sw4-m5/

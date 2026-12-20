@@ -2,96 +2,91 @@
 
 ## Resumen
 
-OpenToWork email classifier es un modelo de clasificación de texto derivado de CamemBERT v2, desarrollado por el usuario yanouch3 y publicado en Hugging Face. Su función es clasificar los correos que recibe una persona en búsqueda de empleo en siete categorías relacionadas con el proceso de selección: acuse de recibo, rechazo, invitación a entrevista, oferta, solicitud de información, aproximación de un reclutador y otros.
+OpenToWork email classifier es un modelo de clasificación de texto derivado de almanach/camembertv2-base (CamemBERT v2, 112 M de parámetros) y ajustado completamente por yanouch3 para clasificar en 7 categorías los correos que recibe una persona que busca empleo: acuse de recibo, rechazo, invitación a entrevista, oferta, petición de información, aproximación de reclutador y otros. Es el modelo que alimenta la función de clasificación de correos de OpenToWork, una aplicación local de seguimiento de candidaturas.
 
-El modelo parte de la arquitectura RoBERTa de 112 millones de parámetros de almanach/camembertv2-base y se ha ajustado completamente con una cabeza de clasificación de secuencias. Se distribuye en formato GGUF cuantizado a Q8_0 (unos 122 MB) para ejecutarse con llama.cpp en CPU, con una latencia aproximada de 25 ms por correo en 4 núcleos y unos 300 MB de memoria total del proceso `llama-server`.
+El modelo se distribuye en formato GGUF (cuantización Q8_0, 121.920.480 bytes) para ejecutarse con llama.cpp en CPU, con un consumo aproximado de 300 MB de memoria para el proceso completo de `llama-server` y unos 250 ms por correo en 4 núcleos de un Intel Core i3-10100F. Su relevancia radica en que demuestra un caso de uso muy concreto (automatización de la gestión de candidaturas) con un modelo pequeño, licencia MIT y ejecución completamente local, sin necesidad de GPU ni de enviar correos personales a servicios externos.
 
-Es relevante porque demuestra un caso práctico de clasificación local y privada de correos sensibles (candidaturas de empleo) sin depender de APIs externas, con una licencia MIT permisiva y un flujo de uso completamente reproducible en hardware modesto.
+La versión 2 (diciembre de 2026) incorpora entrenamiento con esbozos estructurales de correos reales del buzón de un candidato, sin usar el texto real, y mejora la detección de aproximaciones de reclutadores (del 60 % al 90 % en el conjunto de 2026).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RoBERTa (CamemBERT v2) con cabeza de clasificación de secuencias (`RobertaForSequenceClassification`) |
+| Arquitectura | Transformer encoder tipo RoBERTa (CamemBERT v2) con cabeza de clasificación de secuencia (`RobertaForSequenceClassification`) |
 | Parametros totales | 111.604.999 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512 tokens (truncado: primeros 511 y el último) |
-| Tipos de cuantizacion | Q8_0 (archivo publicado `opentowork-email-classifier-q8_0.gguf`) |
-| Idiomas soportados | fr, en |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 512 tokens (el modelo trunca a los 511 primeros más el último) |
+| Tipos de cuantizacion | Q8_0 (GGUF) |
+| Idiomas soportados | Frances (principal), ingles |
 | Licencia | MIT |
-| Formato de pesos | GGUF (para llama.cpp); base en safetensors en el modelo original |
+| Formato de pesos | GGUF (`opentowork-email-classifier-q8_0.gguf`, 121.920.480 bytes, SHA-256 `ee35d8e09bc712b1e1e164b7a0af2cd42ed5367bbd6a182a22365c4788bf3e27`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer encoder de tipo RoBERTa (`CamemBERT v2`, vocabulario WordPiece con distinción de mayúsculas) de 112 millones de parámetros, ajustado por completo con una cabeza de clasificación de secuencias. El archivo GGUF incluye los tensores de la cabeza (`cls.*`) y las etiquetas (`bert.classifier.output_labels`).
+El modelo parte de almanach/camembertv2-base, un encoder RoBERTa de 112 M de parámetros con vocabulario WordPiece con distinción de mayúsculas, y se ajusta completamente con una cabeza de clasificación de secuencia. El archivo GGUF conserva la cabeza de clasificación (tensores `cls.*`) y las etiquetas (`bert.classifier.output_labels`), de modo que la inferencia requiere extraer el vector crudo con `--pooling cls` y aplicar después la cabeza `softmax(W2 · tanh(W1 · h + b1) + b2)`.
 
-El entrenamiento se realizó exclusivamente con correos sintéticos: aproximadamente 3.400 correos en francés e inglés generados por un modelo de lenguaje local a partir de especificaciones variadas (etiqueta, remitente, tono, longitud, formato, incluidos volcados HTML a texto con enlaces de seguimiento). Solo se conservaron los ejemplos en los que un segundo modelo local de mayor tamaño coincidía con la etiqueta prevista. No se utilizó ningún correo real para el entrenamiento.
-
-Una particularidad técnica destacable es que el modelo espera exactamente el mismo preprocesado que en entrenamiento: texto con formato `From: <name> <<address>>\nSubject: <subject>\n\n<body>`, enlaces sustituidos por `[lien: <domain>]`, y tokenización con el tokenizador propio de llama.cpp (`/tokenize` con `add_special: true`), que difiere del tokenizador de Hugging Face. La conversión de esta arquitectura a GGUF requirió un parche local del conversor de llama.cpp, aunque el archivo resultante carga en builds oficiales.
+El entrenamiento se realizó exclusivamente con correos sintéticos: unos 5.300 correos en francés e inglés generados por un modelo de lenguaje local, de los cuales unos 3.400 provienen de especificaciones variadas (etiqueta, remitente, tono, longitud, formato, incluidos volcados HTML a texto con enlaces de seguimiento) y unos 2.000, nuevos en la versión 2, a partir de esbozos estructurales de correos reales (etiqueta, idioma, longitud, tono y elementos presentes), sin que el texto real se usara para generar ni para entrenar. Los correos generados que compartían secuencias de palabras, nombres de corresponsales o números largos con los reales fueron descartados. El modelo espera una entrada concreta: texto con cabeceras `From:` y `Subject:`, cuerpo, y enlaces sustituidos por `[lien: <dominio>]`; además, debe tokenizarse con el tokenizador propio de llama.cpp, no con el de Hugging Face.
 
 ## Capacidades
 
-- Clasificación de correos en 7 clases: `accuse_reception`, `refus`, `entretien`, `proposition`, `demande_info`, `approche` y `autre`.
-- Extracción de características mediante el vector de embedding de la capa `cls` (`--pooling cls`).
-- Aplicación de la cabeza de clasificación con `softmax(W2 · tanh(W1 · h + b1) + b2)` sobre el vector devuelto por `/embedding`.
-- Soporte bilingüe francés e inglés.
-- Inferencia local en CPU con llama.cpp, sin dependencias de red.
-- Script auxiliar `classify_email.py` en el repositorio que automatiza preprocesado, tokenización, llamada a `llama-server` y cálculo de probabilidades por etiqueta.
-- No dispone de tool calling, agentes, visión ni modo de razonamiento.
+- Clasificación de correos de candidatura en 7 etiquetas: `accuse_reception`, `refus`, `entretien`, `proposition`, `demande_info`, `approche` y `autre`.
+- Extracción de características (feature extraction) mediante el vector de la cabeza `cls` expuesto por llama.cpp.
+- Funcionamiento en francés e inglés, con el francés como idioma principal.
+- Inferencia en CPU con llama.cpp, sin dependencia de GPU.
+- Salida de probabilidades por etiqueta mediante el script `classify_email.py` incluido en el repositorio.
+- No dispone de generación de texto, tool calling, razonamiento multi-paso, visión ni modo de pensamiento.
 
 ## Casos de uso
 
-- Clasificación automática de la bandeja de entrada de un candidato: el modelo etiqueta cada correo recibido sobre una candidatura y sugiere un cambio de estado en el seguimiento de la aplicación, con 25 ms por correo en CPU.
-- Aplicación de escritorio local de seguimiento de candidaturas (como OpenToWork): el modelo se ejecuta en el propio equipo del usuario sin enviar correos personales a servicios externos, gracias a los ~300 MB de memoria del proceso.
-- Filtrado de correos de reclutadores no solicitados (`approche`): permite separar aproximaciones comerciales de comunicaciones reales del proceso de selección.
-- Detección de solicitudes de documentación (`demande_info`): ayuda a priorizar correos que requieren acción del candidato (envío de títulos, referencias o formularios).
-- Extracción de eventos de entrevista (`entretien`): alimenta un calendario o recordatorio a partir de invitaciones y propuestas de horario.
-- Automatización de bandejas compartidas en equipos de RR. HH. o de orientación laboral: clasificación masiva de correos de candidatos en lotes, con la limitación de que el modelo está entrenado para el lado del candidato.
-- Integración en pipelines de datos para investigación: uso del vector `cls` como embedding de correos para agrupamiento o análisis exploratorio, gracias al modo `--embeddings` de llama.cpp.
+- Clasificación automática de la bandeja de entrada de un candidato: el modelo etiqueta cada correo entrante en una de las 7 categorías para que la aplicación OpenToWork sugiera un cambio de estado de la candidatura, con 512 tokens de contexto suficientes para el asunto y el cuerpo de un correo típico.
+- Seguimiento local de candidaturas sin subir datos personales a la nube: al ejecutarse con llama.cpp en CPU y unos 300 MB de memoria, permite procesar el buzón completo en un equipo doméstico manteniendo los correos en local.
+- Detección de aproximaciones de reclutadores no solicitadas: la versión 2 detecta el 90 % de las aproximaciones en el conjunto de 2026 (frente al 60 % de la versión 1), lo que permite separar oportunidades proactivas de respuestas a candidaturas enviadas.
+- Priorización de entrevistas y ofertas: al distinguir `entretien` y `proposition` del resto, la aplicación puede destacar los correos que requieren acción inmediata del candidato.
+- Filtrado de acuses de recibo y recordatorios de ATS: permite archivar automáticamente los correos de confirmación de recepción y reducir el ruido en la bandeja, aunque los recordatorios de sistemas de seguimiento de candidaturas son un caso débil conocido.
+- Integración en un pipeline de procesamiento por lotes: el script `classify_email.py` y la API `/embedding` de `llama-server` permiten clasificar miles de correos históricos para reconstruir el historial de candidaturas de un usuario.
+- Prototipado de asistentes de búsqueda de empleo en francés: como modelo MIT de 112 M de parámetros, sirve como componente de clasificación en aplicaciones más amplias de gestión de candidaturas o de análisis de correo profesional.
 
 ## Benchmarks y rendimiento
 
-| Conjunto | Precision (accuracy) |
-|---|---|
-| 343 correos sintéticos reservados | 98,5 % |
-| 46 correos reales de la bandeja de un candidato (privados, solo evaluación) | 95,7 % |
+| Conjunto | Version 1 | Version 2 |
+|---|---|---|
+| 343 correos sintéticos reservados (exactitud) | 98,5 % | 99,1 % |
+| 46 correos reales etiquetados a mano (exactitud) | 95,7 % | 95,7 % |
+| 1.155 correos reales recibidos en 2026 (acuerdo con un modelo local mayor) | 94,3 % | 97,6 % |
 
-Medido a través de `llama-server` con el archivo Q8_0, tal como lo usa la aplicación. El modelo publicado es una de tres ejecuciones de entrenamiento (semillas 7, 11 y 23), con resultados de 95,7 %, 91,3 % y 95,7 % en los correos reales.
-
-El autor advierte de que la cifra sobre correos reales es optimista, ya que el generador de datos sintéticos se mejoró tras revisar los errores en esos mismos correos. Casos débiles conocidos: rechazos que empiezan con «we have received your application», recordatorios de reuniones con reclutadores y recordatorios de sistemas de seguimiento de candidaturas para completar una solicitud.
+El modelo publicado es el mejor de tres ejecuciones de entrenamiento (semillas 7, 11 y 23), seleccionado sobre estos mismos conjuntos; las tres ejecuciones obtienen 89,1 %, 91,3 % y 95,7 % en los 46 correos reales, y 97,1 %, 96,4 % y 97,6 % en el conjunto de 2026. Las mediciones se hicieron con el archivo Q8_0 en llama.cpp.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no requiere GPU; el archivo Q8_0 ocupa unos 122 MB y el proceso `llama-server` completo unos 300 MB de memoria RAM.
-- GPU recomendadas: no aplica; el modelo está pensado para CPU. Puede ejecutarse en GPU con llama.cpp, pero no hay datos de rendimiento publicados.
-- Cabe en cualquier equipo de consumo: funciona en CPU con 4 núcleos (unos 25 ms por correo) y en hardware de gama baja.
-- Opciones de despliegue: `llama-server` con `--embeddings --pooling cls` (puerto configurable), `llama-embedding --pooling rank --embd-normalize -1` para obtener la puntuación bruta por etiqueta, y el script `classify_email.py` incluido en el repositorio (requiere `pip install gguf numpy`).
-- Latencia y throughput estimados: aproximadamente 25 ms por correo en 4 núcleos de CPU; no se publican cifras de throughput en lote.
+- VRAM estimada para inferencia: no requiere GPU; en CPU el proceso `llama-server` completo ocupa unos 300 MB de memoria, incluido el modelo.
+- GPU recomendadas: no aplica; llama.cpp puede descargar capas a GPU si está disponible, con latencia menor que en CPU.
+- Cabe en cualquier equipo consumer: en 4 núcleos de un Intel Core i3-10100F procesa un correo en unos 250 ms.
+- Opciones de despliegue: llama.cpp (`llama-server` con `--embeddings --pooling cls`, o `llama-embedding --pooling rank --embd-normalize -1`), más el script `classify_email.py` (`pip install gguf numpy`).
+- Latencia y throughput estimados: unos 250 ms por correo en CPU de 4 núcleos; sensiblemente menor con descarga a GPU. No se han publicado cifras de throughput para GPU.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| OpenToWork email classifier | 111,6 M | 512 tokens | Clasificación de correos de candidaturas (7 clases) | MIT | GGUF en Hugging Face |
-| almanach/camembertv2-base | ~110 M | 512 tokens | Modelo base de lenguaje (francés) | MIT | Hugging Face (safetensors) |
-| Modelos de clasificación de correos genéricos | no disponible | no disponible | Clasificación de correo (spam, categorías) | variable | no disponible |
+| yanouch3/opentowork-email-classifier | 112 M | 512 tokens | Clasificación de correos de candidatura (7 clases) | MIT | GGUF en Hugging Face |
+| almanach/camembertv2-base | 112 M | 512 tokens | Modelo base de lenguaje en francés (encoder) | MIT | Hugging Face |
+| Modelos de clasificación de correo genéricos | no disponible | no disponible | Clasificación genérica de correo | no disponible | no disponible |
 
-No se dispone de datos comparativos publicados frente a modelos específicos de clasificación de correos de candidaturas; el modelo base CamemBERT v2 no es directamente comparable porque no incluye la cabeza de clasificación ni el ajuste a esta tarea.
+No se dispone de datos de benchmarks de modelos comparables en la información proporcionada; la comparación con CamemBERT v2 base es únicamente arquitectónica, ya que este último no está ajustado para la tarea de clasificación de correos de candidatura.
 
 ## Limitaciones y advertencias
 
-- Entrenado para correos de candidaturas en francés (inglés posible). Otros correos caen en `autre` como mucho.
-- El modelo puede equivocarse; en la aplicación OpenToWork solo sugiere un cambio de estado que el usuario aplica o ignora.
-- La evaluación sobre correos reales es optimista: el generador sintético se ajustó tras observar errores en esos mismos correos, por lo que la cifra del 95,7 % no es una estimación imparcial.
-- Errores conocidos en rechazos que comienzan con «we have received your application», recordatorios de reuniones con reclutadores y avisos de sistemas de seguimiento de candidaturas.
-- Dependencia estricta del preprocesado de entrenamiento: formato `From:/Subject:/body`, sustitución de enlaces por `[lien: <domain>]` y tokenización con el tokenizador de llama.cpp. Usar el tokenizador de Hugging Face o un texto sin ese formato degrada los resultados.
-- Truncado a 512 tokens (primeros 511 y el último), lo que puede perder información en correos largos.
-- La conversión a GGUF requirió un parche local del conversor de llama.cpp; aunque el archivo carga en builds oficiales, conviene verificar la compatibilidad con la versión de llama.cpp utilizada.
-- Licencia MIT: permite uso comercial, pero el modelo se distribuye sin garantías y con solo 0 descargas y 0 likes en el momento de la consulta, sin validación comunitaria.
-- Riesgo de alucinación bajo (es un clasificador, no un generador), pero puede asignar etiquetas con alta confianza a correos fuera de dominio.
+- Entrenado para correos de candidatura en francés (inglés posible); otros correos caen en `autre` como mucho.
+- Puede equivocarse: OpenToWork solo sugiere un cambio de estado que el usuario aplica o ignora.
+- Casos débiles conocidos: invitaciones a entrevista y peticiones de información en correos reales, rechazos que pueden confundirse con una aproximación de reclutador, y recordatorios de sistemas de seguimiento de candidaturas para completar una solicitud.
+- Las etiquetas del conjunto de 2026 provienen de un modelo de lenguaje que también filtró los datos de entrenamiento, por lo que parte del acuerdo puede ser sesgo compartido; además, la mayoría de esos correos son `autre`, y las entrevistas, peticiones de información y ofertas son demasiado raras para medirse.
+- Los 46 correos reales son un conjunto optimista: el generador se mejoró después de revisar los errores en ellos.
+- Los correos reales provienen de un único candidato y son privados; solo se usaron para evaluación.
+- La conversión de esta arquitectura (RoBERTa con vocabulario WordPiece con mayúsculas) a GGUF requirió un parche local del conversor de llama.cpp; el archivo resultante carga en compilaciones oficiales de llama.cpp.
+- La inferencia exige un preprocesado estricto (formato de cabeceras, sustitución de enlaces por dominio y tokenización con llama.cpp) y truncado a 512 tokens (511 primeros más el último); desviarse de este formato degrada la clasificación.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/yanouch3/opentowork-email-classifier
-- Modelo base CamemBERT v2: https://huggingface.co/almanach/camembertv2-base
-- Script de clasificación: `classify_email.py` incluido en el repositorio del modelo en Hugging Face
+- Modelo base: https://huggingface.co/almanach/camembertv2-base
+- Repositorio de llama.cpp: https://github.com/ggerganov/llama.cpp

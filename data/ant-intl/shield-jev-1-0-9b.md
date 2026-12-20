@@ -2,113 +2,131 @@
 
 ## Resumen
 
-Shield-Jev-1.0-9B es un modelo de decisión para gestión de riesgos empresariales (GRC: governance, risk management and compliance) desarrollado por Ant International. Se presenta como un modelo de 9.000 millones de parámetros entrenado mediante la metodología CMDA (Calibrated Multi-Task Decision Adaptation) sobre un corpus propio de 3,04 millones de decisiones GRC repartidas en 12 dominios regulatorios. Su propuesta técnica es unificar en un único checkpoint la calibración nativa de probabilidades a temperatura T=1.0, la puntuación multi-select en una sola pasada y la abstención contrafactual.
+Shield-Jev-1.0-9B es un modelo de decisión calibrado para dominios de gobernanza, gestión de riesgos y cumplimiento normativo (GRC, por sus siglas en inglés) desarrollado por Ant International. Se trata de un fine-tuning del modelo base baselabs/elephant-1, con 9.409.813.744 parámetros, orientado a tareas de evaluación y selección de opciones en listas de verificación empresariales en doce dominios GRC.
 
-El modelo es relevante porque ataca un problema específico del cumplimiento normativo: los clasificadores habituales tienden a sobreconfiar (ECE alto) y a forzar respuestas cuando falta una opción o falta evidencia. Shield-Jev reporta una precisión macro del 82,15% con un ECE de 0,0652 en el GRC-Decision-Index, superando a líneas base abiertas de 9B y de 27B. Además, declara capacidad de contexto largo (135.000 tokens) con servicio en una sola GPU de 48 GB.
+El modelo destaca por tres capacidades operativas: calibración nativa de probabilidades (0,0652 de ECE en GRC-Decision-Index, una reducción del 36,4 % respecto al modelo base sin escalado de temperatura posterior), puntuación multi-selección en una sola pasada (83,21 % de micro-F1 con 5,84 veces menos pasadas hacia delante que la puntuación opción por opción) y abstención fiel cuando ninguna opción candidata aplica o falta evidencia decisiva.
 
-Advertencia importante: el repositorio de Hugging Face no contiene pesos, tokenizador ni configuración de inferencia. Solo incluye el informe técnico, la model card y figuras. No es un checkpoint ejecutable.
+Su relevancia radica en que aborda un problema práctico de los sistemas GRC empresariales: la necesidad de decisiones calibradas y auditables, con capacidad de abstenerse ante incertidumbre, algo que los modelos de propósito general no ofrecen de forma nativa. La arquitectura CMDA (Calibrated Multi-Task Decision Adaptation) entrena adaptadores ligeros y una cabeza de lectura multi-selección manteniendo el backbone congelado.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (la model card menciona un framework propio llamado CMDA, sin detallar la arquitectura base) |
-| Parámetros totales | 9B (según el nombre del modelo y la model card; existe también una variante de 27B) |
-| Parámetros activos | No disponible |
-| Longitud de contexto | 135.000 tokens (capacidad declarada para expedientes sin truncamiento) |
-| Tipos de cuantización | No disponible (menciona un pico de 20,7 GiB en GPU L20 de 48 GB, sin especificar formato) |
-| Idiomas soportados | Inglés (en) |
-| Licencia | No disponible |
-| Formato de pesos | No disponible (el repositorio no incluye pesos) |
+| Arquitectura | Transformer (fine-tuning de baselabs/elephant-1 con adaptadores CMDA y cabeza de lectura multi-selección) |
+| Parametros totales | 9.409.813.744 |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | inglés (en) |
+| Licencia | no disponible |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La model card describe el entrenamiento bajo el paradigma CMDA (Calibrated Multi-Task Decision Adaptation), aplicado sobre el corpus Shield-Jev-Data con 3,04 millones de decisiones GRC en 12 dominios agrupados en tres pilares: Governance (AI GOV, ESG, GOV, ASSU), Risk Management (TP, OPER, CYBER, FINR) y Compliance (PRIV, CONT, FCR, REG). No se especifica la arquitectura base del transformer ni el número de tokens de entrenamiento totales.
+El modelo parte del backbone baselabs/elephant-1 y aplica la metodología CMDA (Calibrated Multi-Task Decision Adaptation), que entrena adaptadores ligeros y una cabeza de lectura multi-selección mientras mantiene el backbone congelado. El objetivo es adaptar el modelo a tareas de decisión sobre listas de verificación en dominios GRC sin reentrenar el modelo completo.
 
-Las innovaciones técnicas declaradas incluyen calibración nativa de probabilidades a T=1.0 sin escalado post-hoc, una lectura monotónica de 5 escalares para puntuación multi-select en una sola pasada que evita el colapso de logits positivos, y abstención contrafactual ante opciones ausentes o evidencia insuficiente. Se reporta una retención de capacidad general dentro de 0,15 puntos respecto al modelo base en 48.376 ítems internos y en el índice público de 37 benchmarks Public Jev Decision Index v0.3. No se detalla si hubo RLHF, DPO ni la composición exacta del dataset.
+La innovación técnica principal es la calibración nativa: el modelo produce distribuciones de probabilidad calibradas sin necesidad de escalado de temperatura posterior, lo que reduce el error de calibración esperado (ECE) un 36,4 % respecto al modelo base. Además, la cabeza de lectura multi-selección permite puntuar todas las opciones de una lista de verificación en una sola pasada hacia delante, reduciendo el coste computacional en un factor de 5,84 respecto a la puntuación opción por opción. El modelo también aprende a abstenerse cuando ninguna opción candidata es válida o falta evidencia decisiva. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Clasificación y decisión de cumplimiento normativo en 12 dominios GRC (gobernanza de IA, ESG, privacidad, ciberseguridad, riesgo financiero, regulatorio, etc.).
-- Puntuación multi-select en una sola pasada para checklists con múltiples obligaciones (78.190 opciones candidatas evaluadas en 13.379 checklists).
-- Abstención calibrada cuando falta una opción o falta evidencia, en lugar de forzar una respuesta.
-- Procesamiento de expedientes de hasta 135.000 tokens sin truncamiento.
-- Calibración de probabilidades nativa a T=1.0, sin escalado de temperatura posterior.
-- Capacidad general de decisión retenida (evaluada en 37 benchmarks del Public Jev Decision Index v0.3).
-- Soporte de tool calling, agentes o razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: solo inglés declarado.
+- Decisión calibrada en doce dominios GRC (gobernanza, gestión de riesgos y cumplimiento normativo).
+- Puntuación multi-selección en una sola pasada hacia delante sobre listas de verificación.
+- Abstención fiel ante opciones ausentes o evidencia insuficiente.
+- Evaluación de casos con estado textual y preguntas de tipo elección con criterios definidos.
+- Salida con etiqueta seleccionada y distribución de probabilidad asociada.
+- Soporte de evaluación mediante el pipeline Decision Index.
+- Capacidades multilingües: solo inglés.
+- No se documentan capacidades de generación de texto libre, código, matemáticas, visión, tool calling ni agentes multi-paso.
 
 ## Casos de uso
 
-- Revisión de contratos con múltiples obligaciones: los checklists de 20 comprobaciones se resuelven en una sola pasada con latencias en caliente de 78-82 ms (aceleración de 18,4× frente a un enfoque por opción), lo que permite integrar la revisión en flujos de aprobación documental.
-- Triaje de expedientes regulatorios largos: con 135.000 tokens de contexto y 2.866 tok/s en una L20 de 48 GB, el modelo puede analizar presentaciones completas sin truncar y emitir una decisión calibrada.
-- Clasificación de riesgo operativo y cibernético: los dominios OPER y CYBER del pilar de Risk Management (86,09% de precisión agregada en la variante 27B) permiten enrutar incidentes a equipos responsables con una probabilidad calibrada.
-- Detección de evidencia insuficiente en solicitudes de cumplimiento: la abstención contrafactual (75,00% de éxito emparejado en el conjunto de evidencia insuficiente para la variante 9B) evita aprobaciones forzadas cuando falta documentación.
-- Auditoría de gobernanza de IA y ESG: los dominios AI GOV, ESG y GOV permiten evaluar políticas internas y reportes de sostenibilidad con una única pasada y sin cadena de pensamiento, con 277 ms de latencia P50.
-- Filtrado previo en pipelines de compliance: al reducir el coste de inferencia (5,84× menos pasadas hacia delante en multi-select), el modelo puede actuar como primera capa de cribado antes de una revisión humana.
+- Auditoría de cumplimiento normativo: el modelo evalúa listas de verificación de cumplimiento en doce dominios GRC, seleccionando la opción correcta con probabilidades calibradas que permiten umbrales de decisión auditables.
+- Verificación de discrepancias documentales: comparación de importes, fechas o referencias entre documentos (por ejemplo, factura frente a registro de pago) mediante preguntas de elección con criterios explícitos.
+- Gestión de riesgos operativos: clasificación de incidentes o exposiciones en categorías de riesgo predefinidas, con abstención cuando la evidencia es insuficiente para decidir.
+- Automatización de revisiones KYC/AML: evaluación de casos con múltiples opciones candidatas en una sola pasada, reduciendo el coste de inferencia frente a la puntuación opción por opción.
+- Enrutamiento de casos a revisión humana: el modelo se abstiene cuando ninguna opción aplica o falta evidencia decisiva, permitiendo derivar automáticamente los casos ambiguos a analistas.
+- Evaluación de políticas internas: comprobación de si una práctica cumple o no con criterios definidos, con distribución de probabilidad que informa el nivel de confianza de la decisión.
+- Control de calidad en procesos financieros: verificación de coherencia entre estados y criterios de aceptación en flujos de aprobación.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados en el informe técnico sobre el GRC-Decision-Index (692.656 decisiones, 78 benchmarks, 12 dominios), evaluados a T=1.0 sin escalado post-hoc ni truncamiento:
+Resultados en GRC-Decision-Index (macro accuracy y ECE):
 
-| Escala | Modelo | Precisión global | ECE global | Governance (Acc / ECE) | Risk Mgmt (Acc / ECE) | Compliance (Acc / ECE) |
-|---|---|---|---|---|---|---|
-| 9B | Qwen3.5-9B | 67,91 | 0,1274 | 70,49 / 0,1222 | 70,69 / 0,1244 | 60,69 / 0,1387 |
-| 9B | Open-Jev-9B | 68,89 | 0,1574 | 69,69 / 0,1588 | 73,08 / 0,1516 | 62,84 / 0,1621 |
-| 9B | Kev-9B | 67,97 | 0,1620 | 70,18 / 0,1854 | 68,43 / 0,1214 | 63,97 / 0,1716 |
-| 9B | Clef-Flash | 70,15 | 0,1460 | 69,99 / 0,1547 | 76,02 / 0,1231 | 63,68 / 0,1587 |
-| 9B | OneJev1.6-9B | 73,07 | 0,1045 | 72,75 / 0,1124 | 76,36 / 0,0803 | 69,81 / 0,1200 |
-| 9B | KnowLine-9B | 74,51 | 0,1148 | 74,84 / 0,1124 | 77,96 / 0,1041 | 70,04 / 0,1309 |
-| 9B | d3-flash | 75,79 | 0,1036 | 77,35 / 0,1040 | 78,02 / 0,0960 | 70,77 / 0,1118 |
-| 9B | StartLux-9B | 76,31 | 0,0971 | 76,15 / 0,0937 | 80,23 / 0,0871 | 72,07 / 0,1141 |
-| 9B | elephant-1 | 76,84 | 0,1025 | 76,65 / 0,1095 | 78,05 / 0,0941 | 75,78 / 0,1012 |
-| 9B | Shield-Jev-1.0-9B | 82,15 | 0,0652 | — | — | — |
+| Metrica | Valor |
+|---|---|
+| Macro accuracy | 82,15 % |
+| ECE | 0,0652 |
+| Reducción de ECE vs. elephant-1 | 36,4 % |
 
-Otros resultados declarados:
+Resultados de multi-selección (13.379 preguntas, 78.190 opciones; umbral 0,5):
 
-| Métrica | Shield-Jev-1.0-9B | Shield-Jev-1.0-27B |
-|---|---|---|
-| Exact-Set Acc (una pasada) | 45,50% | 54,73% |
-| Micro-F1 (una pasada) | 83,21% | 86,25% |
-| Exact-Set Acc (puntuación por opción) | 47,68% | 57,91% |
-| Éxito emparejado en opción ausente | 61,58% (+20,41 pp) | 87,67% (+17,84 pp) |
-| Éxito emparejado en evidencia insuficiente | 75,00% (+37,42 pp) | 72,42% |
+| Modelo | Modo | Exact ACC | Micro-F1 | Miss | FPR |
+|---|---|---:|---:|---:|---:|
+| elephant-1 | Noul | 45,56 | 82,85 | 18,66 | 12,21 |
+| StartLux | Noul | 42,77 | 81,59 | 21,08 | 11,83 |
+| KnowLine | Noul | 40,51 | 79,41 | 24,35 | 12,11 |
+| d3-flash | Noul | 38,83 | 79,14 | 23,35 | 13,89 |
+| OneJev | Noul | 36,53 | 78,32 | 23,44 | 15,42 |
+| Clef-Flash | Noul | 36,74 | 76,20 | 30,86 | 10,04 |
+| Kev | Noul | 30,71 | 72,23 | 34,56 | 12,83 |
+| Open-Jev-9B | Noul | 30,71 | 72,33 | 37,01 | 9,11 |
+| Qwen3.5-9B | Noul | 27,58 | 68,19 | 44,09 | 6,57 |
+| elephant-1 | 1× | 6,39 | 61,94 | 0,00 | 100,0 |
+| Shield-Jev-1.0-9B | 1× | 45,50 | 83,21 | 16,92 | 13,52 |
+| Shield-Jev-1.0-9B | Noul | 47,68 | 83,98 | 16,44 | 12,57 |
 
-La variante 27B reporta 84,26% de precisión macro global y ECE de 0,0598, con 83,44% en Governance, 86,09% en Risk Management y 83,46% en Compliance. El resto de las celdas de la tabla comparativa 9B no se muestran completas en la información disponible.
+Resultados de abstención (conjunto de opción ausente, 1.200 pares):
+
+| Modelo | Paired | Seen rules | Held-out rules | Held-out sources |
+|---|---:|---:|---:|---:|
+| elephant-1 | 41,17 | 55,85 | 35,17 | 9,73 |
+| StartLux | 14,25 | 28,13 | 3,83 | 9,73 |
+| KnowLine | 11,25 | 16,02 | 1,00 | 45,13 |
+| d3-flash | 43,33 | 53,80 | 35,33 | 40,71 |
+| OneJev | 13,75 | 17,86 | 12,67 | 1,77 |
+| Clef-Flash | 9,67 | 17,25 | 5,00 | 1,77 |
+| Kev | 17,83 | 25,46 | 14,67 | 1,77 |
+| Open-Jev-9B | 3,25 | 4,31 | 1,83 | 6,19 |
+| Qwen3.5-9B | 3,75 | 6,57 | 1,83 | 1,77 |
+| Shield-Jev-1.0-9B | 61,58 | 89,73 | 44,50 | 30,97 |
+
+En el conjunto de evidencia insuficiente (1.200 pares), Shield-Jev-1.0-9B alcanza un 75,00 % de éxito emparejado. No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 20,7 GiB de pico en una sola GPU L20 de 48 GB para 135.000 tokens de contexto.
-- GPU recomendadas: L20 (48 GB) validada por el autor; no se detallan otras.
-- Cabe en GPU de consumo: no disponible (no se especifica cuantización ni formato de pesos).
-- Opciones de despliegue: no disponible (no se publican pesos ni configuración de inferencia; no se confirma compatibilidad con vLLM, llama.cpp, Ollama o TGI).
-- Rendimiento declarado: 2.866 tok/s en la L20; 277 ms de latencia P50 (29,2× más rápido que un juez con cadena de pensamiento); 78-82 ms en caliente para checklists de 20 comprobaciones; 0,0% de fallos de parseo.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 9.409.813.744 parámetros, en precisión completa (fp32) requeriría aproximadamente 37,6 GB, en bf16 unos 18,8 GB y en cuantización de 8 bits unos 9,4 GB (estimaciones basadas en el tamaño de parámetros, no confirmadas por el autor).
+- GPU recomendadas: el script de configuración apunta a la imagen `pytorch/pytorch:2.8.0-cuda12.8-cudnn9-devel` y requiere una GPU CUDA; no se especifican modelos concretos de GPU.
+- Cabe en GPU de consumo: no confirmado; por tamaño de parámetros, una GPU con 24 GB de VRAM podría alojar el modelo en bf16.
+- Opciones de despliegue: el modelo se distribuye con un motor propio (`engine.py` con la clase `DecisionModel`) y el pipeline `decision_index`; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles; el autor reporta una reducción de 5,84 veces en el número de pasadas hacia delante frente a la puntuación opción por opción, pero sin cifras absolutas de latencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Escala | Precisión GRC | ECE | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Shield-Jev-1.0-9B | 9B | 82,15% | 0,0652 | No disponible | Solo informe técnico, sin pesos |
-| elephant-1 | 9B | 76,84% | 0,1025 | No disponible | No disponible |
-| StartLux-9B | 9B | 76,31% | 0,0971 | No disponible | No disponible |
-| StartLux-27B | 27B | 79,27% | No disponible | No disponible | No disponible |
-| mammoth-1 | 27B | 78,76% | No disponible | No disponible | No disponible |
+| Modelo | Parametros | Modo | Exact ACC | Micro-F1 | Licencia |
+|---|---|---:|---:|---:|---|
+| Shield-Jev-1.0-9B | 9,4B | 1× | 45,50 | 83,21 | no disponible |
+| Shield-Jev-1.0-9B | 9,4B | Noul | 47,68 | 83,98 | no disponible |
+| elephant-1 | no disponible | Noul | 45,56 | 82,85 | no disponible |
+| StartLux | no disponible | Noul | 42,77 | 81,59 | no disponible |
+| KnowLine | no disponible | Noul | 40,51 | 79,41 | no disponible |
+| Qwen3.5-9B | 9B (según nombre) | Noul | 27,58 | 68,19 | no disponible |
 
-La ventaja declarada frente a elephant-1 es de +5,31 pp en precisión y -36,4% en error de calibración. Frente a la línea base de 27B StartLux, Shield-Jev-1.0-9B supera su precisión con un tercio de los parámetros. No hay información de licencia ni de disponibilidad de pesos para los modelos comparados.
+Shield-Jev-1.0-9B supera al modelo base elephant-1 en exactitud exacta (47,68 frente a 45,56 en modo Noul) y en micro-F1 (83,98 frente a 82,85), y lo hace además en modo de una sola pasada (1×) con 45,50 de exactitud y 83,21 de micro-F1, donde elephant-1 cae a 6,39 y 61,94. Frente a Qwen3.5-9B, la ventaja en exactitud exacta es de aproximadamente 20 puntos. No se dispone de datos de contexto ni de licencia de los modelos comparados.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos, tokenizador ni configuración de inferencia: no es un checkpoint ejecutable en la actualidad.
-- El repositorio de código puede requerir permisos mientras sea privado, según la propia model card.
-- Licencia no declarada: no se puede confirmar el uso comercial.
-- Solo inglés: no hay soporte multilingüe declarado.
-- Evaluación centrada en dominios GRC y en el GRC-Decision-Index propio; la generalización fuera de esos 12 dominios no está verificada de forma independiente.
-- Los benchmarks comparan contra líneas base cuyos datos de licencia y disponibilidad no se detallan, lo que dificulta reproducir la comparativa.
-- La calibración reportada (ECE 0,0652) corresponde a T=1.0 en el conjunto de evaluación del autor; puede degradarse con datos fuera de distribución.
-- El tamaño del repositorio es de 0,0 GB, coherente con la ausencia de artefactos de modelo.
+- Sesgos conocidos: no se documentan sesgos específicos en la información disponible.
+- Riesgo de alucinación: el modelo está diseñado para tareas de decisión con opciones cerradas y abstención, pero no se documentan garantías formales frente a errores de clasificación; la tasa de falsos positivos en modo 1× es del 13,52 % y la tasa de falsos negativos del 16,92 %.
+- Limitaciones de contexto e idioma: solo se declara soporte de inglés; la longitud de contexto no está disponible.
+- Restricciones de licencia: la licencia no está disponible, por lo que no puede confirmarse el uso comercial sin consultar al autor.
+- Caveat para producción: el modelo requiere un entorno específico con una GPU CUDA y un script de configuración que reinicia los checkouts locales de OneJev y Decision Index; el despliegue está orientado al motor propio del autor y no a servidores de inferencia estándar.
+- El rendimiento en abstención cae notablemente en reglas no vistas (44,50 % en held-out rules y 30,97 % en held-out sources), lo que indica menor fiabilidad ante dominios o fuentes no cubiertas en el entrenamiento.
+- El modelo no está pensado para generación de texto libre ni para tareas generales; su uso fuera de los doce dominios GRC evaluados no está validado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ant-intl/Shield-Jev-1.0-9B
-- Informe técnico: ./Shield_Jev_1_0_Technical_Report.pdf (referenciado en el repositorio)
-- Código: https://github.com/ant-intl/Shield-Jev-1.0
+- Paper arXiv: https://arxiv.org/abs/2612.21442
+- HF Paper: https://huggingface.co/papers/2612.21442
+- GitHub: https://github.com/ant-intl/Shield-Jev-1.0
+- Informe técnico (PDF incluido en el repositorio): Shield_Jev_1_0_Technical_Report.pdf

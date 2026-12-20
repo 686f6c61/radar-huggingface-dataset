@@ -2,96 +2,107 @@
 
 ## Resumen
 
-SDAR-DLoop-B32-GSM8K-Unlooped-Tuned-Step50 es un checkpoint experimental de ajuste fino (fine-tuning) del modelo JetLM/SDAR-1.7B-Chat-b32, un modelo de lenguaje de difusion por bloques (block-diffusion) de 1.700 millones de parametros. Lo publica el usuario ameyades en Hugging Face y su proposito es evaluar una variante concreta de entrenamiento con GRPO (Group Relative Policy Optimization) sobre el conjunto GSM8K de problemas matematicos.
+`ameyades/sdar-dloop-b32-gsm8k-unlooped-tuned-step50` es un checkpoint derivado de `JetLM/SDAR-1.7B-Chat-b32`, un modelo de generacion de texto basado en difusion por bloques (block diffusion) con arquitectura SDAR de 2.043.409.408 parametros. El autor, `ameyades`, lo publica como control experimental dentro de una comparativa sobre tecnicas de aplicacion de LoRA en modelos de difusion por bloques: en concreto, este checkpoint aplica 42 modulos LoRA de rango 32 sobre las capas 14 a 19 en la pasada ordinaria, sin bucle adicional, tras 50 pasos de ajuste con GRPO sobre GSM8K.
 
-El checkpoint corresponde al paso 50 de un entrenamiento con LoRA "unlooped" (sin bucle de refinamiento iterativo) y una tasa de aprendizaje de 2e-4, con un peso de penalizacion KL de 0.005. El autor reporta una precision media de 73,19% en GSM8K con 3 muestras (avg@3) y un 86,96% de acierto en al menos una de las tres muestras (any@3), cifra inferior al 76,12% obtenido por la variante con bucle en el mismo paso.
+El interes del modelo es metodologico mas que de producto: sirve como linea base para medir si un bucle extra de denoising (la variante "Parcae-SDAR") mejora el rendimiento frente a aplicar el LoRA una sola vez. El backbone permanece congelado y solo aprende el adaptador LoRA. El checkpoint reporta un 73.19% de avg@3 en GSM8K con 261.3 tokens de longitud media y 0.69 s de latencia, frente al 76.12% de la variante con bucle.
 
-El modelo es relevante como evidencia empirica del comportamiento de modelos de difusion por bloques en tareas de razonamiento matematico y del efecto de eliminar el bucle de refinamiento en estos modelos. Se trata de un artefacto de investigacion, no de un modelo listo para produccion, y cuenta con metadatos muy limitados: sin licencia declarada, sin idiomas especificados y sin datos de arquitectura detallados en la model card.
+Se trata de un artefacto de investigacion con 89 descargas, sin licencia declarada y sin idiomas especificados en los metadatos del Hub. Su uso previsto es la reproduccion de experimentos de investigacion sobre difusion por bloques y refuerzo, no el despliegue en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusion por bloques (block-diffusion, dllm) sobre backbone JetLM/SDAR-1.7B-Chat-b32 |
+| Arquitectura | SDAR (block diffusion) sobre transformer; `sdar_dloop` |
 | Parametros totales | 2.043.409.408 (metadatos del Hub) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (la evaluacion usa un limite de generacion de 2.000 tokens nuevos) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible; el harness usa un maximo de 2.000 tokens nuevos |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; no se publican variantes GGUF) |
+| Idiomas soportados | no disponibles |
 | Licencia | no disponible |
-| Formato de pesos | safetensors |
-
-Otros datos del repositorio: tamano del repo de 4,1 GB, libreria transformers, pipeline text-generation, creado y actualizado el 17 de diciembre de 2026.
+| Formato de pesos | safetensors (libreria transformers) |
+| Tamano del repo | 4.1 GB |
+| Modelo base | JetLM/SDAR-1.7B-Chat-b32 |
+| Metodo de ajuste | LoRA rango 32 en capas 14-19, GRPO, 50 pasos, lr 2e-4, KL 0.005 |
+| Block length | 32 |
+| Denoising steps | 32 |
+| Estrategia de remasking | `low_confidence_dynamic`, umbral de confianza 0.90 |
+| SHA256 backbone probe64 | `fac1a29ca61415d3dcd9675d` |
+| SHA256 backbone completo | `5c0de8985f8251103586c1a1` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es JetLM/SDAR-1.7B-Chat-b32, un modelo de lenguaje de difusion por bloques (block-diffusion, etiquetado como dllm) con un tamano de bloque de 32 tokens. Sobre esta base se ha aplicado un ajuste fino con LoRA en configuracion "unlooped", es decir, sin la pasada iterativa de refinamiento (el autor lo describe como "unlooped pass-0 LoRA"). El entrenamiento utiliza GRPO con una tasa de aprendizaje de 2e-4, un peso KL de 0,005 y 50 pasos sobre GSM8K; la divergencia KL finalizaba en 0,060.
+El modelo hereda el backbone SDAR de `JetLM/SDAR-1.7B-Chat-b32`: un transformer de difusion por bloques que genera texto desenmascarando bloques de 32 tokens mediante 32 pasos de denoising, con remasking dinamico guiado por confianza (`low_confidence_dynamic`, umbral 0.90). Sobre ese backbone congelado se entrenaron 42 modulos LoRA de rango 32 restringidos a las capas 14 a 19, aplicados en la unica pasada del modelo (sin bucle extra). El ajuste se realizo con GRPO durante 50 pasos sobre GSM8K, con tasa de aprendizaje 2e-4 y peso KL 0.005; el KL final fue de 0.060.
 
-La evaluacion se realiza con el arnes oficial del modelo base: bloque de 32, 32 pasos de denoising, estrategia dinamica low_confidence_dynamic con umbral 0,90, 2.000 tokens nuevos como maximo, temperatura 1,0, top-p 1,0, top-k 0, tres muestras y seed 42, con extraccion estricta de la respuesta en formato \boxed{}. El autor indica que el percentil 99 de longitud de generacion alcanza el tope de 2.000 tokens, lo que sugiere que la variante sin bucle agota frecuentemente el presupuesto de generacion.
+La innovacion que documenta el autor no esta en el modelo sino en la comparativa: este checkpoint es el control "unlooped" frente a una variante Parcae-SDAR que aplica el mismo LoRA en un bucle adicional. El backbone no se modifica en ningun caso; el LoRA es lo que aprende y el bucle es el mecanismo que lo aplica. El autor advierte explicitamente de no pasar `--adaptive-loop` al cargar este checkpoint, ya que la configuracion ya registra que el LoRA se aplica en la pasada ordinaria.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva enmarcada en un esquema de difusion por bloques (block-diffusion).
-- Razonamiento matematico de problemas de aritmetica de varios pasos, evaluado especificamente sobre GSM8K.
-- Generacion de cadenas de razonamiento con respuesta final en formato \boxed{}.
-- Ajuste mediante refuerzo (GRPO) orientado a recompensas de exactitud en matematicas.
-- Capacidad conversacional heredada del modelo base (etiqueta conversational en el Hub).
-- Soporte de tool calling, agentes, vision, audio o modo de pensamiento: no disponible en la informacion proporcionada.
+- Generacion de texto autoregresiva por difusion de bloques, con decodificacion greedy (temperature 0) o muestreo (temperature 1.0).
+- Razonamiento matematico de nivel escolar: el checkpoint fue ajustado especificamente con GRPO sobre GSM8K y evaluado con grading estricto de `\boxed{}`.
+- Generacion conversacional, heredada del backbone `SDAR-1.7B-Chat-b32` (tag `conversational`).
+- Remasking dinamico por confianza con umbral configurable, que permite controlar el compromiso entre calidad y numero de tokens generados.
+- Compatibilidad con la libreria `transformers` y con endpoints compatibles (tag `endpoints_compatible`).
+- No se documentan capacidades de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Investigacion sobre modelos de difusion para lenguajes: el checkpoint sirve como punto de comparacion controlado entre variantes con y sin bucle de refinamiento en el mismo paso de entrenamiento (50), util para estudiar el impacto del bucle en tareas de razonamiento.
-- Reproduccion de experimentos de RL con GRPO: los hiperparametros publicados (learning rate 2e-4, peso KL 0,005, 50 pasos) permiten replicar o extender el entrenamiento sobre GSM8K con el mismo arnes de evaluacion.
-- Evaluacion de estrategias de decodificacion en block-diffusion: el uso de low_confidence_dynamic con umbral 0,90 y 32 pasos de denoising permite analizar como afecta la decodificacion dinamica a la precision en matematicas.
-- Estudio de longitud de generacion: al alcanzarse el tope de 2.000 tokens en el percentil 99, el checkpoint es util para diagnosticar problemas de verbosidad o bucles en la generacion de cadenas de razonamiento.
-- Base para experimentos de destilacion o curricula: al ser un paso intermedio (step 50) de un entrenamiento mas largo, permite analizar la trayectoria de aprendizaje y la relacion entre KL y precision.
-- Analisis de la brecha entre variantes con y sin bucle: la diferencia de 73,19% frente a 76,12% en avg@3 cuantifica el coste de eliminar el refinamiento iterativo, util para decidir compromisos de latencia frente a precision.
+- Reproduccion de experimentos de investigacion sobre difusion por bloques: el checkpoint existe para comparar el efecto de aplicar LoRA en una pasada frente a aplicar LoRA con un bucle adicional (Parcae-SDAR), usando el mismo backbone congelado y el mismo conjunto de modulos LoRA.
+- Analisis de tecnicas de refuerzo con GRPO en modelos de difusion: permite estudiar el efecto de 50 pasos de GRPO con KL 0.005 sobre GSM8K en un backbone de 2.043 millones de parametros, con metricas de longitud media (261.3 tokens) y latencia (0.69 s).
+- Validacion de harnesses de evaluacion: el autor documenta un harness completo (block length 32, 32 pasos de denoising, `low_confidence_dynamic`, umbral 0.90, temperature 1.0, top-p 1.0, top-k 0, tres muestras, seed 42) que sirve como referencia reproducible para validar pipelines de evaluacion propios.
+- Estudio de remasking dinamico: el modelo permite experimentar con el umbral de confianza y la estrategia de remasking, y comparar el efecto sobre la longitud generada y la precision en problemas aritmeticos.
+- Linea base para ablaciones de LoRA: al estar documentados el rango (32), las capas (14-19) y el numero de modulos (42), sirve como punto de partida controlado para probar variaciones de rango, capas o hiperparametros.
+- Investigacion sobre latencia en difusion por bloques: las metricas reportadas (0.69 s frente a 0.54 s de la variante con bucle) permiten estudiar el coste computacional de los bucles adicionales en este tipo de arquitecturas.
 
 ## Benchmarks y rendimiento
 
 | Metrica | Valor |
 |---|---|
-| GSM8K avg@3 (test completo, 1.319 problemas) | 73,19% |
-| GSM8K any@3 | 86,96% |
-| GSM8K muestras individuales (draws) | 72,48% / 74,68% / 72,40% |
-| Referencia: variante con bucle, step 50 | 76,12% (avg@3) |
-| KL final | 0,060 |
-| Percentil 99 de longitud de generacion | 2.000 tokens (tope) |
+| GSM8K avg@3 | 73.19% |
+| GSM8K any@3 | 86.96% |
+| Draw 1 | 72.48% |
+| Draw 2 | 74.68% |
+| Draw 3 | 72.40% |
+| Longitud media | 261.3 tokens |
+| Latencia | 0.69 s |
+| Percentil 99 de longitud | 2.000 tokens (tope del harness) |
+| Parcae-SDAR step 50 (referencia) | 76.12% avg@3, 212.8 tokens, 0.54 s |
+| McNemar, resolver al menos una vez | empate (60 desacuerdos este modelo, 77 Parcae-SDAR, p = 0.17 exacto) |
+| McNemar, dos de tres draws | Parcae-SDAR lidera (85 vs 118, p = 0.024) |
+| McNemar, los tres draws | Parcae-SDAR lidera (137 vs 203, p = 0.00041) |
 
-No se han publicado resultados de MMLU, HumanEval ni otros benchmarks en la informacion disponible.
+El harness de evaluacion usa block length 32, 32 pasos de denoising, remasking `low_confidence_dynamic`, umbral de confianza 0.90, hasta 2.000 tokens nuevos, temperature 1.0, top-p 1.0, top-k 0, tres muestras, grading estricto `\boxed{}` y seed 42, sobre los 1.319 problemas de test de GSM8K. avg@3 es la media de las tres muestras sobre todos los problemas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repo ocupa 4,1 GB en safetensors, por lo que en precision completa (fp32) los 2.043 millones de parametros requeririan aproximadamente 8 GB de VRAM, y en bf16/fp16 alrededor de 4-5 GB. En cuantizacion de 8 bits o 4 bits (si estuviera disponible, no confirmado) cabria en torno a 2-3 GB.
-- GPU recomendadas: no hay datos publicados. Por tamano, el modelo cabe en GPUs de consumo como RTX 3090, RTX 4080 o RTX 4090 en bf16, y en GPUs de datacenter como A100 o H100 para lotes mayores.
-- Cabe en GPU de consumo: si, previsiblemente en cualquier GPU con 8 GB o mas de VRAM en bf16 (estimacion basada en el tamano del repo, no en mediciones publicadas).
-- Opciones de despliegue: el modelo usa la libreria transformers y el tag endpoints_compatible. No hay informacion sobre soporte en vLLM, llama.cpp, Ollama o TGI; al ser un modelo block-diffusion (dllm), es probable que requiera un runtime especifico no documentado en la ficha.
-- Latencia y throughput: no disponible. La evaluacion usa 32 pasos de denoising por bloque de 32 tokens, lo que implica un coste computacional superior al de decodificacion autoregresiva estandar.
+- VRAM estimada para inferencia en precision completa (fp16/bf16): aproximadamente 4,1 GB solo de pesos, mas overhead de activaciones y cache; el repo ocupa 4.1 GB en safetensors.
+- GPU recomendadas: no se especifican en la informacion disponible. El comando de ejemplo usa `--device cuda` sin indicar modelo de GPU.
+- Cabe en GPU de consumo: con 2.043 millones de parametros, si cabe en GPUs de consumo con 8 GB o mas en fp16; no se documenta soporte de cuantizacion (no hay variantes GGUF publicadas).
+- Opciones de despliegue: el autor proporciona un modulo propio `sdar_dloop.generate` con parametros `--model-dir`, `--num-extra-loops`, `--block-length`, `--denoising-steps`, `--confidence-threshold`, `--strategy`, `--max-new-tokens`, `--temperature` y `--device`. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: latencia media de 0.69 s por muestra en el harness reportado (frente a 0.54 s de la variante con bucle). No se publica throughput agregado.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | GSM8K | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SDAR-DLoop-B32-GSM8K-Unlooped-Tuned-Step50 (este) | 2.043 M | no disponible | 73,19% avg@3 | no disponible | Hugging Face, 0 descargas |
-| JetLM/SDAR-1.7B-Chat-b32 (base) | ~1.700 M (denominacion) | no disponible | no disponible | no disponible | Hugging Face |
-| Variante con bucle, step 50 (mencionada por el autor) | misma base | no disponible | 76,12% avg@3 | no disponible | no disponible |
+| ameyades/sdar-dloop-b32-gsm8k-unlooped-tuned-step50 | 2.043.409.408 | no disponible | 73.19% avg@3 | no disponible | Hugging Face, 89 descargas |
+| Parcae-SDAR step 50 (variante con bucle del mismo autor) | mismo backbone | no disponible | 76.12% avg@3 | no disponible | referenciado en la model card |
+| JetLM/SDAR-1.7B-Chat-b32 (backbone base) | 2.043.409.408 | no disponible | no disponible | no disponible | Hugging Face |
 
-No se dispone de datos suficientes para comparar con modelos de difusion por bloques de otros autores ni con modelos autoregresivos de tamano similar; la informacion proporcionada solo permite la comparacion interna entre variantes del mismo backbone.
+La comparativa relevante es interna a la linea de investigacion del autor: el checkpoint unlooped obtiene 73.19% avg@3 frente al 76.12% de la variante Parcae-SDAR con bucle, con mayor longitud media (261.3 frente a 212.8 tokens) y mayor latencia (0.69 s frente a 0.54 s). En la prueba de McNemar sobre resolver al menos un problema hay empate estadistico (p = 0.17), pero la variante con bucle lidera en dos de tres draws (p = 0.024) y en los tres draws (p = 0.00041). No se dispone de datos de benchmarks del backbone base ni de modelos externos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un checkpoint intermedio de investigacion (paso 50), no un modelo final; su rendimiento puede no representar el de un entrenamiento completo.
-- La precision en GSM8K (73,19% avg@3) es inferior a la de la variante con bucle (76,12%), lo que indica que la eliminacion del bucle penaliza el razonamiento matematico.
-- El percentil 99 de longitud de generacion alcanza el tope de 2.000 tokens, lo que sugiere generaciones excesivamente largas o posibles bucles en una parte de las muestras.
-- La licencia no esta declarada, por lo que no se puede asumir uso comercial sin consultar al autor y al modelo base.
-- Los idiomas soportados no estan documentados; la evaluacion se limita a GSM8K en ingles.
-- Riesgo de alucinacion y sesgos: no hay informacion especifica publicada; al ser un modelo ajustado con RL sobre un unico conjunto de matematicas, es probable que el ajuste degrade capacidades generales fuera de dominio (olvido catastrofico).
-- El modelo tiene 0 descargas y 0 likes en el Hub, sin validacion externa de la comunidad.
-- Al ser un modelo de difusion por bloques, el soporte en herramientas de despliegue estandar (vLLM, llama.cpp, Ollama) no esta garantizado y puede requerir codigo especifico.
-- No se han publicado datos de cuantizacion, por lo que las cifras de VRAM son estimaciones basadas en el tamano del repo.
+- Licencia no disponible: no se declara licencia en el Hub, por lo que no se puede asumir uso comercial permitido sin contactar con el autor.
+- Idiomas no disponibles: los metadatos no especifican idiomas soportados; el ajuste se realizo exclusivamente sobre GSM8K en ingles.
+- Riesgo de alucinacion: es un modelo de 2.043 millones de parametros ajustado con 50 pasos de GRPO sobre un unico dataset (GSM8K); su dominio de competencia es estrecho y no hay evaluacion fuera de matematicas escolares.
+- Longitud: el percentil 99 de longitud alcanza el tope de 2.000 tokens del harness, lo que indica que una fraccion no despreciable de generaciones agota el limite.
+- Uso previsto de investigacion: el checkpoint es un control experimental, no un modelo de produccion; el autor advierte de no pasar `--adaptive-loop` al cargarlo.
+- Dependencia de harness: los resultados reportados dependen de una configuracion concreta (block length 32, 32 pasos de denoising, umbral 0.90, temperature 1.0, seed 42); cambiar estos parametros invalida la comparacion.
+- Sin soporte documentado de cuantizacion ni de motores de inferencia estandar (vLLM, llama.cpp, Ollama, TGI), lo que limita su despliegue fuera del codigo propio del autor.
+- Backbone congelado: cualquier mejora proviene exclusivamente de 42 modulos LoRA de rango 32 en las capas 14-19, lo que acota la capacidad de adaptacion del modelo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ameyades/sdar-dloop-b32-gsm8k-unlooped-tuned-step50
+- Modelo en Hugging Face: https://huggingface.co/ameyades/sdar-dloop-b32-gsm8k-unlooped-tuned-step50
 - Modelo base: https://huggingface.co/JetLM/SDAR-1.7B-Chat-b32
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion proporcionada.
+- Codigo y comparativa completa: https://github.com/drpheel/sdar_dloop

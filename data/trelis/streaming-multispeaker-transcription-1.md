@@ -2,95 +2,94 @@
 
 ## Resumen
 
-Trelis streaming-multispeaker-transcription-1 es un modelo de reconocimiento automatico del habla (ASR) disenado para transcripcion en directo de conversaciones con multiples hablantes simultaneos, incluyendo diarizacion (identificacion de quien habla en cada momento). Lo desarrolla Trelis, empresa especializada en infraestructura de voz, y se publica bajo licencia Apache 2.0 en Hugging Face. Resuelve un problema concreto: la mayoria de sistemas ASR comerciales introducen latencias de varios segundos al diarizar, lo que los hace inviables para subtitulado en vivo, reuniones o atencion al cliente en tiempo real.
+Trelis Streaming Multi-Speaker Transcription 1 es un modelo de reconocimiento automático del habla (ASR) en streaming, de tipo causal y multihablante, desarrollado por Trelis. Su propuesta principal es transcribir audio en directo con separación de hablantes (diarización) integrada, soportando hasta 14 hablantes simultáneos con una latencia de chunk de 480 ms y un retardo mediano de 1,5 a 1,6 s desde el fin de la palabra hasta la etiqueta final de hablante en la API alojada.
 
-El modelo opera en modo causal con fragmentos (chunks) de 480 ms, lo que permite emitir transcripciones parciales con una latencia mediana de 0,3 a 0,6 segundos entre la palabra pronunciada y su asignacion al hablante. Soporta hasta 14 hablantes concurrentes y ofrece dos modos de salida conmutables en tiempo de ejecucion: `verbatim` (conserva muletillas y hesitaciones) y `clean` (transcripcion limpia). Cubre nueve idiomas en modo multi-hablante y hasta veinte en modo mono-hablante.
+El modelo se publica con arquitectura Qwen3-ASR (según el tag `qwen3_asr` del Hub) y aproximadamente 2.038 millones de parámetros totales (2,04 B), con pesos en formato safetensors y un repositorio de 8,3 GB. Cubre nueve idiomas declarados para streaming multihablante (inglés, español, portugués, francés, alemán, árabe, hindi, japonés y mandarín) y se distribuye bajo licencia Apache 2.0.
 
-Con aproximadamente 2.038 millones de parametros (unos 2,04 mil millones) y un repositorio de 8,3 GB en formato safetensors, se posiciona como una alternativa open source a servicios propietarios como ElevenLabs Scribe v3 Live, sobre el que reporta mejoras sustanciales en cpWER ponderado y, sobre todo, en latencia de diarizacion.
+Es relevante ahora porque combina en un único modelo dos tareas que tradicionalmente se resolvían con pipelines separados (ASR y diarización), manteniendo estabilidad de etiquetas de hablante durante el streaming (100,0 % de estabilidad parcial de hablante según el autor) y ofreciendo un conmutador en tiempo de ejecución entre transcripción literal (`verbatim`) y limpia (`clean`).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | qwen3_asr (transformer encoder-decoder para ASR, segun tag del Hub); streaming causal con chunks de 480 ms |
-| Parametros totales | 2.038.052.480 (~2,04 mil millones) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (operacion por chunks de 480 ms en streaming) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | Multi-hablante: en, es, pt, fr, de, ar, hi, ja, zh. Mono-hablante: hasta 20 idiomas (los nueve anteriores y once mas no detallados) |
+| Arquitectura | Qwen3-ASR (tag `qwen3_asr`), modelo causal de streaming con diarización integrada |
+| Parametros totales | 2.038.052.480 (≈ 2,04 B, según metadatos del Hub) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos publicados en safetensors) |
+| Idiomas soportados | en, es, pt, fr, de, ar, hi, ja, zh (streaming multihablante); paridad en 20 idiomas para streaming de un solo hablante según el autor |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en la familia `qwen3_asr`, segun la etiqueta del repositorio, y esta adaptado para inferencia causal en streaming: procesa la senal de audio en fragmentos de 480 ms y emite hipotesis parciales que se refinan de forma incremental. La diarizacion se integra en el propio flujo de decodificacion, de modo que cada palabra emitida se asigna a un hablante con una latencia mediana de 0,28 a 0,56 segundos. El modelo mantiene una estabilidad de hablante parcial del 100,0 %, es decir, no reasigna hablantes ya etiquetados en hipotesis previas, algo critico para interfaces en vivo. Soporta hasta 14 hablantes concurrentes.
+La model card identifica el modelo con la familia Qwen3-ASR y lo describe como un sistema causal de streaming para transcripción multihablante, con capacidad de diarización en línea. El diseño procesa el audio por chunks de 480 ms y produce etiquetas de hablante de forma incremental, lo que permite mantener hasta 14 hablantes concurrentes sin esperar al final de la grabación. Incluye un modo `verbatim` (conserva muletillas y vacilaciones) y un modo `clean` (transcripción depurada), conmutables en tiempo de ejecución en el mismo endpoint.
 
-No se han publicado en la informacion disponible detalles sobre el volumen de datos de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones internas de atencion mas alla del modo causal y el chunking fijo. La model card solo documenta el comportamiento en inferencia y los resultados de evaluacion. El cambio entre modos `verbatim` y `clean` se realiza en tiempo de ejecucion sobre el mismo endpoint, sin recargar pesos.
+No se han publicado en la información disponible detalles sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni innovaciones técnicas concretas más allá del esquema causal de streaming y la diarización integrada. Tampoco se especifica si el modelo emplea decodificación especulativa, atención lineal u otras optimizaciones.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla en streaming causal con chunks de 480 ms.
-- Diarizacion integrada de hasta 14 hablantes simultaneos con estabilidad parcial del 100,0 %.
-- Conmutacion en tiempo de ejecucion entre salida `verbatim` (conserva hesitaciones) y `clean` (texto limpio).
-- Transcripcion multilingue multi-hablante en ingles, espanol, portugues, frances, aleman, arabe, hindi, japones y mandarin.
-- Paridad de streaming mono-hablante en hasta 20 idiomas.
-- Emision de transcripciones parciales con latencia mediana de 0,3 a 0,6 segundos entre palabra y etiqueta de hablante.
-- Orientado a endpoints WebSocket para consumo en vivo (la API hospedada de Trelis expone esta interfaz).
-- No se documentan capacidades de tool calling, agentes, vision ni audio generation.
+- Reconocimiento automático del habla en streaming causal con chunks de 480 ms.
+- Diarización multihablante en línea con hasta 14 hablantes simultáneos.
+- Estabilidad parcial de etiquetas de hablante del 100,0 % según las mediciones del autor.
+- Conmutación en tiempo de ejecución entre modo `verbatim` y modo `clean`.
+- Cobertura multilingüe en streaming multihablante para inglés, español, portugués, francés, alemán, árabe, hindi, japonés y mandarín.
+- Paridad en 20 idiomas para streaming de un solo hablante (según la model card).
+- Integración mediante API WebSocket alojada en Trelis.com.
+- No se mencionan capacidades de tool calling, agentes, visión, audio generativo ni modo de razonamiento.
 
 ## Casos de uso
 
-- Subtitulado en directo de reuniones y videoconferencias: el modelo procesa audio en chunks de 480 ms y etiqueta cada intervencion con su hablante, permitiendo generar subtitulos con nombre de participante en tiempo real sin esperar al cierre de la reunion.
-- Atencion al cliente telefonica: con latencia de diarizacion inferior al segundo, se puede transcribir una llamada multihablante (cliente y varios agentes) y alimentar sistemas de analisis o agentes de asistencia mientras la conversacion sigue en curso.
-- Analisis de reuniones de equipos distribuidos: la diarizacion de hasta 14 hablantes y el modo `clean` permiten generar actas limpias automaticamente, mientras que el modo `verbatim` sirve para estudios de comportamiento y analisis de hesitaciones.
-- Accesibilidad para personas con discapacidad auditiva: la baja latencia (0,3 a 0,6 s) y la estabilidad del 100,0 % en etiquetas de hablante hacen viable una interfaz de subtitulado en vivo con identificacion de quien habla.
-- Investigacion en linguistica de corpus orales: el modo `verbatim` conserva muletillas y hesitaciones, util para estudios de habla espontanea, mientras que el modo `clean` facilita el analisis de contenido.
-- Despliegue en centros de contacto multilingues: la cobertura multi-hablante en nueve idiomas (incluidos arabe, hindi, japones y mandarin) permite un unico modelo para operaciones internacionales sin necesidad de pipelines separados por idioma.
-- Integracion en plataformas de grabacion y compliance: la transcripcion diarizada con marcas temporales por palabra permite auditar conversaciones y generar registros con atribucion de hablante.
+- Transcripción de reuniones y llamadas en directo: el modelo procesa audio por chunks de 480 ms y asigna etiquetas de hablante en línea, lo que permite generar actas con atribución de intervenciones sin post-procesado de diarización.
+- Atención al cliente con análisis en tiempo real: con hasta 14 hablantes concurrentes y 1,5-1,6 s de retardo mediano hasta la etiqueta final, es adecuado para supervisión de llamadas y detección de turnos de palabra en contact centers.
+- Subtitulado y accesibilidad en streaming: la latencia de chunk de 480 ms y la salida incremental permiten alimentar subtítulos en vivo en eventos, clases o retransmisiones.
+- Sistemas de grabación legal o sanitaria con separación de intervinientes: la diarización integrada y el modo `verbatim` facilitan transcripciones literales con atribución de hablante en entornos con varios participantes.
+- Pipelines de análisis de audio multilingüe: la cobertura de nueve idiomas en modo multihablante permite procesar grabaciones mixtas (por ejemplo, español-inglés) sin cambiar de modelo.
+- Integración en aplicaciones WebSocket: la API alojada permite conectar clientes en tiempo real (navegador, móvil, backend) para transcripción continua con conmutación de modo `verbatim`/`clean` según el caso de uso.
+- Evaluación comparativa de sistemas ASR: los benchmarks públicos (NOTSOFAR-1, AMI+ICSI, AppTek-28) permiten usar el modelo como referencia en estudios de diarización en streaming.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card para streaming causal a 480 ms sobre 178 grabaciones completas. La metrica principal es Weighted cpWER (menor es mejor): 0,35 x NOTSOFAR-1 + 0,35 x AMI+ICSI + 0,30 x AppTek-28.
+Métricas publicadas por el autor en modo streaming causal de 480 ms sobre 178/178 grabaciones completas. La métrica principal es Weighted cpWER (menor es mejor): 0,35 × NOTSOFAR-1 + 0,35 × AMI+ICSI + 0,30 × AppTek-28.
 
-| Sistema | Weighted cpWER | NOTSOFAR-1 (129 llamadas) | AMI+ICSI (21 llamadas) | AppTek-28 (28 llamadas) | Latencia palabra-diarizado p50 | Estabilidad parcial de hablante |
-|---|---:|---:|---:|---:|---|---:|
-| Trelis streaming-multispeaker-transcription-1 (`verbatim`) | 19,89 % | 28,11 % | 16,67 % | 14,07 % | 0,28 a 0,56 s | 100,0 % |
-| Trelis streaming-multispeaker-transcription-1 (`clean`) | 19,93 % | 28,14 % | 16,65 % | 14,17 % | 0,28 a 0,54 s | 100,0 % |
-| ElevenLabs Scribe v3 Live (`diarize=true`) | 24,60 % | 41,75 % | 19,32 % | 10,62 % | 12,5 a 16,9 s | 93,0 % a 99,5 % |
+| Sistema | Weighted cpWER | NOTSOFAR-1 (129 llamadas) | AMI+ICSI (21 llamadas) | AppTek-28 (28 llamadas) | Word-to-Diarized p50 | Estabilidad parcial de hablante |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Trelis streaming-multispeaker-transcription-1 (`verbatim`) | 19,89 % | 28,11 % | 16,67 % | 14,07 % | 1,5-1,6 s | 100,0 % |
+| Trelis streaming-multispeaker-transcription-1 (`clean`) | 19,93 % | 28,14 % | 16,65 % | 14,17 % | 1,5-1,6 s | 100,0 % |
+| ElevenLabs Scribe v3 Live (`diarize=true`) | 24,60 % | 41,75 % | 19,32 % | 10,62 % | 12,5-16,9 s | 93,0 %-99,5 % |
 
-En benchmarks internos de Trelis (35 grabaciones multilingues reservadas, de 2 a 12 hablantes en ingles, espanol, portugues, arabe, hindi y japones), el modelo completa 35/35 llamadas con 100,0 % de estabilidad parcial de hablante y 0,55 s de latencia mediana palabra-diarizado. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+Benchmarks internos (Zero Data Retention): sobre 35 grabaciones multihablante multilingües (de 2 a 12 hablantes, en inglés, español, portugués, árabe, hindi y japonés), el modelo completa 35/35 llamadas con 100,0 % de estabilidad parcial de hablante.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la model card. Con 2,04 mil millones de parametros en precision FP16 el peso ronda los 4 GB, pero no se documentan requisitos oficiales ni cuantizaciones soportadas.
-- GPU recomendadas: no disponible. Por tamano, cabria esperar viabilidad en GPUs consumer modernas, pero no hay confirmacion del autor.
-- Cabe en GPU consumer: no confirmado por el autor; el tamano del repositorio (8,3 GB) sugiere que los pesos completos podrian requerir mas de 8 GB de VRAM en precision nativa.
-- Opciones de despliegue: la model card solo documenta la API hospedada de Trelis con WebSocket. No se mencionan vLLM, llama.cpp, Ollama ni TGI para despliegue local.
-- Latencia y throughput: latencia de diarizacion mediana de 0,28 a 0,56 s en streaming a 480 ms; no se publica throughput (tokens o segundos de audio por segundo) ni latencia de extremo a extremo.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Como referencia orientativa, un modelo de 2,04 B parámetros en safetensors (repositorio de 8,3 GB) requiere del orden de 4-5 GB en FP16/BF16 y menos en cuantizaciones de 8 o 4 bits, pero no se han publicado cifras oficiales.
+- GPU recomendadas: no disponible. No se especifican GPU concretas (A100, H100, RTX 4090, etc.).
+- Compatibilidad con GPU de consumo: no confirmada en la información disponible.
+- Opciones de despliegue: la model card promociona la API WebSocket alojada en Trelis.com; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 480 ms de latencia de chunk y 1,5-1,6 s de retardo mediano desde fin de palabra hasta etiqueta final de hablante en la API alojada. No se publica throughput (por ejemplo, factor de tiempo real) para despliegue propio.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / chunk | Idiomas | Licencia | Disponibilidad | Rendimiento destacado |
-|---|---|---|---|---|---|---|
-| Trelis streaming-multispeaker-transcription-1 | ~2,04 mil millones | chunk 480 ms en streaming | 9 multi-hablante, 20 mono-hablante | Apache 2.0 | Pesos en HF + API hospedada | Weighted cpWER 19,89 %; latencia diarizado 0,28-0,56 s |
-| ElevenLabs Scribe v3 Live | no disponible | no disponible | no disponible | Propietaria | Solo API comercial | Weighted cpWER 24,60 %; latencia diarizado 12,5-16,9 s; mejor en AppTek-28 (10,62 %) |
-| Otros modelos ASR open source con diarizacion (p. ej. Whisper + pyannote) | no disponible | no disponible | no disponible | variable | local | no disponible en la informacion proporcionada |
+| Modelo | Parámetros | Contexto | Rendimiento (Weighted cpWER) | Licencia | Disponibilidad |
+| --- | --- | --- | --- | --- | --- |
+| Trelis streaming-multispeaker-transcription-1 | ≈ 2,04 B | No disponible | 19,89 % (`verbatim`) / 19,93 % (`clean`) | Apache 2.0 | Pesos en Hugging Face + API alojada |
+| ElevenLabs Scribe v3 Live (`diarize=true`) | No disponible | No disponible | 24,60 % | No disponible (servicio comercial) | API comercial |
+| Otras alternativas de ASR multihablante | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La comparacion directa solo es posible con ElevenLabs Scribe v3 Live, segun los datos de la propia model card. Frente a el, Trelis gana en cpWER ponderado (19,89 % frente a 24,60 %), en NOTSOFAR-1 (28,11 % frente a 41,75 %) y en AMI+ICSI (16,67 % frente a 19,32 %), y reduce la latencia de diarizacion de 12,5-16,9 s a 0,28-0,56 s. ElevenLabs obtiene mejor resultado en AppTek-28 (10,62 % frente a 14,07 %). No se dispone de comparativas con otros modelos open source en la informacion proporcionada.
+El único comparador con datos en la información disponible es ElevenLabs Scribe v3 Live. Trelis obtiene mejor Weighted cpWER global (19,89 % frente a 24,60 %), mejor NOTSOFAR-1 (28,11 % frente a 41,75 %) y mejor AMI+ICSI (16,67 % frente a 19,32 %), mientras que ElevenLabs es mejor en AppTek-28 (10,62 % frente a 14,07 %). Trelis también presenta menor latencia hasta la etiqueta de hablante (1,5-1,6 s frente a 12,5-16,9 s) y mayor estabilidad parcial de hablante (100,0 % frente a 93,0-99,5 %).
 
 ## Limitaciones y advertencias
 
-- No se documentan sesgos conocidos del modelo; al ser un sistema ASR multilingue, es probable que el rendimiento varie entre idiomas, pero no hay datos publicados por idioma.
-- Riesgo de alucinacion: no evaluado en la model card; en ASR, el riesgo se traduce en sustituciones o palabras inventadas en audio ruidoso, sin cifras publicadas.
-- La ventana de contexto no se especifica; el modelo opera por chunks de 480 ms, lo que puede limitar el uso de contexto acustico largo en comparacion con modelos de audio de contexto extendido.
-- El rendimiento multi-hablante solo esta documentado para nueve idiomas; el resto de la cobertura mono-hablante (hasta 20 idiomas) no detalla cuales son.
-- La model card no documenta cuantizaciones ni despliegue local; el unico canal de uso documentado es la API hospedada de Trelis, lo que puede condicionar el coste y la independencia en produccion.
-- Los benchmarks publicados son de 178 grabaciones y provienen del propio autor; no hay evaluacion independiente disponible.
-- Licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones de la API hospedada, que se rige por la politica de Trelis y no por la licencia del modelo.
-- El tag del Hub `qwen3_asr` sugiere dependencia de la familia Qwen3-ASR; no se detalla si los pesos son completamente autonomos o requieren componentes adicionales.
+- Sesgos conocidos: no se documentan sesgos específicos en la información disponible.
+- Riesgo de alucinación: no se han publicado tasas de alucinación ni evaluaciones de robustez ante audio ruidoso o silencios largos.
+- Limitaciones de contexto o idioma: la longitud de contexto no está disponible; la cobertura multihablante se limita a nueve idiomas declarados, y la paridad de 20 idiomas se refiere solo a streaming de un solo hablante.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar las condiciones de la API alojada de Trelis, que se rige por su propia política de precios y servicio.
+- Despliegue: no se documentan instrucciones de inferencia local ni requisitos de hardware; el uso en producción parece orientado a la API WebSocket alojada.
+- Caveats para producción: los benchmarks son mediciones del autor sobre conjuntos concretos (178 grabaciones) y no se han verificado de forma independiente en la información disponible; el rendimiento en dominios distintos (audio telefónico de baja calidad, acentos no cubiertos, solapamiento severo de hablantes) no está documentado.
+- El modelo se publica con 182 descargas y 8 likes en el Hub, por lo que la validación comunitaria es todavía limitada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Trelis/streaming-multispeaker-transcription-1
-- API hospedada, documentacion y precios: https://trelis.com/api/streaming-multispeaker-transcription/
+- Hugging Face: https://huggingface.co/Trelis/streaming-multispeaker-transcription-1
+- API alojada, documentación y precios: https://trelis.com/api/streaming-multispeaker-transcription/
 - Sitio de Trelis: https://trelis.com

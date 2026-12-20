@@ -61,5 +61,11 @@
       "value": 64.22
     }
   ],
-  "sources": []
+  "sources": [
+    {
+      "title": "AI found a weakness in internet security. Here’s what that could mean",
+      "url": "https://www.sciencenews.org/article/ai-internet-security-encryption-data",
+      "snippet": "Dec 9, 2026 · AI companies found a weakness in encryption. Few details are public, but suspicion is aimed at elliptic curve …"
+    }
+  ]
 }

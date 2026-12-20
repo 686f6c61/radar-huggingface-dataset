@@ -2,108 +2,110 @@
 
 ## Resumen
 
-Mangaba Entidades Jurídicas es un modelo de reconocimiento de entidades nombradas (NER) especializado en textos jurídicos brasileños, publicado por Mangaba AI. Extrae seis tipos de entidad —pessoa, organização, local, data, legislação y jurisprudência— de decisiones judiciales y legislación federal. Se trata de un ajuste fino del modelo DeBERTinha pt-BR xsmall (Campiotti et al., 2023), un encoder tipo DeBERTa-v2 de 41 millones de parámetros, por lo que su huella de memoria es mínima y puede ejecutarse íntegramente en CPU.
+Mangaba-Entidades-Juridicas es un modelo de reconocimiento de entidades nombradas (NER) especializado en textos juridicos brasilenos, publicado por mangaba-ai. Extrae seis tipos de entidad: persona, organizacion, local, fecha, legislacion y jurisprudencia. Se distribuye como un ajuste fino del modelo base sagui-nlp/debertinha-ptbr-xsmall-lenerbr, una variante de DeBERTa-v2 en portugues de Brasil.
 
-El modelo resuelve un problema concreto: la extracción estructurada de metadatos en corpus legales en portugués de Brasil, un dominio donde los modelos NER genéricos multilingües rinden mal por la densidad de terminología jurídica y las convenciones de citación normativa. Según la model card, alcanza un F1 de 89,7 % en el test oficial de LeNER-Br, frente al 40,7 % de GLiNER multilingüe sin ejemplos del dominio, con una diferencia de tamaño de casi siete veces a favor del modelo de Mangaba (41 M frente a 289 M).
-
-Es relevante por su relación rendimiento/coste: un encoder pequeño con licencia MIT, entrenado específicamente sobre LeNER-Br, que permite procesar 1.389 frases en 107 segundos en una CPU de Mac. No es un modelo generativo ni un LLM: es un clasificador de tokens para pipelines de extracción de información, no para razonamiento o generación de texto.
+El modelo tiene 40,9 millones de parametros y un tamano de repositorio de 0,2 GB, lo que permite ejecutarlo en CPU sin GPU dedicada. Su relevancia radica en que ofrece un F1 de 89,7% en el conjunto de prueba oficial de LeNER-Br con solo 41 millones de parametros, frente al 40,7% de GLiNER multilingue (289 millones de parametros) sin ejemplos del dominio. Esta pensado para pipelines de procesamiento de documentos judiciales y legislativos en portugues de Brasil, con licencia MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder tipo DeBERTa-v2 (DeBERTinha pt-BR xsmall) |
-| Parametros totales | 40.948.237 (41 M) |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | DeBERTa-v2 (encoder transformer) |
+| Parametros totales | 40.948.237 |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos safetensors en fp32; admite cuantización dinámica vía PyTorch/ONNX no documentada por el autor) |
-| Idiomas soportados | portugués (pt), variante de Brasil |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; ejecutable en CPU) |
+| Idiomas soportados | portugues (pt, pt-BR) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (repositorio de 0,2 GB) |
+| Formato de pesos | safetensors |
+| Tarea | token-classification (NER) |
+| Modelo base | sagui-nlp/debertinha-ptbr-xsmall-lenerbr |
+| Dataset de entrenamiento | lener_br (LeNER-Br) |
+| Tamano del repositorio | 0,2 GB |
+| Descargas | 87 |
+| Likes | 0 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino de `sagui-nlp/debertinha-ptbr-xsmall-lenerbr`, un encoder DeBERTa-v2 de 41 M de parámetros destilado y preentrenado para portugués de Brasil por Campiotti et al. (2023). La cabeza de clasificación de tokens produce etiquetas BIO para seis tipos de entidad jurídica: pessoa, organização, local, data, legislação y jurisprudência. La tarea es `token-classification` y el pipeline recomendado es el de Hugging Face Transformers con `aggregation_strategy="simple"`.
+El modelo es un encoder transformer basado en DeBERTa-v2, concretamente el checkpoint sagui-nlp/debertinha-ptbr-xsmall-lenerbr de Campiotti et al. (DeBERTinha, 2023), ajustado para etiquetado de secuencias (token classification) sobre el dataset LeNER-Br. Segun la model card, los pesos son los del modelo base "sin alteracion" y han sido evaluados por Mangaba AI; la ficha no detalla hiperparametros de ajuste, numero de tokens de entrenamiento ni si hubo tecnicas adicionales como RLHF o DPO (no aplicables a un encoder de NER).
 
-El ajuste se realizó sobre el dataset LeNER-Br, el corpus de referencia para NER en portugués jurídico, compuesto por decisiones judiciales y textos legales federales. La model card no detalla el número de tokens de entrenamiento, la composición exacta del split ni si hubo técnicas adicionales de regularización o aumentación de datos. No se documenta RLHF ni DPO, algo esperable en un encoder discriminativo. La innovación principal no es arquitectónica sino de especialización: el autor reporta que los pesos del modelo base se mantienen sin alteración y que el valor añadido es la evaluación y el ajuste sobre el dominio jurídico brasileño.
+La innovacion practica del modelo no es arquitectonica sino de eficiencia: consigue un F1 de 89,7% en LeNER-Br con 41 millones de parametros, lo que lo hace viable en CPU (1.389 frases procesadas en 107 segundos en una CPU de Mac). El tokenizador no reconoce el simbolo `§`, que aparece como `<unk>`; la model card recomienda usar las posiciones `start`/`end` para recortar el texto original de la entidad.
 
 ## Capacidades
 
-- Reconocimiento de entidades nombradas en portugués jurídico: persona, organización, local, data, legislação y jurisprudência.
-- Extracción de referencias normativas y jurisprudenciales (por ejemplo, artículos de la Constituição Federal y citas de jurisprudencia).
-- Detección de fechas en formato textual dentro de resoluciones y sentencias.
-- Identificación de órganos públicos y entidades institucionales (Ministério Público, tribunales, etc.).
-- Inferencia en CPU sin GPU, con latencia de aproximadamente 77 ms por frase en el benchmark del autor (107 s para 1.389 frases en una CPU de Mac).
-- Integración directa con el pipeline `token-classification` de Transformers y con `seqeval` para evaluación.
-- No soporta tool calling, function calling, agentes, generación de texto, razonamiento multi-paso, visión ni audio: es un encoder discriminativo, no un modelo generativo.
+- Reconocimiento de entidades nombradas en textos juridicos brasilenos en portugues.
+- Seis tipos de entidad: persona, organizacion, local, fecha, legislacion y jurisprudencia.
+- Etiquetado a nivel de token con puntuaciones de confianza por entidad (seqeval).
+- Ejecucion en CPU sin necesidad de GPU.
+- Integracion directa con la libreria `transformers` mediante el pipeline `token-classification` con `aggregation_strategy="simple"`.
+- No soporta generacion de texto, tool calling, agentes, vision ni audio (es un modelo discriminativo de clasificacion de tokens).
 
 ## Casos de uso
 
-- Indexación y búsqueda de jurisprudencia: extraer las entidades de cada decisión (tribunal, relator, fecha, legislación citada) para construir índices estructurados que permitan búsquedas filtradas por órgano, fecha o norma, en lugar de búsqueda textual plana.
-- Automatización de metadatos en gestores documentales jurídicos: procesar lotes de sentencias y poblar campos estructurados (partes, fechas, normas aplicadas) sin intervención manual, aprovechando que el modelo corre en CPU y no requiere infraestructura GPU.
-- Enriquecimiento de bases de datos de legislación: detectar automáticamente las referencias a leyes y artículos dentro de textos normativos para construir un grafo de citas entre normas.
-- Anonimización previa a la publicación de resoluciones: localizar entidades de tipo pessoa y organización para sustituirlas por marcadores antes de difundir documentos, usando las posiciones `start`/`end` que devuelve el pipeline.
-- Análisis de carga de trabajo judicial: agregar por tribunal, relator o tipo de entidad las entidades detectadas en un corpus de sentencias para generar estadísticas de actividad y temáticas recurrentes.
-- Extracción de partes y fechas en pipelines de compliance: identificar demandantes, demandados y fechas relevantes en resoluciones para alimentar sistemas de seguimiento de litigios, con la cautela de que el modelo está entrenado sobre decisiones y leyes federales, no sobre contratos.
-- Preprocesamiento para modelos generativos: usar el NER como paso previo que segmenta y etiqueta el texto jurídico antes de pasarlo a un LLM, reduciendo el contexto necesario y mejorando la precisión de la extracción final.
+- Extraccion de entidades en decisiones judiciales: procesar sentencias y acuerdos para poblar bases de datos con personas, organizaciones, fechas y legislacion citada, aprovechando el F1 de 89,7% en LeNER-Br.
+- Indexacion y busqueda semantica de jurisprudencia: extraer legislacion y jurisprudencia citadas para construir indices de referencias cruzadas entre documentos.
+- Automatizacion de flujos de analisis legal: identificar partes (persona, organizacion) y fechas en expedientes para alimentar sistemas de gestion de casos.
+- Anonimizacion y seudonimizacion: detectar personas y organizaciones en documentos para enmascarar datos antes de compartirlos o publicarlos.
+- Analisis de cumplimiento normativo: localizar legislacion citada en contratos y documentos regulatorios para revisiones automatizadas.
+- Procesamiento por lotes en servidores sin GPU: al ejecutarse en CPU (1.389 frases en 107 s en una CPU de Mac), es adecuado para pipelines nocturnos de digitalizacion de archivos judiciales.
+- Extraccion de metadatos para resumenes de expedientes: combinar fechas, local y legislacion para generar fichas estructuradas de cada documento.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor en el test oficial de LeNER-Br (1.389 frases, 1.536 entidades, F1 con seqeval):
+Test oficial de LeNER-Br: 1.389 frases de decisiones y leyes, 1.536 entidades. F1 por entidad con seqeval.
 
-| Modelo | F1 global | Parámetros |
+| Modelo | F1 | Parametros |
 |---|---|---|
-| GLiNER multilingüe, sin ejemplos del dominio | 40,7 % | 289 M |
-| Mangaba Entidades Jurídicas | 89,7 % | 41 M |
+| GLiNER multilingue, sin ejemplos del dominio | 40,7% | 289 M |
+| Mangaba-Entidades-Juridicas | 89,7% | 41 M |
 
-Desglose por tipo de entidad del modelo Mangaba:
+Desglose por tipo de entidad:
 
 | Tipo de entidad | F1 |
 |---|---|
-| Legislação | 94,2 % |
-| Data | 93,7 % |
-| Pessoa | 91,9 % |
-| Organização | 86,7 % |
-| Jurisprudência | 86,2 % |
-| Local | 75,7 % |
+| Legislacion | 94,2% |
+| Fecha | 93,7% |
+| Persona | 91,9% |
+| Organizacion | 86,7% |
+| Jurisprudencia | 86,2% |
+| Local | 75,7% |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible; no aplican a un modelo de clasificación de tokens.
+Tiempo de inferencia: 1.389 frases en 107 s en una CPU de Mac.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en fp32 (41 M de parámetros, repositorio de 0,2 GB); con cuantización dinámica a int8 se reduce a unos 40-50 MB.
-- GPU recomendadas: ninguna imprescindible; cualquier GPU con más de 1 GB de memoria es suficiente. Funciona correctamente en CPU.
-- Cabe en cualquier GPU de consumo, incluida una GTX 1050 o una iGPU moderna; también en Raspberry Pi y entornos sin acelerador.
-- Opciones de despliegue: pipeline `token-classification` de Transformers, exportación a ONNX Runtime, TorchScript o integración en servicios FastAPI. No requiere vLLM ni TGI, que están orientados a modelos generativos.
-- Latencia y throughput: aproximadamente 107 segundos para 1.389 frases en una CPU de Mac (unas 13 frases por segundo, ~77 ms por frase), según el autor.
+- VRAM estimada: no requiere GPU; con 41 millones de parametros y pesos en safetensors de 0,2 GB cabe en memoria RAM convencional.
+- GPU recomendadas: no son necesarias; cualquier GPU consumer (por ejemplo RTX 4090) aceleraria la inferencia, pero el modelo esta disenado para CPU.
+- Cabe en GPU consumer: si, aunque no es su escenario principal.
+- Opciones de despliegue: `transformers` (pipeline `token-classification`), servidores de inferencia compatibles con modelos de `transformers`; no se documentan despliegues especificos con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: 1.389 frases en 107 s en CPU de Mac (aproximadamente 13 frases por segundo).
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | F1 LeNER-Br | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Mangaba Entidades Jurídicas | Encoder NER jurídico pt-BR | 41 M | no disponible | 89,7 % | MIT | Hugging Face |
-| sagui-nlp/debertinha-ptbr-xsmall-lenerbr | Encoder NER jurídico pt-BR (base) | 41 M | no disponible | no disponible en la información | MIT | Hugging Face |
-| GLiNER multilingüe (zero-shot) | Modelo NER zero-shot | 289 M | no disponible | 40,7 % (sin ejemplos del dominio) | no disponible en la información | Hugging Face |
+| Modelo | Parametros | Contexto | F1 en LeNER-Br | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Mangaba-Entidades-Juridicas | 41 M | no disponible | 89,7% | MIT | Hugging Face |
+| GLiNER multilingue (sin ejemplos del dominio) | 289 M | no disponible | 40,7% | no disponible | Hugging Face |
+| sagui-nlp/debertinha-ptbr-xsmall-lenerbr (base) | 41 M | no disponible | no disponible | MIT | Hugging Face |
 
-La comparación con GLiNER no es estrictamente equivalente: GLiNER es zero-shot y no ha visto ejemplos del dominio, mientras que Mangaba está ajustado específicamente sobre LeNER-Br. La ventaja de Mangaba es el coste computacional y la precisión en el dominio; la de GLiNER, la flexibilidad para definir tipos de entidad arbitrarios sin reentrenamiento.
+La comparativa disponible en la model card solo incluye GLiNER multilingue. No se han publicado datos comparativos con otros modelos NER juridico en portugues en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Entrenado sobre decisiones de tribunales y leyes federales brasileñas; contratos, peticiones y documentos digitalizados con OCR pueden degradar el rendimiento.
-- El tipo de entidad "local" es el más débil (F1 75,7 %), por lo que conviene revisar manualmente las extracciones de localización.
-- El tokenizador no reconoce el símbolo `§`, que aparece como `<unk>` en el texto de la entidad; es necesario usar las posiciones `start`/`end` para recortar el fragmento original del texto.
-- Riesgo de alucinación no aplica en el sentido generativo, pero sí de falsos positivos y negativos en la clasificación de tokens, especialmente en textos fuera del dominio de entrenamiento.
-- Sesgos: no se documentan análisis de sesgo por género, origen o tipo de parte procesal; el corpus LeNER-Br puede sobrerrepresentar determinados tribunales y materias.
-- Licencia MIT, que permite uso comercial y modificación, pero la model card atribuye la propiedad intelectual del ajuste y los pesos a Mangaba AI (registrada provisionalmente a nombre del fundador, Dheiver Santos, hasta la constitución de la empresa); conviene revisar los términos antes de un despliegue comercial.
-- El modelo base pertenece a sus autores (sagui-nlp) y mantiene su licencia MIT.
-- No es un modelo generativo: no puede redactar, resumir ni razonar sobre el texto; solo etiqueta tokens.
-- La longitud máxima de contexto no está documentada en la información disponible; debe verificarse contra la configuración del tokenizador del modelo base antes de procesar documentos largos.
+- Entrenado en decisiones de tribunales y leyes federales; contratos, peticiones y documentos digitalizados (OCR) pueden tener un rendimiento menor.
+- Los locales son el tipo de entidad mas debil (F1 75,7%).
+- El tokenizador no conoce el simbolo `§`, que aparece como `<unk>` en el texto de la entidad; se recomienda usar las posiciones `start`/`end` para recortar el fragmento original.
+- Solo soporta portugues (pt-BR); no hay soporte multilingue documentado.
+- Riesgo de alucinacion no aplicable en sentido generativo, pero si de falsos positivos y falsos negativos en la extraccion de entidades.
+- Restricciones de licencia: MIT, permite uso comercial con atribucion; los pesos base pertenecen a sagui-nlp y siguen su licencia MIT.
+- La model card indica que el ajuste, los pesos resultantes y el card son propiedad intelectual de Mangaba AI, con titularidad registrada a nombre del fundador hasta la apertura del CNPJ.
+- No se documenta longitud de contexto maxima ni tipos de cuantizacion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/mangaba-ai/Mangaba-Entidades-Juridicas
 - Modelo base: https://huggingface.co/sagui-nlp/debertinha-ptbr-xsmall-lenerbr
-- Informe del autor: https://www.mangaba.ia.br/artigos/entidades-juridicas-decisoes-judiciais
+- Relatorio del autor: https://www.mangaba.ia.br/artigos/entidades-juridicas-decisoes-judiciais
 - Sitio de Mangaba AI: https://mangaba.ia.br
-- Dataset LeNER-Br: no disponible como enlace directo en la información proporcionada
-- Paper DeBERTinha (Campiotti et al., 2023): no disponible como enlace directo en la información proporcionada
+- Coleccion de modelos de tarea: https://huggingface.co/collections/mangaba-ai/mangaba-ai-modelos-de-tarefa-6b0c19c9f9d501e3a87187e4
+- Todos los modelos de Mangaba AI: https://huggingface.co/mangaba-ai

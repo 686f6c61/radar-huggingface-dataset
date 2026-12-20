@@ -2,86 +2,78 @@
 
 ## Resumen
 
-Z-Image-Turbo-Kroma es una conversión del modelo de generación de imágenes Z-Image-Turbo (desarrollado por Tongyi-MAI, el laboratorio de IA de Alibaba) empaquetada específicamente para Kroma, una aplicación de inferencia de modelos de imagen sobre la NPU de teléfonos con chipset Snapdragon. El repositorio no contiene un modelo nuevo entrenado desde cero, sino los pesos del modelo base reorganizados y recuantizados al formato y layout que espera el motor de Kroma.
+Z-Image-Turbo-Kroma es una conversion del modelo de generacion de imagenes Z-Image-Turbo, desarrollado originalmente por Tongyi-MAI (Alibaba), realizada por el usuario Pixfanthav para la aplicacion Metheus (anteriormente Kroma). El objetivo no es publicar un modelo nuevo, sino adaptar los pesos a un formato propietario que el motor Metheus pueda cargar directamente en la NPU de telefonos con procesador Snapdragon. El repositorio incluye el transformer en fp16 y una variante cuantizada a 8 bits por bloques, el text encoder Qwen3-4B en 8 bits y el VAE.
 
-El paquete incluye el transformador de difusión en fp16 y una variante con bloques en 8 bits, el codificador de texto Qwen3-4B cuantizado a 8 bits y el VAE, todo ello en un repositorio de 23,3 GB. La relevancia de esta ficha es acotada: se trata de un artefacto de despliegue para un runtime concreto (Kroma), no de un checkpoint de propósito general, por lo que no debe cargarse con herramientas estándar como diffusers, ComfyUI o vLLM.
-
-La licencia declarada es Apache 2.0, heredada del modelo base, y la conversión la realiza un autor independiente (Pixfanthav) sin afiliación con los creadores originales de Z-Image-Turbo.
+El modelo base Z-Image-Turbo es un generador de imagenes de difusion (texto a imagen) con arquitectura transformer, disenado para inferencia rapida en pocos pasos. Esta ficha describe la conversion publicada en Hugging Face, que ocupa 23,3 GB y se distribuye bajo licencia Apache 2.0. Es relevante ahora porque demuestra un flujo de despliegue de modelos generativos en hardware movil de consumo, aunque su uso esta restringido al ecosistema Metheus.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusion para generacion de imagenes (transformador de difusion + codificador de texto Qwen3-4B + VAE); detalles internos del transformador no disponibles |
+| Arquitectura | Transformer de difusion (texto a imagen), segun modelo base Z-Image-Turbo |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | fp16 (transformador completo) y 8 bits (bloques del transformador y text encoder) |
-| Idiomas soportados | no disponible (el codificador de texto es Qwen3-4B, multilingue, pero no se detalla el soporte efectivo de prompts) |
+| Tipos de cuantizacion | fp16 y 8 bits por bloques (transformer_i8); text encoder Qwen3-4B en 8 bits |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Layout propietario del motor Kroma (no compatible con safetensors/GGUF estandar); repo de 23,3 GB |
+| Formato de pesos | Formato propietario del motor Metheus, con pesos reordenados y en otro formato numerico |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Z-Image-Turbo de Tongyi-MAI, un modelo de difusion para texto-a-imagen. La model card de esta conversión no describe la arquitectura interna del transformador, el número de parámetros ni el proceso de entrenamiento del modelo base (tokens, composición del dataset, técnicas de destilación o ajuste). Lo único documentado es la composición del paquete: un transformador en fp16, una variante `transformer_i8` con los ficheros de bloque en 8 bits compartiendo el resto con fp16, un text encoder Qwen3-4B en 8 bits y un VAE.
+La model card no detalla la arquitectura interna ni el entrenamiento del modelo base. Se sabe que Z-Image-Turbo es un modelo de difusion texto a imagen desarrollado por Tongyi-MAI, y que la conversion incluye un text encoder basado en Qwen3-4B, un transformer de difusion y un VAE. Los pesos del transformer se ofrecen en fp16 y en una variante de 8 bits por bloques, mientras que el text encoder se distribuye en 8 bits.
 
-La innovación técnica de esta ficha no está en el modelo sino en el empaquetado: todos los ficheros han sido modificados por Kroma, con los pesos almacenados en otro formato numérico y reorganizados al layout del motor, de modo que la aplicación pueda ejecutar la inferencia sobre la NPU del Snapdragon. No se documenta si la conversión incluye cambios en el grafo de cómputo, fusión de operadores o calibración específica para la NPU.
+La conversion realizada por Metheus modifica todos los archivos: los pesos se almacenan en otro formato numerico y se reorganizan segun el layout del motor. No se proporcionan datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo tecnicas de alineacion como RLHF o DPO.
 
 ## Capacidades
 
-- Generación de imágenes a partir de prompts de texto (texto-a-imagen), heredada de Z-Image-Turbo.
-- Ejecución en la NPU de teléfonos Snapdragon mediante la aplicación Kroma.
-- Dos modos de precisión seleccionables en la pantalla de descarga de la app: fp16 y 8 bits.
-- Codificación de prompts mediante Qwen3-4B, lo que aporta comprensión de instrucciones textuales complejas en varios idiomas (soporte efectivo no documentado).
-- No se documentan capacidades de edición de imagen, inpainting, control por imagen, tool calling, agentes ni modo de razonamiento.
-- No se documenta soporte de system prompts ni de parámetros de generación específicos.
+- Generacion de imagenes a partir de texto (texto a imagen), heredada del modelo base Z-Image-Turbo.
+- Codificacion de prompts mediante el text encoder Qwen3-4B incluido en el repositorio.
+- Inferencia optimizada para NPU de Snapdragon mediante el motor Metheus (pocos pasos, segun el diseno de Z-Image-Turbo).
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni multilingues en la informacion disponible.
 
 ## Casos de uso
 
-- Generación de imágenes en dispositivo móvil sin conexión: la aplicación Kroma descarga los pesos y ejecuta el modelo en la NPU del Snapdragon, permitiendo crear imágenes a partir de texto localmente, sin enviar prompts a un servidor y sin depender de la nube.
-- Prototipado de prompts para Z-Image-Turbo en movilidad: un desarrollador o diseñador puede probar ideas de prompts en el teléfono y validar la estética antes de ejecutar la versión completa en un equipo con GPU.
-- Integración en aplicaciones Android que usen Kroma como motor: el paquete está pensado para que la app lo descargue automáticamente, de modo que un desarrollador que construya sobre Kroma puede ofrecer generación de imágenes local a sus usuarios.
-- Demostraciones y pruebas de concepto de IA generativa on-device: útil para evaluar latencia y calidad de imagen en hardware móvil sin infraestructura de servidores.
-- Generación de recursos visuales de baja fidelidad en flujos creativos: bocetos, variaciones de concepto y exploración de estilo directamente en el dispositivo durante una sesión de diseño.
-- Evaluación comparativa de cuantización: al ofrecer fp16 e 8 bits, permite medir en el mismo dispositivo la pérdida de calidad frente a la reducción de memoria y el aumento de velocidad.
-- Uso educativo: sirve para ilustrar cómo se adapta un modelo de difusión de gran tamaño a las restricciones de memoria y cómputo de una NPU móvil.
+- Generacion de imagenes en telefono movil: la aplicacion Metheus descarga los archivos y ejecuta el modelo en la NPU de un Snapdragon, permitiendo crear imagenes a partir de texto sin depender de la nube.
+- Prototipado de aplicaciones moviles de IA generativa: desarrolladores que integren Metheus pueden usar este repositorio como ejemplo de empaquetado de un modelo de difusion para NPU.
+- Investigacion sobre cuantizacion en dispositivos: la variante transformer_i8 permite estudiar el impacto de 8 bits por bloques frente a fp16 en calidad de imagen y consumo de memoria.
+- Evaluacion de motores de inferencia alternativos: sirve como referencia de formato propietario frente a estandares abiertos como safetensors o GGUF.
+- Demostraciones offline de texto a imagen: al ejecutarse localmente, es adecuado para escenarios sin conectividad o con requisitos de privacidad.
+- Comparativas de rendimiento en hardware movil: util para medir latencia y calidad de Z-Image-Turbo en NPU frente a ejecuciones en GPU de escritorio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: NPU de teléfonos con chipset Snapdragon (modelos concretos no especificados en la model card).
-- Repositorio de 23,3 GB; la variante 8 bits reduce el espacio de los bloques del transformador y del text encoder respecto a fp16, pero no se detalla el tamaño exacto de cada variante.
-- No está pensado para GPU de escritorio ni para servidores; no hay datos de VRAM para A100, H100 o RTX 4090.
-- No cabe en una GPU consumer en el sentido habitual porque el formato de pesos es propietario de Kroma y no lo cargan los runtimes estándar.
-- Opciones de despliegue: exclusivamente la aplicación Kroma (https://github.com/Pixfanthav/Kroma), que descarga los ficheros desde la pantalla de descarga de la app. No es compatible con vLLM, llama.cpp, Ollama, TGI, diffusers ni ComfyUI.
-- Latencia y throughput: no disponibles.
+- VRAM/RAM estimada: el repositorio ocupa 23,3 GB; la variante fp16 del transformer requiere mas memoria que la variante i8, pero no se detallan cifras exactas.
+- GPU recomendadas: no disponible; el destino principal es la NPU de telefonos Snapdragon.
+- Cabe en GPU de consumo: no disponible.
+- Opciones de despliegue: exclusivamente la aplicacion Metheus; la model card indica que los archivos no estan pensados para cargarse en otro software.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Z-Image-Turbo-Kroma (este) | Difusion texto-a-imagen, empaquetado para Kroma | no disponible | no disponible | Apache 2.0 | Hugging Face, solo para Kroma |
-| Z-Image-Turbo (Tongyi-MAI) | Difusion texto-a-imagen, modelo base | no disponible | no disponible | Apache 2.0 (segun este repo) | Hugging Face, uso general con diffusers |
-| Modelos de difusion on-device tipo Stable Diffusion 1.5 cuantizado | Difusion texto-a-imagen para movil | ~860 M (UNet) | no disponible | CreativeML OpenRAIL-M | Amplia, multiples runtimes |
+| Z-Image-Turbo-Kroma | Difusion texto a imagen (conversion) | no disponible | no disponible | Apache 2.0 | Hugging Face, formato Metheus |
+| Tongyi-MAI/Z-Image-Turbo | Difusion texto a imagen (base) | no disponible | no disponible | no disponible | Hugging Face |
+| Qwen3-4B (text encoder incluido) | LLM | 4B | no disponible | no disponible | Incluido en este repo en 8 bits |
 
-La comparación es limitada porque no se dispone de parámetros ni benchmarks del modelo base en la información proporcionada. La diferencia clave frente a Z-Image-Turbo original es el formato de pesos y el runtime: este repositorio solo funciona con Kroma, mientras que el original se carga con herramientas estándar de difusión.
+No se dispone de datos de rendimiento para comparar cualitativamente con alternativas.
 
 ## Limitaciones y advertencias
 
-- Los ficheros están en el layout del motor Kroma y no están pensados para cargarse con otro software; intentar usarlos con diffusers, ComfyUI u otras herramientas fallará.
-- Todos los pesos han sido modificados por Kroma (otro formato numérico y reorganización), por lo que no son intercambiables con el checkpoint original de Z-Image-Turbo.
-- Kroma es un proyecto independiente no afiliado ni respaldado por los creadores de Z-Image-Turbo; el soporte y el mantenimiento dependen del autor de la conversión.
-- La licencia Apache 2.0 permite uso comercial, pero se recomienda revisar los ficheros LICENSE y NOTICE del repositorio, que no se han podido inspeccionar en detalle.
-- No hay información sobre sesgos, riesgo de alucinación visual, fidelidad de los prompts ni calidad de imagen en la model card.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que indica que es un artefacto recién publicado y sin validación comunitaria.
-- El tamaño de 23,3 GB puede ser problemático en dispositivos con almacenamiento limitado; la variante 8 bits reduce el peso pero no se documenta cuánto.
-- No se especifican los Snapdragon compatibles ni los requisitos mínimos de RAM, lo que impide garantizar el funcionamiento en un dispositivo concreto.
+- Los archivos usan un formato propietario de Metheus y no pueden cargarse en vLLM, llama.cpp, Ollama, TGI ni otras herramientas estandar.
+- El proyecto Metheus es independiente y no esta respaldado por los creadores de Z-Image-Turbo.
+- Uso restringido en la practica al ecosistema Metheus y a hardware Snapdragon con NPU compatible.
+- No se documentan sesgos, riesgos de alucinacion visual ni limitaciones de idioma del modelo base en esta ficha.
+- La licencia Apache 2.0 permite uso comercial, pero conviene revisar LICENSE y NOTICE del repositorio por las modificaciones de Metheus.
+- El modelo tiene muy poca traccion (92 descargas, 0 likes) y no hay evidencia publica de calidad o estabilidad en produccion.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Pixfanthav/Z-Image-Turbo-Kroma
-- Aplicación Kroma: https://github.com/Pixfanthav/Kroma
-- Modelo base Z-Image-Turbo: https://huggingface.co/Tongyi-MAI/Z-Image-Turbo
+- Repositorio Hugging Face: https://huggingface.co/Pixfanthav/Z-Image-Turbo-Kroma
+- Proyecto Metheus: https://github.com/Pixfanthav/Metheus
+- Modelo base: https://huggingface.co/Tongyi-MAI/Z-Image-Turbo

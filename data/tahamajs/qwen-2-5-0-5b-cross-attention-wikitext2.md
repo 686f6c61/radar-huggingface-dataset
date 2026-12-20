@@ -2,100 +2,101 @@
 
 ## Resumen
 
-`tahamajs/qwen-2.5-0.5b-cross-attention-wikitext2` es un checkpoint experimental publicado por el autor independiente `tahamajs` dentro de su proyecto NeuralOps "Attention Surgery Zoo". Se trata de un derivado de `Qwen/Qwen2.5-0.5B` (494 M parametros, 24 capas, dimension oculta 896) en el que se han sustituido quirurgicamente 18 de las 24 capas de atencion del decoder por el operador `CrossAttention` de la libreria NeuralOps, siguiendo un esquema hibrido 3:1, y posteriormente se ha destilado el resultado sobre WikiText-2.
+`tahamajs/qwen-2.5-0.5b-cross-attention-wikitext2` es un checkpoint experimental derivado de `Qwen/Qwen2.5-0.5B` en el que se han sustituido quirúrgicamente 18 de las 24 capas de atención del decoder por el operador `cross_attention` de la librería NeuralOps, con un esquema híbrido 3:1 que conserva 6 capas nativas de Grouped-Query Attention (GQA) como anclas de recuperación contextual. Tras la cirugía, el modelo se sometió a una destilación de representaciones ocultas en dos etapas sobre WikiText-2 (`wikitext-2-raw-v1`).
 
-El modelo no pretende ser un asistente generalista ni competir con Qwen2.5-0.5B original: es un artefacto de investigacion que demuestra si es posible reemplazar la atencion softmax GQA por un operador de atencion alternativo en un LLM causal compacto y recuperar la funcionalidad mediante destilacion de representaciones ocultas en dos etapas. El resultado reportado es una perplejidad de 97,96 en la particion de validacion de WikiText-2, frente a 15,38 del modelo profesor original, lo que indica que la cirugia degrada sustancialmente la calidad incluso tras la destilacion.
+El objetivo es doble: por un lado, explorar topologías de atención subcuadrática en modelos causales compactos de 494 millones de parámetros; por otro, demostrar que una cirugía de atención agresiva puede recuperarse mediante destilación de conocimiento sin reentrenar el backbone completo. El resultado reportado por el autor es una perplejidad de 97,96 en la partición de validación de WikiText-2, frente a la línea base del profesor (15,38) y a la perplejidad inmediata tras la cirugía sin destilar (813.457,09).
 
-Su relevancia es metodologica: documenta de forma transparente el protocolo de "attention surgery", la telemetria de destilacion y los artefactos empaquetados (pesos FP16 de 1021,34 MB mas un adaptador), lo que lo convierte en una referencia util para quienes investigan sustitucion de operadores de atencion, atencion subcuadratica o destilacion de representaciones en modelos pequenos.
+Es relevante como pieza de investigación sobre eficiencia de atención y como ejemplo reproducible de "attention surgery" con pesos en FP16 completos (1021,34 MB) más un adaptador. No obstante, la brecha de perplejidad respecto al modelo base (más de 6 veces) indica que se trata de un artefacto de laboratorio, no de un modelo listo para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder (Qwen2) con atencion hibrida: 18/24 capas con operador `CrossAttention` (NeuralOps, familia `modern`) y 6/24 capas con GQA softmax nativa de Qwen2 |
-| Parametros totales | 494 M (heredados del modelo base Qwen2.5-0.5B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (el modelo base Qwen2.5-0.5B soporta hasta 32 768 tokens; la evaluacion se realizo a longitud de secuencia 512) |
-| Tipos de cuantizacion | no disponible (los pesos se publican en FP16 completo, 1021,34 MB, mas un adaptador) |
-| Idiomas soportados | ingles (segun la model card; el resto no disponible) |
+| Arquitectura | Transformer decoder causal (Qwen2) con topología híbrida `hybrid_3_1`: 18/24 capas con operador `cross_attention` (NeuralOps) y 6/24 capas con GQA nativa |
+| Parametros totales | 494M (modelo base Qwen2.5-0.5B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (el modelo base Qwen2.5-0.5B soporta hasta 32.768 tokens; la evaluación se realizó a longitud de secuencia 512) |
+| Tipos de cuantizacion | No disponible (pesos publicados en FP16 completo, 1021,34 MB, más adaptador) |
+| Idiomas soportados | Inglés (etiqueta `en` en la model card; el resto no disponible) |
 | Licencia | MIT |
-| Formato de pesos | FP16 completo (1021,34 MB) mas adaptador; serializacion determinista de pesos |
+| Formato de pesos | FP16 completo (1021,34 MB) + adaptador; librería `neuralops` |
+| Dimensiones internas | D=896, H_q=14, H_kv=2, d_h=64, 24 capas |
+| RoPE | Theta = 1.000.000, gestionado por adaptador |
+| Dispatch de kernels | 3 niveles: CUDA / Triton / PyTorch |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `Qwen/Qwen2.5-0.5B`: 24 capas de decoder, dimension oculta D=896, 14 cabezas de query, 2 cabezas KV (GQA), dimension por cabeza 64 y RoPE con theta = 1 000 000. Sobre esa base se aplica una "cirugia" determinista con ratio `hybrid_3_1`: las capas con indices [0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14, 16, 17, 18, 20, 21, 22] usan el operador `CrossAttention` envuelto en `QwenAttentionAdapter`, mientras que las capas [3, 7, 11, 15, 19, 23] conservan la atencion GQA softmax preentrenada como anclas de enrutamiento contextual global. Cada capa transplantada hereda los tensores `q_proj`, `k_proj`, `v_proj` y `o_proj` del profesor, con expansion de cabezas KV de 2 a 14 y una unica `o_proj` para evitar proyecciones de salida duplicadas. El operador `CrossAttention` es una atencion multi-cabeza con LoRA que, con `context=None`, actua como self-attention causal y, con `context` externo, como cross-attention; incluye despacho de kernel en tres niveles (CUDA / Triton / PyTorch) y soporte de GQA y RoPE gestionado por el adaptador.
+El modelo parte de `Qwen/Qwen2.5-0.5B` (24 bloques decoder, D=896, 14 cabezas de query, 2 cabezas KV con GQA, dimensión de cabeza 64). La cirugía reemplaza las capas de índice `[0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14, 16, 17, 18, 20, 21, 22]` por el operador `cross_attention` de NeuralOps envuelto en `QwenAttentionAdapter`, mientras que las capas `[3, 7, 11, 15, 19, 23]` mantienen la atención GQA softmax preentrenada. Cada capa transplantada hereda los tensores `q_proj`, `k_proj`, `v_proj` y `o_proj` del profesor, con expansión de cabezas KV de 2 a 14 y una única proyección de salida sin duplicados.
 
-El entrenamiento consiste en una destilacion de conocimiento de representaciones ocultas en dos etapas sobre WikiText-2 (`Salesforce/wikitext`, `wikitext-2-raw-v1`), ejecutada en una unica NVIDIA RTX 3090 de 24 GB con 0 MB de VRAM de profesor gracias a la arquitectura de cacheado offline de representaciones de NeuralOps. La etapa 1 (30 % del presupuesto, 130 pasos) congela el backbone y entrena solo modulos de atencion y layer norms, con pesos maestros FP32, AMP FP16 con GradScaler, AdamW (lr = 2,0e-4, weight decay 0,01, gradient clipping 1,0) y una perdida por capa de MSE + 0,25 * (1 - coseno). La etapa 2 (70 % del presupuesto, 296 pasos) realiza destilacion end-to-end de representaciones con la perdida MSE + 0,50 * (1 - coseno) y lr = 6e-5 (el dato queda truncado en la informacion disponible). No se documenta uso de RLHF ni DPO.
+La destilación se realizó en dos etapas sobre WikiText-2, con caché offline de representaciones y 0 MB de VRAM del profesor en GPU (ejecutada en una NVIDIA GeForce RTX 3090 de 24 GB). La etapa 1 (30% del presupuesto, 130 pasos) congela embeddings, MLPs y `lm_head`, y entrena solo módulos de atención y layer norms con AdamW (lr=2.0e-4, weight decay 0.01, clipping 1.0) minimizando MSE por capa más 0,25·(1 − coseno). La etapa 2 (70% del presupuesto, 296 pasos) aplica destilación end-to-end de representaciones con el término coseno elevado a 0,50 y lr=6 (el valor queda truncado en la model card). Se usaron pesos maestros FP32 con AMP FP16 y `GradScaler`.
 
 ## Capacidades
 
-- Generacion de texto causal autoregresiva en ingles, heredada del modelo base Qwen2.5-0.5B.
-- Modelado de lenguaje y calculo de perplejidad sobre corpus tipo WikiText-2.
-- Soporte de atencion causal con GQA y RoPE a traves del adaptador.
-- Cross-attention opcional: el operador admite un `context` externo para K/V, ademas del modo self-attention.
-- Capacidad de servir como banco de pruebas para sustitucion de operadores de atencion y destilacion de representaciones.
-- No se documentan capacidades de tool calling, function calling, razonamiento multi-paso, agentes, vision, audio ni modo "thinking"; no disponibles.
-- Capacidades multilingues: solo se declara ingles; no disponible el resto.
+- Generación de texto causal autorregresiva en inglés, heredada del modelo base Qwen2.5-0.5B.
+- Soporte de atención causal con GQA en las 6 capas ancla y de atención cruzada (query desde `hidden_states`, K/V desde contexto) en las 18 capas transplantadas.
+- Dispatch de kernels en tres niveles (CUDA, Triton, PyTorch) para el operador `cross_attention`.
+- Capacidad de conversación y generación de texto según el pipeline declarado (`text-generation`), aunque la calidad está degradada respecto al base.
+- No se declaran capacidades de tool calling, agentes, visión, audio ni modo de razonamiento extendido.
+- Capacidades multilingües: no disponibles; la model card solo declara inglés.
 
 ## Casos de uso
 
-- Investigacion en sustitucion de atencion: sirve como referencia reproducible para medir el impacto de reemplazar atencion softmax GQA por un operador alternativo en un decoder pequeno, con telemetria completa de perplejidad antes y despues de la destilacion.
-- Experimentos de destilacion de representaciones: el protocolo en dos etapas (alineamiento de subespacio con backbone congelado y destilacion end-to-end) puede replicarse sobre otros modelos y corpus para comparar estrategias.
-- Benchmarking de operadores en la libreria NeuralOps: permite validar el despacho de kernel CUDA / Triton / PyTorch y el adaptador `QwenAttentionAdapter` en un caso real de 24 capas.
-- Docencia y divulgacion tecnica: ilustra de forma cuantitativa el coste de una cirugia de atencion (perplejidad de 813 457,09 en zero-shot tras el transplante) y el grado de recuperacion que aporta la destilacion (97,96 final).
-- Pruebas de infraestructura de entrenamiento con memoria limitada: el cacheado offline de representaciones permite destilar con 0 MB de VRAM de profesor en una RTX 3090 de 24 GB, util para laboratorios con hardware modesto.
-- Evaluacion de perplejidad sobre WikiText-2: el checkpoint puede usarse como baseline degradado en estudios de ablacion sobre arquitecturas hibridas 3:1.
-- No se recomienda su uso en produccion como generador de texto, atencion al cliente, generacion de codigo ni tareas de agentes, dado el deterioro de calidad frente al modelo base.
+- Investigación sobre atención subcuadrática: sirve como banco de pruebas reproducible para medir el impacto de sustituir capas de atención softmax por operadores lineales o de atención cruzada en modelos de 0,5B, comparando perplejidad antes y después de la destilación.
+- Estudio de "attention surgery" y destilación de representaciones: permite replicar el protocolo de dos etapas (alineamiento de subespacio con backbone congelado y destilación end-to-end) sobre WikiText-2 con hardware consumer (RTX 3090).
+- Evaluación de topologías híbridas: útil para analizar empíricamente la ratio óptima entre capas transplantadas y capas ancla GQA (aquí 3:1) en modelos compactos.
+- Docencia y experimentación en eficiencia de transformers: ejemplo práctico de cómo una cirugía agresiva colapsa la perplejidad (813.457,09) y cómo la destilación recupera parte del rendimiento (97,96).
+- Benchmarking de kernels CUDA/Triton/PyTorch: el dispatch de tres niveles del operador `cross_attention` permite comparar rendimiento de implementaciones en distintas rutas de ejecución.
+- Prototipado de pipelines de generación de texto con la librería NeuralOps: como checkpoint de referencia para validar integraciones de la librería antes de escalar a modelos mayores.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (no verificados de forma independiente; `verified: false` en el model-index). Evaluados en la particion de validacion de WikiText-2 (`wikitext-2-raw-v1`) con longitud de secuencia 512, batch_size 8 y grad_accum 4, en una NVIDIA GeForce RTX 3090 de 24 GB.
+Datos declarados por el autor en el `model-index` de la model card (no verificados):
 
 | Metrica | Valor | Notas |
 |---|---:|---|
-| Perplejidad del profesor (`Qwen/Qwen2.5-0.5B`) | 15,38 | Referencia GQA softmax causal exacta |
-| Perplejidad del estudiante zero-shot pre-destilacion | 813 457,09 | Inmediatamente tras el transplante de 18/24 capas |
-| Perplejidad del estudiante post-destilacion | 97,96 | Tras destilacion de representaciones en dos etapas |
-| Delta absoluto de perplejidad | -813 359,13 | Cambio logrado mediante destilacion |
-| Reduccion relativa de perplejidad | 99,99 % | Recuperacion porcentual respecto al pico post-cirugia |
+| Perplejidad WikiText-2 (validación, seq len 512) tras destilación | 97,96 | Métrica principal reportada |
+| Perplejidad del profesor (Qwen2.5-0.5B, GQA softmax) | 15,38 | Línea base de referencia |
+| Perplejidad zero-shot tras cirugía (sin destilar) | 813.457,09 | Inmediatamente tras transplantar 18/24 capas |
+| Delta absoluto de perplejidad | −813.359,13 | Cambio logrado por destilación |
+| Reducción relativa de perplejidad | 99,99% | Recuperación desde el pico post-cirugía |
 
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible.
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos FP16 ocupan aproximadamente 1021,34 MB (unos 1 GB), por lo que la inferencia cabe holgadamente en cualquier GPU consumer con 4 GB o mas; con cuantizacion a 8 bits o 4 bits (no publicada) quedaria por debajo de 1 GB.
-- GPU recomendadas: cualquier GPU con soporte CUDA; el autor uso una NVIDIA GeForce RTX 3090 de 24 GB para la destilacion, pero la inferencia no requiere ese nivel. A100, H100 o RTX 4090 son sobredimensionadas para este tamano.
-- Cabe en GPU consumer: si, en GTX 1650, RTX 3060, RTX 4060, RTX 4090 y similares.
-- Opciones de despliegue: la libreria declarada es `neuralops`, por lo que la carga depende de esa libreria y de su `QwenAttentionAdapter`; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI. Dado que los pesos son FP16 y no hay GGUF publicado, el despliegue en llama.cpp u Ollama requeriria conversion previa.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: los pesos en FP16 ocupan aproximadamente 1,0 GB (1021,34 MB) más el adaptador; con overhead de activaciones y KV cache, el modelo cabe holgadamente en GPUs consumer de 8 GB o menos.
+- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM para FP16; la destilación se ejecutó en una NVIDIA GeForce RTX 3090 de 24 GB.
+- Cabe en GPU consumer: sí, en RTX 3060, RTX 4060, RTX 4070, RTX 4090 y similares.
+- Opciones de despliegue: la model card declara la librería `neuralops`; no se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI. El operador `cross_attention` requiere los kernels CUDA/Triton de NeuralOps, por lo que el despliegue estándar con formatos GGUF no está documentado.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Perplejidad WikiText-2 (val) | Licencia | Disponibilidad |
-|---|---:|---|---:|---|---|
-| `tahamajs/qwen-2.5-0.5b-cross-attention-wikitext2` | 494 M | no disponible (evaluado a 512) | 97,96 (post-destilacion) | MIT | Hugging Face, libreria `neuralops` |
-| `Qwen/Qwen2.5-0.5B` (profesor) | 494 M | hasta 32 768 tokens | 15,38 | Apache 2.0 (modelo base Qwen2.5) | Hugging Face, amplio ecosistema |
-| `Qwen/Qwen2.5-1.5B` | 1,5 B | hasta 32 768 tokens | no disponible en esta ficha | Apache 2.0 | Hugging Face |
-| `meta-llama/Llama-3.2-1B` | 1,2 B | 128 000 tokens | no disponible en esta ficha | Llama 3.2 Community License | Hugging Face |
+| Modelo | Parametros | Contexto | Perplejidad WikiText-2 | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `tahamajs/qwen-2.5-0.5b-cross-attention-wikitext2` | 494M | No disponible (base: 32.768) | 97,96 (validación, seq 512) | MIT | Hugging Face, librería NeuralOps |
+| `Qwen/Qwen2.5-0.5B` (profesor) | 494M | 32.768 | 15,38 (validación, seq 512) | Qwen (Apache 2.0 para 0.5B según el modelo base) | Hugging Face, amplio soporte (transformers, GGUF, vLLM) |
+| Otros derivados de Qwen2.5-0.5B | 494M | 32.768 | No disponible | Variable | Hugging Face |
 
-La comparativa relevante es contra el propio modelo base: el checkpoint derivado multiplica por 6,4 la perplejidad del profesor (97,96 frente a 15,38) a cambio de una topologia de atencion hibrida experimental. Frente a alternativas de tamano similar del ecosistema (Qwen2.5-1.5B, Llama-3.2-1B), carece de datos publicados de benchmarks estandar y de soporte en herramientas de inferencia ampliamente adoptadas.
+La comparativa directa con el profesor muestra una degradación de perplejidad de aproximadamente 6,4× (97,96 frente a 15,38) tras la cirugía y destilación. No se dispone de datos de otros modelos con topologías de atención alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Calidad degradada de forma sustancial: la perplejidad post-destilacion (97,96) sigue siendo 6,4 veces la del modelo base (15,38); no es apto como sustituto funcional de Qwen2.5-0.5B en produccion.
-- Riesgo elevado de alucinacion y de texto incoherente, derivado de la sustitucion de 18 de 24 capas de atencion y de una destilacion limitada (426 pasos en total sobre WikiText-2).
-- Entrenado y evaluado unicamente sobre WikiText-2 en ingles; el dominio y los idiomas cubiertos son muy estrechos. No hay datos sobre comportamiento multilingue.
-- La model card declara licencia MIT, mientras que el modelo base Qwen2.5-0.5B se distribuye bajo Apache 2.0; conviene revisar las condiciones de ambos antes de un uso comercial.
-- Dependencia de la libreria `neuralops` y de su `QwenAttentionAdapter` para cargar el checkpoint; no hay pesos en GGUF ni integracion documentada con vLLM, llama.cpp, Ollama o TGI, lo que limita el despliegue estandar.
-- Los resultados de benchmarks son declarados por el autor y estan marcados como no verificados (`verified: false`); no hay validacion independiente.
-- El autor no documenta sesgos especificos, pero al heredar el preentrenamiento de Qwen2.5-0.5B y anadir una destilacion sobre WikiText-2, los sesgos del corpus original y del dataset de destilacion pueden persistir o amplificarse.
-- No se documentan evaluaciones de seguridad, robustez ni comportamiento en conversacion multi-turno.
+- Degradación sustancial de calidad: la perplejidad de 97,96 es más de seis veces la del modelo base (15,38), lo que indica una pérdida notable de fluidez y coherencia en la generación.
+- Sesgos conocidos: no disponibles; al derivar de Qwen2.5-0.5B hereda los sesgos del modelo base, no documentados en esta ficha.
+- Riesgo de alucinación: elevado en comparación con el modelo base debido a la degradación de la perplejidad; no se han publicado evaluaciones de fidelidad.
+- Limitaciones de contexto e idioma: solo se declara inglés; la evaluación se realizó con secuencias de 512 tokens y no hay datos sobre el comportamiento a contextos largos.
+- Restricciones de licencia: el checkpoint se publica bajo MIT, pero el modelo base Qwen2.5-0.5B tiene su propia licencia que debe verificarse para uso comercial; la model card enlaza la licencia MIT del repositorio NeuralOps.
+- Dependencia de la librería NeuralOps: el operador `cross_attention` y el adaptador requieren esta librería y sus kernels CUDA/Triton, lo que limita la portabilidad frente a formatos estándar como GGUF o safetensors puros.
+- Artefacto de investigación: el modelo está orientado a experimentación sobre atención y destilación, no a despliegue en producción.
+- Métricas no verificadas: la perplejidad de 97,96 está marcada como `verified: false` en el `model-index`.
+- Datos incompletos: la model card queda truncada en el hiperparámetro de learning rate de la etapa 2 (lr=6), y no se documentan detalles del adaptador ni del proceso de serialización.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/tahamajs/qwen-2.5-0.5b-cross-attention-wikitext2
+- Hugging Face: https://huggingface.co/tahamajs/qwen-2.5-0.5b-cross-attention-wikitext2
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B
 - Repositorio NeuralOps: https://github.com/tahamajs/NeuralOps
-- Implementacion del operador `CrossAttention`: https://github.com/tahamajs/NeuralOps/blob/main/neuralops/layers/modern/cross_attention.py
-- Licencia del proyecto NeuralOps: https://github.com/tahamajs/NeuralOps/blob/main/LICENSE
+- Implementación del operador `cross_attention`: https://github.com/tahamajs/NeuralOps/blob/main/neuralops/layers/modern/cross_attention.py
+- Licencia MIT: https://github.com/tahamajs/NeuralOps/blob/main/LICENSE
 - Dataset WikiText-2: https://huggingface.co/datasets/Salesforce/wikitext

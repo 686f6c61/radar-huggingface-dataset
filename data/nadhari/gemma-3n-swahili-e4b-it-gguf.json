@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "Nadhari/gemma-3n-swahili-E4B-it-gguf",
+  "slug": "nadhari-gemma-3n-swahili-e4b-it-gguf",
+  "author": "Nadhari",
+  "url": "https://huggingface.co/Nadhari/gemma-3n-swahili-E4B-it-gguf",
+  "created_at": "2025-08-04T22:34:16.000Z",
+  "updated_at": "2026-12-20T17:22:18.000Z",
+  "license": "mitnc-1.0-with-upstream-terms",
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "text-generation-inference",
+    "unsloth",
+    "gemma3n",
+    "en",
+    "base_model:Alfaxad/gemma-3n-swahili-e4b-text-finetuned",
+    "base_model:quantized:Alfaxad/gemma-3n-swahili-e4b-text-finetuned",
+    "license:other",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 339,
+  "trending_score": 0,
+  "parameters": 6866172400,
+  "parameters_human": "6.87B",
+  "storage_bytes": 7303625600,
+  "storage_human": "7.3 GB",
+  "context_length": 32768,
+  "base_model": "Alfaxad/gemma-3n-swahili-e4b-text-finetuned",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

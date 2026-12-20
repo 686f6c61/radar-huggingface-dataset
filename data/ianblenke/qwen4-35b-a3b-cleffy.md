@@ -2,107 +2,116 @@
 
 ## Resumen
 
-`ianblenke/qwen4-35b-a3b-cleffy` es un adaptador LoRA junto con una cabeza de esquema conjunta ("joint schema head") entrenados sobre el modelo base `Qwen/Qwen4-35B-A3B`. No es un modelo generativo de texto libre: es un "decision model" de estilo Clef que, dada una entrada de texto y un esquema de preguntas tipadas (elección, puntuación, sí/no), devuelve en una única pasada hacia delante una probabilidad para cada opción permitida de cada pregunta, sin generación libre ni parseo de salida.
+`qwen4-35b-a3b-cleffy` es un adaptador tipo LoRA (junto con una cabeza de esquema conjunta) desarrollado por el usuario de Hugging Face ianblenke sobre el modelo base `Qwen/Qwen4-35B-A3B`. Su proposito no es generar texto libre, sino actuar como un "modelo de decision" al estilo Clef: recibe un registro de texto y un esquema de preguntas tipadas (eleccion entre opciones, puntuacion o si/no) y devuelve, en una sola pasada hacia delante, una probabilidad para cada opcion permitida de cada pregunta, sin necesidad de parsear la salida.
 
-El modelo sigue el diseño que Cloudflare publicó para Clef: un LoRA sobre el backbone más una cabeza pequeña que lee los estados ocultos finales del backbone. Se destiló a partir de los modelos Clef de Qwen3.8-27B publicados por Cloudflare (Clef-flash etiquetó cada registro de entrenamiento y Clef reetiquetó los inciertos). No es un Clef oficial ni está afiliado a Cloudflare.
+El modelo sigue el diseno publicado por Cloudflare para Clef (un LoRA sobre el backbone mas una pequena cabeza conjunta de esquema que lee los estados ocultos finales del backbone). Fue destilado a partir de los modelos Clef de Cloudflare basados en Qwen3.8-27B, usando Clef-flash para etiquetar los registros de entrenamiento y Clef para reetiquetar los inciertos. No es un Clef oficial ni tiene afiliacion con Cloudflare.
 
-La relevancia práctica radica en su enfoque de salida estructurada calibrada: en lugar de pedir al LLM que genere JSON y confiar en un parser, el modelo produce directamente distribuciones de probabilidad por pregunta, lo que simplifica el enrutamiento, la clasificación y la toma de decisiones automatizada con umbrales de confianza explícitos. Solo se publican el LoRA y la cabeza; el backbone Qwen4 no está incluido.
+Es relevante porque propone un patron de uso muy distinto al de un LLM generativo: clasificacion estructurada, calibrada y sin errores de formato, orientada a pipelines de decision deterministas. Solo se publican el LoRA y la cabeza (unos 224 millones de parametros en total en fp32); el backbone Qwen4 no se incluye y debe descargarse por separado. El repositorio ocupa 4,4 GB e incluye tambien variantes v2 (con imagenes) y v3 (etiquetas Clef-2) en subcarpetas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (rango 256, alpha 256, capas 25 a 39) + cabeza de esquema conjunta sobre backbone Qwen4-35B-A3B (MoE) |
-| Parametros totales | No disponible para el modelo completo; adaptador LoRA: 115M; cabeza conjunta: 109M |
-| Parametros activos | No disponible (el backbone es MoE, pero no se detalla el número de parámetros activos) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (se publica adaptador GGUF f16; el backbone admite cuantizaciones como UD-IQ4_XS según la model card) |
-| Idiomas soportados | Inglés (en) |
+| Arquitectura | LoRA + cabeza conjunta de esquema sobre backbone MoE `Qwen/Qwen4-35B-A3B` (no incluido) |
+| Parametros totales | Backbone 35B (no incluido) + adaptador LoRA 115M + cabeza conjunta 109M |
+| Parametros activos | No disponible para el backbone (es MoE, pero no se detalla el numero de activos); el adaptador LoRA y la cabeza se ejecutan completos |
+| Longitud de contexto | No disponible (depende del backbone Qwen4-35B-A3B) |
+| Tipos de cuantizacion | Adaptador LoRA en fp32 y GGUF f16 (`gguf/cleffy-lora-merged-f16.gguf`); el backbone admite cuantizacion GGUF (por ejemplo UD-IQ4_XS de Unsloth) |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (LoRA y cabeza), PEFT adapter, GGUF (adaptador LoRA f16) |
+| Formato de pesos | safetensors (`joint_head.safetensors`, `lora.safetensors`, `peft/adapter_model.safetensors`) y GGUF (`gguf/cleffy-lora-merged-f16.gguf`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se compone de tres piezas: el backbone `Qwen/Qwen4-35B-A3B` (arquitectura MoE, en bf16, aproximadamente 70 GB, con tablas de embeddings n-gram en RAM de host y el resto en una GPU), un LoRA de rango 256 y alpha 256 aplicado sobre las capas 25 a 39 (115M parámetros en fp32), y una cabeza de esquema conjunta de 109M parámetros en fp32 que lee los estados ocultos finales del backbone y produce logits por pregunta y opción. La cabeza es un redimensionado del diseño de Clef a la dimensión oculta de 2048 de Qwen4.
+El modelo sigue el diseno de Clef: un adaptador LoRA de rango 256 y alpha 256 aplicado sobre las capas 25 a 39 del backbone Qwen4-35B-A3B (115M de parametros en fp32), mas una cabeza conjunta de esquema de 109M de parametros en fp32 que lee los estados ocultos finales del backbone (redimensionada a la dimension oculta de 2048 de Qwen4). La cabeza produce simultaneamente las distribuciones de probabilidad de todas las preguntas del esquema en una unica pasada, sin generacion autoregresiva ni parseo posterior.
 
-El entrenamiento consistió en destilación desde los modelos Clef de Qwen3.8-27B de Cloudflare: Clef-flash etiquetó todos los registros de entrenamiento y Clef reetiquetó los inciertos. Los datasets empleados incluyen `PolyAI/banking77`, `clinc/clinc_oos`, `tasksource/procedural-typed-decisions`, `n4ze3m/typed-decisions-synth` y `helmo/synthetic-typed-decisions`. El prompt sigue el formato de chat de Qwen4 con el razonamiento desactivado (etiquetas think vacías). Se incluye una calibración por familia mediante temperaturas ajustadas (`temperatures.json`). Existe una versión v2 en la carpeta `v2/` que añade entrada de imagen mediante una continuación de una época sobre imágenes sintéticas, con su propio adaptador PEFT y pesos, pero sin adaptador GGUF.
+El entrenamiento se realizo por destilacion a partir de los modelos Clef publicados por Cloudflare sobre Qwen3.8-27B: Clef-flash etiqueto todos los registros de entrenamiento y Clef reetiqueto los inciertos. Los conjuntos de datos citados en la model card son `PolyAI/banking77`, `clinc/clinc_oos`, `tasksource/procedural-typed-decisions`, `n4ze3m/typed-decisions-synth` y `helmo/synthetic-typed-decisions`. No se detalla el numero total de tokens ni si hubo fases de RLHF o DPO. El repositorio incluye tambien una variante v2 con entrada de imagen (continuacion de una epoca sobre imagenes sinteticas: texto renderizado, pantallas de UI y formas) y una variante v3 entrenada con Clef-2 como profesor.
 
 ## Capacidades
 
-- Clasificación y decisión estructurada: devuelve probabilidades por opción para preguntas de tipo elección, puntuación y sí/no en una sola pasada.
-- Salida calibrada: temperaturas por familia ajustadas para reducir el error de calibración (ECE).
-- Sin generación de texto libre ni parseo de salida, lo que elimina fallos de formato.
-- Soporte de múltiples preguntas simultáneas por registro mediante una cabeza de esquema conjunta.
-- Procesamiento por lotes (batching) de registros.
-- v2 (opcional) añade entrada de imagen para pantallas de UI, formas y texto renderizado, aunque solo con datos sintéticos.
-- No soporta tool calling, agentes ni razonamiento multi-paso de forma nativa; no es un modelo conversacional.
-- Capacidades multilingües limitadas al inglés.
+- Clasificacion estructurada con esquemas tipados: preguntas de tipo `choice` (eleccion entre opciones), `score` (puntuacion) y `yes/no` (booleano).
+- Salida probabilistica calibrada por opcion en una sola pasada, sin generacion de texto libre ni parseo de salida.
+- Calibracion por familia de tarea mediante temperaturas especificas (`temperatures.json`).
+- Integracion con `transformers` mediante codigo propio en `cleffy/` (codificacion de registros, batching, carga del modelo y de la cabeza).
+- Compatibilidad con PEFT en formato de adaptador (tensores renombrados; la carga via PEFT no fue probada explicitamente).
+- Compatibilidad con llama.cpp mediante adaptador GGUF para backbones que fusionan pesos de atencion lineal como `attn_qkv_gate`.
+- Soporte de imagenes solo en la variante v2 (pantallas de UI sinteticas, formas, texto renderizado); v1 es solo texto.
+- No soporta tool calling, agentes ni razonamiento multi-paso: el diseno excluye la generacion libre.
 
 ## Casos de uso
 
-- Enrutamiento de tickets de soporte: el modelo clasifica cada mensaje en un departamento (facturación, técnico, etc.) y responde a preguntas de urgencia con probabilidades calibradas, lo que permite aplicar umbrales de confianza para escalar a revisión humana.
-- Clasificación de intenciones en asistentes de voz o chat: con datasets como Banking77 o CLINC150, se puede integrar como componente de NLU que devuelve la intención más probable sin necesidad de parsear texto generado.
-- Moderación y etiquetado de contenido: preguntas sí/no y de puntuación permiten asignar etiquetas con probabilidad asociada, útil para colas de revisión priorizadas por confianza.
-- Extracción de decisiones en pipelines de negocio: por ejemplo, evaluar solicitudes con un esquema de preguntas tipadas y registrar la probabilidad de cada opción para auditoría.
-- Filtrado de datos para entrenamiento: clasificar grandes volúmenes de registros con un esquema fijo y usar las probabilidades para seleccionar o descartar ejemplos.
-- Evaluación de UI (v2): clasificar pantallas renderizadas o formas sintéticas en tareas de inspección visual, aunque limitado a datos sintéticos y sin probar en capturas reales.
-- Investigación en calibración: servir como caso de estudio de destilación de modelos de decisión con salida probabilística y ECE medido.
+- Clasificacion de tickets de soporte: dado un mensaje de cliente y un esquema con departamento (`choice`) y urgencia (`yes/no`), el modelo devuelve probabilidades para cada opcion en una sola pasada, lo que permite enrutar con umbrales configurables sin parsear texto.
+- Moderacion de contenido con puntuacion: usando preguntas de tipo `score`, se obtiene una puntuacion calibrada por criterio (toxicidad, spam, riesgo) directamente consumible por un pipeline de decision.
+- Enrutamiento de intenciones en asistentes conversacionales: sobre datasets como Banking77 o CLINC150, el modelo clasifica la intencion del usuario con probabilidades por clase, util para decidir si se responde automaticamente o se escala a un humano.
+- Extraccion de decisiones tipadas en flujos de negocio: registros con campos como aprobar/rechazar, categoria de riesgo o prioridad se resuelven con la cabeza de esquema, evitando errores de formato tipicos de la generacion libre.
+- Analisis de formularios y pantallas (variante v2): clasificacion de capturas de UI sinteticas y formularios renderizados, con precision reportada del 100 % en pantallas de UI sinteticas y 87,7 % en formas.
+- Evaluacion comparativa de profesores: el modelo sirve como referencia destilada para medir la calidad de etiquetado de otros modelos de decision sobre conjuntos publicos (Banking77, CLINC150, AG News, Emotion).
+- Clasificacion con calibracion en produccion: al exponer probabilidades calibradas por familia, permite fijar umbrales de confianza y derivar casos inciertos a revision humana sin reentrenar.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card frente al profesor Clef-flash en cuatro tareas públicas (500 ítems cada una), en precisión (%) y error de calibración (ECE):
+Resultados publicados en la model card (500 items por tarea, tareas de texto, comparados con el profesor Clef-flash):
 
 | Tarea | Diferencia frente a Clef-flash |
 |---|---|
-| Banking77 | -0,6 / -1,2 puntos (no cumple el umbral de 3 puntos / 0,02 ECE) |
-| AG News con alias | -0,2 puntos (no cumple el umbral) |
-| Resto de tareas públicas | Dentro de 0,4 a 4,2 puntos de precisión y 0,02 de ECE |
+| Banking77 | 0,6 a 1,2 puntos por debajo en precision |
+| AG News (variante con alias) | 0,2 puntos por debajo |
+| Resto de tareas publicas | Dentro de 0,4 a 4,2 puntos de la precision del profesor |
+| Error de calibracion (ECE) | Dentro de 0,02 del profesor |
 
-En un conjunto de registros de decisión del mundo real producidos por otro profesor, el modelo está a la par de los profesores. La model card indica que no cumple plenamente su propio umbral de aceptación (dentro de 3 puntos y 0,02 ECE).
+La model card indica que el modelo no cumple plenamente el criterio propio del autor (dentro de 3 puntos de precision y 0,02 de ECE) y que, sobre un conjunto de registros de decision del mundo real generados por otro profesor, queda a la par de los profesores.
 
-Resultados de la versión v2 (imágenes, precisión %):
+Resultados de la variante v2 sobre imagenes (precision en %, comparados con Clef-flash y Clef):
 
 | Conjunto | v2 | Clef-flash | Clef |
 |---|---|---|---|
-| Pantallas de UI sintéticas | 100,0 | 99,0 | 100,0 |
-| Formas sintéticas | 87,7 | 79,3 | 82,7 |
+| Pantallas de UI sinteticas | 100,0 | 99,0 | 100,0 |
+| Formas sinteticas | 87,7 | 79,3 | 82,7 |
 | Banking77 como imagen | 94,0 | 96,4 | 95,6 |
-| CLINC150 / AG News / Emotion como imágenes | 94,4 / 85,2 / 50,0 | 98,0 / 89,2 / 57,6 | 96,8 / 90,0 / 56,8 |
+| CLINC150 como imagen | 94,4 | 98,0 | 96,8 |
+| AG News como imagen | 85,2 | 89,2 | 90,0 |
+| Emotion como imagen | 50,0 | 57,6 | 56,8 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+La variante v3 (etiquetas Clef-2) esta a la par de v2 en precision (CLINC150 +1,4 a +1,6, dentro del ruido en el resto), mejor calibrada en CLINC150, conjuntos de imagenes, un conjunto LocalLLaMA no visto y registros procedurales, pero peor calibrada en AG News y Emotion, y sigue 2 a 4 puntos por detras de Clef-2 en texto publico.
 
 ## Requisitos de hardware
 
-- El backbone `Qwen/Qwen4-35B-A3B` en bf16 ocupa aproximadamente 70 GB; las tablas de embeddings n-gram permanecen en RAM de host y el resto cabe en una GPU.
-- El adaptador LoRA (115M) y la cabeza (109M) en fp32 añaden una fracción pequeña de memoria.
-- GPU recomendadas: no se especifican modelos concretos; por el tamaño del backbone se requiere una GPU de gran memoria (clase A100/H100 de 80 GB) o cuantización del backbone.
-- No cabe en GPU de consumo en bf16; con cuantización del backbone (por ejemplo UD-IQ4_XS para llama.cpp) podría reducirse, pero no se detallan requisitos exactos.
-- Opciones de despliegue: transformers con `Qwen4MoeForConditionalGeneration`, `peft`, `safetensors`, `tiktoken` y `trust_remote_code=True`; llama.cpp con el adaptador GGUF f16 para backbones que fusionan pesos de atención lineal como `attn_qkv_gate`; vLLM, Ollama y TGI no se mencionan.
+- Backbone `Qwen/Qwen4-35B-A3B` en bf16: aproximadamente 70 GB; las tablas de embeddings de n-gramas permanecen en RAM del host y el resto cabe en una sola GPU.
+- Adaptador LoRA (115M) y cabeza conjunta (109M) en fp32: unos 0,9 GB adicionales en GPU.
+- GPU recomendadas: una GPU con al menos 80 GB de VRAM para el backbone en bf16 (A100 80GB, H100). Con cuantizacion GGUF (por ejemplo UD-IQ4_XS de Unsloth) el backbone puede reducirse a un tamano apto para GPUs de consumo de gama alta, aunque no se publican cifras exactas de VRAM.
+- No cabe en GPU de consumo en precision completa; con cuantizacion GGUF es plausible en RTX 4090 o superiores, pero no se aportan mediciones.
+- Opciones de despliegue: `transformers` con el codigo de `cleffy/` (ruta usada en la evaluacion), PEFT (formato de adaptador, carga no probada), y llama.cpp mediante el adaptador GGUF `cleffy-lora-merged-f16.gguf` para backbones con `attn_qkv_gate`. No hay adaptador GGUF para v2 ni v3.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Precision | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| qwen4-35b-a3b-cleffy | LoRA 115M + cabeza 109M sobre Qwen4-35B-A3B | No disponible | A 0,4-4,2 puntos de Clef-flash en tareas públicas; no cumple umbral propio en Banking77 y AG News | Apache-2.0 | Hugging Face (adaptador y cabeza; backbone aparte) |
-| Cloudflare Clef (Qwen3.8-27B) | No disponible | No disponible | Profesor de referencia; supera al modelo en Banking77 y AG News | No disponible en la información | Hugging Face (`Cloudflare/clef`) |
-| Clef-flash | No disponible | No disponible | Profesor; referencia de comparación | No disponible en la información | No disponible |
+| qwen4-35b-a3b-cleffy (v1) | Backbone 35B MoE + 224M adaptador/cabeza | No disponible | 0,4 a 4,2 puntos por debajo de Clef-flash en texto publico | Apache-2.0 | Hugging Face (adaptador + cabeza; backbone aparte) |
+| Clef-flash (Cloudflare) | No disponible | No disponible | Profesor de referencia | No disponible | Hugging Face (`Cloudflare/clef`) |
+| Clef (Cloudflare) | No disponible | No disponible | Profesor de referencia | No disponible | Hugging Face (`Cloudflare/clef`) |
+| Clef-2 (Cloudflare) | No disponible | No disponible | 2 a 4 puntos por encima de v3 en texto publico | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- No es un Clef oficial ni está afiliado a Cloudflare.
-- Solo se publican LoRA y cabeza; el backbone Qwen4 debe descargarse por separado y no está incluido.
-- No genera texto libre: no sirve para tareas conversacionales ni de generación.
-- Solo inglés; sin soporte multilingüe.
-- No cumple su propio umbral de aceptación en Banking77 (0,6 / 1,2 puntos) y en la variante AG News con alias (0,2 puntos).
-- La carga a través de PEFT no se probó; los tensores se verificaron idénticos a `lora.safetensors` y el conversor de LoRA de llama.cpp aceptó el adaptador.
-- La versión v2 con imágenes se entrenó con datos sintéticos; capturas reales y fotos no están probadas, y no hay adaptador GGUF para v2.
-- No se dispone de datos de sesgos, riesgo de alucinación (limitado al no generar texto libre), latencia ni throughput.
-- Uso comercial permitido por Apache-2.0, pero el backbone Qwen4 tiene su propia licencia que debe verificarse.
+- Solo se publican el LoRA y la cabeza; el backbone Qwen4-35B-A3B no esta incluido y debe descargarse por separado.
+- Solo ingles (`en`); no hay soporte multilingue declarado.
+- No genera texto libre, no soporta tool calling ni razonamiento multi-paso; cualquier caso de uso debe reformularse como esquema de preguntas tipadas.
+- v1 es solo texto; las imagenes solo estan soportadas en v2, y los datos de imagen son sinteticos: capturas reales y fotos no estan probadas.
+- No hay adaptador GGUF para v2 ni v3; la ruta de imagen en llama.cpp no esta probada.
+- La carga via PEFT no fue verificada explicitamente (solo se comprobo equivalencia tensor a tensor y que el conversor de llama.cpp aceptase el adaptador).
+- El modelo no cumple el criterio de aceptacion del propio autor: falla en Banking77 por 0,6 / 1,2 puntos y en la variante con alias de AG News por 0,2.
+- La calibracion depende de temperaturas por familia (`temperatures.json`); fuera de las familias calibradas puede degradarse (v3 empeora en AG News y Emotion).
+- No es un Clef oficial ni tiene afiliacion con Cloudflare; los resultados de comparacion son frente a los profesores de Cloudflare, no frente a una evaluacion independiente.
+- Riesgo de alucinacion reducido por diseno al no generar texto, pero las probabilidades pueden estar mal calibradas en dominios fuera de los datos de entrenamiento.
+- Requiere `trust_remote_code=True` para el tokenizador y una version de `transformers` con `Qwen4MoeForConditionalGeneration`.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ianblenke/qwen4-35b-a3b-cleffy
-- Repositorio de código y evaluación: https://github.com/ianblenke/qwen4-35b-a3b-cleffy
-- Clef de Cloudflare: https://huggingface.co/Cloudflare/clef
+- Modelo en Hugging Face: https://huggingface.co/ianblenke/qwen4-35b-a3b-cleffy
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Clef de Cloudflare (referencia de diseno): https://huggingface.co/Cloudflare/clef
+- Codigo, scripts de evaluacion y resultados completos: https://github.com/ianblenke/qwen4-35b-a3b-cleffy
+- Variante v2 (imagenes): https://huggingface.co/ianblenke/qwen4-35b-a3b-cleffy/tree/main/v2
+- Variante v3 (etiquetas Clef-2): https://huggingface.co/ianblenke/qwen4-35b-a3b-cleffy/tree/main/v3
+- Datasets citados: https://huggingface.co/datasets/PolyAI/banking77, https://huggingface.co/datasets/clinc/clinc_oos, https://huggingface.co/datasets/tasksource/procedural-typed-decisions, https://huggingface.co/datasets/n4ze3m/typed-decisions-synth, https://huggingface.co/datasets/helmo/synthetic-typed-decisions

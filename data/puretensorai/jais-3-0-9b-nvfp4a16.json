@@ -63,6 +63,25 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "ArabicMMLU",
+      "dataset": "ArabicMMLU",
+      "metric": "accuracy",
+      "value": 44.92
+    },
+    {
+      "task": "MMLU",
+      "dataset": "MMLU",
+      "metric": "accuracy",
+      "value": 44.74
+    },
+    {
+      "task": "GSM8K",
+      "dataset": "GSM8K",
+      "metric": "exact match",
+      "value": 42.46
+    }
+  ],
   "sources": []
 }

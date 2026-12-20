@@ -80,6 +80,43 @@
   "removal_pattern": null,
   "renamed_to": "Solstrel-Labs/solstrel-mcp-guard-pro",
   "renamed_at": "2026-12-14T02:44:13.394Z",
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Zero-Shot Prompt Injection Detection",
+      "dataset": "deepset/prompt-injections (Zero-Shot Test)",
+      "metric": "ROC AUC",
+      "value": 0.9424
+    },
+    {
+      "task": "Zero-Shot Prompt Injection Detection",
+      "dataset": "xTRam1/safe-guard-prompt-injection (Zero-Shot Test)",
+      "metric": "ROC AUC",
+      "value": 0.9046
+    },
+    {
+      "task": "Zero-Shot Jailbreak Classification",
+      "dataset": "jackhhao/jailbreak-classification (Zero-Shot Test)",
+      "metric": "ROC AUC",
+      "value": 0.9917
+    },
+    {
+      "task": "Zero-Shot Jailbreak Classification",
+      "dataset": "jackhhao/jailbreak-classification (Zero-Shot Test)",
+      "metric": "F1",
+      "value": 0.9514
+    },
+    {
+      "task": "Zero-Shot Indirect Prompt Injection (BIPIA)",
+      "dataset": "BIPIA Indirect Prompt Injection (Zero-Shot Eval)",
+      "metric": "ROC AUC",
+      "value": 0.8352
+    },
+    {
+      "task": "Over-Defense False Positive Rate (NotInject)",
+      "dataset": "leolee99/NotInject (339 Trigger-Word Benign Prompts)",
+      "metric": "FPR @ 0.65 (%)",
+      "value": 1.77
+    }
+  ],
   "sources": []
 }

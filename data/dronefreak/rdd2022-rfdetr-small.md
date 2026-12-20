@@ -2,125 +2,119 @@
 
 ## Resumen
 
-RF-DETR Small finetuneado sobre RDD2022 Road Damage es un detector de objetos especializado en la identificación de daños en pavimentos y calzadas. Lo desarrolla el usuario dronefreak como parte de DetectionBench, un framework de evaluación comparativa reproducible que entrena y evalúa detectores modernos con recetas de entrenamiento y métricas idénticas sobre múltiples datasets del mundo real. El modelo parte de Roboflow/rf-detr-small, el detector DETR de Roboflow, y se ha ajustado sobre el dataset RDD2022 para detectar cuatro clases de daño estructural: grietas longitudinales, grietas transversales, grietas de cocodrilo y baches.
+`dronefreak/rdd2022-rfdetr-small` es un modelo de deteccion de objetos especializado en danos en la carretera (grietas longitudinales, grietas transversales, grietas en piel de cocodrilo y baches), obtenido mediante ajuste fino de `Roboflow/rf-detr-small` sobre el dataset RDD2022. Lo publica el usuario dronefreak dentro de su proyecto DetectionBench, una receta comun de entrenamiento y evaluacion para comparar familias de detectores sobre el mismo conjunto de datos.
 
-La relevancia del modelo reside en su relación entre precisión y coste computacional: con solo 31,8 millones de parámetros alcanza un mAP@50 de 64,71 % en el split de test de RDD2022, superando a detectores YOLO de mayor tamaño como YOLOv8m (62,03 %) o YOLO11x (51,05 %) bajo la misma receta de entrenamiento. Está pensado para tareas de inspección de infraestructuras, mantenimiento predictivo de carreteras y sistemas de asistencia a la conducción, donde la detección temprana de deterioros reduce costes de reparación.
+El modelo emplea la arquitectura RF-DETR (Real-Time Detection Transformer), un detector basado en transformer con backbone DINOv2 que combina precision de detectores tipo DETR con latencias propias de modelos en tiempo real. Cuenta con 32,1 millones de parametros y trabaja con imagenes de entrada de 512 px. Su relevancia practica radica en que ofrece una alternativa abierta (licencia Apache 2.0) para inspeccion automatizada de infraestructura viaria, con resultados declarados de 64,71 mAP@50 y 35,73 mAP@50-95 sobre el split de test.
 
-El modelo se distribuye con licencia Apache 2.0, lo que permite uso comercial sin restricciones adicionales, y sigue el pipeline de object-detection de Hugging Face con la librería rfdetr. Su reducido tamaño (0,3 GB de repositorio) facilita el despliegue en entornos con recursos limitados, incluidos dispositivos edge.
+El modelo se distribuye como checkpoint de PyTorch (`checkpoint_best_total.pth`) y se carga mediante la libreria `rfdetr`. La taxonomia cubierta es de cuatro clases, alineada con la que puntua el reto CRDDC2022.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RF-DETR (transformer detector basado en DETR con backbone ligero) |
-| Parametros totales | 31.801.742 (32,1 M) |
+| Arquitectura | RF-DETR (Real-Time Detection Transformer) con backbone DINOv2 |
+| Parametros totales | 32,1 M (dato declarado en la model card) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors y checkpoint .pth; no se documentan variantes GGUF/ONNX) |
-| Idiomas soportados | no disponible (modelo de visión, independiente del idioma) |
+| Longitud de contexto | no aplica (modelo de vision); resolucion de entrada 512 px |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (modelo de vision, sin componente linguistico) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors y checkpoint_best_total.pth (PyTorch) |
+| Formato de pesos | checkpoint PyTorch `.pth`; el repo incluye tambien safetensors segun los tags |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un finetune de Roboflow/rf-detr-small, un detector de la familia DETR (Detection Transformer) que combina un backbone convolucional ligero con un decoder transformer para la predicción de cajas y clases. RF-DETR emplea un enfoque de detección end-to-end sin necesidad de anclas ni de supresión no máxima (NMS) en la fase de decodificación, lo que simplifica el pipeline de inferencia. El modelo base fue preentrenado por Roboflow y posteriormente ajustado por DetectionBench sobre el dataset RDD2022 con una receta de entrenamiento estandarizada y reproducible.
+RF-DETR es un detector de objetos basado en transformer (familia DETR) que utiliza un backbone preentrenado DINOv2 para extraer caracteristicas visuales y un decoder de transformer para predecir cajas y clases. El modelo base es `Roboflow/rf-detr-small`, y este checkpoint es un ajuste fino sobre el dataset RDD2022 de danos en carretera.
 
-El entrenamiento se realizó sobre RDD2022 Road Damage, un benchmark de daños en carreteras con cuatro clases (longitudinal_crack, transverse_crack, alligator_crack y pothole). La model card no detalla el número exacto de épocas, el tamaño del dataset ni la composición del split de entrenamiento; solo se indica que la evaluación se hizo sobre el split de test con el pipeline detectionbench-evaluate. No se documenta el uso de RLHF, DPO ni técnicas de alineación, algo esperable en un modelo de visión. La innovación principal del trabajo es metodológica: DetectionBench aplica la misma receta y métricas a todos los detectores comparados, lo que permite una comparación justa entre arquitecturas.
+El entrenamiento se realizo con la receta de DetectionBench: 50 epocas configuradas con parada temprana en la epoca 30 (paciencia 10), batch de 6, imagenes de 512 px, optimizador AdamW con learning rate 0,0001 y semilla 42. La evaluacion se hace sobre un split de test retenido del 15 % (particion 70/15/15) de las imagenes con etiquetas publicas, fusionando imagenes de varios paises. No se especifica el numero total de tokens ni si hubo etapas de RLHF o DPO, algo que no aplica a un detector.
 
 ## Capacidades
 
-- Detección de objetos en imágenes de carreteras con cuatro clases de daño: grietas longitudinales, grietas transversales, grietas de cocodrilo y baches.
-- Localización de instancias mediante cajas delimitadoras con puntuaciones de confianza por detección.
-- Inferencia end-to-end sin NMS, lo que reduce la latencia en pipelines de producción.
-- Umbral de confianza configurable en la llamada a `predict` (por defecto 0,25 en el ejemplo de la model card).
-- Integración con la librería rfdetr y con huggingface_hub para la descarga de pesos.
-- Evaluación con métricas estándar de detección (mAP@50, mAP@50-95, precision, recall, F1) mediante el pipeline de DetectionBench y Supervision.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo puramente perceptivo.
-- No tiene capacidades multilingües ni de generación de texto.
+- Deteccion de objetos en imagenes de carretera con cuatro clases: `longitudinal_crack`, `transverse_crack`, `alligator_crack` y `pothole`.
+- Inferencia sobre imagenes individuales mediante `model.predict("image.jpg", threshold=0.25)`.
+- Salida con cajas delimitadoras y puntuaciones de confianza por clase.
+- Modelo puramente visual: no tiene capacidades de generacion de texto, codigo, matematicas, tool calling, agentes ni multilingues.
+- No dispone de modo de razonamiento ni de capacidades de audio.
 
 ## Casos de uso
 
-- Inspección automatizada de carreteras: el modelo se integra en vehículos con cámara o drones que recorren la calzada y detectan baches y grietas en tiempo real, permitiendo priorizar reparaciones según la severidad y la frecuencia de los daños detectados.
-- Mantenimiento predictivo de infraestructuras: las detecciones se acumulan en un sistema de gestión de activos (por ejemplo, un SIG) para modelar la evolución del deterioro del pavimento y planificar el presupuesto de reparación con datos objetivos.
-- Asistencia a la conducción: el detector puede alimentar sistemas ADAS que alerten al conductor o ajusten la suspensión ante baches y grietas profundas, gracias a su bajo coste computacional (32,1 M de parámetros) que permite ejecución en tiempo real en hardware embebido.
-- Análisis de imágenes satelitales o aéreas: con imágenes de dron o satélite de alta resolución, el modelo identifica tramos deteriorados en grandes extensiones de red viaria sin necesidad de inspección presencial.
-- Control de calidad en obras: durante la construcción o el reasfaltado, el modelo verifica que la superficie entregada no presenta grietas ni baches antes de la recepción de la obra.
-- Investigación en visión por computador: DetectionBench proporciona una receta reproducible que permite a investigadores comparar nuevos detectores contra este baseline con métricas idénticas, facilitando la reproducibilidad de resultados.
-- Monitorización de flotas: empresas de transporte pueden procesar imágenes de cámaras de vehículos para mapear el estado de las rutas habituales y evitar tramos con daños que incrementan el desgaste de los neumáticos.
+- Inspeccion automatizada de carreteras: procesar lotes de imagenes capturadas por vehiculos de inspeccion o drones para localizar y clasificar danos superficiales, priorizando tramos que requieren reparacion.
+- Mantenimiento predictivo de infraestructura: integrar el detector en un pipeline que analice imagenes periodicas de la misma via y compare la evolucion de grietas y baches en el tiempo.
+- Sistemas de conduccion autonoma o asistida: usar las detecciones como senal auxiliar para identificar baches y grietas en el carril y ajustar la planificacion de trayectoria o la velocidad.
+- Inventario de activos viarios: generar automaticamente un registro georreferenciado de danos a partir de imagenes con metadatos de posicion, para alimentar sistemas de gestion de pavimentos.
+- Control de calidad en obra publica: verificar tras una reparacion si quedan grietas o baches residuales en la zona tratada mediante inferencia sobre imagenes de reconocimiento.
+- Investigacion comparativa de detectores: servir como referencia de la familia RF-DETR en estudios que comparen RF-DETR, YOLOv8 y YOLO26 sobre RDD2022 usando la misma receta de DetectionBench.
+- Prototipado en aplicaciones moviles o embebidas: al ser un modelo de 32,1 M de parametros con entrada de 512 px, puede desplegarse en equipos con recursos limitados para deteccion en tiempo real.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor sobre el split de test de RDD2022 Road Damage (no verificados de forma independiente):
+Resultados declarados por el autor sobre el split de test de RDD2022 (512 px, metrica de Supervision; precision y recall al umbral de confianza que maximiza F1 con IoU 0,5). No estan verificados de forma independiente.
 
-| Metrica | Valor (%) |
-|---|---|
+| Metrica | Valor |
+|---|---:|
 | mAP@50 | 64,71 |
 | mAP@50-95 | 35,73 |
 | Precision | 65,69 |
 | Recall | 59,41 |
-| F1 Score | 62,39 |
-| Parametros | 32,1 M |
-| FLOPs | no disponible |
 
-Comparativa del model zoo de DetectionBench sobre RDD2022 (mismo pipeline de evaluación):
+Resultados por clase:
+
+| Clase | mAP@50 | mAP@50-95 |
+|---|---:|---:|
+| `longitudinal_crack` | 58,38 | 30,83 |
+| `transverse_crack` | 58,96 | 29,61 |
+| `alligator_crack` | 66,66 | 35,23 |
+| `pothole` | 74,86 | 47,24 |
+
+Comparativa del zoo de modelos RDD2022 publicado en la model card (misma receta y mismo split de test):
 
 | Modelo | mAP@50 | mAP@50-95 | Precision | Recall |
-|---|---|---|---|---|
+|---|---:|---:|---:|---:|
 | RF-DETR Medium | 65,08 | 36,02 | 71,18 | 55,98 |
-| **RF-DETR Small (este modelo)** | **64,71** | **35,73** | **65,69** | **59,41** |
+| **RF-DETR Small** | **64,71** | **35,73** | **65,69** | **59,41** |
 | YOLOv8m | 62,03 | 34,08 | 65,61 | 57,42 |
 | YOLOv8s | 61,45 | 33,53 | 64,55 | 57,18 |
 | YOLO26s | 61,27 | 33,30 | 64,42 | 57,13 |
 | YOLO26m | 61,24 | 33,38 | 63,70 | 57,27 |
 | RF-DETR Nano | 60,85 | 33,22 | 65,49 | 54,30 |
 | YOLOv8n | 58,80 | 32,05 | 62,03 | 56,08 |
-| YOLO11x | 51,05 | 26,54 | 56,64 | 49,54 |
-
-Rendimiento por clase:
-
-| Clase | mAP@50 | mAP@50-95 |
-|---|---|---|
-| longitudinal_crack | 58,38 | 30,83 |
-| transverse_crack | 58,96 | 29,61 |
-| alligator_crack | 66,66 | 35,23 |
-| pothole | 74,86 | 47,24 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en FP32 para los 32,1 M de parámetros (aproximadamente 128 MB de pesos) más las activaciones; en la práctica, un lote de imágenes a resolución típica de detección consume entre 1 y 4 GB según el tamaño del lote.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM es suficiente; RTX 3060, RTX 4060, RTX 4090, A100 y H100 funcionan sin problema. Para entrenamiento o finetune se recomienda al menos 8-12 GB.
-- Cabe en GPU de consumo: sí, en todas las GPU consumer modernas (GTX 1650 en adelante) e incluso en dispositivos edge con aceleración (Jetson Nano, Coral, NPU integradas) tras exportación.
-- Opciones de despliegue: la librería rfdetr con PyTorch es la vía oficial; también es posible exportar a ONNX o TensorRT para producción. No se documentan integraciones nativas con vLLM, llama.cpp, Ollama o TGI, ya que no es un modelo de lenguaje.
-- Latencia y throughput: no se publican cifras concretas. Por el tamaño del modelo (32,1 M de parámetros y ausencia de NMS), se espera latencia de milisegundos por imagen en GPU moderna, pero el dato exacto no está disponible.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Con 32,1 M de parametros y entrada de 512 px, el modelo es ligero, pero no se publican cifras concretas de memoria.
+- GPU recomendadas: no disponible. Al ser un modelo pequeno de deteccion en tiempo real, es razonable esperar que funcione en GPU consumer, pero no hay datos oficiales que lo confirmen.
+- Cabe en GPU consumer: no confirmado en la documentacion; el tamano de pesos (repo de 0,3 GB) sugiere que si, pero no se aporta medicion.
+- Opciones de despliegue: libreria `rfdetr` de Python (carga directa del checkpoint con `RFDETRSmall`) y descarga de pesos mediante `huggingface_hub`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un detector visual.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | mAP@50 (RDD2022) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / entrada | mAP@50 (RDD2022) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| RF-DETR Small (este modelo) | 32,1 M | no aplica | 64,71 | Apache 2.0 | Hugging Face |
-| RF-DETR Medium | no disponible | no aplica | 65,08 | Apache 2.0 | Hugging Face (Roboflow) |
-| YOLOv8m | no disponible | no aplica | 62,03 | AGPL-3.0 | Ultralytics / Hugging Face |
-| YOLOv8s | no disponible | no aplica | 61,45 | AGPL-3.0 | Ultralytics / Hugging Face |
-| RF-DETR Nano | no disponible | no aplica | 60,85 | Apache 2.0 | Hugging Face (Roboflow) |
+| RF-DETR Small (este modelo) | 32,1 M | 512 px | 64,71 | Apache 2.0 | Hugging Face (`dronefreak/rdd2022-rfdetr-small`) |
+| RF-DETR Medium | no disponible | 512 px | 65,08 | Apache 2.0 (modelo base Roboflow) | Zoo de la model card |
+| RF-DETR Nano | no disponible | 512 px | 60,85 | Apache 2.0 (modelo base Roboflow) | Zoo de la model card |
+| YOLOv8s | no disponible | 512 px | 61,45 | AGPL-3.0 / licencia comercial Ultralytics | Zoo de la model card |
+| YOLOv8m | no disponible | 512 px | 62,03 | AGPL-3.0 / licencia comercial Ultralytics | Zoo de la model card |
 
-La comparación se limita al mismo dataset y pipeline de evaluación; los parámetros de los modelos YOLO no se detallan en la información proporcionada. La ventaja principal de este modelo frente a YOLOv8m es que obtiene mayor mAP@50 con presumiblemente menos parámetros y con licencia Apache 2.0, frente a la AGPL-3.0 de Ultralytics, lo que simplifica el uso comercial.
+RF-DETR Small queda por encima de YOLOv8s, YOLOv8m, YOLO26s y YOLO26m en mAP@50 sobre este split, y solo por debajo de RF-DETR Medium (65,08 frente a 64,71), con un recall superior al de Medium (59,41 frente a 55,98).
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: el modelo se entrenó exclusivamente sobre RDD2022, por lo que su rendimiento puede degradarse en condiciones de iluminación, climatología o tipos de pavimento no representados en el dataset (por ejemplo, carreteras de tierra, nieve o asfalto mojado).
-- Riesgo de alucinación: como todo detector, puede generar falsos positivos en texturas que se parezcan a grietas (sombras, marcas viales, juntas de dilatación) y falsos negativos en daños pequeños o poco contrastados.
-- Limitaciones de contexto o idioma: no aplica el concepto de contexto textual; el modelo no procesa lenguaje. La resolución de entrada y el tamaño mínimo de objeto detectable vienen determinados por la configuración de RF-DETR Small y no se documentan en la model card.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución; no obstante, conviene revisar la licencia del dataset RDD2022 por si impone condiciones adicionales sobre los pesos derivados.
-- Caveat para producción: los resultados de benchmarks están declarados por el autor y marcados como no verificados; se recomienda validar el modelo sobre imágenes del dominio objetivo antes de desplegarlo. El rendimiento por clase muestra que las grietas longitudinales y transversales (mAP@50 en torno al 58 %) son más difíciles que los baches (74,86 %), lo que puede requerir umbrales ajustados por clase.
-- No se documenta el número de épocas, el tamaño del dataset ni la composición exacta del split, lo que limita la reproducibilidad completa del entrenamiento a partir de la model card.
+- Los resultados no son comparables con el leaderboard oficial de CRDDC2022: el split de test del reto no tiene etiquetas publicas, por lo que el `test` usado es un 15 % retenido de las imagenes etiquetadas publicamente. Las puntuaciones solo son comparables entre los modelos del zoo de la model card.
+- Desequilibrio de clases: `longitudinal_crack` representa el 44,0 % de las cajas, mientras que `pothole` (18,1 %) y `alligator_crack` (17,9 %) son las mas raras; el rendimiento por clase difiere de forma notable.
+- Taxonomia de solo cuatro clases: se descarto la quinta categoria "other" del dataset original (grietas en bloque, reparaciones y codigos especificos de pais, unas 6,5k cajas), por lo que esos tipos de dano no se detectan.
+- Objetivos dispersos y finos: aproximadamente un tercio de las imagenes no contiene dano dentro de la taxonomia (imagenes de carretera limpia), con 1,5 cajas por imagen de media; las grietas son estructuras finas que se pierden facilmente al reducir fotogramas grandes (algunos de mas de 4000 px de ancho) a la resolucion de entrada.
+- Mezcla desigual de paises y condiciones de captura: las imagenes provienen de seis paises y varios tipos de camara (smartphone, camara de salpicadero, dron) en proporciones muy distintas; el rendimiento puede variar sustancialmente por pais y la generalizacion a regiones o convenciones de dano no vistas no se ha probado.
+- Datos con share-alike: las imagenes de RDD2022 son CC BY-SA 4.0, lo que impone obligaciones de atribucion y comparticion sobre el dataset; la licencia del modelo es Apache 2.0, pero conviene revisar las condiciones del dataset si se redistribuyen datos derivados.
+- Riesgo de alucinacion y sesgos: no hay evaluacion de sesgos ni de falsos positivos en condiciones de iluminacion o clima adversos; no se han publicado metricas de calibracion de confianza.
+- Precision y recall declarados por el autor sin verificacion independiente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/dronefreak/rdd2022-rfdetr-small
-- Dataset RDD2022: https://huggingface.co/datasets/dronefreak/RDD2022
+- Dataset RDD2022 en Hugging Face: https://huggingface.co/datasets/dronefreak/RDD2022
 - Repositorio DetectionBench: https://github.com/dronefreak/DetectionBench
-- Modelo base RF-DETR Small: https://huggingface.co/Roboflow/rf-detr-small
-- Repositorio Supervision (métricas de evaluación): https://github.com/roboflow/supervision
 - Paper RDD2022 (arXiv:2209.08538): https://arxiv.org/abs/2209.08538
-- Paper referenciado arXiv:2511.09554: https://arxiv.org/abs/2511.09554
-- Paper referenciado arXiv:2304.07193: https://arxiv.org/abs/2304.07193
+- Paper RF-DETR (arXiv:2511.09554): https://arxiv.org/abs/2511.09554
+- Paper DINOv2 (arXiv:2304.07193): https://arxiv.org/abs/2304.07193
+- Modelo base: https://huggingface.co/Roboflow/rf-detr-small

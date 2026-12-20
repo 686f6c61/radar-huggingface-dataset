@@ -56,13 +56,13 @@
       "task": "ScienceQA Multimodal Visual Reasoning",
       "dataset": "ScienceQA (Image Subset)",
       "metric": "ScienceQA Visual Accuracy (%)",
-      "value": 33.1
+      "value": 31.25
     },
     {
       "task": "ScienceQA Multimodal Visual Reasoning",
       "dataset": "ScienceQA (Image Subset)",
       "metric": "ScienceQA Answer Perplexity",
-      "value": 3.83
+      "value": 3.02
     }
   ],
   "sources": []

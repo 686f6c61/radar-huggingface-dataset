@@ -1,0 +1,68 @@
+{
+  "schema": 2,
+  "id": "root-sys-n/root-sys-n",
+  "slug": "root-sys-n-root-sys-n",
+  "author": "root-sys-n",
+  "url": "https://huggingface.co/root-sys-n/root-sys-n",
+  "created_at": "2026-12-20T18:12:25.000Z",
+  "updated_at": "2026-12-20T18:12:26.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "mima",
+    "turkish",
+    "small-language-model",
+    "profile",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Root app: Community Chat with Voice, Video and Apps",
+      "url": "https://www.rootapp.com/",
+      "snippet": "Root is a community chat app with voice, video and text, plus apps like Raid Planner and Task Tracker that run inside your channels. …"
+    },
+    {
+      "title": "Download Root for Windows, Mac, Linux, iOS and Android",
+      "url": "https://www.rootapp.com/download",
+      "snippet": "Download the Root app for Windows, macOS, Linux, iOS and Android. Voice, video and chat plus built-in apps that help your …"
+    },
+    {
+      "title": "Root Me - 301 Moved Permanently",
+      "url": "http://root-me.org/",
+      "snippet": "301 Moved Permanently 301 Moved Permanently nginx"
+    },
+    {
+      "title": "Acheter Root - Jeu de société - Matagot - Philibert",
+      "url": "https://www.philibertnet.com/fr/matagot/74046-root-3760146645165.html",
+      "snippet": "Root est un jeu d'aventure et de guerre dans lequel les joueurs incarnent une des quatre factions et luttent pour devenir le dirigeant …"
+    },
+    {
+      "title": "Root - Jeu de Plateau et d'Aventures - Acheter sur Espritjeu.com",
+      "url": "https://www.espritjeu.com/jeux-de-strategie/root-conflit-dans-les-sous-bois.html",
+      "snippet": "Dans le jeu Root, les joueurs dirigent le récit, et les différences entre chaque rôle créent un niveau inégalé d'interaction et de …"
+    }
+  ]
+}

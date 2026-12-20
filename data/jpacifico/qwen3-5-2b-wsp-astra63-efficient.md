@@ -2,54 +2,54 @@
 
 ## Resumen
 
-Qwen3.5-2B-WSP-Astra63-Efficient es una variante del modelo Qwen3.5-2B de Qwen en la que se han modificado directamente los pesos mediante weight-space programming, sin entrenamiento adicional, sin gradientes y sin cambios en la arquitectura. El autor (jpacifico) utilizó un agente basado en GPT-6.3 Astra a través de WSP-Harness para editar únicamente cuatro neuronas de la última capa, lo que supone 24.567 pesos modificados, un 0,00108 % del total del modelo.
+Qwen3.5-2B-WSP-Astra63-Efficient es una variante editada de Qwen/Qwen3.5-2B publicada por el usuario jpacifico, obtenida mediante weight-space programming (WSP): un agente de IA inspecciona pesos y activaciones del modelo base y reescribe directamente un subconjunto muy pequeno de pesos, sin gradientes, sin funcion de perdida y sin bucle de entrenamiento. En concreto, se modificaron cuatro neuronas de la capa final, lo que afecta a 24.567 pesos, el 0,00108 % del total del modelo.
 
-El objetivo es corregir un comportamiento problemático del modelo base en modo thinking: la tendencia a reconsiderar la respuesta repetidamente hasta agotar el presupuesto de tokens, lo que aumenta la latencia y el coste sin mejorar la precisión. La edición consigue reducir un 71 % los tokens generados en GSM8K manteniendo una precisión comparable, y mejora la precisión en MATH-500 en 19 puntos porcentuales con thinking activado (de 63,1 % a 82,1 %).
+El objetivo es corregir un comportamiento problematico del modelo base en modo razonamiento: Qwen3.5-2B tiende a reconsiderar su cadena de pensamiento hasta agotar el presupuesto de tokens, lo que en matematicas competitivas puede hacer que el modo thinking rinda peor que responder directamente. La edicion reduce drasticamente los tokens generados y mejora la precision en MATH-500 y AIME, manteniendo el resto de la arquitectura intacta.
 
-El modelo tiene 2.274.069.824 parámetros, se distribuye en safetensors con licencia Apache 2.0, soporta inglés y francés y está pensado para despliegue local en entornos con recursos limitados, donde la eficiencia de inferencia de los modelos pequeños es crítica.
+Es relevante porque demuestra que una intervencion localizada en los pesos puede mejorar la eficiencia de inferencia de un modelo pequeno (2,27 mil millones de parametros) sin reentrenar, lo que abre una via practica para despliegues locales y en dispositivos con recursos limitados. El modelo conserva la licencia Apache 2.0 del base y esta disponible en formato safetensors para transformers.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3.5-2B; no se detalla la arquitectura interna en la informacion disponible) |
-| Parametros totales | 2.274.069.824 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; no se especifican cuantizaciones publicadas) |
-| Idiomas soportados | en, fr |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer (heredada de Qwen/Qwen3.5-2B; detalles internos no disponibles) |
+| Parametros totales | 2.274.069.824 (2,27 B) |
+| Parametros activos | No aplica (no es MoE segun la informacion disponible) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos publicados en safetensors; no se documentan variantes GGUF/AWQ/GPTQ) |
+| Idiomas soportados | Ingles y frances (etiquetas `en`, `fr`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (tamano del repo: 4,6 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-2B y no ha recibido ningún tipo de entrenamiento adicional: no hay actualizaciones de gradiente, ni fine-tuning, ni cambios arquitectónicos. La modificación consiste en una edición localizada de pesos en la última capa, concretamente en cuatro neuronas que acumulan 24.567 pesos alterados (0,00108 % del total). El proceso se llevó a cabo con WSP-Harness, un framework experimental de código abierto que permite a un agente inspeccionar pesos y activaciones, formular hipótesis sobre los mecanismos responsables de un comportamiento y reescribir selectivamente los pesos.
+El modelo parte de Qwen/Qwen3.5-2B, un transformer de 2,27 mil millones de parametros con modo de razonamiento (thinking) activable. Sobre ese base no se ha realizado ningun entrenamiento adicional: no hay actualizacion de gradientes, ni fine-tuning, ni cambios arquitectonicos. La unica modificacion es una edicion de pesos localizada en la capa final que afecta a cuatro neuronas y a 24.567 pesos (0,00108 % del total).
 
-El agente utilizado fue GPT-6.3 Astra mediante OpenAI Codex CLI con esfuerzo de razonamiento máximo, en dos sesiones de 50 pases cada una (un pase equivale a un lote de hasta 512 respuestas generadas y evaluadas, o 1.024 textos leídos). La idea subyacente procede del estudio del MIT CSAIL "Sparks of Weight-Space Programming". No se dispone de información sobre el dataset de entrenamiento del modelo base ni sobre innovaciones adicionales como decodificación especulativa o atención lineal.
+El proceso se llevo a cabo con WSP-Harness, un framework experimental de codigo abierto que proporciona al agente herramientas para inspeccionar pesos, activaciones y mecanismos internos, un conjunto de datos de practica, un presupuesto fijo de pasadas y un entorno controlado para aplicar y evaluar ediciones. El agente utilizado fue GPT-6.3 Astra a traves de OpenAI Codex CLI con esfuerzo de razonamiento `max`, en dos sesiones de 50 pasadas cada una (12 de diciembre de 2026). Cada pasada consiste en un lote de hasta 512 respuestas generadas y evaluadas, o 1.024 textos leidos por el modelo. La idea subyacente proviene del estudio de MIT CSAIL "Sparks of Weight-Space Programming".
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés y francés.
-- Razonamiento matemático con modo thinking activable y desactivable.
-- Modo thinking con etiquetas think para razonamiento paso a paso.
-- Eficiencia de razonamiento mejorada: reduce drásticamente la verbosidad en modo thinking sin perder precisión.
-- Procesamiento image-text-to-text según los tags del repositorio (pipeline declarado como text-generation; la capacidad multimodal no se detalla en la model card).
-- Compatible con endpoints de Hugging Face (tag endpoints_compatible).
-- No se documenta soporte explícito de tool calling, function calling ni agentes multi-paso en la información disponible.
+- Generacion de texto conversacional en ingles y frances.
+- Razonamiento matematico en modo thinking, con cadenas de pensamiento mas cortas y controladas que el modelo base.
+- Modo thinking activable y desactivable; la edicion invierte la relacion de rendimiento entre ambos modos en MATH-500 (el base rinde peor con thinking, el editado rinde mejor).
+- Generacion de codigo y texto general heredada del modelo base Qwen3.5-2B (no se documentan evaluaciones especificas en la informacion disponible).
+- Soporte de tool calling / function calling: no documentado explicitamente en la informacion disponible.
+- Soporte de agentes y razonamiento multi-paso: no documentado explicitamente; el modelo esta orientado a tareas de razonamiento de un solo turno con cadena de pensamiento.
+- Capacidades multilingues limitadas a ingles y frances segun las etiquetas del Hub.
+- Capacidad especial: etiquetas think para modo razonamiento, con una reduccion medida del 71 % en tokens generados en GSM8K respecto al base.
 
 ## Casos de uso
 
-- Despliegue local en dispositivos con recursos limitados: el modelo cabe en GPU de consumo y, gracias a la reducción del 71 % de tokens generados en modo thinking, permite ejecutar razonamiento matemático con menor consumo de batería y memoria en portátiles o equipos de borde.
-- Evaluación de técnicas de edición de pesos: sirve como caso de estudio reproducible para investigadores que quieran analizar cómo una intervención de 24.567 pesos puede alterar el comportamiento de razonamiento de un modelo de 2.274 millones de parámetros.
-- Sistemas de tutoría matemática en inglés: con thinking activado alcanza 82,1 % en MATH-500 y 90,4 % en GSM8K, lo que lo hace adecuado para asistencia educativa con explicaciones razonadas y respuestas más concisas.
-- Procesamiento por lotes con restricción energética: la reducción de 39,1 Wh a 9,5 Wh por cada 1.000 respuestas en GSM8K sobre A100 40 GB lo hace viable para pipelines de evaluación masiva con presupuesto energético ajustado.
-- Generación de respuestas concisas en producción: la disminución de salidas superiores a 20.000 caracteres en MATH-500 (de 40,2 % a 9,9 %) reduce el riesgo de truncamiento y los costes de salida en APIs.
-- Investigación sobre eficiencia de inferencia en SLMs: permite comparar modos thinking y no-thinking con una reversión documentada del rendimiento relativo (el modelo base pierde 14,8 puntos con thinking; este modelo gana 5,1 puntos).
-- Aplicaciones multilingües básicas en inglés y francés: atención al cliente o generación de contenido en esos dos idiomas, aunque no hay evaluación publicada en francés.
+- Evaluacion de matematicas competitivas en local: el modelo mejora MATH-500 de 63,1 % a 82,1 % y AIME 2024 de 2,2 % a 21,1 % con thinking activado, por lo que es adecuado para entornos sin acceso a modelos grandes donde se resuelven problemas de nivel olimpiada.
+- Despliegue en dispositivos con recursos limitados: con 2,27 B de parametros y una reduccion del 71 % en tokens generados en GSM8K, encaja en GPUs de consumo y reduce el coste por consulta en aplicaciones de asistencia matematica o educativa.
+- Optimizacion energetica en servidores: el modelo consume 9,5 Wh por 1.000 respuestas en GSM8K frente a 39,1 Wh del base en una A100 40 GB, lo que lo hace adecuado para servicios de inferencia con presupuesto energetico ajustado.
+- Investigacion sobre weight-space programming: sirve como caso de estudio reproducible para validar que una edicion de 24.567 pesos puede alterar el comportamiento de razonamiento de un SLM, util en lineas de investigacion sobre interpretabilidad y edicion de modelos.
+- Control de latencia en produccion: la reduccion del 75 % en respuestas de mas de 20.000 caracteres en MATH-500 (de 40,2 % a 9,9 %) evita respuestas excesivamente largas y facilita el cumplimiento de SLA de latencia en APIs.
+- Generacion de texto conversacional en ingles y frances: puede usarse como chatbot ligero en aplicaciones con requisitos de privacidad donde el modelo debe ejecutarse on-premise, aprovechando la licencia Apache 2.0 para uso comercial.
 
 ## Benchmarks y rendimiento
 
-Resultados con thinking activado en inglés, según la model card:
+Resultados publicados por el autor, con thinking activado y en ingles:
 
 | Benchmark | Qwen3.5-2B | Este modelo |
 |---|---:|---:|
@@ -57,56 +57,55 @@ Resultados con thinking activado en inglés, según la model card:
 | AIME 2024 | 2,2 % | 21,1 % |
 | AIME 2025 | 1,1 % | 20,0 % |
 | GSM8K | 89,2 % | 90,4 % |
-| GSM8K — tokens generados promedio | 3.982 | 1.147 |
-| GSM8K — tokens promedio por salida con etiqueta think de cierre | 3.527 | 1.133 |
-| GSM8K — energía GPU por 1.000 respuestas | 39,1 Wh | 9,5 Wh |
-| MATH-500 — salidas de más de 20.000 caracteres | 40,2 % | 9,9 % |
+| GSM8K — tokens generados medios | 3.982 | 1.147 |
+| GSM8K — tokens medios por salida con etiqueta think de cierre | 3.527 | 1.133 |
+| GSM8K — energia GPU por 1.000 respuestas | 39,1 Wh | 9,5 Wh |
+| MATH-500 — salidas de mas de 20.000 caracteres | 40,2 % | 9,9 % |
 
-Comparación de MATH-500 en inglés según modo de thinking:
+Comparativa de modos en MATH-500 en ingles:
 
-| Modelo | Thinking desactivado | Thinking activado |
+| MATH-500 | Thinking desactivado | Thinking activado |
 |---|---:|---:|
 | Qwen3.5-2B | 77,9 % | 63,1 % |
 | Este modelo | 77,0 % | 82,1 % |
 
-Notas metodológicas de la model card: MATH-500 y AIME se evaluaron con el suite de Luth-2, promediando tres ejecuciones con un máximo de 15.000 tokens nuevos; GSM8K se evaluó sobre el conjunto de test completo con tres muestras por problema. La energía GPU se midió en una ejecución separada del mismo GSM8K sobre NVIDIA A100 40 GB. Ambos modos usan temperature 0,6, top-p 0,95 y top-k 20; la presence penalty es 1,5 con thinking activado y 0 con thinking desactivado, por lo que la comparación entre modos no aísla el efecto del thinking. Con thinking desactivado no se observa cambio claro de precisión (−0,9 ± 1,0 pp); con thinking activado la mejora es de 19,0 ± 0,7 pp.
+Notas metodologicas del autor: MATH-500 y AIME se evaluaron con la suite de Luth-2, promediando tres ejecuciones con un maximo de 15.000 tokens nuevos. GSM8K se evaluo sobre el conjunto de test completo con tres muestras por problema. La energia GPU se midio en una ejecucion separada en NVIDIA A100 40 GB. Ambos modos usan temperatura 0,6, top-p 0,95 y top-k 20; la presence penalty es 1,5 con thinking activado y 0 con thinking desactivado, por lo que la comparacion entre modos no aisla el efecto del thinking. Con thinking desactivado la variacion es de -0,9 ± 1,0 pp; con thinking activado, +19,0 ± 0,7 pp.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 2.274 millones de parámetros, en fp16 rondaría los 4,5 GB de pesos, y en cuantizaciones de 8 o 4 bits podría reducirse a aproximadamente 2,3 GB o 1,2 GB respectivamente (estimación orientativa, no publicada en la model card).
-- GPU recomendadas: la model card menciona mediciones en NVIDIA A100 40 GB; no se especifican otras GPU.
-- GPU de consumo: no hay confirmación explícita, pero por tamaño el modelo es compatible con GPU de consumo de gama media-alta con suficiente VRAM; no se indica cuáles.
-- Opciones de despliegue: transformers (librería declarada), endpoints de Hugging Face (tag endpoints_compatible); no se documentan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no se publican cifras de latencia ni throughput; sí se reporta una reducción del 71 % de tokens generados en GSM8K y una reducción del 76 % de energía GPU por 1.000 respuestas.
+- VRAM estimada para inferencia: aproximadamente 4,6 GB en fp16/bf16 segun el tamano del repo; en cuantizacion de 8 bits rondaria 2,5-3 GB y en 4 bits 1,5-2 GB (estimaciones a partir del numero de parametros, no publicadas por el autor).
+- GPU recomendadas: NVIDIA A100 40 GB es la GPU usada en las mediciones de energia del autor. Por tamano, cabe en RTX 4090, RTX 3090, L4, A10G y GPUs con 8 GB o mas en cuantizacion.
+- Cabe en GPU de consumo: si, en tarjetas con 6-8 GB de VRAM o mas en fp16, y en 4 GB o mas con cuantizacion.
+- Opciones de despliegue: transformers (libreria declarada), endpoints compatibles segun las etiquetas del Hub. No se documentan recetas para vLLM, llama.cpp, Ollama o TGI en la informacion disponible.
+- Latencia y throughput estimados: no disponibles de forma directa; el autor reporta 9,5 Wh por 1.000 respuestas en GSM8K en A100 40 GB y una reduccion del 71 % en tokens generados, lo que implica una mejora proporcional en throughput para esa tarea.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | MATH-500 (thinking) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen3.5-2B-WSP-Astra63-Efficient | 2.274.069.824 | no disponible | 82,1 % | apache-2.0 | Hugging Face |
-| Qwen/Qwen3.5-2B | no disponible | no disponible | 63,1 % | no disponible en la informacion | Hugging Face |
-| jpacifico/Astra6-WSP-Qwen3.5-0.8B | no disponible | no disponible | no disponible | no disponible en la informacion | Hugging Face |
+|---|---|---:|---:|---|---|
+| Qwen3.5-2B (base) | 2,27 B | No disponible | 63,1 % | Apache 2.0 | Hugging Face |
+| Qwen3.5-2B-WSP-Astra63-Efficient | 2,27 B | No disponible | 82,1 % | Apache 2.0 | Hugging Face |
+| Astra6-WSP-Qwen3.5-0.8B | 0,8 B | No disponible | No disponible | No disponible | Hugging Face (jpacifico) |
 
-La comparativa principal es frente a su modelo base Qwen3.5-2B, del que hereda arquitectura, tamaño y licencia. El caso de estudio previo del mismo autor (Astra6-WSP-Qwen3.5-0.8B) aplica la misma técnica sobre Qwen3.5-0.8B, pero no se han publicado resultados comparables en la información disponible. No se dispone de datos de otros modelos de 2B similares para comparar.
+El modelo base es la referencia directa: misma arquitectura, mismos parametros y misma licencia, pero con peor rendimiento en MATH-500 y AIME con thinking activado y mucho mayor consumo de tokens y energia. El caso de estudio previo del mismo autor sobre Qwen3.5-0.8B es comparable en metodologia (WSP) pero de menor tamano y sin resultados de MATH-500 publicados en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos específicos en la información disponible; al derivar de Qwen3.5-2B, hereda los sesgos del modelo base.
-- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad o alucinación; el modelo base puede alucinar y la edición no aborda ese comportamiento.
-- Limitaciones de contexto e idioma: solo se declaran inglés y francés; no hay evaluación publicada en francés. La longitud de contexto no está disponible.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base Qwen3.5-2B tiene su propia licencia que debe verificarse antes de producción.
-- Caveats de producción: la comparación entre modos thinking y no-thinking no aísla el efecto del thinking porque cambia la presence penalty (1,5 frente a 0). Los resultados de MATH-500 y AIME promedian tres ejecuciones con un máximo de 15.000 tokens nuevos, por lo que pueden no reflejar configuraciones de producción con otros límites.
-- La edición se realizó con un agente propietario (GPT-6.3 Astra) en dos sesiones de 50 pases; la reproducibilidad del proceso depende de WSP-Harness y de las condiciones experimentales descritas.
-- El modelo está orientado a eficiencia de razonamiento; no se documentan mejoras en otras capacidades (código, tool calling, agentes).
-- Descargas y likes en el Hub: 0 en el momento de la consulta, lo que indica ausencia de validación comunitaria.
+- Sesgos conocidos: no se documentan sesgos especificos; al derivar del base Qwen3.5-2B, hereda los sesgos de sus datos de entrenamiento, no disponibles en esta ficha.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad factual ni de tasas de alucinacion; el modelo esta orientado a matematicas y texto general, donde el riesgo persiste.
+- Limitaciones de contexto e idioma: solo se declaran ingles y frances; el resto de idiomas no estan soportados oficialmente. La longitud de contexto no esta disponible.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion; no se documentan restricciones adicionales del autor.
+- Caveat de evaluacion: la comparacion entre modos thinking y no-thinking no aisla el efecto del thinking porque la presence penalty cambia (1,5 frente a 0). Las metricas de MATH-500 y AIME usan tres ejecuciones y un limite de 15.000 tokens nuevos, por lo que la varianza no se reporta completa.
+- Caveat de produccion: la edicion se aplico con un agente y un presupuesto concreto (dos sesiones de 50 pasadas); no se documenta la robustez de la edicion frente a otros dominios, tareas de codigo o idiomas distintos del ingles.
+- El modelo no ha pasado por fine-tuning ni RLHF adicional; cualquier mejora fuera de matematicas en ingles no esta verificada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/jpacifico/Qwen3.5-2B-WSP-Astra63-Efficient
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
-- Artículo del autor: https://huggingface.co/blog/jpacifico/fanning-the-sparks-of-weight-space-programming
-- Código WSP-Harness: https://github.com/jpacifico/wsp-harness
-- Caso de estudio previo: https://huggingface.co/jpacifico/Astra6-WSP-Qwen3.5-0.8B
+- Articulo del autor: https://huggingface.co/blog/jpacifico/fanning-the-sparks-of-weight-space-programming
+- Codigo WSP-Harness: https://github.com/jpacifico/wsp-harness
+- Caso de estudio previo (Qwen3.5-0.8B): https://huggingface.co/jpacifico/Astra6-WSP-Qwen3.5-0.8B
 - Estudio MIT CSAIL sobre weight-space programming: https://rikiyat.github.io/blog/weight-space-programming/
-- Suite de evaluación Luth-2: https://huggingface.co/blog/MaxLSB/luth-2
-- Referencia arXiv: arXiv:2611.38097
+- Suite de evaluacion Luth-2: https://huggingface.co/blog/MaxLSB/luth-2
+- Paper referenciado en las etiquetas (arXiv:2611.38097): https://arxiv.org/abs/2611.38097

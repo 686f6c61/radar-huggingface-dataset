@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "Nadhari/gemma-3n-swahili-E4B-it",
+  "slug": "nadhari-gemma-3n-swahili-e4b-it",
+  "author": "Nadhari",
+  "url": "https://huggingface.co/Nadhari/gemma-3n-swahili-E4B-it",
+  "created_at": "2025-08-06T03:12:14.000Z",
+  "updated_at": "2026-12-20T17:22:11.000Z",
+  "license": "mitnc-1.0-with-upstream-terms",
+  "license_family": "unknown",
+  "pipeline_tag": "image-text-to-text",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "gemma3n",
+    "image-text-to-text",
+    "text-generation-inference",
+    "unsloth",
+    "conversational",
+    "en",
+    "license:other",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 12,
+  "trending_score": 0,
+  "parameters": 7849978192,
+  "parameters_human": "7.85B",
+  "storage_bytes": 24511384051,
+  "storage_human": "24.5 GB",
+  "context_length": null,
+  "base_model": "unsloth/gemma-3n-e4b-it-unsloth-bnb-4bit",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

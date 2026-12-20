@@ -2,18 +2,18 @@
 
 ## Resumen
 
-TileStream-9B es un modelo multimodal "omni" desarrollado por Kaichen Zhang y colaboradores (kcz358), orientado a comprensión de vídeo tanto en modo offline (video question answering) como en interacción audiovisual en streaming en tiempo real. El modelo combina un codificador de visión heredado de Qwen3.5 con una arquitectura de fusión de teselas RGB guiada por codec (x265 bitcost), que asigna teselas finas de 32×32 a regiones activas y teselas fusionadas de hasta 256×256 a fondos predecibles, manteniendo cobertura espacial completa.
+TileStream-9B es un modelo multimodal ómnium desarrollado por Kaichen Zhang, Wei Liu, Wei Huang, Peixian Chen, Weibo Gu, Xing Sun y Xiaojuan Qi (repositorio de GitHub bajo la cuenta kcz358), presentado en el artículo "TileStream: A Codec-Guided Omni Model for Offline and Streaming Video Understanding". El modelo aborda dos problemas de la comprensión de vídeo con modelos de lenguaje: el coste computacional de procesar muchos fotogramas en contextos largos y la falta de arquitecturas unificadas para responder a vídeo offline y a interacción audiovisual en tiempo real.
 
-La propuesta técnica destaca por unificar el procesamiento offline y el streaming en un único reloj causal que intercala teselas RGB fusionadas, 25 tokens de audio por segundo (Qwen2-Audio), texto del usuario y salidas del modelo con tasa controlada (silencio o 13/25/50 tokens/s) con reutilización de caché KV. Según el autor, esto reduce entre 2,5 y 3,5 veces el número de tokens visuales, rebaja el TTFT unas 3 veces a 256 fotogramas (de 10,50 s a 3,51 s) y permite procesar entre 3,1 y 4,6 veces más fotogramas en un contexto de streaming de 262K tokens.
+Su innovación principal es la fusión de teselas RGB guiada por códec: utiliza el coste de bits de x265 para asignar teselas finas de 32×32 a las regiones activas y teselas fusionadas de hasta 256×256 a las regiones de fondo predecibles, manteniendo cobertura espacial del 100 % y reutilizando directamente el codificador visual de Qwen3.5 sin añadir un codificador de códec adicional. Sobre una única línea temporal causal intercala teselas RGB fusionadas, 25 tokens de audio por segundo (Qwen2-Audio), texto del usuario y salidas del modelo con tasa controlada (silencio o 13, 25 y 50 tokens/s), con reutilización de la caché KV.
 
-El modelo tiene 10.052.029.680 parámetros según los metadatos del Hub (etiquetado comercialmente como 9B), un repositorio de 20,1 GB en formato safetensors y soporte declarado únicamente para inglés. Es relevante porque aborda uno de los cuellos de botella principales de los modelos de vídeo: el coste computacional de procesar secuencias largas de fotogramas en tiempo real.
+El modelo tiene 9B parámetros nominales (10.052.029.680 parámetros según los metadatos del Hub), un tamaño de repositorio de 20,1 GB, está etiquetado para la tarea video-text-to-text y solo declara soporte de inglés. Su relevancia actual reside en la eficiencia: según la model card, reduce los tokens visuales entre 2,5 y 3,5 veces, baja el TTFT a 3,0 veces menos en secuencias de 256 fotogramas (de 10,50 s a 3,51 s) y permite entre 3,1 y 4,6 veces más fotogramas en un contexto de streaming de 262K tokens.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Multimodal omni (visión + audio + texto) con fusión de teselas RGB guiada por codec; codificador visual heredado de Qwen3.5 y audio de Qwen2-Audio |
-| Parametros totales | 10.052.029.680 (metadatos del Hub; etiquetado como 9B) |
+| Arquitectura | Multimodal ómnium con fusión de teselas RGB guiada por códec (x265), codificador visual Qwen3.5, audio Qwen2-Audio y línea temporal causal unificada |
+| Parametros totales | 9B nominales (10.052.029.680 según metadatos del Hub) |
 | Parametros activos | no disponible |
 | Longitud de contexto | 262K tokens en streaming (según la model card) |
 | Tipos de cuantizacion | no disponible |
@@ -23,68 +23,65 @@ El modelo tiene 10.052.029.680 parámetros según los metadatos del Hub (etiquet
 
 ## Arquitectura y entrenamiento
 
-TileStream-9B es un modelo multimodal que procesa tres modalidades de forma conjunta: vídeo (como teselas RGB), audio (25 tokens por segundo mediante el codificador de Qwen2-Audio) y texto. Su innovación principal es la fusión de teselas guiada por codec: utiliza el coste en bits de x265 para decidir qué regiones del fotograma reciben teselas finas de 32×32 y cuáles se agrupan en teselas de hasta 256×256, manteniendo el 100 % de cobertura espacial y reutilizando directamente el codificador visual preentrenado de Qwen3.5 sin añadir un codificador de codec adicional.
+TileStream-9B es un modelo ómnium que procesa vídeo, audio y texto en una arquitectura causal unificada. El componente visual se basa en la fusión de teselas guiada por códec: se calcula el coste de bits de x265 sobre el vídeo para identificar regiones activas, que reciben teselas de 32×32 píxeles, y regiones de fondo predecibles, que se fusionan en teselas de hasta 256×256. De este modo se conserva el 100 % de la cobertura espacial y se reutiliza el codificador visual preentrenado de Qwen3.5 sin entrenar un codificador de códec específico. La entrada intercala estas teselas con 25 tokens de audio por segundo mediante Qwen2-Audio, el texto del usuario y las salidas del modelo, todo sobre un reloj causal común con reutilización de la caché KV.
 
-La arquitectura unifica el modo offline y el streaming intercalando teselas RGB fusionadas, tokens de audio, texto del usuario y salidas del modelo con tasa controlada (silencio o 13, 25 y 50 tokens/s) sobre un único reloj causal con reutilización de caché KV. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. El autor publica un dataset asociado (TileStream-Data) y un paper en arXiv (2612.24502).
+El modelo unifica la respuesta offline a preguntas sobre vídeo y la interacción en streaming en tiempo real. En modo streaming, la salida del modelo tiene tasa controlada: puede permanecer en silencio o generar a 13, 25 o 50 tokens por segundo. La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO; el conjunto de datos asociado se publica como TileStream-Data en Hugging Face. Tampoco se especifica el mecanismo exacto de decodificación especulativa ni otras optimizaciones de inferencia más allá de la reutilización de caché KV.
 
 ## Capacidades
 
-- Comprensión de vídeo offline mediante video question answering (pipeline video-text-to-text).
-- Interacción audiovisual en streaming en tiempo real con reloj causal compartido.
-- Procesamiento conjunto de vídeo, audio y texto (modelo omni).
-- Generación de texto con tasa de salida controlable (silencio, 13, 25 o 50 tokens/s).
-- Reutilización de caché KV para mantener coherencia en secuencias largas de streaming.
-- Comprensión de audio a 25 tokens por segundo mediante el codificador de Qwen2-Audio.
-- Cobertura espacial completa del fotograma mediante fusión adaptativa de teselas.
-- Soporte de tool calling, agentes o razonamiento multi-paso: no disponible en la información proporcionada.
+- Comprensión de vídeo offline mediante respuesta a preguntas (video question answering).
+- Interacción audiovisual en streaming en tiempo real con tasa de salida controlada (silencio, 13, 25 o 50 tokens/s).
+- Procesamiento conjunto de vídeo, audio (25 tokens/s con Qwen2-Audio) y texto.
+- Fusión adaptativa de teselas RGB guiada por códec con cobertura espacial completa.
+- Razonamiento multi-turno sobre contenido audiovisual con contexto largo (hasta 262K tokens en streaming).
+- Generación de texto en inglés.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
 - Capacidades multilingües: limitadas al inglés según los metadatos.
 
 ## Casos de uso
 
-- **Asistentes en directo para retransmisiones**: el modelo puede analizar un flujo de vídeo y audio en tiempo real con latencia reducida (TTFT de 3,51 s a 256 fotogramas según el autor), lo que lo hace adecuado para comentar eventos deportivos o retransmisiones con preguntas del usuario intercaladas.
-- **Vigilancia y monitorización de vídeo**: la fusión de teselas guiada por codec concentra los tokens en regiones activas y reduce el coste en fondos estáticos, permitiendo procesar secuencias largas con un presupuesto de 262K tokens de contexto.
-- **Accesibilidad audiovisual**: transcripción y descripción combinadas de contenido con audio y vídeo, aprovechando el procesamiento conjunto de ambas modalidades a 25 tokens de audio por segundo.
-- **Análisis de reuniones y videollamadas**: el modo streaming con reloj causal permite responder preguntas sobre lo dicho y mostrado en una llamada sin reprocesar el histórico completo gracias a la caché KV.
-- **Video question answering offline**: evaluación de modelos sobre benchmarks de comprensión de vídeo, con la ventaja de un menor número de tokens visuales (2,5–3,5 veces menos) frente a enfoques de teselado fijo.
-- **Robótica y sistemas embebidos de percepción**: la reducción de tokens visuales y el control de tasa de salida (13/25/50 tokens/s) permiten ajustar el consumo computacional a los límites de latencia del sistema.
-- **Análisis de contenido multimedia a gran escala**: el pipeline video-text-to-text con safetensors y transformers facilita la integración en infraestructuras existentes de inferencia.
+- Análisis de vídeo offline en producción: el modelo responde preguntas sobre vídeos largos reduciendo entre 2,5 y 3,5 veces los tokens visuales, lo que permite procesar más fotogramas dentro de la ventana de contexto y abaratar el coste por consulta en pipelines de moderación de contenido o indexación de archivo audiovisual.
+- Asistente de videoconferencia en tiempo real: la arquitectura de streaming con reloj causal y reutilización de caché KV permite generar respuestas a 13, 25 o 50 tokens/s mientras se recibe audio y vídeo, adecuado para resúmenes en directo o transcripción asistida de reuniones.
+- Accesibilidad audiovisual: la combinación de audio (25 tokens/s) y vídeo fusionado permite generar descripciones o subtítulos contextuales en inglés para personas con discapacidad auditiva o visual, con latencia reducida gracias al TTFT 3,0 veces menor en secuencias de 256 fotogramas.
+- Vigilancia y análisis de escenas en directo: la asignación de teselas finas a regiones activas y gruesas al fondo permite detectar eventos en cámaras de seguridad o tráfico con menor coste de tokens que un modelo de visión estándar, manteniendo cobertura espacial completa.
+- Agente de soporte sobre grabaciones de producto: el modelo puede responder preguntas multi-turno sobre demostraciones grabadas o tutoriales en vídeo, reutilizando la caché KV para mantener el contexto entre turnos.
+- Investigación en comprensión de vídeo: el repositorio incluye scripts de evaluación e inferencia offline, lo que facilita reproducir los experimentos del artículo y comparar la fusión de teselas guiada por códec con codificadores visuales convencionales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente reporta métricas de eficiencia: reducción de 2,5–3,5 veces en tokens visuales, TTFT 3,0 veces menor a 256 fotogramas (10,50 s → 3,51 s) y 3,1–4,6 veces más fotogramas en un contexto de streaming de 262K tokens.
+No se han publicado resultados de benchmarks en la información disponible. La model card únicamente reporta métricas de eficiencia: reducción de tokens visuales de 2,5 a 3,5 veces, TTFT 3,0 veces menor en secuencias de 256 fotogramas (de 10,50 s a 3,51 s) y entre 3,1 y 4,6 veces más fotogramas en un contexto de streaming de 262K tokens.
 
 ## Requisitos de hardware
 
-- **VRAM estimada para inferencia**: no disponible en la información proporcionada. Con 10.052 millones de parámetros y pesos en safetensors (repositorio de 20,1 GB, aproximadamente bf16), se requiere al menos ~20 GB solo para pesos, más la caché KV para contextos de hasta 262K tokens.
-- **GPU recomendadas**: no disponible. Por tamaño, cabría esperar GPUs de数据中心 como A100 40/80 GB o H100 para contexto completo; no hay confirmación del autor.
-- **Consumer GPU**: no disponible. Un modelo de ~10B en bf16 no cabe en GPUs de 24 GB sin cuantización; no se documentan formatos cuantizados.
-- **Opciones de despliegue**: el repositorio oficial indica el uso de `third_party/vllm` y `third_party/codec-video-prep` como submódulos, con scripts de instalación (`scripts/install/install_eval.sh`). Soporte de llama.cpp, Ollama o TGI: no disponible.
-- **Latencia y throughput**: TTFT de 3,51 s a 256 fotogramas según el autor; tasa de salida configurable de 13, 25 o 50 tokens/s en modo streaming.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Como referencia orientativa, un modelo de 10.052 millones de parámetros en safetensors ocupa unos 20,1 GB en precisión de 16 bits, por lo que la inferencia en fp16 requeriría del orden de 20 GB de VRAM más la caché KV, que con contextos de hasta 262K tokens puede ser muy elevada.
+- GPU recomendadas: no disponible en la información proporcionada. Por tamaño, encajaría en GPU de centro de datos como A100 40/80 GB o H100, y en consumer GPU de gama alta (RTX 4090 de 24 GB) solo con cuantización.
+- Cabe en consumer GPU: no confirmado; probablemente solo con cuantización en GPUs de 24 GB o superiores.
+- Opciones de despliegue: el repositorio de GitHub incluye el submódulo third_party/vllm y el submódulo third_party/codec-video-prep, lo que indica soporte mediante vLLM. Otras opciones (llama.cpp, Ollama, TGI) no están documentadas en la información disponible.
+- Latencia y throughput estimados: TTFT de 3,51 s en secuencias de 256 fotogramas según la model card; tasas de salida controladas de 13, 25 o 50 tokens/s en modo streaming.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de comparativas publicadas en la información proporcionada. Como referencias arquitectónicas, el modelo reutiliza el codificador visual de Qwen3.5 y el codificador de audio de Qwen2-Audio, pero no se ofrecen métricas comparativas frente a esos u otros modelos omni.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| TileStream-9B | 9B nominales (10,05B en metadatos) | 262K tokens en streaming | Ómnium vídeo+audio+texto con fusión de teselas guiada por códec | no disponible | Hugging Face (kcz358/TileStream-9B) |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| TileStream-9B | 10,05B | 262K (streaming) | no disponible | Hugging Face (kcz358/TileStream-9B) |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+No se dispone de información sobre modelos comparables en la documentación proporcionada; la model card no incluye tablas comparativas frente a otros modelos ómnium o de comprensión de vídeo.
 
 ## Limitaciones y advertencias
 
-- **Idioma**: soporte declarado únicamente para inglés; el rendimiento en castellano u otros idiomas no está documentado.
-- **Licencia**: no disponible; no se puede confirmar el uso comercial sin consultar al autor.
-- **Sesgos**: no se documentan análisis de sesgos en la información proporcionada.
-- **Alucinación**: no hay datos sobre tasas de alucinación en tareas de vídeo o audio.
-- **Madurez del proyecto**: el modelo tiene 0 descargas y 1 like en el Hub, con fecha de creación en diciembre de 2026; el ecosistema de despliegue depende de submódulos propios (`third_party/vllm`, `third_party/codec-video-prep`) y no de integraciones estándar.
-- **Requisitos de contexto**: el contexto de 262K tokens en streaming implica un consumo de memoria KV considerable; no se documentan opciones de cuantización para reducirla.
-- **Dependencia de codec**: la fusión de teselas depende del coste en bits de x265, lo que introduce una dependencia del pipeline de codificación de vídeo.
-- **Formato de pesos**: solo safetensors; no se ofrecen versiones GGUF ni cuantizadas para hardware de consumo.
+- Sesgos conocidos: no disponible en la información proporcionada.
+- Riesgo de alucinación: no se documenta; como modelo generativo multimodal, existe riesgo de respuestas incorrectas sobre contenido audiovisual no visto o ambiguo.
+- Limitaciones de contexto o idioma: el modelo solo declara soporte de inglés; no se especifica comportamiento en otros idiomas. El contexto de 262K tokens se menciona para streaming, pero no se detalla el límite en modo offline.
+- Restricciones de licencia: la licencia no está disponible en los metadatos ni en la model card, por lo que no se puede confirmar el uso comercial sin consultar al autor.
+- Caveats para producción: el despliegue depende de submódulos externos (third_party/vllm y third_party/codec-video-prep) y de un proceso de preparación de vídeo con x265; la madurez y el mantenimiento de esas dependencias no están documentados. El modelo tiene 79 descargas y 1 like en el Hub, lo que indica una adopción muy limitada y poca validación comunitaria. La fecha de creación (diciembre de 2026) y el identificador arXiv 2612.24502 corresponden a un trabajo muy reciente, sin evidencia pública de uso en producción.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/kcz358/TileStream-9B
-- Paper (arXiv): https://arxiv.org/abs/2612.24502
-- Código: https://github.com/kcz358/TileStream
+- Modelo en Hugging Face: https://huggingface.co/kcz358/TileStream-9B
+- Artículo (arXiv): https://arxiv.org/abs/2612.24502
+- Página del artículo en Hugging Face Papers: https://huggingface.co/papers/2612.24502
+- Código en GitHub: https://github.com/kcz358/TileStream
 - Sitio del proyecto: https://kcz358.github.io/TileStream/
 - Dataset: https://huggingface.co/datasets/kcz358/TileStream-Data

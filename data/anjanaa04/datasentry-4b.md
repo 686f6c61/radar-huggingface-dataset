@@ -2,80 +2,127 @@
 
 ## Resumen
 
-`anjanaa04/datasentry-4b` es un modelo publicado en Hugging Face por el usuario `anjanaa04` bajo licencia Apache 2.0. El identificador sugiere un modelo de aproximadamente 4.000 millones de parámetros orientado a tareas de supervisión o análisis de datos ("datasentry"), pero la model card no aporta ninguna descripción funcional que lo confirme. El repositorio no incluye pipeline declarado, idiomas soportados ni documentación técnica adicional.
+DataSentry-4B es un adaptador LoRA sobre el modelo base Qwen/Qwen3-4B-Base, desarrollado por el usuario anjanaa04 para la Adaption Adaptive Intelligence Challenge. Su proposito es el diagnostico y la remediacion de problemas de calidad de datos tabulares: recibe un perfil JSON de un lote de datos (estadisticas y anomalias detectadas) y devuelve un unico objeto JSON con la clase de problema, una hipotesis de causa raiz, una valoracion de severidad, una remediacion recomendada, el impacto esperado de esa remediacion (calidad antes, calidad despues, delta y riesgo) y un paso de validacion.
 
-La información disponible se limita a los metadatos del repositorio: licencia Apache 2.0, región `us`, fecha de creación y actualización el 17 de diciembre de 2026, y contadores de descargas y likes a cero en el momento de la consulta. No hay evidencia publicada de arquitectura, datos de entrenamiento, benchmarks ni requisitos de despliegue.
-
-Dado que la model card contiene únicamente la declaración de licencia, esta ficha se redacta marcando explícitamente como "no disponible" todos los apartados que no pueden verificarse. Se recomienda tratar el modelo como no evaluado hasta que el autor publique documentación técnica.
+El modelo se entrenó mediante SFT con LoRA (r=16, alpha=32) sobre 1.800 ejemplos sinteticos, con etiquetas medidas de forma determinista en pandas en lugar de generadas por un LLM. Incluye casos deliberadamente benignos en los que la respuesta correcta es no hacer nada, lo que permite evaluar si el modelo evita danar datos validos. Es relevante ahora porque demuestra una via de especializacion de modelos pequenos (4B) para tareas estructuradas de ingenieria de datos con metricas verificables, aunque su alcance es de prototipo de investigacion sobre un unico esquema de tabla.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible (el nombre sugiere ~4B, sin confirmar) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Arquitectura | Transformer (Qwen3-4B-Base) con adaptador LoRA (r=16, alpha=32, dropout 0, todas las capas de proyeccion de atencion y MLP) |
+| Parametros totales | No disponible (modelo base Qwen3-4B-Base de 4B; el adaptador LoRA anade parametros no especificados) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (segun metadatos de la model card) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. No consta si se trata de un transformer denso, un modelo MoE, una arquitectura híbrida o un SSM, ni tampoco el número de capas, dimensiones ocultas, cabezas de atención o vocabulario.
+El modelo es un adaptador LoRA sobre Qwen/Qwen3-4B-Base, un transformer de 4.000 millones de parametros. El entrenamiento se realizo mediante SFT con LoRA (r=16, alpha=32, dropout 0) aplicado a todas las capas de proyeccion de atencion y MLP, durante 5 epocas con tasa de aprendizaje 5e-5 (coseno, 5% de warmup), calculando la perdida solo sobre las completions y sobre 1.800 ejemplos de entrenamiento. Se utilizo la plataforma Adaption AutoScientist (Tiny AutoScientist, para modelos por debajo de 10B). La perdida de entrenamiento descendio de aproximadamente 2,0 a 0,2, con una perdida de validacion final de 0,200.
 
-Tampoco hay datos sobre el corpus de entrenamiento (número de tokens, composición, idiomas), sobre si se aplicaron técnicas de alineación como RLHF, DPO o instrucción supervisada, ni sobre innovaciones técnicas como decodificación especulativa o atención lineal. Toda esta información debe considerarse no disponible.
+La innovacion principal esta en la generacion de datos: las etiquetas no las escribio un LLM, sino que `generate.py` construye una tabla sintetica, inyecta un fallo conocido, aplica en pandas cada correccion candidata y mide la calidad real de cada tabla reparada frente a la tabla limpia. Esto proporciona ground truth para la mejor correccion y para el impacto esperado. El conjunto cubre 11 escenarios en 6 clases de problema (datos faltantes, duplicados, valores atipicos, drift, violaciones de esquema y corrupcion), con 1.800 ejemplos de entrenamiento y 220 de test, con semillas disjuntas y deduplicados frente a entrenamiento. El autor documenta tambien un hallazgo relevante: el paso de "enhancement" automatico de Adaption reescribio las completions y degradó las etiquetas (solo el 5% de `root_cause_type` quedo intacto y el 72% de las completions se envolvieron en bloques de codigo markdown, rompiendo la salida JSON).
 
 ## Capacidades
 
-- Generación de texto: no confirmada por documentación del autor.
-- Razonamiento, código, matemáticas: no disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
-
-El identificador "datasentry" podría sugerir un enfoque hacia tareas de vigilancia o análisis de datos, pero se trata de una inferencia no respaldada por la documentación del repositorio.
+- Generacion de salida JSON estructurada con un unico objeto: `problem_class`, `root_cause_type`, `root_cause`, `severity`, `remediation` (`strategy`, `column`, `params`), `expected_impact` (`quality_before`, `quality_after`, `delta`, `risk`) y `validation`.
+- Clasificacion de problemas de calidad de datos en 6 clases: datos faltantes, duplicados, valores atipicos, drift, violaciones de esquema y corrupcion.
+- Diagnostico de causa raiz y propuesta de remediacion concreta (por ejemplo `keep_last_by_key`).
+- Estimacion cuantitativa del impacto de la remediacion (calidad antes y despues, delta) y del riesgo asociado.
+- Deteccion de casos benignos en los que la accion correcta es no modificar los datos (outliers legitimos de cola pesada, transacciones repetidas legitimas, drift genuino).
+- Capacidades de tool calling, agentes, razonamiento multi-paso general, vision o audio: no disponibles; el modelo esta especializado en la tarea descrita.
 
 ## Casos de uso
 
-No es posible proponer casos de uso concretos y realistas sin documentación técnica que confirme las capacidades del modelo. Los escenarios que se enumeran a continuación son hipótesis basadas únicamente en el nombre del repositorio y deben validarse antes de cualquier uso en producción:
-
-- Análisis automatizado de calidad de datos: si el modelo estuviera entrenado para tareas de inspección, podría emplearse para detectar anomalías en tablas o registros; no hay evidencia publicada que lo respalde.
-- Clasificación de incidencias en pipelines de datos: requeriría confirmar soporte de instrucciones y contexto suficiente; no disponible.
-- Generación de informes descriptivos sobre datasets: dependería de capacidades de generación de texto no documentadas.
-- Integración en flujos de monitorización: exigiría conocer el formato de pesos y el runtime soportado; no disponible.
-- Evaluación comparativa frente a modelos de tamaño similar: imposible sin benchmarks publicados.
-- Despliegue en entornos con requisitos de licencia permisiva: la licencia Apache 2.0 sí permite uso comercial, pero el resto de condiciones técnicas no están verificadas.
+- Auditoria de lotes de datos en pipelines ETL: el modelo recibe el perfil JSON de un lote y devuelve una remediacion concreta con su impacto estimado, lo que permite priorizar que lotes requieren intervencion manual antes de que lleguen a un almacen.
+- Triage automatizado de alertas de calidad: en lugar de revisar manualmente cada anomalia detectada por un sistema de monitorizacion, el modelo clasifica el problema, asigna severidad y propone un paso de validacion.
+- Generacion de informes de calidad de datos: la salida JSON es directamente consumible por un panel o un sistema de ticketing para documentar causa raiz, riesgo y validacion de cada incidencia.
+- Prototipado de asistentes de limpieza de datos: como componente de un asistente interno que sugiere correcciones en pandas sobre tablas perfiladas, siempre con revision humana antes de aplicar cambios.
+- Evaluacion de guardarrailes frente a sobrecorreccion: gracias a los casos benignos incluidos, el modelo sirve como referencia para medir si un sistema de limpieza automatica danaria datos validos.
+- Investigacion sobre datos sinteticos con etiquetas medidas: el enfoque de generacion (inyectar fallo, aplicar todas las correcciones y medir calidad real) es reutilizable como metodologia para entrenar otros modelos de tareas estructuradas.
+- Base para ajuste fino adicional: al ser un adaptador LoRA sobre Qwen3-4B-Base, puede combinarse o reentrenarse con datos propios de un esquema de tabla concreto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+Evaluado con `eval.py` sobre el conjunto de test retenido (n=220), decodificacion greedy y maximo 400 tokens nuevos:
+
+| Metrica | Baseline de reglas | DataSentry-4B |
+|---|---|---|
+| json_valid | 1.000 | 0.950 |
+| problem_class_acc | 0.868 | 0.732 |
+| root_cause_acc | 0.600 | 0.650 |
+| best_fix_match | 0.327 | 0.614 |
+| acceptable_fix | 0.368 | 0.700 |
+| harmful_fix_rate (menor es mejor) | 0.318 | 0.023 |
+| mean_regret (menor es mejor) | 0.110 | 0.117 |
+| impact_mae (menor es mejor) | 0.248 | 0.072 |
+
+Comparacion sobre los primeros 60 prompts de test (mismos prompts para ambos):
+
+| Metrica | Qwen3-4B-Base sin ajustar | DataSentry-4B |
+|---|---|---|
+| json_valid | 0.883 | 0.950 |
+| problem_class_acc | 0.183 | 0.750 |
+| root_cause_acc | 0.000 | 0.667 |
+| best_fix_match | 0.117 | 0.667 |
+| acceptable_fix | 0.150 | 0.717 |
+| harmful_fix_rate | 0.000 | 0.033 |
+| mean_regret | 0.309 | 0.145 |
+| impact_mae | 0.049 | 0.080 |
+
+Tasa de correccion aceptable por escenario (n=220):
+
+| Escenario | Baseline de reglas | DataSentry-4B |
+|---|---|---|
+| duplicates_conflicting | 0.95 | 1.00 |
+| duplicates_exact | 1.00 | 1.00 |
+| duplicates_legit | 0.00 | 1.00 |
+| drift_unit_change | 1.00 | 0.75 |
+| outliers_legit | 0.00 | 0.75 |
+| schema_violation | 0.25 | 0.75 |
+| missing_systematic | 0.35 | 0.70 |
+| missing_random | 0.50 | 0.60 |
+| outliers_errors | 0.00 | 0.50 |
+| drift_genuine | 0.00 | 0.35 |
+| corruption_sentinel | 0.00 | 0.30 |
+
+Notas del autor: el baseline de reglas supera al modelo en precision de clase de problema y en mean_regret, y el 5% de las salidas del modelo ajustado no son JSON valido. La comparacion con el base sin ajustar se hizo solo sobre 60 prompts, por lo que tiene intervalos de confianza amplios. AutoScientist reporto una tasa de victoria de 99 a 1 del modelo adaptado frente al base, pero procede del evaluador propio de Adaption y debe tratarse solo como evidencia de apoyo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Como referencia genérica, un modelo denso de ~4B parámetros en FP16 requeriría del orden de 8-10 GB de VRAM, y en cuantización de 4 bits alrededor de 2,5-3,5 GB, pero estos valores son estimaciones basadas solo en el nombre y no están confirmados por el autor.
+- VRAM estimada: no disponible en la informacion proporcionada. El repositorio ocupa 0,1 GB (solo el adaptador LoRA); la inferencia requiere cargar el modelo base Qwen3-4B-Base, cuyo peso en precision completa (fp16/bf16) ronda los 8 GB, aunque este dato no aparece en la model card.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; no se ha publicado el formato de pesos.
-- Latencia y throughput estimados: no disponible.
+- Cabe en GPU de consumo: no disponible de forma explicita; al tratarse de un modelo base de 4B, es plausible en GPUs de consumo con cuantizacion, pero no hay datos confirmados en la informacion.
+- Opciones de despliegue: libreria PEFT (segun metadatos); no se indican vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No hay información suficiente sobre arquitectura, contexto, rendimiento ni formato de pesos para establecer una comparativa rigurosa con alternativas de la misma categoría.
+| Modelo | Parametros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| DataSentry-4B | 4B (base) + adaptador LoRA | No disponible | acceptable_fix 0.700; harmful_fix_rate 0.023 (n=220) | apache-2.0 | Hugging Face (adaptador PEFT) |
+| Qwen3-4B-Base sin ajustar | 4B | No disponible | acceptable_fix 0.150; problem_class_acc 0.183 (n=60) | No disponible en la informacion | Hugging Face (Qwen/Qwen3-4B-Base) |
+| Baseline de reglas | No aplica | No aplica | acceptable_fix 0.368; harmful_fix_rate 0.318 (n=220) | No aplica | Incluido en eval.py |
+
+No se han identificado en la informacion proporcionada otros modelos comparables especializados en diagnostico de calidad de datos tabulares.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible.
-- Riesgo de alucinación: no evaluado; sin benchmarks ni documentación no puede estimarse.
-- Limitaciones de contexto o idioma: no disponible.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución y sin garantía; es la única condición verificable del repositorio.
-- Caveats para producción: el repositorio presenta cero descargas y cero likes en el momento de la consulta, no incluye pipeline declarado ni documentación técnica, y la model card solo contiene la licencia. No se recomienda su uso en producción sin una evaluación independiente previa.
-- Fecha de creación y actualización: 17 de diciembre de 2026, sin historial de versiones visible.
+- Prototipo de investigacion entrenado exclusivamente con datos sinteticos y un unico esquema de tabla; los resultados no generalizan a datos reales. El autor advierte explicitamente de no aplicar sus recomendaciones sobre datos de produccion sin revision.
+- El baseline de reglas supera al modelo en precision de clase de problema (0.868 frente a 0.732) y en mean_regret (0.110 frente a 0.117).
+- Un 5% de las salidas del modelo ajustado no son JSON valido, lo que exige validacion y reintentos en cualquier pipeline.
+- Areas debiles: corrupcion por valores centinela (0.30 de correccion aceptable), drift genuino (0.35) y valores atipicos erroneos (0.50). En `drift_unit_change` el baseline de reglas supera al modelo (1.00 frente a 0.75).
+- La comparacion con el modelo base sin ajustar se realizo solo sobre 60 prompts, con intervalos de confianza amplios.
+- Riesgo de alucinacion en la hipotesis de causa raiz y en las cifras de impacto esperado: no hay datos sobre tasas de alucinacion fuera del conjunto de test sintetico.
+- El modelo solo soporta ingles segun los metadatos; no se documenta soporte multilingue.
+- La tasa de victoria 99 a 1 reportada por AutoScientist procede del evaluador propio de Adaption y no debe tomarse como resultado independiente.
+- El proceso de "enhancement" de datos de Adaption degradó las etiquetas en el propio experimento del autor (solo el 5% de `root_cause_type` quedo intacto y el 72% de las completions se envolvieron en bloques markdown), lo que es una advertencia sobre la fiabilidad de pipelines de datos automatizados.
+- Licencia apache-2.0: permite uso comercial, pero las limitaciones de generalizacion hacen que el uso en produccion requiera validacion propia.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/anjanaa04/datasentry-4b
-
-No se han encontrado otros enlaces (papers, blogs, repositorios de código o demos) en la información proporcionada.
+- Hugging Face: https://huggingface.co/anjanaa04/datasentry-4b
+- Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Base
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion proporcionada.

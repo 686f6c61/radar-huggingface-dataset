@@ -2,101 +2,113 @@
 
 ## Resumen
 
-`loom-draft/ggml-org-medgemma-2-26B-A4B-it-loom` es un paquete de ejecucion para el runtime AMD Loom (ROCm/hrx-system) generado a partir del checkpoint GGUF `medgemma-2-26B-A4B-it-Q4_K_M.gguf` del repositorio `ggml-org/medgemma-2-26B-A4B-it-GGUF`, que a su vez deriva del modelo MedGemma 2 26B-A4B instruct de Google. No se trata de un modelo nuevo ni de un fine-tuning: es una conversion del GGUF original a programas `.loom` y una tarjeta `model.json` para poder servirlo en GPU AMD mediante `loom-serve` o Lemonade, con API compatible con OpenAI.
+`loom-draft/ggml-org-medgemma-2-26B-A4B-it-loom` es un paquete de despliegue en formato Loom (`.loom` y `model.json`) generado a partir del checkpoint GGUF `ggml-org/medgemma-2-26B-A4B-it-GGUF` en cuantizacion Q4_K_M. El modelo subyacente es MedGemma 2 26B-A4B-it, un modelo de la familia Gemma orientado al dominio medico, con arquitectura Mixture-of-Experts de 26.000 millones de parametros totales y aproximadamente 4.000 millones activos por token (de ahi el sufijo A4B). El paquete no modifica los pesos: traduce el GGUF original a programas Loom ejecutables sobre GPUs AMD mediante el generador `loom-port`.
 
-El paquete lo publica el usuario `loom-draft` y se genera con la herramienta `loom-port` (commit `c78994a957`), sin intervencion de un LLM en el bucle. Su interes es practico: permite ejecutar un modelo medico de 26B totales con 4B activos (arquitectura MoE) en hardware AMD, en concreto en un Ryzen AI Max+ 395 "Strix Halo" (gfx1151), con un contexto de 40.960 tokens por peticion y un maximo de 4.096 tokens de salida.
+El interes de esta publicacion no reside en el modelo en si, sino en el runtime: Loom es una pila de ejecucion para ROCm/hrx-system que compite con llama.cpp en GPUs AMD, en este caso sobre un AMD Strix Halo con limite de potencia de 85 W. El autor publica mediciones comparativas frente a llama.cpp ROCm (build b1412) usando el mismo GGUF, el mismo runner y los mismos prompts, con mejoras de entre el 2 % y el 11 % en decodificacion y prefill en contextos cortos y medios, y perdidas de hasta el 11 % en prefill de documentos de 32k tokens.
 
-Es relevante ahora porque el runtime es un borrador (draft): los programas se construyeron contra una revision concreta de `hrx-system` que no esta incluida en la version publicada `hrx-loom 0.3.0`, por lo que Lemonade y el `loom-serve` publicado no pueden servirlos todavia. Ademas, las mediciones de rendimiento y las puertas de correccion de Strix Halo aparecen como "not yet re-measured", de modo que el paquete debe considerarse experimental.
+Se trata de un draft de runtime: los programas se generaron con el commit `85a695125d` de loom-port y requieren compilar `loom-serve` desde ese mismo commit, ya que las versiones publicadas de hrx-loom 0.3.0 y Lemonade todavia no pueden servirlos. La licencia declarada es MIT y el repo ocupa 0.0 GB en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base MoE, segun el nombre `26B-A4B`) |
-| Parametros totales | 26B (segun el nombre del checkpoint; no verificado en la informacion) |
-| Parametros activos | 4B (segun el nombre del checkpoint; no verificado en la informacion) |
+| Arquitectura | Mixture-of-Experts (MoE) sobre transformer, segun la nomenclatura A4B del modelo base |
+| Parametros totales | 26B (segun el identificador del modelo base) |
+| Parametros activos | ~4B (sufijo A4B del modelo base) |
 | Longitud de contexto | 40.960 tokens por peticion (limite del preset Loom) |
-| Tipos de cuantizacion | Q4_K_M (unico checkpoint referenciado) |
+| Tipos de cuantizacion | Q4_K_M (unica incluida en este paquete) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF de origen; empaquetado como programas `.loom` y `weights.loom` |
-| Tamano del repo | 0,0 GB (repo vacio o sin pesos subidos en el momento de la consulta) |
-| Maximo de tokens de salida | 4.096 (preset `max_tokens`) |
-| Concurrencia | 1 peticion concurrente |
-| API | `/v1/chat/completions` estilo OpenAI |
+| Formato de pesos | GGUF de origen, empaquetado como programas `.loom` y `model.json` |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe la arquitectura interna del modelo base: solo el nombre del checkpoint indica una arquitectura de mezcla de expertos con 26B parametros totales y 4B activos. Tampoco se documentan datos de entrenamiento, numero de tokens, composicion del dataset ni si hubo RLHF o DPO. El modelo base es MedGemma 2 26B-A4B instruct, orientado a dominio medico, pero esta ficha no puede confirmar detalles de su entrenamiento porque no aparecen en la informacion proporcionada.
+El modelo base es MedGemma 2 26B-A4B-it, un modelo de la familia Gemma con arquitectura Mixture-of-Experts: 26.000 millones de parametros totales con aproximadamente 4.000 millones activos por token, lo que reduce el coste computacional por token frente a un modelo denso del mismo tamano. El sufijo `-it` indica ajuste por instrucciones. No se dispone en la informacion proporcionada de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO.
 
-Lo que si describe la model card es la capa de ejecucion: `loom-port` genera kernels y programas `.loom` a partir del GGUF sin modificarlo, y `loom-serve` los ejecuta sobre `amdgpu://` con dos ajustes relevantes: `completion_spin_ns=4294967295` (espera activa de finalizaciones de GPU, que consume CPU mientras hay trabajo en vuelo) y `--pool_backing=fixed` (reserva fija del pool de memoria en lugar de crecimiento elastico). El paquete incluye `tokenizer.json`, `llm_config.json`, `info.json` y `REPORT.md` con el detalle de las mediciones.
+El paquete Loom no altera los pesos: `loom-port` (commit `85a695125d`) genera programas `.loom` a partir del GGUF `medgemma-2-26B-A4B-it-Q4_K_M.gguf` sin intervencion de un LLM en el bucle. El runtime objetivo es ROCm/hrx-system (commit `cffb8e5e85`), con backports de loom-port. La configuracion recomendada usa `completion_spin_ns=4294967295` (espera activa de finalizaciones de GPU, que consume CPU mientras hay trabajo en vuelo) y `--pool_backing=fixed` (reserva fija del pool de memoria en lugar de crecimiento elastico). No se ha publicado informacion sobre decodificacion especulativa: el GGUF no incluye cabeza MTP y no existe drafter publicado para este modelo exacto.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno mediante API compatible con OpenAI.
-- El modelo base es de dominio medico (MedGemma), por lo que se espera capacidad en preguntas y razonamiento clinico, aunque no hay evaluacion en este paquete.
-- Tool calling: estado "not determined" en la model card; no hay evidencia registrada.
-- Razonamiento o modo thinking: estado "not determined"; no hay evidencia registrada.
-- Entrada de imagen: no soportada por Loom, aunque el modelo original si la admite.
-- Entrada y salida de audio: estado "not determined".
-- Muestreo (`temperature`, `top_k`, `seed`): estado "not determined".
-- Decodificacion especulativa: no aplica.
-- Multilingue: no disponible; no se listan idiomas.
-- Concurrencia: 1 peticion simultanea.
-- Contexto: hasta 40.960 tokens por peticion; salida maxima de 4.096 tokens.
+- Generacion de texto con API compatible con OpenAI (`/v1/chat/completions`).
+- Contexto de hasta 40.960 tokens por peticion, con un maximo de 4.096 tokens de salida definido en el preset (`max_tokens`).
+- Concurrencia de 1 peticion simultanea.
+- Tool calling: no determinado en la model card.
+- Razonamiento / modo thinking: no determinado en la model card.
+- Entrada de imagen: no soportada por Loom (el modelo upstream si la tiene).
+- Entrada/salida de audio: no determinado.
+- Muestreo: no determinado.
+- Decodificacion especulativa: no aplicable (sin cabeza MTP ni drafter).
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Asistencia clinica de segunda opinion en texto: el modelo puede responder consultas medicas con hasta 40.960 tokens de contexto, suficiente para incorporar historiales largos o articulos completos en la misma peticion. Es adecuado por su especializacion medica, aunque no hay evaluacion publicada en este paquete.
-- Resumen de documentacion clinica extensa: con 40k tokens de ventana se pueden resumir informes, notas de evolucion o guias de practica clinica en una sola pasada, sin troceado.
-- Prototipado en hardware AMD de sobremesa: el paquete esta pensado para Strix Halo (gfx1151) con `loom-serve`, lo que permite probar un MoE de 26B en un equipo de escritorio con GPU integrada de gran memoria compartida.
-- Integracion en Lemonade: una vez que una version de `hrx-loom` incluya la revision necesaria, el paquete se instala con `lemonade pull` y se consume como cualquier endpoint compatible con OpenAI.
-- Evaluacion comparativa de runtimes: el paquete incluye puertas de correccion (`kernel_tests`, `golden`, `compare`, `kl`, `vision`, `consistency`, `spec`, `agent`, `sampling`, `logits`, `decision`) que permiten comparar Loom frente a llama.cpp sobre el mismo GGUF; util para equipos que validan backends alternativos.
-- Generacion de codigo: no hay evidencia especifica de rendimiento en codigo para este paquete ni para el modelo base en la informacion disponible; no se recomienda como caso de uso principal sin evaluacion previa.
+- Inferencia local de dominio medico en hardware AMD: el paquete permite servir el modelo en GPUs Strix Halo con ROCm sin depender de llama.cpp, usando `loom-serve` con el preset incluido y la espera activa de finalizaciones para maximizar el rendimiento de decodificacion.
+- Evaluacion comparativa de runtimes: el paquete incluye mediciones reproducibles frente a llama.cpp ROCm b1412 sobre el mismo GGUF y runner, lo que lo hace util como banco de pruebas para comparar motores de inferencia en GPUs AMD.
+- Procesamiento de documentos largos en el borde: con 40.960 tokens de contexto y un prefill de 1.138 tok/s a 16k tokens, el modelo puede procesar informes o historiales extensos en una sola peticion sobre un equipo de escritorio con Strix Halo.
+- Integracion en pipelines con API OpenAI: el endpoint `/v1/chat/completions` permite conectar el modelo a clientes y orquestadores existentes sin cambios en el codigo de cliente, sustituyendo unicamente la URL base.
+- Experimentacion con cuantizacion Q4_K_M: el paquete sirve el checkpoint cuantizado sin modificar, lo que permite medir el impacto de la cuantizacion en calidad y velocidad con el preset fijo de Loom.
+- Desarrollo de tooling sobre el ecosistema Loom: al ser un draft de runtime, sirve para validar el generador `loom-port` y el servidor `loom-serve` en un modelo MoE de 26B antes de que las versiones estables de hrx-loom y Lemonade lo soporten.
+- Despliegue con Lemonade: una vez publicada una version de hrx-loom que incluya la revision `cffb8e5`, el paquete se puede instalar con `lemonade pull loom-draft/ggml-org-medgemma-2-26B-A4B-it-loom`.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que los resultados de rendimiento en Strix Halo "are not yet re-measured" y que todas las puertas de correccion figuran como "not yet re-measured", por lo que no hay evidencia registrada de ninguna de ellas.
+Mediciones del autor en AMD DevLab Dispatch Strix Halo (runner X2-LA03-S03-D01), limite de potencia de 85 W, Linux, frente a llama.cpp ROCm `llamacpp-rocm/b1412` con los mismos prompts y el mismo GGUF. Valores medianos de 3 sesiones.
+
+| Metrica | Loom | Margen vs mejor llama.cpp |
+|---|---|---|
+| Decode tok/s, prompt corto | 51,1 | +2 % |
+| Decode tok/s, contexto 2k | 47,9 | +10 % |
+| Decode tok/s, contexto 32k | 37,9 | +0 % |
+| Prefill tok/s, documento 1k | 1488,2 | +6 % |
+| Prefill tok/s, documento 2k | 1527,8 | +11 % |
+| Prefill tok/s, documento 8k | 1387,8 | -2 % |
+| Prefill tok/s, documento 16k | 1138,3 | -6 % |
+| Prefill tok/s, documento 32k | 856,8 | -11 % |
+| 4 streams, decode agregado tok/s | no medido | no medido |
+| Decodificacion especulativa, tokens aceptados | no aplicable | no aplicable |
+
+El margen se calcula como `(Loom / max(ROCm, Vulkan) - 1) x 100 %`. Un margen dentro de +-3 % se considera empate. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. El checkpoint es Q4_K_M de un modelo de 26B parametros totales; como referencia orientativa, una cuantizacion de 4 bits de 26B suele situarse en el entorno de 14-16 GB de pesos, pero este dato no aparece en la informacion proporcionada.
-- GPU objetivo: AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151), segun la model card.
-- Compatibilidad con GPU consumer: no confirmada; el paquete esta generado para el backend `amdgpu://` de Loom y no se mencionan otras GPU.
-- Despliegue: `loom-serve` (via `pipx install "hrx-loom[hf]==0.3.0"` y `loom-fetch`) o Lemonade (`lemonade pull`). Para el paquete draft es necesario compilar `loom-serve` desde el commit `c78994a957` de `loom-port` con Bazel.
-- Latencia y throughput: no disponibles; no se han vuelto a medir en Strix Halo.
-- Nota operativa: el ajuste `completion_spin_ns=4294967295` mantiene la CPU ocupada mientras hay trabajo de GPU en vuelo, lo que afecta al consumo y a la latencia de otras cargas en el mismo equipo.
+- VRAM estimada: no disponible en la informacion proporcionada; depende del checkpoint Q4_K_M de 26B totales y del contexto reservado (hasta 40.960 tokens).
+- GPU objetivo de las mediciones: AMD Strix Halo (DevLab Dispatch runner X2-LA03-S03-D01) con limite de 85 W.
+- Compatibilidad: el paquete esta generado contra ROCm/hrx-system, por lo que el backend es AMD (amdgpu). No se menciona soporte para GPUs NVIDIA ni Apple Silicon.
+- Opciones de despliegue: `loom-serve` (compilado desde el commit `85a695125d` de loom-port) o Lemonade una vez publicada una version de hrx-loom que incluya la revision `cffb8e5`. Las versiones publicadas de hrx-loom 0.3.0 y Lemonade no pueden servir estos programas todavia.
+- Latencia y throughput: decodificacion de 37,9 a 51,1 tok/s segun contexto; prefill de 856,8 a 1.527,8 tok/s segun longitud del documento, medidos en Strix Halo a 85 W.
+- Concurrencia: 1 peticion simultanea en el preset incluido.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `loom-draft/ggml-org-medgemma-2-26B-A4B-it-loom` | 26B totales / 4B activos (segun nombre) | 40.960 tokens | `.loom` (desde GGUF Q4_K_M) | MIT | Publicado; runtime draft, sin mediciones |
-| `ggml-org/medgemma-2-26B-A4B-it-GGUF` | 26B totales / 4B activos (segun nombre) | no disponible | GGUF | no disponible en esta ficha | Publicado; es el checkpoint de origen |
-| MedGemma 2 26B-A4B instruct (modelo original de Google) | 26B totales / 4B activos (segun nombre) | no disponible | no disponible | no disponible en esta ficha | No verificado en la informacion proporcionada |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| MedGemma 2 26B-A4B-it (GGUF Q4_K_M, llama.cpp) | 26B totales, ~4B activos | no disponible | MIT (segun este paquete) | GGUF publico en ggml-org |
+| Este paquete (Loom) | 26B totales, ~4B activos | 40.960 tokens | MIT | `.loom` + `model.json`, draft de runtime |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
+La unica comparativa con datos medidos es frente a llama.cpp ROCm sobre el mismo GGUF y hardware: Loom gana entre el 2 % y el 11 % en decodificacion y prefill de contextos cortos y medios, empata a 32k de decodificacion y pierde entre el 2 % y el 11 % en prefill de documentos de 8k a 32k tokens. No se dispone de comparativas con otros modelos de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Runtime en estado draft: los programas se generaron contra una revision de `hrx-system` no incluida en `hrx-loom 0.3.0`; Lemonade y el `loom-serve` publicado no pueden servirlos sin compilar desde el commit indicado.
-- Sin evidencia de correccion: todas las puertas (`golden`, `compare`, `kl`, `vision`, `consistency`, `spec`, `agent`, `sampling`, `logits`, `decision`) figuran como "not yet re-measured"; no hay garantia registrada de que la salida coincida con llama.cpp.
-- Sin mediciones de rendimiento en Strix Halo.
-- Repo de 0,0 GB en el momento de la consulta: no consta que los pesos o programas esten subidos, por lo que la descarga puede fallar.
-- Capacidades sin determinar: tool calling, modo thinking, audio y muestreo no estan verificados.
-- Sin soporte de imagen en Loom, aunque el modelo original si la admite; esto limita los casos de uso radiologicos o de imagen medica.
-- Concurrencia limitada a 1 peticion simultanea, lo que descarta despliegues con varios usuarios concurrentes.
-- Salida maxima de 4.096 tokens, insuficiente para tareas de generacion muy larga.
-- Dominio medico: riesgo de alucinacion en contenido clinico; no debe usarse como sustituto de juicio profesional sin validacion.
-- Licencia MIT declarada en la model card, pero la licencia del modelo base (MedGemma) no aparece en la informacion proporcionada; conviene verificarla antes de uso comercial.
-- Sesgos e idiomas soportados: no disponibles.
+- Draft de runtime: los programas se generaron con loom-port `85a695125d` y requieren compilar `loom-serve` desde ese commit; hrx-loom 0.3.0 y Lemonade publicados no los sirven.
+- Sin evidencia de correctitud: las puertas `kernel_tests`, `golden`, `compare` y `kl` figuran como "no evidence" en la model card, por lo que no hay validacion publicada frente a la implementacion de referencia de llama.cpp.
+- Entrada de imagen no soportada por Loom, aunque el modelo upstream si la tiene.
+- Concurrencia limitada a 1 peticion simultanea en el preset; no apto para cargas con multiples usuarios sin ajustar el despliegue.
+- Maximo de 4.096 tokens de salida por peticion en el preset, inferior al contexto total de 40.960 tokens.
+- Rendimiento inferior a llama.cpp en prefill de documentos largos (hasta -11 % a 32k tokens).
+- La espera activa (`completion_spin_ns=4294967295`) consume CPU mientras hay trabajo en vuelo en la GPU.
+- Tool calling, razonamiento, audio y muestreo figuran como "no determinado" o "no disponible"; no asumir su funcionamiento en produccion sin validacion.
+- Riesgo de alucinacion y sesgos: no hay informacion publicada en la model card sobre evaluaciones de sesgo o tasas de alucinacion del modelo base.
+- Modelo de dominio medico: cualquier uso en contexto clinico requiere validacion profesional independiente; la licencia MIT no exime de las obligaciones regulatorias aplicables.
+- Repo con 0.0 GB y 182 descargas en el momento de la consulta; el paquete puede no estar completo o puede haber sido actualizado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/loom-draft/ggml-org-medgemma-2-26B-A4B-it-loom
-- Checkpoint de origen: https://huggingface.co/ggml-org/medgemma-2-26B-A4B-it-GGUF
-- Repositorio ROCm/hrx-system: https://github.com/ROCm/hrx-system
+- Modelo base GGUF: https://huggingface.co/ggml-org/medgemma-2-26B-A4B-it-GGUF
+- Loom (ROCm/hrx-system): https://github.com/ROCm/hrx-system
 - Generador loom-port: https://github.com/loom-fun/loom-port
-- Commit de loom-port usado: https://github.com/loom-fun/loom-port/tree/c78994a9570a94d0da032681a66503a79bf138f7
+- Commit de loom-port usado: https://github.com/loom-fun/loom-port/tree/85a695125d5336f3c8181ad08d9732ee4263f94f
 - Web del ecosistema Loom: https://loom-fun.github.io/loom-dev/
-- Documentacion de Lemonade: https://lemonade-server.ai/docs/guide/install/
+- Lemonade: https://lemonade-server.ai/docs/guide/install/
+- Ejecucion de benchmarks (DevLab Dispatch): https://github.com/loom-fun/loom-port/actions/runs/50556091624

@@ -2,99 +2,100 @@
 
 ## Resumen
 
-VecKtor-Core-Cycle3-GGUF es una adaptación en formato GGUF del modelo Gemma 4 26B A4B IT de Google DeepMind, publicada por VecKtor-AI bajo el nombre de proyecto "VecKtor-Core 28+ — Cycle 3 Community Preview". El sufijo "28+" es únicamente el nombre del proyecto y no un recuento de parámetros medido; los metadatos del Hub indican 28.089.242.366 parámetros totales, coherentes con el modelo base. La distribución está pensada para usarse sin el LoRA separado de Cycle 3 y se publica bajo licencia Apache 2.0.
+VecKtor-Core-Cycle3-GGUF es una adaptación en formato GGUF del modelo Google Gemma 4 26B A4B IT, publicada por VecKtor-AI bajo el proyecto "VecKtor-Core 28+". El nombre comercial "28+" es una denominación del proyecto y no un recuento de parámetros medido: los metadatos del Hub indican 28.089.242.366 parámetros totales, coherentes con la arquitectura A4B (MoE con aproximadamente 4B parámetros activos) del modelo base.
 
-El modelo resuelve el problema de ejecutar un modelo de tipo MoE (26B de parámetros totales con 4B activos, según la nomenclatura del base) en hardware de consumo mediante cuantización GGUF con imatrix. Es relevante ahora porque incluye un conjunto de evidencias medidas en un host de referencia concreto (Radeon RX 9060 XT de 16 GB), con tasas de acierto, latencia y consumo de VRAM documentados, aunque el motor de referencia (VecKtor V8 BALANCED) no se ha publicado públicamente.
+La ficha corresponde a la "Community Preview" del ciclo 3, pensada para ejecutarse sin el LoRA separado del proyecto. El repo ocupa 18,7 GB y se distribuye bajo licencia Apache 2.0, lo que facilita su uso comercial y su integración en runtimes GGUF locales. La relevancia principal radica en que permite ejecutar un modelo de la familia Gemma 4 en GPU de consumo (16 GB de VRAM) con cuantización GGUF y una plantilla de chat nativa.
 
-## Especificaciones técnicas
+El autor reporta mediciones en un único equipo de referencia (Radeon RX 9060 XT de 16 GB, Intel Core i9-11900K, 64 GB de RAM) usando un motor propietario no publicado (VecKtor V8 BALANCED), por lo que los datos de rendimiento deben interpretarse como observaciones de laboratorio y no como especificaciones garantizadas.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (heredada de google/gemma-4-26B-A4B-it); detalles internos no disponibles |
-| Parámetros totales | 28.089.242.366 (metadatos del Hub) |
-| Parámetros activos | no disponible (la nomenclatura del base indica A4B, es decir, 4B activos, pero no se confirma en la información proporcionada) |
-| Longitud de contexto | 32.768 tokens configurados en las pruebas publicadas |
-| Tipos de cuantización | GGUF; se menciona uso de imatrix, pero no se detallan los niveles de cuantización disponibles |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer MoE (derivada de google/gemma-4-26B-A4B-it) |
+| Parametros totales | 28.089.242.366 (metadatos del Hub) |
+| Parametros activos | Aproximadamente 4B segun la nomenclatura A4B del modelo base (no confirmado en la informacion disponible) |
+| Longitud de contexto | 32.768 tokens configurados en las pruebas publicadas; maxima nativa no disponible |
+| Tipos de cuantizacion | GGUF con imatrix (niveles concretos no disponibles) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | GGUF (archivo verificado: `vecktor-core-28b-v3-cycle3.gguf`) |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna ni el proceso de entrenamiento del modelo base. Los únicos datos disponibles son que se trata de una adaptación GGUF de Gemma 4 26B A4B IT de Google DeepMind, con cuantización asistida por imatrix, y que la distribución Community está diseñada para funcionar sin el adaptador LoRA de Cycle 3. No se especifican tokens de entrenamiento, composición del dataset ni si hubo etapas de RLHF o DPO.
+El modelo es una cuantización GGUF de Gemma 4 26B A4B IT, un transformer de mezcla de expertos (MoE) con aproximadamente 4B parámetros activos por token, según la convención A4B del nombre del modelo base. El proceso de cuantización emplea imatrix, una técnica de calibración que ajusta los factores de cuantización por capa para reducir la pérdida de calidad respecto a una cuantización uniforme.
 
-La innovación destacable de esta ficha no es arquitectónica, sino de empaquetado y validación: el autor publica un archivo GGUF concreto y un conjunto de ajustes de inferencia (temperatura 0, top_p 1, semilla 314159, máximo 1.024 tokens generados, contexto de 32.768 tokens y `chat_template_kwargs.enable_thinking=false` para reproducir el comportamiento de API) medidos sobre un motor propietario no liberado. La compatibilidad con otros motores o GPU no se ha establecido.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si el modelo base recibió RLHF o DPO. La model card indica que esta distribución es independiente del motor Windows V8 y de VecKtor OS, y que no requiere cargar el LoRA del ciclo 3. Tampoco se documentan innovaciones técnicas adicionales propias del autor más allá de la adaptación GGUF y el ajuste de la plantilla de chat.
 
 ## Capacidades
 
-- Generación de texto conversacional en formato chat, con plantilla nativa de Gemma.
-- Razonamiento de tipo "thinking" desactivable mediante el parámetro `enable_thinking` de la plantilla de chat.
-- Recuperación de información en contextos largos: en el piloto RC1 se procesaron 27.693 tokens de entrada sin truncamiento y se recuperaron tres marcadores.
-- Capacidad de seguir instrucciones y responder en formato estructurado, evaluada con 100 prompts en un A/B controlado.
-- Generación de código evaluada de forma estática (no ejecutada) según la model card.
-- Soporte de tool calling, agentes y capacidades multilingües: no disponible en la información proporcionada.
-- Capacidades de visión o audio: no disponible.
+- Generación de texto conversacional en formato chat con plantilla nativa de Gemma.
+- Razonamiento y respuesta a instrucciones, con la posibilidad de desactivar el modo de razonamiento mediante `chat_template_kwargs.enable_thinking=false`.
+- Recuperación de contexto largo: el piloto RC1 reporta 27.693 tokens de entrada sin truncamiento y recuperación de tres marcadores.
+- Capacidad de seguir instrucciones en pruebas controladas (831/1.000 en un A/B de 100 prompts).
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Capacidades de agentes y razonamiento multi-paso: no documentadas explícitamente.
+- Capacidades multilingües: no disponibles.
+- Capacidades especiales (visión, audio): no disponibles; el pipeline declarado es text-generation.
 
 ## Casos de uso
 
-- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con hasta 32.768 tokens de contexto configurados, lo que permite incluir historial extenso y documentación de soporte en la misma ventana.
-- Procesamiento de documentos largos: el piloto RC1 demuestra recuperación de marcadores en entradas de casi 28.000 tokens sin truncamiento, útil para resumen y extracción sobre contratos o informes extensos.
-- Asistente local en estación de trabajo: con unos 13 GiB de VRAM dedicada en el host de referencia, puede ejecutarse en una GPU de consumo de 16 GB mediante un runtime GGUF con soporte de plantilla Gemma.
-- Generación de código asistida en local: la model card indica evaluación estática de respuestas de código; es adecuado para autocompletado y revisión en entornos sin conexión, aunque no se ha validado la ejecución del código generado.
-- Evaluación y benchmarking de motores de inferencia: el conjunto de ajustes publicados (temperatura 0, semilla fija, 1.024 tokens) permite reproducir comparativas entre runtimes GGUF.
-- Prototipado de agentes conversacionales con modo thinking desactivable: el interruptor `enable_thinking` permite alternar entre respuestas rápidas y razonamiento extendido según la tarea.
-- Despliegue con endpoints compatibles: el tag `endpoints_compatible` indica que el repositorio sigue el formato esperado por los endpoints de inferencia del Hub.
+- Asistente conversacional local: el modelo puede gestionar diálogos multi-turno con hasta 32.768 tokens de contexto configurado, lo que permite mantener conversaciones largas en un equipo con 16 GB de VRAM.
+- Procesamiento de documentos extensos: con casi 28.000 tokens de entrada verificados sin truncamiento, es adecuado para resumir o responder preguntas sobre contratos, informes o transcripciones de longitud media.
+- Generación de código asistida en local: el modelo base Gemma IT está orientado a instrucciones y puede usarse en editores o pipelines de revisión estática; el autor advierte que las respuestas de código se evaluaron de forma estática, no ejecutada.
+- Prototipado de aplicaciones de IA sin dependencia de la nube: al distribuirse en GGUF bajo Apache 2.0, puede integrarse en herramientas de escritorio o servidores internos con runtimes compatibles con la plantilla Gemma.
+- Evaluación de modelos MoE en hardware de consumo: sirve como banco de pruebas para medir throughput y latencia de un MoE de ~4B activos en GPU de gama media.
+- Investigación de cuantización con imatrix: el repo permite comparar la calidad de distintos niveles GGUF frente al modelo base en tareas de instrucción.
+- Despliegue en entornos con requisitos de privacidad: al ejecutarse en local, evita el envío de datos a APIs externas, siempre que se valide el runtime elegido.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados corresponden a un único host de referencia (Windows 11 x64, Radeon RX 9060 XT 16 GB, Intel Core i9-11900K, 64 GB RAM) con el motor VecKtor V8 BALANCED, no liberado públicamente:
+| Prueba | Resultado | Condiciones |
+|---|---|---|
+| A/B controlado, 100 prompts, sin LoRA | 831/1.000, 62 respuestas perfectas, 0 incompletas, 0 errores técnicos | Motor VecKtor V8 BALANCED, temperatura 0, top_p 1, seed 314159, máximo 1.024 tokens generados |
+| Rendimiento sin LoRA en el A/B | 43,01 tokens/s extremo a extremo; primer token visible ~265 ms; ~13 GiB de VRAM dedicada | Radeon RX 9060 XT 16 GB, i9-11900K, 64 GB RAM |
+| Piloto RC1 en navegador | 27.693 tokens de entrada sin truncamiento; 3/3 marcadores recuperados; 110/130 en 13 ítems nuevos | Prueba separada del A/B |
 
-| Prueba | Resultado observado |
-|---|---|
-| A/B controlado, 100 prompts, sin LoRA | 831/1.000; 62 respuestas perfectas; 0 respuestas incompletas; 0 errores técnicos |
-| Rendimiento sin LoRA en el A/B | 43,01 tokens/s extremo a extremo; primer token visible ~265 ms; ~13 GiB de VRAM dedicada |
-| Piloto RC1 en navegador (separado) | 27.693 tokens de entrada sin truncamiento; 3/3 marcadores recuperados; 110/130 en 13 ítems nuevos |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Las cifras anteriores describen un PC y un corpus concretos, no una especificación mínima de hardware.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Las cifras anteriores corresponden a pruebas propias del autor en un único equipo y no son comparables con evaluaciones públicas normalizadas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~13 GiB dedicados observados en el host de referencia con el archivo GGUF publicado.
-- GPU recomendadas: el único hardware validado es una Radeon RX 9060 XT de 16 GB; no se ha establecido compatibilidad con otras GPU.
-- GPU de consumo: cabe en GPU de 16 GB según la medición del autor; no hay datos para tarjetas de 8, 12 o 24 GB.
-- CPU y RAM del host de referencia: Intel Core i9-11900K y 64 GB de RAM.
-- Opciones de despliegue: runtime GGUF con soporte de la plantilla nativa de Gemma; el motor probado (V8 Vulkan BALANCED) no es público. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 43,01 tokens/s extremo a extremo y ~265 ms hasta el primer token visible en el host de referencia.
-- Tamaño del repositorio: 18,7 GB.
+- VRAM estimada: aproximadamente 13 GiB de VRAM dedicada observados en la prueba de referencia con el archivo GGUF publicado.
+- GPU recomendadas: el autor solo valida Radeon RX 9060 XT de 16 GB; no se ha establecido compatibilidad con otras GPU.
+- GPU de consumo: cabe en tarjetas con 16 GB o más de VRAM; no hay datos para tarjetas de 8 o 12 GB.
+- Opciones de despliegue: el autor indica usar un runtime GGUF compatible con la plantilla nativa de Gemma; el motor probado (VecKtor V8 BALANCED) no es público. No se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: 43,01 tokens/s extremo a extremo y ~265 ms hasta el primer token visible en el equipo de referencia.
+- RAM del sistema: 64 GB en el equipo de prueba; mínimo no especificado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| VecKtor-Core-Cycle3-GGUF | 28.089.242.366 totales (metadatos Hub) | 32.768 configurados en pruebas | Apache 2.0 | GGUF en Hugging Face |
-| google/gemma-4-26B-A4B-it | Modelo base; parámetros activos A4B según nomenclatura | no disponible | no disponible en la información proporcionada | Modelo base en Hugging Face |
-| Alternativas de terceros | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| VecKtor-Core-Cycle3-GGUF | 28,09B totales (~4B activos) | 32.768 configurados | Apache 2.0 | GGUF en Hugging Face | Adaptación comunitaria de Gemma 4 26B A4B IT |
+| google/gemma-4-26B-A4B-it | ~26B totales (~4B activos) | No disponible | No disponible | Modelo base en Hugging Face | Origen oficial de la adaptación; pesos originales no GGUF |
+| Alternativas MoE de tamaño similar | No disponible | No disponible | No disponible | No disponible | No se han identificado comparables concretos en la información proporcionada |
 
-No se dispone de datos de rendimiento de los modelos comparables en la información proporcionada, por lo que no es posible establecer una comparativa cuantitativa.
+La comparación con otros modelos de la misma categoría no está disponible en los datos proporcionados; únicamente se conoce el modelo base del que deriva.
 
 ## Limitaciones y advertencias
 
-- El modelo puede malinterpretar instrucciones y producir afirmaciones sin respaldo, según advierte la propia model card.
+- El autor reconoce que el modelo puede malinterpretar instrucciones y generar afirmaciones sin respaldo.
 - Las respuestas de código se evaluaron de forma estática, no ejecutada; no hay garantía de corrección funcional.
-- Las mediciones provienen de un único PC y un corpus de prueba concreto; no constituyen una especificación mínima de hardware ni garantizan el rendimiento en otros equipos.
-- No existe validación en Windows limpio ni con red desconectada.
-- La compatibilidad con otros motores GGUF o GPU distintas a la del host de referencia no se ha establecido.
-- El motor de referencia (VecKtor V8 BALANCED) no es público, lo que limita la reproducibilidad de las cifras publicadas.
-- Los idiomas soportados no están documentados.
-- Aunque la licencia es Apache 2.0, el modelo deriva de Gemma 4 de Google DeepMind; conviene revisar los términos del modelo base antes de uso comercial.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin historial de validación por la comunidad.
-- El nombre "28+" no corresponde a un recuento de parámetros medido y puede inducir a confusión.
+- Los benchmarks publicados provienen de un único equipo y de un motor propietario no liberado, por lo que no son reproducibles de forma directa.
+- No se ha validado el comportamiento en Windows limpio ni en entornos sin conexión de red.
+- La compatibilidad con runtimes GGUF distintos del probado no está establecida.
+- Los idiomas soportados no están documentados; no se puede asumir un rendimiento multilingüe concreto.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base Gemma puede tener condiciones adicionales que deben verificarse antes de producción.
+- El nombre "28+" es comercial y no debe interpretarse como un recuento de parámetros medido.
+- No hay datos sobre sesgos conocidos ni sobre el dataset de entrenamiento.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/VecKtor-AI/VecKtor-Core-Cycle3-GGUF
+- Hugging Face: https://huggingface.co/VecKtor-AI/VecKtor-Core-Cycle3-GGUF
 - Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it
-- Model card del autor: https://huggingface.co/VecKtor-AI/VecKtor-Core-Cycle3-GGUF/blob/main/MODEL_CARD.md
-- Créditos: https://huggingface.co/VecKtor-AI/VecKtor-Core-Cycle3-GGUF/blob/main/CREDITS.md
-- Modificaciones: https://huggingface.co/VecKtor-AI/VecKtor-Core-Cycle3-GGUF/blob/main/MODIFICATIONS.md
-- Avisos legales: https://huggingface.co/VecKtor-AI/VecKtor-Core-Cycle3-GGUF/blob/main/NOTICE
+- GitHub del proyecto: https://github.com/techno4242-cmyk/VecKtor-Core
+- Sitio oficial: https://vecktor-os.com/
+- Model card del repositorio: MODEL_CARD.md
+- Créditos: CREDITS.md
+- Modificaciones: MODIFICATIONS.md
+- Avisos legales: NOTICE

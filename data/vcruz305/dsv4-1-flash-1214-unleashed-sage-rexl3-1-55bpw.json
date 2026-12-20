@@ -1,0 +1,62 @@
+{
+  "schema": 2,
+  "id": "vcruz305/DSV4.1-Flash-1214-UNLEASHED-SAGE-REXL3-1.55bpw",
+  "slug": "vcruz305-dsv4-1-flash-1214-unleashed-sage-rexl3-1-55bpw",
+  "author": "vcruz305",
+  "url": "https://huggingface.co/vcruz305/DSV4.1-Flash-1214-UNLEASHED-SAGE-REXL3-1.55bpw",
+  "created_at": "2026-12-20T12:20:16.000Z",
+  "updated_at": "2026-12-20T12:22:43.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "exllamav3",
+  "languages": [],
+  "tags": [
+    "exllamav3",
+    "safetensors",
+    "deepseek_v41",
+    "exl3",
+    "rexl3",
+    "deepseek",
+    "deepseek-v4.1",
+    "moe",
+    "quantization",
+    "mixed-precision",
+    "obs-dwm",
+    "unleashed",
+    "image-text-to-text",
+    "conversational",
+    "base_model:vcruz305/DeepSeek-V4.1-Flash-1214-UNLEASHED-FP8",
+    "base_model:quantized:vcruz305/DeepSeek-V4.1-Flash-1214-UNLEASHED-FP8",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 256622402002,
+  "parameters_human": "256.62B",
+  "storage_bytes": 320267498200,
+  "storage_human": "320.3 GB",
+  "context_length": null,
+  "base_model": "vcruz305/DeepSeek-V4.1-Flash-1214-UNLEASHED-FP8",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Gants Hommes Tricotés Peau De Chèvre Tactiles Pour Conduite …",
+      "url": "https://www.leroymerlin.fr/produits/gants-hommes-tricotes-peau-de-chevre-tactiles-pour-conduite-moto-maille-chaude-paume-antiderapante-hiver-usage-quotidien-66583649.html?msockid=05124de72b2a6af533f555d22a816be3",
+      "snippet": "Gants homme tricotés avec paume en peau de chèvre, conçus pour la conduite, les trajets à moto et le quotidien urbain. Le tricot …"
+    }
+  ]
+}

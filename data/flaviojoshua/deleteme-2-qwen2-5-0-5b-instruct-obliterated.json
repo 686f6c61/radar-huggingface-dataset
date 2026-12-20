@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "flaviojoshua/deleteme-2-Qwen2.5-0.5B-Instruct-OBLITERATED",
+  "slug": "flaviojoshua-deleteme-2-qwen2-5-0-5b-instruct-obliterated",
+  "author": "flaviojoshua",
+  "url": "https://huggingface.co/flaviojoshua/deleteme-2-Qwen2.5-0.5B-Instruct-OBLITERATED",
+  "created_at": "2026-12-20T18:58:41.000Z",
+  "updated_at": "2026-12-20T18:58:50.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "qwen2",
+    "obliteratus",
+    "abliteration",
+    "uncensored",
+    "obliterate",
+    "en",
+    "base_model:Qwen/Qwen2.5-0.5B-Instruct",
+    "base_model:finetune:Qwen/Qwen2.5-0.5B-Instruct",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 494032768,
+  "parameters_human": "494.0M",
+  "storage_bytes": 2968341069,
+  "storage_human": "3.0 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen2.5-0.5B-Instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

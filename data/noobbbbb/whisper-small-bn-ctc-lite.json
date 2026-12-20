@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "Noobbbbb/whisper-small-bn-ctc-lite",
+  "slug": "noobbbbb-whisper-small-bn-ctc-lite",
+  "author": "Noobbbbb",
+  "url": "https://huggingface.co/Noobbbbb/whisper-small-bn-ctc-lite",
+  "created_at": "2026-12-20T18:39:26.000Z",
+  "updated_at": "2026-12-20T18:39:32.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": null,
+  "languages": [
+    "bn"
+  ],
+  "tags": [
+    "onnx",
+    "whisper",
+    "ctc",
+    "bangla",
+    "bengali",
+    "pruning",
+    "on-device",
+    "automatic-speech-recognition",
+    "bn",
+    "base_model:Noobbbbb/whisper-small-bn-ctc",
+    "base_model:quantized:Noobbbbb/whisper-small-bn-ctc",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 226080515,
+  "storage_human": "226 MB",
+  "context_length": null,
+  "base_model": "Noobbbbb/whisper-small-bn-ctc",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

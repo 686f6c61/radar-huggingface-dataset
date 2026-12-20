@@ -2,53 +2,51 @@
 
 ## Resumen
 
-trace-triage-qwen3.5-2b (TraceTriage) es un adaptador LoRA de PEFT desarrollado por Dikshant Gupta sobre el modelo base Qwen/Qwen3.5-2B, un transformer de 2.000 millones de parametros. Su proposito es convertir errores de linea de comandos, trazas de pila y metadatos de entorno en tarjetas JSON de diagnostico estructuradas, con causa raiz, comando de correccion y paso de verificacion.
+trace-triage-qwen3.5-2b (TraceTriage) es un adaptador LoRA de PEFT desarrollado por Dikshant Gupta sobre el modelo base Qwen/Qwen3.5-2B. Su proposito es convertir errores de linea de comandos, trazas de pila y metadatos de entorno en tarjetas JSON de diagnostico estructuradas: causa raiz probable, severidad, comando de correccion y paso de verificacion. En lugar de generar consejos genericos de solucion de problemas, el adaptador devuelve un objeto JSON con las claves `root_cause`, `severity`, `fix_command` y `verify_step`.
 
-El modelo resuelve un problema concreto de los flujos de desarrollo y DevOps: la salida de errores de terminal es verbosa y poco accionable, y los asistentes generalistas tienden a ofrecer consejos genericos. TraceTriage fuerza una salida JSON con tres campos (root_cause, fix, verify) orientada a la remediacion automatica en pipelines de CI/CD y en tareas de triaje de incidentes.
+El adaptador se entrena con LoRA (r=32, alpha=64, 5 epocas) sobre un conjunto de 9.400 ejemplos sinteticos de errores de CLI emparejados con sus correcciones, cubriendo fallos comunes y casos limite en Windows, Linux y macOS. Su dominio objetivo es la depuracion de CLI, DevOps y el triaje de errores en pipelines de CI/CD.
 
-Es relevante porque demuestra que un adaptador LoRA de bajo coste sobre un modelo de 2B puede especializarse en una tarea de dominio estrecho con una ventaja medible: segun la model card, obtuvo una tasa de victoria del 64 % frente al 36 % del modelo base en tareas de remediacion de CLI. El repositorio ocupa 0,2 GB y se distribuye en formato safetensors con libreria peft.
+Es relevante porque ocupa un nicho muy concreto: la generacion de salida JSON estrictamente estructurada para automatizacion de diagnostico, algo que los modelos generalistas de 2B suelen hacer de forma inconsistente. El autor reporta una tasa de victoria del 64 % frente al 36 % del modelo base en tareas de remediacion de CLI.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Qwen 3.5) con adaptador LoRA (PEFT) |
-| Parametros totales | 2B en el modelo base; parametros del adaptador no disponibles |
+| Arquitectura | LoRA (PEFT) sobre Qwen/Qwen3.5-2B; arquitectura del modelo base no disponible |
+| Parametros totales | No disponible (adaptador LoRA; el modelo base es de 2B) |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponibles (los pesos se distribuyen en safetensors; la cuantizacion depende del modelo base) |
-| Idiomas soportados | Ingles (en); logs de shell y JSON |
-| Licencia | No disponible |
-| Formato de pesos | safetensors (adaptador LoRA PEFT) |
-| Modelo base | Qwen/Qwen3.5-2B |
-| Tamano del repositorio | 0,2 GB |
-| Hiperparametros LoRA | r=32, alpha=64, 5 epocas |
+| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del modelo base) |
+| Idiomas soportados | Ingles (incluye logs de shell/CLI y JSON) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (adaptador PEFT/LoRA); tamano del repo 0,2 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA (Low-Rank Adaptation) acoplado a Qwen/Qwen3.5-2B mediante la libreria PEFT. La arquitectura subyacente es un transformer decoder-only de 2B parametros; el adaptador se entrena con rango r=32 y alpha=64 durante 5 epocas. No se especifica en la informacion disponible si el modelo base emplea atencion lineal, decodificacion especulativa u otras innovaciones tecnicas.
+El modelo es un adaptador LoRA acoplado a Qwen/Qwen3.5-2B mediante la libreria PEFT. El autor indica una configuracion de LoRA con rango 32 y alpha 64, entrenada durante 5 epocas en la plataforma Adaption. No se detalla la arquitectura interna del modelo base (tipo de atencion, capas, mecanismo de contexto) en la informacion disponible.
 
-El entrenamiento se realizo en la plataforma Adaption sobre un conjunto de datos sintetico de 9.400 ejemplos que mapean salidas de error de CLI a correcciones, cubriendo fallos comunes y casos limite de terminal. No se documenta el numero total de tokens, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. La evaluacion comparativa reportada es una tasa de victoria del 64 % frente al 36 % del modelo base en tareas de remediacion de CLI.
+El conjunto de entrenamiento consiste en 9.400 ejemplos sinteticos de pares error de CLI a correccion, con contexto de plataforma (Windows, Linux, macOS) y familia de herramienta (wsl, docker, python, git, node). No se menciona el uso de RLHF, DPO ni tecnicas de decodificacion especulativa. La evaluacion comparativa reportada por el autor es una tasa de victoria del 64 % frente al 36 % del modelo base en tareas de remediacion de CLI.
 
 ## Capacidades
 
-- Generacion de texto especializada en diagnostico de errores de CLI y trazas de pila.
-- Salida estructurada en JSON con los campos root_cause, fix y verify.
-- Procesamiento de contexto de plataforma (Windows, Linux, macOS) y familia de herramienta (wsl, docker, python, git, node).
-- Generacion de comandos de correccion y comandos de verificacion.
-- Soporte de conversacion en ingles (pipeline text-generation, tag conversational).
-- Capacidad multilingue limitada al ingles; no se documentan otros idiomas.
-- No se documenta soporte de tool calling, function calling, agentes ni modo de razonamiento extendido (etiquetas think).
+- Generacion de tarjetas JSON de diagnostico con claves `root_cause`, `severity`, `fix_command` y `verify_step`.
+- Analisis de errores de terminal, trazas de pila y metadatos de entorno.
+- Identificacion de causa raiz y propuesta de comando de correccion especifico.
+- Generacion de un paso de verificacion posterior a la correccion.
+- Soporte de contexto de plataforma (Windows, Linux, macOS) y de familia de herramienta (wsl, docker, python, git, node).
+- Formato conversacional con plantilla de chat (`apply_chat_template`) y mensaje de sistema para forzar la salida JSON.
+- Capacidad multilingue limitada al ingles y a logs de shell/CLI.
+- No esta disenado para chat general, razonamiento abierto ni generacion creativa.
 
 ## Casos de uso
 
-- Triaje de errores en terminal para desarrolladores: el modelo recibe la salida de error, la plataforma y la familia de herramienta, y devuelve una tarjeta JSON con causa raiz, comando de correccion y comando de verificacion, reduciendo el tiempo de diagnostico manual.
-- Automatizacion de pipelines de CI/CD: integrado como paso de post-procesado de logs de build o despliegue fallidos, convierte la salida del fallo en pasos de remediacion estructurados que pueden mostrarse en la interfaz del pipeline o alimentar un bot de incidencias.
-- Estandarizacion de notas de incidentes en DevOps: los campos root_cause, fix y verify permiten registrar incidentes con un esquema consistente y comparable entre equipos.
-- Asistente de soporte interno para entornos de desarrollo: un bot que recibe el error pegado por el usuario y responde con la tarjeta de diagnostico, adecuado porque el modelo esta optimizado para ese formato y no para conversacion general.
-- Analisis de fallos de entorno en maquinas de desarrollo: errores como ModuleNotFoundError o fallos de WSL y Docker se diagnostican con contexto de plataforma explicito, lo que ayuda a distinguir problemas de instalacion de problemas de configuracion.
-- Generacion de documentacion de runbooks: a partir de errores historicos, el modelo produce pasos de correccion y verificacion que pueden incorporarse a guias operativas.
-- Pre-procesado de logs para sistemas de observabilidad: la salida JSON facilita la ingesta en bases de datos o dashboards sin necesidad de parseo adicional.
+- Depuracion de desarrollador en terminal: el modelo recibe el error de CLI junto con la plataforma y devuelve una causa raiz y un comando de correccion, lo que acelera el diagnostico de fallos en Windows, Linux y macOS sin salir del flujo de trabajo.
+- Triaje automatizado en pipelines de CI/CD: al integrarse en un paso posterior al fallo de build o despliegue, convierte el log de error en un JSON con `fix_command` y `verify_step` que puede publicarse como comentario en el pull request o en el ticket de incidencia.
+- Estandarizacion de notas de incidente en DevOps: los campos `root_cause`, `severity`, `fix_command` y `verify_step` encajan directamente en el esquema de un sistema de ticketing o de gestion de incidentes, evitando texto libre inconsistente.
+- Asistente de soporte interno para desarrolladores: desplegado como endpoint de inferencia, responde a consultas sobre errores de entorno (por ejemplo, modulos de Python ausentes o fallos de Docker) con comandos verificables.
+- Analisis de logs de contenedores y WSL: dado que el entrenamiento cubre familias `docker` y `wsl`, el adaptador puede procesar errores de arranque de contenedores o de subsistema Linux en Windows y proponer correcciones concretas.
+- Generacion de runbooks y documentacion de remediacion: la salida JSON estructurada se puede volcar a una base de conocimiento para construir guias de resolucion reutilizables a partir de errores historicos.
+- Preprocesado para agentes de operaciones: el JSON de salida sirve como entrada estructurada a un orquestador que decide si ejecuta el `fix_command` o escala el incidente segun `severity`.
 
 ## Benchmarks y rendimiento
 
@@ -56,38 +54,39 @@ El entrenamiento se realizo en la plataforma Adaption sobre un conjunto de datos
 |---|---|---|
 | Tasa de victoria en remediacion de CLI | 64 % | 36 % |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La unica metrica reportada es la evaluacion comparativa frente al modelo base en tareas de remediacion de CLI.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La unica metrica reportada es la comparativa de tasa de victoria frente al modelo base.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base de 2B en fp16 requiere aproximadamente 4-5 GB de VRAM; el adaptador LoRA anade una cantidad marginal (el repositorio completo ocupa 0,2 GB). En cuantizacion de 4 bits el modelo base puede caber en torno a 1,5-2 GB, aunque la cuantizacion no esta documentada en la ficha.
-- GPU recomendadas: cualquier GPU consumer con 6 GB o mas de VRAM (RTX 3060, RTX 4060, RTX 4090) es suficiente en fp16; para despliegue de alto rendimiento, A100 o H100 son validas pero sobredimensionadas para un modelo de 2B.
-- Cabe en GPU consumer: si, en la mayoria de GPU consumer modernas con al menos 6 GB de VRAM.
-- Opciones de despliegue: la model card muestra carga con transformers, peft y accelerate. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI; al ser un adaptador LoRA PEFT, el despliegue con esos motores requeriria fusionar el adaptador con el modelo base.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; al tratarse de un adaptador sobre un modelo base de 2B, el requisito depende del modelo base y de la precision (el ejemplo de la model card usa `float16` con `device_map="auto"`).
+- GPU recomendadas: no disponible; un modelo de 2B en float16 cabe holgadamente en GPU de consumo, aunque no se especifican modelos concretos.
+- Cabe en GPU de consumo: si, previsiblemente en tarjetas con 8 GB o mas de VRAM, aunque el autor no lo confirma.
+- Opciones de despliegue: el ejemplo oficial usa `transformers` + `peft` + `accelerate`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| trace-triage-qwen3.5-2b | 2B (base) + LoRA | No disponible | Diagnostico de errores CLI en JSON | No disponible | Hugging Face (peft) |
-| Qwen/Qwen3.5-2B | 2B | No disponible | Modelo base generalista | No disponible | Hugging Face |
+| trace-triage-qwen3.5-2b | Adaptador LoRA sobre base de 2B | No disponible | Triaje de errores CLI con salida JSON | Apache 2.0 | Hugging Face (81 descargas, 1 like) |
+| Qwen/Qwen3.5-2B (base) | 2B | No disponible | Modelo generalista | No disponible en la informacion | Hugging Face |
 | Alternativas de triaje de errores CLI | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La unica comparacion documentada es frente al modelo base Qwen/Qwen3.5-2B, con una tasa de victoria del 64 % frente al 36 % en remediacion de CLI. No se dispone de informacion sobre otros modelos comparables en la misma categoria.
+No se dispone de datos sobre otros adaptadores o modelos especializados en triaje de errores de CLI en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Especializacion de dominio: el modelo esta optimizado para remediacion de errores de CLI y salida JSON estructurada; no esta pensado para chat general ni escritura creativa.
-- Riesgo de alucinacion: los comandos de correccion y verificacion generados deben revisarse siempre antes de ejecutarse, especialmente los que implican privilegios elevados (sudo, PowerShell como administrador), cambios en el registro o operaciones destructivas.
+- Especializacion de dominio: el modelo esta optimizado para remediacion de errores de CLI y salida JSON estructurada; no es adecuado para chat general ni escritura creativa.
+- Revision de comandos: los comandos sugeridos deben revisarse siempre antes de ejecutarse, especialmente los que implican privilegios elevados (`sudo`, PowerShell como administrador), cambios en el registro o operaciones destructivas.
 - Deriva de entorno: los flags de CLI y el comportamiento de los gestores de paquetes varian entre versiones de sistema operativo; las correcciones deben verificarse en el entorno local.
-- Idioma: solo se documenta soporte de ingles; no hay informacion sobre rendimiento en castellano u otros idiomas.
-- Licencia: no disponible, lo que impide confirmar si se permite el uso comercial del adaptador y del modelo base.
-- Contexto: la longitud de contexto no esta documentada, lo que limita la planificacion de entradas con logs muy extensos.
-- Datos sinteticos: el entrenamiento se realizo con 9.400 ejemplos sinteticos, lo que puede reducir la cobertura de errores reales poco frecuentes.
-- Sin benchmarks estandar: no hay resultados publicados en MMLU, HumanEval u otras evaluaciones que permitan comparar con otros modelos de forma objetiva.
+- Riesgo de alucinacion: al ser un modelo de 2B afinado sobre datos sinteticos, puede proponer comandos o causas raiz plausibles pero incorrectas; la salida no debe ejecutarse de forma automatica sin validacion.
+- Idioma: soporte limitado al ingles y a logs de shell/CLI; no se garantiza calidad en otros idiomas.
+- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base Qwen/Qwen3.5-2B, no disponible en la informacion proporcionada.
+- Madurez: el repositorio tiene 81 descargas y 1 like, lo que indica un uso muy limitado y poca validacion comunitaria.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Dikshant448/trace-triage-qwen3.5-2b
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.

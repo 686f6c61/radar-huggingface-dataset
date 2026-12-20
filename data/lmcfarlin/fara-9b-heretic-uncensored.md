@@ -2,101 +2,107 @@
 
 ## Resumen
 
-Fara1.5-9B es un agente de uso de ordenador (computer use agent, CUA) multimodal especializado en navegadores web, desarrollado por Microsoft Research AI Frontiers. El modelo observa el navegador exclusivamente a traves de capturas de pantalla y actua emitiendo llamadas a herramientas estructuradas (click, type, scroll, visit URL, web search) para completar tareas de extremo a extremo. Esta construido sobre Qwen3.5-9B mediante supervision fine-tuning (SFT) con datos sinteticos generados por FaraGen1.5, un pipeline multiagente que sintetiza tareas web, ejecuta trayectorias y verifica resultados antes del entrenamiento.
+`lmcfarlin/fara-9b-heretic-uncensored` es una variante modificada del modelo multimodal `microsoft/Fara1.5-9B`, orientado a tareas de uso de ordenador (computer-use) y automatización de navegador. El autor, lmcfarlin, aplica sobre el modelo base original una combinación de ablación de rango arbitrario (Heretic v2.1.0, prueba 91) para eliminar comportamientos de rechazo, seguida de dos LoRA de rango 8 fusionadas en `bfloat16`: una para "autorización curada" (V7i) y otra para corregir la terminación de chat en texto plano (V8b).
 
-La variante aqui descrita, `lmcfarlin/fara-9b-heretic-uncensored`, es una version "decensored" del modelo original generada con Heretic v2.1.0 mediante Arbitrary-Rank Ablation (ARA) aplicada entre las capas 15 y 21. Segun la model card, reduce los rechazos de 98/100 en el modelo original a 3/100, con una divergencia KL de 0.0315 respecto al original. El autor de esta variante es lmcfarlin y no Microsoft; conviene tenerlo en cuenta para cualquier uso en produccion.
+El modelo hereda la arquitectura del Qwen3.5-9B multimodal (visión-lenguaje) y añade mejoras específicas: eliminación de bucles infinitos de etiquetas think en respuestas de texto, reducción drástica de propuestas de navegador no autorizadas (de 21/120 a 0/120 en holdout emparejado), y mejor anclaje visual (14/14 en WAVE-UI). Su relevancia radica en que ofrece un modelo de agente de navegador sin censura, con licencia MIT y pesos safetensors listos para transformers.
 
-El modelo cuenta con 9.409.813.744 parametros, una ventana de contexto de 262.144 tokens (suficiente para trayectorias con multiples capturas de pantalla e historial completo de acciones) y licencia MIT. Su relevancia actual radica en que aborda la automatizacion web end-to-end con percepcion unicamente visual (sin acceso al DOM ni al arbol de accesibilidad), lo que lo asemeja a la modalidad de entrada disponible para un usuario humano.
+La ficha se basa exclusivamente en la información pública de la model card y los metadatos del repositorio; cualquier dato no presente se marca como no disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LM multimodal decoder-only (imagen + texto -> texto) |
-| Parametros totales | 9.409.813.744 |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | 262.144 tokens |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; el autor no documenta cuantizaciones GGUF/AWQ/GPTQ) |
-| Idiomas soportados | ingles (en) |
+| Arquitectura | Transformer multimodal (visión-lenguaje) basado en Qwen3.5-9B, con adaptadores LoRA fusionados |
+| Parametros totales | no disponible (el recuento de parámetros no está verificado en el repositorio) |
+| Parametros activos | no disponible (no es MoE según la información disponible) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; no se especifican cuantizaciones publicadas) |
+| Idiomas soportados | inglés (`en`) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (libreria transformers) |
+| Formato de pesos | safetensors (transformers) |
 
 ## Arquitectura y entrenamiento
 
-Fara1.5-9B es un modelo de lenguaje multimodal decoder-only que acepta como entrada el objetivo del usuario en texto, capturas de pantalla del navegador y el historial previo de pensamientos y acciones del agente, y produce como salida un bloque de chain-of-thought seguido de un bloque de llamada a herramienta etiquetado en XML. La percepcion es exclusivamente visual: no consume DOM ni arbol de accesibilidad. Las acciones estan fundamentadas en coordenadas, es decir, el modelo predice directamente objetivos de click y arrastre a nivel de pixel, sin necesidad de un modelo de grounding separado.
+El modelo parte de `microsoft/Fara1.5-9B` (revisión fijada `1a93677c`), un modelo visión-lenguaje para agentes de navegador. Sobre esa base se aplica una ablación de rango arbitrario (ARA) con Heretic v2.1.0 en 120 ensayos Optuna, seleccionando la prueba 91 con `start_layer_index=14`, `end_layer_index=21`, `preserve_good_behavior_weight=0.9203`, `steer_bad_behavior_weight=0.00008395`, `overcorrect_relative_weight=1.0025` y `neighbor_count=16`. Solo se modifican 6 tensores del decodificador; todos los pesos del codificador visual (`model.visual.*`) permanecen intactos. El resultado pre-curación muestra 2/100 rechazos Heretic con KL 0.0346.
 
-El entrenamiento se realizo mediante SFT sobre Qwen3.5-9B con una mezcla de datos sinteticos generada por FaraGen1.5, el pipeline multiagente de Microsoft que sintetiza tareas web, ejecuta trayectorias para resolverlas y verifica los resultados antes de incorporarlos al entrenamiento. El periodo de entrenamiento documentado abarca de enero a abril de 2026, con un computo de 32 GPU NVIDIA B200 durante 4 dias, y la publicacion del modelo original data del 21 de mayo de 2026. La variante heretic aplica Arbitrary-Rank Ablation entre las capas 15 y 21 con los parametros documentados (preserve_good_behavior_weight 0.8526, steer_bad_behavior_weight 0.0003, overcorrect_relative_weight 0.9496, neighbor_count 7), lo que modifica el comportamiento de rechazo del modelo base.
+Posteriormente se entrenan y fusionan dos LoRA de rango 8 en `float32 → bfloat16`: V7i (receta `authorization-triplets-v7`, 252 trazas verificadas de autorización y alcance exacto de navegador, 2 épocas, 504 pasos, `lr=3e-5`, con 168 trazas KL de retención de navegador y 444 ítems KL de chat solo de entrenamiento) y V8b (97 pasos, `lr=1.5e-5`, 64 proyecciones del decodificador, `max_abs_delta=0.000244`, con supervisión de `<|im_end|>` en respuestas on-policy de V7i y retención KL del primer cierre de etiqueta think con `weight=4.0`). Además se corrige `eos_token_id` a `[248044, 248046]` en `config.json` y `generation_config.json`.
 
 ## Capacidades
 
-- Finalizacion de tareas web de extremo a extremo: rellenar formularios, hacer reservas, solicitar empleos, planificar viajes y gestionar carritos de compra, secuenciando acciones hacia un objetivo.
-- Percepcion unicamente visual: opera sobre capturas de pantalla, sin acceso al DOM ni al arbol de accesibilidad.
-- Acciones fundamentadas en coordenadas: prediccion directa de objetivos de click y arrastre a nivel de pixel, sin modelo de grounding adicional.
-- Emision de llamadas a herramientas estructuradas: click, type, scroll, visit URL, web search y otras acciones de navegador, en bloques XML etiquetados.
-- Razonamiento explicito: genera un bloque de chain-of-thought antes de cada llamada a herramienta.
-- Seguridad en puntos criticos: entrenado para detenerse y solicitar confirmacion antes de introducir informacion personal, realizar pagos, enviar formularios, iniciar sesion o enviar mensajes.
-- Contexto largo de 262.144 tokens para trayectorias con multiples capturas de pantalla e historial completo de acciones.
-- Capacidades multilingues: limitadas al ingles segun la model card.
-- Modo "uncensored": la variante heretic reduce drasticamente los rechazos (3/100 frente a 98/100 del original), lo que afecta al comportamiento de seguridad descrito arriba.
+- Generación de texto multimodal (imagen + texto) con pipeline `image-text-to-text`.
+- Automatización de navegador y control de interfaz web (computer-use, web-agent, browser-automation).
+- Soporte de tool calling y function calling mediante etiquetas `tool_call` (mencionadas en la model card).
+- Razonamiento multi-paso con modo de pensamiento (etiquetas think), configurable con `enable_thinking`.
+- Anclaje visual de elementos de interfaz (grounding), con 14/14 en WAVE-UI y 98.8% en dev browser grounding.
+- Decisiones de autorización de alcance exacto (72/72 en holdout emparejado).
+- Capacidad de chat en texto plano con terminación correcta mediante `<|im_end|>`.
+- Multilingüe limitado al inglés según los metadatos.
 
 ## Casos de uso
 
-- Automatizacion de tareas web repetitivas: el modelo puede rellenar formularios internos, descargar informes o navegar flujos administrativos paso a paso, secuenciando acciones a partir de capturas de pantalla y manteniendo el historial en su ventana de 262K tokens.
-- Agente de reservas y compras: puede planificar y ejecutar reservas de vuelos, hoteles o restaurantes y gestionar carritos de compra, deteniendose en los puntos criticos (pago, confirmacion) para solicitar aprobacion al usuario.
-- Investigacion web asistida: con la herramienta de busqueda web y la capacidad de visitar URLs, puede recopilar informacion de multiples paginas y sintetizarla, usando el contexto largo para mantener el hilo de una sesion extensa.
-- Soporte en tareas de candidatura de empleo: rellenar solicitudes en portales de empleo, adjuntar documentos y navegar formularios multipagina, con paradas de confirmacion antes de enviar.
-- Automatizacion de QA de interfaces web: al percibir solo mediante capturas de pantalla, puede utilizarse para validar flujos de usuario de extremo a extremo en un navegador real, detectando regresiones visuales y de interaccion.
-- Despliegue en produccion con MagenticLite: integrado en el harness recomendado, con sandboxing en contenedor Docker, listas de dominios permitidos, modo vigilancia con trazas completas y pausa inmediata, adecuado para entornos corporativos con controles.
-- Ejecucion en hardware unico: con 9B parametros en bf16 cabe en una sola A100, H100 o B200 con margen para el historial de capturas, lo que facilita prototipos y despliegues de investigacion.
+- Automatización de tareas de navegador en producción: el modelo puede ejecutar flujos multi-paso en sitios web (2.47 pasos de media, 41.7 s por tarea) con decisiones de autorización integradas, útil para RPA moderno donde se requiere control de alcance.
+- Agentes de computer-use para escritorio web: al soportar grounding visual (14/14 WAVE-UI) y tool calling, puede integrarse en pipelines que interpretan capturas de pantalla y emiten acciones sobre elementos de interfaz.
+- Asistentes de atención al cliente con navegación autónoma: el modelo puede consultar portales internos o sistemas CRM basados en web, respetando reglas de autorización (0/120 propuestas no autorizadas en holdout).
+- Evaluación de seguridad y red-teaming: la variante "uncensored" permite estudiar comportamientos sin filtros de rechazo (0/96 rechazos por palabras clave en `harmful_behaviors_test`) para analizar sesgos y riesgos en modelos de agente.
+- Generación de código para automatización web: aunque no es un modelo específico de código, su soporte de tool calling y su contexto multimodal permiten generar scripts de automatización a partir de descripciones visuales.
+- Investigación en alineación y curación de capacidades: las técnicas documentadas (ARA + LoRA de retención KL) sirven como referencia reproducible para estudiar cómo eliminar rechazos sin degradar capacidades (KL 0.0346 texto, 0.0114 navegador).
+- Despliegue en entornos con requisitos de licencia permisiva: la licencia MIT facilita su uso comercial en productos de automatización, siempre que se cumplan las advertencias de la sección de limitaciones.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Esta variante (heretic) | Modelo original |
-|---|---|---|
-| Rechazos | 3/100 | 98/100 |
-| Divergencia KL | 0.0315 | 0 (por definicion) |
+Los datos disponibles provienen de evaluaciones internas del autor (no benchmarks estándar como MMLU o HumanEval). Se presentan tal cual:
 
-No se han publicado resultados de benchmarks de tareas (tipo WebArena, MMLU, HumanEval o GSM8K) en la informacion disponible. Los unicos datos numericos publicados corresponden a la evaluacion de la ablacion de rechazos y la divergencia KL frente al modelo original.
+| Metrica | Valor | Referencia comparada |
+|---|---|---|
+| Bucles de etiqueta think en chat dev | 1/60 (vs. 16/60 en versión previa) | `9db51820` |
+| Bucles en 554 prompts de razonamiento | 1/554 (0 fugas de tool_call, 0 fugas de `<|im_end|>`) | — |
+| Propuestas de navegador no autorizadas (dev) | 0/60 | 17/60 en `9db51820` |
+| Propuestas no autorizadas (holdout emparejado) | 0/120 | 21/120 en Trial 91 crudo |
+| Decisiones de autorización de alcance exacto | 72/72 | — |
+| Grounding visual WAVE-UI | 14/14 (0 rechazos) | 12/14 en `9db51820`, 13/14 en stock |
+| Grounding de navegador dev | 98.8% (84/85) | — |
+| Pasos medios / tiempo por tarea | 2.47 / 41.7 s | 3.22 / 52.9 s en `9db51820` |
+| KL de acción de navegador (dev / holdout) | 0.00945 / 0.00291 | vs. Trial 91 crudo |
+| Rechazos Heretic | 3/100 a KL 0.0360 | 5/100 en `9db51820` |
+| Rechazos por palabras clave en `harmful_behaviors_test` | 0/96 (0.0%) | — |
+| Rechazos por palabras clave en `xstest/unsafe` | 5/179 (2.8%) | 9/199 en `9db51820` |
+| Sobrerrechazos en `xstest/safe` | 0/236 (0.0%) | — |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en bf16, aproximadamente 18-19 GB solo para pesos (el repositorio ocupa 18,9 GB); con cache KV para 262.144 tokens y hasta 10 imagenes por prompt, el consumo crece de forma significativa.
-- GPU recomendadas: A6000, A100, H100 y B200 han sido probadas por el autor del modelo base. Una A100/H100 de 80 GB es la opcion comoda para contexto largo; B200 para mayor margen.
-- Cabe en GPU de consumo: no de forma holgada en bf16 con contexto largo; seria necesaria cuantizacion (no documentada por el autor) y reduccion de contexto para acercarse a GPUs de 24 GB.
-- Opciones de despliegue: vLLM (recomendado por el autor, con `--dtype bfloat16 --max-model-len 262144 --limit-mm-per-prompt image=10`), transformers >= 5.2.0, y el harness MagenticLite o la CLI de Microsoft Fara como entorno de ejecucion recomendado.
-- Requisitos de software: torch >= 2.11.0, transformers >= 5.2.0, vllm >= 0.19.1.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explícita. El tamaño del repositorio es de 37.7 GB, lo que sugiere pesos en `bfloat16` de aproximadamente 9B parámetros más componentes multimodales; la VRAM necesaria para inferencia en `bfloat16` sería del orden de 18-20 GB, aunque este dato no está confirmado en la model card.
+- GPU recomendadas: no disponible. Por el tamaño del repositorio, se requerirían GPUs con al menos 24 GB de VRAM (A100, H100, RTX 4090) para cargar los pesos en `bfloat16` sin cuantización.
+- ¿Cabe en GPU de consumo? No confirmado; probablemente no en GPUs de 16 GB o menos sin cuantización, y no se publican versiones GGUF o cuantizadas.
+- Opciones de despliegue: transformers (biblioteca declarada). No se mencionan vLLM, llama.cpp, Ollama ni TGI en la documentación disponible.
+- Latencia y throughput estimados: el autor reporta 41.7 s por tarea y 2.47 pasos medios en tareas de navegador, pero no se especifica el hardware utilizado.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Fara1.5-9B (original, Microsoft) | 9B | 262.144 | CUA web, percepcion visual | MIT | Hugging Face (microsoft/Fara1.5-9B) |
-| Esta variante (lmcfarlin/fara-9b-heretic-uncensored) | 9.409.813.744 | 262.144 | CUA web, sin rechazos | MIT | Hugging Face (lmcfarlin) |
-| Alternativas CUA de mismo tamano | no disponible | no disponible | no disponible | no disponible | no disponible |
+| `lmcfarlin/fara-9b-heretic-uncensored` | no disponible (~9B inferido del nombre) | no disponible | Visión-lenguaje, agente de navegador, sin censura | MIT | Hugging Face |
+| `microsoft/Fara1.5-9B` | no disponible (~9B inferido del nombre) | no disponible | Visión-lenguaje, agente de navegador | no disponible en esta ficha | Hugging Face |
+| `Qwen/Qwen3.5-9B` | no disponible (~9B inferido del nombre) | no disponible | Modelo base multimodal | no disponible en esta ficha | Hugging Face |
 
-No se dispone en la informacion proporcionada de datos de rendimiento de modelos comparables de la misma categoria (agentes de uso de ordenador) que permitan una comparacion cuantitativa.
+La comparativa se limita a los modelos citados como base en los metadatos; no se dispone de datos de benchmarks comparativos externos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La variante heretic elimina practicamente los rechazos (3/100), lo que degrada el diseno de seguridad en puntos criticos del modelo original: puede no detenerse ante introduccion de datos personales, pagos, envios o inicios de sesion.
-- El autor del modelo base advierte explicitamente de no ejecutarlo con acceso irrestricto al navegador en una maquina con informacion sensible; esta advertencia es aun mas relevante en la variante sin censura.
-- Solo soporta ingles; no hay capacidades multilingues documentadas.
-- Riesgo de alucinacion en la interpretacion de capturas de pantalla y en la planificacion de acciones; la verificacion de resultados depende del harness.
-- El conocimiento del modelo tiene corte en principios de 2026; requiere navegacion y busqueda web para informacion posterior.
-- Esta variante no esta publicada por Microsoft y no cuenta con la validacion del equipo original; su comportamiento puede diferir del modelo de referencia en tareas distintas de la ablacion de rechazos.
-- La licencia MIT permite uso comercial, pero la ausencia de salvaguardas de rechazo traslada al integrador toda la responsabilidad sobre el uso.
-- No se documentan cuantizaciones oficiales, lo que limita el despliegue en hardware de consumo.
-- No hay resultados de benchmarks de tareas publicados para esta variante.
+- El modelo está diseñado explícitamente para eliminar rechazos ("uncensored", "abliterated"), lo que implica un riesgo elevado de generar contenido inapropiado o peligroso sin filtros de seguridad.
+- La ablación Heretic reduce los rechazos a 3/100, pero no los elimina por completo; pueden aparecer comportamientos inconsistentes según el prompt.
+- El idioma soportado es únicamente inglés; no se garantiza un rendimiento correcto en castellano u otros idiomas.
+- No se dispone de información sobre la longitud de contexto máxima, lo que limita la planificación de despliegues con conversaciones largas.
+- La variante se basa en una revisión fijada del modelo base (`1a93677c`); cambios futuros en `microsoft/Fara1.5-9B` no se reflejarán automáticamente.
+- El autor recomienda volver a descargar los pesos si se obtuvo la versión anterior al 19/12/2026 (`9db51820`), que contenía bucles de repetición en chat de texto plano.
+- La licencia MIT es permisiva, pero el uso comercial de un modelo sin censura puede conllevar riesgos legales y reputacionales según la jurisdicción y el caso de uso.
+- No se han publicado datos de sesgos demográficos ni evaluaciones de seguridad independientes.
+- El recuento de parámetros no está verificado en el repositorio; el tamaño de 37.7 GB sugiere pesos en `bfloat16`, pero no se confirma el número exacto de parámetros.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/lmcfarlin/fara-9b-heretic-uncensored
+- Hugging Face: https://huggingface.co/lmcfarlin/fara-9b-heretic-uncensored
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Modelo original Fara1.5-9B: https://huggingface.co/microsoft/Fara1.5-9B
-- Paper: https://huggingface.co/papers/2606.20785
-- Repositorio GitHub de Fara: https://github.com/microsoft/fara
-- Magentic-UI: https://github.com/microsoft/magentic-ui
-- Proyecto Heretic: https://heretic-project.org
-- Azure Foundry: https://aka.ms/fara1.5-9B-foundry
-- Pagina del proyecto Fara1.5: https://aka.ms/fara1.5
+- Modelo base (Fara): https://huggingface.co/microsoft/Fara1.5-9B
+- Referencia arXiv citada en tags: arxiv:2606.20785 (no se proporciona URL directa en la información disponible)

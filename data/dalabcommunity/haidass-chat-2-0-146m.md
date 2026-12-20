@@ -2,96 +2,104 @@
 
 ## Resumen
 
-Haidass-Chat-2.0-146M es un modelo de lenguaje conversacional de 146 millones de parámetros (146.420.938 pesos según los metadatos del Hub) desarrollado por DALabCommunity. Se trata de un ajuste fino (post-entrenamiento) del modelo base DALabCommunity/Haidass-2.0-146M-Base, orientado a conversación multi-turno en inglés con un estilo natural, directo y sin la "charla genérica" típica de asistentes más grandes.
+Haidass-Chat-2.0-146M es un modelo de lenguaje conversacional de 146 millones de parametros (~282 MiB en BF16) desarrollado por DALabCommunity, especializado en conversacion cotidiana en ingles. Deriva de Haidass-2.0-146M-Base, un modelo preentrenado con 264.000 millones de tokens exclusivamente en ingles, y ha sido postentrenado mediante dialogos sinteticos generados por un profesor (69.800 dialogos SFT) y GRPO on-policy iterativo sobre hardware Huawei Atlas 800T A3.
 
-El modelo se presenta como una alternativa de bolsillo (small language model, SLM) para despliegue en dispositivo ("on-device") y entornos con recursos muy limitados: ocupa aproximadamente 282 MiB en BF16 y el repositorio completo pesa 0,3 GB. Su entrenamiento combina SFT sobre diálogos sintéticos generados por un modelo profesor (69,8K diálogos según la model card) y GRPO iterativo on-policy ejecutado sobre hardware Huawei Ascend (Atlas 800T A3).
+Su propuesta es deliberadamente acotada: no pretende competir en matematicas, programacion, razonamiento STEM ni extraccion estricta de JSON, sino producir respuestas naturales, directas y concisas (media de 31,33 tokens por respuesta, 0% de relleno en listas, 100% de parada EOS limpia). Es relevante ahora porque los modelos sub-1B orientados a conversacion natural siguen sin benchmarks publicos estandarizados, y este proyecto publica su propio conjunto de evaluacion con transcripciones y votos completos, ademas de una demo ZeroGPU y un motor de inferencia propio (Ascend C Engine).
 
-Su relevancia radica en que, según la evaluación publicada por el autor, un modelo de 146M supera en calidad conversacional a Qwen3-0.6B (4 veces más grande) en evaluaciones ciegas por pares, manteniendo un 100% de tasa de parada limpia de fin de turno (EOS). Es un caso interesante de cómo el post-entrenamiento (SFT + RL) puede compensar parcialmente la brecha de capacidad paramétrica en tareas conversacionales cotidianas.
+La licencia Apache 2.0 y su tamano lo hacen adecuado para despliegue en dispositivo (on-device), prototipado rapido y estudios de alineacion conversacional en modelos pequenos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal de 31 capas, ancho oculto 512, 8 cabezas de atención, convolución causal Canon de 3 taps, QK-Norm, Partial RoPE, value residual en capa 0, sigmoid gating por cabeza y tabla de memoria estática de N-gramas de 15M parámetros en capa 2 (234.376 × 64, tablas de lookup int64) |
-| Parametros totales | 146.420.938 (146M) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (el SFT se empaquetó con seq_len=2048, pero la ventana de inferencia no se especifica) |
-| Tipos de cuantizacion | No disponible (pesos publicados en safetensors, presumiblemente BF16 según el tamaño de ~282 MiB) |
-| Idiomas soportados | Inglés (en) |
+| Arquitectura | Transformer decoder-only (familia Haidass 2.0; detalles internos no disponibles) |
+| Parametros totales | 146.420.938 |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos publicados en BF16, ~282 MiB) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (custom_code) |
+| Tamano del repositorio | 0,3 GB |
+| Modelo base | DALabCommunity/Haidass-2.0-146M-Base |
+| Pipeline | text-generation |
+| Fecha de creacion | 2026-12-17 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura base (Haidass-2.0-146M-Base) es un transformer causal de 31 capas con ancho oculto de 512 y 8 cabezas de atención. Incorpora varias innovaciones técnicas: una convolución causal Canon de 3 taps, QK-Norm, Partial RoPE, una conexión de value residual en la capa 0, sigmoid gating por cabeza y, de forma destacable, una tabla de memoria estática de N-gramas de 15M parámetros en la capa 2 (234.376 entradas × 64, con tablas de lookup int64 que se preservan intactas). Esta tabla de memoria es un mecanismo poco común que actúa como memoria de recuperación de patrones de tokens.
+El modelo es un transformer decoder-only denso de 146M de parametros, sucesor de la familia Haidass 2.0. El preentrenamiento del modelo base consumio 264.000 millones de tokens en ingles. El postentrenamiento de la version Chat se realizo en dos fases: primero una fase SFT con 69.800 dialogos sinteticos generados por un profesor (dataset DALabCommunity/Haidass-Chat-2.0-146M-Data), y despues GRPO (Group Relative Policy Optimization) on-policy iterativo ejecutado sobre Huawei Atlas 800T A3.
 
-El post-entrenamiento se estructuró en dos fases. La primera (Stage 1) fue un SFT multi-turno con "pure-teacher", entrenado sobre diálogos sintéticos en inglés de doble rol generados por un modelo profesor (dataset DALabCommunity/Haidass-Chat-2.0-146M-Data, 69,8K diálogos), cubriendo chat cotidiano, edición de tono/reescritura y Q&A técnico verificado. Los datos se empaquetaron con seq_len=2048 y reseteos de contexto en fronteras de documento (eos_resets_context=True). La segunda fase aplicó GRPO iterativo on-policy (Iterative Online GRPO) sobre Huawei Atlas 800T A3, con jueces de evaluación separados (un juez denso de 27B y un juez MoE independiente de 35B) estrictamente excluidos de las recompensas de entrenamiento.
+El objetivo declarado del postentrenamiento es el estilo conversacional: respuestas breves, naturales y sin "conferencias" genericas ni listas no solicitadas. La model card reporta metricas de estilo concretas sobre el snapshot publico BF16: 31,33 tokens de media por respuesta, 0% de relleno en listas y 100% de parada EOS limpia. No se han publicado detalles sobre la arquitectura interna (atencion, posiciones, normalizacion) ni sobre el proceso de filtrado del dataset SFT.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en inglés con control de tono y estilo.
-- Reescritura y edición de texto (por ejemplo, acortar y suavizar correos).
-- Sentido del humor seco y comprensión de subtexto (según los ejemplos de la model card).
-- Razonamiento de sentido común básico (PIQA 73,00%, ARC-Easy 60,80%).
-- Triage práctico de tareas cotidianas (planes rápidos, consejos domésticos).
-- Parada limpia de fin de turno (100% clean EOS stop rate bajo el límite de tokens evaluado).
-- No se menciona soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito (etiquetas think).
-- Capacidad multilingüe limitada al inglés.
+- Generacion de texto conversacional en ingles con estilo conciso y directo.
+- Humor seco, sarcasmo y manejo de subtexto en conversaciones casuales.
+- Empatia conversacional en intercambios cotidianos.
+- Triage practico de tareas sencillas del dia a dia (planes rapidos, priorizacion).
+- Respuestas breves con parada EOS limpia (sin colas de texto ni relleno).
+- Capacidad multilingue: no disponible (solo ingles).
+- Tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible; la model card indica explicitamente que no esta disenado para razonamiento STEM multi-paso.
+- Capacidades especiales: no disponibles (sin vision, audio ni modo de razonamiento extendido).
 
 ## Casos de uso
 
-- Asistentes conversacionales en dispositivo: el modelo cabe en ~282 MiB en BF16, por lo que puede ejecutarse en móviles, Raspberry Pi o navegadores (la demo usa ZeroGPU A10G) para chat cotidiano sin conexión a la nube.
-- Reescritura y edición de tono en herramientas de correo: el modelo está entrenado específicamente en tareas de reescritura ("haz que suene más calmado y corto"), lo que lo hace adecuado para integraciones de asistencia de redacción en clientes de correo.
-- Chatbots de atención al cliente de baja complejidad: con 100% de tasa de parada EOS limpia, evita respuestas truncadas o divagantes en conversaciones multi-turno de dominio acotado.
-- Prototipado rápido de pipelines de RL/SFT: al ser un modelo pequeño con receta de entrenamiento documentada (SFT + GRPO), sirve como banco de pruebas para experimentos de post-entrenamiento en hardware modesto.
-- Evaluación de técnicas de memoria estática de N-gramas: la tabla de 15M parámetros en capa 2 lo convierte en un caso de estudio para investigar memorias de recuperación en SLMs.
-- Filtrado y clasificación de diálogos: su capacidad de seguir instrucciones conversacionales y su bajo coste de inferencia permiten usarlo como pre-filtro o generador de datos sintéticos en pipelines de datos.
-- Demos educativas de IA en navegador: el tamaño reducido y la licencia Apache 2.0 facilitan su uso en espacios de Hugging Face y tutoriales.
+- Chatbot de compania en dispositivo: con 146M de parametros y ~282 MiB en BF16, el modelo cabe en moviles, Raspberry Pi o navegadores, y puede gestionar conversaciones casuales en ingles sin conexion a la nube.
+- Prototipado de interfaces conversacionales: util para iterar rapido en UX de chat con respuestas cortas y naturales antes de escalar a modelos mayores.
+- Evaluacion de tecnicas de alineacion: el pipeline SFT + GRPO sobre un modelo base pequeno y el material de reproducibilidad (transcripciones, votos, verificador offline) sirven como referencia para investigar alineacion conversacional en modelos sub-1B.
+- Asistente de triage cotidiano: la model card incluye ejemplos de planes rapidos ("tengo 20 minutos antes de que lleguen amigos y el salon esta hecho un desastre"), escenario donde respuestas breves y accionables son preferibles a listas largas.
+- Generacion de respuestas en juegos o agentes sociales: su tono natural y su manejo de sarcasmo y humor seco encajan en personajes conversacionales ligeros.
+- Baseline en investigacion de modelos pequenos: como punto de comparacion en estudios sobre calidad conversacional de modelos entre 135M y 600M parametros, dado que el autor publica los datos crudos de su arena ciega.
+- Despliegue en hardware Ascend: el proyecto ofrece un motor propio (Haidass2.0-Ascend) para ejecutar el modelo en aceleradores Huawei, util en entornos con esa infraestructura.
 
 ## Benchmarks y rendimiento
 
-Evaluaciones ciegas por pares con intercambio de posición (200 valoraciones por juez sobre 100 diálogos retenidos; empates cuentan 0,5, por lo que 50,0% = paridad). Decodificación greedy.
+El autor publica tres familias de evaluacion: una arena ciega propia de 100 dialogos (10 escenarios x 10 dialogos, 217 turnos, limite de 512 tokens por turno), una suite zero-shot de sentido comun de terceros (HellaSwag, ARC-Easy, ARC-Challenge, PIQA) y MT-Bench de terceros (80 preguntas de dos turnos, 8 categorias). En la informacion disponible solo aparecen los resultados completos de la arena propia.
 
-| Modelo | Parametros | Juez denso 27B (G / E / P) | Juez MoE 35B independiente (G / E / P) | Tecnico estricto 256 (G / E / P) | PIQA (500) | ARC-Easy (500) | Tasa EOS limpia | Tasa copia en revision (↓) |
-|---|---|---|---|---|---|---|---|---|
-| Qwen3-0.6B (non-thinking, ref) | 600M | 50,00% | 50,00% | 50,00% | 67,00% | 58,60% | 62,21% | 15,38% |
-| Pure-Teacher SFT + RL on-policy inicial | 146M | 77,00% | 78,50% | 29,00% | 73,00% | 61,60% | 100,00% | 15,38% |
-| Iterative Online GRPO (fase intermedia) | 146M | 81,50% (77 / 9 / 14) | 82,50% (70 / 25 / 5) | 33,50% (24 / 19 / 57) | 73,20% | 61,20% | 100,00% | 23,08% |
-| Haidass-Chat-2.0-146M (final) | 146M | 84,00% (81 / 6 / 13) | 82,50% (75 / 15 / 10) | 36,00% (27 / 18 / 55) | 73,00% | 60,80% | 100,00% | 15,38% |
+### Arena ciega propia (comparativa directa, limite 512 tokens por turno)
 
-Auditoría de varianza con muestreo estocástico (3 semillas: T=0,3, top_p=0,95): los checkpoints tardíos de GRPO se mantienen en torno a ~81% juez denso, ~78-79% juez MoE independiente y ~34-35% en técnico estricto 256, con desviación estándar de ±1,6-3,3 pp entre semillas.
+| Oponente | Parametros | Juez denso 27B (V/E/D) | Juez MoE 35B (V/E/D) | Media 2 jueces | EOS / Tokens medios oponente |
+|---|---:|---:|---:|---:|---:|
+| LiquidAI/LFM2.5-350M | 350M | 83,00% (80/6/14) | 78,00% (70/16/14) | 80,50% | 94,93% / 185,1 |
+| taobao-mnn/MNN-Pocket-0.3B | 300M | 85,50% (82/7/11) | 81,00% (75/12/13) | 83,25% | 80,18% / 276,6 |
+| unsloth/gemma-3-270m-it | 270M | 88,00% (83/10/7) | 81,50% (73/17/10) | 84,75% | 96,77% / 113,5 |
+| Qwen/Qwen3-0.6B (non-thinking) | 600M | 85,00% (81/8/11) | 84,50% (77/15/8) | 84,75% | 98,16% / 128,4 |
+| HuggingFaceTB/SmolLM2-360M-Instruct | 360M | 88,00% (85/6/9) | 86,50% (80/13/7) | 87,25% | 98,62% / 120,6 |
 
-Lectura de los datos: el modelo supera a Qwen3-0.6B en chat multi-turno cotidiano (84,00% vs 50,00% en juez denso) y en razonamiento de sentido común (PIQA 73,00% vs 67,00%), pero pierde claramente en Q&A técnico estricto (36,00% de tasa de victoria), lo que el autor atribuye a los límites de capacidad paramétrica para recuperación factual densa.
+(V = victorias, E = empates, D = derrotas; empates a medio credito; pares con posiciones intercambiadas; 200 valoraciones por juez y oponente). El total agregado reportado es de 1.693 victorias, 179 empates y 128 derrotas (89,13% de media ponderada igual) frente a los 10 oponentes evaluados. La tabla aparece truncada en la informacion disponible tras Qwen2.5-0.5B-Instruct, por lo que no se incluyen el resto de oponentes ni los resultados de la suite de sentido comun ni de MT-Bench. La model card menciona que MT-Bench muestra la frontera honesta del modelo en matematicas, programacion y STEM, pero los numeros concretos no estan disponibles.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~282 MiB en BF16 (146M parámetros). En cuantizaciones de 8 bits o 4 bits el requisito sería aún menor, aunque no se publican cuantizaciones oficiales.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; la demo oficial se ejecuta en ZeroGPU A10G. También es viable en CPU.
-- Cabe en GPU consumer: sí, en cualquier GPU con al menos ~1 GB de VRAM libre, y en dispositivos edge (móviles, Raspberry Pi, navegador).
-- Opciones de despliegue: la model card enlaza un motor propio "Ascend C Engine" (Haidass2.0-Ascend) para Huawei Ascend. No se documenta compatibilidad explícita con vLLM, llama.cpp, Ollama o TGI; el uso de custom_code requiere confiar en el código del repositorio.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: ~282 MiB en BF16; en cuantizacion de 8 bits rondaria ~150 MiB y en 4 bits ~75 MiB (estimacion a partir del numero de parametros; el autor no publica cuantizaciones oficiales).
+- GPU recomendadas: cualquier GPU consumer con 1 GB o mas de VRAM es suficiente; el modelo se ejecuta en la ZeroGPU A10G de la demo oficial.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna (RTX 3060, RTX 4090, integradas con suficiente memoria compartida) y en CPU.
+- Opciones de despliegue: transformers (pesos safetensors con custom_code), motor propio Haidass2.0-Ascend para hardware Huawei Ascend; no se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; la model card reporta 31,33 tokens de media por respuesta, lo que reduce el coste por turno, pero no cifras de latencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Chat multi-turno (juez denso 27B) | PIQA | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Haidass-Chat-2.0-146M | 146M | No disponible | 84,00% | 73,00% | Apache 2.0 | Hugging Face (0 descargas, 0 likes en el momento de la consulta) |
-| Qwen3-0.6B (non-thinking) | 600M | No disponible | 50,00% (referencia) | 67,00% | Apache 2.0 (según el ecosistema Qwen) | Ampliamente disponible |
-| SmolLM2-135M | 135M | No disponible | No disponible | No disponible | Apache 2.0 | Ampliamente disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---:|---|---|---|---|
+| Haidass-Chat-2.0-146M | 146M | no disponible | Apache 2.0 | Hugging Face, demo ZeroGPU | Optimizado para chat casual conciso en ingles; 89,13% en su arena propia |
+| LiquidAI/LFM2.5-350M | 350M | no disponible | no disponible | Hugging Face | 80,50% frente a Haidass en la arena del autor |
+| Qwen/Qwen3-0.6B (non-thinking) | 600M | no disponible | no disponible | Hugging Face | 84,75% frente a Haidass en la arena del autor |
+| HuggingFaceTB/SmolLM2-360M-Instruct | 360M | no disponible | no disponible | Hugging Face | 87,25% frente a Haidass en la arena del autor |
+| unsloth/gemma-3-270m-it | 270M | no disponible | no disponible | Hugging Face | 84,75% frente a Haidass en la arena del autor |
 
-La comparación directa publicada por el autor es contra Qwen3-0.6B, 4 veces más grande, con ventaja de Haidass en chat cotidiano y sentido común, y desventaja en Q&A técnico. Frente a otros SLMs de ~135M como SmolLM2-135M no hay datos comparativos en la información disponible.
+Los porcentajes comparan cada oponente contra Haidass-Chat en la arena ciega del autor (mayor porcentaje = mejor rendimiento del oponente). Se trata de un benchmark propio, no de un leaderboard de terceros, y la rubrica premia el estilo conciso, por lo que la comparativa debe interpretarse con cautela.
 
 ## Limitaciones y advertencias
 
-- Solo inglés: la model card declara únicamente "en"; no hay capacidades multilingües.
-- Capacidad factual limitada: en evaluación técnica estricta de 256 tokens solo alcanza un 36,00% de tasa de victoria frente a Qwen3-0.6B, por lo que no es fiable para recuperación de conocimiento denso.
-- Riesgo de alucinación: al ser un modelo de 146M parámetros, la generación de hechos concretos (fechas, cifras, citas) es propensa a errores; debe restringirse a tareas conversacionales y de reescritura.
-- Sesgos: no se documentan análisis de sesgos en la información proporcionada; los datos de entrenamiento son diálogos sintéticos generados por un modelo profesor, lo que puede heredar sesgos del profesor.
-- Código personalizado: el modelo usa custom_code, lo que implica ejecutar código del repositorio para cargarlo; conviene revisarlo antes de usarlo en producción.
-- Licencia Apache 2.0: permite uso comercial, pero sin garantías; el autor no ofrece soporte ni SLA.
-- Adopción mínima: 0 descargas y 0 likes en el momento de la consulta; es un modelo muy reciente y sin validación independiente de la comunidad.
-- Longitud de contexto no documentada: no se especifica la ventana de inferencia, solo el seq_len=2048 usado en SFT.
-- Motor de despliegue específico: la ruta de despliegue documentada está orientada a Huawei Ascend, lo que puede limitar la portabilidad a otras plataformas.
+- Alcance acotado: no es un asistente generalista; la model card lo desaconseja explicitamente para matematicas, programacion, extraccion estricta de JSON o razonamiento STEM multi-paso.
+- Solo ingles: no hay soporte multilingue declarado.
+- Benchmark propio: la arena de 100 dialogos fue creada internamente y su rubrica favorece el estilo del modelo; los resultados no son comparables con leaderboards de terceros.
+- Sesgos: no se han publicado analisis de sesgos; al ser entrenado con dialogos sinteticos generados por un profesor, puede heredar sesgos y estilos del modelo profesor.
+- Alucinacion: riesgo esperable en un modelo de 146M; la rubrica del autor indica que las alucinaciones penalizan mas que el estilo, pero no hay evaluaciones de factualidad publicadas.
+- Longitud de contexto: no disponible, lo que impide planificar usos con historiales largos.
+- Licencia Apache 2.0: permite uso comercial sin restricciones adicionales conocidas, pero no se publican terminos especificos sobre el dataset sintetico.
+- Custom code: los pesos requieren `trust_remote_code` en transformers, lo que implica revisar el codigo del repositorio antes de ejecutarlo en produccion.
+- Madurez: modelo reciente (diciembre de 2026) con 140 descargas y 2 likes; ecosistema de herramientas y cuantizaciones muy limitado.
 
 ## Enlaces
 

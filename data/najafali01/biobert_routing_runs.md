@@ -2,49 +2,49 @@
 
 ## Resumen
 
-`NajafAli01/biobert_routing_runs` es un modelo de clasificación de texto en inglés basado en `dmis-lab/biobert-base-cased-v1.2`, un BERT con vocabulario y entrenamiento adaptados al dominio biomédico. El autor, NajafAli01, lo ha publicado como artefacto de un ajuste fino (fine-tuning) mediante el `Trainer` de Hugging Face, con 108.314.117 parámetros y pesos en formato safetensors.
+`NajafAli01/biobert_routing_runs` es un modelo de clasificación de texto en inglés derivado de `dmis-lab/biobert-base-cased-v1.2` mediante ajuste fino supervisado con la librería Transformers. Se trata de un BERT-base cased especializado en dominio biomédico, con 108.314.117 parámetros, reentrenado sobre un conjunto de datos no identificado en la model card (el campo aparece como "None dataset") y orientado a tareas de enrutamiento o clasificación de textos clínicos.
 
-El modelo resuelve una tarea de clasificación supervisada (el nombre sugiere enrutamiento de consultas o documentos, aunque la model card no lo especifica). Su relevancia es limitada: se trata de un experimento personal sin documentación técnica, sin dataset declarado y sin descargas ni valoraciones en el Hub. Aun así, reporta métricas de evaluación muy altas (accuracy y F1 macro de 0,9867) sobre un conjunto de validación no identificado.
+El modelo se publica como un experimento de ajuste fino con métricas de evaluación declaradas por el autor: accuracy de 0,9833, F1 macro de 0,9833 y F1 ponderado de 0,9833, con una pérdida de validación de 0,2793 tras 3 épocas. Su relevancia práctica es limitada fuera del contexto específico de la tarea para la que fue entrenado, ya que la model card no documenta la naturaleza del dataset, las etiquetas ni el dominio de aplicación concreto.
 
-Por su tamaño (108M parámetros, arquitectura BERT base) y su naturaleza de clasificador, es un modelo ligero que puede ejecutarse en CPU o en GPU de gama baja, pero su aplicabilidad en producción queda condicionada por la ausencia de información sobre los datos de entrenamiento, las etiquetas y la licencia.
+El repositorio ocupa 7,8 GB, un tamaño inusualmente grande para un BERT-base (que en fp32 ronda los 430 MB), lo que sugiere la presencia de múltiples checkpoints o artefactos de entrenamiento además de los pesos finales. El modelo está etiquetado como compatible con text-embeddings-inference y endpoints, lo que facilita su despliegue como servicio de inferencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | BERT (transformer encoder), base cased, adaptado al dominio biomédico |
+| Arquitectura | BERT (transformer encoder bidireccional, base, cased) |
 | Parametros totales | 108.314.117 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (el modelo base BioBERT v1.2 usa 512 tokens, dato no confirmado en la ficha) |
-| Tipos de cuantizacion | No disponible (pesos safetensors en precisión completa; cuantización no documentada) |
-| Idiomas soportados | No disponibles (el modelo base es en inglés) |
-| Licencia | No disponible |
-| Formato de pesos | safetensors (librería transformers) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la model card (BioBERT-base usa habitualmente 512 tokens) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors, sin variantes GGUF publicadas) |
+| Idiomas soportados | no disponible (el modelo base BioBERT es en inglés) |
+| Licencia | no disponible |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `dmis-lab/biobert-base-cased-v1.2`, un BERT base (12 capas, 768 dimensiones ocultas, 12 cabezas de atención, ~110M parámetros) preentrenado con corpus biomédicos como PubMed y PMC. Sobre esa base se ha aplicado un ajuste fino con una cabeza de clasificación de secuencias, generando un modelo `BertForSequenceClassification` de 108.314.117 parámetros.
+La arquitectura corresponde a BERT-base cased, con 12 capas de encoder, atención multi-cabeza bidireccional y representaciones contextuales preentrenadas sobre corpus biomédicos (PubMed y PMC) en el modelo base `dmis-lab/biobert-base-cased-v1.2`. Sobre esa base se aplicó un ajuste fino con cabeza de clasificación de secuencia para una tarea de clasificación de texto, presumiblemente de enrutamiento (routing) según el nombre del repositorio.
 
-El entrenamiento se realizó con los siguientes hiperparámetros: learning rate 2e-05, batch de entrenamiento 16, batch de evaluación 32, semilla 42, optimizador AdamW con betas (0,9, 0,999) y epsilon 1e-08, scheduler lineal con 45 pasos de warmup, 3 épocas, precisión mixta nativa (AMP) y label smoothing de 0,05. El dataset de entrenamiento aparece como `None` en la model card, por lo que se desconoce su composición, tamaño y número de etiquetas. No se menciona RLHF, DPO ni técnicas de alineación; es un ajuste supervisado clásico.
+El entrenamiento se realizó con los siguientes hiperparámetros: learning rate de 2e-5, tamaño de lote de entrenamiento de 16, tamaño de lote de evaluación de 32, semilla 42, optimizador AdamW con betas (0,9; 0,999) y epsilon 1e-8, scheduler lineal con 45 pasos de warmup, 3 épocas, precisión mixta nativa (AMP) y label smoothing de 0,05. La evolución por épocas fue: época 1 con pérdida de validación 0,4280 y accuracy 0,9067; época 2 con 0,2941 y 0,97; época 3 con 0,2793 y 0,9833. No se documenta el número de tokens de entrenamiento, la composición del dataset ni si se aplicó RLHF o DPO (en un modelo de clasificación no sería lo habitual).
 
 ## Capacidades
 
-- Clasificación de texto (pipeline `text-classification`) sobre secuencias en inglés.
-- Representaciones contextuales de dominio biomédico heredadas de BioBERT.
-- Ajuste fino supervisado para una tarea concreta de enrutamiento o categorización (según el nombre del repositorio).
-- No soporta generación de texto, tool calling, function calling ni razonamiento multi-paso.
-- No tiene modo de pensamiento (thinking), visión, audio ni capacidades multimodales.
-- Capacidad multilingüe no documentada; el modelo base es monolingüe en inglés.
-- Compatible con Text Embeddings Inference y endpoints de Hugging Face según las etiquetas del Hub.
+- Clasificación de texto de secuencia completa (pipeline `text-classification`).
+- Generación de embeddings contextuales de tokens y de secuencia, aprovechables para tareas downstream.
+- Especialización en vocabulario y terminología biomédica heredada de BioBERT.
+- Compatible con `text-embeddings-inference` y endpoints de Hugging Face.
+- No dispone de soporte de tool calling, function calling ni razonamiento multi-paso.
+- No dispone de capacidades de visión, audio ni modo de razonamiento extendido.
+- Capacidad multilingüe no documentada; el modelo base es en inglés.
 
 ## Casos de uso
 
-- Enrutamiento de consultas biomédicas: clasificar preguntas o documentos entrantes en categorías predefinidas (por ejemplo, especialidad médica o tipo de consulta) para dirigirlos al módulo o especialista adecuado. El modelo es adecuado por su dominio biomédico y su bajo coste de inferencia.
-- Triaje de literatura científica: etiquetar resúmenes de PubMed en categorías temáticas antes de un pipeline de revisión sistemática, aprovechando el preentrenamiento sobre corpus biomédicos.
-- Clasificación de tickets o incidencias en entornos sanitarios: asignar automáticamente solicitudes a departamentos o colas de soporte, con latencia baja al ser un modelo de 108M parámetros.
-- Filtrado previo en pipelines de extracción de información: descartar o priorizar documentos antes de pasarlos a un modelo generativo más costoso, reduciendo el coste total del sistema.
-- Moderación o etiquetado de contenido clínico: detectar categorías sensibles en textos médicos, siempre que las etiquetas del ajuste fino coincidan con las necesidades del caso.
-- Prototipado académico: servir como línea base reproducible para experimentos de clasificación biomédica, dado que el autor documenta hiperparámetros y métricas de validación.
+- Enrutamiento de documentos clínicos: el modelo puede clasificar informes, notas clínicas o resúmenes médicos en categorías predefinidas (por ejemplo, especialidad o tipo de documento) y dirigirlos al flujo de trabajo adecuado, aprovechando su ajuste específico sobre la tarea de routing.
+- Clasificación de consultas en sistemas de triaje: integrar el modelo en un pipeline de atención sanitaria para asignar prioridad o departamento a textos breves de pacientes, con la ventaja de un coste de inferencia bajo al ser un BERT-base.
+- Filtrado de literatura biomédica: usar el modelo como clasificador binario o multiclase para cribar abstracts de PubMed según relevancia para un tema concreto, dado su preentrenamiento en dominio biomédico.
+- Extracción de señales en registros electrónicos de salud: etiquetar fragmentos de historia clínica para tareas de codificación o detección de eventos, siempre que las etiquetas coincidan con las de entrenamiento.
+- Servicio de inferencia de baja latencia: desplegar el modelo con text-embeddings-inference o endpoints para clasificación en tiempo real, ya que 108 M de parámetros caben holgadamente en cualquier GPU consumer.
+- Componente de un pipeline de agentes: utilizar el clasificador como router de intenciones o de dominios antes de invocar un LLM mayor, reduciendo coste y latencia en arquitecturas multi-modelo.
 
 ## Benchmarks y rendimiento
 
@@ -52,56 +52,53 @@ Resultados declarados por el autor en la model card (conjunto de evaluación no 
 
 | Metrica | Valor |
 |---|---|
-| Loss (evaluación) | 0,2586 |
-| Accuracy | 0,9867 |
-| F1 Macro | 0,9867 |
-| F1 Weighted | 0,9867 |
+| Loss (evaluacion) | 0,2793 |
+| Accuracy | 0,9833 |
+| F1 Macro | 0,9833 |
+| F1 Weighted | 0,9833 |
 
-Evolución por época según la tabla de entrenamiento:
+Evolución durante el entrenamiento:
 
-| Epoca | Step | Validation Loss | Accuracy | F1 Macro | F1 Weighted |
-|---|---|---|---|---|---|
-| 1 | 150 | 0,2566 | 0,9867 | 0,9867 | 0,9867 |
-| 2 | 300 | 0,2624 | 0,9867 | 0,9867 | 0,9867 |
-| 3 | 450 | 0,2586 | 0,9867 | 0,9867 | 0,9867 |
+| Epoca | Paso | Training Loss | Validation Loss | Accuracy | F1 Macro | F1 Weighted |
+|---|---|---|---|---|---|---|
+| 1.0 | 150 | 0,4562 | 0,4280 | 0,9067 | 0,9067 | 0,9067 |
+| 2.0 | 300 | 0,3134 | 0,2941 | 0,9700 | 0,9700 | 0,9700 |
+| 3.0 | 450 | 0,2561 | 0,2793 | 0,9833 | 0,9833 | 0,9833 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, GLUE, BLURB, etc.) en la información disponible. Las métricas anteriores provienen de un conjunto de validación no descrito y no son comparables con benchmarks públicos.
+El campo `model-index` del modelo está vacío (`results: []`), por lo que no hay resultados de benchmarks estándar (MMLU, GLUE, etc.) publicados. No se han publicado resultados de benchmarks adicionales en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 0,45 GB para los pesos (108M parámetros × 4 bytes), más overhead de activaciones; en fp16/bf16, unos 0,22 GB.
-- Cabe holgadamente en cualquier GPU consumer: RTX 3060, RTX 4060, RTX 4090, e incluso en CPU para lotes pequeños.
-- GPU recomendadas para alto throughput: A100, H100 o L4 si se necesita servir muchas peticiones por segundo; para uso puntual, cualquier GPU con más de 2 GB de VRAM es suficiente.
-- Opciones de despliegue: transformers (PyTorch), Text Embeddings Inference (etiqueta `text-embeddings-inference`), endpoints de Hugging Face; también es convertible a ONNX o cuantizable a int8 para CPU.
-- Latencia y throughput estimados: no disponibles en la información proporcionada; por el tamaño del modelo, se espera latencia de milisegundos por secuencia en GPU y decenas de milisegundos en CPU.
+- VRAM estimada para inferencia en fp32: aproximadamente 0,45 GB de pesos, más overhead de activaciones; en fp16/bf16 baja a unos 0,22 GB.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; modelos como RTX 3060, RTX 4090, A100 o H100 funcionan sin problema.
+- Cabe en GPU consumer de gama baja (GTX 1650, RTX 3050) y en CPU para cargas moderadas.
+- Opciones de despliegue: Transformers, text-embeddings-inference, endpoints de Hugging Face, vLLM (soporte de embeddings/clasificación limitado), ONNX Runtime y TorchScript.
+- Latencia y throughput: no disponibles en la información proporcionada; para un BERT-base en GPU moderna se esperan decenas de milisegundos por lote pequeño, pero no hay mediciones publicadas para este modelo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NajafAli01/biobert_routing_runs | 108,3M | No disponible | Clasificación de texto biomédico | No disponible | Hugging Face (0 descargas) |
-| dmis-lab/biobert-base-cased-v1.2 | ~110M | 512 tokens | Modelo base biomédico (MLM) | Apache 2.0 (según el repo original) | Hugging Face |
-| dmis-lab/biobert-v1.1 | ~110M | 512 tokens | Modelo base biomédico (MLM) | Apache 2.0 (según el repo original) | Hugging Face |
-| google-bert/bert-base-cased | ~110M | 512 tokens | Modelo base general en inglés | Apache 2.0 | Hugging Face |
+| NajafAli01/biobert_routing_runs | 108,3 M | no disponible (base: 512) | Accuracy 0,9833 en eval propio no documentado | no disponible | Hugging Face |
+| dmis-lab/biobert-base-cased-v1.2 | ~110 M | 512 | Resultados BioBERT publicados en NER/QA biomédico | Apache 2.0 (modelo base) | Hugging Face |
+| dmis-lab/biobert-v1.1 | ~110 M | 512 | Resultados BioBERT publicados en NER/QA biomédico | Apache 2.0 | Hugging Face |
+| google-bert/bert-base-cased | ~110 M | 512 | GLUE estándar publicado | Apache 2.0 | Hugging Face |
 
-La comparativa se limita a modelos base de la misma familia; no se dispone de datos de rendimiento comparables porque el ajuste fino no reporta benchmarks públicos ni dataset identificable.
+La comparativa con alternativas es aproximada: el modelo ajustado no publica resultados en benchmarks estándar, por lo que la comparación directa de rendimiento con los modelos base no es posible con los datos disponibles.
 
 ## Limitaciones y advertencias
 
-- La model card está generada automáticamente y contiene secciones sin completar ("More information needed"); no hay descripción de la tarea, las etiquetas ni el dataset.
-- El dataset de entrenamiento aparece como `None`, por lo que no se puede evaluar la calidad, el sesgo ni la representatividad de los datos.
-- Las métricas de 0,9867 de accuracy y F1 son sospechosamente altas y provienen de un conjunto de validación no descrito; podrían reflejar un problema trivial o un conjunto muy pequeño. No deben tomarse como indicador de rendimiento general.
-- La licencia no está disponible, lo que impide determinar si el uso comercial está permitido. El modelo base BioBERT se distribuye bajo Apache 2.0, pero el ajuste fino no declara licencia propia.
-- El modelo es monolingüe en inglés (heredado de BioBERT cased) y no está pensado para castellano ni para otros idiomas.
-- No hay información sobre sesgos; al ser un modelo biomédico ajustado con datos desconocidos, puede heredar sesgos de los corpus de PubMed y PMC.
-- Riesgo de alucinación no aplica en sentido generativo (es un clasificador), pero sí existe riesgo de clasificaciones erróneas en dominios alejados de los datos de entrenamiento.
-- El repositorio tiene 0 descargas y 0 valoraciones, y un tamaño de 5,2 GB que sugiere la presencia de checkpoints intermedios; conviene revisar el contenido antes de usarlo en producción.
-- No se recomienda su uso en producción sin validar previamente el modelo sobre un conjunto de datos propio y verificar la coherencia de las etiquetas.
+- La model card está generada automáticamente y contiene secciones sin completar ("More information needed"), incluyendo descripción, usos previstos y datos de entrenamiento.
+- El dataset de entrenamiento aparece como "None dataset" en la model card, por lo que no es posible verificar la naturaleza de las etiquetas, el dominio real ni la validez de las métricas reportadas.
+- La licencia no está especificada en los metadatos del Hub; no se puede asumir uso comercial sin consultar al autor, aunque el modelo base BioBERT es Apache 2.0.
+- Riesgo de sobreajuste y de alucinación de etiquetas fuera de la distribución de entrenamiento, dado que las métricas de validación (0,9833) provienen de un conjunto no documentado.
+- El idioma de entrenamiento no está declarado; el modelo base es en inglés, por lo que el rendimiento en castellano no está garantizado.
+- El tamaño del repositorio (7,8 GB) sugiere artefactos adicionales (checkpoints intermedios, optimizador) que pueden complicar la descarga y el despliegue; conviene inspeccionar los archivos antes de integrarlo en producción.
+- No se han publicado resultados de benchmarks independientes ni evaluaciones externas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/NajafAli01/biobert_routing_runs
-- Modelo base BioBERT v1.2: https://huggingface.co/dmis-lab/biobert-base-cased-v1.2
-- Repositorio BioBERT (DMIS-Lab): https://github.com/dmis-lab/biobert
-- Paper BioBERT: https://arxiv.org/abs/1901.08746
-- Librería transformers: https://github.com/huggingface/transformers
+- Modelo base: https://huggingface.co/dmis-lab/biobert-base-cased-v1.2
+- Paper de BioBERT (referencia del modelo base): https://arxiv.org/abs/1901.08746
+- Repositorio BioBERT: https://github.com/dmis-lab/biobert

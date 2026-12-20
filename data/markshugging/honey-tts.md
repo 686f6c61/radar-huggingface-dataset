@@ -2,102 +2,102 @@
 
 ## Resumen
 
-Honey TTS v1 es un modelo de síntesis de voz (text-to-speech) en inglés desarrollado por el usuario de Hugging Face markshugging, presentado como un fork experimental y destilado de Caramel-2 (de Cloudy Softwares Inc.), que a su vez se construye sobre VoxCPM2 de OpenBMB. El modelo está empaquetado en la librería MLX de Apple y optimizado específicamente para Apple Silicon, con el objetivo de reducir la latencia y el consumo de memoria de la inferencia TTS en equipos de consumo.
+Honey TTS 1.1 es un modelo de síntesis de voz (text-to-speech) en inglés desarrollado por `markshugging` como un fork experimental y destilado de Caramel-2 (de Cloudy Softwares Inc., que a su vez se basa en VoxCPM2 de OpenBMB). El modelo está optimizado para Apple Silicon mediante la librería MLX y pesos cuantizados a 8 bits, con el objetivo de reducir el coste computacional y la memoria necesaria para generar audio en equipos de consumo.
 
-La propuesta técnica se centra en dos optimizaciones: reducir el número de pasos del decodificador de flujo (*flow decoder*) de 15 a 6 mediante destilación entrenada con las propias salidas de Caramel-2, y cuantizar los pesos del transformer a 8 bits junto con una decodificación del vocoder por bloques para ahorrar memoria. Según el autor, en un MacBook Air con chip M4 esto se traduce en una generación 2,6 veces más rápida (de 1,23 s a 0,47 s por segundo de audio) y un 63 % menos de memoria MLX pico (de 4,77 GB a 1,76 GB).
+La innovación principal reside en la destilación del decodificador de flujo (flow decoder) de 15 pasos a 6 pasos, la cuantización de los pesos del transformer a 8 bits y la decodificación del vocoder por fragmentos. Según el autor, en un MacBook Air M4 esto se traduce en una generación 6,8 veces más rápida que Caramel-2 (39,0 s frente a 265,3 s para 16 prompts) con un 63 % menos de memoria MLX pico (1,76 GB frente a 4,82 GB).
 
-El modelo tiene 328 millones de parámetros, un tamaño de repositorio de 1,4 GB, licencia Apache 2.0 y soporte únicamente para inglés. Su relevancia radica en demostrar que es viable ejecutar TTS de calidad aceptable en portátiles Apple sin GPU dedicada, un nicho poco cubierto por los modelos TTS convencionales orientados a CUDA.
+El modelo tiene 327.998.528 parámetros, un tamaño de repositorio de 1,4 GB y licencia Apache 2.0. Su relevancia actual radica en que demuestra que es posible ejecutar TTS de calidad en hardware Apple Silicon con recursos muy limitados, abriendo la puerta a aplicaciones locales de voz sin depender de la nube.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | TTS basado en transformer con decodificador de flujo (flow decoder) y vocoder; derivado de Caramel-2 / VoxCPM2 (no se detalla la arquitectura interna exacta) |
-| Parametros totales | 327.998.528 (~328 M) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Pesos del transformer cuantizados a 8 bits (int8); decodificacion del vocoder por bloques |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache 2.0 (conservar NOTICE y acreditar a Cloudy en redistribuciones) |
-| Formato de pesos | safetensors (libreria MLX) |
+| Arquitectura | Transformer con decodificador de flujo (flow decoder) y vocoder; basada en VoxCPM2 vía Caramel-2 |
+| Parametros totales | 327.998.528 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | 8 bits (pesos del transformer cuantizados); cuantizacion adicional no especificada |
+| Idiomas soportados | Inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (librería MLX) |
 
 ## Arquitectura y entrenamiento
 
-Honey TTS hereda la arquitectura de Caramel-2, que a su vez parte de VoxCPM2 de OpenBMB. Según la model card, el componente clave es un decodificador de flujo que en Caramel-2 ejecuta 15 pasos por cada 160 ms de audio generado. El autor destiló este decodificador para que funcione en 6 pasos, entrenándolo con las propias salidas de Caramel-2 en una única GPU RTX 3090. Adicionalmente, cuantizó los pesos del transformer a 8 bits y modificó el vocoder para decodificar el audio en bloques, lo que reduce el pico de memoria.
+Honey TTS hereda la arquitectura de Caramel-2, que a su vez se construye sobre VoxCPM2 de OpenBMB. Se trata de un modelo de texto a voz compuesto por un transformer, un decodificador de flujo para la generación de características acústicas y un vocoder para la síntesis final de la onda de audio. El autor aplicó tres modificaciones técnicas clave: destilación del decodificador de flujo de 15 pasos a 6 pasos (realizada en una RTX 3090), cuantización de los pesos del transformer a 8 bits y decodificación del vocoder por fragmentos (chunked decoding).
 
-En cuanto a los datos de entrenamiento, el autor seleccionó y tokenizó prompts en inglés del subconjunto Emilia-YODAS de Amphion (listado como CC BY 4.0), accedido mediante un espejo CSV de Vyvo-Research cuya licencia no está especificada. No se indican el número total de tokens de entrenamiento, la composición completa del dataset ni si se emplearon técnicas de RLHF o DPO. El autor menciona haber colaborado con Claude Opus 5.5 y GPT-6.3 Astra en el código y la evaluación, sin detallar el proceso.
+En la versión 1.1 se añadió una técnica de condicionamiento por prefijo: el modelo recibe una grabación de su propia voz diciendo "You know what?" y continúa con el texto del usuario, de modo que solo se escucha la continuación. Esto reduce los fallos que ocurrían en el primer segundo de audio. Los pesos no cambiaron entre v1.0 y v1.1; solo se actualizó el código. Para el entrenamiento y la evaluación se seleccionaron y tokenizaron prompts en inglés del subconjunto Emilia-YODAS de Amphion (CC BY 4.0), accedido mediante un mirror CSV de Vyvo-Research cuya licencia no está especificada. El autor indica que trabajó con Claude Opus 5.5 y GPT-6.3 Astra en el código y la evaluación. No se dispone de información sobre el número de tokens de entrenamiento ni sobre el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) en inglés a partir de texto.
-- Control de voz, tono y semilla (*seed*), según se desprende de los ejemplos comparativos publicados.
-- Generación de audio en formato WAV, con muestras de voz disponibles en el repositorio.
-- Ejecución nativa en Apple Silicon mediante MLX.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión, audio de entrada ni modo *thinking*.
-- Capacidad multilingüe limitada al inglés.
+- Generación de voz (text-to-speech) en inglés a partir de texto.
+- Control de voz, tono y semilla de inicio (seed), según los ejemplos de benchmark del autor.
+- Generación de una sola toma (one take) por defecto, frente a las cuatro tomas de Caramel-2.
+- Condicionamiento por prefijo de audio propio para reducir fallos en el primer segundo.
+- Ejecución local en Apple Silicon mediante MLX.
+- No se documentan capacidades de clonación de voz, multilingüismo, tool calling ni agentes.
 
 ## Casos de uso
 
-- **Audiolibros y narración de contenido en macOS**: el modelo puede generar locuciones en inglés directamente en un MacBook sin GPU dedicada, gracias a su bajo consumo de memoria (1,76 GB pico) y a su latencia reducida (0,47 s por segundo de audio), lo que permite narrar textos largos en tiempo casi real.
-- **Prototipado de asistentes de voz en local**: desarrolladores que quieran integrar TTS en aplicaciones de escritorio para Apple Silicon pueden usar Honey TTS como motor local sin depender de APIs en la nube, manteniendo los datos en el dispositivo.
-- **Generación de avisos y notificaciones habladas**: en aplicaciones de productividad o accesibilidad, el modelo puede sintetizar mensajes cortos en inglés con baja latencia, adecuado para alertas en tiempo real.
-- **Investigación en destilación de modelos TTS**: el repositorio incluye el código de entrenamiento y el benchmark, lo que lo convierte en una referencia práctica para experimentar con reducción de pasos en decodificadores de flujo.
-- **Evaluación comparativa de TTS en hardware de consumo**: los ocho prompts de benchmark y las comparativas A/B con Caramel-2 permiten reproducir mediciones de latencia y memoria en equipos Apple, útil para equipos que evalúan motores TTS.
-- **Generación de voces para vídeos y demos técnicas**: las muestras publicadas (single takes y best-of-four) muestran que el modelo produce audio inteligible en inglés, suficiente para prototipos y contenido interno.
-- **Integración en pipelines de accesibilidad**: conversión de texto a voz para lectores de pantalla en inglés en entornos macOS, aprovechando la licencia Apache 2.0 para uso comercial.
+- Síntesis de voz local en Mac: el modelo está diseñado para ejecutarse en Apple Silicon con MLX, por lo que es adecuado para aplicaciones de escritorio que necesiten generar audio sin conexión a la nube y con un consumo de memoria pico de 1,76 GB.
+- Lectura de artículos y documentos: con 327 M de parámetros y generación rápida (39 s para 16 prompts en un M4 Air), permite convertir texto largo en audio en tiempo razonable para lectores de pantalla o podcasts locales.
+- Asistentes de voz en el borde (edge): al caber en un portátil de 16 GB, puede integrarse en asistentes personales que respondan con voz sin depender de APIs externas.
+- Prototipado de interfaces conversacionales: investigadores pueden generar muestras de audio rápidamente para evaluar diseños de diálogo o sistemas de interacción por voz.
+- Generación de avisos y notificaciones habladas: su baja latencia y huella de memoria lo hacen apto para sistemas que emiten mensajes de voz cortos en aplicaciones locales.
+- Evaluación comparativa de TTS destilados: sirve como referencia reproducible (con benchmark y pares de audio publicados) para estudiar el impacto de la destilación y la cuantización en calidad de voz.
+- Integración en pipelines de audio en macOS: mediante la librería MLX y el código publicado en GitHub, puede incorporarse a flujos de generación de contenido que requieran voz en inglés.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K, MOS, WER) en la información disponible. El autor sí publica mediciones propias de latencia y memoria en un MacBook Air con chip M4 (16 GB):
+El autor publica un benchmark comparativo frente a Caramel-2 en un MacBook Air M4 (16 GB) con 16 prompts:
 
-| Metrica | Caramel-2 | Honey TTS v1 |
+| Metrica | Honey TTS 1.1 | Caramel-2 |
 |---|---|---|
-| Tiempo por segundo de audio | 1,23 s | 0,47 s |
-| Memoria MLX pico | 4,77 GB | 1,76 GB |
-| Mejora relativa | — | 2,6x mas rapido; 63 % menos memoria |
+| Tiempo total (16 prompts) | 39,0 s | 265,3 s |
+| Memoria MLX pico | 1,76 GB | 4,82 GB |
+| Audio generado | 67,6 s | 71,0 s |
+| Tomas por prompt | 1 | 4 (selecciona una) |
+| Velocidad relativa | 6,8× más rápido | — |
+| Diferencia por segundo de audio | 6,5× | — |
 
-Estas cifras provienen de ocho prompts medidos con una sola toma por prompt tras cargar cada modelo, según el archivo `benchmark.json` del repositorio. No se reportan métricas de calidad subjetiva (MOS) ni de inteligibilidad (WER).
+En la versión 1.0, con una toma cada uno, el autor reporta 2,6× de rendimiento de audio. No se han publicado resultados de benchmarks estándar (MOS, WER, MMLU, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- **VRAM/memoria estimada**: el autor reporta 1,76 GB de memoria MLX pico en inferencia con los pesos cuantizados a 8 bits; el repositorio ocupa 1,4 GB.
-- **GPU recomendadas**: específicamente Apple Silicon (probado en M4 MacBook Air de 16 GB). No hay soporte documentado para CUDA ni ROCm.
-- **Consumer GPU**: cabe holgadamente en cualquier Mac con Apple Silicon y 8 GB o más de memoria unificada; no está pensado para GPUs NVIDIA/AMD.
-- **Opciones de despliegue**: librería MLX (requisito del modelo); el autor proporciona instrucciones para ejecutarlo en Mac en el repositorio de GitHub. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- **Latencia y throughput**: 0,47 s de cómputo por segundo de audio en M4 MacBook Air, según la medición del autor.
+- VRAM/memoria estimada para inferencia: aproximadamente 1,76 GB de memoria MLX pico en el benchmark del autor (cuantización de 8 bits).
+- GPU recomendadas: Apple Silicon (M4 MacBook Air de 16 GB en el benchmark). El entrenamiento de la destilación se realizó en una RTX 3090.
+- Cabe en GPU de consumo: sí, en equipos Apple Silicon; no se documenta soporte para GPU NVIDIA en inferencia (la librería es MLX).
+- Opciones de despliegue: MLX (librería principal); el código de ejecución está en el repositorio de GitHub del autor. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 39,0 s para 16 prompts (67,6 s de audio) en un M4 MacBook Air, tras un calentamiento previo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento (benchmark autor) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Honey TTS v1 | ~328 M | no disponible | 0,47 s/s audio; 1,76 GB pico (M4) | Apache 2.0 | Hugging Face, MLX |
-| Caramel-2 | no disponible | no disponible | 1,23 s/s audio; 4,77 GB pico (M4) | no disponible en la informacion | Hugging Face (naklecha/caramel-2) |
-| VoxCPM2 (OpenBMB) | no disponible | no disponible | no disponible | no disponible en la informacion | GitHub (OpenBMB/VoxCPM) |
-
-La comparativa se limita a los modelos citados en la model card. No se dispone de datos de otros motores TTS (por ejemplo, Piper, Coqui o XTTS) en la información proporcionada, por lo que no se incluyen.
+| Honey TTS 1.1 | 327.998.528 | No disponible | 39,0 s / 16 prompts; 1,76 GB pico | Apache 2.0 | Hugging Face (MLX) |
+| Caramel-2 | No disponible | No disponible | 265,3 s / 16 prompts; 4,82 GB pico | No disponible en la información | Hugging Face |
+| VoxCPM2 | No disponible | No disponible | No disponible | No disponible en la información | GitHub (OpenBMB) |
 
 ## Limitaciones y advertencias
 
-- **Solo inglés**: el modelo no soporta otros idiomas según los metadatos.
-- **Calidad variable**: el propio autor reconoce que algunas tomas individuales suenan peor en la v1 y que en tres ejemplos difíciles fue necesario generar cuatro tomas y elegir la mejor automáticamente.
-- **Riesgo de alucinación y artefactos**: no se documentan métricas de inteligibilidad ni de fidelidad al texto; en TTS, los errores de pronunciación o de prosodia son habituales y no están cuantificados aquí.
-- **Dependencia de Apple Silicon**: al estar empaquetado en MLX, no es ejecutable directamente en CUDA ni en CPU genérica sin adaptación.
-- **Licencia y atribución**: Apache 2.0 exige conservar el archivo NOTICE y acreditar a Cloudy en redistribuciones; el dataset Emilia-YODAS es CC BY 4.0, pero el espejo CSV usado no especifica licencia, lo que introduce una incertidumbre legal sobre los datos de entrenamiento.
-- **Modelo experimental**: se describe como un fork experimental (v1) con 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en producción ni de mantenimiento continuado.
-- **Sesgos**: no se documentan sesgos demográficos, de acento ni de género en las voces generadas; al entrenarse con un subconjunto de Emilia-YODAS en inglés, es probable que herede los sesgos de ese corpus.
-- **Contexto y longitud de entrada**: no se especifica la longitud máxima de texto por generación ni el comportamiento con entradas largas.
+- Solo soporta inglés; no hay evidencia de capacidades multilingües.
+- El autor reconoce pérdida de calidad frente a Caramel-2 y que una sola toma puede salir mal.
+- El modelo está orientado a Apple Silicon (MLX); no se documenta soporte para otras plataformas de inferencia.
+- La licencia Apache 2.0 exige mantener el archivo NOTICE y dar crédito a Cloudy al redistribuir.
+- El dataset de entrenamiento proviene de Emilia-YODAS (CC BY 4.0) a través de un mirror CSV cuya licencia no está especificada, lo que introduce una incertidumbre legal sobre los datos.
+- Es un fork experimental con solo 80 descargas y 1 like; no hay garantías de mantenimiento ni de robustez en producción.
+- No se dispone de información sobre sesgos, tasas de alucinación (en TTS, artefactos o pronunciación incorrecta) ni límites de longitud de texto.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/markshugging/honey-tts
-- Muestras de voz: https://huggingface.co/markshugging/honey-tts/tree/main/samples
-- Repositorio de código y benchmark: https://github.com/markschroedr/honey-tts
-- Benchmark JSON: https://github.com/markschroedr/honey-tts/blob/main/benchmark.json
-- Código de entrenamiento: https://github.com/markschroedr/honey-tts/tree/main/training
+- Hugging Face: https://huggingface.co/markshugging/honey-tts
+- Repositorio GitHub: https://github.com/markschroedr/honey-tts
+- Benchmark v1.1: https://github.com/markschroedr/honey-tts/blob/v1.1.0/benchmark-v1.1.json
+- Benchmark v1.0: https://github.com/markschroedr/honey-tts/blob/v1.1.0/benchmark.json
+- Código de entrenamiento: https://github.com/markschroedr/honey-tts/tree/v1.1.0/training
 - Modelo base Caramel-2: https://huggingface.co/naklecha/caramel-2
-- Página de Caramel-2 (Cloudy): https://cloudy.so/caramel
-- Repositorio VoxCPM2 (OpenBMB): https://github.com/OpenBMB/VoxCPM
-- Dataset Emilia-YODAS: https://huggingface.co/datasets/amphion/Emilia-Dataset
-- Espejo CSV de Emilia-YODAS en inglés: https://huggingface.co/datasets/Vyvo-Research/emilia-yodas-en-csv
-- Licencia Apache 2.0 del modelo: https://huggingface.co/markshugging/honey-tts/blob/main/LICENSE
-- Archivo NOTICE: https://huggingface.co/markshugging/honey-tts/blob/main/NOTICE
+- Cloudy / Caramel: https://cloudy.so/caramel
+- VoxCPM2 (OpenBMB): https://github.com/OpenBMB/VoxCPM
+- Dataset Emilia: https://huggingface.co/datasets/amphion/Emilia-Dataset
+- Mirror CSV Emilia-YODAS: https://huggingface.co/datasets/Vyvo-Research/emilia-yodas-en-csv
+- Licencia: https://huggingface.co/markshugging/honey-tts/blob/main/LICENSE
+- NOTICE: https://huggingface.co/markshugging/honey-tts/blob/main/NOTICE

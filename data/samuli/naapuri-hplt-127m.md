@@ -2,57 +2,60 @@
 
 ## Resumen
 
-naapuri-hplt-127M es un modelo de embeddings de frases en finés orientado a búsqueda densa, desarrollado por el usuario samuli y construido mediante fine-tuning de HPLT BERT 2.0 Finnish (HPLT/hplt_bert_base_2_0_fin-Latn). Convierte consultas y documentos en vectores de 768 dimensiones de forma que textos con significado similar quedan próximos en el espacio vectorial. El nombre proviene del finés "naapuri" (vecino), en referencia a la búsqueda del vecino más cercano.
+naapuri-hplt-127M es un modelo de embeddings orientado a busqueda semantica en finlandes, desarrollado por el usuario samuli y construido sobre el modelo base HPLT/hplt_bert_base_2_0_fin-Latn. Se trata de un BERT de 12 capas con 127 millones de parametros que transforma consultas y documentos en vectores densos de 768 dimensiones, de modo que textos con significado similar quedan proximos en el espacio vectorial. El nombre proviene del finlandes "naapuri" (vecino), en referencia a la tarea de encontrar el vecino mas cercano.
 
-El modelo tiene 127,5 millones de parámetros, 12 capas y una ventana de lectura de 512 tokens (aproximadamente 280 palabras en finés). Su relevancia actual radica en que ofrece un equilibrio entre precisión y coste computacional: alcanza un nDCG@10 medio de 0,764 en 13 conjuntos de evaluación en finés, superando a modelos multilingües más grandes como multilingual-e5-base (278M, 0,741) o gte-multilingual-base (305M, 0,738), y quedando por encima de EmbeddingGemma 2 (744M, 0,680) o Qwen3-Embedding-0.6B (596M, 0,654).
+El modelo resuelve el problema de recuperacion de informacion (retrieval) en finlandes, un idioma con menos recursos que el ingles y donde los modelos multilingues genericos rinden peor. Es relevante porque ofrece un equilibrio entre tamano reducido (127M de parametros, apto para CPU y GPU consumer) y un rendimiento competitivo frente a modelos multilingues mas grandes como multilingual-e5-base (278M) o gte-multilingual-base (305M), superandolos en la media de nDCG@10 sobre una bateria de benchmarks finlandeses.
 
-Está publicado bajo licencia Apache 2.0, con pesos en safetensors y exportación ONNX, y se integra con la librería sentence-transformers. Su público objetivo son equipos que construyen sistemas de búsqueda, recuperación aumentada (RAG) o similitud semántica sobre corpus en finés y, en menor medida, bilingües finés-inglés.
+La ficha se apoya en los datos publicados por el autor en la model card y en el model-index del Hub. El modelo se distribuye con licencia Apache 2.0, soporta finlandes e ingles, y esta disponible en formatos safetensors y ONNX dentro de la libreria sentence-transformers.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | BERT de 12 capas (transformer encoder bidireccional), salida de 768 dimensiones |
-| Parametros totales | 127.507.200 (127,5M) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 512 tokens (unos 280 palabras en finés) |
-| Tipos de cuantizacion | No disponible (el repo incluye exportación ONNX; no se detallan tipos de cuantización) |
-| Idiomas soportados | Finés (fi) e inglés (en) |
+| Arquitectura | BERT de 12 capas (transformer encoder), modelo base HPLT/hplt_bert_base_2_0_fin-Latn |
+| Parametros totales | 127.507.200 (127M) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 512 tokens (unos 280 palabras en finlandes) |
+| Tipos de cuantizacion | no disponible (el Hub incluye variante cuantizada del modelo base; no se detalla el esquema) |
+| Idiomas soportados | finlandes (fi), ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors y ONNX |
+| Formato de pesos | safetensors, ONNX |
+| Dimension de embedding | 768 |
+| Libreria | sentence-transformers (requiere trust_remote_code=True) |
+| Tamano del repo | 1.1 GB |
+| Pipeline | sentence-similarity / feature-extraction |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un BERT base de 12 capas y 127,5 millones de parámetros derivado de HPLT BERT 2.0 Finnish, un modelo de lenguaje enmascarado entrenado por el proyecto HPLT sobre grandes volúmenes de texto en finés. La arquitectura requiere código propio del modelo base, por lo que es necesario cargarlo con `trust_remote_code=True` en sentence-transformers. Las consultas y los documentos se codifican de la misma forma, sin prefijos diferenciados, y la salida es un vector de 768 dimensiones por texto.
+El modelo es un BERT de 12 capas con 127M de parametros, derivado del modelo base HPLT/hplt_bert_base_2_0_fin-Latn. La arquitectura HPLT BERT incluye codigo de modelo propio, por lo que la carga requiere `trust_remote_code=True` en sentence-transformers. El modelo produce embeddings de 768 dimensiones y se utiliza para similitud de frases y recuperacion densa. Consultas y documentos se codifican de la misma forma, sin prefijos especiales.
 
-El fine-tuning se realizó para tareas de recuperación densa en finés, según la model card ("Fine-tuned fr...", texto truncado en la información disponible). Los datos concretos de entrenamiento (número de tokens, composición del dataset, uso de pérdidas contrastivas, hard negatives o destilación) no están disponibles en la información proporcionada. Tampoco se detallan innovaciones técnicas adicionales como decodificación especulativa o atención lineal; el modelo es un encoder estándar de atención completa.
+La informacion disponible no detalla el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o ajuste contrastivo especifico. La model card solo indica que el modelo esta construido sobre el BERT finlandes de HPLT y que se evaluo con un script propio sobre una bateria de benchmarks de retrieval en finlandes e ingles. Para documentos mas largos que 512 tokens, el autor recomienda dividir en ventanas solapadas de hasta 512 tokens, codificar cada ventana y puntuar el documento por su mejor ventana; en FSLDR (paginas web largas) esto eleva el nDCG@10 de 0,393 (primeros 512 tokens) a 0,776.
 
 ## Capacidades
 
-- Generación de embeddings de frases y documentos de 768 dimensiones para similitud semántica y búsqueda densa.
-- Recuperación de pasajes y respuestas en finés (evaluado en Belebele, WebFAQ, MIRACL reducido, FSLDR y otros).
-- Búsqueda bilingüe finés-inglés: preguntas en inglés recuperan pasajes en finés y viceversa (Belebele en→fi y fi→en).
-- Similitud de paráfrasis (corpus de paráfrasis de Turku).
-- Búsqueda en dominios especializados: textos legales (Finlex), registros bibliográficos y de archivo (Finna) y preguntas del Parlamento finés (sukkela-questions).
-- Codificación de consultas naturales, por palabras clave y parafraseadas, sin necesidad de prefijos distintos.
-- No es un modelo generativo: no produce texto, no tiene tool calling, ni modo de razonamiento, ni capacidades multimodales.
+- Generacion de embeddings densos de 768 dimensiones para consultas y documentos, orientados a busqueda semantica y similitud de frases.
+- Recuperacion de informacion (retrieval) en finlandes e ingles, incluyendo recuperacion cruzada en->fi y fi->en.
+- Similitud de frases y deteccion de parafrasis (evaluado en el corpus de parafrasis de Turku).
+- Busqueda sobre documentos largos mediante la estrategia de ventanas solapadas descrita por el autor.
+- Soporte de busqueda por palabras clave y consultas parafraseadas (evaluado en sukkela-questions).
+- No dispone de capacidades generativas, de tool calling, de agentes ni multimodales: es exclusivamente un modelo de embeddings.
+- Salida en formatos safetensors y ONNX, compatible con sentence-transformers y con endpoints del Hub.
 
 ## Casos de uso
 
-- Búsqueda semántica en sitios web y portales en finés: el modelo codifica las consultas de los usuarios y los documentos indexados en vectores de 768 dimensiones, permitiendo recuperar resultados por significado y no solo por coincidencia léxica, con un nDCG@10 de 0,764 de media en los conjuntos evaluados.
-- RAG sobre documentación corporativa o administración pública finlandesa: con 512 tokens de ventana se indexan fragmentos de normativa (Finlex) y actas parlamentarias; el modelo obtiene 0,722 en consultas legales en lenguaje natural y 0,868 en preguntas naturales sobre el Parlamento.
-- Atención al cliente y FAQ automatizadas: en el conjunto WebFAQ (7.355 preguntas) logra 0,770, por lo que puede emparejar preguntas de usuarios con respuestas de una base de conocimiento en finés.
-- Búsqueda bilingüe finés-inglés: equipos que mantienen documentación en inglés pero atienden consultas en finés pueden usar el mismo índice vectorial; el modelo obtiene 0,764 en preguntas inglesas recuperando pasajes finlandeses y 0,829 en el sentido inverso.
-- Búsqueda en catálogos bibliográficos y de archivo: con 0,796 en títulos de Finna, es adecuado para sistemas de descubrimiento que emparejan títulos con registros de bibliotecas y archivos.
-- Deduplicación y agrupación de textos: la similitud de paráfrasis (0,855 en el corpus de Turku) permite detectar noticias duplicadas, reclamaciones repetidas o documentos casi idénticos en corpus finlandeses.
-- Clasificación y enrutamiento por similitud: los embeddings pueden alimentar clasificadores ligeros (k-NN, regresión logística) para enrutar tickets o moderar contenido sin entrenar un modelo grande.
-- Búsqueda sobre documentos largos con ventanas solapadas: para textos que superan los 512 tokens, se dividen en fragmentos solapados y se indexan por separado; el modelo obtiene 0,393 en FSLDR (consulta contra documento web largo), el mejor resultado de la comparativa.
+- Busqueda semantica en sitios web finlandeses: indexar documentos con el modelo y recuperar los fragmentos mas relevantes para una consulta en finlandes, aprovechando el buen rendimiento en Belebele fi (nDCG@10 de 0,908) y WebFAQ fi (0,770).
+- RAG (retrieval-augmented generation) sobre corpus en finlandes: usar el modelo como recuperador denso en un pipeline RAG, codificando chunks de hasta 512 tokens y recuperando los mas cercanos a la pregunta del usuario antes de pasarlos a un LLM generador.
+- Busqueda bilingue en->fi y fi->en: recuperar pasajes en finlandes a partir de consultas en ingles (nDCG@10 de 0,764 en Belebele en->fi) o viceversa (0,829 en fi->en), util en organizaciones con documentacion mixta.
+- Deduplicacion y agrupacion de documentos: codificar grandes colecciones y agrupar por similitud coseno para detectar duplicados o contenidos casi identicos, gracias a los embeddings de 768 dimensiones y al bajo coste de inferencia de un modelo de 127M.
+- Busqueda en documentacion legal y administrativa finlandesa: el modelo obtiene 0,722 en Finlex lay y 0,796 en titulos de Finna, por lo que es adecuado para recuperar normativa o registros bibliograficos finlandeses.
+- Deteccion de parafrasis y similitud de preguntas: con 0,855 en el corpus de parafrasis de Turku y 0,868-0,870 en sukkela-questions (natural y keywords), sirve para emparejar preguntas de usuarios con respuestas frecuentes o FAQ.
+- Despliegue en entornos con recursos limitados: al ser un modelo de 127M, puede ejecutarse en CPU o en GPU consumer para servicios de busqueda de baja latencia, sin necesidad de hardware de datacenter.
 
 ## Benchmarks y rendimiento
 
-Resultados de búsqueda densa medidos en nDCG@10 (mayor es mejor), documentos leídos hasta 512 tokens, ejecutados por el autor con el mismo script y los prompts propios de cada modelo:
+Resultados declarados por el autor (nDCG@10, mayor es mejor, recuperacion densa con documentos leidos hasta 512 tokens; todos los modelos ejecutados con el mismo script y sus propios prompts de consulta y documento). Los valores no estan verificados de forma independiente (verified: false en el model-index).
 
-| Modelo | Parametros | Media | Belebele | Belebele en | Belebele en→fi | Belebele fi→en | MIRACL* | WebFAQ | FSLDR* | Paraphrase | Finlex lay | Finna titles | SQ natural | SQ keywords | SQ paraphrased |
+| Modelo | Parametros | Media | Belebele fi | Belebele en | Belebele en→fi | Belebele fi→en | MIRACL fi* | WebFAQ fi | FSLDR fi* | Paraphrase | Finlex lay | Finna titles | SQ natural | SQ keywords | SQ paraphrased |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | naapuri-bge-m3-568M | 568M | 0,825 | 0,943 | 0,960 | 0,932 | 0,921 | 0,765 | 0,800 | 0,361 | 0,913 | 0,708 | 0,792 | 0,933 | 0,903 | 0,795 |
 | bge-m3 | 568M | 0,801 | 0,933 | 0,956 | 0,915 | 0,905 | 0,774 | 0,799 | 0,338 | 0,901 | 0,690 | 0,749 | 0,888 | 0,835 | 0,726 |
@@ -60,89 +63,57 @@ Resultados de búsqueda densa medidos en nDCG@10 (mayor es mejor), documentos le
 | multilingual-e5-base | 278M | 0,741 | 0,917 | 0,958 | 0,878 | 0,795 | 0,734 | 0,761 | 0,310 | 0,833 | 0,495 | 0,679 | 0,848 | 0,789 | 0,631 |
 | gte-multilingual-base | 305M | 0,738 | 0,897 | 0,946 | 0,892 | 0,854 | 0,736 | 0,702 | 0,293 | 0,812 | 0,626 | 0,685 | 0,814 | 0,741 | 0,596 |
 | multilingual-e5-small | 118M | 0,694 | 0,883 | 0,949 | 0,777 | 0,691 | 0,730 | 0,713 | 0,284 | 0,754 | 0,460 | 0,656 | 0,842 | 0,758 | 0,519 |
-| EmbeddingGemma 2 | 744M† | 0,680 | 0,884 | 0,946 | 0,893 | 0,841 | 0,704 | 0,693 | 0,271 | 0,672 | 0,412 | 0,651 | 0,721 | 0,705 | 0,446 |
-| sukkela-33M (estatico) | 33M | 0,678 | 0,884 | 0,883 | 0,799 | 0,810 | 0,499 | 0,632 | 0,406 | 0,783 | 0,429 | 0,670 | 0,799 | 0,689 | 0,535 |
-| Qwen3-Embedding-0.6B | 596M | 0,654 | 0,855 | 0,958 | 0,799 | 0,659 | 0,703 | 0,678 | 0,278 | 0,703 | 0,417 | 0,628 | 0,750 | 0,694 | 0,375 |
-| snowflake-arctic-embed-m-v2.0 | 305M | 0,597 | 0,773 | 0,950 | 0,729 | 0,543 | 0,690 | 0,638 | 0,224 | 0,677 | 0,393 | 0,624 | 0,628 | 0,587 | 0,302 |
-| granite-embedding-107m-multilingual | 107M | 0,541 | 0,726 | 0,922 | 0,752 | 0,627 | 0,657 | 0,582 | 0,185 | 0,639 | 0,209 | 0,517 | 0,522 | 0,471 | 0,224 |
+| EmbeddingGemma 2 | 744M† | 0,680 | 0,884 | 0,946 | 0,893 | 0,841 | 0,704 | 0,693 | 0,271 | 0,672 | 0,412 | 0,651 | 0,721 | 0,705 | no disponible |
 
-Composición de los conjuntos de evaluación:
-
-| Conjunto | Consultas | Tarea |
-|---|---:|---|
-| Belebele | 900 | pregunta → pasaje (finés) |
-| Belebele en | 900 | lo mismo en inglés |
-| Belebele en→fi | 900 | pregunta en inglés → pasaje en finés |
-| Belebele fi→en | 900 | pregunta en finés → pasaje en inglés |
-| MIRACL* | 1.000 | pregunta humana → párrafo de Wikipedia |
-| WebFAQ | 7.355 | pregunta de FAQ → respuesta |
-| FSLDR* | 225 | consulta → documento web largo |
-| Paraphrase | 6.651 | frase → su paráfrasis (corpus de paráfrasis de Turku) |
-| Finlex lay | 90 | pregunta en lenguaje natural → texto legal |
-| Finna titles | 1.500 | título → registro de biblioteca o archivo (interno) |
-| SQ natural | 325 | pregunta → pasaje legal o parlamentario (sukkela-questions) |
-| SQ keywords | 323 | lo mismo, consultas por palabras clave |
-| SQ paraphrased | 318 | lo mismo, preguntas parafraseadas |
-
-Notas de la model card: † EmbeddingGemma 2 cuenta sus partes de imagen y audio; la búsqueda de texto usa menos parámetros. \* MIRACL usa un corpus reducido, no los 1,9 millones de pasajes oficiales. FSLDR usa las consultas de desarrollo, sus documentos y 10.000 documentos aleatorios adicionales. Las consultas de sukkela-questions (SQ) fueron escritas por un LLM con un estilo cercano a los datos de entrenamiento, lo que puede favorecer a este modelo.
-
-Comparativa de velocidad (16 hilos de un Intel i9-9920X, textos cortos en finés de 33 palabras de media, batch 32):
-
-| Modelo | Tipo | Parametros | nDCG@10 medio | Documentos por segundo en CPU |
-|---|---|---:|---:|---:|
-| naapuri-hplt-127M | transformer | 127M | 0,764 | 26 |
-| naapuri-bge-m3-568M | transformer | 568M | 0,825 | 16 |
-| sukkela-33M | estático | 33M | 0,678 | 6.824 |
-| sukkela-16M | estático | 16M | 0,663 | 7.888 |
-| sukkela-8M | estático | 8M | 0,648 | 7.200 |
+Notas del autor: * MIRACL con corpus reducido y FSLDR con consultas de dev y 10.000 distractores. † El tamano de EmbeddingGemma 2 aparece marcado con daga en la tabla original; la fila de SQ paraphrased no esta en el extracto disponible. En FSLDR, la estrategia de ventanas solapadas eleva el nDCG@10 de naapuri-hplt-127M de 0,393 a 0,776.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. Con 127,5 millones de parámetros en fp32 los pesos ocupan unos 510 MB; en fp16 unos 255 MB; en int8 unos 128 MB (estimación a partir del número de parámetros, no publicada por el autor).
-- GPU recomendadas: no disponible. Por tamaño, cualquier GPU con al menos 1-2 GB de VRAM libre puede ejecutar el modelo en fp16; no se especifican modelos concretos.
-- Cabe en GPU de consumo: sí, por tamaño de pesos (127M de parámetros) es viable en tarjetas de consumo con poca VRAM, aunque la información no detalla pruebas en modelos concretos como RTX 4090.
-- Opciones de despliegue: sentence-transformers (requiere `trust_remote_code=True`), exportación ONNX incluida en el repositorio; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: en CPU (16 hilos de Intel i9-9920X, textos de 33 palabras, batch 32) procesa 26 documentos por segundo. No hay datos de throughput en GPU.
+- VRAM estimada para inferencia: un modelo de 127M de parametros en precision completa (fp32) ocupa aproximadamente 0,5 GB de pesos; en fp16/bf16 unos 0,25 GB; en cuantizacion de 8 bits unos 0,13 GB. A esto hay que sumar el coste de activaciones y del tokenizador, por lo que la inferencia cabe comodamente en menos de 1 GB de VRAM en fp32.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es sobrada; tambien es viable en CPU para cargas moderadas. En datacenter, A100 o H100 no son necesarias para inferencia individual, aunque pueden usarse para indexar corpus grandes en paralelo.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU con al menos 1 GB de VRAM, y tambien en CPU.
+- Opciones de despliegue: sentence-transformers (libreria nativa, requiere trust_remote_code=True), ONNX Runtime (el repo incluye pesos ONNX), y endpoints del Hub (el modelo esta marcado como endpoints_compatible). No se indica soporte explicito para vLLM, llama.cpp, Ollama ni TGI, que estan orientados a modelos generativos.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada. Por el tamano (127M, 12 capas, contexto de 512 tokens), se espera una latencia baja en GPU consumer y aceptable en CPU, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | nDCG@10 medio | Licencia | Disponibilidad |
-|---|---:|---|---:|---|---|
-| naapuri-hplt-127M | 127M | 512 tokens | 0,764 | Apache 2.0 | Hugging Face (sentence-transformers, ONNX) |
-| naapuri-bge-m3-568M | 568M | no disponible (modelo derivado de bge-m3) | 0,825 | no disponible en la información | Hugging Face |
-| bge-m3 | 568M | no disponible en la información | 0,801 | no disponible en la información | Hugging Face (BAAI) |
-| multilingual-e5-base | 278M | no disponible en la información | 0,741 | no disponible en la información | Hugging Face (intfloat) |
-| gte-multilingual-base | 305M | no disponible en la información | 0,738 | no disponible en la información | Hugging Face (Alibaba-NLP) |
-| multilingual-e5-small | 118M | no disponible en la información | 0,694 | no disponible en la información | Hugging Face (intfloat) |
-| EmbeddingGemma 2 | 744M (total, incluye imagen y audio) | no disponible en la información | 0,680 | no disponible en la información | Hugging Face (google) |
-| sukkela-33M | 33M (estático) | no disponible en la información | 0,678 | no disponible en la información | Hugging Face |
-| Qwen3-Embedding-0.6B | 596M | no disponible en la información | 0,654 | no disponible en la información | Hugging Face (Qwen) |
-| granite-embedding-107m-multilingual | 107M | no disponible en la información | 0,541 | no disponible en la información | Hugging Face (IBM) |
+| Modelo | Parametros | Contexto | Media nDCG@10 (bateria del autor) | Licencia | Idiomas | Disponibilidad |
+|---|---:|---:|---:|---|---|---|
+| naapuri-hplt-127M | 127M | 512 tokens | 0,764 | Apache 2.0 | fi, en | Hugging Face (safetensors, ONNX) |
+| multilingual-e5-small | 118M | no disponible | 0,694 | no disponible en la informacion | multilingue | Hugging Face |
+| multilingual-e5-base | 278M | no disponible | 0,741 | no disponible en la informacion | multilingue | Hugging Face |
+| gte-multilingual-base | 305M | no disponible | 0,738 | no disponible en la informacion | multilingue | Hugging Face |
+| bge-m3 | 568M | no disponible | 0,801 | no disponible en la informacion | multilingue | Hugging Face |
+| naapuri-bge-m3-568M | 568M | no disponible | 0,825 | no disponible en la informacion | fi, en (segun nombre) | Hugging Face |
 
-Frente a su alternativa más directa por tamaño, multilingual-e5-small (118M, 0,694), naapuri-hplt-127M gana 0,070 puntos de media y destaca especialmente en dominios finlandeses (Finlex lay 0,722 frente a 0,460; Finna titles 0,796 frente a 0,656). Frente a modelos multilingües de 278-305M, también supera en media, aunque pierde en Belebele en inglés y en MIRACL reducido. La versión naapuri-bge-m3-568M (0,825) es la única de la comparativa que lo supera con claridad, a costa de 4,5 veces más parámetros y un throughput en CPU de 16 frente a 26 documentos por segundo.
+La comparativa muestra que naapuri-hplt-127M, con 127M de parametros, supera en media a multilingual-e5-small (118M, 0,694), multilingual-e5-base (278M, 0,741) y gte-multilingual-base (305M, 0,738), y queda por debajo de bge-m3 (568M, 0,801) y de naapuri-bge-m3-568M (568M, 0,825). Destaca especialmente en Finlex lay (0,722 frente a 0,690 de bge-m3 y 0,495 de e5-base) y en Finna titles (0,796 frente a 0,749 de bge-m3). En MIRACL fi queda por debajo de los modelos multilingues grandes (0,592 frente a 0,734-0,774). Los datos de contexto y licencia de los modelos comparados no aparecen en la informacion proporcionada y se marcan como no disponibles.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos específicos en la información proporcionada. Al estar especializado en finés y entrenado sobre corpus finlandeses, su comportamiento en otros idiomas es limitado.
-- Riesgo de alucinación: no aplica en el sentido generativo (es un encoder), pero los embeddings pueden producir falsos positivos de similitud en dominios fuera de su distribución de entrenamiento.
-- Limitaciones de contexto: la ventana es de 512 tokens (unos 280 palabras en finés); los documentos más largos deben dividirse en ventanas solapadas, lo que puede fragmentar información.
-- Limitaciones de idioma: el soporte declarado es finés e inglés; en Belebele en inglés obtiene 0,831, notablemente inferior a su resultado en finés (0,908), por lo que la búsqueda monolingüe en inglés es un punto débil.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución; no se indican restricciones adicionales.
-- Caveats para producción: requiere `trust_remote_code=True`, lo que implica ejecutar código del repositorio; conviene auditar ese código antes de desplegar. El conjunto MIRACL evaluado es reducido (no el corpus oficial de 1,9 millones de pasajes) y las consultas de sukkela-questions fueron generadas por un LLM con un estilo cercano a los datos de entrenamiento, lo que puede inflar los resultados en ese subconjunto. No hay datos publicados de rendimiento en GPU ni de cuantización.
+- Cobertura linguistica limitada: solo finlandes e ingles; no esta pensado para otros idiomas y su rendimiento fuera de esos dos no esta evaluado.
+- Ventana de contexto de 512 tokens (unos 280 palabras en finlandes): los documentos mas largos requieren la estrategia de ventanas solapadas; sin ella, el rendimiento en paginas largas cae notablemente (0,393 frente a 0,776 en FSLDR).
+- Resultados no verificados de forma independiente: el model-index marca los valores como `verified: false`; todos los benchmarks fueron ejecutados por el autor con su propio script.
+- Rendimiento inferior en recuperacion sobre corpus grandes y ruidosos: en MIRACL fi (corpus reducido) obtiene 0,592, por debajo de modelos multilingues mas grandes como e5-base (0,734) o bge-m3 (0,774).
+- Requiere `trust_remote_code=True` por el codigo de arquitectura propio de HPLT BERT, lo que implica ejecutar codigo remoto al cargar el modelo; conviene revisar el codigo antes de usarlo en produccion.
+- Licencia Apache 2.0: permite uso comercial con atribucion y sin garantias; no se indican restricciones adicionales en la informacion disponible.
+- Sesgos conocidos: no disponible en la informacion proporcionada. Al ser un modelo de embeddings entrenado sobre datos finlandeses, puede heredar sesgos de las fuentes de entrenamiento del BERT base de HPLT.
+- Riesgo de alucinacion: no aplica directamente al ser un modelo de embeddings sin generacion de texto; el riesgo se traslada al sistema que consuma los resultados de recuperacion.
+- Numero de descargas muy bajo (100) y 0 likes en el momento de la consulta: modelo poco adoptado, con menor comunidad y soporte que alternativas establecidas.
+- No se detallan tipos de cuantizacion ni requisitos de hardware oficiales; las estimaciones de VRAM son calculos basados en el numero de parametros, no datos publicados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/samuli/naapuri-hplt-127M
 - Modelo base: https://huggingface.co/HPLT/hplt_bert_base_2_0_fin-Latn
-- naapuri-bge-m3-568M: https://huggingface.co/samuli/naapuri-bge-m3-568M
-- bge-m3: https://huggingface.co/BAAI/bge-m3
-- multilingual-e5-base: https://huggingface.co/intfloat/multilingual-e5-base
-- multilingual-e5-small: https://huggingface.co/intfloat/multilingual-e5-small
-- gte-multilingual-base: https://huggingface.co/Alibaba-NLP/gte-multilingual-base
-- EmbeddingGemma 2: https://huggingface.co/google/embeddinggemma-2
-- sukkela-33M: https://huggingface.co/samuli/sukkela-33M
-- sukkela-16M: https://huggingface.co/samuli/sukkela-16M
-- sukkela-8M: https://huggingface.co/samuli/sukkela-8M
-- Qwen3-Embedding-0.6B: https://huggingface.co/Qwen/Qwen3-Embedding-0.6B
-- snowflake-arctic-embed-m-v2.0: https://huggingface.co/Snowflake/snowflake-arctic-embed-m-v2.0
-- granite-embedding-107m-multilingual: https://huggingface.co/ibm-granite/granite-embedding-107m-multilingual
+- Modelo comparado naapuri-bge-m3-568M: https://huggingface.co/samuli/naapuri-bge-m3-568M
+- Modelo comparado bge-m3: https://huggingface.co/BAAI/bge-m3
+- Modelo comparado multilingual-e5-base: https://huggingface.co/intfloat/multilingual-e5-base
+- Modelo comparado multilingual-e5-small: https://huggingface.co/intfloat/multilingual-e5-small
+- Modelo comparado gte-multilingual-base: https://huggingface.co/Alibaba-NLP/gte-multilingual-base
+- Modelo comparado EmbeddingGemma 2: https://huggingface.co/google/embeddinggemma-2
+- Dataset Belebele: https://huggingface.co/datasets/facebook/belebele
+- Dataset MIRACL: https://huggingface.co/datasets/miracl/miracl
+- Dataset WebFAQ retrieval: https://huggingface.co/datasets/PaDaS-Lab/webfaq-retrieval
+- Dataset FSLDR: https://huggingface.co/datasets/TurkuNLP/FSLDR
+- Dataset Turku paraphrase corpus: https://huggingface.co/datasets/TurkuNLP/turku_paraphrase_corpus
+- Dataset sukkela-questions: https://huggingface.co/datasets/samuli/sukkela-questions

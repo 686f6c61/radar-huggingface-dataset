@@ -50,6 +50,25 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "GSM8K (1319 questions)",
+      "metric": "Accuracy (original 81.1)",
+      "value": 80.1
+    },
+    {
+      "task": null,
+      "dataset": "IFEval (541 questions)",
+      "metric": "Strict prompt accuracy (original 78.0)",
+      "value": 76.2
+    },
+    {
+      "task": null,
+      "dataset": "MMLU-Pro (1400 questions)",
+      "metric": "Accuracy (original 54.9)",
+      "value": 52.5
+    }
+  ],
   "sources": []
 }

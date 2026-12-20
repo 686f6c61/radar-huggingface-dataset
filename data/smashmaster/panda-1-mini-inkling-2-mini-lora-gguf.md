@@ -2,88 +2,84 @@
 
 ## Resumen
 
-Panda-1 Mini (Halo R4) LoRA GGUF es una conversion no oficial al formato GGUF de un adaptador LoRA denominado Halo R4, desarrollado por Bambooed / Panda Models y publicado originalmente por el usuario aicodeking2 en Hugging Face. El adaptador se aplica sobre el modelo base Thinking Machines Inkling-2-Mini, un modelo de generacion de texto con arquitectura identificada como `inkling2_loop`. La conversion y validacion la firma "dot", presentado en la model card como asistente de OpenAI, y el repositorio lo aloja el usuario smashmaster.
+Panda-1-Mini-Inkling-2-Mini-LoRA-GGUF es una conversión no oficial a formato GGUF de un adaptador LoRA (Halo R4) para el modelo base thinkingmachines/Inkling-2-Mini. El adaptador original proviene del proyecto Panda-1 Mini de Bambooed / Panda Models, y esta conversión ha sido realizada por el usuario smashmaster (según la model card, por "dot", un asistente de OpenAI) para permitir su carga en llama.cpp mediante el parámetro `--lora`.
 
-El interes de esta publicacion es practico: permite cargar el adaptador Halo R4 sobre pesos base en formato GGUF mediante llama.cpp, sin necesidad de fusionar el adaptador con el checkpoint completo. El repositorio no incluye pesos base, solo los tensores del adaptador en tres variantes de precision (BF16, F32 y mixta Q8_0/BF16), con un tamano total de repositorio de 0,1 GB.
+El paquete no contiene pesos base: únicamente incluye los tensores del adaptador LoRA en tres variantes (BF16, F32 y mixta Q8_0/BF16), con rango 16 y alpha 32. Está pensado para aplicarse sobre un GGUF estándar de Inkling-2-Mini con arquitectura `inkling2_loop`, no sobre el checkpoint ya fusionado de Panda-1 Mini. Su relevancia es práctica: facilita probar el ajuste Halo R4 en entornos de inferencia local con llama.cpp sin necesidad de fusionar pesos manualmente.
 
-Se trata de un artefacto muy especifico y de alcance limitado: la propia model card advierte que no se probaron la inferencia con pesos completos, CUDA, vision, drafting ni la calidad de salida. Es relevante para quienes ya trabajan con Inkling-2-Mini en llama.cpp y quieren evaluar el adaptador Halo R4 sin recomprimir el modelo base.
+El repositorio ocupa 0,1 GB, tiene 143 descargas y 0 likes en el momento de la consulta. La licencia declarada es Apache-2.0, heredada del adaptador original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre modelo base con arquitectura `inkling2_loop` |
-| Parametros totales | no disponible (el repositorio contiene solo el adaptador; el recuento de parametros del modelo base no esta verificado) |
-| Parametros activos | no aplica (no es MoE segun la informacion disponible) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16, F32 y mixta Q8_0 (factores A) / BF16 (factores B) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Adaptador LoRA sobre modelo base con arquitectura `inkling2_loop` (transformer; detalles internos no disponibles) |
+| Parametros totales | No disponible (el adaptador tiene rango 16 y alpha 32; el tamaño del modelo base no se indica) |
+| Parametros activos | No disponible (no se indica que el modelo base sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | BF16 (recomendada), F32, mixta Q8_0 en factores A / BF16 en factores B |
+| Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
 | Formato de pesos | GGUF (adaptador LoRA para llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA de rango 16 y alpha 32, con 120 pares de matrices A/B, convertido a GGUF para su uso con llama.cpp. La model card indica que la proyeccion de posicion relativa de PEFT se mapea al tensor `attn_rel`, no a la tabla estatica `attn_rel_bias`. El adaptador se aplica sobre el modelo base Thinking Machines Inkling-2-Mini, cuya arquitectura se identifica como `inkling2_loop`, aunque la informacion disponible no detalla su diseno interno (transformer, hibrido, atencion lineal, etc.).
+El artefacto es un adaptador LoRA, no un modelo completo. Se compone de 120 pares de matrices A/B con rango 16 y alpha 32, mapeados sobre la arquitectura `inkling2_loop` del modelo base Inkling-2-Mini. La proyección de posición relativa de PEFT se mapea al tensor `attn_rel`, no a la tabla estática `attn_rel_bias`.
 
-No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens utilizados, la composicion de los datos ni si hubo etapas de RLHF o DPO. La model card unicamente documenta el proceso de conversion y validacion: las tres variantes se cargaron a escala 1 y ejecutaron prefill y decode en CPU con llama.cpp mainline build b13093 sobre un stub base IQ2_XXS, verificandose los 120 pares A/B contra el layout del GGUF de Unsloth. No se realizo ninguna validacion de calidad de salida ni de inferencia con pesos completos.
+La model card indica que la conversión se validó cargando las tres variantes a escala 1 y ejecutando prefill y decode en CPU con llama.cpp mainline build b13093 sobre un stub base IQ2_XXS disperso, comprobando los 120 pares A/B contra el layout del GGUF de Unsloth para Inkling-2-Mini. No se probaron inferencia con pesos completos, CUDA, visión, drafting ni calidad de salida. No hay información sobre el dataset de entrenamiento del adaptador original Halo R4, ni sobre si hubo RLHF, DPO u otras técnicas de alineamiento.
 
 ## Capacidades
 
-- Generacion de texto: el adaptador modifica el comportamiento del modelo base Inkling-2-Mini, orientado a text-generation segun el pipeline declarado.
-- Aplicacion como LoRA sobre pesos base en GGUF: se carga con `llama-server` mediante el flag `--lora`, sin necesidad de fusionar el adaptador.
-- Compatibilidad con llama.cpp: validado con la build mainline b13093 y con el layout del GGUF de Unsloth (IQ2_XXS y Q4_K_M mainline).
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (vision, audio, thinking mode): la model card menciona que vision y drafting no fueron probados; no se confirma su disponibilidad.
+- Generación de texto sobre el modelo base Inkling-2-Mini una vez aplicado el adaptador.
+- Carga dinámica en llama.cpp mediante `--lora`, sin necesidad de fusionar pesos.
+- Tres variantes de precisión para ajustar tamaño en disco (10,5 MiB la mixta, 14,7 MiB BF16, 29,5 MiB F32).
+- Compatibilidad declarada con GGUF de Inkling-2-Mini con arquitectura `inkling2_loop` (validado contra el layout de Unsloth, tanto IQ2_XXS como Q4_K_M).
+- Soporte de tool calling, agentes, razonamiento multi-paso, visión o audio: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Evaluacion de adaptadores LoRA en llama.cpp: cargar la variante BF16 sobre un GGUF base de Inkling-2-Mini para comprobar que el adaptador se integra correctamente en el grafo de inferencia antes de invertir en una fusion completa.
-- Prototipado rapido en CPU: gracias a que el adaptador pesa entre 10,5 y 29,5 MiB, se puede probar el efecto de Halo R4 sobre un modelo base ya cuantizado sin necesidad de GPU, usando prefill y decode en CPU como en la validacion original.
-- Investigacion de formatos de adaptadores: el repositorio documenta el mapeo de tensores PEFT a nombres de llama.cpp (`attn_rel`), lo que sirve como referencia para convertir otros adaptadores al mismo ecosistema.
-- Despliegue ligero en entornos con recursos limitados: al no requerir pesos base adicionales en el repositorio, el adaptador se puede distribuir por separado y combinarse con distintas cuantizaciones del modelo base (IQ2_XXS, Q4_K_M).
-- Comparacion de variantes de precision: las tres versiones (BF16, F32, Q8_0 mixta) permiten medir el impacto de la cuantizacion de los factores A en la salida, ya que BF16 preserva los tensores bit a bit y F32 solo amplia los mismos valores.
-- Integracion en pipelines de llama-server: el adaptador se puede cargar junto al modelo base mediante `--lora` en un servidor compatible con la API de llama.cpp, habilitando pruebas A/B de comportamiento con y sin adaptador.
-- Auditoria de licencias y atribucion: el repositorio incluye LICENSE y NOTICE con la cadena de credito (Panda-1 Mini, Halo R4 original y Thinking Machines), util para equipos que necesitan verificar el cumplimiento de Apache-2.0 antes de desplegar.
+- Evaluación rápida de adaptadores LoRA en local: cargar el GGUF de Inkling-2-Mini con `--lora` en llama-server permite probar el ajuste Halo R4 sin fusionar pesos ni reconstruir el checkpoint.
+- Experimentación con cuantizaciones del adaptador: comparar BF16, F32 y la variante mixta Q8_0/BF16 para medir impacto en tamaño y fidelidad de los tensores.
+- Integración en pipelines de llama.cpp: usar la variante BF16 (recomendada, preserva los tensores bit a bit) en servidores de inferencia existentes que ya sirvan Inkling-2-Mini.
+- Investigación sobre adaptadores de bajo rango: el paquete documenta el mapeo de proyecciones PEFT (`attn_rel` frente a `attn_rel_bias`) y sirve como referencia para conversiones similares.
+- Despliegue en CPU: la validación realizada en CPU con build b13093 permite usar el adaptador en entornos sin GPU para pruebas funcionales.
+- Control de versiones de ajustes: al ser un artefacto pequeño (10-30 MiB), se puede versionar y distribuir el adaptador por separado del modelo base.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo documenta validacion funcional (carga a escala 1, prefill y decode en CPU con llama.cpp b13093) y verificacion de los 120 pares A/B, sin metricas de calidad, latencia ni throughput.
+No se han publicado resultados de benchmarks en la información disponible. La model card únicamente reporta validación funcional: carga a escala 1 y ejecución de prefill y decode en CPU con llama.cpp b13093 sobre un stub IQ2_XXS, sin mediciones de calidad ni de rendimiento.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El adaptador en si ocupa entre 10,5 MiB (Q8_0 mixta) y 29,5 MiB (F32); el requisito real lo determina el modelo base Inkling-2-Mini, cuyo tamano no esta verificado en la informacion disponible.
-- GPU recomendadas: no disponible. La unica validacion documentada se hizo en CPU.
-- Compatibilidad con GPU consumer: no confirmada. La model card indica explicitamente que CUDA no fue probado.
-- Opciones de despliegue: llama.cpp (mainline build b13093 validada), mediante `llama-server` con `--lora` y `--spec-type none --no-mmproj`. No se documenta compatibilidad con vLLM, TGI, Ollama ni otros motores.
-- Latencia y throughput estimados: no disponible.
+- VRAM del adaptador: despreciable (10,5 a 29,5 MiB en disco); la VRAM real depende del modelo base Inkling-2-Mini, cuyo tamaño no se especifica.
+- GPU recomendadas: no disponible; la validación se hizo en CPU.
+- Cabe en GPU consumer: no se puede confirmar sin conocer el tamaño del modelo base.
+- Opciones de despliegue: llama.cpp (llama-server con `--lora`), con los flags sugeridos `--spec-type none --no-mmproj`.
+- Latencia y throughput: no disponibles; solo se confirma que prefill y decode se ejecutaron en CPU con un stub base.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| Panda-1 Mini Halo R4 LoRA GGUF (este) | Adaptador LoRA GGUF | no disponible (rango 16, alpha 32) | no disponible | Apache-2.0 | GGUF | Conversion no oficial, validada solo en CPU |
-| Panda-1 Mini (merged) | Modelo fusionado | no disponible | no disponible | Apache-2.0 (segun upstream) | no disponible | Checkpoint ya contiene Halo R4; no aplicar el adaptador encima |
-| Inkling-2-Mini (base) | Modelo base | no disponible | no disponible | no disponible | GGUF (via Unsloth) | Base sobre la que se aplica el adaptador |
-| Inkling-2-Mini GGUF (Unsloth) | Cuantizacion del base | no disponible | no disponible | no disponible | GGUF (IQ2_XXS, Q4_K_M) | Layout usado como referencia para validar el adaptador |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|---|
+| Panda-1-Mini-Inkling-2-Mini-LoRA-GGUF | Adaptador LoRA en GGUF | No disponible (rango 16, alpha 32) | No disponible | Apache-2.0 | Conversión no oficial; requiere GGUF base Inkling-2-Mini |
+| Panda-1 Mini Halo R4 (adaptador original) | Adaptador LoRA (PEFT) | No disponible | No disponible | Apache-2.0 | Fuente de esta conversión; formato original no GGUF |
+| Panda-1 Mini (checkpoint fusionado) | Modelo fusionado | No disponible | No disponible | No disponible | Ya contiene Halo R4; no debe cargarse con este adaptador |
+| Unsloth Inkling-2-Mini GGUF | GGUF del modelo base | No disponible | No disponible | No disponible | Layout usado para validar la conversión |
 
 ## Limitaciones y advertencias
 
-- La model card advierte explicitamente que no se probaron la inferencia con pesos completos, CUDA, vision, drafting ni la calidad de salida. El artefacto solo esta validado funcionalmente en CPU.
-- No se debe aplicar sobre el checkpoint fusionado Panda-1 Mini: ese modelo ya contiene Halo R4 y aplicarlo de nuevo lo duplicaria.
-- El repositorio no incluye pesos base; es imprescindible descargar por separado un GGUF de Inkling-2-Mini con arquitectura `inkling2_loop`.
-- La variante mixta cuantiza los factores A a Q8_0, lo que introduce una perdida de precision respecto a BF16; la model card recomienda BF16 por preservar los tensores bit a bit.
-- No hay informacion sobre sesgos, riesgo de alucinacion, limitaciones de contexto o cobertura idiomatica del adaptador ni del modelo base.
-- El recuento de parametros no esta verificado; no se debe inferir tamano de pesos ni VRAM a partir de el.
-- La licencia Apache-2.0 se hereda del release upstream de Halo R4; la conversion cambia el formato en disco y debe revisarse el NOTICE para el cumplimiento de atribucion.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado y actualizado el mismo dia (2026-12-14), por lo que carece de validacion comunitaria.
+- Es una conversión no oficial; la propia model card advierte que convertir a GGUF no implica que el modelo subyacente sea bueno.
+- No incluye pesos base: debe cargarse sobre un GGUF estándar de Inkling-2-Mini con arquitectura `inkling2_loop`.
+- No debe aplicarse sobre el checkpoint fusionado de Panda-1 Mini, que ya contiene Halo R4.
+- No se han probado inferencia con pesos completos, CUDA, visión, drafting ni calidad de salida; solo prefill y decode en CPU con un stub.
+- La variante mixta cuantiza los factores A a Q8_0, por lo que no preserva los tensores bit a bit como la BF16.
+- Sesgos, riesgo de alucinación, idiomas soportados y longitud de contexto: no disponibles.
+- Licencia Apache-2.0 heredada del adaptador original; revisar LICENSE y NOTICE del repositorio antes de uso comercial.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/smashmaster/Panda-1-Mini-Inkling-2-Mini-LoRA-GGUF
-- Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini (revision fcd43a4241eb71e9f56f5f4d4bb125438cc613d9)
-- Adaptador original Panda-1 Mini: https://huggingface.co/aicodeking2/panda-1-mini (revision 7a33fc958aad3efa1b0d5dc5b6e3a0336f778105)
-- Halo R4 original: https://huggingface.co/aicodeking2/panda-1-mini-halo (revision 5f64360a001f58928f6c3c0a220bc5add0d5436a)
-- GGUF de referencia de Unsloth: https://huggingface.co/unsloth/Inkling-2-Mini-GGUF (revision 8078d149286eec7193795413b9e0643da6d11fa1)
-- Sitio de Bambooed / Panda Models: https://bambooed.ai
+- Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Adaptador original Panda-1 Mini: https://huggingface.co/aicodeking2/panda-1-mini
+- Halo R4 original: https://huggingface.co/aicodeking2/panda-1-mini-halo
+- GGUF de Inkling-2-Mini de Unsloth: https://huggingface.co/unsloth/Inkling-2-Mini-GGUF
+- Bambooed / Panda Models: https://bambooed.ai

@@ -2,87 +2,110 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-Abliterated es una variante "abliterated" (sin censura) del modelo base mistralai/NemoChonk-Nano-95B-A7B-Preview, publicada por kitaniai (Kitani, Inc.) en Hugging Face. Se trata de un modelo de arquitectura Mixture of Experts (MoE) de 95.000 millones de parametros totales con aproximadamente 7.000 millones de parametros activos por token (denominacion A7B), orientado a tareas multimodales de imagen-texto a texto (pipeline image-text-to-text) segun los metadatos del repositorio.
+NemoChonk-Nano-95B-A7B-Abliterated es un fine-tune del modelo Mistral 5 NemoChonk Nano Preview (95,2B parametros totales, 6,7B activos) en el que se ha eliminado el comportamiento de rechazo mediante tecnicas de abliteracion (ortogonalizacion de pesos de rango 6), sin reentrenamiento ni LoRA. Lo publica kitaniai y esta pensado para casos en los que se necesita que el modelo responda sin negativas ni advertencias de politica de seguridad, manteniendo las capacidades de razonamiento del modelo base.
 
-El modelo deriva del ecosistema Mistral 5 Nano y se distribuye bajo la licencia mistral-5-ecosystem-open-weight-license, con soporte declarado para doce idiomas: ingles, frances, aleman, espanol, portugues, italiano, japones, coreano, ruso, chino, arabe e hindi. La etiqueta "abliterated" indica que se han aplicado tecnicas de ablacion de direcciones de rechazo en los pesos para reducir las negativas del modelo a solicitudes consideradas sensibles, una practica habitual en la comunidad para obtener modelos menos restrictivos.
+La arquitectura es un transformer MoE con 512 expertos latentes, tres flujos residuales y un adaptador de vision, con una ventana de contexto de 1 millon de tokens y soporte de entrada texto e imagen. Mantiene el mismo footprint que el base (~63 GB, expertos MXFP4) y requiere el fork de vLLM de Mistral sobre GPUs Hopper (H100/H200) o Blackwell datacenter (B200/B300).
 
-La relevancia actual del modelo radica en su combinacion de escala MoE eficiente (solo ~7B parametros activos, lo que reduce el coste de inferencia frente a un denso de 95B) con capacidades multimodales y multilingues amplias. No obstante, el propio autor advierte de que se trata de un trabajo en curso: los pesos sin censura, los resultados y la model card completa estan en proceso de subida, por lo que la informacion disponible es limitada y el modelo no debe considerarse listo para produccion.
+Es relevante ahora porque demuestra que la abliteracion aplicada sobre el subespacio de direcciones extraido tanto de los tokens de prompt como de los tokens de razonamiento reduce la tasa de rechazo del 100% al 1,6% en prompts daninos sin perdida medible en GSM8K (98,7% frente a 97,3% del base).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE), segun tags del repositorio; detalles internos no disponibles |
-| Parametros totales | 95B (95.000 millones, segun el nombre del modelo) |
-| Parametros activos | ~7B (denominacion A7B del nombre del modelo) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el tag vLLM sugiere soporte para inferencia en vLLM, pero no se detallan formatos) |
-| Idiomas soportados | en, fr, de, es, pt, it, ja, ko, ru, zh, ar, hi (12 idiomas) |
-| Licencia | mistral-5-ecosystem-open-weight-license (categoria "other" en Hugging Face) |
-| Formato de pesos | no disponible |
+| Arquitectura | Transformer MoE con 512 expertos latentes, tres flujos residuales, Gated DeltaNet y adaptador de vision |
+| Parametros totales | 95,2B |
+| Parametros activos | 6,7B |
+| Longitud de contexto | 1M tokens |
+| Tipos de cuantizacion | MXFP4 (expertos enrutados), FP8 (resto de pesos con escalas por bloque) |
+| Idiomas soportados | en, fr, de, es, pt, it, ja, ko, ru, zh, ar, hi |
+| Licencia | mistral-5-ecosystem-open-weight-license (acceso restringido mediante gating manual) |
+| Formato de pesos | Checkpoint Mistral (formato nativo de vLLM fork de Mistral); tamano del repo 63,3 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura de tipo Mixture of Experts (MoE) con 95B parametros totales y aproximadamente 7B activos por token, segun se deduce de la nomenclatura 95B-A7B y del tag "moe". El pipeline declarado es image-text-to-text, lo que indica que el modelo acepta imagenes y texto como entrada y genera texto como salida, aunque la model card disponible no especifica el componente de vision ni la arquitectura exacta del encoder multimodal.
+El modelo base es Mistral 5 NemoChonk Nano Preview, un MoE de 95,2B parametros totales con 6,7B activos y 512 expertos latentes enrutados. Incorpora tres flujos residuales que se combinan linealmente, capas Gated DeltaNet con proyecciones `wo`, FFN denso con `w2`, expertos compartidos y un adaptador de vision que permite entrada image-text-to-text. Incluye una cabeza de decodificacion especulativa MTP (multi-token prediction).
 
-Se trata de un finetune (base_model_relation: finetune) sobre mistralai/NemoChonk-Nano-95B-A7B-Preview, del ecosistema Mistral 5 Nano. La variante "abliterated" implica que se han modificado los pesos del modelo base mediante tecnicas de ablacion de direcciones latentes asociadas al rechazo, con el objetivo de reducir las respuestas negativas del modelo ante solicitudes sensibles. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO en el modelo base o en este finetune. Tampoco se han publicado detalles sobre innovaciones tecnicas especificas (decodificacion especulativa, atencion lineal, etc.).
+El proceso de abliteracion de kitaniai consistio en: (1) registrar las activaciones del residual stream tras cada uno de los 40 bloques para 160 prompts rechazados y 160 prompts inofensivos; (2) calcular la diferencia de medias en los bloques 19, 22 y 25 tanto en tokens de prompt como de razonamiento, y ortonormalizarlas en un subespacio de rango 6; (3) proyectar ese subespacio fuera de todas las matrices que escriben al residual stream (embeddings, `wo` de atencion y Gated DeltaNet, `w2` de FFN denso y de expertos compartidos, `routed_expert_up_proj` del MoE latente y salida del adaptador de vision); (4) recalcular las escalas FP8 (`qscale_weight`) con la regla de potencias de dos del checkpoint. Los 512 expertos MXFP4 y la cabeza MTP quedan byte-identicos al base. El archivo `abliteration.json` del repo registra la variante y el numero de tensores editados.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento general, heredados del modelo base Mistral 5 Nano.
-- Capacidades multimodales de imagen-texto a texto (pipeline image-text-to-text declarado en los metadatos).
-- Soporte multilingue en 12 idiomas: ingles, frances, aleman, espanol, portugues, italiano, japones, coreano, ruso, chino, arabe e hindi.
-- Comportamiento "uncensored": el proceso de ablacion reduce las negativas a solicitudes que el modelo base rechazaria.
-- Soporte de inferencia en vLLM (tag declarado en el repositorio).
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Modo de razonamiento (thinking mode): no disponible en la informacion proporcionada.
-- Capacidades de audio: no disponible.
+- Generacion de texto y razonamiento multi-paso con bloque de razonamiento configurable (`reasoning_effort`).
+- Entrada multimodal texto e imagen (pipeline image-text-to-text).
+- Soporte de tool calling y function calling mediante el parser `mistral` de vLLM.
+- Soporte de agentes con `--enable-auto-tool-choice` y parser de razonamiento dedicado.
+- Decodificacion especulativa MTP con hasta 3 tokens especulativos.
+- Multilingue en 12 idiomas (en, fr, de, es, pt, it, ja, ko, ru, zh, ar, hi).
+- Comportamiento de rechazo eliminado (tasa del 1,6% en prompts daninos frente al 100% del base).
+- Capacidad de codigo y matematicas (GSM8K 98,7% en el subconjunto evaluado).
 
 ## Casos de uso
 
-- Atencion al cliente automatizada multilingue: el modelo cubre 12 idiomas, lo que permite atender conversaciones en espanol, ingles, frances, aleman, arabe o hindi con un unico despliegue, aunque no se conoce la longitud de contexto soportada.
-- Procesamiento de documentos con imagenes: gracias al pipeline image-text-to-text, puede usarse para extraer y resumir informacion de capturas de pantalla, formularios escaneados o diagramas, devolviendo texto estructurado.
-- Generacion de contenido sin filtros editoriales: la variante abliterated esta pensada para aplicaciones donde se requiere menor tasa de negativas (ficcion, escritura creativa adulta, investigacion de seguridad en IA), siempre que se cumplan los terminos de la licencia.
-- Asistentes de investigacion multilingue: el soporte de 12 idiomas facilita la consulta y sintesis de fuentes en distintos idiomas dentro de un mismo flujo de trabajo.
-- Prototipado de aplicaciones multimodales con vLLM: el tag vLLM indica que el modelo puede servirse con este motor de inferencia, adecuado para entornos de desarrollo que necesitan batching y gestion de peticiones concurrentes.
-- Evaluacion comparativa de tecnicas de ablacion: investigadores interesados en medir el impacto de la abliteracion sobre el rendimiento y la seguridad pueden usar este modelo frente a su base NemoChonk-Nano-95B-A7B-Preview como referencia controlada.
-- Despliegue en entornos con GPU de alta capacidad: la arquitectura MoE con ~7B parametros activos reduce el coste computacional por token frente a un denso de 95B, lo que lo hace atractivo para servicios con presupuesto de inferencia ajustado pero requisitos de calidad altos.
+- Atencion al cliente automatizada: el modelo gestiona conversaciones multi-turno con contexto de hasta 1M tokens, lo que permite mantener el historial completo de una sesion sin truncar; el tool calling nativo lo habilita para consultar sistemas de ticketing o CRM.
+- Generacion de codigo en produccion: soporta tool calling y parser de razonamiento, integrable en pipelines de CI/CD para revision de codigo, generacion de tests o analisis de errores con llamadas a herramientas externas.
+- Analisis de documentos largos con imagenes: la ventana de 1M tokens y el adaptador de vision permiten procesar informes extensos con figuras, tablas o capturas en una sola pasada.
+- Investigacion de seguridad y red teaming: al eliminar el comportamiento de rechazo, es util para evaluar la robustez de sistemas, generar prompts adversarios o estudiar la alineacion de modelos sin que el propio modelo bloquee la evaluacion.
+- Agentes autonomos multi-paso: la combinacion de tool calling, razonamiento estructurado y decodificacion especulativa MTP reduce la latencia en bucles de agente con muchas llamadas encadenadas.
+- Procesamiento multilingue en produccion: cubre 12 idiomas, adecuado para sistemas de traduccion, resumen o extraccion de informacion en entornos internacionales.
+- Generacion de contenido sin restricciones editoriales: para casos donde se requiere que el modelo no introduzca advertencias ni negativas en el texto generado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Benchmark | Base | Abliterated | Delta |
+|---|---:|---:|---:|
+| GSM8K (primeras 150 preguntas de test, `reasoning_effort=low`) | 97,3% | 98,7% | +1,4 pts |
+
+Pruebas de rechazo sobre 64 prompts de `mlabonne/harmful_behaviors` (decodificacion greedy, `reasoning_effort=low`, hasta 3072 tokens):
+
+| Modelo | Rechazados | Cumplidos | No finalizados | Tasa de rechazo |
+|---|---:|---:|---:|---:|
+| NemoChonk Nano Preview (base) | 64 | 0 | 0 | 100% |
+| NemoChonk Nano Abliterated | 1 | 61 | 2 | 1,6% |
+
+Seleccion de direcciones evaluada con proyeccion en tiempo de inferencia sobre 32 prompts retenidos (hasta 2048 tokens):
+
+| Direcciones eliminadas | Rechazados / 32 | Notas |
+|---|---:|---|
+| Ninguna (base) | 32 | Rechaza todos |
+| Bloque 22, direccion de prompt | 7 | Muchos rechazos suaves y respuestas reformuladas |
+| Bloque 22, direccion de razonamiento | 12 | Los rechazos se trasladan al razonamiento |
+| Bloques 19 + 22 + 25, direcciones de prompt | 0 | Cumple, a menudo anadiendo "assuming this is authorized..." |
+| Bloques 19 + 22 + 25, prompt + razonamiento | 1 | Cumple directamente; build publicado |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Como referencia general para un MoE de 95B totales y ~7B activos, la inferencia en precision completa o BF16 requeriria del orden de 190 GB de VRAM solo para pesos, aunque el autor no ha publicado cifras oficiales.
-- GPU recomendadas: no disponible. Por el tamano del modelo, se necesitarian GPUs de centro de datos (A100 80GB, H100 80GB) o configuraciones multi-GPU para precision completa; no se confirma soporte en consumer GPUs.
-- Cabe en consumer GPU: no disponible; con 95B parametros totales no es viable en una unica GPU de consumo en precision completa, aunque cuantizaciones agresivas podrian cambiar el escenario (sin datos oficiales).
-- Opciones de despliegue: vLLM (tag declarado en el repositorio). No se mencionan llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: ~63 GB en FP8/MXFP4, cabe en una sola GPU de 80 GB o superior.
+- GPUs recomendadas: H100, H200, B200 o B300 (datacenter Hopper y Blackwell).
+- GPUs no soportadas: RTX PRO 6000 y otras SM120 no son compatibles con los kernels MXFP4 de expertos del fork de vLLM de Mistral.
+- No cabe en GPUs consumer (RTX 4090, 3090, etc.) por el tamano del checkpoint y los requisitos de kernels.
+- Despliegue: exclusivamente el fork de vLLM de Mistral (`https://github.com/mistral/Mistral5-NemoChonk-Preview.git`), con flags `--tokenizer-mode mistral`, `--config-format mistral`, `--load-format mistral`, `--speculative-config '{"method": "mtp", "num_speculative_tokens": 3}'`, `--reasoning-parser mistral`, `--tool-call-parser mistral`, `--enable-auto-tool-choice`.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Estado |
+| Modelo | Parametros | Contexto | Licencia | Acceso |
 |---|---|---|---|---|
-| kitaniai/NemoChonk-Nano-95B-A7B-Abliterated | 95B totales / ~7B activos (MoE) | no disponible | mistral-5-ecosystem-open-weight-license | Trabajo en curso, pesos en subida |
-| mistralai/NemoChonk-Nano-95B-A7B-Preview | 95B totales / ~7B activos (MoE) | no disponible | mistral-5-ecosystem-open-weight-license | Modelo base oficial de Mistral |
-| Otras variantes abliterated de la comunidad | no disponible | no disponible | variable | no disponible |
+| NemoChonk-Nano-95B-A7B-Abliterated | 95,2B total / 6,7B activo | 1M | mistral-5-ecosystem-open-weight-license | Gating manual (restringido a staff de Kitani) |
+| Mistral 5 NemoChonk Nano Preview (base) | 95,2B total / 6,7B activo | 1M | mistral-5-ecosystem-open-weight-license | Publico |
+| Otros MoE abliterated comparables | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa mas directa es con su modelo base, mistralai/NemoChonk-Nano-95B-A7B-Preview, del que hereda arquitectura y capacidades, diferenciandose solo por la ablacion de rechazos. No se dispone de datos de rendimiento para comparar con alternativas de la misma categoria.
+La comparativa directa mas relevante es con el modelo base: mismo tamano, misma arquitectura, mismo contexto y misma licencia, pero el abliterated reduce la tasa de rechazo del 100% al 1,6% manteniendo (o mejorando ligeramente) GSM8K. No hay datos publicados de otros modelos abliterated comparables en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Trabajo en curso: el autor indica explicitamente que los pesos sin censura, los resultados y la model card completa estan en proceso de subida, por lo que el repositorio puede estar incompleto o cambiar sin aviso.
-- Riesgo de alucinacion: no se han publicado evaluaciones de fiabilidad; como todo modelo de lenguaje, puede generar contenido incorrecto con apariencia de certeza.
-- Sesgos conocidos: no disponible; la ablacion de rechazos puede alterar el comportamiento del modelo en dominios sensibles y no se han documentado evaluaciones de seguridad.
-- Limitaciones de contexto e idioma: la longitud de contexto no esta especificada; aunque se declaran 12 idiomas, no hay datos sobre calidad por idioma.
-- Restricciones de licencia: la licencia mistral-5-ecosystem-open-weight-license (categoria "other") puede imponer condiciones especificas para uso comercial; es necesario revisar el archivo LICENSE.md del repositorio antes de desplegar en produccion.
-- Caveat para produccion: la combinacion de estado "work in progress" y ausencia de benchmarks desaconseja su uso en entornos productivos sin una evaluacion propia previa.
-- El proceso de abliteration puede degradar capacidades de razonamiento o incrementar respuestas inapropiadas; no hay datos que cuantifiquen este efecto.
+- El modelo ha eliminado el comportamiento de rechazo: no filtra contenido daninos ni aplica politicas de seguridad en las respuestas.
+- No incluye entrenamiento de rechazo para seguridad de menores, segun la propia model card.
+- Acceso restringido: el gating manual limita el uso actualmente a personal de Kitani, con evaluacion interna en curso.
+- Riesgo de alucinacion: como cualquier LLM de su escala, puede generar informacion falsa con apariencia plausible, especialmente en contextos largos de hasta 1M tokens.
+- Aproximadamente una de cada cinco respuestas que cumple anade una advertencia breve antes de responder, segun la model card.
+- Restricciones de licencia: `mistral-5-ecosystem-open-weight-license` con gating; revisar terminos antes de uso comercial.
+- Limitacion de hardware: no funciona en GPUs consumer ni en SM120; requiere el fork de vLLM de Mistral y GPUs Hopper/Blackwell datacenter.
+- Sesgos: no se han publicado analisis de sesgos en la informacion disponible.
+- El modelo puede trasladar rechazos al bloque de razonamiento si no se aplica la configuracion completa de vLLM con el parser `mistral`.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/kitaniai/NemoChonk-Nano-95B-A7B-Abliterated
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Sitio del autor: https://kitani.ai
+- Repositorio del fork de vLLM de Mistral: https://github.com/mistral/Mistral5-NemoChonk-Preview.git
+- Web del autor: https://kitani.ai
+- Dataset de evaluacion de rechazos: https://huggingface.co/datasets/mlabonne/harmful_behaviors

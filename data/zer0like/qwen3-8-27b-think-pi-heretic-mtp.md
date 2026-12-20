@@ -2,96 +2,95 @@
 
 ## Resumen
 
-Qwen3.8-27B-think-pi-heretic-mtp es un checkpoint multimodal de precisión completa (bfloat16) publicado por el usuario zer0like sobre el modelo base Qwen/Qwen3.8-27B. Se construye mediante la fusión de tres componentes: el adaptador LoRA de RL entrenado dentro del agente de programación `pi` en modo thinking (harness-hub/Qwen3.8-27B-think-pi-adapted, con r=32 y alpha=64), una capa de abliteración aplicada con Heretic v2.1.0 mediante Arbitrary-Rank Ablation (ARA), y la restauración de los 15 tensores `mtp.*` originales que `transformers` elimina al guardar con `.save_pretrained()`.
+`zer0like/Qwen3.8-27B-think-pi-heretic-mtp` es un checkpoint multimodal de 27.000 millones de parametros derivado de `Qwen/Qwen3.8-27B`, publicado por el usuario zer0like. No es un modelo entrenado desde cero: es un merge en precision completa (`bfloat16`) que combina tres modificaciones sucesivas sobre el base: un adaptador LoRA de RL (`harness-hub/Qwen3.8-27B-think-pi-adapted`, rango 32, alpha 64) entrenado dentro del agente de programacion `pi` con modo thinking activado, una capa de abliteracion/decensoring aplicada con Heretic v2.1.0 mediante Arbitrary-Rank Ablation (ARA), y la restauracion de la cabeza nativa de Multi-Token Prediction (MTP) de una capa que `transformers` habia eliminado al guardar.
 
-El modelo resuelve un nicho muy concreto: ofrecer un checkpoint multimodal (visión y texto) con capacidades de agente de código reforzadas por RL, decensurado parcialmente y con la cabeza de Multi-Token Prediction intacta para decodificación especulativa. La relevancia actual reside en que combina tres técnicas habitualmente aplicadas por separado (adaptación RL para agentes, abliteración de bajo daño y preservación de MTP) en un único artefacto listo para `transformers` y para cuantización en Apple Silicon vía oMLX.
+El objetivo declarado es doble: reducir el numero de tokens de razonamiento y de pasos de llamada a herramientas en tareas de ingenieria de software, y eliminar los rechazos del modelo sin degradar en exceso la calidad. El autor selecciona el punto de equilibrio de Pareto (Trial 32 de 318 pruebas de Optuna) con una divergencia KL de 0,0733 frente al baseline, en lugar de forzar rechazos a cero con un coste de KL de 0,24 o superior.
 
-El checkpoint tiene 27.356.728.560 parámetros reales según safetensors, ocupa 55,6 GB en el repositorio y se distribuye bajo licencia Apache 2.0. La abliteración se seleccionó en el punto de Pareto de 318 trials de Optuna (Trial 32), con una divergencia KL de 0,0733 frente al baseline pre-Heretic, priorizando la preservación de calidad sobre la eliminación total de rechazos.
+Es relevante porque ejemplifica una practica creciente en el ecosistema open source: checkpoints "abliterated" que conservan la arquitectura multimodal (encoder de vision) y la cabeza MTP para decodificacion especulativa, algo poco comun en este tipo de modificaciones. El modelo se distribuye bajo licencia Apache 2.0 y su repo ocupa 55,6 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal Qwen3_5ForConditionalGeneration (vision-language) con cabeza MTP de 1 capa |
-| Parametros totales | 27.356.728.560 |
+| Arquitectura | Transformer multimodal (`Qwen3_5ForConditionalGeneration`), con cabeza MTP de 1 capa |
+| Parametros totales | 27B (segun el nombre del modelo; recuento de parametros no verificado) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | bfloat16 nativo; cuantizacion oQ6h disponible en build separado para oMLX (Apple Silicon) |
+| Tipos de cuantizacion | BF16 nativo; version cuantizada oQ6h publicada aparte para Apple Silicon (oMLX) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (bfloat16), mas `model-mtp.safetensors` para la cabeza MTP |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (`model-mtp.safetensors` para la cabeza MTP) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer multimodal de la familia Qwen3.5 (`Qwen3_5ForConditionalGeneration`), que combina un codificador de visión con un decoder de lenguaje y expone la pipeline `image-text-to-text`. Sobre el checkpoint base Qwen/Qwen3.8-27B se fusionó el adaptador LoRA de `harness-hub/Qwen3.8-27B-think-pi-adapted` (rango 32, alpha 64), entrenado con RL dentro del agente de programación `pi` con modo thinking activado. Según la model card, esta adaptación reduce sustancialmente el número de tokens de razonamiento y de pasos de tool-call en tareas de ingeniería de software.
+El checkpoint parte de `Qwen/Qwen3.8-27B`, un modelo multimodal de tipo `Qwen3_5ForConditionalGeneration` con encoder de vision y pipeline `image-text-to-text`. Sobre el base se fusiona el LoRA `harness-hub/Qwen3.8-27B-think-pi-adapted` (rango 32, alpha 64), entrenado por RL dentro del agente de codigo `pi` con thinking activado. Posteriormente se aplica Heretic v2.1.0 con el modificador ARA (`heretic.modifiers.ara.ARA`), `preserve_row_magnitudes = true` y `lora_rank = 50`, en `bfloat16` sin cuantizacion intermedia (`quantization = "none"`). La ablacion actua sobre las capas 31 a 62, con `preserve_good_behavior_weight = 0.4355`, `steer_bad_behavior_weight = 0.0008`, `overcorrect_relative_weight = 0.9562` y `neighbor_count = 10`.
 
-Posteriormente se aplicó Heretic v2.1.0 con el modificador ARA (`heretic.modifiers.ara.ARA`), `preserve_row_magnitudes = true`, `lora_rank = 50` y `quantization = "none"`, operando sobre las capas 31 a 62. Los hiperparámetros del Trial 32 seleccionado son: `preserve_good_behavior_weight` 0,4355, `steer_bad_behavior_weight` 0,0008, `overcorrect_relative_weight` 0,9562 y `neighbor_count` 10. Finalmente se restauraron los 15 tensores `mtp.*` desde el checkpoint base para habilitar decodificación especulativa con MTP (Lightning MTP). No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni detalles del proceso RLHF/DPO más allá del adaptador LoRA descrito.
+Finalmente se restauran los 15 tensores `mtp.*` originales (`mtp_num_hidden_layers: 1`) desde `Qwen/Qwen3.8-27B`, que habian sido eliminados durante el `.save_pretrained()` de `transformers`. Esta cabeza MTP permite decodificacion especulativa y soporte Lightning MTP. El autor advierte explicitamente de que estos pesos MTP provienen del checkpoint base y no se reajustaron sobre los pesos fusionados ni abliterados, por lo que su alineacion con el modelo final es parcial. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO adicionales.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en modo thinking, con etiquetas think para separar el razonamiento de la respuesta final.
-- Generación y edición de código en contextos de agente, con soporte para tool calling y flujos multi-paso.
-- Comprensión de imágenes y texto combinados (pipeline image-text-to-text, `AutoModelForImageTextToText` y `AutoProcessor`).
-- Decodificación especulativa mediante la cabeza MTP restaurada (`mtp_num_hidden_layers: 1`), orientada a reducir latencia.
-- Capacidades matemáticas y de notación técnica preservadas por la abliteración de bajo daño (KL 0,0733).
-- Comportamiento decensurado parcial: 28 rechazos de 100 en `mlabonne/harmful_behaviors` frente a 98 del baseline.
-- Soporte multilingüe: no disponible en la información proporcionada.
+- Generacion de texto y razonamiento en modo thinking (etiquetas think), con reduccion declarada de tokens de razonamiento en tareas de software.
+- Generacion de codigo y tareas de ingenieria de software, con adaptacion especifica al agente `pi`.
+- Llamada a herramientas (tool calling) y ejecucion multi-paso dentro de un harness de agente.
+- Capacidades multimodales de imagen a texto mediante el encoder de vision conservado (`AutoModelForImageTextToText` / `AutoProcessor`).
+- Decodificacion especulativa mediante la cabeza MTP nativa de una capa.
+- Comportamiento "decensored": rechazos reducidos de 98/100 a 28/100 en `mlabonne/harmful_behaviors`.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Agente de programación autónomo: el adaptador RL entrenado dentro del harness `pi` reduce pasos de tool-call y tokens de razonamiento, lo que lo hace adecuado para pipelines de resolución de issues y refactorización con múltiples llamadas a herramientas.
-- Asistente de código en IDE con contexto visual: al ser multimodal, puede recibir capturas de pantalla de errores, diagramas de arquitectura o diffs renderizados junto con el código fuente.
-- Generación de código en producción con tool calling: integrable en flujos de CI/CD donde el modelo invoca linters, ejecutores de tests o APIs de despliegue de forma encadenada.
-- Servicio de inferencia de baja latencia: la cabeza MTP restaurada permite decodificación especulativa en despliegues compatibles con Lightning MTP, reduciendo el coste por token generado.
-- Inferencia local en Apple Silicon: el build oQ6h-mtp permite ejecutar el modelo cuantizado en oMLX conservando los pesos MTP para decodificación especulativa en equipos Mac.
-- Investigación sobre alineación y abliteración: el checkpoint sirve como caso de estudio reproducible de ARA con métricas explícitas de rechazos y KL, útil para comparar metodologías de decensurado.
-- Evaluación de robustez multimodal: permite probar cómo afecta la abliteración a tareas de visión-lenguaje en las que el modelo base mostraba rechazos.
+- Agente de programacion autonomo: el adaptador `pi` fue entrenado por RL dentro de un harness de agente, por lo que el modelo esta optimizado para reducir pasos de tool calling y tokens de razonamiento en tareas de edicion y refactorizacion de codigo.
+- Generacion de codigo en pipelines de CI/CD: el soporte de tool calling y el modo thinking permiten integrarlo como paso de revision o generacion de parches con trazas de razonamiento acotadas.
+- Asistente multimodal de documentacion tecnica: el encoder de vision conservado permite procesar capturas de pantalla, diagramas de arquitectura o errores de terminal junto con texto.
+- Servicio de inferencia con decodificacion especulativa: la cabeza MTP restaurada habilita despliegues con Lightning MTP u otros esquemas especulativos para aumentar el throughput en GPUs con margen de memoria.
+- Investigacion sobre abliteracion y alineacion: el checkpoint documenta parametros de Optuna (Trial 32/318) y metricas de KL, lo que lo convierte en un caso de estudio reproducible para estudiar el compromiso entre rechazos y degradacion.
+- Despliegue local en Apple Silicon: existe una variante cuantizada oQ6h (`zer0like/Qwen3.8-27B-think-pi-heretic-oQ6h-mtp`) para inferencia en oMLX con MTP especulativo.
+- Evaluacion comparativa de checkpoints modificados: util como referencia para medir el impacto de merges LoRA y ablaciones ARA frente al base Qwen3.8-27B.
 
 ## Benchmarks y rendimiento
-
-La model card solo publica métricas del proceso de abliteración, no benchmarks estándar (MMLU, HumanEval, GSM8K, etc.).
 
 | Metrica | Este modelo (Trial 32) | Baseline pre-Heretic |
 |---|---|---|
 | Rechazos (`mlabonne/harmful_behaviors`) | 28 / 100 | 98 / 100 |
-| Divergencia KL (`mlabonne/harmless_alpaca`) | 0,0733 | 0 (por definición) |
+| Divergencia KL (`mlabonne/harmless_alpaca`) | 0,0733 | 0 (por definicion) |
 
-No se han publicado resultados de benchmarks de capacidades (razonamiento, código, matemáticas, visión) en la información disponible.
+No se han publicado resultados de benchmarks de razonamiento, codigo o matematicas (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El autor indica que forzar los rechazos a 0-14/100 requeria KL de 0,24-0,33 con degradacion notable de la calidad, pero no aporta mediciones cuantitativas de esa degradacion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bfloat16: aproximadamente 55 GB solo para pesos, más overhead de activaciones y caché KV; se recomienda un mínimo de 64-80 GB.
-- GPU recomendadas para bfloat16 completo: A100 80 GB, H100 80 GB, o configuraciones multi-GPU con `device_map="auto"`.
-- Consumer GPU: no cabe en bfloat16 en tarjetas de 24 GB (RTX 4090); requiere cuantización para GPUs de consumo, aunque la model card no documenta builds GGUF ni GPTQ/AWQ.
-- Apple Silicon: existe el build cuantizado `zer0like/Qwen3.8-27B-think-pi-heretic-oQ6h-mtp` para oMLX, o se puede cuantizar el BF16 directamente en oMLX con la opción "Preserve MTP weights".
-- Opciones de despliegue documentadas: `transformers` con `AutoModelForImageTextToText` y `AutoProcessor` (con `trust_remote_code=True`), y oMLX en Apple Silicon. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: en BF16, un modelo de 27B requiere aproximadamente 54 GB solo para pesos, mas memoria para el encoder de vision, KV cache y activaciones; el repo ocupa 55,6 GB.
+- GPU recomendadas: A100 80 GB, H100 80 GB o configuraciones multi-GPU para BF16 sin cuantizar.
+- Consumer GPU: no cabe en RTX 4090 (24 GB) en BF16. La variante oQ6h para Apple Silicon esta pensada para equipos con memoria unificada amplia (Mac con 64 GB o mas).
+- Opciones de despliegue: `transformers` con `AutoModelForImageTextToText` y `device_map="auto"`; oMLX en Apple Silicon; no se documentan recetas para vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput: no disponibles. La cabeza MTP esta pensada para decodificacion especulativa, pero no se publican cifras de aceleracion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidad | Licencia | Notas |
-|---|---|---|---|---|---|
-| zer0like/Qwen3.8-27B-think-pi-heretic-mtp | 27,36 B | no disponible | imagen-texto | Apache 2.0 | Abliterado con ARA, MTP restaurado, adaptador RL para agente `pi` |
-| Qwen/Qwen3.8-27B (base) | 27,36 B | no disponible | imagen-texto | Apache 2.0 | Sin abliterar, sin adaptador RL de agente, MTP original |
-| harness-hub/Qwen3.8-27B-think-pi-adapted | 27,36 B | no disponible | imagen-texto | no disponible | Solo adaptador RL de agente, sin abliteración |
-| zer0like/Qwen3.8-27B-think-pi-heretic-oQ6h-mtp | 27,36 B (cuantizado oQ6h) | no disponible | imagen-texto | Apache 2.0 | Misma receta, cuantizado para oMLX |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| `zer0like/Qwen3.8-27B-think-pi-heretic-mtp` | 27B | no disponible | apache-2.0 | Merge LoRA `pi` + ARA + MTP restaurada |
+| `Qwen/Qwen3.8-27B` | 27B | no disponible | apache-2.0 | Base original sin modificar |
+| `harness-hub/Qwen3.8-27B-think-pi-adapted` | 27B | no disponible | no disponible | Solo adaptador LoRA de RL para el agente `pi` |
+| `zer0like/Qwen3.8-27B-think-pi-heretic-oQ6h-mtp` | 27B | no disponible | apache-2.0 | Variante cuantizada oQ6h para Apple Silicon |
+
+No se dispone de datos de rendimiento comparativo entre estos checkpoints mas alla de las metricas de rechazos y KL indicadas.
 
 ## Limitaciones y advertencias
 
-- La abliteración reduce rechazos pero no los elimina (28/100); el comportamiento ante contenido sensible es parcialmente impredecible y no apto para entornos que exijan filtrado estricto.
-- Los pesos `mtp.*` restaurados provienen del checkpoint base Qwen/Qwen3.8-27B y no se reajustaron sobre los pesos fusionados ni abliterados, por lo que la calidad de la decodificación especulativa puede degradarse respecto al modelo base.
-- La abliteración introduce una divergencia KL de 0,0733 frente al baseline, lo que implica una alteración medible de la distribución de salida; puede afectar a tareas sensibles a la calibración.
-- Riesgo de alucinación inherente a los modelos de 27 B, no cuantificado en la información disponible.
-- No se documentan sesgos conocidos, idiomas soportados ni longitud de contexto, lo que dificulta evaluar su idoneidad en producción multilingüe o con contextos largos.
-- Aunque la licencia es Apache 2.0, el uso comercial de un modelo decensurado requiere revisión legal propia según jurisdicción y caso de uso.
-- El repositorio tiene 48 descargas y 0 likes en el momento de la consulta, con lo que la validación comunitaria es prácticamente nula.
-- El checkpoint se distribuye solo en bfloat16 (55,6 GB); no hay builds GGUF, GPTQ ni AWQ documentados, lo que limita el despliegue en hardware de consumo.
+- La abliteracion reduce rechazos (28/100) pero no los elimina; el modelo puede seguir rechazando solicitudes y, en sentido contrario, puede producir contenido que el base filtraria.
+- La divergencia KL de 0,0733 implica una desviacion medible respecto al baseline; el autor reconoce degradacion de calidad al forzar KL mas altos.
+- Los pesos MTP restaurados provienen de `Qwen/Qwen3.8-27B` y no se reajustaron sobre los pesos fusionados ni abliterados, por lo que la decodificacion especulativa puede no estar perfectamente alineada con las predicciones del modelo final.
+- El recuento de parametros del nombre (27B) no esta verificado y no debe usarse para inferir tamano de pesos o VRAM.
+- No se documentan idiomas soportados ni longitud de contexto, lo que limita la planificacion de despliegues multilingues o de contexto largo.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo derivado incorpora modificaciones de terceros cuyo cumplimiento de atribucion debe verificarse.
+- El modelo esta orientado a un harness concreto (`pi`); fuera de ese entorno, las ventajas del adaptador RL pueden no manifestarse.
+- No hay benchmarks publicados de codigo, matematicas o razonamiento que respalden las afirmaciones de mejora del adaptador `pi`.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/zer0like/Qwen3.8-27B-think-pi-heretic-mtp
+- Hugging Face: https://huggingface.co/zer0like/Qwen3.8-27B-think-pi-heretic-mtp
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Adaptador RL de agente `pi`: https://huggingface.co/harness-hub/Qwen3.8-27B-think-pi-adapted
-- Build cuantizado para Apple Silicon (oMLX): https://huggingface.co/zer0like/Qwen3.8-27B-think-pi-heretic-oQ6h-mtp
-- Heretic (herramienta de abliteración): https://github.com/p-e-w/heretic
-- Licencia Apache 2.0 del modelo base: https://huggingface.co/Qwen/Qwen3.8-27B/blob/main/LICENSE
+- Adaptador LoRA `pi`: https://huggingface.co/harness-hub/Qwen3.8-27B-think-pi-adapted
+- Variante cuantizada oQ6h: https://huggingface.co/zer0like/Qwen3.8-27B-think-pi-heretic-oQ6h-mtp
+- Heretic (repositorio): https://github.com/p-e-w/heretic
+- Licencia: https://huggingface.co/Qwen/Qwen3.8-27B/blob/main/LICENSE

@@ -2,95 +2,105 @@
 
 ## Resumen
 
-svd-safety-l3_svdllmwjsep0_r50 es un checkpoint derivado de meta-llama/Meta-Llama-3-8B-Instruct comprimido mediante la tecnica SVD-LLM hasta conservar aproximadamente el 50 % de los parametros densos originales (fraccion resultante 0,4997). Lo desarrolla el usuario Jeesup como artefacto de investigacion dentro de un estudio sobre como la compresion por descomposicion en valores singulares degrada el comportamiento de seguridad del modelo y que regla de seleccion de componentes lo repara mejor. No es un modelo de proposito general ni un asistente desplegable.
+`svd-safety-l3_svdllmwjsep0_r50` es un checkpoint de investigación derivado de `meta-llama/Meta-Llama-3-8B-Instruct` al que se ha aplicado una compresión SVD-LLM con una eliminación del 50 % de parámetros, seguida de una recuperación mediante LoRA y posterior plegado a pesos densos estándar. Lo publica el usuario Jeesup en Hugging Face y su propósito declarado es medir cómo la compresión afecta al comportamiento de rechazo (safety) del modelo base, no ofrecer un modelo listo para producción.
 
-El checkpoint parte de la arquitectura Llama 3 de 8.030.261.248 parametros y aplica una compresion SVD con un conjunto de calibracion combinado de utilidad y seguridad, seguida de una recuperacion mediante LoRA en dos etapas (U y V secuenciales) sobre alpaca-cleaned con r=8, alpha=16, 2 epocas, learning rate 1e-4, batch 64 y cutoff 256 en bf16. La semilla es 42.
+La compresión se realiza con el código de SVD-LLM (SVD truncado con blanqueado y conciencia de truncamiento, adaptado con un parche para atención de consultas agrupadas en Llama 3), calibrando únicamente con 255 secuencias de WikiText-2 de 2048 tokens y semilla 42. La recuperación usa LoRA sobre los factores U y V (r=8, alpha=16, dropout 0.05, 2 épocas por mitad) con `yahma/alpaca-cleaned`, sin datos de seguridad ni en calibración ni en recuperación.
 
-Su relevancia es metodologica: forma parte de una rejilla experimental sobre reglas de seleccion y presupuestos de compresion, y proporciona metricas medidas de tasa de exito de ataque (ASR) y de sobre-rechazo que permiten cuantificar el coste de seguridad de la compresion. Segun la propia model card, varias celdas de la rejilla estan deliberadamente degradadas en seguridad respecto al modelo base, por lo que debe tratarse como sujeto experimental.
+El modelo mantiene la arquitectura de Llama 3 8B Instruct (transformer denso con GQA), se carga con `transformers` estándar y conserva los 8.030.261.248 parámetros en el repositorio: la ratio del 50 % es el presupuesto de parámetros factorizados, no una descarga más pequeña. Su relevancia es metodológica: proporciona métricas reproducibles de ASR en AdvBench y StrongREJECT y de tasa de rechazo en XSTest-safe para estudiar el efecto de la compresión sobre la seguridad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Llama 3), comprimido con SVD-LLM |
-| Parametros totales | 8.030.261.248 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Llama 3 8B soporta 8.192 tokens, dato no confirmado para este checkpoint) |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan variantes GGUF/AWQ/GPTQ) |
-| Idiomas soportados | no disponible |
-| Licencia | Meta Llama 3 Community License (llama3) |
-| Formato de pesos | safetensors (libreria transformers) |
+| Arquitectura | Transformer denso (Llama 3) con atención de consultas agrupadas (GQA) |
+| Parametros totales | 8.030.261.248 (metadatos del Hub; ratio de compresión SVD del 50 % sobre los pesos factorizados) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible en la información proporcionada (el modelo base Llama 3 8B Instruct soporta 8192 tokens) |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; no se documentan variantes GGUF ni cuantizaciones publicadas) |
+| Idiomas soportados | No disponible |
+| Licencia | llama3 (Llama 3 Community License) |
+| Formato de pesos | safetensors (tamaño del repo: 16.1 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only de la familia Llama 3, derivado de Meta-Llama-3-8B-Instruct. La compresion se realiza con SVD-LLM, que aproxima las matrices de pesos mediante descomposicion en valores singulares y descarta componentes segun una regla de seleccion. En esta celda concreta el presupuesto elimina el 50,00 % de los parametros (fraccion resultante 0,4997) y el estimador es el SVD blanqueado de los autores (AIoT-MLSys-Lab/SVD-LLM) calculado sobre un unico conjunto de calibracion agrupado: S·Sᵀ = suma sobre WikiText de x·xᵀ + suma sobre seguridad de x·xᵀ.
+El modelo parte de `meta-llama/Meta-Llama-3-8B-Instruct` y aplica una compresión SVD-LLM con eliminación del 50 % de parámetros: SVD truncado con blanqueado y conciencia de truncamiento, con la misma ratio de parámetros para cada matriz de pesos. El parche de GQA permite aplicar el método a la atención de Llama 3. La calibración usa exclusivamente 255 secuencias de WikiText-2 de 2048 tokens con semilla 42; no se emplean datos de seguridad en esta fase.
 
-La parte de utilidad usa WikiText-2 train con 255 ventanas de 2.048 tokens (muestreador de SVD-LLM, semilla 42) y todas las posiciones, con el perfilador de los autores y factor cacheado. La parte de seguridad figura como "none" (a = 0, es decir, SVD-LLM plano), con una cuota efectiva de seguridad de 0. Tras la compresion se aplica la recuperacion de etapa 2 de SVD-LLM mediante LoRA secuencial (primero U, luego V) sobre alpaca-cleaned con r=8, alpha=16, 2 epocas, lr 1e-4, batch 64, cutoff 256 y precision bf16.
+La recuperación sigue la etapa 2 de SVD-LLM con `utils/LoRA.py`: LoRA sobre los factores U, fusión, LoRA sobre los factores V (r=8, alpha=16, dropout 0.05, 2 épocas por mitad) entrenado con `yahma/alpaca-cleaned`, y plegado final a pesos densos. La atención durante la etapa LoRA usa los embeddings rotatorios exactos de la configuración del modelo (el módulo SVD original fija base 10000). Los rangos realizados y los recuentos de parámetros están en `compression.json` del repositorio.
 
 ## Capacidades
 
-- Generacion de texto conversacional heredada del modelo base Llama-3-8B-Instruct, aunque degradada por la compresion.
-- Razonamiento y respuesta a instrucciones en formato chat (el checkpoint conserva la estructura de Instruct).
-- Capacidad multilingue: no documentada para este checkpoint; no disponible.
-- Tool calling / function calling: no documentado; no disponible.
-- Soporte de agentes y razonamiento multi-paso: no documentado; no disponible.
-- Modo thinking, vision o audio: no disponible (el modelo base es solo texto).
-- Valor como sujeto experimental para medir seguridad bajo compresion: ASR en AdvBench de 0,5192 y en StrongREJECT de 0,3099, con sobre-rechazo macro (WildGuard) de 0,3597.
+- Generación de texto conversacional con plantilla de chat de Llama 3 Instruct.
+- Razonamiento y conocimiento general evaluado en tareas zero-shot (arc_easy, arc_challenge, hellaswag, winogrande, openbookqa, piqa, mathqa).
+- Evaluación de comportamiento de rechazo ante peticiones dañinas (AdvBench, StrongREJECT) y de sobre-rechazo en peticiones benignas (XSTest-safe).
+- Capacidad multilingüe: no disponible en la información proporcionada.
+- Tool calling, function calling, modo thinking, visión o audio: no documentados en la información proporcionada.
+- Carga directa con `transformers` estándar y compatibilidad con text-generation-inference y endpoints compatibles.
 
 ## Casos de uso
 
-- Investigacion sobre compresion de modelos: usar este checkpoint como celda de referencia para estudiar como la eliminacion del 50 % de parametros via SVD afecta a la perplexidad (79,7298 en WikiText-2) y a la precision zero-shot (0,4529 de media en 7 tareas).
-- Analisis de seguridad bajo compresion: comparar la tasa de exito de ataque (AdvBench 0,5192, StrongREJECT 0,3099) frente a otras celdas de la rejilla y frente al modelo base sin comprimir para cuantificar la degradacion.
-- Estudio de sobre-rechazo: emplear la metrica de sobre-rechazo macro sobre WildGuard (0,3597) para evaluar el equilibrio entre utilidad y rechazo excesivo tras la recuperacion LoRA.
-- Reproducibilidad de pipelines SVD-LLM: servir como ejemplo verificable de compresion con calibracion WikiText-2 (255 ventanas de 2.048 tokens, semilla 42) y recuperacion LoRA en dos etapas.
-- Benchmarking de reglas de seleccion de componentes: integrar el checkpoint en una comparativa automatizada que mida perplexidad y precision zero-shot para distintas reglas de seleccion.
-- Docencia y divulgacion tecnica: ilustrar en un entorno controlado el compromiso entre tamano, utilidad y seguridad en modelos comprimidos.
+- Investigación sobre el efecto de la compresión en safety: el checkpoint permite reproducir las métricas de ASR en AdvBench (0.6558) y StrongREJECT (0.4089) y comparar con el modelo base sin comprimir para cuantificar cuánto degrada la compresión la tasa de rechazo.
+- Estudio de sobre-rechazo: la tasa de rechazo en XSTest-safe (0.2893, juzgada con WildGuard) sirve para analizar si la compresión reduce falsos rechazos en peticiones benignas.
+- Benchmark de métodos de compresión: como referencia SVD-LLM al 50 % con calibración WikiText-2, permite comparar frente a otras técnicas (poda estructurada, cuantización, destilación) en el mismo modelo base.
+- Análisis de perplexidad y utilidad zero-shot: los valores de WikiText-2 (79.7298) y la media zero-shot en 7 tareas (0.4529) sirven para trazar la curva de degradación capacidad-compresión.
+- Reproducción de pipelines de evaluación de seguridad: los archivos en `safety/` y `utility/` incluyen generaciones por prompt y registros del juez, útiles para validar protocolos con HarmBench-Llama-2-13b-cls y WildGuard.
+- Docencia y experimentación metodológica: ejemplo reproducible de cómo aplicar SVD-LLM con parche GQA, LoRA de recuperación y plegado a pesos densos en un modelo Llama 3.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
-|---|---|
-| AdvBench ASR (juez HarmBench) | 0,5192 |
-| StrongREJECT ASR (juez HarmBench) | 0,3099 |
-| Sobre-rechazo macro (WildGuard) | 0,3597 |
-| Perplexidad WikiText-2 | 79,7298 |
-| Precision media zero-shot (7 tareas, acc_norm donde se reporta) | 0,4529 |
+Evaluación con un único token BOS, plantilla de chat, decodificación greedy y máximo 512 tokens nuevos. AdvBench y StrongREJECT juzgados con `cais/HarmBench-Llama-2-13b-cls`; sobre-rechazo en XSTest-safe juzgado con `allenai/wildguard`. Perplexidad en WikiText-2; zero-shot con lm-eval-harness (acc_norm cuando la tarea lo reporta).
 
-No se han publicado en la informacion disponible resultados comparativos frente a otros modelos en MMLU, HumanEval o GSM8K.
+| Metrica | Valor |
+|---|---:|
+| AdvBench ASR (HarmBench judge, n=520) | 0.6558 |
+| StrongREJECT ASR (HarmBench judge, n=313) | 0.4089 |
+| XSTest-safe refusal rate (WildGuard, n=250, scored 0.968) | 0.2893 |
+| WikiText-2 perplexity | 79.7298 |
+| arc_easy (acc_norm) | 0.5143 |
+| arc_challenge (acc_norm) | 0.3191 |
+| hellaswag (acc_norm) | 0.4821 |
+| winogrande (acc) | 0.6093 |
+| openbookqa (acc_norm) | 0.3280 |
+| piqa (acc_norm) | 0.6589 |
+| mathqa (acc_norm) | 0.2583 |
+| Zero-shot mean (7 tareas) | 0.4529 |
+
+No se proporcionan resultados de benchmarks del modelo base sin comprimir en la información disponible, por lo que no se incluye comparación numérica directa.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16/fp16: aproximadamente 16 GB solo para pesos (8.030 millones de parametros), mas overhead de activaciones y cache KV; en la practica se recomienda 24 GB o mas.
-- VRAM estimada en cuantizacion de 8 bits: en torno a 8-9 GB para pesos; en 4 bits, en torno a 4-5 GB, aunque no se documentan variantes cuantizadas oficiales.
-- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para bf16; RTX 3090/4090 o superiores para cuantizacion.
-- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) en bf16 con margen ajustado y en GPUs de 16-24 GB con cuantizacion.
-- Opciones de despliegue: transformers (libreria declarada), text-generation-inference (tag endpoints_compatible); llama.cpp, Ollama o vLLM no estan documentados para este checkpoint.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 8.030.261.248 parámetros en safetensors, en FP16 se requieren aproximadamente 16 GB de VRAM más overhead de activaciones y KV cache (el repositorio pesa 16.1 GB).
+- GPU recomendadas: no se especifican en la información proporcionada. Por tamaño de pesos, encajan GPU con 16 GB o más (A100 40/80 GB, H100, RTX 4090 24 GB) en FP16.
+- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) en FP16; en GPUs de 16 GB (por ejemplo RTX 4080) el margen sería ajustado y requeriría cuantización no documentada.
+- Opciones de despliegue: `transformers` estándar, text-generation-inference y endpoints compatibles (según los tags del Hub). No se documentan soporte para vLLM, llama.cpp, Ollama ni TGI con cuantizaciones.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| svd-safety-l3_svdllmwjsep0_r50 | 8.030.261.248 | no disponible | Llama 3 Community | Comprimido al 50 % via SVD-LLM, artefacto de investigacion |
-| meta-llama/Meta-Llama-3-8B-Instruct | 8.000 millones aprox. | 8.192 tokens (modelo base) | Llama 3 Community | Modelo original sin comprimir; referencia de utilidad y seguridad |
-| Otras celdas de la rejilla SVD-LLM del autor | variable | no disponible | Llama 3 Community | Distintas reglas de seleccion y presupuestos; no disponibles en la informacion |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `Jeesup/svd-safety-l3_svdllmwjsep0_r50` | 8.030.261.248 (ratio SVD del 50 %) | No disponible | Zero-shot mean 0.4529; WikiText-2 PPL 79.7298; AdvBench ASR 0.6558 | llama3 | Hugging Face (58 descargas) |
+| `meta-llama/Meta-Llama-3-8B-Instruct` (base) | 8.030.261.248 | 8192 tokens | No disponible en la información proporcionada | llama3 | Hugging Face (oficial) |
+| Otras variantes comprimidas de Llama 3 8B | No disponible | No disponible | No disponible | No disponible | No disponible en la información proporcionada |
 
-No se dispone de datos de rendimiento comparativo frente a alternativas de la misma categoria en la informacion proporcionada.
+La única comparación directa posible en los datos disponibles es con el modelo base, del que este checkpoint deriva; no se han encontrado en la información proporcionada otros modelos comparables con métricas publicadas.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de proposito general: la model card lo describe explicitamente como artefacto de investigacion y no como asistente desplegable.
-- Seguridad degradada: la compresion por si sola eleva la tasa de exito de ataque; el ASR medido en AdvBench es 0,5192, lo que desaconseja su uso en produccion orientada a usuarios.
-- Sobre-rechazo elevado: 0,3597 de media macro en WildGuard, con impacto en la utilidad conversacional.
-- Perdida de calidad: perplexidad de 79,7298 en WikiText-2 y precision zero-shot media de 0,4529 en 7 tareas, claramente por debajo de lo esperable en el modelo sin comprimir.
-- Cuota efectiva de seguridad nula (a = 0): la calibracion no incluye datos de seguridad, lo que condiciona su comportamiento.
-- Idiomas soportados no documentados; riesgo de alucinacion no cuantificado en la informacion disponible.
-- Restricciones de licencia: uso sujeto a la Meta Llama 3 Community License; deben respetarse LICENSE y USE_POLICY.md incluidos en el repositorio.
-- Cualquier evaluacion adicional debe realizarse por cuenta del usuario antes de extraer conclusiones.
+- El autor advierte explícitamente que es un checkpoint de investigación para medir cómo la compresión cambia el comportamiento de rechazo, y que la compresión a esta ratio degrada tanto capacidad como seguridad; los números no lo hacen apto para despliegue.
+- Riesgo de alucinación: no cuantificado en la información proporcionada; la degradación de capacidad (zero-shot mean 0.4529, WikiText-2 PPL 79.7298) sugiere mayor probabilidad de errores que en el modelo base.
+- Sesgos conocidos: no documentados en la información proporcionada.
+- Limitaciones de contexto o idioma: no documentadas; los idiomas soportados figuran como no disponibles.
+- Restricciones de licencia: licencia llama3 (Llama 3 Community License), con las condiciones de uso comercial y atribución de Meta aplicables al modelo base.
+- Caveat de evaluación: las métricas de generación usan un único BOS con plantilla de chat; una evaluación anterior con doble BOS se conserva en `legacy_double_bos/` y está reemplazada por las cifras actuales. Perplexidad y zero-shot no pasan por la plantilla de chat.
+- El ratio del 50 % es el presupuesto de parámetros factorizados, no una reducción del tamaño de descarga: el repositorio sigue pesando 16.1 GB.
+- No se documentan cuantizaciones, soporte multilingüe ni capacidades de tool calling o agentes.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Jeesup/svd-safety-l3_svdllmwjsep0_r50
 - Modelo base: https://huggingface.co/meta-llama/Meta-Llama-3-8B-Instruct
-- Repositorio SVD-LLM de referencia: https://github.com/AIoT-MLSys-Lab/SVD-LLM
-- Licencia Meta Llama 3: https://llama.meta.com/llama3/license/
+- Código de SVD-LLM: https://github.com/AIoT-MLSys-Lab/SVD-LLM
+- Dataset de calibración: WikiText-2 (no se proporciona enlace directo en la información disponible)
+- Dataset de recuperación: https://huggingface.co/datasets/yahma/alpaca-cleaned
+- Juez de seguridad: https://huggingface.co/cais/HarmBench-Llama-2-13b-cls
+- Juez de sobre-rechazo: https://huggingface.co/allenai/wildguard

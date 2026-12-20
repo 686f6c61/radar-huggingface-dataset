@@ -2,49 +2,46 @@
 
 ## Resumen
 
-One-Bit BLM Chimera — Causal Fix es un modelo experimental de generacion de texto desarrollado por el usuario Yosua69, publicado en Hugging Face bajo licencia Apache 2.0. Se trata de un modelo de lenguaje a nivel de byte (byte-level) que combina una capa de mezcla de secuencias basada en GRU multicapa causal con un nucleo de mezcla de expertos (MoE) de cuatro bloques, cuyas capas lineales emplean cuantizacion de 1 bit mediante el esquema AbsMean de BitNet. El modelo se entrena por destilacion de conocimiento (knowledge distillation) a partir del profesor Qwen/Qwen2.5-14B en cuantizacion de 4 bits.
+One-Bit BLM Chimera — Causal Fix es un modelo de generacion de texto a nivel de byte (byte-level) desarrollado por el usuario Yosua69 y publicado en Hugging Face bajo licencia Apache 2.0. Combina tres ideas tecnicas: procesamiento a nivel de byte con vocabulario de 257 tokens (incluyendo EOS), una mezcla de expertos (MoE) con 4 bloques y 4 expertos por bloque, y cuantizacion de pesos de 1 bit mediante AbsMean quantization al estilo BitNet. El modelo se entrena por destilacion de conocimiento (knowledge distillation) tomando como profesor a Qwen/Qwen2.5-14B en cuantizacion de 4 bits.
 
-El checkpoint publicado corresponde al epoch 1 de un plan de 50 epochs, por lo que se trata de un artefacto en estado temprano de entrenamiento y no de un modelo listo para produccion. El repositorio ocupa 0,4 GB y el peso se distribuye en formato PyTorch (`.pth`), no en safetensors ni GGUF. El vocabulario es de 257 tokens (bytes crudos mas un token EOS), lo que elimina la dependencia de un tokenizador subword y permite procesar cualquier secuencia de bytes.
-
-Su relevancia actual es principalmente de investigacion: explora la viabilidad de combinar modelos byte-level, MoE y cuantizacion extrema de 1 bit con destilacion desde un profesor grande, y documenta un esquema de entrenamiento con dos GPU separadas (una dedicada a inferencia del profesor, otra al entrenamiento del alumno). No obstante, al estar en el epoch 1 de 50 y contar con 8 descargas y 0 likes, no debe considerarse un modelo validado.
+El checkpoint publicado corresponde a la epoca 4 de un plan de 50 epocas, lo que indica que se trata de un modelo en desarrollo activo y no de una version final. El repositorio ocupa 0,7 GB y esta orientado exclusivamente al ingles. Su relevancia radica en explorar la viabilidad de arquitecturas hibridas byte-level + MoE + 1-bit para reducir el coste de inferencia y almacenamiento, aunque su madurez actual es limitada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida: GRU multicapa causal para mezcla de secuencias + 4 bloques MoE por posicion con capas lineales de 1 bit (BitNet) |
+| Arquitectura | Hibrida: GRU multi-capa causal para mezcla de secuencia + 4 bloques MoE por posicion (4 expertos cada uno) con cuantizacion 1-bit AbsMean (BitNet) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (MoE con 4 expertos por bloque, sin datos de parametros por experto) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Entrenamiento nativo con cuantizacion de 1 bit AbsMean (BitNet) en capas lineales; pesos publicados en precision PyTorch (`.pth`) |
-| Idiomas soportados | Ingles (segun model card) |
+| Tipos de cuantizacion | 1-bit AbsMean quantization (BitNet) en capas lineales; el profesor Qwen2.5-14B se usa en 4-bit durante la destilacion |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch (`.pth`), con checkpoints por epoch (`pytorch_model_epochN.pth`) y copia del ultimo en `pytorch_model.pth` |
+| Formato de pesos | PyTorch (.pth); checkpoints por epoca con sufijo `_epochN.pth` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura se aparta del transformer convencional. La mezcla de secuencias se realiza mediante una GRU multicapa de tipo causal, que procesa la entrada a nivel de byte y mantiene un estado oculto que se cachea para la generacion incremental. Sobre esa representacion se aplican cuatro bloques MoE por posicion, cada uno con cuatro expertos. Las capas lineales de estos bloques usan cuantizacion AbsMean de 1 bit, el esquema propuesto en BitNet, lo que reduce drasticamente el coste de almacenamiento y de operaciones de multiplicacion-acumulacion. El vocabulario de entrada son bytes crudos (257 simbolos incluido EOS), sin tokenizador subword.
+El modelo procesa texto como bytes crudos con un vocabulario de 257 simbolos (256 valores de byte mas EOS), lo que elimina la dependencia de un tokenizador BPE o SentencePiece. La mezcla de secuencia se realiza con una GRU multi-capa de caracter causal, y el nucleo esta formado por 4 bloques MoE aplicados por posicion, cada uno con 4 expertos. Las capas lineales emplean cuantizacion de 1 bit con AbsMean quantization, siguiendo el enfoque BitNet. La generacion es incremental con cache de estado oculto.
 
-El entrenamiento se basa en destilacion de conocimiento desde Qwen/Qwen2.5-14B en cuantizacion de 4 bits, usado exclusivamente en modo inferencia. El autor describe un montaje con dos GPU separadas: una dedicada al profesor y otra al alumno (forward, backward y optimizador), sin replicacion de datos en paralelo. Para evitar el colapso de expertos en el MoE se anade una perdida de balanceo de carga basada en importance loss (Shazeer et al.) en cada capa MoE. El checkpoint publicado es el epoch 1 de 50 planificados, por lo que el modelo ha visto una fraccion minima del entrenamiento previsto. No se especifican el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO.
+El entrenamiento se llevo a cabo con dos GPU separadas: una dedicada exclusivamente a la inferencia del profesor (Qwen/Qwen2.5-14B en 4 bits) y otra al entrenamiento del estudiante (forward, backward y optimizador), sin replicacion data-parallel. Se anadio una perdida de balanceo de carga basada en importance loss (Shazeer et al.) en cada capa MoE para evitar el colapso de expertos. El checkpoint publicado es `pytorch_model_epoch4.pth`, correspondiente a la epoca 4 de 50 planificadas; el archivo `pytorch_model.pth` contiene siempre la copia del checkpoint mas reciente.
 
 ## Capacidades
 
-- Generacion de texto a nivel de byte en ingles, con capacidad teorica de representar cualquier secuencia de bytes sin errores de tokenizacion.
-- Generacion incremental con cache de estado oculto, segun la model card.
-- Razonamiento, codigo y matematicas: no hay evidencia publicada de estas capacidades; al estar en el epoch 1 de 50, no se puede afirmar que las tenga.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: limitadas al ingles segun la model card; el enfoque byte-level permitiria en teoria procesar otros idiomas, pero no hay validacion.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Generacion de texto a nivel de byte en ingles, sin tokenizador externo.
+- Generacion incremental con cache de estado oculto para reducir el coste por token generado.
+- Destilacion de conocimiento desde un modelo profesor de 14B, lo que en teoria transfiere capacidades de razonamiento y lenguaje del profesor.
+- Arquitectura MoE con 4 expertos por bloque, lo que permite especializacion por posicion.
+- Cuantizacion 1-bit en capas lineales para reducir el espacio de almacenamiento y el coste computacional.
+- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito (etiquetas think).
 
 ## Casos de uso
 
-- Investigacion sobre cuantizacion de 1 bit: el modelo sirve como banco de pruebas para estudiar el comportamiento de capas lineales AbsMean en un LM byte-level con MoE, comparando checkpoints por epoch.
-- Estudio de destilacion desde profesores grandes: permite analizar como un alumno de 1 bit absorbe el conocimiento de Qwen2.5-14B en 4 bits y que senales se pierden en las primeras epochs.
-- Experimentos con modelos byte-level: util para evaluar si un vocabulario de 257 bytes es suficiente para tareas de generacion en ingles sin tokenizador subword.
-- Analisis de balanceo de carga en MoE: la inclusion de importance loss en cada capa permite reproducir y medir el efecto de esta perdida sobre la distribucion de expertos.
-- Docencia y divulgacion: como ejemplo didactico de arquitectura hibrida GRU + MoE + BitNet con codigo de inferencia autocontenido en `inference.py`.
-- Pruebas de infraestructura de entrenamiento con dos GPU: el esquema profesor/alumno descrito es replicable para validar pipelines de destilacion en hardware modesto.
+- Prototipado de arquitecturas byte-level: el modelo sirve como banco de pruebas para investigar modelos sin tokenizador y medir el impacto de la representacion a nivel de byte en tareas de generacion.
+- Investigacion sobre MoE con cuantizacion 1-bit: permite experimentar con balanceo de carga, colapso de expertos y destilacion desde un profesor grande a un estudiante de baja precision.
+- Generacion de texto en entornos con restricciones de memoria: al usar pesos de 1 bit, el modelo es adecuado para experimentos en GPU de consumo o incluso CPU, siempre que se acepte la calidad limitada de un checkpoint intermedio.
+- Educacion y demostraciones: el repositorio incluye un `inference.py` que se descarga y ejecuta con `exec`, lo que facilita demostraciones rapidas del pipeline completo.
+- Comparacion de checkpoints por epoca: los archivos `_epochN.pth` permiten estudiar la evolucion del entrenamiento y la estabilidad del balanceo de expertos a lo largo de las epocas.
+- Evaluacion de destilacion de Qwen2.5-14B: util para medir cuanto conocimiento del profesor de 14B se transfiere a un estudiante byte-level con pesos de 1 bit.
 
 ## Benchmarks y rendimiento
 
@@ -52,39 +49,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precision; el repositorio ocupa 0,4 GB, lo que sugiere que los pesos caben holgadamente en cualquier GPU consumer, pero el tamano real del modelo en memoria no se documenta.
-- GPU recomendadas: no disponible. El autor menciona un montaje de dos GPU separadas para entrenamiento, sin especificar modelos.
-- Compatibilidad con GPU consumer: probable por el tamano del repositorio (0,4 GB), pero no confirmada en la model card.
-- Opciones de despliegue: el autor proporciona `inference.py` con las funciones `load_from_hub` y `generate`, que se ejecutan via `exec` sobre el fichero descargado con `huggingface_hub`. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, ni pesos en GGUF.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible con precision; el repositorio ocupa 0,7 GB, por lo que la inferencia en precision de 1 bit deberia caber en GPU de consumo, aunque no se documenta el pico de memoria.
+- GPU recomendadas: no disponible; el autor menciona el uso de dos GPU separadas durante el entrenamiento (una para el profesor de 14B en 4 bits y otra para el estudiante), pero no especifica modelos concretos.
+- Cabe en GPU de consumo: probablemente si, dado el tamano del repositorio (0,7 GB) y la cuantizacion 1-bit, aunque no hay confirmacion oficial.
+- Opciones de despliegue: el repositorio proporciona `inference.py` con funciones `load_from_hub` y `generate`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Estado |
 |---|---|---|---|---|---|
-| One-Bit BLM Chimera — Causal Fix | no disponible | no disponible | 1 bit (BitNet) en lineales | Apache 2.0 | Hugging Face, 8 descargas |
-| BitNet b1.58 (Microsoft) | 700M / 1.3B / 3B (variantes publicadas) | 2048 tokens en las variantes conocidas | 1,58 bits ternario | MIT (repositorio de referencia) | Hugging Face, ampliamente descargado |
-| Qwen2.5-14B (profesor) | 14B | 32.768 tokens | 4 bits en la variante usada como profesor | Apache 2.0 | Hugging Face, muy extendido |
+| One-Bit BLM Chimera — Causal Fix | no disponible | no disponible | Byte-level + MoE + 1-bit BitNet, destilado de Qwen2.5-14B | Apache 2.0 | Checkpoint epoca 4/50 |
+| BitNet b1.58 (Microsoft) | 0.7B a 3.9B (segun variante) | no disponible | Transformer 1-bit ternario | MIT (segun variante) | Publicado |
+| Qwen2.5-14B (profesor) | 14B | 128K (segun variante) | Transformer denso | Apache 2.0 (segun variante) | Publicado |
+| Modelos byte-level tipo ByT5 | 300M a 13B | no disponible | Transformer encoder-decoder byte-level | Apache 2.0 | Publicado |
 
-La comparacion con BitNet b1.58 es la mas directa por el uso de cuantizacion extrema, aunque las arquitecturas difieren: BitNet b1.58 es un transformer con pesos ternarios, mientras que este modelo usa GRU causal y MoE. Frente a su profesor Qwen2.5-14B, el alumno busca una reduccion de coste de ordenes de magnitud, pero no hay datos publicados que cuantifiquen la degradacion.
+La comparativa es orientativa: el modelo aqui descrito es un checkpoint intermedio de un experimento de investigacion, por lo que no es directamente comparable en rendimiento con modelos finales publicados.
 
 ## Limitaciones y advertencias
 
-- Estado de entrenamiento muy temprano: solo 1 epoch de 50 planificados, por lo que la calidad de generacion es previsiblemente baja y no representativa del objetivo final.
-- Ausencia total de benchmarks: no hay MMLU, HumanEval, GSM8K ni ninguna otra metrica publicada.
-- Idiomas: solo se declara ingles; el enfoque byte-level no garantiza un rendimiento multilingue aceptable.
-- Longitud de contexto no documentada, lo que impide planificar usos con contexto largo.
-- Riesgo de alucinacion: no evaluado; en un modelo en epoch 1 la generacion puede ser incoherente o repetitiva.
-- Sesgos conocidos: no documentados; al destilar de Qwen2.5-14B, podria heredar sesgos del profesor, pero no hay analisis publicado.
-- Formato de pesos no estandar: `.pth` cargado mediante `exec` de un script remoto, lo que introduce riesgos de seguridad y complica la integracion en pipelines convencionales.
-- Sin soporte de tool calling, agentes ni cuantizaciones GGUF/AWQ/GPTQ publicadas.
-- Licencia Apache 2.0 permite uso comercial, pero la ausencia de evaluacion desaconseja cualquier despliegue en produccion.
-- El esquema de carga via `exec(open(hf_hub_download(...)).read())` ejecuta codigo arbitrario del repositorio; debe auditarse antes de usarlo.
+- Checkpoint intermedio: corresponde a la epoca 4 de 50, por lo que la calidad de generacion es previsiblemente baja y no apta para produccion.
+- Solo ingles: el modelo esta entrenado exclusivamente en ingles y no soporta otros idiomas.
+- Riesgo de alucinacion: al ser un modelo pequeno en desarrollo y destilado, la probabilidad de generar texto incoherente o factualmente incorrecto es alta.
+- Sesgos conocidos: no se documentan, pero al derivar de Qwen2.5-14B puede heredar sesgos del profesor.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el estado experimental del checkpoint desaconseja su uso en produccion.
+- Longitud de contexto no documentada: no se especifica la ventana maxima, lo que dificulta planificar casos de uso con contexto largo.
+- Dependencia de `exec` en el quick start: el script de inferencia se ejecuta con `exec(open(...).read())`, practica poco segura en entornos de produccion.
+- Sin benchmarks publicados: no hay evidencia cuantitativa de rendimiento frente a alternativas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Yosua69/one_bit_blm_chimera_causal_fix
-- Profesor Qwen2.5-14B: https://huggingface.co/Qwen/Qwen2.5-14B
-- BitNet (repositorio de referencia de Microsoft Research): https://github.com/microsoft/BitNet
-- Paper de BitNet b1.58: https://arxiv.org/abs/2402.17764
-- Paper de outragely large neural networks con MoE y load balancing (Shazeer et al.): https://arxiv.org/abs/1701.06538
+- Hugging Face: https://huggingface.co/Yosua69/one_bit_blm_chimera_causal_fix
+- Repositorio del modelo (archivos `inference.py`, `pytorch_model.pth`, checkpoints `_epochN.pth`): https://huggingface.co/Yosua69/one_bit_blm_chimera_causal_fix/tree/main
+- Profesor utilizado para destilacion: https://huggingface.co/Qwen/Qwen2.5-14B

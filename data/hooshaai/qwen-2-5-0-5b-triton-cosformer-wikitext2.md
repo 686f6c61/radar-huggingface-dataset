@@ -2,107 +2,97 @@
 
 ## Resumen
 
-`Hooshaai/qwen-2.5-0.5b-triton-cosformer-wikitext2` es un checkpoint experimental derivado de `Qwen/Qwen2.5-0.5B` en el que se han sustituido quirúrgicamente 18 de las 24 capas de atención del decoder por el módulo `TritonCosformerAttention`, una implementación de atención lineal cosformer acelerada con Triton y totalmente diferenciable. El resultado es un modelo híbrido que combina atención subcuadrática con seis capas de atención cuadrática completa preservadas como anclas, y que ha sido reentrenado mediante destilación de conocimiento en dos etapas sobre WikiText-2.
+`Hooshaai/qwen-2.5-0.5b-triton-cosformer-wikitext2` es un checkpoint derivado de `Qwen/Qwen2.5-0.5B` en el que el autor (Hoosha AI / Mohammad Taha Majlesi) ha sustituido quirúrgicamente los bloques de atención del decodificador por una implementación de atención lineal acelerada con Triton denominada `triton_cosformer`, perteneciente al registro `ATTENTION_REGISTRY` del proyecto NeuralOps. Se trata, por tanto, de un experimento de investigación sobre atención subcuadrática aplicada a un transformer causal ya preentrenado, no de un modelo base nuevo.
 
-El modelo forma parte del proyecto NeuralOps "Attention Zoo", una iniciativa orientada a evaluar empíricamente arquitecturas de atención alternativas sobre modelos preentrenados. Su interés no reside en el rendimiento absoluto —el modelo base es un transformer pequeño de 0,5 mil millones de parámetros— sino en demostrar que es posible recuperar la calidad del modelo original tras una cirugía tan agresiva: la perplejidad pasó de 2349,58 (baseline cero-shot post-cirugía) a 49,52 tras 474 pasos de destilación, en tan solo 180 segundos de cómputo.
+La operación se aplica con el patrón `hybrid_3_1`: 18 de las 24 capas se transplantan a `triton_cosformer` mediante el `QwenAttentionAdapter` (expansión GQA 14:2, contrato de `o_proj` único) y 6 capas conservan la atención cuadrática original como anclas, en los índices 3, 7, 11, 15, 19 y 23. Tras la cirugía, la perplejidad en WikiText-2 se degrada hasta 2349,58 y se recupera mediante destilación de conocimiento en dos etapas hasta 49,52.
 
-El checkpoint se distribuye únicamente como pesos de atención (`attention_weights.safetensors`, 84,16 MB), no como modelo completo. Requiere cargar el modelo base Qwen2.5-0.5B y aplicar la cirugía con el adaptador `QwenAttentionAdapter` antes de cargar los pesos. Está pensado para investigación en eficiencia de atención, no para uso en producción como generador de texto general.
+Su relevancia es metodológica: documenta de forma reproducible el coste de reemplazar atención cuadrática por atención lineal en un modelo de 0,5B y el protocolo de destilación necesario para recuperar calidad. El repositorio solo contiene los pesos de atención (84,16 MB en `attention_weights.safetensors`), no un checkpoint completo autónomo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder híbrido: 18/24 capas con `TritonCosformerAttention` (atención lineal cosformer) + 6/24 capas con atención cuadrática completa en índices [3, 7, 11, 15, 19, 23] |
-| Parametros totales | ~0,5 mil millones (heredados de Qwen2.5-0.5B; solo se distribuyen 84,16 MB de pesos de atención) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (el entrenamiento usó `seq_len=512`; el modelo base Qwen2.5-0.5B soporta hasta 32 768 tokens, pero no se confirma para este checkpoint) |
-| Tipos de cuantizacion | no disponible (los pesos se distribuyen en safetensors, presumiblemente FP16; no se documentan variantes GGUF/AWQ/GPTQ) |
-| Idiomas soportados | en (inglés) |
+| Arquitectura | Transformer causal tipo Qwen2 con atención híbrida: 18/24 capas con `triton_cosformer` (atención lineal Cosformer en Triton) y 6/24 capas con atención cuadrática estándar (patrón `hybrid_3_1`) |
+| Parametros totales | 0,5B (heredados de Qwen2.5-0.5B; 14 cabezas de consulta, 2 cabezas KV, `head_dim=64`, `hidden_size=896`) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la información proporcionada (el entrenamiento usó `seq_len=512`) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (`attention_weights.safetensors`, 84,16 MB) + `config.json` + `tokenizer.json` + `training_metrics.json` |
+| Formato de pesos | `safetensors` (`attention_weights.safetensors`, 84,16 MB) más `config.json` (2,2 KB), `tokenizer.json` (10,89 MB) y `training_metrics.json` (370 B) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura parte de Qwen2.5-0.5B (hidden_size=896, 14 cabezas de consulta, 2 cabezas KV, head_dim=64, GQA). Sobre esa base se aplica un patrón de cirugía `hybrid_3_1`: por cada tres capas se reemplaza la atención original por `TritonCosformerAttention`, dejando una capa cuadrática completa como ancla. En total se transplantan 18 capas y se preservan 6. El `QwenAttentionAdapter` gestiona la expansión 7x de cabezas KV requerida por el módulo cosformer y respeta el contrato de bypass de una sola `o_proj`. El módulo soporta atención causal, bidireccional y cross-attention, pero no soporta GQA nativo ni RoPE.
+El modelo parte de `Qwen/Qwen2.5-0.5B` y reemplaza la atención de 18 de sus 24 capas por `TritonCosformerAttention`, una atención lineal Cosformer implementada en Triton con autograd completo, soporte de máscara causal, bidireccional y cross-attention, pero sin soporte nativo de GQA ni de RoPE (marcado como `N/A`). El adaptador `QwenAttentionAdapter` gestiona la proyección desde la configuración original de Qwen2 (14 cabezas de consulta y 2 cabezas KV) mediante una expansión 7x de las cabezas KV cuando es necesario y respeta el contrato de `o_proj` único. Las capas 3, 7, 11, 15, 19 y 23 mantienen atención cuadrática como anclas.
 
-El entrenamiento consistió en una destilación de conocimiento en dos etapas sobre WikiText-2 (`wikitext-2-raw-v1`). La etapa 1 (alineación con backbone congelado, 144 pasos, 54,3 s) omitió el `lm_head` y usó MSE y coseno a nivel de capa con peso 0,25. La etapa 2 (destilación de representación multicapa, 330 pasos, 125,6 s) usó MSE y coseno con peso 0,50. En total: 474 pasos, 180,1 s, `seq_len=512`, `grad_accum=4`, `topk=64`, con autocast FP16 y parámetros maestros del estudiante en FP32. El pico de VRAM fue de 11 689 MB. La perplejidad causal pasó de 2349,58 (etapa 0, cero-shot post-cirugía) a 49,52 (final), una mejora de 2300,06 puntos.
+El ajuste se realizó con destilación de conocimiento en dos etapas sobre `Salesforce/wikitext` (`wikitext-2-raw-v1`). La etapa 1 (alineación con backbone congelado, `lm_head` omitido, MSE y coseno por capa con peso 0,25) duró 144 pasos en 54,3 s; la etapa 2 (KD de representaciones multicapa, peso 0,50) duró 330 pasos en 125,6 s. En total, 474 pasos en 180,1 s con `seq_len=512`, `grad_accum=4` y `topk=64`, con un pico de VRAM de 11.689 MB en autocast FP16 y parámetros maestros del estudiante en FP32. La perplejidad causal pasó de 2349,58 (línea base cero-shot tras la cirugía) a 49,52 tras el ajuste.
 
 ## Capacidades
 
 - Generación de texto causal autorregresiva en inglés, heredada del modelo base Qwen2.5-0.5B.
-- Atención lineal subcuadrática en 18 de las 24 capas, lo que reduce el coste computacional frente a atención cuadrática en secuencias largas (objetivo declarado del módulo cosformer).
-- Soporte de atención causal, bidireccional y cross-attention a nivel de módulo (según la tabla de capacidades del módulo).
-- No soporta GQA nativo en las capas transplantadas (el adaptador lo emula mediante expansión 7x de cabezas KV).
-- No soporta RoPE en el módulo cosformer (marcado como `N/A` en la model card).
-- Capacidades de tool calling, function calling, agentes, visión, audio o modo "thinking": no disponibles ni documentadas para este checkpoint.
-- Capacidades multilingües: limitadas al inglés según el campo `language: en`.
+- Atención lineal subcuadrática en 18 de las 24 capas, con coste teórico lineal en la longitud de secuencia para esas capas.
+- Soporte de atención causal, bidireccional y cross-attention en el módulo `TritonCosformerAttention`.
+- Compatibilidad con el flujo de carga quirúrgica de NeuralOps (`apply_qwen_attention_surgery` y `load_surgeried_model`).
+- No se documenta soporte de tool calling, function calling, modo de razonamiento, visión, audio ni capacidades de agente en la información disponible.
+- Capacidades multilingües: no documentadas; la model card declara únicamente inglés.
 
 ## Casos de uso
 
-- Investigación en eficiencia de atención: el modelo sirve como banco de pruebas para medir el impacto de sustituir atención cuadrática por cosformer lineal en un transformer preentrenado, comparando perplejidad antes y después de la destilación (2349,58 → 49,52).
-- Validación de pipelines de cirugía de atención: permite probar el `QwenAttentionAdapter` y el patrón `hybrid_3_1` sobre Qwen2.5-0.5B para verificar que la carga de pesos, la expansión de cabezas KV y el contrato de `o_proj` funcionan correctamente antes de escalar a modelos mayores.
-- Reproducción de experimentos de destilación: los 474 pasos y 180 s de entrenamiento documentados permiten reproducir la receta de destilación en dos etapas (alineación con backbone congelado + destilación multicapa) en hardware de consumo.
-- Estudio de atención subcuadrática en secuencias largas: las 18 capas cosformer permiten medir empíricamente si la atención lineal reduce latencia o memoria en inferencia con secuencias largas frente a las 6 capas cuadráticas ancla.
-- Benchmarking de perplejidad en WikiText-2: el checkpoint sirve como referencia de perplejidad (49,52) para comparar futuras variantes de atención del Attention Zoo sobre el mismo modelo base.
-- Desarrollo y test de integración con NeuralOps: la API `load_surgeried_model` permite cargar el modelo en una línea y usarlo en tests de integración del ecosistema NeuralOps.
+- Investigación sobre atención lineal: sirve como banco de pruebas reproducible para medir la pérdida de calidad al sustituir atención cuadrática por Cosformer en un modelo de 0,5B, con telemetría de perplejidad antes y después de la destilación.
+- Estudio de patrones híbridos: el patrón `hybrid_3_1` con 6 capas ancla permite comparar configuraciones de intercalado y evaluar cuántas capas cuadráticas son necesarias para mantener la perplejidad.
+- Validación de módulos de atención en Triton: el repositorio permite verificar la corrección numérica y el rendimiento de `TritonCosformerAttention` con autograd completo y máscara causal sobre pesos preentrenados reales.
+- Destilación de conocimiento como técnica de recuperación: el protocolo de dos etapas (alineación con backbone congelado y KD multicapa) es reutilizable para reparar modelos tras modificaciones arquitectónicas agresivas.
+- Experimentos de eficiencia en secuencias largas: al reducir el coste de atención en 18 capas, el checkpoint es adecuado para medir el compromiso entre throughput y calidad en contextos extensos, siempre que se valide la longitud de contexto efectiva.
+- Docencia y divulgación técnica: ejemplo práctico y de bajo coste (0,5B parámetros, 84 MB de pesos de atención) para explicar atención lineal, GQA y adaptadores de proyección en un transformer causal.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en el model-index (no verificados, `verified: false`):
+Resultados declarados por el autor en el `model-index` de la model card (no verificados):
 
-| Benchmark | Metrica | Valor |
+| Benchmark | Métrica | Valor |
 |---|---|---|
 | WikiText-2 (`wikitext-2-raw-v1`, validation) | Perplejidad | 49,52 |
-
-Telemetría de entrenamiento declarada por el autor:
-
-| Metrica | Valor |
-|---|---|
-| Perplejidad causal pre-destilación (etapa 0) | 2349,58 |
-| Perplejidad causal post-destilación | 49,52 |
-| Delta de perplejidad | -2300,06 |
-| Pasos etapa 1 (alineación, backbone congelado) | 144 (54,3 s) |
-| Pasos etapa 2 (destilación multicapa) | 330 (125,6 s) |
-| Pasos totales / tiempo | 474 / 180,1 s |
-| VRAM pico | 11 689 MB |
+| WikiText-2, línea base cero-shot tras cirugía (Stage 0) | Perplejidad | 2349,58 |
+| Delta de perplejidad tras KD | Δ | -2300,06 |
 
 No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: no documentada explícitamente para este checkpoint. Como referencia, el entrenamiento usó 11 689 MB con autocast FP16 y parámetros maestros FP32; la inferencia en FP16 del modelo base de 0,5B debería requerir aproximadamente 1-2 GB, pero no se confirma para la variante con cosformer.
-- GPU recomendadas: no disponibles. El entrenamiento se ejecutó con suficiente VRAM para 11,7 GB, lo que sugiere una GPU de gama alta (A100, H100 o similar) o una consumer con 16 GB o más.
-- Cabe en GPU de consumo: probablemente sí para inferencia en FP16 (modelo de 0,5B), pero no se documenta.
-- Opciones de despliegue: la model card solo documenta carga vía `transformers` + `safetensors` con `apply_qwen_attention_surgery`, y vía `neuralops.hub.load_surgeried_model`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; el entrenamiento alcanzó un pico de 11.689 MB en FP16 con parámetros maestros en FP32. Para inferencia en FP16 de un modelo de 0,5B se espera un consumo muy inferior, pero el dato no está documentado.
+- GPU recomendadas: no disponible. El entrenamiento se ejecutó en una GPU con al menos 12 GB de VRAM.
+- Cabe en GPU de consumo: previsiblemente sí, dado el tamaño de 0,5B, aunque no se documenta ninguna GPU concreta.
+- Opciones de despliegue: el flujo documentado es la carga con `transformers` más la cirugía de atención de NeuralOps (`apply_qwen_attention_surgery`) o la API `neuralops.hub.load_surgeried_model`. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. Como referencia del coste de ajuste, 474 pasos en 180,1 s con `seq_len=512`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Perplejidad WikiText-2 | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `Hooshaai/qwen-2.5-0.5b-triton-cosformer-wikitext2` | ~0,5B | no disponible | 49,52 (declarada, no verificada) | MIT | Pesos de atención en HF (84,16 MB) |
-| `Qwen/Qwen2.5-0.5B` (base) | 0,5B | 32 768 | no disponible en esta ficha | Apache 2.0 | Modelo completo en HF |
-| Otros checkpoints del NeuralOps Attention Zoo | ~0,5B | no disponible | no disponible | MIT | Pesos de atención en HF |
+| `Hooshaai/qwen-2.5-0.5b-triton-cosformer-wikitext2` | 0,5B | No disponible | PPL 49,52 en WikiText-2 (declarado por el autor) | MIT | Pesos de atención en Hugging Face (84,16 MB) |
+| `Qwen/Qwen2.5-0.5B` (modelo base) | 0,5B | No disponible en esta ficha | No disponible en la información proporcionada | No disponible en esta ficha | Checkpoint completo en Hugging Face |
+| Alternativas de atención lineal de tamaño similar | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos de perplejidad del modelo base Qwen2.5-0.5B en la información proporcionada, por lo que no es posible cuantificar la degradación respecto al original. La comparativa con alternativas de la misma categoría (otros modelos de atención subcuadrática) no está disponible.
+No se dispone de datos de benchmarks del modelo base ni de alternativas comparables en la información proporcionada, por lo que no es posible establecer una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- El checkpoint solo contiene pesos de atención (`attention_weights.safetensors`); no es un modelo autónomo. Requiere cargar Qwen2.5-0.5B y aplicar la cirugía con `apply_qwen_attention_surgery` antes de cargar los pesos con `strict=False`.
-- La perplejidad de 49,52 está declarada por el autor y marcada como `verified: false`; no ha sido validada de forma independiente.
-- El modelo fue entrenado únicamente sobre WikiText-2 en inglés; su calidad fuera de ese dominio es desconocida y probablemente degradada respecto al modelo base.
-- Solo soporta inglés según el campo `language: en`.
-- No soporta GQA nativo ni RoPE en las capas cosformer; el adaptador emula GQA mediante expansión 7x de cabezas KV, lo que puede afectar a la eficiencia real.
-- No se documentan capacidades de tool calling, agentes, visión ni audio; no debe asumirse que las hereda del modelo base.
-- No se documenta soporte para cuantización (GGUF, AWQ, GPTQ) ni para motores de inferencia optimizados (vLLM, llama.cpp, TGI), lo que limita su despliegue en producción.
-- Riesgo de alucinación y sesgos: no evaluados en la información disponible; al ser un modelo de 0,5B, el riesgo de alucinación es inherentemente alto.
-- Licencia MIT permite uso comercial, pero el modelo base Qwen2.5-0.5B tiene licencia Apache 2.0; conviene verificar la compatibilidad de ambas licencias en un uso comercial combinado.
-- El modelo está pensado para investigación en arquitecturas de atención, no como generador de texto de propósito general.
+- El repositorio contiene únicamente los pesos de atención (`attention_weights.safetensors`); es imprescindible cargar el modelo base `Qwen/Qwen2.5-0.5B` y aplicar la cirugía de atención para obtener un modelo funcional.
+- La perplejidad de 49,52 en WikiText-2 es un resultado declarado por el autor y marcado como no verificado (`verified: false`).
+- El ajuste se realizó exclusivamente sobre WikiText-2 en inglés; no hay evidencia de generalización a otras tareas, dominios o idiomas.
+- `TritonCosformerAttention` no soporta GQA nativo ni RoPE (`N/A`), lo que puede afectar a la calidad en contextos largos respecto al modelo base.
+- La longitud de contexto efectiva del checkpoint no está documentada; el entrenamiento usó `seq_len=512`.
+- Riesgo de alucinación y sesgos: no evaluados en la información disponible; al derivar de un modelo de 0,5B, la capacidad de razonamiento y la fiabilidad factual son limitadas.
+- Licencia MIT, que permite uso comercial, pero el modelo base Qwen2.5-0.5B tiene su propia licencia que debe verificarse antes de un despliegue en producción.
+- El repositorio aparece asociado a dos identificadores distintos (`Hooshaai/...` en la información de Hugging Face y `tahamajs/...` en los ejemplos de la model card), lo que debe tenerse en cuenta al descargar los pesos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Hooshaai/qwen-2.5-0.5b-triton-cosformer-wikitext2
+- Modelo en Hugging Face: https://huggingface.co/Hooshaai/qwen-2.5-0.5b-triton-cosformer-wikitext2
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B
+- Organización Hoosha AI en Hugging Face: https://huggingface.co/Hooshaai
+- GitHub de Hoosha AI: https://github.com/Hooshaai
 - Repositorio NeuralOps: https://github.com/tahamajs/NeuralOps
-- Licencia NeuralOps (MIT): https://github.com/tahamajs/NeuralOps/blob/main/LICENSE
+- Licencia NeuralOps: https://github.com/tahamajs/NeuralOps/blob/main/LICENSE
+- Blog de investigación: https://hooshaai.substack.com/
 - Dataset WikiText-2: https://huggingface.co/datasets/Salesforce/wikitext

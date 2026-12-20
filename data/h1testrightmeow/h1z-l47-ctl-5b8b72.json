@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "h1testrightmeow/h1z-l47-ctl-5b8b72",
+  "slug": "h1testrightmeow-h1z-l47-ctl-5b8b72",
+  "author": "h1testrightmeow",
+  "url": "https://huggingface.co/h1testrightmeow/h1z-l47-ctl-5b8b72",
+  "created_at": "2026-12-20T17:03:58.000Z",
+  "updated_at": "2026-12-20T17:17:47.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "neurobrix",
+  "languages": [],
+  "tags": [
+    "neurobrix",
+    "gguf",
+    "llama-cpp-python",
+    "text-generation",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 384,
+  "storage_human": "384 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

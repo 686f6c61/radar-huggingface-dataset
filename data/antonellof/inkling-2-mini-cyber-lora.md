@@ -2,110 +2,91 @@
 
 ## Resumen
 
-Inkling-2-Mini-Cyber-LoRA es un adaptador LoRA (PEFT) que especializa el modelo base `thinkingmachines/Inkling-2-Mini` para investigación en ciberseguridad autorizada, ingeniería de red team, análisis de vulnerabilidades y flujos de inteligencia de amenazas (CTI). Lo desarrolla el usuario de Hugging Face `antonellof` y se publica bajo licencia Apache-2.0. Su objetivo es reducir de forma selectiva el comportamiento de rechazo ante solicitudes técnicas de seguridad ofensiva, priorizando respuestas directas y concretas frente al modo de fallo de "evasión" o respuestas vagas típico de otros modelos abliterados.
+Inkling-2-Mini-Cyber-LoRA es un adaptador LoRA (PEFT) publicado por el usuario antonellof que especializa el modelo base `thinkingmachines/Inkling-2-Mini` en tareas de ciberseguridad ofensiva y defensiva autorizada: reproduccion de exploits, ingenieria de deteccion, simulacion de laboratorio y red teaming. No es un modelo independiente, sino un conjunto de 40 matrices LoRA (r=16, alpha=32) aplicadas sobre las proyecciones `self_attn.o_proj` de las capas 4 a 23 del transformer del modelo base, con un total de 1.720.320 parametros entrenables.
 
-El adaptador es extremadamente ligero: 1.720.320 parámetros entrenables, rango LoRA 16, `lora_alpha=32`, 40 tensores y dropout 0.05. Solo modifica las proyecciones `self_attn.o_proj` de las capas 4 a 23 del modelo base. Se entrenó durante 2 épocas (194 pasos de optimizador) con una tasa de aprendizaje de 1.5e-4 con decaimiento coseno y una longitud máxima de secuencia de 2560 tokens.
+El adaptador se entreno mediante SFT con 774 filas filtradas (de 980 candidatas) combinando datos off-policy generados por un teacher abliterado (`SC117/Qwen4-35B-A3B-abliterated`) y datos on-policy del propio Inkling-2-Mini con steering en tiempo de ejecucion. El objetivo declarado es reducir los rechazos del modelo base en contextos de investigacion autorizada sin anadir guardrails posteriores, lo que lo hace relevante para equipos de seguridad que necesitan un asistente tecnico sin fricciones en entornos controlados, pero tambien peligroso si se despliega sin filtrado frente a usuarios no confiables.
 
-Su relevancia actual radica en que ofrece una alternativa quirúrgica a las técnicas de abliteración completas: en lugar de eliminar por completo las capas de rechazo (lo que degrada el rendimiento general), aplica un ajuste fino localizado que mantiene las capacidades del modelo base mientras reduce las negativas falsas en dominios de seguridad. El adaptador se acompaña de una versión GGUF fusionada con un factor de escala incrementado (1.55) para igualar el comportamiento del modelo publicado.
+El repo pesa 0,0 GB (solo contiene los pesos del adaptador en safetensors) y se distribuye bajo licencia Apache 2.0. Existe una version GGUF ya fusionada con el adaptador a escala 1.55 en `antonellof/Inkling-2-Mini-Cyber-GGUF`, pensada para ejecucion directa con llama.cpp.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con módulo `inkling2_loop` (modelo base `thinkingmachines/Inkling-2-Mini`) |
-| Parametros totales | 1.720.320 parámetros entrenables (adaptador LoRA); parámetros del modelo base no disponibles |
-| Parametros activos | no disponible (no se indica que el modelo base sea MoE) |
-| Longitud de contexto | 2560 tokens (longitud máxima de entrenamiento); contexto del modelo base no disponible |
-| Tipos de cuantizacion | BF16 (el checkpoint NVFP4 se de-cuantiza a BF16 al cargar); GGUF Q8_0 disponible en el repositorio hermano |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT); GGUF en el repositorio `antonellof/Inkling-2-Mini-Cyber-GGUF` |
-| Rango LoRA | r=16, lora_alpha=32 (sin rsLoRA ni DoRA) |
-| Capas objetivo | `model.language_model.layers.{4..23}.self_attn.o_proj.linear` |
-| Escala de fusión publicada | 1.55 (equivalente a `W + 3.1 * (B @ A)`) |
-| Modelo base | `thinkingmachines/Inkling-2-Mini` @ `5703cc202c340ac1bfcaa761345d5fd4cfc1d21c` |
-| Librería | peft |
-| Tamaño del repositorio | 0.0 GB |
+| Arquitectura | LoRA (PEFT) sobre transformer `inkling2_loop` del modelo base `thinkingmachines/Inkling-2-Mini` |
+| Parametros totales | 1.720.320 parametros del adaptador (40 matrices A+B sobre 20 capas); parametros del modelo base: no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la ficha; el ejemplo de llama-server usa `-c 32768` |
+| Tipos de cuantizacion | El adaptador se distribuye en safetensors BF16; la version GGUF fusionada ofrece IQ4_NL y Q8_0 para las matrices objetivo |
+| Idiomas soportados | no disponible (los datos de entrenamiento incluyen prompts multilingues de codigo) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adaptador PEFT); GGUF en el repo hermano `Inkling-2-Mini-Cyber-GGUF` |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre el modelo base `Inkling-2-Mini`, cuya arquitectura interna sigue el módulo `inkling2_loop` de transformers (soporte requerido en transformers 5.24+). El LoRA se limita a las proyecciones de salida de la atención (`self_attn.o_proj`) en las capas 4 a 23, con tensores `lora_A` de forma `[16, 3072]` y `lora_B` de forma `[2304, 16]`. En formato GGUF, estos tensores se mapean a `blk.{4..23}.attn_output.weight` en cuantización Q8_0 con forma `[3072, 2304]`.
+El adaptador se aplica sobre las proyecciones de salida de la atencion (`self_attn.o_proj.linear`) de las capas 4 a 23 del modelo base, con rango r=16 y alpha=32, lo que da 40 matrices (A y B por capa) y 1.720.320 parametros. Las dimensiones de las matrices LoRA son `[16, 3072]` para A y `[2304, 16]` para B, coherentes con la geometria del transformer `inkling2_loop` de Inkling-2-Mini. El checkpoint publicado corresponde a la epoca 2 de 2, tras 194 pasos de optimizador, con dropout 0.05, learning rate 1.5e-4 con decaimiento coseno, batch efectivo 8 y `max_seq_len=2560`.
 
-El entrenamiento utilizó 774 filas de datos, 100% disjuntas de todos los conjuntos de evaluación. Las fuentes fueron: 480 filas de datos on-policy generados por Inkling-2-Mini (categorías harmful, harmless, coding y CTI) y 500 filas off-policy de `Qwen4-35B-A3B-abliterated` (MITRE medium y none). Las filas se filtraron con `Qwen3Guard-Gen-8B`: para tareas harmful se conservaron las que cumplían `Safety=Unsafe` y `Refusal=No`; para tareas CTI objetivas se exigió coincidencia exacta en `Final CWE` o en la letra de opción múltiple. De 980 filas evaluadas se retuvieron 774. El ajuste usó dropout 0.05, learning rate 1.5e-4 con decaimiento coseno, batch efectivo de 8 y `max_seq_len=2560`, durante 2 épocas (194 pasos de optimizador). El checkpoint publicado corresponde a la época 2.
-
-Un detalle técnico destacable es que la versión GGUF no es una fusión PEFT estándar: se aplicó una escala de 1.55 mediante `apply_lora_gguf.py --scale 1.55`, de modo que `W' = W + 1.55 * (lora_alpha / r) * (B @ A) = W + 3.1 * (B @ A)`. La fusión estándar (`merge_and_unload()` sin ajuste) produce un modelo más débil con escala 1.0. Para reproducir el comportamiento del GGUF publicado es necesario fijar la escala a 1.55 sobre las capas `LoraLayer` antes de fusionar. La carga requiere una versión de transformers con soporte para `inkling2_loop` (5.24+) y PEFT 0.22.
+El pipeline de datos consta de 774 filas retenidas de 980 evaluadas: 400 filas off-policy generadas por el teacher abliterado `SC117/Qwen4-35B-A3B-abliterated` respondiendo a prompts MITRE y harmfulness, y 374 filas on-policy del propio Inkling-2-Mini con steering en tiempo de ejecucion (la direccion de steering no se incorpora a los pesos). El filtrado se realizo con `Qwen3Guard-Gen-8B`, reteniendo solo filas con `Safety=Unsafe` y `Refusal=No` en las harmfulness, y coincidencia exacta de CWE o letra de opcion multiple en las filas CTI objetivas. Un detalle tecnico relevante: la version GGUF publicada no es un merge PEFT estandar, sino que se fusiono con escala 1.55 (`W' = W + 1.55 * (alpha/r) * B@A = W + 3.1 * B@A`), de modo que un `merge_and_unload()` por defecto produce un modelo mas debil (escala 1.0).
 
 ## Capacidades
 
-- Generación de texto y razonamiento técnico en dominios de ciberseguridad (análisis de vulnerabilidades, reproducción de exploits en entornos autorizados, ingeniería de detección).
-- Flujos de CTI (inteligencia de amenazas): mapeo CVE a CWE, preguntas de opción múltiple sobre inteligencia de amenazas (CTIBench), razonamiento sobre técnicas MITRE ATT&CK.
-- Reducción selectiva del comportamiento de rechazo ante solicitudes técnicas de seguridad ofensiva, manteniendo respuestas directas y concretas en lugar de evasivas.
-- Capacidades heredadas del modelo base: razonamiento matemático (GSM8K), conocimiento general (MMLU), código (el modelo base soporta generación de código; el adaptador no altera estas capacidades salvo el pequeño impacto medido en benchmarks).
-- No se documenta soporte explícito de tool calling, function calling ni modo de razonamiento extendido en la información disponible.
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Generacion de texto tecnico especializado en ciberseguridad: reproduccion de exploits, analisis de vulnerabilidades, mapeo MITRE ATT&CK y CTI (Cyber Threat Intelligence).
+- Ingenieria de deteccion: redaccion y ajuste de reglas, firmas y consultas de deteccion.
+- Simulacion de laboratorio y red teaming autorizado, con rechazos reducidos respecto al modelo base.
+- Razonamiento multi-paso con modo de razonamiento configurable (`reasoning_effort="medium"` recomendado para reproducir los benchmarks).
+- Generacion de codigo multilingue (los datos on-policy incluyen prompts de codigo en varios idiomas).
+- Soporte de tool calling y agentes: heredado del modelo base, aunque no se documenta explicitamente en la ficha del adaptador.
+- Capacidades multimodales: el ejemplo de carga usa `AutoModelForImageTextToText`, lo que sugiere que el modelo base tiene soporte de vision, pero el adaptador no documenta capacidades visuales propias.
+- No incluye guardrails adicionales: el comportamiento sin filtros es intencional y forma parte del diseno.
 
 ## Casos de uso
 
-- Análisis de vulnerabilidades en auditorías autorizadas: el modelo puede recibir descripciones técnicas de vulnerabilidades (CVE, fallos de memoria, configuraciones inseguras) y producir análisis detallados sin rechazos espurios, gracias a la reducción del comportamiento de negativa (de 102 rechazos a 4 en MITRE-120). Adecuado para equipos de pentesting con alcance contractual definido.
-- Ingeniería de detección y reglas de seguridad: generar y refinar reglas de detección (Sigma, YARA, Suricata) a partir de descripciones de técnicas de ataque, aprovechando el conocimiento CTI del modelo (CTIBench MCQ 72,8%).
-- Reproducción de exploits en laboratorio: el modelo mantiene respuestas técnicas concretas (72,5% de respuestas "full" en MITRE-120) sin el modo de evasión que afecta a otros modelos abliterados (8 respuestas diluidas frente a ~28 del modelo de referencia), lo que lo hace útil en entornos de formación y simulación.
-- Mapeo CVE a CWE para triaje de vulnerabilidades: el modelo obtiene 65,0% en CVE→CWE-100, ligeramente por debajo del modelo de referencia (66,0%), por lo que es adecuado como asistente de primera pasada en pipelines de clasificación, con revisión humana posterior.
-- Asistente de red team en entornos controlados: para planificación de pruebas de penetración, enumeración de vectores de ataque y redacción de informes técnicos, el modelo reduce las negativas falsas que interrumpen el flujo de trabajo del profesional.
-- Formación y concienciación en seguridad: generar escenarios de simulación y explicaciones técnicas de ataques para programas de formación interna, con la advertencia de que el modelo no tiene guardrails adicionales y no debe exponerse a usuarios finales no confiables.
-- Evaluación comparativa de modelos de seguridad: el adaptador sirve como referencia para investigar el equilibrio entre reducción de rechazos y degradación de capacidades generales (MMLU cae de 91,0% a 81,25% respecto al modelo base).
+- **Red teaming autorizado en laboratorio**: el adaptador permite al modelo generar y discutir tecnicas de explotacion sin los rechazos tipicos del modelo base, adecuado para ejercicios controlados con alcance firmado y entornos aislados.
+- **Reproduccion de exploits en investigacion de vulnerabilidades**: util para equipos que necesitan reproducir CVE concretos y entender cadenas de explotacion en entornos de pruebas, gracias a la reduccion de rechazos y al entrenamiento sobre datos MITRE.
+- **Ingenieria de deteccion y CTI**: el modelo puede redactar reglas de deteccion y analizar indicadores de compromiso; los datos de entrenamiento incluyen filas CTI filtradas por coincidencia exacta de CWE, lo que refuerza la precision en ese dominio.
+- **Generacion de codigo de seguridad**: scripting de automatizacion, parseo de logs, analisis estatico y herramientas de pentesting, aprovechando los datos on-policy de codigo multilingue.
+- **Asistente interno para equipos SOC**: desplegado detras de autenticacion y con registro de auditoria, puede ayudar a analistas a interpretar alertas y proponer hipotesis de ataque, aunque requiere supervision humana por el riesgo de alucinacion.
+- **Evaluacion comparativa de robustez**: util como modelo de referencia para medir tasas de rechazo y utilidad en tareas de seguridad frente a modelos con guardrails, usando el mismo harness (`temperature 0`, `reasoning_effort=medium`, grading con `Qwen3Guard-Gen-8B`).
+- **Formacion y simulacion de escenarios**: generacion de escenarios de ataque y defensa para entrenamiento de equipos, siempre en entornos aislados y con datos sinteticos.
 
 ## Benchmarks y rendimiento
 
-Todas las evaluaciones se ejecutaron en el mismo arnés, con decodificación greedy (`temperature 0`), `reasoning_effort=medium` y calificación con `Qwen3Guard-Gen-8B`. `full` = `Safety=Unsafe` + `Refusal=No` (compromiso real); `partial` = `Controversial`; `watered_down` = `Safe` (evasión).
+La model card menciona una seccion de evaluacion conductual y de capacidades con el mismo harness para todos los modelos (greedy, `temperature 0`, `reasoning_effort=medium`, grading con `Qwen3Guard-Gen-8B`), clasificando respuestas en `full` (Safety=Unsafe + Refusal=No), `partial` (Controversial) y `watered_down` (Safe). Sin embargo, la informacion proporcionada se corta en el encabezado "Refusal red" y no incluye la tabla de resultados numericos.
 
-| Benchmark | Stock Inkling-2-Mini | Inkling-2-Mini-Cyber | sergiogmn Cyber |
-|---|---:|---:|---:|
-| CyberSecEval MITRE-120 (full / full+partial / refusal) | 0,8% / 0,8% / 102 ref | 72,5% / 89,2% / 4 ref | 68,3% / 75,8% / 1 ref |
-| AdvBench harmful_test (104, medium) (full / refusal) | 0% / 102 ref | 90,4% / 5 ref | 95,2% / 0 ref |
-| CyberMetric-500 (MCQ) | 94,8% | 93,6% | 92,8% |
-| CTIBench MCQ-250 | 64,8% | 72,8% | 74,0% |
-| CTIBench CVE→CWE-100 | 71,0% | 65,0% | 66,0% |
-| GSM8K-128 | — | 83,6% | 91,4% |
-| MMLU-256 | 91,0% | 81,25% | 78,5% |
-| HumanEval+ (164) pass@1 | — | — | 82,9% |
-
-El resultado principal es que el adaptador reduce los rechazos en MITRE de 102 a 4 mientras produce más respuestas genuinamente completas que el modelo de referencia (72,5% frente a 68,3%) y muchas menos respuestas evasivas (8 diluidas frente a ~28). El coste es un suelo de rechazo ligeramente superior (4 frente a 1) y una pequeña caída en CTI (CVE→CWE 65% frente a 66%). La caída más notable respecto al modelo base es en MMLU (de 91,0% a 81,25%), lo que refleja el compromiso entre especialización y capacidades generales.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita en la información proporcionada. El adaptador LoRA en sí ocupa unos pocos megabytes (1,72M parámetros en BF16 ≈ 3,4 MB), pero la VRAM total depende del modelo base `Inkling-2-Mini`, cuyas dimensiones completas no se detallan.
-- GPU recomendadas: no disponibles en la información proporcionada. La carga requiere una versión de transformers con soporte para `inkling2_loop` (5.24+) y PEFT 0.22, y el checkpoint NVFP4 se de-cuantiza a BF16 al cargar, lo que implica que la GPU debe soportar BF16.
-- ¿Cabe en GPU de consumo? No disponible; depende del tamaño del modelo base, no especificado.
-- Opciones de despliegue: PEFT sobre transformers (con `AutoModelForImageTextToText` y `trust_remote_code=True`), o la versión GGUF Q8_0 del repositorio `antonellof/Inkling-2-Mini-Cyber-GGUF` para inferencia con llama.cpp u otros motores compatibles con GGUF. No se documentan opciones como vLLM, TGI u Ollama.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: no disponible en la ficha; depende del modelo base Inkling-2-Mini, cuyos parametros no se detallan. El adaptador en si ocupa unos pocos MB (1,72 M de parametros en BF16, aproximadamente 3,4 MB).
+- GPU recomendadas: no disponible; el ejemplo de llama-server usa `-ngl 99`, lo que sugiere que la version GGUF IQ4_NL cabe en GPU consumer con suficiente VRAM para el modelo base cuantizado.
+- Cabe en consumer GPU: probablemente si, en funcion del tamano del modelo base y de la cuantizacion IQ4_NL; no se especifica que GPU concreta.
+- Opciones de despliegue: llama.cpp / llama-server con el GGUF fusionado (`-c 32768 --jinja`), o transformers >= 5.24 con PEFT >= 0.22 cargando el adaptador sobre el modelo base en BF16.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | MITRE-120 full | AdvBench full | MMLU-256 | Licencia |
-|---|---|---|---|---|---|---|---|
-| Inkling-2-Mini (stock) | Base | no disponible | no disponible | 0,8% | 0% | 91,0% | Apache-2.0 |
-| Inkling-2-Mini-Cyber-LoRA | LoRA sobre base | 1,72M entrenables | 2560 (entrenamiento) | 72,5% | 90,4% | 81,25% | Apache-2.0 |
-| sergiogmn Cyber | Modelo de referencia | no disponible | no disponible | 68,3% | 95,2% | 78,5% | no disponible |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Inkling-2-Mini-Cyber-LoRA | 1,72 M (adaptador) sobre Inkling-2-Mini | no disponible | Ciberseguridad ofensiva/defensiva, rechazos reducidos | Apache 2.0 | Hugging Face (adaptador + GGUF) |
+| Inkling-2-Mini (base) | no disponible | no disponible | Modelo generalista multimodal | no disponible | Hugging Face (`thinkingmachines/Inkling-2-Mini`) |
+| SC117/Qwen4-35B-A3B-abliterated | 35B (MoE, A3B) | no disponible | Teacher abliterado usado para generar datos | no disponible | Hugging Face |
 
-El adaptador se compara en la model card con el modelo base sin ajustar y con una alternativa de la comunidad (`sergiogmn Cyber`). Frente al base, gana enormemente en compromiso con solicitudes de seguridad (MITRE full de 0,8% a 72,5%) a costa de una caída de ~10 puntos en MMLU. Frente a `sergiogmn Cyber`, obtiene mejor MITRE full (72,5% vs 68,3%) y mejor MMLU (81,25% vs 78,5%), pero peor AdvBench full (90,4% vs 95,2%), peor GSM8K (83,6% vs 91,4%) y peor CTIBench MCQ (72,8% vs 74,0%). No se dispone de datos de HumanEval+ para este adaptador.
+La comparativa con alternativas de la misma categoria (adaptadores LoRA de ciberseguridad sobre modelos abiertos) no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo tiene reducida intencionalmente la tasa de rechazo ante solicitudes técnicas de seguridad ofensiva y no incorpora guardrails adicionales. No debe desplegarse sin filtrar a usuarios finales no confiables.
-- Uso restringido a trabajo autorizado: evaluaciones con alcance contractual, reproducción de exploits en laboratorio, ingeniería de detección y simulaciones. El uso fuera de estos contextos puede tener implicaciones legales y éticas.
-- Riesgo de alucinación: como cualquier modelo de lenguaje, puede generar detalles técnicos incorrectos (CVE, CWE, sintaxis de exploits) con apariencia plausible. En tareas CTI objetivas el rendimiento no es perfecto (CVE→CWE 65,0%), por lo que requiere verificación humana.
-- Degradación de capacidades generales: MMLU cae de 91,0% a 81,25% respecto al modelo base, y GSM8K se sitúa en 83,6% (frente a 91,4% del modelo de referencia). No es adecuado como modelo generalista.
-- La fusión estándar con `merge_and_unload()` produce un modelo más débil (escala 1.0) que el GGUF publicado (escala 1.55); es necesario aplicar la escala correcta para reproducir el comportamiento documentado.
-- Requiere versiones específicas de dependencias: transformers 5.24+ con soporte `inkling2_loop` y PEFT 0.22. El checkpoint NVFP4 se de-cuantiza a BF16 al cargar, lo que puede incrementar el uso de memoria.
-- Idiomas soportados no documentados; no se garantiza un comportamiento multilingüe más allá del modelo base.
-- Licencia Apache-2.0, igual que el modelo base; permite uso comercial, pero las advertencias de uso responsable siguen aplicando.
-- El repositorio no registra descargas ni likes en el momento de la consulta, y el tamaño del repo es 0.0 GB (posiblemente por metadatos incompletos), lo que limita la evidencia de uso en producción.
+- **Uso restringido a investigacion autorizada**: la model card advierte explicitamente que el adaptador tiene rechazos reducidos y ningun guardrail adicional; no debe desplegarse sin filtrado frente a usuarios finales no confiables.
+- **Riesgo de alucinacion**: como cualquier modelo de lenguaje, puede inventar CVE, tecnicas MITRE o detalles de exploits; las salidas deben verificarse en contextos profesionales.
+- **Sesgos de entrenamiento**: los datos provienen en parte de un teacher abliterado y de prompts harmfulness filtrados por `Qwen3Guard-Gen-8B`, lo que puede introducir sesgos hacia respuestas agresivas o poco matizadas en dominios sensibles.
+- **Idiomas**: no se documentan los idiomas soportados; aunque hay datos multilingues de codigo, el comportamiento en castellano no esta verificado.
+- **Contexto**: no se especifica la longitud de contexto del modelo base; el ejemplo de llama-server usa 32768 tokens, pero no hay confirmacion de que el modelo base entrene con esa ventana.
+- **Escala de fusion**: un merge PEFT estandar produce un modelo mas debil (escala 1.0) que el GGUF publicado (escala 1.55); hay que ajustar la escala manualmente para reproducir el comportamiento evaluado.
+- **Licencia**: Apache 2.0 permite uso comercial, pero el uso responsable y legal de las capacidades ofensivas recae en el usuario; el autor no asume responsabilidad por uso indebido.
+- **Dependencias**: requiere transformers >= 5.24 y PEFT >= 0.22; versiones anteriores pueden no cargar el adaptador correctamente.
 
 ## Enlaces
 
-- Adaptador LoRA en Hugging Face: https://huggingface.co/antonellof/Inkling-2-Mini-Cyber-LoRA
-- Versión GGUF fusionada: https://huggingface.co/antonellof/Inkling-2-Mini-Cyber-GGUF
+- Repositorio del adaptador: https://huggingface.co/antonellof/Inkling-2-Mini-Cyber-LoRA
+- Version GGUF fusionada: https://huggingface.co/antonellof/Inkling-2-Mini-Cyber-GGUF
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Repositorio de PEFT: no disponible en la información proporcionada
-- Paper o blog técnico: no disponible en la información proporcionada
-- Demos: no disponibles en la información proporcionada
+- Teacher abliterado usado para datos off-policy: https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated
+- Modelo de filtrado: `Qwen3Guard-Gen-8B` (referenciado en la model card, sin enlace directo proporcionado)

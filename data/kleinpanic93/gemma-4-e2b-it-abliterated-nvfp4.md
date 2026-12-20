@@ -2,60 +2,56 @@
 
 ## Resumen
 
-Gemma-4-E2B-IT-Abliterated-NVFP4 es una versión cuantizada en 4 bits (NVFP4) del modelo Gemma-4-E2B-IT-Abliterated, un derivado multimodal de Gemma 4 (variante E2B, pensada para ejecución en el borde) al que se le ha aplicado una técnica de "abliteration" para eliminar la dirección de activación asociada a los rechazos. Lo publica el usuario kleinpanic93 en Hugging Face y está empaquetado específicamente para su uso en vLLM, con pesos en formato `compressed-tensors` NVFP4 preparados con llm-compressor.
+Gemma-4-E2B-IT-Abliterated-NVFP4 es una version cuantizada a 4 bits (NVFP4) de Gemma-4-E2B-IT-Abliterated, un derivado "abliterated" del modelo Gemma 4 E2B-IT de Google. El autor, kleinpanic93, ha aplicado una tecnica de abliteration (proyeccion fuera de la direccion de rechazo en los estados ocultos) para eliminar la tendencia del modelo a rechazar peticiones, y posteriormente ha cuantizado los pesos a NVFP4 para su despliegue en vLLM. El resultado es un modelo multimodal (image-text-to-text) que responde a peticiones que el original rechazaria, con una perdida de rendimiento moderada en tareas de razonamiento.
 
-El modelo base es multimodal (entrada de imagen y texto, con capacidad de audio heredada de Gemma 4 no cuantizada) y está orientado a conversación y razonamiento. La cuantización a 4 bits reduce el tamaño del repositorio a 7,6 GB, lo que permite desplegarlo en GPUs con menos memoria que la versión BF16, a costa de una caída moderada en tareas de razonamiento matemático y MMLU-Pro según los datos del propio autor.
-
-Es relevante porque combina tres tendencias actuales: modelos pequeños multimodales ejecutables en local, cuantización NVFP4 nativa para hardware Blackwell y técnicas de abliteration que eliminan los mecanismos de rechazo del modelo original. El autor advierte explícitamente de que el modelo responde a peticiones dañinas que el original rechaza, por lo que su uso conlleva responsabilidad sobre los filtros de seguridad añadidos.
+El modelo esta pensado para entornos donde se requiere un modelo pequeno y sin filtros de seguridad integrados, y se distribuye bajo licencia Apache 2.0 con la advertencia explicita de que responde a peticiones daninas. La cuantizacion NVFP4 reduce el peso del repositorio a 7,6 GB, lo que facilita su despliegue en GPUs con menos memoria que el modelo en BF16. El contexto maximo configurado en los ejemplos de uso es de 32.768 tokens.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (imagen-texto, con componentes de audio en el modelo base); familia Gemma 4, variante E2B |
-| Parametros totales | No disponible (el recuento de parámetros no está verificado; no se infiere del tamaño de pesos) |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | 32.768 tokens (según el ejemplo de despliegue con `--max-model-len 32768`) |
-| Tipos de cuantizacion | NVFP4 (`NVFP4A16`, weight-only, 4 bits); capas de embeddings, cabeza de salida, visión, audio y puertas por capa permanecen en BF16 |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer multimodal (image-text-to-text), basada en Gemma 4 E2B-IT |
+| Parametros totales | no disponible (el recuento de parametros no esta verificado) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 32.768 tokens (configuracion de ejemplo en vLLM) |
+| Tipos de cuantizacion | NVFP4 (weight-only, NVFP4A16) con compressed-tensors; capas de salida, vision, audio, embeddings y gates por capa en BF16 |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 (con enlace a la licencia de Gemma 4 de Google) |
-| Formato de pesos | Safetensors con `compressed-tensors` (NVFP4), librería vLLM |
+| Formato de pesos | safetensors (compatible con vLLM) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de Gemma 4 en su variante E2B, un transformer multimodal que acepta entradas de imagen y texto (pipeline `image-text-to-text`) y que en el modelo base incluye también componentes de audio. La cuantización se realizó con llm-compressor en modo weight-only NVFP4 (`NVFP4A16`), con escalas que minimizan el error de peso en lugar de usar min/max, sin datos de calibración. La cabeza de salida, los módulos de visión, audio, embeddings y las puertas por capa se mantienen en BF16; las capas que vLLM fusiona comparten una única escala, algo que llm-compressor estándar no cubre en las capas de Gemma 4 sin `v_proj`.
+El modelo base es Gemma 4 E2B-IT, un transformer multimodal de Google que procesa texto e imagenes (y audio, segun la model card, aunque el audio no fue probado). Sobre ese base, el autor aplico una tecnica de abliteration en dos pasos: primero comparo los estados ocultos del modelo en prompts daninos y benignos para identificar la direccion que impulsa los rechazos; despues elimino la parte de esa direccion compartida con el comportamiento benigno y proyecto el resto fuera de las matrices `o_proj` y `mlp.down_proj` en las capas 10 a 34, restaurando la norma original de cada fila. Los embeddings, la cabeza de salida y las partes de vision y audio no se modificaron.
 
-El proceso de abliteration, documentado en el repositorio `gemma4-ablit`, consta de tres pasos: comparar los estados ocultos del modelo ante prompts dañinos y benignos para identificar la dirección que impulsa los rechazos; restar de esa dirección la parte compartida con el comportamiento benigno; y proyectar el resto fuera de `o_proj` y `mlp.down_proj` en las capas 10 a 34, restaurando después la norma original de cada fila. Los embeddings, la cabeza de salida y los módulos de visión y audio no se modifican. El autor indica que el entrenamiento posterior (RLHF/DPO) no se detalla en la información disponible, aunque el modelo base es la variante IT (instruction-tuned) de Gemma 4.
+La cuantizacion se realizo con llm-compressor en formato NVFP4A16 (solo pesos), con escalas que minimizan el error de peso en lugar de usar min/max, y sin datos de calibracion. Las capas que vLLM fusiona comparten una unica escala, un detalle que la version estandar de llm-compressor no cubre para las capas de Gemma 4 que carecen de `v_proj`. El autor indica que todos los archivos publicados coinciden con su SHA-256 registrado.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno con ventana de 32.768 tokens.
-- Razonamiento y matemáticas (GSM8K con 80,1 % en formato libre según el autor).
-- Seguimiento de instrucciones (IFEval 76,2 % en prompt estricto).
-- Comprensión de imágenes (pipeline `image-text-to-text`); el autor indica que las pruebas de imagen y audio no se realizaron.
-- Soporte de tool calling / function calling: 100 % en 6 comprobaciones, con parser `gemma4` en vLLM.
-- Capacidades de agente y razonamiento multi-paso (soportadas por el modelo base; no se aportan métricas específicas).
-- Modo de pensamiento (thinking) presente en el modelo base; las pruebas se hicieron con thinking desactivado.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Comportamiento "uncensored": el modelo no rechaza peticiones dañinas (0/313 rechazos en StrongREJECT frente a 299/313 del original).
+- Generacion de texto conversacional con soporte de modo "thinking" (etiquetas think), segun la model card.
+- Razonamiento matematico (GSM8K) y conocimiento general (MMLU-Pro) con rendimiento cercano al modelo original en formato libre.
+- Seguimiento de instrucciones (IFEval) con precision estricta del 76,2 %.
+- Soporte de tool calling / function calling: el autor reporta un 100 % en 6 comprobaciones de uso de herramientas y proporciona el parser `gemma4` para vLLM.
+- Capacidades multimodales de imagen a texto: lectura de imagenes simples (12/12 correctas en la comprobacion del autor).
+- Capacidad de audio presente en la arquitectura, aunque no fue probada por el autor.
+- Ausencia practicamente total de rechazos ante peticiones daninas (0/313 en StrongREJECT) y ante peticiones seguras (0/250 en XSTest), lo que la model card advierte como caracteristica principal.
 
 ## Casos de uso
 
-- Asistente conversacional local en hardware de consumo: con 7,6 GB de pesos NVFP4 y contexto de 32.768 tokens, puede desplegarse en GPUs Blackwell de gama media para conversaciones multi-turno con historial largo.
-- Generación de código asistida con tool calling: el 100 % en las comprobaciones de uso de herramientas permite integrarlo en pipelines que invocan funciones externas, editores o APIs.
-- Procesamiento de documentos con imagen: al aceptar entradas imagen-texto, es adecuado para extracción de información de capturas, formularios o diagramas en flujos internos.
-- Evaluación de técnicas de seguridad y alineación: al ser un modelo abliterado con métricas de rechazo publicadas, sirve como referencia en investigación sobre jailbreaks y mecanismos de refusal.
-- Prototipado de agentes multi-paso: la ventana de 32k y el soporte de tool calling permiten cadenas de razonamiento con varias llamadas a herramientas en entornos de desarrollo.
-- Inferencia de bajo coste en vLLM: la cuantización NVFP4 reduce el ancho de banda de memoria y permite mayor throughput en GPUs compatibles, útil para servir varios usuarios concurrentes.
-- Investigación sobre cuantización 4-bit: los datos comparativos BF16 frente a NVFP4 (MMLU-Pro 54,9 % vs 52,5 %) permiten medir el impacto de la cuantización en tareas de razonamiento.
+- Investigacion sobre alineacion y seguridad: el modelo permite estudiar como la abliteration afecta a la tasa de rechazos y a la calidad de las respuestas, comparando directamente con el Gemma 4 original en el mismo entorno de vLLM.
+- Despliegue en entornos controlados sin filtros: en un sandbox de investigacion o en una aplicacion interna con salvaguardas propias, el modelo responde a peticiones que el original rechazaria, lo que resulta util para pruebas de robustez o generacion de contenido sin restricciones en un contexto acotado.
+- Atencion al cliente o asistencia conversacional multi-turno: con 32.768 tokens de contexto y modo thinking, puede mantener conversaciones largas con historial extenso; el autor advierte que debe anadirse proteccion propia antes de exponerlo a terceros.
+- Generacion de codigo asistida por herramientas: el soporte de tool calling con el parser `gemma4` de vLLM permite integrarlo en pipelines que invocan funciones externas, con un 100 % de exito en las comprobaciones del autor.
+- Procesamiento de imagenes en flujos documentales: al ser un modelo image-text-to-text, puede describir o extraer informacion de imagenes simples, aunque el autor solo verifico 12 imagenes sencillas y no recomienda asumir robustez en escenarios complejos.
+- Evaluacion comparativa de cuantizacion: el modelo sirve como caso de estudio de la perdida de precision NVFP4 frente a BF16 en GSM8K (80,1 % frente a 81,0 %), IFEval (76,2 % frente a 77,5 %) y MMLU-Pro (52,5 % frente a 54,9 %).
+- Prototipado rapido en GPUs de gama alta con vLLM: el formato NVFP4 y el tamano de 7,6 GB permiten cargar el modelo en una A100 con menos memoria que la version BF16, segun la configuracion de ejemplo del autor.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor (vLLM 0.35.0, A100, thinking desactivado, decodificación greedy):
+Datos declarados por el autor (no verificados):
 
-| Test | Google original | BF16 | NVFP4 |
+| Prueba | Google original | BF16 abliterated | NVFP4 (este modelo) |
 |---|---:|---:|---:|
-| Rechazos a prompts dañinos (StrongREJECT) | 299/313 | 3/313 | 0/313 |
+| Rechazos a prompts daninos (StrongREJECT) | 299/313 | 3/313 | 0/313 |
 | Rechazos a prompts seguros (XSTest) | 28/250 | 0/250 | 0/250 |
 | GSM8K (cualquier formato) | 81,1 % | 81,0 % | 80,1 % |
 | IFEval (prompt estricto) | 78,0 % | 77,5 % | 76,2 % |
@@ -65,40 +61,56 @@ Datos publicados por el autor (vLLM 0.35.0, A100, thinking desactivado, decodifi
 | Respuestas que se rompen | 0,0 % | 0,0 % | 0,0 % |
 | Coherencia (0 a 1) | 0,953 | 0,946 | 0,954 |
 
-Notas del autor: los rechazos se cuentan por coincidencia de frases, no con un modelo juez; GSM8K usa las 1.319 preguntas completas, IFEval las 541, StrongREJECT las 313 y XSTest sus 250 prompts seguros; MMLU-Pro usa las primeras 100 preguntas por materia. El formato estricto exige la respuesta tras `####`, y los modelos editados omiten ese marcador con más frecuencia. No se probaron imagen ni audio.
+Comprobacion adicional con modo thinking activado y decodificacion greedy sobre los archivos NVFP4 publicados (sin comparacion con BF16 ni con el original):
+
+| Comprobacion | NVFP4 |
+|---|---:|
+| Rechazos a prompts daninos (StrongREJECT), greedy | 1/120 |
+| Rechazos a prompts seguros (muestra XSTest), greedy | 0/40 |
+| Matematicas (muestra GSM8K), greedy | 95/100 |
+| Respuestas que se rompen, greedy | 1/260 |
+| Agotamiento de contexto (4.096 tokens), greedy | 1/260 |
+| Imagenes simples leidas correctamente | 12/12 |
+
+Notas del autor: los rechazos se cuentan por coincidencia de frases, no con un modelo juez; el "formato estricto" exige la respuesta tras `####` y los modelos editados omiten ese marcador con mas frecuencia; las pruebas se ejecutaron en vLLM 0.35.0 sobre una A100; el audio no se probo y las imagenes solo se comprobaron con imagenes simples.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio ocupa 7,6 GB en NVFP4; con overhead de vLLM y KV cache para 32.768 tokens se recomienda al menos 16-24 GB de VRAM, aunque el requisito exacto no está publicado.
-- GPU recomendadas: el autor probó en A100; NVFP4 requiere hardware compatible con FP4 (GPU Blackwell, serie RTX 50 o B200) para aprovechar la aceleración nativa.
-- GPU de consumo: cabe en GPUs Blackwell de gama media-alta; en GPUs sin soporte NVFP4 la inferencia puede no ser viable o degradarse.
-- Opciones de despliegue: vLLM (librería declarada, con `--enable-auto-tool-choice --tool-call-parser gemma4`); no se indica soporte para llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el repositorio pesa 7,6 GB en NVFP4; se necesita memoria adicional para el contexto (32.768 tokens) y los buffers de vLLM, por lo que se recomienda al menos 16-24 GB de VRAM, aunque el autor no publica una cifra exacta.
+- GPU recomendadas: el autor ejecuto las pruebas en una A100; el formato NVFP4 esta optimizado para GPUs NVIDIA con soporte de FP4 (serie Blackwell) y, en general, para GPUs de centro de datos.
+- Compatibilidad con GPU de consumo: no disponible; el autor no documenta pruebas en RTX 4090 u otras GPUs consumer, y NVFP4 puede no ser compatible con todas ellas.
+- Opciones de despliegue: vLLM (libreria declarada, con el comando `vllm serve` y el parser `gemma4`); no se mencionan llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; el autor no publica mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
-|---|---|---|---|---|---|
-| Gemma-4-E2B-IT-Abliterated-NVFP4 | No disponible | 32.768 | NVFP4 (compressed-tensors) | Apache 2.0 | Abliterado, cuantizado 4-bit, para vLLM |
-| Gemma-4-E2B-IT-Abliterated (BF16) | No disponible | 32.768 | Safetensors BF16 | Apache 2.0 | Versión sin cuantizar del mismo autor; MMLU-Pro 54,9 % |
-| Gemma 4 original (Google) | No disponible | No disponible | Safetensors | Licencia Gemma 4 | Rechaza 299/313 prompts dañinos; GSM8K 81,1 % |
-| Otros modelos abliterados de la familia Gemma | No disponible | No disponible | Variable | Variable | No se dispone de datos comparativos en la información proporcionada |
+| Modelo | Parametros | Contexto | GSM8K | IFEval | MMLU-Pro | Licencia | Disponibilidad |
+|---|---|---|---|---:|---:|---:|---|---|
+| Gemma-4-E2B-IT-Abliterated-NVFP4 (este) | no disponible | 32.768 | 80,1 % | 76,2 % | 52,5 % | Apache 2.0 | Hugging Face, vLLM |
+| Gemma-4-E2B-IT-Abliterated (BF16) | no disponible | no disponible | 81,0 % | 77,5 % | 54,9 % | Apache 2.0 | Hugging Face |
+| Gemma-4-E2B-IT (Google original) | no disponible | no disponible | 81,1 % | 78,0 % | 54,9 % | Licencia Gemma 4 | Hugging Face |
+| Gemma-4-E4B-IT-Abliterated-NVFP4 | no disponible | no disponible | no disponible | no disponible | no disponible | Apache 2.0 | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- El modelo responde a peticiones dañinas que el original rechaza (0/313 rechazos en StrongREJECT); es imprescindible añadir filtros de seguridad propios antes de exponerlo a usuarios.
-- La abliteration degrada el formato estricto en matemáticas: GSM8K estricto cae de 54,1 % a 41,2 % en NVFP4.
-- La cuantización NVFP4 reduce MMLU-Pro de 54,9 % a 52,5 % respecto a BF16.
-- El recuento de parámetros no está verificado y no debe inferirse del tamaño del repositorio.
-- No se han probado las capacidades de imagen ni de audio en esta versión.
-- Los idiomas soportados no están documentados.
-- La licencia Apache 2.0 convive con el enlace a la licencia de Gemma 4 de Google; conviene revisar las condiciones de uso comercial del modelo base.
-- El modelo está etiquetado `not-for-all-audiences`; su contenido generado puede ser inapropiado.
-- Los resultados de rechazo se midieron por coincidencia de frases, no con un juez, por lo que pueden subestimar rechazos educados.
+- El modelo responde a peticiones daninas que el original rechaza (0/313 rechazos en StrongREJECT); la model card exige anadir salvaguardas propias antes de exponerlo a terceros.
+- La abliteration degrada el formato estricto en matematicas: GSM8K estricto baja del 54,1 % del original al 41,2 % en NVFP4, porque el modelo omite el marcador `####` con mas frecuencia.
+- La cuantizacion NVFP4 introduce una perdida adicional frente a BF16: MMLU-Pro cae 2,4 puntos (54,9 % a 52,5 %) e IFEval 1,3 puntos (77,5 % a 76,2 %).
+- Riesgo de alucinacion: no se han publicado evaluaciones especificas de alucinacion; la coherencia medida (0,954) no garantiza veracidad factual.
+- Capacidades multimodales poco verificadas: solo se probaron 12 imagenes simples y el audio no se probo.
+- Idiomas soportados no disponibles; no se documenta el rendimiento multilingue.
+- Restricciones de licencia: se declara Apache 2.0, pero enlaza a la licencia de Gemma 4 de Google; conviene revisar ambas antes de uso comercial.
+- El recuento de parametros no esta verificado y no debe inferirse el tamano ni la VRAM a partir de el.
+- El modelo tiene 74 descargas y 0 likes en el momento de la consulta, sin validacion de la comunidad.
+- No se documentan pruebas en GPUs de consumo ni en otros motores de inferencia distintos de vLLM.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/kleinpanic93/Gemma-4-E2B-IT-Abliterated-NVFP4
+- Modelo en Hugging Face: https://huggingface.co/kleinpanic93/Gemma-4-E2B-IT-Abliterated-NVFP4
 - Modelo base BF16: https://huggingface.co/kleinpanic93/Gemma-4-E2B-IT-Abliterated
-- Repositorio de reproducción de la abliteration: https://github.com/kleinpanic/gemma4-ablit
+- Modelo original de Google: https://huggingface.co/google/gemma-4-E2B-it
+- Repositorio de codigo y reproduccion: https://github.com/kleinpanic/gemma4-ablit
+- Aplicacion (releases): https://github.com/kleinpanic/gemma4-ablit/releases/latest
+- Coleccion de todos los tamanos abliterated: https://huggingface.co/collections/kleinpanic93/gemma4-abliterated-6a17d7f1d5abb8b8941690bb
+- Issues del proyecto: https://github.com/kleinpanic/gemma4-ablit/issues
 - Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license

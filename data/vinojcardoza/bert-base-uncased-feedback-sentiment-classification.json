@@ -1,0 +1,75 @@
+{
+  "schema": 2,
+  "id": "vinojcardoza/bert-base-uncased-feedback-sentiment-classification",
+  "slug": "vinojcardoza-bert-base-uncased-feedback-sentiment-classification",
+  "author": "vinojcardoza",
+  "url": "https://huggingface.co/vinojcardoza/bert-base-uncased-feedback-sentiment-classification",
+  "created_at": "2026-12-20T17:37:32.000Z",
+  "updated_at": "2026-12-20T17:47:18.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "bert",
+    "text-classification",
+    "sentiment-analysis",
+    "customer-feedback",
+    "e-commerce",
+    "en",
+    "dataset:vinojcardoza/feedback-sentiment-classification",
+    "base_model:google-bert/bert-base-uncased",
+    "base_model:finetune:google-bert/bert-base-uncased",
+    "license:apache-2.0",
+    "model-index",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 109484547,
+  "parameters_human": "109.5M",
+  "storage_bytes": 437966965,
+  "storage_human": "438 MB",
+  "context_length": null,
+  "base_model": "google-bert/bert-base-uncased",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Text Classification",
+      "dataset": "Feedback Sentiment Classification",
+      "metric": "Accuracy",
+      "value": 0.9364
+    },
+    {
+      "task": "Text Classification",
+      "dataset": "Feedback Sentiment Classification",
+      "metric": "Macro F1",
+      "value": 0.723
+    },
+    {
+      "task": "Text Classification",
+      "dataset": "Feedback Sentiment Classification",
+      "metric": "Weighted F1",
+      "value": 0.9283
+    }
+  ],
+  "sources": []
+}

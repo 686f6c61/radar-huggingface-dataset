@@ -50,5 +50,21 @@
   "renamed_to": "Tool-Deference/Qwen2.5-14B-SFT-Clean-Tool-Use",
   "renamed_at": "2026-12-18T08:33:43.483Z",
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Azure Language in Foundry Tools",
+      "url": "https://azure.microsoft.com/en-us/products/ai-foundry/tools/language?msockid=18b91348b3c26cdb3ed10b7db2386d64",
+      "snippet": "Explore Azure Language in Foundry Tools (formerly Azure AI Language) to apply AI-powered language models, conversational AI …Read more"
+    },
+    {
+      "title": "What is language detection in Azure Language? - Foundry Tools",
+      "url": "https://learn.microsoft.com/en-us/azure/ai-services/language-service/language-detection/overview",
+      "snippet": "Mar 30, 2026 · An overview of language detection in Azure Language, which helps you detect the language that text is written in by …Read more"
+    },
+    {
+      "title": "What’s new in Microsoft Azure’s NLP AI services | InfoWorld",
+      "url": "https://www.infoworld.com/article/2335736/updating-the-azure-cognitive-service-for-language.html",
+      "snippet": "Jun 22, 2022 · Introducing Cognitive Service for Language Now branded as Cognitive Service for Language, the tools give you …Read more"
+    }
+  ]
 }

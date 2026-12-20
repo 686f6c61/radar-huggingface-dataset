@@ -2,102 +2,100 @@
 
 ## Resumen
 
-`Tuibingu03/sbert-mast-dyncluster-event` es un modelo de embeddings de frases en vietnamita obtenido al hacer fine-tuning del encoder `bkai-foundation-models/vietnamese-bi-encoder` (familia RoBERTa) con un mecanismo de aprendizaje contrastivo denominado MAST (CustomContrastiveLoss_S con dos ramas GCN, `tau=0.05`, `gamma=2.0`) y una etapa de agrupamiento selectivo dinámico con umbral de coseno `cos_thr=0.72`. El objetivo es la agrupación de eventos en noticias en vietnamita: dado un conjunto de titulares o fragmentos noticiosos, el modelo produce representaciones vectoriales que permiten decidir qué piezas cubren el mismo evento.
+`Tuibingu03/sbert-mast-dyncluster-event` es un modelo de embeddings de frases (sentence transformer) en vietnamita, afinado a partir de `bkai-foundation-models/vietnamese-bi-encoder`, orientado a la agrupación (clustering) de eventos en noticias. Lo publica el usuario Tuibingu03 en Hugging Face y su propósito es convertir titulares o frases de noticias en vectores densos que permitan agrupar automáticamente noticias sobre el mismo evento.
 
-El modelo tiene 134.998.272 parámetros y un repositorio de 0,5 GB en formato safetensors, integrado con la librería `sentence-transformers` y con la pipeline `sentence-similarity`. Se publica bajo el identificador `Tuibingu03`, sin descargas ni likes registrados en el momento de la consulta, y la licencia no está declarada en la información disponible.
+El ajuste combina un mecanismo denominado MAST (una función de pérdida contrastiva personalizada `CustomContrastiveLoss_S` con dos ramas GCN, `tau=0.05` y `gamma=2.0`) con un procedimiento de "Dynamic Selective Clustering" que aplica un umbral de similitud coseno de 0,68. El modelo se distribuye en formato `safetensors` con la librería `sentence-transformers`, tiene 134.998.272 parámetros y un repositorio de 2,7 GB.
 
-Su relevancia radica en que aborda una tarea concreta (event clustering en vietnamita) con métricas de recuperación, emparejamiento y clustering publicadas por el autor, lo que lo hace directamente evaluable para pipelines de agregación de noticias y deduplicación de contenidos en ese idioma.
+Su relevancia radica en que aborda una tarea concreta de procesamiento de lenguaje natural en un idioma con menos recursos (vietnamita) como es el seguimiento y agrupación de eventos informativos, con métricas de recuperación y clustering muy altas reportadas por el autor en su model card. La licencia no está especificada, lo que limita su uso comercial sin consulta previa al autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo RoBERTa (encoder bi-direccional) con fine-tuning contrastivo MAST y dos ramas GCN |
+| Arquitectura | Transformer tipo RoBERTa (encoder bi-direccional), librería sentence-transformers |
 | Parametros totales | 134.998.272 |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos publicados en safetensors; no se documentan variantes GGUF ni cuantizaciones) |
-| Idiomas soportados | Vietnamita (vi) |
+| Tipos de cuantizacion | No disponible (pesos en safetensors, sin variantes GGUF/ONNX publicadas) |
+| Idiomas soportados | Vietnamita (`vi`) |
 | Licencia | No disponible |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `bkai-foundation-models/vietnamese-bi-encoder`, un encoder de la familia RoBERTa entrenado para vietnamita, y lo somete a un fine-tuning contrastivo con la variante MAST: una función de pérdida `CustomContrastiveLoss_S` con parámetros `tau=0.05` y `gamma=2.0`, combinada con dos ramas de red neuronal de grafos (GCN). El checkpoint final corresponde al paso 650 ("Best Checkpoint - Step 650").
+El modelo parte de `bkai-foundation-models/vietnamese-bi-encoder`, un encoder bi-direccional en vietnamita basado en la familia RoBERTa, y se ajusta mediante una pérdida contrastiva personalizada denominada `CustomContrastiveLoss_S` dentro del esquema MAST. Según la model card, MAST incorpora dos ramas GCN (graph convolutional network) y emplea hiperparámetros `tau=0.05` y `gamma=2.0`. El objetivo del ajuste es que las representaciones de frases que describen el mismo evento queden próximas en el espacio vectorial y las de eventos distintos queden separadas.
 
-Sobre las representaciones resultantes se aplica una fase de Dynamic Selective Clustering con umbral de similitud de coseno `cos_thr=0.72`, que decide dinámicamente qué pares de documentos se agrupan como el mismo evento. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de RLHF o DPO (en un modelo de embeddings contrastivo no serían el mecanismo habitual).
+Sobre esas representaciones se aplica un procedimiento de "Dynamic Selective Clustering" con umbral de similitud coseno `cos_thr=0.68`, que decide dinámicamente qué pares de frases se consideran del mismo grupo. El autor reporta que el mejor checkpoint corresponde al paso 700 de entrenamiento. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se empleó RLHF o DPO (en un modelo de embeddings no sería lo habitual).
 
 ## Capacidades
 
-- Generación de embeddings de frases y documentos en vietnamita para similitud semántica (`sentence-similarity`).
-- Recuperación de documentos relevantes ante una consulta (retrieval), con métricas publicadas de MAP, MRR, P@1 y R@10.
-- Emparejamiento por pares (pairwise) para decidir si dos piezas noticiosas describen el mismo evento.
-- Agrupamiento (clustering) de eventos mediante Dynamic Selective Clustering con umbral de coseno configurable (`cos_thr=0.72`).
-- Integración nativa con `sentence-transformers` y con la pipeline `sentence-similarity` de Hugging Face.
-- Compatibilidad declarada con endpoints (`endpoints_compatible`).
-- No se documentan capacidades de generación de texto, tool calling, agentes, visión, audio ni modo de razonamiento extendido.
+- Generación de embeddings de frases en vietnamita para tareas de similitud semántica.
+- Recuperación de información (retrieval) y ranking de candidatos por similitud coseno.
+- Clasificación por pares (pairwise): determinar si dos frases describen el mismo evento.
+- Agrupación (clustering) de noticias o frases por evento, con umbral dinámico de similitud.
+- Integración con la librería `sentence-transformers` y con endpoints compatibles (`endpoints_compatible` en los tags).
+- No se reportan capacidades de generación de texto, razonamiento, código, matemáticas, visión, audio, tool calling ni agentes; se trata de un modelo puramente de representación.
 
 ## Casos de uso
 
-- Agregación de noticias por evento: el modelo vectoriza titulares y cuerpos de noticias en vietnamita y agrupa los que cubren el mismo suceso aplicando el umbral de coseno `cos_thr=0.72`, lo que permite construir un feed de eventos deduplicado a partir de múltiples fuentes.
-- Deduplicación de contenidos en un CMS o agregador: al comparar embeddings de artículos entrantes contra el índice existente, se detectan republicaciones y reescrituras del mismo evento antes de publicarlas.
-- Búsqueda semántica en un archivo histórico de noticias: con las métricas de retrieval publicadas (MAP 0,9607; R@10 0,9710), el modelo sirve como motor de recuperación para consultas en vietnamita sobre una base documental.
-- Seguimiento de temas y alertas: agrupar en tiempo real las noticias que llegan sobre un evento emergente y activar alertas cuando el tamaño del clúster supera un umbral, usando la similitud de coseno entre embeddings.
-- Análisis de cobertura mediática: agrupar los artículos de un periodo por evento y medir cuántas piezas dedica cada medio a cada suceso, aprovechando las métricas de clustering (ARI 0,8930; NMI 0,9841; BCubed_F1 0,9409).
-- Construcción de datasets de eventos para entrenamiento posterior: usar el clustering del modelo para etiquetar automáticamente conjuntos de noticias por evento y generar corpus etiquetados para otras tareas de NLP en vietnamita.
-- Moderación y detección de campañas coordinadas: al agrupar contenidos casi idénticos por evento, se pueden identificar publicaciones repetidas de forma coordinada en un flujo de contenidos en vietnamita.
+- Agregador de noticias: agrupar automáticamente titulares y entradas de distintos medios que cubren el mismo evento, usando los embeddings y el umbral coseno de 0,68 para decidir la pertenencia al grupo.
+- Seguimiento de eventos en tiempo real: detectar duplicados o actualizaciones de una misma noticia en un flujo continuo y consolidarlos en un único hilo informativo.
+- Búsqueda semántica en un archivo de noticias vietnamitas: indexar artículos como vectores y recuperar los más similares a una consulta del usuario.
+- Deduplicación de contenidos: eliminar noticias repetidas en una base de datos o en un feed antes de mostrarlas al lector.
+- Análisis de temas y tendencias: construir clusters de eventos para estudiar qué temas dominan en un periodo y cómo evolucionan.
+- Moderación y filtrado de contenido: agrupar publicaciones similares para revisar conjuntos de mensajes relacionados en lugar de uno a uno.
+- Sistemas de recomendación de noticias relacionadas: sugerir al lector artículos sobre el mismo evento a partir de la similitud de sus embeddings.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor en el conjunto de test (Best Checkpoint, paso 650):
+El autor publica resultados sobre el conjunto de test en el mejor checkpoint (paso 700):
 
 | Grupo | Metrica | Valor |
 |---|---|---|
-| Retrieval | MAP | 0.9607 |
-| Retrieval | MRR | 0.9889 |
-| Retrieval | P@1 | 0.9825 |
-| Retrieval | R@10 | 0.9710 |
-| Pairwise | pair_AP | 0.9333 |
-| Pairwise | pair_F1 | 0.8866 |
-| Pairwise | cos(same / diff) | 0.769 / 0.046 |
-| Clustering | ARI | 0.8930 |
-| Clustering | NMI | 0.9841 |
-| Clustering | BCubed_F1 | 0.9409 |
+| Retrieval | MAP | 0,9607 |
+| Retrieval | MRR | 0,9898 |
+| Retrieval | P@1 | 0,9841 |
+| Retrieval | R@10 | 0,9712 |
+| Pairwise | pair_AP | 0,9365 |
+| Pairwise | pair_F1 | 0,8938 |
+| Pairwise | cos(same / diff) | 0,737 / 0,040 |
+| Clustering | ARI | 0,9041 |
+| Clustering | NMI | 0,9853 |
+| Clustering | BCubed_F1 | 0,9445 |
 
-No se han publicado resultados de benchmarks de propósito general (MMLU, HumanEval, GSM8K u otros) en la información disponible, ya que el modelo es un encoder de embeddings y no un modelo generativo.
+No se han publicado en la información disponible comparaciones con otros modelos en la misma tabla de benchmarks.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 134.998.272 parámetros en safetensors (0,5 GB de repositorio), la inferencia en fp32 requiere aproximadamente 0,54 GB solo de pesos, más el overhead de activaciones y del tokenizador.
-- GPU recomendadas: no se especifican en la información disponible. Por tamaño, el modelo cabe en cualquier GPU con al menos 1-2 GB de VRAM libre, incluidas GPU de consumo como RTX 3060, RTX 4070 o RTX 4090.
-- Cabe en GPU de consumo: sí, por el tamaño de pesos (0,5 GB).
-- Opciones de despliegue: `sentence-transformers` (librería declarada), pipeline `sentence-similarity` de Hugging Face y endpoints compatibles. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: el modelo tiene unos 135 millones de parámetros; en precisión completa (fp32) ocuparía aproximadamente 540 MB de pesos, y en fp16/bf16 alrededor de 270 MB, más el overhead de activaciones y del tokenizador. No se han publicado mediciones específicas de VRAM.
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM es suficiente para inferencia en fp16; se puede ejecutar en GPUs de consumo como GTX 1060 6 GB, RTX 2060, RTX 3060 o superiores. Para entrenamiento o fine-tuning se recomienda una GPU con 8 GB o más (RTX 3070/4070, A10, A100).
+- Cabe en GPU de consumo: sí, con holgura.
+- Opciones de despliegue: `sentence-transformers` (Python), servidores de inferencia compatibles con modelos de embeddings, y exportación a ONNX no publicada pero posible. No se han publicado variantes GGUF para llama.cpp ni Ollama.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `Tuibingu03/sbert-mast-dyncluster-event` | 134.998.272 | No disponible | MAP 0,9607; ARI 0,8930; NMI 0,9841 (test propio) | No disponible | Hugging Face, 0 descargas |
-| `bkai-foundation-models/vietnamese-bi-encoder` (modelo base) | No disponible en la informacion | No disponible | No disponible | No disponible | Hugging Face |
-| Otros modelos de sentence-similarity en vietnamita | No disponible | No disponible | No disponible | No disponible | No disponible |
+| `Tuibingu03/sbert-mast-dyncluster-event` | 135 M | No disponible | Vietnamita | No disponible | Hugging Face |
+| `bkai-foundation-models/vietnamese-bi-encoder` (base) | No disponible en la información | No disponible | Vietnamita | No disponible | Hugging Face |
+| Otros sentence transformers multilingües (p. ej. familia `paraphrase-multilingual`) | No disponible en la información | No disponible | Multilingüe | No disponible | Hugging Face |
 
-La comparativa con alternativas concretas no está disponible en la información proporcionada. El único punto de referencia documentado es el modelo base `bkai-foundation-models/vietnamese-bi-encoder`, del que este modelo deriva mediante fine-tuning, pero no se aportan métricas del base para comparar.
+No se dispone de datos suficientes en la información proporcionada para una comparativa cuantitativa de rendimiento frente a alternativas.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no se puede asumir uso comercial permitido; es necesario contactar con el autor o consultar el repositorio antes de desplegarlo en producción.
-- Modelo especializado en vietnamita (`vi`): no hay evidencia de rendimiento en otros idiomas.
-- Entrenado y evaluado para agrupación de eventos noticiosos: su uso fuera de ese dominio (otros géneros textuales, otros idiomas) no está validado.
-- Las métricas publicadas provienen de un conjunto de test propio del autor y no de un benchmark estándar independiente, por lo que pueden no ser directamente comparables con otros modelos.
-- No se documenta la longitud máxima de contexto del encoder, lo que limita saber qué tamaño de documento se puede vectorizar sin truncar.
-- Riesgo de alucinación: no aplica en sentido generativo (es un encoder de embeddings), pero sí existe riesgo de falsos positivos en el agrupamiento si el umbral `cos_thr=0.72` no se ajusta al dominio.
-- Repositorio con 0 descargas y 0 likes: no hay evidencia de uso en producción ni de validación por la comunidad.
-- No se documentan sesgos conocidos ni composición del dataset de entrenamiento, lo que impide evaluar sesgos de dominio o de fuentes.
+- El modelo está entrenado y evaluado únicamente en vietnamita; no se garantiza su comportamiento en otros idiomas.
+- La licencia no está especificada, por lo que no se puede asumir uso comercial sin consultar al autor.
+- No se detalla la longitud máxima de contexto soportada, lo que impide planificar con precisión el tamaño de las frases o párrafos a codificar.
+- Al ser un modelo de embeddings, no genera texto ni razona: no debe usarse para tareas generativas.
+- Las métricas reportadas proceden del propio autor y de un conjunto de test no descrito en detalle; conviene validarlas en el dominio concreto de uso antes de llevarlo a producción.
+- El umbral de clustering (`cos_thr=0.68`) está calibrado para el conjunto de evaluación del autor y puede requerir ajuste en otros corpus.
+- Riesgo de sesgos y de alucinación no aplica de forma directa al no generar texto, pero sí puede heredar sesgos del corpus de entrenamiento del modelo base.
+- El repositorio es reciente (creado en diciembre de 2026 según los metadatos) y tiene pocas descargas (77) y ningún "like", lo que indica una adopción todavía muy limitada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Tuibingu03/sbert-mast-dyncluster-event
-- Modelo base: https://huggingface.co/bkai-foundation-models/vietnamese-bi-encoder
-- Librería sentence-transformers: https://www.sbert.net/
-- No se han encontrado en la información disponible papers, blogs, repositorios adicionales ni demos asociados a este modelo.
+- Modelo base: `bkai-foundation-models/vietnamese-bi-encoder` (referenciado en la model card, sin URL directa en la información disponible)
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.

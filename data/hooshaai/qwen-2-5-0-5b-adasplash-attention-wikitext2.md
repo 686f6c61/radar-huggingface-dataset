@@ -1,88 +1,92 @@
 # Hooshaai/qwen-2.5-0.5b-adasplash-attention-wikitext2
 
 ## Resumen
-`Hooshaai/qwen-2.5-0.5b-adasplash-attention-wikitext2` es un checkpoint experimental de `Qwen/Qwen2.5-0.5B` publicado por el usuario Hooshaai dentro del proyecto NeuralOps ("Attention Surgery Zoo"). El modelo parte de la arquitectura Qwen2.5 de 0,5B (494M parámetros, 24 capas, dimensión 896, GQA con 14 cabezas de consulta y 2 de clave/valor) y sustituye 18 de sus 24 bloques de atención por el operador `adasplash_attention` (`AdaSplashAttention`), una atención subcuadrática basada en α-entmax y radio local de tipo splash. Tras la cirugía se aplicó una destilación de conocimiento en dos etapas sobre WikiText-2 (`Salesforce/wikitext`, `wikitext-2-raw-v1`).
+`Hooshaai/qwen-2.5-0.5b-adasplash-attention-wikitext2` es un checkpoint derivado de `Qwen/Qwen2.5-0.5B` (494 M de parametros, 24 capas de decoder, dimension oculta 896, 14 cabezas de consulta y 2 de clave/valor) en el que se han sustituido quirurgicamente 18 de las 24 capas de atencion por el operador `adasplash_attention` de la libreria NeuralOps, con un patron hibrido 3:1. Las 6 capas restantes (indices 3, 7, 11, 15, 19 y 23) conservan la atencion GQA softmax original de Qwen2 como anclas de recuperacion global. Tras la cirugia se aplico una destilacion de conocimiento en dos etapas sobre WikiText-2 (`wikitext-2-raw-v1`).
 
-El interés del modelo es fundamentalmente metodológico: demuestra el procedimiento de "attention surgery" (transplante de operadores de atención) y cuantifica el coste y la recuperación de la destilación de representaciones ocultas. El autor reporta una perplejidad de 251,72 en validación de WikiText-2 tras la destilación, frente a una línea base del profesor de 15,38 y una perplejidad de 470.312,09 inmediatamente después del transplante. Se trata, por tanto, de un artefacto de investigación y no de un modelo listo para producción.
+El modelo es un experimento de investigacion sobre atencion subcuadratica en modelos causales pequenos, no un modelo de proposito general. La perplexity en validacion de WikiText-2 tras la destilacion es de 251,72, frente a 15,38 del profesor original y 470.312,09 inmediatamente despues de la cirugia sin destilar. Es relevante para quien evalue tecnicas de sustitucion de atencion y destilacion de representaciones ocultas, no para despliegue en produccion.
+
+La model card declara licencia MIT, idioma ingles, formato de pesos FP16 completo (1021,37 MB) mas adaptador, y esta etiquetado con `pytorch`, `qwen2`, `attention-surgery`, `subquadratic-attention`, `knowledge-distillation` y `fast_kernels`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal (Qwen2.5) con 18/24 capas de atención sustituidas por `adasplash_attention` (híbrido 3:1) |
-| Parametros totales | 494M (modelo base Qwen2.5-0.5B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible de forma explícita en la información proporcionada; la evaluación se realizó con longitud de secuencia 512 |
-| Tipos de cuantizacion | no disponible (pesos publicados en FP16 completo, 1021,37 MB, más adaptador) |
-| Idiomas soportados | inglés (`en`) |
-| Licencia | MIT |
-| Formato de pesos | FP16 completo (1021,37 MB) + adaptador; librería `neuralops` |
+| Arquitectura | Transformer causal decoder-only (Qwen2) con 18/24 capas de atencion sustituidas por `adaplash_attention` (hibrido 3:1) |
+| Parametros totales | 494 M (modelo base Qwen2.5-0.5B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (el modelo base Qwen2.5-0.5B soporta hasta 32 768 tokens; no se especifica en esta ficha) |
+| Tipos de cuantizacion | No disponible (pesos publicados en FP16) |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | MIT (enlace a LICENSE del repositorio NeuralOps) |
+| Formato de pesos | FP16 completo (1021,37 MB) + adaptador; libreria `neuralops` |
 
 ## Arquitectura y entrenamiento
-La arquitectura base es Qwen2.5-0.5B: 24 bloques decodificadores, dimensión de modelo D=896, 14 cabezas de consulta y 2 de clave/valor (GQA), dimensión de cabeza 64, RoPE con theta 1.000.000 y soporte autoregresivo causal. Sobre esa base se aplica un transplante determinista con ratio `hybrid_3_1`: las capas `[0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14, 16, 17, 18, 20, 21, 22]` usan `adasplash_attention` envuelto en `QwenAttentionAdapter`, mientras que las capas `[3, 7, 11, 15, 19, 23]` conservan la atención softmax GQA original como "anclas" de recuperación global. Cada capa transplantada hereda los tensores `q_proj`, `k_proj`, `v_proj` y `o_proj` del profesor, con expansión de cabezas KV de 2 a 14. El operador `AdaSplashAttention` emplea α-entmax y radio local splash, con despacho de kernel en tres niveles (CUDA / Triton / PyTorch).
+El modelo parte de `Qwen/Qwen2.5-0.5B`: 24 bloques de decoder con dimension oculta D=896, 14 cabezas de consulta, 2 cabezas de clave/valor (GQA), dimension por cabeza de 64 y RoPE con theta = 1 000 000. Sobre esa base se aplica una cirugia de atencion determinista con ratio `hybrid_3_1`: las capas [0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14, 16, 17, 18, 20, 21, 22] usan `AdaSplashAttention` (atencion AdaSplash con alpha-entmax y radio local splash) envuelta en `QwenAttentionAdapter`, mientras que las capas [3, 7, 11, 15, 19, 23] mantienen la atencion GQA softmax preentrenada. Cada capa transplantada hereda los tensores `q_proj`, `k_proj`, `v_proj` y `o_proj` del profesor, con expansion de cabezas KV de 2 a 14 y una unica `o_proj` sin proyecciones duplicadas. El operador soporta causalidad autorregresiva, GQA y RoPE, y tiene despacho de kernel en tres niveles (CUDA, Triton y PyTorch).
 
-El entrenamiento consistió en una destilación de conocimiento de representaciones ocultas en dos etapas sobre WikiText-2, ejecutada en una NVIDIA GeForce RTX 3090 de 24 GB con caché offline de representaciones del profesor (0 MB de VRAM del profesor en GPU). La etapa 1 (30 % del presupuesto, 95 pasos) congela backbone salvo módulos de atención y layer norms, con AdamW (lr=2.0e-4, weight decay 0.01, clipping 1.0) y pérdida MSE más 0,25 veces (1 − coseno) por capa. La etapa 2 (70 % del presupuesto, 220 pasos) entrena de extremo a extremo con lr=6.0e-5 y pérdida MSE más 0,50 veces (1 − coseno) sobre los 24 flujos residuales, con `lm_head` omitido.
+El entrenamiento consistio en una destilacion de representaciones ocultas en dos etapas sobre WikiText-2, ejecutada en una NVIDIA GeForce RTX 3090 de 24 GB con cacheado offline de representaciones del profesor (0 MB de VRAM del profesor en GPU). La etapa 1 (30 % del presupuesto, 95 pasos) congela embeddings, MLP y `lm_head` y entrena solo modulos de atencion y layer norm con AdamW (lr=2,0e-4, weight decay 0,01, clipping 1,0), pesos maestros FP32 con AMP FP16 y objetivo MSE por capa mas 0,25 por (1 - coseno). La etapa 2 (70 % del presupuesto, 220 pasos) hace destilacion extremo a extremo sobre los 24 flujos residuales con lr=6,0e-5 y objetivo MSE mas 0,50 por (1 - coseno), omitiendo `lm_head`. No se documenta el numero de tokens de entrenamiento ni el uso de RLHF o DPO.
 
 ## Capacidades
-- Generación de texto causal autoregresiva en inglés.
-- Soporte de atención causal con GQA y RoPE heredado de Qwen2.5.
-- Operador de atención subcuadrática `adasplash_attention` con α-entmax y ventana local splash.
-- Capacidad conversacional declarada en los tags (`conversational`).
-- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento extendido.
-- Capacidad multilingüe: limitada al inglés según el campo `language`.
+- Generacion de texto causal autorregresiva en ingles.
+- Conversacion de un solo turno y multiturno (etiqueta `conversational`), heredada del modelo base.
+- Razonamiento basico, codigo y matematicas de nivel bajo, limitados por el tamano de 0,5 B y por la degradacion de perplexity respecto al profesor.
+- Atencion subcuadratica en 18 de las 24 capas, orientada a reducir el coste computacional en secuencias largas.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: limitadas al ingles segun la model card.
+- Capacidades especiales (vision, audio, modo thinking): no disponibles.
 
 ## Casos de uso
-- Investigación sobre atención subcuadrática: el modelo sirve como banco de pruebas para medir el impacto de sustituir atención softmax por `adasplash_attention` en un transformer pequeño, comparando perplejidad antes y después de la destilación.
-- Estudio de destilación de representaciones ocultas: permite reproducir el protocolo de dos etapas (alineamiento de subespacio con backbone congelado y destilación extremo a extremo) con métricas de perplejidad documentadas.
-- Evaluación de kernels de atención: al disponer de despacho CUDA/Triton/PyTorch, es útil para comparar rendimiento y corrección numérica de implementaciones de atención en GPUs de consumo (RTX 3090).
-- Análisis de arquitecturas híbridas: el ratio 3:1 entre capas subcuadráticas y capas GQA nativas permite estudiar el equilibrio entre eficiencia y recuperación de cabezas de inducción en modelos compactos.
-- Prototipado educativo: modelo de 0,5B con licencia MIT y pesos FP16 de ~1 GB, adecuado para experimentos de laboratorio en una única GPU de consumo.
-- Referencia de ablación: puede usarse como punto de comparación frente al Qwen2.5-0.5B original para cuantificar la degradación introducida por la cirugía de atención.
+- Investigacion en sustitucion de atencion: comparar el efecto de reemplazar capas softmax GQA por un operador subcuadratico en un modelo causal pequeno, usando la perplexity de WikiText-2 (15,38 del profesor frente a 251,72 del estudiante) como metrica de referencia.
+- Validacion de pipelines de destilacion de representaciones ocultas: reproducir el protocolo de dos etapas con cacheado offline del profesor en una unica GPU de 24 GB para medir la recuperacion de perplexity (99,95 % de reduccion frente al estado post-cirugia).
+- Pruebas de integracion de la libreria NeuralOps: verificar el despacho de kernel CUDA/Triton/PyTorch y el adaptador `QwenAttentionAdapter` con GQA y RoPE en un checkpoint real.
+- Experimentos academicos de eficiencia en atencion: medir latencia y consumo de memoria de las 18 capas `adaplash_attention` frente a las 6 capas GQA nativas en secuencias de 512 tokens o superiores.
+- Generacion de texto en ingles para tareas de baja exigencia en entornos de laboratorio, siempre que se acepte la degradacion de calidad respecto a Qwen2.5-0.5B.
+- Base para futuros ciclos de destilacion o fine-tuning: el checkpoint puede servir como punto de partida para experimentos que intenten cerrar la brecha de perplexity con el profesor.
 
 ## Benchmarks y rendimiento
-Datos declarados por el autor en el model-index (no verificados):
+Datos declarados por el autor en el model-index y la model card (no verificados de forma independiente):
 
 | Metrica | Valor | Notas |
 |---|---:|---|
-| Perplejidad del profesor (`Qwen/Qwen2.5-0.5B`) | 15,38 | Línea base GQA softmax exacta |
-| Perplejidad del estudiante tras transplante (zero-shot) | 470.312,09 | Inmediatamente después de sustituir 18/24 capas |
-| Perplejidad del estudiante tras destilación | 251,72 | Tras destilación en dos etapas |
-| Delta absoluto de perplejidad | −470.060,37 | Cambio logrado mediante destilación |
-| Reducción relativa de perplejidad | 99,95 % | Recuperación respecto al pico post-cirugía |
+| Perplexity del profesor (`Qwen/Qwen2.5-0.5B`) en WikiText-2 | 15,38 | Referencia GQA softmax causal exacta |
+| Perplexity del estudiante sin destilar (post-cirugia) | 470 312,09 | Tras transplantar 18/24 capas |
+| Perplexity del estudiante tras destilacion | 251,72 | Tras destilacion en dos etapas |
+| Delta absoluto de perplexity | -470 060,37 | Cambio logrado por la destilacion |
+| Reduccion relativa de perplexity | 99,95 % | Recuperacion desde el pico post-cirugia |
 
-Evaluación realizada en el split de validación de WikiText-2 (`wikitext-2-raw-v1`) con longitud de secuencia 512, batch_size 8 y grad_accum 4, sobre una NVIDIA GeForce RTX 3090 de 24 GB. No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+Evaluacion en el split de validacion de WikiText-2 (`wikitext-2-raw-v1`), longitud de secuencia 512, batch_size 8, grad_accum 4, sobre NVIDIA GeForce RTX 3090 de 24 GB. No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: aproximadamente 1 GB en FP16 para los pesos (1021,37 MB) más memoria de activaciones y KV cache; en cuantización de 8 bits o 4 bits bajaría por debajo de 1 GB, aunque no se publican checkpoints cuantizados.
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM para FP16; el autor entrenó en una NVIDIA GeForce RTX 3090 de 24 GB.
-- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060, RTX 4060, RTX 4090 o superiores; también en GPUs integradas con suficiente memoria compartida para cuantizaciones bajas.
-- Opciones de despliegue: la librería declarada es `neuralops`, necesaria para cargar el operador `adasplash_attention`; no se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI, y la naturaleza experimental del operador hace improbable su soporte directo en esos motores.
+- VRAM estimada para inferencia en FP16: aproximadamente 1 GB de pesos mas memoria de activaciones y cache KV; el repo ocupa 1,6 GB.
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM para FP16; el autor uso una NVIDIA GeForce RTX 3090 (24 GB) para la destilacion.
+- Cabe en GPU de consumo: si, en tarjetas como RTX 3060, RTX 4060, RTX 4070 o superiores; tambien en GPUs integradas con suficiente memoria compartida para cuantizacion, aunque no se publican pesos cuantizados.
+- Opciones de despliegue: la libreria `neuralops` con despacho CUDA/Triton/PyTorch es la via documentada. No se confirma compatibilidad con vLLM, llama.cpp, Ollama o TGI, ya que el operador `adaplash_attention` no es estandar en esos motores.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Perplejidad WikiText-2 | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Perplexity WikiText-2 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `Hooshaai/qwen-2.5-0.5b-adasplash-attention-wikitext2` | 494M | no disponible (evaluado a 512) | 251,72 (post-KD) | MIT | Hugging Face (88 descargas) |
-| `Qwen/Qwen2.5-0.5B` | 494M | 32.768 tokens (según documentación de Qwen2.5) | 15,38 (línea base del autor) | Apache 2.0 (según Qwen2.5) | Hugging Face |
-| `Qwen/Qwen2.5-0.5B-Instruct` | 494M | 32.768 tokens | no disponible | Apache 2.0 | Hugging Face |
-
-La comparativa directa con el modelo base muestra una degradación de perplejidad superior a un orden de magnitud (251,72 frente a 15,38), coherente con un artefacto de investigación centrado en la metodología de cirugía y destilación más que en la paridad de rendimiento.
+| `Hooshaai/qwen-2.5-0.5b-adasplash-attention-wikitext2` | 494 M | No disponible | 251,72 (post-destilacion) | MIT | Hugging Face, libreria `neuralops` |
+| `Qwen/Qwen2.5-0.5B` (profesor) | 494 M | 32 768 tokens | 15,38 | Apache 2.0 (segun el modelo base) | Hugging Face, amplio soporte en vLLM, llama.cpp, Ollama |
+| `Qwen/Qwen2.5-0.5B-Instruct` | 494 M | 32 768 tokens | No disponible | Apache 2.0 (segun el modelo base) | Hugging Face, amplio soporte |
+| Otros modelos de 0,5 B con atencion subcuadratica | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
-- La perplejidad post-destilación (251,72) sigue siendo muy superior a la del modelo base (15,38), lo que indica una degradación severa de la calidad del lenguaje.
-- El modelo está entrenado y evaluado únicamente en inglés; no hay evidencia de competencia multilingüe.
-- Riesgo elevado de alucinación y de generación incoherente dado el nivel de perplejidad.
-- Requiere la librería `neuralops` y el operador `adasplash_attention` para su carga; no es un checkpoint estándar de `transformers`.
-- Licencia MIT según la model card, con enlace a la licencia del repositorio NeuralOps; conviene verificar los términos del modelo base Qwen2.5-0.5B (Apache 2.0) antes de uso comercial.
-- Los resultados de benchmarks son declarados por el autor y figuran como no verificados (`verified: false`).
-- No se documentan longitudes de contexto soportadas tras la cirugía ni comportamiento más allá de la longitud de entrenamiento (512).
-- No apto para producción sin una evaluación independiente adicional.
+- Degradacion severa de calidad: la perplexity de 251,72 es aproximadamente 16 veces la del profesor (15,38), lo que indica que el modelo no es apto para produccion sin destilacion adicional.
+- El checkpoint es un experimento de investigacion; no hay evaluaciones en tareas downstream (razonamiento, codigo, matematicas) que confirmen su utilidad practica.
+- Sesgos conocidos: no disponibles; hereda los sesgos del corpus de Qwen2.5-0.5B y de WikiText-2, pero no se documentan analisis.
+- Riesgo de alucinacion: elevado por la degradacion de la distribucion de probabilidad tras la cirugia y la destilacion parcial.
+- Limitacion de idioma: solo ingles segun la model card; el rendimiento en castellano no esta evaluado.
+- Restricciones de licencia: MIT para este checkpoint, pero el modelo base Qwen2.5-0.5B tiene su propia licencia (Apache 2.0 segun la informacion publica del modelo base); conviene verificar ambas antes de uso comercial.
+- Dependencia de la libreria `neuralops`: el operador `adaplash_attention` no es estandar, por lo que la portabilidad a motores de inferencia habituales no esta garantizada.
+- Los resultados de benchmarks son declarados por el autor y no han sido verificados de forma independiente (`verified: false`).
+- La longitud de contexto efectiva del checkpoint no se especifica; no debe asumirse la ventana de 32 768 tokens del modelo base.
 
 ## Enlaces
 - Hugging Face: https://huggingface.co/Hooshaai/qwen-2.5-0.5b-adasplash-attention-wikitext2
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B
 - Repositorio NeuralOps: https://github.com/tahamajs/NeuralOps
-- Implementación de `adasplash_attention`: https://github.com/tahamajs/NeuralOps/blob/main/neuralops/layers/fast_kernels/adasplash_attention.py
-- Licencia MIT del proyecto: https://github.com/tahamajs/NeuralOps/blob/main/LICENSE
+- Implementacion de `adasplash_attention`: https://github.com/tahamajs/NeuralOps/blob/main/neuralops/layers/fast_kernels/adasplash_attention.py
+- Licencia MIT: https://github.com/tahamajs/NeuralOps/blob/main/LICENSE
 - Dataset WikiText-2: https://huggingface.co/datasets/Salesforce/wikitext

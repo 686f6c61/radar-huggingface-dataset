@@ -2,102 +2,102 @@
 
 ## Resumen
 
-`qwen-2.5-0.5b-goldfinch-ahn-wikitext2` es un checkpoint experimental publicado por el usuario `tahamajs` dentro del proyecto NeuralOps "Attention Surgery Zoo". No es un modelo entrenado desde cero: parte de `Qwen/Qwen2.5-0.5B` y sustituye quirúrgicamente 18 de sus 24 bloques de atención por el operador `goldfinch_ahn` (`GoldFinchAHNBlock`), una variante híbrida de atención de ventana deslizante con memoria recurrente con compuertas, de la familia SSM. Posteriormente aplica una destilación de conocimiento en dos etapas sobre WikiText-2 para recuperar parte de la calidad perdida tras la cirugía.
+`qwen-2.5-0.5b-goldfinch-ahn-wikitext2` es un checkpoint experimental derivado de `Qwen/Qwen2.5-0.5B` en el que el autor (tahamajs, proyecto NeuralOps) ha sustituido quirúrgicamente 18 de las 24 capas de atención del decoder por el operador `goldfinch_ahn` (`GoldFinchAHNBlock`), una atención híbrida de ventana deslizante combinada con memoria recurrente con compuertas, de la familia SSM. Las 6 capas restantes conservan la atención GQA softmax nativa de Qwen2 como anclas de recuperación contextual. Tras el trasplante, el modelo fue destilado en dos etapas sobre WikiText-2 para recuperar la calidad perdida.
 
-El interés del modelo es fundamentalmente de investigación: sirve como banco de pruebas reproducible para evaluar el impacto de reemplazar atención softmax por operadores subcuadráticos en modelos compactos, y para medir cuánta calidad se puede recuperar mediante destilación de representaciones ocultas. El checkpoint tiene 564.314.020 parámetros reales en safetensors (frente a los 494M del Qwen2.5-0.5B original, por la expansión de cabezas KV en las capas transplantadas) y un repositorio de 1,4 GB.
+El modelo resuelve un problema de investigación concreto: evaluar si es viable reemplazar atención cuadrática por operadores subcuadráticos en modelos causales pequeños sin destruir la capacidad de modelado del lenguaje. La relevancia radica en que documenta de forma transparente el coste del trasplante (perplejidad de 121.396,70 en zero-shot) y la recuperación lograda mediante destilación (perplejidad de 316,25), frente a la línea base del profesor (15,38).
 
-Es importante subrayar que el rendimiento final es muy inferior al del modelo base: la perplejidad en WikiText-2 tras la destilación es de 316,25 frente a los 15,38 del profesor. Por tanto, no es un modelo apto para producción ni para uso conversacional general, sino un artefacto de experimentación sobre topologías de atención.
+Es un artefacto de investigación, no un modelo listo para producción: la perplejidad final sigue siendo más de 20 veces superior a la del modelo base. Con 564.314.020 parámetros en pesos (frente a los 494M declarados para el backbone), ventana de contexto heredada de Qwen2.5-0.5B y licencia MIT, su interés es metodológico y reproducible.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido: 18/24 capas con `GoldFinchAHNBlock` (atención de ventana deslizante + memoria recurrente con compuertas, familia SSM) y 6/24 capas con GQA softmax nativa de Qwen2 |
-| Parametros totales | 564.314.020 (safetensors) |
+| Arquitectura | Híbrida: transformer Qwen2 con 18/24 capas sustituidas por `goldfinch_ahn` (atención de ventana deslizante + memoria recurrente con compuertas, familia SSM) y 6/24 capas con GQA softmax nativa (ratio 3:1) |
+| Parametros totales | 564.314.020 (metadatos del Hub); backbone base declarado: 494M |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible explícitamente; la evaluación se realizó a longitud de secuencia 512. El operador admite ventana configurable (`window_size`, 0 o >= seq_len para contexto causal completo) |
-| Tipos de cuantizacion | No disponible (pesos publicados en FP16 completo, 1076,41 MB, más un adaptador) |
-| Idiomas soportados | Inglés (según la model card); el modelo base Qwen2.5 es multilingüe, pero no se declaran evaluaciones en otros idiomas |
+| Longitud de contexto | No disponible de forma explícita; el backbone Qwen2.5-0.5B soporta hasta 32.768 tokens y la evaluación se realizó a longitud de secuencia 512 |
+| Tipos de cuantizacion | No disponible (pesos distribuidos en FP16 completo, 1076,41 MB, más adaptador) |
+| Idiomas soportados | Inglés (`en` en la model card); el campo de idiomas del Hub figura como no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (FP16 completo + adaptador) |
+| Formato de pesos | safetensors (FP16 completo + adaptador); librería `neuralops` |
+| Dimensiones del backbone | 24 capas, D=896, H_q=14, H_kv=2, d_h=64, RoPE con theta=1.000.000 |
+| Dispatch de kernels | CUDA / Triton / PyTorch (3 niveles) |
+| Soporte GQA | Sí, con expansión de cabezas KV de 2 a 14 en las capas trasplantadas |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de la topología de Qwen2.5-0.5B: 24 capas, dimensión oculta D=896, 14 cabezas de consulta, 2 cabezas KV (GQA) y dimensión por cabeza d_h=64, con RoPE configurado a theta = 1.000.000. Sobre esa base se aplica una cirugía determinista con ratio `hybrid_3_1`: las capas en los índices [0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14, 16, 17, 18, 20, 21, 22] se sustituyen por `goldfinch_ahn` envuelto en `QwenAttentionAdapter`, mientras que las capas [3, 7, 11, 15, 19, 23] conservan la atención GQA softmax preentrenada como anclas de enrutamiento contextual global. Cada capa transplantada hereda los tensores `q_proj`, `k_proj`, `v_proj` y `o_proj` del profesor, con expansión de cabezas KV de 2 a 14 y una única `o_proj` sin duplicación.
+La arquitectura parte de `Qwen/Qwen2.5-0.5B` y aplica una "cirugía de atención" determinista con ratio `hybrid_3_1`: las capas con índices [0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14, 16, 17, 18, 20, 21, 22] usan `goldfinch_ahn` envuelto en `QwenAttentionAdapter`, mientras que las capas [3, 7, 11, 15, 19, 23] mantienen la atención GQA softmax preentrenada como anclas de enrutamiento global. Cada capa trasplantada hereda los tensores `q_proj`, `k_proj`, `v_proj` y `o_proj` del profesor, con una única `o_proj` (sin proyecciones de salida duplicadas). El operador `GoldFinchAHNBlock` combina atención de ventana deslizante (radio efectivo = window_size // 2) con memoria recurrente con compuertas y un sesgo inicial por cabeza que regula el balance entre atención y memoria (0.0 = equilibrado).
 
-El operador `GoldFinchAHNBlock` combina atención de ventana deslizante (radio efectivo = `window_size // 2`) con memoria recurrente con compuertas por cabeza (`gate_init_bias` controla el equilibrio atención/memoria). Dispone de despacho de kernel en tres niveles: CUDA, Triton y PyTorch.
-
-El entrenamiento consiste en una destilación de representaciones ocultas en dos etapas, ejecutada con la arquitectura de caché offline de representaciones de NeuralOps sobre una única RTX 3090 de 24 GB (0 MB de VRAM del profesor en GPU). La etapa 1 (30 % del presupuesto, 119 pasos) congela el backbone y entrena solo módulos de atención y layer norms, con AdamW (lr=2.0e-4, weight_decay=0.01, clipping 1.0), pesos maestros FP32 y AMP FP16 con GradScaler, minimizando MSE por capa más 0,25·(1 − coseno) entre estados ocultos del alumno y del profesor. La etapa 2 (70 % del presupuesto, 270 pasos) realiza destilación end-to-end de representaciones; la información disponible se interrumpe en ese punto y no detalla más el protocolo.
+El entrenamiento consistió en destilación de representaciones ocultas en dos etapas sobre WikiText-2 (`Salesforce/wikitext`, `wikitext-2-raw-v1`), ejecutada en una NVIDIA GeForce RTX 3090 de 24 GB con la arquitectura de caché offline de representaciones de NeuralOps (0 MB de VRAM del profesor en GPU). La etapa 1 (30% del presupuesto, 119 pasos) congela embeddings, MLPs y `lm_head` y entrena solo módulos de atención y layer norms con AdamW (lr=2.0e-4, weight_decay=0.01, clipping 1.0), pesos maestros FP32 con AMP FP16 y GradScaler, minimizando MSE por capa más 0.25·(1 − coseno entre estados ocultos del estudiante y del profesor). La etapa 2 (70% del presupuesto, 270 pasos) realiza destilación de representaciones de extremo a extremo.
 
 ## Capacidades
 
-- Generación de texto causal autorregresiva, con soporte declarado para el pipeline `text-generation`.
-- Soporte de atención con GQA, incluida la expansión de cabezas KV en las capas transplantadas.
-- Soporte de RoPE gestionado por el adaptador.
-- Despacho de kernel en tres niveles (CUDA, Triton, PyTorch) a través de la librería NeuralOps.
-- Capacidad multilingüe: no declarada; la model card solo lista inglés.
-- Tool calling, function calling, agentes, razonamiento multi-paso, visión o audio: no disponibles en la información proporcionada.
-- Modo thinking: no disponible.
+- Generación de texto causal autorregresiva en inglés, heredada del backbone Qwen2.5-0.5B.
+- Soporte de atención causal con GQA y RoPE (theta=1.000.000) mediante adaptador.
+- Operador híbrido de ventana deslizante más memoria recurrente con compuertas, orientado a eficiencia subcuadrática.
+- Dispatch de kernels en tres niveles (CUDA, Triton, PyTorch).
+- Capacidad conversacional declarada en los tags del Hub (`conversational`, `text-generation`).
+- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento explícito; deben considerarse no disponibles en este checkpoint.
 
 ## Casos de uso
 
-- Investigación sobre atención subcuadrática: el checkpoint permite reproducir el experimento de sustituir atención softmax por un operador híbrido SSM en un transformer compacto y medir la degradación y la recuperación vía destilación, con la topología `hybrid_3_1` documentada capa a capa.
-- Estudio de destilación de representaciones ocultas: sirve como caso de referencia para comparar estrategias de alineación de subespacios (etapa 1 con backbone congelado) frente a destilación end-to-end (etapa 2), usando la perplejidad en WikiText-2 como métrica.
-- Benchmark de operadores en la librería NeuralOps: al estar registrado como `goldfinch_ahn` en `ATTENTION_REGISTRY`, se puede usar para validar el despacho de kernels CUDA/Triton/PyTorch y la serialización determinista de pesos.
-- Reproducción en hardware de consumo: el entrenamiento y la evaluación caben en una RTX 3090 de 24 GB, lo que permite replicar el pipeline en un equipo de sobremesa sin clúster.
-- Análisis de compensación eficiencia/calidad en modelos de 0,5B: útil para estudiar si la complejidad subcuadrática compensa en modelos pequeños, donde las cabezas de inducción son escasas, midiendo el coste en perplejidad (15,38 → 316,25).
-- Docencia y divulgación técnica: ejemplo didáctico de cirugía de atención, herencia de pesos entre proyecciones y telemetría de destilación, con artefactos de 1,4 GB manejables en portátiles con GPU modesta.
+- Investigación en atención subcuadrática: el checkpoint sirve como punto de partida reproducible para medir el impacto de sustituir atención softmax por operadores SSM híbridos en modelos de 0,5B, comparando perplejidad antes y después de la destilación.
+- Estudio de técnicas de destilación: las dos etapas documentadas (alineamiento de subespacio con backbone congelado y destilación de extremo a extremo) permiten replicar y variar hiperparámetros en un entorno de una sola GPU de 24 GB.
+- Validación de la librería NeuralOps: el modelo ejercita el registro `ATTENTION_REGISTRY`, el adaptador `QwenAttentionAdapter` y el dispatch CUDA/Triton/PyTorch, útil para probar la integración de nuevos operadores en un transformer real.
+- Benchmark de eficiencia de memoria y latencia: al reducir la complejidad de atención en 18 de 24 capas, es adecuado para medir consumo de VRAM y throughput frente a la línea base Qwen2.5-0.5B a secuencias largas.
+- Docencia y divulgación: ejemplo concreto y verificable de cirugía de arquitectura y destilación, con telemetría completa (perplejidad pre-KD de 121.396,70 y post-KD de 316,25) para explicar el coste real de modificar un modelo preentrenado.
+- Exploración de arranque en frío en destilación: el checkpoint post-cirugía con perplejidad alta puede usarse como caso de estudio de recuperación de capacidad mediante alineamiento de estados ocultos.
+- No se recomienda su uso en atención al cliente, generación de código en producción ni tareas de razonamiento, dada la degradación de perplejidad frente al modelo base.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados de forma independiente) sobre el split de validación de WikiText-2 (`wikitext-2-raw-v1`), longitud de secuencia 512, batch_size 8, grad_accum 4, en una NVIDIA GeForce RTX 3090 de 24 GB:
+Resultados declarados por el autor en el model-index de la model card (no verificados, `verified: false`), medidos sobre WikiText-2 (`wikitext-2-raw-v1`, split de validación) a longitud de secuencia 512, batch_size=8, grad_accum=4, en una RTX 3090 de 24 GB:
 
-| Metrica | Valor |
-|---|---:|
-| Perplejidad del profesor (`Qwen/Qwen2.5-0.5B`) | 15,38 |
-| Perplejidad del alumno zero-shot tras la cirugía (pre-KD) | 121.396,70 |
-| Perplejidad del alumno tras destilación (post-KD) | 316,25 |
-| Delta absoluto de perplejidad | −121.080,45 |
-| Reducción relativa de perplejidad | 99,74 % |
+| Metrica | Valor | Notas |
+|---|---:|---|
+| Perplejidad del profesor (`Qwen/Qwen2.5-0.5B`) | 15,38 | Línea base GQA softmax causal exacta |
+| Perplejidad zero-shot del estudiante tras el trasplante | 121.396,70 | Inmediatamente después de sustituir 18/24 capas |
+| Perplejidad del estudiante tras destilación (post-KD) | 316,25 | Tras destilación de representaciones en dos etapas |
+| Delta absoluto de perplejidad | −121.080,45 | Cambio logrado mediante destilación |
+| Reducción relativa de perplejidad | 99,74% | Recuperación respecto al pico post-cirugía |
 
-No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+No se han publicado en la información disponible resultados de benchmarks estándar adicionales (MMLU, HumanEval, GSM8K u otros).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio ocupa 1,4 GB y los pesos se publican en FP16 completo (1076,41 MB), por lo que la inferencia en FP16 requiere del orden de 1,2-2 GB de VRAM, más la caché KV. No se dispone de datos oficiales de VRAM pico.
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM debería acomodar el modelo en FP16; el autor validó el pipeline en una RTX 3090 de 24 GB. Para entrenamiento o destilación, se recomienda una GPU de 24 GB o superior (A100, H100, RTX 4090/3090).
-- Cabe en GPU de consumo: sí, por tamaño; se espera que quepa en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070 y superiores. No confirmado por el autor más allá de la RTX 3090.
-- Opciones de despliegue: la librería declarada es `neuralops` (requerida para cargar el operador `goldfinch_ahn`). No se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI; dado que el operador es personalizado, la carga con esos motores no está garantizada.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 1,1 GB en FP16 para los pesos (1076,41 MB declarados) más el adaptador y las cachés de activación; el tamaño del repo es de 1,4 GB.
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM para FP16 a secuencias cortas; el entrenamiento de destilación se realizó en una NVIDIA GeForce RTX 3090 de 24 GB.
+- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060, RTX 4060, RTX 4090 o superiores; el requisito real lo marca la implementación del operador `goldfinch_ahn`.
+- Opciones de despliegue: la librería declarada es `neuralops`, con dispatch CUDA/Triton/PyTorch. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, y el formato safetensors con operador personalizado sugiere que no es directamente convertible a GGUF sin trabajo adicional.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Perplejidad WikiText-2 (val) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Perplejidad WikiText-2 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `tahamajs/qwen-2.5-0.5b-goldfinch-ahn-wikitext2` | 564.314.020 | No disponible (evaluado a 512) | 316,25 (post-KD) | MIT | Hugging Face |
-| `Qwen/Qwen2.5-0.5B` (profesor) | 494M | 32.768 tokens (según Qwen2.5) | 15,38 (medido por el autor) | Apache 2.0 | Hugging Face |
-| Otros checkpoints del Attention Surgery Zoo de NeuralOps | No disponible | No disponible | No disponible | MIT (repo NeuralOps) | Hugging Face |
+| `tahamajs/qwen-2.5-0.5b-goldfinch-ahn-wikitext2` | 564.314.020 | No disponible explícitamente (backbone hasta 32.768) | 316,25 (post-KD, declarada por el autor) | MIT | Hugging Face, librería `neuralops` |
+| `Qwen/Qwen2.5-0.5B` (modelo base) | 494M | 32.768 tokens | 15,38 (medida por el autor como línea base) | Apache 2.0 (según el modelo base) | Hugging Face, amplio soporte de frameworks |
+| `Qwen/Qwen2.5-1.5B` | 1.540M | 32.768 tokens | No disponible en esta información | Apache 2.0 (según el modelo base) | Hugging Face, amplio soporte de frameworks |
+| `Qwen/Qwen2.5-0.5B-Instruct` | 494M | 32.768 tokens | No disponible en esta información | Apache 2.0 (según el modelo base) | Hugging Face, amplio soporte de frameworks |
 
-La comparación relevante es con el propio modelo base: la cirugía y la destilación multiplican por más de 20 la perplejidad (15,38 → 316,25), lo que sitúa al checkpoint muy por debajo del profesor en calidad de modelado de lenguaje. No se dispone de datos de otros modelos comparables de la misma categoría (operadores subcuadráticos en 0,5B) en la información proporcionada.
+La comparativa relevante es con el propio modelo base: el checkpoint destilado presenta una perplejidad unas 20,6 veces mayor (316,25 frente a 15,38) pese a tener más parámetros en pesos, lo que refleja que su valor es experimental y no de rendimiento.
 
 ## Limitaciones y advertencias
 
-- Calidad muy degradada: la perplejidad post-destilación (316,25) es más de 20 veces la del modelo base (15,38); no es apto para generación de texto de calidad ni para producción.
-- El checkpoint es un artefacto de investigación sobre topologías de atención, no un modelo conversacional afinado; aunque los tags incluyen `conversational`, no hay evaluación que lo respalde.
-- Idiomas: solo se declara inglés; no hay evidencia de comportamiento en castellano u otros idiomas.
-- Longitud de contexto: no se documenta la ventana efectiva del modelo final; la evaluación se limita a secuencias de 512 tokens, y el operador requiere configuración explícita de `window_size`.
-- Dependencia de la librería `neuralops`: la carga requiere el operador `goldfinch_ahn` y el adaptador de Qwen; no es un transformer estándar cargable con `transformers` sin código adicional.
-- Riesgo de alucinación: elevado por la degradación del modelado; no se han publicado evaluaciones de fidelidad factual.
-- Sesgos: no documentados; al derivar de Qwen2.5-0.5B y entrenarse solo en WikiText-2, hereda los sesgos del profesor y los del corpus, sin mitigación adicional.
-- Licencia MIT: permite uso comercial, pero el modelo base Qwen2.5-0.5B se distribuye bajo Apache 2.0; conviene revisar las condiciones combinadas antes de un uso comercial.
-- Resultados no verificados: las métricas son declaradas por el autor (`verified: false` en el model-index) y no han sido replicadas de forma independiente.
-- Fecha de creación inusual (2026-11-10) en los metadatos: conviene tratarla con cautela.
+- Degradación severa de calidad: la perplejidad post-destilación (316,25) es más de 20 veces la del modelo base (15,38); no es apto para tareas de generación de calidad en producción.
+- Riesgo elevado de alucinación y texto incoherente derivado de la perplejidad alta.
+- Los resultados de benchmarks están declarados por el autor y marcados como no verificados (`verified: false`).
+- Entrenado y evaluado únicamente en inglés y sobre WikiText-2; no hay evidencia de generalización a otros dominios ni idiomas.
+- El operador `goldfinch_ahn` requiere la librería `neuralops`; no se documenta compatibilidad con ecosistemas estándar (transformers, vLLM, llama.cpp), lo que limita su despliegue.
+- La ventana de contexto efectiva del operador híbrido depende de la configuración de `window_size` y del balance atención/memoria (`gate_init_bias`), parámetros no documentados para este checkpoint concreto.
+- Licencia MIT del repositorio, pero el modelo base Qwen2.5-0.5B tiene su propia licencia (Apache 2.0 según el modelo base); conviene verificar el cumplimiento de ambas al redistribuir.
+- Al ser un artefacto de investigación con 130 descargas y 0 likes, no hay validación comunitaria ni mantenimiento garantizado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tahamajs/qwen-2.5-0.5b-goldfinch-ahn-wikitext2
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B
 - Repositorio NeuralOps: https://github.com/tahamajs/NeuralOps
-- Licencia NeuralOps (MIT): https://github.com/tahamajs/NeuralOps/blob/main/LICENSE
-- Implementación del operador `goldfinch_ahn`: https://github.com/tahamajs/NeuralOps/blob/main/neuralops/layers/ssm/goldfinch_ahn.py
-- Dataset WikiText-2: https://huggingface.co/datasets/Salesforce/wikitext
+- Licencia: https://github.com/tahamajs/NeuralOps/blob/main/LICENSE
+- Implementación del operador: https://github.com/tahamajs/NeuralOps/blob/main/neuralops/layers/ssm/goldfinch_ahn.py
+- Dataset: https://huggingface.co/datasets/Salesforce/wikitext

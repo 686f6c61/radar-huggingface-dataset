@@ -2,95 +2,97 @@
 
 ## Resumen
 
-Kuzi-Qwen3.5-4B-Amharic-SFT-16K-Step6000-GGUF es una conversión a formato GGUF del modelo ajustado por instrucciones (SFT) de abdukuzi45, construido sobre una base Qwen3.5 de 4B parámetros y especializado en amárico e inglés. El modelo es multimodal (pipeline `image-text-to-text`): el núcleo de texto se acompaña de un codificador/proyector de visión separado (`mmproj-...-F32.gguf`) que permite entrada de imagen junto con texto.
+Kuzi-Qwen3.5-4B-Amharic-SFT-16K-Step6000-GGUF es la publicacion en formato GGUF de un ajuste fino supervisado (SFT) orientado al amharico y al ingles, derivado de un modelo Qwen3.5 de 4B parametros. Lo publica el usuario abdukuzi45 y esta pensado como un modelo conversacional multimodal (image-text-to-text) que puede ejecutarse localmente con llama.cpp. El repositorio contiene 27 archivos de pesos en distintos niveles de cuantizacion, desde Q1_0 hasta F32, mas un proyector de vision en F32.
 
-El autor indica explícitamente que el SFT quedó **inacabado**: el entrenamiento se interrumpió cuando se restringió el acceso a su entorno de GPU con 96 GB de VRAM en Molab tras un uso prolongado. Esta release contiene los pesos guardados en el paso 6000, no el estado posterior. Aun así, las pruebas de desarrollo del autor muestran mejoras en las respuestas en amárico, aunque la fluidez no es consistentemente nativa.
+El modelo resulta relevante para la comunidad que trabaja con lenguas de bajos recursos, en particular el amharico, porque ofrece una via practica de ejecucion en hardware modesto (los GGUF Q4_K_M ocupan 2,88 GB) con soporte de imagenes mediante un mmproj separado. Sin embargo, el propio autor advierte en la model card que el SFT quedo inacabado por la restriccion de acceso a una GPU de 96 GB de VRAM en Molab, que las respuestas en amharico no son consistentemente nativas y que la autoidentificacion del modelo puede ser incorrecta.
 
-Su relevancia es acotada pero concreta: es una de las pocas opciones GGUF públicas orientadas a amárico con soporte multimodal y licencia Apache-2.0, lo que facilita su despliegue local con llama.cpp en entornos con recursos limitados y su uso en aplicaciones comunitarias o de investigación para lenguas etiópicas. No obstante, al tratarse de un checkpoint intermedio y no evaluado con benchmarks, debe tratarse como material experimental.
+El contexto se publica como 16K en el nombre del modelo, aunque la model card no documenta explicitamente la longitud de contexto de entrenamiento ni la ventana maxima soportada; el ejemplo de llama-server emplea `-c 8192`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (base Qwen3.5; codificador de visión + proyector separados en `mmproj`) |
-| Parametros totales | 4.408.270.848 (aprox. 4,4B, según metadatos del Hub) |
+| Arquitectura | Transformer multimodal (image-text-to-text), familia Qwen3.5; detalles de capas y atencion no disponibles |
+| Parametros totales | 4B (segun el nombre del modelo; el recuento de parametros del repo no esta verificado) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 16.384 tokens (longitud de secuencia usada en SFT); ejemplo de servidor con `-c 8192` |
-| Tipos de cuantizacion | Q4_K_M (2,88 GB), Q5_K_M, Q6_K, Q8_0, BF16, F16, F32; visión solo en F32 (`mmproj`, 1,33 GB) |
-| Idiomas soportados | am (amárico), en (inglés) |
-| Licencia | Apache-2.0 (aplican también los términos del modelo y dataset upstream) |
-| Formato de pesos | GGUF (conversión con llama.cpp `b13432`); `mmproj` en GGUF F32 |
-| Tamano del repo | 4,2 GB |
-| Pipeline | image-text-to-text |
-| Runtime recomendado | llama.cpp compatible con Qwen3.5 |
+| Longitud de contexto | 16K segun el nombre del modelo; ventana maxima no documentada en la model card |
+| Tipos de cuantizacion | Q1_0, Q2_0, Q2_K, IQ3_S, IQ3_M, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, IQ4_NL, Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_0, Q5_1, Q5_K_S, Q5_K_M, Q6_K, Q8_0, TQ1_0, TQ2_0, PTQ1_0, F16, BF16, F32; proyector de vision solo en F32 |
+| Idiomas soportados | am (amharico), en (ingles) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de una base Qwen3.5 de 4B parámetros con arquitectura transformer. Sobre ella se aplicó un ajuste supervisado (SFT) con secuencias de 16.384 tokens, orientado a mejorar las respuestas en amárico y mantener capacidad en inglés. El autor no documenta en la model card el número exacto de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO; el dataset de SFT está referenciado como `abdukuzi45/qwen35-4b-advanced-sft-16k-v1`.
+La model card no describe en detalle la arquitectura interna del modelo base. Se trata de un modelo Qwen3.5 de 4B parametros con capacidad multimodal: el procesamiento de imagenes se realiza mediante un proyector de vision separado (`mmproj-Kuzi-Qwen3.5-4B-Step6000-F32.gguf`, 1,33 GB) que acompaña al GGUF de lenguaje. Segun el autor, este proyector es heredado del modelo base y no fue entrenado durante el SFT, por lo que no hay garantia sobre la calidad de las respuestas visuales.
 
-La parte multimodal no fue entrenada en esta SFT: los pesos de visión se heredan de la base y se distribuyen como un proyector `mmproj` en F32 sin reducción adicional de precisión. El entrenamiento se detuvo en el paso 6000 por pérdida de acceso a la GPU de 96 GB en Molab, de modo que el checkpoint es intermedio y el autor advierte que la autoidentificación del modelo puede ser incorrecta. La conversión a GGUF se realizó con llama.cpp `b13432`; el tokenizador requiere normalización Unicode NFC antes de tokenizar, tal como hace el tokenizer original de Hugging Face.
+El ajuste fino supervisado se realizo sobre un conjunto de datos de 16K (segun el nombre del checkpoint) y el checkpoint publicado corresponde al paso 6000. El autor indica explicitamente que el SFT no se completo porque el acceso a la GPU de 96 GB de VRAM en Molab se restringio tras un uso prolongado. No se documentan datos sobre numero de tokens de entrenamiento, composicion del dataset, uso de RLHF o DPO, ni innovaciones tecnicas especificas (decodificacion especulativa, atencion lineal, etc.).
+
+Un detalle tecnico relevante es la exigencia de normalizar el texto a NFC antes de la tokenizacion GGUF, para alinear el comportamiento con el tokenizador original de Hugging Face (`unicodedata.normalize("NFC", text)`); el repositorio incluye un script `normalize_nfc.py` para ello.
 
 ## Capacidades
 
-- Generación de texto conversacional en amárico e inglés, con chat template embebido.
-- Razonamiento y respuesta a instrucciones (SFT), aunque el ajuste está incompleto.
-- Entrada de imagen junto con texto mediante el proyector `mmproj` en F32 (visión heredada, no ajustada en esta SFT).
-- Soporte de conversaciones multi-turno dentro de la ventana de contexto (hasta 16.384 tokens en SFT; el ejemplo de servidor usa 8.192).
-- Compatibilidad con runtimes llama.cpp que soporten Qwen3.5, incluyendo `llama-server` para despliegue local.
-- No se documenta soporte de tool calling, function calling, modo agente ni modo de razonamiento explícito (etiquetas think) en la información disponible.
+- Generacion de texto conversacional en amharico e ingles.
+- Razonamiento y respuesta a instrucciones mediante chat template embebido.
+- Procesamiento de imagenes (image-text-to-text) cuando se carga el mmproj F32 junto al GGUF de lenguaje; la calidad visual no esta garantizada por ser un componente heredado sin SFT.
+- Capacidad multilingue limitada a amharico e ingles.
+- No se documenta soporte de tool calling, function calling ni agentes multi-paso.
+- No se documenta modo de razonamiento explicito ni etiquetas think.
+- No se documenta soporte de audio.
+- Compatible con endpoints (tag `endpoints_compatible`).
 
 ## Casos de uso
 
-- Asistente conversacional en amárico para comunidades locales: el modelo puede mantener diálogos multi-turno en amárico e inglés con una ventana de hasta 16.384 tokens, útil en aplicaciones de mensajería o atención ciudadana donde el despliegue local evita depender de APIs externas.
-- Traducción y adaptación amárico-inglés: dado su entrenamiento bilingüe, sirve para borradores de traducción y reescritura, siempre con revisión humana por la fluidez no nativa señalada por el autor.
-- Procesamiento de documentos con imagen: con el `mmproj` F32 puede extraer texto o describir imágenes en contextos educativos o administrativos en amárico, por ejemplo digitalización de formularios o carteles.
-- Despliegue en hardware de consumo: la cuantización Q4_K_M (2,88 GB) permite ejecutar el modelo en GPUs de gama media o incluso en CPU con llama.cpp, adecuado para prototipos y estaciones de trabajo sin aceleradores de datacenter.
-- Investigación en lenguas de bajos recursos: como checkpoint abierto Apache-2.0 con dataset de SFT publicado, es un punto de partida para estudiar y continuar el ajuste en amárico.
-- Educación y tutoría básica: generación de explicaciones y resúmenes en amárico para materiales didácticos, con verificación posterior por el riesgo de alucinación y el estado inacabado del SFT.
-- Integración en pipelines de servidor local: mediante `llama-server` con `--mmproj` para texto e imagen, o sin él para solo texto, en aplicaciones internas con requisitos de privacidad.
+- Asistentes conversacionales en amharico para atencion al ciudadano: el modelo puede mantener conversaciones multi-turno en amharico con una ventana de hasta 16K tokens (en la practica, el ejemplo del autor usa 8192), util para prototipos de servicios publicos o educativos en Etiopia.
+- Traduccion y adaptacion amharico-ingles en entornos de bajos recursos: al ejecutarse en GGUF Q4_K_M (2,88 GB), puede desplegarse en portatiles o servidores sin GPU dedicada para tareas de traduccion asistida y revision de textos.
+- Procesamiento de documentos con imagenes (OCR asistido, descripcion de capturas): cargando el mmproj F32 se pueden enviar imagenes junto a texto; adecuado para experimentacion, no para produccion critica dada la falta de entrenamiento del proyector.
+- Educacion y tutoria en amharico: generacion de explicaciones, resumenes y ejercicios en amharico para plataformas de aprendizaje locales, con la advertencia de que las respuestas no son consistentemente nativas y requieren revision humana.
+- Investigacion en NLP de bajos recursos: punto de partida para estudiar el efecto de SFT parcial en amharico, comparar cuantizaciones (de Q1_0 a F32) y medir degradacion de calidad por nivel de bits.
+- Despliegue local en estaciones de trabajo con llama.cpp: el autor proporciona un comando `llama-server` con `-c 8192` y requiere llama.cpp compatible con Qwen3.5 (build `b13432` o superior), lo que facilita integraciones en herramientas de escritorio.
+- Prototipado de chatbots bilingues amharico-ingles en entornos sin conectividad: al caber en GPU de consumo (Q4_K_M en 2,88 GB), es viable en portatiles con 6-8 GB de VRAM.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor solo menciona pruebas de desarrollo cualitativas que muestran mejores respuestas en amárico, sin métricas numéricas, y advierte que la calidad de respuesta no se ha evaluado por separado para cada cuantización.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que la calidad de respuesta no se ha evaluado por separado para cada formato de cuantizacion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: alrededor de 3 GB con Q4_K_M (2,88 GB de pesos) más overhead de contexto; con Q8_0 o F16 el requisito crece proporcionalmente (el repo completo ocupa 4,2 GB y los formatos flotantes son mayores).
-- Para multimodal, añadir el `mmproj` F32 de 1,33 GB a la memoria en uso.
-- GPU recomendadas: cualquier GPU con 6-8 GB de VRAM para Q4_K_M (por ejemplo RTX 3060, RTX 4060, RTX 4090 con margen amplio); el entrenamiento original usó una GPU de 96 GB en Molab, pero la inferencia cuantizada es mucho más ligera.
-- Cabe en GPU de consumo: sí, con Q4_K_M y contexto moderado; también es viable en CPU con llama.cpp.
-- Opciones de despliegue: llama.cpp (versión compatible con Qwen3.5, la conversión usó `b13432`), `llama-server` con `-m` y opcionalmente `--mmproj`; no se documentan otras opciones como vLLM, TGI u Ollama en la información disponible.
-- Latencia y throughput: no disponibles; dependen del hardware y de la cuantización elegida.
+- VRAM estimada para inferencia (solo pesos, sin contar KV cache ni overhead): Q1_0 1,12 GB; Q2_K 2,09 GB; Q3_K_M 2,42 GB; Q4_K_M 2,88 GB; Q5_K_M 3,25 GB; Q6_K 3,63 GB; Q8_0 4,70 GB; F16/BF16 8,83 GB; F32 17,64 GB. Añadir 1,33 GB si se usa el proyector de vision F32.
+- El autor advierte que el tamano del archivo no equivale a la memoria total en tiempo de ejecucion (hay que sumar KV cache y buffers de llama.cpp).
+- GPU recomendadas: no disponibles en la documentacion. Por tamano, Q4_K_M cabe en GPUs de consumo como RTX 3060 12 GB, RTX 4060 Ti 16 GB o RTX 4090; las versiones F16/BF16 requieren al menos 12-16 GB; F32 requiere 24 GB o mas (A100, H100, RTX 4090 con margen).
+- Cabe en GPU de consumo en cuantizaciones Q4_K_M y superiores hasta Q8_0; las versiones F16/BF16/F32 estan orientadas a GPU de gama alta o CPU con RAM abundante.
+- Opciones de despliegue: llama.cpp (build `b13432` o compatible con Qwen3.5), `llama-server`; no se mencionan vLLM, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput: no disponibles.
+- Parametros de generacion sugeridos por el autor: temperatura 0,6-0,7 y 1024-2048 tokens de salida.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
-|---|---|---|---|---|---|
-| Kuzi-Qwen3.5-4B-Amharic-SFT-16K-Step6000-GGUF | ~4,4B | 16.384 (SFT) | am, en | Apache-2.0 | SFT inacabado, multimodal con mmproj F32 |
-| Qwen3.5-4B (base upstream) | ~4B | no disponible | multilingüe | según upstream | Base sin ajuste específico en amárico |
-| Modelos GGUF de 4B para lenguas de bajos recursos | variable | variable | variable | variable | No disponible comparación concreta en la información proporcionada |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| Kuzi-Qwen3.5-4B-Amharic-SFT-16K-Step6000-GGUF | 4B (segun nombre) | 16K (segun nombre) | am, en | Apache-2.0 | GGUF | SFT incompleto; multimodal con mmproj F32 |
+| Modelo base Kuzi-Qwen3.5-4B-Amharic-SFT-16K-Step6000 | no disponible | no disponible | am, en | Apache-2.0 (heredada) | safetensors (presumible) | Version completa referenciada por el autor |
+| Qwen3.5 4B (modelo base de la familia) | 4B | no disponible en la informacion | multilingue (no detallado) | no disponible en la informacion | no disponible | Base sobre la que se realizo el SFT |
 
-No se dispone de datos de benchmarks ni de otros modelos comparables documentados en la información proporcionada; la comparación se limita a la relación con su base Qwen3.5-4B.
+No se dispone de datos de benchmarks ni de otros modelos comparables en la informacion proporcionada; la comparativa se limita a los vinculos declarados por el autor.
 
 ## Limitaciones y advertencias
 
-- SFT inacabado: el entrenamiento se interrumpió en el paso 6000 por pérdida de acceso a la GPU; la autoidentificación del modelo puede ser incorrecta y el comportamiento no está validado.
-- Fluidez en amárico no consistentemente nativa, según el propio autor.
-- Riesgo de alucinación: el autor recomienda verificar de forma independiente las respuestas importantes.
-- Repetición: si aparece, reiniciar la conversación; se sugiere temperature 0,6-0,7, top-p 0,9-0,95, top-k 20-25 y repetition penalty 1,12.
-- Normalización obligatoria: el texto debe normalizarse a Unicode NFC antes de tokenizar si se construye una aplicación propia.
-- Visión heredada y no ajustada: los pesos de visión provienen de la base y solo se ofrecen en F32, lo que añade 1,33 GB de memoria.
-- Cuantizaciones de muy bajo bit pueden degradar la calidad; no se ha medido la calidad por cuantización.
-- Licencia Apache-2.0 para este repo, pero aplican también los términos del modelo y dataset upstream; conviene revisarlos antes de uso comercial.
-- Cobertura lingüística limitada a amárico e inglés; no hay datos de rendimiento en otros idiomas.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de rendimiento frente a alternativas.
+- SFT incompleto: el autor confirma que el ajuste fino se detuvo por restriccion de acceso a GPU (96 GB VRAM en Molab), por lo que el modelo no esta totalmente entrenado.
+- Calidad del amharico: las respuestas han mejorado pero no son consistentemente nativas; se requiere revision humana en produccion.
+- Autoidentificacion incorrecta: el modelo puede identificarse erroneamente.
+- Vision no entrenada en el SFT: el proyector mmproj es heredado del modelo base y no hay garantia de calidad en respuestas visuales.
+- Cuantizaciones de muy bajo bit (Q1_0, PTQ1_0, TQ1_0, Q2_0) pueden degradar significativamente la calidad; no se han evaluado por separado.
+- Tokenizacion: es obligatorio normalizar a NFC antes de tokenizar en GGUF para evitar discrepancias con el tokenizador original.
+- Riesgo de alucinacion no cuantificado; no hay benchmarks publicados.
+- Licencia Apache-2.0 permite uso comercial, pero el estado inacabado del entrenamiento y la falta de evaluacion desaconsejan su uso en produccion sin validacion previa.
+- El recuento de parametros del repositorio no esta verificado; el tamano de 4B proviene del nombre del modelo.
+- El repositorio ocupa 95,6 GB en total por incluir 27 archivos de pesos; descargar solo el archivo necesario.
 
 ## Enlaces
 
-- Modelo GGUF en Hugging Face: https://huggingface.co/abdukuzi45/Kuzi-Qwen3.5-4B-Amharic-SFT-16K-Step6000-GGUF
-- Modelo original completo y resultados de validación: https://huggingface.co/abdukuzi45/Kuzi-Qwen3.5-4B-Amharic-SFT-16K-Step6000
-- Dataset de SFT: https://huggingface.co/datasets/abdukuzi45/qwen35-4b-advanced-sft-16k-v1
-- Manifiesto de conversión (hashes y cobertura de formatos): `./conversion_manifest.json` en el repo
-- Comprobaciones de tokenización: `./tokenizer_validation.json` en el repo
-- Utilidad de normalización NFC: `./normalize_nfc.py` en el repo
-- Licencia: `./LICENSE` en el repo (Apache-2.0)
+- Repositorio GGUF: https://huggingface.co/abdukuzi45/Kuzi-Qwen3.5-4B-Amharic-SFT-16K-Step6000-GGUF
+- Modelo base (SFT completo): https://huggingface.co/abdukuzi45/Kuzi-Qwen3.5-4B-Amharic-SFT-16K-Step6000
+- Manifiesto de conversion y hashes SHA-256: ./conversion_manifest.json (relativo al repositorio)
+- Comprobaciones de tokenizacion: ./tokenizer_validation.json (relativo al repositorio)
+- Script de normalizacion NFC: ./normalize_nfc.py (relativo al repositorio)
+- Licencia Apache-2.0: ./LICENSE (relativo al repositorio)
+- Proyector de vision F32: ./mmproj-Kuzi-Qwen3.5-4B-Step6000-F32.gguf (relativo al repositorio)

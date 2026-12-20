@@ -2,87 +2,85 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-NVFP4 es una cuantización de precisión mixta del modelo huihui-ai/Huihui-Qwen4-35B-A3B-abliterated, una variante "abliterated" (sin censura) de la familia Qwen4. El autor del repositorio, Z841973620, aplica cuantización NVFP4 (FP4 E2M1 con escalas de grupo) a los expertos enrutados y a la tabla de embeddings PLE n-gram, MXFP8 a las proyecciones densas y W4A16 NVFP4 a la torre visual, manteniendo el cabezal MTP en BF16. El resultado es un checkpoint de aproximadamente 33,57 GiB distribuido en 11 fragmentos, pensado para servir el modelo en hardware con memoria limitada sin renunciar a la ventana de contexto de 1M tokens.
+Qwen4-35B-A3B-NVFP4 es una cuantizacion de precision mixta del modelo huihui-ai/Huihui-Qwen4-35B-A3B-abliterated, publicada por el usuario Z841973620. Se trata de un modelo de arquitectura MoE (Mixture of Experts) con 35.000 millones de parametros totales y 3.000 millones activos por token (segun la nomenclatura A3B), disenado para tareas de image-text-to-text y conversacion, con la particularidad de ser una variante "abliterated" y "uncensored" que elimina los mecanismos de rechazo del modelo original.
 
-El modelo conserva la arquitectura MoE del original (40 capas, 256 expertos por capa, 3B de parámetros activos según el nombre) y añade capacidades multimodales de imagen a texto, además de una tabla PLE (probabilistic lookup embedding) n-gram de 160 millones de filas que actúa como memoria léxica de gran tamaño. La cuantización reduce esa tabla de unos 41 GB en BF16 a unos 11,5 GB, lo que hace viable el despliegue en dispositivos como un DGX Spark o una Jetson AGX Thor.
+La relevancia de esta publicacion radica en su esquema de cuantizacion agresivo y heterogeneo: los expertos enrutados se cuantizan a NVFP4 (weight-only FP4 con activaciones dinamicas NVFP4), las proyecciones densas a MXFP8 W8A8, la torre visual (fc2) a W4A16 NVFP4 y la tabla PLE n-gram a NVFP4, mientras que el cabezal MTP se mantiene en BF16. El resultado son aproximadamente 33,57 GiB de pesos en 11 shards, lo que permite servir el modelo con contexto de hasta 1.048.576 tokens en hardware de gama alta como DGX Spark o Jetson AGX Thor.
 
-Es relevante porque demuestra un pipeline de cuantización mixta reproducible con modelopt 0.48.0 y ofrece un formato de pesos compatible con el método de lectura `Qwen4ExpPLENvFp4EmbeddingMethod` de vLLM, lo que permite servirlo con decodificación especulativa MTP y caché KV en NVFP4. La licencia Apache 2.0 facilita su uso comercial, aunque la naturaleza "abliterated" del modelo base implica consideraciones éticas y de seguridad importantes.
+El modelo esta pensado para despliegue con vLLM (version 0.32.0-cu130) y aprovecha caracteristicas como decodificacion especulativa mediante cabezal MTP o el modelo Dflash2, cache KV en NVFP4 y parsing de razonamiento y tool calling nativos de la familia Qwen4.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atención lineal/híbrida, torre visual y tabla PLE n-gram; cabezal MTP para decodificación especulativa |
-| Parametros totales | 35B (según denominación del modelo; recuento no verificado) |
-| Parametros activos | 3B (según denominación A3B; no verificado) |
-| Longitud de contexto | 1.048.576 tokens (1M, según ejemplo de despliegue) |
-| Tipos de cuantizacion | NVFP4 (expertos enrutados, tabla PLE, fc2 visual W4A16), MXFP8 (proyecciones densas), BF16 (MTP, lm_head, embeddings, routers, norms) |
+| Arquitectura | MoE (qwen4_moe) con atencion hibrida (linear_attn / self_attn), torre visual y cabezal MTP |
+| Parametros totales | 35B (segun nombre del modelo; recuento no verificado por el autor) |
+| Parametros activos | 3B (segun nombre A3B) |
+| Longitud de contexto | 1.048.576 tokens (configurado en vLLM con `--max-model-len 1048576`) |
+| Tipos de cuantizacion | NVFP4 (expertos enrutados, tabla PLE, fc2 visual), MXFP8 W8A8-dynamic (proyecciones densas), BF16 (MTP, embeddings, router, norms, lm_head) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors con configuración modelopt (`hf_quant_config.json`), 11 fragmentos, ~33,57 GiB, 94.132 tensores |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (formato de serializacion modelopt / MIXED_PRECISION con `hf_quant_config.json`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con mezcla de expertos (MoE) de 40 capas y 256 expertos por capa, con proyecciones gate/up/down por experto (30.720 matrices en total, 92.160 tensores). Incorpora componentes de atención lineal (`linear_attn`), atención estándar (`self_attn`), un módulo `indexer`, expertos compartidos (`shared_expert`) y mecanismos de "hyper-connection". La torre visual procesa imágenes para la tarea image-text-to-text. Destaca la tabla PLE n-gram de la primera capa, con 160.003.584 filas de 128 dimensiones, que funciona como memoria de lookup léxico de gran escala.
+El modelo hereda la arquitectura Qwen4 MoE de 35B con 3B activos, que combina capas de atencion lineal y atencion estandar, un router de expertos (mlp.gate), shared experts y una torre visual para entrada de imagenes. Incluye un cabezal MTP (Multi-Token Prediction) que permite decodificacion especulativa, y una tabla PLE (n-gram embedding) en la primera capa de 160.003.584 filas por 128 dimensiones, que en BF16 ocuparia unos 41 GB y que aqui se cuantiza a NVFP4 (aproximadamente 11,5 GB, reduccion al 28%). La cuantizacion se realizo con modelopt 0.48.0 sin datos de calibracion: los escalas se fijan de forma determinista (global `amax/2688`, bloque `E4M3(amax/16/(6·g))`), con FP4 E2M1 de grupo 16 y escalas de grupo FP8 E4M3.
 
-El proceso de cuantización es determinista, sin calibración de activaciones ni ajuste por MSE: las escalas globales se calculan como `amax/2688` (compartida entre gate y up, separada para down) y las escalas de bloque como `E4M3(amax/16/(6·g))`. Los pesos usan FP4 E2M1 con grupo de 16, escala de grupo FP8 E4M3 y escala global FP32. Las proyecciones densas (403 módulos, incluyendo 83 de la torre visual) usan MXFP8 W8A8 dinámico con grupo 32, y el fc2 visual usa W4A16 NVFP4 con grupo 16. Se preservan en precisión original 206 reglas de exclusión (lm_head, embed_tokens, routers, hyper-connection, conv1d, norms, patch_embed, pos_embed). No se dispone de información sobre el dataset de entrenamiento original ni sobre procesos de RLHF/DPO del modelo base.
+El modelo base es huihui-ai/Huihui-Qwen4-35B-A3B-abliterated, una version abliterated (sin mecanismos de rechazo) del Qwen4-35B-A3B. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO en el modelo original; la model card de esta cuantizacion no aporta esos datos. La innovacion tecnica destacable de esta publicacion es el esquema de cuantizacion mixta especifico para el modelo: 30.720 matrices de expertos en NVFP4, 403 modulos densos en MXFP8, 27 modulos fc2 en W4A16 NVFP4 y 206 reglas de exclusion para mantener en precision original los componentes sensibles (embeddings, router, hyper-connection, conv1d, norms, patch_embed, pos_embed).
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con contexto de hasta 1M tokens.
-- Procesamiento de imagen a texto (pipeline image-text-to-text) mediante torre visual cuantizada.
-- Razonamiento multi-paso y modo de razonamiento (parser `qwen4` en vLLM).
+- Generacion de texto y conversacion multi-turno con contexto muy largo (hasta 1M tokens).
+- Razonamiento con modo de pensamiento, soportado por el parser `qwen4` en vLLM.
+- Comprension de imagenes y texto (pipeline image-text-to-text) mediante la torre visual integrada.
 - Tool calling y function calling nativos (`--enable-auto-tool-choice`, `--tool-call-parser qwen4`).
-- Decodificación especulativa mediante cabezal MTP (3 tokens especulativos en la configuración de ejemplo).
-- Memoria léxica extensa vía tabla PLE n-gram de 160M de entradas.
-- Capacidades multilingües: no disponible (no se especifican idiomas).
-- Variante "abliterated"/"uncensored": el modelo base ha sido modificado para eliminar mecanismos de rechazo.
+- Uso en agentes y razonamiento multi-paso, con soporte de prefix caching y chunked prefill para flujos largos.
+- Decodificacion especulativa mediante cabezal MTP (3 tokens especulativos) o mediante el modelo auxiliar Dflash2.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Comportamiento "uncensored": el modelo base abliterated elimina los mecanismos de rechazo, lo que permite generar contenido que los modelos alineados rechazarian.
 
 ## Casos de uso
 
-- Asistencia conversacional de contexto largo: la ventana de 1M tokens permite mantener conversaciones con documentos extensos o historiales largos sin truncar, adecuado para atención al cliente con base de conocimiento adjunta.
-- Procesamiento de documentos multimodal: al aceptar imagen y texto, puede extraer información de capturas, diagramas o formularios y responder preguntas sobre ellos en un mismo flujo.
-- Agentes con tool calling: la integración con parsers `qwen4` en vLLM permite construir agentes que invocan funciones externas (APIs, bases de datos) en pipelines multi-paso.
-- Despliegue en hardware de borde: con ~33,57 GiB de pesos y cuantización NVFP4, cabe en dispositivos como DGX Spark o Jetson AGX Thor, habilitando inferencia local de un MoE de 35B.
-- Generación de código asistida: el modo de razonamiento y el soporte de tool calling permiten integrarlo en asistentes de programación que consultan documentación o ejecutan tests.
-- Investigación sobre cuantización: el checkpoint sirve como referencia reproducible de pipeline modelopt con precisión mixta (NVFP4 + MXFP8 + BF16) para estudiar el impacto de la cuantización en MoE.
-- Servicio de alto rendimiento con caché KV en NVFP4 y prefix caching, orientado a cargas con prompts repetidos o largos.
+- Atencion al cliente automatizada con contexto largo: el modelo puede gestionar conversaciones multi-turno con historial extenso gracias a su ventana de 1.048.576 tokens y al prefix caching de vLLM, manteniendo coherencia en sesiones largas sin truncar el contexto.
+- Analisis de documentos e imagenes combinados: al ser image-text-to-text, permite extraer informacion de capturas, diagramas o documentos escaneados junto con texto, integrandose en pipelines de procesamiento documental.
+- Generacion de codigo y asistencia en IDE: el soporte de tool calling y el modo de razonamiento permiten integrarlo en asistentes de programacion que invocan herramientas (ejecucion de tests, busqueda en repositorios) dentro de flujos multi-paso.
+- Agentes autonomos con memoria extensa: la combinacion de contexto de 1M tokens, tool calling y decodificacion especulativa lo hace adecuado para agentes que acumulan trazas largas de herramientas y necesitan razonar sobre ellas.
+- Investigacion sobre alineacion y seguridad: al ser una variante abliterated, sirve para estudiar el comportamiento de modelos sin mecanismos de rechazo, comparar respuestas frente a versiones alineadas y evaluar riesgos de jailbreak.
+- Despliegue en hardware de borde de gama alta: con aproximadamente 33,57 GiB de pesos en NVFP4, cabe en un DGX Spark o Jetson AGX Thor y permite servir el modelo con contexto de 1M tokens en un unico nodo, algo inviable con la version BF16.
+- Servicio de inferencia con vLLM en produccion: la configuracion proporcionada (max-num-seqs 8, max-num-batched-tokens 8192, cache KV en NVFP4) esta orientada a servir peticiones concurrentes con baja latencia gracias a la decodificacion especulativa.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente reporta métricas de fidelidad de la cuantización de la tabla PLE: error relativo 0,0951 y similitud coseno 0,9955 respecto a la versión BF16.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: los pesos ocupan ~33,57 GiB; con caché KV en NVFP4 y `gpu-memory-utilization 0.8` se recomienda al menos 48 GB de memoria unificada o VRAM para contexto moderado, y más para aprovechar 1M tokens.
-- GPU recomendadas: DGX Spark y Jetson AGX Thor son los objetivos citados por el autor; para servidores, GPUs con soporte FP4 (Blackwell, como B200) o A100/H100 con vLLM 0.32.0-cu130.
-- GPU de consumo: no se confirma compatibilidad con RTX 4090 (24 GB) por el tamaño de pesos; sería necesario offload o contextos muy reducidos.
-- Despliegue: vLLM 0.32.0-cu130-py3.12 con `--trust-remote-code`, decodificación especulativa MTP, `--kv-cache-dtype nvfp4` y `--enable-chunked-prefill`. No se documenta soporte para llama.cpp u Ollama.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: los pesos cuantizados ocupan aproximadamente 33,57 GiB en 11 shards; el repo completo en disco es de 61,9 GB. A ello hay que sumar la cache KV en NVFP4, cuya huella depende de la longitud de contexto y del numero de secuencias concurrentes.
+- GPU recomendadas: el autor propone un unico DGX Spark o Jetson AGX Thor para contexto de 1M tokens. No se especifican otras GPU, pero el esquema NVFP4 requiere hardware con soporte de FP4 (generacion Blackwell o posterior) para aprovechar la cuantizacion.
+- Cabe en consumer GPU: no disponible; el tamano de pesos (mas de 33 GiB) supera la VRAM de las GPU de consumo habituales, aunque podria caber en configuraciones con offload o en GPU de consumo de 48 GB si el backend lo soporta.
+- Opciones de despliegue: vLLM 0.32.0-cu130-py3.12 (imagen proporcionada por el autor) con `--trust-remote-code`, cache KV en NVFP4, chunked prefill y prefix caching. Soporta decodificacion especulativa con MTP o con el modelo Dflash2 en FP8.
+- Latencia y throughput estimados: no disponibles. La configuracion de vLLM sugiere un objetivo de hasta 8 secuencias concurrentes, 16 en cola y 8192 tokens por batch, con umbral de prefill largo de 1024 tokens.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-NVFP4 (este) | 35B totales / 3B activos (no verificado) | 1M | NVFP4 + MXFP8 + BF16 | Apache 2.0 | Hugging Face, 77 descargas |
-| huihui-ai/Huihui-Qwen4-35B-A3B-abliterated | 35B / 3B | no disponible | BF16 | Apache 2.0 | Hugging Face (modelo base) |
-| Variantes Qwen4-35B-A3B sin cuantizar | 35B / 3B | no disponible | BF16/FP16 | Apache 2.0 | Hugging Face |
+| Qwen4-35B-A3B-NVFP4 (este) | 35B totales / 3B activos | 1.048.576 | NVFP4 + MXFP8 + BF16 mixto | apache-2.0 | Hugging Face (142 descargas) |
+| huihui-ai/Huihui-Qwen4-35B-A3B-abliterated | 35B totales / 3B activos | no disponible | BF16 (modelo base) | no disponible | Hugging Face |
+| Qwen4-35B-A3B-Dflash2 | no disponible | no disponible | FP8 | no disponible | Hugging Face (modelo auxiliar de decodificacion especulativa) |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
+La comparativa con modelos de la misma categoria (mismo tamano o misma tarea) no esta disponible en la informacion proporcionada; los unicos modelos relacionados documentados son el modelo base abliterated y el modelo auxiliar Dflash2.
 
 ## Limitaciones y advertencias
 
-- El modelo base es "abliterated"/"uncensored": se han eliminado los mecanismos de rechazo, lo que incrementa el riesgo de generar contenido dañino, sesgado o inapropiado.
-- Riesgo de alucinación inherente a los modelos de lenguaje; la cuantización agresiva a FP4 puede amplificar errores en tareas de precisión.
-- La cuantización de la tabla PLE introduce un error relativo de 0,0951 (similitud coseno 0,9955), que puede afectar a la fidelidad de recuperación léxica.
-- No se especifican idiomas soportados; el rendimiento multilingüe es desconocido.
-- El alcance del recuento de parámetros no está verificado; no debe inferirse el tamaño real de pesos ni la VRAM a partir de la denominación.
-- Requiere `--trust-remote-code` y una versión específica de vLLM (0.32.0-cu130); la compatibilidad con otros frameworks no está documentada.
-- Aunque la licencia es Apache 2.0, el uso comercial de una variante sin censura conlleva responsabilidad legal y reputacional; conviene auditar las salidas en producción.
-- El repositorio tiene muy poca tracción (77 descargas, 0 likes) y fue creado en diciembre de 2026; la validación comunitaria es mínima.
+- Sesgos conocidos: no disponibles. Al ser una variante abliterated, es previsible que el modelo genere contenido que los modelos alineados rechazarian, con los riesgos asociados en produccion.
+- Riesgo de alucinacion: no se han publicado evaluaciones; la cuantizacion agresiva a NVFP4 en expertos y tabla PLE puede introducir degradacion adicional respecto al modelo base (el autor reporta error relativo 0,0951 y similitud coseno 0,9955 en la tabla PLE cuantizada).
+- Limitaciones de contexto o idioma: la ventana de 1M tokens esta configurada en vLLM, pero no hay datos sobre el rendimiento efectivo en contextos extremos; los idiomas soportados no estan documentados.
+- Restricciones de licencia: apache-2.0 permite uso comercial, pero el modelo base abliterated puede tener condiciones propias no documentadas en esta ficha; conviene revisar la licencia del modelo huihui-ai antes de uso comercial.
+- Caveats para produccion: el modelo requiere `--trust-remote-code` y una version especifica de vLLM (0.32.0-cu130); la cuantizacion NVFP4 depende de hardware con soporte FP4; el recuento de parametros no esta verificado por el autor; la model card esta mayoritariamente en chino y no documenta evaluaciones de calidad ni de seguridad.
+- El modelo no incluye datos de calibracion en la cuantizacion (escalas deterministas), lo que puede afectar la precision en dominios alejados de la distribucion de pesos original.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Z841973620/Qwen4-35B-A3B-NVFP4
+- Modelo en Hugging Face: https://huggingface.co/Z841973620/Qwen4-35B-A3B-NVFP4
 - Modelo base: https://huggingface.co/huihui-ai/Huihui-Qwen4-35B-A3B-abliterated
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información disponible.
+- Modelo auxiliar de decodificacion especulativa Dflash2: https://huggingface.co/Z841973620/Qwen4-35B-A3B-Dflash2

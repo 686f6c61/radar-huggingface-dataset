@@ -2,110 +2,108 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-NVIDIA-NVFP4-Dense8-Infernix es una conversión comunitaria del checkpoint NVFP4 de NVIDIA para el modelo Qwen4-35B-A3B, empaquetada para el motor de inferencia Infernix (C++/CUDA) del mismo autor (wallawalla47). El modelo base es un transformer MoE de Qwen con 35.000 millones de parámetros totales y aproximadamente 3.000 millones activos por token, en versión multimodal (image-text-to-text) y con cuantización NVFP4 de NVIDIA Model Optimizer publicada el 14 de diciembre de 2026.
+Qwen4-35B-A3B-NVIDIA-NVFP4-Dense8-Infernix es un artefacto de cuantizacion y empaquetado del modelo multimodal Qwen4-35B-A3B de Qwen, en la version NVFP4 que publico NVIDIA con NVIDIA Model Optimizer el 14 de diciembre de 2026, preparado por el usuario wallawalla47 para el motor de inferencia Infernix, un motor C++/CUDA orientado a GPUs Blackwell. El modelo base es un transformer MoE (Mixture of Experts) de 35.000 millones de parametros totales con unos 3.000 millones activos por token, con capacidad image-text-to-text, y el artefacto anade un drafter MTP de Qwen, un drafter DFlash2 de RadixArk, la torre de vision y cabezas auxiliares en un unico fichero de 24,0 GB.
 
-La conversión mantiene los expertos enrutados NVFP4 de NVIDIA bit-exactos y comprime a 8 bits las proyecciones densas que el checkpoint original guarda en BF16, de ahí el nombre "Dense8". El artefacto resultante ocupa 24,0 GB e incluye en un único archivo el modelo de texto, el drafter MTP de Qwen, el drafter DFlash2 de RadixArk, la torre de visión, una cabeza de propuesta para `--lm-head-draft` y copias de 2 bits de las cabezas. La tabla PLE de n-gramas (160.003.584 filas) se distribuye como volumen separado y no está en este repositorio.
+La relevancia principal es de despliegue: el artefacto esta disenado para ejecutarse integramente en una unica RTX 5090 de 32 GB con todos los expertos enrutados residentes en VRAM, empleando decodificacion especulativa y kernels NVFP4 nativos de Blackwell. La variante "Dense8" mantiene los expertos NVFP4 de NVIDIA bit a bit y comprime a 8 bits las proyecciones densas que el checkpoint original guarda en BF16, lo que reduce el tamano y aumenta el rendimiento (340 tok/s en decodificacion simple frente a 235 tok/s de la variante bit-exacta) a cambio de una pequena degradacion de calidad medida en KL (+1,9 % en prompts y +2,5 % en decode).
 
-Su relevancia práctica es que permite ejecutar un MoE multimodal de 35B con todos los expertos enrutados residentes en VRAM en una única RTX 5090 (32 GB, arquitectura Blackwell), con decodificación especulativa mediante MTP y DFlash2. Según el autor, alcanza 340 tok/s en decodificación plana frente a los 235 tok/s de la variante bit-exacta, a cambio de un incremento de divergencia KL de +1,9 % en prompts y +2,5 % en decode respecto al modelo oficial de Qwen.
+Se trata de trabajo de aficionado, generado en gran parte con asistencia de IA segun el propio autor, y no de un lanzamiento oficial. La tabla de n-gramas PLE del modelo no esta incluida en el repositorio y debe descargarse por separado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (image-text-to-text), con MTP y PLE (per-layer embeddings con tabla n-grama) |
-| Parametros totales | 35B (Qwen4-35B-A3B) |
-| Parametros activos | A3B (aproximadamente 3B activos por token) |
+| Arquitectura | Transformer MoE multimodal (image-text-to-text) con MTP y drafter DFlash2 para decodificacion especulativa |
+| Parametros totales | 35B (denominacion del modelo base Qwen4-35B-A3B) |
+| Parametros activos | A3B (aproximadamente 3B activos por token, segun nomenclatura del modelo base) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 en expertos enrutados (bit-exacto de NVIDIA), 8 bits en proyecciones densas (Dense8), 2 bits en cabezas, FP8 en tabla n-grama |
+| Tipos de cuantizacion | NVFP4 (expertos enrutados, bit-exactos respecto a NVIDIA), 8 bits en proyecciones densas (Dense8), cabezas en 2 bits, tabla PLE n-gram en FP8 (volumen separado) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.infernix` (formato propietario del motor Infernix); `config.json` incluido solo para el conteo de descargas del Hub |
-| Tamano del repositorio | 24,0 GB (artefacto de 24.018.005.248 bytes) |
-| Modelo base | nvidia/Qwen4-35B-NVFP4 (relación: quantized) |
+| Formato de pesos | `.infernix` (formato propietario del motor Infernix); no safetensors ni GGUF |
+| Tamano del artefacto | 24.018.005.248 bytes (24,0 GB) |
+| Volumen PLE n-gram | `Qwen4-35B-A3B-NVFP4-Infernix.ngram`, 20.480.462.848 bytes (FP8, externo al repo) |
+| Modelo base | nvidia/Qwen4-35B-NVFP4 (cuantizado) |
 | Libreria / motor | infernix |
-| Pipeline | image-text-to-text |
+| Hardware objetivo | NVIDIA Blackwell, RTX 5090 (32 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Qwen4-35B-A3B, un transformer de mezcla de expertos (MoE) con 35B parámetros totales y unos 3B activos por token, en variante multimodal con torre de visión. Incorpora dos mecanismos destacables: MTP (multi-token prediction) para decodificación especulativa nativa y PLE (per-layer embeddings) que leen una tabla n-grama de 160.003.584 filas, almacenada en FP8 con una escala única de 0,005126953125 compartida por sus 128 shards. La tabla no es entrenada en este artefacto: el autor verificó que coincide byte a byte con la tabla FP8 de RadixArk y con la tabla BF16 de Qwen cuantizada por tensor.
+El modelo subyacente es Qwen4-35B-A3B, un transformer de arquitectura MoE con atencion estandar y embeddings por capa (PLE, per-layer embeddings) que consultan una tabla de n-gramas de 160.003.584 filas. Los parametros totales son 35.000 millones y los activos por token del orden de 3.000 millones, lo que permite latencias de modelo pequeno con capacidad de modelo grande. El checkpoint de NVIDIA aplica cuantizacion NVFP4 (4 bits de punto flotante con escalas de bloque) a los expertos enrutados mediante NVIDIA Model Optimizer, mientras que las proyecciones densas permanecen en BF16 en el original.
 
-Sobre el entrenamiento original de Qwen no se proporciona información en la model card (número de tokens, composición del dataset, RLHF/DPO: no disponible). Lo que sí se documenta es el proceso de cuantización y empaquetado: NVIDIA aplicó su Model Optimizer para producir el checkpoint NVFP4 (publicado el 14-12-2026), y wallawalla47 lo repackeó para Infernix manteniendo los expertos NVFP4 bit-exactos, comprimiendo las proyecciones densas BF16 a 8 bits y añadiendo los drafters (MTP de Qwen y DFlash2 de RadixArk) y una cabeza de propuesta para `--lm-head-draft` en un solo archivo. La conversión se validó contra el commit `755e91aa7` de Infernix `main` (15-12-2026).
+Esta conversion "Dense8" conserva los expertos NVFP4 de NVIDIA sin modificacion y recomprime las proyecciones densas a 8 bits; el autor indica que los tensores son identicos a los del artefacto Dense8 de RadixArk salvo los expertos enrutados, que cada uno calibro por su cuenta. El artefacto incluye en un unico fichero el modelo de texto, el drafter MTP de Qwen, el drafter DFlash2 de RadixArk, la torre de vision, una cabeza de propuesta para `--lm-head-draft` y copias de las cabezas en 2 bits. La decodificacion especulativa se apoya en esos drafters y en el motor Infernix; la tabla PLE n-gram se carga como volumen externo (`--ngram-volume`), opcionalmente residente en RAM (`--ngram-residency`), y el autor verifica que la tabla FP8 de NVIDIA es byte a byte identica a la de RadixArk y a la tabla BF16 de Qwen cuantizada por tensor con escala 0,005126953125.
+
+No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni el proceso de alineamiento (RLHF/DPO) del modelo base en la informacion proporcionada.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno (pipeline `image-text-to-text`, tag `conversational`).
-- Comprensión de imágenes: la torre de visión está incluida en el artefacto.
-- Razonamiento y matemáticas: capacidades esperables de la familia Qwen4, aunque no se documentan resultados concretos en la información disponible.
-- Generación de código: no documentada explícitamente en la model card.
-- Decodificación especulativa integrada mediante drafter MTP de Qwen y drafter DFlash2 de RadixArk, con soporte de `--lm-head-draft` para cabeza de propuesta.
-- Ejecución con todos los expertos enrutados residentes en VRAM en una sola GPU Blackwell (RTX 5090, 32 GB).
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponibles (idiomas no especificados).
-- Modo thinking: no disponible en la información proporcionada.
+- Generacion de texto conversacional multi-turno (pipeline `image-text-to-text`, tag `conversational`).
+- Comprension de imagenes y texto combinados mediante torre de vision integrada en el artefacto.
+- Razonamiento y generacion de codigo: capacidades heredadas del modelo base Qwen4-35B-A3B, no detalladas en la model card.
+- Decodificacion especulativa con dos drafters (MTP de Qwen y DFlash2 de RadixArk) para acelerar la generacion.
+- Soporte de modo "thinking" o razonamiento extendido: no confirmado en la informacion disponible.
+- Soporte de tool calling / function calling: no confirmado en la informacion disponible.
+- Soporte de agentes y razonamiento multi-paso: no confirmado en la informacion disponible.
+- Capacidades multilingues: no disponible (el campo de idiomas del repo esta vacio).
+- Ejecucion en una sola GPU Blackwell de consumo con todos los expertos en VRAM.
 
 ## Casos de uso
 
-- Inferencia local multimodal en una RTX 5090: el artefacto está diseñado para ejecutar el modelo completo (texto, visión, drafters) en 32 GB de VRAM con todos los expertos residentes, lo que permite asistentes visuales en estación de trabajo sin servidor dedicado.
-- Asistente conversacional con imágenes: al ser un pipeline image-text-to-text con torre de visión incluida, puede gestionar diálogos multi-turno donde el usuario adjunta capturas, diagramas o documentos escaneados.
-- Servicio de chat de baja latencia con decodificación especulativa: los 340 tok/s en decode plano (frente a 235 tok/s de la variante bit-exacta) lo hacen adecuado para aplicaciones interactivas donde la latencia percibida es crítica.
-- Prototipado de pipelines MoE en Blackwell: útil para investigadores que quieran medir el efecto de NVFP4 frente a FP8 o BF16 en calidad (KL) y velocidad sobre hardware consumer de última generación.
-- Evaluación comparativa de cuantizaciones: el repositorio documenta métricas de divergencia KL (+1,9 % en prompts, +2,5 % en decode) frente al modelo oficial, lo que permite usar el artefacto como referencia en estudios de cuantización.
-- Despliegue con volumen n-grama en NVMe: la separación de la tabla PLE en un volumen externo (`--ngram-volume`, `--ngram-residency`) permite montar el modelo en equipos con RAM limitada manteniendo la tabla en disco NVMe.
-- Experimentación con drafters especulativos: al incluir MTP y DFlash2 en el mismo archivo, sirve para comparar tasas de aceptación de drafts por prompt en distintos dominios.
+- Asistente multimodal local en estacion de trabajo: el modelo procesa imagenes y texto en una unica RTX 5090 de 32 GB, lo que permite desplegar un asistente conversacional con vision sin depender de la nube ni de GPUs de datacenter.
+- Analisis de documentos e imagenes en entornos con requisitos de privacidad: al ejecutarse en local con pesos Apache 2.0, es adecuado para extraer informacion de capturas, diagramas o documentos escaneados en entornos donde no se pueden enviar datos a terceros.
+- Prototipado rapido de aplicaciones MoE con decodificacion especulativa: los dos drafters incluidos (MTP y DFlash2) permiten medir el impacto de la decodificacion especulativa en latencia y throughput sobre un modelo de 35B con 3B activos.
+- Investigacion sobre cuantizacion NVFP4 en Blackwell: el artefacto permite comparar la calidad de los expertos NVFP4 de NVIDIA frente a los de RadixArk (el autor reporta KL +1,9 % en prompts y +2,5 % en decode) y frente a la variante bit-exacta.
+- Evaluacion de motores de inferencia C++/CUDA: sirve como banco de pruebas para el motor Infernix, con metricas de 340 tok/s en decodificacion simple frente a 235 tok/s de la variante bit-exacta.
+- Generacion de codigo asistida en local: si se confirman las capacidades de codigo del modelo base, el artefacto permite ejecutar un modelo de 35B en una GPU de consumo para autocompletado y generacion de codigo sin coste por token.
+- Demostraciones de inferencia multimodal de bajo coste: con 24 GB de artefacto y un volumen n-gram de 20,5 GB en NVMe, es viable montar demos reproducibles en hardware de gama alta de consumo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Los únicos datos de rendimiento documentados son internos del autor:
-
-| Metrica | Valor |
-|---|---|
-| Velocidad decode plano (este artefacto) | 340 tok/s |
-| Velocidad decode plano (variante bit-exacta) | 235 tok/s |
-| Divergencia KL vs. modelo oficial Qwen (prompts) | +1,9 % |
-| Divergencia KL vs. modelo oficial Qwen (decode) | +2,5 % |
-| Tamano del artefacto | 24,0 GB |
-| Tamano de la variante bit-exacta | 26,0 GB (2,0 GB mayor) |
+No se han publicado resultados de benchmarks en la informacion disponible. El autor solo reporta metricas de calidad relativa (divergencia KL frente a Qwen oficial: +1,9 % en prompts y +2,5 % en decode para los expertos de NVIDIA frente a los de RadixArk) y de velocidad (340 tok/s en decodificacion simple frente a 235 tok/s de la variante bit-exacta).
 
 ## Requisitos de hardware
 
-- VRAM: el artefacto de 24,0 GB está pensado para caber íntegro en una RTX 5090 de 32 GB, con todos los expertos enrutados residentes en VRAM. La tabla n-grama (20,48 GB en FP8) se lee desde un volumen externo en NVMe y puede mantenerse en RAM si cabe (`--ngram-residency`).
-- GPU recomendadas: RTX 5090 (32 GB, Blackwell) es el objetivo declarado; el motor requiere kernels CUDA para NVFP4, por lo que se espera soporte en GPUs Blackwell (serie RTX 50 y datacenter B100/B200). No se documenta compatibilidad con Ampere o Ada.
-- Cabe en consumer GPU: sí, en RTX 5090. No hay datos para RTX 4090 (24 GB), donde el artefacto de 24,0 GB más overhead de ejecución no dejaría margen.
-- Opciones de despliegue: exclusivamente el motor Infernix (C++/CUDA, repositorio github.com/Wallawalla47/Infernix). No hay soporte documentado para vLLM, llama.cpp, Ollama o TGI; el formato `.infernix` es propietario.
-- Latencia y throughput: 340 tok/s en decode plano según el autor; no se proporcionan cifras de latencia ni de throughput con drafting activo.
-- Almacenamiento: se recomienda directorio NVMe para el artefacto y el volumen n-grama.
+- VRAM estimada: el artefacto ocupa 24,0 GB y esta disenado para caber en una RTX 5090 de 32 GB con todos los expertos enrutados residentes en VRAM; la tabla n-gram PLE (20,5 GB en FP8) se lee desde NVMe y puede residir en RAM si hay espacio.
+- GPU recomendadas: RTX 5090 (32 GB) como objetivo principal; cualquier GPU Blackwell con al menos 24-32 GB de VRAM. No se indica compatibilidad con Ampere, Ada ni Hopper, ya que los kernels NVFP4 son especificos de Blackwell.
+- Cabe en GPU de consumo: si, en RTX 5090; no hay datos para otras GPUs de consumo.
+- Opciones de despliegue: exclusivamente el motor Infernix (C++/CUDA, repositorio github.com/Wallawalla47/Infernix, version `main` en `755e91aa7`); no hay soporte de vLLM, llama.cpp, Ollama ni TGI porque el formato `.infernix` es propietario.
+- Almacenamiento: se recomienda NVMe para el artefacto y para el volumen n-gram; el volumen adicional ocupa 20,5 GB (FP8) o 34,5 GB (BF16 P12).
+- Latencia y throughput: 340 tok/s en decodificacion simple segun el autor; el rendimiento con drafters depende de cuantos borradores acepte cada prompt.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Motor | Notas |
-|---|---|---|---|---|---|---|
-| Qwen4-35B-A3B-NVIDIA-NVFP4-Dense8-Infernix (este) | 35B totales / ~3B activos | no disponible | NVFP4 expertos + 8 bits densas | Apache 2.0 | Infernix | 24,0 GB, 340 tok/s, KL +1,9 %/+2,5 % |
-| Qwen4-35B-A3B-NVIDIA-NVFP4-Infernix (bit-exacto) | 35B / ~3B | no disponible | NVFP4 bit-exacto en todo el modelo | Apache 2.0 | Infernix | 26,0 GB, 235 tok/s |
-| Qwen4-35B-A3B-NVFP4-Dense8-Infernix (RadixArk) | 35B / ~3B | no disponible | NVFP4 expertos RadixArk + 8 bits densas | Apache 2.0 | Infernix | Misma receta, expertos calibrados por RadixArk |
-| Qwen4-35B-A3B-FP8-Infernix | 35B / ~3B | no disponible | FP8 oficial de Qwen | Apache 2.0 | Infernix | Expertos en RAM, más lento |
-| nvidia/Qwen4-35B-NVFP4 (base) | 35B / ~3B | no disponible | NVFP4 (Model Optimizer) | Apache 2.0 | no disponible | Checkpoint original de NVIDIA |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-NVIDIA-NVFP4-Dense8-Infernix (este) | 35B totales / ~3B activos | no disponible | 340 tok/s simple; KL +1,9 %/+2,5 % frente a Qwen | Apache 2.0 | Hugging Face, formato `.infernix` |
+| Qwen4-35B-A3B-NVIDIA-NVFP4-Infernix (bit-exacto) | 35B / ~3B | no disponible | 235 tok/s simple; pesos identicos a NVIDIA | Apache 2.0 | Hugging Face, 2,0 GB mayor |
+| Qwen4-35B-A3B-NVFP4-Dense8-Infernix (RadixArk) | 35B / ~3B | no disponible | Misma velocidad simple; expertos RadixArk con mejor KL | Apache 2.0 | Hugging Face |
+| Qwen4-35B-A3B-FP8-Infernix | 35B / ~3B | no disponible | Expertos en RAM, mas lento | Apache 2.0 | Hugging Face |
+
+La comparativa se limita a las variantes del mismo modelo base publicadas por el autor; no se dispone de datos de modelos de otros fabricantes con los que comparar.
 
 ## Limitaciones y advertencias
 
-- El propio autor advierte que el artefacto, la receta de conversión, el motor y la mayor parte de la model card se generaron con IA (principalmente Claude Opus 5.5) y que es trabajo de aficionado, probablemente incompleto o no del todo exacto.
-- La cuantización Dense8 introduce divergencia respecto al modelo oficial de Qwen: KL +1,9 % en prompts y +2,5 % en decode. Para tareas sensibles a la precisión numérica conviene evaluar la variante bit-exacta.
-- Los expertos NVFP4 de NVIDIA están ligeramente más lejos del modelo oficial que los de RadixArk; la velocidad con drafting depende de la tasa de aceptación de drafts por prompt.
-- El formato `.infernix` solo lo lee el motor Infernix; no es portable a vLLM, llama.cpp, Ollama ni TGI.
-- La tabla PLE de n-gramas no está en el repositorio: el artefacto está ligado al volumen `Qwen4-35B-A3B-NVFP4-Infernix.ngram` (20,48 GB) y requiere un volumen externo montado en NVMe.
-- Requiere GPU Blackwell con kernels NVFP4; no hay soporte documentado para GPUs anteriores.
-- No se especifican idiomas soportados, longitud de contexto, sesgos conocidos ni riesgos de alucinación en la información disponible.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base y el motor pueden tener sus propias condiciones; se recomienda revisar `LICENSE` y `NOTICE` del repositorio.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validación comunitaria independiente.
+- Trabajo de aficionado: el autor declara que el artefacto, la receta de conversion, el motor y la model card se hicieron en gran parte con IA (Claude Opus 5.5) y que es probable que no este completo ni sea totalmente exacto.
+- Dependencia de un motor propietario: solo funciona con Infernix; no es compatible con vLLM, llama.cpp, Ollama ni TGI, lo que limita su integracion en produccion.
+- Requiere hardware Blackwell: los kernels NVFP4 no funcionan en GPUs Ampere, Ada ni Hopper.
+- Volumen n-gram externo obligatorio: el artefacto no incluye la tabla PLE y esta ligado al volumen `Qwen4-35B-A3B-NVFP4-Infernix.ngram`; sin el no funciona.
+- Perdida de calidad por cuantizacion: las proyecciones densas pasan de BF16 a 8 bits y las cabezas a 2 bits; el autor mide KL +1,9 % en prompts y +2,5 % en decode respecto a Qwen oficial.
+- Riesgo de alucinacion: inherente a los modelos de lenguaje; no hay evaluaciones de fidelidad publicadas para este artefacto.
+- Sesgos conocidos: no disponibles; no se han publicado analisis de sesgo del modelo base ni de la cuantizacion.
+- Idiomas: no disponible; el campo de idiomas esta vacio, por lo que no se puede garantizar cobertura multilingue.
+- Longitud de contexto: no disponible; no se indica la ventana de contexto del modelo base ni del artefacto.
+- Licencia Apache 2.0: permite uso comercial, pero el formato y el motor condicionan la viabilidad en produccion.
+- Fecha de creacion del repositorio: 15 de diciembre de 2026, con 64 descargas y 2 likes en el momento de la consulta, lo que indica una adopcion muy limitada y poca validacion por la comunidad.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/wallawalla47/Qwen4-35B-A3B-NVIDIA-NVFP4-Dense8-Infernix
-- Modelo base NVIDIA: https://huggingface.co/nvidia/Qwen4-35B-NVFP4
+- Modelo base: https://huggingface.co/nvidia/Qwen4-35B-NVFP4
 - Modelo Qwen original: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Motor Infernix: https://github.com/Wallawalla47/Infernix
+- Drafter DFlash2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
+- Variante RadixArk Dense8: https://huggingface.co/Wallawalla47/Qwen4-35B-A3B-NVFP4-Dense8-Infernix
 - Variante bit-exacta: https://huggingface.co/Wallawalla47/Qwen4-35B-A3B-NVIDIA-NVFP4-Infernix
-- Variante Dense8 con expertos RadixArk: https://huggingface.co/Wallawalla47/Qwen4-35B-A3B-NVFP4-Dense8-Infernix
 - Variante FP8: https://huggingface.co/Wallawalla47/Qwen4-35B-A3B-FP8-Infernix
-- Drafter DFlash2 de RadixArk: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
+- Volumen n-gram FP8: https://huggingface.co/Wallawalla47/Qwen4-35B-A3B-NVFP4-Dense8-Infernix/blob/main/Qwen4-35B-A3B-NVFP4-Infernix.ngram
+- Volumen n-gram BF16 P12: https://huggingface.co/Wallawalla47/Qwen4-35B-A3B-NVFP4-Infernix/blob/main/Qwen4-35B-A3B-BF16-P12.ngram
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

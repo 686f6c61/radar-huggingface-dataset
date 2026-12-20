@@ -2,49 +2,51 @@
 
 ## Resumen
 
-`mradermacher/Nanbeige4.3-3B-Chiseled-i1-GGUF` es un repositorio de cuantizaciones GGUF generadas por el usuario mradermacher a partir del modelo base `WarCollarIndustries/Nanbeige4.3-3B-Chiseled`. No se trata de un modelo entrenado desde cero, sino de una redistribucion en formatos comprimidos (Q2_K, Q3_K, Q4_K, Q5_K, Q6_K, IQ1, IQ2, IQ3, IQ4 y Q4_0/Q4_1) pensada para ejecucion en CPU y GPU de consumo mediante llama.cpp y derivados.
+Nanbeige4.3-3B-Chiseled-i1-GGUF es la version cuantizada en formato GGUF, generada con metodo imatrix (i1), del modelo Nanbeige4.3-3B-Chiseled publicado por WarCollarIndustries. El trabajo de cuantizacion lo firma mradermacher, un autor habitual en el ecosistema de cuantizaciones GGUF para llama.cpp. El modelo base pertenece a la familia Nanbeige 4.3, orientada a razonamiento, eficiencia, uso agentico, programacion y matematicas, con soporte declarado para ingles y chino.
 
-El modelo base pertenece a la familia Nanbeige 4.3 y tiene aproximadamente 3.000 millones de parametros segun el nombre del repositorio, aunque los metadatos del Hub indican 1.421.266 parametros de pesos completos, dato inconsistente que conviene verificar antes de usarlo en produccion. La variante "Chiseled" hace referencia a un ajuste fino o poda realizada por WarCollarIndustries sobre el modelo original de Nanbeige.
+El modelo cuenta con 4.169.800.704 parametros segun los metadatos del Hub (aproximadamente 4,17 mil millones, aunque el nombre comercial indique 3B), y se distribuye bajo licencia Apache 2.0. El repositorio ofrece un abanico amplio de cuantizaciones que va desde IQ1_S (1,3 GB) hasta Q6_K (3,5 GB), lo que permite desplegarlo en equipos con recursos muy limitados, desde portatiles con GPU de gama media hasta servidores.
 
-La relevancia de este repositorio es practica: permite desplegar un modelo de 3B en hardware modesto con cuantizaciones de 1 a 6 bits, incluyendo variantes IQ (importancia basada en imatrix) que preservan mejor la calidad en regimenes de baja precision. La informacion disponible es muy limitada: no hay model card tecnica, ni licencia declarada, ni idiomas, ni benchmarks.
+Su relevancia actual radica en que combina un modelo de menos de 5.000 millones de parametros con capacidades declaradas de razonamiento y agenticas, empaquetado en GGUF con cuantizacion imatrix, lo que facilita la inferencia local en CPU o GPU consumer sin depender de infraestructura en la nube.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Nanbeige 4.3; presumiblemente transformer decoder-only) |
-| Parametros totales | ~3B segun el nombre del repositorio; metadatos del Hub indican 1.421.266 (dato inconsistente, no verificado) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q2_K_S, Q3_K_S, Q3_K_M, Q3_K_L, Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, IQ4_XS, small-IQ4_NL |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizacion version 2, convert_type hf) |
+| Arquitectura | No disponible (modelo base tipo transformer, no confirmado en la informacion proporcionada) |
+| Parametros totales | 4.169.800.704 (segun metadatos del Hub) |
+| Parametros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, IQ3_XS, Q3_K_S, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, IQ4_NL, Q4_0, Q4_K_S, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K, ademas de fichero imatrix |
+| Idiomas soportados | Ingles (en) y chino (zh) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones i1) y safetensors en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo base Nanbeige 4.3 ni sobre el proceso de ajuste "Chiseled" realizado por WarCollarIndustries. Los unicos metadatos tecnicos del repositorio son los comentarios de cabecera de la model card: `quantize_version: 2`, `output_tensor_quantised: 1`, `convert_type: hf` y una lista de cuantizaciones generadas. Esto indica que las cuantizaciones se produjeron con la herramienta de cuantizacion de llama.cpp en su version 2, partiendo de pesos en formato Hugging Face.
+La informacion disponible no detalla la arquitectura interna del modelo base Nanbeige4.3-3B-Chiseled: no se especifica si emplea atencion estandar, atencion lineal, mezcla de expertos o una arquitectura hibrida. Tampoco se documentan el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF, DPO u otras fases de alineacion.
 
-El autor indica que se trata de cuantizaciones "weighted/imatrix", es decir, generadas usando una matriz de importancia (imatrix) para ponderar los tensores durante la cuantizacion. Este procedimiento reduce la perdida de calidad en cuantizaciones de baja precision (especialmente IQ1 e IQ2) frente a la cuantizacion uniforme. No se especifica que corpus se uso para calcular la imatrix ni el numero de tokens de calibracion.
-
-No hay informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset, ni sobre tecnicas de alineacion como RLHF, DPO o SFT.
+Lo que si se conoce es el proceso de cuantizacion aplicado por mradermacher: se trata de cuantizaciones i1 (imatrix) generadas a partir del modelo base WarCollarIndustries/Nanbeige4.3-3B-Chiseled, con un fichero imatrix propio (0,1 GB) que permite generar cuantizaciones adicionales. Las etiquetas del modelo apuntan a un enfoque en razonamiento, eficiencia, capacidades agenticas, programacion y matematicas, lo que sugiere un entrenamiento orientado a tareas de codigo y resolucion de problemas, aunque no se aportan detalles cuantitativos.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva (capacidad inferida del formato GGUF y del pipeline de llama.cpp; no confirmada por documentacion del autor).
-- No se documenta soporte de tool calling o function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- Capacidades multilingues: no disponibles; el modelo base Nanbeige se asocia habitualmente a chino e ingles, pero no hay confirmacion en este repositorio.
-- No se documentan capacidades de vision, audio ni modo de razonamiento explicito.
+- Generacion de texto conversacional en ingles y chino.
+- Razonamiento y resolucion de problemas, segun las etiquetas del modelo (reasoning).
+- Programacion y generacion de codigo (tag coding).
+- Matematicas (tag math).
+- Capacidades agenticas y de eficiencia (tags agentic y efficiency).
+- Soporte de conversaciones multi-turno (tag conversational).
+- Compatibilidad con endpoints (tag endpoints_compatible).
+- No se documenta soporte explicito de tool calling, function calling, vision, audio ni modo de pensamiento en la informacion proporcionada.
 
 ## Casos de uso
 
-- Prototipado local en equipos sin GPU dedicada: las variantes Q4_K_M e IQ4_XS permiten ejecutar un modelo de ~3B en CPU con 4-8 GB de RAM, adecuado para pruebas de concepto y desarrollo de aplicaciones de generacion de texto.
-- Despliegue en portatiles y mini-PC: con cuantizaciones Q3_K_M o Q4_K_S el modelo cabe en 2-3 GB de VRAM o RAM, lo que permite ejecutarlo en GPUs integradas o en equipos con 8 GB de memoria unificada.
-- Evaluacion comparativa de cuantizaciones: el repositorio ofrece 24 variantes del mismo modelo, lo que permite medir empiricamente la degradacion de calidad entre Q6_K, Q4_K_M, IQ3_M e IQ1_M sobre una misma tarea.
-- Generacion de texto en aplicaciones embebidas: la variante IQ2_XXS o IQ1_M, aunque con perdida de calidad, reduce el peso a menos de 1,5 GB, util para entornos con restricciones severas de memoria.
-- Filtrado y clasificacion de texto en pipelines offline: un modelo de 3B cuantizado a Q4 puede procesar lotes de documentos en servidores sin GPU, con latencia aceptable para tareas no interactivas.
-- Base para ajuste fino ligero o destilacion: al estar disponible en GGUF y derivar de un modelo Hugging Face, puede servir como referencia para comparar el efecto de la cuantizacion frente al modelo original en tareas de evaluacion interna.
+- Asistente de programacion local: con cuantizaciones Q4_K_M (2,7 GB) o Q5_K_M (3,1 GB) el modelo puede ejecutarse en una GPU consumer y emplearse como asistente de autocompletado y generacion de codigo en entornos de desarrollo sin conexion a la nube.
+- Razonamiento matematico en entornos educativos: las etiquetas de math y reasoning lo hacen adecuado para resolver problemas paso a paso en tutoria automatizada, siempre que se valide la salida por el riesgo de alucinacion propio de modelos de este tamano.
+- Agentes ligeros en local: su tamano reducido y el formato GGUF permiten integrarlo en pipelines agenticos que corren en portatiles o mini-PC, con la ventaja de no exponer datos a servicios externos.
+- Chatbot multilingue ingles-chino: para atencion al cliente o soporte interno en organizaciones que operan en ambos idiomas, desplegado con llama.cpp u Ollama.
+- Prototipado rapido de aplicaciones conversacionales: la disponibilidad de cuantizaciones desde 1,3 GB hasta 3,5 GB permite ajustar el equilibrio calidad/velocidad segun el hardware disponible durante la fase de desarrollo.
+- Inferencia en CPU para entornos sin GPU: las cuantizaciones IQ2 e IQ3 (1,5-2,4 GB) hacen viable ejecutar el modelo en servidores modestos o incluso en Raspberry Pi de gama alta, con calidad reducida pero funcional para tareas simples.
+- Generacion de codigo en pipelines de CI/CD: puede integrarse como paso de revision o generacion de tests en entornos con recursos limitados, aunque no se documenta soporte de tool calling que facilitaria la integracion.
 
 ## Benchmarks y rendimiento
 
@@ -52,44 +54,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada, segun tamano de ~3B y cuantizacion):
-  - Q6_K: ~2,5-3,0 GB
-  - Q5_K_M: ~2,2-2,5 GB
-  - Q4_K_M: ~1,8-2,2 GB
-  - IQ4_XS: ~1,7-2,0 GB
-  - Q3_K_M: ~1,5-1,8 GB
-  - IQ2_M: ~1,1-1,4 GB
-  - IQ1_M: ~0,8-1,0 GB
-  - Estas cifras son estimaciones basadas en el tamano nominal del modelo; no hay datos oficiales del repositorio.
-- GPU recomendadas: no hay recomendaciones del autor. Por tamano, el modelo cabe en RTX 3060 12 GB, RTX 4060 8 GB, RTX 4070, RTX 4090, A10, L4 y A100, aunque en GPUs de gama alta quedara infrautilizada.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU con 4 GB o mas de VRAM usando Q4_K_M o inferior.
-- Opciones de despliegue: llama.cpp, Ollama (importando el GGUF), LM Studio, text-generation-webui, koboldcpp y servidores compatibles con GGUF como llama-cpp-python. vLLM y TGI no soportan GGUF de forma nativa para este formato.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: entre 1,5 GB (IQ2_XXS) y 4 GB (Q6_K) aproximadamente, segun la cuantizacion elegida y el contexto utilizado.
+- GPU recomendadas: cualquier GPU con 4 GB o mas de VRAM, como GTX 1650, RTX 3050, RTX 4060 o superiores. Para cuantizaciones bajas (IQ2, IQ3) basta con 2 GB de VRAM.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna con 4 GB o mas; las cuantizaciones IQ2/IQ3 incluso en GPUs de 2 GB.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y cualquier runtime compatible con GGUF. El modelo base (safetensors) puede cargarse con transformers.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Nanbeige4.3-3B-Chiseled-i1-GGUF (este) | ~3B | no disponible | no disponible | GGUF | Cuantizaciones imatrix de un ajuste de Nanbeige 4.3 |
-| Qwen2.5-3B-Instruct | 3B | 32K (segun documentacion publica de Qwen) | Apache 2.0 | safetensors, GGUF | Modelo de referencia de 3B con licencia permisiva y amplio soporte |
-| Llama-3.2-3B-Instruct | 3B | 128K (segun documentacion publica de Meta) | Llama 3.2 Community License | safetensors, GGUF | Alternativa de 3B con contexto largo y ecosistema amplio |
-| Phi-3.5-mini | 3,8B | 128K (segun documentacion publica de Microsoft) | MIT | safetensors, GGUF | Modelo de Microsoft orientado a razonamiento y codigo |
+| Nanbeige4.3-3B-Chiseled-i1-GGUF | 4,17B | No disponible | Apache 2.0 | GGUF | Cuantizaciones imatrix desde 1,3 GB |
+| Nanbeige4.3-3B-Chiseled (base) | 4,17B | No disponible | Apache 2.0 | safetensors | Modelo original sin cuantizar |
+| Alternativas de ~3-4B | No disponible | No disponible | No disponible | No disponible | No se dispone de datos comparativos en la informacion proporcionada |
 
-La comparativa se basa en datos publicos de los modelos alternativos; para este repositorio no hay datos de rendimiento ni de contexto que permitan una comparacion cuantitativa.
+No se dispone de informacion suficiente para comparar con alternativas concretas como Qwen2.5-3B, Llama-3.2-3B o Phi-3.5-mini, ya que no se aportan datos de rendimiento ni especificaciones de esos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La licencia no esta declarada en el repositorio; no se puede asumir uso comercial sin consultar la licencia del modelo base `WarCollarIndustries/Nanbeige4.3-3B-Chiseled` y del Nanbeige 4.3 original.
-- Los metadatos del Hub indican 1.421.266 parametros de pesos, lo que contradice el nombre del repositorio (3B); es necesario verificar el tamano real antes de planificar recursos.
-- No hay model card tecnica, ni descripcion de arquitectura, ni idiomas soportados, ni contexto maximo documentado.
-- Las cuantizaciones IQ1 e IQ2 introducen degradacion notable de calidad; no son recomendables para tareas que requieran precision (codigo, matematicas, razonamiento).
-- Riesgo de alucinacion: no evaluado; al no haber benchmarks ni evaluaciones publicadas, no se puede caracterizar el comportamiento del modelo en tareas factuales.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que sugiere que no ha sido validado por la comunidad.
-- Al ser una cuantizacion de terceros, no hay garantia de que el proceso de imatrix se haya realizado con un corpus representativo del dominio de uso previsto.
-- No se documenta soporte de tool calling ni de agentes; si se necesita, conviene verificar directamente con el modelo base.
+- Sesgos conocidos: no se documentan, pero al ser un modelo entrenado principalmente en ingles y chino es probable que tenga un rendimiento inferior en castellano y otros idiomas.
+- Riesgo de alucinacion: inherente a modelos de este tamano; las cuantizaciones muy agresivas (IQ1, IQ2) degradan la calidad y aumentan el riesgo de respuestas incoherentes.
+- Limitaciones de contexto o idioma: solo se declaran ingles y chino; el soporte de castellano no esta garantizado. La longitud de contexto no se especifica.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion.
+- Caveats para produccion: las cuantizaciones IQ1_S, IQ1_M y Q2_K_S estan marcadas por el propio autor como de calidad muy baja ("for the desperate", "very low quality"); para produccion se recomienda Q4_K_M o superior. El modelo base no documenta arquitectura ni datos de entrenamiento, lo que dificulta evaluar su robustez.
+- El repositorio ocupa 50,8 GB por incluir todas las cuantizaciones; conviene descargar solo el fichero necesario.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/mradermacher/Nanbeige4.3-3B-Chiseled-i1-GGUF
-- Modelo base citado en la model card: https://huggingface.co/WarCollarIndustries/Nanbeige4.3-3B-Chiseled
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion proporcionada.
+- Modelo base: https://huggingface.co/WarCollarIndustries/Nanbeige4.3-3B-Chiseled
+- Cuantizaciones estaticas: https://huggingface.co/mradermacher/Nanbeige4.3-3B-Chiseled-GGUF
+- Pagina de resumen del modelo: https://hf.tst.eu/model#Nanbeige4.3-3B-Chiseled-i1-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica comparativa de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- FAQ y peticiones de modelos: https://huggingface.co/mradermacher/model_requests

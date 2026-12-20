@@ -2,104 +2,96 @@
 
 ## Resumen
 
-`tahamajs/qwen-2.5-0.5b-qcqa-attention-wikitext2` es un checkpoint experimental derivado de `Qwen/Qwen2.5-0.5B` en el que el autor (tahamajs) ha sustituido quirúrgicamente los bloques de atención del decoder por el operador `QCQAAttention` (Quality and Capacity-Aware Grouped Query Attention) del registro `ATTENTION_REGISTRY` del proyecto NeuralOps. No es un modelo nuevo entrenado desde cero, sino un ejercicio de "cirugía de atención" más destilación de conocimiento para recuperar la calidad perdida tras el reemplazo.
+`qwen-2.5-0.5b-qcqa-attention-wikitext2` es un checkpoint experimental derivado de `Qwen/Qwen2.5-0.5B` en el que el autor (tahamajs / Hoosha AI) ha sustituido quirúrgicamente los bloques de atencion del decodificador por el operador `QCQAAttention` (Quality and Capacity-Aware Grouped Query Attention), perteneciente al registro `ATTENTION_REGISTRY` de la libreria NeuralOps. El modelo conserva la arquitectura base de Qwen2.5-0.5B (transformer causal con GQA, 14 cabezas de consulta, 2 cabezas KV, `head_dim=64`, `hidden_size=896`) pero reemplaza 18 de sus 24 capas de atencion por atencion subcuadratica hibrida, manteniendo 6 capas de atencion cuadratica completa como anclas.
 
-El modelo conserva la arquitectura base de Qwen2.5-0.5B (transformer decoder-only con GQA, RoPE y SwiGLU, 896 de hidden size, 14 cabezas de query y 2 de KV con `head_dim=64`) pero intercala 18 de sus 24 capas con atención QCQA y mantiene 6 capas con atención cuadrática completa como anclas (patrón `hybrid_3_1`, índices `[3, 7, 11, 15, 19, 23]`). El ajuste se realiza sobre WikiText-2 mediante destilación en dos etapas desde el modelo base original, alcanzando una perplejidad de validación de 25,35.
+El objetivo del proyecto es doble: por un lado, validar que un operador de atencion subcuadratico puede injertarse en un modelo preentrenado sin destruir su calidad linguistica; por otro, demostrar que una destilacion de conocimiento en dos etapas puede recuperar la perplexidad tras la cirugia. El resultado publicado es una perplexidad de 25,35 en el split de validacion de WikiText-2, frente a 139,14 inmediatamente despues de la sustitucion de capas (antes de la destilacion).
 
-Su relevancia es fundamentalmente investigadora: sirve como banco de pruebas reproducible para evaluar si un operador de atención subcuadrática puede sustituir a la atención estándar en un LLM pequeño sin degradar gravemente la modelización del lenguaje, y para medir el coste de recuperación vía knowledge distillation. No está pensado como modelo de producción conversacional, pese a la etiqueta `text-generation`, y sus pesos publicados son únicamente los de atención (161,51 MB), no el checkpoint completo.
+Es relevante ahora porque forma parte de una tendencia creciente de investigacion en atencion eficiente (subquadratic attention) aplicada sobre modelos ya entrenados, en lugar de reentrenar desde cero. No obstante, se trata de un artefacto de investigacion con un caso de uso muy acotado (evaluacion de perplexidad en ingles), no de un modelo listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2) con atención híbrida: 18/24 capas con `QCQAAttention` y 6/24 con atención cuadrática completa (patrón `hybrid_3_1`) |
-| Parametros totales | 0,5 mil millones (heredados de Qwen2.5-0.5B; no se declara recuento propio) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la información proporcionada; el entrenamiento usa `seq_len=512` |
-| Tipos de cuantizacion | no disponible (solo se documentan pesos en FP16/Safetensors) |
-| Idiomas soportados | en |
+| Arquitectura | Transformer causal (Qwen2.5) con atencion hibrida `qcqa_attention` en 18/24 capas y atencion cuadratica completa en 6/24 (patron `hybrid_3_1`) |
+| Parametros totales | No disponible de forma explicita; el modelo base Qwen2.5-0.5B tiene ~0,49B parametros y el checkpoint de atencion pesa 161,51 MB |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (el entrenamiento de destilacion uso `seq_len=512`; el modelo base Qwen2.5-0.5B soporta hasta 32.768 tokens) |
+| Tipos de cuantizacion | No disponible (pesos en FP16/safetensors) |
+| Idiomas soportados | Ingles (segun la model card) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (`attention_weights.safetensors`, 161,51 MB) más `config.json` y `tokenizer.json` |
+| Formato de pesos | `attention_weights.safetensors` (161,51 MB), `config.json`, `tokenizer.json`, `training_metrics.json` |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-0.5B, un transformer decoder-only con 24 capas, `hidden_size=896`, 14 cabezas de query y 2 de KV (`head_dim=64`), RoPE y GQA nativo. Sobre esa base se aplica un `QwenAttentionAdapter` que sustituye la atención en 18 capas por `QCQAAttention`, un operador con soporte causal, bidireccional, cross-attention, GQA nativo, RoPE y operador de atención personalizado. Las 6 capas restantes (índices 3, 7, 11, 15, 19, 23) mantienen atención cuadrática completa como anclas, dando lugar al patrón intercalado `hybrid_3_1`. El adaptador gestiona una expansión 7x de cabezas KV cuando es necesario y respeta el contrato de `o_proj` único.
+El modelo parte de `Qwen/Qwen2.5-0.5B` y aplica una "cirugia" de atencion mediante `QwenAttentionAdapter`: se sustituyen 18 de las 24 capas de atencion por el operador `QCQAAttention`, que soporta atencion causal, bidireccional, cross-attention, GQA nativo y RoPE. Las capas preservadas como anclas cuadraticas son los indices 3, 7, 11, 15, 19 y 23, lo que da un patron intercalado 3:1. El adaptador gestiona la proyeccion de 14 cabezas de consulta y 2 cabezas KV con una expansion automatica de 7x cuando es necesario, y respeta el contrato de salida con una unica proyeccion `o_proj`.
 
-El entrenamiento es una destilación de conocimiento en dos etapas sobre `wikitext-2-raw-v1`. La etapa 0 (post-cirugía, sin ajuste) arroja una perplejidad causal de 139,14. La etapa 1 (alineación con backbone congelado, `lm_head` bypassado, MSE y coseno a nivel de capa con peso 0,25) dura 130 pasos (54,5 s). La etapa 2 (destilación multi-capa de representaciones, MSE y coseno con peso 0,50) dura 298 pasos (125,5 s). En total, 428 pasos de optimización en 180,2 s con `seq_len=512`, `grad_accum=4` y `topk=64`, alcanzando un pico de VRAM de 15.970 MB en FP16 con parámetros maestros en FP32. La perplejidad final es 25,35, una mejora de 113,79 puntos respecto al baseline post-cirugía.
+El entrenamiento consiste en una destilacion de conocimiento en dos etapas sobre WikiText-2 (`Salesforce/wikitext`, `wikitext-2-raw-v1`). La etapa 1 (alineamiento con backbone congelado) ejecuto 130 pasos en 54,5 segundos, con `lm_head` desactivado y perdida MSE y coseno por capa (peso 0,25). La etapa 2 (destilacion de representaciones multicapa) ejecuto 298 pasos en 125,5 segundos con el mismo tipo de perdida (peso 0,50). En total, 428 pasos y 180,2 segundos de optimizacion con `seq_len=512`, `grad_accum=4` y `topk=64`. El pico de VRAM fue de 15.970 MB en FP16 con parametros maestros en FP32. La perplexidad paso de 139,14 (linea base post-cirugia) a 25,35 tras la destilacion, una mejora de 113,79 puntos.
 
 ## Capacidades
 
-- Generación de texto causal autorregresiva en inglés, limitada al dominio y la distribución de WikiText-2.
-- Modelización del lenguaje y cálculo de perplejidad, que es la métrica para la que fue entrenado y validado.
-- Soporte nativo de GQA y RoPE en las capas QCQA, lo que permite reutilizar el tokenizador y el pipeline de Qwen2.5-0.5B.
-- Soporte de atención bidireccional y cross-attention a nivel de operador (según la tabla de capacidades del módulo), aunque el checkpoint se entrena y evalúa en modo causal.
-- No se documenta soporte de tool calling, function calling, agentes, multi-step reasoning, visión, audio ni modo de razonamiento explícito.
-- Capacidad multilingüe: solo inglés declarado (`language: en`); no se garantiza comportamiento en otros idiomas.
+- Generacion de texto autoregresiva en ingles (pipeline `text-generation`).
+- Modelado de lenguaje causal con perplexidad medida en WikiText-2 (25,35).
+- Atencion hibrida subcuadratica en 18 capas, con soporte nativo de GQA y RoPE.
+- Soporte de atencion bidireccional y cross-attention a nivel de operador (aunque el uso principal es causal).
+- No se declaran capacidades de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito.
+- Capacidad multilingue limitada al ingles segun la model card.
 
 ## Casos de uso
 
-- Investigación sobre atención subcuadrática: el checkpoint permite reproducir el experimento de sustituir atención cuadrática por `QCQAAttention` en un LLM pequeño y medir el impacto en perplejidad con un pipeline documentado (`apply_qwen_attention_surgery`).
-- Benchmarking de operadores de atención: sirve como referencia cuantitativa (PPL 25,35 en WikiText-2) para comparar `qcqa_attention` con otros operadores del `ATTENTION_REGISTRY` de NeuralOps bajo el mismo protocolo de destilación.
-- Estudio de destilación de conocimiento post-cirugía: los datos de las dos etapas (pasos, tiempos, pesos de MSE/coseno, VRAM pico) permiten analizar la eficiencia de la recuperación de calidad en modelos pequeños.
-- Validación de pipelines de carga modular: el ejemplo con `neuralops.hub.load_surgeried_model` sirve para probar la integración de pesos quirúrgicos en flujos de Hugging Face Hub.
-- Pruebas de compatibilidad con el ecosistema Qwen2.5: al conservar tokenizador y configuración base, se puede usar para verificar que adaptadores y herramientas de Qwen2.5-0.5B siguen funcionando tras el reemplazo de atención.
-- Docencia y experimentación académica: modelo de bajo coste (0,2 GB de repo, inferencia en una sola GPU consumer) para ilustrar cirugía de arquitecturas y destilación en dos etapas.
+- Evaluacion de operadores de atencion eficiente: el checkpoint sirve como referencia para medir el impacto de sustituir atencion cuadratica por subcuadratica en un transformer preentrenado, comparando la perplexidad pre y post cirugia.
+- Investigacion en destilacion de conocimiento: el pipeline de dos etapas (alineamiento con backbone congelado y destilacion multicapa) es reproducible y sirve como plantilla para otros modelos del registro `ATTENTION_REGISTRY`.
+- Experimentos de cirugia modular: el adaptador `QwenAttentionAdapter` permite probar patrones hibridos alternativos (por ejemplo, 2:1 o 4:1) sobre el mismo modelo base y comparar resultados.
+- Benchmark de perplexidad en WikiText-2: util como linea base en estudios comparativos de atencion subcuadratica, dado que el autor publica telemetria detallada de cada etapa.
+- Prototipado de inferencia con la API `neuralops.hub.load_surgeried_model`, que carga modelo y tokenizador en una linea para pruebas rapidas.
+- Docencia y divulgacion tecnica: el repositorio ilustra de forma concreta como se injerta un operador de atencion nuevo en un modelo existente sin reentrenar desde cero.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Métrica | Valor | Verificado |
-|---|---|---|---|
-| WikiText-2 (`wikitext-2-raw-v1`, validation) | Perplejidad | 25,35 | No (declarado por el autor) |
+| Modelo | Dataset | Split | Metrica | Valor |
+|---|---|---|---|---|
+| qwen-2.5-0.5b-qcqa-attention-wikitext2 | Salesforce/wikitext (`wikitext-2-raw-v1`) | validation | Perplexity | 25,35 |
+| qwen-2.5-0.5b-qcqa-attention-wikitext2 (post-cirugia, pre-destilacion) | Salesforce/wikitext (`wikitext-2-raw-v1`) | validation | Perplexity | 139,14 |
 
-Datos de telemetría del entrenamiento declarados por el autor:
-
-| Etapa | Métrica | Valor |
-|---|---|---|
-| Stage 0 (post-cirugía, zero-shot) | Perplejidad causal | 139,14 |
-| Post-KD | Perplejidad de validación | 25,35 |
-| Delta | Mejora de perplejidad | -113,79 |
-| Stage 1 | Pasos / tiempo | 130 / 54,5 s |
-| Stage 2 | Pasos / tiempo | 298 / 125,5 s |
-| Total | Pasos / tiempo | 428 / 180,2 s |
-| Pico de VRAM | FP16 con maestros FP32 | 15.970 MB |
-
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Los valores de perplexidad son declarados por el autor y figuran como no verificados (`verified: false`) en el model-index.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; por el tamaño del modelo (0,5B en FP16, ~1 GB de pesos) se puede inferir en GPUs consumer, pero el autor no publica cifras de inferencia.
-- VRAM de entrenamiento documentada: 15.970 MB de pico en FP16 con parámetros maestros en FP32 (destilación).
-- GPU recomendadas: no especificadas por el autor; el entrenamiento cabe en GPUs de ~16 GB (por ejemplo, RTX 4080/A4000 o superiores). Para inferencia, cualquier GPU con al menos ~2 GB libres en FP16 es suficiente en la práctica, aunque no está verificado oficialmente.
-- Cabe en GPU consumer: sí, por tamaño; el repo ocupa 0,2 GB y los pesos de atención 161,51 MB.
-- Opciones de despliegue: el autor documenta `transformers` + `safetensors` + `neuralops` (`load_surgeried_model`). No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI; al no publicarse pesos GGUF, la cuantización no está disponible de forma nativa.
+- VRAM estimada para inferencia: el checkpoint de atencion pesa 161,51 MB en FP16; sumado al modelo base Qwen2.5-0.5B (~1 GB en FP16), la inferencia cabe holgadamente en cualquier GPU consumer con 4 GB o mas.
+- VRAM de entrenamiento: el pico registrado durante la destilacion fue de 15.970 MB en FP16 con parametros maestros en FP32, lo que requiere una GPU de 16 GB o superior (RTX 4090, A100 40GB, H100).
+- GPU recomendadas para entrenamiento: RTX 4090 (24 GB), A100 (40/80 GB), H100 (80 GB).
+- GPU consumer: si cabe en RTX 3060 12 GB, RTX 4070, RTX 4090 y GPUs integradas con 4-8 GB para inferencia.
+- Opciones de despliegue: la model card documenta carga via `neuralops.hub.load_surgeried_model` y via `transformers` + `safetensors` con `apply_qwen_attention_surgery`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, ya que el operador `qcqa_attention` es personalizado y requiere la libreria NeuralOps.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Atención | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Perplexidad WikiText-2 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `tahamajs/qwen-2.5-0.5b-qcqa-attention-wikitext2` | 0,5B | no disponible (entreno a 512) | Híbrida QCQA 18/24 + cuadrática 6/24 | MIT | Pesos solo de atención en HF |
-| `Qwen/Qwen2.5-0.5B` (base) | 0,5B | 32.768 tokens (según Qwen2.5) | Cuadrática completa con GQA | Apache 2.0 | Pesos completos en HF |
-| Modelos de 0,5B de la familia Qwen2.5 instruct | 0,5B | 32.768 tokens | Cuadrática completa con GQA | Apache 2.0 | Pesos completos en HF |
+| qwen-2.5-0.5b-qcqa-attention-wikitext2 | ~0,49B | No disponible | 25,35 | MIT | Hugging Face (76 descargas) |
+| Qwen/Qwen2.5-0.5B (base) | ~0,49B | 32.768 tokens | No disponible en la informacion | Apache 2.0 (segun el modelo base) | Hugging Face |
+| Qwen/Qwen2.5-0.5B-Instruct | ~0,49B | 32.768 tokens | No disponible en la informacion | Apache 2.0 (segun el modelo base) | Hugging Face |
 
-La comparación directa con el modelo base es la más informativa: el checkpoint quirúrgico solo publica pesos de atención y depende de `Qwen/Qwen2.5-0.5B` para el resto de parámetros, mientras que el base ofrece pesos completos, contexto de 32.768 tokens y licencia Apache 2.0. No se dispone de comparativas con otros modelos de atención subcuadrática en la información proporcionada.
+La comparativa se limita al modelo base y su variante instruct porque no se dispone de datos de perplexidad de esos modelos en la informacion proporcionada. El checkpoint destilado no es directamente comparable en capacidades genericas: es un artefacto de investigacion centrado en validar el operador `qcqa_attention`, no un modelo instruct o chat.
 
 ## Limitaciones y advertencias
 
-- Pesos incompletos: el repositorio solo contiene `attention_weights.safetensors`; es obligatorio cargar el modelo base `Qwen/Qwen2.5-0.5B` y aplicar la cirugía antes de cargar el estado, por lo que no es un modelo autónomo.
-- Entrenado exclusivamente en WikiText-2: la distribución es enciclopédica y en inglés; el rendimiento fuera de ese dominio no está evaluado y probablemente sea deficiente.
-- Perplejidad de 25,35 declarada por el autor y no verificada (`verified: false`); no hay benchmarks de tareas downstream (razonamiento, código, matemáticas).
-- Solo inglés declarado; no se garantiza comportamiento multilingüe.
-- Sin soporte documentado de tool calling, agentes ni modo de razonamiento.
-- Riesgo de alucinación no cuantificado; al ser un modelo de 0,5B ajustado solo para modelización de lenguaje, la generación libre puede ser incoherente.
-- Licencia MIT en el repo del autor, pero el modelo base Qwen2.5-0.5B se distribuye bajo Apache 2.0; conviene revisar la compatibilidad para uso comercial y atribución.
-- Fecha de creación declarada en el futuro (2026-11-10) en los metadatos de Hugging Face; conviene tratarla con cautela.
-- No se publican pesos GGUF ni cuantizaciones, lo que limita el despliegue en CPU o GPUs de gama baja sin trabajo adicional.
+- Modelo de investigacion: no esta disenado para produccion ni para tareas genericas de generacion de texto; su unico benchmark publicado es perplexidad en WikiText-2.
+- Entrenado exclusivamente en ingles y sobre un unico dataset (WikiText-2), lo que limita su generalizacion a otros dominios o idiomas.
+- Riesgo de alucinacion alto: la destilacion se hizo sobre un corpus enciclopedico pequeno y no se aplico RLHF ni DPO.
+- Requiere la libreria NeuralOps y el adaptador `QwenAttentionAdapter` para cargar los pesos; no es compatible con pipelines estandar de `transformers` sin aplicar la cirugia de atencion.
+- El operador `qcqa_attention` es personalizado, por lo que no funciona con kernels de atencion estandar (FlashAttention, SDPA) ni con motores de inferencia habituales como vLLM, llama.cpp u Ollama.
+- La licencia MIT del checkpoint no exime de respetar la licencia del modelo base Qwen2.5-0.5B (Apache 2.0 segun la informacion del modelo base), que puede imponer condiciones adicionales.
+- Los resultados de perplexidad estan marcados como no verificados en el model-index.
+- La longitud de contexto efectiva tras la cirugia no esta documentada; el entrenamiento de destilacion uso `seq_len=512`, por lo que el rendimiento en contextos largos es incierto.
+- El repositorio tiene 0 likes y 76 descargas, lo que indica un uso muy limitado y poca validacion por parte de la comunidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/tahamajs/qwen-2.5-0.5b-qcqa-attention-wikitext2
+- Hugging Face: https://huggingface.co/tahamajs/qwen-2.5-0.5b-qcqa-attention-wikitext2
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B
-- Repositorio NeuralOps: https://github.com/tahamajs/NeuralOps
-- Licencia NeuralOps (MIT): https://github.com/tahamajs/NeuralOps/blob/main/LICENSE
-- Dataset WikiText-2: https://huggingface.co/datasets/Salesforce/wikitext
+- Organizacion Hoosha AI en Hugging Face: https://huggingface.co/Hooshaai
+- GitHub de Hoosha AI: https://github.com/Hooshaai
+- GitHub de NeuralOps: https://github.com/tahamajs/NeuralOps
+- Blog de investigacion: https://hooshaai.substack.com/
+- Dataset de resultados: https://huggingface.co/datasets/Hooshaai/neuralops-results
+- Dataset de entrenamiento: https://huggingface.co/datasets/Salesforce/wikitext

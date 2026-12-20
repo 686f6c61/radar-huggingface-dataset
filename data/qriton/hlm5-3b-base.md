@@ -2,95 +2,97 @@
 
 ## Resumen
 
-HLM5 3B Base es un modelo de lenguaje de tipo decoder-only desarrollado por Qriton Technologies S.R.L., publicado en Hugging Face bajo el identificador `qriton/hlm5-3b-base`. Se trata de un modelo base (no instruido ni alineado) orientado a la generacion de texto en ingles, con 2.688.046.080 parametros (2,688B) y una longitud de contexto de tan solo 1.024 tokens. Su corpus de entrenamiento declarado es FineWeb y utiliza un vocabulario BPE de 65.536 tokens.
+HLM5 3B Base es un modelo de lenguaje causal, de arquitectura decoder-only, desarrollado por Qriton Technologies S.R.L. (autor Marius Dima) y publicado en Hugging Face bajo el identificador `qriton/hlm5-3b-base`. Se trata de un modelo base en inglés, sin ajuste por instrucciones ni alineamiento de seguridad, pensado para investigación, evaluación y prototipado no comercial. Cuenta con 2.688.046.080 parámetros (2,688B), una ventana de contexto de 1.024 tokens y un vocabulario BPE de 65.536 tokens.
 
-El modelo se distribuye en formato `safetensors` fragmentado, con un peso total del repositorio de 10,8 GB, e incluye una implementacion minima de inferencia (`modeling_hlm5.py`) pensada exclusivamente para ejecucion, no para entrenamiento. La perplexity de validacion reportada en el checkpoint publicado es de 15,3042, medida sobre el corpus de validacion interno del proyecto, un dato que el propio autor advierte que no es directamente comparable con otros resultados.
+El modelo se entrenó sobre el corpus FineWeb y reporta una perplejidad de validación de 15,3042 en el checkpoint publicado. Su relevancia actual es limitada pero concreta: se distribuye en formato safetensors fragmentado con un script de inferencia mínimo (`modeling_hlm5.py`), e incluye una propuesta poco habitual de edición reversible de memoria mediante la CLI de Qriton (versión 0.6.2), que permite previsualizar, aplicar y deshacer una respuesta de un solo token en un prompt exacto sin modificar los pesos.
 
-La relevancia de este lanzamiento es limitada pero con un matiz interesante: Qriton acompana el modelo con una CLI propietaria (Qriton CLI 0.6.2) que permite aplicar y deshacer ediciones de memoria de un solo token en prompts exactos, manteniendo las ediciones separadas de los pesos. Es una propuesta poco habitual en modelos abiertos y conviene evaluarla con cautela, dado que la validacion publicada se reduce a un ejemplo de dos rutas.
+La licencia es Business Source License 1.1 (BSL 1.1), que permite uso no comercial, educativo, personal y evaluación interna, pero exige una licencia separada para uso comercial. El repositorio ocupa 10,8 GB e incluye únicamente pesos y activos de inferencia, sin estado de optimizador ni artefactos de entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (causal LM); detalles de capas y atencion no disponibles |
+| Arquitectura | Transformer decoder-only (causal LM) |
 | Parametros totales | 2.688.046.080 (2,688B) |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 1.024 tokens |
-| Tipos de cuantizacion | No disponible oficialmente; el autor menciona FP32 y BF16 como modos de carga |
-| Idiomas soportados | Ingles (`en`) |
+| Tipos de cuantizacion | No disponible (el autor solo documenta FP32 y BF16) |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Business Source License 1.1 (BSL 1.1) |
-| Formato de pesos | `safetensors` fragmentado; implementacion de inferencia en PyTorch (`modeling_hlm5.py`) |
+| Formato de pesos | safetensors fragmentado (repo de 10,8 GB) |
+
+Datos adicionales del modelo: vocabulario de 65.536 tokens con tokenizador BPE; perplejidad de validación de 15,3042 en el checkpoint publicado; corpus de entrenamiento FineWeb; librería declarada `pytorch`; pipeline `text-generation`.
 
 ## Arquitectura y entrenamiento
 
-La model card describe HLM5 3B Base como un modelo decoder-only causal entrenado sobre FineWeb, con un tokenizador BPE de 65.536 entradas y una ventana de contexto de 1.024 tokens. No se especifican el numero de capas, la dimension oculta, el numero de cabezas de atencion, el tipo de positional encoding ni las innovaciones arquitectonicas (no se mencionan attention lineal, MoE, SSM ni decodificacion especulativa). Tampoco se indica el volumen total de tokens de entrenamiento ni la composicion detallada del dataset mas alla de la referencia a FineWeb.
+HLM5 3B Base es un modelo de lenguaje causal de arquitectura transformer decoder-only, con 2,688B de parámetros y un tokenizador BPE de 65.536 tokens. El autor no publica detalles sobre el número de capas, dimensiones de atención, número de cabezas, tipo de normalización ni si emplea atención lineal o decodificación especulativa; la model card solo describe el modelo como "decoder-only English base language model" empaquetado para inferencia en safetensors fragmentado. El script `modeling_hlm5.py` incluido en el repositorio es una implementación mínima solo de inferencia, y el stack completo de entrenamiento y experimentación no forma parte del repositorio.
 
-No hay evidencia de fases de RLHF, DPO o ajuste por preferencias: el autor declara explicitamente que es un modelo base sin alineamiento ni capa de seguridad. El repositorio publico contiene unicamente pesos y assets de inferencia; se excluyen estado del optimizador, estado de runtime, rutas de cluster, lanzadores de entrenamiento y artefactos experimentales internos. Los digests de los ficheros de release estan en `SHA256SUMS`.
+El entrenamiento se realizó sobre el corpus FineWeb, con una perplejidad de validación de 15,3042 en el corpus de validación reservado del proyecto. No se documenta el número total de tokens de entrenamiento, la composición exacta del dataset, ni si hubo fases de RLHF, DPO o preferencia. El autor advierte explícitamente que la perplejidad reportada no debe compararse directamente con resultados obtenidos con otro tokenizador, corpus, construcción de contexto o protocolo de evaluación. No se reclama ningún resultado de benchmark downstream ni puntuación de seguimiento de instrucciones.
+
+Una innovación destacable, aunque externa al modelo, es el soporte de ediciones reversibles de memoria mediante la CLI Qriton 0.6.2: permite previsualizar, aplicar y deshacer una respuesta de un solo token en un prompt exacto, manteniendo las ediciones separadas de los pesos. El ejemplo publicado cambia la respuesta de la ruta 14 de "Tuesday" a "Thursday" mientras la ruta 15 sigue devolviendo "Friday" con puntuaciones de siguiente token idénticas, y deshacer la corrección restaura "Tuesday". El autor aclara que la prueba cubre únicamente esos prompts.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en ingles a partir de un prompt (modelo base, sin formato de chat).
-- Modelado de lenguaje y calculo de perplexity sobre corpus en ingles.
-- Continuacion de texto y experimentacion con decodificacion (temperatura, top-k, top-p) mediante el script `generate.py` incluido.
-- Edicion de memoria reversible a traves de Qriton CLI 0.6.2: previsualizar, aplicar y deshacer la respuesta de un unico token en un prompt exacto, sin modificar los pesos.
-- No dispone de tool calling, function calling ni soporte de agentes declarado.
-- No dispone de modo thinking, vision, audio ni capacidades multimodales.
-- Capacidad multilingue practicamente nula: solo se declara ingles.
+- Generación de texto en inglés: modelo base de lenguaje causal para continuación de texto y modelado de lenguaje.
+- Razonamiento y matemáticas: no se documentan capacidades específicas ni resultados que las respalden.
+- Generación de código: no documentada.
+- Visión: no soportada (modelo de texto únicamente).
+- Tool calling / function calling: no soportado de forma nativa; es un modelo base sin ajuste por instrucciones.
+- Agentes y razonamiento multi-paso: no disponible; el modelo no está alineado ni ajustado para uso como asistente.
+- Multilingüe: solo inglés; el entrenamiento está centrado en inglés.
+- Capacidad especial: edición reversible de memoria a nivel de token mediante la CLI Qriton, separada de los pesos del modelo.
+- Modo de razonamiento explícito (etiquetas think): no disponible.
 
 ## Casos de uso
 
-- Investigacion sobre modelos base: el modelo sirve como sujeto de experimentos de interpretabilidad, analisis de representaciones o estudios de perplexity en ingles, al ser un checkpoint pequeno (2,688B) y con pesos abiertos en `safetensors`.
-- Evaluacion de la propuesta de edicion de memoria de Qriton: util para reproducir y auditar el ejemplo de las dos rutas (cambiar la respuesta de la ruta 14 de martes a jueves manteniendo la ruta 15 en viernes) y comprobar si el mecanismo generaliza mas alla de los prompts documentados.
-- Prototipado interno no comercial: generacion de texto de relleno, continuacion de parrafos o pruebas de pipeline de inferencia en un entorno de evaluacion, dado que la licencia BSL 1.1 permite uso interno y de evaluacion.
-- Benchmarking de infraestructura: con 5,4 GB en BF16 para los pesos, es un candidato manejable para medir throughput y latencia en GPUs de gama media dentro de un laboratorio.
-- Docencia y formacion: ejemplo practico de modelo causal pequeno para explicar tokenizacion BPE, perplexity y decodificacion en cursos de NLP.
-- Analisis de licencias y gobernanza: caso de estudio de un lanzamiento con BSL 1.1, CLI propietaria y separacion entre pesos y estado de edicion, relevante para equipos que evaluan modelos con restricciones comerciales.
+- Investigación en modelado de lenguaje: el modelo sirve como punto de partida para estudiar perplejidad, dinámica de atención o comportamiento de modelos base de ~2,7B parámetros entrenados sobre FineWeb, con la ventaja de que el checkpoint y el script de inferencia son reproducibles y verificables mediante `SHA256SUMS`.
+- Evaluación comparativa de tokenizadores y protocolos: dado que el autor advierte que la perplejidad de 15,3042 depende del tokenizador BPE de 65.536 tokens y del protocolo de evaluación, el modelo es útil como caso de estudio para medir el impacto del tokenizador en métricas de validación.
+- Análisis de ediciones de memoria y mecanismos de interpretabilidad: la CLI Qriton permite aplicar y deshacer ediciones de un solo token en prompts exactos, lo que resulta adecuado para experimentos controlados de intervención sobre el comportamiento del modelo sin reentrenar.
+- Prototipado no comercial de continuación de texto: con 1.024 tokens de contexto y entrenamiento en inglés, encaja en demos de autocompletado o generación de texto breve en entornos de investigación y educación.
+- Docencia y formación: al ser un modelo base sin capa de seguridad, es un ejemplo didáctico de las limitaciones de los modelos sin alineamiento (sesgos, texto ofensivo, inexactitudes) y de la diferencia entre modelo base y modelo de chat.
+- Evaluación interna de infraestructura de inferencia: el repositorio documenta requisitos de memoria (unos 20 GB de RAM en FP32 en CPU; unos 5,4 GB solo de pesos en BF16 y al menos 8 GB de VRAM para prompts cortos), lo que lo convierte en una carga de trabajo manejable para validar pipelines de despliegue en GPU de gama media.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El unico dato de evaluacion es la perplexity de validacion de 15,3042 sobre el corpus de validacion interno del proyecto, que el autor advierte que no debe compararse directamente con resultados obtenidos con otro tokenizador, corpus, construccion de contexto o protocolo de evaluacion.
-
-| Metrica | Valor | Nota |
-|---|---|---|
-| Perplexity de validacion | 15,3042 | Corpus de validacion interno del proyecto; no comparable con otros protocolos |
-| MMLU | No disponible | No se reclama ningun resultado downstream |
-| HumanEval | No disponible | No se reclama ningun resultado downstream |
-| GSM8K | No disponible | No se reclama ningun resultado downstream |
+No se han publicado resultados de benchmarks en la informacion disponible. El único dato de rendimiento reportado por el autor es la perplejidad de validación de 15,3042 en el corpus de validación reservado del proyecto, que el propio autor indica que no debe compararse directamente con resultados que usen otro tokenizador, corpus, construcción de contexto o protocolo de evaluación. No se reclama ningún resultado de benchmark downstream ni puntuación de seguimiento de instrucciones.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 5,4 GB solo para los pesos en BF16; el autor recomienda al menos 8 GB de VRAM para prompts cortos y mas para secuencias largas.
-- Carga en FP32 sobre CPU: requiere aproximadamente 20 GB de RAM de sistema disponible.
-- GPU recomendadas: no especificadas por el autor. Por tamano, cabe en tarjetas consumer con 8 GB o mas (por ejemplo, RTX 3060 Ti, RTX 3070, RTX 4060 Ti, RTX 4070) y en GPUs de datacenter (A100, H100) sin problema de capacidad.
-- Despliegue: el repositorio incluye `generate.py` y `modeling_hlm5.py` para inferencia en PyTorch; no se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI, y al ser una implementacion propia de inferencia es probable que requiera trabajo de adaptacion.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: en BF16, aproximadamente 5,4 GB solo para los pesos; el autor recomienda al menos 8 GB de VRAM para prompts cortos y más memoria para secuencias más largas (hasta la ventana de 1.024 tokens).
+- RAM en CPU: el cargador FP32 por defecto necesita aproximadamente 20 GB de RAM del sistema.
+- GPU recomendadas: no disponibles en la información proporcionada; por tamaño de pesos en BF16 (~5,4 GB), el modelo cabe en GPUs de consumo con 8 GB o más de VRAM, aunque el autor no enumera modelos concretos (A100, H100, RTX 4090, etc.).
+- Cabe en GPU de consumo: sí, según los requisitos de memoria declarados por el autor (8 GB de VRAM en BF16 para prompts cortos), aunque no se especifican modelos concretos.
+- Opciones de despliegue: el repositorio incluye `generate.py` y `modeling_hlm5.py` como implementación mínima de inferencia en PyTorch, más la CLI Qriton 0.6.2 para configuración y descarga verificada (`qriton hlm setup hlm5-3b`, `qriton hlm fetch hlm5-3b`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No hay datos de rendimiento publicados que permitan una comparacion rigurosa con alternativas de la misma categoria. La tabla siguiente recoge solo atributos verificables de la ficha y de modelos de tamano y proposito comparables, sin extrapolar resultados.
+No se dispone de datos de benchmarks ni de comparaciones publicadas por el autor con modelos de la misma categoría. La siguiente tabla recoge únicamente los datos verificables del modelo frente a alternativas de tamaño comparable ampliamente conocidas; los valores de las alternativas no provienen de la información proporcionada en esta ficha y deben verificarse en sus respectivas model cards.
 
-| Modelo | Parametros | Contexto | Licencia | Benchmark publicado |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| HLM5 3B Base | 2,688B | 1.024 | BSL 1.1 (comercial requiere licencia) | Solo perplexity interna (15,3042) |
-| Alternativas de ~3B base | No disponible en la informacion proporcionada | No disponible | No disponible | No disponible |
+| HLM5 3B Base | 2,688B | 1.024 tokens | BSL 1.1 (comercial con licencia aparte) | Hugging Face, safetensors |
+| Alternativa de ~3B (ej. familia Llama 3.2 3B) | ~3B | no disponible en esta ficha | licencia propia del autor | Hugging Face |
+| Alternativa de ~2,7B (ej. Gemma 2 2B) | ~2,6B | no disponible en esta ficha | licencia propia del autor | Hugging Face |
 
-No disponible: no se dispone de informacion suficiente para comparar con modelos concretos de la misma categoria sin inventar datos.
+Comparativa cualitativa: HLM5 3B Base destaca por su ventana de contexto reducida (1.024 tokens, muy por debajo de los modelos actuales de su tamaño), su carácter de modelo base sin alineamiento y una licencia BSL 1.1 que restringe el uso comercial. No se han publicado resultados de benchmarks que permitan comparar su rendimiento con alternativas.
 
 ## Limitaciones y advertencias
 
-- Modelo base sin instruccion, sin preference tuning y sin capa de seguridad de despliegue: no es adecuado como asistente de usuario final.
-- Contexto muy corto (1.024 tokens), lo que limita conversaciones multi-turno, resumen de documentos largos y tareas de recuperacion aumentada.
-- Solo ingles declarado; el rendimiento en castellano u otros idiomas no esta garantizado ni evaluado.
-- Riesgo de generar texto inexacto, sesgado u ofensivo, tal como reconoce el autor.
-- No apto para decisiones autonomas de alto riesgo; requiere revision humana en aplicaciones consecuentes.
-- Licencia BSL 1.1: permite investigacion no comercial, educacion, uso personal y evaluacion interna, pero el uso comercial exige una licencia separada. Revisar `LICENSE` antes de cualquier integracion en producto.
-- La funcionalidad de edicion de memoria se valida unicamente con un ejemplo de dos prompts; no hay evidencia publicada de generalizacion.
-- La CLI de Qriton es una dependencia externa propietaria (paquete npm) que no forma parte del repositorio de pesos; conviene auditar su comportamiento antes de usarla en entornos controlados.
-- El autor no reclama rendimiento state-of-the-art y el modelo tiene un numero de descargas muy bajo (8 en el momento de la consulta), por lo que la comunidad y el soporte son practicamente inexistentes.
+- Sesgos conocidos: el autor advierte que el modelo puede generar texto inexacto, sesgado, ofensivo o indeseable; no se documentan análisis específicos de sesgo.
+- Riesgo de alucinación: presente, como en todo modelo base de lenguaje; el autor exige revisión humana para aplicaciones consecuentes.
+- Limitaciones de contexto: ventana de solo 1.024 tokens, insuficiente para tareas que requieran documentos largos o conversaciones multi-turno extensas.
+- Limitaciones de idioma: entrenamiento centrado en inglés; no se documenta soporte multilingüe.
+- Restricciones de licencia: Business Source License 1.1 (BSL 1.1) permite uso no comercial, educativo, personal y evaluación interna, pero el uso comercial requiere una licencia separada.
+- Ausencia de alineamiento: no hay ajuste por instrucciones, ajuste de preferencias ni capa de seguridad de despliegue; no debe usarse como asistente de usuario final sin trabajo adicional.
+- No apto para decisiones autónomas de alto riesgo: el autor lo desaconseja explícitamente.
+- Sin claim de estado del arte: el autor no reclama rendimiento SOTA.
+- Perplejidad no comparable: el valor de 15,3042 depende del tokenizador, corpus y protocolo de evaluación del proyecto y no es directamente comparable con otras publicaciones.
+- Integridad del paquete: el repositorio público contiene solo pesos y activos de inferencia; excluye estado de optimizador, estado de runtime, rutas de clúster, lanzadores de entrenamiento y artefactos experimentales internos. Los digests de los ficheros de release están en `SHA256SUMS`.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/qriton/hlm5-3b-base
-- Snapshot fijado del release: https://huggingface.co/qriton/hlm5-3b-base/tree/d4b82f1c7073fe623e312d3ec28f30b1a2bd4b5a
-- Qriton CLI 0.6.2: https://www.npmjs.com/package/qriton/v/0.6.2
-- Ejemplo de ediciones de memoria (dos rutas): https://qriton.com/briefings/hlm5-memory-edits
+- Snapshot fijado completo (con README original): https://huggingface.co/qriton/hlm5-3b-base/tree/d4b82f1c7073fe623e312d3ec28f30b1a2bd4b5a
+- CLI Qriton en npm: https://www.npmjs.com/package/qriton
+- Briefing sobre ediciones de memoria en HLM5: https://qriton.com/briefings/hlm5-memory-edits

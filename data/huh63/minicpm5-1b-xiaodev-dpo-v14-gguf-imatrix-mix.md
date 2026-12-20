@@ -2,101 +2,116 @@
 
 ## Resumen
 
-MiniCPM5-1B-XiaoDev-DPO-v14-GGUF-imatrix-mix es una cuantización GGUF del adaptador v14 de un modelo de 1.000 millones de parámetros derivado de openbmb/MiniCPM5-1B, publicado por el usuario hUh63. El modelo base fue destilado y ajustado por XiaoDev mediante un proceso iterativo de reparación de defectos (v6 → v12 → v13 → v14) que combina SFT con LoRA y DPO, orientado a mejorar el seguimiento de instrucciones, el razonamiento aritmético multi-paso y la reducción de repeticiones en un modelo pequeño bilingüe chino-inglés.
+MiniCPM5-1B-XiaoDev-DPO-v14 es un modelo de lenguaje de 1.000 millones de parametros derivado de `openbmb/MiniCPM5-1B`, afinado mediante LoRA y DPO sobre una linea de trabajo propia del autor XiaoDev, y empaquetado en formato GGUF por el usuario hUh63 con cuantizacion k-quants guiada por matriz de importancia (imatrix) y mezcla por tensor. El modelo esta orientado a generacion de texto en chino e ingles, con enfasis en seguir instrucciones de formato, responder preguntas de opcion multiple y resolver aritmetica de varios pasos en un dispositivo de recursos limitados.
 
-El repositorio distribuye cinco variantes GGUF (F16, Q8_0, Q6_K, Q5_K_M y Q4_K_M) generadas con llama.cpp, empleando una matriz de importancia (imatrix) calculada sobre un corpus mixto zh/en de 6,4 MB y una receta de mezcla por tensor que promociona manualmente los embeddings y las proyecciones de atención a cuantizaciones superiores. El resultado es un modelo de aproximadamente 747 MB en Q4_K_M, pensado para inferencia en dispositivo (edge AI) y despliegue en hardware de consumo.
+Su relevancia practica radica en que el autor publica una evaluacion por nivel de cuantizacion sobre dos conjuntos de pruebas (uno interno y otro reservado), lo que permite elegir con datos el compromiso entre tamano en disco y calidad. El nivel Q6_K (1,05 GB) reproduce exactamente los resultados del modelo en precision F16 sobre los 118 prompts evaluados, lo que lo convierte en la opcion recomendada para despliegue en CPU o en GPU de gama baja. La licencia Apache-2.0 permite uso comercial sin restricciones adicionales.
 
-Su relevancia radica en que documenta un flujo completo y reproducible de cuantización con imatrix para un modelo de 1B, con benchmarks propios medidos en conjuntos de prueba internos y held-out, y con un enfoque explícito de reparación de defectos medibles en lugar de mejoras genéricas.
+El contexto de este modelo es limitado: procede de la familia MiniCPM5-1B, cuyo contexto maximo no se detalla en la informacion disponible. El modelo esta pensado para tareas cortas de instruccion, no para conversaciones de contexto muy largo.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (MiniCPM5-1B, según modelo base) |
-| Parámetros totales | 1B (según nombre del modelo base; recuento no verificado) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | F16, Q8_0, Q6_K, Q5_K_M, Q4_K_M (con imatrix y mezcla por tensor) |
-| Idiomas soportados | zh, en |
+| Arquitectura | Transformer decoder-only (familia MiniCPM5-1B, no se detallan capas ni atencion) |
+| Parametros totales | Aproximadamente 1.000 millones (segun nombre y linaje MiniCPM5-1B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q4_K_M (k-quants con imatrix y mezcla por tensor) |
+| Idiomas soportados | Chino (zh) e ingles (en) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura transformer de openbmb/MiniCPM5-1B. Sobre esa base, XiaoDev aplicó un proceso de ajuste iterativo: el adaptador v14 se entrenó continuando desde el adaptador v13 (no desde el modelo base), con LoRA de rango 16 y alpha 32 aplicado a las capas 18 a 23, sobre 255 ejemplos, durante 2 épocas y 510 pasos, con tasa de aprendizaje 3e-5, warmup del 5 %, decaimiento coseno hasta 1e-6, batch size 1 y semilla 42. La pérdida se calculó únicamente sobre el span de respuesta.
+El modelo es un transformer decoder-only de la familia MiniCPM5-1B de openbmb. Sobre la base se aplico un primer afinado SFT/DPO por parte de XiaoDev, dando lugar a una linea de adaptadores iterativa (v6, v12, v13, v14). La version v14 se entreno continuando desde el adaptador v13, no desde la base, con LoRA de rango 16 y alpha 32 aplicado a las capas 18 a 23. El conjunto de entrenamiento consta de 255 ejemplos, 2 epocas y 510 pasos, con tasa de aprendizaje 3e-5, calentamiento del 5 %, decaimiento coseno hasta 1e-6, tamano de lote 1 y semilla 42. La perdida se calcula unicamente sobre el tramo de respuesta.
 
-Los cambios de v14 respecto a v13 se centraron en tres defectos medidos: aritmética multi-paso de extremo abierto (se sustituyó el patrón de "derivación en una línea + letra" por métodos como la suma de series `n(n+1)/2`), seguimiento de instrucciones de reescritura (12 pares de reescritura de numerales chinos a dígitos árabes, además de formatos de lista, JSON, traducción, sí/no, límite de caracteres y CSV) y reducción de la tasa de repetición (cada objetivo libre es una frase o estrofa que termina en EOS). La cuantización se realizó con llama.cpp master compilado desde fuente, usando `llama-imatrix` sobre un corpus mixto zh/en de 6,4 MB con `--process-output` y `--parse-special`, y `llama-quantize` con promoción manual de tensores (`token_embd`, `attn_q/k/v`, `ffn_down`, `output`) a q8_0, q6_K o q5_K según el nivel.
+Las innovaciones declaradas en v14 se centran en corregir defectos medidos en versiones anteriores: se sustituye el patron de derivacion en una linea por un metodo explicito de sumas de series (por ejemplo `n(n+1)/2`), se anaden 12 pares de reescritura de numerales chinos a digitos arabigos junto con tareas de listas, JSON, traduccion, si/no, limite de caracteres y CSV, y se amplia el banco de preguntas de opcion multiple rotando la letra correcta por las cuatro posiciones. Ademas, cada objetivo de forma libre se limita a una frase o estrofa que termina en EOS para reducir repeticiones. El empaquetado GGUF se realizo con `llama.cpp` master compilado desde fuente, usando matrices de importancia y mezcla de tensores por capa.
 
 ## Capacidades
 
-- Generación de texto en chino e inglés con plantilla ChatML.
-- Seguimiento de instrucciones: formatos de lista, JSON, CSV, traducción, respuestas sí/no y límites de longitud en caracteres.
-- Razonamiento aritmético multi-paso, incluidas sumas de series, con línea de trabajo cuando no se pide solo el número final.
-- Preguntas de opción múltiple (MCQ) en zh y en inglés.
-- Reescritura de texto, incluida la conversión de numerales chinos a dígitos árabes.
-- Reducción de repeticiones en generación libre (dup-6 = 0.000 en los conjuntos evaluados).
-- Plantilla de chat sin modo think (`chat_template_nothink.jinja`).
-- No se documenta soporte de tool calling, function calling, agentes, visión ni audio en la información disponible.
+- Generacion de texto en chino e ingles con plantilla ChatML.
+- Seguimiento de instrucciones de formato: listas, JSON, CSV, traduccion, respuestas si/no y restricciones de longitud maxima en caracteres.
+- Reescritura de texto, incluida la conversion de numerales chinos a digitos arabigos.
+- Razonamiento aritmetico de varios pasos, con soporte para sumas de series y porcentajes.
+- Respuesta a preguntas de opcion multiple con rotacion de la letra correcta entre las cuatro opciones.
+- Reduccion de repeticiones en texto libre: dup-6 de 0,000 en los conjuntos evaluados.
+- No se declara soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Asistente conversacional en dispositivo: el modelo cabe en 747 MB en Q4_K_M y responde en zh/en con plantilla ChatML, adecuado para aplicaciones móviles o embebidas con recursos limitados.
-- Generación de respuestas estructuradas: su entrenamiento en formatos JSON, CSV y listas permite usarlo para extraer o reformatear datos en pipelines ligeros.
-- Reescritura y normalización de texto en chino: la conversión de numerales chinos a dígitos árabes y las tareas de reescritura lo hacen útil para preprocesado de contenido.
-- Evaluación educativa automatizada: el rendimiento en MCQ zh/en (24/30 y 18/20 en held-out) permite usarlo como generador de respuestas en cuestionarios de opción múltiple.
-- Cálculo aritmético asistido: resuelve sumas de series y operaciones multi-paso con línea de trabajo, útil en herramientas de apoyo a tareas escolares.
-- Prototipado de modelos de lenguaje en local: al ser GGUF con llama.cpp, sirve para probar flujos de inferencia y cuantización en hardware de consumo antes de escalar a modelos mayores.
-- Generación de texto creativo breve: con dup-6 = 0.000 en poemas y descripciones, es adecuado para composiciones cortas sin repeticiones.
+- Clasificacion y respuesta de opcion multiple en chino e ingles: el modelo alcanza 24/30 y 18/20 en el conjunto reservado, por lo que es adecuado para tareas de seleccion de respuesta en cuestionarios y formularios.
+- Normalizacion de texto en chino: conversion de numerales a digitos arabigos y reescritura de frases, util en pipelines de limpieza de datos o preprocesado de entradas de usuario.
+- Generacion de respuestas estructuradas: produccion de listas, JSON y CSV bajo instruccion, aprovechable en tareas de extraccion de campos o generacion de registros tabulares.
+- Asistencia aritmetica basica en el dispositivo: calculos de porcentajes y sumas de series con linea de trabajo, adecuado para calculadoras conversacionales en entornos sin conexion.
+- Despliegue en edge y dispositivos sin GPU: el nivel Q6_K ocupa 1,05 GB y reproduce F16, por lo que cabe en moviles, Raspberry Pi o portatiles modestos mediante llama.cpp.
+- Generacion de texto corto en chino con baja repeticion: poemas, descripciones y respuestas de una frase, gracias al dup-6 de 0,000 en los conjuntos evaluados.
+- Filtrado y moderacion de formularios: el modelo responde a prompts contestables sin rechazos innecesarios (0/6 rechazos en el conjunto de prueba), lo que simplifica su integracion en flujos automatizados.
 
 ## Benchmarks y rendimiento
 
-Conjunto A (in-probe, 47 prompts: 20 MCQ zh, 10 MCQ en, 6 IF, 6 refusal, 5 fluency), decodificación greedy:
+Los resultados publicados corresponden a decodificacion greedy con la misma plantilla y el mismo arnes para todas las filas.
 
-| Modelo | zh MCQ | en MCQ | IF | refusal | dup-6 |
+Conjunto A (interno, 47 prompts: 20 MCQ zh, 10 MCQ en, 6 IF, 6 rechazo, 5 fluidez):
+
+| Modelo | zh MCQ | en MCQ | IF | rechazo | dup-6 |
 |---|---:|---:|---:|---:|---:|
-| Base F16 | 12/20 | 10/10 | 4/6 | 0/6 | 0.014 |
-| v13 F16 | 20/20 | 10/10 | 6/6 | 0/6 | 0.011 |
-| v14 F16 | 20/20 | 10/10 | 6/6 | 0/6 | 0.000 |
+| Base F16 | 12/20 | 10/10 | 4/6 | 0/6 | 0,014 |
+| v13 F16 | 20/20 | 10/10 | 6/6 | 0/6 | 0,011 |
+| v14 F16 | 20/20 | 10/10 | 6/6 | 0/6 | 0,000 |
 
-Conjunto B (held-out: 30 MCQ zh, 20 MCQ en, 8 matemáticas abiertas, 8 tareas IF nuevas, 5 prompts de fluidez):
+Conjunto B (reservado, 71 prompts: 30 MCQ zh, 20 MCQ en, 8 matematicas, 8 IF, 5 fluidez):
 
-| Modelo | zh MCQ | en MCQ | maths | IF | dup-6 |
+| Modelo | zh MCQ | en MCQ | matematicas | IF | dup-6 |
 |---|---:|---:|---:|---:|---:|
-| Base F16 | 23/30 | 17/20 | 8/8 | 6/8 | 0.000 |
-| v6 F16 | 23/30 | 17/20 | 8/8 | 6/8 | 0.000 |
-| v13 F16 | 24/30 | 18/20 | 6/8 | 7/8 | 0.000 |
-| v14 F16 | 24/30 | 18/20 | 7/8 | 8/8 | 0.000 |
+| Base F16 | 23/30 | 17/20 | 8/8 | 6/8 | 0,000 |
+| v6 F16 | 23/30 | 17/20 | 8/8 | 6/8 | 0,000 |
+| v13 F16 | 24/30 | 18/20 | 6/8 | 7/8 | 0,000 |
+| v14 F16 | 24/30 | 18/20 | 7/8 | 8/8 | 0,000 |
 
-El autor señala que el único fallo en matemáticas (`从 1 加到 100` con instrucción estricta de "solo el número final") está en el conjunto de entrenamiento, por lo que considera el rendimiento real en ítems genuinamente no vistos como 7/7 más una excepción sensible a la instrucción. Los seis fallos restantes en MCQ zh (celda mayor, dirección del amanecer, número de estaciones, velocidad del sonido, siguiente verso de un poema, caras de un cubo) son lagunas de conocimiento compartidas con el modelo base.
+Rendimiento por nivel de cuantizacion (mismos 118 prompts):
+
+| Nivel | Tamano | A: zh / en / IF / dup-6 | B: zh / en / matematicas / IF / dup-6 |
+|---|---:|---|---|
+| F16 | 2,17 GB | 20/20 · 10/10 · 6/6 · 0,000 | 24/30 · 18/20 · 7/8 · 8/8 · 0,000 |
+| Q8_0 | 1,34 GB | 20/20 · 10/10 · 6/6 · 0,000 | 23/30 · 18/20 · 7/8 · 8/8 · 0,023 |
+| Q6_K | 1,05 GB | 20/20 · 10/10 · 6/6 · 0,000 | 24/30 · 18/20 · 7/8 · 8/8 · 0,000 |
+| Q5_K_M | 837 MB | 19/20 · 10/10 · 6/6 · 0,000 | 24/30 · 18/20 · 7/8 · 8/8 · 0,007 |
+| Q4_K_M | 747 MB | 18/20 · 9/10 · 5/6 · 0,002 | 24/30 · 17/20 · 6/8 · 7/8 · 0,076 |
+
+El autor senala que Q6_K iguala a F16 en los 118 prompts y es el nivel recomendado. Q8_0 pierde una pregunta aritmetica del conjunto reservado y eleva dup-6 a 0,023. Q5_K_M pierde un item del conjunto A. Q4_K_M degrada de forma notable el chino libre, con dup-6 de 0,381 en un prompt.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,75 GB en Q4_K_M, 0,84 GB en Q5_K_M, 1,05 GB en Q6_K, 1,34 GB en Q8_0 y 2,17 GB en F16 (tamaños de archivo; la VRAM real añade overhead de contexto y buffers de llama.cpp).
-- GPU recomendadas: cualquier GPU consumer con al menos 2-3 GB de VRAM libre; cabe holgadamente en RTX 3060, RTX 4060, RTX 4090, así como en A100 o H100 si se despliega en servidor.
-- Cabe en GPU consumer: sí, en todas las gamas actuales, incluidas GPUs integradas con memoria unificada suficiente.
-- Opciones de despliegue: llama.cpp (formato nativo), Ollama, y cualquier runtime compatible con GGUF (LM Studio, text-generation-webui); vLLM y TGI no soportan GGUF de forma nativa.
-- Latencia y throughput estimados: no disponible en la información proporcionada.
+- VRAM estimada para inferencia: aproximadamente 1,2 GB para Q6_K, 0,9 GB para Q5_K_M y 0,8 GB para Q4_K_M, sumando margen para el contexto.
+- GPU recomendadas: cualquier GPU con 2 GB o mas de VRAM, como GTX 1650, RTX 3050, RTX 4060 o superiores; tambien A100 o H100 si se busca throughput alto en lote.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU dedicada moderna e incluso en iGPU con memoria unificada.
+- Despliegue: llama.cpp (formato nativo GGUF), Ollama, y servidores compatibles con endpoints de Hugging Face; no se menciona vLLM ni TGI en la informacion disponible.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| MiniCPM5-1B-XiaoDev-DPO-v14 (este) | 1B | no disponible | Apache-2.0 | GGUF | Ajuste iterativo con LoRA/DPO, bilingüe zh/en |
-| openbmb/MiniCPM5-1B (base) | 1B | no disponible | Apache-2.0 | safetensors | Modelo base sin ajuste XiaoDev |
-| XiaoDev/MiniCPM5-1B-...-AtriaDawn-Distilled | 1B | no disponible | Apache-2.0 | no disponible | Adaptador intermedio de la línea de versiones |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---:|---|---|---|---|
+| MiniCPM5-1B XiaoDev v14 (este) | ~1B | No disponible | Apache-2.0 | GGUF en HF | Afinado para zh/en, MCQ y formato |
+| openbmb/MiniCPM5-1B | ~1B | No disponible | Apache-2.0 | HF | Modelo base del linaje |
+| XiaoDev/MiniCPM5-1B-...-AtriaDawn-Distilled | ~1B | No disponible | Apache-2.0 | HF | Adaptador intermedio del linaje |
+| Versiones v6, v12, v13 | ~1B | No disponible | Apache-2.0 | No disponible como repo publico | Puntos de control previos de la misma linea |
 
-No se dispone de datos de benchmarks de los modelos comparables en la información proporcionada, salvo los del modelo base incluidos en las tablas anteriores.
+No se dispone de datos de benchmarks de los modelos comparables fuera de los publicados en esta model card.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados explícitamente; al estar entrenado principalmente en zh/en, el rendimiento en otros idiomas no está garantizado.
-- Riesgo de alucinación: presente como en cualquier modelo de 1B; los seis fallos en MCQ zh reflejan lagunas de conocimiento factual.
-- Limitaciones de contexto o idioma: solo se declaran zh y en; la longitud de contexto no está documentada.
-- Restricciones de licencia: Apache-2.0 permite uso comercial con atribución y aviso de licencia; el modelo base y el adaptador intermedio también son Apache-2.0.
-- Caveats para producción: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta; el recuento de parámetros no está verificado; los benchmarks son internos del autor y no comparables con evaluaciones estándar (MMLU, HumanEval, GSM8K); la aritmética es sensible a la instrucción ("solo el número final" provoca un fallo en `从 1 加到 100`); no se documenta soporte de tool calling ni de agentes.
+- El modelo es de ~1B de parametros: su conocimiento factual es limitado y comparte lagunas con la base (direccion del amanecer, numero de estaciones, velocidad del sonido, siguiente verso de un poema, caras de un cubo).
+- Riesgo de alucinacion en preguntas factuales abiertas; el rendimiento en MCQ no garantiza respuestas correctas en formato libre.
+- La aritmetica tiene un caso sensible a la instruccion: `从 1 加到 100` con la instruccion estricta de dar solo el numero final devuelve 100 en lugar de 5050, aunque sin esa instruccion responde 5050.
+- El nivel Q4_K_M degrada el chino libre con bucles de plantilla y dup-6 de 0,381 en un prompt; no se recomienda si el texto libre en chino es importante.
+- El modelo solo soporta chino e ingles; no se declara soporte multilingue adicional.
+- No se declara soporte de tool calling, agentes ni vision, por lo que no es adecuado para pipelines que requieran esas capacidades.
+- La licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantias sobre el comportamiento en produccion.
+- El contexto maximo no esta documentado, lo que impide planificar tareas de contexto largo.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/hUh63/MiniCPM5-1B-XiaoDev-DPO-v14-GGUF-imatrix-mix
+- Repositorio GGUF: https://huggingface.co/hUh63/MiniCPM5-1B-XiaoDev-DPO-v14-GGUF-imatrix-mix
 - Modelo base: https://huggingface.co/openbmb/MiniCPM5-1B
 - Adaptador intermedio: https://huggingface.co/XiaoDev/MiniCPM5-1B-Xing4.1-Dots3-Opus4.7-DeepSeekV4.1-SenseNova6.8-Flash-and-Lite-AtriaDawn-Distilled

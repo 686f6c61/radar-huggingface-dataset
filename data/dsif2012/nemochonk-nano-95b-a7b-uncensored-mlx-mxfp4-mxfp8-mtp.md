@@ -2,86 +2,99 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-Uncensored-MLX-MXFP4-MXFP8-MTP es una conversion al formato MLX de Apple del modelo OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored, un transformer de mezcla de expertos (MoE) de 95.000 millones de parametros totales con 7.000 millones activos por token. El autor de la conversion es dsif2012, mientras que el modelo base esta atribuido a Mistral bajo la licencia Mistral 5 Ecosystem Open-Weight License. Es una variante "uncensored", es decir, con el ajuste de rechazo reducido o eliminado respecto al modelo original.
+NemoChonk-Nano-95B-A7B-Uncensored-MLX-MXFP4-MXFP8-MTP es una conversión a formato MLX (Apple Silicon) de un checkpoint abliterado derivado de `mistralai/NemoChonk-Nano-95B-A7B-Preview`. El modelo es un MoE híbrido de 95.000 millones de parámetros totales con 7.000 millones activos por token, pensado para ejecutarse en Macs con memoria unificada de 96 GB o superior. La conversión preserva de forma bit-exacta los 14.336 expertos enrutados en MXFP4 nativo, cuantiza las proyecciones densas a MXFP8 y conserva la cabeza MTP de profundidad 3 para decodificación especulativa.
 
-La relevancia de esta ficha radica en que preserva sin perdida los pesos nativos MXFP4 de los expertos enrutados (512 expertos, 10 activos) y los pesos MXFP8 de las proyecciones densas, GDP, DSA y LM-head, con un tamano de repositorio de 55,7 GB. Ademas, conserva los pesos nativos de Multi-Token Prediction (MTP, profundidad 3) que permiten decodificacion especulativa nativa con el runtime oMLX, con una mejora medida de aproximadamente 1,3 a 1,4 veces en velocidad de decodificacion sobre Apple M5 Max de 128 GB.
+Lo relevante de esta ficha es que combina tres cosas poco habituales: una arquitectura híbrida GDP + DSA con MoE latente, una cuantización nativa OCP MXFP4 sin pérdida en los expertos, y una edición direccional de abliteración sobre 72 tensores residuales densos (bloques 8–35) que elimina el comportamiento de rechazo del modelo original. El resultado es un checkpoint de 51,9 GiB en disco que requiere soporte específico de arquitectura en `mlx-lm` (PR #2203) u `oMLX` (PR #6564), no siendo compatible con runtimes genéricos.
 
-Es un modelo exclusivamente de texto (el codificador de vision se ha omitido) orientado a inferencia en Apple Silicon mediante MLX, no a despliegue en GPU NVIDIA. El checkpoint fue creado el 17 de diciembre de 2026 y no registra descargas ni "likes" en el momento de la consulta.
+Es una build de nicho orientada a inferencia de texto en Apple Silicon; los tensores del codificador de visión fueron omitidos deliberadamente.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con Multi-Token Prediction (MTP, profundidad 3) y DSA |
-| Parametros totales | 95B (segun nombre del modelo; recuento no verificado) |
-| Parametros activos | 7B (segun nombre del modelo; recuento no verificado) |
+| Arquitectura | Híbrida MoE: 32 capas GDP (`num_householder=3`) + 8 capas DSA (`topk=2048`, NoPE, MQA 16:1), 3-stream Wide Residual, 4 FFN densas squared-ReLU, 30 capas Latent MoE |
+| Parámetros totales | 95B (etiqueta del modelo; recuento sin verificar) |
+| Parámetros activos | 7B (etiqueta del modelo; recuento sin verificar) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | MXFP4 (expertos enrutados, 512 expertos, 10 activos), MXFP8 (proyecciones densas, GDP, DSA y LM-head) |
+| Tipos de cuantización | MXFP4 nativo (expertos enrutados, group_size=32, 4 bits), MXFP8 (proyecciones densas, group_size=32, 8 bits, UE8M0), BF16 (embeddings y routers de gate) |
 | Idiomas soportados | no disponible |
-| Licencia | Mistral 5 Ecosystem Open-Weight License (license: other) |
-| Formato de pesos | Safetensors en formato MLX (repo de 55,7 GB) |
+| Licencia | Mistral 5 Ecosystem Open-Weight License (`license: other`) |
+| Formato de pesos | safetensors (MLX), librería `mlx` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer de mezcla de expertos con 512 expertos enrutados y 10 activos por token, lo que da una relacion de activacion de aproximadamente 7B parametros activos sobre 95B totales. Incluye proyecciones densas, GDP (probablemente grouped-query/grouped projection), DSA (Deep Sparse Attention o similar) y una LM-head, todas ellas en precision MXFP8 nativa, mientras que los expertos enrutados se mantienen en MXFP4 nativo sin perdida. El checkpoint conserva ademas los pesos de Multi-Token Prediction (`mtp.*`, cabeza MoE+DSA de profundidad 3) que habilitan decodificacion especulativa nativa.
+La arquitectura es un transformer híbrido con dos tipos de capas de atención: 32 capas GDP (Gated Delta Product) con `num_householder=3` y 8 capas DSA (Deep Sparse Attention) con `topk=2048`, NoPE y MQA con ratio 16:1. El bloque incluye un 3-stream Wide Residual, 4 FFN densas con activación squared-ReLU y 30 capas Latent MoE con 512 expertos enrutados por capa, top-10 y dimensión latente de 768. La cabeza MTP (Multi-Token Prediction) tiene profundidad 3 y se conserva bajo el prefijo `mtp.*` con DSA + MoE latente de 512 expertos en MXFP4.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO u otras. El autor del modelo base es Mistral, y la variante "Uncensored" sugiere un ajuste posterior para reducir los rechazos, pero no se documentan los detalles de ese ajuste. La innovacion tecnica destacable de esta conversion es la preservacion sin perdida de los formatos MXFP4/MXFP8 nativos y de los pesos MTP, que el runtime estandar `mlx-lm` ignora por defecto via `sanitize()` pero que `oMLX` aprovecha para decodificacion especulativa.
+La conversión desde `OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored` (58,98 GiB, 60.861 tensores) es sin pérdida en los expertos: repack bit-exacto de OCP MXFP4 (`uint8` E2M1 + `uint8` UE8M0) a `QuantizedSwitchLinear(..., mode="mxfp4", group_size=32, bits=4)` con diferencia máxima absoluta de 0.0 frente a la referencia FP32. Las proyecciones densas, GDP, DSA y LM-head se cuantizan con `mx.quantize(..., group_size=32, bits=8, mode='mxfp8')`; `embed_tokens` y los routers de gate MoE se mantienen en BF16. La abliteración del modelo base se aplica como edición direccional sobre 72 tensores residual-writer densos en los bloques 8–35, dejando intactos los 14.336 expertos enrutados y los 2.081 tensores MTP.
+
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en el modelo original.
 
 ## Capacidades
 
-- Generacion de texto conversacional y causal LM (pipeline text-generation).
-- Razonamiento y generacion de codigo presumiblemente, dado el tamano y la arquitectura, aunque no se documentan capacidades especificas.
-- Decodificacion especulativa nativa mediante MTP de profundidad 3 (solo con runtime oMLX).
-- Capacidades multilingues: no disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Vision: no soportada (el codificador de vision se ha omitido; es un modelo solo de texto).
-- Modo "thinking" o etiquetas think: no disponible.
-- Capacidad "uncensored": ajuste de rechazo reducido, segun el nombre del modelo.
+- Generación de texto conversacional en inglés (idiomas no confirmados en la ficha).
+- Razonamiento multi-paso y cadena de pensamiento (heredado del modelo base; no se documenta modo thinking explícito).
+- Capacidad de decodificación especulativa mediante la cabeza MTP de profundidad 3, con rollback de estado GDP sin recómputo en `oMLX`.
+- Atención dispersa DSA con `topk=2048`, que reduce el crecimiento del KV cache en contextos largos.
+- Comportamiento sin rechazo (abliterated): responde a peticiones que el modelo original declina.
+- No incluye visión: los tensores `vision_encoder.*`, `patch_merger.*` y `vision_language_adapter.*` (~3,11 GiB) fueron omitidos.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en Apple Silicon: el formato MLX y la cuantizacion MXFP4/MXFP8 permiten ejecutar un modelo de 95B con 7B activos en un Mac con 128 GB de memoria unificada, a unas 64-92 tokens por segundo segun el modo.
-- Decodificacion especulativa acelerada: con oMLX y los pesos MTP conservados se obtiene un 1,3-1,4x de velocidad de decodificacion sobre M5 Max, util en aplicaciones interactivas donde la latencia importa.
-- Generacion de texto conversacional de larga duracion: la arquitectura MoE con 7B activos reduce el coste por token respecto a un modelo denso de 95B, adecuado para asistentes conversacionales.
-- Prototipado de investigacion en modelos MoE: la preservacion sin perdida de expertos MXFP4 permite estudiar el enrutamiento y el comportamiento de los 512 expertos sin artefactos de cuantizacion adicional.
-- Aplicaciones que requieren contenido sin filtros de rechazo: la variante "Uncensored" es adecuada para escenarios donde el ajuste de rechazo del modelo base es demasiado restrictivo, con las advertencias legales y eticas correspondientes.
-- Evaluacion de decodificacion especulativa con MTP: los pesos `mtp.*` de profundidad 3 permiten comparar el rendimiento de la decodificacion especulativa nativa frente a la generacion autoregresiva estandar en un mismo checkpoint.
+- Inferencia local en Mac de alta gama: el modelo está diseñado para ejecutarse en Apple Silicon con 96 GB o más de memoria unificada (128 GB ideal), aprovechando MLX y la cuantización MXFP4/MXFP8 para caber en el límite de memoria GPU cableada (~75% de la RAM del sistema).
+- Decodificación especulativa con MTP en `oMLX`: la cabeza MTP de profundidad 3 permite generar varios tokens por paso de verificación, acelerando el decode en tareas de generación larga con el PR #6564 de `oMLX`.
+- Procesamiento de documentos extensos: las 8 capas DSA con `topk=2048` y MQA 16:1 mantienen un KV cache pequeño, adecuado para resúmenes y análisis de textos largos (longitud de contexto exacta no disponible).
+- Investigación sobre abliteración y seguridad: el checkpoint permite estudiar el efecto de la edición direccional sobre 72 tensores residuales sin alterar los expertos enrutados, comparando contra la build Preview del mismo autor.
+- Generación de código y matemáticas en local: al ser un MoE de 7B activos con 95B totales, ofrece capacidad de un modelo grande con coste de inferencia de uno pequeño, aunque no hay benchmarks publicados que lo confirmen.
+- Evaluación de cuantización MXFP4 vs BF16: el autor publica builds paralelas (MXFP4+MXFP8 y MXFP4+BF16) desde el mismo pipeline, lo que permite comparar fidelidad y velocidad en el mismo hardware.
+- Prototipado de asistentes conversacionales sin filtros en entornos controlados: útil para investigación interna donde se requiere que el modelo no rechace peticiones, siempre con las salvaguardas de despliegue adecuadas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El unico dato de rendimiento medido es de velocidad de decodificacion en Apple M5 Max de 128 GB:
-
-| Modo | Velocidad de decodificacion | Memoria Metal pico |
-|---|---:|---:|
-| Baseline (`mlx-lm`) | ~64 tok/s | ~52,2 GiB |
-| MTP nativo (`oMLX`, profundidad 2) | ~90-92 tok/s | ~52,2 GiB |
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 52,2 GiB de memoria Metal pico en Apple M5 Max con 128 GB, segun la medicion del autor.
-- GPU recomendadas: Apple Silicon con memoria unificada suficiente (M5 Max de 128 GB medido). No se documenta soporte para GPU NVIDIA (A100, H100, RTX 4090) porque el formato es MLX.
-- Cabe en consumer GPU: no en GPU NVIDIA de consumo por el formato MLX; en Apple Silicon requiere al menos 64 GB de memoria unificada para el checkpoint de ~52 GiB, recomendandose 128 GB.
-- Opciones de despliegue: `mlx-lm` (estandar, ignora los pesos MTP) y `oMLX` (aprovecha los pesos MTP para decodificacion especulativa). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: ~64 tok/s en baseline y ~90-92 tok/s con MTP nativo (profundidad 2) en Apple M5 Max 128 GB.
+- VRAM/memoria unificada: 51,9 GiB en disco para esta build (MXFP4 + MXFP8); 55,7 GiB para la build MXFP4 + BF16. Se asume el límite de memoria GPU cableada por defecto de macOS (~75% de la RAM): 96 GB de RAM dan ~72 GB utilizables, 128 GB dan ~96 GB.
+- GPU recomendadas: Apple Silicon con 96 GB o más de memoria unificada (M2/M3/M4 Ultra); 128 GB es el objetivo ideal según el autor. No está pensado para GPUs NVIDIA.
+- Cabe en consumer GPU: no en el sentido habitual; requiere un Mac de gama alta con memoria unificada. No cabe en RTX 4090 (24 GB) ni en A100/H100 de 80 GB por el formato MLX y el tamaño.
+- Opciones de despliegue: `mlx-lm` (PR ml-explore/mlx-lm#2203, modelo de texto + kernel Metal GDP Householder fusionado + atención dispersa DSA) y `oMLX` (PR jundot/omlx#6564, con decodificación especulativa MTP nativa de profundidad 3 y rollback de estado GDP sin recómputo). No compatible con vLLM, llama.cpp, Ollama ni TGI por el formato MLX y la arquitectura `nemochonk`.
+- Latencia y throughput: no disponibles en la información proporcionada. El autor indica que la build MXFP4 + MXFP8 "acelera el decode con pérdida casi nula" frente a MXFP4 + BF16, pero sin cifras.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones completas de modelos comparables en la informacion proporcionada. Como referencia estructural, el modelo base OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored es la alternativa directa (mismo modelo, formato distinto), y esta conversion MLX se distingue por preservar MXFP4/MXFP8 nativos y los pesos MTP. No se puede comparar rendimiento con otros modelos MoE de tamano similar (por ejemplo, Mixtral o variantes de Mistral) sin datos publicados.
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| NemoChonk-Nano-95B-A7B-Uncensored-MLX-MXFP4-MXFP8-MTP (esta build) | 95B totales / 7B activos | no disponible | MXFP4 expertos + MXFP8 denso | Mistral 5 Ecosystem Open-Weight | MLX (`mlx-lm` PR #2203, `oMLX` PR #6564) |
+| NemoChonk-Nano-95B-A7B-Uncensored-MLX-MXFP4-BF16-MTP | 95B / 7B | no disponible | MXFP4 expertos + BF16 denso | Mistral 5 Ecosystem Open-Weight | MLX; 55,7 GiB en disco |
+| NemoChonk-Nano-95B-A7B-Preview-MLX-MXFP4-MXFP8-MTP | 95B / 7B | no disponible | MXFP4 expertos + MXFP8 denso | Mistral 5 Ecosystem Open-Weight | MLX; versión sin abliterar |
+| OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored (base) | 95B / 7B | no disponible | pesos originales (58,98 GiB) | Mistral 5 Ecosystem Open-Weight | Checkpoint fuente de esta conversión |
+
+Las cuatro builds del autor comparten pipeline de conversión sin pérdida y la cabeza MTP nativa; la diferencia está en la variante (Uncensored vs Preview) y en la precisión de las capas densas (MXFP8 vs BF16). El autor recomienda MXFP4 + MXFP8 como opción equilibrada (~51,9 GiB, decode más rápido, pérdida casi nula). No se dispone de comparativas con modelos de otras familias (Llama, Qwen, DeepSeek) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados; al ser una variante "Uncensored", puede producir contenido que el modelo base rechazaria, con implicaciones legales y eticas.
-- Riesgo de alucinacion: no evaluado; no hay benchmarks de calidad publicados.
-- Limitaciones de contexto o idioma: la longitud de contexto y los idiomas soportados no estan disponibles.
-- Restricciones de licencia: Mistral 5 Ecosystem Open-Weight License; es necesario revisar `LICENSE.md` para confirmar las condiciones de uso comercial y las restricciones de atribucion.
-- Solo texto: el codificador de vision se ha omitido, por lo que no soporta tareas multimodales.
-- Formato MLX: no es directamente desplegable en GPU NVIDIA ni en runtimes estandar como vLLM o llama.cpp; requiere Apple Silicon y `mlx-lm` u `oMLX`.
-- Los pesos MTP solo se aprovechan con `oMLX`; con `mlx-lm` estandar se ignoran y se pierde la aceleracion especulativa.
-- El recuento de parametros (95B totales, 7B activos) no esta verificado y procede del nombre del modelo; no se debe inferir el tamano de pesos ni la VRAM a partir de el.
-- El checkpoint no registra descargas ni "likes", lo que limita la evidencia de uso en produccion.
+- Modelo abliterado: el comportamiento de rechazo fue eliminado mediante edición direccional sobre 72 tensores residuales. Responderá a peticiones que el modelo original declina; el usuario es responsable del uso y del cumplimiento legal.
+- No desplegar sin filtros a usuarios finales no confiables, según advierte el propio autor.
+- Licencia Mistral 5 Ecosystem Open-Weight: restricciones de uso comercial no detalladas en la información disponible; consultar `LICENSE.md` del repositorio.
+- Compatibilidad restringida: requiere `mlx-lm` con el PR #2203 o `oMLX` con el PR #6564. `mlx-lm` estándar ignora `mtp.*` en `sanitize()`, por lo que la decodificación especulativa solo funciona en `oMLX`.
+- Solo texto: el codificador de visión fue omitido (~3,11 GiB), por lo que no hay capacidades multimodales en esta build.
+- Idiomas soportados no confirmados; el tokenizer es `tekken.json` con Mistral V15 (información truncada en la model card).
+- Riesgo de alucinación: no se han publicado benchmarks que permitan estimarlo.
+- Longitud de contexto no disponible; el KV cache crece poco gracias a DSA 16:1 MQA, pero el límite efectivo no se documenta.
+- Sesgos conocidos: no documentados en la información proporcionada.
+- Recuento de parámetros sin verificar: el tamaño de pesos y la VRAM no deben inferirse del recuento de parámetros de los tags.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/dsif2012/NemoChonk-Nano-95B-A7B-Uncensored-MLX-MXFP4-MXFP8-MTP
-- Modelo base: https://huggingface.co/OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored
+- Hugging Face (esta build): https://huggingface.co/dsif2012/NemoChonk-Nano-95B-A7B-Uncensored-MLX-MXFP4-MXFP8-MTP
+- Modelo base (Uncensored): https://huggingface.co/OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored
+- Modelo original de Mistral (Preview): https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
+- Build MXFP4 + BF16: https://huggingface.co/dsif2012/NemoChonk-Nano-95B-A7B-Uncensored-MLX-MXFP4-BF16-MTP
+- Build Preview MXFP4 + MXFP8: https://huggingface.co/dsif2012/NemoChonk-Nano-95B-A7B-Preview-MLX-MXFP4-MXFP8-MTP
+- Build Preview MXFP4 + BF16: https://huggingface.co/dsif2012/NemoChonk-Nano-95B-A7B-Preview-MLX-MXFP4-BF16-MTP
+- Colección de oMLX builds (oQ4e, oQ3e, oQ2e con visión + MTP): https://huggingface.co/collections/dsif2012/nemochonk-nano-95b-a7b-mlx-mtp-6b24355420354b8287418de9
+- PR de `mlx-lm` para soporte NemoChonk: https://github.com/ml-explore/mlx-lm/pull/2203
+- PR de `oMLX` con MTP especulativo nativo: https://github.com/jundot/omlx/pull/6564
+- Repositorio `oMLX`: https://github.com/jundot/omlx

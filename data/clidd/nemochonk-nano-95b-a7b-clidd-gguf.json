@@ -1,0 +1,73 @@
+{
+  "schema": 2,
+  "id": "CLIDD/NemoChonk-Nano-95B-A7B-Clidd-GGUF",
+  "slug": "clidd-nemochonk-nano-95b-a7b-clidd-gguf",
+  "author": "CLIDD",
+  "url": "https://huggingface.co/CLIDD/NemoChonk-Nano-95B-A7B-Clidd-GGUF",
+  "created_at": "2026-12-20T17:17:13.000Z",
+  "updated_at": "2026-12-20T18:19:57.000Z",
+  "license": "mistral-5-ecosystem-open-weight-license",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "clidd",
+    "base_model:mistralai/NemoChonk-Nano-95B-A7B-Preview",
+    "base_model:quantized:mistralai/NemoChonk-Nano-95B-A7B-Preview",
+    "license:other",
+    "endpoints_compatible",
+    "region:us",
+    "imatrix",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 98492739727,
+  "parameters_human": "98.49B",
+  "storage_bytes": 56851500000,
+  "storage_human": "56.9 GB",
+  "context_length": 1048576,
+  "base_model": "mistralai/NemoChonk-Nano-95B-A7B-Preview",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Clidd: Prenez le contrôle de l'intelligence de votre entreprise",
+      "url": "https://www.clidd.com/",
+      "snippet": "Clidd est une plateforme 100 % française qui réunit une IA privée, vos données métier et vos applications sur mesure. Elle se …Read more"
+    },
+    {
+      "title": "Société CLIDD (930859921) : Chiffre d'affaires, statuts ... - Pappers",
+      "url": "https://www.pappers.fr/entreprise/clidd-930859921",
+      "snippet": "Jul 9, 2024 · CLIDD à COMPIEGNE (60200) : Bilans, statuts, chiffre d'affaires, dirigeants, actionnaires, levées de fonds, annonces …Read more"
+    },
+    {
+      "title": "Clidd",
+      "url": "https://app.clidd.com/",
+      "snippet": "Connectez-vous pour accéder à votre espace et à vos projets."
+    },
+    {
+      "title": "Clidd IA : l'IA souveraine connectée à vos données | Clidd",
+      "url": "https://www.clidd.com/clidd-ia",
+      "snippet": "Vos applications Clidd : planning, suivi matière, encours… interrogeables en langage naturel. Construisez vos agents IA spécialisés : …Read more"
+    },
+    {
+      "title": "Clidd - LinkedIn",
+      "url": "https://fr.linkedin.com/company/clidd",
+      "snippet": "Clidd | 466 abonnés sur LinkedIn. IA privée + micro-apps métiers sur-mesure pour les PME/PMI | Avec l'IA, tout le monde construit. …Read more"
+    }
+  ]
+}

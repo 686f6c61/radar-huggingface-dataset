@@ -2,89 +2,90 @@
 
 ## Resumen
 
-Ergo-9B-A7B-small-NVFP4-FP8 es un checkpoint cuantizado en precisión mixta (NVFP4 y FP8) de Ergo-9B-A7B-small, un modelo MoE de tipo "toy" con arquitectura ErgoForCausalLM desarrollado en el ecosistema Amazon Ergo y publicado por el usuario inference-optimization. El modelo base es una versión reducida (4 capas, 16 expertos) pensada para probar la carga de checkpoints en vLLM, y esta variante aplica exactamente la misma receta de cuantización que RedHatAI/Ergo-NVFP4, escalada al modelo de juguete.
+Ergo-9B-A7B-small-NVFP4-FP8 es un checkpoint cuantizado en precisión mixta NVFP4/FP8 del modelo Ergo-9B-A7B-small, publicado por el usuario `inference-optimization`. Se trata de una versión reducida ("toy model") de la familia Ergo de Amazon, con arquitectura MoE de tipo `ErgoForCausalLM` (4 capas, 16 expertos por capa) y 7.450.100.784 parámetros en sus pesos completos según los metadatos del Hub. Su propósito declarado es exclusivamente probar la carga de checkpoints y la corrección de la inferencia en vLLM, no ofrecer capacidades útiles más allá de reproducir sus datos de entrenamiento de juguete.
 
-El checkpoint ocupa aproximadamente 16 GB frente a los 22,4 GB del original en BF16, con los expertos enrutados en NVFP4 (W4A4) y la atención y el experto compartido en FP8 (W8A8). Es relevante ahora porque sirve como banco de pruebas para validar el pipeline de cuantización con LLM Compressor y compressed-tensors, así como la ruta de carga de expertos MoE apilados en NVFP4 en vLLM.
-
-Advertencia importante: se trata de un modelo de juguete sin capacidades útiles más allá de reproducir sus datos de entrenamiento de juguete. Su propósito es exclusivamente probar la corrección de carga e inferencia de checkpoints.
+La relevancia de esta ficha es técnica: documenta una receta de cuantización mixta concreta (expertos enrutados en NVFP4 W4A4 con GPTQ, atención y experto compartido en FP8 por bloques) aplicada con LLM Compressor y almacenada en formato `compressed-tensors`, pensada para ejecutarse sobre el kernel fusionado de MoE NVFP4 de FlashInfer en GPUs SM100. El checkpoint ocupa unos 16 GB frente a los ~22,4 GB del modelo BF16 de origen.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ErgoForCausalLM (MoE, transformer) |
+| Arquitectura | ErgoForCausalLM, transformer MoE (4 capas, 16 expertos) |
 | Parametros totales | 7.450.100.784 (metadatos del Hub) |
 | Parametros activos | no disponible |
-| Longitud de contexto | hasta 1.048.576 tokens (según el ejemplo de despliegue con `--max-model-len 1048576`) |
-| Tipos de cuantizacion | NVFP4 (W4A4, FP4 E2M1 en grupos de 16 con escalas FP8 E4M3) en expertos enrutados; FP8 (W8A8, bloques 128x128 con activaciones dinámicas en grupos de 128) en atención y experto compartido; capas densas, routers, normas, embeddings y LM head sin cuantizar |
+| Longitud de contexto | no disponible (el ejemplo de despliegue usa `--max-model-len 1048576`) |
+| Tipos de cuantizacion | NVFP4 (W4A4, FP4 E2M1 en grupos de 16 con escalas FP8 E4M3) en expertos enrutados; FP8 por bloques 128x128 (W8A8) en atención y experto compartido; capas sin cuantizar |
 | Idiomas soportados | en |
-| Licencia | amazon-ergo-open-weight-license (other) |
-| Formato de pesos | safetensors, compressed-tensors (precisión mixta) |
+| Licencia | amazon-ergo-open-weight-license ("other" en el Hub) |
+| Formato de pesos | compressed-tensors (precisión mixta), safetensors; expertos enrutados como tensores 3D apilados por capa y proyección |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura ErgoForCausalLM, un transformer con mezcla de expertos (MoE) de 4 capas y 16 expertos por capa, en su variante pequeña de pruebas. Los expertos enrutados (`up_proj` y `down_proj` en las capas 1 a 3) se almacenan como tensores 3D apilados por capa y proyección, por ejemplo `layers.1.feed_forward.up_proj.weight_packed` con forma `[16, 4096, 4096]`. La capa 0 es un MLP denso y queda sin cuantizar, igual que los routers, las normas, los embeddings y el LM head.
+El modelo es un MoE de 4 capas con 16 expertos por capa, con un experto compartido adicional por capa. La capa 0 tiene un MLP denso, mientras que las capas 1 a 3 contienen los expertos enrutados. Los expertos enrutados (`up_proj`, `down_proj`) se almacenan como tensores 3D apilados por capa y proyección, por ejemplo con forma `[16, 4096, 4096]`. Los routers, las normalizaciones, los embeddings, la LM head y el MLP denso de la capa 0 permanecen sin cuantizar.
 
-La cuantización se realizó con LLM Compressor sobre una única NVIDIA B200, replicando la receta de RedHatAI/Ergo-NVFP4: GPTQ con el observador `nvfp4_expanded_imatrix` para los expertos enrutados y FP8 por bloques con round-to-nearest para las proyecciones de atención (`wqkv`, `wo`) y el experto compartido (`shared_up_proj`, `shared_down_proj`). La calibración usó 2.048 muestras del dataset PerfectBlend (hasta 2.048 tokens cada una), enrutando cada token de calibración por todos los expertos para que los 16 expertos de cada capa recibieran estadísticas. Tras cuantizar, el modelo se reempaquetó de capas lineales por experto a la disposición apilada 3D antes de guardarse. No se dispone de información sobre el entrenamiento original del modelo base (número de tokens, composición del dataset, RLHF/DPO).
+La cuantización se realizó con LLM Compressor sobre una única NVIDIA B200, replicando la receta de RedHatAI/Ergo-NVFP4: GPTQ con el observador de pesos `nvfp4_expanded_imatrix` para los expertos enrutados, y FP8 por bloques con round-to-nearest para las proyecciones de atención (`wqkv`, `wo`) y el experto compartido. La calibración usó 2.048 muestras del dataset PerfectBlend (hasta 2.048 tokens cada una), enrutando cada token de calibración por todos los expertos para que los 16 expertos de cada capa recibieran estadísticas. Tras cuantizar, el modelo se reempaquetó de capas lineales por experto a la disposición 3D apilada antes de guardarse. No se dispone de información sobre datos de entrenamiento del modelo base, número de tokens, RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto en inglés (pipeline `text-generation`, etiqueta `conversational`).
-- Arquitectura MoE con 16 expertos por capa en las capas 1 a 3 y un experto compartido.
-- No se documentan capacidades de razonamiento, código, matemáticas, visión, audio, tool calling ni agentes.
-- No se documenta modo de pensamiento ni etiquetas think.
-- Capacidades multilingües: limitadas al inglés según los metadatos.
-- Como modelo de juguete, sus capacidades reales se reducen a reproducir sus datos de entrenamiento de juguete; no está destinado a uso productivo.
+- Generación de texto en inglés, con pipeline `text-generation`.
+- Conversacional (tag `conversational` en el Hub).
+- Soporte de arquitectura MoE con expertos enrutados y experto compartido.
+- Capacidad declarada por el autor: ninguna utilidad real más allá de reproducir sus datos de entrenamiento de juguete; está pensado para validar carga de checkpoints e inferencia.
+- Tool calling, agentes, razonamiento multi-paso, visión, audio, modo de pensamiento y capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-- Validación de carga de checkpoints en vLLM: el modelo permite comprobar que el loader de vLLM con los cambios para Ergo interpreta correctamente los expertos MoE apilados en NVFP4 y los tensores FP8 por bloques, sirviendo como prueba de humo en una sola GPU.
-- Pruebas de integración del pipeline de cuantización: permite verificar de extremo a extremo que LLM Compressor y compressed-tensors producen checkpoints de precisión mixta con la receta GPTQ `nvfp4_expanded_imatrix` más FP8 por bloques y que el reempaquetado a tensores 3D es correcto.
-- Benchmarking de kernels MoE en FP4: al ejecutarse con `--moe-backend triton`, sirve para comparar el comportamiento de kernels como `trtllm_fp4_block_scale_moe` de FlashInfer frente a alternativas en un modelo de tamaño manejable.
-- Desarrollo de cambios en el loader de transformers: permite reproducir el problema de que el loader de compressed-tensors no descompone tensores NVFP4 fusionados en 3D (los expertos enrutados quedan sin inicializar con `from_pretrained`) y validar correcciones.
-- Pruebas de regresión de inferencia: al ser determinista y pequeño, es adecuado para comparar salidas antes y después de cambios en el motor de inferencia o en el formato de pesos.
-- Documentación y formación interna: sirve como ejemplo reproducible de una receta de cuantización NVFP4/FP8 aplicada a un MoE, con configuración de grupos, objetivos e ignore list idénticos a los del modelo grande.
+- Validación de la ruta de carga de checkpoints NVFP4/FP8 en vLLM: el modelo sirve como caso de prueba reducido para verificar que el loader de Ergo y la ruta fusionada de MoE NVFP4 cargan los tensores 3D apilados con las escalas correctas antes de pasar al modelo de tamaño completo.
+- Pruebas de regresión de kernels FlashInfer: al ejecutarse sobre el kernel `trtllm_fp4_block_scale_moe` en GPUs SM100, permite comprobar que las salidas del kernel coinciden con las esperadas en un modelo pequeño y de ejecución rápida.
+- Integración continua de pipelines de cuantización: el checkpoint, generado con LLM Compressor y `recipe.yaml`, sirve para validar que cambios en la receta (grupos de cuantización, listas de ignorados, nombres de tensores) producen checkpoints cargables.
+- Pruebas de compatibilidad de nombres de tensores: el autor documenta dos revisiones con nombres planos y nombres con layout de serving (`layers.N.attention.wqkv`, `layers.N.feed_forward.gate_kernel`, `tok_embeddings`, `output`), por lo que el modelo permite verificar el mapeo entre ambas convenciones.
+- Banco de pruebas de despliegue en una sola B200: el ejemplo de `vllm serve` con `--max-model-len 1048576` y `max_new_tokens` 4096 permite medir tiempos de arranque y consumo de memoria de la ruta NVFP4/FP8 en un entorno controlado.
+- Referencia para desarrolladores que adaptan el loader de vLLM: el PR vllm-project/vllm#74510 (borrador) y este checkpoint permiten reproducir el problema y la solución de carga de expertos NVFP4 fusionados en 3D, que el loader de compressed-tensors de transformers no dequantiza.
+- Evaluación de la pérdida de precisión de la receta mixta: comparando las salidas de este checkpoint con las del modelo BF16 de origen (Ergo-9B-A7B-small) se puede estimar el impacto de NVFP4 en expertos y FP8 en atención sobre un modelo de 4 capas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explícitamente que es un modelo de juguete sin capacidades útiles más allá de reproducir sus datos de entrenamiento.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el checkpoint pesa aproximadamente 16 GB, por lo que se necesita algo más de 16 GB de VRAM para cargarlo completo; el ejemplo de despliegue indica que una sola GPU es suficiente para este modelo de juguete.
-- GPU recomendadas: el modelo base se cuantizó en una NVIDIA B200; la ruta objetivo de vLLM es el kernel NVFP4 de MoE fusionado (por ejemplo `trtllm_fp4_block_scale_moe` de FlashInfer). En H100 hay que forzar `--moe-backend triton` porque la selección automática de vLLM elige `FlashInferCuteDSLSm90Experts`, que Ergo no soporta.
-- GPU de consumo: no disponible; no se documenta compatibilidad con GPUs consumer.
-- Opciones de despliegue: vLLM nightly con los cambios de loader para Ergo (no hay soporte en una release de vLLM todavía). El loader de compressed-tensors de transformers no descompone los expertos NVFP4 fusionados, por lo que `from_pretrained` deja los expertos enrutados sin inicializar. No se documenta soporte en llama.cpp, Ollama ni TGI.
+- VRAM estimada: el checkpoint ocupa unos 16 GB en disco (frente a ~22,4 GB del BF16 de origen); el autor indica que una única B200 es suficiente para el modelo de juguete.
+- GPU recomendadas: NVIDIA B200 (SM100), necesaria para el kernel fusionado de MoE NVFP4 de FlashInfer (`trtllm_fp4_block_scale_moe`). La cuantización se realizó en una B200.
+- GPU consumer: no disponible; la ruta de ejecución documentada depende de SM100, por lo que no se garantiza funcionamiento en RTX 4090 u otras consumer.
+- Opciones de despliegue: vLLM nightly con los cambios del loader de Ergo (PR vllm-project/vllm#74510, borrador). El loader de compressed-tensors de transformers no dequantiza los tensores NVFP4 de expertos fusionados en 3D, por lo que el autor recomienda usar vLLM. No se documenta soporte con llama.cpp, Ollama ni TGI.
+- Invocación mínima: `vllm serve inference-optimization/Ergo-9B-A7B-small-NVFP4-FP8 --max-model-len 1048576 --override-generation-config '{"max_new_tokens": 4096}'`.
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Ergo-9B-A7B-small-NVFP4-FP8 | 7.450.100.784 | hasta 1.048.576 tokens | NVFP4 + FP8 mixta (~16 GB) | amazon-ergo-open-weight-license | Hugging Face, requiere vLLM nightly |
-| inference-optimization/Ergo-9B-A7B-small | no disponible | no disponible | BF16 (~22,4 GB) | amazon-ergo-open-weight-license | Hugging Face |
-| RedHatAI/Ergo-NVFP4 | no disponible (modelo completo) | no disponible | NVFP4 + FP8 mixta | no disponible | Hugging Face |
+| Ergo-9B-A7B-small-NVFP4-FP8 (este) | 7.450.100.784 (metadatos Hub) | no disponible | NVFP4 + FP8 mixta | amazon-ergo-open-weight-license | Hugging Face, vLLM nightly + loader Ergo |
+| inference-optimization/Ergo-9B-A7B-small | no disponible | no disponible | BF16 | amazon-ergo-open-weight-license | Hugging Face (modelo base) |
+| RedHatAI/Ergo-NVFP4 | no disponible | no disponible | NVFP4 + FP8 (receta de referencia) | no disponible en la informacion | Hugging Face (modelo de tamaño completo) |
 
-El checkpoint comparte receta de cuantización y payloads empaquetados con RedHatAI/Ergo-NVFP4, pero difiere en la nomenclatura de los tensores de expertos (`feed_forward.up_proj`/`down_proj` frente a `mlp.experts.up_proj`/`down_proj`). No se dispone de datos de rendimiento comparativo entre ellos.
+Los tres modelos comparten la familia Ergo y la misma receta de cuantización; este checkpoint es la versión reducida de 4 capas y 16 expertos. No se dispone de datos de parámetros ni de contexto de las alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo de juguete: no tiene capacidades útiles más allá de reproducir sus datos de entrenamiento de juguete; no debe usarse en producción.
-- Riesgo de alucinación: no evaluado; al no estar entrenado para tareas reales, las salidas no son fiables.
-- Idioma: solo inglés según los metadatos.
-- Licencia: Amazon Ergo Open-Weights License, gratuita y permite ejecutar, ajustar, modificar, redistribuir e integrar en productos comerciales cumpliendo la política de uso aceptable. Bajo el Reglamento de IA de la UE, Amazon Media EU S.à r.l. es el proveedor que comercializa el modelo en la UE.
-- Compatibilidad: transformers `from_pretrained` deja los expertos enrutados sin inicializar por el formato NVFP4 fusionado en 3D; es necesario vLLM nightly con los cambios de loader de Ergo.
-- En H100 hay que usar `--moe-backend triton` para evitar la selección automática de un backend MoE no soportado.
-- Número de parámetros activos no disponible en la información proporcionada.
+- Es un modelo de juguete: el propio autor advierte que no tiene capacidades útiles más allá de reproducir sus datos de entrenamiento; no debe usarse en producción ni para tareas reales.
+- Solo inglés: el campo `language` del Hub y de la model card declara únicamente `en`.
+- Riesgo de alucinación: no evaluado ni documentado; al ser un modelo de prueba con entrenamiento de juguete, las salidas no son fiables.
+- Restricciones de licencia: los pesos se distribuyen bajo Amazon Ergo Open-Weights License, gratuita, que permite ejecutar, ajustar, modificar y redistribuir, y construir productos comerciales, siempre que se cumpla la política de uso aceptable. Bajo la EU AI Act, Amazon Media EU S.à r.l. es el proveedor que comercializa el modelo en la UE.
+- Dependencia de software no estable: el soporte de Ergo no está en ninguna release de vLLM; requiere vLLM nightly y los cambios del PR vllm-project/vllm#74510, que está en estado de borrador.
+- Incompatibilidad de carga: el loader de compressed-tensors de transformers no dequantiza los tensores NVFP4 de expertos fusionados en 3D; usar vLLM es obligatorio según el autor.
+- Dependencia de hardware: la ruta documentada apunta al kernel NVFP4 de FlashInfer en GPUs SM100; el comportamiento en otras arquitecturas no está documentado.
+- Nombres de tensores: existen dos revisiones con convenciones de nombres distintas (nombres planos frente a layout de serving) y payloads idénticos; los scripts de carga deben tenerlo en cuenta.
+- Sesgos conocidos: no disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/inference-optimization/Ergo-9B-A7B-small-NVFP4-FP8
+- Checkpoint en Hugging Face: https://huggingface.co/inference-optimization/Ergo-9B-A7B-small-NVFP4-FP8
 - Modelo base: https://huggingface.co/inference-optimization/Ergo-9B-A7B-small
-- Checkpoint de referencia: https://huggingface.co/RedHatAI/Ergo-NVFP4
-- Receta de cuantización: https://huggingface.co/RedHatAI/Ergo-NVFP4/blob/main/recipe.yaml
-- Sección de despliegue de referencia: https://huggingface.co/RedHatAI/Ergo-NVFP4#deployment
+- Receta de referencia (modelo de tamaño completo): https://huggingface.co/RedHatAI/Ergo-NVFP4
+- `recipe.yaml` de referencia: https://huggingface.co/RedHatAI/Ergo-NVFP4/blob/main/recipe.yaml
+- Despliegue de referencia: https://huggingface.co/RedHatAI/Ergo-NVFP4#deployment
+- Licencia: https://huggingface.co/Amazon-FMR/Ergo-bf16/blob/main/LICENSE.md
 - LLM Compressor: https://github.com/vllm-project/llm-compressor
 - compressed-tensors: https://github.com/vllm-project/compressed-tensors
-- Licencia: https://huggingface.co/Amazon-FMR/Ergo-bf16/blob/main/LICENSE.md
-- Resumen público de contenido de entrenamiento de Amazon Ergo: https://huggingface.co/Amazon-FMR/Ergo/blob/main/Amazon_Ergo_Public_Summary_of_Training_Content.pdf
+- PR del loader de Ergo en vLLM (borrador): https://github.com/vllm-project/vllm/pull/74510

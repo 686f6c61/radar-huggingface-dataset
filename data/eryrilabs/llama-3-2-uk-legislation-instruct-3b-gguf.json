@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "EryriLabs/llama-3.2-uk-legislation-instruct-3b-GGUF",
+  "slug": "eryrilabs-llama-3-2-uk-legislation-instruct-3b-gguf",
+  "author": "EryriLabs",
+  "url": "https://huggingface.co/EryriLabs/llama-3.2-uk-legislation-instruct-3b-GGUF",
+  "created_at": "2024-11-29T11:13:51.000Z",
+  "updated_at": "2026-12-20T19:02:00.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "legal",
+    "en",
+    "dataset:EryriLabs/uk_legislation_alpaca_style_cleaned",
+    "base_model:EryriLabs/llama-3.2-uk-legislation-instruct-3b",
+    "base_model:quantized:EryriLabs/llama-3.2-uk-legislation-instruct-3b",
+    "license:cc-by-4.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 75,
+  "trending_score": 0,
+  "parameters": 3606752320,
+  "parameters_human": "3.61B",
+  "storage_bytes": 13304655273,
+  "storage_human": "13.3 GB",
+  "context_length": 131072,
+  "base_model": "EryriLabs/llama-3.2-uk-legislation-instruct-3b",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

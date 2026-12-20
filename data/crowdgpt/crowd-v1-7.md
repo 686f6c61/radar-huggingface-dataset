@@ -2,99 +2,105 @@
 
 ## Resumen
 
-Crowd-v1.7 es una arquitectura preliminar de modelo de lenguaje de aproximadamente 1.000 millones de parámetros desarrollada por CrowdGPT, orientada al preentrenamiento comunitario y descentralizado. Se trata de una vista previa de arquitectura (architecture preview): el repositorio contiene únicamente la definición del modelo (`configuration_crowd_v1_7.py`, `modeling_crowd_v1_7.py`), la configuración, el tokenizador BPE de 65.536 tokens y pruebas de invariantes automatizadas, pero **no incluye pesos entrenados** (`.safetensors`).
+Crowd-v1.7 es una arquitectura tentativa de modelo de lenguaje de aproximadamente 1.011 millones de parametros (1.01B) desarrollada por CrowdGPT para preentrenamiento comunitario y descentralizado. Se trata de una vista previa de arquitectura (architecture preview) que, en el momento de la publicacion, no incluye pesos entrenados: el repositorio contiene unicamente el codigo de modelado (`modeling_crowd_v1_7.py`), la configuracion, el tokenizador BPE de 65k tokens y tests de invariantes automatizados.
 
-La propuesta técnica combina un núcleo transformer con pesos compartidos y doble bucle (20 bloques físicos que equivalen a 36 capas efectivas), una hibridación 3:1 entre Gated DeltaNet (atención lineal de estado recurrente) y GQA completo, y una memoria léxica Engram de n-gramas (2/3-gramas) de 350 millones de parámetros con posibilidad de descarga a CPU. El objetivo declarado es maximizar la profundidad efectiva y la capacidad de contexto por byte de ancho de banda de subida en entrenamiento descentralizado (DiLoCo), manteniendo compatibilidad con hardware heterogéneo AMD ROCm y NVIDIA CUDA.
+La propuesta combina tres innovaciones tecnicas: un nucleo simetrico con pesos compartidos y doble bucle (20 capas fisicas que rinden como 28 capas efectivas), una hibridacion 3:1 entre Gated DeltaNet (recurrencia lineal) y atencion GQA completa, y una memoria lexica "Engram" de n-gramas activa de 350M de parametros inyectada tras la capa 2. El objetivo declarado es maximizar la profundidad efectiva y la capacidad de contexto por byte de ancho de banda de subida en un esquema de entrenamiento descentralizado tipo DiLoCo, compatible con hardware heterogeneo de consumidor (AMD ROCm y NVIDIA CUDA).
 
-Su relevancia radica en que documenta un diseño poco habitual que mezcla capas recurrentes lineales, pesos compartidos en bucle y memoria léxica externa, todo bajo licencia Apache 2.0 y con un diseño de checkpoint dividido (núcleo + Engram) pensado para contribuyentes con VRAM limitada. No obstante, al no existir pesos entrenados, no es utilizable para inferencia real en el momento de redactar esta ficha.
+Su relevancia actual es experimental: sirve como referencia para investigadores interesados en arquitecturas hibridas SSM/atencion, pesos compartidos entre bucles y entrenamiento distribuido de bajo ancho de banda, pero no es un modelo listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido con núcleo en bucle de pesos compartidos (looped weight-shared), Gated DeltaNet + GQA 3:1, memoria Engram de n-gramas |
-| Parametros totales | 999.620.619 (~1,00B): 649.621.003 de núcleo físico + 349.999.616 de tabla Engram |
-| Parametros activos | No es MoE. Núcleo físico ~649,62M; tabla Engram 349,99M (descargable a CPU) |
-| Longitud de contexto | 4.096 tokens nativos; 16.384 máximo por `max_position_embeddings` (RoPE `theta=50000.0`) |
-| Tipos de cuantizacion | No disponible (no se publican pesos ni recetas de cuantización) |
-| Idiomas soportados | Inglés (`en`), alemán (`de`) y código (`code`) |
+| Arquitectura | Transformer hibrido con nucleo de pesos compartidos en bucle (looped transformer) + Gated DeltaNet 3:1 + memoria Engram de n-gramas |
+| Parametros totales | 1.011.048.849 (~1.01B) |
+| Parametros activos | No es MoE. Nucleo fisico: 661.049.233 (~661.05M); tabla Engram: 349.999.616 (~350M) |
+| Longitud de contexto | 4.096 tokens nativa de entrenamiento; 16.384 maximo por RoPE (`rope_theta=50000.0`) |
+| Tipos de cuantizacion | No disponible (no se publican pesos ni recetas de cuantizacion) |
+| Idiomas soportados | Ingles (en), aleman (de) y codigo |
 | Licencia | Apache 2.0 |
-| Formato de pesos | No disponible (no hay `.safetensors` publicados; el diseño prevé `model_bf16.safetensors` + `engram_bf16.safetensors`) |
+| Formato de pesos | No disponible. El layout previsto es `model_bf16.safetensors` + `engram_bf16.safetensors` (offloadable a CPU), pero aun no hay checkpoints publicados |
 
-Hiperparámetros clave de `config.json`: `hidden_size=1536`, `intermediate_size=3840` (SwiGLU), 16 cabezas de consulta / 4 de clave-valor / `head_dim=96`, 2 capas de entrada + 16 de núcleo + 2 de salida (20 físicas), `num_loops=2` (`max_loops=3`) para 36 capas efectivas, `deltanet_full_every=4`, `deltanet_chunk_size=64`, `engram_buckets=683593`, `engram_dim=512`, `vocab_size=65536` (`bos=65472`, `eos=65473`, `pad=65474`).
+Hiperparametros clave de `config.json`:
+
+| Parametro | Valor |
+|---|---|
+| `hidden_size` (d_model) | 1536 |
+| `intermediate_size` (SwiGLU d_ff) | 4352 |
+| Cabezas de atencion / KV / head_dim | 16 / 4 / 96 |
+| Capas entry / core / exit | 6 / 8 / 6 (20 fisicas) |
+| Bucles (`num_loops` / `max_loops`) | 2 / 3 (28 capas efectivas) |
+| `deltanet_full_every` / `deltanet_chunk_size` | 4 (hibrido 3:1) / 64 |
+| `engram_buckets` / `engram_dim` / `engram_layer` | 683593 / 512 / 2 |
+| `vocab_size` | 65536 (bos=65472, eos=65473, pad=65474) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se organiza en tres tramos. Las dos capas de entrada son bloques GQA completos (la capa 0 genera `v0` para residuales de valor al estilo ResFormer). El núcleo consta de 16 bloques físicos ejecutados en dos bucles (32 capas efectivas) con pesos compartidos, modulación por bucle mediante AdaRMSNorm FiLM (`loop_film_attn`, `loop_film_mlp`), embeddings de bucle aprendidos (`loop_emb`) y mezcla residual entre bucles (`loop_alpha`). Las dos capas de salida son bloques GQA completos con RMSNorm y cabeza LM atada, más una cabeza de predicción multi-token `t+2` que solo se usa en entrenamiento y se desactiva en `eval()`. La recursión es estrictamente causal y de profundidad fija.
+La arquitectura se organiza en tres bloques simetricos. El bloque de entrada (6 bloques GQA completos) produce el valor residual `v0` para Value Residuals al estilo ResFormer, e inyecta la memoria Engram estrictamente despues de la capa 2. El nucleo central consta de 8 bloques fisicos ejecutados en 2 bucles con pesos compartidos, lo que da 16 capas efectivas; cada bucle aplica un FiLM AdaRMSNorm (`loop_film_attn`, `loop_film_mlp`), embeddings de bucle aprendidos (`loop_emb`) y mezcla residual (`loop_alpha`). El bloque de salida (6 bloques GQA) termina con RMSNorm y una cabeza LM atada a los embeddings, mas una cabeza de prediccion multi-token `t+2` solo para entrenamiento que se desactiva en `eval()`. Toda la recursion es estrictamente causal, con profundidad fija y sin enrutamiento no causal.
 
-Dentro del núcleo, 12 de los 16 bloques emplean Gated DeltaNet en modalidad chunkwise-parallel, con estado recurrente de coste O(1) por cabeza y recurrencia interna en `float32` para estabilidad en FP16/BF16; cada cuarto bloque es GQA completo con QK-Norm y RoPE. El modelo despacha automáticamente a kernels Triton de `fla-core` en GPU CUDA/ROCm compatibles y recurre a un solver triangular WY en PyTorch puro en CPU, MPS o entornos Triton incompatibles. Según la model card, esto reduce la caché KV aproximadamente un 67% frente a un transformer denso de 36 capas.
+Dentro del nucleo, 6 de los 8 bloques usan Gated DeltaNet en paralelo por chunks (estado recurrente O(1) por cabeza, recurrencia interna en float32 para estabilidad en FP16/BF16) y cada cuarto bloque usa GQA completo con QK-Norm y RoPE. La implementacion despacha a kernels Triton de `fla-core` en GPUs CUDA/ROCm compatibles y recurre a un solver triangular WY en PyTorch puro como fallback en CPU, MPS, Windows o Triton incompatible. La memoria Engram es una tabla hash determinista de 2-gramas y 3-gramas de 683.593 x 512 entradas, inyectada via RMSNorm, proyeccion lineal a 1536 y compuerta tanh, inicializada con identidad exacta en el paso 0 y con `weight_decay = 0.0`. El tokenizador es un BPE byte-level de 65.536 tokens nativo en `uint16`.
 
-La memoria Engram es una tabla hash determinista de 2-gramas y 3-gramas de dimensiones 683.593 x 512 (349.999.616 parámetros), inyectada tras las capas de entrada mediante `RMSNorm -> Linear(512, 1536) -> tanh(gate)`. Se inicializa con tabla y proyección en N(0, 0,01²) y `gate = 0.0`, de modo que en el paso 0 la operación es identidad exacta y el flujo de gradiente es no nulo. Admite descarga a CPU (`model.set_engram_cpu_offload(True)`) y fuerza `weight_decay = 0.0` sobre la tabla. El tokenizador es un BPE byte-level de 65.536 tokens, almacenable en `uint16`, procedente de `drluc1/CrowdGPT-Dataset-Builder`.
-
-No se ha publicado información sobre el corpus de entrenamiento, el número de tokens, ni sobre fases de RLHF o DPO. La model card indica que los hiperparámetros de arquitectura, proporciones de capas, tamaño del Engram y valores por defecto de optimizador y códec son tentativos y pueden cambiar antes del preentrenamiento comunitario.
+No hay datos de entrenamiento publicados: el modelo no ha sido entrenado todavia. El plan declarado es un preentrenamiento comunitario descentralizado tipo DiLoCo sobre hardware de consumidor heterogeneo, con el layout de checkpoints dividido en nucleo y Engram offloadable a CPU para contribuyentes con poca VRAM. Los hiperparametros, ratios de capas y tamanos de Engram son tentativos y pueden cambiar antes del lanzamiento del entrenamiento.
 
 ## Capacidades
 
-- Generación de texto causal en inglés, alemán y código, según los idiomas declarados en la model card.
-- Razonamiento de múltiples pasos en principio habilitado por la profundidad efectiva de 36 capas y la memoria léxica Engram, aunque no hay evaluación empírica publicada.
-- Contexto nativo de 4.096 tokens, ampliable hasta 16.384 por posición RoPE.
-- Atención lineal recurrente (Gated DeltaNet) con estado O(1) por cabeza, pensada para eficiencia en secuencias largas.
-- Predicción multi-token (`t+2`) durante entrenamiento, desactivada en evaluación.
-- Compatibilidad con el ecosistema `transformers` mediante código personalizado (`trust_remote_code=True`).
-- Soporte de descarga a CPU de la tabla Engram para entornos con VRAM reducida.
-- No se documentan capacidades de tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito (etiquetas think).
+- Generacion de texto autoregresiva causal (una vez disponibles los pesos entrenados).
+- Razonamiento y conversacion multi-turno, segun el tag `conversational` del repositorio.
+- Generacion de codigo, con soporte de tokenizador optimizado para codigo (tag `code`).
+- Capacidad multilingue limitada: ingles y aleman.
+- Contexto nativo de 4.096 tokens y extension hasta 16.384 via RoPE.
+- Memoria lexica de n-gramas (Engram) para mejorar la fertilidad y el modelado de secuencias frecuentes.
+- Prediccion multi-token (`t+2`) durante entrenamiento, desactivada en inferencia.
+- Soporte de offload de la tabla Engram a CPU para reducir requisitos de VRAM.
+- No se declara soporte de tool calling, function calling, agentes, vision ni audio.
 
 ## Casos de uso
 
-- Integración y pruebas de cliente/servidor: al no haber pesos, el modelo se instancia desde configuración (`AutoModelForCausalLM.from_config`) para validar contratos de API, formas de tensores y flujos de generación antes de que existan checkpoints.
-- Investigación en arquitecturas híbridas: permite reproducir y experimentar con la combinación de pesos compartidos en bucle, Gated DeltaNet y GQA, comparando su comportamiento frente a transformers densos de tamaño similar.
-- Estudio de memoria léxica externa: la tabla Engram de 2/3-gramas con compuerta `tanh` y descarga a CPU sirve para investigar cómo la memoria de n-gramas complementa a los parámetros densos en tareas de recuperación léxica.
-- Entrenamiento descentralizado (DiLoCo): el diseño de checkpoint dividido (núcleo + Engram) y la compatibilidad con ROCm y CUDA están pensados para contribuyentes con GPUs de consumo que suben actualizaciones de gradiente o pesos por ancho de banda limitado.
-- Evaluación de kernels Triton frente a PyTorch puro: el despacho automático entre `fla-core` y el solver WY permite medir corrección numérica y rendimiento en distintas plataformas (CUDA, ROCm, CPU, MPS).
-- Prototipado de tokenizadores de 65k en `uint16`: útil para validar la fertilidad del BPE en inglés, alemán y código frente a vocabularios de 50k.
-- Base para fine-tuning futuro: una vez publicados los checkpoints, la licencia Apache 2.0 y el soporte de `transformers` facilitarían ajustes en tareas conversacionales en inglés y alemán.
+- Investigacion en arquitecturas hibridas: el modelo sirve como banco de pruebas reproducible para comparar Gated DeltaNet frente a atencion completa en un mismo nucleo con pesos compartidos, usando los tests de invariantes incluidos.
+- Experimentos de pesos compartidos en bucle: permite estudiar el efecto de `loop_film_attn`, `loop_emb` y `loop_alpha` sobre la profundidad efectiva (20 capas fisicas frente a 28 efectivas) sin necesidad de un checkpoint entrenado.
+- Entrenamiento descentralizado tipo DiLoCo: el layout dividido `model_bf16.safetensors` + `engram_bf16.safetensors` con offload a CPU esta disenado para contribuyentes con GPUs de consumidor y ancho de banda de subida limitado.
+- Integracion cliente/servidor: la model card indica que se puede instanciar desde configuracion (`AutoModelForCausalLM.from_config(cfg, trust_remote_code=True)`) para probar pipelines de servicio antes de que existan pesos.
+- Evaluacion de tokenizadores BPE de 65k: el tokenizador `uint16`-nativo permite medir fertilidad en ingles, aleman y codigo frente a tokenizadores de 50k, sin sobrecoste de almacenamiento.
+- Prototipado de memoria lexica Engram: util para investigar el impacto de tablas hash de 2/3-gramas de 350M de parametros inyectadas en capas tempranas y su interaccion con el gradiente.
+- Pruebas de portabilidad de kernels: el despacho automatico entre Triton (`fla-core`) y el solver WY en PyTorch puro permite validar comportamiento en CUDA, ROCm, CPU y MPS.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. Al no existir pesos entrenados, no hay métricas de MMLU, HumanEval, GSM8K ni de ninguna otra evaluación.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no contiene pesos entrenados, por lo que no existen metricas de MMLU, HumanEval, GSM8K ni de ninguna otra tarea.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma empírica. Como referencia teórica a partir del recuento de parámetros, el núcleo de ~649,62M en BF16 ocuparía aproximadamente 1,3 GB y la tabla Engram de ~350M otros ~0,7 GB; con cuantización a 8 bits el conjunto rondaría 1 GB y a 4 bits unos 0,5 GB, sin contar caché KV ni activaciones. Estas cifras son estimaciones de cálculo, no medidas publicadas.
-- GPU recomendadas: no disponibles. El diseño declara compatibilidad con AMD ROCm y NVIDIA CUDA de consumo, y despacho a kernels Triton de `fla-core` en GPUs compatibles.
-- Cabe en GPU de consumo: previsiblemente sí por tamaño, pero no hay validación publicada; la opción `set_engram_cpu_offload(True)` está pensada precisamente para GPUs con poca VRAM.
-- Opciones de despliegue: `transformers` con `trust_remote_code=True` (instanciación desde configuración). No se documentan soportes para vLLM, llama.cpp, Ollama ni TGI, y sin pesos publicados no son aplicables.
-- Latencia y throughput: no disponibles.
-- Reducción de caché KV: la model card afirma una reducción de ~67% frente a un transformer denso de 36 capas gracias a la hibridación DeltaNet/GQA.
+- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa a partir del recuento de parametros, en BF16 el modelo completo (~1.01B) requeriria del orden de 2 GB de pesos mas overhead de activaciones y KV cache; con la tabla Engram (350M) descargada a CPU mediante `set_engram_cpu_offload(True)`, el nucleo (~661M) ocuparia aproximadamente 1,3 GB en BF16.
+- GPU recomendadas: no especificadas por el autor. El diseno apunta a hardware de consumidor con AMD ROCm o NVIDIA CUDA; los kernels Triton de `fla-core` requieren GPU compatible con Triton.
+- GPU de consumidor: por tamano, el modelo deberia caber en GPUs de consumidor con 4-8 GB de VRAM en BF16 o cuantizado, aunque no hay validacion publicada.
+- Opciones de despliegue: la libreria declarada es `transformers` con `trust_remote_code=True`. No se mencionan vLLM, llama.cpp, Ollama ni TGI; los pesos en formato GGUF no estan disponibles.
+- Latencia y throughput: no disponibles. No hay pesos entrenados ni mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-No hay datos de rendimiento del modelo, por lo que la comparación se limita a parámetros, contexto y licencia frente a alternativas de tamaño ~1B.
+| Modelo | Parametros | Contexto | Arquitectura | Licencia | Estado |
+|---|---|---|---|---|---|
+| Crowd-v1.7 | ~1.01B (661M nucleo + 350M Engram) | 4.096 nativo / 16.384 max | Looped transformer + Gated DeltaNet 3:1 + Engram | Apache 2.0 | Vista previa sin pesos |
+| Qwen2.5-1.5B | ~1.5B | 32.768 | Transformer denso GQA | Apache 2.0 | Publicado con pesos |
+| Llama 3.2 1B | ~1.2B | 128.000 | Transformer denso GQA | Llama Community License | Publicado con pesos |
+| Mamba-2 (referencia hibrida) | variable | variable | SSM puro | Apache 2.0 | Publicado con pesos |
 
-| Modelo | Parametros | Contexto | Licencia | Estado |
-|---|---|---|---|---|
-| Crowd-v1.7 | ~1,00B (649,62M nucleo + 349,99M Engram) | 4.096 nativos / 16.384 max | Apache 2.0 | Vista previa de arquitectura, sin pesos |
-| Llama 3.2 1B | ~1,24B | 128.000 | Llama 3.2 Community License | Pesos publicados |
-| Qwen2.5-1.5B | ~1,54B | 32.768 | Apache 2.0 | Pesos publicados |
-| Gemma 2 2B | ~2,6B | 8.192 | Gemma Terms of Use | Pesos publicados |
-
-La comparación de rendimiento no está disponible porque Crowd-v1.7 carece de checkpoints entrenados y de evaluaciones publicadas.
+No hay datos de rendimiento del modelo para comparar. La comparativa se limita a parametros, contexto y licencia; el resto de modelos citados son referencias de categoria, no alternativas equivalentes en disponibilidad, ya que Crowd-v1.7 no tiene checkpoints entrenados.
 
 ## Limitaciones y advertencias
 
-- No existen pesos entrenados: `AutoModelForCausalLM.from_pretrained("CrowdGPT/Crowd-v1.7")` fallará hasta que se suban checkpoints. El modelo no puede usarse para inferencia real.
-- Los hiperparámetros de arquitectura, proporciones de capas, tamaño del Engram y valores de optimizador y códec son tentativos y pueden cambiar antes del preentrenamiento comunitario.
-- No hay datos de entrenamiento, composición del corpus, número de tokens ni uso de RLHF/DPO, por lo que no se pueden evaluar sesgos ni calidad esperada.
-- Riesgo de alucinación: no evaluable sin pesos; en cualquier caso, un modelo de ~1B sin ajuste por preferencias presenta riesgo alto en tareas factuales.
-- Idiomas limitados a inglés, alemán y código; no se declara soporte de español.
-- Contexto nativo de 4.096 tokens; aunque `max_position_embeddings` es 16.384, no hay evidencia de calidad en longitudes superiores a las nativas.
-- La licencia Apache 2.0 permite uso comercial, pero el código personalizado (`trust_remote_code=True`) debe auditarse antes de ejecutarlo en entornos de producción.
-- El despacho a kernels Triton de `fla-core` depende de versiones compatibles de CUDA/ROCm; en entornos incompatibles se usa el solver en PyTorch puro, con rendimiento presumiblemente inferior.
-- La tabla Engram añade 350M de parámetros con `weight_decay = 0.0`; su impacto real en calidad no está medido.
-- Etiqueta explícita de la model card: architecture-preview y work-in-progress.
+- No hay pesos entrenados publicados: `AutoModelForCausalLM.from_pretrained("CrowdGPT/Crowd-v1.7")` fallara hasta que se suban checkpoints. Solo es instanciable desde configuracion.
+- Los hiperparametros, ratios de capas, tamano de Engram y valores por defecto de optimizador y codec son tentativos y pueden cambiar antes del entrenamiento.
+- El contexto nativo de entrenamiento es de 4.096 tokens; el maximo de 16.384 depende de RoPE y no esta validado empiricamente.
+- Cobertura de idiomas limitada a ingles, aleman y codigo; no se declara soporte de castellano.
+- No se declara soporte de tool calling, agentes, vision ni audio.
+- La recurrencia de Gated DeltaNet requiere float32 interno, lo que puede afectar al rendimiento en inferencia de baja precision.
+- El uso de `trust_remote_code=True` implica ejecutar codigo personalizado del autor; conviene auditar `modeling_crowd_v1_7.py` antes de desplegarlo.
+- No se han publicado evaluaciones de sesgos, alucinacion ni seguridad.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo no es funcional para produccion al carecer de pesos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/CrowdGPT/Crowd-v1.7
+- Repositorio en Hugging Face: https://huggingface.co/CrowdGPT/Crowd-v1.7
 - Repositorio del constructor de dataset y tokenizador: https://github.com/drluc1/CrowdGPT-Dataset-Builder
-- No se han encontrado en la información disponible otros enlaces a papers, blogs, repositorios o demos.
+- No se han encontrado otros enlaces (papers, blogs, demos) en la informacion disponible.

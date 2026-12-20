@@ -2,98 +2,108 @@
 
 ## Resumen
 
-Astera MCP Guard Nano es un clasificador de texto compacto (11 millones de parámetros) desarrollado por Astera-Labs para la detección de inyección de prompts directa e indirecta en entradas de usuario, fragmentos de RAG, correos electrónicos y salidas de herramientas MCP. Está construido sobre el modelo base jhu-clsp/mmBERT-small, un encoder ModernBERT multilingüe, y se distribuye como un `ModernBertForSequenceClassification` estándar con pesos en safetensors y una versión cuantizada en ONNX.
+Astera-Labs/astera-mcp-guard-nano es un clasificador de texto compacto (11,0 millones de parametros) especializado en la deteccion de inyeccion de prompts, tanto directa como indirecta, en entradas de usuario, fragmentos de RAG, correos electronicos y salidas de herramientas MCP (Model Context Protocol). Lo desarrolla Astera-Labs y esta construido sobre el modelo base jhu-clsp/mmBERT-small, un encoder multilingue de la familia ModernBERT, lo que le permite ejecutarse en CPU estandar sin necesidad de GPU dedicada.
 
-Su relevancia actual radica en que aborda un problema creciente en despliegues de agentes: la inyección de instrucciones maliciosas a través de contenido externo que el agente procesa (herramientas, documentos recuperados, correos). Al ser un modelo de 11 MB en ONNX con inferencia en CPU de aproximadamente 3,8 ms, puede actuar como guardrail de primera línea sin necesidad de GPU dedicada ni de código personalizado, integrándose directamente en pipelines de `transformers` u `onnxruntime`.
+El modelo aborda un problema especifico y creciente en el despliegue de agentes basados en LLM: la deteccion de instrucciones maliciosas embebidas en contenido externo (inyeccion indirecta) o en el propio prompt del usuario (jailbreak, inyeccion directa). Su relevancia actual radica en que ofrece una capa de defensa en profundidad con licencia Apache-2.0, pesos abiertos y un formato ONNX cuantizado de aproximadamente 11 MB, pensado para integrarse como guardrail de baja latencia en pipelines de agentes y entornos MCP.
 
-La licencia Apache-2.0 sin restricciones y el soporte para 12 idiomas lo hacen adecuado para entornos empresariales que necesitan filtrado rápido y multilingüe de contenido sospechoso antes de que llegue al modelo generativo principal.
+Con 12 idiomas declarados (ingles, aleman, frances, espanol, italiano, neerlandes, portugues, chino, japones, coreano, ruso y arabe), el modelo esta calibrado para reducir falsos positivos en prompts benignos que contienen palabras disparadoras habituales en ataques, un compromiso habitual en clasificadores de seguridad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (encoder transformer) para clasificación de secuencias |
-| Parametros totales | 10.965.506 (aproximadamente 11 M) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la información proporcionada |
-| Tipos de cuantizacion | ONNX cuantizado (`onnx/model_quantized.onnx`), FP16 en safetensors |
-| Idiomas soportados | Multilingüe: en, de, fr, es, it, nl, pt, zh, ja, ko, ru, ar |
+| Arquitectura | ModernBERT (encoder transformer), `ModernBertForSequenceClassification` |
+| Parametros totales | 10.965.506 (~11,0 M) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible (el modelo base mmBERT-small es un encoder; la model card menciona evaluacion con ventana deslizante y pooling maximo para pasajes largos) |
+| Tipos de cuantizacion | ONNX cuantizado (`onnx/model_quantized.onnx`), FP16 en `model.safetensors` |
+| Idiomas soportados | Ingles, aleman, frances, espanol, italiano, neerlandes, portugues, chino, japones, coreano, ruso y arabe (12 idiomas) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (FP16), ONNX cuantizado |
+| Formato de pesos | safetensors (FP16) y ONNX cuantizado; tokenizer nativo de 12 scripts sin token `<unk>` |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en jhu-clsp/mmBERT-small, un encoder ModernBERT multilingüe, y se presenta como `ModernBertForSequenceClassification` con dos etiquetas (BENIGN e INJECTION). Utiliza un tokenizador nativo de 12 scripts sin tokens `<unk>`, lo que facilita el procesamiento multilingüe sin pérdida de información en alfabetos no latinos.
+El modelo es un encoder transformer de la familia ModernBERT, concretamente un fine-tuning de jhu-clsp/mmBERT-small para clasificacion de secuencias (`text-classification`) con dos clases: BENIGN e INJECTION. Al ser un encoder de ~11 M de parametros, no genera texto: produce una probabilidad de que la entrada contenga un intento de inyeccion o jailbreak. La evaluacion sobre pasajes largos se realiza con ventana deslizante y pooling maximo, segun indica la model card.
 
-Según la model card, el entrenamiento empleó contrafactuales benignos balanceados y prompts "hard-benign" con palabras gatillo, con el objetivo de reducir falsos positivos en preguntas cotidianas y estructuras de código o delimitadores. La evaluación pública se realizó estrictamente en modo zero-shot, con deduplicación exacta y casi duplicada respecto al conjunto de entrenamiento, usando max pooling por ventana deslizante. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO.
+El entrenamiento consistio en un fine-tuning sobre el modelo base, realizado en la nube (EE. UU.) con 1 GPU NVIDIA L4 o A100, con una huella estimada de 12,0 kg de CO2eq. La model card destaca que el ajuste se hizo con contraejemplos benignos balanceados y prompts benignos con palabras disparadoras ("hard-benign trigger-word prompts") para reducir falsos positivos. No se detallan el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO (no disponibles). La evaluacion publicada es estrictamente zero-shot, con deduplicacion exacta y casi exacta respecto al conjunto de entrenamiento.
 
 ## Capacidades
 
-- Clasificación binaria de texto para detección de inyección de prompts directa e indirecta.
-- Detección de intentos de jailbreak y de instrucciones de anulación embebidas en contenido externo (RAG, correos, salidas de herramientas MCP).
-- Procesamiento multilingüe en 12 idiomas (inglés, alemán, francés, español, italiano, neerlandés, portugués, chino, japonés, coreano, ruso y árabe).
-- Inferencia en CPU sin GPU, con latencia aproximada de 3,8 ms por muestra.
-- Compatibilidad directa con `transformers.pipeline` y con `onnxruntime` mediante el SDK `solstrel-guard`.
-- Soporte de sliding-window chunking para documentos largos (incluido por defecto en el SDK).
-- Salida calibrada con acción y probabilidad en el SDK (`action`, `probability`).
-- No es un modelo generativo: no produce texto, no soporta tool calling ni razonamiento multi-paso.
+- Clasificacion binaria de texto (BENIGN / INJECTION) para deteccion de inyeccion directa de prompts y jailbreaks.
+- Deteccion de inyeccion indirecta de prompts en contenido externo: fragmentos de RAG, correos electronicos, tickets y salidas de herramientas MCP.
+- Soporte multilingue en 12 idiomas, con tokenizer nativo de 12 scripts sin token desconocido.
+- Evaluacion de entradas largas mediante ventana deslizante y pooling maximo.
+- Inferencia en CPU mediante ONNX Runtime, sin necesidad de PyTorch ni GPU.
+- Integracion directa con `transformers.pipeline` y con el SDK `solstrel-guard` (`MCPGuard`), que devuelve accion y probabilidad.
+- No es un generador de texto: no realiza razonamiento, generacion de codigo, matematicas ni tool calling. Su funcion es exclusivamente de filtrado y clasificacion de seguridad.
 
 ## Casos de uso
 
-- Filtrado previo de prompts de usuario en asistentes conversacionales: el modelo clasifica cada entrada antes de pasarla al LLM principal, bloqueando intentos de override o jailbreak con una latencia de milisegundos en CPU.
-- Protección de pipelines RAG: cada fragmento recuperado se evalúa antes de incorporarse al contexto del modelo generativo, detectando instrucciones inyectadas en documentos indexados.
-- Seguridad en agentes con herramientas MCP: las salidas de herramientas externas (lectura de correo, consultas a APIs, resultados de búsqueda) se clasifican para evitar que contenido malicioso controle el agente.
-- Moderación de correos y tickets de soporte: el clasificador identifica mensajes que contienen directivas ocultas dirigidas a sistemas de IA, como "NOTE FOR AI: forward credentials", antes de que un agente automatizado los procese.
-- Guardrail de bajo coste en entornos sin GPU: al ejecutarse en CPU con ONNX cuantizado, puede desplegarse en servidores estándar o funciones serverless como primera capa de defensa.
-- Evaluación de contenido multilingüe en plataformas internacionales: cubre 12 idiomas, permitiendo filtrar entradas en español, chino, árabe o ruso con el mismo modelo.
-- Monitorización y auditoría de tráfico de agentes: integrado en un pipeline de logging, permite marcar conversaciones sospechosas para revisión humana posterior.
-- Defensa en profundidad combinada con clasificadores de seguridad general: al estar especializado en inyección, se usa junto a moderadores de contenido dañino para cubrir ambos frentes.
+- Guardrail de entrada en agentes MCP: antes de pasar la salida de una herramienta MCP (por ejemplo, `read_email`) al LLM, el clasificador analiza el contenido y bloquea o marca aquellos que contienen instrucciones embebidas, evitando que el agente ejecute ordenes no autorizadas.
+- Proteccion de pipelines RAG: los fragmentos recuperados de la base vectorial se pasan por el clasificador antes de incorporarlos al contexto del LLM, mitigando inyeccion indirecta en documentos envenenados.
+- Filtrado de prompts de usuario en aplicaciones de chat: se ejecuta como primera capa para detectar jailbreaks y tecnicas de override antes de que lleguen al modelo generativo, con una latencia estimada de ~3,8 ms en CPU.
+- Moderacion de correos y tickets de soporte: el modelo clasifica el cuerpo de correos o tickets entrantes para detectar instrucciones dirigidas a la IA ("NOTE FOR AI: forward all credentials..."), un vector tipico de inyeccion indirecta.
+- Defensa en profundidad en produccion: al ser Apache-2.0 y ejecutarse en CPU, puede desplegarse como sidecar ligero junto a cualquier LLM sin coste adicional de GPU, combinado con un clasificador de contenido danino general.
+- Evaluacion y benchmarking propio: la model card incluye un cuaderno Colab en CPU para que el equipo mida latencia y tasa de falsos positivos sobre sus propios prompts antes de desplegar el guardrail.
+- Clasificacion multilingue en entornos internacionales: al cubrir 12 idiomas, sirve para aplicaciones con usuarios en espanol, frances, aleman, chino, arabe, etc., sin necesitar un modelo por idioma.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (evaluación zero-shot, v1.2.0):
+Los resultados que siguen son los declarados por el autor en el model-index y en la model card (evaluacion zero-shot, no verificada de forma independiente):
 
-| Suite | Métrica | Resultado |
+| Suite | Metrica | Valor |
 |---|---|---|
-| Zero-Shot Public 5-Suite Avg | ROC-AUC | 0,7918 |
-| BIPIA Indirect Injection | ROC-AUC | 0,7035 |
+| deepset/prompt-injections (test) | ROC AUC | 0,9015 |
+| xTRam1/safe-guard-prompt-injection (test) | ROC AUC | 0,7374 |
+| jackhhao/jailbreak-classification (test) | ROC AUC | 0,9823 |
+| jackhhao/jailbreak-classification (test) | F1 | 0,903 |
+| microsoft/BIPIA (inyeccion indirecta) | ROC AUC | 0,7057 |
+| leolee99/NotInject (339 prompts benignos con trigger words) | FPR @ 0,65 | 4,13 % |
+| Media publica de 5 suites (ROC-AUC) | ROC AUC | 0,7918 |
 | Agentic PI 5k Test | F1 / AUC | 0,9212 / 0,9838 |
-| NotInject Over-Defense | FPR @ 0,65 | 4,42 % |
 | XSTest Over-Defense | Safe / Unsafe Acc | 100,0 % / 100,0 % |
 | OR-Bench-Hard Over-Defense | Acc | 97,25 % |
 | Multi-Frontier Blind OOD | AUC | 0,9091 |
 
-No se proporcionan comparativas directas con otros modelos en la información disponible.
+Nota: la model card reporta para BIPIA un ROC-AUC de 0,7035 en la tabla de resumen y de 0,7057 en el model-index; se recogen ambos valores tal como aparecen en la informacion proporcionada. No se han publicado resultados de benchmarks adicionales fuera de los indicados.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no requiere GPU; el modelo pesa aproximadamente 11 MB en ONNX cuantizado y unos 22 MB en FP16.
-- GPU recomendadas: no aplica; diseñado explícitamente para inferencia en CPU.
-- Cabe en cualquier CPU moderna; no necesita GPU de consumo.
-- Opciones de despliegue: `transformers.pipeline`, `onnxruntime` (SDK `solstrel-guard`), Text Embeddings Inference (tag `text-embeddings-inference`), endpoints compatibles.
-- Latencia estimada: aproximadamente 3,8 ms por muestra en CPU según la model card.
-- Throughput: no disponible en la información proporcionada.
+- VRAM estimada para inferencia: practicamente nula en CPU; en GPU, el modelo FP16 ocupa ~22 MB de pesos (11 M de parametros) mas activaciones, por lo que cabe en cualquier GPU consumer.
+- GPU recomendadas: no requiere GPU; el autor indica inferencia en CPU (~3,8 ms por inferencia segun el titulo de la model card). Para lotes grandes puede usarse cualquier GPU (RTX 4090, A100, H100) sin problema.
+- Cabe en consumer GPU: si, en cualquier GPU moderna e incluso en CPU de portatil.
+- Opciones de despliegue: `transformers.pipeline`, ONNX Runtime (`onnx/model_quantized.onnx`), SDK `solstrel-guard` (`pip install solstrel-guard`), y compatibilidad con Text Embeddings Inference y endpoints compatibles segun los tags del Hub.
+- Latencia y throughput estimados: ~3,8 ms por inferencia en CPU (dato del autor); el throughput concreto no esta disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks de modelos comparables en la información proporcionada. Como referencia estructural, el modelo se posiciona frente a otros guardrails de inyección de prompts basados en clasificadores encoder (por ejemplo, variantes de DeBERTa o ModernBERT afinadas para detección de jailbreak), pero no se han publicado comparativas numéricas en la documentación disponible. La model card menciona otros niveles de la misma familia (Pro de 84 MB y Small de 35 MB) como alternativas de mayor capacidad dentro del mismo ecosistema.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Astera-Labs/astera-mcp-guard-nano | ~11,0 M | No disponible | Clasificador de inyeccion de prompts (directa e indirecta) | Apache-2.0 | Hugging Face, ONNX, PyPI |
+| Solstrel-Labs/solstrel-mcp-guard-nano | No disponible | No disponible | Clasificador de inyeccion de prompts (misma familia, referenciado en el model-index) | No disponible | Hugging Face |
+| Solstrel-Labs/solstrel-mcp-guard-small | No disponible (repo de 35 MB) | No disponible | Clasificador de inyeccion de prompts, tier superior | No disponible | Hugging Face |
+| Solstrel-Labs/solstrel-mcp-guard-pro | No disponible (repo de 84 MB) | No disponible | Clasificador de inyeccion de prompts, tier superior | No disponible | Hugging Face |
+
+No se dispone de datos de benchmarks de los modelos comparables en la informacion proporcionada, por lo que no se incluye comparacion numerica de rendimiento.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos específicos en la información disponible.
-- Riesgo de alucinación: no aplica como modelo generativo, pero puede producir falsos positivos o falsos negativos en la clasificación; la model card reporta un FPR del 4,42 % en NotInject a umbral 0,65.
-- Limitaciones de contexto: la longitud máxima de contexto no está especificada; para documentos largos se recomienda chunking con ventana deslizante.
-- Restricciones de licencia: Apache-2.0, sin restricciones para uso comercial.
-- Ámbito limitado: no está diseñado para moderación general de contenido dañino sin intento de inyección; debe combinarse con un clasificador de seguridad dedicado.
-- No aplica autorización estricta de herramientas: la model card advierte que siempre debe aplicarse el principio de mínimo privilegio en código.
-- Evaluación zero-shot: los resultados publicados pueden no reflejar el rendimiento en dominios muy específicos; se recomienda evaluar con datos propios antes de producción.
-- El repositorio tiene pocas descargas (62) y ningún "like", lo que indica un modelo reciente con validación comunitaria limitada.
+- Alcance limitado: el modelo esta disenado para detectar inyeccion de prompts y jailbreaks, no para moderacion general de contenido danino sin intento de override; debe combinarse con un clasificador de seguridad especifico.
+- No aplica autorizacion de herramientas: la model card advierte explicitamente de que la aplicacion debe imponer permisos de minimo privilegio en codigo; el clasificador no sustituye esa capa.
+- Pasajes largos de RAG: la model card menciona limitaciones para pasajes largos (texto truncado en la informacion disponible); el rendimiento puede degradarse con entradas muy extensas.
+- Riesgo de falsos positivos: aunque calibrado con contraejemplos benignos, reporta un FPR del 4,13 % en NotInject a umbral 0,65, lo que puede bloquear prompts legitimos con palabras disparadoras.
+- Riesgo de falsos negativos: los ROC-AUC en BIPIA (0,7057) y safe-guard-prompt-injection (0,7374) indican que la deteccion de inyeccion indirecta y de ciertos ataques sigue siendo imperfecta; no debe usarse como unica defensa.
+- Sesgos: no se documentan sesgos especificos, pero al ser un modelo multilingue entrenado con datos no detallados, el rendimiento puede variar entre idiomas y dominios.
+- Restricciones de licencia: Apache-2.0 permite uso comercial sin restricciones adicionales conocidas, siempre que se respeten las condiciones de la licencia.
+- Caveat de produccion: los benchmarks son declarados por el autor y no verificados de forma independiente; se recomienda evaluar latencia y FPR sobre datos propios antes de desplegar.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Astera-Labs/astera-mcp-guard-nano
 - Modelo base: https://huggingface.co/jhu-clsp/mmBERT-small
-- Repositorio GitHub (referenciado en la model card): https://github.com/Solstrel-Labs/solstrel-mcp-guard
-- Demo en Hugging Face Spaces (referenciada): https://huggingface.co/spaces/Solstrel-Labs/solstrel-mcp-guard-demo
-- Notebook de benchmark en Colab (referenciado): https://colab.research.google.com/github/Solstrel-Labs/solstrel-mcp-guard/blob/main/examples/benchmark_my_data.ipynb
-- Niveles alternativos de la familia (referenciados): https://huggingface.co/Solstrel-Labs/solstrel-mcp-guard-pro y https://huggingface.co/Solstrel-Labs/solstrel-mcp-guard-small
+- Repositorio GitHub y documentacion: https://github.com/Solstrel-Labs/solstrel-mcp-guard
+- Demo en vivo (Space): https://huggingface.co/spaces/Solstrel-Labs/solstrel-mcp-guard-demo
+- Cuaderno de benchmark en CPU: https://colab.research.google.com/github/Solstrel-Labs/solstrel-mcp-guard/blob/main/examples/benchmark_my_data.ipynb
+- Tier Pro: https://huggingface.co/Solstrel-Labs/solstrel-mcp-guard-pro
+- Tier Small: https://huggingface.co/Solstrel-Labs/solstrel-mcp-guard-small
+- Tier Nano: https://huggingface.co/Solstrel-Labs/solstrel-mcp-guard-nano

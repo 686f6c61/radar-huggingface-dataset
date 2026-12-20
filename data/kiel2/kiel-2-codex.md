@@ -2,52 +2,53 @@
 
 ## Resumen
 
-kiel-2-codex es un modelo multimodal de visión y lenguaje derivado de Qwen/Qwen3-VL-4B-Instruct, publicado por el usuario kiel2 en Hugging Face. Se trata de un fine-tuning mediante adaptadores LoRA (PEFT, entrenado con Unsloth y TRL) orientado a generación de código a partir de imágenes, traducción de layouts y seguimiento de instrucciones técnicas. El modelo base tiene 4.000 millones de parámetros y arquitectura transformer multimodal con codificador visual, aunque la model card no detalla la arquitectura interna.
+kiel-2-codex es un modelo multimodal de vision-lenguaje especializado en generacion de codigo, publicado por el usuario kiel2 en Hugging Face. Se trata de un fine-tuning mediante LoRA sobre Qwen/Qwen3-VL-4B-Instruct, un modelo base de aproximadamente 4.000 millones de parametros con capacidades de vision y lenguaje. El modelo busca combinar percepcion visual avanzada con generacion de codigo, traduccion de disenos o layouts a codigo y seguimiento de instrucciones tecnicas.
 
-El repositorio distribuye tres artefactos: los adaptadores LoRA en la raíz (adapter_model.safetensors), pesos pre-cuantizados en 4 bits en el subdirectorio `4bit/` y pesos completos en 16 bits en `16bit/`. El tamaño total del repositorio es de 34,3 GB, lo que refleja la coexistencia de ambas variantes junto con los adaptadores. La licencia declarada es Apache 2.0, heredada del modelo base.
+El repositorio distribuye tres variantes: pesos cuantizados a 4 bits en el subdirectorio `4bit/`, pesos completos en 16 bits en `16bit/` y los adaptadores LoRA originales en la raiz. El modelo esta etiquetado para generacion de texto y conversacion, con licencia Apache 2.0 heredada del modelo base. Por su enfasis en vision y codigo, resulta relevante para tareas de conversion de capturas de pantalla o maquetas a HTML/CSS, generacion de codigo asistida por imagen y analisis de interfaces.
 
-Su relevancia radica en que combina percepción visual con generación de código en un modelo de 4B parámetros, lo que permite desplegarlo en GPUs de consumo o en instancias con VRAM limitada (la propia model card menciona Tesla T4) para tareas como convertir capturas de interfaz en código, analizar diagramas técnicos o transcribir estructuras de layout. El modelo está etiquetado únicamente en inglés y cuenta con 124 descargas y 1 like en el momento de la consulta.
+La informacion publicada es escasa: no se detallan el numero de tokens de entrenamiento, la composicion del dataset ni resultados de benchmarks, por lo que las cifras no disponibles se indican como tales a lo largo de la ficha.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal vision-language (base Qwen3-VL-4B-Instruct); detalles internos no disponibles |
-| Parametros totales | 4.000 millones (modelo base Qwen3-VL-4B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | 4 bits (subdirectorio `4bit/`) y 16 bits (subdirectorio `16bit/`); adaptadores LoRA en la raiz |
-| Idiomas soportados | Ingles (`en`) |
+| Arquitectura | Transformer multimodal vision-lenguaje (derivada de Qwen3-VL-4B-Instruct) |
+| Parametros totales | ~4.000 millones (heredados del modelo base Qwen3-VL-4B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | 4 bits (pre-cuantizado en `4bit/`) y 16 bits (BF16/FP16 en `16bit/`) |
+| Idiomas soportados | ingles (segun metadatos del repositorio) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (PEFT/LoRA en raiz; pesos completos en `4bit/` y `16bit/`) |
+| Formato de pesos | safetensors (adaptadores LoRA en la raiz; pesos completos en subdirectorios) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3-VL-4B-Instruct, un modelo vision-language de 4.000 millones de parámetros con codificador visual y decoder de lenguaje. Sobre esa base se aplicó un fine-tuning con adaptadores LoRA usando el framework Unsloth junto con Hugging Face TRL y PEFT. La model card no especifica el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de alineación como RLHF o DPO.
+El modelo se construye sobre Qwen/Qwen3-VL-4B-Instruct, un transformer multimodal que procesa imagenes y texto. La adaptacion se realizo mediante fine-tuning con LoRA usando el framework Unsloth junto con Hugging Face TRL y PEFT. El foco declarado del entrenamiento es la generacion de codigo multimodal y el analisis de estructura de layouts, es decir, tareas en las que la entrada incluye imagenes (capturas, maquetas, diagramas) y la salida es codigo o descripcion tecnica.
 
-El foco declarado del ajuste es la generación de código multimodal y el análisis estructural de layouts. El repositorio conserva los adaptadores LoRA originales (`adapter_model.safetensors`) además de las versiones fusionadas y cuantizadas, lo que permite tanto cargar el adaptador sobre el modelo base como usar directamente los pesos empaquetados. No se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
+No se especifican en la model card el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o decodificacion especulativa. Tampoco se detalla la longitud de contexto efectiva ni innovaciones tecnicas adicionales mas alla del uso de LoRA sobre el modelo base. El repositorio incluye tanto los adaptadores LoRA como los pesos fusionados en 4 y 16 bits, lo que permite elegir entre reutilizar el adaptador o cargar directamente los pesos completos.
 
 ## Capacidades
 
-- Generación de código a partir de imágenes: la model card indica que el modelo "bridges advanced visual perception with deep code generation", es decir, convierte información visual en código.
-- Traducción de layouts: análisis de estructuras visuales (interfaces, diagramas) y su traducción a representaciones técnicas.
-- Seguimiento de instrucciones técnicas complejas en contexto multimodal.
-- Comprensión de imágenes y texto combinados (visión multimodal heredada de Qwen3-VL).
-- Generación de texto general y razonamiento, heredados del modelo base.
-- Capacidades multilingües: limitadas al inglés según la etiqueta de idioma del repositorio.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades especiales (modo thinking, audio, etc.): no disponible en la información proporcionada.
+- Generacion de texto y conversacion multi-turno en ingles.
+- Generacion de codigo a partir de entradas visuales o textuales (el foco declarado del fine-tuning).
+- Traduccion de layouts y maquetas visuales a codigo (por ejemplo, capturas de interfaz a HTML/CSS).
+- Analisis de estructura visual y seguimiento de instrucciones tecnicas.
+- Procesamiento multimodal: entrada de imagenes junto con texto.
+- Capacidades de razonamiento y codigo heredadas del modelo base Qwen3-VL-4B-Instruct.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no confirmado explicitamente; depende de las capacidades heredadas del modelo base.
+- Capacidades multilingues: limitadas al ingles segun los metadatos del repositorio.
+- Modo de razonamiento extendido (thinking mode), vision o audio adicionales: no disponible.
 
 ## Casos de uso
 
-- Conversión de capturas de interfaz a código frontend: el modelo recibe una imagen de una pantalla o mockup y genera el código HTML/CSS o de componente correspondiente, aprovechando su especialización en generación de código multimodal.
-- Digitalización de diagramas técnicos: a partir de una imagen de un diagrama de arquitectura o de flujo, el modelo puede generar representaciones textuales o código que reproduzca la estructura, gracias a su enfoque en análisis de layouts.
-- Asistencia en documentación técnica: extraer información de capturas de documentación, tablas o esquemas y convertirla en fragmentos de código o documentación estructurada.
-- Prototipado rápido en entornos con VRAM limitada: la variante de 4 bits permite ejecutar el modelo en GPUs de consumo o Tesla T4, adecuado para equipos de desarrollo sin acceso a GPUs de datacenter.
-- Automatización de tareas de OCR estructurado con salida en código: transcribir formularios, tablas o paneles visuales a estructuras de datos o código de parsing.
-- Evaluación e investigación en modelos vision-language pequeños: con 4B parámetros y licencia Apache 2.0, sirve como base para experimentos de fine-tuning adicional o comparativas de eficiencia en tareas de visión-código.
-- Integración en pipelines de revisión de UI: analizar capturas de aplicaciones para detectar discrepancias entre el diseño y la implementación, generando sugerencias de código correctivo.
+- Conversion de maquetas a codigo frontend: el modelo puede recibir una captura de pantalla o diseno de interfaz y generar el HTML, CSS o componentes correspondientes, aprovechando su entrenamiento especifico en traduccion de layouts a codigo.
+- Asistencia de desarrollo basada en imagenes: un desarrollador puede adjuntar una captura de un error, un diagrama de arquitectura o un esquema de base de datos y pedir al modelo que genere el codigo o la explicacion tecnica asociada.
+- Generacion de codigo en pipelines de documentacion: el modelo puede transformar diagramas o figuras tecnicas en fragmentos de codigo o ejemplos reproducibles para documentacion de proyectos.
+- Prototipado rapido de interfaces: a partir de bocetos o wireframes, el modelo puede producir esqueletos de codigo para validar ideas antes de invertir en desarrollo completo.
+- Analisis de capturas de interfaz para tareas de QA: el modelo puede describir elementos visuales y sugerir codigo de automatizacion o selectores para pruebas.
+- Extraccion de informacion estructurada desde imagenes: el modelo puede leer diagramas o tablas en imagenes y devolver representaciones en codigo o formato estructurado, util en tareas de ingenieria inversa de especificaciones.
+- Despliegue en entornos con VRAM limitada: gracias a la variante pre-cuantizada a 4 bits, el modelo puede ejecutarse en GPUs de consumo o en instancias como Tesla T4 para prototipos y pruebas.
 
 ## Benchmarks y rendimiento
 
@@ -55,30 +56,30 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: la variante de 4 bits está pensada para configuraciones de baja VRAM como una Tesla T4 (16 GB); la variante de 16 bits requiere aproximadamente 8-10 GB solo para pesos, más overhead de activaciones y del codificador visual.
-- GPU recomendadas: la model card menciona explícitamente la Tesla T4 para la versión 4 bits; la versión 16 bits apunta a GPUs de mayor VRAM para entrenamiento e inferencia (no se especifican modelos concretos).
-- Cabe en GPU de consumo: sí, la variante 4 bits es adecuada para GPUs de consumo con 8-16 GB de VRAM; la variante 16 bits puede caber en GPUs de 12-16 GB con cuantización adicional o en GPUs de 24 GB (RTX 3090/4090) con margen.
-- Opciones de despliegue: carga directa con Hugging Face `transformers` mediante `AutoModelForVision2Seq` y `AutoProcessor`, especificando el subdirectorio `4bit` o `16bit`. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- VRAM estimada para inferencia: no disponible de forma explicita; por el tamano del modelo base (~4.000 millones de parametros), la variante de 16 bits requiere aproximadamente 8-10 GB de VRAM y la variante de 4 bits aproximadamente 3-4 GB, estimaciones orientativas no confirmadas por el autor.
+- GPU recomendadas: la model card menciona que la variante 4 bits es adecuada para configuraciones de baja VRAM como una Tesla T4 o GPUs de consumo; la variante 16 bits esta pensada para GPUs de mayor VRAM para entrenamiento e inferencia.
+- Cabe en GPU de consumo: si, en principio con la variante de 4 bits en GPUs como RTX 3060/4060 o superiores, segun la estimacion anterior no confirmada.
+- Opciones de despliegue: carga mediante Hugging Face `transformers` con `AutoModelForVision2Seq` y `AutoProcessor`, seleccionando el subdirectorio `4bit` o `16bit`. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| kiel-2-codex | 4B (base Qwen3-VL-4B) | No disponible | Apache 2.0 | Hugging Face (PEFT, 4bit/16bit) |
-| Qwen/Qwen3-VL-4B-Instruct | 4B | No disponible | Apache 2.0 | Hugging Face |
-| Modelos vision-language de 4B de otros autores | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| kiel-2-codex | ~4.000 M (base Qwen3-VL-4B) | no disponible | Vision-lenguaje + codigo (fine-tuning LoRA) | Apache 2.0 | Hugging Face, 101 descargas |
+| Qwen/Qwen3-VL-4B-Instruct | ~4.000 M | no disponible en esta ficha | Vision-lenguaje general | Apache 2.0 (segun modelo base) | Hugging Face |
+| Otros modelos de codigo multimodal de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa más directa es con el modelo base Qwen/Qwen3-VL-4B-Instruct, del que hereda arquitectura, tamaño y licencia; kiel-2-codex añade un ajuste LoRA específico para generación de código y análisis de layouts. No se dispone de datos de benchmarks que permitan comparar el rendimiento frente al modelo base ni frente a alternativas de la misma categoría.
+La comparativa se limita al modelo base, ya que no se dispone de datos de rendimiento de kiel-2-codex ni de alternativas concretas en la informacion proporcionada. Frente a Qwen3-VL-4B-Instruct, kiel-2-codex anade un fine-tuning especifico para generacion de codigo y analisis de layouts, pero no se han publicado metricas que cuantifiquen la mejora.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos específicos; al estar entrenado únicamente en inglés, el rendimiento en otros idiomas puede degradarse.
-- Riesgo de alucinación: como todo modelo generativo, puede producir código o descripciones visuales incorrectas; no se han publicado evaluaciones de fiabilidad.
-- Limitaciones de contexto o idioma: la longitud de contexto no está documentada y el soporte multilingüe se limita al inglés según las etiquetas del repositorio.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el usuario debe verificar las condiciones del modelo base Qwen3-VL-4B-Instruct.
-- Caveats para producción: el repositorio tiene un tamaño de 34,3 GB por incluir múltiples variantes; el pipeline no está declarado en Hugging Face; el modelo tiene muy poca tracción (124 descargas, 1 like) y no se han publicado benchmarks, por lo que se recomienda validación propia antes de uso en producción.
-- La model card no documenta el dataset de entrenamiento ni el proceso de evaluación, lo que dificulta estimar su comportamiento fuera de las tareas declaradas.
+- Sesgos conocidos: no disponible; al heredar el modelo base, es probable que arrastre sesgos de Qwen3-VL-4B-Instruct, pero no se documentan.
+- Riesgo de alucinacion: presente como en cualquier modelo generativo; no se han publicado evaluaciones especificas de fiabilidad.
+- Limitaciones de contexto o idioma: el modelo esta etiquetado solo para ingles; la longitud de contexto no esta documentada, lo que dificulta planificar tareas con entradas largas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen3-VL-4B-Instruct por si existieran terminos adicionales.
+- Caveats para produccion: el repositorio tiene muy pocas descargas (101) y likes (1), lo que sugiere un modelo poco validado por la comunidad; no hay benchmarks publicados; la carga requiere seleccionar correctamente el subdirectorio (`4bit` o `16bit`) y usar `AutoModelForVision2Seq`, lo que implica dependencias de `transformers` compatibles con modelos vision-lenguaje; el tamano del repositorio (34,3 GB) indica que contiene multiples copias de pesos.
+- La model card no documenta el proceso de entrenamiento en detalle (dataset, tokens, hiperparametros), lo que limita la reproducibilidad.
 
 ## Enlaces
 

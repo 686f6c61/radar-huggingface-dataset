@@ -2,108 +2,115 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Unbound-BCQ-M es una cuantización en formato BCQ-M (variante media del formato BCQ v3) del modelo nokeepai/Qwen4-35B-A3B-Unbound v1.3, un fine-tune sin censura del Qwen4-35B-A3B de Alibaba. Lo publica el usuario Trecto, que no modifica los pesos en sí sino el formato de almacenamiento: el trabajo de ajuste y atribución corresponde a nokeep labs, y el repositorio incluye su aviso `NOTICE`.
+Qwen4-35B-A3B-Unbound-BCQ-M es una cuantización en formato BCQ-M (nivel medio) del modelo Qwen4-35B-A3B-Unbound v1.3, un fine-tune sin censura de Qwen4-35B-A3B desarrollado por nokeep labs. La ficha corresponde al repositorio Trecto/Qwen4-35B-A3B-Unbound-BCQ-M, que únicamente cambia el formato de los pesos respecto al modelo base; la autoría y la responsabilidad sobre el modelo original recaen en nokeep. Se trata de un modelo de arquitectura MoE (mixture of experts) con 35.000 millones de parámetros totales y aproximadamente 3.000 millones activos por token, según la nomenclatura A3B.
 
-El modelo base es un transformer MoE con 35.000 millones de parámetros totales y unos 3.000 millones activos por token (de ahí "35B-A3B"). Esta build BCQ-M ocupa 12,43 GiB de pesos residentes en GPU, con los expertos enrutados a 2,836 bits por peso (bpw), y está pensada para ejecutarse en la placa AMD BC-250 mediante el runtime PreonStar (`p36`), no en llama.cpp ni en vLLM. Es relevante porque demuestra que un MoE de 35B puede correr a ~100 tokens/s (hasta ~141 con MTP) en hardware de consumo modesto, manteniendo una fidelidad alta frente al profesor BF16 (KL 0,0419 en tokens de asistente).
+El interés de esta build reside en que BCQ-M es un formato propietario orientado a hardware concreto, la placa AMD BC-250, con un presupuesto de pesos residentes en GPU de 12,43 GiB y una tabla PLE (n-gram) de 10,13 GiB mapeada en host. No es un GGUF y solo se ejecuta en el runtime PreonStar (p36). El modelo soporta ocho idiomas (inglés, chino, portugués, español, japonés, coreano, ruso y árabe) y se distribuye bajo licencia Apache 2.0.
 
-La licencia declarada es Apache 2.0, con soporte multilingüe en ocho idiomas (inglés, chino, portugués, español, japonés, coreano, ruso y árabe) y una ventana de contexto de la que no se proporciona dato explícito en la información disponible.
+Esta build está marcada como archivo por el propio autor: para instalaciones nuevas recomienda la versión Unbound 1.4 BCQ-M, construida con la misma receta y el mismo tamaño. La build v1.3 se conserva para comparar directamente con BCQ-S v3.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (con atención, GDN, hyper-connection y router en el trunk; MTP opcional) |
-| Parametros totales | 20.480.458.752 (según metadatos del Hub); el nombre comercial indica 35B |
-| Parametros activos | ~3B (denominación A3B; no se detalla cifra exacta) |
-| Longitud de contexto | no disponible (los benchmarks usan 2K de contexto) |
-| Tipos de cuantizacion | BCQ-M: expertos enrutados a 2,836 bpw (XCOAL + escalas u8 + super-escalas f16); trunk q8r/q6r; head con 72.700 filas calientes q8r + 175.620 filas frías nf4b; PLE en q4 o Q8_0 |
-| Idiomas soportados | en, zh, pt, es, ja, ko, ru, ar (multilingüe) |
-| Licencia | apache-2.0 (con términos de atribución de nokeep en `NOTICE`) |
-| Formato de pesos | BCQ v3 (safetensors por capa + `ple_ngram.bin` / `.gguf` + `mtp.safetensors`); no es GGUF estándar |
+| Arquitectura | MoE (mixture of experts), transformer con atención, GDN (gated delta network), hyper-connection y router; incluye MTP (multi-token prediction) |
+| Parametros totales | 20.480.458.752 según metadatos del Hub; la nomenclatura del modelo indica 35B-A3B (aproximadamente 35.000 millones totales, 3.000 millones activos) |
+| Parametros activos | Aproximadamente 3.000 millones (según nomenclatura A3B; no se detalla en la información disponible) |
+| Longitud de contexto | No disponible (los benchmarks de velocidad se midieron con contexto de 2K) |
+| Tipos de cuantizacion | BCQ-M: expertos enrutados a 2,836 bpw (XCOAL + escalas de grupo u8 + super-escalas f16); trunk en q8r/q6r; lm_head con 72.700 filas calientes q8r y 175.620 frías nf4b; embed_tokens en BF16; PLE en q4 (10,13 GiB) o Q8_0 (variante opcional) |
+| Idiomas soportados | Inglés, chino, portugués, español, japonés, coreano, ruso, árabe y multilingüe |
+| Licencia | Apache 2.0 (con NOTICE de nokeep y sus términos de atribución) |
+| Formato de pesos | BCQ v3 (safetensors por capa: experts_00..39, trunk.safetensors, head.safetensors, mtp.safetensors; más bcq.json, bcq.q8_0.json y ple_ngram.bin) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer con mezcla de expertos: cada token activa una fracción pequeña de los parámetros totales (unos 3B de 35B), lo que reduce el coste de cómputo por token. El trunk incluye capas de atención, GDN (gated delta network), hyper-connection y router, según la descripción de ficheros del repositorio. El modelo base original de Qwen incorpora una actualización de MTP (multi-token prediction) del 7 de diciembre de 2026, que Unbound v1.3 conserva sin cambios (los 31 tensores MTP son idénticos byte a byte), y que se incluye aquí como `mtp.safetensors` para decodificación especulativa.
+El modelo base es un MoE de Qwen4 con expertos enrutados por capa (40 archivos de expertos en esta build), trunk de atención, GDN, hyper-connection y router, además de una cabeza de predicción multi-token (MTP). Unbound v1.3 incorpora la actualización MTP de Qwen del 7 de diciembre de 2026 sin cambios: los 31 tensores MTP son idénticos byte a byte a los de Qwen4-35B-A3B, por lo que mtp.safetensors coincide con el de Qwen4-35B-A3B-BCQ-M.
 
-Sobre entrenamiento no hay datos en la información disponible: no se indica número de tokens, composición del dataset ni si hubo RLHF o DPO en el fine-tune de Unbound. Lo que sí se documenta es el proceso de cuantización: la build BCQ-M destina hasta 12,43 GiB a los expertos enrutados con un esquema XCOAL de códigos, escalas de grupo u8 y super-escalas f16 por fila, y un `lm_head` "bucketed" con 72.700 filas calientes en q8r (seleccionadas para cubrir el 99,5 % de la masa de eval6 y el 99,5 % de una muestra de Wikipedia en 20 idiomas) y 175.620 filas frías en nf4b. La tabla PLE n-gram está en host mmap, en versión q4 (10,13 GiB) o Q8_0 (20,27 GiB).
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO en el modelo base. El fine-tune Unbound elimina las capas de seguridad del Qwen4 original, de modo que el modelo sigue instrucciones dañinas que el Qwen4 stock rechaza. La cuantización BCQ-M destina el presupuesto hasta 12,43 GiB a los expertos enrutados (2,836 bpw frente a 2,670 bpw de BCQ-S) y emplea una cabeza lm_head propia de Unbound con 72.700 filas calientes seleccionadas sobre Qwen4 base (99,5 % de la masa de eval6 y de una masa de Wikipedia en 20 idiomas).
 
 ## Capacidades
 
-- Generación de texto en ocho idiomas (en, zh, pt, es, ja, ko, ru, ar) con head multilingüe propio de Unbound.
-- Razonamiento, matemáticas y código: los benchmarks eval6 cubren dominios de tools, agentic_code, math y chat.
-- Soporte de tool calling y function calling: el dominio "tools" obtiene KL 0,0159 y top-1 97,49 % frente al profesor BF16.
-- Agentes y razonamiento multi-paso: el dominio "agentic_code" obtiene KL 0,0347 y top-1 94,00 %.
-- Decodificación especulativa mediante MTP opcional (`--mtp-draft 5 --mtp-margin 1.0`), que eleva el throughput de ~100 a ~141 tokens/s en BC-250.
-- Modo sin censura ("uncensored"/"unbound"): sigue instrucciones que el Qwen4-35B-A3B original rechaza, sin capa de seguridad añadida.
-- Capacidades de visión y audio: no disponibles en la información proporcionada.
+- Generación de texto y conversación multilingüe en ocho idiomas.
+- Razonamiento y matemáticas (dominio math evaluado con PPL 1,792 frente a 1,803 del profesor BF16).
+- Generación de código y tareas agénticas (dominio agentic_code con KL 0,0347 y top-1 del 94,00 %).
+- Tool calling y function calling (dominio tools con KL 0,0159 y top-1 del 97,49 %).
+- Ejecución de tareas de QA, código y herramientas con pass@1 de 1,0 en las pruebas realizadas en BC-250 (6 tareas de QA, 5 de código, 5 de herramientas, 0 bucles).
+- Predicción multi-token (MTP) para decodificación especulativa, con incremento de velocidad de aproximadamente 40 t/s en BC-250.
+- Modo sin censura: sigue instrucciones que el Qwen4 stock rechaza, sin capa de seguridad añadida.
+- No se mencionan capacidades de visión, audio ni etiquetas think en la información disponible.
 
 ## Casos de uso
 
-- Asistente de código en local para desarrolladores con GPU de consumo: el modelo mantiene KL 0,0347 en el dominio agentic_code y soporta tool calling, por lo que puede integrarse en flujos de edición de código y ejecución de herramientas sin depender de la nube.
-- Atención al cliente multilingüe en entornos controlados: con soporte para ocho idiomas y un head multilingüe específico, puede gestionar conversaciones multi-turno en español, portugués, chino o árabe; requiere una capa de moderación propia por su carácter sin censura.
-- Generación de documentación técnica y resúmenes: el dominio chat obtiene KL 0,0566 y top-1 92,13 %, suficiente para tareas de redacción y resumen con revisión humana.
-- Evaluación de modelos y experimentación en investigación: al ser una cuantización de 2,836 bpw con métricas de fidelidad frente al profesor BF16 publicadas (KL 0,0419 global, top-1 94,41 %), sirve para estudiar el impacto de la cuantización en MoE.
-- Despliegue en hardware de bajo coste (AMD BC-250): el formato BCQ está optimizado para esta placa con Vulkan y el runtime PreonStar, alcanzando ~100 tokens/s sin MTP y ~141 con MTP en contexto de 2K.
-- Automatización de tareas matemáticas y razonamiento: el dominio math obtiene KL 0,0394 y top-1 96,19 %, adecuado para resolución de problemas con verificación posterior.
-- Prototipado de agentes con herramientas: el dominio tools (KL 0,0159) indica que el modelo conserva bien el comportamiento de llamada a funciones tras la cuantización, útil para pipelines de agentes en local.
+- Inferencia local en AMD BC-250: el formato BCQ-M está diseñado específicamente para esta placa, con 12,43 GiB de pesos residentes en GPU y la tabla PLE en host mmap; es el caso de uso principal y el único validado por el autor.
+- Asistente de código en entornos agénticos: el dominio agentic_code obtiene top-1 del 94,00 % y KL de 0,0347 frente al profesor BF16, lo que lo hace adecuado para pipelines de generación y edición de código con llamadas a herramientas.
+- Automatización de tareas con tool calling: el dominio tools alcanza top-1 del 97,49 % y KL de 0,0159, el mejor de los dominios evaluados, por lo que es apto para orquestación de funciones y agentes multi-paso.
+- Razonamiento matemático asistido: el dominio math mantiene PPL de 1,792 (inferior al BF16 de 1,803) y top-1 del 96,19 %, útil para resolución de problemas y verificación de cálculos.
+- Atención al cliente multilingüe: soporta ocho idiomas y conversaciones multi-turno, aunque requiere una capa de moderación propia porque el modelo no tiene filtros de seguridad.
+- Evaluación comparativa de cuantizaciones: al estar construido sobre la misma revisión v1.3 que BCQ-S v3.0, sirve para medir el impacto de la receta BCQ-M frente a BCQ-S en calidad (KL 0,0419 frente a 0,0513) y velocidad.
+- Investigación sobre fine-tunes sin censura: permite estudiar el comportamiento de modelos Unbound en condiciones de cuantización controlada, con métricas de KL y top-1 por dominio publicadas.
 
 ## Benchmarks y rendimiento
 
-Evaluación eval6 sobre tokens de asistente frente al profesor BF16 de Unbound v1.3 (evaluador torch `bcq_eval6.py`, sin cuantización de KV en runtime):
+Evaluación eval6 sobre tokens de turno de asistente, profesor BF16 de Unbound v1.3, top-4096, evaluador torch sin cuantización KV:
 
-| Dominio | Tokens | PPL BF16 | PPL BCQ-M | KL | Top-1 | Top-5 |
-|---|---:|---:|---:|---:|---:|---:|
-| tools | 5.389 | 1,427 | 1,433 | 0,0159 | 97,49 % | 99,98 % |
-| agentic_code | 10.013 | 2,382 | 2,397 | 0,0347 | 94,00 % | 99,75 % |
-| math | 14.916 | 1,803 | 1,792 | 0,0394 | 96,19 % | 99,91 % |
-| chat | 17.080 | 3,157 | 3,177 | 0,0566 | 92,13 % | 99,87 % |
-| Todos los tokens de asistente | 47.398 | 2,278 | 2,283 | 0,0419 | 94,41 % | 99,87 % |
+| Dominio | Tokens | PPL BF16 | PPL BCQ-M | KL | Top-1 | Top-5 | KL BCQ-S |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| tools | 5.389 | 1,427 | 1,433 | 0,0159 | 97,49 % | 99,98 % | 0,0200 |
+| agentic_code | 10.013 | 2,382 | 2,397 | 0,0347 | 94,00 % | 99,75 % | 0,0400 |
+| math | 14.916 | 1,803 | 1,792 | 0,0394 | 96,19 % | 99,91 % | 0,0470 |
+| chat | 17.080 | 3,157 | 3,177 | 0,0566 | 92,13 % | 99,87 % | 0,0714 |
+| Todos los tokens de asistente | 47.398 | 2,278 | 2,283 | 0,0419 | 94,41 % | 99,87 % | 0,0513 |
 
-Comparación con BCQ-S v3.0 del mismo modelo: KL global 0,0513 frente a 0,0419 en BCQ-M (mejora con IC 95 % emparejado [+0,0077, +0,0111]); top-1 93,87 % frente a 94,41 %; PPL de prosa 6,832 frente a 6,775 (BF16: 6,619). El chequeo GPTQ da 0,1167 KLD y 89,3 % top-1, peor que BCQ-M. Pass@1 en BC-250: 1,0 / 1,0 en 6 tareas de QA, 5 de código y 5 de herramientas, con 0 bucles. No medido en esta build: eval6 en el runtime `p36` (en el modelo base dio 0,0539 frente a 0,0531 en torch) ni el chequeo del head multilingüe.
+Otros datos publicados: KL de eval6 assistant de 0,0419 (IC 95 % pareado de la ganancia frente a BCQ-S: [+0,0077, +0,0111]); PPL de prosa eval6 de 6,775 frente a 6,619 del BF16; comprobación GPTQ con KLD de 0,1167 y top-1 del 89,3 %; pass@1 de 1,0/1,0 en 6 tareas de QA, 5 de código y 5 de herramientas en BC-250, con 0 bucles.
 
-Rendimiento en AMD BC-250 (`p36-bench`, contexto 2K, 128 tokens, PreonStar `b329f43`, PLE Q8_0):
+Velocidad en AMD BC-250 (p36-bench, contexto 2K, 128 tokens, PreonStar b329f43, PLE Q8_0, 17-12-2026):
 
 | Decodificación | Unbound BCQ-M (2 repeticiones) |
 |---|---:|
 | MTP desactivado | 99,2–100,4 t/s |
-| MTP activado (`--mtp-draft 5 --mtp-margin 1.0`) | 139,9–141,2 t/s |
+| MTP activado (--mtp-draft 5 --mtp-margin 1.0) | 139,9–141,2 t/s |
+
+No se ha medido eval6 en el runtime p36 para esta build (en el modelo base dio 0,0539 frente a 0,0531 en torch). Tampoco se ejecutó la comprobación de la cabeza multilingüe en esta build.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 12,43 GiB (13.351.920.920 bytes) de pesos residentes en GPU para los expertos enrutados y el trunk/head; la tabla PLE n-gram va en host mmap (10,13 GiB en q4 o 20,27 GiB en Q8_0).
-- GPU objetivo: AMD BC-250 con Vulkan y el runtime PreonStar (`p36`), commit `4882b3d` o posterior (y `9c7d94e` o posterior para la tabla PLE Q8_0).
-- GPU de consumo: el formato BCQ no es GGUF, por lo que no se ejecuta en llama.cpp, Ollama, vLLM ni TGI; no hay datos de compatibilidad con RTX 4090 u otras GPU consumer en la información disponible.
-- Despliegue: exclusivamente PreonStar (`p36`), con opción de MTP para decodificación especulativa.
-- Latencia y throughput: ~99,2–100,4 tokens/s sin MTP y ~139,9–141,2 tokens/s con MTP en BC-250 a 2K de contexto.
+- Pesos residentes en GPU: 12,43 GiB (13.351.920.920 bytes) para BCQ-M; BCQ-S ocupa 11,80 GiB.
+- Tabla PLE en host mmap: 10,13 GiB en q4 (ple_ngram.bin); existe variante Q8_0 (ple_ngram_q8_0.gguf) que requiere PreonStar 9c7d94e o posterior.
+- embed_tokens en BF16 mapeado en host (mmap).
+- Hardware objetivo: placa AMD BC-250; no se proporcionan requisitos para GPU NVIDIA ni para GPUs de consumo convencionales.
+- Runtime obligatorio: PreonStar (p36), commit 4882b3d o posterior (bucketed head). BCQ no es GGUF, por lo que no es compatible con llama.cpp, Ollama, vLLM ni TGI.
+- Rendimiento medido en BC-250: 99,2–100,4 t/s sin MTP y 139,9–141,2 t/s con MTP, con contexto de 2K y 128 tokens generados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Calidad eval6 assistant | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Unbound-BCQ-M (este) | 35B totales / ~3B activos | no disponible | KL 0,0419, top-1 94,41 % (eval6); ~100–141 t/s en BC-250 | apache-2.0 | Hugging Face (BCQ, solo PreonStar) |
-| Qwen4-35B-A3B-Unbound-BCQ (BCQ-S v3.0) | 35B / ~3B | no disponible | KL 0,0513, top-1 93,87 %; 11,80 GiB GPU | apache-2.0 | Hugging Face (BCQ) |
-| Qwen4-35B-A3B-BCQ-M | 35B / ~3B | no disponible | misma receta BCQ-M sobre Qwen4 base | apache-2.0 | Hugging Face (BCQ) |
-| nokeepai/Qwen4-35B-A3B-Unbound (BF16) | 35B / ~3B | no disponible | profesor de referencia (PPL 2,278 en eval6) | apache-2.0 | Hugging Face (safetensors BF16) |
+| Qwen4-35B-A3B-Unbound-BCQ-M (esta build) | ~35B totales / ~3B activos | No disponible | KL 0,0419; top-1 94,41 % | Apache 2.0 | BCQ v3, solo PreonStar |
+| Qwen4-35B-A3B-Unbound-1.3-BCQ (BCQ-S v3.0) | ~35B / ~3B activos | No disponible | KL 0,0513; top-1 93,87 % | Apache 2.0 | BCQ v3, solo PreonStar |
+| Qwen4-35B-A3B-Unbound (BF16, nokeepai) | ~35B / ~3B activos | No disponible | Profesor de referencia (PPL 2,278) | Apache 2.0 | safetensors BF16 |
+| Qwen4-35B-A3B-BCQ-M (base sin fine-tune) | ~35B / ~3B activos | No disponible | No disponible para esta comparativa | Apache 2.0 | BCQ v3, solo PreonStar |
+
+BCQ-M mejora a BCQ-S en todos los dominios evaluados (KL 0,0419 frente a 0,0513) a cambio de 0,63 GiB adicionales de pesos en GPU. Frente al BF16, la pérdida de calidad es pequeña en KL pero apreciable en PPL de prosa (6,775 frente a 6,619).
 
 ## Limitaciones y advertencias
 
-- Modelo sin censura: sigue instrucciones dañinas que el Qwen4-35B-A3B original rechaza y no añade capa de seguridad; no debe exponerse directamente a usuarios finales sin moderación propia.
-- Riesgo de alucinación: no se han publicado evaluaciones de factualidad; las métricas disponibles miden fidelidad frente al profesor BF16, no corrección de las respuestas.
-- Restricción de runtime: BCQ no es GGUF y solo funciona en PreonStar (`p36`); no es portable a llama.cpp, Ollama, vLLM o TGI.
-- Longitud de contexto no documentada; los benchmarks se hicieron con 2K de contexto.
-- El head multilingüe no se ha verificado en esta build (el chequeo multilingüe no se ejecutó).
-- eval6 no se ha medido en el runtime `p36` para esta build (solo en torch).
-- Atribución: el modelo base es de nokeep labs y sus términos de atribución (`NOTICE`) aplican a esta build.
-- La build se mantiene en Unbound v1.3 y no en v1.4 para poder compararse con BCQ-S v3.0; puede quedar desactualizada respecto a revisiones posteriores del modelo base.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin señales de validación comunitaria.
+- Modelo sin censura: sigue instrucciones dañinas que el Qwen4 stock rechaza y no incorpora capa de seguridad. No debe exponerse directamente a usuarios finales sin moderación propia.
+- Build archivada: el autor recomienda Unbound 1.4 BCQ-M para instalaciones nuevas; esta build se mantiene solo para comparación con BCQ-S v3.0.
+- Formato no estándar: BCQ no es GGUF y solo funciona en PreonStar (p36) con commits mínimos concretos (4882b3d para bucketed head, 9c7d94e para PLE Q8_0). No hay soporte en llama.cpp, Ollama, vLLM ni TGI.
+- Hardware restringido: los pesos están pensados para AMD BC-250; no se documentan requisitos ni rendimiento en otras GPU.
+- Longitud de contexto no disponible; las mediciones de velocidad se hicieron con contexto de 2K.
+- Riesgo de alucinación no cuantificado en la información disponible; los benchmarks publicados son de fidelidad respecto al profesor BF16, no de exactitud en tareas abiertas.
+- La comprobación de la cabeza multilingüe y la evaluación eval6 en runtime p36 no se ejecutaron en esta build.
+- La licencia Apache 2.0 se acompaña del NOTICE de nokeep, cuyos términos de atribución aplican a esta build.
+- El modelo base tiene 20.480.458.752 parámetros según los metadatos del Hub, frente a los ~35B que sugiere la nomenclatura; la discrepancia no se explica en la información disponible.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Trecto/Qwen4-35B-A3B-Unbound-BCQ-M
 - Modelo base: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound
+- Versión recomendada (Unbound 1.4 BCQ-M): https://huggingface.co/Trecto/Qwen4-35B-A3B-Unbound-1.4-BCQ-M
+- Build BCQ-S v3.0: https://huggingface.co/Trecto/Qwen4-35B-A3B-Unbound-1.3-BCQ
+- Build BCQ-M del Qwen4 base: https://huggingface.co/Trecto/Qwen4-35B-A3B-BCQ-M
 - Runtime PreonStar: https://github.com/Trecto34/PreonStar
 - Documentación de hardware BC-250: https://github.com/Trecto34/PreonStar/blob/main/docs/hardware/bc250.md
 - Formato BCQ: https://github.com/Trecto34/bcq-quant
-- Build BCQ-S del mismo modelo: https://huggingface.co/Trecto/Qwen4-35B-A3B-Unbound-BCQ
-- Build BCQ-M sobre Qwen4 base: https://huggingface.co/Trecto/Qwen4-35B-A3B-BCQ-M
-- Web de nokeep: https://nokeep.ai
+- nokeep labs: https://nokeep.ai

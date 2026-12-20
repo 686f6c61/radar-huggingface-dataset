@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "YahiaMahrous/phishing-attack-fnet",
+  "slug": "yahiamahrous-phishing-attack-fnet",
+  "author": "YahiaMahrous",
+  "url": "https://huggingface.co/YahiaMahrous/phishing-attack-fnet",
+  "created_at": "2026-12-20T11:51:18.000Z",
+  "updated_at": "2026-12-20T18:10:20.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "fnet",
+    "text-classification",
+    "phishing-detection",
+    "web-attack-detection",
+    "en",
+    "base_model:YahiaMahrous/phishing-fnet",
+    "base_model:finetune:YahiaMahrous/phishing-fnet",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 82862594,
+  "parameters_human": "82.9M",
+  "storage_bytes": 331462608,
+  "storage_human": "331 MB",
+  "context_length": null,
+  "base_model": "YahiaMahrous/phishing-fnet",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

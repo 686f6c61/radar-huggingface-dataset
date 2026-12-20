@@ -52,11 +52,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Modular Blockchains Explained: Enhancing Scalability and ... - Medium",
-      "url": "https://medium.com/heimdall-research-crypto/modular-blockchains-explained-enhancing-scalability-and-revenue-models-f5529ea97042",
-      "snippet": "Jul 6, 2023 · Modular blockchains offer several advantages over monolithic blockchains, particularly in terms of the blockchain …Read more"
-    }
-  ]
+  "sources": []
 }

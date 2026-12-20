@@ -2,95 +2,104 @@
 
 ## Resumen
 
-`Xylolabs/granite-4.2-8b-Tenstorrent-Tensix-BFP8` es una cuantizacion en bloque de punto flotante (block floating point, BFP8) del modelo base `ibm-granite/granite-4.2-8b` de IBM, empaquetada especificamente para las NPU Tensix de Tenstorrent (arquitectura Blackhole y Wormhole). El trabajo lo publica Xylolabs como proyecto comunitario independiente, sin afiliacion con Tenstorrent Inc., y distribuye los pesos en formato de tiles Tensix (`tensix_pack.json`, `quant4.json`) en lugar de safetensors convencionales, aunque el repo se etiqueta como `safetensors` y `transformers`.
+`Xylolabs/granite-4.2-8b-Tenstorrent-Tensix-BFP8` es una cuantización de `ibm-granite/granite-4.2-8b` realizada por Xylolabs para ejecutarse en NPUs Tenstorrent Tensix (familia Blackhole y Wormhole). El modelo base es un transformer de 8.000 millones de parámetros de IBM, y esta variante redistribuye sus pesos en formatos de coma flotante por bloques (block floating point) propios del hardware Tensix: `bfloat8_b` y `bfloat4_b`.
 
-El modelo resuelve un problema de despliegue: ejecutar un LLM de 8.000 millones de parametros sobre hardware de inferencia no-GPU con memoria y ancho de banda limitados. La cuantizacion BFP8 aplica `bfloat8_b` a las capas de atencion y MLP y mantiene el resto en BF16, reduciendo el peso empaquetado a 10,119 GB con una divergencia media de KL frente a BF16 de 0,00487 sobre 16.216 posiciones de texto en ingles y coreano. Existe tambien una variante BFP4 de 6,135 GB con KL de 0,13995.
+El objetivo es doble: reducir el peso en disco (de unos 16 GB en BF16 a 10,1 GB en `bfp8-packed` y 6,1 GB en `bfp4-packed`) y aprovechar los formatos nativos de la matriz Tensix, donde las operaciones en bloque son más eficientes que en FP16/BF16 convencional. La cuantización se aplica solo a las capas de atención y MLP; el resto de pesos permanece en BF16.
 
-Es relevante ahora porque demuestra que un modelo de la familia Granite 4.2 puede correr en un TT-QuietBox 2 (Blackhole p300c) a 4.080 tok/s de prefill y 25,8 tok/s de decode, con 70,1 W de consumo en decode, lo que lo posiciona como alternativa de bajo consumo frente a GPU consumer o de centro de datos para inferencia en produccion.
+Es relevante porque demuestra la viabilidad de ejecutar modelos de 8B en aceleradores no-GPU con un coste energético muy contenido (67 W en una sola chip Blackhole para `bfp4-packed`, 30 tok/s sostenidos) y con una degradación de calidad medible (KL media de 0,00487 para BFP8 y 0,13995 para BFP4 sobre 16.216 posiciones de texto en inglés y coreano). El modelo conserva la licencia Apache 2.0 del original y soporta los 12 idiomas de la familia Granite 4.2.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (heredada de `ibm-granite/granite-4.2-8b`); pesos cuantizados en tiles Tensix con BFP8 en atencion y MLP |
-| Parametros totales | 8B (segun el nombre del modelo base; el recuento de parametros del repo no esta verificado) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | `bfloat8_b` (BFP8) en atencion y MLP; resto en BF16. Variante alternativa `bfloat4_b` (BFP4) en carpeta `bfp4-packed/` |
-| Idiomas soportados | en, de, es, fr, ja, pt, ar, cs, it, ko, nl, zh (12 idiomas) |
+| Arquitectura | Transformer decoder-only (heredada del modelo base Granite 4.2 8B) |
+| Parámetros totales | 8.000 millones (según el nombre del modelo base; no verificado en esta ficha) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la información proporcionada |
+| Tipos de cuantización | BFP8 (`bfloat8_b` en atención y MLP, resto BF16) y BFP4 (`bfloat4_b` en atención y MLP, resto BF16) |
+| Idiomas soportados | en, de, es, fr, ja, pt, ar, cs, it, ko, nl, zh |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Tiles Tensix empaquetados (`tensix_pack.json`, `quant4.json`); se desempaquetan a BF16 con `tensix-bfp-gptq` |
+| Formato de pesos | safetensors, empaquetado en carpetas `bfp8-packed/` y `bfp4-packed/` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la del modelo base `ibm-granite/granite-4.2-8b` de IBM, un transformer denso de 8.000 millones de parametros. Sobre ese modelo, Xylolabs aplica una cuantizacion post-entrenamiento en formato block floating point (`bfloat8_b`), que agrupa valores en bloques con un exponente compartido y mantiene una mantisa reducida. Las capas de atencion y MLP se cuantizan a BFP8; el resto de los tensores permanece en BF16. Los pesos resultantes se almacenan como tiles Tensix, el formato nativo de las NPU de Tenstorrent, y se cargan mediante `tensix-runner` o se desempaquetan a BF16 con `tensix-bfp-gptq`.
+El modelo es una cuantización post-entrenamiento (PTQ) del modelo base `ibm-granite/granite-4.2-8b`. La arquitectura subyacente es la del Granite 4.2 8B original (transformer decoder-only con atención estándar), pero los detalles concretos de capas, número de cabezas, dimensión de embedding y datos de entrenamiento no se documentan en la model card de esta variante.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base paso por RLHF o DPO; esos datos corresponden a la model card de `ibm-granite/granite-4.2-8b`, que no se incluye en la informacion proporcionada. La innovacion tecnica destacable es la propia cuantizacion BFP8 para Tensix: la divergencia media de KL frente a BF16 es de 0,00487, medida sobre 16.216 posiciones de WikiText-2 en ingles y Wikipedia en coreano, tanto en texto plano como dentro de la plantilla de chat. La variante BFP4 reduce el peso a 6,135 GB pero eleva el KL a 0,13995.
+La innovación técnica de esta ficha es el formato de cuantización: en lugar de cuantizar a enteros de 8 o 4 bits (INT8/INT4), se utilizan bloques en coma flotante (`bfloat8_b` y `bfloat4_b`) que comparten exponente dentro de cada bloque de valores. Este formato es el que consumen de forma nativa los núcleos Tensix de Tenstorrent, lo que evita conversiones en tiempo de ejecución y permite mantener rangos dinámicos mayores que en cuantización entera. La cuantización se limita a las capas de atención y MLP; el resto del modelo (embeddings, normalizaciones, cabezas) permanece en BF16. La calidad de la cuantización se mide con la divergencia KL frente al modelo en BF16 sobre 16.216 posiciones de WikiText-2 y Wikipedia en coreano, obteniendo 0,00487 para BFP8 y 0,13995 para BFP4. No se documenta si hubo calibración con datos adicionales, ni qué algoritmo exacto (GPTQ, AWQ u otro) se empleó; el repositorio asociado se llama `tensix-bfp-gptq`, lo que sugiere GPTQ, pero no se confirma en la model card.
 
 ## Capacidades
 
-- Generacion de texto en 12 idiomas: ingles, aleman, espanol, frances, japones, portugues, arabe, checo, italiano, coreano, neerlandes y chino.
-- Razonamiento y generacion de codigo heredados del modelo base Granite 4.2 (no se detallan capacidades especificas en la informacion proporcionada).
-- Inferencia en hardware Tenstorrent Tensix (Blackhole p300c, TT-QuietBox 2) mediante `tensix-runner`.
-- Decodificacion trazada en modo plano (MTP desactivado en las mediciones publicadas).
-- Compatibilidad de salida greedy-32 verificada frente a `transformers`.
-- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido en la informacion proporcionada.
+- Generación de texto en 12 idiomas (en, de, es, fr, ja, pt, ar, cs, it, ko, nl, zh).
+- Razonamiento y respuesta a instrucciones conversacionales, con plantilla de chat (la model card menciona "chat template").
+- Decodificación autoregresiva estándar; no se documenta modo thinking, tool calling ni function calling en esta variante.
+- Ejecución en NPUs Tenstorrent Tensix mediante `tensix-runner`, con soporte de tensor parallelism (TP4 mediante `FABRIC_1D_RING`).
+- Compatibilidad con el pipeline `text-generation` de Hugging Face y la librería `transformers` (aunque la ejecución práctica recomendada es con `tensix-runner`).
+- Desempaquetado a BF16 mediante `python -m tensix_bfp.packed unpack` para inspección o conversión.
+- No se documentan capacidades de visión, audio ni agentes multi-paso.
 
 ## Casos de uso
 
-- Inferencia de bajo consumo en edge y servidores compactos: el modelo corre en un TT-QuietBox 2 con 70,1 W en decode y 25,8 tok/s, lo que lo hace adecuado para despliegues donde la eficiencia energetica prima sobre el throughput maximo.
-- Servicio de chat multilingue en 12 idiomas: la cobertura de en, de, es, fr, ja, pt, ar, cs, it, ko, nl y zh permite atender usuarios internacionales con un unico checkpoint cuantizado.
-- Prefill de prompts largos en lote 1: con 4.080 tok/s de prefill pp512 y 125,5 ms hasta el primer token para un prompt de 512 tokens, es viable para asistentes interactivos con latencia percibida baja.
-- Despliegue en pipelines de evaluacion y benchmarking: la verificacion greedy-32 frente a `transformers` facilita validar la fidelidad de la cuantizacion antes de pasar a produccion.
-- Prototipado en hardware no-GPU: permite a equipos que ya tienen NPU Tenstorrent evaluar modelos de la familia Granite sin reescribir la pila de inferencia, usando `tensix-runner`.
-- Generacion de texto en entornos con memoria restringida: la variante BFP4 de 6,135 GB (KL 0,13995) sirve para escenarios donde el presupuesto de memoria es critico y se tolera mayor deriva respecto a BF16.
-- Investigacion en cuantizacion block floating point: el repo incluye `BENCHMARKS.md` con condiciones completas, util para reproducir y comparar tecnicas de cuantizacion BFP4/BFP8.
+- Inferencia de bajo consumo en edge o servidores con NPUs Tenstorrent: el modelo `bfp4-packed` corre en una sola chip Blackhole p300c a 67 W y 30 tok/s sostenidos, lo que lo hace adecuado para despliegues donde la eficiencia energética (2,22 J/tok) es más crítica que el pico de rendimiento.
+- Servicio de chat multilingüe en entornos con aceleradores Tenstorrent: los 12 idiomas soportados y la plantilla de chat permiten atender consultas en español, alemán, francés, japonés, coreano, árabe, checo, neerlandés, italiano, portugués, chino e inglés desde un único modelo.
+- Prototipado y validación de pipelines de cuantización BFP: el par de carpetas `bfp8-packed` y `bfp4-packed` con métricas KL publicadas sirve como referencia para evaluar el compromiso calidad/tamaño en formatos de coma flotante por bloques.
+- Evaluación de tensor parallelism en NPUs: la configuración TP4 con `FABRIC_1D_RING` sobre 4 chips Blackhole (5.357 tok/s en pp512, 34,09 tok/s sostenidos) permite estudiar escalado de throughput y latencia en clústeres Tensix.
+- Generación de texto por lotes en entornos de investigación con acceso a TT-QuietBox 2: el throughput de prefill (4.176-5.411 tok/s en pp512) es adecuado para procesar documentos largos antes de generar respuestas cortas.
+- Integración en pipelines de CI/CD para verificación de modelos cuantizados: el script de desmpaquetado a BF16 y las métricas de paridad (min layer PCC 0,999865, 30+2/32 greedy parity) permiten comprobar regresiones numéricas tras cambios en el runtime.
 
 ## Benchmarks y rendimiento
 
-Rendimiento en Tenstorrent Blackhole (TT-QuietBox 2, p300c, batch 1, decode trazado plano con MTP desactivado, `tensix-runner` `f46e7e1` sobre TT-NN 0.83.0):
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card sí publica métricas de rendimiento de inferencia en hardware Tenstorrent Blackhole p300c (batch 1, decodificación trazada sin MTP, `ttnn 0.83.0`):
 
-| Carpeta | Prefill pp512 (tok/s) | Primer token, prompt 512 tokens (ms) | Decode tg128 (tok/s) | Decode a profundidad 4096 (tok/s) | Potencia en decode (W) | KL medio vs BF16 |
-|---|---:|---:|---:|---:|---:|---:|
-| BFP4 `bfp4-packed/` | 4.176 | 122,6 | 31,8 | 29,2 | 67,1 | 0,13995 |
-| BFP8 `bfp8-packed/` | 4.080 | 125,5 | 25,8 | 26,1 | 70,1 | 0,00487 |
+| Carpeta | Chips | pp512 (tok/s) | tg128 d=0 (tok/s) | tg128 d=4096 (tok/s) | Sostenido (tok/s) | Potencia (W) | Energía (J/tok) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `bfp4-packed/` | 1 | 4.176,00 | 31,80 | 29,20 | 30,27 | 67,1 | 2,220 |
+| `bfp8-packed/` | 1 | 4.348,24 | 28,00 | 26,38 | 27,92 | 69,7 | 2,497 |
+| `bfp8-packed/` | 2 | 5.411,88 | 30,92 | 28,82 | 30,63 | 101,4 | 3,309 |
+| `bfp8-packed/` | 4 | 5.357,07 | 34,31 | 31,75 | 34,09 | 180,9 | 5,307 |
 
-El KL se midio sobre 16.216 posiciones de WikiText-2 (test) y Wikipedia en coreano, en texto plano y dentro de la plantilla de chat. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+Métricas de calidad de la cuantización (KL media frente a BF16 sobre 16.216 posiciones de WikiText-2 y Wikipedia en coreano):
+
+| Carpeta | Formatos | Tamaño empaquetado (GB) | KL media |
+|---|---|---:|---:|
+| `bfp4-packed/` | Atención y MLP `bfloat4_b`; resto BF16 | 6,135 | 0,13995 |
+| `bfp8-packed/` | Atención y MLP `bfloat8_b`; resto BF16 | 10,119 | 0,00487 |
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: no aplica en el sentido habitual; el modelo esta pensado para NPU Tensix. El peso empaquetado ocupa 10,119 GB en BFP8 y 6,135 GB en BFP4.
-- GPU recomendadas: no disponibles; el checkpoint esta empaquetado para Tensix, no para GPU. Para ejecutarlo en GPU habria que desempaquetar a BF16 con `tensix-bfp-gptq`, lo que multiplicaria el tamano.
-- Hardware objetivo: Tenstorrent Blackhole p300c (TT-QuietBox 2); los tags incluyen tambien Wormhole.
-- Cabe en consumer GPU: no directamente, al estar en formato de tiles Tensix; tras desempaquetar a BF16 un modelo de 8B requiere del orden de 16 GB, pero ese dato no se confirma en la informacion proporcionada.
-- Opciones de despliegue: `tensix-runner` (version `e4361257` o superior) para ejecucion directa; `tensix-bfp-gptq` para desempaquetar a BF16. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 4.080 tok/s de prefill pp512, 125,5 ms hasta el primer token y 25,8 tok/s de decode en BFP8; 4.176 tok/s, 122,6 ms y 31,8 tok/s en BFP4, sobre Blackhole p300c en lote 1.
+- VRAM estimada: no aplica en el sentido habitual, ya que el modelo está diseñado para NPUs Tenstorrent, no para GPU. El tamaño empaquetado es de 6,135 GB (`bfp4-packed`) y 10,119 GB (`bfp8-packed`); el repositorio completo ocupa 14,6 GB.
+- Hardware objetivo: chips Tenstorrent Blackhole p300c (TT-QuietBox 2). Se mencionan también Wormhole y Tensix como familia de destino, aunque las mediciones publicadas son solo sobre Blackhole.
+- Configuraciones validadas: 1 chip (`bfp4-packed` y `bfp8-packed`), 2 chips y 4 chips con TP4 y `FABRIC_1D_RING` (solo `bfp8-packed`).
+- GPU consumer: no se documenta soporte para GPU NVIDIA/AMD en esta variante; el formato BFP es específico de Tensix. Para GPU habría que usar el modelo base `ibm-granite/granite-4.2-8b` en BF16 o una cuantización GGUF/AWQ/GPTQ estándar.
+- Opciones de despliegue: `tensix-runner` (versión `2b70968` o posterior) es la vía recomendada. El modelo también está etiquetado con `transformers`, pero la ejecución práctica en Tensix requiere el runtime específico. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: ver tabla de benchmarks. En una sola chip Blackhole, `bfp4-packed` alcanza 30,27 tok/s sostenidos a 67,1 W; `bfp8-packed` en 4 chips llega a 34,09 tok/s sostenidos a 180,9 W.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato/hardware | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `Xylolabs/granite-4.2-8b-Tenstorrent-Tensix-BFP8` | 8B | No disponible | Tiles Tensix BFP8, NPU Tenstorrent | Apache 2.0 | Hugging Face (113 descargas) |
-| `ibm-granite/granite-4.2-8b` (base) | 8B | No disponible | BF16, GPU/CPU | Apache 2.0 | Hugging Face |
-| Variante BFP4 del mismo repo | 8B | No disponible | Tiles Tensix BFP4, 6,135 GB | Apache 2.0 | Hugging Face |
+No se dispone de comparativas publicadas frente a otras cuantizaciones del mismo modelo base (por ejemplo, variantes GGUF, AWQ o GPTQ de `granite-4.2-8b`) en la información proporcionada. La comparativa interna entre las dos carpetas de esta ficha es la siguiente:
 
-No se dispone de datos de benchmarks de calidad ni de contexto para comparar con alternativas de la misma categoria (por ejemplo, otros 8B cuantizados para NPU); esos datos no estan en la informacion proporcionada.
+| Variante | Tamaño (GB) | KL media | Throughput sostenido 1 chip (tok/s) | Potencia 1 chip (W) | Energía (J/tok) |
+|---|---:|---:|---:|---:|---:|
+| `bfp4-packed` | 6,135 | 0,13995 | 30,27 | 67,1 | 2,220 |
+| `bfp8-packed` | 10,119 | 0,00487 | 27,92 | 69,7 | 2,497 |
+
+`bfp4-packed` ocupa un 39 % menos de espacio y consume un 11 % menos de energía por token, a costa de una KL media 28 veces mayor. `bfp8-packed` es la opción conservadora en calidad y escala mejor con tensor parallelism (hasta 4 chips).
 
 ## Limitaciones y advertencias
 
-- La cuantizacion BFP8 introduce una divergencia media de KL de 0,00487 frente a BF16; la variante BFP4 eleva esa divergencia a 0,13995, con mayor riesgo de degradacion en tareas sensibles.
-- El checkpoint esta empaquetado en tiles Tensix y requiere `tensix-runner` `e4361257` o superior; no es cargable directamente con `transformers` pese a la etiqueta de la libreria.
-- El repo ocupa 14,6 GB porque incluye ambas variantes (BFP4 y BFP8); hay que descargar selectivamente la carpeta deseada.
-- Proyecto comunitario independiente: no esta afiliado, respaldado ni patrocinado por Tenstorrent Inc.; Tenstorrent, Tensix, Blackhole y Wormhole son marcas de Tenstorrent Inc.
-- No se documentan sesgos conocidos, riesgo de alucinacion ni limitaciones de contexto o idioma especificas en la informacion proporcionada; habria que consultar la model card del modelo base `ibm-granite/granite-4.2-8b`.
-- La licencia Apache 2.0 permite uso comercial, pero las modificaciones deben reflejarse en el fichero `NOTICE` segun indica el autor.
-- Las mediciones de rendimiento son en lote 1 y con MTP desactivado; el throughput en lote mayor y con MTP activo no esta documentado.
-- El recuento de parametros del repo no esta verificado; el tamano de 8B procede del nombre del modelo base.
+- La cuantización BFP4 introduce una degradación medible (KL media 0,13995 frente a 0,00487 en BFP8); para tareas sensibles a la fidelidad numérica conviene usar `bfp8-packed` o el modelo base en BF16.
+- El modelo está optimizado exclusivamente para NPUs Tenstorrent Tensix; no es ejecutable directamente en GPU sin desmpaquetar a BF16 y recurrir a un runtime estándar.
+- No se documentan datos de entrenamiento, contexto máximo, ni evaluación en benchmarks de tareas (MMLU, HumanEval, GSM8K), por lo que el rendimiento en razonamiento, código o matemáticas no está verificado en esta ficha.
+- El modelo base Granite 4.2 8B puede presentar sesgos y alucinaciones propios de los modelos de lenguaje de su tamaño; la cuantización puede amplificarlos ligeramente.
+- La licencia Apache 2.0 permite uso comercial, pero el proyecto es una iniciativa comunitaria independiente no afiliada a Tenstorrent Inc.; las marcas Tenstorrent, Tensix, Blackhole y Wormhole son propiedad de Tenstorrent Inc.
+- Las métricas de rendimiento publicadas son sobre Blackhole p300c con `ttnn 0.83.0` y `tensix-runner 2b70968`; versiones distintas del runtime o de `ttnn` pueden alterar los resultados.
+- El repositorio tiene muy poca tracción (63 descargas, 0 likes en el momento de la consulta), lo que limita la validación comunitaria.
+- El aviso de la model card indica que el recuento de parámetros no está verificado y que no debe inferirse el tamaño de pesos ni la VRAM a partir de él.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/granite-4.2-8b-Tenstorrent-Tensix-BFP8
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/granite-4.2-8b-Tenstorrent-Tensix-BFP8
 - Modelo base: https://huggingface.co/ibm-granite/granite-4.2-8b
-- Repositorio `tensix-runner`: https://github.com/XylolabsInc/tensix-runner
-- Repositorio `tensix-bfp-gptq`: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Benchmarks completos: `BENCHMARKS.md` dentro del repositorio de Hugging Face
+- Guía de ejecución en Model Zoo: https://modelzoo.xylolabs.com/m/granite-4.2-8b-tenstorrent-tensix/
+- Runtime `tensix-runner`: https://github.com/XylolabsInc/tensix-runner
+- Repositorio de cuantización `tensix-bfp-gptq`: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Benchmark detallado (referenciado en la model card): `BENCHMARKS.md` dentro del repositorio del modelo.

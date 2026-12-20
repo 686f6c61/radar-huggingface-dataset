@@ -2,90 +2,89 @@
 
 ## Resumen
 
-Cyber-Frost-35B-Basalt es una conversión no oficial del modelo Cyber-Frost-35B-NVFP4 de Blackfrost AI (a su vez un fine-tune de Qwen4) empaquetada para el motor de inferencia Basalt sobre GPU NVIDIA Blackwell. El autor, harshav, ha repackado el checkpoint ModelOpt original y su drafter DFlash 2 en un único fichero `.basalt` de 34.384.262.145 bytes (aproximadamente 34,4 GB) que incluye tokenizer, proyector de visión y pesos del drafter para decodificación especulativa.
+Cyber-Frost-35B-Basalt es una conversión no oficial del ajuste fino Cyber-Frost-35B de Blackfrost AI, empaquetada en el formato del runtime Basalt para GPUs NVIDIA Blackwell. El modelo subyacente es un Qwen4 de arquitectura MoE (mezcla de expertos) con capacidades de imagen-texto-a-texto, es decir, acepta tanto texto como imágenes como entrada y genera texto. El autor del paquete es el usuario de Hugging Face harshav, que no tiene relación con Blackfrost AI ni con Qwen.
 
-El modelo es un Mixture-of-Experts (MoE) multimodal con pipeline `image-text-to-text`, cuantizado en NVFP4 para los expertos enrutados y con distintas precisiones para el resto de componentes (INT8 por filas para proyecciones densas y cabeza de salida, IQ4_NL para la tabla de embeddings, Q8_0 para embeddings de token y FP8 para hiper-conexiones). La relevancia de esta release es de nicho: se trata de un formato propietario del runtime Basalt, orientado exclusivamente a despliegue en hardware Blackwell, sin benchmarks reproducibles publicados y con cero descargas en el momento de la ficha.
+La relevancia de esta release radica en que ofrece el modelo en dos formatos de cuantización específicos para hardware Blackwell: MXFP8 (expertos en MXFP8, proyecciones densas en Q8_0, cabeza de salida en INT8) y NVFP4 (expertos en NVFP4 de ModelOpt, proyecciones densas y cabeza en INT8 con escalas FP32). Ambos packs incluyen tokenizer, proyector de visión y un drafter DFlash 2 para decodificación especulativa, lo que permite servir el modelo con contexto de hasta 524.288 tokens en una RTX 5090 según la prueba de humo del autor.
 
-El modelo base es Qwen4, por lo que hereda la arquitectura MoE y las capacidades multimodales de esa familia, aunque los datos concretos de entrenamiento del fine-tune de Blackfrost AI no se detallan en la información disponible.
+El repositorio ocupa 96,3 GB y contiene dos archivos `.basalt` (uno MXFP8 y otro NVFP4 de 34.384.262.145 bytes). La licencia es Apache 2.0, heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (basada en Qwen4, según tags `qwen4` y `moe`) |
-| Parametros totales | 35B nominales (según nombre del modelo); recuento exacto no disponible |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | NVFP4 (expertos enrutados), INT8 row-wise con escalas FP32 (proyecciones densas y output head), IQ4_NL (tabla de embeddings por capa), Q8_0 (embeddings de token), FP8 (hiper-conexiones) |
-| Idiomas soportados | Inglés y multilingüe (tag `multilingual` sin desglose) |
+| Arquitectura | Transformer MoE (Qwen4) con proyector de visión y drafter DFlash 2 |
+| Parametros totales | 35B (según nombre del modelo; no se detalla desglose) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 524.288 tokens (límite configurado en la prueba de humo) |
+| Tipos de cuantizacion | MXFP8 (expertos), Q8_0 (proyecciones densas y embeddings por capa), INT8 (cabeza de salida); NVFP4 (expertos), INT8 row-wise con escalas FP32 (densas y cabeza), IQ4_NL (embeddings por capa), Q8_0 (token embeddings), FP8 (hyper-connections) |
+| Idiomas soportados | en, multilingual |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.basalt` (formato propietario de Basalt, 34,4 GB) |
-| Pipeline | image-text-to-text |
-| Librería | basalt |
-| Modelo base | Blackfrost-AI/Cyber-Frost-35B-NVFP4 |
-| Hardware objetivo | NVIDIA Blackwell (NVFP4) |
+| Formato de pesos | `.basalt` (formato propietario del runtime Basalt); el checkpoint original está en safetensors BF16 y NVFP4 ModelOpt |
 
 ## Arquitectura y entrenamiento
 
-La información disponible indica que el modelo sigue una arquitectura MoE basada en Qwen4 (tags `qwen4`, `moe`), con expertos enrutados cuantizados en NVFP4 y componentes densos en INT8/FP8/Q8_0/IQ4_NL. El paquete incluye además un drafter DFlash 2 para decodificación especulativa y pesos MTP (multi-token prediction), lo que sugiere soporte de decodificación especulativa nativa en el runtime Basalt. También incluye proyector de visión, lo que confirma su naturaleza multimodal (image-text-to-text).
+El modelo base es un Qwen4 de 35B parámetros con arquitectura MoE, según las etiquetas del repositorio (`qwen4`, `moe`). El pack MXFP8 indica que las 40 capas usan expertos enrutados en MXFP8, con proyecciones densas y embeddings por capa en Q8_0 y cabeza de salida en INT8. El pack NVFP4 conserva los códigos y escalas NVFP4 originales de los expertos enrutados del checkpoint ModelOpt de Blackfrost AI, y convierte las proyecciones densas y la cabeza a INT8 row-wise con escalas FP32. También incluye pesos MTP (multi-token prediction) y hyper-connections en FP8.
 
-No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si el fine-tune de Blackfrost AI empleó RLHF, DPO u otras técnicas de alineación. Tampoco se detalla la arquitectura interna más allá de la etiqueta MoE: no hay información sobre número de capas, dimensión de atención, número de expertos ni ratio de activación. La conversión realizada por harshav únicamente modifica el formato de almacenamiento y la precisión (repackaging de NVFP4 a NVFP4 para expertos, INT8 para densas, etc.), sin cambios en la arquitectura ni en los pesos originales más allá de la recuantización descrita.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el ajuste fino de Blackfrost AI. La innovación técnica destacable de esta release es el empaquetado para Basalt con soporte de decodificación especulativa mediante el drafter DFlash 2 (parámetro `--spec 8`), que acelera la generación. El proyector de visión incluido habilita la entrada de imágenes. La conversión se realizó con la revisión `5bd63e6` de Basalt y 14 workers.
 
 ## Capacidades
 
-- Generación de texto multimodal: el pipeline `image-text-to-text` y la inclusión de proyector de visión confirman soporte de entrada de imágenes junto con texto.
-- Razonamiento y generación de texto en inglés y multilingüe (según tags `en` y `multilingual`).
-- Decodificación especulativa mediante drafter DFlash 2 y pesos MTP, que aceleran la inferencia en el runtime Basalt.
-- Capacidades de código, matemáticas y tool calling: no confirmadas explícitamente en la información disponible, aunque plausibles por herencia de Qwen4.
+- Generación de texto e inferencia multimodal imagen-texto-a-texto (pipeline `image-text-to-text`).
+- Razonamiento y matemáticas: la prueba de humo del autor verificó una respuesta aritmética correcta con decodificación greedy.
+- Decodificación especulativa mediante drafter DFlash 2 integrado, con factor de especulación configurable (`--spec 8`).
+- Contexto largo de hasta 524.288 tokens (configurado en la prueba de humo, no verificado en contexto completo).
+- Soporte multilingüe (etiqueta `multilingual`, sin lista detallada de idiomas).
+- Capacidad de servir múltiples slots de petición concurrente (cuatro slots en la prueba de humo, no verificados en concurrencia real).
+- Soporte de tool calling y agentes: no disponible en la información proporcionada.
 - Modo thinking: no disponible en la información proporcionada.
-- Soporte de agentes y multi-step reasoning: no confirmado en la información disponible.
 
 ## Casos de uso
 
-- Inferencia multimodal en Blackwell: despliegue de un modelo image-text-to-text cuantizado en NVFP4 sobre GPU NVIDIA Blackwell usando el runtime Basalt, aprovechando la aceleración nativa de FP4 de esa arquitectura para reducir el footprint de memoria frente a un checkpoint en BF16.
-- Decodificación especulativa de baja latencia: el paquete incluye el drafter DFlash 2 y pesos MTP, por lo que es adecuado para escenarios donde se necesita reducir la latencia por token mediante `--spec 8` en Basalt, por ejemplo en asistentes interactivos con entrada de imagen.
-- Evaluación de formatos de cuantización: útil para investigadores que quieran comparar el impacto de NVFP4 en expertos frente a INT8 en proyecciones densas, dado que el autor documenta explícitamente el esquema de precisión por componente.
-- Prototipado de pipelines visión-lenguaje: al incluir tokenizer y proyector de visión en un único fichero `.basalt`, simplifica el despliegue de tareas de descripción de imágenes o VQA en entornos controlados con GPU Blackwell.
-- Reproducción de conversiones comunitarias: sirve como referencia para validar el proceso `tools/convert/convert.py` de Basalt sobre checkpoints ModelOpt de Blackfrost AI.
-- Integración en entornos de investigación con requisitos de licencia permisiva: la licencia Apache 2.0 permite uso comercial y modificación, siempre que se respete la atribución a Qwen, Blackfrost AI y los contribuidores de DFlash 2 y Basalt.
+- Análisis de documentos largos con imágenes: el modelo acepta imagen y texto y tiene un límite de contexto de 524.288 tokens, lo que permite procesar informes extensos con figuras o capturas en una sola pasada sin trocear el documento.
+- Generación de código asistida en local sobre Blackwell: el pack NVFP4 (34,4 GB) cabe en una RTX 5090 y permite servir el modelo con el runtime Basalt para autocompletado y generación de código en estaciones de trabajo con GPU consumer de gama alta.
+- Atención al cliente multimodal: la combinación de entrada de imagen y contexto largo permite gestionar conversaciones multi-turno donde el usuario adjunta capturas de pantalla o documentos, manteniendo el historial completo en contexto.
+- Inferencia de baja latencia con decodificación especulativa: el drafter DFlash 2 integrado en ambos packs reduce el coste por token en generación autoregresiva, adecuado para aplicaciones interactivas donde la latencia percibida es crítica.
+- Procesamiento por lotes en servidores Blackwell: el pack MXFP8 con expertos en MXFP8 y caché de expertos automática (`--expert-cache auto`) está pensado para despliegues en GPUs Blackwell de centro de datos donde el ancho de banda de memoria y el formato de cuantización nativo importan.
+- Evaluación y experimentación con cuantizaciones NVFP4/MXFP8: investigadores que necesiten comparar el impacto de distintas precisiones sobre el mismo modelo base pueden usar ambos packs del mismo repositorio con el mismo runtime y drafter.
+- Extracción de información de imágenes y documentos técnicos: el pipeline image-text-to-text permite tareas de descripción, transcripción y respuesta a preguntas sobre imágenes en inglés y otros idiomas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que "the upstream checkpoint's benchmark results do not establish quality or speed for this conversion" y que "no reproducible speed or quality run is included in this release". Por tanto, no hay datos de MMLU, HumanEval, GSM8K ni métricas de throughput o latencia verificables para esta conversión.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que los resultados de benchmarks del checkpoint upstream no establecen calidad ni velocidad para esta conversión, y que no se incluye ninguna ejecución reproducible de velocidad o calidad en esta release. La única verificación reportada es una prueba de humo en una RTX 5090 con KV en INT8, DFlash 2, límite de contexto de 524.288 tokens y cuatro slots de petición, donde una pregunta aritmética corta con decodificación greedy devolvió la respuesta correcta; el autor aclara que esto solo comprueba la generación y no prueba contexto completo ni peticiones concurrentes.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el fichero de pesos ocupa 34,4 GB; a ello hay que sumar la caché KV, cuyo tamaño depende de la longitud de contexto y del número de expertos activos. No se proporciona una cifra exacta de VRAM total.
-- GPU recomendadas: NVIDIA Blackwell (requisito implícito por el uso de NVFP4 y el tag `blackwell`). No se especifican modelos concretos (B100, B200, RTX 50xx) en la información disponible.
-- Compatibilidad con GPU consumer: no confirmada; NVFP4 requiere hardware Blackwell, por lo que no es desplegable en generaciones anteriores (Ampere, Ada) sin reconversión.
-- Opciones de despliegue: exclusivamente el runtime Basalt (`bin/basalt serve Cyber-Frost-35B-NVFP4.basalt --drafter dflash2 --spec 8`). No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles. La model card advierte que no se incluye ninguna ejecución reproducible de velocidad.
+- VRAM estimada: el pack NVFP4 ocupa 34.384.262.145 bytes (aproximadamente 32 GB) en disco; el pack MXFP8 no declara tamaño exacto, pero el repositorio completo ocupa 96,3 GB. La memoria en inferencia depende de la longitud de contexto, la colocación de expertos y la caché KV.
+- GPU recomendadas: NVIDIA Blackwell, explícitamente RTX 5090 (probada por el autor) y GPUs de centro de datos Blackwell para los formatos MXFP8 y NVFP4 nativos.
+- Cabe en GPU consumer: sí, en RTX 5090 según la prueba de humo del autor; no hay datos para RTX 4090 u otras consumer.
+- Opciones de despliegue: runtime Basalt (`bin/basalt serve`) con soporte de Qwen4; no se mencionan vLLM, llama.cpp, Ollama ni TGI para este formato.
+- Latencia y throughput: no disponibles. El autor no incluye ejecuciones reproducibles de velocidad.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Cyber-Frost-35B-Basalt | 35B (MoE) | No disponible | NVFP4 + INT8 + IQ4_NL + Q8_0 + FP8 | Apache 2.0 | Solo runtime Basalt, GPU Blackwell |
-| Blackfrost-AI/Cyber-Frost-35B-NVFP4 (base) | 35B (MoE) | No disponible | NVFP4 (ModelOpt) | Apache 2.0 (según licencia heredada) | Checkpoint ModelOpt original |
-| Qwen4 (modelo base) | No disponible | No disponible | No disponible | No disponible en la información | No disponible en la información |
+| Cyber-Frost-35B-Basalt | 35B (MoE) | 524.288 tokens (configurado) | `.basalt` (MXFP8, NVFP4) | Apache 2.0 | Hugging Face (107 descargas) |
+| Blackfrost-AI/Cyber-Frost-35B | 35B (MoE) | no disponible | safetensors BF16 | Apache 2.0 | Hugging Face (modelo base) |
+| Blackfrost-AI/Cyber-Frost-35B-NVFP4 | 35B (MoE) | no disponible | ModelOpt NVFP4 | Apache 2.0 | Hugging Face (modelo base) |
 
-La comparativa con alternativas de la misma categoría (otros MoE multimodales de ~35B) no está disponible en la información proporcionada. Los únicos modelos relacionados documentados son el checkpoint base de Blackfrost AI y el Qwen4 original, ambos referenciados en la model card.
+La comparativa se limita a los checkpoints de los que procede esta conversión, ya que no se dispone de datos de rendimiento ni de modelos alternativos de la misma categoría en la información proporcionada. La diferencia principal de esta release es el empaquetado para el runtime Basalt con drafter DFlash 2 y la conversión de precisión documentada.
 
 ## Limitaciones y advertencias
 
-- Conversión no oficial: la model card la describe como "independent community release" y "unofficial conversion"; no hay garantía de calidad ni de equivalencia funcional con el checkpoint original.
-- Sin benchmarks ni validación de calidad: el autor advierte explícitamente que los resultados del checkpoint upstream no establecen la calidad ni la velocidad de esta conversión.
-- Dependencia de hardware: NVFP4 exige GPU NVIDIA Blackwell; no es portable a otras arquitecturas sin reconversión.
-- Dependencia de software: formato `.basalt` propietario y requiere una build de Basalt con soporte Qwen4; no hay interoperabilidad con ecosistemas estándar (safetensors, GGUF).
-- Riesgo de alucinación y sesgos: no documentados en la información disponible; al ser un fine-tune de Qwen4 sin datos de alineación publicados, no se puede evaluar su comportamiento en dominios sensibles.
-- Idiomas: el tag `multilingual` no se desglosa; no se especifica qué idiomas están realmente cubiertos ni su calidad.
-- Contexto: no se documenta la longitud máxima de contexto, lo que impide planificar despliegues con ventanas largas.
-- Verificación de integridad: el autor recomienda comprobar el SHA-256 con `SHA256SUMS` antes de cargar el paquete; no hacerlo expone a ficheros corruptos o manipulados.
-- Uso comercial: la licencia Apache 2.0 lo permite, pero la atribución a Qwen, Blackfrost AI y los contribuidores de DFlash 2 y Basalt es obligatoria.
+- Es una conversión no oficial de la comunidad: el autor no es Blackfrost AI ni Qwen, y la model card lo declara explícitamente como release independiente.
+- No hay benchmarks reproducibles de calidad ni velocidad para esta conversión; los resultados del checkpoint upstream no son válidos para evaluar esta versión.
+- La prueba de humo solo valida generación con una pregunta aritmética corta; no se ha verificado el contexto completo de 524.288 tokens ni peticiones concurrentes reales.
+- El formato `.basalt` requiere el runtime Basalt con soporte de Qwen4 y una GPU NVIDIA Blackwell; no es compatible con ecosistemas estándar como llama.cpp, vLLM u Ollama según la información disponible.
+- Los requisitos de memoria dependen de la longitud de contexto, la colocación de expertos y la caché KV, y no se cuantifican en la model card.
+- Riesgo de alucinación y sesgos: no disponible en la información proporcionada.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero al ser una conversión de un modelo base de terceros conviene revisar las condiciones del checkpoint original de Blackfrost AI y de Qwen.
+- Verificar el SHA-256 de cada pack antes de cargarlo, tal como recomienda el autor.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/harshav/Cyber-Frost-35B-Basalt
-- Modelo base (Blackfrost AI): https://huggingface.co/Blackfrost-AI/Cyber-Frost-35B-NVFP4/tree/ac05ffb98b7739e07a477893383fea4606ca9280
+- Repositorio Hugging Face: https://huggingface.co/harshav/Cyber-Frost-35B-Basalt
+- Modelo base BF16: https://huggingface.co/Blackfrost-AI/Cyber-Frost-35B
+- Modelo base NVFP4: https://huggingface.co/Blackfrost-AI/Cyber-Frost-35B-NVFP4
 - Runtime Basalt: https://github.com/jesdga95/basalt
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

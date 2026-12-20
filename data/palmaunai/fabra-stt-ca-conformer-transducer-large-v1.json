@@ -1,0 +1,68 @@
+{
+  "schema": 2,
+  "id": "palmaunai/fabra-stt-ca-conformer-transducer-large-v1",
+  "slug": "palmaunai-fabra-stt-ca-conformer-transducer-large-v1",
+  "author": "palmaunai",
+  "url": "https://huggingface.co/palmaunai/fabra-stt-ca-conformer-transducer-large-v1",
+  "created_at": "2026-12-20T20:06:43.000Z",
+  "updated_at": "2026-12-20T20:07:03.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "nemo",
+  "languages": [
+    "ca"
+  ],
+  "tags": [
+    "nemo",
+    "catalan",
+    "català",
+    "asr",
+    "speech-recognition",
+    "conformer",
+    "rnnt",
+    "transducer",
+    "automatic-speech-recognition",
+    "ca",
+    "dataset:mozilla-foundation/common_voice",
+    "dataset:google/fleurs",
+    "base_model:projecte-aina/stt_ca-es_conformer_transducer_large",
+    "base_model:finetune:projecte-aina/stt_ca-es_conformer_transducer_large",
+    "license:cc-by-4.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 478535680,
+  "storage_human": "479 MB",
+  "context_length": null,
+  "base_model": "projecte-aina/stt_ca-es_conformer_transducer_large",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Common Voice (català, test de l'Arena BSC per accents)",
+      "metric": null,
+      "value": 2.29
+    },
+    {
+      "task": null,
+      "dataset": "FLEURS ca test",
+      "metric": null,
+      "value": 3.32
+    }
+  ],
+  "sources": []
+}

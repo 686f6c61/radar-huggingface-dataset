@@ -2,105 +2,85 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-SiOQ-L0-nax es un contenedor de pesos reempaquetado del modelo DeepSeek-V4.1-Flash de DeepSeek, publicado por el usuario unigilby. No se trata de un modelo nuevo ni de un ajuste fino: es un repack "lossless" (sin perdida de bits, KL divergence 0.0000 y 100 % de acuerdo top-1 frente al original) en el formato propietario SIOQ0001 v0.9.0, disenado especificamente para exprimir el hardware Apple M5 Ultra con memoria unificada de 512 GB y unidades tensor de Metal 4.1 NAX. El objetivo es servir el modelo en local sobre Apple Silicon con latencias y throughput competitivos.
+`unigilby/DeepSeek-V4.1-Flash-SiOQ-L0-nax` es un checkpoint derivado del modelo base `deepseek-ai/DeepSeek-V4.1-Flash`, publicado por el usuario `unigilby` en Hugging Face. Se trata de una version cuantizada o transformada con la libreria propietaria `tensorfold` y la tecnica denominada `sioq` (el propio tag del repo la identifica asi), orientada a la inferencia de un modelo multimodal de tipo image-text-to-text.
 
-El modelo base es un transformer MoE con capacidades de vision (pipeline image-text-to-text), pesos oficiales en FP8 UE8M0 para las capas densas y MXFP4 para los expertos. El repack conserva esa receta de cuantizacion y la reorganiza en 19 shards page-aligned de 16 KiB (286,41 GiB en total, sin ningun archivo .safetensors), permitiendo mmap de copia cero y carga en frio en 6,09 segundos. Se complementa con tablas Engram en NVMe, un drafter especulativo integrado (DSpark) y un adaptador LoRA BF16 opcional servido de forma concurrente.
+El repositorio esta marcado como deprecado y redirige a una version posterior, `unigilby/DeepSeek-V4.1-Flash-1214-SiOQ-L0-nax`, que corresponde al checkpoint DeepSeek-V4.1-Flash-1214 (v0.9.3). El tamano del repo es de 603,8 GB, lo que sugiere pesos de gran volumen, probablemente en precision alta o con multiples variantes incluidas.
 
-Su relevancia es acotada pero clara: demuestra que es posible ejecutar un modelo frontera de gran escala en un unico equipo de escritorio Apple con rendimiento util (del orden de 80-108 tok/s en decodificacion greedy) y paridad numerica exacta con el modelo original. Es una pieza de infraestructura orientada a un hardware muy concreto, no un modelo de proposito general para cualquier entorno.
+Su relevancia practica es limitada: al estar deprecado y no existir model card tecnica detallada, no se dispone de datos de arquitectura, entrenamiento, benchmarks ni requisitos de despliegue. Se documenta aqui como referencia historica y para evitar descargas accidentales de un checkpoint obsoleto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con vision (deepseek_v41); contenedor SIOQ0001 v0.9.0, layout_abi=1 (nax) |
+| Arquitectura | no disponible |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | 1.048.576 tokens (flag `--context 1048576` en el comando de servicio) |
-| Tipos de cuantizacion | FP8 UE8M0 (capas densas) + MXFP4 (expertos); repack lossless L0 sin bits modificados |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (el tag del repo indica `sioq`, tecnica no estandar) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | 19 shards `.sioq` (SIOQ0001 v0.9.0, page-aligned 16 KiB); 0 archivos `.safetensors` |
+| Formato de pesos | no disponible (libreria declarada: `tensorfold`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base DeepSeek-V4.1-Flash es un transformer con mezcla de expertos (MoE) y torre de vision, cuyos pesos oficiales llegan ya cuantizados en FP8 UE8M0 para las capas densas y MXFP4 para los expertos. El repack de unigilby no altera ningun bit: mantiene la receta de cuantizacion original y reorganiza los tensores en un contenedor de copia cero mapeable en memoria, con alineacion de pagina de 16 KiB y un ABI de layout especifico (`nax`) para las unidades tensor de Metal 4.1. El resultado son 286,41 GiB de pesos `.sioq` distribuidos en 19 shards, con un `weights_sha256` publicado para verificacion.
+No se ha publicado informacion sobre la arquitectura del modelo en la informacion disponible. El pipeline declarado es `image-text-to-text`, lo que indica que el modelo base acepta imagenes y texto como entrada y genera texto, pero no se detallan el tipo de vision encoder, el mecanismo de fusion multimodal ni la arquitectura del decoder.
 
-La pila de inferencia (TensorFold, rama `sioq`, binario `tensorfold-dsv41`, escrito en Zig 0.17.0) anade varias innovaciones: kernels nativos Metal 4.1 NAX (`mpp::tensor_ops`), slicing arbitrario de prefijo KV por LCP (longest-common-prefix) con comparacion `memcmp == 0`, cache de dos niveles de tablas Engram en NVMe (188,834 GiB, regenerables localmente), un drafter especulativo integrado llamado DSpark (con `TF_DSV41_DRAFT_TEMP_SCALE=0.8`) que no requiere descarga separada, y soporte de LoRA BF16 concurrente por peticion con un adaptador rank-8 de 17,1 MiB servido en un alias paralelo con solo 8.748 KiB de sobrecarga de GPU. No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens ni las fases de RLHF/DPO del modelo base en la informacion proporcionada.
+Tampoco hay datos sobre el entrenamiento: numero de tokens, composicion del dataset, tecnicas de alineacion (RLHF, DPO) o innovaciones tecnicas. El sufijo `SiOQ-L0-nax` y la libreria `tensorfold` apuntan a un proceso de cuantizacion o reempaquetado de pesos propio del autor, pero no se documenta su metodologia.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento conversacional multi-turno, con ventana de contexto de hasta 1.048.576 tokens.
-- Procesamiento de vision e imagen-texto (pipeline `image-text-to-text`), con soporte de hasta 16 imagenes por peticion (`--vision-max-images 16`).
-- Generacion de codigo (el autor reporta metricas separadas de decodificacion para "Code" y "Chat").
-- Decodificacion especulativa integrada (DSpark) para acelerar la generacion sin drafter externo.
-- Servicio concurrente multi-stream (`--parallel 4`) con cache de prompt de 8 GiB.
-- Adaptador LoRA BF16 concurrente por peticion, con alias de modelo independiente.
-- Cache de prefijos KV por LCP para reutilizacion exacta de contexto entre peticiones.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Generacion de texto a partir de entradas multimodales (image-text-to-text), segun el pipeline declarado.
+- Capacidades de vision: inferidas del pipeline, sin detalle sobre resolucion, numero de imagenes o tareas soportadas.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible.
+- Modo de razonamiento extendido (etiquetas think): no disponible.
 
 ## Casos de uso
 
-- Inferencia local de un modelo frontera en Apple Silicon: el contenedor esta disenado para cargar en 6,09 s y servir a 80-108 tok/s en un M5 Ultra de 512 GB, lo que permite disponer de un modelo de gran escala en un unico equipo de escritorio sin GPU de datacenter.
-- Asistentes de codigo con contexto largo: la ventana de 1.048.576 tokens y el slicing KV por LCP permiten mantener repositorios o sesiones de refactorizacion completas en contexto y reutilizar prefijos entre peticiones, reduciendo el coste de prefill.
-- Procesamiento de documentos con imagenes: el pipeline image-text-to-text con hasta 16 imagenes por peticion sirve para extraer informacion de capturas, diagramas o paginas escaneadas en un flujo multimodal local.
-- Servicio multi-usuario en una sola maquina: con `--parallel 4` y cache de prompt de 8 GiB, el binario agrega 117,10 tok/s en cuatro streams concurrentes, adecuado para un pequeno equipo interno.
-- Experimentacion con adaptadores LoRA en caliente: el soporte de LoRA BF16 concurrente con alias independiente y 8.748 KiB de sobrecarga permite comparar el modelo base y una variante ajustada (por ejemplo, el adaptador UNCENSORED) en el mismo servidor sin recargar pesos.
-- Investigacion sobre formatos de pesos y kernels: el contenedor SIOQ0001, las tablas Engram en NVMe y el slicing LCP son material de estudio reproducible para quienes trabajan en compresion, mmap de copia cero y aceleracion en Metal.
-- Prefill de contextos largos: con 1.529 tok/s en pp16K y 11,57 s para 17.688 tokens, es viable indexar o resumir documentos extensos antes de la generacion.
+- Evaluacion de tecnicas de cuantizacion: el checkpoint puede servir para reproducir el pipeline `sioq` de TensorFold y comparar calidad frente al modelo base DeepSeek-V4.1-Flash en tareas image-text-to-text.
+- Investigacion sobre reempaquetado de pesos: util para estudiar como afecta la transformacion `SiOQ-L0-nax` al tamano en disco (603,8 GB) y a la fidelidad de las salidas.
+- Pruebas de compatibilidad con la libreria TensorFold: validar la carga de pesos y la ejecucion del modelo en el ecosistema del autor.
+- Referencia historica de versiones: documentar la evolucion entre este checkpoint beta y la version 1214 (v0.9.3) en estudios de versionado de modelos.
+- Benchmarking interno de modelos multimodales: usar el checkpoint como punto de comparacion frente a otras variantes del mismo modelo base.
+- No se recomienda su uso en produccion: al estar deprecado y sin documentacion tecnica, cualquier aplicacion real deberia migrar al checkpoint sucesor.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado verificado | Protocolo |
-|---|---:|---|
-| Decodificacion T=1.0, c=1 (Code / Chat) | 97,75 / 65,04 tok/s | DSpark, beta=0.8, media de 3 semillas |
-| Decodificacion greedy T=0, c=1 (Code / Chat) | 107,77 / 80,36 tok/s | Paridad exacta de 0 bytes vs base (108,04 / 80,63 tok/s) |
-| Agregado concurrente c=4 (T=0 / T=1.0) | 117,10 / 114,20 tok/s | 4 streams concurrentes |
-| Mezcla base+LoRA c=4 | 112,10 tok/s | Base y LoRA simultaneos |
-| Decodificacion LoRA concurrente T=0 (Code / Chat) | 110,98 / 68,59 tok/s | Alias `deepseek-v4.1-flash-uncensored`, 8.748 KiB de sobrecarga |
-| Prefill en frio pp4K / pp16K | 1.252,0 / 1.529,0 tok/s | 4.404 tok en 3,52 s / 17.688 tok en 11,57 s |
-| Carga en frio del modelo | 6,09 s | 287,1 GiB cableados, mmap de copia cero |
-| KL divergence / acuerdo top-1 vs upstream | 0,0000 / 100,0 % | Repack lossless L0, 0 bits modificados |
-
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible; las cifras anteriores son de rendimiento de servicio, no de capacidad del modelo.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Memoria: el contenedor mapea 293.695 MiB (unos 287 GiB) de pesos; se necesita un equipo con al menos 512 GB de memoria unificada para servirlo con holgura junto con cache de prompt (8 GiB), tablas Engram y overhead del runtime.
-- GPU objetivo: Apple M5 Ultra con memoria unificada de 512 GB y unidades tensor Metal 4.1 NAX. No hay soporte documentado para A100, H100, RTX 4090 ni otras GPU discretas.
-- GPU de consumo: no cabe en ninguna GPU de consumo convencional; el formato esta atado a Metal 4.1 y al ABI `nax` del M5 Ultra.
-- Almacenamiento: los pesos ocupan 307,53 GB en disco, mas las tablas Engram en NVMe (188,834 GiB) si se usan en local; conviene almacenamiento NVMe rapido por el diseno de cache de dos niveles.
-- Despliegue: exclusivamente mediante `tensorfold-dsv41` del repositorio gilby/TensorFold (rama `sioq`), compilado con Zig 0.17.0. No hay soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: carga en frio de 6,09 s, decodificacion de 65-108 tok/s segun temperatura y dominio, agregado de 117 tok/s con 4 streams y prefill de 1.252-1.529 tok/s en pp4K-pp16K.
+- VRAM estimada para inferencia: no disponible. El tamano del repo (603,8 GB) indica que la carga completa de pesos requiere memoria muy superior a la de una GPU de consumo; no se puede estimar la VRAM real sin conocer la arquitectura y el formato de pesos.
+- GPU recomendadas: no disponible. Por el volumen de pesos, es previsible que requiera GPU de centro de datos (A100, H100 o superiores), pero no hay confirmacion en la informacion proporcionada.
+- Compatibilidad con GPU de consumo: no disponible; el tamano del repo hace improbable que quepa en RTX 4090 o similares sin cuantizacion adicional.
+- Opciones de despliegue: la unica libreria declarada es `tensorfold` (repositorio `gilby/TensorFold`, rama `sioq`). No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento de servicio | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-SiOQ-L0-nax | no disponible | 1.048.576 | 80-108 tok/s decode (M5 Ultra) | MIT | Hugging Face, requiere TensorFold |
-| deepseek-ai/DeepSeek-V4.1-Flash (base) | no disponible | no disponible | 108,04 / 80,63 tok/s greedy segun el autor | no disponible en la informacion | Hugging Face |
-| DeepSeek-V4.1-Flash-1017-engram | no disponible (tablas auxiliares de 188,834 GiB) | no aplica | no aplica (complemento) | no disponible en la informacion | Hugging Face |
-| DeepSeek-V4.1-Flash-UNCENSORED-lora | adaptador rank-8 (17,1 MiB) | no aplica | 110,98 / 68,59 tok/s en el alias LoRA | no disponible en la informacion | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Estado |
+|---|---|---|---|---|
+| `unigilby/DeepSeek-V4.1-Flash-SiOQ-L0-nax` | no disponible | no disponible | MIT | Deprecado |
+| `unigilby/DeepSeek-V4.1-Flash-1214-SiOQ-L0-nax` | no disponible | no disponible | no disponible | Activo (sucesor) |
+| `deepseek-ai/DeepSeek-V4.1-Flash` | no disponible | no disponible | no disponible | Modelo base |
 
-No se dispone de datos para comparar con alternativas de otros fabricantes de la misma categoria en la informacion proporcionada.
+La comparativa se limita a los tres modelos relacionados identificados en la informacion disponible; no hay datos suficientes para comparar parametros, contexto ni rendimiento con alternativas de otras familias.
 
 ## Limitaciones y advertencias
 
-- Dependencia total de hardware: solo funciona en Apple M5 Ultra con Metal 4.1 NAX; no es portable a otras GPU ni a CPU.
-- Dependencia de software: requiere compilar TensorFold desde la rama `sioq` con Zig 0.17.0 y, opcionalmente, el componente MetalToolchain de Xcode; no hay integracion con stacks de inferencia estandar.
-- Formato no estandar: los pesos estan en SIOQ0001, sin archivos `.safetensors`; cualquier herramienta que espere safetensors o GGUF no podra cargarlos.
-- Espacio en disco y memoria: 307,53 GB de pesos mas 188,834 GiB de tablas Engram opcionales; el despliegue exige un equipo de gama muy alta.
-- Idiomas soportados: no disponible; no se puede confirmar cobertura multilingue.
-- Riesgo de alucinacion y sesgos: no hay informacion publicada en la model card sobre evaluaciones de sesgo o robustez; al ser un repack lossless, hereda los del modelo base.
-- Adaptador UNCENSORED: el autor ofrece un LoRA que elimina restricciones de contenido; su uso en produccion conlleva riesgos de cumplimiento y de generacion de contenido inapropiado.
-- Trazabilidad: el modelo base referencia una revision concreta (`2cba9e42aa026125f3ed06c6d98c1db82f7ca027`); cambios posteriores en el modelo base no estan cubiertos por este repack.
-- Madurez: 39 descargas y 0 likes en el momento de la consulta; proyecto de autor individual, sin validacion independiente de las metricas reportadas.
+- Checkpoint deprecado: el propio autor indica que ha sido reemplazado por `unigilby/DeepSeek-V4.1-Flash-1214-SiOQ-L0-nax`; no deberia usarse en nuevos desarrollos.
+- Ausencia total de model card tecnica: no hay informacion sobre arquitectura, datos de entrenamiento, sesgos, idiomas ni evaluaciones.
+- Riesgo de alucinacion: no evaluado en la informacion disponible.
+- Sesgos conocidos: no disponible.
+- Limitaciones de contexto o idioma: no disponible.
+- Restricciones de licencia: la licencia declarada es MIT, permisiva para uso comercial, pero al ser un derivado del modelo base conviene verificar las condiciones de la licencia de `deepseek-ai/DeepSeek-V4.1-Flash`.
+- Dependencia de una libreria no estandar (`tensorfold`): el despliegue queda ligado al ecosistema del autor, con soporte limitado frente a frameworks habituales.
+- Tamano de repo muy elevado (603,8 GB): coste de almacenamiento y descarga significativo para un checkpoint obsoleto.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/unigilby/DeepSeek-V4.1-Flash-SiOQ-L0-nax
+- Repositorio en Hugging Face: https://huggingface.co/unigilby/DeepSeek-V4.1-Flash-SiOQ-L0-nax
+- Checkpoint sucesor: https://huggingface.co/unigilby/DeepSeek-V4.1-Flash-1214-SiOQ-L0-nax
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash
-- Tablas Engram complementarias: https://huggingface.co/unigilby/DeepSeek-V4.1-Flash-1017-engram
-- Adaptador LoRA opcional: https://huggingface.co/unigilby/DeepSeek-V4.1-Flash-UNCENSORED-lora
-- Runtime TensorFold (rama sioq): https://github.com/gilby/TensorFold/tree/sioq
+- Libreria TensorFold (rama sioq): https://github.com/gilby/TensorFold/tree/sioq

@@ -2,91 +2,112 @@
 
 ## Resumen
 
-raw2md-models no es un modelo único, sino un repositorio agregador que empaqueta los pesos que utiliza el motor de la herramienta de línea de comandos raw2md, dedicada a convertir PDF, DjVu y documentos escaneados a Markdown. El autor, MikeDolg, mantiene el repositorio con copias byte a byte de checkpoints de terceros, fijadas a revisiones concretas, para que raw2md pueda descargarlas de forma determinista. El repositorio ocupa 5,5 GB y agrupa ocho carpetas organizadas por tarea y procedencia.
+`MikeDolg/raw2md-models` no es un modelo único, sino un repositorio agregador de 5,5 GB que empaqueta los pesos de seis modelos distintos utilizados por el motor de la herramienta de línea de comandos [raw2md](https://github.com/MikeDolg/raw2md), cuyo propósito es convertir PDF, DjVu y documentos escaneados a Markdown. El repositorio agrupa modelos de detección de layout, detección de líneas de texto, reconocimiento de texto (OCR), detección de errores en capas de texto y reconocimiento de estructura de tablas.
 
-Las tareas cubiertas son detección de maquetación de página, detección de líneas de texto, reconocimiento de texto (OCR), detección de errores en la capa de texto, reconocimiento de estructura de tablas y detección de elementos de lista. Los pesos provienen de cuatro fuentes: PaddlePaddle (PP-DocLayoutV4), el proyecto Docling (layout heron), Xiaomi (Xiaomi-OCR-0, basado en Qwen3.5-0.8B-Base) y Datalab (la familia surya).
+Los modelos proceden de cuatro fuentes independientes: PaddlePaddle (PP-DocLayoutV4), el proyecto Docling (heron), Xiaomi (Xiaomi-OCR-0, basado en `Qwen/Qwen3.5-0.8B-Base`) y Datalab (familia Surya). Cada carpeta conserva la licencia de su origen: tres son Apache-2.0 y tres están bajo AI Pubs Open RAIL-M License (Modified) de Datalab. El repositorio no modifica los pesos: cada carpeta contiene los mismos bytes que el checkpoint original, más un `manifest.json` y, en las carpetas Apache-2.0, el texto de la licencia.
 
-Su relevancia actual reside en que sirve como dependencia reproducible para un pipeline de conversión documental a Markdown: raw2md descarga estos ficheros a una revisión fija, lo que facilita despliegues estables y auditables. No se trata de un modelo generativo de propósito general, sino de un conjunto de componentes especializados en visión documental.
+Es relevante porque actúa como espejo fijado a revisiones concretas que raw2md descarga en tiempo de instalación, lo que garantiza reproducibilidad y evita depender de los endpoints originales de cada proveedor. Es un artefacto de infraestructura para pipelines de conversión documental, no un modelo para uso directo mediante `transformers`.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (conjunto heterogéneo de modelos de visión documental; Xiaomi-OCR-0 se basa en Qwen3.5-0.8B-Base) |
-| Parametros totales | no disponible (tamaños por carpeta: 138 MB, 172 MB, 1,8 GB, 1,4 GB, 1,4 GB, 271 MB, 211 MB, 77 MB) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (los pesos se distribuyen en safetensors sin indicación de variantes cuantizadas) |
-| Idiomas soportados | no disponible |
-| Licencia | Mixta: Apache-2.0 (PP-DocLayoutV4, heron, Xiaomi-OCR-0) y AI Pubs Open RAIL-M License (Modified) de Datalab (carpetas surya) |
+| Arquitectura | No disponible (repositorio agregador de seis checkpoints heterogéneos; Xiaomi-OCR-0 se basa en `Qwen/Qwen3.5-0.8B-Base`) |
+| Parámetros totales | No disponible por modelo; el tamaño en disco de cada carpeta oscila entre 77 MB y 1,8 GB |
+| Parámetros activos | No disponible (no se indica que ninguno sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible (los pesos se distribuyen en safetensors sin cuantizar según la información disponible) |
+| Idiomas soportados | No disponibles |
+| Licencia | Mixta: Apache-2.0 para PP-DocLayoutV4, heron y Xiaomi-OCR-0; AI Pubs Open RAIL-M License (Modified) de Datalab para los tres modelos Surya |
 | Formato de pesos | safetensors |
+| Tamaño del repositorio | 5,5 GB |
+| Descargas | 134 |
+| Likes | 0 |
+| Fecha de creación | 2026-10-18 |
+| Última actualización | 2026-12-19 |
+
+Desglose por carpeta:
+
+| Carpeta | Tarea | Origen | Licencia | Tamaño |
+|---|---|---|---|---|
+| `layout/pp-doclayoutv4-2026_12_03` | Layout de página | PaddlePaddle | Apache-2.0 | 138 MB |
+| `layout/docling-heron-2026_02_09` | Elementos de lista del layout | Docling project | Apache-2.0 | 172 MB |
+| `text_recognition/xiaomi-ocr-0-2026_10_29` | Reconocimiento de texto (OCR) | Xiaomi | Apache-2.0 | 1,8 GB |
+| `ocr_error_detection/surya-2025_02_18` | Detección de capa de texto defectuosa | Datalab (surya) | Datalab RAIL-M | 271 MB |
+| `table_recognition/surya-2025_02_18` | Estructura de tablas | Datalab (surya) | Datalab RAIL-M | 211 MB |
+| `text_detection/surya-2025_05_07` | Detección de líneas de texto | Datalab (surya) | Datalab RAIL-M | 77 MB |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no define una arquitectura propia: agrega checkpoints de cuatro desarrolladores distintos. PP-DocLayoutV4 (PaddlePaddle) y docling-layout-heron (proyecto Docling) cubren la detección de maquetación de página y la identificación de elementos de lista. Xiaomi-OCR-0, cuyo modelo base es Qwen3.5-0.8B-Base, realiza reconocimiento de texto. La familia surya (Datalab) aporta cinco componentes: detección de maquetación, reconocimiento de texto, detección de errores en la capa de texto, reconocimiento de estructura de tablas y detección de líneas de texto.
+El repositorio no documenta arquitecturas ni procesos de entrenamiento propios: es un espejo de checkpoints entrenados por terceros. La model card únicamente identifica el origen de cada uno y la revisión exacta copiada (por ejemplo, `129c3f7aa406953441d56d443ac6883733d69f24` para PP-DocLayoutV4 y `8f39ad3c0b4c58e9c2d2c84a38465abf757272d8` para heron). La única referencia arquitectónica explícita es que Xiaomi-OCR-0 declara `Qwen/Qwen3.5-0.8B-Base` como modelo base, lo que sitúa su componente de reconocimiento de texto en la familia Qwen3.5 de 0,8 mil millones de parámetros.
 
-No se dispone de información sobre volúmenes de entrenamiento, composición de datasets ni uso de RLHF o DPO para ninguno de los componentes. La única innovación documentada es de empaquetado: cada carpeta conserva los bytes originales del checkpoint, se añade un `manifest.json` con la lista de ficheros y, en las carpetas Apache-2.0, el texto completo de la licencia. El fichero `config.json` de la raíz enumera las carpetas de checkpoints y se descarga una vez por instalación.
+La innovación técnica del repositorio es de empaquetado y trazabilidad, no de modelado: cada carpeta `<task>/<source>-<date>/` codifica tarea, origen y fecha del checkpoint; un `config.json` en la raíz lista las carpetas de checkpoints y se descarga una vez por instalación (el Hub cuenta esas peticiones como descargas del repositorio). Las versiones de raw2md 0.5.0 y anteriores usaban `layout/surya-2025_09_23` y `text_recognition/surya-2025_09_23`, que ya no están en la rama `main` pero permanecen en el historial para las releases antiguas. No se documentan datos de entrenamiento, número de tokens, composición del dataset ni técnicas de alineación como RLHF o DPO.
 
 ## Capacidades
 
-- Detección de maquetación de página (PP-DocLayoutV4, heron, surya).
-- Detección de líneas de texto (surya).
-- Reconocimiento de texto OCR (Xiaomi-OCR-0, surya).
-- Detección de errores en la capa de texto de documentos (surya).
-- Reconocimiento de estructura de tablas (surya).
-- Detección de elementos de lista dentro de la maquetación (heron).
-- Conversión de PDF, DjVu y documentos escaneados a Markdown mediante la herramienta raw2md.
-- No se documenta soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multimodales más allá del procesamiento de imagen documental.
+- Detección de layout de página (PP-DocLayoutV4): identificación de regiones y bloques en una página.
+- Detección de elementos de lista dentro del layout (heron).
+- Reconocimiento de texto OCR (Xiaomi-OCR-0, base Qwen3.5-0.8B).
+- Detección de líneas de texto (Surya text detection).
+- Reconocimiento de estructura de tablas (Surya table recognition).
+- Detección de capas de texto defectuosas en PDF, para decidir si es necesario re-OCR (Surya OCR error detection).
+- Conversión de documentos PDF, DjVu y escaneados a Markdown como pipeline completo a través de la herramienta raw2md.
+- No se documentan capacidades de generación de texto libre, razonamiento, código, matemáticas, visión general, tool calling, agentes, modo thinking ni audio.
 
 ## Casos de uso
 
-- Digitalización de archivos PDF a Markdown: raw2md usa PP-DocLayoutV4 y heron para segmentar la página y Xiaomi-OCR-0 para leer el texto, generando Markdown listo para ingestión en sistemas de documentación.
-- Ingestión de documentación técnica en pipelines RAG: la conversión a Markdown preserva estructura de tablas y listas, lo que mejora la calidad de los fragmentos indexados en bases vectoriales.
-- Procesamiento de documentos escaneados heredados: la detección de líneas de texto de surya y el OCR permiten recuperar contenido de digitalizaciones sin capa de texto.
-- Extracción de tablas de informes financieros: el componente de reconocimiento de tablas de surya reconstruye la estructura de celdas para su posterior parseo.
-- Control de calidad de OCR: el detector de errores en la capa de texto de surya identifica páginas con capas de texto defectuosas antes de confiar en la extracción directa.
-- Reproducibilidad en CI/CD: al fijar revisiones concretas, los equipos pueden construir imágenes de contenedor con hashes estables de los pesos para pipelines de conversión documental.
-- Migración de corpus DjVu a Markdown: raw2md soporta DjVu además de PDF, lo que permite unificar formatos legacy en un único formato de texto estructurado.
+- Digitalización de archivo administrativo: el pipeline completo (layout + OCR + tablas) convierte PDF escaneados a Markdown indexable, lo que permite alimentar bases de conocimiento o motores de búsqueda documental sin transcripción manual.
+- Extracción de tablas de informes financieros: el modelo `table_recognition/surya-2025_02_18` reconstruye la estructura de tablas para exportarlas como tablas Markdown, útil en pipelines contables y de auditoría.
+- Control de calidad de PDF nativos: `ocr_error_detection/surya-2025_02_18` detecta capas de texto corruptas o incompletas y permite decidir automáticamente cuándo relanzar el OCR en lugar de confiar en el texto embebido.
+- Reproducibilidad en entornos aislados: al fijar revisiones concretas, el repositorio permite a raw2md descargar pesos idénticos en cada instalación, lo que facilita despliegues en entornos con requisitos de auditoría o sin acceso a los endpoints originales de cada proveedor.
+- Procesamiento de documentos jurídicos y expedientes: la combinación de detección de layout y OCR sobre documentos de varias columnas y con listas anidadas (heron) mejora la fidelidad de la conversión a Markdown frente a OCR plano.
+- Integración en pipelines de ingesta RAG: la salida Markdown con estructura preservada (títulos, listas, tablas) se indexa mejor en sistemas de recuperación aumentada que texto plano extraído sin layout.
+- Archivado de publicaciones técnicas y manuales: la conversión de DjVu y PDF a Markdown permite versionar documentación en repositorios Git y aplicar control de cambios textual.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma agregada; el componente mayor (Xiaomi-OCR-0) ocupa 1,8 GB en disco y las carpetas surya de OCR y maquetación 1,4 GB cada una, por lo que la inferencia cabe holgadamente en GPUs de consumo.
-- GPU recomendadas: no disponible; por tamaño de los checkpoints, una RTX 4090 o incluso GPUs con 8-12 GB de VRAM deberían ser suficientes para ejecutar los componentes individualmente.
-- Cabe en GPU de consumo: sí, según los tamaños de checkpoint documentados.
-- Opciones de despliegue: la vía prevista es la herramienta raw2md; no se documenta soporte explícito de vLLM, llama.cpp, Ollama o TGI.
+- VRAM estimada: no disponible de forma agregada. Por componente, el mayor es Xiaomi-OCR-0 (1,8 GB en disco, base de 0,8B), que en inferencia en fp16 requiere del orden de 2 GB de VRAM más overhead de activaciones; el resto de modelos (77-271 MB) son ligeros y caben holgadamente en cualquier GPU consumer.
+- GPU recomendadas: no se especifican. Por tamaño, una GPU consumer con 4-8 GB de VRAM (por ejemplo, RTX 3060, RTX 4060 o superiores) debería ser suficiente para ejecutar el pipeline completo; no hay datos que justifiquen A100 u H100.
+- Cabe en GPU consumer: sí, previsiblemente en cualquier GPU con 4 GB o más de VRAM, dado el tamaño de los checkpoints.
+- Opciones de despliegue: el consumo previsto es a través de la herramienta raw2md, que descarga los pesos de este repositorio. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tamano | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| raw2md-models | Agregador de componentes OCR/maquetación | 5,5 GB total | no disponible | Mixta (Apache-2.0 + RAIL-M) | Hugging Face |
-| surya (Datalab) | Suite OCR y maquetación | ~3,4 GB (componentes aquí incluidos) | no disponible | RAIL-M | Hugging Face / models.datalab.to |
-| PP-DocLayoutV4 (PaddlePaddle) | Detección de maquetación | 138 MB | no disponible | Apache-2.0 | Hugging Face |
-| Xiaomi-OCR-0 | OCR sobre base Qwen3.5-0.8B | 1,8 GB | no disponible | Apache-2.0 | Hugging Face |
+| Modelo | Enfoque | Tamaño | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| `MikeDolg/raw2md-models` | Suite de 6 modelos para conversión PDF/DjVu a Markdown | 5,5 GB en total | Mixta (Apache-2.0 + Datalab RAIL-M) | Hugging Face, espejo fijado por revisión |
+| `PaddlePaddle/PP-DocLayoutV4_safetensors` | Detección de layout de página (componente del anterior) | 138 MB | Apache-2.0 | Hugging Face |
+| `docling-project/docling-layout-heron` | Layout de listas (componente del anterior) | 172 MB | Apache-2.0 | Hugging Face |
+| `xiaomi-research/Xiaomi-OCR-0` | OCR (componente del anterior, base Qwen3.5-0.8B) | 1,8 GB | Apache-2.0 | Hugging Face |
+| Surya (Datalab) | Detección de texto, tablas y errores OCR (componentes del anterior) | 77-271 MB por checkpoint | Datalab RAIL-M | `models.datalab.to` y espejo en este repo |
+
+La comparativa relevante es contra los repositorios originales de cada componente: este repositorio no aporta mejoras de rendimiento, solo una copia fijada a revisiones concretas con licencias separadas por carpeta.
 
 ## Limitaciones y advertencias
 
-- No es un modelo entrenado por el autor: cualquier limitación de los modelos originales se hereda sin cambios.
-- La licencia es mixta; las carpetas surya están bajo AI Pubs Open RAIL-M (Modified) de Datalab, con restricciones de uso de la Attachment A y necesidad de licencia comercial de Datalab para usos fuera de esas restricciones.
-- La licencia GPL-3.0-or-later del código de raw2md no se aplica a los pesos de este repositorio.
-- El repositorio de Xiaomi-OCR-0 no incluye fichero de licencia; la Apache-2.0 se declara solo en metadatos y en la sección de cita de su model card.
-- Las carpetas surya de maquetación y OCR se mantienen únicamente por compatibilidad con raw2md 0.5.0 y anteriores; las versiones posteriores ya no las descargan.
-- No se documentan idiomas soportados, sesgos ni tasas de alucinación de los componentes.
-- El fichero `config.json` de la raíz no forma parte de ningún checkpoint y se descarga una vez por instalación, lo que infla el contador de descargas del repositorio.
-- Riesgo de deriva si los repositorios originales cambian: la reproducibilidad depende de las revisiones fijadas en la model card.
+- Licencia mixta y restrictiva en parte: los tres modelos Surya están bajo AI Pubs Open RAIL-M License (Modified) de Datalab. La sección 8 extiende la licencia a copias, derivados y salidas del modelo, y el párrafo 5 hace aplicables las restricciones de uso del Anexo A a modelos y derivados. Cualquier uso fuera del Anexo A requiere licencia comercial de Datalab (https://www.datalab.to/).
+- La licencia GPL-3.0-or-later del código de raw2md no se aplica a los archivos de este repositorio; cada carpeta se rige por la licencia de su origen.
+- El repositorio no es un modelo invocable directamente: no tiene pipeline declarado, no documenta idiomas soportados ni contexto, y está pensado para ser consumido por raw2md.
+- Riesgo de alucinación en el componente OCR: no hay evaluación publicada en la información disponible sobre tasas de error por idioma o tipo de documento.
+- Idiomas soportados no disponibles: no se puede asumir cobertura multilingüe sin verificar los modelos de origen.
+- Las carpetas `layout/surya-2025_09_23` y `text_recognition/surya-2025_09_23` usadas por raw2md 0.5.0 y anteriores no están en la rama `main`; solo son accesibles fijando la revisión histórica correspondiente.
+- El repositorio de Xiaomi-OCR-0 no incluye archivo de licencia en el Hub; la model card declara Apache-2.0 en metadatos y en la sección "Citation and License", lo que conviene verificar antes de un uso comercial.
+- Sin datos de benchmarks ni de latencia: no es posible comparar rendimiento con alternativas sin evaluar los modelos de origen por separado.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/MikeDolg/raw2md-models
 - Herramienta raw2md: https://github.com/MikeDolg/raw2md
-- PP-DocLayoutV4: https://huggingface.co/PaddlePaddle/PP-DocLayoutV4_safetensors
-- docling-layout-heron: https://huggingface.co/docling-project/docling-layout-heron
+- PP-DocLayoutV4 (PaddlePaddle): https://huggingface.co/PaddlePaddle/PP-DocLayoutV4_safetensors
+- Docling layout heron: https://huggingface.co/docling-project/docling-layout-heron
 - Xiaomi-OCR-0: https://huggingface.co/xiaomi-research/Xiaomi-OCR-0
-- Xiaomi-OCR-0 (repositorio alternativo): https://huggingface.co/SeerRay-Lab/Xiaomi-OCR-0
-- surya (repositorio): https://github.com/datalab-to/surya/tree/v0.17.1
-- Datalab: https://www.datalab.to/
+- Xiaomi-OCR-0 (repositorio alternativo, misma revisión): https://huggingface.co/SeerRay-Lab/Xiaomi-OCR-0
+- Surya (Datalab): https://github.com/datalab-to/surya/tree/v0.17.1
+- Configuración de checkpoints de Surya: https://github.com/datalab-to/surya/blob/v0.17.1/surya/settings.py
+- Datalab (licencias comerciales): https://www.datalab.to/
+- Licencia del repositorio: https://huggingface.co/MikeDolg/raw2md-models#license

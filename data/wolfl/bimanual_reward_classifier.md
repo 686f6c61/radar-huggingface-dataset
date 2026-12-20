@@ -2,11 +2,11 @@
 
 ## Resumen
 
-`wolfL/bimanual_reward_classifier` es un clasificador de recompensa (reward classifier) para robótica, entrenado y publicado con la librería LeRobot de Hugging Face. Se trata de una red neuronal convolucional ligera (CNN) que puntúa observaciones o trayectorias para estimar el éxito de una tarea, proporcionando una señal de recompensa aprendida o una evaluación offline cuando no existe una recompensa explícita.
+`wolfL/bimanual_reward_classifier` es un clasificador de recompensa (reward classifier) para robótica, entrenado y publicado en el Hub mediante el framework LeRobot de Hugging Face. Se trata de una red neuronal convolucional (CNN) ligera que puntúa observaciones o trayectorias para estimar el éxito de una tarea, proporcionando una señal de recompensa aprendida o una evaluación offline cuando no existe una recompensa explícita definida por el entorno.
 
-El modelo está orientado a tareas bimanuales, según indica su nombre y el dataset de entrenamiento referenciado (`wolfL/bimanual_classifier`). Con 8.448.065 parámetros, es un modelo pequeño pensado para ejecutarse en el bucle de entrenamiento o evaluación de políticas robóticas, no para generación de texto ni tareas de lenguaje.
+El modelo está orientado a tareas bimanuales (manipulación con dos brazos), como indica su nombre y el dataset asociado `wolfL/bimanual_classifier`. Con 8.448.065 parámetros y un repositorio de 0,2 GB en formato safetensors, está diseñado para integrarse en pipelines de aprendizaje por refuerzo o en bucles de evaluación de políticas robóticas dentro del ecosistema LeRobot.
 
-Su relevancia radica en que permite construir pipelines de aprendizaje por refuerzo o evaluación de políticas en robótica sin necesidad de definir funciones de recompensa manuales, integrándose directamente en el ecosistema LeRobot. La ficha se publica con metadatos muy escasos: sin licencia declarada, sin idiomas y sin métricas de rendimiento publicadas.
+Su relevancia actual radica en que permite cerrar el bucle de entrenamiento en escenarios donde definir una función de recompensa manual es costoso o inviable, y en que se distribuye con código de carga listo para usar (`lerobot.rewards.make_reward_model`), lo que reduce la fricción de adopción en investigación en robótica.
 
 ## Especificaciones tecnicas
 
@@ -15,77 +15,74 @@ Su relevancia radica en que permite construir pipelines de aprendizaje por refue
 | Arquitectura | CNN (red neuronal convolucional) |
 | Parametros totales | 8.448.065 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
+| Longitud de contexto | no disponible (modelo de visión/clasificación, no de texto) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de robótica, no de lenguaje) |
-| Licencia | no disponible |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Licencia | no disponible (la model card indica "More Information Needed") |
 | Formato de pesos | safetensors |
 | Libreria | lerobot |
 | Pipeline | robotics |
+| Tamano del repositorio | 0,2 GB |
 | Dataset de entrenamiento | wolfL/bimanual_classifier |
-| Tamano del repositorio | 0.0 GB (metadato del Hub) |
-| Descargas / likes | 0 / 0 |
 
 ## Arquitectura y entrenamiento
 
-La model card describe el modelo como una red neuronal ligera que puntúa observaciones o trayectorias para determinar el éxito de una tarea. Los tags del Hub confirman arquitectura CNN, aunque no se detalla el número de capas, los canales, la resolución de entrada ni el tipo de observaciones (imágenes, estados proprioceptivos, etc.).
+La arquitectura es una CNN ligera de aproximadamente 8,4 millones de parámetros, implementada dentro del framework LeRobot como `reward_model.type=reward_classifier`. El modelo consume observaciones (previsiblemente imágenes y/o estado del robot) y produce una puntuación de recompensa por observación o trayectoria. No se dispone de información detallada sobre el número de capas, canales, resolución de entrada ni sobre la composición exacta del dataset `wolfL/bimanual_classifier`.
 
-El entrenamiento se realizó con LeRobot mediante el comando `lerobot-train` con `--reward_model.type=reward_classifier`, usando el dataset `wolfL/bimanual_classifier`. No se especifica el número de tokens, episodios, trayectorias ni si hubo fases de ajuste adicionales. Tampoco se documentan innovaciones técnicas como decodificación especulativa, atención lineal u otras; el modelo es un clasificador de recompensa estándar dentro del framework LeRobot.
+El entrenamiento se realiza con el comando `lerobot-train`, configurando el tipo de modelo de recompensa como `reward_classifier`, el dispositivo (`cuda`) y el repositorio de salida, con seguimiento opcional mediante `trackio`. No se han publicado detalles sobre número de tokens, épocas, aumento de datos, ni sobre si se empleó algún esquema de ajuste fino o regularización. Tampoco hay información sobre innovaciones técnicas específicas más allá del propio paradigma de reward classifier aprendido.
 
 ## Capacidades
 
-- Clasificación de éxito/fracaso de tareas robóticas a partir de observaciones o trayectorias.
-- Generación de señal de recompensa aprendida para entrenamiento por refuerzo o evaluación offline de políticas.
-- Integración nativa con LeRobot mediante `make_reward_model` y `compute_reward`.
-- Entrenamiento reproducible desde cero con `lerobot-train`.
-- Orientado a tareas bimanuales (según nombre y dataset).
-- No soporta generación de texto, razonamiento, código, matemáticas, visión general, tool calling, agentes ni capacidades multilingües.
+- Clasificación de recompensa: puntúa observaciones o trayectorias para estimar el éxito de una tarea robótica.
+- Evaluación offline de políticas: permite valorar trayectorias grabadas sin necesidad de un entorno simulador activo.
+- Señal de recompensa aprendida: puede alimentar algoritmos de aprendizaje por refuerzo cuando no hay recompensa explícita.
+- Integración con LeRobot: carga directa mediante `make_reward_model(pretrained_path=...)` y método `compute_reward(batch)`.
+- Orientación bimanual: el dataset asociado sugiere entrenamiento sobre tareas de manipulación con dos brazos.
+- No es un modelo de lenguaje: no soporta generación de texto, tool calling, agentes ni capacidades multilingües.
+- No se ha documentado soporte de visión generalista, audio ni modos de razonamiento.
 
 ## Casos de uso
 
-- Evaluación offline de políticas robóticas: el modelo puntúa trayectorias grabadas del dataset `wolfL/bimanual_classifier` para estimar la tasa de éxito sin necesidad de ejecutar la política en el robot real.
-- Aprendizaje por refuerzo con recompensa aprendida: se usa `compute_reward` sobre lotes de observaciones para generar la señal de recompensa en el bucle de entrenamiento de una política bimanual.
-- Filtrado de datos de demostración: clasificar episodios exitosos y fallidos en un dataset de teleoperación para depurar el conjunto de entrenamiento antes de imitar políticas.
-- Detección de fallos en producción: monitorizar observaciones en tiempo real y activar alertas o paradas cuando el clasificador puntúa una tarea como fallida.
-- Reentrenamiento rápido por tarea: al ser un modelo de 8,4 M de parámetros, se puede reentrenar con `lerobot-train` sobre un dataset específico de una nueva tarea bimanual en pocas horas en una GPU de consumo.
-- Comparación de políticas: usar la recompensa aprendida como métrica común para comparar distintas políticas entrenadas sobre el mismo conjunto de tareas.
-- Anotación automática de recompensas: generar etiquetas de éxito para nuevos episodios y alimentar iterativamente el dataset de entrenamiento del propio clasificador.
+- Evaluación offline de políticas bimanuales: cargar el modelo con `make_reward_model` y puntuar lotes de trayectorias grabadas para estimar tasas de éxito sin re-ejecutar la política en el entorno, lo que acelera la comparación entre checkpoints.
+- Aprendizaje por refuerzo con recompensa aprendida: usar `compute_reward(batch)` como señal densa en algoritmos de RL cuando la tarea (por ejemplo, plegar ropa o ensamblar piezas con dos brazos) no tiene una recompensa explícita fácil de definir.
+- Filtrado de datos de demostración: aplicar el clasificador sobre un dataset de demostraciones para descartar episodios fallidos antes de entrenar una política de imitación, mejorando la calidad del conjunto de entrenamiento.
+- Detección de éxito en tiempo de ejecución: integrar el clasificador en el bucle de control para marcar el final de un episodio cuando la puntuación supera un umbral, sustituyendo sensores o condiciones manuales.
+- Priorización de datos para active learning: puntuar trayectorias no etiquetadas y seleccionar las de mayor incertidumbre o puntuación intermedia para revisión humana o re-etiquetado.
+- Benchmark interno de políticas robóticas: usar el clasificador como métrica común y reproducible al comparar distintas políticas entrenadas sobre el mismo dataset bimanual, reduciendo la variabilidad de la evaluación manual.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la model card; con 8,4 M de parámetros en safetensors, el peso en precisión completa ocupa aproximadamente 34 MB, por lo que la inferencia cabe holgadamente en cualquier GPU de consumo.
-- GPU recomendadas: no especificadas por el autor; por tamaño, cualquier GPU con al menos 2-4 GB de VRAM es suficiente (RTX 3060, RTX 4090, A100, H100).
-- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU moderna con unos pocos GB de VRAM.
-- Opciones de despliegue: LeRobot (`lerobot.rewards.make_reward_model`), con soporte de dispositivo `cuda` según el comando de entrenamiento documentado. No se documentan exportaciones a GGUF, ONNX, vLLM, TGI, llama.cpp ni Ollama.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: al tratarse de una CNN de 8,4 millones de parámetros en safetensors (0,2 GB de repositorio), la inferencia en fp32 requiere del orden de decenas de megabytes de pesos; el consumo real dependerá del tamaño de lote y de la resolución de las observaciones de entrada, datos no disponibles.
+- GPU recomendadas: cualquier GPU con soporte CUDA es suficiente por el tamaño del modelo; el entrenamiento se documenta con `--reward_model.device=cuda`. No se especifican modelos concretos (A100, H100, RTX 4090) en la información disponible.
+- GPU de consumo: por el reducido número de parámetros, es previsible que quepa en GPUs de consumo como RTX 3060 o superiores, aunque no hay datos oficiales que lo confirmen.
+- Opciones de despliegue: la vía documentada es LeRobot (`lerobot-train` para entrenamiento y `lerobot.rewards.make_reward_model` para carga en Python). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. Otros clasificadores de recompensa del ecosistema LeRobot podrían ser alternativas, pero no se han identificado en la información disponible.
+No se dispone de información sobre modelos comparables en la documentación proporcionada. Como referencia cualitativa, dentro del ecosistema LeRobot existen otros reward classifiers entrenados por la comunidad con la misma librería y pipeline `robotics`, pero no se han aportado datos concretos de parámetros, contexto ni rendimiento para establecer una comparativa numérica.
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| wolfL/bimanual_reward_classifier | 8.448.065 | no disponible | no disponible | no disponible | Hugging Face (0 descargas) |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| wolfL/bimanual_reward_classifier | 8.448.065 | no disponible | no disponible | no disponible | Hugging Face Hub |
+| Alternativas LeRobot | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no se puede asumir uso comercial sin consultar al autor.
-- Sin métricas publicadas: no hay benchmarks ni tasas de acierto que permitan evaluar su fiabilidad antes de desplegarlo.
-- Sesgos conocidos: no disponibles; al entrenarse sobre un único dataset (`wolfL/bimanual_classifier`), es probable que generalice mal fuera de la distribución de esa tarea y ese entorno.
-- Riesgo de falsos positivos/negativos en la señal de recompensa: un clasificador aprendido puede recompensar comportamientos no deseados si el dataset de entrenamiento contiene etiquetas ruidosas.
-- Sin información sobre el tipo de observaciones de entrada (imágenes, estados, etc.), lo que dificulta su reutilización fuera del pipeline LeRobot.
-- Modelo de robótica, no de lenguaje: no debe emplearse para tareas de texto, código o razonamiento.
-- Repositorio con 0 descargas y 0 likes: no hay evidencia de uso comunitario ni de validación externa.
-- Metadato de tamaño del repositorio en 0.0 GB, posiblemente incompleto; conviene verificar los archivos reales antes de integrarlo.
+- Sesgos conocidos: no disponibles; al entrenarse sobre un dataset específico (`wolfL/bimanual_classifier`), el clasificador probablemente generaliza mal fuera de la distribución de tareas, objetos y condiciones de iluminación presentes en ese dataset.
+- Riesgo de alucinación: no aplica en el sentido de generación de texto, pero sí existe riesgo de falsos positivos o negativos en la puntuación de éxito, especialmente en trayectorias ambiguas o fuera de distribución.
+- Limitaciones de contexto o idioma: no aplica; el modelo no procesa texto ni tiene ventana de contexto lingüística.
+- Restricciones de licencia: la licencia no está especificada en la model card ("More Information Needed"), por lo que no se puede asumir uso comercial libre; es necesario contactar con el autor antes de desplegarlo en producción.
+- Caveats para producción: el modelo tiene 101 descargas y 0 likes, lo que indica un uso muy limitado y poca validación comunitaria; no hay benchmarks publicados, ni documentación de umbrales de decisión, ni de calibración de la puntuación. La fecha de creación y actualización (diciembre de 2026) es posterior a la fecha actual, lo que sugiere metadatos posiblemente erróneos o un entorno de pruebas; conviene verificar la integridad del repositorio antes de confiar en él.
+- Dependencia de LeRobot: el uso está acoplado a la API de LeRobot, por lo que cambios en esa librería pueden romper la carga del modelo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/wolfL/bimanual_reward_classifier
-- Dataset de entrenamiento: https://huggingface.co/datasets/wolfL/bimanual_classifier
-- LeRobot (repositorio): https://github.com/huggingface/lerobot
+- Dataset asociado: https://huggingface.co/datasets/wolfL/bimanual_classifier
+- Repositorio LeRobot: https://github.com/huggingface/lerobot
 - Documentación de LeRobot: https://huggingface.co/docs/lerobot/index

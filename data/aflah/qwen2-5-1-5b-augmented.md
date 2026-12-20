@@ -2,92 +2,89 @@
 
 ## Resumen
 
-`qwen2.5-1.5b-augmented` es un ajuste fino supervisado (SFT) de parámetros completos en BF16 sobre el modelo base `Qwen/Qwen2.5-1.5B-Instruct`, publicado por el usuario `aflah` en Hugging Face. El objetivo del ajuste es reforzar el comportamiento de llamada a herramientas (tool calling) y, en particular, la gestión de respuestas erróneas de herramientas, mediante un subconjunto de 10.000 ejemplos de `allenai/Dolci-Instruct-SFT-Tool-Use` ampliado con 1.608 aumentaciones de respuestas incorrectas de herramienta.
+`aflah/qwen2.5-1.5b-augmented` es un checkpoint de ajuste fino supervisado (SFT) de parámetros completos en precisión BF16 sobre el modelo base `Qwen/Qwen2.5-1.5B-Instruct`. Lo publica el usuario `aflah` en el Hub de Hugging Face y forma parte de un proyecto de investigación sobre *tool deference*: estudiar si los modelos de lenguaje tienden a aceptar respuestas incorrectas de herramientas externas en lugar de detectar el error.
 
-El modelo conserva la arquitectura y el tamaño del Qwen2.5-1.5B-Instruct original (1.543.714.304 parámetros en BF16, unos 3,1 GB en el repositorio), por lo que hereda su ventana de contexto y su tokenizador, aunque la model card no detalla esos valores. Es relevante para desarrolladores que necesitan un modelo pequeño, desplegable en GPU de consumo, con mejor tolerancia a fallos en flujos agénticos donde las herramientas devuelven errores o datos inesperados.
+El modelo tiene 1.543.714.304 parámetros (aproximadamente 1,5 mil millones) y se entrenó con 10.000 trayectorias procedentes del dataset `Tool-Deference/dolci-tool-use-10k-augmented`, de las cuales 1.608 contienen respuestas de herramienta corruptas deliberadamente (1.366 corrupciones deterministas de tipo oráculo y 242 corrupciones generadas por LLM en búsquedas web) y 8.392 filas limpias sin modificar. Su relevancia actual es metodológica: sirve como punto de comparación controlado para medir la robustez frente a errores de herramientas en pipelines de *tool calling*.
 
-El repositorio incluye el checkpoint consolidado en safetensors, el tokenizador y la plantilla de chat, lo que facilita su carga directa con `transformers` y su uso en endpoints compatibles con text-generation-inference.
+Al ser un fine-tuning del Qwen2.5-1.5B-Instruct, hereda la arquitectura transformer decoder-only de Qwen2.5 y su ventana de contexto nativa, aunque la ficha del autor no detalla estos datos de forma explícita.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Qwen2, heredada de Qwen2.5-1.5B-Instruct) |
+| Arquitectura | Transformer decoder-only (Qwen2, derivado de Qwen2.5-1.5B-Instruct) |
 | Parametros totales | 1.543.714.304 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la model card (heredada del modelo base Qwen2.5-1.5B-Instruct) |
-| Tipos de cuantizacion | bf16 (checkpoint publicado); otras cuantizaciones no disponibles |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors |
-| Libreria | transformers |
-| Pipeline | text-generation |
-| Modelo base | Qwen/Qwen2.5-1.5B-Instruct |
-| Dataset de ajuste | allenai/Dolci-Instruct-SFT-Tool-Use (subconjunto de 10.000 ejemplos + 1.608 aumentaciones) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en la ficha del autor (el entrenamiento uso secuencias de hasta 4.096 tokens) |
+| Tipos de cuantizacion | No disponible (el checkpoint se publica en BF16; no se documentan variantes GGUF, AWQ ni GPTQ) |
+| Idiomas soportados | No disponible (heredados del modelo base Qwen2.5-1.5B-Instruct) |
+| Licencia | No disponible |
+| Formato de pesos | safetensors (BF16, checkpoint consolidado, no fragmentado) |
 
 ## Arquitectura y entrenamiento
 
-El modelo mantiene la arquitectura transformer decoder-only de Qwen2.5-1.5B-Instruct, sin cambios estructurales: el ajuste es de parámetros completos en precisión BF16 sobre el checkpoint instruct original. No se introduce ninguna innovación arquitectónica propia; el valor añadido está en el procedimiento de ajuste.
+El modelo parte de `Qwen/Qwen2.5-1.5B-Instruct`, un transformer decoder-only denso de la familia Qwen2.5. Sobre esa base se aplicó un ajuste fino supervisado de parámetros completos en BF16, sin *packing* y con una única época sobre 10.000 ejemplos. La configuración documentada incluye: 625 pasos de optimizador, tamaño de microbatch 1 por GPU, acumulación de gradientes de 16 pasos (batch efectivo de 16), tasa de aprendizaje de 1e-5 con scheduler coseno, *weight decay* de 0,1, FlashAttention 2, *gradient checkpointing* para reducir memoria de activaciones, semilla 42 y ejecución en una única GPU.
 
-El entrenamiento se realizó durante una época sobre un subconjunto de 10.000 ejemplos de `allenai/Dolci-Instruct-SFT-Tool-Use`, al que se añadieron 1.608 aumentaciones consistentes en respuestas incorrectas de herramienta (wrong-tool-response augmentations), es decir, ejemplos donde la herramienta devuelve un resultado erróneo y el modelo debe reaccionar de forma adecuada. Los hiperparámetros documentados son: longitud de secuencia 4.096, tamaño de lote efectivo 16, tasa de aprendizaje 1e-5, sin empaquetado de secuencias (no sequence packing) y FlashAttention 2. No se menciona uso de RLHF, DPO ni otras etapas posteriores al SFT.
+El dataset de entrenamiento es `Tool-Deference/dolci-tool-use-10k-augmented`, diseñado específicamente para estudiar la deferencia a herramientas: 1.608 de las 10.000 trayectorias incorporan respuestas de herramienta incorrectas, mientras que las 8.392 restantes permanecen limpias. Esta composición busca que el modelo aprenda a detectar y señalar errores en las salidas de herramientas en lugar de aceptarlos como válidos. El checkpoint publicado es un estado consolidado (no un estado de entrenamiento fragmentado) e incluye el tokenizador y la plantilla de chat.
 
 ## Capacidades
 
 - Generación de texto conversacional en formato chat, con plantilla de chat incluida en el repositorio.
-- Llamada a herramientas (tool calling) y function calling, reforzada específicamente mediante el ajuste.
-- Gestión de respuestas erróneas o inesperadas de herramientas (tool deference), gracias a las 1.608 aumentaciones de respuestas incorrectas.
-- Razonamiento multi-paso orientado a agentes, en la medida en que el modelo base lo soporta y el dataset de ajuste lo refuerza.
-- Capacidades heredadas del modelo base Qwen2.5-1.5B-Instruct (generación de código, matemáticas básicas, comprensión lectora), aunque la model card no las detalla ni las cuantifica.
-- Capacidades multilingües: no disponibles explícitamente; dependen del modelo base.
-- No se documentan modos especiales como thinking mode, visión o audio.
+- *Tool calling* y *function calling*: el ajuste fino se centra en el uso de herramientas y en la detección de respuestas erróneas de las mismas.
+- Razonamiento multi-paso en el contexto de trayectorias de uso de herramientas (el dataset de entrenamiento contiene trayectorias completas).
+- Capacidad de señalar o corregir respuestas de herramienta incorrectas, que es el objetivo declarado del fine-tuning.
+- Capacidades multilingües heredadas del modelo base Qwen2.5-1.5B-Instruct (no documentadas explícitamente en la ficha).
+- No se documentan capacidades de visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Agentes conversacionales con herramientas: el ajuste refuerza la llamada a funciones y la recuperación ante errores, por lo que el modelo es adecuado para asistentes que consultan APIs, bases de datos o servicios externos y deben reintentar o reformular cuando una herramienta falla.
-- Automatización de atención al cliente con integración de backend: el modelo puede decidir cuándo invocar una herramienta (consulta de pedido, estado de ticket) y manejar respuestas de error sin romper la conversación, gracias al entrenamiento específico en respuestas incorrectas.
-- Pipelines de automatización de tareas (RPA con LLM): para orquestar acciones encadenadas donde cada paso depende del resultado de una herramienta previa, con tolerancia a fallos documentada en el ajuste.
-- Prototipado rápido en GPU de consumo: con 1,5 mil millones de parámetros en BF16 (unos 3 GB de pesos), el modelo cabe en tarjetas de gama media y permite iterar sobre flujos agénticos sin infraestructura dedicada.
-- Evaluación de estrategias de tool deference: útil como referencia para investigar cómo se comportan modelos pequeños ante respuestas erróneas de herramientas, dado que el dataset de aumentación está documentado.
-- Despliegue en entornos con requisitos de baja latencia: el tamaño reducido permite servir el modelo con vLLM o TGI en una sola GPU, con tiempos de respuesta bajos para tareas de clasificación de intención y selección de herramienta.
-- Generación de código asistida con ejecución de herramientas: el modelo puede proponer código y llamar a un intérprete o linter como herramienta, aprovechando la ventana de contexto heredada del modelo base.
+- Investigación sobre robustez de *tool calling*: el modelo actúa como sujeto de estudio para medir la tasa de deferencia cuando una herramienta devuelve datos corruptos, comparando su comportamiento con el del modelo base sin ajustar.
+- Evaluación de pipelines agénticos: sirve para construir *benchmarks* de detección de errores en herramientas dentro de flujos multi-paso, donde el modelo debe decidir si acepta o cuestiona la salida de una API.
+- Prototipado de asistentes con verificación de herramientas: en entornos de desarrollo, el modelo puede integrarse en un agente que consulte APIs y señale inconsistencias en las respuestas recibidas antes de continuar la tarea.
+- Generación de datos sintéticos de trayectorias con errores controlados: el checkpoint puede emplearse para producir o filtrar ejemplos de conversaciones donde las herramientas fallan, útiles para entrenar otros modelos.
+- Sistemas de atención al cliente con integración de APIs: el modelo puede gestionar conversaciones multi-turno con llamadas a herramientas (consulta de pedidos, estado de tickets) y advertir cuando la respuesta de la API parece incoherente.
+- Análisis de código y automatización de CI/CD: con soporte de *tool calling*, puede integrarse en pipelines que invocan linters o ejecutores de tests y detectar resultados anómalos antes de aplicar cambios.
+- Docencia y divulgación sobre agentes: por su tamaño reducido (1,5B) y su foco en errores de herramientas, es adecuado para demostraciones reproducibles en entornos con recursos limitados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 3,1 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica, entre 4 y 6 GB según longitud de contexto y tamaño de lote.
-- Cuantización: el repositorio solo publica BF16; para reducir VRAM sería necesario cuantizar externamente (por ejemplo, a 8 bits o 4 bits con herramientas de la comunidad), sin garantía de calidad documentada.
-- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM para BF16; RTX 3060 12 GB, RTX 4070, RTX 4090, A10, L4, A100 y H100 son suficientes con holgura.
-- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más en BF16; con cuantización externa podría caber en 6 GB.
-- Opciones de despliegue: `transformers` (librería declarada), text-generation-inference (el repositorio está marcado como compatible con endpoints), y previsiblemente vLLM, llama.cpp u Ollama tras conversión a GGUF, aunque no está documentado por el autor.
+- VRAM estimada para inferencia en BF16: aproximadamente 3,1 GB solo para pesos (1,54B parámetros × 2 bytes), más overhead de activaciones y caché KV; en la práctica, entre 4 y 6 GB para secuencias moderadas.
+- En cuantización de 8 bits: alrededor de 1,6-2 GB de pesos; en 4 bits: alrededor de 0,8-1 GB, aunque el autor no publica variantes cuantizadas.
+- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM para BF16; RTX 3060, RTX 4060, RTX 4090, A100 y H100 son compatibles. Cabe en GPU de consumo con holgura.
+- Opciones de despliegue: `transformers` (uso documentado por el autor con `AutoModelForCausalLM` y `torch_dtype=torch.bfloat16`), `text-generation-inference` (etiqueta `text-generation-inference` y `endpoints_compatible` en el Hub), y previsiblemente `vLLM` y `llama.cpp`/`Ollama` si se convierte a GGUF, aunque el autor no lo documenta.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| aflah/qwen2.5-1.5b-augmented | 1,54 B | no disponible (heredado del base) | SFT en tool calling con aumentación de errores | no disponible | Hugging Face |
-| Qwen/Qwen2.5-1.5B-Instruct | 1,54 B | 32.768 tokens (según documentación del modelo base) | Instruct generalista | Apache 2.0 (según documentación del modelo base) | Hugging Face |
-| Qwen/Qwen2.5-3B-Instruct | 3,09 B | 32.768 tokens (según documentación del modelo base) | Instruct generalista | Apache 2.0 (según documentación del modelo base) | Hugging Face |
-| Llama-3.2-1B-Instruct | 1,24 B | 128.000 tokens (según documentación del modelo base) | Instruct generalista | Llama 3.2 Community License | Hugging Face |
+| aflah/qwen2.5-1.5b-augmented | 1,54B | No disponible | SFT para *tool deference* | No disponible | Hugging Face (81 descargas) |
+| Qwen/Qwen2.5-1.5B-Instruct | 1,54B | 32.768 tokens (modelo base) | Instruct generalista | Apache 2.0 (modelo base) | Hugging Face |
+| Tool-Deference/Qwen2.5-1.5B-SFT-Augmented-Tool-Use | 1,54B | No disponible | SFT para *tool deference* (checkpoint del proyecto original) | No disponible | Hugging Face (colección Tool-Deference) |
+| Llama-3.2-1B-Instruct | 1,24B | 128.000 tokens | Instruct generalista | Llama 3.2 Community License | Hugging Face |
 
-Nota: los datos de contexto y licencia de los modelos comparables provienen de la documentación pública de sus respectivos modelos base y no de la información proporcionada para este modelo; se incluyen como referencia orientativa.
+El modelo es esencialmente una réplica o variante del checkpoint `Tool-Deference/Qwen2.5-1.5B-SFT-Augmented-Tool-Use` publicado por el proyecto original, con el mismo modelo base y receta de entrenamiento. Frente a Qwen2.5-1.5B-Instruct, la diferencia principal es el ajuste específico sobre trayectorias con errores de herramientas; frente a Llama-3.2-1B-Instruct, comparte tamaño pero no está orientado a *tool deference*.
 
 ## Limitaciones y advertencias
 
-- La model card no especifica la licencia del ajuste; antes de un uso comercial es necesario verificar la licencia del modelo base Qwen2.5-1.5B-Instruct y la del dataset `allenai/Dolci-Instruct-SFT-Tool-Use`.
-- No se documentan idiomas soportados; el comportamiento multilingüe depende íntegramente del modelo base y no ha sido evaluado tras el ajuste.
-- No hay benchmarks publicados, por lo que no se puede cuantificar la mejora en tool calling ni el posible deterioro en otras capacidades tras el SFT.
-- El ajuste se realizó durante una sola época sobre 10.000 ejemplos más aumentaciones; existe riesgo de sobreajuste al formato específico del dataset y de degradación de capacidades generales no cubiertas por el mismo.
-- Riesgo de alucinación inherente a modelos de 1,5 B parámetros; el ajuste en tool calling no elimina este riesgo en respuestas libres.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin señales de validación por parte de la comunidad.
-- La ventana de contexto no está documentada en la model card; debe consultarse la del modelo base para planificar despliegues con prompts largos.
-- No se documenta el proceso de aumentación de respuestas incorrectas (cómo se generaron, qué tipos de error cubren), lo que limita la reproducibilidad del ajuste.
+- La licencia no está especificada en la ficha del Hub; antes de un uso comercial es necesario consultar la licencia del modelo base Qwen2.5-1.5B-Instruct (Apache 2.0) y confirmar si el autor impone restricciones adicionales.
+- El modelo está ajustado con solo 10.000 ejemplos y una época, por lo que su especialización en *tool deference* puede ser limitada y poco generalizable fuera de la distribución del dataset.
+- Al ser un modelo de 1,5B parámetros, su capacidad de razonamiento complejo y su conocimiento factual son inferiores a los de modelos de mayor tamaño; el riesgo de alucinación es relevante en tareas abiertas.
+- La ventana de contexto efectiva no está documentada en la ficha; aunque el entrenamiento usó secuencias de hasta 4.096 tokens, no se garantiza el comportamiento más allá de esa longitud.
+- Los idiomas soportados no están documentados; se asumen los del modelo base, pero no hay evaluación específica.
+- El checkpoint está pensado como objeto de estudio; no se han publicado evaluaciones de seguridad, sesgos ni robustez en producción.
+- El dataset de entrenamiento contiene respuestas de herramienta corruptas de forma deliberada; si se usa el modelo en producción sin supervisión, puede replicar patrones de aceptación de errores según el caso.
+- No se publican variantes cuantizadas ni guías de despliegue para servidores de inferencia de alto rendimiento.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/aflah/qwen2.5-1.5b-augmented
+- Modelo en Hugging Face: https://huggingface.co/aflah/qwen2.5-1.5b-augmented
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
-- Dataset de ajuste: https://huggingface.co/datasets/allenai/Dolci-Instruct-SFT-Tool-Use
+- Dataset de entrenamiento: https://huggingface.co/datasets/Tool-Deference/dolci-tool-use-10k-augmented
+- Repositorio de código del proyecto: https://github.com/QinyuanWu0710/tool_deference
+- Colección del proyecto Tool-Deference: https://huggingface.co/collections/Tool-Deference/tool-error-analysis-finetuning-6b246020da662bc1c84d6a37
+- Checkpoint del proyecto original: https://huggingface.co/Tool-Deference/Qwen2.5-1.5B-SFT-Augmented-Tool-Use

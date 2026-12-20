@@ -2,88 +2,89 @@
 
 ## Resumen
 
-`sanggusti/gsm8k-su-s01c_language_medium-llama32-3b-sft-r1` es un checkpoint de ajuste fino supervisado (SFT) mediante LoRA sobre el modelo base `meta-llama/Llama-3.2-3B-Instruct`. Lo desarrolla el usuario de Hugging Face sanggusti como parte de un estudio de ajuste por preferencias nativas denominado `s01c_language_medium`, orientado a lenguas de bajos recursos y, en concreto, al idioma `su` (sundanés). El modelo se entrena sobre el conjunto `sanggusti/gsm8k-su-rft` (390 filas), una adaptación al sundanés del benchmark GSM8K de problemas matemáticos de primaria.
+`gsm8k-su-s01c_language_medium-llama32-3b-sft-r1` es un checkpoint de ajuste fino (SFT) derivado de `meta-llama/Llama-3.2-3B-Instruct`, publicado por el usuario sanggusti como parte de un estudio de *native preference tuning* (serie `s01c_language_medium`). El modelo se entrena sobre el conjunto `sanggusti/gsm8k-su-rft` (390 filas) para resolver problemas aritmeticos de GSM8K en sundanes (`su`), una lengua de bajos recursos.
 
-Su relevancia radica en que documenta un experimento reproducible de ajuste fino con LoRA sobre un modelo de 3B parámetros para mejorar el razonamiento aritmético en un idioma de bajos recursos, con una evaluación numérica publicada (exactitud de 0,3161 sobre 1319 ejemplos). No obstante, se trata de un artefacto de investigación con métricas limitadas y sin comparativa publicada frente al modelo base.
+Tecnicamente es un adaptador LoRA fusionado en el modelo base: se entrenan todos los modulos lineales (`q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj`) con rango 16, alpha 32 y dropout 0.05 durante 3 epocas, con learning rate 2e-4 y scheduler coseno. El resultado se distribuye como pesos `safetensors` compatibles con `transformers` y `text-generation-inference`.
 
-## Especificaciones técnicas
+Su relevancia es acotada y de investigacion: sirve como artefacto reproducible de un experimento de ajuste por preferencias en un idioma de bajos recursos, no como modelo de proposito general. La evaluacion reportada alcanza una precision de 0.3161 (IC Wilson 95%: [0.292, 0.342], n=1319) con `numeric_match_locale` y decodificacion greedy.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Llama 3.2), ajuste fino con LoRA |
-| Parámetros totales | 3B (heredados del modelo base `meta-llama/Llama-3.2-3B-Instruct`) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la información proporcionada (heredada del base Llama 3.2 3B) |
-| Tipos de cuantización | No disponible (pesos en safetensors; compatible con cuantización estándar de llama.cpp/transformers) |
-| Idiomas soportados | `su` (sundanés) según la model card; multilingüismo heredado del base no verificado |
-| Licencia | MIT (según la model card) |
-| Formato de pesos | safetensors (librería `transformers`) |
+| Arquitectura | Transformer decoder-only (Llama 3.2, con adaptador LoRA fusionado) |
+| Parametros totales | no disponible (el recuento en el repo no esta verificado) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan variantes GGUF/AWQ/GPTQ) |
+| Idiomas soportados | sundanes (`su`) como idioma objetivo del ajuste; capacidades multilingues heredadas del modelo base no documentadas |
+| Licencia | MIT |
+| Formato de pesos | safetensors (libreria `transformers`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `meta-llama/Llama-3.2-3B-Instruct`, un transformer decoder-only de 3B parámetros. El ajuste se realizó mediante LoRA con rango 16 (`lora_r=16`), `lora_alpha=32`, `lora_dropout=0.05` y módulos lineales completos (`all-linear`: `k_proj`, `up_proj`, `gate_proj`, `down_proj`, `q_proj`, `v_proj`, `o_proj`). Se entrenó durante 3 épocas con `batch_size=4`, `learning_rate=2e-4`, scheduler coseno con `warmup_ratio=0.03`, `max_grad_norm=1.0` y `weight_decay=0.0`, con `train_on_inputs=True`.
+El modelo parte de `meta-llama/Llama-3.2-3B-Instruct`, un transformer decoder-only de la familia Llama 3.2. Sobre el se aplica un ajuste fino supervisado con LoRA (`lora_r=16`, `lora_alpha=32`, `lora_dropout=0.05`, `all-linear` y modulos objetivo `k_proj`, `up_proj`, `gate_proj`, `down_proj`, `q_proj`, `v_proj`, `o_proj`). El entrenamiento usa `batch_size=4`, `learning_rate=2e-4`, 3 epocas, `warmup_ratio=0.03`, `weight_decay=0.0`, `max_grad_norm=1.0`, scheduler coseno con `scheduler_num_cycles=0.5` y `train_on_inputs=True`. La semilla es 11.
 
-El conjunto de entrenamiento es `sanggusti/gsm8k-su-rft` (revisión `aea949aa550a4a515552406caf98c40807848b02`), con 390 filas y cobertura 0,390. El método se etiqueta como RFT-SFT (Rejection Fine-Tuning + Supervised Fine-Tuning) en el marco del estudio de preferencias nativas `s01c_language_medium`, semilla 11. No se detalla en la información disponible la composición exacta del dataset ni si hubo fases adicionales de DPO/RLHF más allá del RFT-SFT.
+Los datos de entrenamiento provienen de `sanggusti/gsm8k-su-rft` (revision `aea949aa550a4a515552406caf98c40807848b02`), con 390 filas y cobertura 0.390. El metodo se etiqueta como RFT-SFT (rejection fine-tuning seguido de SFT) dentro de un estudio de *native preference tuning*. No se documenta el numero total de tokens de entrenamiento ni la composicion completa del dataset mas alla de esas 390 filas.
 
 ## Capacidades
 
-- Generación de texto y razonamiento aritmético en sundanés (`su`), orientado a problemas matemáticos de tipo GSM8K.
-- Resolución de problemas matemáticos de primaria con razonamiento paso a paso (heredado del formato GSM8K).
-- Capacidad multilingüe general heredada del modelo base Llama 3.2 3B Instruct (no verificada en la evaluación publicada).
-- Soporte de tool calling y function calling: no disponible en la información proporcionada (heredado potencialmente del base, no confirmado).
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Modo de razonamiento extendido (etiquetas think): no disponible en la información proporcionada.
+- Generacion de texto conversacional en sundanes (`su`), heredada del ajuste sobre Llama-3.2-3B-Instruct.
+- Resolucion de problemas aritmeticos de estilo GSM8K en sundanes, con evaluacion mediante `numeric_match_locale`.
+- Razonamiento de varios pasos limitado al dominio de problemas matematicos de primaria.
+- Capacidades del modelo base (tool calling, function calling, agentes) no verificadas tras el ajuste; no se documentan en la model card.
+- Capacidades multilingues distintas del sundanes no evaluadas ni documentadas.
+- No se documentan modos especiales (thinking, vision, audio).
 
 ## Casos de uso
 
-- Evaluación de investigación en lenguas de bajos recursos: sirve como checkpoint de referencia para medir el efecto del ajuste LoRA sobre el rendimiento aritmético en sundanés frente al modelo base.
-- Tutoría matemática en sundanés: el modelo puede resolver problemas de primaria paso a paso en `su`, útil para prototipos educativos en comunidades donde el sundanés es la lengua principal.
-- Generación de datos sintéticos en sundanés: puede emplearse para producir soluciones razonadas que alimenten pipelines de destilación o aumento de datos en ese idioma.
-- Reproducción de experimentos de SFT con LoRA: los hiperparámetros y la revisión del dataset están documentados, lo que permite reproducir o extender el estudio con otras semillas o configuraciones.
-- Benchmarking comparativo de ajuste fino: el resultado de 0,3161 de exactitud sobre 1319 ejemplos sirve como línea base para comparar métodos de ajuste (SFT, DPO, RFT) en el mismo idioma.
-- Prototipado de asistentes conversacionales en sundanés: integrable vía `transformers` para pruebas de concepto de chat en ese idioma, con las cautelas propias de un artefacto de investigación.
+- Investigacion reproducible en ajuste por preferencias para lenguas de bajos recursos: el checkpoint sirve como punto de comparacion dentro de la serie `s01c_language_medium`, con hiperparametros, semilla y revision del dataset fijados.
+- Evaluacion de tecnicas RFT-SFT sobre Llama-3.2-3B-Instruct: permite medir el efecto de LoRA en un idioma de bajos recursos con un scorer determinista (`numeric_match_locale`, temperatura 0.0).
+- Generacion de respuestas aritmeticas en sundanes para conjuntos de validacion GSM8K: util como linea base para comparar con modelos mayores o con ajustes de mayor cobertura.
+- Analisis de brechas de rendimiento entre idiomas: la precision de 0.3161 sobre 1319 ejemplos permite cuantificar la caida respecto a variantes en ingles u otros idiomas del mismo estudio.
+- Prototipado de asistentes educativos en sundanes para problemas de matematicas basicas, siempre con supervision humana dada la precision reportada.
+- Estudio de sensibilidad a hiperparametros LoRA: la configuracion concreta (r=16, alpha=32, 3 epocas) facilita replicar y variar condiciones controladas.
 
 ## Benchmarks y rendimiento
 
-Evaluación publicada en la model card con el scorer `numeric_match_locale` (principal), temperatura de decodificación 0,0, `max_tokens=2048`, intervalos de Wilson al 95 %:
+| Eval | Condicion | Precision | n | Base | Delta | Datos |
+|---|---|---|---|---|---|---|
+| su | native, contrast base | 0.3161 [0.292, 0.342] | 1319 | no disponible | no disponible | `sanggusti/gsm8k-su@f1708e79` |
 
-| Eval | Condición | Exactitud | n | Base | Delta |
-|---|---|---|---|---|---|
-| su | nativa, contraste con base | 0,3161 [0,292; 0,342] | 1319 | ? | ? |
-
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K en inglés, etc.) en la información disponible. El valor del modelo base y el delta no se reportan (aparecen como `?` en la model card).
+Scorer `numeric_match_locale`, temperatura 0.0, max tokens 2048, intervalos Wilson al 95%. No hay referencia del modelo base en la matriz de evaluacion ("dev evals outside the matrix").
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; al tratarse de un modelo de 3B parámetros, el repo ocupa 6,5 GB en safetensors (probablemente en fp16/bf16 con adaptadores o pesos completos).
-- GPU recomendadas: no especificadas en la información proporcionada.
-- Compatibilidad con GPU de consumo: no confirmada explícitamente; por tamaño (3B) sería compatible con GPUs de consumo de gama media-alta, pero no hay datos verificados.
-- Opciones de despliegue: `transformers` (librería declarada); no se mencionan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: no disponible de forma verificada. El tamano del repo es 6.5 GB, pero el recuento de parametros no esta verificado y no se debe inferir VRAM a partir de el.
+- GPU recomendadas: no documentadas. Por la familia del modelo base (Llama 3.2 3B) cabria esperar ejecucion en GPU consumer, pero no hay datos confirmados en la informacion proporcionada.
+- Cabe en GPU consumer: no confirmado.
+- Opciones de despliegue: `transformers` y `text-generation-inference` (tags del repo). No se documentan despliegues con vLLM, llama.cpp u Ollama.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas con modelos similares en la información disponible. El único punto de referencia explícito es el modelo base `meta-llama/Llama-3.2-3B-Instruct`, cuyo valor de exactitud en la evaluación `su` no se reporta (aparece como `?`).
-
-| Modelo | Parámetros | Contexto | Exactitud (su) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en `su` | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este checkpoint (LoRA sobre Llama 3.2 3B) | 3B | no disponible | 0,3161 (n=1319) | MIT (model card) | Hugging Face |
-| `meta-llama/Llama-3.2-3B-Instruct` (base) | 3B | no disponible | no reportado | Llama 3.2 Community License | Hugging Face |
+| `gsm8k-su-s01c_language_medium-llama32-3b-sft-r1` | no disponible (base 3B) | no disponible | 0.3161 (GSM8K-su, n=1319) | MIT | Hugging Face (112 descargas) |
+| `meta-llama/Llama-3.2-3B-Instruct` (base) | 3B | no disponible | no disponible | Llama 3.2 Community License | Hugging Face |
+| Otros checkpoints de la serie `s01c_language_medium` | no disponible | no disponible | no disponible | MIT (segun este repo) | no disponible |
+
+No se dispone de datos de benchmarks de los modelos comparables en la informacion proporcionada; la comparativa se limita a parametros y licencia.
 
 ## Limitaciones y advertencias
 
-- Artefacto de investigación: la propia model card indica "Research artifact; see the study reports for scope"; no está pensado para producción sin validación adicional.
-- Evaluación limitada: solo se reporta una métrica (exactitud en GSM8K en sundanés) sin comparativa frente al base ni intervalos de confianza del delta.
-- Sesgos conocidos: no disponibles en la información proporcionada; hereda los sesgos del modelo base Llama 3.2 3B.
-- Riesgo de alucinación: no evaluado en la información disponible; inherente a modelos de 3B en tareas de razonamiento.
-- Limitaciones de idioma: el ajuste se centra en `su` (sundanés); el rendimiento en otros idiomas no está verificado.
-- Restricciones de licencia: la model card declara MIT, pero el modelo base `meta-llama/Llama-3.2-3B-Instruct` tiene su propia licencia (Llama 3.2 Community License) cuyos términos pueden aplicar al uso comercial; conviene verificar la compatibilidad antes de uso comercial.
-- Cobertura del dataset: 390 filas con cobertura 0,390, lo que sugiere un conjunto de entrenamiento pequeño y posible sobreajuste.
-- Sin datos de cuantización, contexto efectivo ni despliegue en producción verificados.
+- Artefacto de investigacion: la propia model card lo etiqueta como "research artifact" y remite a los informes del estudio para el alcance.
+- Precision limitada: 0.3161 sobre GSM8K-su indica que mas de dos tercios de las respuestas no coinciden numericamente con la referencia.
+- Cobertura de entrenamiento baja: 390 filas con cobertura 0.390 sobre el dataset de referencia.
+- Sesgos: no documentados; al ser un ajuste sobre un idioma de bajos recursos con datos escasos, es esperable un sesgo hacia los patrones del conjunto de entrenamiento.
+- Riesgo de alucinacion: no evaluado explicitamente; el dominio aritmetico y la decodificacion greedy reducen variabilidad pero no garantizan correccion.
+- Restricciones de licencia: MIT en este repo, pero el modelo base `meta-llama/Llama-3.2-3B-Instruct` tiene su propia licencia (Llama 3.2 Community License) cuyos terminos pueden aplicar al uso derivado.
+- Idiomas: solo se documenta sundanes (`su`); el comportamiento en otros idiomas no esta verificado.
+- Contexto: la longitud de contexto no esta documentada en la informacion proporcionada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/sanggusti/gsm8k-su-s01c_language_medium-llama32-3b-sft-r1
 - Modelo base: https://huggingface.co/meta-llama/Llama-3.2-3B-Instruct
 - Dataset de entrenamiento: https://huggingface.co/datasets/sanggusti/gsm8k-su-rft
-- Dataset de evaluación: https://huggingface.co/datasets/sanggusti/gsm8k-su
+- Dataset de evaluacion: https://huggingface.co/datasets/sanggusti/gsm8k-su (revision `f1708e79`)

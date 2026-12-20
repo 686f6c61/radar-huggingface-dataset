@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Weird-Small-1.6-3.2-24B-Abliterated-v1-bf16-GGUF",
+  "slug": "mradermacher-weird-small-1-6-3-2-24b-abliterated-v1-bf16-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Weird-Small-1.6-3.2-24B-Abliterated-v1-bf16-GGUF",
+  "created_at": "2026-12-20T16:52:00.000Z",
+  "updated_at": "2026-12-20T17:14:57.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "mergekit",
+    "merge",
+    "en",
+    "base_model:Yrkelia/Weird-Small-1.6-3.2-24B-Abliterated-v1-bf16",
+    "base_model:quantized:Yrkelia/Weird-Small-1.6-3.2-24B-Abliterated-v1-bf16",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 23572403200,
+  "parameters_human": "23.57B",
+  "storage_bytes": 161407822880,
+  "storage_human": "161.4 GB",
+  "context_length": 131072,
+  "base_model": "Yrkelia/Weird-Small-1.6-3.2-24B-Abliterated-v1-bf16",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

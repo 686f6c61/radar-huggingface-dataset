@@ -2,50 +2,50 @@
 
 ## Resumen
 
-Ai Origin es un modelo de lenguaje de 15,7 millones de parámetros entrenado desde cero por el desarrollador syui, sin reutilizar pesos ni tokenizador de terceros. Se trata de un transformer de arquitectura Llama (8 capas, 384 dimensiones, 6 cabezas de atención, feed-forward de 1024 y contexto de 256 tokens) con tokenizador SentencePiece BPE de 4096 tokens entrenado sobre el mismo corpus. Su objetivo no es la conversación ni el razonamiento general, sino la continuación de historias cortas en inglés.
+Ai Origin es un modelo de lenguaje muy pequeno (15,7 millones de parametros) entrenado desde cero por el autor syui, sin reutilizar pesos ni tokenizador de terceros. Se trata de un modelo estilo Llama con arquitectura transformer de 8 capas, 384 dimensiones, 6 cabezas de atencion, feed-forward de 1024 y una ventana de contexto de solo 256 tokens. Su tokenizador es un SentencePiece BPE de 4096 tokens entrenado sobre los mismos datos.
 
-El modelo se entrenó exclusivamente con el dataset TinyStories V2 (generado con GPT-4), un corpus sintético diseñado para estudiar cómo modelos muy pequeños adquieren coherencia narrativa y gramatical básica. Es relevante como pieza educativa y de investigación: permite reproducir de principio a fin el pipeline de entrenamiento (tokenizador, arquitectura, datos, empaquetado en GGUF) en un tamaño que cabe en cualquier portátil.
+El modelo no esta disenado para mantener conversaciones ni para seguir instrucciones: su unica funcion es continuar cuentos cortos en ingles (story continuation). Fue entrenado sobre el dataset TinyStories V2 generado con GPT-4, lo que explica su dominio tematico muy acotado y su vocabulario limitado. Se distribuye como un unico archivo GGUF de 30 MiB en precision F16, pensado para ejecutarse con llama.cpp.
 
-Se distribuye como un único archivo GGUF de 30 MiB en precisión F16, listo para ejecutarse con llama.cpp mediante el comando `llama completion`. La licencia es MIT, lo que facilita su reutilización y experimentación.
+Su relevancia es principalmente didactica y experimental: sirve como ejemplo minimo reproducible de entrenamiento from-scratch y de despliegue via GGUF/llama.cpp, no como modelo de produccion. La licencia MIT permite reutilizarlo y modificarlo sin restricciones practicas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Llama (transformer decoder-only), 8 capas, 384 dimensiones, 6 cabezas, feed-forward 1024 |
+| Arquitectura | Transformer estilo Llama (8 capas, 384 dimensiones, 6 cabezas, FFN 1024) |
 | Parametros totales | 15.735.168 (15,7 M) |
-| Parametros activos | no aplica (modelo denso) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 256 tokens |
-| Tipos de cuantizacion | F16 en el repo; compatible con las cuantizaciones que soporta llama.cpp (Q4, Q5, Q8, etc.) al convertir el GGUF |
-| Idiomas soportados | ingles |
+| Tipos de cuantizacion | F16 (archivo GGUF de 30 MiB); otras cuantizaciones no disponibles |
+| Idiomas soportados | Ingles |
 | Licencia | MIT |
-| Formato de pesos | GGUF (`ai-origin.gguf`, 30 MiB, F16) |
+| Formato de pesos | GGUF (compatible con llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-Transformer decoder-only de estilo Llama con 8 capas, dimensión de modelo 384, 6 cabezas de atención y capa feed-forward de 1024. La ventana de contexto es de 256 tokens, suficiente para historias cortas pero muy limitada para cualquier tarea que requiera memoria extendida. El tokenizador es un SentencePiece BPE de 4096 tokens entrenado sobre el mismo corpus que el modelo, lo que reduce el vocabulario y el tamaño del embedding.
+El modelo sigue una arquitectura transformer densa de tipo Llama: 8 capas, dimension de modelo de 384, 6 cabezas de atencion y capa feed-forward de 1024. El tokenizador es un SentencePiece BPE de 4096 tokens entrenado sobre el mismo corpus que el modelo, lo que garantiza coherencia entre tokenizacion y datos. La ventana de contexto es de 256 tokens, coherente con la longitud de los cuentos de TinyStories.
 
-El entrenamiento se realizó desde cero (sin inicialización desde pesos preentrenados) sobre TinyStories V2, un dataset de historias infantiles sintéticas generadas con GPT-4. No se documenta en la información disponible el número exacto de tokens de entrenamiento, la composición detallada del dataset, ni si se aplicaron técnicas de alineación como RLHF o DPO. Tampoco se mencionan innovaciones técnicas adicionales (decodificación especulativa, atención lineal, etc.).
+El entrenamiento se realizo desde cero (from-scratch) sobre TinyStories V2 (GPT-4), un dataset de cuentos infantiles cortos generados sinteticamente. No se especifica en la informacion disponible el numero exacto de tokens de entrenamiento, la composicion detallada del dataset ni si se aplicaron fases de ajuste como RLHF o DPO. Tampoco se documentan innovaciones tecnicas adicionales (decodificacion especulativa, atencion lineal, etc.).
 
 ## Capacidades
 
-- Generación de texto en inglés: continuación de historias cortas a partir de un prompt.
-- Coherencia narrativa básica y gramática simple, propias de un modelo entrenado con TinyStories.
-- No soporta conversación multi-turno ni formato de chat.
-- No dispone de tool calling ni function calling.
+- Generacion de texto en ingles: continuacion de cuentos cortos a partir de un prefijo.
+- Dominio acotado: narrativa simple de tipo TinyStories (personajes, acciones basicas, estructura de cuento).
+- No soporta conversacion multi-turno ni seguimiento de instrucciones.
+- No soporta tool calling ni function calling.
 - No soporta agentes ni razonamiento multi-paso.
-- Capacidad multilingüe limitada al inglés (idioma declarado en la model card).
-- Sin capacidades de visión, audio ni modo de razonamiento explícito.
+- Capacidades multilingues: solo ingles.
+- Capacidades especiales: ninguna documentada (sin vision, audio ni modo de razonamiento).
 
 ## Casos de uso
 
-- Investigación educativa sobre entrenamiento desde cero: permite reproducir el pipeline completo (tokenizador, arquitectura, datos, empaquetado GGUF) en un tamaño manejable para estudiar cómo emergen habilidades narrativas con muy pocos parámetros.
-- Generación de cuentos cortos para prototipos: con prompts del tipo "Once upon a time", el modelo produce continuaciones de 100-150 tokens útiles para demos de generación de texto en aplicaciones infantiles o de ejemplo.
-- Benchmark de infraestructura de inferencia: al ser un GGUF de 30 MiB, sirve para validar instalaciones de llama.cpp, medir latencia en CPU/GPU y probar pipelines de despliegue antes de pasar a modelos mayores.
-- Pruebas de cuantización: permite comparar el impacto de distintas cuantizaciones (Q4, Q5, Q8) sobre la calidad narrativa en un modelo donde el efecto es medible rápidamente.
-- Generación de datos sintéticos simples: puede usarse para producir pequeñas historias de relleno o ejemplos de texto en inglés en pipelines de prueba.
-- Docencia y talleres de IA: su tamaño reducido y su entrenamiento documentado desde cero lo hacen adecuado para explicar tokenización BPE, arquitectura Llama y formato GGUF en cursos prácticos.
-- Validación de herramientas de compatibilidad GGUF: útil para comprobar que un parser, un servidor o un cliente compatible con GGUF lee correctamente metadatos y tensores.
+- Experimentacion educativa: reproducir un entrenamiento from-scratch y comparar el efecto del tamano del modelo y del dataset en la calidad de la generacion de texto.
+- Pruebas de despliegue con llama.cpp: validar pipelines de inferencia GGUF con un modelo de 30 MiB que cabe en cualquier dispositivo, incluidos moviles y Raspberry Pi.
+- Generacion de cuentos sinteticos: producir continuaciones cortas de cuentos infantiles en ingles para prototipos de juguetes o aplicaciones didacticas.
+- Benchmarking de infraestructura: usar el modelo como carga minima para medir latencia y throughput de servidores de inferencia sin coste de GPU.
+- Investigacion sobre tokenizadores: analizar el comportamiento de un SentencePiece BPE de 4096 tokens entrenado en un corpus muy homogeneo.
+- Docencia sobre arquitecturas transformer: inspeccionar pesos y configuracion de un modelo Llama de 8 capas para explicar atencion, FFN y embeddings.
+- Filtrado o aumento de datos: generar cuentos sinteticos adicionales en el estilo de TinyStories para experimentos de data augmentation.
 
 ## Benchmarks y rendimiento
 
@@ -53,35 +53,33 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en F16 (30 MiB de pesos más overhead de contexto y KV cache); en cuantizaciones Q4/Q8 ocupa menos de 20 MiB.
-- GPU recomendadas: cualquier GPU consumer sirve; no requiere GPU dedicada, funciona en CPU.
-- Cabe en cualquier GPU consumer (RTX 3060, RTX 4090, integradas) y en Raspberry Pi o portátiles sin GPU.
-- Opciones de despliegue: llama.cpp (comando `llama completion`), Ollama (importando el GGUF), y cualquier runtime compatible con GGUF.
-- Latencia y throughput estimados: no disponible en la información proporcionada; por el tamaño (15,7 M de parámetros) se espera generación en tiempo real incluso en CPU.
+- VRAM estimada para inferencia: inferior a 100 MiB en F16 (archivo de 30 MiB mas overhead de llama.cpp).
+- GPU recomendadas: no requiere GPU; funciona en CPU. Cualquier GPU consumer (RTX 3060, RTX 4090, etc.) es sobredimensionada para este modelo.
+- Cabe en cualquier GPU consumer, incluso en GPU integradas, y en dispositivos de borde (Raspberry Pi, moviles).
+- Opciones de despliegue: llama.cpp (comando documentado: `llama completion -hf syui/ai-origin -p "Once upon a time" -n 150 -no-cnv`). No consta soporte especifico para vLLM, Ollama o TGI.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano del modelo se espera una generacion muy rapida incluso en CPU.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Entrenamiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Ai Origin (syui) | 15,7 M | 256 | TinyStories V2, desde cero | MIT | GGUF en Hugging Face |
-| TinyStories-1M (Ronen Eldan et al.) | ~1 M | no disponible en esta ficha | TinyStories | no disponible | Hugging Face |
-| TinyStories-33M (Ronen Eldan et al.) | ~33 M | no disponible en esta ficha | TinyStories | no disponible | Hugging Face |
-| SmolLM-135M (Hugging Face) | 135 M | 2048 | corpus web y código | Apache 2.0 | Hugging Face |
+| syui/ai-origin | 15,7 M | 256 | From-scratch sobre TinyStories V2 | MIT | GGUF en Hugging Face |
+| Modelos TinyStories de referencia (p. ej. roneneldan/TinyStories-1M a 33M) | 1 M a 33 M | ~256 | Entrenados sobre TinyStories | MIT (segun variante) | Hugging Face |
+| GPT-2 small | 124 M | 1024 | From-scratch sobre WebText | MIT | Hugging Face |
 
-La comparación se ofrece a título orientativo: Ai Origin se sitúa en la misma familia de modelos pequeños entrenados con TinyStories, con la particularidad de usar arquitectura Llama, tokenizador propio y empaquetado GGUF listo para llama.cpp. Los datos de los modelos comparables no provienen de la información proporcionada en esta búsqueda y deben verificarse en sus respectivas model cards.
+No se dispone de datos de benchmarks comparativos en la informacion proporcionada. La comparativa se limita a parametros, contexto, licencia y disponibilidad; los modelos TinyStories de referencia se citan como categoria equivalente por tamano y dataset, sin datos de rendimiento verificados en esta ficha.
 
 ## Limitaciones y advertencias
 
-- Modelo extremadamente pequeño (15,7 M de parámetros): no razona, no responde preguntas ni mantiene conversaciones; solo continúa historias cortas en inglés.
-- Ventana de contexto de 256 tokens: insuficiente para documentos, diálogos largos o tareas que requieran memoria extendida.
-- Entrenado únicamente con TinyStories V2: el dominio está restringido a historias infantiles sintéticas; el rendimiento fuera de ese dominio será pobre.
-- Riesgo de alucinación y de incoherencias gramaticales en prompts fuera de distribución.
-- Sesgos: no se documentan sesgos específicos, pero el corpus sintético generado con GPT-4 puede heredar sesgos del modelo generador.
-- Licencia MIT: permite uso comercial y modificación sin restricciones, siempre que se conserve el aviso de copyright.
-- No apto para producción en tareas de atención al cliente, código, matemáticas o cualquier aplicación que requiera fiabilidad factual.
-- El repositorio aparece con 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en la comunidad ni de mantenimiento continuado.
+- Sesgos conocidos: no documentados, pero el entrenamiento exclusivo sobre TinyStories produce un sesgo fuerte hacia vocabulario y estructuras de cuento infantil.
+- Riesgo de alucinacion: alto en el sentido de que el modelo no tiene conocimiento factual; genera texto plausible pero sin grounding.
+- Limitaciones de contexto: ventana de solo 256 tokens; no admite conversaciones ni documentos largos.
+- Limitaciones de idioma: solo ingles; no soporta castellano.
+- Restricciones de licencia: MIT, sin restricciones para uso comercial; no obstante, el modelo no es adecuado para produccion.
+- Caveats para produccion: no sigue instrucciones, no soporta chat, tool calling ni agentes; el repo figura con 0.0 GB de tamano reportado en el Hub, aunque el archivo GGUF son 30 MiB; la fecha de creacion/actualizacion en el Hub (diciembre de 2026) debe verificarse antes de citarlo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/syui/ai-origin
+- Modelo en Hugging Face: https://huggingface.co/syui/ai-origin
 - Dataset TinyStories V2: https://huggingface.co/datasets/roneneldan/TinyStories
+- Repositorio llama.cpp (despliegue): https://github.com/ggml-org/llama.cpp

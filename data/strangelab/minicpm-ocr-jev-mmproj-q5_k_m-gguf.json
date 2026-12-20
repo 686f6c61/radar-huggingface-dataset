@@ -1,0 +1,70 @@
+{
+  "schema": 2,
+  "id": "strangelab/MiniCPM-OCR-Jev-mmproj-Q5_K_M-GGUF",
+  "slug": "strangelab-minicpm-ocr-jev-mmproj-q5_k_m-gguf",
+  "author": "strangelab",
+  "url": "https://huggingface.co/strangelab/MiniCPM-OCR-Jev-mmproj-Q5_K_M-GGUF",
+  "created_at": "2026-12-20T17:39:11.000Z",
+  "updated_at": "2026-12-20T17:41:28.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "llama.cpp",
+  "languages": [
+    "en",
+    "zh"
+  ],
+  "tags": [
+    "llama.cpp",
+    "gguf",
+    "decision-model",
+    "ocr",
+    "quality-assessment",
+    "minicpm-ocr",
+    "image-text-to-text",
+    "en",
+    "zh",
+    "base_model:openbmb/MiniCPM-OCR-Jev",
+    "base_model:quantized:openbmb/MiniCPM-OCR-Jev",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us",
+    "feature-extraction"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1881829184,
+  "parameters_human": "1.88B",
+  "storage_bytes": 1534774944,
+  "storage_human": "1.5 GB",
+  "context_length": 262144,
+  "base_model": "openbmb/MiniCPM-OCR-Jev",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Rank OCR regions for human review",
+      "dataset": "JevOCRBench, 180 untouched source pages",
+      "metric": "Wrong automatic accepts with 88 of 180 records reviewed",
+      "value": 21
+    },
+    {
+      "task": "Rank OCR regions for human review",
+      "dataset": "JevOCRBench, 180 untouched source pages",
+      "metric": "Correct automatic accepts with 88 of 180 records reviewed",
+      "value": 71
+    }
+  ],
+  "sources": []
+}

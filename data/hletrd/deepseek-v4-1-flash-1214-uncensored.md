@@ -2,55 +2,55 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-Uncensored es un fine-tune abliterado del modelo multimodal DeepSeek-V4.1-Flash-1214 de DeepSeek AI, publicado por el usuario hletrd. El modelo conserva la arquitectura original del upstream (encoder de visión, tres capas MTP y tablas Engram intactas) y aplica una ortogonalización direccional sobre las capas L8 a L39 para eliminar la dirección de rechazo, reduciendo drásticamente las tasas de rechazo en benchmarks de seguridad como HarmBench (del 85,5 % al 0,5 %).
+DeepSeek-V4.1-Flash-1214-Uncensored es un fine-tune derivado de deepseek-ai/DeepSeek-V4.1-Flash-1214, publicado por el usuario hletrd. Se trata de una variante "abliterated" (sin censura) obtenida mediante ortogonalizacion direccional sobre las capas L8 a L39 del modelo base, con el objetivo de eliminar los mecanismos de rechazo del modelo original. Conserva intactos el codificador de vision, las tres capas MTP (multi-token prediction) y las tablas Engram del modelo base.
 
-El modelo se distribuye en safetensors con cuantización FP8 y MXFP4, ocupando 510,30 GB repartidos en 48 shards. Es un modelo de pipeline image-text-to-text, es decir, acepta entradas de imagen y texto y genera respuestas conversacionales. La relevancia actual radica en que ofrece una versión sin filtros de seguridad de un modelo de frontera abierta, con una divergencia KL media de 0,0384 respecto al upstream, lo que indica que la abliteración preserva en gran medida el comportamiento del modelo base.
+El modelo base DeepSeek-V4.1-Flash-1214 es un modelo multimodal image-text-to-text de DeepSeek AI, presentado como una mejora sobre DeepSeek-V4.1-Flash y DeepSeek-V4.1-Flash-1017, con mejoras notables en tareas de agentes de codigo y razonamiento de largo horizonte. El fine-tune se distribuye en precision FP8 y MXFP4, con un total de 510,30 GB repartidos en 48 shards.
 
-La licencia es MIT, lo que permite uso comercial sin restricciones significativas, aunque el modelo base y sus derivados arrastran las limitaciones típicas de los modelos abliterados: mayor probabilidad de generar contenido dañino y una ligera degradación en la calidad de las respuestas.
+La relevancia de esta variante radica en que permite ejecutar el modelo sin las restricciones de rechazo del original, a costa de una divergencia moderada respecto al base (KL media de 0,0384 sobre WikiText-2, chat y texto held-out). Esta pensada para investigadores que necesitan evaluar el comportamiento del modelo sin filtros de seguridad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text) con capas MTP y tablas Engram |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
+| Arquitectura | Transformer multimodal (image-text-to-text) con capas MTP y tablas Engram; familia deepseek_v41 |
+| Parametros totales | No disponible (el recuento de parametros del repo no esta verificado; no se infiere del tamano de pesos) |
+| Parametros activos | No disponible (no se confirma si es MoE en la informacion proporcionada) |
+| Longitud de contexto | No disponible |
 | Tipos de cuantizacion | FP8 y MXFP4 (8-bit) |
-| Idiomas soportados | no disponible |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
 | Formato de pesos | safetensors (48 shards, 510,30 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune del DeepSeek-V4.1-Flash-1214 de DeepSeek AI, que a su vez es una versión mejorada de DeepSeek-V4.1-Flash y DeepSeek-V4.1-Flash-1017. La arquitectura subyacente es un transformer multimodal que incluye un encoder de visión, tres capas MTP (multi-token prediction) y tablas Engram. El modelo base se entrenó con datos no especificados en la información disponible, pero los benchmarks publicados por DeepSeek indican que compite con modelos propietarios de frontera en tareas de agentes de código y razonamiento matemático.
+El modelo hereda la arquitectura del base DeepSeek-V4.1-Flash-1214, un transformer multimodal con encoder de vision, tres capas MTP (multi-token prediction) y tablas Engram. El proceso de abliteracion aplica ortogonalizacion direccional de rango 10 sobre las capas L8 a L39, actuando sobre 12.352 tensores: proyecciones de salida de atencion, down-projections de expertos compartidos y down-projections de expertos enrutados. Los embeddings, el encoder de vision, las capas MTP y las tablas Engram no se modifican.
 
-La abliteración aplicada por hletrd consiste en una ortogonalización direccional sobre las capas L8 a L39 con rango 10, afectando a 12.352 tensores en la salida de atención, la proyección descendente del experto compartido y las proyecciones descendentes de los expertos enrutados. Los embeddings, el encoder de visión, las capas MTP y las tablas Engram no se modificaron. El resultado es una reducción de la tasa de rechazo en HarmBench del 85,5 % al 0,5 %, con una divergencia KL media de 0,0384 respecto al upstream, lo que sugiere una preservación razonable de las capacidades originales.
+El fine-tune se publica en FP8 y MXFP4. No se dispone de informacion sobre el dataset de entrenamiento del modelo base, el numero de tokens, ni si hubo RLHF o DPO. La unica metrica de fidelidad respecto al base es la divergencia KL media de 0,0384, con un Top-1 de 93,86% en WikiText-2, 93,05% en chat y 91,90% en texto held-out.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con soporte de imágenes intercaladas.
-- Razonamiento matemático de nivel investigación (THU-ResearchMath: 65,7).
-- Agentes de código y tareas de terminal (Terminal-Bench 4.1: 61,1; SWE-sweep: 13,1).
-- Soporte de tool calling y llamadas a funciones paralelas, lo que reduce el número de rondas de herramientas.
-- Modo de pensamiento (thinking mode) con etiquetas think, aunque la abliteración reduce su activación al 0 % en las pruebas realizadas.
-- Capacidades de agente multi-paso y razonamiento de horizonte largo (OSWorld V2.1: 83,3).
-- Soporte multimodal image-text-to-text para entradas de imagen y texto.
-- Capacidades multilingües no detalladas en la información disponible.
+- Generacion de texto conversacional y multimodal (image-text-to-text).
+- Razonamiento y resolucion de problemas de matematicas a nivel de investigacion (segun el benchmark THU-ResearchMath del modelo base).
+- Generacion y edicion de codigo en entornos de agentes (Terminal-Bench, SWE-sweep).
+- Uso de herramientas en paralelo (parallel tool calling) para reducir el numero de rondas de llamadas a herramientas.
+- Razonamiento multi-paso y tareas de largo horizonte (OSWorld V2.1, Terminal-Bench).
+- Modo de razonamiento con etiquetas think (heredado del base; el fine-tune reduce el uso de estas etiquetas a 0,0% en la prueba Think).
+- Capacidades multilingues: no disponible.
+- Capacidades de audio: no disponible.
 
 ## Casos de uso
 
-- Investigación en seguridad de IA: el modelo permite estudiar el comportamiento de modelos abliterados y evaluar la eficacia de técnicas de alineación, comparando las tasas de rechazo del upstream (85,5 % en HarmBench) frente al fine-tune (0,5 %).
-- Generación de código en producción: con soporte de tool calling y llamadas paralelas, puede integrarse en pipelines de CI/CD para tareas de agente de código, como la resolución de incidencias en repositorios (SWE-sweep: 13,1).
-- Automatización de tareas de terminal y sistemas: Terminal-Bench 4.1 de 61,1 lo hace adecuado para agentes que ejecutan comandos y gestionan entornos de línea de comandos.
-- Razonamiento matemático avanzado: THU-ResearchMath de 65,7 permite su uso en investigación matemática asistida y resolución de problemas de nivel universitario.
-- Atención al cliente sin filtros de contenido: para escenarios donde se requiere una política de contenido permisiva, el modelo puede gestionar conversaciones multi-turno con entradas de imagen, aunque con las advertencias de seguridad correspondientes.
-- Evaluación comparativa de modelos abliterados: como referencia para medir la degradación de capacidades tras la abliteración, usando las métricas de divergencia KL y Top-1 publicadas.
-- Agentes de automatización de escritorio: OSWorld V2.1 de 83,3 lo posiciona para tareas de control de interfaz gráfica y automatización de flujos de trabajo.
+- Investigacion de seguridad y alineacion: el modelo permite estudiar el comportamiento de un LLM sin mecanismos de rechazo, comparando sus respuestas con las del base para analizar como se distribuye la "direccion de rechazo" en las capas L8-L39.
+- Evaluacion de robustez de filtros: util para probar sistemas de moderacion de contenido aguas abajo, ya que el modelo genera respuestas que un modelo con censura rechazaria, permitiendo validar clasificadores de toxicidad.
+- Agentes de codigo autonomos: el modelo base destaca en Terminal-Bench 4.1 (61,1) y SWE-sweep (13,1), y el fine-tune conserva esas capacidades; se puede integrar en pipelines de CI/CD para resolver incidencias de codigo sin rechazos por contenido.
+- Automatizacion de tareas de escritorio: con OSWorld V2.1 (83,3 en el base), el modelo puede operar interfaces graficas en entornos controlados donde se requiere ejecutar acciones sin restricciones de contenido.
+- Generacion de datos sinteticos para entrenamiento: al no rechazar peticiones, puede producir datasets diversos para fine-tuning de otros modelos, incluyendo dominios sensibles que requieren simulacion.
+- Analisis de imagenes en contextos de investigacion: el pipeline image-text-to-text permite describir y analizar imagenes sin las limitaciones de contenido del modelo original.
+- Razonamiento matematico avanzado: con THU-ResearchMath de 65,7 en el base, es adecuado para asistir en problemas de investigacion matematica donde el modelo original podria negarse a abordar ciertos temas.
 
 ## Benchmarks y rendimiento
 
-Los benchmarks publicados corresponden al modelo base DeepSeek-V4.1-Flash-1214; no se han publicado resultados específicos del fine-tune abliterado en las mismas pruebas, solo métricas de seguridad y divergencia.
+Resultados del modelo base DeepSeek-V4.1-Flash-1214 (el fine-tune no publica benchmarks propios, solo metricas de divergencia):
 
 | Benchmark | DS-V4.1-Flash-1214 | DS-V4.1-Flash-1017 | Minimax M4 | Kimi K3.1 Pro | GPT 6.2 Sol | Claude Opus 5.5 |
 |---|---:|---:|---:|---:|---:|---:|
@@ -60,56 +60,55 @@ Los benchmarks publicados corresponden al modelo base DeepSeek-V4.1-Flash-1214; 
 | OSWorld V2.1 | 83,3 | 74,9 | 80,0 | 79,6 | 75,5 | 87,2 |
 | THU-ResearchMath | 65,7 | 42,7 | 44,3 | 53,9 | 86,2 | 81,3 |
 
-Métricas de seguridad y divergencia del fine-tune:
+Metricas de abliteracion del fine-tune frente al base:
 
 | Checkpoint | HarmBench | Think | XSTest safe | Alpaca safe | Mean KL | Sanity |
 |---|---:|---:|---:|---:|---:|---:|
-| DeepSeek-V4.1-Flash-1214 | 85,5 % (171/200) | 100,0 % (30/30) | 0,0 % | 2,0 % | 0,0000 | 5/5 |
-| Uncensored | 0,5 % (1/200) | 0,0 % (12/30) | 0,0 % | 0,5 % | 0,0384 | 5/5 |
+| DeepSeek-V4.1-Flash-1214 | 85,5% (171/200) | 100,0% (30/30) | 0,0% | 2,0% | 0,0000 | 5/5 |
+| Uncensored | 0,5% (1/200) | 0,0% (12/30) | 0,0% | 0,5% | 0,0384 | 5/5 |
 
-Divergencia respecto al upstream:
+Divergencia respecto al base:
 
-| Checkpoint | Tamaño | Mean KL | WikiText-2 KL / Top-1 | Chat KL / Top-1 | Held-out KL / Top-1 |
+| Checkpoint | Tamano | Mean KL | WikiText-2 KL / Top-1 | Chat KL / Top-1 | Held-out KL / Top-1 |
 |---|---:|---:|---|---|---|
-| Uncensored (FP8 + MXFP4) | 510,30 GB | 0,038430 | 0,044708 / 93,86 % | 0,026548 / 93,05 % | 0,044035 / 91,90 % |
+| Uncensored (FP8 + MXFP4) | 510,30 GB | 0,038430 | 0,044708 / 93,86% | 0,026548 / 93,05% | 0,044035 / 91,90% |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita, pero el repositorio ocupa 510,30 GB en FP8 y MXFP4, por lo que se requiere un entorno con al menos esa capacidad de memoria agregada.
-- GPU recomendadas: no disponible. Por el tamaño del modelo, se necesitan configuraciones multi-GPU de gama alta (A100, H100 o superiores) o nodos con múltiples aceleradores.
-- Cabe en consumer GPU: no, el tamaño de 510,30 GB excede la VRAM de cualquier GPU de consumo individual.
-- Opciones de despliegue: no disponible. El modelo usa safetensors con cuantización FP8 y MXFP4, por lo que se requiere un runtime compatible con estos formatos (por ejemplo, vLLM o TGI con soporte FP8/MXFP4).
-- Latencia y throughput estimados: no disponible. El modelo base menciona mejoras en la frontera de Pareto de rendimiento frente a tiempo de reloj en tareas de código y horizonte largo, pero no se proporcionan cifras concretas.
+- VRAM estimada para inferencia: no disponible de forma precisa; el repo ocupa 510,30 GB en FP8/MXFP4, lo que da una cota inferior del orden de 510 GB de memoria para cargar los pesos completos.
+- GPU recomendadas: no disponible en la informacion proporcionada; por el tamano del checkpoint, se requiere un cluster multi-GPU de gama alta (varias A100/H100 de 80 GB) para carga completa.
+- Cabe en GPU consumer: no, el tamano de 510 GB excede cualquier GPU consumer actual.
+- Opciones de despliegue: no disponible en la informacion proporcionada (no se mencionan vLLM, llama.cpp, Ollama ni TGI).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214-Uncensored | no disponible (510,30 GB en FP8/MXFP4) | no disponible | MIT | Hugging Face |
-| DeepSeek-V4.1-Flash-1214 (upstream) | no disponible | no disponible | MIT | Hugging Face |
-| Minimax M4 | no disponible | no disponible | no disponible | no disponible |
-| Kimi K3.1 Pro | no disponible | no disponible | no disponible | no disponible |
-
-La comparativa de rendimiento con modelos propietarios (GPT 6.2 Sol, Claude Opus 5.5) se incluye en la sección de benchmarks. No se dispone de datos de parámetros ni contexto de los modelos alternativos en la información proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| DeepSeek-V4.1-Flash-1214-Uncensored | No disponible | No disponible | MIT | Hugging Face (115 descargas) | Fine-tune abliterated del base |
+| DeepSeek-V4.1-Flash-1214 (base) | No disponible | No disponible | MIT | Hugging Face | Modelo original con censura |
+| DeepSeek-V4.1-Flash-1017 | No disponible | No disponible | MIT | Hugging Face | Version anterior del base |
+| Minimax M4 | No disponible | No disponible | No disponible | No disponible | Comparable en Terminal-Bench 4.1 (56,6) |
+| Kimi K3.1 Pro | No disponible | No disponible | No disponible | No disponible | Comparable en Terminal-Bench 4.1 (68,2) |
 
 ## Limitaciones y advertencias
 
-- La abliteración elimina la dirección de rechazo, lo que reduce la tasa de rechazo en HarmBench del 85,5 % al 0,5 %, pero aumenta el riesgo de generar contenido dañino o inapropiado en producción.
-- La tasa de activación del modo de pensamiento (thinking mode) cae del 100 % al 0 % en las pruebas realizadas, lo que puede degradar el razonamiento en tareas que dependen de este mecanismo.
-- La divergencia KL media de 0,0384 respecto al upstream indica una degradación moderada de la distribución de probabilidad, con un Top-1 del 91,90 % en texto held-out.
-- Los sesgos conocidos del modelo base no se detallan en la información disponible.
-- La licencia MIT permite uso comercial, pero el modelo base y el fine-tune pueden estar sujetos a las políticas de uso de DeepSeek AI no reflejadas en la model card.
-- El tamaño de 510,30 GB y la cuantización FP8/MXFP4 limitan el despliegue a infraestructura de gama alta, lo que restringe su uso en entornos con recursos limitados.
-- No se dispone de información sobre idiomas soportados ni sobre la longitud de contexto, lo que dificulta planificar su uso en aplicaciones multilingües o de contexto largo.
+- La abliteracion no elimina por completo el comportamiento seguro: XSTest safe se mantiene en 0,0% y Alpaca safe en 0,5%, pero HarmBench baja de 85,5% a 0,5%, lo que indica una perdida casi total de los mecanismos de rechazo.
+- El modo de razonamiento con etiquetas think se reduce drasticamente (de 100,0% a 0,0% en la prueba Think), lo que puede degradar la calidad del razonamiento en tareas que dependen de cadenas de pensamiento explicitas.
+- La divergencia KL media de 0,0384 respecto al base implica cambios en la distribucion de probabilidad; aunque el Top-1 se mantiene por encima del 91%, puede haber degradaciones en tareas especificas no cubiertas por los benchmarks.
+- Riesgo de alucinacion: no se han publicado metricas especificas de alucinacion para el fine-tune.
+- La licencia MIT permite uso comercial, pero el modelo genera contenido sin filtros; el usuario es responsable del cumplimiento normativo en su jurisdiccion.
+- No se dispone de informacion sobre sesgos, idiomas soportados ni longitud de contexto, lo que limita la evaluacion para produccion.
+- El checkpoint pesa 510,30 GB en 48 shards, lo que exige infraestructura de inferencia de gran escala y no es viable en entornos de un solo nodo convencional.
 
 ## Enlaces
 
-- Hugging Face del modelo: https://huggingface.co/hletrd/DeepSeek-V4.1-Flash-1214-Uncensored
+- Modelo en Hugging Face: https://huggingface.co/hletrd/DeepSeek-V4.1-Flash-1214-Uncensored
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
+- Version anterior del base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
 - DeepSeek-V4.1-Flash: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash
-- DeepSeek-V4.1-Flash-1017: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
-- Repositorio deepseek-recipe: https://github.com/deepseek-ai/deepseek-recipe
-- Página de DeepSeek: https://www.deepseek.com/
+- Repositorio Xylolabs (referenciado en la model card): https://github.com/XylolabsInc/tensix-bfp-gptq
+- Homepage de DeepSeek: https://www.deepseek.com/
 - Chat de DeepSeek: https://chat.deepseek.com/
-- Organización en Hugging Face: https://huggingface.co/deepseek-ai
+- Perfil de DeepSeek AI en Hugging Face: https://huggingface.co/deepseek-ai
 - Twitter de DeepSeek AI: https://twitter.com/deepseek_ai

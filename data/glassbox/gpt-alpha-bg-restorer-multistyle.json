@@ -47,6 +47,25 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "synthetic held-out phrases, canonical spelling (300 phrases, books corpus)",
+      "metric": "exact match (seed 0",
+      "value": 0.96
+    },
+    {
+      "task": null,
+      "dataset": "synthetic held-out phrases, multi-style spellings (300 phrases, books corpus)",
+      "metric": "exact match (seed 0",
+      "value": 0.93
+    },
+    {
+      "task": null,
+      "dataset": "synthetic held-out phrases, multi-style with numbers and Latin words (300 phrases, books corpus)",
+      "metric": "exact match (seed 0",
+      "value": 0.79
+    }
+  ],
   "sources": []
 }

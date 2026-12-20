@@ -2,83 +2,92 @@
 
 ## Resumen
 
-`mradermacher/raiw-text-rewriter-12b-GGUF` es una coleccion de cuantizaciones GGUF estaticas del modelo `wiltodelta/raiw-text-rewriter-12b`, un modelo de 12B de parametros orientado a la reescritura de texto. Lo publica mradermacher, un autor habitual en el ecosistema de cuantizacion GGUF para llama.cpp y derivados, y su proposito es facilitar la ejecucion local del modelo original en hardware de consumo mediante formatos comprimidos.
+`mradermacher/raiw-text-rewriter-12b-GGUF` es la colección de cuantizaciones GGUF del modelo `wiltodelta/raiw-text-rewriter-12b`, un modelo de 11,9 mil millones de parámetros especializado en reescritura de texto con transferencia de estilo factual. Su propósito principal es el "humanizado" de texto generado por IA: reescribir pasajes manteniendo el contenido factual pero alterando el estilo para que no sea detectable como producción automática, algo que la model card asocia explícitamente con la eliminación de marcas de agua de IA y la evasión de detectores como GPTZero.
 
-El modelo base tiene 11.907.350.576 parametros (aproximadamente 11,9B) y el repositorio ocupa 24,5 GB, lo que corresponde a la suma de todas las variantes de cuantizacion publicadas. La model card es minima: no incluye informacion sobre arquitectura, datos de entrenamiento, licencia, idiomas ni benchmarks, por lo que la evaluacion tecnica queda limitada a los metadatos del Hub y a la lista de cuantizaciones disponibles.
+El modelo base está etiquetado como familia Gemma 4 y se ha afinado mediante DPO (Direct Preference Optimization) sobre el conjunto de datos `wiltodelta/ai-text-humanizer-bench`. Soporta nueve idiomas (inglés, ruso, alemán, francés, español, portugués, chino, japonés y coreano) y se publica bajo licencia Apache 2.0.
 
-Su relevancia practica reside en que permite desplegar un modelo de reescritura de 12B en entornos sin GPU de datacenter, usando desde Q2_K hasta Q8_0 y F16, con compatibilidad con endpoints y flujos conversacionales segun los tags del repositorio.
+Esta ficha cubre específicamente la variante GGUF de mradermacher, que permite ejecutar el modelo en llama.cpp, Ollama y otros motores compatibles con GGUF, con cuantizaciones desde Q2_K (4,9 GB) hasta Q8_0 (12,8 GB). Es relevante ahora porque ofrece una vía práctica de despliegue local de un modelo de reescritura multilingüe de tamaño medio, aunque su caso de uso principal plantea consideraciones éticas y de política de uso que conviene evaluar antes de adoptarlo.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 11.907.350.576 (~11,9B) |
-| Parametros activos | no disponible (no consta que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estaticas derivadas de safetensors/HF del modelo base) |
+| Arquitectura | Transformer (familia Gemma 4, según la etiqueta `gemma4` de la model card) |
+| Parámetros totales | 11.907.350.576 (11,9 B) |
+| Parámetros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0 (también existen variantes i1/imatrix en otro repositorio) |
+| Idiomas soportados | Inglés (en), ruso (ru), alemán (de), francés (fr), español (es), portugués (pt), chino (zh), japonés (ja), coreano (ko) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones estáticas de `wiltodelta/raiw-text-rewriter-12b`) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo base en la documentacion proporcionada. Los metadatos del Hub indican un total de 11.907.350.576 parametros y el proceso de conversion empleado por mradermacher (`convert_type: hf`, `quantize_version: 2`, `output_tensor_quantised: 1`), lo que confirma que las cuantizaciones se generaron a partir de los pesos en formato Hugging Face del modelo `wiltodelta/raiw-text-rewriter-12b`.
+La model card identifica el modelo base como perteneciente a la familia Gemma 4 (`gemma4`), con arquitectura transformer de 11,9 B de parámetros. No se proporcionan detalles sobre número de capas, dimensión de atención, mecanismos de atención (por ejemplo, si usa atención lineal o decodificación especulativa) ni longitud de contexto máxima.
 
-Tampoco hay datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas como decodificacion especulativa o atencion lineal. El tag `conversational` sugiere que el modelo esta ajustado para dialogos, y el nombre (`text-rewriter`) indica una especializacion en reescritura de texto, pero no se detalla el metodo de ajuste.
+El entrenamiento se realizó mediante DPO (Direct Preference Optimization), según la etiqueta `dpo` de la model card, sobre el dataset `wiltodelta/ai-text-humanizer-bench`. Este dataset está orientado a evaluar y entrenar la reescritura de texto generado por IA hacia un estilo más humano. No se dispone de información sobre el número de tokens de entrenamiento, la composición detallada del dataset ni si hubo fases previas de SFT o RLHF. La tarea se enmarca como "style-transfer factual", es decir, cambio de estilo preservando los hechos.
 
 ## Capacidades
 
-- Generacion de texto orientada a reescritura: el nombre del modelo indica especializacion en reformular o reescribir texto, aunque no se documentan las tareas exactas.
-- Formato conversacional: el tag `conversational` sugiere soporte para interacciones tipo chat.
-- Compatibilidad con endpoints: el tag `endpoints_compatible` indica que puede servirse mediante APIs compatibles con el formato de endpoints de Hugging Face.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Reescritura de texto y parafraseado con transferencia de estilo (style transfer) manteniendo el contenido factual.
+- Humanización de texto generado por IA, orientada a reducir la detectabilidad automática.
+- Soporte multilingüe en nueve idiomas: en, ru, de, fr, es, pt, zh, ja, ko.
+- Modo conversacional (etiqueta `conversational` en los metadatos del Hub).
+- Compatibilidad con endpoints del Hub (`endpoints_compatible`).
+- No se documentan capacidades de visión, audio, tool calling, agentes ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Reescritura de articulos y contenidos editoriales: el modelo puede recibir un texto y devolver una version reformulada con estilo o tono distinto, aprovechando su especializacion declarada en el nombre y su formato conversacional.
-- Mejora de textos de marketing: reescribir copys, descripciones de producto y publicaciones para adaptarlos a distintos canales o registros.
-- Simplificacion de documentacion tecnica: reformular parrafos densos en explicaciones mas claras para manuales y guias, ejecutando el modelo en local con cuantizaciones Q4_K_M o Q5_K_M.
-- Correccion de estilo en flujos de edicion: integrar el modelo en un pipeline que reescriba borradores antes de la revision humana, con despliegue via llama.cpp u Ollama.
-- Parafraseo para evitar duplicidad de contenido: generar variantes de textos repetidos en bases de conocimiento o SEO, usando la cuantizacion IQ4_XS para reducir huella de memoria.
-- Prototipado de asistentes conversacionales de edicion: servir el modelo con un endpoint compatible para pruebas de integracion en aplicaciones de escritura asistida.
-- Reescritura de correos y comunicaciones internas: adaptar mensajes a tonos formales o informales en herramientas de productividad desplegadas en equipos con GPU de consumo.
+- Reescritura de borradores editoriales: el modelo puede reformular textos generados por asistentes de IA para adaptarlos a un tono más natural antes de publicación, manteniendo los hechos intactos gracias a su enfoque de style-transfer factual.
+- Localización de contenido multilingüe: con soporte para nueve idiomas, puede reescribir un texto en español, francés o alemán preservando el significado y ajustando el registro, útil en flujos de traducción y adaptación.
+- Normalización de estilo en bases de contenido: equipos que mantienen corpus con mezcla de textos humanos y generados pueden homogeneizar el registro de los documentos antes de indexarlos o publicarlos.
+- Evaluación de detectores de IA: investigadores que estudian la robustez de clasificadores como GPTZero pueden usar el modelo para generar pares de texto original/reescrito y medir la tasa de evasión.
+- Generación de datos sintéticos para entrenamiento: el modelo puede producir variantes estilísticas de un mismo pasaje para aumentar datasets de parafraseado o de detección de texto generado.
+- Despliegue local en entornos con requisitos de privacidad: al estar disponible en GGUF, puede ejecutarse en estaciones de trabajo sin conexión mediante llama.cpp u Ollama, procesando documentos sensibles sin enviarlos a servicios en la nube.
+- Prototipado de asistentes de redacción: integrado en una interfaz conversacional, puede sugerir reformulaciones de párrafos concretos en un flujo de edición interactiva.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card únicamente referencia el dataset `wiltodelta/ai-text-humanizer-bench` como material de entrenamiento/evaluación, sin incluir métricas numéricas (MMLU, HumanEval, GSM8K ni métricas específicas de humanización como tasas de detección).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: depende de la cuantizacion. Como referencia para un modelo de ~11,9B parametros, F16 requiere aproximadamente 24 GB, Q8_0 en torno a 12-13 GB, Q5_K_M alrededor de 8-9 GB, Q4_K_M cerca de 7-8 GB y Q2_K en torno a 4-5 GB, mas overhead de contexto KV.
-- GPU recomendadas: A100 40GB o H100 para F16 con contexto largo; RTX 4090 (24 GB) para Q8_0 o Q6_K; RTX 3090/4080 (16-24 GB) para Q5_K_M y Q4_K_M.
-- Cabe en GPU de consumo: si, con cuantizaciones Q4_K_M o inferiores en GPU de 8-12 GB (RTX 3060 12GB, RTX 4070, etc.), y con Q2_K o IQ4_XS en GPUs de 6-8 GB con contexto reducido.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, llama-cpp-python, servidores compatibles con la API de OpenAI mediante llama.cpp server; tambien vLLM si se dispone del modelo base en safetensors y no solo GGUF.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia según cuantización:
+  - Q2_K (4,9 GB): aproximadamente 5-6 GB de VRAM.
+  - Q3_K_M (6,2 GB): aproximadamente 6,5-7,5 GB.
+  - Q4_K_M (7,5 GB): aproximadamente 8-9 GB, recomendado por el cuantizador.
+  - Q5_K_M (8,6 GB): aproximadamente 9-10 GB.
+  - Q6_K (9,9 GB): aproximadamente 10,5-11,5 GB.
+  - Q8_0 (12,8 GB): aproximadamente 13-14 GB.
+- GPU recomendadas: para Q8_0 o Q6_K, GPU con 16 GB o más (RTX 4080, RTX 4090, A100, H100). Para Q4_K_M, una RTX 3060 de 12 GB o RTX 4070 de 12 GB es suficiente.
+- Cabe en GPU de consumo: sí, en tarjetas de 8 GB con cuantizaciones Q3 o Q4_K_S, y en tarjetas de 12 GB con Q4_K_M o Q5_K_M.
+- Opciones de despliegue: llama.cpp, Ollama (etiqueta `ollama`), motores compatibles con GGUF; la model card menciona también MLX (etiqueta `mlx`) para el ecosistema de Apple.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| mradermacher/raiw-text-rewriter-12b-GGUF | ~11,9B | no disponible | no disponible | no disponible | GGUF en HF |
-| wiltodelta/raiw-text-rewriter-12b (base) | ~11,9B | no disponible | no disponible | no disponible | Pesos HF |
-| Mistral-Nemo-Instruct-2407 (referencia de tamano similar) | 12,2B | 128K | publicado por el autor | Apache 2.0 | HF, GGUF |
-| Gemma 2 9B (referencia de tamano cercano) | 9,2B | 8K | publicado por el autor | Gemma Terms | HF, GGUF |
+No se dispone de datos de rendimiento ni de especificaciones detalladas de modelos comparables en la información proporcionada. A continuación se indica únicamente lo que puede contrastarse con los datos disponibles:
 
-La comparativa con alternativas concretas queda limitada porque no se dispone de datos de rendimiento ni de licencia del modelo evaluado. Los modelos de referencia se incluyen solo por proximidad de tamano.
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| raiw-text-rewriter-12b (GGUF) | 11,9 B | No disponible | Apache 2.0 | GGUF | Especializado en reescritura/humanización, 9 idiomas |
+| Modelos comparables de reescritura | No disponible | No disponible | No disponible | No disponible | No se han identificado alternativas concretas en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible; al no documentarse el dataset de entrenamiento no se pueden evaluar sesgos.
-- Riesgo de alucinacion: no cuantificado; en tareas de reescritura el riesgo principal es la alteracion de hechos del texto original, que debe verificarse en produccion.
-- Limitaciones de contexto o idioma: no disponible; se desconoce la ventana de contexto y los idiomas soportados.
-- Restricciones de licencia para uso comercial: la licencia no esta indicada en el repositorio, por lo que debe consultarse el modelo base `wiltodelta/raiw-text-rewriter-12b` antes de cualquier uso comercial.
-- Caveats para produccion: las cuantizaciones de baja precision (Q2_K, Q3_K_S) degradan la calidad; para produccion se recomienda Q4_K_M o superior. El repositorio tiene 0 descargas y 1 like, lo que indica que no ha sido validado por la comunidad. La model card no aporta informacion sobre arquitectura ni entrenamiento, lo que dificulta la auditoria tecnica.
+- Sesgos conocidos: no se documentan sesgos específicos en la model card; al tratarse de un modelo afinado con DPO sobre un dataset concreto, puede heredar sesgos de ese corpus.
+- Riesgo de alucinación: aunque la tarea es de transferencia de estilo factual, no hay evaluación publicada que garantice la fidelidad factual tras la reescritura; conviene validar el contenido en aplicaciones sensibles.
+- Limitaciones de contexto e idioma: la longitud de contexto no está documentada. El soporte multilingüe se declara para nueve idiomas, pero no se aportan métricas por idioma.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el caso de uso declarado (eliminación de marcas de agua de IA y evasión de detectores como GPTZero) puede entrar en conflicto con políticas de uso de plataformas, términos de servicio de terceros o normativas de transparencia sobre contenido generado por IA. Es responsabilidad del desplegador evaluar la legalidad y la ética del uso.
+- Caveats para producción: la model card no documenta el contexto máximo, el rendimiento por idioma ni métricas de calidad; antes de desplegar en producción conviene realizar una evaluación propia con datos del dominio. Las cuantizaciones Q2_K y Q3_K_M están marcadas por el cuantizador como de menor calidad.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/raiw-text-rewriter-12b-GGUF
 - Modelo base: https://huggingface.co/wiltodelta/raiw-text-rewriter-12b
+- Cuantizaciones i1/imatrix: https://huggingface.co/mradermacher/raiw-text-rewriter-12b-i1-GGUF
+- Página de resumen del cuantizador: https://hf.tst.eu/model#raiw-text-rewriter-12b-GGUF
+- Dataset de entrenamiento/evaluación: https://huggingface.co/datasets/wiltodelta/ai-text-humanizer-bench
+- FAQ y peticiones de cuantización: https://huggingface.co/mradermacher/model_requests
+- Referencia sobre uso de GGUF (README de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Notas sobre tipos de cuantización: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

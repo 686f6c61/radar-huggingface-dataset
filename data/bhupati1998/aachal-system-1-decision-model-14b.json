@@ -61,19 +61,19 @@
       "task": "Calibrated Jev Decisions (noul / choice / score)",
       "dataset": "Jev-Corpus-v1 (Disjoint Held-Out Evaluation)",
       "metric": "JSON Schema Validity",
-      "value": 0.9867
+      "value": 1
     },
     {
       "task": "Calibrated Jev Decisions (noul / choice / score)",
       "dataset": "Jev-Corpus-v1 (Disjoint Held-Out Evaluation)",
       "metric": "Macro F1",
-      "value": 0.5428
+      "value": 0.8648
     },
     {
       "task": "Calibrated Jev Decisions (noul / choice / score)",
       "dataset": "Jev-Corpus-v1 (Disjoint Held-Out Evaluation)",
       "metric": "AUROC",
-      "value": 0.9213
+      "value": 0.8685
     }
   ],
   "sources": []

@@ -2,93 +2,98 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-UD-Q6_K_XL-Basalt es una conversion de formato del modelo Qwen4-35B-A3B de Qwen, en concreto de la cuantizacion Q6_K_XL publicada por Unsloth, empaquetada como un unico fichero Basalt v2 por el usuario andrewleech. El paquete integra el modelo principal, el proyector de vision, el tokenizador y un drafter de prediccion multi-token (MTP) en un solo archivo de 53,7 GB, eliminando la necesidad de un fichero `mmproj` separado.
+Qwen4-35B-A3B-UD-Q6_K_XL-Basalt es una conversion de formato del modelo Qwen4-35B-A3B de Qwen (Alibaba) a un unico pack Basalt v2, realizada por el usuario andrewleech. El modelo base es un transformer de tipo Mixture of Experts (MoE) con 35.000 millones de parametros totales y 3.000 millones activos por token, con capacidades de vision (image-text-to-text) y multi-token prediction (MTP). Esta variante concreta no anade entrenamiento: es una cuantizacion Q6_K_XL de los expertos enrutados (gate, up y down) empaquetada en un solo fichero Basalt de 53.724.657.108 bytes.
 
-El modelo base es un transformer de mezcla de expertos (MoE) de 35.000 millones de parametros totales con 3.000 millones activos por token, orientado a tareas de imagen-texto a texto y con capacidad de vision. La conversion no implica entrenamiento adicional: los expertos enrutados usan Q6_K para gate, up y down, mientras que el drafter MTP independiente emplea expertos Q2_0.
+La relevancia de esta ficha radica en que muestra un flujo de conversion y empaquetado para motores de inferencia alternativos a GGUF (en concreto Lapilli), incluyendo el proyector de vision y un drafter MTP separado con expertos en Q2_0. El autor documento problemas de compatibilidad con tensores concretos (bloque de prediccion del siguiente token tratado como capa 41, pesos `attn_hyper_connection.input_mix_weight_down.weight` en 8 bits, proyector `mm.2.weight` en FP16 frente a BF16) y como los resolvio usando donantes de otros packs Basalt.
 
-Su relevancia radica en que permite desplegar un modelo MoE multimodal de 35B en hardware de gama alta con VRAM limitada mediante residencia parcial de expertos, y en que el formato Basalt v2 con MTP habilita decodificacion especulativa integrada. La licencia Apache 2.0 facilita el uso comercial.
+Se trata de un artefacto de nicho (98 descargas, 0 likes en el momento de la consulta) orientado a despliegues con VRAM limitada mediante residencia parcial de expertos en host RAM, probado en dos Tesla V100 SXM2 de 16 GB con NVLink.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con vision y prediccion multi-token (MTP) |
-| Parametros totales | 35B (segun nombre del modelo base) |
-| Parametros activos | 3B (segun nombre del modelo base) |
-| Longitud de contexto | No disponible (el autor verifico recuperacion en un prompt de 61.656 tokens, pero no el contexto maximo anunciado) |
-| Tipos de cuantizacion | Q6_K_XL (expertos enrutados Q6_K en gate/up/down; drafter MTP con expertos Q2_0) |
+| Arquitectura | Transformer Mixture of Experts (MoE) con vision y multi-token prediction (MTP); modelo base Qwen4-35B-A3B |
+| Parametros totales | 35.000 millones (35B) |
+| Parametros activos | 3.000 millones (3B) |
+| Longitud de contexto | No disponible en la informacion proporcionada (el autor menciona haber probado recuperacion en un prompt de 61.656 tokens, pero no el contexto maximo anunciado por el modelo base) |
+| Tipos de cuantizacion | Q6_K_XL para expertos enrutados (gate, up, down); Q2_0 para los expertos del drafter MTP; copias HC8 (8 bits) para matrices de hiper-conexion; `--compat-bf16` para proyecciones pequenas |
 | Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Basalt v2 (fichero unico `.basalt`; no es GGUF) |
+| Licencia | Apache 2.0 (los scripts de Lapilli incluidos mantienen licencia MIT) |
+| Formato de pesos | Basalt v2 (fichero unico `.basalt`); no es GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura de mezcla de expertos con 35B parametros totales y 3B activos, lo que reduce el coste computacional por token frente a un modelo denso equivalente. Esta variante anade un modulo de vision (proyector) y un drafter de prediccion multi-token (MTP) para decodificacion especulativa. El paquete Basalt v2 incluye el proyector, el tokenizador y el drafter dentro del mismo fichero, sin `mmproj` externo.
+El modelo subyacente es Qwen4-35B-A3B, un transformer MoE con 35B parametros totales y 3B activos por token, equipado con vision (pipeline `image-text-to-text`) y multi-token prediction. Esta variante Basalt no introduce entrenamiento adicional: el autor indica explicitamente que es una conversion de formato de la cuantizacion Q6_K_XL de Unsloth. Los expertos enrutados usan Q6_K en gate, up y down; el drafter MTP separado usa expertos Q2_0.
 
-No se ha realizado entrenamiento adicional en esta conversion: se trata de un cambio de formato a partir de los dos shards GGUF UD-Q6_K_XL de Unsloth (con `--compat-bf16` para proyecciones pequenas), reemplazando el drafter intermedio por las secciones MTP y el vocabulario de borrador de un paquete Qwen4 NVFP4 Basalt, reconstruyendo HC8, copiando el proyector de vision y regenerando el vocabulario de vision desde el tokenizador Q6. Los expertos del modelo principal no provienen del paquete NVFP4. El autor verifico que los hashes SHA-256 de las 17 secciones de payload coinciden con la reconstruccion desde entradas publicas.
+El proceso de construccion combina dos shards GGUF de Unsloth (`UD-Q6_K_XL`) para el modelo principal con `--compat-bf16` en proyecciones pequenas, sustituye el drafter intermedio por las secciones MTP y el vocabulario de drafter de un pack Qwen4 NVFP4 Basalt, reconstruye las copias HC8 y copia el proyector de vision regenerando el vocabulario de vision desde el tokenizer Q6. Para las copias HC8 de Lapilli, el script descarga seis matrices BF16 del drafter (24 MiB en total) desde el checkpoint oficial de Qwen y verifica el SHA-256 de cada rango de bytes antes de incorporarlas. La revision actual usa la actualizacion MTP de Qwen del 7 de diciembre.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en un modelo MoE de 35B con 3B activos.
-- Procesamiento de imagen-texto a texto (pipeline `image-text-to-text`), con reconocimiento de colores y palabras impresas verificado por el autor.
-- Prediccion multi-token (MTP) integrada para decodificacion especulativa mediante el drafter incluido en el paquete.
-- Capacidad de vision con proyector integrado en el fichero Basalt, sin necesidad de `mmproj` separado.
-- Soporte de contexto largo: el autor verifico recuperacion en un prompt de 61.656 tokens.
-- Compatibilidad con despliegue mediante residencia parcial de expertos (offload a RAM host).
-- No se documentan en la informacion disponible capacidades de tool calling, function calling, agentes o modo thinking.
+- Generacion de texto y comprension de imagenes (pipeline image-text-to-text).
+- Razonamiento y generacion de codigo: capacidades inherentes al modelo base Qwen4-35B-A3B, aunque no se documentan pruebas especificas en esta variante.
+- Multi-token prediction (MTP) mediante drafter separado con expertos Q2_0, pensado para decodificacion especulativa.
+- Soporte de vision con proyector incluido en el pack (no requiere fichero `mmproj` separado).
+- Reconocimiento de colores y palabras impresas, segun las pruebas del autor.
+- Procesamiento de prompts largos: el autor verifico recuperacion en un prompt de 61.656 tokens.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Tool calling / function calling: no documentado en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no documentado en la informacion proporcionada.
 
 ## Casos de uso
 
-- Despliegue multimodal en hardware con VRAM limitada: el motor Lapilli puede mantener parte de los expertos en GPU y el resto en RAM host (el autor mantuvo 9.300 de 10.240 expertos enrutados en dos Tesla V100 de 16 GB), lo que permite servir un MoE de 35B con vision en configuraciones que no cabrian el modelo completo en VRAM.
-- Procesamiento de documentos con imagenes y texto: el pipeline `image-text-to-text` con proyector integrado permite extraer texto impreso y describir contenido visual en flujos de digitalizacion, aprovechando la ventana de contexto verificada de mas de 61.000 tokens para documentos extensos.
-- Inferencia con decodificacion especulativa: el drafter MTP incluido en el paquete Basalt permite acelerar la generacion sin gestionar un modelo borrador separado, util en servicios de generacion de texto de baja latencia.
-- Recuperacion de informacion en contextos largos: la capacidad verificada de retrieval en prompts de 61.656 tokens lo hace adecuado para sistemas RAG con muchos fragmentos recuperados o analisis de conversaciones extensas.
-- Servicio de chat multimodal en entornos con licencia permisiva: la licencia Apache 2.0 permite integrarlo en productos comerciales sin restricciones de uso, con entrada de imagen y texto.
-- Evaluacion y experimentacion con formatos Basalt: el repositorio incluye scripts de conversion y merge reproducibles, util para investigadores que quieran reconstruir el paquete o adaptar el flujo a otras cuantizaciones.
+- Despliegue en hardware con VRAM limitada: el pack esta disenado para motores con residencia parcial de expertos; el autor mantuvo 9.300 de 10.240 expertos enrutados en GPU y el resto en RAM host sobre dos Tesla V100 de 16 GB. Adecuado para entornos donde no cabe el modelo completo en VRAM.
+- Inferencia multimodal en servidores legacy: permite peticiones mixtas de imagen y texto en GPUs sin soporte de cuantizaciones modernas, usando INT8 KV y chunks de prefill de 4.096 tokens.
+- Decodificacion especulativa con MTP: el drafter Q2_0 incluido en el pack acelera la generacion al predecir varios tokens por paso, util en servicios de chat con latencia sensible.
+- Recuperacion sobre contextos largos: con prompts de mas de 60.000 tokens verificados, sirve para tareas de retrieval aumentado sobre documentos extensos.
+- Investigacion de formatos de empaquetado: el repositorio incluye scripts de conversion y merge (con herramientas de Lapilli bajo licencia MIT) utiles para estudiar la conversion GGUF a Basalt v2.
+- Pruebas de compatibilidad de motores: el autor documento fallos concretos de carga (bloque de prediccion tratado como capa 41, tensores en FP16 frente a BF16) que sirven como casos de prueba para desarrolladores de motores de inferencia.
+- Evaluacion de vision en entornos de laboratorio: reconocimiento de colores y texto impreso en imagenes, con proyector integrado en el pack.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que no ha medido la calidad frente a BF16.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que no ha medido la calidad frente a BF16 ni ha probado el contexto completo anunciado por el modelo base.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el fichero pesa 53,7 GB, por lo que no cabe en una GPU consumer de 24 GB ni en dos V100 de 16 GB combinadas (32 GB). El autor lo ejecuto en dos Tesla V100 SXM2 de 16 GB con NVLink usando residencia parcial de expertos (9.300 de 10.240 expertos enrutados en GPU, el resto en RAM host).
-- GPU recomendadas: el autor solo verifico dos Tesla V100 SXM2 de 16 GB con NVLink. No hay datos de pruebas en A100, H100 ni RTX 4090.
-- GPU consumer: no cabe en RTX 4090 (24 GB) sin offload sustancial de expertos a RAM host; no se han publicado pruebas en ese escenario.
-- Opciones de despliegue: Lapilli (build con soporte de expertos agrupados Q6_K, PR #23), con split vision (PR #21), elastic KV (PR #22) y residencia parcial de expertos. El autor no probo una release estandar. No es compatible con llama.cpp ni Ollama al no ser GGUF.
-- Latencia y throughput: no disponibles. El autor uso INT8 KV, chunk de prefill de 4096 tokens y cinco slots, pero no publico cifras de rendimiento.
+- VRAM estimada: el fichero del pack ocupa 53.724.657.108 bytes (aproximadamente 50 GiB). Con residencia parcial de expertos, el autor lo ejecuto en dos Tesla V100 SXM2 de 16 GB (32 GB combinados) con NVLink, manteniendo 9.300 de 10.240 expertos enrutados en GPU y el resto en RAM host.
+- GPU recomendadas: el autor solo probo Tesla V100 SXM2 de 16 GB con NVLink; no hay datos de otras GPU. Para residencia completa de los expertos haria falta VRAM cercana al tamano del pack (no disponible como medicion oficial).
+- GPU de consumo: no hay pruebas documentadas en GPU consumer; el pack excede la VRAM de cualquier GPU consumer individual.
+- Opciones de despliegue: Lapilli (build con soporte de expertos agrupados Q6_K, PR #23), con split vision (PR #21), elastic KV (PR #22) y residencia parcial de expertos. No es compatible con llama.cpp, Ollama, vLLM ni TGI segun la informacion disponible, al no ser GGUF.
+- Latencia y throughput: no disponibles. El autor uso INT8 KV, chunk de prefill de 4.096 tokens y cinco slots, pero no publico cifras de rendimiento.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-UD-Q6_K_XL-Basalt | 35B totales / 3B activos | No disponible (verificado 61.656 tokens) | Basalt v2 | Apache 2.0 | Conversion con vision y MTP integrados |
-| Qwen/Qwen4-35B-A3B | 35B totales / 3B activos | No disponible | No disponible | No disponible | Modelo base original |
-| unsloth/Qwen4-35B-A3B-GGUF | 35B totales / 3B activos | No disponible | GGUF | No disponible | Cuantizacion Q6_K_XL de origen, sin empaquetado Basalt |
-| jesdga/Qwen4-35B-A3B-Basalt | 35B totales / 3B activos | No disponible | Basalt | No disponible | Paquete Basalt publico usado como donante de MTP y proyector |
+| Qwen4-35B-A3B (base) | 35B totales / 3B activos | No disponible | Pesos originales (safetensors) | Apache 2.0 | Hugging Face |
+| unsloth/Qwen4-35B-A3B-GGUF (UD-Q6_K_XL) | 35B totales / 3B activos | No disponible | GGUF (dos shards) | Apache 2.0 | Hugging Face |
+| jesdga/Qwen4-35B-A3B-Basalt | 35B totales / 3B activos | No disponible | Basalt v2 | Apache 2.0 | Hugging Face |
+| andrewleech/Qwen4-35B-A3B-UD-Q6_K_XL-Basalt | 35B totales / 3B activos | No disponible | Basalt v2 (unico fichero) | Apache 2.0 | Hugging Face |
+
+La diferencia clave frente a las alternativas es el formato: un unico pack Basalt v2 con vision y MTP integrados, frente a los dos shards GGUF de Unsloth o los packs Basalt de jesdga. No hay datos de rendimiento comparativo entre estas variantes.
 
 ## Limitaciones y advertencias
 
-- Es una conversion de formato sin entrenamiento adicional; la calidad depende integramente del modelo base Qwen4-35B-A3B y de la cuantizacion Q6_K_XL de Unsloth.
-- No se ha medido la calidad frente a BF16, por lo que la degradacion por cuantizacion no esta cuantificada.
-- El autor no ha probado el contexto maximo anunciado por el modelo base; solo verifico recuperacion en 61.656 tokens.
-- No se ha probado una release estandar de Lapilli: solo un build local con split vision, elastic KV y residencia parcial de expertos.
-- El fichero no es GGUF, por lo que no es compatible con llama.cpp, Ollama ni otras herramientas basadas en GGUF.
-- Requiere un build de Lapilli con soporte de expertos agrupados Q6_K (PR #23); versiones sin ese soporte no podran cargarlo.
-- El paquete excede la VRAM combinada de dos V100 de 16 GB, obligando a offload de expertos a RAM host, lo que afecta al rendimiento.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validacion por parte de la comunidad.
-- Los idiomas soportados no estan documentados en la informacion disponible.
-- Las herramientas de Lapilli incluidas en `scripts/` mantienen licencia MIT, distinta de la Apache 2.0 de los pesos.
-- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible; aplican los del modelo base.
+- Artefacto de nicho: 98 descargas y 0 likes; solo probado por el autor en un build local de Lapilli con parches especificos (split vision, elastic KV, residencia parcial de expertos). No se ha probado una release estandar.
+- No es GGUF: no funciona con llama.cpp, Ollama ni otras herramientas basadas en GGUF.
+- Requiere un build de Lapilli con soporte de expertos agrupados Q6_K (PR #23); versiones anteriores rechazan el fichero.
+- El pack supera la VRAM combinada de las dos V100 del autor; el rendimiento depende de la residencia parcial de expertos en RAM host, lo que introduce latencia no medida.
+- No se ha medido la calidad frente a BF16 ni se ha probado el contexto completo anunciado por el modelo base.
+- Riesgo de alucinacion y sesgos: no documentados en la informacion proporcionada.
+- Idiomas soportados: no disponibles.
+- Licencia Apache 2.0 en los pesos; los scripts de Lapilli incluidos mantienen licencia MIT, lo que debe tenerse en cuenta si se redistribuye el repositorio.
+- Construccion reproducible solo en Linux con `hf`, `uv`, `curl` y unos 260 GB de espacio libre para entradas, packs intermedios y salida.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/andrewleech/Qwen4-35B-A3B-UD-Q6_K_XL-Basalt
+- Hugging Face: https://huggingface.co/andrewleech/Qwen4-35B-A3B-UD-Q6_K_XL-Basalt
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Cuantizacion GGUF de origen: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/tree/3260a77d6f04ad2a5b227b1915b6a1d148140fad/UD-Q6_K_XL
-- Paquete Basalt donante: https://huggingface.co/jesdga/Qwen4-35B-A3B-Basalt/tree/48ac27498ea36dbcc56db55fe96eba6b4b05626a
-- Motor Lapilli: https://github.com/chris83-dev/lapilli-v100
-- PR de soporte de expertos agrupados Q6_K: https://github.com/chris83-dev/lapilli-v100/pull/23
+- Cuantizacion GGUF de Unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Pack Basalt donante: https://huggingface.co/jesdga/Qwen4-35B-A3B-Basalt
+- Repositorio Lapilli: https://github.com/chris83-dev/lapilli-v100
+- PR de soporte de expertos Q6_K: https://github.com/chris83-dev/lapilli-v100/pull/23
 - PR de split vision: https://github.com/chris83-dev/lapilli-v100/pull/21
 - PR de elastic KV: https://github.com/chris83-dev/lapilli-v100/pull/22
-- Herramientas de conversion Lapilli: https://github.com/chris83-dev/lapilli-v100/tree/5e0c7193e532e91b8c14bc2c4c9f5c0dad2b345b/tools/convert
+- Herramientas de conversion de Lapilli: https://github.com/chris83-dev/lapilli-v100/tree/5e0c7193e532e91b8c14bc2c4c9f5c0dad2b345b/tools/convert
+- Revision anterior del pack: https://huggingface.co/andrewleech/Qwen4-35B-A3B-UD-Q6_K_XL-Basalt/tree/1b4a6ffaeb8df0621d7f50724d0c79cfd5f7744f
+- Checkpoint oficial de Qwen (matrices del drafter): https://huggingface.co/Qwen/Qwen4-35B-A3B/tree/c93e56b88723044caa5fb44d752795e41f7a0cc8

@@ -2,96 +2,96 @@
 
 ## Resumen
 
-`mojoz/paraformer-zh-mix` es una versión cuantizada en precisión mixta del modelo de reconocimiento automático del habla (ASR) `funasr/paraformer-zh`, un transformer no autorregresivo de 220 millones de parámetros orientado a chino mandarín y desarrollado dentro del ecosistema FunASR. El autor, mojoz, aplica una cuantización post-entrenamiento (PTQ) guiada por error que asigna a cada tensor una de cuatro precisiones (int8, int6, int4 y ternaria b1.58) según su sensibilidad, reduciendo el peso original de 839,7 MiB a un paquete de 145,7 MiB (17,4 % del tamaño, compresión de 5,76×) con un ancho de bits medio de 5,54 bits por peso.
+`mojoz/paraformer-zh-mix` es una versión cuantizada en precisión mixta del modelo de reconocimiento automático del habla (ASR) `funasr/paraformer-zh`, un transformer no autorregresivo de 220 millones de parámetros desarrollado por FunASR (Alibaba) para transcripción de chino mandarín. El autor, mojoz, aplica cuantización post-entrenamiento (PTQ) guiada por error sobre los pesos originales en fp32, distribuyendo cada capa en cuatro niveles de precisión (int8, int6, int4 y ternario b1.58) según su sensibilidad.
 
-El interés práctico está en que demuestra que un modelo ASR pequeño puede comprimirse casi seis veces manteniendo transcripciones idénticas al baseline fp32 en las pruebas realizadas, lo que facilita su despliegue en CPU, dispositivos de borde o entornos con VRAM limitada. La ficha se centra en el paquete cuantizado; el modelo base es un Paraformer no autorregresivo con decodificación en una sola pasada, sin mecanismo de atención autoregresiva en la salida.
+El resultado principal es un paquete de pesos de 145,7 MiB (5,76× de compresión respecto a los 839,7 MiB originales, con una media de 5,54 bits por peso) que mantiene una tasa de error de caracteres (CER) prácticamente idéntica al modelo original: 1,53% frente a 1,38% en una muestra de 150 utterances de AISHELL-1 test. Existe además una variante "mini" de 3 bits con compensación de error tipo GPTQ que reduce el tamaño a 92,1 MB (9,6× de compresión) con un CER de 2,15%.
+
+La relevancia de esta ficha radica en que demuestra que es posible desplegar ASR chino de calidad en entornos con recursos muy limitados (CPU, dispositivos embebidos) sin sacrificar de forma significativa la precisión, y ofrece scripts reproducibles para repetir el proceso de cuantización.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Paraformer (transformer no autorregresivo con predictor CIF y módulo fsmn) |
+| Arquitectura | Paraformer (transformer no autorregresivo con CIF y FSMN) |
 | Parametros totales | 220M (modelo base `funasr/paraformer-zh`) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo ASR por utterance; no se especifica ventana) |
-| Tipos de cuantizacion | int8, int6, int4 (simétrica, grupo g=64) y ternaria b1.58 (int4 base + residual ternario); norm/bias en fp32 |
-| Idiomas soportados | zh (mandarín), en |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo ASR, procesa audio por segmentos) |
+| Tipos de cuantizacion | int8, int6, int4, ternario b1.58 (variante mix); int5, int4, int3 con GPTQ (variante mini); fp32 en LayerNorm/bias |
+| Idiomas soportados | Chino (zh), ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `model.pt` (PyTorch, dequantizado listo para FunASR) y `quant_mix.npz` (paquete bit-packed sin pickle) |
+| Formato de pesos | `model.pt` (PyTorch, fp16 en capas cuantizadas y fp32 en norm/bias), `quant_mix.npz` (paquete cuantizado con bit-packing) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un Paraformer, un transformer no autorregresivo para ASR que emplea un predictor CIF (Continuous Integrate-and-Fire) para estimar la longitud de la secuencia de salida y un módulo fsmn (feedforward sequential memory network) en el encoder. Al no requerir decodificación autoregresiva, la inferencia es de una sola pasada, lo que reduce latencia frente a modelos encoder-decoder clásicos. El modelo original fue entrenado por el equipo de FunASR sobre datos de habla en chino (y soporte de inglés), aunque la model card no detalla el número de horas ni la composición del dataset.
+El modelo base `funasr/paraformer-zh` es un sistema ASR no autorregresivo que emplea un predictor CIF (Continuous Integrate-and-Fire) para generar representaciones de tokens a partir de la señal de audio, junto con capas FSMN (Feedforward Sequential Memory Networks) para modelar dependencias locales. Esta arquitectura permite una decodificación en paralelo, más rápida que los modelos autorregresivos tipo Whisper.
 
-La contribución de esta versión es puramente de compresión: cuantización post-entrenamiento guiada por error. Se mide la sensibilidad de cada tensor con un proxy de error a 4 bits y se asignan cuotas por número de parámetros: 14,95 % a int8 (capas Linear sensibles más embedding, convoluciones CIF/fsmn y proyección de salida, forzadas a 8 bits), 19,89 % a int6, 54,91 % a int4 (bloques FFN robustos) y 10,01 % a ternaria. La cuantización ternaria no es ingenua: se aplica int4 al tensor y se codifica el residual como b1.58 (valores {-α, 0, +α}), lo que baja el error relativo L2 de ~51 % a 4,38 % a un coste de ~6,2 bits por peso. Los 604 tensores de LayerNorm y bias (0,53M parámetros) se conservan en fp32 porque, según el autor, la interacción entre el redondeo de norm/bias y la cuantización provoca un colapso de precisión. El error relativo L2 global de pesos es del 7,55 %.
+El proceso de cuantización de `mojoz/paraformer-zh-mix` es una PTQ guiada por error: se muestrea el error de cuantización a 4 bits por capa como proxy de sensibilidad y se asignan cuotas de precisión (15% a int8, 20% a int6, 55% a int4, 10% a ternario). La cuantización es simétrica por grupos de 64 pesos con bit-packing compacto. Los tensores de LayerNorm y bias se mantienen en fp32 (0,53M parámetros) porque su redondeo acoplado con la cuantización degrada gravemente la salida. La variante mini emplea compensación de error tipo GPTQ con Hessian y Cholesky sobre 282 capas Linear, calibrada con 31 audios de distintas condiciones acústicas.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en chino mandarín (y soporte limitado de inglés según la model card).
-- Decodificación no autorregresiva en una sola pasada, con menor latencia que modelos encoder-decoder.
-- Inferencia sobre audio con ruido moderado, cambios de velocidad y variaciones de volumen: las pruebas del autor muestran transcripciones idénticas al baseline en esos escenarios.
-- Integración con el ecosistema FunASR (`AutoModel` y CLI `funasr`).
-- Carga directa del `model.pt` dequantizado sin necesidad de ejecutar el loader.
-- No se documenta soporte de tool calling, agentes, visión, audio generativo ni modo de razonamiento extendido.
+- Reconocimiento automático del habla en chino mandarín (y en menor medida inglés, según los tags) con salida de texto.
+- Decodificación no autorregresiva, lo que permite inferencia más rápida que modelos autoregresivos equivalentes.
+- Manejo de audio con ruido, cambios de velocidad, variaciones de volumen y otras perturbaciones (validado en las pruebas del autor).
+- Inferencia en CPU y en dispositivos con recursos limitados gracias a la compresión de pesos.
+- Integración con la librería FunASR mediante `AutoModel` y línea de comandos.
+- No dispone de tool calling, capacidades de agente, visión, audio generativo ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Transcripción de reuniones y llamadas en chino: el modelo procesa utterances de forma no autorregresiva, lo que permite transcribir audio en tiempo casi real con una huella de memoria de ~146 MiB en el paquete cuantizado.
-- Despliegue en dispositivos de borde o CPU: la compresión de 5,76× y el ancho medio de 5,54 bits permiten ejecutar ASR en Raspberry Pi, mini-PC o contenedores sin GPU, donde un fp32 de 840 MiB sería inviable.
-- Subtitulado y generación de actas: combinado con un pipeline de segmentación (VAD), el modelo puede transcribir flujos largos por fragmentos y alimentar un sistema de resumen posterior.
-- Atención al cliente con voz en chino: integrado en un sistema de telefonía o IVR, transcribe la consulta del usuario para alimentar un chatbot o un sistema de tickets.
-- Investigación en cuantización de ASR: el repositorio incluye `quantize_mix.py`, `load_mix.py` y scripts de evaluación, lo que lo convierte en una referencia reproducible para estudiar PTQ de precisión mixta en modelos pequeños.
-- Evaluación comparativa de precisión: los scripts `eval_asr.py` y `eval_asr_multi.py` permiten medir CER frente al baseline fp32 en conjuntos propios, útil para validar si la compresión es aceptable en un dominio concreto.
-- Transcripción de audio con condiciones degradadas: las pruebas con ruido a SNR≈20 dB, velocidad 0,95× y volumen 0,5× muestran robustez, adecuado para grabaciones de campo o móviles.
+- Transcripción de audio en dispositivos embebidos: el paquete de 146 MiB (o 88 MiB en la variante mini) permite ejecutar ASR en Raspberry Pi o mini-PCs con CPU, sin GPU, manteniendo un CER cercano al modelo original.
+- Subtitulado y actas de reuniones en chino: el modelo procesa audio por segmentos y genera transcripciones con una precisión de 1,53% CER en AISHELL-1, adecuada para actas automáticas y subtítulos.
+- Atención al cliente por voz en chino: integrado en un pipeline de ASR + NLU, el modelo transcribe consultas telefónicas o de voz con latencia baja gracias a la decodificación no autorregresiva.
+- Sistemas de dictado y notas de voz: en aplicaciones móviles o de escritorio, la versión mini de 88 MiB permite transcripción local sin conexión.
+- Análisis de llamadas y compliance: transcripción masiva de grabaciones en servidores CPU para búsqueda de palabras clave y auditoría, con un coste de memoria muy reducido.
+- Prototipado e investigación en ASR de bajo consumo: los scripts `quantize_mix.py`, `load_mix.py` y `eval_asr.py` permiten reproducir y adaptar la cuantización a otros modelos Paraformer o a dominios específicos.
+- Pipeline de voz en entornos con restricciones de memoria: la versión mix (5,54 bits/peso) ofrece un equilibrio entre tamaño y precisión para despliegues en contenedores con límites de RAM.
 
 ## Benchmarks y rendimiento
 
-La model card no publica resultados sobre conjuntos estándar como AISHELL-1; solo reporta una validación cualitativa y cuantitativa sobre cuatro clips.
+Los datos disponibles provienen de las pruebas del autor en AISHELL-1 test (muestra de 150 utterances, 10 hablantes × 15 frases, con anotación humana) y de un conjunto externo de 24 audios de sherpa-onnx.
 
-| Metrica | Valor |
-|---|---|
-| Peso original fp32 `model.pt` | 839,7 MiB |
-| Paquete cuantizado `quant_mix.npz` | 145,7 MiB (17,4 %, 5,76×) |
-| Ancho de bits medio | 5,54 bits/peso |
-| Error relativo L2 de pesos | 7,55 % |
-| Error L2 por bucket (int8/int6/int4/ternaria) | 0,73 % / 3,03 % / 11,66 % / 4,38 % |
-| CER en 4 clips de validación | 0,0000 (transcripción idéntica al baseline fp32) |
+| Modelo | CER (AISHELL-1, 150 utts) | Coincidencia exacta con fp32 | Tamano de pesos |
+|---|---|---|---|
+| paraformer-zh fp32 (base) | 1,38% | — | 840 MiB |
+| paraformer-zh-mix (5,54 bit) | 1,53% | 142/150 | 146 MiB |
+| paraformer-zh-mini (3 bit GPTQ) | 2,15% | 133/150 | 88 MiB |
+| SenseVoiceSmall fp32 | 2,30% | — | 936 MB |
 
-Los cuatro clips evaluados son `asr_example.wav` (ejemplo oficial), `noisy20.wav` (ruido blanco a SNR≈20 dB), `speed095.wav` (0,95×) y `quiet.wav` (volumen 0,5×). El autor advierte explícitamente de que esta validación no cubre un test set grande y recomienda ejecutar `eval_asr_multi.py` sobre AISHELL-1 u otro conjunto completo para obtener WER/CER fiables.
+En el conjunto externo de 24 audios difíciles (dialectos, mezcla chino-inglés, 8 kHz), la diferencia media de caracteres respecto a la transcripción del modelo fp32 fue de 2,8% para mix, 5,4% para mini y 8,5% para SenseVoiceSmall. En las 4 pruebas internas (audio original, ruido SNR 20 dB, velocidad 0,95× y volumen 0,5×), la versión mix obtuvo CER 0,0000, idéntico al baseline fp32.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el `model.pt` dequantizado ocupa 421 MiB (capas cuantizadas en fp16, norm/bias en fp32); el paquete `quant_mix.npz` ocupa 145,7 MiB. Con activaciones y buffers de FunASR, el consumo total ronda 1-2 GB, aunque no se publica una cifra oficial.
-- GPU recomendadas: cualquier GPU con ≥2 GB de VRAM es suficiente; el modelo es pequeño y no requiere A100 ni H100. Una RTX 4090 o incluso una GTX 1650 lo ejecutan con holgura.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU consumer moderna; también en CPU.
-- Opciones de despliegue: FunASR (`AutoModel` o CLI `funasr`), con carga directa del `model.pt` del repositorio. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje generativo.
-- Latencia y throughput: no disponibles. Al ser no autorregresivo, la latencia por utterance es baja, pero no se aportan mediciones.
+- VRAM estimada para inferencia: el modelo base fp32 ocupa unos 840 MiB de pesos; la versión mix, unos 146 MiB; la versión mini, unos 88 MiB. En CPU, el consumo de RAM es similar al tamaño de los pesos más el overhead de FunASR.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM (GTX 1050, RTX 3050, etc.) puede ejecutar el modelo; para producción en GPU, una T4 o L4 es suficiente.
+- Cabe en GPU consumer: sí, en prácticamente cualquier GPU consumer moderna, incluso integradas.
+- Opciones de despliegue: FunASR (`AutoModel` y CLI), PyTorch; también es compatible con sherpa-onnx para despliegue en C++/móvil (los audios de prueba de sherpa-onnx se usaron en la evaluación).
+- Latencia y throughput: no se han publicado cifras concretas de latencia o throughput en la información disponible; el autor indica que las pruebas se realizaron en CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / tipo | CER (AISHELL-1) | Licencia | Tamano de pesos |
 |---|---|---|---|---|---|
-| `mojoz/paraformer-zh-mix` | 220M (cuantizado a 5,54 bits medios) | no disponible | CER 0,0000 en 4 clips; sin test set grande | Apache 2.0 | Hugging Face |
-| `funasr/paraformer-zh` (base) | 220M fp32 | no disponible | Baseline de referencia del cuantizado | Apache 2.0 | Hugging Face |
-| Whisper small (OpenAI) | 244M | 30 s de audio | Multilingüe, benchmarks públicos en WER | MIT | Hugging Face / openai-whisper |
-| Whisper base (OpenAI) | 74M | 30 s de audio | Multilingüe, menor precisión en chino | MIT | Hugging Face / openai-whisper |
+| paraformer-zh-mix | 220M | ASR no autorregresivo | 1,53% | Apache 2.0 | 146 MiB |
+| paraformer-zh fp32 | 220M | ASR no autorregresivo | 1,38% | Apache 2.0 | 840 MiB |
+| paraformer-zh-mini (3 bit) | 220M | ASR no autorregresivo | 2,15% | Apache 2.0 | 88 MiB |
+| SenseVoiceSmall | No disponible (936 MB fp32) | ASR multilingüe con emoción/eventos | 2,30% | No disponible en la información | 936 MB |
 
-La comparativa con Whisper es orientativa: Whisper es encoder-decoder autorregresivo y multilingüe amplio, mientras que Paraformer es no autorregresivo y está optimizado para chino. No se dispone de una comparación directa de CER entre ambos en la información proporcionada.
+La comparativa muestra que para ASR de chino exclusivamente, la versión mix supera en precisión a SenseVoiceSmall con un sexto del tamaño, y la versión mini de 3 bits también supera a SenseVoiceSmall en precisión con una décima parte del tamaño. SenseVoiceSmall conserva ventajas en multilingüismo (chino, cantonés, japonés, inglés, coreano) y en detección de emociones y eventos.
 
 ## Limitaciones y advertencias
 
-- La validación de precisión se limita a cuatro clips; no hay CER/WER sobre AISHELL-1 ni otros test sets grandes, por lo que el impacto real de la cuantización en producción no está cuantificado.
-- El bucket ternario depende de una combinación int4 + residual b1.58; una ternarización ingenua destruye el modelo (~51 % de error), por lo que no es seguro re-cuantizar a 3 bits sin seguir el esquema del autor.
-- Los LayerNorm y bias deben permanecer en fp32; si se cuantizan, el autor reporta un colapso de precisión por error acoplado.
-- El modelo está orientado a chino mandarín; el soporte de inglés se declara en los tags pero no se detalla su calidad.
-- No se documentan sesgos, pero al ser un ASR entrenado sobre datos de habla en chino, puede presentar sesgos de acento, dialecto y dominio.
-- Requiere FunASR 1.4.x y una versión de PyTorch compatible; el autor advierte de que torch ≥2.16 eliminó `torch.jit.script`, necesario para registrar el modelo, y proporciona un shim en los scripts de evaluación.
-- La carga desde directorio exige que el peso se llame exactamente `model.pt`; con `configuration.json` presente, FunASR no concatena `init_param` automáticamente.
-- Licencia Apache 2.0: permite uso comercial con atribución y sin garantías; conviene revisar la licencia del modelo base `funasr/paraformer-zh`, que es la misma.
+- La cuantización introduce pérdida de precisión: la versión mix pierde 0,15 puntos de CER (1,53% frente a 1,38%) y la mini 0,77 puntos (2,15%) en AISHELL-1; en escenarios con ruido, dialectos o mezcla de idiomas la degradación puede ser mayor (hasta 5,4% de diferencia media en mini).
+- El modelo está orientado principalmente al chino mandarín; el inglés figura en los tags pero no se han publicado datos de rendimiento para ese idioma.
+- El modelo base no es autorregresivo, por lo que no permite corrección de texto ni razonamiento lingüístico posterior; su salida es una transcripción directa.
+- Los benchmarks se basan en una muestra de 150 utterances de AISHELL-1 y 24 audios externos, no en el conjunto completo; los resultados pueden variar en dominios distintos.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base y los scripts de cuantización deben conservar los avisos de licencia correspondientes.
+- En producción, es necesario asegurar que los archivos de configuración (`config.yaml`, `tokens.json`, `am.mvn`, `seg_dict`) se copien correctamente y que el peso se nombre `model.pt` para que FunASR lo cargue.
+- La versión mini requiere calibración con audios representativos del dominio de despliegue; el autor advierte que una calibración con datos fuera de dominio empeora notablemente los resultados (hasta 0,44 de diferencia media).
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/mojoz/paraformer-zh-mix
+- Hugging Face: https://huggingface.co/mojoz/paraformer-zh-mix
 - Modelo base: https://huggingface.co/funasr/paraformer-zh
-- Repositorio FunASR: https://github.com/modelscope/FunASR
-- Documentación FunASR: https://funasr.github.io/
+- Librería FunASR: https://github.com/modelscope/FunASR
+- sherpa-onnx (audios de evaluación externos): https://github.com/k2-fsa/sherpa-onnx
+- Dataset AISHELL-1 en ModelScope: https://modelscope.cn/datasets/speech_asr_aishell1_testsets

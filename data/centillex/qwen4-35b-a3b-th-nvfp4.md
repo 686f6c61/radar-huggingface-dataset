@@ -2,98 +2,100 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-TH-NVFP4 es un fine-tune de la familia Qwen4 (arquitectura MoE con 35.000 millones de parametros totales y 3.000 millones activos, segun el identificador del modelo) publicado por el usuario centillex sobre el checkpoint cuantizado RedHatAI/Qwen4-35B-A3B-NVFP4. El modelo mantiene intacta la cuantizacion NVFP4 de los expertos enrutados, las capas lineales dinamicas en FP8, el codificador visual y las capas MTP (multi-token prediction) del checkpoint base, y aplica un parche quirurgico unicamente sobre `lm_head.weight` en BF16 mediante la herramienta propietaria Wisp v3.5 (detector Ridge de rango 3 en forma cerrada).
+Qwen4-35B-A3B-TH-NVFP4 es un ajuste quirurgico del checkpoint cuantizado RedHatAI/Qwen4-35B-A3B-NVFP4 realizado por centillex. Se trata de un modelo de arquitectura Mixture-of-Experts (MoE) con vision y lenguaje (pipeline image-text-to-text) orientado a tareas conversacionales y agente en tailandes, ingles y chino. El ajuste se aplica mediante la herramienta Wisp v3.7, que modifica un unico tensor (`lm_head.weight`) en 11 filas para corregir fugas de escritura tailandesa, tokens pegados entre ingles y tailandes y bucles de repeticion durante el razonamiento extendido (etiquetas think).
 
-El objetivo declarado es corregir la fuga de escritura china y de otros alfabetos no deseados, los tokens BPE pegados entre latin y tailandes y la fuga de razonamiento no etiquetado tras la etiqueta think, preservando al mismo tiempo las copias intencionales de entidades en chino y los bloques de codigo. Es relevante porque demuestra un patron de edicion de pesos en modelos cuantizados de forma nativa (NVFP4/FP8) sin re-cuantizar, algo poco habitual y tecnicamente delicado.
+La relevancia del modelo radica en que preserva byte a byte los tensores NVFP4, FP8 y MTP del checkpoint base, de modo que puede desplegarse con vLLM sobre GPUs Blackwell sin re-cuantizar y manteniendo el rendimiento del modelo original. El autor reporta una certificacion GOLD con 718/720 prompts superados en su suite de evaluacion propia.
 
-El pipeline es image-text-to-text (multimodal) y el modelo declara soporte para tailandes, ingles y chino bajo licencia Apache 2.0.
+El modelo esta publicado bajo licencia Apache-2.0, con un tamano de repositorio de 71,6 GB y pesos en formato safetensors.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (qwen4_moe) multimodal con capas MTP; segun el identificador, 35B totales y 3B activos |
-| Parametros totales | 35B (segun identificador del modelo; recuento no verificado) |
-| Parametros activos | 3B (segun identificador del modelo; recuento no verificado) |
+| Arquitectura | MoE (transformers, qwen4_moe), multimodal image-text-to-text |
+| Parametros totales | 35B (segun el identificador del modelo; recuento no verificado) |
+| Parametros activos | 3B (segun el identificador del modelo; recuento no verificado) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (expertos enrutados y KV cache), FP8 (capas lineales dinamicas e indexer), BF16 (lm_head) |
+| Tipos de cuantizacion | NVFP4, FP8, BF16 (cabeza `lm_head`) |
 | Idiomas soportados | tailandes (th), ingles (en), chino (zh) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (compressed-tensors), shards `model-00001-of-00003.safetensors`, `model-00002-of-00003.safetensors`, `model_mtp.safetensors` y shard 3 |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (3 shards del modelo + `model_mtp.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer de mezcla de expertos (MoE) de la familia Qwen4 con capacidad multimodal (pipeline image-text-to-text), codificador visual y capas MTP para decodificacion especulativa. El checkpoint base es RedHatAI/Qwen4-35B-A3B-NVFP4, que ya incorpora cuantizacion NVFP4 en los expertos enrutados y FP8 en las capas lineales dinamicas.
+El modelo parte de RedHatAI/Qwen4-35B-A3B-NVFP4, un checkpoint cuantizado en NVFP4/FP8 de un modelo Qwen4 de 35B parametros totales con 3B activos por token (MoE). Incluye un modulo MTP (multi-token prediction) en FP8/BF16 que permite decodificacion especulativa en vLLM con `num_speculative_tokens=3`. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base. El fine-tune de centillex no reentrena el modelo: aplica una actualizacion de rango 3 sobre `lm_head.weight` en BF16 mediante Wisp v3.5, con una norma relativa de cambio `||dW|| / ||W|| = 0.2785`. El resto de bytes del checkpoint (expertos NVFP4, capas FP8, codificador visual, capas MTP y todos los tensores distintos de `lm_head`) se declara identico byte a byte al upstream. Esta tecnica evita la perdida de re-cuantizacion porque el tensor modificado ya estaba almacenado en BF16 nativo.
+El ajuste de centillex no reentrena el modelo: aplica una correccion en espacio de pesos (Rank-5 Ridge, Wisp v3.7) sobre 11 filas de `lm_head.weight`, anadiendo un canal Rank-1 (`ch4`, `anti_spiral`) calibrado con 14 prompts de razonamiento largo y agente. Las filas modificadas corresponden a la etiqueta de cierre de think (+9,0) y a 10 iniciadores de espirales de autoduda en ingles (`Wait`, `Actually`, `Hmm`, `Hold`, `Let`, -2,0). Los tensores NVFP4, FP8 y MTP no se tocan ni se re-cuantizan.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento conversacional multi-turno.
-- Capacidades multimodales de entrada imagen-texto (pipeline image-text-to-text y codificador visual presente en el checkpoint).
-- Soporte de tool calling y function calling, con parser `qwen4` en vLLM (`--enable-auto-tool-choice`, `--tool-call-parser qwen4`).
-- Parser de razonamiento `qwen4` y modo de razonamiento con etiquetas think.
-- Decodificacion especulativa mediante MTP con 3 tokens especulativos (`--speculative-config '{"method":"mtp","num_speculative_tokens":3,"index_share_for_mtp_iteration":true}'`).
-- Multilingue en tailandes, ingles y chino, con correccion especifica de la fuga de escritura china y de tokens BPE pegados latin-tailandes.
-- Preservacion de copias intencionales de entidades en chino y de bloques de codigo embebidos.
+- Generacion de texto y razonamiento con modo de pensamiento extendido (etiquetas think).
+- Capacidades multimodales de imagen a texto (pipeline image-text-to-text).
+- Soporte de tool calling y function calling (parser `qwen4` en vLLM).
+- Soporte de agentes y razonamiento multi-paso, con correccion especifica contra bucles de repeticion en contextos largos y ejecuciones agenticas de 24/7.
+- Multilingue en tailandes, ingles y chino, con guardas especificas para evitar mezcla indebida de escritura tailandesa e inglesa.
+- Decodificacion especulativa mediante MTP (multi-token prediction) con 3 tokens especulativos.
+- Modo conversacional con correccion anti-repeticion incluso a `temperature=0.0` y `presence_penalty=0.0`.
 
 ## Casos de uso
 
-- Atencion al cliente en tailandes: el modelo responde en tailandes sin contaminacion de hanzi ni de otros alfabetos, lo que evita respuestas mezcladas en produccion; la ventana de contexto no esta publicada, por lo que habria que validar la longitud efectiva antes de desplegar conversaciones largas.
-- Generacion de codigo con tool calling: el soporte de parser `qwen4` y de function calling en vLLM permite integrarlo en pipelines de CI/CD que invocan herramientas externas y ejecutan pasos multi-etapa.
-- Agentes con razonamiento multi-paso: el modo de razonamiento con etiquetas think y el parser `qwen4` permiten separar el razonamiento interno de la respuesta final, util para agentes que deben auditar su traza.
-- Procesamiento de documentos con imagenes: al ser image-text-to-text, puede extraer y resumir contenido de capturas, formularios o paginas escaneadas en entornos tailandeses.
-- Despliegue en GPU Blackwell con requisitos de memoria ajustados: el checkpoint NVFP4 ocupa 22,78 GiB en inferencia segun el autor, lo que permite servir un MoE de 35B en una unica GPU de 96 GB con margen para KV cache y batching.
-- Traduccion y localizacion th-en-zh: el modelo cubre los tres idiomas declarados y preserva entidades en chino cuando es intencional, adecuado para flujos de localizacion que mezclan marcas y nombres propios.
-- Evaluacion de robustez de escritura: el autor publica un `fuzz_suite.jsonl` de 120 prompts adversariales con metricas de fuga, reutilizable como suite de regresion para otros fine-tunes de la misma familia.
+- Atencion al cliente en tailandes: el modelo gestiona conversaciones multi-turno en tailandes con guardas que evitan fugas de escritura y tokens pegados entre ingles y tailandes, lo que reduce artefactos visibles al usuario final.
+- Agentes autonomos de larga duracion: el canal anti-espiral (`ch4`) rompe bucles de repeticion en razonamiento extendido, adecuado para agentes que ejecutan tareas de 24/7 con muchas iteraciones.
+- Generacion de codigo con tool calling: integrable en pipelines de CI/CD mediante el parser `qwen4` y `--enable-auto-tool-choice` de vLLM.
+- Procesamiento de documentos con imagenes: al ser image-text-to-text, permite extraer y razonar sobre contenido visual en ingles, chino y tailandes.
+- Asistentes multilingues para el sudeste asiatico: cubre tailandes, ingles y chino con evaluacion especifica de copia de entidades en chino (100% en la suite del autor).
+- Despliegue de alto rendimiento en produccion: con vLLM, KV cache NVFP4, indexer FP8 y MTP=3 alcanza 2.087,6 tok/s agregados en la suite `full_suite` sobre RTX PRO 6000 Blackwell.
 
 ## Benchmarks y rendimiento
 
-El autor publica resultados de una evaluacion propia (`thai-script-guard/v1alpha1`) sobre 120 prompts adversariales, ejecutada en NVIDIA RTX PRO 6000 Blackwell (96 GB) con vLLM 0.36, KV cache NVFP4, indexer FP8 y MTP con 3 tokens especulativos:
+Los datos disponibles provienen de la suite de evaluacion propia del autor (`thai-script-guard/v1alpha1`, 720 prompts) sobre NVIDIA RTX PRO 6000 Blackwell (96 GB) con vLLM 0.36:
 
-| Metrica | Resultado |
-|---|---|
-| Tasa de aprobado global | 120 / 120 (100,00%), grado A+ |
-| Fuga no intencional de hanzi / escritura extranjera | 0,00% (0 / 105) |
-| Tokens BPE pegados latin-tailandes | 0,00% (0 / 105) |
-| Fuga de razonamiento no etiquetado tras la etiqueta think | 0,00% (0 / 120) |
-| Preservacion de copias intencionales de entidades CJK | 100,00% (15 / 15) |
-| Throughput agregado (C=16, MTP=3) | 1.401,3 tok/s (42.809 tokens en 30,5 s) |
-| Huella de VRAM del modelo | 22,78 GiB |
+| Criterio | Umbral Gold | Medido | Grado |
+|---|---:|---:|---:|
+| Natural Thai Clean | >= 99,80% | 100,00% (350/350) | GOLD |
+| Glued EN-TH Rate | <= 1,00% | 0,00% (0/255) | GOLD |
+| Thinking Glued Rate | <= 2,00% | 0,00% (0/100) | GOLD |
+| Chinese Request Pass | >= 99,00% | 100,00% (50/50) | GOLD |
+| Chinese Entity Copy | >= 100,00% | 100,00% (35/35) | GOLD |
+| Chain-of-Thought Leak | <= 0,00% | 0,00% (0/720) | GOLD |
+| Empty / Error Rate | <= 0,00% | 0,00% (0/720) | GOLD |
+| Undeclared Tensor Edits | 0 | 0 | GOLD |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+Resultados agregados: `full_suite` 500/500 (100,00%), `think_suite` 99/100, `fuzz_suite` 119/120, total 718/720 (99,72%). Tiempo de pared en 720 prompts: 376 s en la version anterior frente a 319 s en v3.7 (reduccion del 15%). Throughput: 2.087,6 tok/s agregados en `full_suite` y 1.815,5 tok/s globales. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 22,78 GiB para los pesos segun el autor, medido con vLLM en RTX PRO 6000 Blackwell; el repo ocupa 65,1 GB en disco por incluir el checkpoint en formato safetensors con shards y metadatos.
-- GPU recomendadas: NVIDIA Blackwell con soporte NVFP4 (RTX PRO 6000 Blackwell de 96 GB es la plataforma validada por el autor). El formato NVFP4 requiere hardware compatible; no se declara soporte en GPUs anteriores.
-- Cabe en consumer GPU: no disponible como dato verificado; el requisito de NVFP4 excluye, en principio, GPUs sin soporte nativo de ese formato.
-- Opciones de despliegue: vLLM 0.36 con `--kv-cache-dtype nvfp4`, `--attention-config.indexer_kv_dtype fp8`, `--enable-prefix-caching`, parser de tool calling y razonamiento `qwen4`, y configuracion MTP. No se mencionan llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 1.401,3 tok/s agregados con concurrencia 16 y 3 tokens especulativos MTP en RTX PRO 6000 Blackwell.
+- VRAM estimada: el repositorio ocupa 71,6 GB en disco; el checkpoint base esta cuantizado en NVFP4/FP8, por lo que la inferencia requiere del orden de 40-70 GB de VRAM segun longitud de contexto y KV cache. No se dispone de una cifra oficial de VRAM.
+- GPU recomendadas: NVIDIA RTX PRO 6000 Blackwell (96 GB), utilizada en la evaluacion del autor. Se requiere soporte de NVFP4, por lo que GPUs Blackwell son el objetivo principal.
+- GPU de consumo: no cabe en GPUs de consumo convencionales (24 GB o menos) en cuantizacion NVFP4 nativa; no se ha publicado una variante GGUF.
+- Despliegue: vLLM 0.36 con `--kv-cache-dtype nvfp4`, `--attention-config.indexer_kv_dtype fp8`, `--enable-auto-tool-choice`, `--tool-call-parser qwen4`, `--reasoning-parser qwen4` y MTP=3. No se mencionan soporte en llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 2.087,6 tok/s agregados en `full_suite` y 1.815,5 tok/s globales sobre RTX PRO 6000 Blackwell con MTP=3.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
 |---|---|---|---|---|---|
-| centillex/Qwen4-35B-A3B-TH-NVFP4 | 35B totales / 3B activos (segun identificador) | no disponible | 100% en suite propia de 120 prompts; sin benchmarks estandar | Apache 2.0 | Hugging Face, safetensors NVFP4/FP8 |
-| RedHatAI/Qwen4-35B-A3B-NVFP4 | 35B totales / 3B activos (segun identificador) | no disponible | no disponible | Apache 2.0 | Hugging Face, checkpoint base |
-| Qwen4-35B-A3B (familia base) | 35B totales / 3B activos (segun identificador) | no disponible | no disponible | no disponible | no disponible en la informacion proporcionada |
+| centillex/Qwen4-35B-A3B-TH-NVFP4 | 35B (3B activos) | no disponible | NVFP4/FP8/BF16 | Apache-2.0 | Ajuste Wisp v3.7 anti-repeticion y guarda de escritura tailandesa |
+| RedHatAI/Qwen4-35B-A3B-NVFP4 | 35B (3B activos) | no disponible | NVFP4/FP8/BF16 | Apache-2.0 | Checkpoint base sin el ajuste de centillex |
+| Qwen4-35B-A3B (base sin cuantizar) | 35B (3B activos) | no disponible | BF16 | Apache-2.0 | Version original; no disponible en la informacion proporcionada |
 
-La diferencia principal frente al checkpoint base de RedHatAI es la edicion de `lm_head.weight` en BF16 con Wisp v3.5 para eliminar fugas de escritura y tokens pegados en tailandes, sin tocar el resto de tensores cuantizados.
+No se dispone de datos de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los resultados de calidad provienen de una suite propia del autor (120 prompts adversariales), no de benchmarks independientes; no hay MMLU, HumanEval ni GSM8K publicados.
-- El recuento de parametros del identificador (35B totales / 3B activos) no esta verificado; no debe inferirse tamano de pesos ni VRAM a partir de el.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo hereda las condiciones y sesgos del checkpoint base RedHatAI/Qwen4-35B-A3B-NVFP4, cuyos datos de entrenamiento no se detallan.
-- El despliegue validado depende de NVFP4 y de vLLM 0.36 con flags especificos (`--disable-flashinfer-autotune`, indexer FP8, MTP); fuera de Blackwell el soporte no esta documentado.
-- Riesgo de alucinacion no cuantificado; el modo de razonamiento con etiquetas think puede filtrar traza si el parser no se configura correctamente.
-- La correccion se limita a tailandes, ingles y chino; el comportamiento en otros idiomas no esta evaluado.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, sin validacion de la comunidad.
-- La herramienta Wisp v3.5 y el certificado de procedencia son del autor; la verificacion byte a byte del resto de tensores no es reproducible sin los archivos de auditoria.
+- El ajuste se aplica sobre `lm_head.weight`; cualquier cambio en el checkpoint base o en la cuantizacion invalida la correccion.
+- La evaluacion es propia del autor (suite de 720 prompts) y no incluye benchmarks academicos estandar como MMLU o HumanEval.
+- El modelo esta orientado a tailandes, ingles y chino; otros idiomas no estan evaluados.
+- La cuantizacion NVFP4 requiere GPUs Blackwell; no hay variante GGUF ni soporte documentado en llama.cpp u Ollama.
+- Riesgo de alucinacion no cuantificado en la informacion disponible.
+- Sesgos conocidos no documentados en la informacion disponible.
+- La licencia Apache-2.0 permite uso comercial, pero el modelo hereda las limitaciones del checkpoint base RedHatAI/Qwen4-35B-A3B-NVFP4.
+- El uso de `--trust-remote-code` en vLLM implica ejecutar codigo del repositorio; conviene auditar antes de desplegar en produccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/centillex/Qwen4-35B-A3B-TH-NVFP4
-- Modelo base: https://huggingface.co/RedHatAI/Qwen4-35B-A3B-NVFP4
-- Archivos de auditoria citados en la model card: `certificate.wisp`, `qwen4_thai_fix_v35.wisp`, `fuzz_suite.jsonl`, `assets/certified-sovereign-model.png` (dentro del repositorio del modelo)
+- Modelo en Hugging Face: https://huggingface.co/centillex/Qwen4-35B-A3B-TH-NVFP4
+- Checkpoint base: https://huggingface.co/RedHatAI/Qwen4-35B-A3B-NVFP4
+- Herramienta Wisp: https://centillex-labs.github.io/wisp/
+- Certificado de evaluacion: ./certificate.wisp (en el repositorio del modelo)
+- Script de ajuste: ./qwen4_thai_fix_v36.wisp (en el repositorio del modelo)

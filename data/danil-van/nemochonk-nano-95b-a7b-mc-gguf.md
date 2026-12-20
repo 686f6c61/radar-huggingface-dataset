@@ -2,110 +2,118 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-MC-GGUF es una cuantización GGUF del modelo base mistralai/NemoChonk-Nano-95B-A7B-Preview, publicada por el usuario danil-van. Se trata de un modelo de tipo Mixture of Experts (MoE) con 95.192.439.007 parámetros totales y aproximadamente 6.7B parámetros activos por token, orientado a generación de texto en el ecosistema Mistral. El repositorio ofrece dos builds cuantizados en formato GGUF: MC Fidelity (51.38 GiB) y MC Compact (45.44 GiB).
+NemoChonk-Nano-95B-A7B-MC-GGUF es una coleccion de cuantizaciones GGUF del modelo base mistralai/NemoChonk-Nano-95B-A7B-Preview, publicada por el usuario danil-van. El modelo original es un transformer de tipo Mixture-of-Experts (MoE) con 95.192.439.007 parametros totales y aproximadamente 6.700 millones de parametros activos por token, lo que lo situa en la categoria de modelos de razonamiento de gran escala con coste de inferencia reducido por token.
 
-La relevancia de esta ficha radica en que documenta una cuantización experimental con selección de escalas Monte Carlo para bloques densos Q8_0, manteniendo los expertos enrutados nativos en MXFP4. El autor reporta métricas de fidelidad de distribución (Top-1 agreement y KLD) frente a una referencia GGUF en BF16/MXFP4, lo que permite evaluar el impacto de la cuantización en la selección del siguiente token.
+La aportacion principal de este repositorio no es el modelo en si, sino el metodo de cuantizacion denominado MC (mixed-precision con seleccion de escala para bloques densos en Q8_0 y retencion de tensores seleccionados en F32). Se ofrecen cuatro builds con distintos compromisos entre tamano en disco y fidelidad respecto a la referencia: Fidelity (51,38 GiB), Compact (45,44 GiB), Light (39,95 GiB) y Mini (35,69 GiB). El repositorio tiene 18.703 descargas y 6 likes en el momento de la consulta.
 
-El modelo está pensado para ejecutarse en el runtime ds4 (PR #1421, arquitectura `mistral5`), no en llama.cpp estándar, cuya compatibilidad no está verificada. La licencia es la mistral-5-ecosystem-open-weight-license.
+Es relevante ahora porque permite ejecutar un modelo MoE de 95.000 millones de parametros en hardware de consumo o en servidores modestos mediante cuantizacion agresiva de los expertos enrutados, manteniendo los pesos densos en Q8_0. La contrapartida es que requiere una build especifica de ds4 (PR #1421) y la compatibilidad con llama.cpp no esta verificada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts), arquitectura `mistral5` en runtime ds4 |
-| Parametros totales | 95.192.439.007 (~95.2B) |
-| Parametros activos | ~6.7B por token |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF: MXFP4 (expertos enrutados) + Q8_0 denso (Fidelity) o MXFP4 + 14 tensores Q2_K (Compact); tensores seleccionados en F32 |
-| Idiomas soportados | no disponibles (se prueban inglés, ruso, Python y JSON en la evaluación del autor) |
-| Licencia | mistral-5-ecosystem-open-weight-license |
-| Formato de pesos | GGUF |
+| Arquitectura | Transformer Mixture-of-Experts (MoE), arquitectura `mistral5` segun ds4 |
+| Parametros totales | 95.192.439.007 |
+| Parametros activos | ~6.700 millones por token |
+| Longitud de contexto | No disponible en la informacion proporcionada (el ejemplo de ejecucion usa `--ctx 192`; el vocabulario es de 262.144 tokens) |
+| Tipos de cuantizacion | MXFP4 (expertos nativos), Q8_0 (bloques densos), Q2_K (expertos en builds reducidas), F32 (tensores seleccionados) |
+| Idiomas soportados | No disponibles oficialmente; las pruebas del autor cubren ingles, ruso, Python y JSON |
+| Licencia | mistral-5-ecosystem-open-weight-license (etiquetada como `other`) |
+| Formato de pesos | GGUF (cuatro ficheros independientes) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un Mixture of Experts con 95.2B parámetros totales y 6.7B parámetros activos por token, según los metadatos del repositorio. La cuantización emplea una receta Monte Carlo: para cada bloque de 32 pesos densos se parte de la escala Q8_0 de ds4, se muestrean ocho multiplicadores de escala en el rango [0.99, 1.025) con semilla 1729, se redondea cada escala propuesta a FP16 y se prueban sus códigos int8, conservando la escala original salvo que un candidato reduzca la suma de errores cuadráticos de reconstrucción. Según el autor, esto modificó 123.354.341 de 157.154.688 bloques densos, reduciendo el error cuadrático total de las matrices Q8_0 de 71.3183 a 61.8735 con el mismo número de bytes.
+El modelo base es un transformer MoE de Mistral con 95.192.439.007 parametros totales y unos 6.700 millones activos por token. Los expertos enrutados se almacenan originalmente en MXFP4, mientras que los pesos densos se mantienen en BF16 en la referencia y en Q8_0 en estas builds cuantizadas. Los tensores criticos se conservan en F32. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
-La build Fidelity conserva los expertos enrutados originales en MXFP4 (cada escala E8M0 original acompaña a sus 32 códigos E2M1, reordenados para GGUF sin redondeo adicional) e incluye tensores MTP. La build Compact parte de los mismos pesos densos MC y omite los tensores MTP; para seleccionar qué tensores pasar a Q2_K, el autor rastreó activaciones enrutadas sobre 49 tokens de calibración en inglés, ruso, Python y JSON, estimó la sensibilidad de cada proyección a partir de filas muestreadas y simuló 2.048 mezclas de los cuatro dominios con distribución Dirichlet(1,1,1,1), ponderando por igual el error medio estimado y la media del peor 10% de escenarios. No se dispone de datos sobre el número de tokens de entrenamiento del modelo base ni sobre si hubo RLHF o DPO.
+La innovacion tecnica del repositorio es el esquema MC: seleccion de escala para bloques densos Q8_0 y eleccion por capas de que expertos permanecen en MXFP4 y cuales se degradan a Q2_K. En cada build se indica el numero de tensores de proyeccion (cada uno abarca 512 expertos) que permanecen en MXFP4 y cuantos pasan a Q2_K: Fidelity mantiene todos en MXFP4, Compact usa 42 MXFP4 + 14 Q2_K, Light 24 + 32 y Mini 10 + 46. Solo la build Fidelity incluye tensores MTP (multi-token prediction). La decodificacion especulativa y la vision no han sido probadas por el autor.
 
 ## Capacidades
 
-- Generación de texto autoregresiva en modo completion y chat (el autor indica que en chat hay que permitir suficientes tokens para razonamiento).
-- Razonamiento con etiquetas think: el autor usa el flag `--nothink` para pruebas de completion y recomienda omitirlo en chat.
-- Capacidad multilingüe parcial: el autor verifica continuaciones correctas en inglés y ruso (por ejemplo, "Столица Италии — город" → "Рим").
-- Generación de código y manejo de JSON: incluidos como dominios de calibración y de evaluación de fidelidad.
-- No incluye proyector de visión: el autor indica explícitamente que ninguna de las dos builds incorpora visión.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Generacion de texto autoregresiva en modo completado y en modo chat.
+- Razonamiento con modo thinking (el autor recomienda `--nothink` para pruebas de completado y dejar tokens suficientes para razonamiento en chat).
+- Generacion de codigo, demostrada en las pruebas con prompts de Python.
+- Generacion de JSON estructurado, demostrada en las pruebas del autor.
+- Capacidad multilingue parcial: las pruebas cubren ingles y ruso con resultados correctos en los cuatro builds.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Vision: no verificada; el autor indica explicitamente que no ha sido probada.
+- Decodificacion especulativa: no verificada.
 
 ## Casos de uso
 
-- Inferencia local en CPU con ds4: el autor proporciona un flujo completo de compilación del runtime ds4 (revisión 0454c459cdbdb96d93840a2940fce86502085d61) y ejecución con `--cpu -m <archivo.gguf>`, lo que permite desplegar el modelo en máquinas sin GPU dedicada, a costa de la latencia propia de CPU.
-- Evaluación de fidelidad de cuantizaciones: los archivos `holdout-fidelity.json`, `holdout-compact.json`, `metrics.json` y `metrics-compact.json` permiten reproducir las métricas Top-1 y KLD sobre posiciones retenidas, útil para investigadores que comparan recetas de cuantización.
-- Generación de texto en inglés y ruso: el modelo produce continuaciones coherentes en ambos idiomas (verificado por el autor en pruebas de completion), adecuado para tareas de generación y resumen en esos idiomas.
-- Generación de código Python: el dominio Python se incluye en la calibración y en la evaluación de fidelidad (31/31 posiciones Top-1 en Fidelity y Compact), por lo que es un caso de uso razonable para asistencia de código en local.
-- Generación y transformación de JSON: el dominio JSON también se evalúa (33/34 en Fidelity, 32/34 en Compact), lo que respalda su uso en tareas estructuradas de extracción o formateo.
-- Experimentación con arquitecturas MoE cuantizadas: el repositorio documenta la receta Monte Carlo y las estadísticas de build (`build.json`), lo que lo convierte en material de referencia para quienes investigan cuantización selectiva de expertos.
+- Inferencia local en servidores con GPU de 48 GB o superiores: la build Mini (35,69 GiB) o Light (39,95 GiB) permiten cargar el modelo en una unica GPU de 48 GB (A6000, L40S) o en dos GPU de 24 GB, manteniendo el coste por token de un modelo de ~6,7B activos.
+- Despliegue en estaciones de trabajo con CPU: el autor proporciona una ruta CPU compilada con `make -j8 cpu` en ds4, adecuada para entornos sin GPU donde se prioriza la fidelidad sobre la latencia.
+- Evaluacion de tecnicas de cuantizacion: el repositorio incluye ficheros JSON con prompts y puntuaciones por build, lo que permite reproducir la comparativa Top-1 y KLD entre Fidelity, Compact, Light y Mini como referencia para investigacion en compresion de modelos MoE.
+- Generacion de codigo en pipelines internos: el modelo muestra 31/31 coincidencias Top-1 en la prueba de Python con la build Fidelity y 31/31 con Compact, lo que lo hace adecuado para autocompletado y generacion de codigo en entornos con requisitos de privacidad donde no se puede usar API externa.
+- Extraccion de datos estructurados: la prueba de JSON obtiene 33/34 en Fidelity y 32/34 en Compact, util para tareas de parsing y generacion de salidas JSON en aplicaciones de integracion.
+- Atencion multilingue en ingles y ruso: las pruebas del autor muestran 28/29 y 31/31 en Fidelity, adecuado para aplicaciones que requieran ambos idiomas con calidad cercana a la referencia.
+- Prototipado de agentes con razonamiento: el modo thinking del modelo permite cadenas de razonamiento multi-paso, aunque el soporte de tool calling no esta documentado y habria que validarlo antes de produccion.
 
 ## Benchmarks y rendimiento
 
-El autor publica métricas de fidelidad de distribución (no de precisión en tareas) frente a una referencia GGUF con pesos densos BF16, expertos enrutados MXFP4 originales y excepciones F32, ejecutada en el mismo backend CPU de ds4 y con el mismo tokenizador. La comparación con el runtime oficial vLLM aún no se ha medido.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor publica unicamente una comparativa de fidelidad respecto a una referencia GGUF en BF16/MXFP4, medida como coincidencia Top-1 y KLD medio sobre 125 posiciones con el vocabulario completo de 262.144 tokens:
 
-| Entrada retenida | Fidelity Top-1 | Fidelity KLD | Compact Top-1 | Compact KLD |
-|:---|---:|---:|---:|---:|
-| Inglés | 28 / 29 | 0.001314 | 28 / 29 | 0.013137 |
-| Ruso | 31 / 31 | 0.000507 | 29 / 31 | 0.008185 |
-| Python | 31 / 31 | 0.000716 | 31 / 31 | 0.007240 |
-| JSON | 33 / 34 | 0.006609 | 32 / 34 | 0.021749 |
-| **Todas las posiciones** | **123 / 125** | **0.002406** | **120 / 125** | **0.012789** |
+| Build | Tamano | Top-1 | KLD medio | Expertos enrutados |
+|---|---:|---:|---:|---|
+| MC Fidelity | 51,38 GiB | 98,40% (123/125) | 0,002406 | MXFP4 nativo |
+| MC Compact | 45,44 GiB | 96,00% (120/125) | 0,012789 | 42 MXFP4 + 14 Q2_K |
+| MC Light | 39,95 GiB | 90,40% (113/125) | 0,040895 | 24 MXFP4 + 32 Q2_K |
+| MC Mini | 35,69 GiB | 83,20% (104/125) | 0,109309 | 10 MXFP4 + 46 Q2_K |
 
-Verificación inicial separada de 62 posiciones: Fidelity 61/62 (98.39%, KLD medio 0.002029); Compact 60/62 (96.77%, KLD medio 0.014267). Control estándar ds4 Q8_0 con los mismos expertos MXFP4: 124/125 (99.20%, KLD medio 0.001461), es decir, más cercano a la referencia que Fidelity en esta muestra pequeña.
+Desglose por tipo de prompt (Top-1 / KLD):
 
-El autor advierte que estas cuatro entradas cortas miden fidelidad de distribución y no precisión en tareas ni rendimiento en contexto largo. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+| Input | Fidelity | Compact | Light | Mini |
+|---|---:|---:|---:|---:|
+| Ingles | 28/29 · 0,001314 | 28/29 · 0,013137 | 26/29 · 0,039141 | 24/29 · 0,090252 |
+| Ruso | 31/31 · 0,000507 | 29/31 · 0,008185 | 25/31 · 0,031615 | 24/31 · 0,088665 |
+| Python | 31/31 · 0,000716 | 31/31 · 0,007240 | 29/31 · 0,028909 | 26/31 · 0,110329 |
+| JSON | 33/34 · 0,006609 | 32/34 · 0,021749 | 33/34 · 0,061782 | 30/34 · 0,143456 |
+
+El autor advierte que estas metricas miden el efecto de sustituir pesos dentro de ds4 y que la concordancia con el runtime oficial de vLLM aun no se ha medido. La precision en tareas, la generalizacion y la calidad en contexto largo quedan como cuestiones abiertas.
 
 ## Requisitos de hardware
 
-- VRAM/almacenamiento para inferencia: MC Fidelity ocupa 51.38 GiB y MC Compact 45.44 GiB en disco; el tamaño total del repositorio es de 104.0 GB. No se dispone de cifra de VRAM en tiempo de ejecución.
-- GPU recomendadas: no disponible. El autor solo documenta y prueba la ruta CPU de ds4.
-- Cabe en GPU de consumo: no disponible; por tamaño de archivo (45-51 GiB) excede la VRAM de GPUs de consumo habituales, pero no hay confirmación en la información proporcionada.
-- Opciones de despliegue: runtime ds4 (PR #1421, arquitectura `mistral5`), compilado con `make -j8 cpu` en Linux con compilador C, Make y Git. La compatibilidad con llama.cpp estándar no está verificada. No se mencionan vLLM, Ollama ni TGI.
-- Latencia y throughput: no disponible. El autor indica que la build Compact ahorra 5.94 GiB respecto a Fidelity, pero no publica cifras de velocidad.
+- VRAM estimada para inferencia: el tamano del fichero GGUF va de 35,69 GiB (Mini) a 51,38 GiB (Fidelity); hay que sumar la memoria del runtime y la cache KV, que el autor no cuantifica.
+- GPU recomendadas: no especificadas por el autor. Por tamano de pesos, Fidelity (51,38 GiB) requiere al menos 64 GB de VRAM (A100 80GB, H100 80GB, dos L40S de 48 GB); Compact (45,44 GiB) cabe en una GPU de 48 GB (A6000, L40S, RTX A6000 Ada); Light y Mini podrian caber en configuraciones de 40-48 GB.
+- GPU de consumo: Mini (35,69 GiB) y Light (39,95 GiB) no caben en una RTX 4090 de 24 GB; requeririan dos RTX 4090 o una RTX 5090 de 32 GB con cuantizacion adicional o descarga parcial a RAM.
+- Opciones de despliegue: ds4 (build especifica del PR #1421 de antirez/ds4, revision 0454c459cdbdb96d93840a2940fce86502085d61), con ruta CPU (`make -j8 cpu`) y ruta GPU. La compatibilidad con llama.cpp no esta verificada. vLLM no se ha probado con estas builds. Ollama y TGI no estan mencionados.
+- Latencia y throughput: no disponibles. El autor indica que el modelo usa ~6,7B parametros activos por token, lo que reduce el coste computacional frente a un modelo denso de 95B, pero no publica cifras de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NemoChonk-Nano-95B-A7B-MC-GGUF (este) | 95.2B totales, ~6.7B activos | no disponible | Fidelidad Top-1 98.40% (Fidelity) / 96.00% (Compact) frente a referencia | mistral-5-ecosystem-open-weight-license | GGUF en Hugging Face |
-| mistralai/NemoChonk-Nano-95B-A7B-Preview (base) | 95.2B totales, 6.7B activos | no disponible | Referencia de comparación | mistral-5-ecosystem-open-weight-license | Pesos originales en Hugging Face |
-| Referencia GGUF estándar ds4 Q8_0 | 95.2B totales, 6.7B activos | no disponible | Top-1 99.20%, KLD 0.001461 frente a referencia | no disponible | Generada por el autor para el control |
+| NemoChonk-Nano-95B-A7B-MC-GGUF | 95,2B | ~6,7B | No disponible | mistral-5-ecosystem-open-weight-license | GGUF en HF (danil-van) |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview | 95,2B | ~6,7B | No disponible | mistral-5-ecosystem-open-weight-license | Pesos originales en HF |
+| Alternativas MoE de ~90-100B | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de información sobre otros modelos comparables de la misma categoría en la documentación proporcionada.
+No se dispone de datos suficientes en la informacion proporcionada para comparar con alternativas concretas como Mixtral 8x7B, Qwen MoE o DeepSeek MoE. La comparativa mas directa es con el modelo base sin cuantizar, del que este repositorio es una derivacion cuantizada.
 
 ## Limitaciones y advertencias
 
-- Compatibilidad no verificada con llama.cpp estándar: el autor indica explícitamente que la compatibilidad con llama.cpp de serie no está comprobada y que debe usarse la build concreta de ds4 (revisión 0454c459cdbdb96d93840a2940fce86502085d61).
-- Sin visión: ninguna de las dos builds incluye proyector de visión.
-- La build Compact omite los tensores MTP, por lo que no soporta decodificación especulativa con esos tensores.
-- Las métricas publicadas se basan en 125 posiciones retenidas de cuatro entradas cortas; el propio autor advierte que no miden precisión en tareas ni rendimiento en contexto largo.
-- La comparación con el runtime oficial vLLM aún no se ha medido; las métricas corresponden al backend CPU de ds4.
-- En la muestra de 125 posiciones, el control estándar ds4 Q8_0 (124/125, KLD 0.001461) fue más cercano a la referencia que Fidelity (123/125, KLD 0.002406), pese a que Fidelity reduce el error de reconstrucción de pesos.
-- El autor indica que solo probó decodificación de texto estándar.
-- Sesgos conocidos: no disponible.
-- Riesgo de alucinación: no disponible.
-- Restricciones de licencia: la licencia mistral-5-ecosystem-open-weight-license es de tipo "other"; deben revisarse sus términos antes de uso comercial.
-- El modelo base es una build "Preview", lo que implica posible inestabilidad o cambios en versiones posteriores.
+- La compatibilidad con llama.cpp no esta verificada; el autor exige una build concreta de ds4 (PR #1421) y una revision especifica del repositorio.
+- La vision y la decodificacion especulativa no han sido probadas por el autor.
+- Solo la build Fidelity incluye tensores MTP; las demas builds los omiten.
+- Las builds Light y Mini son experimentales y pierden entre un 8% y un 17% de coincidencia Top-1 respecto a la referencia, con KLD entre 17x y 45x mayor que Fidelity.
+- Las metricas de calidad se han medido solo en cuatro prompts cortos (125 posiciones); la precision en tareas, la generalizacion y la calidad en contexto largo no estan evaluadas.
+- La concordancia con el runtime oficial de vLLM no se ha medido.
+- Los idiomas soportados no estan documentados oficialmente; las pruebas cubren ingles y ruso, pero no hay garantia para otros idiomas.
+- La licencia mistral-5-ecosystem-open-weight-license impone condiciones especificas de uso comercial que deben revisarse en el enlace de licencia del modelo base antes de desplegar en produccion.
+- El autor advierte de que los ficheros Light y Mini v2 se actualizaron sin cambiar el nombre; si se dispone de una copia anterior hay que verificar el SHA-256 contra el fichero SHA256SUMS.
+- El tamano del fichero excluye memoria del runtime y cache KV, por lo que el consumo real de RAM/VRAM sera mayor que el indicado.
+- El modelo tiene 95.000 millones de parametros totales; aunque solo ~6,7B esten activos, los pesos completos deben residir en memoria, lo que limita su despliegue a hardware con 40-64 GB o mas.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/danil-van/NemoChonk-Nano-95B-A7B-MC-GGUF
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Licencia: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview/blob/9cd610c3f4de49ebdaed5ca745acee74757713d6/LICENSE.md
-- Perfil del autor: https://huggingface.co/danil-van
-- Google Scholar del autor: https://scholar.google.com/citations?user=7sAgjtUAAAAJ&hl=en
+- Licencia del modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview/blob/9cd610c3f4de49ebdaed5ca745acee74757713d6/LICENSE.md
+- Perfil del autor en Hugging Face: https://huggingface.co/danil-van
 - GitHub del autor: https://github.com/daanil-ivanov
-- ds4 PR #1421: https://github.com/antirez/ds4/pull/1421
-- Revisión de ds4 probada: https://github.com/devteapot/ds4/tree/0454c459cdbdb96d93840a2940fce86502085d61
-- Build MC Fidelity: https://huggingface.co/danil-van/NemoChonk-Nano-MC-GGUF/resolve/main/NemoChonk-Nano-95B-A7B-Preview-MC-MXFP4-Q8_0.gguf
-- Build MC Compact: https://huggingface.co/danil-van/NemoChonk-Nano-MC-GGUF/resolve/main/NemoChonk-Nano-95B-A7B-Preview-MC-MXFP4-Q2_K-Mix.gguf
-- Prompts y métricas Fidelity: https://huggingface.co/danil-van/NemoChonk-Nano-95B-A7B-MC-GGUF/blob/main/holdout-fidelity.json
-- Prompts y métricas Compact: https://huggingface.co/danil-van/NemoChonk-Nano-95B-A7B-MC-GGUF/blob/main/holdout-compact.json
-- Estadísticas de build: https://huggingface.co/danil-van/NemoChonk-Nano-95B-A7B-MC-GGUF/blob/main/build.json
+- Google Scholar del autor: https://scholar.google.com/citations?user=7sAgjtUAAAAJ&hl=en
+- PR de ds4 con soporte de arquitectura mistral5: https://github.com/antirez/ds4/pull/1421
+- Revision de ds4 usada en las pruebas: https://github.com/devteapot/ds4/tree/0454c459cdbdb96d93840a2940fce86502085d61
+- Revision anterior del repositorio: https://huggingface.co/danil-van/NemoChonk-Nano-95B-A7B-MC-GGUF/tree/6899640ae6a3acf99de1b1b4def7f3c988c56ed0
+- Ficheros de resultados de fidelidad: holdout-fidelity.json, holdout-compact.json, holdout-light.json, holdout-mini.json (en el repositorio)
+- Fichero de sumas SHA-256: ./SHA256SUMS (en el repositorio)
+- Articulos referenciados en los tags: arxiv:1905.12253, arxiv:2307.13304

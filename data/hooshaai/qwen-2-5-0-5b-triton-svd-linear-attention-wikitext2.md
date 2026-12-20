@@ -2,94 +2,107 @@
 
 ## Resumen
 
-Hooshaai/qwen-2.5-0.5b-triton-svd-linear-attention-wikitext2 es un checkpoint experimental derivado de Qwen/Qwen2.5-0.5B en el que se han sustituido quirúrgicamente 18 de las 24 capas de atención del decoder por un módulo de atención lineal subcuadrática denominado TritonSVDLinearAttention, implementado en Triton y con proyecciones de bajo rango basadas en SVD. El modelo pertenece al proyecto NeuralOps Attention Zoo, una iniciativa de Hoosha AI orientada a explorar arquitecturas de atención alternativas sobre modelos abiertos.
+`qwen-2.5-0.5b-triton-svd-linear-attention-wikitext2` es un checkpoint experimental publicado por Hoosha AI (colectivo de investigacion open source) que parte de `Qwen/Qwen2.5-0.5B` y sustituye quirurgicamente 18 de sus 24 capas de atencion por un modulo de atencion lineal subcuadratica denominado `triton_svd_linear_attention`, implementado en Triton y con proyecciones de bajo rango basadas en SVD. El resultado es un modelo hibrido con patron 3:1 que conserva seis capas de atencion cuadratica completa como anclas.
 
-El checkpoint se ha entrenado mediante destilación de conocimiento en dos etapas sobre WikiText-2 (Salesforce/wikitext, split de validación), partiendo de una perplexity de 174088.24 tras la cirugía y alcanzando 86.79 tras 452 pasos de optimización. El repositorio contiene únicamente los pesos de atención (57.16 MB en safetensors), no el modelo completo, por lo que requiere aplicar la cirugía de atención sobre el modelo base Qwen2.5-0.5B antes de cargar los pesos.
+El objetivo no es producir un asistente conversacional competitivo, sino servir de banco de pruebas reproducible para estudiar si una atencion lineal subcuadratica puede recuperarse tras una cirugia de arquitectura mediante destilacion de conocimiento en dos etapas. El autor reporta una perplejidad de validacion de 86,79 en WikiText-2 tras 452 pasos de destilacion, frente a una linea base post-cirugia de 174088,24.
 
-Su relevancia es fundamentalmente investigadora: sirve como referencia reproducible para evaluar si la atención lineal subcuadrática con proyecciones SVD puede recuperar calidad de modelado en un transformer pequeño mediante destilación, y publica telemetría detallada del proceso (perplexity por etapa, pasos, tiempos y VRAM pico). No está pensado como modelo de producción.
+Es relevante ahora porque la atencion subcuadratica es una de las lineas activas para escalar la longitud de contexto sin coste cuadratico, y este repositorio aporta telemetria de entrenamiento completa (pasos, tiempos, VRAM pico, deltas de perplejidad) junto con pesos de atencion aislados de solo 57,16 MB, lo que facilita la replicacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder de Qwen2.5 con cirugía híbrida 3:1: 18/24 capas con TritonSVDLinearAttention y 6/24 capas con atención cuadrática completa en los índices [3, 7, 11, 15, 19, 23] |
-| Parametros totales | 0.5B (heredados del modelo base Qwen2.5-0.5B; solo se distribuyen pesos de atención) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (entrenado con seq_len=512; el modelo base Qwen2.5-0.5B soporta hasta 32K, pero no se documenta el contexto efectivo tras la cirugía) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (inglés) |
+| Arquitectura | Transformer decoder-only hibrido: 18/24 capas con `triton_svd_linear_attention` (patron `hybrid_3_1`) y 6/24 capas de atencion cuadratica completa en indices [3, 7, 11, 15, 19, 23] |
+| Parametros totales | No disponible en la informacion proporcionada (modelo base Qwen2.5-0.5B, del orden de 0,5 mil millones) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (entrenamiento con `seq_len=512`; el modelo base Qwen2.5-0.5B soporta contextos mayores, pero no se declara en esta ficha) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (attention_weights.safetensors, 57.16 MB) |
+| Formato de pesos | `attention_weights.safetensors` (57,16 MB) mas `config.json` (2,2 KB), `tokenizer.json` (10,89 MB) y `training_metrics.json` (385 B) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-0.5B, un transformer decoder con 24 capas, hidden_size=896, 14 cabezas de query, 2 cabezas KV (GQA) y head_dim=64. Sobre esa base se aplica el patrón de cirugía hybrid_3_1: se reemplazan 18 de las 24 capas por el módulo TritonSVDLinearAttention, que implementa atención lineal acelerada en Triton con proyecciones de bajo rango genuinas mediante SVD, soporte de RoPE, GQA y atención enmascarada. Las 6 capas restantes conservan atención cuadrática completa como anclas en los índices 3, 7, 11, 15, 19 y 23. El QwenAttentionAdapter gestiona el mapeo de proyecciones (14 cabezas de query, 2 de KV, head_dim=64, hidden_size=896) con una expansión automática 7x de las cabezas KV cuando es necesario y el contrato de bypass Single-o_proj.
+El modelo hereda la arquitectura Qwen2.5-0.5B: `hidden_size=896`, 14 cabezas de consulta, 2 cabezas KV (`head_dim=64`) y GQA con expansion 14:2. Sobre esa base se aplica un `QwenAttentionAdapter` que sustituye las proyecciones de atencion y aplica un contrato de `Single-o_proj` (bypass de una unica proyeccion de salida). El modulo `TritonSVDLinearAttention` declara soporte causal autoregresivo, bidireccional y cross-attention, con operador de atencion personalizado y sin soporte nativo de GQA ni de RoPE segun la tabla de capacidades del modulo. El patron `hybrid_3_1` intercala bloques: tres capas lineales por cada capa cuadratica, dejando seis anclas cuadraticas para preservar capacidad de recuperacion de informacion exacta.
 
-El entrenamiento es una destilación de conocimiento en dos etapas sobre WikiText-2. La etapa 1 (alineación con backbone congelado) ejecuta 108 pasos en 54.4 s, con el lm_head omitido y una pérdida de MSE y coseno por capa con peso 0.25. La etapa 2 (destilación multi-capa de representaciones) ejecuta 344 pasos en 125.7 s con MSE y coseno por capa con peso 0.50. En total, 452 pasos en 180.3 s con seq_len=512, grad_accum=4 y topk=64. La VRAM pico fue de 11680 MB en autocast FP16 con parámetros maestros del estudiante en FP32. La perplexity causal pasó de 174088.24 antes de la destilación (baseline zero-shot tras la cirugía) a 86.79 tras completarla.
+El entrenamiento es una destilacion de conocimiento en dos etapas sobre `Salesforce/wikitext` (`wikitext-2-raw-v1`). La etapa 1 (alineacion con backbone congelado) ejecuta 108 pasos en 54,4 s con el `lm_head` desactivado y una combinacion de MSE entre estados ocultos por capa y similitud coseno con peso 0,25. La etapa 2 (destilacion de representaciones multicapa) ejecuta 344 pasos en 125,7 s con peso coseno 0,50. En total, 452 pasos en 180,3 s con `seq_len=512`, `grad_accum=4` y `topk=64`, usando autocast FP16 con parametros maestros del estudiante en FP32 y un pico de VRAM de 11680 MB.
 
 ## Capacidades
 
-- Generación de texto autoregresiva causal en inglés, heredada del modelo base Qwen2.5-0.5B.
-- Soporte de atención causal autoregresiva, bidireccional y cross-attention en el módulo TritonSVDLinearAttention (según el perfil de capacidades publicado).
-- Atención lineal subcuadrática con proyecciones SVD de bajo rango y operador de atención personalizado implementado en Triton.
-- Capacidad de conversación (pipeline_tag: text-generation, tag conversational heredado del modelo base).
-- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo de razonamiento extendido (etiquetas think).
-- Capacidades multilingües limitadas al inglés según la model card.
+- Generacion de texto causal autoregresiva en ingles, orientada a modelado de lenguaje y continuacion de texto.
+- Razonamiento y codigo: capacidades heredadas del modelo base Qwen2.5-0.5B, no verificadas ni evaluadas en esta ficha.
+- Atencion bidireccional y cross-attention a nivel de modulo, segun la tabla de capacidades del autor.
+- Soporte de mascara de atencion en el operador personalizado.
+- Capacidades multilingues: limitadas al ingles declarado en la model card.
+- Tool calling, function calling y comportamiento de agente: no disponible; no se declara soporte.
+- Modo de razonamiento extendido, vision o audio: no disponible.
 
 ## Casos de uso
 
-- Investigación en atención lineal subcuadrática: el checkpoint permite comparar directamente la perplexity en WikiText-2 de un transformer con 18/24 capas de atención lineal frente al Qwen2.5-0.5B original, reproduciendo el pipeline de cirugía y destilación del repositorio.
-- Validación de implementaciones Triton: sirve como banco de pruebas para verificar la corrección de kernels TritonSVDLinearAttention con RoPE, GQA y máscara causal en un modelo real de 0.5B parámetros.
-- Benchmarking de destilación de conocimiento: la telemetría publicada (perplexity pre y post destilación, pasos, tiempos y VRAM pico por etapa) permite replicar y comparar estrategias de alineación de capas congeladas frente a destilación multi-capa.
-- Estudio de patrones de cirugía híbrida: el patrón hybrid_3_1 con anclas cuadráticas en índices fijos se puede modificar (por ejemplo, hybrid_2_1 o hybrid_1_1) para estudiar el compromiso entre coste computacional y calidad de modelado en modelos pequeños.
-- Prototipado académico de modelos de lenguaje pequeños: con 0.5B parámetros y licencia MIT, es adecuado para experimentos docentes o de investigación que requieran un modelo base ligero con arquitectura de atención modificada.
-- Análisis de degradación y recuperación de representaciones: la diferencia entre la perplexity zero-shot tras la cirugía y la obtenida tras la destilación cuantifica cuánto se puede recuperar con 452 pasos de destilación, útil para estudiar la sensibilidad de las capas de atención a cambios estructurales.
+- Investigacion en atencion subcuadratica: el checkpoint permite medir la degradacion y recuperacion de perplejidad al sustituir atencion cuadratica por atencion lineal con SVD de bajo rango, usando la telemetria de 452 pasos como referencia reproducible.
+- Ablacion de topologias hibridas: el patron `hybrid_3_1` con anclas cuadraticas en indices concretos se puede comparar con otras proporciones (2:1, 4:1) manteniendo el mismo presupuesto de pasos y `seq_len`.
+- Validacion de kernels Triton: el modulo `TritonSVDLinearAttention` es un caso de prueba realista para medir rendimiento y correccion de kernels de atencion lineal en GPU, con un modelo de 0,5B que cabe en una sola tarjeta.
+- Destilacion de conocimiento como tecnica de reparacion post-cirugia: el esquema de dos etapas (alineacion con backbone congelado y destilacion multicapa) es directamente reutilizable para otros modelos y otros datasets.
+- Modelado de lenguaje de bajo coste en ingles: con 0,1 GB de repo y pesos de atencion de 57,16 MB, es adecuado para experimentos de generacion de texto en entornos con VRAM limitada.
+- Ensenanza y divulgacion: la separacion entre pesos de atencion y modelo base, junto con el script de cirugia, permite explicar de forma tangible como se modifica un transformer capa a capa.
 
 ## Benchmarks y rendimiento
 
-| Modelo | Dataset | Métrica | Valor |
-|---|---|---|---|
-| qwen-2.5-0.5b-triton-svd-linear-attention-wikitext2 | wikitext-2-raw-v1 (validation) | Perplexity | 86.79 |
-| qwen-2.5-0.5b-triton-svd-linear-attention-wikitext2 (Stage 0, pre-KD) | wikitext-2-raw-v1 (validation) | Perplexity | 174088.24 |
-| qwen-2.5-0.5b-triton-svd-linear-attention-wikitext2 (Stage 1, frozen-backbone) | wikitext-2-raw-v1 (validation) | Perplexity | no disponible |
-| qwen-2.5-0.5b-triton-svd-linear-attention-wikitext2 (Stage 2, multi-layer KD) | wikitext-2-raw-v1 (validation) | Perplexity | no disponible |
+Datos declarados por el autor en el `model-index` (no verificados):
 
-Los resultados están declarados por el autor del modelo y marcados como no verificados (verified: false) en el model-index. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks en la información disponible.
+| Metrica | Dataset | Valor |
+|---|---|---|
+| Perplejidad de validacion | WikiText-2 (`wikitext-2-raw-v1`, split validation) | 86,79 |
+
+Telemetria de entrenamiento reportada por el autor:
+
+| Metrica / etapa | Valor |
+|---|---|
+| Perplejidad causal pre-KD (etapa 0) | 174088,24 |
+| Perplejidad causal post-KD | 86,79 |
+| Delta de perplejidad | -174001,45 |
+| Etapa 1 (alineacion con backbone congelado) | 108 pasos (54,4 s) |
+| Etapa 2 (destilacion de representaciones multicapa) | 344 pasos (125,7 s) |
+| Pasos y tiempo totales | 452 pasos / 180,3 s |
+| VRAM pico | 11680 MB |
+
+No se han publicado resultados de benchmarks en la informacion disponible (no hay MMLU, HumanEval, GSM8K ni comparaciones con otros modelos).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita para el checkpoint final; el proceso de destilación alcanzó 11680 MB de VRAM pico en FP16 con parámetros maestros en FP32, pero la inferencia del modelo completo de 0.5B en FP16 debería situarse en torno a 1-2 GB, aunque no se documenta.
-- GPU recomendadas: no disponible; el entrenamiento se realizó en una GPU con al menos 12 GB de VRAM.
-- Cabe en GPU de consumo: previsiblemente sí en tarjetas con 4 GB o más de VRAM para el modelo base de 0.5B en FP16, aunque no se aportan medidas específicas.
-- Opciones de despliegue: el repositorio proporciona instrucciones para cargar el modelo con la librería neuralops (load_surgeried_model) o aplicando la cirugía de atención sobre Qwen/Qwen2.5-0.5B con apply_qwen_attention_surgery y cargando attention_weights.safetensors. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita; el pico durante el entrenamiento fue de 11680 MB con autocast FP16 y parametros maestros FP32.
+- GPU recomendadas: no disponibles; el pico de entrenamiento de 11,68 GB encaja en tarjetas de 16 GB o superiores (por ejemplo, RTX 4090, A100, H100), aunque el autor no especifica el modelo usado.
+- Cabe en GPU de consumo: previsiblemente si en tarjetas de 16 GB o mas, dado el tamano del modelo base (0,5B) y el pico de entrenamiento reportado; no se confirma para tarjetas de 8 GB.
+- Opciones de despliegue: la model card documenta carga mediante `neuralops.hub.load_surgeried_model` y mediante `transformers` + `apply_qwen_attention_surgery` con pesos `safetensors`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, y el uso de un operador Triton personalizado complica el soporte en runtimes genericos.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Perplexity WikiText-2 | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Perplejidad WikiText-2 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Hooshaai/qwen-2.5-0.5b-triton-svd-linear-attention-wikitext2 | 0.5B | no disponible | 86.79 | MIT | Hugging Face (checkpoint experimental) |
-| Qwen/Qwen2.5-0.5B | 0.5B | 32K (según documentación del modelo base) | no disponible en la información proporcionada | Apache 2.0 (modelo base) | Hugging Face |
-| Otros modelos de 0.5B con atención lineal | no disponible | no disponible | no disponible | no disponible | no disponible |
+| `Hooshaai/qwen-2.5-0.5b-triton-svd-linear-attention-wikitext2` | Base 0,5B (no se declara el total tras la cirugia) | No disponible | 86,79 (declarado, no verificado) | MIT | Hugging Face, 93 descargas |
+| `Qwen/Qwen2.5-0.5B` (modelo base) | 0,5B | No disponible en esta ficha | No disponible | No disponible en esta ficha | Hugging Face |
+| Alternativas de atencion lineal subcuadratica de tamano comparable | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos comparativos de otros modelos con atención lineal subcuadrática en el mismo rango de parámetros en la información proporcionada.
+No se dispone de datos suficientes en la informacion proporcionada para una comparativa cuantitativa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- El repositorio contiene solo pesos de atención (57.16 MB), no el modelo completo; es necesario aplicar la cirugía sobre Qwen2.5-0.5B y cargar los pesos con strict=False, lo que añade complejidad de despliegue.
-- La perplexity de 86.79 está declarada por el autor y marcada como no verificada; no hay evaluación independiente.
-- El modelo está entrenado y evaluado únicamente en inglés y sobre WikiText-2, un corpus de artículos enciclopédicos; el rendimiento en otros dominios o idiomas no está documentado.
-- No se documenta la longitud de contexto efectiva tras la cirugía; el entrenamiento usó seq_len=512, por lo que el comportamiento con contextos largos es incierto.
-- El módulo TritonSVDLinearAttention declara soporte de GQA como "No" en su perfil de capacidades, aunque el adaptador aplica una expansión 7x de cabezas KV; esta discrepancia debe verificarse en producción.
-- Riesgo de alucinación y sesgos: no se documentan evaluaciones de sesgo ni de seguridad; al ser un modelo de 0.5B destilado sobre WikiText-2, la calidad generativa fuera del dominio de entrenamiento es previsiblemente baja.
-- Uso comercial: la licencia MIT del checkpoint lo permite, pero el modelo base Qwen2.5-0.5B tiene su propia licencia (Apache 2.0 según la documentación de Qwen) que debe respetarse; no se detalla en la model card la interacción entre ambas.
-- El modelo está orientado a investigación en arquitecturas de atención; no se recomienda su uso en producción sin una evaluación exhaustiva.
+- La perplejidad de 86,79 esta marcada como `verified: false` en el `model-index`: es un dato declarado por el autor, no reproducido de forma independiente.
+- El modelo se entrena y evalua exclusivamente sobre WikiText-2 en ingles; no hay evidencia de generalizacion a otros dominios ni a otros idiomas.
+- El modulo declara `supports_gqa: No` y `supports_rope: N/A`, lo que puede afectar a la fidelidad posicional en secuencias largas; no se han publicado evaluaciones de longitud de contexto.
+- La perplejidad post-cirugia pre-KD (174088,24) indica que la sustitucion de atencion degrada gravemente el modelo antes de la destilacion; el checkpoint final depende por completo del proceso de KD y no debe tratarse como equivalente al modelo base en tareas generales.
+- No hay soporte declarado de tool calling, agentes ni modo de razonamiento; no se recomienda su uso en produccion para tareas de codigo o razonamiento sin evaluacion previa.
+- Riesgo de alucinacion: no evaluado; al ser un modelo de 0,5B destilado sobre un corpus de 2 millones de tokens aproximados de WikiText-2, la fidelidad factual es limitada.
+- La carga requiere codigo externo del repositorio NeuralOps (`apply_qwen_attention_surgery`) y un kernel Triton personalizado; el despliegue en runtimes estandar no esta documentado.
+- La model card incluye una declaracion de uso de IA (`AIP-2`) y aclara que Hoosha AI no esta afiliada a la aplicacion comercial `hoosha.ai`.
+- La licencia es MIT, permisiva para uso comercial, pero el modelo base Qwen2.5-0.5B tiene su propia licencia que debe verificarse por separado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Hooshaai/qwen-2.5-0.5b-triton-svd-linear-attention-wikitext2
+- Modelo en Hugging Face: https://huggingface.co/Hooshaai/qwen-2.5-0.5b-triton-svd-linear-attention-wikitext2
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B
 - Repositorio NeuralOps: https://github.com/tahamajs/NeuralOps
-- Licencia NeuralOps (MIT): https://github.com/tahamajs/NeuralOps/blob/main/LICENSE
-- Política de uso de IA del autor: https://tahamajlesi.me/ai-policy/
-- Dataset WikiText-2: https://huggingface.co/datasets/Salesforce/wikitext
+- Licencia MIT de NeuralOps: https://github.com/tahamajs/NeuralOps/blob/main/LICENSE
+- Politica de uso de IA del autor: https://tahamajlesi.me/ai-policy/
+- Dataset WikiText: https://huggingface.co/datasets/Salesforce/wikitext

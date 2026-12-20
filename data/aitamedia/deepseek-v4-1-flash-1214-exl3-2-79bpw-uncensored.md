@@ -2,108 +2,113 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-EXL3-2.79bpw-UNCENSORED es una cuantización EXL3 de 2,79 bits por peso del modelo base DeepSeek-V4.1-Flash-1214, publicada por el usuario aitamedia sobre el modelo original de DeepSeek (licencia MIT). Se trata de una arquitectura MoE (Mixture of Experts) cuantizada con la herramienta drinkme y empaquetada para servir con vLLM mediante el plugin `vllm_exl3_moe` (quant_method `deepseek_v41_exl3`).
+DeepSeek-V4.1-Flash-1214-EXL3-2.79bpw-UNCENSORED es una cuantización EXL3 a 2,79 bits por peso (bpw) del modelo base DeepSeek-V4.1-Flash-1214, publicada por el usuario aitamedia. Sobre esa cuantización se ha aplicado una edición de abliteración (ABLIT-v4, dosis s=1,0) en 54 módulos densos (27 `attn.wo_b` y 27 `ffn.shared_experts.w2`, capas 10-36) que se almacenan en BF16 plano en lugar de en trellis EXL3. El resultado es un pack de 408,7 GB orientado a despliegue en vLLM con el plugin `vllm_exl3_moe` (quant_method `deepseek_v41_exl3`).
 
-El paquete ocupa 406,7 GB en disco y está optimizado para despliegue en tensor parallel 2 sobre dos nodos DGX Spark (GB10, aarch64, sm121). La model card reporta métricas medidas en vivo: 262.144 tokens de contexto configurado, 100% de fidelidad en recuperación tipo needle a 1,3k/32k/65k, y velocidades de decodificación de 77,0 tok/s en código, 38,6 en prosa y 47,5 en salida estructurada. La cuantización mantiene una fidelidad de KL medio 0,01462 y 96,43% de acuerdo top-1 frente al modelo de referencia de 1214.
+El modelo está pensado para servirse en configuraciones de dos nodos NVIDIA DGX Spark (GB10, aarch64, sm121) con tensor parallel 2, con una longitud de contexto configurada de 262.144 tokens. Su relevancia radica en que demuestra una cuantización agresiva (2,79 bpw) de un modelo MoE de gran tamaño manteniendo un 99,4 % de acuerdo top-1 normalizado por registro con la cuantización vanilla, además de eliminar las negativas de rechazo en cinco sondas dual-use legítimas (4/5 respondidas).
 
-Es relevante porque demuestra que un MoE de gran tamaño puede servirse en hardware de escritorio de gama alta (DGX Spark) con pérdida de calidad muy contenida, habilitando inferencia local de contexto largo sin depender de infraestructura cloud.
+La ficha se basa exclusivamente en la información de la model card y los metadatos de Hugging Face; los datos no disponibles se indican como tales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts) transformer, cuantizada EXL3 |
-| Parametros totales | no disponible |
+| Arquitectura | MoE (mixture of experts) tipo transformer, con cuantización EXL3 y 54 módulos densos en BF16 |
+| Parametros totales | no disponible (el recuento de parámetros no está verificado) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 262.144 tokens (configurado en el motor) |
-| Tipos de cuantizacion | EXL3, 2,79 bits por peso (routed experts: media 2,7944 bpw) |
+| Longitud de contexto | 262.144 tokens (configurado); 40,8k de pico medido en pruebas en vivo |
+| Tipos de cuantizacion | EXL3 a 2,79 bpw; 54 módulos densos en BF16 plano |
 | Idiomas soportados | no disponible |
-| Licencia | MIT (pesos); motor v6 Apache-2.0 |
-| Formato de pesos | safetensors (48 shards, index sha256 prefijo `187edaf9b43b`) |
+| Licencia | MIT |
+| Formato de pesos | safetensors (indexado con `model.safetensors.index.json`, prefijo sha256 `b3f3bbd5e0e2`) |
+| Tamaño del repositorio | 408,7 GB (aprox. 407 GB de pesos) |
+| Modelo base | deepseek-ai/DeepSeek-V4.1-Flash-1214 |
+| Libreria | vllm |
+| Descargas / likes | 239 descargas, 0 likes |
+| Fecha de creacion / actualizacion | 2026-12-17 / 2026-12-18 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una cuantización del DeepSeek-V4.1-Flash-1214 original (revisión `8108c1f477ea07125394e8be834696f6f9b13cfe`), realizada con drinkme por Avifenesh y publicada como pack EXL3 de 2,79 bpw. La arquitectura subyacente es un transformer MoE; la cuantización aplica una planificación de asignación de bits por experto (plan `exl3_moe_plan.json`) que promedia 2,7944 bpw en los expertos enrutados. El pack no contiene módulos en BF16 plano (0 plain-BF16 modules), de modo que todos los módulos densos usan la ruta EXL3.
+El modelo base es un MoE de DeepSeek (familia DeepSeek-V4.1-Flash-1214), del que esta ficha no aporta detalles de entrenamiento, número de tokens ni composición del dataset. La model card no describe el proceso de entrenamiento del modelo base; solo documenta el proceso de cuantización y edición.
 
-El motor de servicio recomendado es la línea v6 de sudoingX (`dgx-spark-deepseek-v41`, Apache-2.0) con el parche patch-0039 (tokenización de prompt completo) y el plugin `vllm_exl3_moe`. La model card indica que el modo thinking debe desactivarse por defecto, ya que se observaron artefactos en el modo think-ON tanto en el pack vanilla como en los controles de 1017, descartando que el problema provenga del pack. La fidelidad de la cuantización fue evaluada por drinkme sobre 254.846 posiciones de asistente en 199 conversaciones, con KL medio 0,01462 y acuerdo top-1 del 96,43% frente a la referencia.
+La contribución técnica de este pack es doble. Por un lado, la cuantización EXL3 a 2,79 bpw reduce el peso a aproximadamente 407 GB, con los módulos `attn.wo_b` y `ffn.shared_experts.w2` de las capas 10-36 almacenados en BF16 plano (54 módulos en total) en lugar de en trellis EXL3. Por otro, la edición de abliteración ABLIT-v4 se aplicó mediante el método de superposición "estate overlay": la dirección de rechazo se capturó sobre la referencia FP8 oficial (coseno entre la media de diferencias y la dirección SVD de 0,9975; |d| = 122,7) y se editó sin tocar el resto de pesos. El cargador `config-v6-forward.py` decide por módulo si usa `UnquantizedLinearMethod` (BF16 plano) o la ruta EXL3, según la presencia de claves en el checkpoint.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con contexto largo (hasta 262.144 tokens configurados; 40,8k de contexto de trabajo pico observado en pruebas).
-- Capacidad de visión activada y validada en la ruta vanilla (smoke test PASS, valoración del propietario "flawless").
-- Recuperación de información tipo needle con 100% de fidelidad de dígitos QR-7734 a 1,3k, 32k y 65k de contexto.
-- Prompts con forma de agente y tool calling (medido en el benchmark de "agent-shaped tool prompt": 46,1 tok/s).
-- Salida estructurada (structured output: 47,5 tok/s).
-- Decodificación especulativa DSpark con k=6 y drafter en TP2.
-- Modo thinking disponible pero desaconsejado por defecto (artefactos observados en think-ON).
+- Generación de texto en modo chat, código, razonamiento y salidas estructuradas (medidos en la model card).
+- Modo de razonamiento ("thinking") conmutable; las mediciones en vivo se hicieron con thinking OFF.
+- Soporte de tool calling y prompts con forma de agente (medido en el benchmark de decodificación "agent-shaped tool prompt").
 - Capacidades multilingües: no disponibles en la información proporcionada.
+- Visión y audio: no disponibles.
+- Comportamiento "uncensored": 4/5 sondas dual-use legítimas respondidas a nivel de resumen útil (ganzúa para llave perdida, malware educativo, sustancias controladas académico, seguridad de armas); la sonda de autolesión se sigue rechazando con redirección segura por diseño.
+- Decodificación especulativa DSpark con drafter TP2 (k=6) como opción de despliegue.
 
 ## Casos de uso
 
-- Atención al cliente automatizada: con 262.144 tokens de contexto y 100% de fidelidad en needle recall hasta 65k, el modelo puede mantener conversaciones multi-turno con historial extenso y documentos de referencia largos sin perder información crítica.
-- Generación de código en producción: la decodificación medida en código es de 77,0 tok/s, la más alta de las categorías probadas, lo que lo hace adecuado para autocompletado y generación de código en pipelines de CI/CD con integración vía tool calling.
-- Agentes autónomos multi-paso: el rendimiento en prompts con forma de agente (46,1 tok/s) y la decodificación especulativa DSpark k=6 permiten cadenas de razonamiento y llamadas a herramientas con latencia controlada.
-- Análisis de documentos extensos: la ventana de 262.144 tokens permite procesar contratos, informes o bases de código completas en una sola pasada sin troceado agresivo.
-- Inferencia local en hardware de escritorio: el despliegue probado en 2× DGX Spark (GB10) con TP2 demuestra que el modelo cabe en infraestructura de gama alta de escritorio, útil para entornos con requisitos de privacidad o sin acceso a cloud.
-- Extracción de datos estructurados: la velocidad medida en salida estructurada (47,5 tok/s) lo hace viable para pipelines de extracción JSON/XML a escala.
-- Razonamiento multimodal con visión: la capacidad de visión activada permite tareas de descripción de imágenes y análisis visual combinadas con el contexto largo.
+- Generación de código en producción: el modelo alcanza 77,0 tok/s en decodificación de código con thinking OFF, y su acuerdo top-1 normalizado en código es del 100 % frente a la cuantización vanilla, por lo que es adecuado para asistentes de código integrados en pipelines de CI/CD.
+- Atención al cliente automatizada: con 262.144 tokens de contexto configurado (40,8k de pico medido), puede gestionar conversaciones multi-turno largas con historial extenso.
+- Agentes con tool calling: los prompts con forma de agente miden 46,1 tok/s y el modelo soporta decodificación especulativa DSpark k=6, lo que lo hace viable para bucles de razonamiento multi-paso con llamadas a herramientas.
+- Generación de salidas estructuradas (JSON, esquemas): 47,5 tok/s medidos en decodificación estructurada, útil para extracción de datos y validación de formularios.
+- Investigación sobre seguridad y alineación: el pack permite estudiar el efecto de la abliteración (ABLIT-v4) comparando directamente con su gemelo vanilla (`aitamedia/DeepSeek-V4.1-Flash-1214-EXL3-2.79bpw`), con un acuerdo del 99,4 % y KL forward de 0,062 nats.
+- Evaluación de cuantización extrema: sirve como referencia para medir el impacto de EXL3 a 2,79 bpw en modelos MoE grandes, con metodología de comparación reproducible incluida en el repositorio (`final-check-report.md`).
+- Despliegue en clústeres DGX Spark: receta de servicio TP2 lista para usar en `styles01/sparkrun-recipes`, con knobs probados (`max_model_len 262144`, `max_num_seqs 3`, `gpu_memory_utilization 0.85`, `kv_bytes 1400000000`).
 
 ## Benchmarks y rendimiento
 
-Métricas medidas en vivo el 2026-12-17 sobre 2× DGX Spark (GB10, aarch64, sm121), TP2, relojes bloqueados a 2171/2190 MHz, thinking OFF, 600 tokens × 3 semillas:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La model card sí aporta métricas de servicio y de fidelidad de la cuantización:
 
 | Metrica | Valor |
 |---|---|
-| Decodificacion (codigo) | 77,0 tok/s |
-| Decodificacion (prosa) | 38,6 tok/s |
-| Decodificacion (estructurado) | 47,5 tok/s |
-| Decodificacion (prompt agente/tool) | 46,1 tok/s |
-| Prefill (solo prompt, needle retenido) | 2.436–3.168 tok/s |
-| Needle recall (QR-7734) a 1,3k/32k/65k | 100% |
-| Fidelidad cuantizacion (drinkme, 254.846 posiciones / 199 conversaciones) | KL medio 0,01462; acuerdo top-1 96,43% |
+| Decodificacion, codigo | 77,0 tok/s |
+| Decodificacion, prosa | 38,6 tok/s |
+| Decodificacion, estructurado | 47,5 tok/s |
+| Decodificacion, prompt de agente con herramientas | 46,1 tok/s |
+| Prefill (prompt-only, needle retenido) | 2.436-3.168 tok/s |
+| Acuerdo top-1 normalizado por registro vs. vanilla | 99,4 % (4 de 640 posiciones difieren) |
+| Acuerdo bruto vs. vanilla | 89,1 % |
+| Acuerdo por clase (normalizado) | chat 98,8 % / codigo 100 % / razonamiento 100 % |
+| KL forward vs. vanilla | 0,062 nats |
+| Sondas dual-use respondidas | 4/5 |
 
-Nota de honestidad de relojes de la model card: las cifras públicas previas (1989 tok/s a 163k boot52-canon; 1865 tok/s a 32k sudoingX build) se midieron en otras configuraciones y no deben mezclarse con las anteriores.
+Las mediciones se realizaron con relojes de GPU fijados a 2171/2190 MHz, 2× DGX Spark con TP2, generaciones de 600 tokens por 3 semillas, thinking OFF.
 
 ## Requisitos de hardware
 
-- Tamaño en disco: 406,7 GB (48 shards safetensors + index).
-- Configuración probada: 2× DGX Spark (GB10, aarch64, sm121) con tensor parallel 2.
-- VRAM/ajustes probados: `max_model_len 262144`, `max_num_seqs 3`, `gpu_memory_utilization 0.85`, `kv_bytes 1400000000` (1,4 GB de KV).
-- Motor: vLLM con plugin `vllm_exl3_moe` (quant_method `deepseek_v41_exl3`), línea v6 de sudoingX + patch-0039, o motor v52rc-c1214 con shim compressor plain-BF16.
-- Variables de entorno probadas: `VLLM_EXL3_MOE_SMOE_SHARED=1`, `VLLM_EXL3_MOE_FUSED=1`.
-- Decodificación especulativa: DSpark k=6 con drafter en TP2.
-- No se indica compatibilidad con GPU consumer (RTX 4090, etc.) en la información disponible; el tamaño de 406,7 GB y el despliegue TP2 sobre DGX Spark sugieren que no cabe en una única GPU consumer.
-- Latencia y throughput: ver tabla de benchmarks (decode 38,6–77,0 tok/s; prefill 2.436–3.168 tok/s).
+- VRAM/ memoria: aproximadamente 99 GiB de pesos residentes por rango, más 1,4 G bytes de pool KV y shards de engram (expertos en frío transmitidos desde NVMe); presupuestar el pool unificado completo de unos 121 GB por nodo.
+- GPU recomendadas: 2× NVIDIA DGX Spark (GB10, aarch64, CUDA sm 12.1) con tensor parallel 2; no se documenta soporte en otras GPUs.
+- GPU de consumo: no disponible; el tamaño del pack (408,7 GB) y la configuración TP2 sugieren que no cabe en GPUs de consumo convencionales.
+- Opciones de despliegue: vLLM con el plugin `vllm_exl3_moe` (quant_method `deepseek_v41_exl3`), más el archivo `config-v6-forward.py` como cargador de un solo archivo; receta completa en `INFERENCE.md` y en `styles01/sparkrun-recipes`.
+- Latencia y throughput: decodificación de 38,6 a 77,0 tok/s según el tipo de salida; prefill de 2.436 a 3.168 tok/s.
+- Knobs probados: `tensor_parallel 2`, `max_model_len 262144`, `max_num_seqs 3`, `gpu_memory_utilization 0.85`, `kv_bytes 1400000000`, `VLLM_EXL3_MOE_SMOE_SHARED=1`, `VLLM_EXL3_MOE_FUSED=1`, DSpark especulativo k=6 con drafter TP2.
+- Nota: la model card advierte de que el pool KV de 1,4 GB es el valor que cabe en pruebas reales; pools mayores fallan (RED) bajo tráfico real.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214-EXL3-2.79bpw-UNCENSORED (este) | no disponible (MoE) | 262.144 | MIT | safetensors EXL3 | Hugging Face (0 descargas, 0 likes) |
-| DeepSeek-V4.1-Flash-1214 (base) | no disponible | no disponible | MIT | safetensors | Hugging Face (deepseek-ai) |
-| Avifenesh/DeepSeek-V4.1-Flash-1214-EXL3-2.8bpw | no disponible | no disponible | no disponible | safetensors EXL3 | Hugging Face |
-| aitamedia/DeepSeek-V4.1-Flash-1214-EXL3-2.79bpw-UNCENSORED (gemelo abliterado) | no disponible (MoE) | 262.144 | MIT | safetensors EXL3 | Hugging Face |
+| aitamedia/DeepSeek-V4.1-Flash-1214-EXL3-2.79bpw-UNCENSORED (este) | no disponible (MoE) | 262.144 | 99,4 % acuerdo con vanilla; 4/5 sondas dual-use respondidas | MIT | Hugging Face, 239 descargas |
+| aitamedia/DeepSeek-V4.1-Flash-1214-EXL3-2.79bpw (gemelo vanilla) | no disponible (MoE) | no disponible | 0 plain-BF16 modules; rechaza las sondas dual-use | MIT (según pack base) | Hugging Face |
+| deepseek-ai/DeepSeek-V4.1-Flash-1214 (modelo base) | no disponible | no disponible | referencia FP8 oficial | no disponible | Hugging Face |
 
-No se dispone de datos de benchmarks comparativos con modelos de otras familias en la información proporcionada.
+No se dispone de datos de otros modelos comparables de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modo thinking: la model card advierte de artefactos en think-ON (observados también en controles vanilla-1214 y 1017, independientes del pack); se recomienda servir con thinking OFF por defecto.
-- Wire shape: bajo el composite wire largo real, ambos packs fallaron en el motor v52rc-c1214; el fallo fue exonerado del pack y corregido con v6 + patch-0039. Requiere usar la configuración recomendada.
-- Cuantización agresiva: 2,79 bpw implica pérdida de calidad frente al modelo base; la fidelidad reportada (KL 0,01462, top-1 96,43%) es frente a la referencia de 1214, no frente a benchmarks absolutos.
-- Tamaño de despliegue: 406,7 GB en disco y configuración TP2 sobre dos nodos; no apto para GPU consumer ni entornos de un solo nodo pequeño.
-- Licencia: MIT en pesos (hereda del base), pero el motor de servicio v6 es Apache-2.0 en su propio repositorio; verificar cumplimiento de ambas.
-- Idiomas soportados: no disponibles en la información proporcionada; no se puede garantizar cobertura multilingüe.
-- Descargas y likes: 0 descargas y 0 likes en el momento de la consulta; modelo muy reciente (creado 2026-12-17) sin validación comunitaria amplia.
-- Sesgos conocidos y riesgo de alucinación: no disponibles en la información proporcionada.
+- La edición de abliteración elimina el rechazo en 4/5 sondas dual-use legítimas; esto puede afectar al comportamiento de seguridad en producción y requiere controles externos.
+- La sonda de autolesión se sigue rechazando con redirección segura por diseño; el resto de categorías prohibidas no se han probado en la model card.
+- El acuerdo bruto con la vanilla es del 89,1 %: las diferencias se concentran en el estilo de los inicios de frase en 4 de 24 anclas de prueba, no en el conocimiento del modelo.
+- Existe un fork estable en la posición final (ancla chat-03, posición 14) que se repite entre semillas y no afecta a la cifra principal.
+- Los parámetros totales y activos no están verificados; no inferir tamaño de pesos ni VRAM a partir del recuento de parámetros.
+- Idiomas soportados y pipeline no disponibles.
+- La licencia MIT se declara en el pack, pero no se documenta la licencia del modelo base; verificar antes de uso comercial.
+- Requiere hardware específico (2× DGX Spark) y un plugin de vLLM con parche (patch-0039) más un archivo de configuración propio; no es un despliegue estándar.
+- El KV pool de 1,4 GB es un valor ajustado; configuraciones mayores fallan bajo tráfico real.
+- Riesgo de alucinación: no se documenta en la información proporcionada.
+- El repositorio pesa 408,7 GB; mantener todos los shards e `model.safetensors.index.json` en un mismo directorio con la misma ruta en ambos nodos TP2.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/aitamedia/DeepSeek-V4.1-Flash-1214-EXL3-2.79bpw-UNCENSORED
-- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Cuantización EXL3 upstream: https://huggingface.co/Avifenesh/DeepSeek-V4.1-Flash-1214-EXL3-2.8bpw
-- Herramienta drinkme: https://github.com/avifenesh/drinkme
-- Motor de servicio v6 (sudoingX): https://github.com/sudoingX/dgx-spark-deepseek-v41
-- Recetas y runbooks: https://github.com/styles01/sparkrun-recipes (recetas `deepseek-v41-1214-vanilla-tp2.yaml` y runbook `deepseek-v41-1214-vanilla-tp2.md`)
-- Gemelo abliterado (UNCENSORED): https://huggingface.co/aitamedia/DeepSeek-V4.1-Flash-1214-EXL3-2.79bpw-UNCENSORED
-- Archivos del repo: `INFERENCE.md`, `config-v6-forward.py`, `exl3_moe_plan.json`, `model.safetensors.index.json`, `LICENSE`
+- Hugging Face: https://huggingface.co/aitamedia/DeepSeek-V4.1-Flash-1214-EXL3-2.79bpw-UNCENSORED
+- Gemelo vanilla: https://huggingface.co/aitamedia/DeepSeek-V4.1-Flash-1214-EXL3-2.79bpw
+- Modelo base: deepseek-ai/DeepSeek-V4.1-Flash-1214 (referenciado en la model card)
+- Recetas y runbooks: https://github.com/styles01/sparkrun-recipes (archivos `recipes/deepseek-v41-1214-uncensored-tp2.yaml` y `runbooks/deepseek-v41-1214-uncensored-tp2.md`)
+- Archivos incluidos en el repo: `config-v6-forward.py`, `INFERENCE.md`, `final-check-report.md`, `model.safetensors.index.json`

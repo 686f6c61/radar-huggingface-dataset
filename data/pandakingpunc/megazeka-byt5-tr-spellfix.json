@@ -56,19 +56,19 @@
       "task": "Turkish Spelling Correction",
       "dataset": "megazeka-tr-spellfix-pairs (test)",
       "metric": "CER (protected output)",
-      "value": 0.0118
+      "value": 0.0069
     },
     {
       "task": "Turkish Spelling Correction",
       "dataset": "megazeka-tr-spellfix-pairs (test)",
       "metric": "WER (protected output)",
-      "value": 0.0567
+      "value": 0.0321
     },
     {
       "task": "Turkish Spelling Correction",
       "dataset": "megazeka-tr-spellfix-pairs (test)",
       "metric": "Exact match",
-      "value": 0.7934
+      "value": 0.8759
     }
   ],
   "sources": []

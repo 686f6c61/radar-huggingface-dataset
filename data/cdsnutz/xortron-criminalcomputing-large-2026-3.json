@@ -1,0 +1,90 @@
+{
+  "schema": 2,
+  "id": "Cdsnutz/XORTRON.CriminalComputing.LARGE.2026.3",
+  "slug": "cdsnutz-xortron-criminalcomputing-large-2026-3",
+  "author": "Cdsnutz",
+  "url": "https://huggingface.co/Cdsnutz/XORTRON.CriminalComputing.LARGE.2026.3",
+  "created_at": "2026-09-16T10:25:34.000Z",
+  "updated_at": "2026-12-20T19:12:25.000Z",
+  "license": "wtfpl",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en",
+    "fr",
+    "de",
+    "es",
+    "it",
+    "pt",
+    "zh",
+    "ja",
+    "ru",
+    "ko"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "mistral",
+    "text-generation",
+    "heretic",
+    "uncensored",
+    "decensored",
+    "abliterated",
+    "conversational",
+    "en",
+    "fr",
+    "de",
+    "es",
+    "it",
+    "pt",
+    "zh",
+    "ja",
+    "ru",
+    "ko",
+    "base_model:mistralai/Mistral-Large-Instruct-2411",
+    "base_model:finetune:mistralai/Mistral-Large-Instruct-2411",
+    "license:wtfpl",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 10,
+  "trending_score": 0,
+  "parameters": 122610069504,
+  "parameters_human": "122.61B",
+  "storage_bytes": 245220233776,
+  "storage_human": "245.2 GB",
+  "context_length": null,
+  "base_model": "mistralai/Mistral-Large-Instruct-2411",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Bitdeer Stock Drops 17% on $300M Convertible Note Offering",
+      "url": "https://coinmarketcap.com/academy/article/bitdeer-stock-drops-17percent-on-dollar300m-convertible-note-offering",
+      "snippet": "Feb 20, 2026 · Shares in Bitdeer Technologies Group fell 17.38% on Thursday after the Singapore-headquartered Bitcoin mining and …Read more"
+    },
+    {
+      "title": "Bitdeer Posts 339% Bitcoin Output Surge and Expands AI Cloud",
+      "url": "https://www.tipranks.com/news/company-announcements/bitdeer-posts-339-bitcoin-output-surge-and-expands-ai-cloud-capacity-in-december-2025-update",
+      "snippet": "Jan 12, 2026 · Bitdeer’s December 2025 update showed a 339% year-on-year jump in Bitcoin production to 636 coins and self …Read more"
+    },
+    {
+      "title": "Bitdeer Technologies Group (BTDR) Company Overview",
+      "url": "https://dcfanalyst.com/blogs/overview/btdr-overview",
+      "snippet": "Oct 26, 2026 · Bitdeer Technologies Group, listed on Nasdaq under BTDR, is a Singapore-headquartered infrastructure company …Read more"
+    }
+  ]
+}

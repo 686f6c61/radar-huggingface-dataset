@@ -2,107 +2,104 @@
 
 ## Resumen
 
-`tahamajs/qwen-2.5-0.5b-projection-factorized-attn-wikitext2` es un checkpoint experimental derivado de `Qwen/Qwen2.5-0.5B` en el que se han sustituido quirúrgicamente 18 de las 24 capas de atencion del decoder por un modulo de atencion subcuadratica denominado `ProjectionFactorizedAttention` (linearizacion SVD con factorizacion de proyecciones), perteneciente al registro `ATTENTION_REGISTRY` del proyecto NeuralOps. El autor es `tahamajs`, y el modelo forma parte de una coleccion ("Qwen Attention Zoo") que compara distintas variantes de atencion eficiente sobre una misma base.
+`tahamajs/qwen-2.5-0.5b-projection-factorized-attn-wikitext2` es un checkpoint experimental de Qwen2.5-0.5B publicado por Mohammad Taha Majlesi (Hoosha AI) dentro del proyecto NeuralOps Attention Zoo. El modelo parte de Qwen/Qwen2.5-0.5B y sustituye quirúrgicamente los bloques de atención de 18 de sus 24 capas por un módulo propio denominado `projection_factorized_attn` (atención lineal con factorización SVD de proyecciones), manteniendo 6 capas de atención cuadrática completa como anclas.
 
-El proposito no es ofrecer un modelo de produccion, sino un banco de pruebas reproducible para investigar el impacto de sustituir atencion cuadratica por alternativas subcuadraticas en un LLM pequeno, midiendo la degradacion y la recuperacion mediante destilacion de conocimiento en dos etapas. Tras la cirugia, la perplejidad en WikiText-2 se dispara a 1.657.112,85 y, despues de 421 pasos de destilacion (180,2 s en total), se reduce hasta 3.099,36, un valor aun muy alejado de la calidad del modelo base original.
+No es un modelo de propósito general, sino un artefacto de investigación sobre atención subcuadrática: el objetivo es validar si una atención factorizada puede recuperar calidad tras una cirugía de arquitectura mediante destilación de conocimiento en dos etapas sobre WikiText-2. El resultado es un modelo con perplejidad de validación de 3099.36, muy lejos del Qwen2.5-0.5B original, lo que lo sitúa como material de estudio de la técnica más que como modelo listo para producción.
 
-La relevancia actual es metodologica: documenta con telemetria detallada (pasos, tiempos, VRAM pico, deltas de perplejidad) el coste real de reemplazar el mecanismo de atencion, y publica unicamente los pesos de atencion (76,62 MB) mas tokenizer y config, no un modelo completo listo para uso general.
+El repositorio es pequeño (0.1 GB) y solo distribuye pesos de atención (`attention_weights.safetensors`, 76.62 MB), no el modelo completo en formato estándar de transformers.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2) con atencion hibrida: 18/24 capas con `ProjectionFactorizedAttention` (linear attention factorizada por SVD) y 6/24 capas con atencion cuadratica completa en indices [3, 7, 11, 15, 19, 23] |
-| Parametros totales | 0,5 B (heredados de Qwen2.5-0.5B; no se especifica recuento exacto en la model card) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la model card (el entrenamiento usa `seq_len=512`) |
-| Tipos de cuantizacion | No disponible (solo se documentan pesos FP16 y autocast FP16 con parametros maestros FP32) |
-| Idiomas soportados | Ingles (`en`) |
+| Arquitectura | Transformer decoder-only Qwen2.5 con atención híbrida: 18/24 capas con `projection_factorized_attn` (atención lineal factorizada SVD) y 6/24 capas con atención cuadrática completa (índices 3, 7, 11, 15, 19, 23); patrón `hybrid_3_1` |
+| Parametros totales | 0.5B (heredados de Qwen/Qwen2.5-0.5B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible explícitamente; el entrenamiento usó `seq_len=512` |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | MIT |
-| Formato de pesos | `safetensors` (`attention_weights.safetensors`, 76,62 MB) + `config.json` (2,2 KB) + `tokenizer.json` (10,89 MB) + `training_metrics.json` (388 B) |
-
-Detalles del adaptador de atencion: `QwenAttentionAdapter` mapea las proyecciones de `Qwen2Attention` con 14 cabezas de query, 2 cabezas KV, `head_dim=64` y `hidden_size=896`, aplicando expansion automatica de cabezas KV (7x) y el contrato de bypass con una unica `o_proj`.
+| Formato de pesos | `attention_weights.safetensors` (solo pesos de atención; requiere el modelo base Qwen2.5-0.5B y la librería `neuralops`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `Qwen2.5-0.5B` y aplica una "cirugia" de atencion con patron `hybrid_3_1`: por cada bloque de tres capas linearizadas se conserva una capa de atencion cuadratica completa como ancla. El modulo `ProjectionFactorizedAttention` es una atencion lineal basada en factorizacion SVD de las proyecciones, con soporte declarado para causal, bidireccional, cross-attention y GQA nativo; no declara soporte RoPE (`supports_rope: N/A`). El modulo es un operador de atencion personalizado (`is_custom_attention: Yes`).
+El modelo mantiene la arquitectura Qwen2.5-0.5B (14 cabezas de query, 2 cabezas KV con GQA, `head_dim=64`, `hidden_size=896`) pero reemplaza la atención de 18 capas mediante `QwenAttentionAdapter`, que gestiona la expansión 7x de cabezas KV y el contrato de proyección de salida única (`Single-o_proj`). El módulo `ProjectionFactorizedAttention` soporta atención causal, bidireccional, cross-attention y GQA nativo, y está registrado en `ATTENTION_REGISTRY` de NeuralOps.
 
-El entrenamiento consiste en una destilacion de conocimiento en dos etapas sobre WikiText-2 (`wikitext-2-raw-v1`), con `seq_len=512`, `grad_accum=4` y `topk=64`. La etapa 1 (alineacion con backbone congelado, `lm_head` puenteado, MSE + coseno a 0,25) duro 127 pasos (54,1 s). La etapa 2 (destilacion de representaciones multicapa, MSE + coseno a 0,50) duro 294 pasos (125,8 s). En total, 421 pasos y 180,2 s de optimizacion, con un pico de VRAM de 16.847 MB en FP16 autocast con parametros maestros FP32. No se documenta el volumen total de tokens de entrenamiento ni el uso de RLHF/DPO.
+El entrenamiento consistió en destilación de conocimiento en dos etapas sobre `Salesforce/wikitext` (`wikitext-2-raw-v1`): una etapa de alineación con backbone congelado (127 pasos, pérdida MSE + coseno por capa, coeficiente 0.25) y una segunda etapa de destilación multi-capa de representaciones (294 pasos, coeficiente 0.50). En total, 421 pasos de optimización en 180.2 segundos con `seq_len=512`, `grad_accum=4` y `topk=64`. La perplejidad causal pasó de 1.657.112,85 (baseline post-cirugía, etapa 0) a 3099.36 tras la destilación, una reducción de 1.654.013,49 puntos. El pico de VRAM durante el entrenamiento fue de 16.847 MB en FP16 con autocast y parámetros maestros en FP32.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva causal (tarea declarada: `text-generation`, `Causal Language Modeling`).
-- Soporte de atencion causal, bidireccional y cross-attention a nivel de modulo.
-- Soporte nativo de GQA con expansion de cabezas KV (14 query / 2 KV, con expansion 7x en las capas sustituidas).
-- Capacidad de cargarse como pesos de atencion sobre el modelo base mediante `apply_qwen_attention_surgery` o via `neuralops.hub.load_surgeried_model`.
-- Capacidades conversacionales heredadas del pipeline `text-generation` de Qwen2.5-0.5B, aunque no se validan en la model card.
-- No se documentan tool calling, function calling, agentes, vision, audio ni modo thinking para este checkpoint.
+- Generación de texto causal autoregresiva en inglés, con soporte conversacional según los tags del modelo.
+- Soporte nativo de GQA en el módulo de atención, con expansión automática de cabezas KV.
+- Atención híbrida que combina capas lineales factorizadas con anclas cuadráticas para preservar capacidad de modelado local.
+- No se declaran capacidades de tool calling, function calling, agentes, razonamiento multi-paso, matemáticas avanzadas, visión, audio ni modo de pensamiento.
+- Capacidad multilingüe limitada al inglés declarado.
 
 ## Casos de uso
 
-- Investigacion sobre atencion eficiente: servir como punto de comparacion reproducible frente a otras variantes del "Qwen Attention Zoo" para medir el coste en perplejidad de sustituir atencion cuadratica por linear attention factorizada.
-- Experimentos de destilacion de conocimiento: la telemetria publicada (perplejidad pre y post-KD, pasos, tiempos, VRAM) permite reproducir y ajustar recetas de KD de dos etapas sobre modelos pequenos.
-- Benchmarking de operadores de atencion: evaluar `ProjectionFactorizedAttention` frente a atencion estandar en tareas de modelado de lenguaje con WikiText-2 como referencia controlada.
-- Prototipado de arquitecturas hibridas: probar patrones de intercalado (aqui `hybrid_3_1`) y medir su impacto en calidad y coste computacional antes de escalar a modelos mayores.
-- Docencia y formacion: ejemplo didactico de cirugia de modulos en un transformer y de evaluacion mediante perplejidad, con codigo de carga en dos lineas.
-- Validacion de infraestructura NeuralOps: verificar el pipeline de carga (`neuralops.hub`), el registro de atenciones y el adaptador `QwenAttentionAdapter` en entornos de desarrollo.
-- Analisis de degradacion por sustitucion de atencion: cuantificar cuanto se degrada un modelo de 0,5 B al reemplazar el 75 % de sus capas de atencion, util para decidir si merece la pena en modelos mayores.
+- Investigación en atención subcuadrática: el modelo sirve como banco de pruebas para evaluar cómo afecta la factorización SVD de proyecciones a la calidad del lenguaje, comparando la perplejidad tras cirugía y destilación frente al Qwen2.5-0.5B original.
+- Experimentos de destilación de conocimiento: su pipeline reproducible (dos etapas, 421 pasos, 180 s) permite estudiar técnicas de recuperación de calidad tras modificar la arquitectura de atención.
+- Benchmarking de módulos de atención: el registro `ATTENTION_REGISTRY` de NeuralOps permite intercambiar el módulo `projection_factorized_attn` por otros y comparar resultados bajo la misma topología `hybrid_3_1`.
+- Docencia y divulgación técnica: ilustra de forma concreta una cirugía de arquitectura sobre un modelo pequeño, con telemetría completa de perplejidad antes y después.
+- Validación de adaptadores GQA: el `QwenAttentionAdapter` con expansión 7x de cabezas KV puede reutilizarse en modelos Qwen2.5 de mayor tamaño para probar el mismo patrón híbrido.
+- Prototipado de inferencia con `neuralops.hub.load_surgeried_model`: permite cargar el checkpoint quirúrgico en una línea para pruebas de generación en entornos de investigación.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en la model card (no verificados, `verified: false`):
+Resultados declarados por el autor en el model-index (no verificados):
 
-| Metrica | Dataset / split | Valor |
+| Benchmark | Dataset | Metrica | Valor |
+|---|---|---|---|
+| Causal Language Modeling | Salesforce/wikitext (`wikitext-2-raw-v1`, validation) | Perplexity | 3099.36 |
+
+Telemetría de entrenamiento declarada:
+
+| Etapa | Metrica | Valor |
 |---|---|---|
-| Perplejidad (post-KD) | `Salesforce/wikitext`, `wikitext-2-raw-v1`, validation | 3099,36 |
-| Perplejidad pre-KD (Stage 0) | `wikitext-2-raw-v1` | 1.657.112,85 |
-| Delta de perplejidad | `wikitext-2-raw-v1` | -1.654.013,49 |
+| Stage 0 (post-cirugía, zero-shot) | Perplejidad causal | 1.657.112,85 |
+| Stage 1 (alineación, backbone congelado) | Pasos / tiempo | 127 / 54,1 s |
+| Stage 2 (destilación multi-capa) | Pasos / tiempo | 294 / 125,8 s |
+| Total | Pasos / tiempo | 421 / 180,2 s |
+| Final | Perplejidad de validación | 3099.36 |
 
-Telemetria de entrenamiento:
-
-| Etapa | Pasos | Tiempo | Detalle |
-|---|---:|---:|---|
-| Stage 1 (alineacion con backbone congelado) | 127 | 54,1 s | `lm_head` puenteado; MSE + coseno 0,25 |
-| Stage 2 (KD de representaciones multicapa) | 294 | 125,8 s | MSE + coseno 0,50 |
-| Total | 421 | 180,2 s | `seq_len=512`, `grad_accum=4`, `topk=64`, VRAM pico 16.847 MB |
-
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible.
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: el checkpoint de atencion pesa 76,62 MB; el modelo base Qwen2.5-0.5B en FP16 requiere aproximadamente 1 GB de VRAM, mas overhead de activaciones y KV cache.
-- VRAM para entrenamiento/destilacion: 16.847 MB de pico documentados (FP16 autocast con parametros maestros FP32), lo que implica una GPU de 24 GB o superior en la practica.
-- GPU recomendadas: para entrenamiento, A100 40 GB, H100 o RTX 4090 (24 GB); para inferencia, cualquier GPU consumer con 4 GB o mas (RTX 3060, RTX 4060, etc.).
-- Cabe en GPU consumer: si, tanto para inferencia como, al limite, para la receta de KD documentada en GPUs de 24 GB.
-- Opciones de despliegue: la carga oficial es via `neuralops.hub.load_surgeried_model` o mediante `transformers` + `apply_qwen_attention_surgery` + `safetensors`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI; la naturaleza de pesos parciales (solo atencion) y el operador personalizado hacen poco probable un despliegue directo en esos runners sin trabajo adicional.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el modelo base Qwen2.5-0.5B en FP16 ocupa aproximadamente 1 GB de pesos; el checkpoint de atención añade 76.62 MB. La inferencia cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM (RTX 3060, RTX 4090, A100, H100) es suficiente; el cuello de botella no es la memoria sino la disponibilidad de la librería `neuralops`.
+- Cabe en GPU consumer: sí, en prácticamente cualquier GPU moderna, incluidas integradas con suficiente memoria compartida.
+- Opciones de despliegue: la model card solo documenta la carga mediante `neuralops.hub.load_surgeried_model` o aplicando `apply_qwen_attention_surgery` sobre Qwen2.5-0.5B con `transformers`. No se declara compatibilidad con vLLM, llama.cpp, Ollama ni TGI, y el formato de pesos parcial (solo atención) complica el despliegue estándar.
+- Latencia y throughput: no disponibles. El entrenamiento usó `seq_len=512` y pico de 16.847 MB de VRAM en FP16 con parámetros maestros FP32.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Perplejidad WikiText-2 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `tahamajs/qwen-2.5-0.5b-projection-factorized-attn-wikitext2` | 0,5 B (18/24 capas linearizadas) | No disponible | 3099,36 (post-KD) | MIT | Pesos de atencion en HF |
-| `Qwen/Qwen2.5-0.5B` (base) | 0,5 B | 32.768 tokens (segun especificacion de Qwen2.5) | No disponible en esta ficha | Apache 2.0 | Modelo completo en HF |
-| Otras variantes del Qwen Attention Zoo (NeuralOps) | 0,5 B | No disponible | No disponible | MIT | Pesos de atencion en HF |
+| `tahamajs/qwen-2.5-0.5b-projection-factorized-attn-wikitext2` | 0.5B | No disponible (entrenado a 512) | 3099.36 (declarada, no verificada) | MIT | Pesos de atención parciales en HF |
+| Qwen/Qwen2.5-0.5B (base) | 0.5B | 32.768 tokens (según Qwen2.5) | No disponible en la información proporcionada | Apache 2.0 (según Qwen2.5) | Modelo completo en HF |
+| Otros checkpoints del NeuralOps Attention Zoo | 0.5B | No disponible | No disponible | MIT | Pesos de atención parciales en HF |
 
-La comparacion directa con el modelo base es la mas relevante: este checkpoint no iguala al original (perplejidad de 3099,36 frente a la calidad esperada de un 0,5 B entrenado de forma completa), y su interes es experimental, no de rendimiento absoluto.
+La comparativa directa con el modelo base no es posible con los datos proporcionados, ya que la perplejidad de Qwen2.5-0.5B en WikiText-2 no figura en la información disponible. La diferencia de licencia (MIT frente a Apache 2.0 del base) y el hecho de que este repositorio solo distribuya pesos de atención son diferencias relevantes.
 
 ## Limitaciones y advertencias
 
-- Perplejidad muy elevada (3099,36) incluso tras destilacion: el modelo no es apto para generacion de texto de calidad en produccion.
-- Solo se publican los pesos de atencion (76,62 MB), no el modelo completo; es necesario recomponerlo sobre `Qwen/Qwen2.5-0.5B` con el codigo de NeuralOps.
-- Entrenado exclusivamente sobre WikiText-2 en ingles: no hay garantia de comportamiento multilingue ni de generalizacion fuera del dominio.
-- No declara soporte RoPE en el modulo de atencion (`supports_rope: N/A`), lo que puede afectar a la extrapolacion de contexto.
-- Riesgo alto de alucinacion y de texto incoherente dado el nivel de perplejidad.
-- Sesgos: no documentados; hereda los del modelo base y los del corpus WikiText-2.
-- Requiere el paquete `neuralops` y el script `qwen_zoo_train_mix` para la carga manual; la API `load_surgeried_model` simplifica el proceso pero anade dependencia de un repositorio de terceros.
-- Licencia MIT permite uso comercial, pero la calidad del modelo hace inviable ese escenario sin un reentrenamiento sustancial.
-- No hay soporte documentado para runners de inferencia estandar (vLLM, llama.cpp, Ollama, TGI).
+- Perplejidad muy elevada (3099.36) en comparación con lo esperable en un modelo de 0.5B entrenado sobre lenguaje natural; el modelo no es apto para generación de texto de calidad en producción.
+- Solo se distribuyen pesos de atención (`attention_weights.safetensors`); es imprescindible descargar Qwen/Qwen2.5-0.5B y aplicar la cirugía con `neuralops` antes de cargar el checkpoint.
+- Dependencia de la librería `neuralops` y de scripts específicos (`scripts.benchmarks.qwen_zoo_train_mix.apply_qwen_attention_surgery`), lo que limita la portabilidad a ecosistemas estándar como vLLM, llama.cpp u Ollama.
+- Entrenado exclusivamente sobre WikiText-2 en inglés; no hay evidencia de capacidades multilingües ni de generalización fuera del dominio.
+- La métrica de perplejidad está marcada como no verificada (`verified: false`) en el model-index.
+- Riesgo de alucinación elevado dado el bajo rendimiento del modelo tras la cirugía y la destilación limitada (421 pasos).
+- No se declaran evaluaciones de sesgo, seguridad ni robustez.
+- Aunque la licencia es MIT, el uso comercial del modelo base Qwen2.5-0.5B está sujeto a su propia licencia (Apache 2.0 según la información pública de Qwen2.5, no confirmada en esta ficha).
+- El idioma declarado es solo inglés; no se garantiza un comportamiento correcto en castellano ni en otros idiomas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/tahamajs/qwen-2.5-0.5b-projection-factorized-attn-wikitext2
+- Hugging Face: https://huggingface.co/tahamajs/qwen-2.5-0.5b-projection-factorized-attn-wikitext2
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B
 - Repositorio NeuralOps: https://github.com/tahamajs/NeuralOps
-- Licencia MIT (NeuralOps): https://github.com/tahamajs/NeuralOps/blob/main/LICENSE
+- Organización Hoosha AI en Hugging Face: https://huggingface.co/Hooshaai
+- GitHub de Hoosha AI: https://github.com/Hooshaai
+- Blog de investigación: https://hooshaai.substack.com
 - Dataset WikiText-2: https://huggingface.co/datasets/Salesforce/wikitext

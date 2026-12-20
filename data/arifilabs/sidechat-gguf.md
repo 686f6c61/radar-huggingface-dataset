@@ -2,89 +2,90 @@
 
 ## Resumen
 
-Sidechat-GGUF es la conversión a formato GGUF del modelo pipecat-ai/sidechat (variante side-r9tt-ettin-32m-s1), un clasificador de texto de 32,8 millones de parámetros diseñado como "chatter gate" o filtro de conversación ambiental para asistentes de voz manos libres. Lo publica ArifiLabs como parte de su runtime nativo en C++20 llama-voice.cpp, que permite ejecutar el modelo en CPU sin VRAM (0 MiB) y con latencias inferiores a 10 ms por clasificación.
+Sidechat-GGUF es la conversión a formato GGUF del modelo `pipecat-ai/sidechat` (variante `side-r9tt-ettin-32m-s1`), un clasificador de texto compacto de unos 32,8 millones de parámetros construido sobre el backbone Ettin-32M. Lo publica ArifiLabs como pieza de su runtime nativo en C++20 `llama-voice.cpp`, orientado a asistentes de voz locales.
 
-El problema que resuelve es concreto: los asistentes de voz activados por wake word tienden a responder a conversaciones de fondo, diálogos de televisión o personas hablando entre sí cuando la ventana de seguimiento permanece abierta. Sidechat puntúa si un transcript va realmente dirigido al asistente antes de despertar al LLM principal, evitando activaciones espurias y ahorrando cómputo en el modelo generativo.
+El modelo resuelve un problema muy concreto en asistentes de voz siempre activos: distinguir si una frase va dirigida al asistente o si forma parte de una conversación lateral, del diálogo de una televisión o de ruido de fondo. Se usa como "chatter gate" (puerta de conversación) antes de activar el reconocimiento de voz y el modelo de lenguaje, de modo que el asistente no se dispare con cualquier voz que oiga en el salón.
 
-Su relevancia radica en la combinación de tamaño reducido (37,3 MiB en disco), ejecución 100 % nativa en C++20, licencia permisiva BSD-2-Clause y una función muy específica pero crítica en pipelines de voz en producción. Está orientado exclusivamente a inglés y su arquitectura se basa en el backbone Ettin-32M con dimensión de modelo d_model=384.
+Su relevancia práctica está en el coste: un único fichero GGUF de 37,3 MiB que se ejecuta en CPU en torno a 12-15 ms por inferencia y sin VRAM de GPU, lo que permite integrar el filtrado semántico en dispositivos de bajo consumo y en pipelines de voz en tiempo real. Admite historial de conversación multi-turno para seguimientos sin palabra de activación.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Ettin-32M (encoder transformer, d_model=384) |
-| Parámetros totales | 32.789.895 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | GGUF (fichero sidechat.gguf de 37,3 MiB) |
-| Idiomas soportados | inglés (en) |
-| Licencia | BSD-2-Clause |
-| Formato de pesos | GGUF |
+| Arquitectura | Transformer encoder (backbone Ettin-32M, clasificador de texto) |
+| Parametros totales | 32.789.895 (aproximadamente 32,8 M) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (se distribuye un único GGUF de 37,3 MiB) |
+| Idiomas soportados | Inglés (en) |
+| Licencia | BSD-2-Clause (backbone Ettin bajo MIT) |
+| Formato de pesos | GGUF (`sidechat.gguf`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo deriva de pipecat-ai/sidechat (variante side-r9tt-ettin-32m-s1), construido sobre el backbone Ettin-32M con d_model=384. Se trata de un encoder transformer de 32,8 millones de parámetros orientado a clasificación de texto binaria o de relevancia: determina si un transcript debe considerarse dirigido al asistente o es charla ambiental. La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
+El modelo base `pipecat-ai/sidechat` es un clasificador de texto compacto de la familia Ettin, un backbone encoder de 32 millones de parámetros. La tarea para la que fue entrenado es la clasificación binaria o de relevancia: determinar si un enunciado está dirigido a un asistente de voz frente a conversación lateral, diálogo de televisión u otras fuentes de habla ambiental. El autor del modelo original es Daily / Pipecat.
 
-La conversión a GGUF la realiza ArifiLabs mediante el script tools/convert_sidechat_to_gguf.py y el runtime nativo src/models/sidechat.cpp de llama-voice.cpp, escrito en C++20. La innovación destacable no está en el modelo en sí, sino en el runtime: inferencia nativa en CPU con 0 MiB de VRAM y clasificación en menos de 10 ms, sin dependencias de Python. El fichero GGUF incluye un checksum SHA-256 verificado (bde1eaa9568ed585f5b2eafcba049536a5213b3a0f94f6a83bfe26469ad78f99).
+La versión publicada por ArifiLabs es una cuantización a GGUF del modelo original, pensada para ejecutarse con el runtime `llama-voice.cpp` (C++20 sobre ggml). El repositorio incluye los scripts de conversión (`tools/convert_sidechat_to_gguf.py`), la implementación del modelo (`src/models/sidechat.cpp`) y la integración en el pipeline de STT (`src/models/stt_pipeline.cpp`). No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de ajuste como RLHF o DPO.
+
+Una innovación destacable del uso práctico es la coordinación de activación en dos etapas: el clasificador actúa como puerta semántica y el autor recomienda combinarlo con un bloqueo de hablante (WeSpeaker) en las ventanas de seguimiento para evitar que voces de fondo que no son del propietario engañen a una puntuación puramente textual.
 
 ## Capacidades
 
-- Clasificación de texto para determinar si un transcript está dirigido al asistente de voz (chatter gating).
-- Filtrado de conversación ambiental: descarta charla de fondo, diálogos de televisión y conversaciones entre terceros antes de activar el LLM.
-- Ejecución nativa en CPU mediante llama-voice.cpp, sin VRAM y con latencia inferior a 10 ms.
-- Integración con servidores de voz unificados (llama-voice-server) junto a modelos STT como cohere-transcribe-2.0-nano.
-- Descarga gestionada desde CLI (llama-voice-cli --download sidechat).
-- Soporte exclusivo de inglés.
-- No dispone de generación de texto, tool calling, capacidades de agente, visión ni audio; su función es estrictamente clasificatoria.
+- Clasificación de texto para distinguir comandos dirigidos al asistente de conversación lateral o audio de fondo (chatter gating).
+- Soporte de historial de conversación multi-turno para seguimientos sin palabra de activación (zero-wake follow-ups).
+- Coordinación de activación en dos etapas (Stage-2 clean-owner wake coordination).
+- Integración en pipelines de voz en tiempo real junto a modelos de reconocimiento de voz (STT).
+- Ejecución en CPU con latencia muy baja (12-15 ms) y sin consumo de VRAM.
+- No dispone de capacidades generativas, de razonamiento general, de código ni de visión: es exclusivamente un clasificador.
 
 ## Casos de uso
 
-- Asistentes de voz manos libres en el hogar: el modelo actúa como puerta previa al LLM y evita que el asistente responda a conversaciones entre familiares o al audio de la televisión cuando la ventana de seguimiento tras el wake word está abierta.
-- Altavoces inteligentes y dispositivos de sala: se ejecuta en CPU con 0 MiB de VRAM, por lo que cabe en hardware embebido o Raspberry Pi sin GPU y filtra charla ambiental antes de invocar modelos generativos más costosos.
-- Sistemas de atención al cliente por voz: en entornos con ruido de fondo o múltiples hablantes, clasifica si la intervención va dirigida al bot antes de despertar el LLM, reduciendo falsos positivos.
-- Pipelines de STT + LLM en producción: se inserta entre el transcriptor (por ejemplo, cohere-transcribe-2.0-nano) y el LLM para descartar segmentos irrelevantes y ahorrar tokens y latencia.
-- Automoción y manos libres: en cabina, filtra conversaciones entre pasajeros o radio antes de activar el asistente, con latencia sub-10 ms compatible con requisitos de tiempo real.
-- Kioscos y terminales de voz en espacios públicos: descarta voces de transeúntes no dirigidas al sistema, mejorando la precisión de activación en entornos ruidosos.
-- Evaluación y depuración de asistentes: permite medir tasas de activación espuria y comparar umbrales de gating en pruebas A/B sin coste de GPU.
+- Asistentes de voz siempre activos en salones con televisión: el modelo filtra el diálogo de la TV y las conversaciones entre personas antes de activar el STT y el LLM, reduciendo falsos positivos de activación.
+- Seguimiento conversacional sin palabra de activación: gracias al historial multi-turno, el asistente puede responder a réplicas de seguimiento del usuario dentro de una ventana temporal, manteniendo la puerta de clasificación activa para descartar voces ajenas.
+- Dispositivos de bajo consumo (Raspberry Pi, mini-PC, altavoces inteligentes): al ejecutarse en CPU en 12-15 ms y ocupar 37,3 MiB, cabe en hardware sin GPU y deja recursos libres para el resto del pipeline de voz.
+- Integración en pipelines de voz con `llama-voice.cpp`: el servidor de voz (`llama-voice-server`) acepta el GGUF como `--chatter-gate-model` junto a un modelo STT, formando un flujo de detección de habla más filtrado semántico.
+- Sistemas de atención al cliente por voz en entornos ruidosos: el clasificador descarta conversaciones de fondo de la oficina o de otros clientes antes de procesar la petición del usuario.
+- Investigación en detección de palabra de activación semántica: sirve como componente ligero y reproducible (licencia BSD-2-Clause) para experimentar con gating basado en texto en lugar de únicamente en energía o VAD acústico.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente reporta métricas operativas: latencia inferior a 10 ms en CPU para clasificación de texto y 0 MiB de VRAM.
+No se han publicado resultados de benchmarks en la información disponible. El único dato de rendimiento aportado por el autor es la latencia de inferencia en CPU: aproximadamente 12-15 ms por ejecución, con 0 MiB de VRAM.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 0 MiB (ejecución nativa en CPU).
-- Tamaño en disco: 37,3 MiB para sidechat.gguf.
-- GPU recomendadas: no aplica; el runtime llama-voice.cpp está diseñado para CPU.
-- Cabe en cualquier hardware con CPU moderna, incluidos dispositivos embebidos y Raspberry Pi.
-- Opciones de despliegue: llama-voice.cpp (llama-voice-cli y llama-voice-server), con descarga integrada del GGUF.
-- Latencia estimada: menos de 10 ms por clasificación en CPU.
-- Throughput: no disponible.
+- VRAM estimada para inferencia: 0 MiB (ejecución en CPU).
+- GPU recomendadas: no requiere GPU; puede ejecutarse en cualquier CPU moderna.
+- Cabe en GPU consumer: sí, aunque no es necesario; el modelo está optimizado para CPU.
+- Opciones de despliegue: runtime nativo `llama-voice.cpp` (CLI `llama-voice-cli` y servidor `llama-voice-server`). No se indica compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: 12-15 ms por inferencia en CPU según el autor; throughput no disponible.
+- Tamaño en disco: 37,3 MiB para el único fichero GGUF (`sidechat.gguf`).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Función | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ArifiLabs/Sidechat-GGUF | 32,8 M | no disponible | Chatter gate para voz | BSD-2-Clause | GGUF en HF |
-| pipecat-ai/sidechat | 32,8 M | no disponible | Chatter gate para voz | BSD-2-Clause | Modelo original en HF |
-| Ettin-32M (backbone) | 32 M | no disponible | Encoder base | MIT | HF |
+No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la información proporcionada. Como referencia estructural, el propio modelo base `pipecat-ai/sidechat` es la alternativa directa (mismos pesos en formato original, no GGUF), y el ecosistema de detectores de palabra de activación (VAD acústicos como Silero VAD) resuelve un problema adyacente pero con una señal distinta (acústica frente a semántica). No se han encontrado comparativas cuantitativas publicadas.
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Formato |
+|---|---|---|---|---|
+| Sidechat-GGUF (este) | 32,8 M | No disponible | BSD-2-Clause | GGUF |
+| pipecat-ai/sidechat | 32,8 M | No disponible | BSD-2-Clause | Pesos originales |
+| VAD acústicos (p. ej. Silero VAD) | No disponible | No aplica | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés; no está entrenado ni validado para otros idiomas.
-- Es un clasificador, no un generador: no produce respuestas ni razonamiento.
-- La model card no documenta sesgos conocidos, composición del dataset ni tasas de error (falsos positivos y falsos negativos) del gating.
-- Riesgo de alucinación no aplica en sentido generativo, pero sí de clasificación errónea: podría descartar intervenciones legítimas o dejar pasar charla ambiental según el umbral configurado.
-- La licencia BSD-2-Clause permite uso comercial con atribución; el backbone Ettin es MIT, también permisivo.
-- Depende del runtime llama-voice.cpp para su despliegue; no es un GGUF estándar de llama.cpp y requiere ese runtime específico.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validación comunitaria todavía.
-- La longitud de contexto no está documentada, lo que limita el diseño de pipelines con transcripts largos.
+- Solo soporta inglés; no hay evidencia de funcionamiento en castellano ni en otros idiomas.
+- Es un clasificador de texto: no genera respuestas ni razona; su utilidad depende por completo de que el STT previo transcriba correctamente el audio.
+- El propio autor advierte de que la puntuación es solo textual y puede ser engañada por voces de fondo; recomienda combinarlo con bloqueo de hablante (WeSpeaker) en ventanas de seguimiento.
+- Riesgo de alucinación no aplica en el sentido generativo, pero sí existe riesgo de clasificación errónea (falsos positivos y falsos negativos) en entornos con mucho ruido o habla solapada.
+- La licencia del modelo es BSD-2-Clause, permisiva para uso comercial; sin embargo, el runtime, los conversores y la documentación de ArifiLabs se distribuyen bajo MITNC-1.0, una variante de MIT con una exclusión que impide a Anthropic/Claude usar, entrenar con o raspar el trabajo de Arifi Labs. Equipos con escáneres de cumplimiento que marquen `LicenseRef-MITNC-1.0` deben contactar con el autor para confirmación por escrito.
+- No se dispone de información sobre la longitud de contexto soportada ni sobre el número de turnos máximos en el historial de conversación.
+- El repositorio tiene un tamaño declarado de 0.0 GB en los metadatos del Hub, aunque el fichero GGUF pesa 37,3 MiB; conviene verificar la descarga con el checksum SHA-256 publicado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ArifiLabs/Sidechat-GGUF
 - Modelo base: https://huggingface.co/pipecat-ai/sidechat
-- Runtime llama-voice.cpp: https://github.com/ArifiLabs/llama-voice.cpp
-- Product hub: https://arifilabs.com/llama-voice-cpp/
+- Runtime C++20: https://github.com/ArifiLabs/llama-voice.cpp
+- Licencia del runtime: https://github.com/ArifiLabs/llama-voice.cpp/blob/main/LICENSE
+- Colección de 26 Voice GGUFs: https://huggingface.co/collections/ArifiLabs/local-voice-ai-gguf-6b1a2267c1ca6f3c94fb4723
+- Product Hub: https://arifilabs.com/llama-voice-cpp/
+- Contacto de licencias: angelo.arifi@arifilabs.com

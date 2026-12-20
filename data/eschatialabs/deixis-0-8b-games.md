@@ -2,111 +2,113 @@
 
 ## Resumen
 
-Deixis-0.8B-Games es un modelo de vision-lenguaje de 852.985.920 parametros (aproximadamente 0,85B) desarrollado por Eschatia Labs, especializado en grounding de interfaz grafica y, en esta variante concreta, en apuntar sobre tableros de juegos. Se trata de un fine-tune de Deixis-0.8B/0.5 sobre cuatro juegos de tablero (Fourfall, Stickrows, Threefold y Minefield), manteniendo las capacidades de click, box, drag y rechazo de objetivos ausentes sobre pantallas de aplicaciones. La instruccion puede darse en ingles, turco, aleman, japones, coreano o chino.
+Deixis-0.8B-Games es un modelo vision-lenguaje de 0,85 mil millones de parametros desarrollado por Eschatia Labs (eschatialabs), especializado en grounding de interfaz grafica (GUI grounding) y, en esta variante, en tableros de juegos. Se trata de un fine-tuning de Deixis-0.8B/0.5 sobre cuatro juegos de tablero (Fourfall, Stickrows, Threefold y Minefield) que conserva las capacidades de senalizacion, encuadre, arrastre y rechazo sobre pantallas de aplicaciones.
 
-El modelo resuelve un problema muy concreto: dado un screenshot y una instruccion en lenguaje natural, devolver coordenadas en una rejilla normalizada de 0 a 1000 para hacer click, dibujar una caja, arrastrar o rechazar cuando el objetivo no existe. Es relevante porque los modelos de grounding de UI suelen ser grandes (4B o mas) y este cabe en un unico GPU de consumo e incluso esta pensado para ejecutarse en navegador. Su licencia Apache-2.0 y la publicacion abierta de pesos, generadores de juegos y benchmark (DeixisBench, CC BY 4.0) lo hacen util para agentes de computer-use, automatizacion de UI y evaluacion reproducible.
+El modelo resuelve un problema concreto: dado un screenshot y una instruccion en lenguaje natural, devolver coordenadas precisas en una rejilla normalizada de 0 a 1000 (clic, caja delimitadora, arrastre o rechazo explicito cuando el objetivo no existe). Es relevante porque demuestra que un modelo de menos de 1B de parametros puede ejecutar tareas de computer-use de forma local, en una GPU de consumo e incluso en el navegador, con licencia Apache-2.0 y pesos, codigo y receta de entrenamiento abiertos.
 
-La arquitectura base es Qwen3.5 (tag `qwen3_5` en el Hub), con pipeline `image-text-to-text` y pesos en safetensors. El repositorio ocupa 1,7 GB y el modelo se distribuye tambien via Ollama, LM Studio, Docker Hub y ModelScope.
+La arquitectura se etiqueta como `qwen3_5` en los metadatos del Hub, con pipeline `image-text-to-text`, y soporta instrucciones en ingles, turco, aleman, japones, coreano y chino. El modelo base es `eschatialabs/Deixis-0.8B`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-lenguaje basada en Qwen3.5 (tag `qwen3_5`), transformer multimodal |
-| Parametros totales | 852.985.920 (aproximadamente 0,85B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible en la informacion proporcionada |
-| Idiomas soportados | en, tr, de, ja, ko, zh |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Arquitectura | Vision-lenguaje basada en `qwen3_5` (etiqueta del Hub); detalles internos no disponibles |
+| Parametros totales | 852.985.920 (~0,85B) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible en la model card (pesos en safetensors; distribuciones en Ollama, LM Studio y Docker Hub) |
+| Idiomas soportados | Ingles (en), turco (tr), aleman (de), japones (ja), coreano (ko), chino (zh) |
+| Licencia | Apache-2.0 (benchmark DeixisBench bajo CC BY 4.0) |
+| Formato de pesos | Safetensors (libreria `transformers`); repo de 1,7 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune de Deixis-0.8B/0.5, que a su vez se apoya en la familia Qwen3.5 segun el tag del Hub. El pipeline declarado es `image-text-to-text`, es decir, un modelo vision-lenguaje que recibe una imagen (screenshot) y una instruccion textual, y produce una respuesta JSON con coordenadas. No se han publicado en la informacion disponible detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO.
+La model card identifica el modelo como un vision-lenguaje de la familia `qwen3_5` y lo describe como un fine-tuning de Deixis-0.8B/0.5 sobre cuatro juegos de tablero: Fourfall (cuatro en raya, 7x6), Stickrows (Nim con filas de 1, 3, 5 y 7 palos), Threefold (tres en raya, 3x3) y Minefield (puzle de logica tipo buscaminas, 9x9 y 16x16). Cada juego se renderiza con el mismo estilo que las pantallas de aplicaciones y se empareja con un solver exacto, lo que permite generar datos de entrenamiento con respuestas verificables.
 
-La innovacion tecnica destacable es el formato de salida: cuatro formas de respuesta (click, box, drag y rechazo con `{"not_found": true}`) expresadas como un objeto JSON sobre una rejilla normalizada de 0 a 1000. Para obtener pixeles se multiplica x por el ancho dividido entre 1000 e y por la altura dividida entre 1000. El entrenamiento especifico de esta variante se realizo sobre cuatro juegos de tablero (Fourfall, cuatro en raya 7x6; Stickrows, Nim con filas de 1, 3, 5 y 7 palos; Threefold, tres en raya 3x3; Minefield, buscamines 9x9 y 16x16), cada uno renderizado como pantalla de aplicacion y emparejado con un solver exacto. Los generadores de juegos y los solvers exactos se publican bajo Apache-2.0.
+El modelo mantiene las cuatro formas de respuesta del modelo padre: clic (`{"x": ..., "y": ...}`), caja (`{"box": [...]}`), arrastre (`{"start": {...}, "end": {...}}`) y rechazo (`{"not_found": true}`), siempre sobre una rejilla normalizada de 0 a 1000. La innovacion principal de esta variante es la transferencia de las habilidades de senalizacion en pantallas al dominio de tableros de juegos, con un aumento notable en precision de punto y de caja, y una mejora muy marcada en la tasa de rechazo de objetivos ausentes. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Grounding de pantalla: click, box y drag sobre elementos de UI de aplicaciones, con coordenadas normalizadas en rejilla 0-1000.
-- Grounding de tableros de juegos: apuntado a celdas, palos, columnas y casillas en Fourfall, Stickrows, Threefold y Minefield.
-- Rechazo de objetivos ausentes: devuelve `{"not_found": true}` cuando el elemento solicitado no existe en la imagen.
-- Multilingue: instrucciones en ingles, turco, aleman, japones, coreano y chino.
-- Vision-lenguaje: entrada image-text-to-text con screenshot e instruccion textual.
-- Formato de salida estructurado: un unico objeto JSON por respuesta, con las mismas formas de respuesta que la familia Deixis.
-- Pensado para agentes de computer-use, web-agent, browser-agent y automatizacion de UI.
+- Grounding de interfaz grafica: devuelve coordenadas de clic, cajas delimitadoras y trayectorias de arrastre sobre capturas de pantalla.
+- Grounding en tableros de juegos: senala casillas, palos, columnas y cuadrados en los cuatro juegos entrenados.
+- Rechazo explicito de objetivos ausentes mediante la respuesta `{"not_found": true}`.
+- Instrucciones multilingues en ingles, turco, aleman, japones, coreano y chino.
+- Formato de salida JSON estructurado sobre rejilla 0-1000, facil de parsear e integrar en pipelines.
+- Capacidad de agente GUI de un solo paso (senalar y actuar), pensada para computer-use, automatizacion web y de escritorio.
+- No se documentan capacidades de generacion de texto libre extensa, razonamiento general, codigo, matematicas ni tool calling/function calling en la informacion disponible.
 
 ## Casos de uso
 
-- Agentes de computer-use en local: el modelo recibe el screenshot del escritorio y la instruccion del usuario y devuelve las coordenadas de click o drag, permitiendo controlar aplicaciones sin enviar capturas a la nube gracias a su tamano de 0,85B.
-- Automatizacion RPA de escritorio: integrado en pipelines de robotica de procesos, el modelo localiza botones, campos y entradas de menu en pantallas cambiantes y devuelve cajas o puntos en rejilla 0-1000, evitando selectores fragiles basados en DOM.
-- Testing de interfaz de usuario: en un pipeline de CI, el modelo puede verificar que un elemento aparece en la pantalla renderizada y devolver su bounding box para comparar con la posicion esperada.
-- Accesibilidad: dado un screenshot y una peticion en lenguaje natural, el modelo apunta al control solicitado, sirviendo como capa de asistencia para usuarios con dificultades motoras o visuales.
-- Agentes de navegador web: el modelo localiza enlaces, botones y campos de formulario en capturas de paginas y devuelve coordenadas para que un agente ejecute la accion, con rechazo explicito cuando el elemento no esta presente.
-- Automatizacion de juegos de tablero: en Fourfall, Stickrows, Threefold o Minefield, el modelo apunta a la casilla o palo correcto a partir de la captura del tablero, habilitando agentes de juego que no necesitan acceso al estado interno del juego.
-- Ejecucion en navegador o dispositivo edge: al estar disenado para correr en el navegador y en un unico GPU de consumo, puede desplegarse como asistente de UI en entornos sin conectividad o con requisitos de privacidad.
+- Automatizacion de pruebas de interfaz (UI testing): el modelo recibe un screenshot y una instruccion como "pulsa el boton Guardar" y devuelve las coordenadas exactas en la rejilla 0-1000, lo que permite a un runner de tests generar clics reales sin selectores fragiles.
+- Agentes de navegador y computer-use: integrado en un bucle de agente que captura la pantalla, pide una accion al modelo y ejecuta clic, caja o arrastre; su tamano de 0,85B permite ejecutarlo en local junto al resto del pipeline.
+- RPA (automatizacion robotica de procesos): sustituye scripts basados en coordenadas fijas por senalizacion guiada por lenguaje natural, con deteccion de objetivos ausentes para evitar acciones erroneas.
+- Accesibilidad: dada una captura de pantalla, el modelo localiza elementos descritos en lenguaje natural y facilita la interaccion de usuarios con dificultades motoras o visuales mediante instrucciones habladas o escritas.
+- Agentes de juegos de tablero: para Fourfall, Stickrows, Threefold y Minefield, el modelo senala la casilla o pieza objetivo a partir de la descripcion de la jugada, habilitando bots que juegan a partir de la imagen del tablero.
+- Despliegue en el borde (edge) y en el navegador: por su tamano reducido y su formato safetensors, puede ejecutarse en una GPU de consumo o en un entorno web local para asistentes de escritorio que senalan elementos de la pantalla sin enviar capturas a la nube.
+- Automatizacion de escritorio multilingue: al soportar instrucciones en seis idiomas, permite construir asistentes que interpretan ordenes en turco, aleman, japones, coreano o chino sobre interfaces en esos mismos idiomas.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el model-index (no verificados):
+Resultados declarados por el autor del modelo en el `model-index` de la model card (no verificados de forma independiente):
 
 | Tarea | Dataset | Metrica | Valor |
 |---|---|---|---|
-| GUI grounding | DeixisBench test v2 | Click accuracy (refusal prompt) | 36,6 |
-| GUI grounding | DeixisBench test v2 | Box IoU50 | 31,8 |
-| GUI grounding | DeixisBench test v2 | Drag accuracy | 31,7 |
-| GUI grounding | DeixisBench test v2 | Absent targets refused | 83,9 |
-| GUI grounding | DeixisBench test v2 | Present targets refused (menor es mejor) | 20,0 |
-| Game board grounding | DeixisBench games track | Point accuracy | 83,0 |
-| Game board grounding | DeixisBench games track | Box IoU50 | 41,3 |
-| Game board grounding | DeixisBench games track | Absent targets refused | 91,7 |
+| GUI grounding | DeixisBench test v2 (split test) | Click accuracy (refusal prompt) | 36,6 |
+| GUI grounding | DeixisBench test v2 (split test) | Box IoU50 | 31,8 |
+| GUI grounding | DeixisBench test v2 (split test) | Drag accuracy | 31,7 |
+| GUI grounding | DeixisBench test v2 (split test) | Absent targets refused | 83,9 |
+| GUI grounding | DeixisBench test v2 (split test) | Present targets refused (false-refusal-rate, menor es mejor) | 20,0 |
+| Game board grounding | DeixisBench games track (split games) | Point accuracy | 83,0 |
+| Game board grounding | DeixisBench games track (split games) | Box IoU50 | 41,3 |
+| Game board grounding | DeixisBench games track (split games) | Absent targets refused | 91,7 |
 
-Segun la model card, en el track de juegos la point accuracy sube del 47,2% de su modelo padre Deixis-0.8B/0.5 al 83,0%, y el box IoU50 del 9,2% al 41,3%. El rechazo de objetivos ausentes en tableros pasa del 12,3% del padre al 91,7%, sobre 600 items de objetivo ausente.
+La model card compara ademas con el modelo padre Deixis-0.8B/0.5: la precision de punto en los cuatro juegos sube del 47,2% al 83,0%, el box IoU50 del 9,2% al 41,3% y el rechazo de objetivos ausentes en tableros del 12,3% al 91,7% (sobre 600 items de objetivo ausente). No se han publicado en la informacion disponible resultados de benchmarks generales como MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; con 852.985.920 parametros, en fp16 rondaria 1,7 GB de pesos mas overhead de activaciones y vision encoder, y en cuantizacion de 4 bits podria bajar por debajo de 1 GB.
-- GPU recomendadas: no disponible en la informacion proporcionada; el autor indica que el modelo esta construido para ejecutarse en un unico GPU de consumo y en el navegador.
-- Cabe en GPU de consumo: si, segun la model card, al estar disenado para un unico GPU de consumo y para ejecucion en navegador.
-- Opciones de despliegue: transformers (libreria declarada), Ollama, LM Studio, Docker Hub y ModelScope, con enlaces publicados por el autor.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 852.985.920 parametros, los pesos en safetensors ocupan aproximadamente 1,7 GB en el repo, por lo que en fp16 se situarian en torno a 1,7 GB y en cuantizaciones de 4 bits por debajo de 1 GB (estimacion a partir del tamano de parametros, no confirmada por el autor).
+- GPU recomendadas: no disponible en la model card; por tamano, el modelo esta disenado para ejecutarse en una unica GPU de consumo y en el navegador.
+- Cabe en GPU de consumo: si, segun la model card ("small enough to run on one consumer GPU; the 0.8B model is built to run in the browser").
+- Opciones de despliegue: `transformers` (libreria declarada), Ollama (`ollama.com/mertkayacs/deixis-0.8b-games`), LM Studio (`lmstudio.ai/mertkayaai/deixis-0.8b-games`), Docker Hub (`hub.docker.com/r/mertkayacs/deixis-0.8b-games`) y ModelScope (`modelscope.ai/models/mertkayaai/Deixis-0.8B-Games`). No se mencionan vLLM, llama.cpp ni TGI.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-La model card menciona comparaciones de la familia Deixis-4B frente a siete modelos externos, pero no proporciona una tabla de comparacion directa para Deixis-0.8B-Games. Los datos disponibles sobre modelos comparables son limitados:
+La informacion disponible no incluye una tabla comparativa directa para Deixis-0.8B-Games frente a modelos de su misma categoria. La model card si menciona comparaciones de la familia Deixis (Deixis-4B) frente a modelos externos en un subconjunto de DeixisBench:
 
-| Modelo | Parametros | Contexto | Rendimiento destacado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Deixis-0.8B-Games | 852.985.920 | no disponible | Point accuracy 83,0 en games track; box IoU50 41,3 | Apache-2.0 | Hugging Face, Ollama, LM Studio, Docker Hub, ModelScope |
-| Deixis-0.8B/0.5 (padre) | no disponible | no disponible | Point accuracy 47,2 en games track; box IoU50 9,2 | Apache-2.0 | Hugging Face |
-| Deixis-4B | no disponible | no disponible | 46,2% box IoU50 y 37,0% drag accuracy en subconjunto DeixisBench; rechaza 70,6% de ausentes con 4,3% de falsos rechazos | Apache-2.0 | Hugging Face |
-| Qwen3-VL-4B | no disponible | no disponible | Rechaza 73,9% de ausentes con 34,2% de falsos rechazos | no disponible | no disponible |
-| UI-Venus-1.5 | no disponible | no disponible | Dos variantes con mayor precision de click que Deixis | no disponible | no disponible |
+| Modelo | Box IoU50 | Drag accuracy | Rechazo de ausentes | Falsos rechazos |
+|---|---|---|---|---|
+| Deixis-4B | 46,2% | 37,0% | 70,6% | 4,3% |
+| Qwen3-VL-4B | No disponible | No disponible | 73,9% | 34,2% |
+
+El texto indica que Deixis-4B obtiene el mayor box IoU50 y drag accuracy de nueve modelos evaluados, y que dos modelos UI-Venus-1.5 logran mayor precision de clic. Para Deixis-0.8B-Games en concreto no se proporcionan comparativas con alternativas de 0,8B; se indica como "no disponible".
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinacion: el modelo puede devolver coordenadas para elementos que no existen; la model card reporta un 20,0% de falsos rechazos (objetivos presentes rechazados) en el test de GUI grounding, lo que indica que tambien falla en la direccion opuesta.
-- Precision moderada en GUI grounding: click accuracy 36,6, box IoU50 31,8 y drag accuracy 31,7 en DeixisBench test v2, valores bajos para produccion sin validacion posterior.
-- Sesgos conocidos: no disponible en la informacion proporcionada.
-- Limitaciones de contexto o idioma: la longitud de contexto no esta disponible; el soporte multilingue se limita a en, tr, de, ja, ko y zh segun los metadatos.
-- Restricciones de licencia: Apache-2.0 permite uso comercial con atribucion y sin garantia; el benchmark DeixisBench se distribuye bajo CC BY 4.0.
-- Caveats para produccion: los resultados de benchmarks estan declarados por el autor y marcados como no verificados; el modelo esta especializado en cuatro juegos concretos y en grounding de UI, no es un modelo generalista de conversacion.
+- Los resultados de benchmarks son declarados por el autor y aparecen como no verificados (`verified: false`) en el `model-index`.
+- La precision de clic en GUI grounding es baja (36,6%) y la tasa de falsos rechazos es del 20,0%: uno de cada cinco objetivos presentes se rechaza erroneamente, lo que puede romper flujos automatizados.
+- El box IoU50 en GUI grounding (31,8%) y en tableros (41,3%) es moderado; no es adecuado para tareas que exijan encuadres precisos sin validacion posterior.
+- El modelo esta especializado en senalizacion y rechazo sobre capturas de pantalla; no se documentan capacidades de razonamiento general, generacion de texto extensa ni tool calling, por lo que no debe usarse como modelo conversacional general.
+- La longitud de contexto no esta documentada, lo que impide planificar conversaciones multi-turno largas o pantallas con muchas instrucciones acumuladas.
+- El soporte multilingue se limita a seis idiomas (en, tr, de, ja, ko, zh); no hay datos sobre el rendimiento en castellano.
+- La licencia Apache-2.0 permite uso comercial sin restricciones adicionales conocidas, pero el benchmark DeixisBench se distribuye bajo CC BY 4.0, con obligacion de atribucion si se reutiliza.
+- El modelo esta entrenado sobre cuatro juegos concretos; su generalizacion a otros juegos de tablero no esta documentada.
+- Riesgo de alucinacion de coordenadas: al devolver siempre un JSON sobre rejilla 0-1000, un objetivo mal localizado puede producir una accion erronea sin senal de error si no se activa el rechazo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/eschatialabs/Deixis-0.8B-Games
+- Modelo en Hugging Face: https://huggingface.co/eschatialabs/Deixis-0.8B-Games
 - Modelo base: https://huggingface.co/eschatialabs/Deixis-0.8B
 - Modelo Deixis-4B: https://huggingface.co/eschatialabs/Deixis-4B
 - Dataset DeixisBench: https://huggingface.co/datasets/eschatialabs/DeixisBench
+- Sitio web: https://deixisai.com
+- Demo: https://demo.deixisai.com
+- Paper (ICAIIC 2027 submission): https://deixisai.com/research
+- Repositorio GitHub: https://github.com/EschatiaLabs/Deixis
+- Proyecto localdive: https://github.com/EschatiaLabs/localdive
+- Sitio de localdive: https://localdive.info
 - Ollama: https://ollama.com/mertkayacs/deixis-0.8b-games
 - LM Studio: https://lmstudio.ai/mertkayaai/deixis-0.8b-games
 - Docker Hub: https://hub.docker.com/r/mertkayacs/deixis-0.8b-games
 - ModelScope: https://www.modelscope.ai/models/mertkayaai/Deixis-0.8B-Games
-- GitHub: https://github.com/EschatiaLabs/Deixis
-- Proyecto localdive: https://github.com/EschatiaLabs/localdive
-- Sitio localdive: https://localdive.mertkayacs.com
-- Sitio Deixis: https://deixisai.com
-- Demo: https://demo.deixisai.com
-- Paper (ICAIIC 2027 submission): https://deixisai.com/research
 - Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0

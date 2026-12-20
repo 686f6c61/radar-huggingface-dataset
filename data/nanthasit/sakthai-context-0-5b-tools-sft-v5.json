@@ -56,6 +56,49 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Tool Calling",
+      "dataset": "SakThai Bench v2 (multiset-selection-v2)",
+      "metric": "Overall Selection",
+      "value": 86
+    },
+    {
+      "task": "Tool Calling",
+      "dataset": "SakThai Bench v2 (multiset-selection-v2)",
+      "metric": "Overall Strict / Args",
+      "value": 35.7
+    },
+    {
+      "task": "Tool Calling",
+      "dataset": "SakThai Bench v2 (multiset-selection-v2)",
+      "metric": "Partial Arguments",
+      "value": 47
+    },
+    {
+      "task": "Tool Calling",
+      "dataset": "SakThai Bench v2 (multiset-selection-v2)",
+      "metric": "Held-Out Tools (n=41)",
+      "value": 85.4
+    },
+    {
+      "task": "Tool Calling",
+      "dataset": "Official BFCL v3 (Non-Live AST + Irrelevance, n=1240)",
+      "metric": "BFCL v3 Non-Live Selection",
+      "value": 77.12
+    },
+    {
+      "task": "Tool Calling",
+      "dataset": "Official BFCL v3 (Non-Live AST + Irrelevance, n=1240)",
+      "metric": "BFCL v3 Non-Live AST",
+      "value": 46.25
+    },
+    {
+      "task": "Tool Calling",
+      "dataset": "Official BFCL v3 (Non-Live AST + Irrelevance, n=1240)",
+      "metric": "BFCL v3 Overall AST",
+      "value": 49.03
+    }
+  ],
   "sources": []
 }

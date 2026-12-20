@@ -2,56 +2,66 @@
 
 ## Resumen
 
-Swift-Qwen4-35B-A3B-XeBit4.9 es una cuantizacion comunitaria del modelo ukisai/Swift-Qwen4-35B-A3B, publicada por SharkQuant con el formato mixto XeBit4.9, especifico del runtime xe-serve. El modelo base es un transformer MoE (Mixture of Experts) de la familia Qwen4, con 35.000 millones de parametros totales y 3.000 millones activos por token, orientado a tareas multimodales (image-text-to-text), razonamiento, generacion de codigo y tool calling. La cuantizacion esta disenada y probada para GPU Intel Arc Xe2 (Battlemage), en concreto una Arc Pro B70 de 32 GB bajo Linux.
+Swift-Qwen4-35B-A3B-XeBit4.9 es una cuantizacion comunitaria del modelo Swift-Qwen4-35B-A3B de UkisAI, publicada por SharkQuant. Se trata de un modelo de mezcla de expertos (MoE) de la familia Qwen4, con 35B de parametros totales y 3B activos, orientado a tareas de razonamiento, generacion de codigo, tool calling y comprension de imagen y texto. La cuantizacion emplea XeBit4.9, un formato de precision mixta propietario del runtime xe-serve, disenado especificamente para GPUs Intel Arc Xe2 (Battlemage, como la Arc Pro B70 de 32 GB).
 
-La relevancia de esta ficha radica en que el checkpoint no es un cuantizado generico: incluye la cabeza de prediccion multi-token (MTP) nativa y el codificador de vision, y requiere una tabla PLE (n-gram lookup table) INT8 compartida que se sirve desde NVMe. El repositorio ocupa 21,54 GiB y la tabla PLE 19,37 GiB, para un total de 40,91 GiB en disco. No es compatible con Transformers ni con loaders GGUF estandar: solo funciona con xe-serve v0.14.1 y sus kernels asociados.
+El checkpoint incluye el codificador de vision, la cabeza de prediccion multi-token nativa (MTP) y el tokenizador con plantilla de chat. Requiere descargar ademas una tabla PLE (n-gram lookup table) INT8 compartida de 19,37 GiB, lo que eleva el espacio total en disco a unos 40,91 GiB. El modelo esta pensado para servirse en local con xe-serve v0.14.1 o superior; los cargadores estandar de Transformers y GGUF no soportan estos tensores empaquetados.
 
-El modelo se publica bajo licencia Apache 2.0, lo que facilita su uso comercial, y esta pensado para despliegues locales en hardware Intel Arc con contexto configurable de hasta 524.288 tokens (32K en el ejemplo de arranque documentado).
+La relevancia del modelo radica en su eficiencia en hardware de consumo profesional: segun las mediciones del autor en una unica Arc Pro B70, la variante Swift obtiene un 5,48 % mas de precision en codigo y un 15,32 % menos de tokens de salida que el Qwen4 original, lo que se traduce en un 21,9 % mas de respuestas correctas por minuto. La licencia Apache 2.0 facilita su uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (qwen4_moe) con cabeza MTP nativa y codificador de vision |
-| Parametros totales | 35B (35.000 millones, segun el nombre del modelo) |
-| Parametros activos | 3B (A3B, segun el nombre del modelo) |
-| Longitud de contexto | Hasta 524.288 tokens configurados; 32.768 en el ejemplo de arranque documentado |
-| Tipos de cuantizacion | XeBit4.9 (formato mixto propietario de xe-serve); KV cache en INT8, k8v4 o BF16; tabla PLE en INT8 |
+| Arquitectura | MoE (mezcla de expertos) de tipo transformer, con MTP nativo y codificador de vision |
+| Parametros totales | 35B (segun denominacion del modelo; recuento no verificado en la ficha) |
+| Parametros activos | 3B (segun denominacion del modelo; recuento no verificado en la ficha) |
+| Longitud de contexto | Hasta 32.768 tokens en la configuracion de ejemplo de xe-serve |
+| Tipos de cuantizacion | XeBit4.9 (precision mixta propia de xe-serve); KV cache en BF16, INT8 o k8v4; tabla PLE en INT8 |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors empaquetados (81 shards indexados), formato XeBit4.9 |
+| Formato de pesos | Safetensors empaquetados (81 shards indexados), compatible solo con xe-serve |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de arquitectura MoE de la familia Qwen4, con 35B de parametros totales y 3B activos por token. El checkpoint cuantizado conserva la cabeza de prediccion multi-token (MTP) nativa, que permite decodificacion especulativa con K=2 y mejora el throughput de generacion, y el codificador de vision, lo que habilita la modalidad image-text-to-text. La cuantizacion XeBit4.9 es un formato mixto de precision especifico de xe-serve que empaqueta los tensores en un layout que solo ese runtime sabe interpretar.
+El modelo base es Swift-Qwen4-35B-A3B de UkisAI, una variante afinada del Qwen4-35B-A3B con arquitectura MoE: 35B de parametros totales de los que se activan aproximadamente 3B por token. El checkpoint cuantizado conserva el codificador de vision, lo que habilita el pipeline image-text-to-text, y una cabeza de prediccion multi-token (MTP) nativa que permite decodificacion especulativa con K=2 en xe-serve.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO en el modelo base. La model card tampoco detalla innovaciones de atencion mas alla de la MTP y del uso de una tabla PLE (n-gram lookup table) INT8 que se sirve desde NVMe para reducir la huella en VRAM. El estado GDN (Gated DeltaNet) se menciona como componente del runtime, con opcion de almacenarse en BF16.
+La cuantizacion XeBit4.9 es un formato de precision mixta especifico del runtime xe-serve, con tensores empaquetados que no son compatibles con Transformers ni con llama.cpp/GGUF. El modelo depende ademas de una tabla PLE (n-gram lookup table) INT8 externa de 19,37 GiB, que el servidor puede cargar desde NVMe; el autor indica que la tabla exportada desde Swift coincide byte a byte con la tabla INT8 publicada por SergiioB. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generacion de texto conversacional y razonamiento con niveles de esfuerzo configurables (off, low, high, xhigh).
-- Generacion y depuracion de codigo, con buen rendimiento documentado en Rust (20/20 en el grupo Rust con esfuerzo Low y High).
-- Matematicas y logica: 24/24 en el grupo de math and logic en todos los niveles de esfuerzo.
-- Vision: el checkpoint incluye el codificador de vision y la pipeline es image-text-to-text.
-- Tool calling / function calling: soportado, con 21/22 en el grupo Hermes tools para los niveles off, low y high.
-- Razonamiento multi-paso y agentes: el modelo expone niveles de reasoning effort y se ha evaluado en tareas de codigo, finanzas y herramientas.
-- Recuerdo en contexto largo: 20/20 en long-context recall con los 524.288 tokens configurados.
+- Generacion de texto conversacional multi-turno con plantilla de chat incluida.
+- Razonamiento con niveles de esfuerzo configurables (off, low, high, xhigh) mediante el parametro `reasoning_effort`; el autor menciona etiquetas think en el modo de razonamiento.
+- Generacion y depuracion de codigo, con mejora medida del 5,48 % en precision de codigo frente al Qwen4 original en esfuerzo High.
+- Tool calling y function calling, con soporte de esquemas de herramientas en las peticiones.
+- Razonamiento multi-paso y uso en agentes, con decodificacion especulativa MTP para reducir latencia.
+- Capacidades de vision: el checkpoint incluye el codificador de vision y el pipeline es image-text-to-text.
+- Matematicas y tareas de simulacion (el autor menciona resultados en tareas de "simulate").
 - Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Modo thinking: la API expone reasoning_effort (off, low, high, xhigh; medium se mapea a high en el puente Hermes).
 
 ## Casos de uso
 
-- Asistente de codigo local en Rust y otros lenguajes: con 20/20 en tareas Rust y 77/82 en el grupo de coding con esfuerzo High, el modelo es adecuado para autocompletado, revision y correccion de codigo en un entorno de desarrollo local sobre una Arc Pro B70, sin depender de la nube.
-- Atencion al cliente automatizada multi-turno: el contexto configurable de hasta 524.288 tokens y el recuerdo en contexto largo (20/20) permiten mantener conversaciones extensas con historial completo y documentos de referencia.
-- Agentes con tool calling en pipelines internos: el soporte de function calling (21/22 en Hermes tools) y los niveles de reasoning effort permiten integrar el modelo en flujos de automatizacion donde el coste por tarea importa; el nivel Low ofrece un 70,5% mas de tareas resueltas por minuto que High.
-- Analisis de documentos e imagenes: la modalidad image-text-to-text con codificador de vision incluido permite extraer informacion de capturas, diagramas o documentos escaneados y responder preguntas sobre ellos.
-- Razonamiento matematico y financiero: con 24/24 en math and logic y 20/20 en finance, es util para calculos, validacion de formulas y analisis de datos estructurados en entornos donde no se permite enviar datos a servicios externos.
-- Despliegue en hardware Intel Arc para prototipado y evaluacion: el formato XeBit4.9 y xe-serve permiten ejecutar un MoE de 35B en una unica GPU de 32 GB, lo que sirve para evaluar modelos grandes en estaciones de trabajo con hardware Intel.
-- Generacion de codigo en produccion con CI/CD: el modelo puede integrarse como servicio local (endpoint compatible con /v1/chat/completions) para tareas de revision de codigo, generacion de tests o documentacion tecnica dentro de pipelines internos.
+- Asistente de codigo en local: el modelo puede servir peticiones de generacion y revision de codigo con tool calling y esquemas JSON, integrándose en un servidor compatible con la API de chat completions de xe-serve para entornos de desarrollo sin conexion a la nube.
+- Atencion al cliente automatizada: con 32K tokens de contexto y modo conversacional, puede gestionar hilos multi-turno con historial largo; el modo de razonamiento bajo reduce el tiempo de respuesta un 42,8 % frente a High, segun el autor.
+- Agentes autonomos con herramientas: el soporte de function calling y multi-step reasoning permite encadenar llamadas a APIs externas; la cabeza MTP K=2 eleva la decodificacion de 131,63 a 186,66 tok/s en la B70.
+- Analisis de imagenes y documentos: al incluir el codificador de vision, puede describir capturas, diagramas o imagenes tecnicas en un flujo image-text-to-text.
+- Razonamiento matematico y simulacion: el modo High ofrece la mayor precision en codigo y el autor reporta resultados en tareas de simulacion; util para resolver problemas paso a paso con etiquetas think.
+- Despliegue en estaciones de trabajo con GPU Intel Arc: es una de las pocas opciones MoE de 35B cuantizadas especificamente para Battlemage, con un consumo total de unos 41 GiB en disco y 32 GB de VRAM en la B70.
+- Evaluacion comparativa de cuantizaciones: el repositorio incluye CSV de tareas puntuadas y scripts de benchmark, util para investigadores que comparan formatos EXL3 y XeBit en el mismo hardware.
 
 ## Benchmarks y rendimiento
 
-Rendimiento de servicio medido en una Arc Pro B70 con xe-serve 0.14.1 estandar, vision desactivada, PLE en NVMe y muestreo de la model card:
+El autor publica comparativas de Swift frente al Qwen4 original, ambos en XeBit4.9 y sobre una Arc Pro B70:
+
+| Cambio relativo frente a Qwen4 | High | XHigh |
+|---|---:|---:|
+| Respuestas correctas por minuto | +21,9 % | +22,56 % |
+| Tokens de salida | −15,32 % | −17,94 % |
+| Energia de GPU por respuesta correcta | −16,79 % | −18,10 % |
+| Precision global | +2,00 % | 0,00 % |
+
+Precision en codigo en esfuerzo High: +5,48 %. El intervalo de confianza del 95 % para la precision global incluye cero, segun el autor.
+
+Rendimiento de servicio en una B70 con xe-serve 0.14.1, vision desactivada y PLE en NVMe:
 
 | Escenario | Tokens de prompt | Prefill (tok/s) | Decode (tok/s) |
 |---|---:|---:|---:|
@@ -61,68 +71,50 @@ Rendimiento de servicio medido en una Arc Pro B70 con xe-serve 0.14.1 estandar, 
 | Serial, KV k8v4 | 9.522 | 9.574,1 | 121,06 |
 | Serial, KV INT8 con estado GDN BF16 | 9.522 | 9.556,1 | 128,94 |
 
-Evaluacion de reasoning effort en 220 tareas (build optimizado, cabeza MTP externa 1207, decodificacion greedy, limite de 4.096 tokens por turno):
-
-| Esfuerzo | Resueltas | Precision | Tiempo de peticion | Resueltas/min | Decode tok/s | GPU J/resuelta | Limites alcanzados |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Off | 196/220 | 89,1% | 187,0 s | 62,88 | 286,5 | 215,3 | 0 |
-| Low | 199/220 | 90,5% | 261,7 s | 45,63 | 259,0 | 292,6 | 1 |
-| High | 204/220 | 92,7% | 457,3 s | 26,77 | 248,2 | 483,2 | 2 |
-| XHigh | 200/220 | 90,9% | 522,2 s | 22,98 | 245,4 | 558,2 | 3 |
-
-Desglose por grupo de tareas:
-
-| Grupo | Off | Low | High | XHigh |
-|---|---:|---:|---:|---:|
-| Coding | 71/82 | 73/82 | 77/82 | 75/82 |
-| Rust (dentro de coding) | 14/20 | 20/20 | 20/20 | 19/20 |
-| Math and logic | 24/24 | 24/24 | 24/24 | 24/24 |
-| Finance | 19/20 | 20/20 | 20/20 | 20/20 |
-| Hermes tools | 21/22 | 21/22 | 21/22 | 20/22 |
-| Long-context recall | 20/20 | 20/20 | 20/20 | 20/20 |
-
-Nota: la diferencia entre High y Low es de 2,27 puntos porcentuales a favor de High, con intervalo bootstrap del 95% de −0,91 a +5,45 puntos; una sola pasada deja incertidumbre sobre el tamano real de la ventaja. No se han publicado resultados de MMLU, HumanEval o GSM8K en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el checkpoint ocupa 21,54 GiB en disco; la tabla PLE INT8 (19,37 GiB) puede residir en NVMe, por lo que la VRAM necesaria para pesos es de aproximadamente 22 GiB, mas KV cache y estado GDN. Con KV INT8 y 32K de contexto cabe en una GPU de 32 GB.
-- GPU recomendadas: Intel Arc Pro B70 de 32 GB (probada oficialmente). El formato XeBit4.9 esta disenado para Intel Arc Xe2 (Battlemage).
-- Cabe en GPU consumer: no hay datos de pruebas en GPUs consumer; el formato depende de xe-serve y de kernels para Intel Arc, por lo que no es compatible con GPUs NVIDIA o AMD en el estado actual.
-- Opciones de despliegue: exclusivamente xe-serve v0.14.1 con sus kernels asociados. No es compatible con vLLM, llama.cpp, Ollama ni TGI, ni con Transformers o loaders GGUF estandar.
-- Latencia y throughput: con MTP K=2, 186,66 tok/s de decode y 1.178,5 tok/s de prefill en prompts cortos; con prompts de 9.522 tokens y KV INT8, 127,10 tok/s de decode y 9.537,4 tok/s de prefill. El nivel de esfuerzo Off alcanza 286,5 tok/s de decode en la evaluacion con build optimizado.
-- Almacenamiento: 40,91 GiB totales (21,54 GiB del repositorio + 19,37 GiB de la tabla PLE), mas espacio temporal para descargas.
-- Requisito adicional: descargar la tabla PLE compartida SergiioB/Qwen4-35B-A3B-PLE (archivo ngram_int8_row128.bin, revision 7bccf9854a0c670cd7e57d70567c0c19d7538c52) y verificar su hash SHA-256.
+- VRAM estimada: el checkpoint ocupa 21,54 GiB en disco y la tabla PLE 19,37 GiB; con PLE en NVMe y vision en RAM, el modelo cabe en una GPU de 32 GB como la Arc Pro B70.
+- GPU recomendadas: Intel Arc Pro B70 (32 GB, Battlemage/Xe2), unica GPU validada por el autor. No hay datos de funcionamiento en A100, H100 ni RTX 4090.
+- GPU de consumo: no hay informacion sobre compatibilidad con GPUs consumer; el formato XeBit4.9 solo lo carga xe-serve, por lo que no es desplegable en llama.cpp, Ollama ni TGI.
+- Opciones de despliegue: xe-serve v0.14.1 o superior con sus kernels correspondientes; servidor HTTP compatible con `/v1/chat/completions`. Transformers y GGUF no son compatibles.
+- Latencia y throughput: 131,63 tok/s en decodificacion serial y 186,66 tok/s con MTP K=2 en prompts cortos; 121-129 tok/s con prompts de 9.522 tokens y KV cuantizada INT8 o k8v4.
+- Almacenamiento: se recomienda reservar espacio adicional para descargas temporales; el total es de 40,91 GiB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato / runtime | Notas |
 |---|---|---|---|---|---|
-| Swift-Qwen4-35B-A3B-XeBit4.9 | 35B totales / 3B activos | Hasta 524.288 tokens | 92,7% en 220 tareas (High); 186,66 tok/s decode con MTP K=2 | Apache 2.0 | Hugging Face, requiere xe-serve |
-| ukisai/Swift-Qwen4-35B-A3B (base) | 35B totales / 3B activos | No disponible | No disponible | No disponible | Hugging Face |
-| Qwen4-35B-A3B (familia Qwen4) | 35B totales / 3B activos | No disponible | No disponible | No disponible | No disponible |
-
-No se dispone de datos de benchmarks de los modelos comparables en la informacion proporcionada, por lo que la comparativa se limita a parametros, contexto y licencia. El modelo base ukisai/Swift-Qwen4-35B-A3B es la referencia directa, pero no se han publicado sus resultados de evaluacion en esta ficha.
+| Swift-Qwen4-35B-A3B-XeBit4.9 | 35B totales / 3B activos | 32.768 | Apache 2.0 | XeBit4.9 / xe-serve | Cuantizacion para Intel Arc Xe2 |
+| Mako Pro Qwen4-35B-A3B-EXL3-4.17bpw | 35B totales / 3B activos | No disponible | Apache 2.0 (segun coleccion) | EXL3 | Variante de precision de 4,17 bpw del mismo autor |
+| Mako Speed Qwen4-35B-A3B-EXL3-4.17bpw | 35B totales / 3B activos | No disponible | Apache 2.0 (segun coleccion) | EXL3 | Orientada a velocidad, misma familia |
+| ukisai/Swift-Qwen4-35B-A3B | 35B totales / 3B activos | No disponible | No disponible | No disponible | Modelo base sin cuantizar |
 
 ## Limitaciones y advertencias
 
-- Compatibilidad restringida: el formato XeBit4.9 solo funciona con xe-serve v0.14.1 y kernels para Intel Arc Xe2; no es portable a Transformers, GGUF, vLLM, llama.cpp ni Ollama.
-- Dependencia de la tabla PLE: sin la tabla INT8 compartida (19,37 GiB) el modelo no funciona; es necesario descargarla y verificar su hash.
-- Hardware limitado: solo se ha probado en una Arc Pro B70 de 32 GB; no hay datos de rendimiento en otras GPUs.
-- Riesgo de alucinacion: no se han publicado evaluaciones especificas de factualidad; como todo modelo generativo, puede producir contenido incorrecto, especialmente en dominios no cubiertos por los benchmarks.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Idiomas soportados: no disponibles; no se puede garantizar un rendimiento multilingue fuera del ingles.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base y la tabla PLE tienen sus propias condiciones que deben verificarse antes de produccion.
-- Incertidumbre estadistica: la ventaja de High sobre Low (2,27 puntos) tiene un intervalo de confianza que incluye valores negativos; una sola pasada no es concluyente.
-- Errores de API: en la evaluacion se registraron nueve respuestas HTTP 400 por palabras clave de JSON Schema no soportadas, lo que indica limitaciones en la validacion de esquemas de tool calling.
-- Cabeza MTP externa: la evaluacion de reasoning effort uso una cabeza MTP externa (1207) que no esta incluida en el repositorio; el rendimiento con la cabeza incluida puede diferir.
-- Contexto: aunque se configuran 524.288 tokens, el ejemplo de arranque usa 32.768; el rendimiento con contextos muy largos no esta cuantificado en la informacion disponible.
+- Dependencia total de xe-serve: los tensores empaquetados de XeBit4.9 no cargan en Transformers, llama.cpp, Ollama ni TGI; no hay alternativa de despliegue fuera de Intel Arc.
+- Requiere descargar la tabla PLE INT8 externa de 19,37 GiB y verificar su hash SHA-256; sin ella el modelo no funciona.
+- El recuento de parametros (35B/3B) no esta verificado por la plataforma; no debe inferirse el tamano de pesos ni la VRAM a partir de el.
+- El intervalo de confianza del 95 % de la mejora de precision global incluye cero, por lo que la ganancia de precision no es concluyente; la mejora de codigo (+5,48 %) y de eficiencia (+21,9 % respuestas correctas por minuto) si se reportan como significativas por el autor.
+- Las mediciones se realizaron en una unica B70 con vision desactivada, PLE en NVMe y una sola ejecucion por escenario; no hay datos de reproducibilidad en otros equipos.
+- El benchmark HTTP con cabeza MTP externa de 1207 no esta incluido en el repositorio y usa configuraciones distintas.
+- Riesgo de alucinacion y sesgos: no hay informacion especifica en la model card; al ser un modelo base Qwen4, se esperan los sesgos tipicos de modelos entrenados en datos web.
+- Idiomas soportados no documentados; no se puede garantizar calidad fuera del ingles.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base y la tabla PLE tienen sus propias condiciones que deben verificarse antes de produccion.
+- El modelo se publica como cuantizacion comunitaria sin validacion oficial de Intel ni del equipo de Qwen.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/SharkQuant/Swift-Qwen4-35B-A3B-XeBit4.9
+- Repositorio Hugging Face: https://huggingface.co/SharkQuant/Swift-Qwen4-35B-A3B-XeBit4.9
 - Modelo base: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
 - Tabla PLE compartida: https://huggingface.co/SergiioB/Qwen4-35B-A3B-PLE
 - Runtime xe-serve: https://github.com/SergiioB/xe-serve
-- Quick start de xe-serve v0.14.1: https://github.com/SergiioB/xe-serve/tree/v0.14.1#quick-start
-- Benchmark oficial: https://github.com/SergiioB/xe-serve/issues/143#issuecomment-7677000046
-- CLI de Hugging Face: https://huggingface.co/docs/huggingface_hub/guides/cli
+- xe-serve v0.14.1: https://github.com/SergiioB/xe-serve/tree/v0.14.1#quick-start
+- Benchmark oficial rapido: https://github.com/SergiioB/xe-serve/issues/143#issuecomment-7677000046
+- Variante Mako Pro EXL3: https://huggingface.co/SharkQuant/Mako-Pro-Qwen4-35B-A3B-EXL3-4.17bpw
+- Variante Mako Speed EXL3: https://huggingface.co/SharkQuant/Mako-Speed-Qwen4-35B-A3B-EXL3-4.17bpw
+- Coleccion SharkQuant Mako Qwen4 Fusion: https://huggingface.co/collections/SharkQuant/sharkquant-mako-qwen4-fusion-series-6b254d8cd4b4c1d0ded8c41c
+- Metodos y resultados pareados: https://huggingface.co/SharkQuant/Swift-Qwen4-35B-A3B-EXL3-4.17bpw/blob/main/benchmarks/b70/README.md#paired-task-evaluation
+- Salidas puntuadas: https://huggingface.co/SharkQuant/Swift-Qwen4-35B-A3B-EXL3-4.17bpw/resolve/main/benchmarks/b70/xebit49-tasks.csv
+- Ajustes de esfuerzo de razonamiento: https://huggingface.co/SharkQuant/Swift-Qwen4-35B-A3B-XeBit4.9/blob/main/benchmarks/Swift-reasoning.md

@@ -2,86 +2,95 @@
 
 ## Resumen
 
-hyperNix-3.1-mini_c es un modelo de lenguaje de pequeno tamano (SLM) de aproximadamente 49 millones de parametros, desarrollado por el usuario ray0rf1re sobre el modelo base Compactbot/hypernix-3.1-mini. Se trata de un ajuste fino orientado a conversacion (chat-tune) realizado con la libreria propietaria HyperNix sobre el dataset HuggingFaceTB/smol-smoltalk (440.871 ejemplos, con perdida calculada solo sobre las respuestas del asistente). El modelo esta disenado para generar respuestas cortas y sencillas en ingles, y su interes radica en ser un ejemplo de entrenamiento desde cero (from-scratch) de un SLM con arquitectura y formato de pesos propios.
+hyperNix-3.1-mini_c es un ajuste fino conversacional (chat-tune) del modelo base Compactbot/hypernix-3.1-mini, desarrollado por el usuario ray0rf1re. Se trata de un modelo de lenguaje pequeno (SLM) de unos 48,7 millones de parametros, entrenado desde cero con la libreria propietaria HyperNix y afinado sobre el conjunto de datos HuggingFaceTB/smol-smoltalk (440.871 ejemplos) con perdida calculada solo sobre las respuestas del asistente.
 
-La arquitectura es un transformer de 8 capas con dimension de modelo de 512, 8 cabezas de atencion y 2 cabezas KV (atencion agrupada), con una longitud maxima de secuencia de 512 tokens y un vocabulario de 32.000 tokens. El modelo se distribuye en formato safetensors bajo licencia Apache 2.0, lo que permite uso comercial, y esta pensado para experimentacion y despliegue ligero mas que para tareas de alta complejidad.
+El modelo esta disenado para generar respuestas breves y sencillas en ingles, con una ventana de contexto maxima de 512 tokens. Su relevancia es principalmente experimental: demuestra el uso de la libreria HyperNix y de la arquitectura hypernix0x-v2 para entrenar modelos conversacionales desde cero con recursos muy limitados. La perdida de validacion bajo de 6,9494 (modelo sin ajustar) a 2,6645 tras el ajuste.
+
+Por su tamano y su contexto reducido, no compite con modelos de proposito general, sino que sirve como caso de estudio de entrenamiento de SLMs personalizados y como base para experimentos de ajuste conversacional en entornos con pocos recursos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (8 capas, d_model 512, 8 cabezas, 2 cabezas KV, RoPE theta 100000) |
-| Parametros totales | 48.706.048 (~49M) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer decoder-only (hypernix0x-v2), 8 capas |
+| Parametros totales | 48.706.048 (~48,7 M) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 512 tokens |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | Ingles (en) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (segun la model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (lm_head atado, no almacenado) |
+| Formato de pesos | safetensors (repo de 0,2 GB) |
+
+Detalles arquitectonicos adicionales declarados en la model card:
+
+| Parametro | Valor |
+|---|---|
+| d_model | 512 |
+| Cabezas de atencion / cabezas KV | 8 / 2 (GQA) |
+| RoPE theta | 100000 |
+| Vocabulario | 32000 |
+| Libreria | hypernix |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura transformer decoder-only con 8 capas, dimension de modelo de 512, 8 cabezas de atencion y 2 cabezas KV (atencion agrupada por grupos de 4), con RoPE de theta 100000 y un vocabulario de 32.000 tokens. La longitud maxima de secuencia es de 512 tokens. El lm_head esta atado a la matriz de embeddings, por lo que no se almacena por separado en el archivo de pesos.
+El modelo sigue una arquitectura transformer decoder-only de 8 capas con dimension de modelo 512, 8 cabezas de atencion y 2 cabezas KV (atencion con query grouping), posiciones codificadas con RoPE (theta = 100000) y un vocabulario de 32.000 tokens. La cabeza de salida (lm_head) esta atada a los embeddings y no se almacena por separado en el fichero de pesos.
 
-El entrenamiento consistio en un ajuste fino de chat sobre el modelo base Compactbot/hypernix-3.1-mini utilizando el dataset HuggingFaceTB/smol-smoltalk (440.871 ejemplos) con perdida calculada unicamente sobre los tokens del asistente. El mejor val_loss alcanzado fue 2.6645, frente a 6.9494 del modelo sin ajustar. El formato de prompt es `User: <texto>\nAssistant: <texto>`, con EOS para terminar el turno. La libreria de entrenamiento e inferencia es `hypernix`, una implementacion propia del autor (clase `BrewerModel` con `BrewerConfig`).
+El entrenamiento se realizo en dos fases: un preentrenamiento desde cero del modelo base Compactbot/hypernix-3.1-mini y un ajuste fino conversacional posterior sobre HuggingFaceTB/smol-smoltalk (440.871 ejemplos), con perdida aplicada unicamente a los turnos del asistente. El resultado del ajuste se refleja en la reduccion de la perdida de validacion de 6,9494 a 2,6645. Los datos de preentrenamiento, el numero total de tokens vistos y el uso de tecnicas como RLHF o DPO no estan disponibles en la informacion proporcionada.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles con respuestas cortas y sencillas.
-- Ajuste especifico para chat multi-turno mediante el formato `User:` / `Assistant:`.
-- Razonamiento basico y respuesta a preguntas simples, limitado por el tamano del modelo.
+- Generacion de texto en ingles con respuestas cortas y simples, coherente con su tamano de ~49 M de parametros.
+- Conversacion de un solo turno o multi-turno corto mediante el formato de prompt `User: <texto>\nAssistant: <texto>`, con EOS como fin de turno.
 - No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- Capacidad multilingue limitada al ingles (unico idioma declarado).
-- No se documentan capacidades de vision, audio ni modo de razonamiento extendido.
+- No se documenta soporte de agentes ni de razonamiento multi-paso.
+- No se documentan capacidades de vision, audio ni modo de pensamiento (etiquetas think).
+- Capacidad multilingue limitada al ingles segun la model card.
 
 ## Casos de uso
 
-- Prototipado de chatbots ligeros en ingles: el modelo puede gestionar conversaciones simples de ida y vuelta con un contexto de 512 tokens, adecuado para demos y pruebas de concepto en entornos con recursos muy limitados.
-- Experimentacion educativa en entrenamiento de SLM: sirve como caso de estudio reproducible de un pipeline completo de preentrenamiento y chat-tune con libreria propia (hypernix), util para investigadores que quieran entender el flujo de trabajo.
-- Generacion de respuestas cortas en aplicaciones embebidas: al ocupar menos de 0,2 GB en disco y ~49M de parametros, puede desplegarse en dispositivos con poca memoria para tareas de autocompletado o respuesta breve.
-- Evaluacion de tecnicas de ajuste con perdida solo en el asistente: el modelo documenta val_loss antes y despues del ajuste (6.9494 frente a 2.6645), lo que lo convierte en una referencia para comparar estrategias de fine-tuning.
-- Filtrado o clasificacion de texto sencilla en ingles: con prompts bien acotados y respuestas cortas, puede usarse para tareas de etiquetado binario o extraccion simple, siempre que no se requiera precision alta.
-- Base para experimentos de destilacion o continuacion de entrenamiento: al ser un modelo pequeno con licencia Apache 2.0, puede servir como punto de partida para fine-tuning adicional en dominios concretos en ingles.
+- Prototipado de asistentes conversacionales minimos: el modelo puede servir como base para experimentar con pipelines de chat en ingles donde las respuestas cortas sean suficientes, gracias a su formato de prompt simple y a su tamano reducido.
+- Educacion e investigacion sobre entrenamiento desde cero: util para estudiar el efecto del ajuste conversacional con perdida solo en el asistente sobre un modelo base de ~49 M de parametros, comparando la perdida de validacion antes y despues (6,9494 frente a 2,6645).
+- Pruebas de la libreria HyperNix: el snippet de carga incluido en la model card permite integrar el modelo en flujos de evaluacion propios de la libreria `hypernix.training.brewer`.
+- Generacion de respuestas breves en entornos con recursos muy limitados: al ocupar 0,2 GB en safetensors, puede ejecutarse en CPU o en GPU de gama baja para tareas de demostracion y pruebas de integracion.
+- Evaluacion de tecnicas de cuantizacion y despliegue en modelos pequenos: sirve como banco de pruebas para medir latencia y calidad en inferencia local antes de escalar a modelos mayores.
+- Generacion de texto de relleno o completado de dialogos sinteticos en ingles: adecuado para crear datos de ejemplo en pipelines de pruebas donde no se requiere alta calidad linguistica.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento documentado es el val_loss del ajuste de chat: 2.6645 tras el fine-tuning frente a 6.9494 del modelo base sin ajustar, sobre el dataset smol-smoltalk.
+No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento declarado es la perdida de validacion tras el ajuste: 2,6645, frente a 6,9494 del modelo base sin ajustar.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en precision completa (fp32, ~195 MB de pesos) y alrededor de 100 MB en fp16/bf16; el modelo cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090, etc.) o incluso CPU; no requiere A100 ni H100.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU con al menos 1 GB de VRAM, y tambien en CPU.
-- Opciones de despliegue: la model card solo documenta inferencia mediante la libreria `hypernix` (`BrewerModel` + `safetensors.torch.load_file`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: inferior a 1 GB en precision completa (48,7 M de parametros, ~0,2 GB de pesos en safetensors); aun menor con cuantizacion, aunque no se documentan formatos de cuantizacion soportados.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; el modelo cabe holgadamente en tarjetas como RTX 3060, RTX 4090 o incluso en CPU.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer y tambien en CPU.
+- Opciones de despliegue: la model card solo documenta la carga mediante la libreria `hypernix` (`BrewerModel` y `BrewerConfig`) y `safetensors`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| hyperNix-3.1-mini_c | ~49M | 512 | Ingles | Apache 2.0 | Hugging Face (58 descargas) |
-| SmolLM-135M | 135M | 2048 | Ingles | Apache 2.0 | Hugging Face |
-| Qwen2.5-0.5B | 494M | 32.768 | Multiidioma | Apache 2.0 | Hugging Face |
-| TinyLlama-1.1B | 1.1B | 2048 | Ingles | Apache 2.0 | Hugging Face |
+No se dispone de datos de benchmarks ni de comparativas publicadas en la informacion proporcionada. Como referencia estructural, el modelo tiene ~48,7 M de parametros y 512 tokens de contexto, lo que lo situa en la categoria de SLMs experimentales muy por debajo de modelos conversacionales de proposito general. No se indican alternativas comparables concretas.
 
-Los modelos comparables son de mayor tamano y con contexto mas amplio; hyperNix-3.1-mini_c destaca por su tamano minimo (~49M) y por usar una libreria y formato propios, lo que reduce su interoperabilidad con el ecosistema estandar. No se dispone de benchmarks comparativos publicados para este modelo.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| hyperNix-3.1-mini_c | ~48,7 M | 512 | Apache 2.0 | Hugging Face (68 descargas) |
+| Alternativas comparables | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Tamano muy reducido (~49M de parametros): el propio autor advierte que deben esperarse respuestas cortas y simples; no es adecuado para razonamiento complejo, matematicas avanzadas ni codigo.
-- Contexto muy limitado (512 tokens): no soporta conversaciones largas ni documentos extensos.
-- Solo ingles: no hay soporte multilingue documentado.
-- Riesgo de alucinacion alto por la capacidad limitada del modelo; no debe usarse en aplicaciones donde la precision factual sea critica.
-- Sesgos conocidos: no disponibles, pero al entrenarse sobre smol-smoltalk hereda los sesgos de ese dataset.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la libreria `hypernix` es propia del autor y su soporte y mantenimiento no estan garantizados.
-- Interoperabilidad limitada: el modelo requiere la libreria `hypernix` para cargarse; no hay conversion documentada a GGUF ni soporte en frameworks estandar (vLLM, llama.cpp, Ollama).
-- El lm_head esta atado y no se almacena en el archivo de pesos, lo que exige cargar con `strict=False` y reconstruir la cabeza desde la configuracion.
-- Modelo con muy pocas descargas (58) y un solo like: no hay validacion comunitaria ni evaluaciones independientes.
+- Tamano muy reducido (~49 M de parametros): el propio autor advierte que deben esperarse respuestas cortas y simples.
+- Ventana de contexto de solo 512 tokens, insuficiente para conversaciones largas o documentos extensos.
+- Entrenado y documentado unicamente en ingles; no hay evidencia de capacidades multilingues.
+- Riesgo elevado de alucinacion y de respuestas incoherentes en tareas de razonamiento, codigo o matematicas, dado el tamano y los datos de ajuste.
+- Sesgos desconocidos: no se documenta analisis de sesgos ni composicion detallada del dataset de preentrenamiento.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base y la libreria HyperNix son de terceros; conviene revisar sus condiciones.
+- Dependencia de la libreria `hypernix` para la carga del modelo; no hay pesos en formatos estandar como GGUF.
+- No apto para produccion en tareas que requieran fiabilidad, precision factual o contexto largo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ray0rf1re/hyperNix-3.1-mini_c
+- Modelo en Hugging Face: https://huggingface.co/ray0rf1re/hyperNix-3.1-mini_c
 - Modelo base: https://huggingface.co/Compactbot/hypernix-3.1-mini
-- Dataset smol-smoltalk: https://huggingface.co/datasets/HuggingFaceTB/smol-smoltalk
-- Dataset smol-smoltalk2: https://huggingface.co/datasets/HuggingFaceTB/smoltalk2
+- Dataset de ajuste: https://huggingface.co/datasets/HuggingFaceTB/smoltalk
+- Dataset adicional: https://huggingface.co/datasets/HuggingFaceTB/smoltalk2
+- Banner del modelo: https://huggingface.co/ray0rf1re/hyperNix-3.1-mini_c/resolve/main/banner.png
