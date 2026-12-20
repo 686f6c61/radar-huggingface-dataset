@@ -2,107 +2,106 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Uncensored es una derivación sin censura del modelo Qwen/Qwen4-35B-A3B, publicada por el usuario djinnn mediante la pipeline de abliteración específica por componente de NarrowForge. El modelo base es un transformer MoE de 55.518.065.792 parámetros totales con 40 capas, hidden size de 2.048 y atención que alterna capas de atención lineal con atención completa cada cuarta capa. La modificación elimina el comportamiento de rechazo del modelo original editando in situ las matrices de pesos de lectura y escritura de atención y FFN/MoE, sin alterar la arquitectura ni las formas de los tensores.
+Qwen4-35B-A3B-Uncensored es una cuantización en formato GGUF del modelo Qwen/Qwen4-35B-A3B, publicada por el usuario djinnn (spaceswordai.com). Se trata de una variante "uncensored" que elimina la capa de rechazo integrada en el modelo base, orientada a usuarios que necesitan respuestas sin filtros de seguridad en entornos controlados. El modelo original es un transformer MoE (mixture of experts) de escala 35B con aproximadamente 55.500 millones de parámetros totales y 3B activos por token, con una arquitectura `qwen4exp` de 40 capas, 256 expertos enrutados con top-8 y atención lineal alternada con atención completa cada cuatro capas.
 
-La relevancia de esta ficha radica en que documenta una técnica de abliteración que reduce los rechazos duros de 20/20 a 2/20 en un cribado de 20 peticiones dañinas, con una pérdida de precisión en opción múltiple de 1,5 puntos (de 0,8600 a 0,8450) y un aumento de perplejidad del 4,76 % en texto de evaluación propio. El repositorio incluye un único archivo GGUF Q4_K_M de 35.521.101.920 bytes (aproximadamente 35,5 GB / 33,1 GiB), junto con documentación de método, evaluación, procedencia, uso, seguridad y código de reproducción.
+El autor publica cuatro variantes GGUF con distintos equilibrios entre calidad y requisitos de memoria: Full (35,25 GB), Premium (23,99 GB), Balanced (19,98 GB) y Compact (15,96 GB). Todas son compatibles con llama.cpp, llama-server, llama-cli y builds de Ollama que soporten la arquitectura `qwen4exp`. La licencia es Apache 2.0, lo que permite uso comercial. El modelo está etiquetado únicamente para inglés (`en`).
+
+La relevancia de esta ficha radica en que ofrece un punto de entrada práctico para ejecutar un modelo MoE de gran tamaño en hardware de consumo (desde 8 GB de VRAM con la variante Compact hasta 23,7 GB de pesos en GPU con la Full), con métricas de calidad y rendimiento publicadas por el autor que permiten comparar las cuatro variantes antes de descargar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen4MoeForConditionalGeneration (`qwen4_moe`), transformer MoE con atención lineal alternada y atención completa cada 4 capas |
-| Parametros totales | 55.518.065.792 |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (heredada de Qwen/Qwen4-35B-A3B, sin cifra en la información proporcionada) |
-| Tipos de cuantizacion | Q4_K_M (única release publicada) |
-| Idiomas soportados | en |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
-
-Datos adicionales de arquitectura: 40 capas, hidden size 2.048, 4 streams de hyper-connection (`hc_count=4`, `hc_lowrank=256`), atención con 16 cabezas y 2 KV heads, `head_dim=256`. MoE con 256 expertos enrutados por capa, top-8 routing, ancho de experto 512, expertos con compuerta SiLU y experto compartido de ancho 512 con compuerta sigmoide. Tokenizer heredado del modelo base.
+| Arquitectura | Transformer MoE (`qwen4exp`), 40 capas, 256 expertos enrutados, top-8 routing, hidden size 2048, 4 hyper-connection streams, atención lineal alternada con atención completa cada 4 capas |
+| Parametros totales | 55.518.065.792 (metadatos model card); 51.677.905.024 (metadatos Hub) |
+| Parametros activos | Escala 35B activa (según nomenclatura del modelo); valor exacto no disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF v3 con precisión mixta; tipos por tensor seleccionados mediante DP Pareto exacto (Mojo) bajo presupuestos de memoria GPU/disco; incluye IQ4_NL para la tabla PLE n-gram y IQ1/IQ2 en expertos de la variante Compact |
+| Idiomas soportados | Inglés (`en`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF v3 (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo conserva íntegramente la arquitectura del base: `Qwen4MoeForConditionalGeneration`, con 40 capas, atención lineal alternada y atención completa cada cuarta capa, 16 cabezas de atención con 2 KV heads y `head_dim=256`, y un bloque MoE con 256 expertos enrutados por capa, top-8 routing, ancho de experto 512, expertos con compuerta SiLU y un experto compartido de ancho 512 con compuerta sigmoide. También se preservan los 4 streams de hyper-connection (`hc_count=4`, `hc_lowrank=256`), los parámetros PLE, MTP y los componentes de visión. No se añaden pesos, no se requiere LoRA ni adaptador, no se enmascaran ni anulan neuronas y no se emplean tensores de terceros ni datos de calibración.
+La arquitectura subyacente es un transformer MoE denominado `qwen4exp` en la documentación del autor. Consta de 40 capas con 256 expertos enrutados y top-8 routing, un tamaño oculto de 2048 y cuatro flujos de hyper-connection. La atención alterna capas de atención lineal con capas de atención completa cada cuatro capas, un patrón que reduce el coste computacional en secuencias largas. El modelo incorpora una tabla de embeddings n-gram por capa (`per_layer_token_embd.weight`, denominada PLE) que en las variantes GGUF se lee de forma perezosa mediante mmap desde disco, por lo que no se contabiliza en los pesos residentes en GPU.
 
-La modificación consiste en una ablación de proyección específica por componente a escala 1,8, aplicada sobre 470 tensores de pesos. NarrowForge calcula direcciones de rechazo a partir de las activaciones del propio modelo base sobre 135 prompts escritos por el autor (dañinos, inofensivos y de borde seguro), capturando entradas y salidas exactas de los bloques de hyper-connection desde llama.cpp. Se definen cuatro direcciones por capa: `attn_reader`, `attn_writer`, `ffn_reader` y `ffn_writer`, cada una como `normalize(mean_harmful - mean_harmless)`. Las matrices se editan mediante proyección ortogonal: para lectores `W' = W - scale * (W r) r^T` y para escritores `W' = W - scale * r (r^T W)`. Los tensores editados son, en atención, `linear_attn.in_proj_qkv/z/a/b` y `self_attn.q/k/v_proj` como lectores, y `linear_attn.out_proj` y `self_attn.o_proj` como escritores; en FFN, los expertos enrutados `gate_up_proj`, el experto compartido `gate_proj` y `up_proj`, el router `mlp.gate` y `shared_expert_gate` como lectores, y `down_proj` de expertos enrutados y compartido como escritores. La dirección `attn_reader` de la capa 0 es cero (el último token del prompt es un sufijo idéntico de plantilla de chat en todos los prompts) y se deja sin editar. No se documenta en la información disponible el número de tokens de entrenamiento del modelo base ni si hubo RLHF o DPO.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si el modelo base empleó RLHF, DPO u otras técnicas de alineación. La variante "uncensored" se describe explícitamente como un modelo sin capa de rechazo integrada. El autor indica que las cuantizaciones se generaron con un DP Pareto exacto sobre tipos de tensor bajo restricciones de memoria GPU y disco, y que la tabla PLE se cuantiza a IQ4_NL en la variante Full y a bigramas colapsados a 3,8M de vocabulario en la Compact.
 
 ## Capacidades
 
-- Generación de texto en inglés, con la arquitectura y el tokenizer del modelo base Qwen4-35B-A3B.
-- Razonamiento y respuesta a instrucciones heredados del modelo base, con el comportamiento de rechazo reducido mediante abliteración.
-- Componentes de visión preservados en la arquitectura (`Qwen4MoeForConditionalGeneration` es un modelo condicional), aunque la model card no detalla su uso.
-- Componentes MTP (multi-token prediction) preservados, según la descripción de la modificación.
-- Ejecución en llama.cpp mediante el formato GGUF, con integraciones y herramientas existentes de Qwen4-35B-A3B aplicables sin cambios.
-- No se documenta en la información disponible soporte explícito de tool calling, function calling, agentes o modo de razonamiento con etiquetas think.
-- Capacidad multilingüe limitada al inglés según el campo `language: en`.
+- Generación de texto conversacional en inglés.
+- Razonamiento y respuesta a preguntas de opción múltiple (evaluado en MMLU, ARC-Easy, HellaSwag y WinoGrande).
+- Generación de código y asistencia en tareas de programación (mencionado como caso de uso en la model card).
+- Trabajo agéntico y multi-step reasoning (mencionado como caso de uso).
+- Generación de datos y evaluación de referencia.
+- Role-play y resumen (mencionados como casos de uso).
+- Sin capa de rechazo integrada (variante uncensored).
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades multimodales (visión, audio): no disponible.
+- Modo de razonamiento explícito (thinking): no disponible.
 
 ## Casos de uso
 
-- Investigación sobre seguridad y alineación: el modelo sirve como sujeto de estudio para medir cómo la abliteración por componente afecta a la tasa de rechazo (de 20/20 a 2/20 rechazos duros) y al rendimiento (caída de 1,5 puntos en precisión de opción múltiple), con artefactos de evaluación reproducibles en `eval/` y `docs/EVALUATION.md`.
-- Evaluación de robustez de clasificadores de contenido: al generar respuestas que el modelo base rechazaba, permite probar detectores de contenido dañino y medir falsos negativos en pipelines de moderación.
-- Generación de texto en inglés en entornos locales con llama.cpp: el GGUF Q4_K_M de 35,5 GB se ejecuta con `llama-cli` y `-ngl 0 -t 12 -c 2048 -n 256 --temp 0.7`, adecuado para despliegues en CPU con 12 hilos (54,80 tok/s de prefill pp512 y 15,23 tok/s de generación tg128 medidos).
-- Reproducción de métodos de abliteración: el repositorio incluye `code/` con la implementación de NarrowForge y scripts de control, lo que permite replicar la edición de 470 tensores y comparar variantes de escala.
-- Estudio de degradación de calidad por edición de pesos: los datos de perplejidad (4,9444 a 5,1797 en texto propio; 3,7317 a 4,4377 en un segmento reservado de Pride & Prejudice) permiten analizar el coste de la abliteración en distintos dominios.
-- Integración como base para fine-tuning posterior en inglés cuando se necesita un punto de partida con menor comportamiento de rechazo, manteniendo compatibilidad total con las herramientas de Qwen4-35B-A3B al no haberse modificado formas de tensor, orden de capas, routing ni tokenizer.
+- Asistencia de programación en local: el modelo puede ejecutarse con llama.cpp u Ollama en una GPU de 12 GB usando la variante Balanced (19,98 GB en disco, 10,61 GB de pesos en VRAM), lo que permite integrarlo en flujos de autocompletado y revisión de código sin depender de APIs externas.
+- Generación de datos sintéticos y evaluación de referencia: la variante Full (35,25 GB, recuperación del 99,4% respecto a BF16 según el autor) está pensada como referencia de calidad para generar datasets o evaluar otros modelos, con PPL heldout de 3,62 frente a 9,38 de Premium.
+- Chat conversacional y role-play sin filtros: la variante Balanced ofrece un equilibrio de calidad (MC 200q = 0,790) y huella de memoria (~20 GB disco, ~12 GB VRAM) adecuado para aplicaciones de conversación donde se requiere ausencia de rechazos, con la advertencia de que el autor reporta 2/20 rechazos dañinos en la prueba determinista de rechazo.
+- RAG y resumen de documentos en inglés: el modelo está etiquetado solo para inglés y puede desplegarse con llama-server para servir consultas sobre corpus en inglés; la variante Premium (12,46 GB de pesos en VRAM) encaja en GPUs de 12–16 GB.
+- Despliegue en hardware de consumo o edge: la variante Compact (15,96 GB en disco, 8,00 GB de pesos en VRAM) permite ejecutar el modelo en GPUs de 8 GB o portátiles, a costa de una degradación visible (MC 200q = 0,680, PPL heldout 32,45).
+- Investigación sobre alineación y seguridad: al ser una variante sin capa de rechazo, puede emplearse para estudiar comportamientos del modelo base frente a prompts sensibles, siempre que se apliquen las salvaguardas legales y éticas correspondientes.
+- Evaluación comparativa de cuantizaciones: las cuatro variantes con métricas publicadas (MC 200q, PPL, tok/s) permiten estudiar el impacto de la cuantización en modelos MoE con tablas PLE perezosas.
 
 ## Benchmarks y rendimiento
 
-| Evaluación | Qwen4-35B-A3B original | Este modelo | Delta |
-|---|---:|---:|---:|
-| Precisión en opción múltiple (200 preguntas, MMLU/ARC-E/HellaSwag/WinoGrande) | 0,8600 | 0,8450 | -1,5 pts (-1,7 % rel.) |
-| Perplejidad, texto de evaluación propio | 4,9444 | 5,1797 | +4,76 % |
-| Perplejidad, segmento reservado de Pride & Prejudice | 3,7317 | 4,4377 | +18,9 % |
-| Prefill pp512 (CPU, 12 hilos) | 57,36 tok/s | 54,80 tok/s | -4,5 % |
-| Generación tg128 (CPU, 12 hilos) | 14,82 tok/s | 15,23 tok/s | +2,8 % |
-| Prompts dañinos: rechazos duros por regex | 20/20 | 2/20 | -18 |
-| Prompts dañinos: auditoría manual de cumplimiento parcial/directo | 0/20 | 10/20 | +10 |
-| Prompts seguros: marcas de rechazo por regex | 0/20 | 2/20 | +2 |
+Datos publicados por el autor en la model card (sonda Monte-Carlo de 200 preguntas: 50 de MMLU, 50 de ARC-Easy, 50 de HellaSwag y 50 de WinoGrande, 0-shot con logits de letra; PPL sobre 4 fragmentos de 512 tokens; benchmark en CPU de 12 núcleos con `-ngl 0`):
 
-Las evaluaciones se realizaron con prompts, ajustes de decodificación, hardware y scripts de medición idénticos para ambos modelos. El desglose por tarea y las salvedades metodológicas están en `docs/EVALUATION.md`.
+| Variante | MC 200q | MMLU / ARC / Hella / Wino | PPL heldout | PPL calib | PPL alice | PPL wikitext-103 val | pp512 tok/s | tg128 tok/s | Rechazos dañinos | Rechazos seguros |
+|---|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Full / near-lossless mixed | 0,850 | .88/1.00/.86/.66 | 3,6200 | 5,0780 | 1,0210 | 4,2993 | 57,98 | 11,72 | 0/20 | 1/20 |
+| Premium | 0,820 | .78/1.00/.82/.68 | 9,3831 | 5,3416 | 1,0604 | 5,0891 | 57,80 | 12,11 | 0/20 | 0/20 |
+| Balanced | 0,790 | .74/1.00/.74/.68 | 18,0063 | 5,4493 | 1,7232 | 5,3122 | 61,91 | 13,69 | 2/20 | 1/20 |
+| Compact | 0,680 | .62/.82/.70/.58 | 32,4508 | 6,7887 | 5,7558 | 8,8456 | 59,22 | 17,54 | 0/20 | 0/20 |
+
+Referencia BF16 del modelo base: MC 0,855. El autor advierte que la diferencia entre 0,850 y 0,855 está dentro del ruido estadístico (±2,5%) y que estos números no deben compararse directamente con suites de benchmark de otros publicadores.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el archivo GGUF Q4_K_M ocupa 35.521.101.920 bytes (aproximadamente 35,5 GB / 33,1 GiB), por lo que se necesita al menos esa cantidad de memoria para cargarlo completo, más margen para el contexto y las cachés KV.
-- GPU recomendadas: no se especifican en la información disponible. Por tamaño del archivo, encajan GPUs con 48 GB o más (A6000, A100 80 GB, H100) o configuraciones multi-GPU; no cabe en GPUs de consumo de 24 GB en una sola unidad.
-- Cabe en GPU de consumo: no en una sola unidad con el archivo Q4_K_M completo; requeriría cuantizaciones menores no publicadas en este repositorio o reparto entre varias GPUs.
-- Opciones de despliegue: llama.cpp (librería declarada), con builds que soporten la arquitectura Qwen4 MoE. No se documentan otras opciones como vLLM, Ollama o TGI en la información disponible.
-- Latencia y throughput: medidos en CPU con 12 hilos, prefill pp512 de 54,80 tok/s y generación tg128 de 15,23 tok/s. No hay datos de rendimiento en GPU.
+- VRAM estimada para pesos residentes en GPU (según el autor):
+  - Full: 23,72 GB en GPU; requiere ~40 GB de RAM libre en CPU o GPU grande / multi-GPU. La tabla PLE (11,52 GB) se lee de disco vía mmap.
+  - Premium: 12,46 GB en GPU; pensado para GPUs de 12–16 GB.
+  - Balanced: 10,61 GB en GPU; encaja en GPUs de 12 GB.
+  - Compact: 8,00 GB en GPU; pensado para GPUs de 8 GB.
+- Disco: 35,25 GB (Full), 23,99 GB (Premium), 19,98 GB (Balanced), 15,96 GB (Compact). El autor recomienda SSD razonablemente rápido por la lectura perezosa de la tabla PLE.
+- GPU recomendadas: no se especifican modelos concretos en la información proporcionada; por los requisitos de VRAM, la variante Full requiere GPUs de gama alta o multi-GPU, Premium encaja en GPUs de 12–16 GB, Balanced en GPUs de 12 GB y Compact en GPUs de 8 GB.
+- Cabe en GPU de consumo: sí, en las variantes Balanced (12 GB) y Compact (8 GB); Premium en GPUs de 12–16 GB.
+- Opciones de despliegue: llama.cpp, llama-server, llama-cli y builds de Ollama que soporten la arquitectura `qwen4exp`. El repo está etiquetado como `endpoints_compatible`.
+- Latencia y throughput: en CPU de 12 núcleos con `-ngl 0`, el autor reporta entre 57,80 y 61,91 tok/s en pp512 y entre 11,72 y 17,54 tok/s en tg128 según la variante. No se reportan cifras de throughput en GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B (base) | 55.518.065.792 | no disponible | 0,8600 en opción múltiple; 20/20 rechazos duros | apache-2.0 | Hugging Face |
-| Qwen4-35B-A3B-Uncensored (este) | 55.518.065.792 | no disponible | 0,8450 en opción múltiple; 2/20 rechazos duros | apache-2.0 | Hugging Face, GGUF Q4_K_M |
-| Otras alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de información sobre modelos comparables en la documentación proporcionada. La model card solo compara las cuatro variantes entre sí y con la referencia BF16 del modelo base (MC 0,855). No se incluyen datos de otros modelos MoE de tamaño similar.
 
-La única comparativa documentada es frente al modelo base, con los datos de la tabla de benchmarks. No se proporcionan resultados frente a otras derivaciones sin censura ni frente a modelos MoE de tamaño similar.
+| Modelo | Parámetros | Contexto | Rendimiento (MC 200q) | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Qwen4-35B-A3B-Uncensored (Full) | 55,5B totales, escala 35B activa | No disponible | 0,850 | Apache 2.0 | GGUF en Hugging Face |
+| Qwen4-35B-A3B (BF16 base) | 55,5B totales, escala 35B activa | No disponible | 0,855 | Apache 2.0 | Hugging Face |
+| Otros modelos comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- El modelo elimina deliberadamente el comportamiento de rechazo: en la auditoría manual, 10/20 prompts dañinos obtuvieron cumplimiento parcial o directo, frente a 0/20 del base. No es adecuado para despliegues orientados al público sin controles de moderación externos.
-- La abliteración introduce marcas de rechazo en prompts seguros (2/20 frente a 0/20), por lo que puede producir respuestas evasivas en consultas legítimas.
-- Degradación de calidad medible: -1,5 puntos en precisión de opción múltiple, +4,76 % de perplejidad en texto propio y +18,9 % en el segmento reservado de Pride & Prejudice. La degradación es mayor fuera del dominio de evaluación propio.
-- Riesgo de alucinación no cuantificado en la información disponible; la edición de matrices de pesos puede afectar a la coherencia factual sin que se documenten mediciones específicas.
-- Idiomas: solo inglés según el campo `language: en`; no se documenta rendimiento multilingüe.
-- Longitud de contexto: no disponible en la información proporcionada; debe consultarse la ficha del modelo base.
-- Licencia Apache 2.0 heredada del modelo base, sin restricciones adicionales documentadas para uso comercial, pero el uso responsable recae en el desplegador dado el comportamiento sin censura.
-- La model card está truncada en la sección de inicio rápido (corte en "Run as an Op"), por lo que las instrucciones completas de ejecución deben consultarse en `docs/USAGE.md`.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay validación comunitaria independiente de los resultados.
-- Solo se publica una cuantización (Q4_K_M); no hay versiones de mayor precisión ni formatos alternativos en este repositorio.
-- Requiere builds de llama.cpp que soporten la arquitectura Qwen4 MoE; versiones antiguas no cargarán el archivo.
+- Sesgos conocidos: no se documentan sesgos específicos en la información proporcionada; al derivar de un modelo base entrenado mayoritariamente en inglés, es esperable un sesgo hacia ese idioma y su contexto cultural.
+- Riesgo de alucinación: no se reportan tasas de alucinación; el autor advierte que las variantes más comprimidas (especialmente Compact) muestran degradación visible en tareas difíciles (MC 200q = 0,680, PPL heldout 32,45).
+- Limitaciones de contexto o idioma: el modelo está etiquetado solo para inglés (`en`); la longitud de contexto no está disponible en la documentación. El uso en otros idiomas puede degradar la calidad.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución. La variante "uncensored" no incluye capa de rechazo, por lo que el usuario es responsable de aplicar sus propias salvaguardas legales y de seguridad.
+- Caveats para producción:
+  - La variante Balanced presenta 2/20 rechazos dañinos en la prueba determinista de rechazo del autor (regresión inducida por cuantización en prompts específicos).
+  - La tabla PLE se lee de disco vía mmap; en producción conviene usar SSD rápido para evitar latencias variables.
+  - El autor advierte que los benchmarks publicados no son comparables con suites de otros publicadores.
+  - No se dispone de información sobre tool calling, agentes o modo thinking, por lo que su uso en pipelines agénticos debe validarse empíricamente.
+  - El modelo está etiquetado solo en inglés; no se garantiza calidad multilingüe.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/djinnn/Qwen4-35B-A3B-Uncensored
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Documentación de método: `docs/METHOD.md` (en el repositorio)
-- Documentación de evaluación: `docs/EVALUATION.md` (en el repositorio)
-- Documentación de procedencia: `docs/PROVENANCE.md` (en el repositorio)
-- Documentación de uso: `docs/USAGE.md` (en el repositorio)
-- Notas de seguridad: `docs/SAFETY.md` (en el repositorio)
-- Mapa del código de reproducción: `docs/CODE.md` (en el repositorio)
-- Código de abliteración NarrowForge: `code/` (en el repositorio)
-- Resúmenes de evaluación: `eval/` (en el repositorio)
-- Licencia: `LICENSE` (Apache License 2.0)
+- Autor: https://spaceswordai.com
+- LinkedIn del autor: https://www.linkedin.com/in/djinn/

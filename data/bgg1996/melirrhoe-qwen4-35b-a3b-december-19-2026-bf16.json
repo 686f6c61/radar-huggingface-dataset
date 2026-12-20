@@ -1,0 +1,58 @@
+{
+  "schema": 2,
+  "id": "bgg1996/Melirrhoe-Qwen4-35B-A3B-December-19-2026-BF16",
+  "slug": "bgg1996-melirrhoe-qwen4-35b-a3b-december-19-2026-bf16",
+  "author": "bgg1996",
+  "url": "https://huggingface.co/bgg1996/Melirrhoe-Qwen4-35B-A3B-December-19-2026-BF16",
+  "created_at": "2026-12-20T03:55:30.000Z",
+  "updated_at": "2026-12-20T04:26:35.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "qwen4_exp",
+    "en",
+    "base_model:Qwen/Qwen4-35B-A3B",
+    "base_model:finetune:Qwen/Qwen4-35B-A3B",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 5,
+  "trending_score": 0,
+  "parameters": 56823261843,
+  "parameters_human": "56.82B",
+  "storage_bytes": 113664292586,
+  "storage_human": "113.7 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen4-35B-A3B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Best NFT Marketplaces 2026: 10 NFT Platforms Compared",
+      "url": "https://blockchaindose.com/best-nft-marketplace/",
+      "snippet": "Apr 28, 2026 · The best NFT marketplaces and NFT platforms in 2026 by use case: trading, art, music, memberships, auctions and …Read more"
+    },
+    {
+      "title": "Top 7 NFT Marketplace Solutions to Launch in 2026 - 4ire",
+      "url": "https://4irelabs.com/articles/top-9-nft-marketplace-solutions/",
+      "snippet": "Oct 1, 2026 · Verified, still-active NFT marketplace vendors for 2026: white-label vs SaaS vs custom, key features, and how to …Read more"
+    }
+  ]
+}

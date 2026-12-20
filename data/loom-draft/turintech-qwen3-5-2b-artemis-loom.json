@@ -5,7 +5,7 @@
   "author": "loom-draft",
   "url": "https://huggingface.co/loom-draft/turintech-Qwen3.5-2B-Artemis-loom",
   "created_at": "2026-12-17T04:43:14.000Z",
-  "updated_at": "2026-12-18T11:48:08.000Z",
+  "updated_at": "2026-12-19T17:11:29.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -21,7 +21,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 20,
+  "downloads_30d": 33,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

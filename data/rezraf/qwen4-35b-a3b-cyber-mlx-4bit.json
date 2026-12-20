@@ -5,7 +5,7 @@
   "author": "rezraf",
   "url": "https://huggingface.co/rezraf/Qwen4-35B-A3B-Cyber-MLX-4bit",
   "created_at": "2026-12-14T06:00:51.000Z",
-  "updated_at": "2026-12-19T09:17:18.000Z",
+  "updated_at": "2026-12-19T14:44:19.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -34,7 +34,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 82,
+  "downloads_30d": 138,
   "trending_score": 0,
   "parameters": 47349444099,
   "parameters_human": "47.35B",

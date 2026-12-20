@@ -152,44 +152,6 @@ El modelo base es un transformer encoder-decoder de estilo T5/UL2 con mezcla de 
 
 La relevancia de este adaptador es concreta: convierte un modelo base de producción sin interfaz de chat en un modelo capaz de alternar entre respuesta en texto, llamada a herramienta y silencio, con licencia Apache 2.0. Ahora bien, el propio autor lo etiqueta como checkpoint de investigación y no como un agente desatendible: el adaptador pasa el 61% de sus pruebas de comportamiento y falla en el escenario que motivó su desarrollo.
 
-## Especificaciones técnicas
-
-| Parametro | Valor |
-|---|---|
-| Arquitectura | Adaptador LoRA sobre transformer encoder-decoder estilo T5/UL2 con mezcla de expertos dispersa (MoE) |
-| Parametros totales | 34,35B en el modelo base; adaptador LoRA de rango 16 y alfa 16 |
-| Parametros activos | ~0,6B por token (top-8 de 512 expertos por capa MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | bf16 en el adaptador y en los pesos fusionados; existe una variante NVFP4 de terceros (ProCreations). No se documentan GGUF ni GPTQ/AWQ oficiales |
-| Idiomas soportados | en (inglés) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT); el repositorio ocupa 0,0 GB |
-| Modelo base | yandex/AliceAI-T5-35B-A0.6B |
-| Encoder / decoder | 16 capas de encoder y 12 capas de decoder |
-| Vocabulario | 135.040 tokens |
-| Dimensión oculta | 1.536 (según aimodels.fyi) |
-| Enrutado MoE | top-8 sobre 512 expertos por capa |
-| Autores | kaivoss (adaptador); Yandex (modelo base) |
-| Librería | peft (compatible con transformers) |
-| Fecha de publicación | 2026-09-30 (actualizado el 2026-10-01) |
-
-## Arquitectura y entrenamiento
-
-El adaptador se aplica sobre un modelo base MoE encoder-decoder. La entrada se construye en un marco UL2: el encoder recibe `[_S_]` seguido de marcadores de rol en texto plano (`<|system|>`, `<|user|>`, `<|assistant|>`, `<|tool|>`) y termina en `<|assistant|><SPAN#0>`; el decoder arranca con `<s><SPAN#0>` y genera el turno hasta `</s>`. El razonamiento se renderiza únicamente para el turno que se está prediciendo, dentro de etiquetas `<think>`, y las llamadas a herramientas usan el formato `<tool_call>nombre<arg_key>k</arg_key><arg_value>v</arg_value></tool_call>`. Las herramientas se declaran en el mensaje de sistema en formato GLM, generado por `glm_tools.py`. Una respuesta vacía se representa simplemente como `</s>`, lo que da al modelo la capacidad explícita de no contestar.
-
-El entrenamiento se hizo sobre tres conjuntos de datos: kaivoss/UltraData-SFT-Agent-2609-GLM53-20k, openbmb/UltraData-SFT-2605 y HuggingFaceTB/smoltalk. No se especifica el número total de tokens ni la composición exacta del mezclado, y tampoco se documenta si hubo RLHF, DPO u otra fase de alineamiento: no disponible. La v2 corrige tres problemas identificados en la v1: primero, la v1 usaba tokens delimitadores (`[INST_START]`, `[REPLY_END]`, `[SYSTEM_*]`, `[TOOL_RESULT_*]`) cuyos embeddings son marcadores no entrenados en el modelo base, idénticos al token no usado `<SPAN#5000>`; como el LoRA sobre atención no puede enseñar embeddings, la v2 emplea únicamente tokens que el modelo base sí entrenó. El repositorio incluye `placeholder_ids.json` con los 5.832 tokens marcador y una prueba unitaria que falla si el formato de chat usa alguno. Segundo, la v1 estaba desequilibrada: fuera del subconjunto de Tool-Use, aproximadamente el 98% de los turnos de entrenamiento eran llamadas a herramientas; la v2 mezcla chat plano, casos con herramientas presentes pero innecesarias e instrucciones del tipo "no uses herramientas". Tercero, el shim de servicio de la v1 usaba decodificación voraz (temperatura 0) y entraba en bucles; el de la v2 muestrea, fusiona llamadas duplicadas, limita el número de llamadas paralelas y evita que un turno continúe en boca del usuario.
-
-## Capacidades
-
-- Generación de texto conversacional en inglés, con formato de turnos multi-rol mediante plantilla de chat propia (`chat_template.jinja`).
-- Razonamiento explícito en modo thinking: el modelo puede emitir un bloque `<think>...</think>` antes del contenido final.
-- Tool calling y function calling en formato GLM, con argumentos estructurados mediante `<arg_key>` y `<arg_value>`.
-- Decisión de respuesta: distingue entre tres comportamientos (llamada a herramienta, respuesta en texto o turno vacío), evaluada al 90% de acierto sobre turnos reales reservados de agente.
-- Capacidad de no responder: un turno vacío se codifica como `</s>`, lo que permite al modelo abstenerse en lugar de inventar contenido.
-- Decodificación limpiada: el repositorio incluye `alice_chat.py` con `clean_decode` y `parse_output` para separar razonamiento, contenido y llamadas a herramientas.
-- Capacidades multilingües: limitadas a inglés según la model card y las etiquetas del repositorio.
-- Capacidades de visión o audio: no disponibles.
-
 ## Casos de uso
 
 - Investigación sobre formato de chat en modelos encoder-decoder: el adaptador sirve como referencia reproducible de cómo dotar de interfaz conversacional a un modelo base sin plantilla, con el código de ajuste (`finetune_chat_lora.py`) y la lista de tokens marcador incluidos en el repositorio.
@@ -212,17 +174,6 @@ No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, 
 | Turnos en los que el modelo escribió un turno ajeno | 0 |
 | Saludos bajo prompt de agente de código que generan tarea inventada y llamada a herramienta | 4 de 10 (fallo) |
 | Respuesta tras un resultado de herramienta | 0 de 2 (repite la llamada en lugar de contestar) |
-
-## Requisitos de hardware
-
-- VRAM estimada en bf16: los pesos del modelo base ocupan aproximadamente 69 GB (34,35B parámetros × 2 bytes), a lo que hay que sumar activaciones y caché. Estimación orientativa, no publicada por el autor.
-- GPU recomendadas para bf16: A100 80 GB, H100 80 GB o configuraciones multi-GPU de 48 GB o más. El adaptador en sí es de 0,0 GB y no añade requisitos apreciables.
-- Aunque solo se activan ~0,6B parámetros por token, la VRAM necesaria depende del total de parámetros, porque todos los expertos deben residir en memoria. El bajo número de parámetros activos reduce el cómputo por token, no la huella de memoria.
-- Cuantización NVFP4: la variante ProCreations/AliceAI-T5-35B-A0.6B-NVFP4 reduce la huella teórica a unos 17-20 GB, lo que la haría viable en tarjetas de 24 GB y 48 GB (RTX 4090, L40S). Estimación orientativa.
-- Cabe en GPU de consumo: no en bf16. Solo con cuantización de 4 bits y sin que exista una ruta GGUF documentada publicada por el autor.
-- Opciones de despliegue: transformers con peft en bf16 con `attn_implementation="eager"`; vLLM mediante el plugin comunitario AntonProkopyev/AliceAI-T5-35B-A0.6B-vLLM, que sirve únicamente `/v1/completions` y añade el marco UL2 por su cuenta; el script `alice_openai_shim.py` añade por delante `/v1/chat/completions` con herramientas, razonamiento y streaming simulado. No hay soporte documentado para llama.cpp, Ollama ni TGI.
-- Muestreo obligatorio: se debe usar decodificación por muestreo (temperatura 0,6 y top_p 0,95 en el ejemplo del autor) con `max_new_tokens=512`; la decodificación voraz provocó bucles durante las pruebas.
-- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
@@ -252,25 +203,3 @@ No se dispone de información sobre adaptadores de chat de terceros comparables 
 - Licencia Apache 2.0, permisiva para uso comercial, pero conviene revisar los términos del modelo base de Yandex por separado.
 - El soporte de vLLM depende de un plugin comunitario que solo expone `/v1/completions`; el endpoint de chat es un shim externo con streaming simulado, no real.
 - No hay ruta oficial a GGUF, Ollama ni llama.cpp, lo que limita el despliegue en entornos de consumo.
-
-## Enlaces
-
-- Adaptador LoRA v2: https://huggingface.co/kaivoss/AliceAI-T5-35B-A0.6B-chat-lora-v2
-- Modelo base: https://huggingface.co/yandex/AliceAI-T5-35B-A0.6B
-- Pesos fusionados en bf16: https://huggingface.co/kaivoss/AliceAI-T5-35B-A0.6B-chat-v2
-- Adaptador v1 (superado): https://huggingface.co/kaivoss/AliceAI-T5-35B-A0.6B-chat-lora
-- Cuantización NVFP4 de terceros: https://huggingface.co/ProCreations/AliceAI-T5-35B-A0.6B-NVFP4
-- Ejemplo de ajuste fino: https://huggingface.co/kaivoss/AliceAI-T5-35B-A0.6B-chat-lora-v2/blob/main/finetune_chat_lora.py
-- Plantilla de chat: https://huggingface.co/kaivoss/AliceAI-T5-35B-A0.6B-chat-lora-v2/blob/main/chat_template.jinja
-- Utilidades de herramientas en formato GLM: https://huggingface.co/kaivoss/AliceAI-T5-35B-A0.6B-chat-lora-v2/blob/main/glm_tools.py
-- Decodificación y parseo: https://huggingface.co/kaivoss/AliceAI-T5-35B-A0.6B-chat-lora-v2/blob/main/alice_chat.py
-- Lista de tokens marcador: https://huggingface.co/kaivoss/AliceAI-T5-35B-A0.6B-chat-lora-v2/blob/main/placeholder_ids.json
-- Shim compatible con OpenAI: https://huggingface.co/kaivoss/AliceAI-T5-35B-A0.6B-chat-lora-v2/blob/main/alice_openai_shim.py
-- Plugin comunitario para vLLM: https://github.com/AntonProkopyev/AliceAI-T5-35B-A0.6B-vLLM
-- Conjunto de datos de agente: https://huggingface.co/datasets/kaivoss/UltraData-SFT-Agent-2609-GLM53-20k
-- Conjunto de datos UltraData-SFT-2605: https://huggingface.co/datasets/openbmb/UltraData-SFT-2605
-- Conjunto de datos smoltalk: https://huggingface.co/datasets/HuggingFaceTB/smoltalk
-- Referencia arXiv citada en las etiquetas: https://arxiv.org/abs/2602.09003
-- Ficha del modelo base en aimodels.fyi: https://www.aimodels.fyi/models/huggingFace/aliceai-t5-35b-a0.6b-yandex
-- Análisis del lanzamiento de Yandex: https://www.aimodeling.com/en/news/slug/yandex-aliceai-t5-sparse-moe
-- Anuncio en X: https://x.com/HuggingModels/status/2098889393180385404

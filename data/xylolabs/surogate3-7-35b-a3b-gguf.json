@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/Surogate3.7-35B-A3B-GGUF",
   "created_at": "2026-11-23T18:10:30.000Z",
-  "updated_at": "2026-12-19T02:33:15.000Z",
+  "updated_at": "2026-12-20T05:54:51.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -31,7 +31,7 @@
     "conversational"
   ],
   "likes": 2,
-  "downloads_30d": 11773,
+  "downloads_30d": 13404,
   "trending_score": 0,
   "parameters": 35505251456,
   "parameters_human": "35.51B",
@@ -51,31 +51,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Xylolabs/Surogate3.7-35B-A3B-GGUF · Hugging Face",
-      "url": "http://go/v1/AY42Y3fPaH44ayOlvAEDeObpVtrUIlXciYhkQjt_gIllF4lPuylB6ZVezD9hyyACvaSiDsGqZvdpPQsmnIRDQvr9Oj48yfrmK_fbEzXDGXDw_XymW09we9y6fRm2W0FbAgSRiciNDMFXKy8f4RxaIEZ76rK7IWpsVmeK-Yh6aceiM2tHBBen48lU9i45cFso4skPxeTE4ESG951EhwCpAmT5prPjfrNDn1wI",
-      "snippet": "Image-Text-to-Text model with 36B parameters. Download, explore files and run it on Hugging Face."
-    },
-    {
-      "title": "Xylolabs (Xylolabs Inc.)",
-      "url": "http://go/v1/AY42Y3fPaH44ayOlvAEDeObpVtrUIlXciYhkQjt_gbyss-UbRC7IRLHLxFKTWBKilTRxhofH75ci94Ymt7G-UEUqnBthRzSmOO53G_iQd2TklNMY_Js5GdsZ7VLSGZnP40t7Y4lrEKvHYLtyahIKp4Vs0cCH8kVcxhhZhKIDl5h37c-0qf1xnEkabo0e0AFGwAM",
-      "snippet": "Model: Surogate3.7-35B-A3B; GGUF; MLX: 4-bit · 8-bit; Tensix · Quantized open models for llama.cpp, MLX and Tenstorrent Tensix."
-    },
-    {
-      "title": "Xylolabs/Surogate3.7-35B-A3B-Tenstorrent-Tensix · Hugging Face",
-      "url": "http://go/v1/AY42Y3fPaH44ayOlvAEDeObpVtrUIlXciYhkQjt_gnjY0XWfob7x9yCnZ4hGNBboKLRUFYQIEM8ZzWfC7NSbbxDwmRGlhabVqgRGmTTpsuYT2td6foo2wsxNhHjXEPLMLh2__XiCzbi0zzjoDsxwfYXQkz-Sc6kBDa8VtiT0804qh7Z2cNYMeEcM_D1UB8r44rrlHm69Q450X3HVOuQ3hBm_Dszt3xywh1ZIitCgeHnIgmMpTQrS_AI",
-      "snippet": "Recent models from the large labs, in GGUF and MLX formats. Text Generation model. Download, explore files and run it on Hugging Face."
-    },
-    {
-      "title": "prithivMLmods/Surogate3.7-35B-A3B-GGUF · Hugging Face",
-      "url": "http://go/v1/AY42Y3fPaH44ayOlvAEDeObpVtrUIlXciYhkQjt_gys5bJsQMFZygRS1DW5k19wVypRmarLsIf4Yy1SoqEF05FG30iUHC_oJf6d6gAfD5upl9Wb57GA_2AJDYNiKVyMga0tY7fjHDCpqg158Njc8O5fLkvPCVoVehMusqEWoTOi46PE62g3CVxJCBxCDJk3o_to-iIAv_0QLFeusF3-iOFrpOqhbPoVroIDfGi9XXws",
-      "snippet": "Surogate 3.7 35B-A3B (surogate/Surogate3.7-35B-A3B) is an open-weight multimodal Mixture-of-Experts (MoE) model built on Qwen3.5-35B-A3B-Base (35B…"
-    },
-    {
-      "title": "mradermacher/Surogate3.7-35B-A3B-GGUF · Hugging Face",
-      "url": "http://go/v1/AY42Y3fPaH44ayOlvAEDeObpVtrUIlXciYhkQjt_hMn3FipK7tY6LoNnTeO98T6Pq1xufmZ90-KbMSDXDRd1t6VJu_Arj0qHKMqkXPq6X5Ci5fPhB-Xmcj5v73TTyZ5PNthgvVW50A0_YY7ypBgw6_jdIOVbQENiXtjQFhZIAoUS0Dd_AyI9kBLFr8P1pjdKhqzfSkjdnx7c-AQ_xqBNjc9v94zBn-aY0mlIdBmEDA",
-      "snippet": "Thanks: Inference Providers NEW · This model isn't deployed by any Inference Provider. Ask for provider support"
-    }
-  ]
+  "sources": []
 }

@@ -1,0 +1,75 @@
+{
+  "schema": 2,
+  "id": "ecogpt/humanizer-v195b-MLX-8bit",
+  "slug": "ecogpt-humanizer-v195b-mlx-8bit",
+  "author": "ecogpt",
+  "url": "https://huggingface.co/ecogpt/humanizer-v195b-MLX-8bit",
+  "created_at": "2026-12-20T11:36:48.000Z",
+  "updated_at": "2026-12-20T11:42:49.000Z",
+  "license": "mrl",
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "mlx",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "mlx",
+    "safetensors",
+    "mistral",
+    "text-generation",
+    "humanizer",
+    "writing-voice",
+    "ecogpt",
+    "en",
+    "base_model:mistralai/Mistral-Large-Instruct-2411",
+    "base_model:quantized:mistralai/Mistral-Large-Instruct-2411",
+    "license:other",
+    "8-bit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 122610069504,
+  "parameters_human": "122.61B",
+  "storage_bytes": 130275474496,
+  "storage_human": "130.3 GB",
+  "context_length": null,
+  "base_model": "mistralai/Mistral-Large-Instruct-2411",
+  "formats": [
+    "mlx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "EcoGPT",
+      "url": "https://ecogpt.com/",
+      "snippet": "EcoGPT is a free Eco AI chat that helps you write, learn, plan and create, on open source models, and plants trees as you chat."
+    },
+    {
+      "title": "About EcoGPT",
+      "url": "https://ecogpt.com/about",
+      "snippet": "EcoGPT is an AI assistant that plants trees: 825,808 planted with Trees for the Future. Open source models run on our own GPUs in …Read more"
+    },
+    {
+      "title": "ecogpt.co — Your AI Wrapped",
+      "url": "https://www.ecogpt.co/",
+      "snippet": "Upload your ChatGPT or Claude export and see what your AI use cost the planet: prompts, electricity, water, carbon and the …Read more"
+    },
+    {
+      "title": "Study · EcoGPT",
+      "url": "https://ecogpt.com/study",
+      "snippet": "EcoGPT is a free Eco AI chat that helps you write, learn, plan and create, on open source models, and plants trees as you chat."
+    }
+  ]
+}

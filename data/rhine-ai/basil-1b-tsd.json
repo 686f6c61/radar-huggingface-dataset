@@ -32,8 +32,8 @@
     "base_model:finetune:Rhine-AI/basil-1b",
     "region:us"
   ],
-  "likes": 13,
-  "downloads_30d": 578,
+  "likes": 14,
+  "downloads_30d": 602,
   "trending_score": 12,
   "parameters": 1000251680,
   "parameters_human": "1.00B",

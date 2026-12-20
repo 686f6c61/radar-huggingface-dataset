@@ -2,90 +2,81 @@
 
 ## Resumen
 
-MiniMax-H3-Pruned-LightX8-hybrid-Fused es un modelo de generacion de video a partir de texto e imagen (text-to-video e image-to-video) con soporte de audio, publicado por el usuario ibyteohdear en Hugging Face. Se trata de un fine-tune del modelo base multimodalart/MiniMax-H3-Pruned, que a su vez deriva de la familia MiniMax-H3. El modelo se distribuye en formato diffusers y safetensors, con un total de 20.111.462.920 parametros en los metadatos del Hub y un tamano de repositorio de 40,2 GB.
+MiniMax-H3-Pruned-LightX8-hybrid-Fused es un modelo de generación de vídeo a partir de texto e imagen, publicado por el usuario ibyteohdear en Hugging Face. Se trata de un ajuste fino (finetune) del modelo multimodalart/MiniMax-H3-Pruned, que a su vez deriva del modelo MiniMax-H3 orientado a generación de vídeo con audio (audio-video). El modelo se distribuye en formato diffusers y safetensors, con un total de 20.111.462.920 parámetros según los metadatos del Hub y un tamaño de repositorio de 40,2 GB.
 
-El modelo emplea una arquitectura de difusion modular (pipeline `modular_pipelines.minimax_h3` de diffusers) con autoencoders especificos para video (`AutoencoderKLMiniMaxH3`) y audio (`AutoencoderKLMiniMaxH3Audio`), y utiliza un codificador de texto basado en Qwen3-VL (variantes de 4B, 8B o 32B segun configuracion). El nombre "LightX8-hybrid-Fused" sugiere una poda y fusion hibrida de pesos, aunque no se documenta el detalle tecnico del proceso.
+El modelo resuelve la generación de vídeo condicionada por texto e imagen, incluyendo la generación conjunta de audio, dentro del ecosistema diffusers mediante un pipeline modular específico (MiniMaxH3). La relevancia actual radica en que combina generación de vídeo y audio en un único modelo de difusión, con soporte de cuantización Int8 y Float8 mediante torchao, lo que facilita su despliegue en GPUs de consumo con memoria limitada.
 
-Su relevancia actual radica en que ofrece generacion conjunta de video y audio en un unico pipeline de difusion, con soporte para cuantizacion Int8 y Float8 (torchao) y NF4 (bitsandbytes) para reducir requisitos de memoria. La licencia es la MiniMax-H3 Community License Agreement y el modelo esta etiquetado como no apto para todas las audiencias.
+La licencia es la MiniMax-H3 Community License Agreement, y el modelo está etiquetado como no apto para todo público (not-for-all-audiences). No se dispone de información sobre idiomas soportados ni sobre datos de entrenamiento en la información proporcionada.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Difusion modular (pipeline MiniMax-H3 de diffusers) con VAE de video y VAE de audio; codificador de texto Qwen3-VL |
-| Parametros totales | 20.111.462.920 (metadatos del Hub) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Int8 weight-only, Float8 weight-only (torchao), NF4 (bitsandbytes) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Modelo de difusión multimodal (texto/imagen a vídeo con audio), pipeline modular MiniMaxH3 sobre diffusers |
+| Parámetros totales | 20.111.462.920 |
+| Parámetros activos | No disponible (no es MoE según la información disponible) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | Int8WeightOnlyConfig y Float8WeightOnlyConfig (torchao); cuantización NF4 mencionada para el codificador de texto Qwen3-VL-32B |
+| Idiomas soportados | No disponible |
 | Licencia | minimax-h3-community-license-agreement |
-| Formato de pesos | safetensors (formato diffusers) |
-| Tamano del repositorio | 40,2 GB |
-| Pipeline | image-to-video (tambien text-to-video y audio-video segun tags) |
+| Formato de pesos | safetensors (librería diffusers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura de difusion modular implementada sobre la libreria diffusers. El pipeline se compone de bloques secuenciales: preparacion de latentes, layout y timesteps (`MiniMaxH3PrepareLatentsStep`, `MiniMaxH3PrepareLayoutStep`, `MiniMaxH3SetTimestepsStep`), codificacion de texto (`MiniMaxH3TextEncoderStep`), denoising (`MiniMaxH3DenoiseStep`), codificacion auto-keyframe con VAE (`MiniMaxH3AutoKeyframeVaeEncoderStep`) y decodificacion final (`MiniMaxH3DecodeStep`). Dispone de dos autoencoders diferenciados: uno para video (`AutoencoderKLMiniMaxH3`) y otro para audio (`AutoencoderKLMiniMaxH3Audio`), lo que permite generar video y audio de forma conjunta.
+El modelo sigue una arquitectura de difusión para generación de vídeo, implementada mediante el pipeline modular MiniMaxH3 de diffusers. El pipeline incluye componentes diferenciados: un codificador de texto basado en Qwen3-VL (con variantes de 4B, 8B o 32B en cuantización NF4), autoencoders específicos para vídeo (AutoencoderKLMiniMaxH3) y audio (AutoencoderKLMiniMaxH3Audio), y pasos modulares de preparación de latentes, layout, timesteps, denoising y decodificación. El modelo base es multimodalart/MiniMax-H3-Pruned, sobre el que se ha realizado un ajuste fino con fusión híbrida (hybrid-Fused) y un factor de poda LightX8.
 
-El codificador de texto es un modelo Qwen3-VL (`Qwen3VLForConditionalGeneration`) con procesador y tokenizer asociados; el codigo de referencia permite elegir entre variantes de 4B, 8B o 32B (esta ultima en cuantizacion NF4). No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. El sufijo "hybrid-Fused" y el prefijo "LightX8" indican que el modelo ha sido podado y fusionado respecto al base MiniMax-H3-Pruned, pero no se documenta la metodologia concreta de poda ni de fusion.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni sobre el uso de RLHF o DPO. El código de la model card muestra soporte para cuantización con torchao (Int8 y Float8 weight-only), lo que indica que el modelo está pensado para ejecutarse con pesos cuantizados en memoria reducida.
 
 ## Capacidades
 
-- Generacion de video a partir de texto (text-to-video).
-- Generacion de video a partir de imagen (image-to-video), que es el pipeline declarado.
-- Generacion conjunta de audio y video (audio-video).
-- Codificacion auto-keyframe mediante VAE para control de fotogramas clave.
-- Soporte de cuantizacion en tiempo de carga (Int8, Float8, NF4) para reducir huella de memoria.
-- Integracion con el ecosistema diffusers mediante pipelines modulares.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni modo thinking.
+- Generación de vídeo a partir de texto (text-to-video).
+- Generación de vídeo a partir de imagen (image-to-video), que es el pipeline declarado.
+- Generación conjunta de audio y vídeo (audio-video).
+- Codificación de texto mediante Qwen3-VL, lo que aporta comprensión multimodal de la entrada.
+- Soporte de cuantización Int8 y Float8 para reducir el uso de memoria.
+- No se dispone de información sobre soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multilingües específicas.
 
 ## Casos de uso
 
-- Prototipado de video generativo a partir de imagenes fijas: el pipeline image-to-video permite animar fotografias o ilustraciones en entornos de investigacion y demos, aprovechando el soporte de keyframes del VAE.
-- Generacion de clips con audio sincronizado: al incluir un VAE de audio dedicado, el modelo es adecuado para crear piezas cortas con banda sonora o efectos generados conjuntamente con el video.
-- Investigacion en difusion multimodal: el pipeline modular de diffusers facilita experimentar con cada bloque (encoder, denoise, decode) de forma independiente para estudios academicos.
-- Creacion de contenido en flujos de trabajo con Gradio: el codigo de referencia incluye una interfaz Gradio y gestion de sesiones, adecuada para desplegar demos interactivas en Hugging Face Spaces.
-- Experimentos de cuantizacion: al soportar Int8, Float8 y NF4, es util como banco de pruebas para medir el impacto de la cuantizacion en calidad de video y audio.
-- Fine-tuning y poda sobre modelos base de video: al derivar de MiniMax-H3-Pruned, sirve como punto de partida para estudiar tecnicas de pruning y fusion de pesos en modelos de difusion de gran tamano.
+- Generación de vídeos cortos a partir de texto para prototipado creativo: el modelo permite crear clips con audio sincronizado, útil para equipos de diseño que necesitan previsualizaciones rápidas sin rodaje.
+- Animación de imágenes fijas (image-to-video): a partir de una fotografía o ilustración, el pipeline genera una secuencia animada, aplicable a marketing y redes sociales.
+- Creación de contenido con audio integrado: al generar vídeo y audio conjuntamente, se pueden producir piezas con sonido ambiente o narración sin postproducción adicional.
+- Investigación en modelos de difusión multimodal: el pipeline modular de diffusers permite experimentar con cada etapa (codificación, denoising, decodificación) de forma aislada.
+- Despliegue en entornos con GPU de consumo: gracias a la cuantización Int8/Float8 con torchao, el modelo puede ejecutarse en GPUs con memoria limitada, facilitando demos y pruebas locales.
+- Integración en aplicaciones Gradio: la model card incluye código de interfaz Gradio, lo que permite montar demos interactivas de generación de vídeo en espacios de Hugging Face.
+- Generación de vídeo para publicidad y contenido efímero: el modelo está etiquetado como no apto para todo público, por lo que su uso se orienta a contenido para audiencias adultas o contextos restringidos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; con 20.111 millones de parametros en safetensors (40,2 GB en fp16/bf16), la inferencia en precision completa requiere del orden de 40 GB o mas de VRAM, y las opciones de cuantizacion (Int8, Float8, NF4) reducen esa cifra aproximadamente a la mitad o a un cuarto segun el esquema.
-- GPU recomendadas: no se indican en la informacion; por tamano, encajan GPUs de datacenter como A100 80 GB o H100, y potencialmente GPUs consumer de gama alta con cuantizacion agresiva.
-- Cabe en GPU consumer: no confirmado en la informacion; el codigo de referencia contempla entornos con `/dev/shm` en Hugging Face Spaces ZeroGPU y rutas tipo `/content/hf` en Google Colab, lo que sugiere despliegue en entornos con memoria compartida limitada.
-- Opciones de despliegue: diffusers (pipeline modular `modular_pipelines.minimax_h3`), Gradio; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de difusion de video).
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explícita. Con 20.111 millones de parámetros en precisión completa (bf16/fp16) se requerirían aproximadamente 40 GB solo para los pesos, más memoria para activaciones y el codificador de texto. Con cuantización Int8 o Float8, el peso del modelo bajaría a unos 20 GB, y con NF4 en el codificador de texto (Qwen3-VL-32B) se reduce aún más.
+- GPU recomendadas: no disponible en la información proporcionada. Por el tamaño del repositorio (40,2 GB) y el uso de cuantización, se intuye compatibilidad con GPUs de 24 GB o superiores, pero no se confirma.
+- Compatibilidad con GPU de consumo: no confirmada explícitamente; el código incluye soporte para Hugging Face Spaces con `SPACES_ZERO_GPU`, lo que sugiere ejecución en entornos con GPU compartida.
+- Opciones de despliegue: diffusers (pipeline modular MiniMaxH3), torchao para cuantización, Gradio para demos, y Hugging Face Spaces. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidad | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| MiniMax-H3-Pruned-LightX8-hybrid-Fused | 20.111.462.920 | no disponible | text-to-video, image-to-video, audio-video | MiniMax-H3 Community License | Hugging Face (diffusers) |
-| multimodalart/MiniMax-H3-Pruned (base) | no disponible | no disponible | video (derivado de MiniMax-H3) | no disponible | Hugging Face |
-| Otros modelos de video-audio open source | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de datos comparativos de benchmarks ni de especificaciones de modelos alternativos en la informacion proporcionada.
+No se dispone de información suficiente para establecer una comparativa con modelos alternativos de la misma categoría (generación de vídeo con audio). No disponible.
 
 ## Limitaciones y advertencias
 
-- El modelo esta etiquetado como "not-for-all-audiences", por lo que puede generar contenido no apto para todo publico; se recomienda moderacion en produccion.
-- La licencia MiniMax-H3 Community License Agreement impone restricciones que deben revisarse antes de cualquier uso comercial.
-- No se documentan idiomas soportados, por lo que el rendimiento multilingue es incierto.
-- No hay benchmarks publicados que permitan estimar la calidad de generacion frente a alternativas.
-- El proceso de poda y fusion ("LightX8-hybrid-Fused") no esta documentado, lo que dificulta evaluar posibles perdidas de calidad respecto al modelo base.
-- Requiere un codificador de texto externo (Qwen3-VL en variantes de 4B, 8B o 32B), lo que anade dependencias y consumo de memoria adicional.
-- El codigo de referencia depende de APIs internas de diffusers (`diffusers.modular_pipelines.minimax_h3`), sujetas a cambios entre versiones.
-- Riesgo de alucinacion visual y artefactos propios de los modelos de difusion de video; no se han publicado tasas de fallo.
+- El modelo está etiquetado como not-for-all-audiences (no apto para todo público), lo que implica restricciones de uso en contextos generalistas.
+- La licencia MiniMax-H3 Community License Agreement puede imponer condiciones específicas para uso comercial; es necesario revisar sus términos antes de desplegar en producción.
+- No se dispone de información sobre sesgos conocidos, riesgo de alucinación, limitaciones de contexto o idioma.
+- El modelo es un ajuste fino de un modelo podado (Pruned) y fusionado (hybrid-Fused), lo que puede implicar pérdida de calidad respecto al modelo original MiniMax-H3.
+- El repositorio tiene un tamaño de 40,2 GB, lo que exige almacenamiento y ancho de banda considerables.
+- La model card incluye código extenso de infraestructura (gestión de sesiones, logging, tqdm) que no documenta parámetros de generación ni calidad de salida.
+- No se proporcionan ejemplos de salida ni métricas de calidad, por lo que la evaluación del rendimiento real queda pendiente de pruebas propias.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ibyteohdear/MiniMax-H3-Pruned-LightX8-hybrid-Fused
 - Modelo base: https://huggingface.co/multimodalart/MiniMax-H3-Pruned
-- Codificador de texto alternativo (4B): https://huggingface.co/prithivMLmods/Qwen3-VL-4B-Instruct-c_abliterated-v2
-- Codificador de texto alternativo (8B): https://huggingface.co/prithivMLmods/Qwen3-VL-8B-Instruct-c_abliterated-v3
-- Codificador de texto cuantizado NF4 (32B): https://huggingface.co/ibyteohdear/qwen3_vl_32b_bnb_nf4
-- Libreria diffusers: https://github.com/huggingface/diffusers
+- Repositorio diffusers referenciado en la model card: https://huggingface.co/ibyteohdear/diffusers
+- Codificador de texto Qwen3-VL-32B NF4: https://huggingface.co/ibyteohdear/qwen3_vl_32b_bnb_nf4_v2
+- Codificador de texto Qwen3-VL-8B: https://huggingface.co/prithivMLmods/Qwen3-VL-8B-Instruct-c_abliterated-v3
+- Codificador de texto Qwen3-VL-4B: https://huggingface.co/prithivMLmods/Qwen3-VL-4B-Instruct-c_abliterated-v2

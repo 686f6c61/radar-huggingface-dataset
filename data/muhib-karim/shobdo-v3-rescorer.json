@@ -5,7 +5,7 @@
   "author": "muhib-karim",
   "url": "https://huggingface.co/muhib-karim/shobdo-v3-rescorer",
   "created_at": "2026-12-17T23:15:38.000Z",
-  "updated_at": "2026-12-19T10:49:38.000Z",
+  "updated_at": "2026-12-20T06:37:13.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -14,6 +14,7 @@
     "bn"
   ],
   "tags": [
+    "safetensors",
     "bangla",
     "bengali",
     "kenlm",
@@ -34,11 +35,13 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 578501064,
-  "storage_human": "579 MB",
+  "storage_bytes": 993886263,
+  "storage_human": "994 MB",
   "context_length": null,
   "base_model": null,
-  "formats": [],
+  "formats": [
+    "safetensors"
+  ],
   "is_conversational": false,
   "gated": false,
   "disabled": false,

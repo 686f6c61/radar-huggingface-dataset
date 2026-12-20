@@ -89,23 +89,6 @@ La comparativa se basa en los modelos base, ya que no hay datos del adaptador. E
 
 La relevancia de este modelo es limitada desde el punto de vista técnico, ya que no aporta innovación arquitectónica: se apoya en la arquitectura Qwen2.5-3B, un transformer decoder-only con 3 mil millones de parámetros y una longitud de contexto de 32 768 tokens según el informe técnico de Qwen2.5. Su interés puede residir en ser un ejemplo de adaptador LoRA ligero (0,1 GB) que permite experimentar con fine-tuning eficiente sobre un modelo de tamaño medio. No obstante, la ausencia total de documentación sobre el proceso de entrenamiento y la licencia limita considerablemente su utilidad en entornos de producción.
 
-## Especificaciones técnicas
-
-| Parametro | Valor |
-|---|---|
-| Arquitectura | Adaptador LoRA sobre Qwen2.5-3B (transformer decoder-only) |
-| Parametros totales | No disponible (el adaptador ocupa 0,1 GB; el modelo base tiene 3B) |
-| Parametros activos | No disponible (no es un modelo MoE) |
-| Longitud de contexto | No disponible para el adaptador; el modelo base Qwen2.5-3B soporta 32 768 tokens |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (el modelo base Qwen2.5-3B soporta multiples idiomas, pero el adaptador no lo documenta) |
-| Licencia | No disponible |
-| Formato de pesos | safetensors (adaptador LoRA) |
-
-## Arquitectura y entrenamiento
-
-El modelo es un adaptador LoRA (Low-Rank Adaptation) aplicado al modelo base Qwen2.5-3B. La técnica LoRA, introducida por Hu et al. (2021), modifica las matrices de pesos de las capas densas mediante factores de baja rango, reduciendo drásticamente el número de parámetros entrenables y el coste de entrenamiento. En este caso, el entrenamiento se realizó mediante SFT (supervised fine-tuning) utilizando la librería TRL de Hugging Face, como indican las etiquetas del repositorio. No se especifican el número de tokens de entrenamiento, la composición del dataset, el rango del LoRA, la tasa de aprendizaje ni otros hiperparámetros relevantes. Tampoco se menciona si se aplicaron técnicas de alineación como RLHF o DPO. El modelo base, Qwen2.5-3B, es un transformer de decoder con atención causal, publicado en septiembre de 2024, que destaca por su soporte de contexto largo (32K) y su rendimiento competitivo en razonamiento y generación de código para su tamaño.
-
 ## Capacidades
 
 Dado que el adaptador no documenta sus capacidades específicas, las capacidades que se describen a continuación corresponden al modelo base Qwen2.5-3B, y no se puede confirmar que el adaptador las mantenga o las mejore:

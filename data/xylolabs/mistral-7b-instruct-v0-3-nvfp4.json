@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/Mistral-7B-Instruct-v0.3-NVFP4",
   "created_at": "2026-12-13T09:03:33.000Z",
-  "updated_at": "2026-12-19T02:45:27.000Z",
+  "updated_at": "2026-12-20T04:16:10.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 131,
+  "downloads_30d": 206,
   "trending_score": 0,
   "parameters": 7248023552,
   "parameters_human": "7.25B",

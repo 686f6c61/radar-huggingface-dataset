@@ -29,8 +29,8 @@
     "conversational",
     "en",
     "zh",
-    "base_model:AikoKiss/Looped-Qwen3.8-Flash-Next-FP4-Abliterated-r2",
-    "base_model:quantized:AikoKiss/Looped-Qwen3.8-Flash-Next-FP4-Abliterated-r2",
+    "base_model:ddalcu/Qwen3.8-Flash-Next-MLX-Serve-iQ-MLX-4.7bpw",
+    "base_model:quantized:ddalcu/Qwen3.8-Flash-Next-MLX-Serve-iQ-MLX-4.7bpw",
     "license:other",
     "region:us"
   ],

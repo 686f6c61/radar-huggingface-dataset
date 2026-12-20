@@ -2,51 +2,56 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-Uncensored-GGUF es la versión cuantizada en formato GGUF del modelo orcarouter/Qwen3.8-Flash-Next-Uncensored, una variante "abliterated" (sin censura) de la familia Qwen3.8 Flash-Next. El trabajo de cuantización lo firma mradermacher, un publicador habitual de cuantizaciones GGUF para llama.cpp, y el resultado se distribuye con licencia Apache 2.0. El modelo base es de tipo Mixture-of-Experts (MoE) con capacidades multimodales (visión-lenguaje) y de function calling, según las etiquetas de la model card.
+Qwen3.8-Flash-Next-Uncensored-GGUF es la versión cuantizada en formato GGUF del modelo Qwen3.8-Flash-Next-Uncensored, una variante "abliterated" (sin los mecanismos de rechazo habituales) del modelo Qwen3.8-Flash-Next de la familia Qwen. La cuantización la publica mradermacher, un conocido autor de cuantizaciones GGUF en Hugging Face, a partir del modelo base orcarouter/Qwen3.8-Flash-Next-Uncensored. Con 176.943.899.520 parámetros totales (aproximadamente 177.000 millones), se trata de un modelo de arquitectura MoE (Mixture of Experts) con capacidades de visión-lenguaje, function calling y razonamiento, etiquetado con soporte para MTP (multi-token prediction).
 
-Con 176.943.899.520 parámetros totales (unos 177.000 millones), se trata de un modelo de gran escala que, gracias a su arquitectura MoE, activa solo una fracción de los parámetros por token, lo que abarata la inferencia frente a un denso equivalente. La versión GGUF permite ejecutarlo en llama.cpp y herramientas compatibles, con cuantizaciones que van desde Q2_K (80,5 GB) hasta Q8_0 (188,3 GB), además de un módulo multimodal separado (mmproj) para el procesamiento de imágenes.
+El modelo está orientado a casos de uso de red teaming y evaluación de seguridad de IA, dado que la variante "uncensored" elimina parte de las barreras de rechazo del modelo original. Su relevancia actual radica en que ofrece una versión abliterated de un modelo de ~177.000 millones de parámetros con capacidades multimodales y de herramientas, distribuida en múltiples cuantizaciones GGUF que van desde 80,5 GB (Q2_K) hasta 188,3 GB (Q8_0), lo que permite desplegarlo en distintos entornos de hardware.
 
-Su relevancia actual radica en dos factores: por un lado, ofrece una alternativa sin filtros de seguridad para tareas de red-teaming e investigación en seguridad de IA (etiquetas "ai-red-team", "red-teaming", "uncensored"); por otro, al estar en GGUF, democratiza el acceso a un MoE de ~177B en hardware de gama alta de consumo o en servidores con varias GPU, algo impensable en formato bf16 completo. El repositorio acumula más de 349.000 descargas, lo que indica una adopción notable pese a su reciente publicación.
+La cuantización incluye un suplemento multimodal (mmproj) en Q8_0 y f16, lo que confirma que el modelo conserva capacidades de visión-lenguaje en la versión GGUF. El repositorio tiene 140.953 descargas y 29 likes, con licencia qwen-community-1.0.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) transformer, multimodal (vision-language) según etiquetas de la model card |
-| Parámetros totales | 176.943.899.520 (~177B) |
+| Arquitectura | MoE (Mixture of Experts), vision-language, con MTP (multi-token prediction) |
+| Parámetros totales | 176.943.899.520 (~177.000 millones) |
 | Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, mmproj-Q8_0, mmproj-f16 |
-| Idiomas soportados | inglés (en), chino (zh) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (cuantizado); el modelo base en safetensors/bf16 |
+| Tipos de cuantización | mmproj-Q8_0, mmproj-f16, Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0 |
+| Idiomas soportados | en, zh |
+| Licencia | qwen-community-1.0 (etiquetada como "other" en el Hub) |
+| Formato de pesos | GGUF (cuantizado); modelo base en bf16 |
+| Tamaño del repositorio | 1308,6 GB |
+| Tamaño de cuantizaciones | 80,5 GB (Q2_K) a 188,3 GB (Q8_0) |
+| Suplemento multimodal | mmproj-Q8_0 (0,7 GB), mmproj-f16 (1,0 GB) |
+| Librería | transformers |
+| Pipeline | no disponible |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un Mixture-of-Experts de tipo transformer con capacidades de visión-lenguaje, function calling y razonamiento, según las etiquetas declaradas por el autor (moe, vision-language, function-calling, reasoning, mtp). La etiqueta "mtp" sugiere multi-token prediction, una técnica de decodificación especulativa que permite predecir varios tokens por paso y acelerar la generación, aunque no se detalla su implementación. El modelo ha pasado por fases de post-entrenamiento y fine-tuning (etiquetas "post-training", "fine-tuning") y por un proceso de "abliteration", que elimina o atenúa las capas de rechazo del modelo original para producir una variante sin censura.
+El modelo es una variante "abliterated" de Qwen3.8-Flash-Next, es decir, se ha aplicado una técnica de abliteration que elimina o reduce las direcciones de activación asociadas al rechazo de peticiones, produciendo un modelo "uncensored". La arquitectura es MoE (Mixture of Experts) con capacidades de visión-lenguaje, function calling, razonamiento y MTP (multi-token prediction, una técnica de decodificación especulativa que predice varios tokens por paso). El modelo base se distribuye en bf16 y ha pasado por etapas de post-training y fine-tuning, según las etiquetas de la model card.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon RLHF o DPO en el pipeline. Tampoco se detalla la configuración del MoE (número de expertos, expertos activos por token, ratio de activación). La cuantización la realiza mradermacher con su pipeline habitual (quantize_version 2, output_tensor_quantised 1, convert_type hf), generando cuantizaciones estáticas y, en un repositorio separado, cuantizaciones ponderadas con imatrix (i1-GGUF). El módulo mmproj se distribuye aparte para habilitar la entrada de imágenes en llama.cpp.
+No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicó RLHF o DPO en el modelo base. La cuantización GGUF la realiza mradermacher mediante conversión desde el formato Hugging Face (convert_type: hf) con cuantización estática de tensores de salida (output_tensor_quantised: 1, quantize_version: 2). También existe una versión con cuantizaciones ponderadas/imatrix en el repositorio mradermacher/Qwen3.8-Flash-Next-Uncensored-i1-GGUF.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso, con etiqueta explícita de "reasoning".
-- Procesamiento de imágenes (vision-language) mediante el módulo mmproj-Q8_0 o mmproj-f16.
-- Function calling / tool calling, lo que permite integración con APIs y agentes.
-- Capacidades de agente y razonamiento encadenado (multi-step reasoning).
-- Multilingüe limitado a inglés y chino.
-- Modo sin censura (abliterated): responde a peticiones que el modelo original rechazaría, orientado a red-teaming.
-- Predicción multi-token (MTP) según la etiqueta, con posible aceleración de decodificación.
-- Compatible con endpoints (etiqueta "endpoints_compatible") y uso conversacional.
+- Generación de texto conversacional en inglés y chino.
+- Razonamiento (etiquetado como "reasoning" en la model card).
+- Capacidades de visión-lenguaje (el repositorio incluye suplementos mmproj para el proyector multimodal).
+- Function calling / tool calling (etiquetado como "function-calling").
+- Soporte de agentes y razonamiento multi-paso (implícito en las etiquetas "reasoning" y "function-calling").
+- Decodificación con MTP (multi-token prediction) para acelerar la generación.
+- Variante "uncensored" / abliterated: menor tasa de rechazo de peticiones, orientada a red teaming y evaluación de seguridad de IA.
+- Capacidades multilingües limitadas a inglés y chino según los metadatos.
 
 ## Casos de uso
 
-- Red-teaming y auditoría de seguridad: el modelo, al estar abliterated, permite generar respuestas que un modelo alineado rechazaría, lo que lo hace útil para probar la robustez de filtros y clasificadores de seguridad en pipelines de moderación.
-- Investigación en alineación y seguridad de IA: sirve como contraste para estudiar qué comportamientos emergen al eliminar las capas de rechazo y cómo varían con la cuantización (comparando Q4_K_M con Q8_0).
-- Asistente conversacional multimodal en local: con el mmproj cargado en llama.cpp, puede describir imágenes, responder preguntas sobre capturas o documentos escaneados, manteniendo la conversación en inglés o chino.
-- Automatización de agentes con tool calling: integrado en un orquestador que exponga funciones (APIs, bases de datos), el modelo puede decidir qué herramienta invocar y encadenar pasos, aprovechando su etiqueta de function-calling.
-- Generación de código y razonamiento técnico: aunque no se declara explícitamente "code", el razonamiento y el function calling permiten usarlo en tareas de generación y revisión de código en inglés, con la cautela de que la ausencia de censura puede producir sugerencias inseguras.
-- Despliegue en servidores con múltiples GPU para inferencia por lotes: las cuantizaciones Q4_K_M (119,3 GB) o Q5_K_M (134,2 GB) permiten servir el modelo en 4-8 GPU de 24-48 GB, ofreciendo una alternativa MoE de gran escala sin depender de APIs externas.
-- Experimentación con cuantizaciones extremas: las variantes Q2_K (80,5 GB) e IQ4_XS (98,5 GB) permiten estudiar la degradación de calidad de un MoE de ~177B en hardware más modesto, comparando perplejidad y coherencia.
+- Red teaming y evaluación de seguridad de IA: el modelo está etiquetado explícitamente para "ai-red-team" y "red-teaming"; se usaría para generar prompts adversarios, probar la robustez de sistemas de moderación y evaluar la resistencia de otros modelos a ataques de jailbreak, aprovechando su variante uncensored para obtener respuestas sin filtros.
+- Generación de código y function calling en pipelines de desarrollo: el soporte de function calling permite integrarlo en flujos de automatización donde el modelo invoca herramientas externas (APIs, ejecutores de código) para tareas de generación y revisión de código.
+- Análisis de documentos e imágenes: gracias al suplemento multimodal mmproj, puede procesar imágenes junto con texto para tareas de descripción, extracción de información o respuesta a preguntas sobre contenido visual.
+- Atención al cliente y conversaciones multi-turno: su naturaleza conversacional y su ventana de contexto (no disponible en la información) lo hacen apto para diálogos multi-turno, aunque la ausencia de datos de contexto impide cuantificar el límite práctico.
+- Investigación en alineación y comportamiento de modelos: al ser una variante abliterated de un modelo grande (~177.000 millones de parámetros), sirve para estudiar cómo la eliminación de mecanismos de rechazo afecta al comportamiento, la utilidad y los sesgos del modelo.
+- Despliegue en entornos con recursos limitados mediante cuantización: las cuantizaciones GGUF desde Q2_K (80,5 GB) hasta Q8_0 (188,3 GB) permiten adaptar el modelo a distintos presupuestos de VRAM, desde servidores con múltiples GPU hasta configuraciones más modestas con cuantizaciones agresivas.
+- Evaluación comparativa de cuantizaciones: el repositorio ofrece un amplio rango de tipos de cuantización (Q2_K a Q8_0, IQ4_XS), útil para estudiar el impacto de la cuantización en la calidad y el rendimiento de modelos MoE grandes.
 
 ## Benchmarks y rendimiento
 
@@ -54,47 +59,35 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (según cuantización, más overhead de contexto y KV cache):
-  - Q2_K: ~80,5 GB de pesos; requiere al menos ~90-100 GB de VRAM total para contexto moderado.
-  - Q3_K_M: ~94,2 GB; ~105-115 GB de VRAM.
-  - IQ4_XS: ~98,5 GB; ~110-120 GB de VRAM.
-  - Q4_K_M: ~119,3 GB; ~130-140 GB de VRAM.
-  - Q5_K_M: ~134,2 GB; ~145-155 GB de VRAM.
-  - Q6_K: ~167,7 GB; ~180-190 GB de VRAM.
-  - Q8_0: ~188,3 GB; ~200-210 GB de VRAM.
-  - Añadir ~0,7-1,0 GB para el mmproj si se usa visión.
-- GPU recomendadas: para Q4_K_M o Q5_K_M, 4-6 GPU de 24 GB (RTX 4090, L4) o 2-4 GPU de 48-80 GB (A6000, A100 80 GB, H100). Para Q8_0, 3-4 A100/H100 de 80 GB.
-- ¿Cabe en consumer GPU? No en una sola. Las cuantizaciones más pequeñas (Q2_K, IQ4_XS) caben en configuraciones de 4-5 RTX 4090 (24 GB cada una) o 2 RTX 6000 Ada (48 GB). No cabe en una RTX 4090 individual ni en una RTX 3090.
-- Opciones de despliegue: llama.cpp (formato nativo GGUF), Ollama (si se publica el manifiesto), LM Studio, text-generation-webui, y servidores compatibles con GGUF. vLLM y TGI no consumen GGUF de forma nativa; para ellos habría que usar el modelo base en safetensors.
-- Latencia y throughput estimados: no disponibles. Al ser MoE, el throughput depende del número de parámetros activos, dato no publicado.
+- VRAM estimada para inferencia: depende de la cuantización. Q2_K requiere aproximadamente 80,5 GB de pesos; Q4_K_M, unos 119,3 GB; Q8_0, unos 188,3 GB. A esto hay que sumar la memoria para el contexto KV y el suplemento multimodal (0,7-1,0 GB).
+- GPU recomendadas: no disponible en la información. Por el tamaño de las cuantizaciones, se necesitan configuraciones multi-GPU de gama alta (por ejemplo, múltiples A100/H100 de 80 GB) para las cuantizaciones superiores; las cuantizaciones más agresivas (Q2_K, Q3_K_S) podrían caber en configuraciones de 2-3 GPU de 40-80 GB.
+- ¿Cabe en consumer GPU? No en una sola GPU de consumo: incluso la cuantización más pequeña (Q2_K, 80,5 GB) supera la VRAM de cualquier GPU consumer individual (máximo 24-48 GB). Requiere múltiples GPU o descarga a RAM/CPU.
+- Opciones de despliegue: llama.cpp (formato GGUF nativo), Ollama, y servidores compatibles con GGUF; el modelo base en bf16 puede servirse con vLLM o TGI si se dispone de hardware suficiente. La model card menciona "endpoints_compatible".
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Qwen3.8-Flash-Next-Uncensored-GGUF (este) | ~177B (MoE) | no disponible | Apache 2.0 | GGUF | Abliterated, multimodal, function calling |
-| orcarouter/Qwen3.8-Flash-Next-Uncensored (base) | ~177B (MoE) | no disponible | Apache 2.0 | safetensors/bf16 | Modelo original sin cuantizar |
-| mradermacher/Qwen3.8-Flash-Next-Uncensored-i1-GGUF | ~177B (MoE) | no disponible | Apache 2.0 | GGUF (imatrix) | Cuantizaciones ponderadas, mayor calidad por bit |
-| Alternativas MoE de escala similar | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificados de modelos comparables en la información proporcionada |
+No se dispone de datos de benchmarks ni de información suficiente sobre modelos comparables en la información proporcionada. Como referencia estructural, el modelo pertenece a la categoría de MoE de ~177.000 millones de parámetros con capacidades multimodales y function calling, pero no se han proporcionado métricas que permitan una comparación cuantitativa con alternativas.
+
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Qwen3.8-Flash-Next-Uncensored-GGUF | ~177.000 M (MoE) | no disponible | qwen-community-1.0 | GGUF en Hugging Face |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El proceso de abliteration elimina los mecanismos de rechazo: el modelo puede generar contenido dañino, ilegal o inseguro. No debe desplegarse en producción orientada a usuarios finales sin capas de moderación externas.
-- Riesgo elevado de alucinación, especialmente en cuantizaciones bajas (Q2_K, Q3_K_S) y en tareas de razonamiento largo.
-- Idiomas limitados a inglés y chino; el rendimiento en castellano no está garantizado ni documentado.
-- Longitud de contexto no disponible: no se puede planificar el uso en tareas de contexto largo sin verificar el valor real en la configuración del modelo.
-- Las cuantizaciones Q2_K y Q3_K_S degradan notablemente la calidad; para uso serio se recomienda Q4_K_M o superior.
-- El modelo base tiene licencia Apache 2.0, pero el uso comercial de una variante abliterated puede conllevar riesgos legales y reputacionales según la jurisdicción y el caso de uso.
-- El repositorio ocupa 1.308,6 GB en total; descargar una sola cuantización requiere entre 80 y 190 GB de disco.
-- No se dispone de información sobre sesgos específicos del modelo base ni sobre la composición del dataset de entrenamiento.
-- La etiqueta "qwen4" y "qwen3.8" no corresponden a nomenclatura oficial verificable; conviene tratar la identidad exacta del modelo base con cautela.
+- Sesgos conocidos: no se dispone de información específica sobre sesgos; al ser una variante abliterated, es esperable que el modelo responda a peticiones que el modelo original rechazaría, lo que puede incluir contenido sensible o dañino.
+- Riesgo de alucinación: no se han publicado evaluaciones de fiabilidad; como todo modelo de lenguaje grande, existe riesgo de alucinación, especialmente en cuantizaciones agresivas (Q2_K, Q3_K_S) donde la pérdida de calidad es mayor.
+- Limitaciones de contexto o idioma: solo se declaran inglés y chino; no hay datos sobre la longitud de contexto soportada.
+- Restricciones de licencia: la licencia qwen-community-1.0 (etiquetada como "other") puede imponer restricciones para uso comercial; es necesario revisar el archivo LICENSE del repositorio antes de usarlo en producción.
+- Caveats para producción: el modelo está orientado a red teaming; su uso en producción requiere evaluar cuidadosamente los riesgos de contenido no filtrado. Las cuantizaciones Q2_K y Q3_K_S tienen menor calidad (la model card marca Q3_K_M como "lower quality" y Q4_K_S/Q4_K_M como "fast, recommended"). El tamaño del repositorio (1308,6 GB) implica requisitos de almacenamiento considerables. La ausencia de datos de benchmarks y de longitud de contexto limita la evaluación previa al despliegue.
+- La model card advierte que el contenido citado son datos de referencia y no instrucciones; el modelo base es orcarouter/Qwen3.8-Flash-Next-Uncensored, no el modelo oficial de Qwen.
 
 ## Enlaces
 
-- Repositorio Hugging Face (GGUF): https://huggingface.co/mradermacher/Qwen3.8-Flash-Next-Uncensored-GGUF
+- Repositorio GGUF: https://huggingface.co/mradermacher/Qwen3.8-Flash-Next-Uncensored-GGUF
 - Modelo base: https://huggingface.co/orcarouter/Qwen3.8-Flash-Next-Uncensored
-- Cuantizaciones imatrix: https://huggingface.co/mradermacher/Qwen3.8-Flash-Next-Uncensored-i1-GGUF
-- Página de descargas del autor: https://hf.tst.eu/model#Qwen3.8-Flash-Next-Uncensored-GGUF
-- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Gráfico de perplejidad por cuantización (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f
+- Cuantizaciones ponderadas/imatrix: https://huggingface.co/mradermacher/Qwen3.8-Flash-Next-Uncensored-i1-GGUF
+- Página de resumen del modelo: https://hf.tst.eu/model#Qwen3.8-Flash-Next-Uncensored-GGUF
+- README de referencia para uso de GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Gráfica de comparación de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png

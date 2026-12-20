@@ -5,7 +5,7 @@
   "author": "YuvrajSingh9886",
   "url": "https://huggingface.co/YuvrajSingh9886/mathy-sft-k3",
   "created_at": "2026-12-14T13:31:42.000Z",
-  "updated_at": "2026-12-14T14:26:42.000Z",
+  "updated_at": "2026-12-19T20:16:55.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -20,6 +20,8 @@
     "smollm2",
     "full-ft",
     "k3",
+    "en",
+    "dataset:openai/gsm8k",
     "base_model:HuggingFaceTB/SmolLM2-360M-Instruct",
     "base_model:finetune:HuggingFaceTB/SmolLM2-360M-Instruct",
     "license:apache-2.0",
@@ -43,8 +45,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "YuvrajSingh9886/mathy-smollm2-sft-k3",
+  "renamed_at": "2026-12-20T06:38:19.808Z",
   "benchmarks": [],
   "sources": []
 }

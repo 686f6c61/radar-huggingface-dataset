@@ -38,8 +38,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "ToleranceStack/scara-pusht-diffusion",
+  "renamed_at": "2026-12-20T07:36:16.196Z",
   "benchmarks": [],
   "sources": []
 }

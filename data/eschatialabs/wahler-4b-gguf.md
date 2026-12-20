@@ -2,121 +2,112 @@
 
 ## Resumen
 
-Wähler-4B-GGUF es la versión cuantizada en formato GGUF de Wähler-4B, un modelo de lenguaje pequeño (4.205.751.296 parámetros) especializado en clasificación de texto y toma de decisiones en alemán, desarrollado por Eschatia Labs (laboratorio independiente sin ánimo de lucro) a partir del modelo base mertkayacs/Wahler-4B. El modelo no está pensado como un asistente conversacional generalista, sino como un "decision model": recibe un estado y un conjunto de preguntas con opciones etiquetadas, y devuelve la opción seleccionada junto con probabilidades calibradas.
+Wähler-4B-GGUF es la versión cuantizada en formato GGUF de Wähler-4B, un modelo de lenguaje pequeño (4.205.751.296 parámetros) desarrollado por Eschatia Labs, un laboratorio de investigación en IA open source sin ánimo de lucro. Está especializado en alemán (con soporte de inglés) y su propósito no es la generación de texto libre, sino la toma de decisiones y clasificación de texto: dado un estado y un conjunto de opciones etiquetadas con criterios, el modelo selecciona la opción más adecuada en una sola pasada. Se enmarca en el proyecto JevAlt, que agrupa modelos de decisión pequeños para inglés (Deem-4B), turco (Karar-4B) y alemán (Wähler-4B).
 
-Su relevancia actual radica en que permite ejecutar decisiones de enrutamiento, etiquetado y triaje íntegramente en local sobre CPU, con un consumo de memoria de 3,03 GB en el contexto de 4k usando Q4_K_M, lo que lo hace apto para entornos sin GPU o con requisitos de privacidad estrictos. Forma parte de la familia JevAlt, que incluye variantes para inglés (Deem-4B) y turco (Karar-4B), y se integra con el servidor JevAlt y con localdive, una alternativa local y open source a OpenAI Skydive.
+La relevancia de esta versión GGUF radica en que permite ejecutar el modelo íntegramente en local sobre CPU, sin GPU, con un pico de RAM de 3,03 GB en la cuantización Q4_K_M a 4k de contexto. Está pensada para servir como modelo de decisión en localdive, una alternativa local y open source a OpenAI Skydive, donde en cada paso el modelo recibe una lista corta de acciones etiquetadas y elige la siguiente. La cuantización Q4_K_M mantiene un 97,5% de acuerdo en la opción seleccionada respecto al modelo en precisión completa sobre 40 decisiones de validación.
 
-Los pesos están publicados bajo licencia Apache 2.0, con idiomas declarados alemán e inglés, y el repositorio ocupa 10,3 GB en total (incluyendo las tres cuantizaciones Q4_K_M, Q5_K_M y Q8_0).
+El modelo se distribuye bajo licencia Apache-2.0, con pesos en GGUF y compatibilidad con llama.cpp, Ollama y LM Studio. La model card advierte que las interfaces de chat de esas herramientas devuelven texto generado, mientras que para obtener decisiones calibradas con probabilidades por opción es necesario usar el servidor JevAlt, que lee las probabilidades del siguiente token mediante llama-cpp-python y aplica un fichero `calibration.json`.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (no se detalla más en la información disponible) |
-| Parametros totales | 4.205.751.296 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 4k (usado en las mediciones de RAM y rendimiento) |
-| Tipos de cuantizacion | Q4_K_M, Q5_K_M, Q8_0 (GGUF, con imatrix) |
-| Idiomas soportados | Alemán (de), inglés (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); modelo base en formato no especificado |
-| Tamano de ficheros | Q4_K_M: 2,71 GB; Q5_K_M: 3,08 GB; Q8_0: 4,48 GB |
-| Pipeline (Hub) | text-classification |
-| Cuantizado por | mertkayacs |
-| Dataset de entrenamiento | mertkayacs/jevalt-data |
+| Arquitectura | no disponible (modelo de lenguaje transformer; detalles de arquitectura no publicados en la información disponible) |
+| Parámetros totales | 4.205.751.296 (4B) |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (la model card menciona mediciones a 4k de contexto, pero no declara la longitud máxima) |
+| Tipos de cuantización | Q4_K_M, Q5_K_M, Q8_0 (con imatrix) |
+| Idiomas soportados | alemán (de), inglés (en) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna más allá de tratarse de un modelo de 4.205.751.296 parámetros cuantizado a GGUF con técnica imatrix. El modelo se presenta como un "decision model" especializado en clasificación de texto: en lugar de generar texto libre, se le entrega un estado (por ejemplo, el texto de un ticket de soporte) y un conjunto de preguntas con opciones etiquetadas y criterios, y el modelo selecciona la opción más probable en un único paso.
+La información disponible no detalla la arquitectura interna del modelo base (tipo de transformer, mecanismo de atención, etc.). Se sabe que es un modelo de 4B parámetros cuantizado desde mertkayacs/Wahler-4B, con `base_model_relation: quantized`, y que la cuantización GGUF se realizó con imatrix. El pipeline declarado en el Hub es `text-classification`, y el modelo está etiquetado como `decision-model` y `calibration`.
 
-El entrenamiento se realizó sobre el dataset mertkayacs/jevalt-data, y el proyecto JevAlt emplea una metodología de "system one" (decisión rápida en un solo paso) frente a la generación autoregresiva tradicional. El servidor JevAlt lee las probabilidades del siguiente token a través de llama-cpp-python y aplica un fichero `calibration.json` para obtener decisiones calibradas. No se especifican en la información proporcionada el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
+El entrenamiento se apoya en el dataset `mertkayacs/jevalt-data` (también referenciado como `eschatialabs/jevalt-data`). No se especifican el número de tokens, la composición del dataset ni si hubo fases de RLHF o DPO. La innovación técnica destacable no está en la arquitectura sino en el paradigma de uso: el modelo no genera texto libre, sino que elige entre opciones etiquetadas en una sola pasada, y las probabilidades del siguiente token se calibran mediante `calibration.json` para obtener decisiones con umbrales ajustables. La model card indica que la calibración debe reajustarse con datos propios antes de fijar umbrales.
 
 ## Capacidades
 
-- Clasificación de texto y toma de decisiones en alemán: selección de una opción entre varias etiquetadas, con probabilidades calibradas.
-- Enrutamiento y triaje: asignación de tickets o solicitudes a categorías (facturación, soporte técnico, ventas, cuenta, etc.).
-- Etiquetado de contenido y clasificación multi-clase.
-- Salida con puntuaciones de probabilidad por opción (por ejemplo, 0,917556 para la opción seleccionada en el ejemplo de la model card).
-- Modo de razonamiento desactivable (`reasoning: off` en el ejemplo) y opción de abstención (`abstain: false`).
-- Soporte de decisión en un solo paso (single pass) mediante la API del servidor JevAlt.
-- Capacidad multilingüe limitada a alemán e inglés; el foco principal es el alemán.
-- Integración con llama.cpp, Ollama, LM Studio, Docker Hub, ModelScope y Kaggle.
-- No se documentan capacidades de visión, audio, tool calling ni agentes multi-paso en la información disponible.
+- Clasificación de texto y toma de decisiones: dado un estado y un conjunto de preguntas con opciones y criterios, selecciona la opción más adecuada y devuelve probabilidades por opción.
+- Enrutamiento (routing) de tickets y solicitudes hacia categorías etiquetadas, como se muestra en el ejemplo de la model card (ticket de facturación enrutado a "Abrechnung" con score 0,917556).
+- Etiquetado (tagging) y triaje (triage) en alemán.
+- Modo de razonamiento opcional: el ejemplo de la model card incluye un campo `reasoning` con valor `"off"`, lo que indica que existe un modo de razonamiento desactivable; no se detallan más sus características.
+- Opción de abstención: el ejemplo incluye un campo `abstain: false`, lo que sugiere soporte para que el modelo se abstenga de decidir.
+- Capacidad conversacional declarada en los tags del Hub (`conversational`).
+- Multilingüe limitado a alemán e inglés.
+- No se documentan en la información disponible capacidades de tool calling, agentes multi-paso, visión, audio ni generación de código.
 
 ## Casos de uso
 
-- Enrutamiento de tickets de soporte: el modelo recibe el texto del ticket y un conjunto de categorías (Abrechnung, Technischer Support, Vertrieb, Konto) y devuelve la categoría con su probabilidad, permitiendo asignar automáticamente cada solicitud al equipo correcto sin salir del entorno local.
-- Triaje de correo o formularios en alemán: clasificación de entradas entrantes en categorías predefinidas para priorizar o derivar a departamentos, con umbrales ajustados tras recalibrar sobre datos propios.
-- Etiquetado de contenido para moderación o catalogación: asignación de etiquetas a documentos o publicaciones en alemán, aprovechando la salida probabilística para aplicar umbrales de confianza.
-- Automatización de decisiones en localdive: el modelo actúa como "decision model" que elige la siguiente acción etiquetada en cada paso de un flujo local, como alternativa open source a OpenAI Skydive.
-- Clasificación de intenciones en asistentes de voz o chatbots alemanes: determinación de la intención del usuario entre un conjunto cerrado de opciones antes de derivar a un modelo generativo mayor.
-- Procesamiento en dispositivos sin GPU (on-device): ejecución en CPU con 3,03 GB de RAM pico en Q4_K_M y contexto de 4k, adecuada para portátiles, servidores modestos o entornos con requisitos de privacidad.
-- Clasificación de documentación administrativa o financiera en alemán: categorización de facturas, reclamaciones o solicitudes según criterios definidos por el usuario.
+- Enrutamiento de tickets de soporte: el modelo recibe el texto del ticket y un conjunto de categorías con criterios (por ejemplo, Abrechnung, Technischer Support, Vertrieb, Konto) y devuelve la categoría con su probabilidad. El ejemplo de la model card muestra exactamente este flujo con un ticket de facturación duplicada. Es adecuado porque el modelo está entrenado para elegir entre opciones etiquetadas en una sola pasada y funciona en CPU con 3 GB de RAM.
+- Triaje de correo y solicitudes entrantes: clasificación automática de mensajes en categorías operativas antes de que lleguen a un humano, ejecutándose en local sin enviar datos a la nube.
+- Etiquetado de datos para pipelines internos: asignación de etiquetas a registros de texto en alemán para alimentar sistemas de búsqueda, analítica o moderación, con la ventaja de que el modelo cabe en un portátil.
+- Modelo de decisión en agentes locales: integrado en localdive, el modelo recibe en cada paso una lista corta de acciones etiquetadas y elige la siguiente en una sola pasada, lo que permite construir agentes locales sin dependencia de APIs externas.
+- Clasificación de documentos en entornos con requisitos de privacidad: al ejecutarse en CPU y en local, es apto para despachos, administraciones o empresas que no pueden enviar texto de clientes a servicios en la nube.
+- Filtrado y priorización en atención al cliente: combinado con umbrales de calibración ajustados a datos propios, permite derivar automáticamente los casos claros y escalar los dudosos, usando la opción de abstención.
+- Evaluación de intenciones en formularios y encuestas: selección de la intención del usuario entre opciones predefinidas en alemán, con probabilidades calibradas para medir confianza.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
-|---|---|
-| Precisión en decisiones alemanas held-out (Wähler-4B full-precision) | 92,0% |
-| Precisión en decisiones alemanas held-out (Kev-4B) | 81,1% |
-| Acuerdo de opción seleccionada Q4_K_M vs full-precision | 97,5% (40 decisiones de validación) |
-| Acuerdo de opción seleccionada Q5_K_M vs full-precision | 95,0% (40 decisiones de validación) |
-| Acuerdo de opción seleccionada Q8_0 vs full-precision | 97,5% (40 decisiones de validación) |
-| Brecha máxima de probabilidad Q4_K_M | 0,3419 |
-| Brecha máxima de probabilidad Q5_K_M | 0,1494 |
-| Brecha máxima de probabilidad Q8_0 | 0,0315 |
-| Segundos por petición Q4_K_M | 10,03 |
-| Segundos por petición Q5_K_M | 17,33 |
-| Segundos por petición Q8_0 | 11,58 |
-| RAM pico Q4_K_M (4k contexto) | 3,03 GB |
-| RAM pico Q5_K_M (4k contexto) | 3,39 GB |
-| RAM pico Q8_0 (4k contexto) | 4,76 GB |
+La model card incluye una comparación en precisión completa (no de la versión GGUF) sobre decisiones alemanas retenidas del pipeline de entrenamiento:
 
-Las mediciones de RAM y velocidad se realizaron en una máquina HF de 8 vCPU, 4 hilos, contexto de 4k, sin mmap y con repacking activado. El acuerdo de opción seleccionada es una comprobación de cuantización, no una puntuación de benchmark. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+| Modelo | Precisión |
+|---|---|
+| Wähler-4B (precisión completa) | 92,0% |
+| Kev-4B | 81,1% |
+
+Además, se publican comprobaciones de cuantización (acuerdo en la opción seleccionada respecto al modelo en precisión completa, sobre 40 decisiones de validación por cuantización):
+
+| Fichero | Tamaño | Acuerdo en opción seleccionada | Brecha máxima de probabilidad | Segundos por petición | Pico de RAM |
+|---|---|---|---|---|---|
+| Q4_K_M | 2,71 GB | 97,5% | 0,3419 | 10,03 | 3,03 GB |
+| Q5_K_M | 3,08 GB | 95,0% | 0,1494 | 17,33 | 3,39 GB |
+| Q8_0 | 4,48 GB | 97,5% | 0,0315 | 11,58 | 4,76 GB |
+
+La propia model card advierte de que el acuerdo en la opción seleccionada es una comprobación de cuantización, no una puntuación de benchmark, y que más precisión no garantiza mayor acuerdo en una muestra tan pequeña. Las mediciones de RAM y velocidad se realizaron en un proceso nuevo sobre una máquina de Hugging Face con 8 vCPU, 4 hilos, contexto de 4k, sin mmap y con repacking activado. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia: 3,03 GB de RAM pico con Q4_K_M a 4k de contexto; 3,39 GB con Q5_K_M; 4,76 GB con Q8_0.
-- GPU recomendadas: no se especifican GPU concretas en la información disponible; el modelo está diseñado para ejecutarse en CPU.
-- Cabe en GPU consumer: sí, por tamaño (2,71–4,48 GB de pesos), aunque no se documentan pruebas en GPU concretas como RTX 4090.
-- Opciones de despliegue: llama.cpp (directo), servidor JevAlt (para API Jev y decisiones calibradas), Ollama (`ollama run mertkayacs/wahler-4b`), LM Studio, Docker Hub, ModelScope y Kaggle.
-- Latencia y throughput: 10,03 s por petición con Q4_K_M, 17,33 s con Q5_K_M y 11,58 s con Q8_0, medidos en 8 vCPU con 4 hilos y contexto de 4k.
-- Nota de carga: los ficheros se midieron con "no mmap, repack on".
-- Los endpoints de chat de llama.cpp, Ollama y LM Studio devuelven texto generado; para la API Jev y decisiones calibradas debe usarse el servidor JevAlt.
+- VRAM estimada para inferencia: no requiere GPU; el modelo está pensado para ejecutarse en CPU. Pico de RAM de 3,03 GB con Q4_K_M a 4k de contexto, 3,39 GB con Q5_K_M y 4,76 GB con Q8_0.
+- GPU recomendadas: no aplica; no se documentan requisitos de GPU. Cualquier GPU con suficiente VRAM podría cargar los ficheros GGUF mediante llama.cpp, pero no hay datos de rendimiento en GPU.
+- Cabe en consumer GPU: sí, por tamaño (2,71 GB en Q4_K_M), aunque el caso de uso declarado es CPU.
+- Opciones de despliegue: llama.cpp, Ollama (`ollama run mertkayacs/wahler-4b`), LM Studio, Docker Hub (`mertkayacs/wahler-4b`), y el servidor JevAlt (`jevalt serve --model mertkayacs/Wahler-4B-GGUF --file Wahler-4B-Q4_K_M.gguf`) para la API Jev con decisiones calibradas.
+- Latencia y throughput estimados: 10,03 s por petición con Q4_K_M, 17,33 s con Q5_K_M y 11,58 s con Q8_0, medidos en 8 vCPU con 4 hilos y contexto de 4k. No se publica throughput en tokens por segundo.
+- Configuración de carga recomendada en las mediciones: sin mmap y con repacking activado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Wähler-4B-GGUF | 4.205.751.296 | 4k (medido) | 92,0% precisión (full-precision, decisiones alemanas held-out) | Apache 2.0 | GGUF en HF, Ollama, LM Studio, Docker Hub, ModelScope, Kaggle |
-| Kev-4B | No disponible | No disponible | 81,1% precisión (decisiones alemanas held-out) | No disponible | No disponible |
-| Deem-4B | No disponible | No disponible | No disponible | No disponible | Variante inglesa de la familia JevAlt |
-| Karar-4B | No disponible | No disponible | No disponible | No disponible | Variante turca de la familia JevAlt |
+| Wähler-4B-GGUF | 4B | no disponible | 92,0% de precisión en precisión completa (decisiones alemanas retenidas); 97,5% de acuerdo Q4_K_M | Apache-2.0 | Hugging Face, Ollama, LM Studio, Docker Hub, ModelScope, Kaggle |
+| Kev-4B | no disponible | no disponible | 81,1% en la misma evaluación | no disponible | no disponible |
+| Deem-4B | no disponible | no disponible | no disponible | no disponible | mencionado en la model card como modelo de decisión para inglés |
+| Karar-4B | no disponible | no disponible | no disponible | no disponible | mencionado en la model card como modelo de decisión para turco |
 
-La información disponible solo permite comparar con los modelos de la propia familia JevAlt; no se proporcionan datos de modelos comparables de otros desarrolladores.
+Los tres modelos de la familia JevAlt (Deem-4B, Karar-4B y Wähler-4B) comparten paradigma de decisión y se diferencian por idioma. Kev-4B es la única alternativa con cifra de rendimiento publicada en la información disponible. No hay datos suficientes para comparar con modelos de clasificación genéricos de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- El modelo está especializado en clasificación y decisiones, no en generación de texto libre; los endpoints de chat de llama.cpp, Ollama y LM Studio devuelven texto generado sin calibración.
-- Para obtener decisiones calibradas es necesario usar el servidor JevAlt, que aplica `calibration.json` sobre las probabilidades del siguiente token.
-- La calibración debe reajustarse sobre datos propios antes de fijar umbrales de decisión.
-- El foco idiomático es el alemán; el inglés está declarado pero no se documenta su rendimiento.
-- El acuerdo de cuantización se midió sobre solo 40 decisiones de validación por cuantización, una muestra pequeña; más precisión no garantiza mayor acuerdo en esa muestra (Q5_K_M obtuvo 95,0% frente al 97,5% de Q4_K_M y Q8_0).
-- La brecha máxima de probabilidad en Q4_K_M es de 0,3419, notablemente mayor que en Q8_0 (0,0315), lo que puede afectar a decisiones con umbrales ajustados.
-- No se documentan sesgos conocidos, riesgo de alucinación ni limitaciones de contexto más allá de los 4k medidos.
-- Licencia Apache 2.0: permite uso comercial con las obligaciones habituales de atribución y aviso de licencia.
-- El proyecto está en fase temprana (5 estrellas en GitHub, 640 descargas en HF a fecha 2026-10-15 según la model card), por lo que la madurez y el soporte comunitario son limitados.
+- Sesgos conocidos: no se documentan sesgos específicos en la información disponible.
+- Riesgo de alucinación: el modelo está diseñado para elegir entre opciones etiquetadas, no para generar texto libre; usarlo como chatbot de propósito general puede producir salidas no fiables. La model card advierte que las interfaces de chat de llama.cpp, Ollama y LM Studio devuelven texto generado, no decisiones calibradas.
+- Limitaciones de contexto e idioma: solo alemán e inglés; no se declara la longitud máxima de contexto. Las mediciones de RAM y velocidad son a 4k de contexto.
+- Restricciones de licencia: Apache-2.0 permite uso comercial con atribución y sin garantías; no se indican restricciones adicionales.
+- Calibración: la model card indica explícitamente que hay que reajustar la calibración con datos propios antes de fijar umbrales; las probabilidades sin recalibrar no deben usarse como umbrales de producción.
+- Muestra de validación pequeña: las comprobaciones de cuantización se hicieron sobre 40 decisiones por cuantización, y la propia model card advierte de que más precisión no garantiza mayor acuerdo en una muestra tan pequeña.
+- Latencia: 10-17 segundos por petición en CPU según cuantización, lo que limita su uso en escenarios de alto volumen o tiempo real estricto.
+- Arquitectura y entrenamiento no documentados: no hay información pública sobre arquitectura interna, tokens de entrenamiento ni fases de alineación, lo que dificulta evaluar riesgos de forma independiente.
 
 ## Enlaces
 
-- Repositorio GGUF en Hugging Face: https://huggingface.co/eschatialabs/Wahler-4B-GGUF
-- Modelo full-precision: https://huggingface.co/eschatialabs/Wahler-4B
-- Repositorio GitHub JevAlt: https://github.com/mertkayacs/jevalt
-- localdive (GitHub): https://github.com/EschatiaLabs/localdive
-- Sitio de localdive: https://localdive.mertkayacs.com
+- Hugging Face (GGUF): https://huggingface.co/eschatialabs/Wahler-4B-GGUF
+- Modelo en precisión completa: https://huggingface.co/eschatialabs/Wahler-4B
+- Repositorio GitHub de JevAlt: https://github.com/mertkayacs/jevalt
+- Repositorio GitHub de localdive: https://github.com/EschatiaLabs/localdive
+- Sitio de localdive: https://localdive.info
 - Página del proyecto: https://jevalt.mertkayacs.com/models/wahler-4b/
 - Dataset de entrenamiento: https://huggingface.co/datasets/eschatialabs/jevalt-data
-- Resultados de benchmark (dataset): https://huggingface.co/datasets/eschatialabs/jevalt-bench
+- Resultados de benchmark: https://huggingface.co/datasets/eschatialabs/jevalt-bench
 - Página de benchmarks: https://eschatialabs.com/benchmarks/jevalt-bench/
 - Ollama: https://ollama.com/mertkayacs/wahler-4b
 - LM Studio: https://lmstudio.ai/mertkayaai/wahler-4b
@@ -124,4 +115,5 @@ La información disponible solo permite comparar con los modelos de la propia fa
 - ModelScope: https://www.modelscope.ai/models/mertkayaai/Wahler-4B-GGUF
 - Kaggle: https://www.kaggle.com/models/mertilovski/jevalt
 - Play Emberwick: https://emberwick.mertkayacs.com
-- Informe de exportación (export-report.json): https://huggingface.co/eschatialabs/Wahler-4B-GGUF/blob/main/export-report.json
+- Informe de exportación: https://huggingface.co/eschatialabs/Wahler-4B-GGUF/blob/main/export-report.json
+- Contacto de patrocinio: founders@eschatialabs.com

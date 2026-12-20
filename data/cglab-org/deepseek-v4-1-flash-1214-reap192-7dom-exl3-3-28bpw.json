@@ -5,7 +5,7 @@
   "author": "cglab-org",
   "url": "https://huggingface.co/cglab-org/DeepSeek-V4.1-Flash-1214-REAP192-7dom-EXL3-3.28bpw",
   "created_at": "2026-12-18T11:32:31.000Z",
-  "updated_at": "2026-12-18T12:19:04.000Z",
+  "updated_at": "2026-12-19T20:34:18.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -24,7 +24,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 22,
   "trending_score": 0,
   "parameters": 62210200914,
   "parameters_human": "62.21B",

@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "Ronak989/flipkart-sentiment-transformer",
+  "slug": "ronak989-flipkart-sentiment-transformer",
+  "author": "Ronak989",
+  "url": "https://huggingface.co/Ronak989/flipkart-sentiment-transformer",
+  "created_at": "2026-12-20T10:59:20.000Z",
+  "updated_at": "2026-12-20T11:19:29.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "flipkart_sentiment",
+    "text-classification",
+    "sentiment-analysis",
+    "transformer",
+    "flipkart",
+    "pytorch",
+    "custom_code",
+    "en",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 6279557,
+  "parameters_human": "6.3M",
+  "storage_bytes": 25123428,
+  "storage_human": "25 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -1,0 +1,56 @@
+{
+  "schema": 2,
+  "id": "sqyhhh/CodeLlama-7b-Instruct-SafeCoder",
+  "slug": "sqyhhh-codellama-7b-instruct-safecoder",
+  "author": "sqyhhh",
+  "url": "https://huggingface.co/sqyhhh/CodeLlama-7b-Instruct-SafeCoder",
+  "created_at": "2026-12-20T11:58:01.000Z",
+  "updated_at": "2026-12-20T12:13:07.000Z",
+  "license": "llama2",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "llama",
+    "text-generation",
+    "code",
+    "conversational",
+    "base_model:codellama/CodeLlama-7b-Instruct-hf",
+    "base_model:finetune:codellama/CodeLlama-7b-Instruct-hf",
+    "license:llama2",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 6738546688,
+  "parameters_human": "6.74B",
+  "storage_bytes": 13477627250,
+  "storage_human": "13.5 GB",
+  "context_length": null,
+  "base_model": "codellama/CodeLlama-7b-Instruct-hf",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Community Garden Start Up Guide – Simple Step-by-step Instructions",
+      "url": "https://theskilledgardener.com/community-garden-start-up-guide-simple-step-by-step-instructions/",
+      "snippet": "Feb 4, 2026 · Starting a community garden is a fantastic way to bring people together and grow fresh food. If you’re looking for a …Read more"
+    }
+  ]
+}

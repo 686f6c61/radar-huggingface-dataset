@@ -5,7 +5,7 @@
   "author": "Sesch",
   "url": "https://huggingface.co/Sesch/PseudoDoc-AI",
   "created_at": "2026-12-19T20:55:19.000Z",
-  "updated_at": "2026-12-19T21:35:07.000Z",
+  "updated_at": "2026-12-19T23:19:03.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "token-classification",

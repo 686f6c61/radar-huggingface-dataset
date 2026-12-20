@@ -2,102 +2,90 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-APEX-GGUF es una colección de cuantizaciones GGUF del modelo Qwen4-35B-A3B, un transformer de tipo mixture-of-experts (MoE) desarrollado por Qwen (Alibaba) que acepta entrada de imagen y texto y que incorpora un bloque de predicción multi-token (MTP) como drafter especulativo. La publicación corre a cargo de mudler, responsable del equipo LocalAI y del proyecto APEX, un esquema de cuantización que asigna precisión por rol de tensor y por capa en lugar de aplicar un único formato a todos los pesos.
+Qwen4-35B-A3B-APEX-GGUF es una coleccion de cuantizaciones GGUF del modelo Qwen4-35B-A3B, un modelo de mezcla de expertos (MoE) desarrollado por Qwen que admite entrada de imagen y texto. La cuantizacion la publica mudler, del equipo de LocalAI, dentro del proyecto APEX, que asigna precision por rol de tensor y por capa en lugar de forzar todos los pesos a un unico formato. El repositorio incluye siete variantes de lenguaje (desde Q3_K de 28,93 GB hasta Q6_K de 51,31 GB) y un proyector multimodal F16 de 0,90 GB.
 
-El modelo base declara 35B de parámetros con 3B activos por token (según la nomenclatura A3B), aunque el inventario real de safetensors del repositorio suma 56.376.690.560 parámetros totales, un dato a tener en cuenta al planificar memoria. La relevancia de esta ficha está en que permite ejecutar un MoE multimodal de esta escala en hardware de consumo o en una única GPU profesional, con ocho niveles de cuantización que van de 23,64 GB a 38,01 GB.
+El modelo base tiene 56.376.690.560 parametros totales segun los metadatos del Hub, aunque la nomenclatura "35B-A3B" indica que solo una fraccion pequena de parametros se activa por token, lo que permite inferencia con un coste computacional muy inferior al de un modelo denso de tamano equivalente. Incluye un bloque de prediccion multi-token (MTP) y un drafter especulativo empaquetado, lo que habilita decodificacion especulativa en llama.cpp.
 
-Se trata de una preview no evaluada: los ficheros han pasado pruebas de humo (smoke test) pero no benchmarks de perplejidad, divergencia KL ni calidad de tarea. Los nombres de los niveles (Balanced, Quality, Compact) no son rankings de calidad.
+Es relevante ahora porque permite ejecutar un MoE de clase 35B con vision en hardware de consumo o en estaciones de trabajo con memoria unificada, gracias a las cuantizaciones de 3 a 6 bits, y porque el proyecto APEX documenta de forma transparente el proceso de calibracion, incluidas las limitaciones conocidas de cada variante. La model card advierte explicitamente de que son previews sin evaluar: los archivos se han probado con smoke tests, no con benchmarks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer mixture-of-experts (MoE) con visión y bloque MTP (predicción multi-token) |
-| Parametros totales | 56.376.690.560 (según safetensors del repo); el nombre comercial indica 35B |
-| Parametros activos | 3B (nomenclatura A3B del modelo base) |
+| Arquitectura | Transformer de mezcla de expertos (MoE) con bloque MTP y drafter especulativo empaquetado |
+| Parametros totales | 56.376.690.560 (metadatos del Hub) |
+| Parametros activos | no disponible (la nomenclatura indica ~3B activos) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF: Q5_K, IQ4_XS, Q3_K, IQ2_S, IQ2_XXS, Q8_0 (pins), F16 (proyector y `ple_conv1d`); variantes con imatrix |
+| Tipos de cuantizacion | Q6_K (I-Quality), Q5_K (I-Balanced y Balanced), Q4_K (I-Compact), IQ4_XS (Quality), Q3_K (Compact e I-Mini) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (modelo de lenguaje) + `mmproj-Qwen4-35B-A3B-F16.gguf` para visión |
+| Formato de pesos | GGUF (mas proyector `mmproj-Qwen4-35B-A3B-F16.gguf` para vision) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE con enrutamiento por expertos y una torre de visión que permite entrada image-text-to-text. Incluye un bloque de predicción multi-token (MTP) en `blk.40`, con seis tensores `nextn`, que actúa como drafter para decodificación especulativa en llama.cpp mediante `--spec-type draft-mtp`. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en la información proporcionada.
+El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con capacidad de entrada de imagen y texto. La cuantizacion APEX no modifica la arquitectura: reasigna la precision de cada tensor segun su rol y su capa, usando estadisticas de una matriz de importancia (imatrix) en las variantes con prefijo `I-`. Las variantes sin prefijo (`Balanced`, `Quality`, `Compact`) conservan los tipos base sin calibracion.
 
-La innovación de esta publicación es el esquema APEX: en lugar de forzar todos los pesos a un mismo formato, asigna precisión por rol de tensor y por capa. Por ejemplo, el nivel Balanced (38,01 GB) es más grande que Quality (35,43 GB) porque sus expertos enrutados intermedios usan Q5_K en vez de IQ4_XS. Las variantes con prefijo `I-` usan estadísticas de calibración (imatrix) cuando están disponibles. El bloque MTP no tuvo cobertura de imatrix, por lo que los ocho niveles conservan los seis tensores `nextn` y fijan las proyecciones `eh_proj`, `hc_head_down` y `hc_head_up` a Q8_0; salvo en I-Nano, se añaden pins Q8_0 explícitos para matrices de atención, expertos y mezcla del bloque 40. Las builds `I-` excluyen `blk.1.ple_conv1d.weight` del uso de imatrix (no del GGUF), y su forma de cuatro columnas cae a F16.
+Detalles tecnicos destacables del proceso de cuantizacion: el bloque MTP `blk.40` no tenia cobertura en la imatrix, por lo que todos los tiers conservan los seis tensores `nextn` y las proyecciones `eh_proj`, `hc_head_down` y `hc_head_up` quedan fijadas a Q8_0, igual que las matrices de atencion, expertos y mezcla del bloque 40. En los builds `I-`, el tensor `blk.1.ple_conv1d.weight` se excluye del uso de imatrix (no del GGUF) y cae a F16 por no tener entrada correspondiente. La variante `I-Nano` (IQ2_XXS) se retiro porque el proceso aborto con un error de imatrix ausente en `output_hc_down.weight`. Las variantes `I-` se recalibraron con APEX v2 usando llama.cpp `467be7e23`; los datos de calibracion no se publican. No hay informacion sobre el dataset de entrenamiento del modelo base, el numero de tokens ni si se aplico RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno (pipeline `conversational`).
-- Entrada multimodal imagen-texto: descripción de imágenes y razonamiento sobre contenido visual mediante el proyector F16.
-- Razonamiento y respuesta a prompts de conocimiento general (verificado con una pregunta sobre dispersión atmosférica).
-- Decodificación especulativa con el drafter MTP integrado, que acelera la generación en llama.cpp.
-- Compatibilidad con endpoints (tag `endpoints_compatible`) para despliegue como servicio.
-- Soporte de plantilla de chat Jinja (`--jinja`).
-- Tool calling y function calling: no disponible en la información proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
+- Generacion de texto conversacional en formato chat (la model card incluye plantilla de chat verificada contra la conversion de origen).
+- Entrada multimodal imagen-texto mediante el proyector F16 (`mmproj-Qwen4-35B-A3B-F16.gguf`); el smoke test describio correctamente un cuadrado rojo y un circulo azul en una imagen de prueba.
+- Decodificacion especulativa con el drafter MTP empaquetado (`--spec-type draft-mtp` en llama-server); en el tier Compact se aceptaron 97 de 249 tokens propuestos en una peticion.
+- Razonamiento y generacion de codigo: capacidades esperables del modelo base, pero no verificadas con benchmarks en esta cuantizacion.
+- Soporte de tool calling y agentes: no documentado en la informacion disponible.
+- Capacidades multilingues: no disponible.
+- Modo de razonamiento extendido (etiquetas think): no documentado en la informacion disponible.
 
 ## Casos de uso
 
-- Inferencia local de un MoE grande en una estación de trabajo: con el nivel I-Nano (23,64 GB) o I-Mini (26,22 GB) el modelo cabe en GPUs de 24 GB o en sistemas con memoria unificada, permitiendo ejecutar un MoE de 56B totales sin infraestructura de centro de datos.
-- Asistente conversacional con contexto largo: el pipeline conversacional y la plantilla Jinja permiten desplegar un chatbot multi-turno con `llama-server`; útil para prototipos y demos internas.
-- Descripción y análisis de imágenes: usando `llama-mtmd-cli` con el proyector F16 se pueden construir pipelines de alt-text, moderación de imágenes o extracción de información visual en local.
-- Generación de texto con latencia reducida: el drafter MTP activado con `--spec-type draft-mtp` permite decodificación especulativa; en la prueba de humo del nivel Compact se aceptaron 97 de 249 tokens draft en una petición, lo que sugiere margen de aceleración (no medido formalmente).
-- Investigación en cuantización: los ocho niveles con y sin imatrix permiten estudiar el impacto de la precisión por rol de tensor en calidad y memoria, comparando Balanced frente a Quality y las variantes `I-`.
-- Despliegue en entornos con restricciones de memoria: el nivel Compact (29,28 GB) o I-Nano permiten servir el modelo en una RTX 5090 o en un DGX Spark con 122 GB de memoria unificada, dejando espacio para contexto y buffers.
-- Integración con LocalAI: al estar publicado por el equipo de LocalAI y ser compatible con endpoints, se puede enchufar como backend en instalaciones existentes de LocalAI.
+- Asistente local con vision en estacion de trabajo: usando `I-Compact` (36,08 GB) o `Compact` (29,28 GB) con el proyector F16, se puede desplegar un asistente que describe imagenes y responde preguntas sobre ellas en una maquina con 48-64 GB de memoria unificada o VRAM, sin depender de API externa.
+- Generacion de codigo asistida en IDE: el modelo base es un MoE de clase 35B con activacion dispersa, adecuado para autocompletado y explicacion de codigo en local con llama-server y la plantilla Jinja (`--jinja`), manteniendo los datos del repositorio dentro de la organizacion.
+- Procesamiento documental con imagenes: extraccion de informacion de capturas, diagramas o documentos escaneados combinando el modelo de lenguaje con el proyector multimodal, en pipelines por lotes con llama-mtmd-cli.
+- Servidor de inferencia compatible con endpoints: el tag `endpoints_compatible` y el formato GGUF permiten exponer el modelo con llama-server detras de una capa compatible con la API de OpenAI, integrándolo en aplicaciones existentes sin reescribir clientes.
+- Investigacion sobre cuantizacion APEX: las siete variantes permiten comparar precision por rol de tensor frente a cuantizacion uniforme en un mismo modelo, util para estudiar el impacto de la calibracion imatrix en MoEs.
+- Decodificacion especulativa de bajo coste: el drafter MTP incluido permite acelerar la generacion en llama-server sin entrenar ni servir un modelo draft separado, reduciendo la latencia en cargas interactivas.
+- Despliegue en hardware de consumo de gama alta: el tier `I-Mini` (28,93 GB) es la opcion mas pequena calibrada y cabe en GPUs con 32 GB o en sistemas con memoria unificada de 32-64 GB, habilitando prototipos locales de un MoE de clase 35B.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que los ficheros son una preview no evaluada, sin resultados de perplejidad, divergencia KL, calidad de tarea ni velocidad comparativa. Las únicas comprobaciones realizadas son de humo: respuesta coherente a un prompt determinista en cada nivel, verificación del SHA-256 del nivel Balanced y una prueba de visión con el nivel Compact que describió correctamente un cuadrado rojo y un círculo azul.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que los archivos son una preview sin evaluar: no hay resultados de perplejidad, divergencia KL, calidad de tarea ni velocidad comparativa. Los unicos datos empiricos son los smoke tests descritos (respuesta coherente sobre dispersion atmosferica, 97 de 249 tokens aceptados en decodificacion especulativa en el tier Compact y descripcion correcta de una imagen de prueba).
 
 ## Requisitos de hardware
 
-- VRAM estimada según nivel (tamaños decimales de fichero; la memoria en ejecución añade contexto y buffers):
-  - I-Nano: 23,64 GB.
-  - I-Mini: 26,22 GB.
-  - Compact / I-Compact: 29,28 GB.
-  - Quality / I-Quality: 35,43 GB.
-  - Balanced / I-Balanced: 38,01 GB.
-  - Proyector de visión: 0,90 GB adicionales.
-- GPU recomendadas: H100 o H200 para los niveles mayores con contexto amplio; A100 80 GB para cualquiera de los niveles; RTX 5090 (32 GB) o RTX 4090 (24 GB) para I-Nano e I-Mini, con cuidado en el contexto.
-- Hardware del autor: NVIDIA DGX Spark con 122 GB de memoria unificada, suficiente para MoEs de 30-50B.
-- Cabe en GPU de consumo: sí, en los niveles I-Nano (23,64 GB) e I-Mini (26,22 GB) sobre GPUs de 24 GB o más; Compact requiere 32 GB.
-- Opciones de despliegue: llama.cpp (revisión `59b716523` verificada), `llama-cli`, `llama-server` con `--jinja`, `llama-mtmd-cli` para visión; compatible con endpoints y con LocalAI.
-- Latencia y throughput: no disponible; no se han publicado mediciones. La prueba de humo con MTP en Compact aceptó 97 de 249 tokens draft, pero no se establece una aceleración general.
+- VRAM/memoria estimada para inferencia (tamano de archivo mas contexto y buffers): `I-Quality` 51,31 GB; `I-Balanced` 41,02 GB; `Balanced` 38,01 GB; `I-Compact` 36,08 GB; `Quality` 35,43 GB; `Compact` 29,28 GB; `I-Mini` 28,93 GB. A esto se suma la memoria de contexto KV y el proyector de 0,90 GB si se usa vision.
+- GPU recomendadas: no disponible de forma explicita; el autor menciona una NVIDIA DGX Spark con 122 GB de memoria unificada como su hardware local para MoEs de clase 30-50B, y alquila H100/H200/Blackwell para modelos de 200B o mas.
+- Cabe en GPU de consumo: los tiers de 28,93-29,28 GB encajan en GPUs de 32 GB (por ejemplo, RTX 5090) o en sistemas Apple con memoria unificada de 32 GB o mas; los tiers de 35-41 GB requieren 48 GB de VRAM o memoria unificada; los de 51 GB requieren 64 GB o descarga parcial a CPU.
+- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server`, `llama-mtmd-cli`), con soporte de plantilla Jinja (`--jinja`) y decodificacion especulativa MTP (`--spec-type draft-mtp`). No se documentan otras opciones como vLLM, Ollama o TGI en la informacion disponible.
+- Latencia y throughput: no disponible; la model card no publica mediciones de velocidad y advierte de que los smoke tests no establecen una ganancia de velocidad por decodificacion especulativa.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-APEX-GGUF (este) | 56,4B totales / 3B activos | no disponible | Apache 2.0 | GGUF cuantizado | Preview no evaluada, 8 niveles, visión + MTP |
-| Qwen/Qwen4-35B-A3B (base) | 56,4B totales / 3B activos | no disponible | Apache 2.0 | safetensors BF16 | Modelo original sin cuantizar |
-| prithivMLmods/Qwen4-35B-A3B-GGUF | 56,4B totales / 3B activos | no disponible | Apache 2.0 | GGUF BF16 | Conversión BF16 usada como fuente por APEX |
-
-No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
+| Qwen4-35B-A3B-APEX-GGUF (este) | 56,38B totales, ~3B activos | no disponible | GGUF cuantizado | Apache 2.0 | Cuantizacion APEX con tiers calibrados y sin calibrar; vision via proyector F16 |
+| Qwen/Qwen4-35B-A3B (base) | 56,38B totales, ~3B activos | no disponible | pesos originales | Apache 2.0 | Modelo de referencia sin cuantizar; incluye MTP y drafter especulativo |
+| prithivMLmods/Qwen4-35B-A3B-GGUF | 56,38B totales | no disponible | GGUF BF16 | Apache 2.0 | Conversion BF16 usada como fuente por APEX; tensor inventory y plantilla verificados |
+| Otras cuantizaciones GGUF del mismo base | 56,38B totales | no disponible | GGUF | Apache 2.0 | No disponible en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- Preview no evaluada: no hay benchmarks de calidad, perplejidad ni velocidad; el uso en producción requiere evaluación propia.
-- Los nombres de nivel (Balanced, Quality, Compact) no implican ranking de calidad; Balanced es de mayor tamaño que Quality por la elección de tipos en los expertos intermedios.
-- El bloque MTP (`blk.40`) no tuvo cobertura de imatrix, lo que puede afectar a la calidad de la decodificación especulativa en los niveles con calibración.
-- El nivel I-Nano no fuerza Q8_0 en todo el bloque 40; conserva tipos específicos del nivel (por ejemplo, Q3_K en expertos enrutados), lo que puede degradar la calidad del drafter.
-- La comprobación de visión se limita a una imagen de prueba; no se establece precisión visual general.
-- Sesgos conocidos: no disponible en la información proporcionada; al heredar del modelo base, es previsible que arrastre sus sesgos, pero no se documentan.
-- Riesgo de alucinación: no cuantificado; aplicable el riesgo habitual de los modelos generativos.
-- Idiomas soportados: no disponible; no se garantiza cobertura multilingüe.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base y de la conversión BF16 de origen.
-- Requiere una revisión concreta de llama.cpp (`59b716523`) para reproducir las pruebas; builds anteriores no están verificadas.
-- El tamaño del repo es de 256,2 GB, lo que implica una descarga considerable aunque solo se use un nivel.
+- Preview sin evaluar: sin perplejidad, divergencia KL ni benchmarks de calidad; los nombres de tier no son rankings de calidad.
+- Datos de calibracion no publicados: las variantes `I-` usan APEX v2 pero no se libera la informacion de calibracion, lo que dificulta reproducir o auditar el proceso.
+- Bloque MTP sin cobertura de imatrix: `blk.40` y los tensores `nextn` quedan parcialmente fijados a Q8_0; el comportamiento del drafter especulativo en produccion no esta validado.
+- Variante `I-Nano` retirada: no existe build IQ2_XXS utilizable; el minimo calibrado es `I-Mini` (28,93 GB).
+- Tensor `blk.1.ple_conv1d.weight` en F16 en los builds `I-`: puede anadir memoria no prevista y el aviso de imatrix ausente para `per_layer_token_embd` es esperado.
+- Riesgo de alucinacion: inherente a los modelos de lenguaje; sin benchmarks no hay datos sobre su tasa en esta cuantizacion.
+- Sesgos conocidos: no disponible; no hay documentacion sobre sesgos del modelo base en la informacion proporcionada.
+- Contexto e idiomas: no disponibles; no se puede confirmar la longitud de contexto efectiva ni los idiomas soportados.
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base y del proyector multimodal antes de desplegar en produccion.
+- Verificacion de integridad: la model card recomienda comprobar el hash con `SHA256SUMS` antes de usar los archivos; el repositorio ocupa 669,3 GB, por lo que conviene descargar solo el tier necesario.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/mudler/Qwen4-35B-A3B-APEX-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Conversión BF16 de origen: https://huggingface.co/prithivMLmods/Qwen4-35B-A3B-GGUF
+- Conversion BF16 GGUF de referencia: https://huggingface.co/prithivMLmods/Qwen4-35B-A3B-GGUF
 - Proyecto APEX: https://github.com/localai-org/apex-quant
 - LocalAI: https://github.com/mudler/LocalAI
-- llama.cpp (revisión verificada): https://github.com/ggml-org/llama.cpp/commit/59b716523f1ba73be12a9f0f51eb4c072b7fa523
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

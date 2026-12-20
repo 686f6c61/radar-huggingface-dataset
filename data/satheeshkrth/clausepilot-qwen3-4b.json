@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "SatheeshKrth/ClausePilot-Qwen3-4B",
+  "slug": "satheeshkrth-clausepilot-qwen3-4b",
+  "author": "SatheeshKrth",
+  "url": "https://huggingface.co/SatheeshKrth/ClausePilot-Qwen3-4B",
+  "created_at": "2026-12-18T07:16:18.000Z",
+  "updated_at": "2026-12-20T00:54:12.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "gguf",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "contract-analysis",
+    "natural-language-inference",
+    "lora",
+    "qwen3",
+    "text-generation",
+    "en",
+    "base_model:Qwen/Qwen3-4B-Instruct-2507",
+    "base_model:finetune:Qwen/Qwen3-4B-Instruct-2507",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 394,
+  "trending_score": 0,
+  "parameters": 4022468096,
+  "parameters_human": "4.02B",
+  "storage_bytes": 2518264652,
+  "storage_human": "2.5 GB",
+  "context_length": 262144,
+  "base_model": "Qwen/Qwen3-4B-Instruct-2507",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

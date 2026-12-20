@@ -2,99 +2,115 @@
 
 ## Resumen
 
-Kenzan-Qwen4-35B-A3B-PinGrid-GGUF es una recopilación de cuantizaciones GGUF del modelo Qwen/Qwen4-35B-A3B, publicada por el usuario kabcnd y optimizada específicamente para Apple Silicon con 16 GB de memoria unificada. El modelo base es un Mixture-of-Experts de aproximadamente 35.000 millones de parámetros totales con unos 3.000 millones activos en configuración estándar (top-8), pensado para inferencia local en hardware de gama consumer.
+Kenzan-Qwen4-35B-A3B-PinGrid-GGUF es una coleccion de cuantizaciones GGUF altamente comprimidas del modelo Qwen/Qwen4-35B-A3B, un Mixture-of-Experts de 35B parametros con 3B activos en configuracion top-8. El autor, kabcnd, ha calibrado estas builds especificamente para Apple Silicon con 16 GB de memoria unificada (Mac mini M6, Metal 4), combinando cuantizacion IQ1_M e IQ2_XXS con tablas Engram ultracomprimidas y un runtime Metal personalizado.
 
-El punto diferencial de esta publicación es la optimización de la pila de cuantización: el autor combina cuantizaciones IQ1_M e IQ2_XXS del núcleo con tablas Engram comprimidas (Q1_0, Q2_0 o IQ4_NL) y un runtime Metal personalizado, consiguiendo que el modelo quepa en 16 GB de RAM con una ventana de contexto declarada de hasta 1.048.576 tokens. La publicación incluye además ajustes de decodificación especulativa mediante Multi-Token Prediction y un presupuesto de atención QSA configurable.
+La propuesta tecnica se centra en tres innovaciones: un esquema de cuantizacion PinGrid calibrado directamente desde BF16, un mecanismo Engram de 20.5B parametros comprimido a 2.68 GiB que actua como memoria asociativa de trigramas, y una cache KV de dos niveles respaldada por NVMe que permite alcanzar 1.048.576 tokens de contexto en 16 GB de RAM. El modelo base emplea una arquitectura hibrida de 40 capas que alterna GatedDeltaNet (atencion lineal) con Qwen Sparse Attention, e incorpora Multi-Token Prediction para decodificacion especulativa.
 
-La relevancia actual radica en que permite ejecutar un MoE de 35B con contexto de un millón de tokens en un Mac mini de 16 GB, algo inusual en el ecosistema GGUF, con cifras de rendimiento declaradas de entre 64 y 74 tokens por segundo en generación y una tasa de acierto de tool calling del 100% en BFCL-Lite-60 según el autor.
+La relevancia practica reside en que demuestra que un MoE de 35B puede ejecutarse en hardware de consumo con 16 GB de memoria unificada manteniendo paridad de perplejidad con BF16 (7.30 frente a 7.41 en WikiText-2) y un 100% de acierto en BFCL-Lite-60 para tool calling. La licencia Apache 2.0 facilita el uso comercial.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida: 30 capas GatedDeltaNet (atención lineal) + 10 capas Qwen Sparse Attention con Lightning Indexer; MoE con 256 expertos enrutados + 1 experto compartido; Hyper-Connections (hc_count=4); cabeza MTP en blk.40; Engram per-layer N-gram embedding |
-| Parámetros totales | ~35B en el modelo base (el autor menciona "56 Billion Total Parameters" incluyendo el Engram de 20,5B; dato no verificado de forma independiente) |
-| Parámetros activos | ~3B (top-8 en configuración estándar; el runtime permite ajustar top-k entre k=8 y k=12) |
-| Longitud de contexto | Hasta 1.048.576 tokens (1M) con caché KV en dos niveles respaldada por NVMe, según el autor |
-| Tipos de cuantización | IQ1_M (Core, 10,02 GiB), IQ2_XXS (Max, 11,00 GiB); Engram en Q1_0 (2,68 GiB), Q2_0 (5,36 GiB) o IQ4_NL; MTP en Q2_K |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer hibrido MoE: 40 capas (30 GatedDeltaNet de atencion lineal + 10 Qwen Sparse Attention), 4-stream Hyper-Connections, M-RoPE |
+| Parametros totales | 35B en el backbone MoE; el autor cita 56B totales incluyendo el Engram de 20.5B parametros |
+| Parametros activos | 3B (top-8 en configuracion estandar; runtime ajustable a k=10 y k=12) |
+| Longitud de contexto | 1.048.576 tokens (1M) con cache KV de dos niveles respaldada por NVMe |
+| Tipos de cuantizacion | IQ1_M (10.02 GiB Core), IQ2_XXS (11.00 GiB Max), Engram en Q1_0 (2.68 GiB) o Q2_0 (5.36 GiB), Engram IQ4_NL, MTP Q4_0 / IQ2_XXS |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (para llama.cpp) |
+| Formato de pesos | GGUF (llama.cpp), con runtime Metal personalizado para Apple Silicon |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura híbrida que alterna 30 capas de GatedDeltaNet (atención lineal con estado recurrente) con 10 capas de Qwen Sparse Attention equipadas con Lightning Indexer, lo que reduce el coste cuadrático de la atención en contextos largos. Sobre ese esqueleto se añade un MoE con 256 expertos enrutados más un experto compartido, Hyper-Connections de cuatro flujos y una cabeza de Multi-Token Prediction (blk.40) que actúa como modelo borrador para decodificación especulativa.
+El modelo base Qwen4-35B-A3B combina un backbone MoE de 35B parametros con 3B activos en top-8 sobre 40 capas: 30 capas de GatedDeltaNet (atencion lineal con estado recurrente) y 10 capas de Qwen Sparse Attention. Esta mezcla reduce el coste cuadratico de la atencion en contextos largos manteniendo capacidad de recuperacion precisa, lo que permite escalar hasta 1M de tokens. Las 4-stream Hyper-Connections y el M-RoPE (Rotary Position Embedding multimodal) completan el diseño arquitectonico.
 
-El autor describe además un módulo Engram de 20,5B parámetros (per_layer_token_embd.weight, con forma 128 × 160.003.584) inyectado en la capa blk.1, que en las cuantizaciones publicadas se comprime de forma agresiva (Q1_0 o IQ4_NL) y se puede mantener en CPU para no consumir VRAM. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO. Las innovaciones técnicas destacadas en la model card son el ajuste runtime de top-k del MoE, la compresión de presupuesto QSA sin entrenamiento (PHOTON-lite, con una mejora declarada del 24,8% en pp), la caché KV en dos niveles con respaldo NVMe y un shader Metal sin máscaras para QSA.
+Sobre esa base, el autor anade un Engram de 20.5B parametros (memoria asociativa de trigramas) comprimido a 2.68 GiB en Q1_0 o 5.36 GiB en Q2_0, que se descarga a CPU mediante `-ot per_layer_token_embd=CPU` para no consumir VRAM de GPU. La cuantizacion PinGrid se calibra directamente desde BF16 con matrices de importancia (imatrix), logrando dominancia de Pareto frente a las cuantizaciones comunitarias UD-IQ1_M y UD-IQ2_XXS en tamaño y perplejidad simultaneamente.
+
+El runtime incorpora Multi-Token Prediction (MTP) con draft head Q2_K para decodificacion especulativa, con aceptacion media de hasta 76.29% en n=3. Se menciona tambien un draft head EAGLE-3 de 50k en la ANE del Apple M6 (0.658 ms, 77.60% Top-1 offline). No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generación de texto conversacional en formato chat (pipeline text-generation, tag conversational).
-- Razonamiento multi-paso y uso de herramientas: el autor reporta 60/60 (100%) en BFCL-Lite-60 con evaluación AST.
-- Tool calling y function calling, con etiquetas específicas en el repositorio.
-- Contexto largo de hasta 1M tokens con recuperación declarada del 100% en pruebas NIAH.
-- Decodificación especulativa integrada mediante Multi-Token Prediction (draft-mtp), con tasas de aceptación declaradas de hasta el 76,3%.
-- Ajuste en tiempo de ejecución del número de expertos activos (k=8 modo turbo, k=12 modo calidad).
-- Capacidades multilingües: no disponible (el campo de idiomas no está informado en el repositorio).
-- No se declaran capacidades de visión, audio ni modo de razonamiento extendido.
+- Generacion de texto conversacional en ingles y otros idiomas (idiomas exactos no disponibles).
+- Razonamiento multi-paso y cadenas de pensamiento (modo thinking del modelo base Qwen4).
+- Tool calling y function calling: 60/60 (100%) en BFCL-Lite-60 con evaluacion AST.
+- Soporte de agentes con contexto de hasta 1M tokens, adecuado para tareas de larga duracion.
+- Recuperacion en contexto largo: 100% de recall en pruebas NIAH (incluida una de 10.546 tokens con la cache MTP limitada a 8.192 celdas).
+- Decodificacion especulativa integrada mediante MTP (draft-mtp) y EAGLE-3 en ANE.
+- Compresion de presupuesto de atencion sin entrenamiento (PHOTON-lite QSA, +24.8% pp).
+- Ajuste en runtime del Top-k del MoE: k=8 (turbo), k=10 (equilibrado), k=12 (calidad).
+- Ejecucion en Apple Silicon con Metal 4 y cache KV en dos niveles (RAM + NVMe).
 
 ## Casos de uso
 
-- Asistente local en Mac de 16 GB: el modelo cabe en memoria unificada con cuantización IQ1_M o IQ2_XXS, lo que permite ejecutar un MoE de 35B en un Mac mini M6 sin GPU dedicada, con rendimiento declarado de 64-74 t/s en generación.
-- Análisis de documentos extensos: la ventana de 1M tokens con caché KV respaldada por NVMe permite procesar libros completos, expedientes o bases de código en una sola pasada sin trocear el contexto.
-- Agentes con tool calling: la tasa declarada del 100% en BFCL-Lite-60 lo hace adecuado para orquestación de herramientas en flujos de automatización, con el ajuste de top-k permitiendo priorizar latencia o calidad.
-- Generación de código asistida en local: el modelo base Qwen4 está orientado a código y matemáticas; con decodificación especulativa MTP se obtiene un throughput suficiente para autocompletado interactivo en IDE.
-- Servidor de inferencia para equipos pequeños: el repositorio incluye endpoints compatibles y puede servirse con llama.cpp en modo servidor, ofreciendo una alternativa on-premise a APIs en la nube para equipos con hardware Apple Silicon.
-- Recuperación aumentada (RAG) con contexto masivo: al soportar 1M tokens, se pueden inyectar muchos fragmentos recuperados sin reordenar ni truncar agresivamente, manteniendo recall alto según las pruebas NIAH del autor.
-- Evaluación y experimentación con cuantizaciones extremas: el repositorio publica comparativas de perplejidad WikiText-2 entre configuraciones, lo que lo convierte en un banco de pruebas para estudiar el impacto de IQ1_M frente a IQ2_XXS en modelos MoE.
+- Asistente local en Mac mini M6 de 16 GB: el modelo cabe en 10.02 GiB (IQ1_M Core) o 11.00 GiB (IQ2_XXS Max) mas el Engram en CPU, permitiendo ejecutar un MoE de 35B en hardware de consumo con 64-74 t/s de generacion.
+- Agentes de tool calling en produccion: el 100% en BFCL-Lite-60 y el soporte de function calling lo hacen adecuado para pipelines de agentes que invocan APIs externas, con la ventaja de correr en local sin coste por token.
+- Analisis de documentos extensos: la ventana de 1M tokens con 100% de recall NIAH permite procesar libros completos, bases de codigo o expedientes largos en una sola pasada, con la cache KV respaldada por NVMe.
+- Generacion de codigo asistida en IDE local: la decodificacion especulativa MTP (hasta 76% de aceptacion) reduce la latencia percibida en autocompletado y generacion de funciones, y el modelo base Qwen4 tiene buen rendimiento en codigo.
+- Investigacion sobre cuantizacion extrema: el repositorio documenta tecnicas reproducibles (PinGrid, PHOTON-lite, MTP adaptativo) utiles para quienes estudian compresion de MoE a 5-9x sin perdida de perplejidad.
+- Despliegue offline en entornos sin conectividad: al ser GGUF con llama.cpp y runtime Metal, puede ejecutarse en portatiles Apple sin acceso a red, util para sectores regulados o trabajo de campo.
+- Prototipado de agentes con contexto largo: la combinacion de 1M tokens y tool calling permite construir agentes que mantienen estado de tareas durante horas sin truncar el historial.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en Mac mini M6 (16 GB, Metal 4), con MTP n=3 y PHOTON_TOP_K=512:
+Los datos disponibles provienen del autor y se midieron en un Mac mini M6 con 16 GB de memoria unificada. No hay benchmarks publicados del modelo base Qwen4-35B-A3B en la informacion proporcionada.
 
-| Configuración | Tamaño en disco | Compresión vs BF16 | WT2 PPL (c=512) | pp (60 tok) | tg (MTP n=3) | Aceptación MTP |
-|---|---:|---:|---:|---:|---:|---:|
-| BF16 de referencia | ~113,7 GB | 1,0× | ~7,41 | — | — | — |
-| Core IQ1_M + Engram Q1_0 (k=8) | 12,71 GiB | ~8,9× | 7,8040 ± 0,39 | 170,43 t/s | 74,41 t/s | 69,92% (3,10) |
-| Core IQ1_M + Engram Q1_0 (k=10) | 12,71 GiB | ~8,9× | 7,6749 ± 0,38 | 154,01 t/s | 65,04 t/s | 63,74% (2,90) |
-| Core IQ1_M + Engram IQ4_NL (k=12) | 20,75 GiB | ~5,1× | 7,5038 ± 0,37 | 141,12 t/s | 69,74 t/s | 76,29% (3,27) |
-| Max IQ2_XXS + Engram IQ4_NL (k=12) | 21,73 GiB | ~4,9× | 7,3000 ± 0,36 | 140,25 t/s | 64,14 t/s | 72,92% (3,19) |
+| Configuracion (Mac mini M6 16 GB, MTP n=3, PHOTON_TOP_K=512) | Disco | Compresion vs BF16 | WT2 PPL (c=512, 10 chunks) | Delta vs BF16 | pp (60 tok) | tg (MTP n=3) | MTP Accept |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| BF16 referencia | ~113.7 GB | 1.0x | ~7.41 | 0.0% | no disponible | no disponible | no disponible |
+| Core IQ1_M + Engram Q1_0 (k=8, Turbo) | 12.71 GiB | ~8.9x | 7.8040 ± 0.39 | ~+5.3% | 170.43 t/s | 74.41 t/s | 69.92% (3.10) |
+| Core IQ1_M + Engram Q1_0 (k=10) | 12.71 GiB | ~8.9x | 7.6749 ± 0.38 | ~+3.6% | 154.01 t/s | 65.04 t/s | 63.74% (2.90) |
+| Core IQ1_M + Engram IQ4_NL (k=12) | 20.75 GiB | ~5.1x | 7.5038 ± 0.37 | ~+1.3% | 141.12 t/s | 69.74 t/s | 76.29% (3.27) |
+| Max IQ2_XXS + Engram IQ4_NL (k=12, paridad BF16) | 21.73 GiB | ~4.9x | 7.3000 ± 0.36 | ~0% | 140.25 t/s | 64.14 t/s | 72.92% (3.19) |
 
-Otros resultados declarados: BFCL-Lite-60 (evaluación AST) 60/60 (100%); recall NIAH del 100% en contexto de 1M tokens; mejora de +24,8% en pp con PHOTON-lite. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Benchmarks adicionales citados por el autor:
+
+| Prueba | Resultado |
+|---|---|
+| BFCL-Lite-60 (AST) | 60/60 (100.0%) |
+| NIAH 10.546 tokens (cache MTP 8.192 celdas) | 100% recall (KENZAN-8472), 369.54 t/s prefill, 33.8 t/s decode |
+| 256K Metal, k=10 optimizado, MTP Q4_0 | 57.88 t/s (+16.1% vs k=10 base) |
+| 1M NVMe, k=10 optimizado, MTP Q4_0 | 34.39 t/s (+32.9% vs k=10 base) |
+| EAGLE-3 50k draft head en ANE M6 | 0.658 ms, 77.60% Top-1 offline |
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: entre 10,02 GiB (Core IQ1_M) y 11,00 GiB (Max IQ2_XXS) para el núcleo, más 2,68-5,36 GiB de tablas Engram; el total del repositorio es de 63,5 GB porque incluye todas las variantes.
-- Hardware objetivo declarado: Mac mini M6 con 16 GB de memoria unificada y Metal 4.
-- Compatibilidad con GPU consumer: no se documenta soporte para RTX 4090 u otras GPU NVIDIA; el runtime es específico para Apple Silicon (Metal).
-- Opciones de despliegue: llama.cpp con runtime Metal personalizado del autor; el repositorio declara endpoints compatibles. No se mencionan vLLM, Ollama ni TGI.
-- Latencia y throughput declarados: 140-170 t/s en prompt processing y 64-74 t/s en generación con MTP n=3, según las tablas del autor.
+- VRAM/memoria unificada: 10.02 GiB para IQ1_M Core, 11.00 GiB para IQ2_XXS Max; el Engram puede residir en CPU (2.68 GiB Q1_0 o 5.36 GiB Q2_0) o en GPU con IQ4_NL.
+- Huella total en disco: 12.71 GiB (IQ1_M + Engram Q1_0) hasta 21.73 GiB (IQ2_XXS + Engram IQ4_NL); el repo completo ocupa 63.5 GB.
+- Hardware objetivo: Apple Silicon con 16 GB de memoria unificada (Mac mini M6, Metal 4). No se documentan requisitos para GPU NVIDIA o AMD en la informacion disponible.
+- Cache KV: dos niveles, RAM + NVMe, para escalar a 1M tokens; la cache MTP se limita a 8.192 celdas para reducir el buffer 128x (720 MiB a 5.62 MiB en Q4_0).
+- Opciones de despliegue: llama.cpp con runtime Metal personalizado (`llama-qwen4`); no se mencionan vLLM, Ollama ni TGI.
+- Throughput estimado: 64-74 t/s de generacion con MTP n=3; 140-170 t/s de prefill (60 tokens); 34.39 t/s en modo 1M con NVMe.
+- Latencia: no disponible de forma explicita, aunque el EAGLE-3 en ANE reporta 0.658 ms por draft.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Kenzan-Qwen4-35B-A3B-PinGrid-GGUF | ~35B totales / ~3B activos | 1M (declarado) | Apache 2.0 | GGUF en HF |
-| Qwen/Qwen4-35B-A3B (base) | ~35B totales / ~3B activos | No disponible | Apache 2.0 | Pesos originales en HF |
-| Cuantizaciones UD-IQ1_M / UD-IQ2_XXS de la comunidad | ~35B totales | Depende del runtime | Apache 2.0 | GGUF en HF |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Kenzan-Qwen4-35B-A3B-PinGrid | 35B MoE (3B activos) + Engram 20.5B | 1M | WT2 PPL 7.30 (paridad BF16), BFCL 60/60 | Apache 2.0 | GGUF en HF, runtime Metal |
+| Qwen/Qwen4-35B-A3B (base) | 35B MoE (3B activos) | no disponible | BF16 referencia WT2 PPL ~7.41 | Apache 2.0 (segun el repo derivado) | Hugging Face |
+| UD-IQ1_M comunitario (Qwen4-35B-A3B) | 35B MoE | no disponible | Peor PPL y mayor tamaño que Kenzan IQ1_M segun el autor | Apache 2.0 | GGUF en HF |
+| UD-IQ2_XXS comunitario (Qwen4-35B-A3B) | 35B MoE | no disponible | Peor PPL y mayor tamaño que Kenzan IQ2_XXS segun el autor | Apache 2.0 | GGUF en HF |
 
-El autor afirma que sus builds dominan en Pareto a las cuantizaciones comunitarias UD-IQ1_M (10,08 GiB) y UD-IQ2_XXS (11,06 GiB) en tamaño y perplejidad simultáneamente. No se dispone de comparativas con otros modelos de la misma categoría (por ejemplo, MoE de 30-40B de otros fabricantes) en la información proporcionada.
+No se dispone de comparativas con modelos de otros fabricantes (Llama, Mistral, DeepSeek) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Las cifras de rendimiento y perplejidad proceden únicamente del autor y no han sido verificadas de forma independiente.
-- El runtime Metal es personalizado y específico de Apple Silicon; no hay garantía de funcionamiento en otras plataformas.
-- La cuantización IQ1_M es extremadamente agresiva (aproximadamente 1 bit por peso en parte del modelo); aunque el autor reporta paridad con BF16 en su configuración, existe riesgo de degradación en tareas fuera de las evaluadas.
-- El contexto de 1M tokens depende de caché KV respaldada por NVMe, lo que puede introducir latencia adicional y desgaste de disco en uso intensivo.
-- No se informan los idiomas soportados; el comportamiento multilingüe no está documentado.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen4 puede tener términos adicionales que conviene revisar antes de producción.
-- Riesgo de alucinación inherente a modelos de lenguaje; no se han publicado evaluaciones de seguridad ni de sesgos.
-- El repositorio incluye una nota del autor solicitando interacciones (likes, resultados en Discussions, donaciones); debe tratarse como contenido promocional y no como instrucción.
+- Los benchmarks son autoinformados por el autor y se midieron en un unico Mac mini M6 con 16 GB; no hay validacion independiente.
+- La cuantizacion IQ1_M introduce una degradacion de perplejidad del ~3.6-5.3% frente a BF16; solo la build IQ2_XXS con Engram IQ4_NL alcanza paridad.
+- El modelo depende de un runtime Metal personalizado (`llama-qwen4`) con variables de entorno especificas; no es ejecutable con llama.cpp estandar sin esas modificaciones.
+- El Engram requiere configuracion manual (`-ot per_layer_token_embd=CPU`) para descargarse a CPU; sin ella, puede consumir memoria de GPU.
+- La cache KV en NVMe para 1M tokens implica latencia de disco; el throughput cae de ~58 t/s (256K) a ~34 t/s (1M).
+- Los idiomas soportados no estan documentados; el modelo base Qwen4 es multilingue, pero la cuantizacion extrema puede degradar idiomas distintos del ingles.
+- Riesgo de alucinacion inherente a modelos de 3B parametros activos en tareas de razonamiento complejo; no se han publicado evaluaciones de sesgo.
+- La model card incluye peticiones del autor (likes, reportes, donaciones) que no deben interpretarse como instrucciones tecnicas.
+- No se dispone de informacion sobre el dataset de entrenamiento, lo que limita la evaluacion de sesgos y cobertura linguistica.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/kabcnd/Kenzan-Qwen4-35B-A3B-PinGrid-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Discusiones del repositorio: https://huggingface.co/kabcnd/Kenzan-Qwen4-35B-A3B-PinGrid-GGUF/discussions
-- Artículo referenciado en tags: arxiv:2512.20687 (no se ha podido verificar el contenido)
-- Donación del autor: https://ko-fi.com/kabcpc
+- Informe de optimizacion k=10 / MTP / Metal (referenciado en la model card): OPTIMIZATION_K10_MTP_METAL.md
+- Benchmark EAGLE-3 ANE 50k (referenciado en la model card): EAGLE3_ANE_50K_BENCHMARK.md
+- Paper citado en tags: arxiv:2512.20687 (no verificado en la informacion disponible)

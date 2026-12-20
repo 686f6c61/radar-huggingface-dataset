@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/Raon-1-nano-GGUF",
   "created_at": "2026-11-26T11:23:32.000Z",
-  "updated_at": "2026-12-19T02:36:55.000Z",
+  "updated_at": "2026-12-20T05:53:54.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -30,7 +30,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 8341,
+  "downloads_30d": 9552,
   "trending_score": 0,
   "parameters": 3130811440,
   "parameters_human": "3.13B",

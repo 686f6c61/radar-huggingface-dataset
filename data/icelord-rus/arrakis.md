@@ -2,102 +2,103 @@
 
 ## Resumen
 
-Arrakis es una familia de modelos de lenguaje de pequeno tamano especializados en explicar entradas del journal de systemd: que ha ocurrido, cual es la causa probable y que hacer al respecto. Lo desarrolla icelord-rus para el plugin Arrakis de TurboJedi (version 0.19 en adelante), que envia al modelo las entradas del journal alrededor de la seleccionada y muestra la respuesta. El modelo corre en la CPU del propio servidor cuyo journal lee, de modo que ninguna entrada del journal sale de la maquina.
+Arrakis es una familia de modelos de lenguaje pequenos especializados en explicar entradas del journal de systemd: que ha ocurrido, cual es la causa probable y que hacer al respecto. Los desarrolla el usuario icelord-rus y se distribuyen en formato GGUF para llama.cpp, pensados para ejecutarse en la CPU del propio servidor cuyo journal leen, de modo que ninguna entrada del journal sale de la maquina.
 
-La familia se compone de cuatro variantes nombradas por el tamano de servidor al que van destinadas, no por su modelo base: arrakis-xs (Qwen3.5-0.8B, para servidores de 2 GB), arrakis-s (Qwen3.5-2B, 4 GB), arrakis-m (Gemma 4 E2B, 8 GB) y arrakis-l (Gemma 4 E4B, 16 GB). Todas se distribuyen en formato GGUF para llama.cpp, con cuantizacion Q4_K_M y una variante XS en Q8_0. La variante con mas descargas y recomendada para la mayoria de servidores es arrakis-s, que obtiene una nota de 9,29 frente a 9,36 de M y 9,57 de L, con un tercio de la memoria de esta ultima.
+La familia cubre cuatro tamanos de servidor (XS, S, M y L), cada uno derivado de una base distinta: Qwen3.5-0.8B, Qwen3.5-2B, Gemma 4 E2B-it y Gemma 4 E4B-it. Se integran con el plugin Arrakis de TurboJedi (0.19 y posteriores), que envia las entradas alrededor de la seleccionada y muestra la respuesta. El modelo S (Qwen3.5-2B) es el recomendado para la mayoria de servidores por su equilibrio entre calidad (9.48 sobre 10 en la evaluacion del autor) y consumo de memoria (2.3 GB).
 
-El interes actual del modelo reside en su enfoque de despliegue en el borde: inferencia local en CPU sobre hardware modesto, sin enviar datos sensibles de logs a servicios externos, y con un ajuste fino orientado a una tarea muy concreta (diagnostico de entradas de journald) en lugar de capacidades generales. El repositorio declara 7.463.013.674 parametros en safetensors, aunque las variantes individuales son mucho mas pequenas.
+La relevancia actual radica en su enfoque de despliegue local y privado para diagnostico de sistemas: un modelo de menos de 2.000 millones de parametros activos que alcanza una puntuacion de 9.48 en la tarea especifica, frente a 5.18 de su base sin ajustar, con una licencia Apache 2.0 permisiva.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (fine-tune LoRA de Qwen3.5 y Gemma 4, segun variante) |
-| Parametros totales | 7.463.013.674 (dato del repo en safetensors); por variante: XS 0,8B, S 2B, M Gemma 4 E2B, L Gemma 4 E4B |
-| Parametros activos | No disponible (los modelos base Gemma 4 son MoE; el dato de activos por variante no se especifica) |
-| Longitud de contexto | 8192 tokens (configuracion de llama-server con `-c 8192`); presupuesto de peticion de 12000 bytes |
-| Tipos de cuantizacion | Q4_K_M (todas las variantes); XS tambien en Q8_0 |
+| Arquitectura | Transformer (fine-tune LoRA de Qwen3.5-0.8B, Qwen3.5-2B, Gemma 4 E2B-it y Gemma 4 E4B-it) |
+| Parametros totales | 7.463.013.674 (metadatos del Hub, suma de la familia); por variante: base Qwen3.5-0.8B, Qwen3.5-2B, Gemma 4 E2B y Gemma 4 E4B |
+| Parametros activos | No disponible (no se indica que las bases sean MoE; Gemma 4 E2B/E4B podrian serlo, dato no confirmado) |
+| Longitud de contexto | 8192 tokens (configuracion `-c 8192` de llama-server); presupuesto de peticion de hasta 12000 bytes de entradas |
+| Tipos de cuantizacion | Q4_K_M y Q8_0 (XS) |
 | Idiomas soportados | Ruso y ingles (ambos entrenados y medidos) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (para llama.cpp) |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-Cada variante es un fine-tune mediante LoRA (con Unsloth, dos epocas) de un modelo base distinto: Qwen3.5-0.8B y Qwen3.5-2B para XS y S, y Gemma 4 E2B y Gemma 4 E4B para M y L. Tras el entrenamiento, los adaptadores se fusionan y se cuantizan a Q4_K_M con llama.cpp. El autor indica que el modelo pierde mas calidad en 4 bits que en 8: la variante XS obtiene 8,87 en Q8_0 frente a 8,65 en Q4_K_M, con un 8 % de respuestas inventadas frente a un 12 %.
+Cada variante es un fine-tune LoRA (realizado con Unsloth, dos epocas, fusionado y cuantizado a Q4_K_M con llama.cpp) sobre una base distinta: Qwen3.5-0.8B para XS, Qwen3.5-2B para S, Gemma 4 E2B-it para M y Gemma 4 E4B-it para L. El entrenamiento se realizo sobre 13.356 pares episodio-respuesta extraidos de journals de varias maquinas (nodos Proxmox, servidores, un escritorio, placas single-board) y de logs publicos de Loghub, con los secretos eliminados; la mitad de los episodios propios se formularon en ingles.
 
-El conjunto de entrenamiento consta de 13.356 pares, construidos a partir de episodios de journals de varias maquinas (nodos Proxmox, servidores, un escritorio, placas de una sola placa) y de logs publicos de Loghub, con los secretos eliminados y la mitad de los propios en ingles. Las respuestas provienen de un profesor (Gemma 4 26B-A4B) y se filtran por longitud excesiva, formato Markdown o mencion de entradas que el episodio no contiene; la mitad de los episodios se reformulan en ingles. Los nombres de hosts, usuarios, dominios y direcciones se sustituyen por nombres ficticios (host1, user1, domain1.example) de forma coherente entre peticion y respuesta, para que el modelo aprenda a tomar los nombres de las entradas y no los de las maquinas de entrenamiento. Una variante se publica solo cuando el juez (Qwen3-30B-A3B-Instruct-2507) la califica igual o mejor que la anterior.
+Las respuestas se generaron con un modelo profesor (Gemma 4 26B-A4B) y se filtraron por longitud, formato Markdown y referencias a entradas inexistentes. Los nombres de host, usuario, dominio y direcciones se sustituyeron por nombres ficticios (`host1`, `user1`, `domain1.example`) tanto en la peticion como en la respuesta, para que el modelo aprenda a usar los nombres de las entradas y no los de las maquinas de entrenamiento. Una variante solo se publica si el juez (Qwen3-30B-A3B-Instruct-2507) le otorga una nota no inferior a la de la version anterior.
 
 ## Capacidades
 
-- Diagnostico de entradas de systemd journal: explica que ha ocurrido, la causa probable y la accion recomendada.
-- Analisis de contexto de logs: procesa las entradas alrededor de la seleccionada, en el formato exacto del plugin (hasta 12000 bytes).
-- Sugerencia de ventanas del journal a revisar a continuacion (arrakis-s desde el 2026-12-10, TurboJedi 0.22 o posterior; acerto en los 54 episodios de 300 que lo piden).
-- Multilingue en ruso e ingles, con la lengua de respuesta controlada por el parametro `language` de la configuracion del plugin.
+- Explicacion de entradas del journal de systemd: que ha ocurrido, causa probable y accion recomendada.
+- Generacion de texto conversacional en ruso e ingles, respondiendo en el idioma que solicite el plugin.
+- Sugerencia de ventanas del journal a revisar a continuacion (solo en `arrakis-s`, TurboJedi 0.22 y posteriores; acerto en los 54 episodios de 300 que lo piden).
+- Razonamiento sobre lotes de hasta 12000 bytes de entradas del journal.
 - Integracion mediante API compatible con OpenAI (`/v1/chat/completions`) en llama-server.
-- Modo de razonamiento desactivable mediante `--chat-template-kwargs '{"enable_thinking":false}'`.
-- Ejecucion en CPU sin GPU, con memoria ajustada por variante (de 1262 MB a 7428 MB).
+- Modo de pensamiento desactivable mediante `--chat-template-kwargs '{"enable_thinking":false}'`.
+- No dispone de capacidades de vision, audio ni tool calling documentadas.
 
 ## Casos de uso
 
-- Diagnostico de incidencias en servidores: el modelo recibe las entradas del journal alrededor de un fallo y devuelve causa probable y accion recomendada, adecuado porque esta entrenado especificamente sobre el formato del plugin y logs reales.
-- Operacion de nodos Proxmox y servidores Linux: con arrakis-s o arrakis-m se puede desplegar en el propio nodo y consultar fallos de arranque, servicios caidos o errores de kernel sin salir de la maquina.
-- Cumplimiento y privacidad de logs: al ejecutarse en la CPU del servidor, ninguna entrada del journal se transmite a terceros, lo que encaja en entornos con datos sensibles o requisitos de residencia de datos.
-- Asistencia a administradores en placas de una sola placa y equipos de 2 GB: arrakis-xs (1262 MB, Q8_0 o Q4_K_M) permite diagnostico local en hardware muy limitado.
-- Triage automatizado de logs publicos (Loghub y similares): el modelo se entreno en parte con estos datos y puede resumir causas en pipelines de analisis de logs.
-- Integracion en herramientas de monitorizacion: mediante la API compatible con OpenAI de llama-server, se puede conectar a scripts o dashboards que envien entradas y reciban explicaciones.
-- Analisis de logs en ruso e ingles: util para equipos que operan en cualquiera de los dos idiomas, con notas de 9,61 y 9,55 para arrakis-l.
+- Diagnostico de fallos en servidores Linux: el modelo recibe las entradas alrededor de un error del journal y devuelve la causa probable y la accion recomendada, ejecutandose en la CPU del propio servidor sin enviar datos fuera.
+- Monitorizacion de nodos Proxmox: los journals de nodos Proxmox forman parte del conjunto de entrenamiento, por lo que el modelo reconoce patrones habituales de arranque, reinicio de servicios y errores de cluster.
+- Asistencia en placas single-board y equipos de 2 GB de RAM: la variante `arrakis-xs` (0.81 GB de archivo, 1262 MB de memoria en llama-server) cabe en equipos muy limitados.
+- Analisis de logs de aplicaciones y servicios: al entrenarse parcialmente con Loghub, puede interpretar entradas de logs publicos de sistemas conocidos ademas del journal.
+- Integracion en herramientas de operaciones: el plugin Arrakis de TurboJedi consume la API compatible con OpenAI y muestra la respuesta en la interfaz del administrador.
+- Despliegue con presupuesto de memoria ajustado: el instalador `arrakis.sh` de TurboJedi lee `manifest.json` y selecciona automaticamente el modelo segun la RAM libre de la maquina.
+- Auditoria de privacidad en entornos sensibles: al ejecutarse en local y entrenarse con nombres ficticios, evita exponer hosts, usuarios y direcciones reales.
 
 ## Benchmarks y rendimiento
 
-Las notas provienen de un juez (Qwen3-30B-A3B-Instruct-2507) sobre 300 episodios reservados, evaluando causa y consejo de 1 a 5 cada uno. Los modelos base sin ajustar obtienen 3,56, 5,18, 7,79 y 8,94 en la misma prueba.
+Evaluacion del autor con un juez (Qwen3-30B-A3B-Instruct-2507) sobre 300 episodios apartados del entrenamiento. La nota combina causa y consejo, de 1 a 5 cada uno (maximo 10).
 
-| Variante | Base | Nota global | Nota EN | Nota RU | Memoria (llama-server, -c 8192) | RAM libre requerida | Tokens/s | Primera palabra |
-|---|---|---|---|---|---|---|---|---|
-| arrakis-xs | Qwen3.5-0.8B | 9,10 | 9,13 | 9,08 | 1262 MB | 1,7 GB | 42 | 0,5 s |
-| arrakis-s | Qwen3.5-2B | 9,29 | 9,51 | 9,39 | 2284 MB | 3,0 GB | 33 | 0,9 s |
-| arrakis-m | Gemma 4 E2B | 9,36 | 9,51 | 9,29 | 4451 MB | 5,8 GB | 26 | 0,5 s |
-| arrakis-l | Gemma 4 E4B | 9,57 | 9,61 | 9,55 | 7428 MB | 9,7 GB | 15 | 1,5 s |
+| Modelo | Base | Nota global | Ingles | Ruso | Tokens/s | Primera palabra | Memoria llama-server |
+|---|---|---|---|---|---|---|---|
+| `arrakis-xs-20261205-79d34a` | Qwen3.5-0.8B | 9.10 | 9.13 | 9.08 | 42 | 0.5 s | 1262 MB |
+| `arrakis-s-20261219-1a8896` | Qwen3.5-2B | 9.48 | 9.51 | 9.39 | 33 | 0.9 s | 2283 MB |
+| `arrakis-m-20261124-d0bb15` | Gemma 4 E2B | 9.36 | 9.51 | 9.29 | 26 | 0.5 s | 4451 MB |
+| `arrakis-l-20261124-d0bb15` | Gemma 4 E4B | 9.57 | 9.61 | 9.55 | 15 | 1.5 s | 7428 MB |
+| Bases sin ajustar | Qwen3.5-0.8B / 2B / Gemma 4 E2B / E4B | 3.56 / 5.18 / 7.79 / 8.94 | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-Mediciones en un Xeon E5-2699 v3 de 16 hilos con AVX2. En un Intel i3-6100U de 2 nucleos, una peticion de 39 entradas (12 KB) tardo 97 s con XS, 162 s con S y 105 s con M; una sola entrada, 7, 12 y 13 s respectivamente. La calidad en Q8_0 para XS es 8,87 frente a 8,65 en Q4_K_M, con 8 % de respuestas inventadas frente a 12 %.
+Metricas adicionales: en Q8_0, XS obtiene 8.87 frente a 8.65 en Q4_K_M, con un 8 % de datos inventados frente al 12 %. Mediciones de tokens/s y primera palabra realizadas con llama-server en un Xeon E5-2699 v3 de 16 hilos con AVX2. En un Intel i3-6100U de 2 nucleos, una peticion de 39 entradas (12 KB) tardo 97 s con XS, 162 s con S y 105 s con M; una sola entrada tardo 7, 12 y 13 s respectivamente.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el modelo esta pensado para inferencia en CPU. Memoria RAM necesaria segun variante: 1262 MB (XS), 2284 MB (S), 4451 MB (M) y 7428 MB (L) con llama-server a `-c 8192`.
-- RAM libre recomendada por el instalador: 1,7 GB (XS), 3,0 GB (S), 5,8 GB (M) y 9,7 GB (L), que corresponde a la memoria mas un 30 %.
-- GPU: no se mencionan GPU recomendadas; el diseno es CPU-first. No hay datos de rendimiento en A100, H100 o RTX 4090.
-- Cabe en cualquier maquina con la RAM indicada, incluidas placas de una sola placa y servidores modestos; no requiere GPU de consumo.
-- Despliegue: llama.cpp (llama-server) con `--jinja --cache-ram 0` y plantilla de chat con thinking desactivado; tambien distribuible mediante el instalador `arrakis.sh` de TurboJedi, que lee `manifest.json` y elige el modelo segun la RAM.
-- Latencia y throughput: 42, 33, 26 y 15 tokens/s en Xeon E5-2699 v3 de 16 hilos; primera palabra en 0,5, 0,9, 0,5 y 1,5 s. En CPUs de pocos nucleos la lectura de peticiones largas domina el tiempo (hasta 162 s para 12 KB con S en un i3-6100U).
+- VRAM/RAM estimada para inferencia con llama-server a `-c 8192`: XS 1262 MB (1,7 GB de RAM libre recomendada), S 2283 MB (3,0 GB), M 4451 MB (5,8 GB), L 7428 MB (9,7 GB).
+- Tamanos de archivo GGUF: XS 0.81 GB, S 1.29 GB, M 3.42 GB, L 5.30 GB.
+- Ejecucion en CPU: disenados explicitamente para CPU; no se documentan requisitos de GPU.
+- Guia de seleccion del autor: 8 hilos o mas y 10 GB o mas de RAM libre, `arrakis-l` (o `arrakis-s` para un tercio de la memoria); 8 hilos o mas y 3-10 GB, `arrakis-s`; 2-4 hilos y 6 GB o mas, `arrakis-m`; cualquier CPU con 2-3 GB, `arrakis-xs`.
+- Despliegue: llama-server de llama.cpp con `--jinja --cache-ram 0 --chat-template-kwargs '{"enable_thinking":false}'`; integracion automatica mediante `arrakis.sh` de TurboJedi y `manifest.json`.
+- Throughput medido en Xeon E5-2699 v3 (16 hilos, AVX2): 42 tokens/s (XS), 33 (S), 26 (M) y 15 (L); primera palabra entre 0.5 y 1.5 s.
+- En CPUs de pocos nucleos, la lectura de peticiones largas domina el tiempo; S y XS (Qwen3.5) leen aproximadamente la mitad de rapido que M (Gemma 4).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros base | Contexto | Nota en la tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| arrakis-xs / s / m / l | 0,8B / 2B / Gemma 4 E2B / E4B | 8192 | Diagnostico de journald en CPU | Apache 2.0 | GGUF en Hugging Face |
-| Qwen3.5-0.8B / 2B (base) | 0,8B / 2B | No disponible | Proposito general | Apache 2.0 | Hugging Face |
-| Gemma 4 E2B / E4B (base) | E2B / E4B | No disponible | Proposito general | Licencia de Gemma 4 | Hugging Face |
+| `arrakis-xs` | Qwen3.5-0.8B | 8192 | 9.10 | Apache 2.0 | GGUF en Hugging Face |
+| `arrakis-s` | Qwen3.5-2B | 8192 | 9.48 | Apache 2.0 | GGUF en Hugging Face |
+| `arrakis-m` | Gemma 4 E2B-it | 8192 | 9.36 | Apache 2.0 | GGUF en Hugging Face |
+| `arrakis-l` | Gemma 4 E4B-it | 8192 | 9.57 | Apache 2.0 | GGUF en Hugging Face |
+| Bases sin ajustar (Qwen3.5-0.8B / 2B, Gemma 4 E2B / E4B) | mismas | no disponible | 3.56 / 5.18 / 7.79 / 8.94 | Apache 2.0 | Hugging Face |
 
-No se dispone de datos de benchmarks de modelos de proposito general comparables en la informacion proporcionada; las unicas comparaciones publicadas son las notas del juez sobre los propios modelos base (3,56, 5,18, 7,79 y 8,94 frente a 9,10, 9,29, 9,36 y 9,57).
+No se dispone de comparativas con otros modelos especializados en analisis de logs en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Entrenado para el prompt y el formato exactos del plugin Arrakis; otro prompt u otro formato obtiene resultados inferiores, segun el autor.
-- Solo ruso e ingles; no se han medido otros idiomas.
-- Riesgo de alucinacion: entre el 8 % y el 12 % de respuestas inventadas en la variante XS segun cuantizacion; el autor reporta que L inventa menos donde hay memoria abundante.
-- La cuantizacion Q4_K_M penaliza mas a la variante XS (8,65 frente a 8,87 en Q8_0).
-- En CPUs de pocos nucleos la latencia puede ser alta (hasta 162 s para una peticion de 12 KB con arrakis-s en un i3-6100U).
-- El contexto practico esta limitado a 8192 tokens y a un presupuesto de 12000 bytes de entradas.
-- Licencia Apache 2.0, pero parte del entrenamiento usa Loghub (CC BY 4.0), cuya atribucion debe conservarse.
-- Los modelos anteriores, entrenados con nombres reales, se descartaron por riesgo de fuga de nombres de journals privados; las versiones actuales se entrenan solo con nombres ficticios.
-- Las notas proceden de un juez automatico, no de evaluacion humana.
+- Entrenados especificamente sobre la peticion del plugin Arrakis tal cual (instrucciones y formato de entradas, hasta 12000 bytes); otro prompt o formato obtiene resultados inferiores.
+- Solo ruso e ingles; no se documenta soporte de otros idiomas.
+- Riesgo de alucinacion: el autor reporta un 8 % de datos inventados en Q8_0 y un 12 % en Q4_K_M para XS; L inventa menos cuando hay memoria suficiente.
+- La cuantizacion a 4 bits penaliza especialmente a XS (8.87 en Q8_0 frente a 8.65 en Q4_K_M), por lo que se recomienda Q8_0 para esa variante.
+- El contexto esta limitado a 8192 tokens y el presupuesto de peticion a 12000 bytes de entradas.
+- En CPUs de 2 nucleos, las peticiones largas pueden tardar mas de 90 segundos; S y XS leen mas lento que M en esos equipos.
+- La evaluacion se basa en un unico juez (Qwen3-30B-A3B-Instruct-2507) sobre 300 episodios; no hay evaluacion independiente publicada.
+- Parte del entrenamiento usa Loghub (CC BY 4.0), por lo que la atribucion correspondiente debe mantenerse.
+- Licencia Apache 2.0: uso comercial permitido con las obligaciones habituales de atribucion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/icelord-rus/arrakis
-- Plugin TurboJedi: https://github.com/cyanide-burnout/TurboJedi
+- Plugin Arrakis de TurboJedi: https://github.com/cyanide-burnout/TurboJedi
 - llama.cpp: https://github.com/ggml-org/llama.cpp
 - Loghub: https://github.com/logpai/loghub
-- Modelo base Qwen3.5-0.8B: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Modelo base Qwen3.5-2B: https://huggingface.co/Qwen/Qwen3.5-2B
-- Modelo base Gemma 4 E2B-it: https://huggingface.co/google/gemma-4-E2B-it
-- Modelo base Gemma 4 E4B-it: https://huggingface.co/google/gemma-4-E4B-it
+- Cita de Loghub: Jieming Zhu, Shilin He, Pinjia He, Jinyang Liu, Michael R. Lyu. Loghub: A Large Collection of System Log Datasets for AI-driven Log Analytics. IEEE International Symposium on Software Reliability Engineering (ISSRE), 2023.

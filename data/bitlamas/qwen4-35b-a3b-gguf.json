@@ -36,12 +36,12 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 1282,
   "trending_score": 0,
   "parameters": 56376690560,
   "parameters_human": "56.38B",
-  "storage_bytes": 234284180800,
-  "storage_human": "234.3 GB",
+  "storage_bytes": 207381681536,
+  "storage_human": "207.4 GB",
   "context_length": 1048576,
   "base_model": "Qwen/Qwen4-35B-A3B",
   "formats": [

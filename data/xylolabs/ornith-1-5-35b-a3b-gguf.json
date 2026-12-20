@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/Ornith-1.5-35B-A3B-GGUF",
   "created_at": "2026-11-15T01:32:24.000Z",
-  "updated_at": "2026-12-19T02:40:55.000Z",
+  "updated_at": "2026-12-20T05:50:30.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -31,7 +31,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 1760,
+  "downloads_30d": 1919,
   "trending_score": 0,
   "parameters": 34660610688,
   "parameters_human": "34.66B",

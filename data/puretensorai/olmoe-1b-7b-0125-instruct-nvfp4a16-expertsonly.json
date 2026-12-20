@@ -5,7 +5,7 @@
   "author": "PureTensorAI",
   "url": "https://huggingface.co/PureTensorAI/OLMoE-1B-7B-0125-Instruct-NVFP4A16-ExpertsOnly",
   "created_at": "2026-11-21T04:16:56.000Z",
-  "updated_at": "2026-11-22T18:31:37.000Z",
+  "updated_at": "2026-12-19T17:52:11.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -37,6 +37,7 @@
     "base_model:allenai/OLMoE-1B-7B-0125-Instruct",
     "base_model:quantized:allenai/OLMoE-1B-7B-0125-Instruct",
     "license:apache-2.0",
+    "model-index",
     "endpoints_compatible",
     "8-bit",
     "region:us"

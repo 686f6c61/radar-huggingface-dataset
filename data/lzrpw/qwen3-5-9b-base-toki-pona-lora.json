@@ -5,7 +5,7 @@
   "author": "lzrpw",
   "url": "https://huggingface.co/lzrpw/qwen3.5-9b-base-toki-pona-lora",
   "created_at": "2026-12-18T21:32:32.000Z",
-  "updated_at": "2026-12-18T22:32:35.000Z",
+  "updated_at": "2026-12-20T04:56:44.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

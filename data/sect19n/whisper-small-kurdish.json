@@ -45,8 +45,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "kurdvision1/whisper-small-kurdish",
+  "renamed_at": "2026-12-20T05:35:34.973Z",
   "benchmarks": [],
   "sources": []
 }

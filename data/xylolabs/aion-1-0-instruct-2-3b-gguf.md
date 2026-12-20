@@ -2,20 +2,20 @@
 
 ## Resumen
 
-Aion-1.0-Instruct-2.3B-GGUF es la version cuantizada en formato GGUF del modelo instructivo Aion-1.0-Instruct-2.3B, publicado originalmente por Microsoft y convertido a GGUF por Xylolabs para su uso con llama.cpp. El modelo cuenta con 2.288.831.488 parametros (aproximadamente 2,3 mil millones) y esta orientado a generacion de texto conversacional, con soporte para ocho idiomas: ingles, aleman, espanol, portugues, italiano, frances, chino y japones.
+Aion-1.0-Instruct-2.3B-GGUF es la version cuantizada en formato GGUF del modelo Aion-1.0-Instruct-2.3B de Microsoft, publicada por Xylolabs para su uso con llama.cpp. El modelo base es un transformer de 2.288.831.488 parametros (aproximadamente 2,3B) afinado para instrucciones y conversacion, con soporte para ocho idiomas: ingles, aleman, espanol, portugues, italiano, frances, chino y japones.
 
-La relevancia de esta ficha radica en que el repositorio ofrece un conjunto completo de cuantizaciones (desde Q8_0 hasta Q2_K) con metricas de fidelidad detalladas (divergencia KL y acuerdo top-1 frente a una referencia en f32), lo que permite elegir el compromiso optimo entre tamano y precision para hardware limitado. Ademas, la model card advierte de que llama.cpp estandar no reconoce la arquitectura `aion`, por lo que es necesario aplicar un parche (`aion-llama.cpp.patch`) incluido en el propio repositorio para ejecutar los pesos.
+La relevancia de esta publicacion radica en que permite ejecutar un modelo instructivo de 2,3B en hardware de consumo mediante cuantizacion GGUF, con una ventana de contexto configurable de hasta 32.768 tokens segun los comandos de ejemplo de la model card. El repositorio incluye ocho niveles de cuantizacion (desde Q8_0 de 2,44 GB hasta Q2_K de 1,01 GB) con metricas de divergencia KL y acuerdo top-1 frente a una referencia en transformers f32 sobre pesos BF16.
 
-El modelo se distribuye bajo licencia MIT y el repositorio acumula 28.955 descargas, lo que indica una adopcion moderada dentro de la comunidad de inferencia local.
+Un punto critico: llama.cpp estandar no reconoce la arquitectura `aion`, por lo que es necesario aplicar el parche `aion-llama.cpp.patch` incluido en el repositorio sobre un commit concreto de llama.cpp. El modelo se distribuye bajo licencia MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `aion` (no reconocida por llama.cpp estandar; requiere parche) |
-| Parametros totales | 2.288.831.488 (2,3B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 32.768 tokens (segun el ejemplo de ejecucion con `-c 32768`) |
+| Arquitectura | `aion` (transformer; requiere parche en llama.cpp) |
+| Parametros totales | 2.288.831.488 (~2,3B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 32.768 tokens (segun ejemplo de ejecucion con `-c 32768`) |
 | Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q4_K_S, IQ4_XS, IQ3_M, Q2_K |
 | Idiomas soportados | en, de, es, pt, it, fr, zh, ja |
 | Licencia | MIT |
@@ -23,74 +23,84 @@ El modelo se distribuye bajo licencia MIT y el repositorio acumula 28.955 descar
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base `microsoft/Aion-1.0-Instruct-2.3B` mas alla de la etiqueta `aion` que emplea llama.cpp tras aplicar el parche. No se especifican en la model card el numero de capas, la dimension del modelo, el mecanismo de atencion ni si se trata de un transformer clasico o de una variante hibrida. Tampoco se documentan el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF, DPO u otro tipo de alineacion.
+El modelo base es `microsoft/Aion-1.0-Instruct-2.3B`, un transformer de 2,3B parametros afinado para instrucciones. La model card de esta publicacion no detalla la arquitectura interna del modelo base, el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO; esos datos no estan disponibles en la informacion proporcionada.
 
-Lo que si documenta el repositorio es el proceso de cuantizacion: Xylolabs convirtio los pesos originales a GGUF y genero las distintas variantes cuantizadas, usando `imatrix` (segun las etiquetas del repositorio) para mejorar la fidelidad de las cuantizaciones de baja precision. Las metricas de fidelidad se calculan frente a una referencia en transformers con pesos BF16 en precision f32, midiendo divergencia KL media y acuerdo top-1 en tres conjuntos: WikiText-2, chat y held-out.
+La innovacion tecnica destacable de esta publicacion es el proceso de cuantizacion GGUF con calibracion mediante imatrix (el tag `imatrix` aparece en los metadatos del repositorio). Se ofrecen metricas de fidelidad de cada cuantizacion frente a una referencia en transformers f32 sobre pesos BF16, medidas como divergencia KL media y acuerdo top-1 en WikiText-2 y en un conjunto held-out. El parche `aion-llama.cpp.patch` anade soporte para la arquitectura `aion` a llama.cpp sobre el commit `e4b620af19f02960dea7a3a81de7c5805aa3a333`. El flag `--jinja` es obligatorio para el correcto funcionamiento de las plantillas de chat.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno (pipeline `text-generation`, etiqueta `conversational`).
-- Soporte multilingue en ocho idiomas: ingles, aleman, espanol, portugues, italiano, frances, chino y japones.
-- Formato de chat compatible con plantillas Jinja (requiere `--jinja` en llama.cpp).
-- Compatible con endpoints (etiqueta `endpoints_compatible`).
-- No se documentan en la informacion disponible capacidades de vision, audio, tool calling, function calling, agentes o modo de razonamiento explicito.
+- Generacion de texto y conversacion multi-turno en modo chat (pipeline `text-generation`, tag `conversational`).
+- Seguimiento de instrucciones (modelo Instruct).
+- Capacidad multilingue en ocho idiomas: ingles, aleman, espanol, portugues, italiano, frances, chino y japones.
+- Ventana de contexto de hasta 32.768 tokens en los ejemplos de ejecucion.
+- Compatible con endpoints (`endpoints_compatible` en los tags del Hub).
+- Soporte de plantillas de chat via `--jinja` en llama.cpp.
+- No se documentan en la informacion disponible capacidades de tool calling, agentes, vision, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- **Asistente conversacional local en espanol**: el modelo soporta espanol de forma nativa y cabe en GPU de consumo con cuantizaciones Q4_K_M (1,57 GB) o Q5_K_M (1,77 GB), lo que permite desplegar un chatbot privado en un portatil con GPU de 8 GB sin depender de la nube.
-- **Generacion de texto multilingue en aplicaciones de traduccion asistida**: al cubrir ocho idiomas, puede emplearse como motor de parafraseo o reescritura entre pares de idiomas (por ejemplo, espanol-aleman o frances-italiano) en pipelines de preprocesado de contenido.
-- **Prototipado rapido de asistentes con llama.cpp**: la disponibilidad de cuantizaciones desde Q2_K (1,01 GB) hasta Q8_0 (2,44 GB) permite ajustar el modelo a distintos presupuestos de memoria y latencia durante desarrollo, validando la calidad con las metricas KL y top-1 publicadas.
-- **Despliegue en entornos con GPU de 24 GB y contexto largo**: con 32.768 tokens de contexto y el archivo Q8_0 (2,44 GB), el modelo cabe holgadamente en una RTX 4090 o A100 con margen para el KV cache, adecuado para resumir documentos largos o mantener conversaciones extensas.
-- **Integracion en servidores de inferencia compatibles con endpoints**: la etiqueta `endpoints_compatible` sugiere que puede servirse a traves de `llama-server` (con `--jinja`) y consumirse mediante API HTTP en aplicaciones web o microservicios.
-- **Evaluacion comparativa de cuantizaciones**: las tablas de divergencia KL y acuerdo top-1 por archivo permiten a investigadores seleccionar la cuantizacion minima que mantiene una fidelidad aceptable (por ejemplo, Q4_K_M con 95,24% de top-1 en WikiText-2) para benchmarks de eficiencia.
+- Asistentes conversacionales en local: el modelo puede gestionar conversaciones multi-turno en ocho idiomas con hasta 32.768 tokens de contexto, ejecutandose en equipos de consumo mediante llama.cpp y cuantizaciones Q4_K_M o Q5_K_M.
+- Generacion de texto en aplicaciones de escritorio o embebidas: con cuantizaciones de 1,0 a 2,4 GB, es viable integrar el modelo en herramientas locales sin dependencia de la nube.
+- Traduccion y atencion multilingue: el soporte de en, de, es, pt, it, fr, zh y ja permite tareas de traduccion y asistencia en esos idiomas dentro de una unica ventana de contexto.
+- Prototipado rapido de aplicaciones de chat: los comandos de la model card con `llama-server` y `--jinja` permiten levantar un servidor HTTP compatible con plantillas de chat en pocos minutos tras compilar el parche.
+- Investigacion sobre cuantizacion: las metricas KL y top-1 por nivel de cuantizacion permiten estudiar el compromiso entre tamano y fidelidad, desde Q8_0 (2,44 GB) hasta Q2_K (1,01 GB).
+- Despliegue en entornos con recursos limitados: para dispositivos con poca memoria, IQ4_XS (1,28 GB) o IQ3_M (1,18 GB) ofrecen alternativas con acuerdo top-1 del 92,24% y 89,40% respectivamente en WikiText-2.
+- Evaluacion comparativa de cuantizaciones en pipelines de CI: los datos de divergencia KL permiten fijar umbrales de calidad y validar nuevas cuantizaciones frente a la referencia f32.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks clasicos (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El repositorio si publica metricas de fidelidad de cuantizacion frente a la referencia f32:
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card si incluye metricas de fidelidad de cuantizacion frente a una referencia en transformers f32 sobre pesos BF16:
 
-| Cuantizacion | Tamano | WikiText-2 KL | top-1 | Chat KL | top-1 | Held-out KL | top-1 |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Q8_0 | 2,44 GB | 0,00212 | 97,61% | 0,00180 | 98,12% | 0,00238 | 97,25% |
-| Q6_K | 2,03 GB | 0,00272 | 97,17% | 0,00292 | 97,65% | 0,00320 | 96,97% |
-| Q5_K_M | 1,77 GB | 0,00404 | 96,34% | 0,00388 | 97,30% | 0,00454 | 96,43% |
-| Q4_K_M | 1,57 GB | 0,00716 | 95,24% | 0,00656 | 96,46% | 0,00787 | 95,31% |
-| Q4_K_S | 1,40 GB | 0,01446 | 93,84% | 0,01298 | 95,16% | 0,01687 | 93,16% |
-| IQ4_XS | 1,28 GB | 0,02268 | 92,24% | 0,02136 | 93,87% | 0,02575 | 91,43% |
-| IQ3_M | 1,18 GB | 0,04580 | 89,40% | 0,04892 | 90,67% | 0,05419 | 87,92% |
-| Q2_K | 1,01 GB | 0,17564 | 79,48% | 0,17004 | 83,64% | 0,20950 | 77,38% |
+| Cuantizacion | Tamano | WikiText-2 KL | top-1 | Held-out KL | top-1 |
+|---|---:|---:|---:|---:|---:|
+| Q8_0 | 2,44 GB | 0,00170 | 97,55% | 0,00192 | 97,75% |
+| Q6_K | 2,03 GB | 0,00272 | 97,17% | 0,00320 | 96,97% |
+| Q5_K_M | 1,77 GB | 0,00404 | 96,34% | 0,00454 | 96,43% |
+| Q4_K_M | 1,57 GB | 0,00716 | 95,24% | 0,00787 | 95,31% |
+| Q4_K_S | 1,40 GB | 0,01446 | 93,84% | 0,01687 | 93,16% |
+| IQ4_XS | 1,28 GB | 0,02268 | 92,24% | 0,02575 | 91,43% |
+| IQ3_M | 1,18 GB | 0,04580 | 89,40% | 0,05419 | 87,92% |
+| Q2_K | 1,01 GB | 0,17564 | 79,48% | 0,20950 | 77,38% |
+
+La model card indica que la divergencia KL de chat no se muestra porque su texto de prueba comparte elementos con el texto de calibracion.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: el archivo mas grande (Q8_0, 2,44 GB) cabe en cualquier GPU con 4 GB o mas de VRAM; las variantes Q4_K_M (1,57 GB) y Q5_K_M (1,77 GB) son adecuadas para GPUs de 4-6 GB. El contexto de 32K anade memoria para el KV cache, por lo que conviene reservar margen adicional.
-- **GPU recomendadas**: segun la model card, todos los archivos caben en una GPU de 24 GB con contexto de 32K; en 24 GB o mas se recomienda Q8_0. Para GPUs de consumo, una RTX 4090 (24 GB) ejecuta Q8_0 sin problemas; GPUs de 8-12 GB (RTX 3060, RTX 4070) pueden usar Q4_K_M o Q5_K_M con contexto reducido.
-- **Cabe en GPU de consumo**: si, en practicamente cualquier GPU moderna con 4 GB o mas de VRAM usando cuantizaciones bajas.
-- **Opciones de despliegue**: llama.cpp (con el parche `aion-llama.cpp.patch` aplicado y `--jinja` obligatorio), `llama-server` y `llama-cli`. No se mencionan vLLM, Ollama ni TGI en la informacion disponible.
-- **Latencia y throughput**: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia segun cuantizacion (tamano del fichero, sin contar overhead de contexto ni KV cache): Q8_0 2,44 GB; Q6_K 2,03 GB; Q5_K_M 1,77 GB; Q4_K_M 1,57 GB; Q4_K_S 1,40 GB; IQ4_XS 1,28 GB; IQ3_M 1,18 GB; Q2_K 1,01 GB.
+- Con contexto de 32.768 tokens, el KV cache anadira memoria adicional no cuantificada en la informacion disponible; se recomienda margen por encima del tamano del fichero.
+- Cabe en GPUs de consumo: las cuantizaciones Q4_K_M, Q4_K_S, IQ4_XS, IQ3_M y Q2_K son compatibles con GPUs de 4 GB o mas; Q8_0 requiere al menos 4 GB de VRAM libre mas KV cache.
+- GPU recomendadas: no hay recomendaciones explicitas en la informacion disponible; el ejemplo de compilacion menciona `-DGGML_CUDA=ON` para GPUs NVIDIA y `-ngl 99` para descargar todas las capas en GPU.
+- Opciones de despliegue: llama.cpp (`llama-server`, `llama-cli`) con el parche `aion-llama.cpp.patch` obligatorio y `--jinja`; no se documentan otras opciones (vLLM, Ollama, TGI) en la informacion disponible.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks del modelo base ni de comparativas directas con alternativas en la informacion proporcionada. Como referencia estructural, el modelo comparte categoria (2-3B parametros, instructivo, multilingue, licencia permisiva) con otros modelos pequenos de la familia de 2-3B, pero no se aportan numeros que permitan una comparacion rigurosa.
+No se dispone de datos de rendimiento del modelo base ni de comparativas publicadas en la informacion proporcionada. Como referencia estructural se puede comparar con otras publicaciones GGUF de modelos instructivos de ~2-3B:
 
-| Modelo | Parametros | Contexto | Licencia | Formato |
-|---|---:|---:|---|---|
-| Aion-1.0-Instruct-2.3B-GGUF | 2,3B | 32K | MIT | GGUF |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Aion-1.0-Instruct-2.3B-GGUF | ~2,3B | 32.768 (segun ejemplo) | MIT | GGUF con parche | Requiere `aion-llama.cpp.patch` |
+| Alternativas de ~2-3B en GGUF | no disponible | no disponible | no disponible | GGUF | No se dispone de datos comparativos en la informacion proporcionada |
+
+No se han encontrado en la informacion proporcionada modelos comparables concretos con datos verificables; por tanto la comparativa de rendimiento queda como no disponible.
 
 ## Limitaciones y advertencias
 
-- **Parche obligatorio**: llama.cpp estandar no reconoce la arquitectura `aion`; es imprescindible aplicar `aion-llama.cpp.patch` sobre el commit `e4b620af19f02960dea7a3a81de7c5805aa3a333` de llama.cpp. Sin el parche, los pesos no cargan.
-- **Flag `--jinja` requerido**: la plantilla de chat necesita `--jinja` en `llama-server` o `llama-cli`; omitirlo puede degradar el formato de las respuestas.
-- **Riesgo de alucinacion**: no se documentan evaluaciones de veracidad ni de tasas de alucinacion; como todo modelo de 2,3B, es esperable una fiabilidad limitada en tareas de conocimiento factual.
-- **Sesgos**: no se publica informacion sobre sesgos demograficos, culturales o linguisticos; el desequilibrio entre los ocho idiomas soportados es desconocido.
-- **Cuantizaciones agresivas**: Q2_K e IQ3_M muestran caidas notables de fidelidad (top-1 de 79,48% y 89,40% en WikiText-2 respectivamente), por lo que no se recomiendan para produccion.
-- **Licencia**: MIT, permisiva para uso comercial, pero conviene revisar el archivo `LICENSE` del repositorio y las condiciones del modelo base de Microsoft.
-- **Contexto**: el limite de 32.768 tokens se infiere del ejemplo de ejecucion; no se documenta si el modelo base soporta contextos mayores.
+- Requiere aplicar el parche `aion-llama.cpp.patch` sobre un commit concreto de llama.cpp (`e4b620af19f02960dea7a3a81de7c5805aa3a333`); llama.cpp estandar no reconoce la arquitectura `aion`.
+- `--jinja` es obligatorio para el correcto funcionamiento de las plantillas de chat.
+- Las cuantizaciones agresivas degradan la fidelidad: Q2_K cae a 79,48% de acuerdo top-1 en WikiText-2 y 77,38% en held-out, con KL de 0,17564 y 0,20950 respectivamente.
+- Riesgo de alucinacion: no se documentan evaluaciones de factualidad en la informacion disponible.
+- Sesgos conocidos: no disponible.
+- Limitaciones de contexto o idioma: el contexto maximo verificado en los ejemplos es 32.768 tokens; no se documentan limites por idioma.
+- Restricciones de licencia: MIT, sin restricciones de uso comercial conocidas en la informacion disponible; el aviso de licencia debe conservarse.
+- La model card no detalla el dataset de entrenamiento del modelo base ni sus evaluaciones de seguridad, por lo que no se puede verificar su comportamiento en dominios sensibles.
+- El repositorio ocupa 22,3 GB en total por incluir todas las cuantizaciones; conviene descargar solo el fichero GGUF necesario.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Xylolabs/Aion-1.0-Instruct-2.3B-GGUF
 - Modelo base: https://huggingface.co/microsoft/Aion-1.0-Instruct-2.3B
-- Parche de llama.cpp: https://huggingface.co/Xylolabs/Aion-1.0-Instruct-2.3B-GGUF/resolve/main/aion-llama.cpp.patch
-- Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp
-- Grafica de precision KL: https://huggingface.co/Xylolabs/Aion-1.0-Instruct-2.3B-GGUF/resolve/main/accuracy-kl-dark.png
-- Repositorio de Xylolabs (referenciado en la model card): https://github.com/XylolabsInc/tensix-bfp-gptq
+- Guia de ejecucion del Model Zoo: https://modelzoo.xylolabs.com/m/aion-1.0-instruct-2.3b-gguf/
+- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Parche de arquitectura: https://huggingface.co/Xylolabs/Aion-1.0-Instruct-2.3B-GGUF/resolve/main/aion-llama.cpp.patch
+- Repositorio Tensix BFP GPTQ (assets): https://github.com/XylolabsInc/tensix-bfp-gptq

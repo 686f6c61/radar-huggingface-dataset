@@ -5,7 +5,7 @@
   "author": "exa-quants",
   "url": "https://huggingface.co/exa-quants/Gemma-4-31B-IT-Heretic-ARA-oQ4e",
   "created_at": "2026-12-08T10:11:29.000Z",
-  "updated_at": "2026-12-13T14:08:55.000Z",
+  "updated_at": "2026-12-19T21:08:44.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -30,7 +30,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 113,
+  "downloads_30d": 122,
   "trending_score": 0,
   "parameters": 31273088876,
   "parameters_human": "31.27B",
@@ -48,8 +48,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "exa-quants/Gemma-4-31B-IT-Uncensored-oQ4e",
+  "renamed_at": "2026-12-20T08:29:17.183Z",
   "benchmarks": [],
   "sources": []
 }

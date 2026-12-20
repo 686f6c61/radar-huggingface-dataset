@@ -2,49 +2,49 @@
 
 ## Resumen
 
-`mradermacher/Qwen4-27B-A3B-Coder-i1-GGUF` es un repositorio de cuantizaciones GGUF generadas por el usuario mradermacher a partir del modelo base `ManniX-ITA/Qwen4-27B-A3B-Coder`, un modelo de tipo Mixture-of-Experts (MoE) con 27B de parametros totales y aproximadamente 3B de parametros activos por token, orientado a tareas de generacion de codigo. El nombre del repositorio indica que se trata de una variante "Coder" de la familia Qwen, aunque la model card no aporta informacion verificable sobre el modelo original.
+Qwen4-27B-A3B-Coder-i1-GGUF es la version cuantizada en formato GGUF, generada con el metodo i1 (imatrix), del modelo ManniX-ITA/Qwen4-27B-A3B-Coder, un modelo de lenguaje de arquitectura Mixture-of-Experts (MoE) orientado a programacion y flujos de trabajo agenticos. El modelo base deriva de la familia Qwen4 y ha sido sometido a una poda de expertos (expert pruning), lo que explica la discrepancia entre los 48.116.926.336 parametros totales registrados en los metadatos del Hub y la nomenclatura "27B-A3B" (aproximadamente 27.000 millones de parametros totales y unos 3.000 millones activos por token). El autor de la cuantizacion es mradermacher, conocido por publicar versiones GGUF de modelos populares para su uso con llama.cpp, Ollama y otros motores locales.
 
-El repositorio ofrece un amplio conjunto de niveles de cuantizacion (desde IQ1_S hasta Q6_K, pasando por Q2_K, Q3_K, Q4_K, Q5_K e IQ4_XS), lo que facilita su despliegue en hardware muy diverso, desde GPUs de consumo hasta estaciones de trabajo. El tamano del repositorio es de 0,3 GB, lo que sugiere que solo contiene un subconjunto de los ficheros de cuantizacion o que estos estan almacenados de forma parcial.
-
-Es relevante para desarrolladores que quieran ejecutar localmente un modelo MoE especializado en codigo con llama.cpp u Ollama, aunque la falta de documentacion oficial del modelo base y de la licencia exige precaucion antes de usarlo en produccion.
+La relevancia de esta ficha radica en que ofrece un modelo de codigo con arquitectura MoE y capacidad de vision, distribuido bajo licencia Apache 2.0, lo que permite uso comercial sin restricciones adicionales. Al estar disponible en cuantizaciones que van desde 18,5 GB (i1-IQ1_S) hasta 45,0 GB (i1-Q6_K), el modelo puede desplegarse en estaciones de trabajo con GPU de consumo de gama alta o en servidores con GPU profesionales, manteniendo un equilibrio entre calidad y requisitos de memoria. El repositorio ocupa 600,5 GB en total y acumula 6.335 descargas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE), inferida del nombre "A3B" y de los metadatos; no confirmada en la model card |
-| Parametros totales | 27B (segun el nombre del repositorio); metadatos del Hub indican 75.568.353 parametros de pesos completos |
-| Parametros activos | Aproximadamente 3B (segun el sufijo "A3B" del nombre); no confirmado |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q2_K, IQ3_M, Q4_K_S, IQ3_XXS, Q3_K_M, small-IQ4_NL, Q4_K_M, IQ2_M, Q6_K, IQ4_XS, Q2_K_S, IQ1_M, Q3_K_S, IQ2_XXS, Q3_K_L, IQ2_XS, Q5_K_S, IQ2_S, IQ1_S, Q5_K_M, Q4_0, IQ3_XS, Q4_1, IQ3_S |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | GGUF (cuantizaciones de tipo weighted/imatrix) |
+| Arquitectura | Transformer Mixture-of-Experts (MoE) con poda de expertos (expert pruning) |
+| Parametros totales | 48.116.926.336 (metadatos del Hub); nomenclatura del modelo: 27B |
+| Parametros activos | Aproximadamente 3B (segun la nomenclatura "A3B") |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K_S, i1-Q2_K, i1-IQ3_XXS, i1-IQ3_XS, i1-Q3_K_S, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-Q4_1, i1-Q4_K_M, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K; ademas de fichero imatrix |
+| Idiomas soportados | Ingles (en) y chino (zh) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizacion i1/imatrix); el modelo base esta en formato transformers/safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura se infiere como un transformer con capas de tipo Mixture-of-Experts a partir del nombre del repositorio ("27B-A3B"), que sigue la convencion habitual para indicar 27 mil millones de parametros totales y aproximadamente 3 mil millones activos por token. No obstante, la model card no proporciona detalles sobre el numero de capas, dimensiones de atencion, numero de expertos, funcion de activacion ni mecanismo de enrutamiento.
+El modelo sigue una arquitectura Mixture-of-Experts (MoE) de tipo transformer, con una poda de expertos aplicada sobre el modelo base Qwen4-27B-A3B-Coder. La nomenclatura "27B-A3B" indica aproximadamente 27.000 millones de parametros totales y unos 3.000 millones activos por token, lo que permite un coste de inferencia cercano al de un modelo de 3B pese a la capacidad representacional de un modelo de mayor tamano. Los metadatos del Hub reportan 48.116.926.336 parametros totales, cifra que probablemente incluye componentes adicionales (por ejemplo, el proyector de vision o embeddings) o refleja el estado tras la poda; no se dispone de desglose detallado.
 
-Respecto al entrenamiento, no hay informacion sobre el numero de tokens utilizados, la composicion del dataset, el uso de RLHF, DPO u otras tecnicas de alineacion, ni sobre innovaciones tecnicas como decodificacion especulativa o atencion lineal. La unica informacion tecnica disponible en la model card son los metadatos de la herramienta de cuantizacion (quantize_version 2, output_tensor_quantised 1, convert_type hf) y la lista de niveles de cuantizacion generados, con la indicacion de que se trata de cuantizaciones "weighted/imatrix" derivadas del modelo `ManniX-ITA/Qwen4-27B-A3B-Coder`.
+El modelo incorpora capacidad de vision (la model card indica explicitamente "This is a vision model" y que los ficheros mmproj, si existen, se encuentran en el repositorio estatico de cuantizaciones). Las etiquetas del modelo incluyen "agentic-coding", "coding", "pruned", "expert-pruning", "imatrix" y "conversational". No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La cuantizacion i1 utiliza un fichero imatrix (0,4 GB) para ponderar la importancia de las matrices durante el proceso de cuantizacion, lo que mejora la calidad respecto a cuantizaciones estaticas equivalentes.
 
 ## Capacidades
 
-- Generacion de texto y codigo: el sufijo "Coder" del nombre indica especializacion en tareas de programacion, aunque no hay documentacion que detalle el alcance.
-- Razonamiento y matematicas: no disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Generacion de codigo y asistencia a la programacion, con enfasis en flujos agenticos (agentic-coding).
+- Razonamiento multi-paso y soporte para agentes, segun las etiquetas del modelo.
+- Capacidad de vision: el modelo base es multimodal (proyector mmproj disponible en el repositorio estatico).
+- Conversacion multi-turno (etiqueta "conversational").
+- Soporte multilingue limitado a ingles y chino.
+- Compatible con endpoints (etiqueta "endpoints_compatible").
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Modo de pensamiento (thinking mode): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente de autocompletado de codigo en el IDE: el modelo puede integrarse mediante llama.cpp u Ollama para ofrecer sugerencias de codigo en local, aprovechando su naturaleza MoE para mantener un coste computacional bajo por token (aproximadamente 3B parametros activos) incluso en equipos de consumo.
-- Generacion de codigo en pipelines de CI/CD: al ejecutarse en local con cuantizaciones Q4_K_M o Q5_K_M, puede generar tests, documentacion o parches sin enviar codigo propietario a servicios externos.
-- Chat de soporte tecnico para desarrolladores: con una ventana de contexto que habria que verificar, el modelo puede gestionar conversaciones multi-turno sobre APIs, errores de compilacion y depuracion.
-- Refactorizacion y traduccion entre lenguajes: el modelo puede recibir fragmentos de codigo y devolver versiones refactorizadas o traducidas entre lenguajes, siempre que la cuantizacion elegida preserve la calidad suficiente (se recomienda Q4_K_M o superior).
-- Prototipado rapido en entornos sin GPU dedicada: las cuantizaciones IQ2_S, IQ3_S o Q3_K_M permiten ejecutar el modelo en CPU o en GPUs con poca VRAM, adecuado para pruebas de concepto.
-- Educacion y formacion en programacion: el modelo puede explicar fragmentos de codigo y generar ejercicios, ejecutandose de forma local en aulas o entornos con conectividad limitada.
-- Evaluacion comparativa de cuantizaciones: el repositorio agrupa mas de veinte niveles de cuantizacion, lo que permite a investigadores medir el impacto de la cuantizacion en la calidad de generacion de codigo sobre un mismo modelo base.
+- Asistente de programacion en IDE local: el modelo puede integrarse en extensiones de editor mediante llama.cpp u Ollama, aprovechando su arquitectura MoE (unos 3B activos) para mantener latencias bajas en estaciones de trabajo con una sola GPU de consumo.
+- Generacion de codigo en pipelines de CI/CD: su orientacion a "agentic-coding" permite usarlo en tareas de revision, generacion de tests o correccion automatica de parches, siempre que se valide la salida antes de aplicarla.
+- Agentes autonomos de desarrollo: la combinacion de razonamiento multi-paso y etiqueta agentica lo hace adecuado para bucles de planificacion-ejecucion en entornos controlados, con contexto gestionado por el orquestador.
+- Analisis de capturas y diagramas tecnicos: al ser un modelo de vision, puede procesar imagenes de interfaces, diagramas de arquitectura o capturas de errores para generar explicaciones o codigo asociado.
+- Chat tecnico bilingue ingles-chino: util en equipos con documentacion o incidencias en ambos idiomas, con conversaciones multi-turno.
+- Despliegue en entornos con requisitos de licencia permisiva: al estar bajo Apache 2.0, puede embeberse en productos comerciales sin obligaciones copyleft, lo que facilita su uso en herramientas internas o SaaS.
+- Prototipado rapido de asistentes de codigo en local: las cuantizaciones Q4_K_M (31,7 GB) o Q5_K_M (35,7 GB) permiten probar el modelo en una RTX 4090 o A6000 sin infraestructura en la nube.
 
 ## Benchmarks y rendimiento
 
@@ -52,26 +52,53 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa basada en el tamano declarado (27B parametros totales), las cuantizaciones Q4_K_M ocuparian del orden de 15-17 GB, Q5_K_M en torno a 18-20 GB, Q6_K alrededor de 22 GB, y las cuantizaciones IQ2/IQ3 entre 8 y 12 GB. Estas cifras son estimaciones y no estan confirmadas en la model card.
-- GPU recomendadas: no disponible. Por tamano, cabria esperar ejecucion comoda en A100 40GB, H100 80GB y RTX 4090 24GB para cuantizaciones Q4-Q6; en GPUs de 8-12 GB solo serian viables cuantizaciones IQ2/IQ3.
-- Cabe en GPU de consumo: probablemente si, en RTX 3090/4090 (24 GB) con cuantizaciones Q4_K_M o superiores, y en GPUs de 12 GB con cuantizaciones IQ2/IQ3. No confirmado.
-- Opciones de despliegue: llama.cpp (formato nativo GGUF), Ollama, LM Studio, koboldcpp y servidores compatibles con GGUF como llama-cpp-python. vLLM y TGI no soportan GGUF de forma nativa.
+- VRAM estimada para inferencia (segun cuantizacion y tamano del fichero GGUF):
+  - i1-IQ1_S: 18,5 GB (calidad muy baja, "for the desperate").
+  - i1-IQ2_M: 21,7 GB.
+  - i1-IQ3_M: 24,6 GB.
+  - i1-Q4_K_M: 31,7 GB (recomendada por el autor como rapida).
+  - i1-Q5_K_M: 35,7 GB.
+  - i1-Q6_K: 45,0 GB.
+  - A estas cifras hay que sumar el espacio para la cache KV, que depende de la longitud de contexto configurada (no disponible).
+- GPU recomendadas:
+  - Consumer: RTX 4090 (24 GB) solo admite cuantizaciones IQ1/IQ2 con contexto corto; RTX 5090 o GPUs con 32 GB permiten Q4_K_S/Q4_K_M con margen limitado.
+  - Profesional: A6000 (48 GB), A100 40/80 GB, H100 80 GB permiten cuantizaciones Q5/Q6 con contexto amplio.
+  - Multi-GPU: necesaria para Q5_K_M y Q6_K si se requiere contexto largo.
+- Cabe en consumer GPU: si, en cuantizaciones IQ1/IQ2 en GPUs de 24 GB; Q4_K_M requiere al menos 32 GB o descarga parcial a RAM.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y cualquier runtime compatible con GGUF; el modelo base (transformers/safetensors) puede servirse con vLLM o TGI si se dispone de VRAM suficiente.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de rendimiento ni especificaciones detalladas que permitan comparar este modelo con alternativas de la misma categoria (por ejemplo, otros modelos MoE de ~27B orientados a codigo). Se indica como referencia que el modelo base declarado es `ManniX-ITA/Qwen4-27B-A3B-Coder`, del cual este repositorio es una derivacion cuantizada.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Qwen4-27B-A3B-Coder-i1-GGUF (este) | ~27B totales / ~3B activos (48,1B en metadatos Hub) | no disponible | Apache 2.0 | GGUF (i1) | Vision, agentic-coding, poda de expertos |
+| ManniX-ITA/Qwen4-27B-A3B-Coder (base) | ~27B totales / ~3B activos | no disponible | Apache 2.0 | transformers/safetensors | Modelo base sin cuantizar |
+| mradermacher/Qwen4-27B-A3B-Coder-GGUF | ~27B totales / ~3B activos | no disponible | Apache 2.0 | GGUF (estatico) | Cuantizaciones estaticas sin imatrix |
+| Otros modelos de codigo MoE de tamano similar | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificados en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible; no hay documentacion sobre sesgos del modelo base ni del proceso de cuantizacion.
-- Riesgo de alucinacion: no evaluado en la informacion disponible; las cuantizaciones de baja precision (IQ1_S, IQ2_XXS, Q2_K) suelen degradar la calidad y aumentar la probabilidad de salidas incorrectas.
-- Limitaciones de contexto o idioma: no disponible.
-- Restricciones de licencia para uso comercial: la licencia no esta indicada en el repositorio, por lo que no se puede confirmar si el uso comercial esta permitido. Es necesario consultar la licencia del modelo base `ManniX-ITA/Qwen4-27B-A3B-Coder` antes de cualquier despliegue en produccion.
-- Caveats para produccion: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el tamano del repo (0,3 GB) es inferior al esperado para un modelo de 27B en GGUF, lo que sugiere que los ficheros pueden estar incompletos o almacenados de forma parcial. Ademas, el nombre del modelo ("Qwen4") no se corresponde con ninguna familia publicada conocida de Qwen en la informacion disponible, lo que anade incertidumbre sobre su procedencia y calidad.
-- La model card no incluye informacion sobre el proceso de cuantizacion mas alla de los metadatos de la herramienta, ni sobre verificaciones de calidad de las cuantizaciones generadas.
+- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible; al entrenarse principalmente en ingles y chino, el rendimiento en castellano puede ser inferior.
+- Riesgo de alucinacion: como cualquier modelo de lenguaje, puede generar codigo o explicaciones plausibles pero incorrectas; es imprescindible validar la salida en produccion.
+- Limitaciones de contexto o idioma: solo se declaran ingles y chino; la longitud de contexto no esta documentada. El soporte de castellano no esta garantizado.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion y sin obligacion de compartir derivados; no obstante, el modelo base debe verificarse por si tuviera terminos adicionales.
+- Caveats para produccion:
+  - Las cuantizaciones IQ1/IQ2 tienen calidad degradada segun el propio autor ("for the desperate", "mostly desperate").
+  - El modelo ha sufrido poda de expertos; no se documenta el impacto de la poda en tareas fuera de codigo.
+  - El repositorio ocupa 600,5 GB, por lo que la descarga selectiva de un unico fichero GGUF es imprescindible.
+  - La presencia de vision requiere descargar el fichero mmproj desde el repositorio estatico, no incluido en este repositorio i1.
+  - No hay benchmarks publicados que permitan estimar el rendimiento frente a alternativas.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/mradermacher/Qwen4-27B-A3B-Coder-i1-GGUF
-- Modelo base declarado: https://huggingface.co/ManniX-ITA/Qwen4-27B-A3B-Coder
+- Modelo base: https://huggingface.co/ManniX-ITA/Qwen4-27B-A3B-Coder
+- Cuantizaciones estaticas: https://huggingface.co/mradermacher/Qwen4-27B-A3B-Coder-GGUF
+- Pagina de descarga del autor: https://hf.tst.eu/model#Qwen4-27B-A3B-Coder-i1-GGUF
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica comparativa de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- FAQ y peticiones de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Empresa del autor: https://www.nethype.de/

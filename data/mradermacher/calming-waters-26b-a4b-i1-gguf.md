@@ -2,47 +2,48 @@
 
 ## Resumen
 
-Calming-Waters-26B-A4B-i1-GGUF es una recopilación de cuantizaciones GGUF generadas por mradermacher a partir del modelo base Sorihon/Calming-Waters-26B-A4B. El nombre indica una arquitectura MoE (Mezcla de Expertos) con aproximadamente 26.000 millones de parámetros totales y unos 4.000 millones activos por token (sufijo A4B), lo que lo sitúa en la categoría de modelos de razonamiento y conversación con coste de inferencia reducido. El repositorio de pesos completos declara 25.971.339.550 parámetros según los metadatos del Hub.
+Calming-Waters-26B-A4B-i1-GGUF es una colección de cuantizaciones GGUF (con calibración imatrix) del modelo Sorihon/Calming-Waters-26B-A4B, publicada por el usuario mradermacher. El modelo base es un merge generado con mergekit, con aproximadamente 25.971 millones de parámetros totales según los metadatos del Hub; la nomenclatura "A4B" sugiere una arquitectura de mezcla de expertos (MoE) con unos 4.000 millones de parámetros activos, aunque no se proporciona confirmación explícita en la información disponible.
 
-Su relevancia práctica radica en que ofrece variantes cuantizadas (Q2 a Q6, incluyendo formatos IQ y K-quants) con calibración imatrix, lo que permite ejecutar un modelo de ~26B en GPUs de consumo y en entornos con VRAM limitada. El repo ocupa 141,1 GB en total al incluir todas las variantes. La información pública disponible es escasa: la model card del autor base no está incluida en los metadatos y la ficha se limita a un listado de cuantizaciones.
+El interés práctico de esta publicación reside en que ofrece variantes GGUF desde 8,6 GB (i1-IQ1_S) hasta 23,3 GB (i1-Q6_K), lo que permite ejecutar un modelo de ~26B en GPUs de consumo mediante llama.cpp y derivados. La model card indica además que el modelo base es multimodal (visión), con los ficheros mmproj disponibles en el repositorio estático complementario.
+
+El repositorio acumula 3.968 descargas y el modelo base está etiquetado como conversacional y en inglés. No se dispone de licencia declarada, datos de entrenamiento ni resultados de benchmarks en la información proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Transformer con mezcla de expertos, segun nomenclatura A4B) |
+| Arquitectura | no disponible (el nombre "A4B" sugiere MoE con ~4B activos; sin confirmar) |
 | Parametros totales | 25.971.339.550 (~26B) |
-| Parametros activos | ~4B (segun sufijo A4B; no confirmado en model card) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q2_K_S, Q3_K_S, Q3_K_M, Q3_K_L, Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, IQ4_XS, IQ4_NL, small-IQ4_NL |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K, i1-Q2_K_S, i1-IQ3_XXS, i1-IQ3_XS, i1-IQ3_S, i1-Q3_K_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-Q4_1, i1-Q4_K_M, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K, mas fichero imatrix |
+| Idiomas soportados | ingles (segun metadatos de la model card) |
 | Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones i1/imatrix); pesos originales en safetensors en el repo base |
+| Formato de pesos | GGUF (cuantizaciones i1 con imatrix); el modelo base en safetensors/transformers |
 
 ## Arquitectura y entrenamiento
 
-La nomenclatura del modelo sugiere una arquitectura de mezcla de expertos (MoE) con alrededor de 26B de parámetros totales y ~4B activos por token, lo que reduce el coste computacional por paso de decodificación frente a un modelo denso del mismo tamaño. No se dispone de información sobre el número de expertos, el mecanismo de enrutamiento, la longitud de contexto nativa ni los detalles de entrenamiento (tokens, composición del dataset, uso de RLHF o DPO) en la información proporcionada.
+El modelo base Sorihon/Calming-Waters-26B-A4B está etiquetado con mergekit y merge, lo que indica que se trata de un merge de pesos de otros modelos, no de un entrenamiento desde cero. La model card no detalla la arquitectura interna, el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO.
 
-Las cuantizaciones de este repositorio se han generado con el pipeline de mradermacher (`quantize_version: 2`, `convert_type: hf`) empleando calibración imatrix (indicada por el sufijo `i1` y la etiqueta `imatrix`), una técnica que pondera la cuantización según la importancia de los tensores, mejorando la calidad en bits bajos respecto a cuantizaciones sin calibración. La etiqueta `nicoboss` aparece en los metadatos de la model card.
+La model card de esta cuantización indica que el modelo es multimodal (visión): los ficheros mmproj, si existen, se distribuyen en el repositorio estático hermano (mradermacher/Calming-Waters-26B-A4B-GGUF). Las cuantizaciones i1 se han generado con calibración imatrix, que según la documentación de mradermacher suele ofrecer mejor calidad que cuantizaciones estáticas de tamaño similar en rangos bajos. No se describe ninguna innovación técnica adicional (decodificación especulativa, atención lineal, etc.).
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno (etiqueta `conversational`).
-- Compatible con endpoints (etiqueta `endpoints_compatible`), es decir, puede servirse mediante APIs compatibles con el formato de inferencia estándar.
-- Razonamiento y generación de código: capacidad esperable en un modelo de ~26B MoE, aunque no está documentada explícitamente en la información disponible.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Generación de texto conversacional (etiqueta "conversational" en los metadatos).
+- Capacidad multimodal de visión según la model card (ficheros mmproj en el repositorio estático), aunque no se detallan tareas concretas.
+- Soporte multilingüe limitado al inglés según los metadatos declarados.
+- No se documenta soporte de tool calling, function calling ni modo de razonamiento explícito.
+- No se documentan capacidades de agentes o razonamiento multi-paso.
+- No se documentan capacidades de audio ni otras modalidades.
 
 ## Casos de uso
 
-- Inferencia local en GPU de consumo: las variantes Q4_K_M e IQ4_XS permiten ejecutar un modelo MoE de ~26B con ~4B activos en GPUs de 16-24 GB de VRAM, útil para prototipado y desarrollo sin infraestructura de datacenter.
-- Servicio de chat conversacional en producción con coste reducido: al activar solo ~4B parámetros por token, el throughput es mayor que el de un modelo denso de 26B, adecuado para atención al cliente o asistentes de productividad.
-- Despliegue en entornos con restricciones de memoria: las variantes Q2_K e IQ2 permiten ejecutar el modelo en equipos con 8-12 GB de VRAM o en CPU con llama.cpp, a costa de una pérdida de calidad notable.
-- Evaluación comparativa de cuantizaciones: el repositorio ofrece más de 20 variantes del mismo modelo, lo que permite medir el impacto de la cuantización en tareas concretas antes de elegir una para producción.
-- Integración en pipelines de inferencia con Ollama o llama.cpp: el formato GGUF es directamente consumible por estas herramientas, lo que simplifica el despliegue en estaciones de trabajo y servidores sin GPU dedicada.
-- Fine-tuning o destilación sobre el modelo base: los pesos originales en safetensors (repo Sorihon/Calming-Waters-26B-A4B) permiten adaptaciones con LoRA o QLoRA, mientras las cuantizaciones sirven para evaluar el comportamiento antes de invertir en entrenamiento.
+- Chat conversacional local en inglés: el modelo puede desplegarse con llama.cpp u Ollama en una estación de trabajo con GPU de consumo usando cuantizaciones Q4_K_M (17,3 GB) o IQ4_XS (14,4 GB), ofreciendo un asistente conversacional sin dependencia de la nube.
+- Prototipado de pipelines multimodales: al tratarse de un modelo con visión (mmproj en el repositorio estático), puede emplearse para experimentar con descripción de imágenes o preguntas sobre imágenes en entornos de investigación con recursos limitados.
+- Evaluación de merges comunitarios: útil para investigadores que quieran comparar el efecto de distintos merges de ~26B frente a sus modelos originales antes de decidir un despliegue.
+- Despliegue en edge con cuantizaciones agresivas: las variantes IQ2/IQ3 (9,6-12,8 GB) permiten ejecutar el modelo en GPUs de 12-16 GB, adecuadas para pruebas de concepto o entornos con VRAM restringida.
+- Generación de texto por lotes en inglés: con vLLM o llama.cpp server se puede servir el modelo para tareas de resumen, reescritura o clasificación textual en inglés en un servidor único.
+- Base para fine-tuning o experimentación con mergekit: el modelo base en transformers permite partir de él para nuevos merges o ajustes, aunque la licencia no declarada obliga a verificar los términos antes de uso comercial.
 
 ## Benchmarks y rendimiento
 
@@ -50,41 +51,41 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (MoE ~26B totales, ~4B activos; el peso total debe residir en memoria):
-  - Q2_K / IQ2: ~9-11 GB
-  - Q3_K_M: ~12-14 GB
-  - Q4_K_M / IQ4_XS: ~15-17 GB
-  - Q5_K_M: ~18-20 GB
-  - Q6_K: ~21-23 GB
-  - FP16 (no incluido en este repo): ~52 GB
-- GPU recomendadas: RTX 4090 (24 GB) para Q4_K_M o Q5_K_M; RTX 3090 (24 GB) equivalente; A100 40/80 GB o H100 para mayor contexto o batching; GPUs de 16 GB (RTX 4080, A4000) para Q3_K_M o IQ4_XS.
-- Cabe en GPU de consumo: sí, desde Q2_K en GPUs de 12 GB hasta Q5_K_M en GPUs de 24 GB.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y servidores compatibles con GGUF; vLLM y TGI requieren pesos en safetensors o AWQ/GPTQ, no GGUF.
-- Latencia y throughput estimados: no disponible. Al ser MoE con ~4B activos, se espera un throughput superior al de un denso de 26B, pero no hay mediciones publicadas en la información proporcionada.
+- VRAM estimada para inferencia (según cuantización): ~9-11 GB para IQ1/IQ2, ~12-15 GB para IQ3/IQ4_XS, ~16-18 GB para Q4_K_S/Q4_K_M, ~19-24 GB para Q5/Q6.
+- GPU recomendadas: RTX 3090/4090 (24 GB) para Q4_K_M o Q5_K_M; RTX 4080/4070 Ti (12-16 GB) para IQ3/IQ4_XS; A100/H100 solo si se necesita contexto largo o throughput alto (no confirmado).
+- Cabe en GPU de consumo: sí, desde GPUs de 12 GB con cuantizaciones IQ3, y de forma cómoda en 24 GB con Q4_K_M o Q5_K_M.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y servidores compatibles con GGUF; el modelo base puede servirse con transformers/vLLM si se dispone de los pesos originales.
+- Latencia y throughput estimados: no disponibles (dependen de la GPU, la cuantización y el contexto; no se aportan mediciones).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Calming-Waters-26B-A4B-i1-GGUF | ~26B totales / ~4B activos | no disponible | no disponible | GGUF (multi-cuant) | Cuantizaciones imatrix de un MoE de ~26B |
-| Sorihon/Calming-Waters-26B-A4B | ~26B totales / ~4B activos | no disponible | no disponible | safetensors | Modelo base del que derivan estas cuantizaciones |
-| Mixtral 8x7B (referencia de categoria) | ~46,7B totales / ~12,9B activos | 32K | Apache 2.0 | safetensors, GGUF | MoE mas grande y con licencia permisiva |
-| Qwen2.5-32B (referencia densa) | ~32B | 128K | Apache 2.0 (segun variante) | safetensors, GGUF | Denso, mayor coste por token que un MoE A4B |
+No se dispone de datos de benchmarks ni de especificaciones detalladas del modelo base que permitan una comparación rigurosa. Como referencia estructural, se indican alternativas de tamaño comparable en formato GGUF:
 
-La comparativa con modelos de referencia se ofrece solo como orientación de categoría; no se dispone de datos de rendimiento del modelo evaluado para establecer comparaciones cuantitativas.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Calming-Waters-26B-A4B-i1-GGUF | ~26B (activos no disponibles) | no disponible | no disponible | GGUF en HF |
+| Modelos MoE de ~26B con ~4B activos (p. ej. familia Mixtral-like) | ~26B | variable | variable | GGUF en HF |
+| Merges comunitarios de ~24-27B en GGUF | ~24-27B | variable | variable | GGUF en HF |
+
+La comparación cuantitativa (rendimiento, calidad por cuantización) no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La información pública es mínima: no se documentan licencia, idiomas, contexto ni detalles de entrenamiento, lo que impide confirmar el uso comercial permitido. Verificar la licencia del modelo base (Sorihon/Calming-Waters-26B-A4B) antes de desplegar en producción.
-- Riesgo de alucinación: no evaluado; sin benchmarks publicados no se puede estimar la fiabilidad en tareas factuales.
-- Las cuantizaciones de 1 y 2 bits (IQ1, IQ2, Q2) degradan notablemente la calidad; no se recomiendan para producción salvo en entornos con memoria muy limitada.
-- Al ser un MoE, el peso completo del modelo (~26B) debe cargarse en memoria aunque solo se activen ~4B por token; las estimaciones de VRAM deben basarse en el tamaño total cuantizado, no en los parámetros activos.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación comunitaria.
-- No hay información sobre sesgos conocidos ni sobre el rendimiento en idiomas distintos del inglés.
-- El tamaño del repo (141,1 GB) obliga a descargar solo la variante GGUF necesaria, no el repositorio completo.
+- Licencia no declarada: no se puede asumir uso comercial sin verificar los términos del modelo base Sorihon/Calming-Waters-26B-A4B y de los modelos que lo componen.
+- Idioma: los metadatos solo declaran inglés; el rendimiento en castellano no está garantizado.
+- Riesgo de alucinación: al ser un merge sin documentación de entrenamiento ni benchmarks, no hay evidencia publicada sobre su fiabilidad factual.
+- Cuantizaciones muy bajas (IQ1, IQ2, Q2_K) degradan notablemente la calidad; la propia model card las etiqueta como "for the desperate" o "very low quality".
+- Contexto desconocido: no se especifica la longitud de contexto soportada, lo que dificulta planificar casos de uso con ventanas largas.
+- Modelo multimodal con mmproj en repositorio separado: hay que descargar los ficheros adicionales del repositorio estático para usar la visión.
+- Repositorio de 309 GB: requiere seleccionar únicamente la cuantización deseada, no clonar el repositorio completo.
+- Sin datos de benchmarks ni de entrenamiento: no se puede evaluar su rendimiento frente a alternativas sin pruebas propias.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Calming-Waters-26B-A4B-i1-GGUF
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/Calming-Waters-26B-A4B-i1-GGUF
 - Modelo base: https://huggingface.co/Sorihon/Calming-Waters-26B-A4B
-- Perfil del autor de las cuantizaciones: https://huggingface.co/mradermacher
+- Repositorio de cuantizaciones estáticas (incluye mmproj): https://huggingface.co/mradermacher/Calming-Waters-26B-A4B-GGUF
+- Página de resumen del autor: https://hf.tst.eu/model#Calming-Waters-26B-A4B-i1-GGUF
+- FAQ y peticiones de cuantización: https://huggingface.co/mradermacher/model_requests
+- Guía de uso de GGUF (README de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Notas sobre tipos de cuantización (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

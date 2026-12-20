@@ -1,0 +1,93 @@
+{
+  "schema": 2,
+  "id": "almugabo/gemma-4-E2B-kinyarwanda-asr",
+  "slug": "almugabo-gemma-4-e2b-kinyarwanda-asr",
+  "author": "almugabo",
+  "url": "https://huggingface.co/almugabo/gemma-4-E2B-kinyarwanda-asr",
+  "created_at": "2026-12-20T10:12:14.000Z",
+  "updated_at": "2026-12-20T10:25:10.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "transformers",
+  "languages": [
+    "rw"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "gemma4",
+    "image-text-to-text",
+    "kinyarwanda",
+    "speech-recognition",
+    "punctuation",
+    "automatic-speech-recognition",
+    "rw",
+    "dataset:almugabo/kinyarwanda_asr_clean_v1",
+    "base_model:google/gemma-4-E2B-it",
+    "base_model:finetune:google/gemma-4-E2B-it",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 5104297539,
+  "parameters_human": "5.10B",
+  "storage_bytes": 10241022536,
+  "storage_human": "10.2 GB",
+  "context_length": null,
+  "base_model": "google/gemma-4-E2B-it",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Speech recognition",
+      "dataset": "Kinyarwanda ASR clean v1, Digital Umuganda test (balanced over domains)",
+      "metric": "WER (normalized, %)",
+      "value": 9.31
+    },
+    {
+      "task": "Speech recognition",
+      "dataset": "Kinyarwanda ASR clean v1, Digital Umuganda test (balanced over domains)",
+      "metric": "CER (normalized, %)",
+      "value": 2.53
+    },
+    {
+      "task": "Speech recognition",
+      "dataset": "Kinyarwanda ASR clean v1, Digital Umuganda test (balanced over domains)",
+      "metric": "WER (with punctuation and casing, %)",
+      "value": 16.46
+    },
+    {
+      "task": "Speech recognition",
+      "dataset": "Kinyarwanda ASR clean v1, Common Voice test (2,000 clips)",
+      "metric": "WER (normalized, %)",
+      "value": 24.05
+    },
+    {
+      "task": "Speech recognition",
+      "dataset": "Kinyarwanda ASR clean v1, Common Voice test (2,000 clips)",
+      "metric": "CER (normalized, %)",
+      "value": 9.37
+    },
+    {
+      "task": "Speech recognition",
+      "dataset": "Kinyarwanda ASR clean v1, Common Voice test (2,000 clips)",
+      "metric": "WER (with punctuation and casing, %)",
+      "value": 28.32
+    }
+  ],
+  "sources": []
+}

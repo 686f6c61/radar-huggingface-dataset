@@ -2,94 +2,95 @@
 
 ## Resumen
 
-Minimax-h3_Singularity es un ajuste fino (fine-tune) del modelo multimodal de generación de vídeo MiniMax-H3, publicado por el usuario WarmBloodAban bajo el paraguas del proyecto AIGC-Singularity. No se trata de un modelo de lenguaje, sino de un modelo de difusión para vídeo que cubre los flujos texto-a-vídeo (T2V), imagen-a-vídeo (I2V), referencia-a-vídeo (Ref2V) y vídeo-a-vídeo (V2V), integrable en ComfyUI. La versión documentada en la model card es la V2 en formato INT8, que amplía la cobertura de acciones, mejora la adherencia al prompt y corrige el condicionamiento por referencia de audio respecto a la V1.
+Minimax-h3_Singularity es un ajuste fino (fine-tune) del modelo multimodal de generacion de video MiniMax-H3, publicado por el usuario WarmBloodAban. No es un modelo de lenguaje, sino un modelo de difusion para video que cubre los flujos text-to-video (T2V), image-to-video (I2V), reference-to-video (Ref2V) y video-to-video (V2V), integrado en el ecosistema ComfyUI. El ajuste se construyo fusionando checkpoints del modelo base (`ref`, `fl` y `b25-49`) seguidos de un entrenamiento de alto numero de pasos y tres dias de poda y optimizacion de pesos.
 
-El modelo parte de MiniMax-H3 y se construye mediante la fusión estratégica de varios checkpoints del modelo base (identificados como `ref`, `fl` y `b25-49`), seguida de un ajuste fino de alto número de pasos y tres días de poda y optimización de pesos para eliminar artefactos introducidos durante el entrenamiento. El resultado declarado es un modelo con mejor calidad HDR, menor desenfoque de movimiento en acciones rápidas, restauración facial en planos medios y largos, y mayor fluidez en secuencias de combate y efectos visuales.
+La version destacada, V2 INT8, amplia la cobertura de escenas de accion, mejora la adherencia al prompt, corrige el condicionamiento por referencia de audio y refuerza el renderizado de estilos visuales (fotorrealista, realismo de Asia Oriental, 3D CG y CG cinematografico). El repositorio ocupa 199,8 GB y acumula mas de un millon de descargas, lo que lo convierte en uno de los fine-tunes mas populares del ecosistema MiniMax-H3. La licencia es Apache 2.0 y los idiomas de prompt soportados son ingles y chino.
 
-Su relevancia actual radica en que ofrece, con licencia Apache 2.0 y pesos abiertos, un pipeline de generación de vídeo con control de cámara y estilos visuales definidos por prompt, algo poco habitual en modelos de esta categoría. El repositorio ocupa 199,8 GB, acumula más de 1,24 millones de descargas y 997 likes, lo que indica una adopción considerable dentro de la comunidad de generación de vídeo.
+Es relevante ahora porque el autor ha trasladado el desarrollo a la organizacion DataifyResearch (repositorio `Minimax-h3_Singularity_V3`), por lo que este repositorio debe considerarse una version estable de la rama V2 INT8.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de difusión para vídeo, base MiniMax-H3) |
+| Arquitectura | no disponible (modelo de generacion de video multimodal derivado de MiniMax-H3; no se detalla si es transformer de difusion, DiT u otra) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (prompt recomendado de hasta ~5.000 caracteres) |
-| Tipos de cuantizacion | INT8 (versión V2 publicada); no se detallan otros formatos |
-| Idiomas soportados | inglés (en), chino (zh) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (repo de 199,8 GB; librería `minimax-h3`) |
+| Longitud de contexto | no disponible (se recomienda prompts de hasta ~5.000 caracteres) |
+| Tipos de cuantizacion | INT8 (version V2); no se detallan otras cuantizaciones |
+| Idiomas soportados | en, zh |
+| Licencia | apache-2.0 |
+| Formato de pesos | no disponible (repositorio de 199,8 GB; libreria `minimax-h3`; uso previsto en ComfyUI) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo base MiniMax-H3 (número de parámetros, tipo de backbone, mecanismo de atención o esquema de difusión). Lo que sí se documenta es el proceso de construcción del fine-tune: fusión de los checkpoints `ref`, `fl` y `b25-49` del modelo base, ajuste fino con un número elevado de pasos sobre datasets de vídeo HDR, y una fase posterior de tres días de poda y optimización de pesos destinada a corregir artefactos y preservar las capacidades originales del modelo.
+La model card no describe la arquitectura interna del modelo base MiniMax-H3 ni la del ajuste. Se indica que Minimax-h3_Singularity es un modelo de fusion (fusion model) construido a partir de una combinacion estrategica de checkpoints del modelo base, concretamente `ref`, `fl` y `b25-49`, sobre los que se aplico un fine-tuning extendido con un numero elevado de pasos. Posteriormente, el autor dedico tres dias completos a poda precisa y optimizacion de pesos para eliminar artefactos introducidos durante el entrenamiento y preservar las capacidades y la generalizacion del modelo original.
 
-El entrenamiento se orienta explícitamente a la calidad visual y a la dinámica de movimiento: reducción de desenfoque en acción rápida, restauración de rostros en planos lejanos, eliminación de brillos antinaturales en la piel y mejora de secuencias complejas de esgrima, artes marciales y combate cuerpo a cuerpo. La V2 añade cobertura de acciones más amplia, mayor adherencia al prompt, corrección del condicionamiento por referencia de audio (que ahora permite ajustar el tono de color del personaje) y refuerzo del renderizado de estilos fotorrealista, realismo de Asia Oriental, 3D CG y CG cinematográfico. No se especifica el volumen de tokens o clips de entrenamiento, la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO (poco habituales en modelos de difusión).
+El ajuste se realizo sobre datasets de video de alto rango dinamico (HDR) para mejorar la claridad visual y reducir el desenfoque de movimiento en acciones rapidas. No se especifican el numero de tokens o frames de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de alineacion como RLHF o DPO. La version V2 INT8 incorpora ademas una correccion del condicionamiento por referencia de audio y una ampliacion de la cobertura de escenas de accion.
 
 ## Capacidades
 
-- Generación de vídeo texto-a-vídeo (T2V) a partir de descripciones en lenguaje natural.
-- Generación de vídeo imagen-a-vídeo (I2V), pipeline declarado del repositorio.
-- Generación de vídeo referencia-a-vídeo (Ref2V), usando imágenes o audio de referencia.
-- Transformación vídeo-a-vídeo (V2V).
-- Condicionamiento por referencia de audio para ajustar el tono de color del personaje (corregido en V2).
-- Control de cámara por prompt: paneos, inclinaciones, zooms y travellings.
-- Renderizado de estilos visuales específicos: fotorrealista, realismo de Asia Oriental, 3D CG y CG cinematográfico.
-- Generación de secuencias de acción dinámica: esgrima, artes marciales, combate cuerpo a cuerpo.
-- Efectos visuales y fantasía: conjuros, auroras de partículas y combate mágico.
-- Expresividad facial con captura de microexpresiones y matices emocionales.
-- Integración con ComfyUI como entorno de ejecución.
-- Soporte de prompts en inglés y chino.
+- Generacion de video a partir de texto (T2V), imagen (I2V), video de referencia (Ref2V) y video existente (V2V).
+- Integracion con ComfyUI como flujo de trabajo principal.
+- Calidad HDR con reduccion de desenfoque de movimiento en acciones de alta velocidad.
+- Restauracion de rostros en planos medios y largos, reduciendo distorsion, borrosidad y colapso estructural.
+- Estetica limpia y natural: reduce el brillo excesivo de la piel y las texturas artificialmente lustrosas.
+- Movimiento dinamico mejorado, incluyendo esgrima, artes marciales y combate cuerpo a cuerpo.
+- Efectos VFX y de fantasia: hechizos, auras de particulas y combate magico.
+- Dinamica facial expresiva, con captura de expresiones sutiles y matices emocionales.
+- Control cinematografico de camara: paneos, inclinaciones, zooms y planos de seguimiento.
+- Adherencia al prompt reforzada en V2 (control de sujeto, accion, entorno y estilo).
+- Condicionamiento por referencia de audio en V2, util para ajustar el tono de color del personaje.
+- Renderizado de estilos reforzado: fotorrealista, realismo de Asia Oriental, 3D CG y CG cinematografico.
+- Soporte de prompts en ingles y chino.
+- No se menciona soporte de tool calling, function calling ni razonamiento multi-paso; no aplica a este tipo de modelo.
 
 ## Casos de uso
 
-- Previsualización de secuencias de acción para cine o animación: el modelo está ajustado específicamente para esgrima, artes marciales y combate cuerpo a cuerpo, con reducción del desenfoque en movimiento rápido, lo que permite generar previos de escenas de lucha antes del rodaje o de la producción final.
-- Creación de contenido para redes sociales a partir de una imagen fija: usando el pipeline I2V, un creador puede animar un retrato o una ilustración con control de cámara por prompt (zoom, travelling) y estilo fotorrealista o 3D CG.
-- Storyboarding y animáticas: la combinación de T2V y control de cámara permite generar planos de cámara concretos (paneos, inclinaciones) para validar la puesta en escena de un guion antes de producir.
-- Efectos visuales para fantasía y videojuegos: la optimización en conjuros, auroras de partículas y combate mágico lo hace adecuado para generar material de referencia de VFX o tráilers conceptuales.
-- Restauración y animación de material de archivo: el pipeline V2V, junto con la restauración facial en planos medios y largos, permite reprocesar metraje existente para mejorar nitidez y reducir distorsiones faciales.
-- Ajuste de identidad de personaje mediante referencia de audio: la corrección del condicionamiento por audio en V2 permite usar una referencia sonora para alinear el tono de color del personaje entre planos, útil en series o cortos con continuidad de personaje.
-- Iteración rápida en ComfyUI dentro de un estudio pequeño: al integrarse como nodo en ComfyUI y publicarse en INT8, un equipo con GPUs de gama alta puede montar un pipeline local de generación y edición de vídeo sin depender de APIs externas.
+- Produccion de clips publicitarios: generar tomas fotorrealistas con control de camara (paneos, zooms, seguimiento) a partir de un prompt detallado o de una imagen de producto, aprovechando la mejora en HDR y la reduccion de desenfoque para planos de producto en movimiento.
+- Previsualizacion de escenas para cine y series: usar I2V o Ref2V para convertir storyboards o imagenes conceptuales en planos animados con estilos cinematograficos CG, acelerando la iteracion de guion tecnico antes del rodaje.
+- Animacion de personajes para videojuegos: generar secuencias de combate (esgrima, artes marciales, melee) con movimiento fisico mejorado y efectos VFX de particulas, integrables en pipelines de ComfyUI para prototipado de animaciones.
+- Restauracion y mejora de material rodado (V2V): aplicar el modelo sobre video existente para reducir desenfoque de movimiento, corregir rostros en planos medios y largos y normalizar el aspecto visual hacia un estilo HDR coherente.
+- Creacion de contenido para redes sociales con personajes consistentes: combinar Ref2V con referencias de audio para mantener el tono de color del personaje entre tomas y generar variaciones de accion con un prompt de hasta ~5.000 caracteres.
+- Efectos visuales para fantasia y publicidad: generar hechizos, auras de particulas y combate magico con control de estilo (3D CG o CG cinematografico), util para equipos de VFX que necesitan previsualizaciones rapidas.
+- Localizacion de prompts en ingles y chino: equipos de produccion en mercados angloparlantes y sinofonos pueden escribir instrucciones en su idioma nativo sin traducir, manteniendo la adherencia al prompt de V2.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas cuantitativas (FVD, VBench, CLIP score, etc.) ni comparaciones numericas con otros modelos.
 
 ## Requisitos de hardware
 
-- El repositorio ocupa 199,8 GB, por lo que se requiere almacenamiento amplio antes de la cuantización o selección de checkpoints.
-- La versión publicada es INT8; no se dispone de cifras oficiales de VRAM para inferencia. Como referencia orientativa no confirmada por el autor, un modelo de vídeo de este tamaño en INT8 suele requerir GPUs de centro de datos con 40-80 GB de VRAM, pero este dato no está disponible en la información proporcionada.
-- No se confirma que quepa en GPUs de consumo (RTX 4090, 3090, etc.); el tamaño del repo y la naturaleza del modelo sugieren que no es viable en configuraciones de 24 GB sin cuantizaciones adicionales no documentadas.
-- Opciones de despliegue: ComfyUI (soporte declarado explícitamente). No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que además no aplican a un modelo de difusión de vídeo.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible. El repositorio pesa 199,8 GB y la version V2 se distribuye en INT8, pero no se indica el consumo de VRAM por GPU ni el numero de GPUs necesarias.
+- GPU recomendadas: no disponible. No se especifican modelos de GPU (A100, H100, RTX 4090, etc.) en la informacion proporcionada.
+- Encaje en GPU de consumo: no disponible. Dado el tamano del repositorio (199,8 GB) y el formato INT8, es probable que requiera hardware de gama alta o multiples GPU, pero no hay datos confirmados.
+- Opciones de despliegue: ComfyUI es el flujo de trabajo documentado. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de generacion de video de este tipo).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones técnicas del modelo base MiniMax-H3 en la información proporcionada, por lo que no es posible establecer una comparación cuantitativa fiable con alternativas de la misma categoría.
+No se han proporcionado datos de rendimiento ni especificaciones de modelos comparables en la informacion disponible. Como referencia estructural, el modelo base MiniMax-H3 es el punto de partida del ajuste, pero no se dispone de sus parametros, contexto ni benchmarks para establecer una comparativa cuantitativa.
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Minimax-h3_Singularity | no disponible | no disponible | Apache 2.0 | Pesos abiertos en Hugging Face |
-| MiniMax-H3 (base) | no disponible | no disponible | no disponible | Referenciado como modelo base |
-| Alternativas de generación de vídeo | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Minimax-h3_Singularity (V2 INT8) | no disponible | no disponible | no disponible | apache-2.0 | Hugging Face (WarmBloodAban) |
+| MiniMax-H3 (base) | no disponible | no disponible | no disponible | no disponible | Hugging Face (MiniMaxAI) |
+| Alternativas de generacion de video | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- No se documentan sesgos conocidos del modelo ni del dataset de ajuste fino; al estar entrenado con datos de vídeo no especificados, pueden heredarse sesgos de representación difíciles de auditar.
-- Riesgo de alucinación visual y artefactos: aunque el autor declara haber reducido artefactos mediante poda, la generación de vídeo puede producir incoherencias temporales, deformaciones anatómicas o colapsos estructurales en planos complejos.
-- El prompt recomendado es de hasta aproximadamente 5.000 caracteres; prompts excesivamente largos, repetitivos o con instrucciones de estilo contradictorias degradan el resultado según el propio autor.
-- Soporte lingüístico limitado a inglés y chino; no se garantiza un comportamiento correcto con prompts en castellano.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo se distribuye sin garantías y el autor no ofrece soporte ni compromisos de mantenimiento.
-- El modelo base MiniMax-H3 y los checkpoints fusionados pueden tener condiciones adicionales no reflejadas en la model card; conviene verificar la licencia del modelo base antes de un despliegue comercial.
-- El tamaño del repositorio (199,8 GB) y la ausencia de cuantizaciones alternativas documentadas limitan su uso en hardware de consumo.
-- No hay información pública sobre evaluación independiente, benchmarks ni auditorías de seguridad del contenido generado.
+- Sesgos conocidos: no se documentan sesgos especificos en la model card. Al estar entrenado con prompts en ingles y chino y estilos de Asia Oriental, el sesgo estetico puede favorecer representaciones de esas regiones.
+- Riesgo de alucinacion: no aplica en el sentido de texto factual, pero si existe riesgo de artefactos visuales, distorsion facial en planos largos y colapso estructural, que el ajuste reduce pero no elimina.
+- Limitaciones de contexto o idioma: solo se soportan prompts en ingles y chino. Se recomienda no superar aproximadamente 5.000 caracteres por prompt y evitar instrucciones repetitivas o contradictorias.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base MiniMax-H3 puede tener condiciones adicionales no reflejadas en esta ficha; conviene verificar la licencia del modelo base antes de produccion.
+- Caveat importante: el autor ha trasladado el desarrollo a DataifyResearch (`Minimax-h3_Singularity_V3`), por lo que este repositorio puede quedar sin mantenimiento. Para nuevas integraciones conviene evaluar la version V3.
+- La model card no documenta la arquitectura, el numero de parametros ni los requisitos de hardware, lo que dificulta la planificacion de despliegue en produccion.
+- El condicionamiento por audio en V2 se limita a ajustar el tono de color del personaje; no se indica generacion de audio sincronizado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/WarmBloodAban/Minimax-h3_Singularity
+- Hugging Face: https://huggingface.co/WarmBloodAban/Minimax-h3_Singularity
+- Version V3 en DataifyResearch: https://huggingface.co/DataifyResearch/Minimax-h3_Singularity_V3
+- Demo online (RunningHub): https://www.runninghub.ai/zh-cn/post/2112912294795993090/?inviteCode=rh-v1559
+- YouTube (AIGC-Singularity): https://youtube.com/@AIGC-Singularity
+- Bilibili (AIGC-Singularity Space): https://space.bilibili.com
 - Modelo base: https://huggingface.co/MiniMaxAI/MiniMax-H3
-- Demo online en RunningHub: https://www.runninghub.ai/zh-cn/post/2112912294795993090/?inviteCode=rh-v1559
-- Canal de YouTube AIGC-Singularity: https://youtube.com/@AIGC-Singularity
-- Espacio en Bilibili: https://space.bilibili.com
-- Vídeos de muestra: https://huggingface.co/WarmBloodAban/Minimax-h3_Singularity/resolve/main/video/1.mp4 y https://huggingface.co/WarmBloodAban/Minimax-h3_Singularity/resolve/main/video/3.mp4

@@ -5,7 +5,7 @@
   "author": "p2kalita",
   "url": "https://huggingface.co/p2kalita/adaption_krishna_wisdom_stories_v2",
   "created_at": "2026-12-19T14:46:47.000Z",
-  "updated_at": "2026-12-19T14:47:11.000Z",
+  "updated_at": "2026-12-19T18:26:26.000Z",
   "license": "other",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -28,11 +28,11 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 29,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 359765957,
+  "storage_bytes": 359882787,
   "storage_human": "360 MB",
   "context_length": null,
   "base_model": "Qwen/Qwen3.5-4B",
@@ -45,8 +45,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "p2kalita/Qwen-3.5-4B-LoRA-finetuned-kRISHNA.ai",
+  "renamed_at": "2026-12-20T12:22:10.843Z",
   "benchmarks": [],
   "sources": []
 }

@@ -5,7 +5,7 @@
   "author": "aidevgen",
   "url": "https://huggingface.co/aidevgen/Cherry-Qwen4-35B-A3B-GPU-GGUF",
   "created_at": "2026-12-15T12:05:02.000Z",
-  "updated_at": "2026-12-18T11:05:52.000Z",
+  "updated_at": "2026-12-19T18:49:32.000Z",
   "license": "aidevgen-community-license-1.0",
   "license_family": "non-commercial",
   "pipeline_tag": "text-generation",
@@ -33,7 +33,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 1879,
+  "downloads_30d": 2098,
   "trending_score": 0,
   "parameters": 56376690560,
   "parameters_human": "56.38B",

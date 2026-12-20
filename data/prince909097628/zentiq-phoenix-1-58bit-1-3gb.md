@@ -129,63 +129,9 @@ El modelo se orienta a tres nichos declarados por su autor: razonamiento con cad
 
 La relevancia del modelo reside en su huella extremadamente reducida: si las cifras declaradas son correctas, un nucleo de 4.510 millones de parametros en 1,28 GB seria desplegable en hardware muy modesto, incluidos equipos sin GPU dedicada. No obstante, el repositorio presenta 0 descargas y 0 "likes", no incluye pipeline declarado, no especifica idiomas, no publica ningun resultado de benchmark y no aporta evidencia tecnica verificable del proceso de poda cuantica, por lo que debe tratarse como un artefacto experimental no validado.
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
-|---|---|
-| Arquitectura | Transformer denso derivado de DeepSeek-R1-Distill-Llama-8B, con pesos ternarios estilo BitNet b1.58 (según model card) |
-| Parametros totales | 4.510 millones ("Super-Dense Core") según el autor; modelo base de 8.030 millones |
-| Parametros activos | no aplica (no es MoE; arquitectura densa) |
-| Longitud de contexto | no disponible; la model card menciona un tokenizer de 128K |
-| Tipos de cuantizacion | 1,58 bits ternario {-1, 0, +1} con QAT, mas cabecera de voz de 8 bits |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (arquitectura declarada en el tag: `llama_bitnet_b158_vocal`) |
-
-Otros datos del repositorio: 1,4 GB de tamano total, huella declarada del modelo de 1,28 GB, 0 descargas, 0 likes, region US, sin pipeline declarado.
-
-## Arquitectura y entrenamiento
-
-Segun la model card, el punto de partida es `deepseek-ai/DeepSeek-R1-Distill-Llama-8B`, un transformer denso de 8.030 millones de parametros destilado a partir de DeepSeek-R1 y con cadena de pensamiento entrenada de forma explicita. Sobre esa base, el autor afirma haber aplicado dos transformaciones: primero una poda quirurgica que reduce el modelo de 8,03B a 4,51B parametros, ejecutada presuntamente sobre el ordenador cuantico `ibm_fez`; y despues un proceso de Quantization-Aware Training (QAT) que lleva los pesos a representacion ternaria de 1,58 bits. El modelo anade ademas una "8-Bit Emotive Voice Head", descrita como una cabeza orientada a la emision de etiquetas vocales emotivas.
-
-La model card no proporciona informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, la receta exacta de QAT ni la metodologia de poda. Tampoco documenta el efecto de la poda sobre las capacidades del modelo base, ni si se realizo una fase de recuperacion posterior. Las afirmaciones sobre poda mediante hardware cuantico no vienen acompanadas de paper, log, script ni metrica alguna, por lo que deben considerarse no verificadas. El tag `llama_bitnet_b158_vocal` indica que la arquitectura GGUF es propietaria o derivada, lo que implica que el modelo probablemente no se carga en runtimes estandar sin soporte especifico para esa variante.
-
-## Capacidades
-
-- Generacion de texto autoregresiva con cadena de pensamiento explicita: el autor documenta el uso de bloques `<think>...</think>` heredados de DeepSeek-R1.
-- Razonamiento multi-paso y resolucion de problemas de tipo logico o matematico, presumiblemente degradados respecto al modelo base de 8B tras la poda del 44 % de parametros (no hay datos que lo confirmen).
-- Generacion de etiquetas vocales emotivas en el propio texto (`[Chuckle]`, `[Deep Breath]`, `[Whisper]`), orientadas a servir de marcado prosodico para un sistema TTS externo.
-- Contenido de tematica psicologica y pedagogia socratica, segun la especializacion declarada por el autor.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y planificacion multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Vision, audio o multimodalidad nativa: no disponible. Las "voces" son etiquetas de texto, no salida de audio.
-- Decodificacion especulativa, attention lineal u otras optimizaciones: no disponible.
-
-## Casos de uso
-
-- Inferencia en local sobre hardware muy limitado: con 1,28 GB de pesos declarados, el modelo puede cargarse en equipos sin GPU dedicada o con GPU integrada, lo que permite desplegar un asistente conversacional en portatiles antiguos, mini-PC o dispositivos edge donde un modelo de 8B en FP16 (unos 16 GB) no cabe.
-- Prototipado rapido de pipelines de razonamiento: el modo `<think>...</think>` permite separar traza de razonamiento y respuesta final, util para probar parsers y evaluadores de CoT antes de escalar a un modelo mayor.
-- Generacion de guiones con prosodia marcada para TTS: las etiquetas emotivas pueden alimentar un sintetizador que interprete `[Whisper]` o `[Chuckle]` como instrucciones de estilo, por ejemplo en la produccion automatizada de audiolibros o contenido narrado.
-- Tutoria educativa con enfoque socratico: el modelo esta especializado segun su autor en pedagogia socratica, lo que encaja en asistentes de refuerzo escolar que priorizan preguntas guia sobre respuestas directas, siempre con revision humana del contenido.
-- Investigacion en cuantizacion ternaria: sirve como objeto de estudio para analizar la perdida de calidad asociada a QAT de 1,58 bits combinado con poda agresiva, comparandolo con el modelo base de 8B.
-- Evaluacion de compatibilidad de runtimes GGUF: al emplear una arquitectura no estandar (`llama_bitnet_b158_vocal`), es util para probar el soporte de kernels ternarios en forks de llama.cpp y detectar incompatibilidades antes de adoptar variantes BitNet en produccion.
-- Experimentos en entornos aislados (air-gapped): su reducido tamano facilita su distribucion y ejecucion en redes sin conexion externa, por ejemplo en laboratorios con requisitos de confidencialidad.
-- Punto de partida para fine-tuning ligero: por su tamano, es candidato a ajuste con LoRA sobre una unica GPU consumer, aunque la viabilidad depende del soporte del runtime para pesos ternarios.
-
-En todos los casos, el uso en produccion exige una validacion previa propia: no hay benchmarks, ni evaluaciones de sesgo, ni evidencia de que las capacidades del modelo base sobrevivan a la poda.
-
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye cifras de MMLU, HumanEval, GSM8K, ARC, HellaSwag ni de ninguna otra evaluacion, y tampoco se aportan mediciones de perplejidad, latencia o throughput. Cualquier comparacion numerica con el modelo base DeepSeek-R1-Distill-Llama-8B o con otros modelos ternarios carece de base documental en este repositorio.
-
-## Requisitos de hardware
-
-- VRAM estimada para inferencia: no confirmada oficialmente. Con 1,28 GB de pesos declarados en 1,58 bits, la VRAM necesaria se situa aproximadamente entre 2 y 3 GB contando el KV cache y el overhead del runtime para ventanas de contexto moderadas; no hay mediciones publicadas.
-- GPU recomendadas: no hay recomendaciones oficiales. Por tamano, cualquier GPU con 4 GB o mas de VRAM es teoricamente suficiente (GTX 1650, RTX 3050, RTX 4060, T4, L4).
-- Compatibilidad con GPU consumer: si, previsiblemente en practicamente todo el catalogo consumer actual, e incluso en plataformas integradas. Es una de las pocas categorias de modelos de 4B+ que podria ejecutarse en CPU con memoria RAM convencional (2-4 GB libres).
-- Opciones de despliegue: llama.cpp es el runtime mas probable dado el formato GGUF y el tag `llama_bitnet_b158_vocal`, pero la arquitectura no estandar puede requerir un fork especifico con kernels ternarios. La compatibilidad con Ollama, vLLM, TGI o SGLang no esta documentada y no puede darse por supuesta.
-- Latencia y throughput estimados: no disponibles. No se han publicado mediciones de tokens por segundo en ninguna GPU ni CPU.
 
 ## Comparativa con modelos similares
 
@@ -211,9 +157,3 @@ No se dispone de datos comparativos de rendimiento entre estos modelos, ya que e
 - Las etiquetas vocales son texto, no audio: no existe decoder de audio. Un sistema TTS externo debe interpretar los tags, y no esta garantizado que el modelo los emita de forma consistente.
 - Sin informacion sobre sesgos: no se ha publicado ninguna evaluacion de sesgo, toxicidad, seguridad o alineacion.
 - Idiomas no declarados: se desconoce el grado real de competencia en castellano; el modelo base esta optimizado principalmente para ingles y chino.
-
-## Enlaces
-
-- Repositorio Hugging Face del modelo: https://huggingface.co/Prince909097628/Zentiq-Phoenix-1.58Bit-1.3GB
-- Modelo base declarado: https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Llama-8B
-- Papers, blogs, repositorios de codigo, demos o documentacion adicional: no disponible en la informacion proporcionada.

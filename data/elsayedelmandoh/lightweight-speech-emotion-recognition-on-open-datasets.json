@@ -5,7 +5,7 @@
   "author": "elsayedelmandoh",
   "url": "https://huggingface.co/elsayedelmandoh/lightweight-speech-emotion-recognition-on-open-datasets",
   "created_at": "2026-12-18T11:29:26.000Z",
-  "updated_at": "2026-12-18T13:16:14.000Z",
+  "updated_at": "2026-12-19T15:47:03.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "audio-classification",

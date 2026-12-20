@@ -1,0 +1,77 @@
+{
+  "schema": 2,
+  "id": "sdrfsh/contradiction-check",
+  "slug": "sdrfsh-contradiction-check",
+  "author": "sdrfsh",
+  "url": "https://huggingface.co/sdrfsh/contradiction-check",
+  "created_at": "2026-12-19T20:31:43.000Z",
+  "updated_at": "2026-12-19T21:47:55.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "deberta-v2",
+    "contradiction-detection",
+    "natural-language-inference",
+    "text-classification",
+    "en",
+    "dataset:nyu-mll/multi_nli",
+    "base_model:microsoft/mdeberta-v3-base",
+    "base_model:finetune:microsoft/mdeberta-v3-base",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 27,
+  "trending_score": 0,
+  "parameters": 278811651,
+  "parameters_human": "278.8M",
+  "storage_bytes": 1131602913,
+  "storage_human": "1.1 GB",
+  "context_length": null,
+  "base_model": "microsoft/mdeberta-v3-base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "The Ultimate “What to Look Out for” Checklist for Your Next Apartment ...",
+      "url": "https://www.apartmenttherapy.com/the-ultimate-what-to-look-out-for-checklist-for-your-next-apartment-hunt-218699",
+      "snippet": "Aug 17, 2021 · Have you ever moved into what seemed like the perfect apartment, only to discover a million things you hated about it …Read more"
+    },
+    {
+      "title": "The 12-Step Apartment Hunting Checklist (+ Free Tracker)",
+      "url": "https://karajlovett.com/ultimate-apartment-hunting-checklist/",
+      "snippet": "Renting an apartment can be a long process. This Ultimate Apartment Hunting Checklist will help you with advice and questions …Read more"
+    },
+    {
+      "title": "Looking for a new apartment? Here's a checklist to help with the ... - NPR",
+      "url": "https://www.npr.org/2021/08/24/1030659258/looking-for-a-new-apartment-heres-a-checklist-to-help-with-the-housing-hunt",
+      "snippet": "Aug 31, 2021 · Whether it's an apartment or a house, finding a place to rent can be taxing. It takes research, a disciplined budget and …Read more"
+    },
+    {
+      "title": "The Ultimate Apartment Hunting Checklist - MyDomaine",
+      "url": "https://www.mydomaine.com/what-to-bring-when-apartment-hunting",
+      "snippet": "Jan 19, 2021 · Not sure what to bring when apartment hunting? Keep reading for the ultimate apartment hunting checklist."
+    },
+    {
+      "title": "The Ultimate Checklist for Apartment Hunting | LoftMap",
+      "url": "https://www.loftmap.com/article/the-ultimate-checklist-for-apartment-hunting",
+      "snippet": "The checklist offers a comprehensive guide for potential renters, emphasizing key considerations like location, budget, and …Read more"
+    }
+  ]
+}

@@ -5,7 +5,7 @@
   "author": "QuantFunc",
   "url": "https://huggingface.co/QuantFunc/Krea-2-QuantFunc-4bit",
   "created_at": "2026-09-28T16:14:12.000Z",
-  "updated_at": "2026-11-27T13:59:49.000Z",
+  "updated_at": "2026-12-19T09:02:54.000Z",
   "license": "krea-2-community-license",
   "license_family": "non-commercial",
   "pipeline_tag": "text-to-image",
@@ -31,7 +31,7 @@
     "region:us"
   ],
   "likes": 3,
-  "downloads_30d": 793,
+  "downloads_30d": 802,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

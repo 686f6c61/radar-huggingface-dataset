@@ -73,19 +73,6 @@ El repositorio `sunilkumarva/model_606472619_beit_small` contiene un único arch
 
 Sin embargo, el repositorio no incluye pesos entrenados, ni documentación sobre datasets, ni resultados de rendimiento. Se trata de un artefacto de código experimental, sin descargas ni uso documentado. La relevancia práctica es limitada: no es un modelo listo para inferencia, sino una definición arquitectónica que podría servir como base para experimentos o estudios de implementación.
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
-|---|---|
-| Arquitectura | BEiT (variante *small* con atención sliding window, fusión Tucker, head contrastivo) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de imagen, sin contexto textual) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (solo archivo `.py` de definición, sin pesos serializados) |
-
 ## Arquitectura y entrenamiento
 
 La arquitectura declarada en la model card es una implementación de BEiT a escala pequeña. BEiT es un modelo de visión por transformador preentrenado mediante modelado de imágenes enmascaradas (masked image modeling), similar a BERT en el dominio textual. En esta variante concreta se especifican los siguientes elementos:

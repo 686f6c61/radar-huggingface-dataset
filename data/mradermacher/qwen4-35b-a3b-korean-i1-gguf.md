@@ -2,47 +2,51 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Korean-i1-GGUF es una coleccion de cuantizaciones GGUF generadas por mradermacher a partir del modelo ZETIC-ai/Qwen4-35B-A3B-Korean, una variante afinada al coreano del modelo Qwen4-35B-A3B. El nombre indica una arquitectura de mezcla de expertos (MoE) con aproximadamente 35.000 millones de parametros totales y unos 3.000 millones activos por token, aunque los metadatos del Hub reflejan 56.376.690.560 parametros en los pesos completos, cifra que no coincide con la nomenclatura del nombre.
+Qwen4-35B-A3B-Korean-i1-GGUF es la distribucion en formato GGUF, cuantizada con metodo imatrix (i1), del modelo ZETIC-ai/Qwen4-35B-A3B-Korean, un modelo de lenguaje de arquitectura Mixture-of-Experts (MoE) afinado para coreano e ingles. El trabajo de cuantizacion lo firma mradermacher, un publicador habitual de cuantizaciones GGUF para llama.cpp, y ofrece un abanico amplio de niveles de compresion (desde IQ1_S hasta Q6_K) para adaptar el modelo a distintos presupuestos de memoria.
 
-El repositorio se distribuye exclusivamente en formato GGUF con cuantizaciones de tipo imatrix, pensadas para ejecucion local en CPU, GPU consumer y entornos con memoria limitada mediante llama.cpp, Ollama o servidores compatibles con la API de OpenAI. El tamaño del repositorio es de 54,1 GB, coherente con la suma de multiples variantes de cuantizacion.
+El modelo base es un Qwen4 MoE de aproximadamente 56.400 millones de parametros totales, con alrededor de 3.000 millones de parametros activos por token, segun la nomenclatura "35B-A3B" (A3B indica parametros activos). El sufijo "Korean" y las etiquetas del repositorio indican un ajuste especifico para coreano mediante un pipeline que incluye SFT, DPO, RPO y model soup (fusion de pesos), con soporte de razonamiento. La model card del cuantizador tambien lo marca como modelo de vision, con ficheros mmproj disponibles en el repositorio estatico.
 
-La relevancia actual de este repositorio es practica: permite desplegar un modelo conversacional en coreano de gran tamano en hardware asequible sin depender de infraestructura de servidor. No obstante, la informacion publica disponible es muy escasa: no consta licencia, no consta model card descriptiva y el repositorio no registra descargas ni likes en el momento de la consulta.
+Su relevancia practica radica en que permite ejecutar un modelo MoE de gran tamano total pero bajo coste por token en hardware de consumo o en servidores modestos, gracias a las cuantizaciones de 2 a 6 bits, y con soporte nativo para coreano e ingles en entornos de inferencia local como llama.cpp u Ollama.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (inferida del nombre "35B-A3B"); detalles internos no disponibles |
-| Parametros totales | 56.376.690.560 segun metadatos del Hub; el nombre indica 35B (discrepancia no aclarada) |
-| Parametros activos | aproximadamente 3B segun el nombre; no confirmado en la model card |
+| Arquitectura | Transformer Mixture-of-Experts (MoE), segun etiquetas del repositorio |
+| Parametros totales | 56.376.690.560 (metadatos del Hub) |
+| Parametros activos | ~3B (segun la nomenclatura A3B del nombre; no confirmado en la model card) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q2_K_S, IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, IQ3_XXS, Q3_K_S, Q3_K_M, Q3_K_L, small-IQ4_NL, IQ4_XS, Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K (lista extraida de los tags de la model card) |
-| Idiomas soportados | no disponible; el sufijo "Korean" sugiere especializacion en coreano |
+| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, IQ3_XS, Q3_K_S, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_K_S, Q4_1, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K (metodo imatrix i1) |
+| Idiomas soportados | Coreano (ko) e ingles (en) |
 | Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones imatrix/weighted) |
+| Formato de pesos | GGUF (cuantizaciones) y safetensors en el modelo base; ficheros mmproj para vision en el repositorio estatico |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna ni el proceso de entrenamiento. Por el nombre del modelo y por el prefijo del repositorio origen (ZETIC-ai/Qwen4-35B-A3B-Korean) se deduce que se trata de una arquitectura transformer de mezcla de expertos con unos 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token, ajustada al coreano. No hay informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni sobre innovaciones tecnicas concretas.
+El modelo base pertenece a la familia Qwen4 con arquitectura Mixture-of-Experts, lo que implica un conjunto de expertos por capa de los que solo se activa una fraccion por token. Con 56.400 millones de parametros totales y una denominacion A3B, el coste computacional por token se aproxima al de un modelo denso de unos 3.000 millones de parametros, lo que explica que las cuantizaciones de 2 a 4 bits ronden entre 20 y 37 GB y puedan ejecutarse en GPUs de consumo alta o en configuraciones con offload a CPU.
 
-La unica informacion tecnica explicita procede de los comentarios de la model card: `quantize_version: 2`, `output_tensor_quantised: 1`, `convert_type: hf` y `tags: nicoboss`. Esto indica que las cuantizaciones se generaron con la version 2 del pipeline de cuantizacion a partir de pesos en formato Hugging Face, aplicando cuantizacion ponderada con imatrix ("weighted/imatrix quants"). No se indica que se haya omitido el proyector multimodal (`skip_mmproj` vacio).
+El entrenamiento del modelo base, segun las etiquetas del repositorio, combina ajuste supervisado (SFT), optimizacion por preferencias con DPO y RPO, y una fusion de pesos tipo model soup. Tambien figura la etiqueta "reasoning", lo que indica que el modelo fue entrenado para producir cadenas de razonamiento (etiquetas think) antes de la respuesta final. La cuantizacion i1 de mradermacher aplica un fichero imatrix generado para este modelo concreto, con el objetivo de preservar mejor la calidad en niveles bajos de bits que las cuantizaciones estaticas equivalentes.
 
 ## Capacidades
 
-- Generacion de texto conversacional, segun el tag `conversational` del repositorio.
-- Compatibilidad con endpoints de tipo OpenAI, segun el tag `endpoints_compatible`.
-- Especializacion probable en coreano por el sufijo del nombre; no se detallan capacidades multilingues adicionales.
-- No hay informacion sobre soporte de tool calling, function calling, uso de agentes, razonamiento multi-paso, modo de pensamiento (etiquetas think), vision, audio ni matematicas avanzadas.
-- No se documentan capacidades de generacion de codigo.
+- Generacion de texto conversacional en coreano e ingles, con etiquetas del repositorio que lo marcan como "conversational".
+- Razonamiento explicito mediante cadenas de pensamiento (etiqueta "reasoning" en el repositorio).
+- Capacidades de vision: la model card indica que es un modelo de vision y que los ficheros mmproj, si existen, estan en el repositorio estatico.
+- Soporte de cuantizacion imatrix (i1) para inferencia local con llama.cpp y derivados.
+- Compatibilidad con endpoints (etiqueta "endpoints_compatible" en el Hub).
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues adicionales al coreano e ingles: no disponible.
 
 ## Casos de uso
 
-- Asistente conversacional en coreano en local: el modelo puede desplegarse con llama.cpp u Ollama para mantener conversaciones en coreano sin enviar datos a servicios externos, usando cuantizaciones Q4_K_M o Q5_K_M segun la memoria disponible.
-- Prototipado de aplicaciones con API compatible con OpenAI: el tag `endpoints_compatible` permite conectarlo a clientes que esperan el esquema de la API de OpenAI, facilitando la integracion en aplicaciones existentes sin reescribir el cliente.
-- Evaluacion comparativa de cuantizaciones: el repositorio ofrece mas de veinte variantes GGUF, lo que permite medir el compromiso entre calidad y memoria en un mismo modelo con Q2_K, IQ3_M, Q4_K_M, Q5_K_M y Q6_K.
-- Despliegue en hardware consumer: las cuantizaciones de baja precision (Q2_K, IQ2, IQ3) permiten ejecutar el modelo en equipos con 16-24 GB de VRAM o en CPU con memoria RAM suficiente, aunque con perdida de calidad.
-- Procesamiento de textos en coreano en entornos aislados: util para tareas de resumen, reescritura o clasificacion en organizaciones que requieren ejecucion on-premise por requisitos de confidencialidad.
-- Banco de pruebas para investigacion en cuantizacion: el conjunto de variantes imatrix sirve para estudiar el efecto de la cuantizacion ponderada en modelos MoE de gran tamano.
+- Atencion al cliente en coreano: el modelo puede gestionar conversaciones multi-turno en coreano e ingles con un coste por token bajo gracias a su arquitectura MoE (unos 3.000 millones de parametros activos), lo que permite desplegarlo en servidores modestos con cuantizaciones Q4_K_M de unos 37 GB.
+- Asistentes de codigo en entornos con GPU limitada: las cuantizaciones Q4_K_S (35,3 GB) o IQ4_XS (31,6 GB) permiten ejecutar el modelo en una unica GPU de 48 GB o en configuraciones con offload parcial, manteniendo calidad razonable para generacion de codigo y explicaciones tecnicas.
+- Razonamiento en local para analisis de documentos: la etiqueta "reasoning" sugiere que el modelo puede producir cadenas de pensamiento antes de responder, util en tareas de analisis de contratos o informes tecnicos en coreano.
+- Traduccion y adaptacion de contenido entre coreano e ingles: el ajuste especifico para coreano con SFT y DPO lo hace adecuado para tareas de traduccion, resumen y reescritura bidireccional entre ambos idiomas.
+- Prototipado de aplicaciones de vision-lenguaje: si se dispone de los ficheros mmproj del repositorio estatico, el modelo puede emplearse para tareas de descripcion de imagenes o preguntas visuales en coreano e ingles.
+- Despliegue en entornos sin GPU dedicada: las cuantizaciones IQ2_M (24,4 GB) o Q3_K_M (29,6 GB) permiten ejecutar el modelo en equipos con 32 GB de RAM mediante llama.cpp con offload a CPU, a costa de una latencia mayor.
+- Experimentacion academica con modelos MoE cuantizados: el fichero imatrix y el rango completo de cuantizaciones permiten estudiar el impacto de la compresion en la calidad de un MoE grande, comparando niveles IQ frente a Q estandar.
 
 ## Benchmarks y rendimiento
 
@@ -50,32 +54,48 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita. Como referencia, el repositorio completo ocupa 54,1 GB; una cuantizacion Q4_K_M de un modelo de 35B suele situarse en torno a 20-22 GB y una Q6_K en torno a 28-30 GB, pero estas cifras son estimaciones basadas en el tamano nominal y no en datos publicados del repositorio.
-- GPU recomendadas: no disponibles en la informacion proporcionada. Por tamano, las cuantizaciones bajas podrian caber en RTX 4090 (24 GB) y las altas requeririan A100 40/80 GB o H100.
-- GPU consumer: no confirmado; las variantes Q2_K, IQ2 e IQ3 serian las candidatas para GPUs de 12-16 GB.
-- Opciones de despliegue: llama.cpp, Ollama y servidores compatibles con la API de OpenAI, segun los tags del repositorio. No se mencionan vLLM ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia segun cuantizacion (tamano del fichero GGUF, sin contar el contexto):
+  - IQ1_S: ~20,1 GB
+  - IQ2_M: ~24,4 GB
+  - IQ3_M: ~28,2 GB
+  - Q4_K_S: ~35,3 GB
+  - Q4_K_M: ~36,7 GB
+  - Q5_K_M: ~41,6 GB
+  - Q6_K: ~51,8 GB
+- GPU recomendadas: una GPU de 48 GB (A6000, L40S) o 80 GB (A100, H100) para cuantizaciones de 4 a 6 bits con contexto amplio; para cuantizaciones de 2 a 3 bits, una RTX 4090 (24 GB) puede resultar insuficiente en IQ2_M (24,4 GB) y requerira offload parcial o una GPU de 32 GB o mas.
+- Cabe en GPU de consumo: si, en cuantizaciones IQ1/IQ2 con offload parcial en RTX 4090 (24 GB) o en GPUs de 32 GB (RTX 5090 o similar, si se confirma disponibilidad); en Q4_K_M (36,7 GB) no cabe en una unica GPU de consumo.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF; los ficheros mmproj del repositorio estatico son necesarios para vision.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento ni de especificaciones detalladas del modelo base, por lo que no es posible establecer una comparativa rigurosa con alternativas. Como referencia estructural, los modelos MoE de la familia Qwen con nomenclatura A3B (aproximadamente 3B activos) y los modelos de 30-35B totales en GGUF son las categorias comparables, pero no se aportan cifras verificables en la informacion disponible.
+| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Formato |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-Korean-i1-GGUF (este) | 56,4B | ~3B (segun nomenclatura) | no disponible | no disponible | GGUF |
+| ZETIC-ai/Qwen4-35B-A3B-Korean (base) | 56,4B | ~3B (segun nomenclatura) | no disponible | no disponible | safetensors |
+| mradermacher/Qwen4-35B-A3B-Korean-GGUF (estatico) | 56,4B | ~3B | no disponible | no disponible | GGUF |
+| Otros MoE comparables (p. ej. Qwen3-30B-A3B) | no disponible en la informacion proporcionada | no disponible | no disponible | no disponible | no disponible |
 
-| Modelo | Parametros | Contexto | Licencia | Formato |
-|---|---|---|---|---|
-| Qwen4-35B-A3B-Korean-i1-GGUF | 56,4B segun metadatos (35B-A3B nominal) | no disponible | no disponible | GGUF |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+La comparativa con modelos de otras familias no puede completarse con datos verificados en la informacion proporcionada; las unicas alternativas directamente comparables son el modelo base en safetensors y la variante de cuantizacion estatica del mismo autor.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; debe verificarse en el repositorio origen ZETIC-ai/Qwen4-35B-A3B-Korean antes de cualquier despliegue en produccion.
-- Discrepancia entre el nombre (35B) y los metadatos del Hub (56,4B parametros): conviene verificar el tamano real antes de planificar memoria.
-- No hay model card descriptiva: se desconocen sesgos, datos de entrenamiento, idiomas soportados y comportamiento en tareas fuera del coreano.
-- Riesgo de alucinacion no evaluado: no existen benchmarks publicados en la informacion disponible.
-- Las cuantizaciones de muy baja precision (Q2_K, IQ1, IQ2) pueden degradar notablemente la calidad, especialmente en modelos MoE.
-- El repositorio no registra descargas ni likes, lo que impide valorar su adopcion o validacion por la comunidad.
-- La fecha de creacion indicada (2026-12-17) es posterior a la fecha habitual de consulta; debe tratarse con cautela.
+- La licencia no aparece en la informacion proporcionada; antes de usar el modelo en produccion o con fines comerciales es imprescindible consultar la licencia del modelo base ZETIC-ai/Qwen4-35B-A3B-Korean.
+- Las cuantizaciones de muy baja precision (IQ1_S, IQ1_M, IQ2_XXS) degradan notablemente la calidad; la propia model card las describe como "for the desperate" o "mostly desperate".
+- El modelo esta ajustado principalmente para coreano e ingles; su rendimiento en castellano u otros idiomas no esta documentado y previsiblemente sera inferior.
+- La longitud de contexto no esta especificada en la informacion disponible, por lo que no se puede garantizar el comportamiento en conversaciones largas.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; no se han publicado evaluaciones de fidelidad ni de tasas de alucinacion.
+- El pipeline de entrenamiento incluye DPO y RPO, lo que puede introducir sesgos de estilo o de preferencia no documentados.
+- El soporte de vision depende de ficheros mmproj externos al repositorio i1; si no se descargan del repositorio estatico, el modelo funcionara solo como modelo de texto.
+- La fecha de creacion del repositorio (2026-12-17) y el nombre "Qwen4" indican un modelo reciente; la documentacion tecnica disponible es escasa y conviene verificar la model card del modelo base antes de desplegarlo.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Qwen4-35B-A3B-Korean-i1-GGUF
-- Modelo origen: https://huggingface.co/ZETIC-ai/Qwen4-35B-A3B-Korean
+- Repositorio Hugging Face (este modelo): https://huggingface.co/mradermacher/Qwen4-35B-A3B-Korean-i1-GGUF
+- Modelo base: https://huggingface.co/ZETIC-ai/Qwen4-35B-A3B-Korean
+- Repositorio de cuantizaciones estaticas: https://huggingface.co/mradermacher/Qwen4-35B-A3B-Korean-GGUF
+- Pagina de resumen del cuantizador: https://hf.tst.eu/model#Qwen4-35B-A3B-Korean-i1-GGUF
+- FAQ y peticiones de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Ejemplo de uso de GGUF (README de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF

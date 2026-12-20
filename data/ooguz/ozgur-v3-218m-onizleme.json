@@ -5,7 +5,7 @@
   "author": "ooguz",
   "url": "https://huggingface.co/ooguz/ozgur-v3-218m-onizleme",
   "created_at": "2026-12-13T00:47:57.000Z",
-  "updated_at": "2026-12-13T00:50:51.000Z",
+  "updated_at": "2026-12-19T23:26:35.000Z",
   "license": "cc-by-sa-4.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -31,7 +31,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 39,
+  "downloads_30d": 71,
   "trending_score": 0,
   "parameters": 220420096,
   "parameters_human": "220.4M",

@@ -5,7 +5,7 @@
   "author": "ninachaubal",
   "url": "https://huggingface.co/ninachaubal/mvm-autolora",
   "created_at": "2026-12-19T22:21:05.000Z",
-  "updated_at": "2026-12-19T22:21:23.000Z",
+  "updated_at": "2026-12-20T02:01:15.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -22,8 +22,8 @@
     "bfcl",
     "gsm8k",
     "ifeval",
-    "base_model:Qwen/Qwen4-35B-A3B",
-    "base_model:adapter:Qwen/Qwen4-35B-A3B",
+    "base_model:ninachaubal/mvm-theta3b",
+    "base_model:adapter:ninachaubal/mvm-theta3b",
     "license:mit",
     "region:us"
   ],
@@ -32,10 +32,10 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 233062200,
+  "storage_bytes": 233215896,
   "storage_human": "233 MB",
   "context_length": null,
-  "base_model": "thinkingmachines/Inkling-2-Mini, google/gemma-4-31B-it, Qwen/Qwen4-35B-A3B, ninachaubal/mvm-theta3b, weightspacelabs/theta-3B",
+  "base_model": "ninachaubal/mvm-theta3b",
   "formats": [
     "safetensors"
   ],

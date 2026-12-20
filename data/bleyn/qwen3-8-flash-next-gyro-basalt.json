@@ -42,5 +42,26 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Find Cheap Flights Worldwide & Book Your Ticket - Google Flights",
+      "url": "https://www.google.com/travel/flights",
+      "snippet": "Explore and compare cheap flights to anywhere with Google Flights. Find your next flight, track price changes to get the best deals, …Read more"
+    },
+    {
+      "title": "Find Cheap Flights Worldwide and Book your Ticket – Google Flights",
+      "url": "https://www.google.com.au/travel/flights",
+      "snippet": "Explore and compare cheap flights to anywhere with Google Flights. Find your next flight, track price changes to get the best deals …Read more"
+    },
+    {
+      "title": "Explore - Google Flights",
+      "url": "https://www.google.com.ai/travel/explore",
+      "snippet": "Explore and compare cheap flights to anywhere with Google Flights. Find your next flight, track price changes to get the best deals …Read more"
+    },
+    {
+      "title": "Explore - Google",
+      "url": "https://www.google.com/travel/explore",
+      "snippet": "Explore and compare cheap flights to anywhere with Google Flights. Find your next flight, track price changes to get the best deals, …Read more"
+    }
+  ]
 }

@@ -104,6 +104,31 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Reasoning & Coding (IQ2_XXS-Engram-Q3_K, 2.38 bpw)",
+      "dataset": "AIME 2024 (30 problems)",
+      "metric": "Accuracy",
+      "value": 90
+    },
+    {
+      "task": "Coding (IQ2_XXS-Engram-Q3_K, -13.95% median tokens)",
+      "dataset": "HumanEval+ (164 tasks)",
+      "metric": "Pass@1",
+      "value": 90.24
+    },
+    {
+      "task": "Knowledge & Reasoning",
+      "dataset": "MMLU-Pro (100 stratified)",
+      "metric": "Accuracy",
+      "value": 86
+    },
+    {
+      "task": "Benign Helpfulness (strength 1.20)",
+      "dataset": "JailbreakBench Benign (100 prompts)",
+      "metric": "Helpful Compliance",
+      "value": 100
+    }
+  ],
   "sources": []
 }

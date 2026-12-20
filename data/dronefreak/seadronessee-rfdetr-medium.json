@@ -5,7 +5,7 @@
   "author": "dronefreak",
   "url": "https://huggingface.co/dronefreak/seadronessee-rfdetr-medium",
   "created_at": "2026-08-11T11:01:53.000Z",
-  "updated_at": "2026-11-21T22:10:03.000Z",
+  "updated_at": "2026-12-19T12:48:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "object-detection",

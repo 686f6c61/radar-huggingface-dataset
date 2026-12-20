@@ -5,7 +5,7 @@
   "author": "Tarunya7777",
   "url": "https://huggingface.co/Tarunya7777/voxnova-models",
   "created_at": "2026-12-19T05:40:49.000Z",
-  "updated_at": "2026-12-19T05:44:23.000Z",
+  "updated_at": "2026-12-19T20:20:57.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -17,6 +17,7 @@
     "en"
   ],
   "tags": [
+    "onnx",
     "speech-recognition",
     "intent-classification",
     "slot-filling",
@@ -34,11 +35,13 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 744611391,
-  "storage_human": "745 MB",
+  "storage_bytes": 2072331109,
+  "storage_human": "2.1 GB",
   "context_length": null,
   "base_model": null,
-  "formats": [],
+  "formats": [
+    "onnx"
+  ],
   "is_conversational": false,
   "gated": false,
   "disabled": false,

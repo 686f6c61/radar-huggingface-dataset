@@ -5,7 +5,7 @@
   "author": "Zigeng",
   "url": "https://huggingface.co/Zigeng/PEAR-Go-27B-LIBERO",
   "created_at": "2026-12-16T08:11:49.000Z",
-  "updated_at": "2026-12-18T04:20:58.000Z",
+  "updated_at": "2026-12-19T08:50:34.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -35,7 +35,7 @@
     "region:us"
   ],
   "likes": 6,
-  "downloads_30d": 5,
+  "downloads_30d": 55,
   "trending_score": 0,
   "parameters": 27356728560,
   "parameters_human": "27.36B",

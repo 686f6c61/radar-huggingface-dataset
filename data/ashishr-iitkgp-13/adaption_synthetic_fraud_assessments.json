@@ -5,7 +5,7 @@
   "author": "ashishr-iitkgp-13",
   "url": "https://huggingface.co/ashishr-iitkgp-13/adaption_synthetic_fraud_assessments",
   "created_at": "2026-12-19T07:00:04.000Z",
-  "updated_at": "2026-12-19T07:00:33.000Z",
+  "updated_at": "2026-12-19T10:10:55.000Z",
   "license": "other",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 8,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

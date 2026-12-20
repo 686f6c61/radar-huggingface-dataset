@@ -1,0 +1,92 @@
+{
+  "schema": 2,
+  "id": "Synapsr/komz-pro-v1",
+  "slug": "synapsr-komz-pro-v1",
+  "author": "Synapsr",
+  "url": "https://huggingface.co/Synapsr/komz-pro-v1",
+  "created_at": "2026-12-20T12:03:22.000Z",
+  "updated_at": "2026-12-20T12:04:04.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "sherpa-onnx",
+  "languages": [
+    "br",
+    "fr"
+  ],
+  "tags": [
+    "sherpa-onnx",
+    "onnx",
+    "nemo",
+    "breton",
+    "br",
+    "gwenedeg",
+    "vannetais",
+    "french",
+    "fr",
+    "automatic-speech-recognition",
+    "asr",
+    "speech-to-text",
+    "komz",
+    "mobile",
+    "offline",
+    "base_model:nvidia/parakeet-tdt-0.6b-v3",
+    "base_model:quantized:nvidia/parakeet-tdt-0.6b-v3",
+    "license:cc-by-4.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 3400172220,
+  "storage_human": "3.4 GB",
+  "context_length": null,
+  "base_model": "nvidia/parakeet-tdt-0.6b-v3",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Public Gold Breton Rural Test (1,902 disjoint clips)",
+      "metric": "WER (Sherpa CPU INT8)",
+      "value": 40.41
+    },
+    {
+      "task": null,
+      "dataset": "Public Gold Breton Rural Test (1,902 disjoint clips)",
+      "metric": "WER (NeMo GPU)",
+      "value": 40.11
+    },
+    {
+      "task": null,
+      "dataset": "Selaou Expert Verified Breton Radio (363 clips)",
+      "metric": "WER (Sherpa CPU INT8)",
+      "value": 16.11
+    },
+    {
+      "task": null,
+      "dataset": "Vannetais RBG Human Test (559 clips)",
+      "metric": "WER (Sherpa CPU INT8)",
+      "value": 12.73
+    },
+    {
+      "task": null,
+      "dataset": "Mozilla Common Voice 22.0 Breton Test (2,865 clips)",
+      "metric": "WER (Sherpa CPU INT8)",
+      "value": 16.14
+    }
+  ],
+  "sources": []
+}

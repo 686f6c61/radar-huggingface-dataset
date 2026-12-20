@@ -2,122 +2,108 @@
 
 ## Resumen
 
-MiniCPM5-15B-A2.5B-DSpark-GGUF es un modelo borrador (draft model) para decodificacion especulativa, publicado por el usuario oneiron-dev sobre el modelo base openbmb/MiniCPM5-15B-A2.5B. Se trata de una cuantizacion en formato GGUF del modelo DSpark original de OpenBMB, disenada para acelerar la inferencia del modelo objetivo en llama.cpp mediante la tecnica de speculative decoding. El modelo emplea una arquitectura MoE (Mixture of Experts) con 15B parametros totales y 2,5B parametros activos, segun la nomenclatura del nombre del modelo.
+MiniCPM5-15B-A2.5B-DSpark-GGUF es un drafter de decodificacion especulativa en formato GGUF, publicado por oneiron-dev, que acelera la inferencia del modelo objetivo openbmb/MiniCPM5-15B-A2.5B en llama.cpp. No es un modelo de chat autonomo: se carga como borrador junto al modelo objetivo y propone varios tokens por paso que el objetivo verifica, reduciendo la latencia de generacion sin cambiar la distribucion de salida.
 
-El aporte principal de esta ficha es una cuantizacion optimizada con recorte de vocabulario (VocaTrim) y cuantizacion selectiva de la matriz `markov_w2`, manteniendo sin cuantizar la tabla de consulta `markov_w1` (F16) y la cabeza de confianza `conf_proj` (F32). Con ello se consigue, en una RTX 4090, una velocidad de decodificacion de 437,35 tok/s frente a los 290,30 tok/s del modelo objetivo sin draft, lo que supone una mejora de 1,507x.
+El objetivo es un modelo MoE de 15B parametros totales con 2.5B activos, y este repo redistribuye el drafter DSpark que OpenBMB publico en BF16, recuantizado y calibrado sobre la cuantizacion realmente desplegada (cuerpo Q4_0, fusion/KV Q8_0 y cabeza de vocabulario Q4_0). Segun la model card, en una RTX 4090 con llama.cpp alcanza 392,10 tok/s frente a 283,15 tok/s del objetivo sin drafter (1,385x) y un 2,7 % por encima del mejor drafter publico comparable.
 
-El modelo esta publicado bajo licencia Apache 2.0, soporta ingles y chino, y requiere una version de llama.cpp con soporte para `minicpm5_moe` y `--spec-type draft-dspark`. El repositorio ocupa 4,1 GB y acumula 1.496 descargas.
+Es relevante porque la aceleracion especulativa solo rinde si el borrador se ajusta a la precision del objetivo desplegado; el repo ofrece dos variantes (vocabulario completo de 130.560 filas y una version compacta de 94.208 filas sesgada a ingles) con resultados medidos y reproducibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (5 capas en el borrador DSpark) con cabeza Markov secuencial |
-| Parametros totales | 659.566.081 (metadatos del Hub; el nombre indica 15B-A2,5B para el modelo objetivo) |
-| Parametros activos | 2,5B (segun nomenclatura del modelo base) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_0, Q4_K, Q8_0 (variantes DS2, MW2Q8 y VocaTrim d2t) |
-| Idiomas soportados | Ingles (en), chino (zh) |
-| Licencia | Apache 2.0 |
+| Arquitectura | Drafter de decodificacion especulativa DSpark (borrador para el objetivo MoE MiniCPM5-15B-A2.5B); arquitectura interna del drafter no disponible |
+| Parametros totales | 696.032.769 (metadatos del Hub) |
+| Parametros activos | No aplica al drafter; el objetivo tiene 2,5B activos sobre 15B totales |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q4_0 en cuerpo y cabeza de salida, Q8_0 en fusion y KV; variante compacta con cabeza y markov_w2 recortados a 94.208 filas |
+| Idiomas soportados | Ingles y chino (etiquetas del Hub); el companion compacto esta sesgado a ingles |
+| Licencia | Apache-2.0 |
 | Formato de pesos | GGUF (llama.cpp) |
-| Tamano del repositorio | 4,1 GB |
-| Modelo base | openbmb/MiniCPM5-15B-A2.5B y openbmb/MiniCPM5-15B-A2.5B-DSpark |
-| Libreria | gguf |
+
+Ficheros principales: `MiniCPM5-15B-A2.5B-DSpark-adapt-130560.gguf` (457.937.440 bytes) y `MiniCPM5-15B-A2.5B-DSpark-adapt-94208-bare4.gguf` (411.569.600 bytes). Tamano total del repo: 4,9 GB.
 
 ## Arquitectura y entrenamiento
 
-El modelo es un borrador de decodificacion especulativa DSpark con `block_size=7` y 5 capas transformer. Incluye una tabla de consulta `markov_w1` en F16, una cabeza de confianza `conf_proj` en F32 y una GEMV Markov secuencial de 130.560 filas (`markov_w2.weight`). La cuantizacion aplicada por oneiron-dev mantiene sin cuantizar `markov_w1` y `conf_proj`, y cuantiza tanto el backbone transformer de 5 capas como `markov_w2.weight` a Q4_0, Q4_K o Q8_0 segun la variante. Ademas, incorpora cabezas reducidas `d2t` de llama.cpp (65K, 98K, 114K y 130K) que emparejan una LM head Q4_0 con una `markov_w2.weight` recortada y cuantizada.
+El drafter DSpark es un modelo auxiliar de decodificacion especulativa que propone hasta `n=4` tokens por paso con `p=0`; el modelo objetivo los verifica y acepta en promedio 2,872 tokens por paso (2,856 en la variante compacta). El trabajo de oneiron-dev consiste en recuantizar el drafter original de OpenBMB a la precision desplegada del objetivo (Q4_0 + Q8_0) y calibrarlo sobre esa misma cuantizacion, de modo que las propuestas del borrador coincidan con lo que el objetivo cuantizado realmente acepta.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo original. La innovacion tecnica destacable es la cuantizacion selectiva combinada con VocaTrim, que reduce el coste de memoria y mantiene la tasa de aceptacion del borrador (3,39 tokens aceptados por paso en la variante Q4_0_MW2Q8).
+La variante compacta aplica dos recortes: elimina la cabeza de confianza `conf_proj` (innecesaria con `p=0`) y reduce `output.weight` y `markov_w2.weight` a 94.208 filas ordenadas de `d2t`, lo que la hace mas ligera y sesgada a ingles. No se dispone de datos sobre el dataset de calibracion, el numero de tokens de entrenamiento ni si hubo ajuste por RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto en ingles y chino.
-- Decodificacion especulativa como modelo borrador para el modelo objetivo MiniCPM5-15B-A2.5B.
-- Soporte de tool calling y function calling (heredado del modelo base, segun tags `endpoints_compatible` y `conversational`).
-- Soporte de agentes y razonamiento multi-paso (heredado del modelo base).
-- Capacidades multilingues limitadas a ingles y chino.
-- No se mencionan capacidades de vision, audio ni modo de pensamiento en la informacion disponible.
+- Aceleracion de inferencia: decodificacion especulativa en llama.cpp con profundidad `n=4` y `p=0`, integrable con el objetivo `openbmb/MiniCPM5-15B-A2.5B-GGUF` (Q4_K_M).
+- Generacion de texto: hereda las capacidades del objetivo (conversacional, generacion de texto), no las propias del drafter.
+- Verificacion sin divergencias: 0 divergencias greedy especificas de borrador de gran margen en el banco de pruebas.
+- Dos perfiles: vocabulario completo (130.560 filas, maxima calidad) y companion compacto (94.208 filas, sesgado a ingles, menor huella).
+- Idiomas: el objetivo soporta ingles y chino; el drafter compacto prioriza ingles.
+- Tool calling, agentes, vision, audio y modo de razonamiento: no disponibles en la informacion proporcionada (dependen del modelo objetivo).
 
 ## Casos de uso
 
-- Aceleracion de inferencia en produccion: usar el borrador junto con `MiniCPM5-15B-A2.5B-Q4_K_M.gguf` en llama.cpp con `--spec-type draft-dspark` para aumentar el throughput de 290,30 a 437,35 tok/s en una RTX 4090, reduciendo coste por token en servicios de generacion de texto.
-- Servidores de chat de baja latencia: desplegar `llama-server` con el borrador y KV cache `q8_0` para atender conversaciones multi-turno con menor tiempo hasta el primer token efectivo en tareas de coding, extraccion y matematicas, donde la tasa de aceptacion alcanza 3,54-4,20 tokens por paso.
-- Pipelines de generacion de codigo: integrar el borrador en flujos de autocompletado o generacion de codigo en IDE, aprovechando la mejora de 1,561x en la categoria coding medida en MT-Bench.
-- Procesamiento de extraccion de datos: usar el borrador en tareas de extraccion estructurada, donde se observa la mayor ganancia (1,756x, 4,01 tokens aceptados), para procesar grandes volumenes de documentos.
-- Evaluacion y benchmarking de modelos: emplear las distintas variantes cuantizadas (Q4_0_DS2, Q4_K_M_DS2, Q4_0_MW2Q8, Q8_0_DS2) para comparar el equilibrio entre velocidad, VRAM y tasa de aceptacion en entornos de investigacion.
-- Despliegue en GPUs de consumo: ejecutar el borrador en una RTX 4090 con un pico de 10.118 MiB de VRAM (objetivo Q4_K_M + borrador + KV cache q8_0), lo que permite acelerar inferencia en estaciones de trabajo sin GPUs de datacenter.
+- Servicio de chat en produccion con llama.cpp: cargar el objetivo Q4_K_M junto a `adapt-130560.gguf` para pasar de ~283 a ~392 tok/s en una RTX 4090, con el mismo texto de salida verificado por el objetivo.
+- Despliegue en GPU de 16 GB: el pico medido es de 10.240 MiB, por lo que el par objetivo+drafter cabe en tarjetas consumer de 12-16 GB con cuantizacion Q4_K_M.
+- Generacion de codigo en pipelines locales: HumanEval forma parte del banco de evaluacion del autor; la aceleracion reduce el tiempo de respuesta en tareas de autocompletado y generacion repetitiva.
+- Instrucciones con formato estricto (IFEval): evaluado sobre 80 prompts deterministicos de `google/IFEval`; util cuando se generan respuestas con restricciones de formato y se necesita throughput alto.
+- Entornos con restricciones de idioma: usar el companion `bare4+text94` cuando el trafico es mayoritariamente en ingles y se quiere menor huella (10.196 MiB) con practicamente la misma velocidad.
+- Evaluacion comparativa de drafters: el repo documenta un protocolo con paneles intercalados forward/reverse y baselines A/A (dispersion 1,96 %), reutilizable para medir otros borradores en la misma maquina.
+- Inferencia por lotes en un solo servidor: el ahorro de ~1,38x en tok/s se traduce directamente en mayor concurrencia efectiva sin cambiar el modelo objetivo.
 
 ## Benchmarks y rendimiento
 
-Resultados en MT-Bench (80 prompts, greedy, KV cache q8_0, RTX 4090, llama.cpp):
+Banco del autor en RTX 4090 con llama.cpp, `ifeval_input_data.jsonl` (80 prompts de `google/IFEval`, greedy, KV en q8_0, `n=4`, `p=0`):
 
-| Arm | tok/s ponderado | vs Plain | vs BF16 oficial | Long. acept. en vivo | VRAM pico (MiB) |
-|---|---:|---:|---:|---:|---:|
-| Plain target (dos ejecuciones en frio) | 290,30 | baseline | — | — | — |
-| `ngram-mod` | 319,18 | 1,099x | — | — | — |
-| DSpark BF16 oficial (openbmb) | 401,15 | 1,382x | baseline | 3,41 | 10.656 |
-| Q8_0 publico (dbstraffin) | 426,38 | 1,469x | — | 3,40 | 10.262 |
-| Q4_K_M publico (dbstraffin) | 429,20 | 1,478x | — | 3,37 | 10.066 |
-| DSpark Q4_0_DS2 | 434,56 | 1,497x | 1,083x | 3,38 | 10.102 |
-| DSpark Q4_K_M_DS2 | 431,22 | 1,485x | 1,075x | 3,38 | 10.112 |
-| DSpark Q4_0_MW2Q8 | 437,35 | 1,507x | 1,090x | 3,39 | 10.118 |
-| DSpark Q4_0_DS2 + VocaTrim d2t-65K | 429,43 | 1,479x | 1,071x | 3,41 | 10.166 |
-| DSpark Q4_0_DS2 + VocaTrim d2t-98K | 435,93 | 1,502x | 1,087x | 3,49 | 10.208 |
-| DSpark Q4_0_DS2 + VocaTrim d2t-114K | 436,35 | 1,503x | 1,088x | 3,51 | 10.228 |
-| DSpark Q4_0_DS2 + VocaTrim d2t-130K | 436,28 | 1,503x | 1,088x | 3,52 | 10.246 |
-| DSpark Q4_K_M_DS2 + VocaTrim d2t-98K | 434,21 | 1,496x | 1,082x | 3,49 | 10.216 |
-| DSpark Q4_0_MW2Q8 + VocaTrim d2t-98K | 435,84 | 1,501x | 1,087x | 3,49 | 10.220 |
-| DSpark Q8_0_DS2 + VocaTrim d2t-98K | 428,26 | 1,475x | 1,068x | 3,56 | 10.488 |
+| Arm | Repo / tipo | Tok/s | vs Plain | vs mejor publico | Tokens aceptados | VRAM pico (MiB) |
+|---|---|---:|---:|---:|---:|---:|
+| Objetivo sin drafter (2 runs) | `openbmb/MiniCPM5-15B-A2.5B-GGUF` | 283,15 | baseline | — | — | 9220 |
+| `ngram-mod` | llama.cpp upstream | 289,69 | 1,023x | — | — | 9220 |
+| keinebenutzer Q4_K_M (mejor publico) | `draft-dspark` | 381,69 | 1,348x | baseline | 2,864 | 10046 |
+| dbstraffin Q4_K_M | `draft-dspark` | 380,08 | 1,342x | — | 2,863 | 10046 |
+| Soulfate24 Paretrix-Balanced | `draft-dspark` | 379,05 | 1,339x | — | 2,882 | 10090 |
+| dbstraffin Q8_0 | `draft-dspark` | 375,58 | 1,327x | — | 2,887 | 10244 |
+| openbmb BF16 | `draft-dspark` | 348,60 | 1,231x | — | 2,885 | 10636 |
+| **adapt 130560 (recomendado)** | `draft-dspark` | **392,10** | **1,385x [1,346-1,425]** | **1,027x [1,019-1,036]** | **2,872** | **10240** |
+| adapt 94208 bare4+text94 | `draft-dspark` | 391,40 | 1,382x | 1,025x [1,014-1,036] | 2,856 | 10196 |
 
-Desglose por categoria para Q4_0_MW2Q8 (full vocab):
-
-| Categoria | tok/s ponderado | vs Plain | Long. acept. en vivo |
-|---|---:|---:|---:|
-| coding | 453,57 | 1,561x | 3,54 |
-| extraction | 508,70 | 1,756x | 4,01 |
-| humanities | 378,69 | 1,304x | 2,90 |
-| math | 530,41 | 1,827x | 4,20 |
-| reasoning | 451,58 | 1,556x | 3,51 |
-| roleplay | 396,59 | 1,367x | 3,04 |
-| stem | 378,51 | 1,303x | 2,90 |
-| writing | 450,93 | 1,553x | 3,49 |
-
-Muestreo no greedy (T=1,0, top_p=0,95, top_k=20, 16 prompts): objetivo plano 290,40 tok/s; borrador ganador 373,80 tok/s (1,287x, 2,93 tokens aceptados en vivo).
+No se han publicado resultados de benchmarks de calidad del modelo objetivo (MMLU, GSM8K, HumanEval) en la informacion disponible; los numeros anteriores miden velocidad de decodificacion especulativa.
 
 ## Requisitos de hardware
 
-- VRAM pico con objetivo Q4_K_M, borrador ganador y KV cache q8_0: 10.118 MiB (objetivo solo: 9.238 MiB; sobrecoste del borrador: 880 MiB).
-- GPU recomendada: NVIDIA RTX 4090 (medicion oficial). No se han publicado datos para A100, H100 u otras GPUs.
-- Cabe en GPU de consumo de gama alta (RTX 4090) con 24 GB de VRAM; no se dispone de datos para GPUs con menos memoria.
-- Opciones de despliegue: llama.cpp (`llama-server` con `-md` y `--spec-type draft-dspark`), requiere soporte upstream de `minicpm5_moe`.
-- Latencia y throughput: 437,35 tok/s en RTX 4090 con Q4_0_MW2Q8; 373,80 tok/s con muestreo no greedy.
-- Requiere compilacion de llama.cpp con soporte `--spec-type draft-dspark`; no necesita parches de motor ni cambios en el cliente.
+- VRAM del drafter: ~458 MB (adapt 130560) o ~412 MB (bare4+text94) en disco; el pico total del par objetivo+drafter medido es de 10.240 MiB y 10.196 MiB respectivamente.
+- GPU de referencia: RTX 4090 (24 GB), con 392,10 tok/s y 2,872 tokens aceptados por paso.
+- Cabe en GPU consumer: si, en tarjetas de 12 GB o mas con el objetivo en Q4_K_M; en 8 GB no hay datos.
+- Despliegue: llama.cpp con soporte `draft-dspark`; el repo indica compatibilidad con endpoints; no se mencionan vLLM, TGI ni Ollama.
+- Latencia y throughput: 1,385x sobre el objetivo sin drafter y 1,027x sobre el mejor drafter publico en el mismo banco.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (MT-Bench, RTX 4090) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| oneiron-dev/MiniCPM5-15B-A2.5B-DSpark-GGUF (Q4_0_MW2Q8) | 659.566.081 (borrador) | no disponible | 437,35 tok/s (1,507x vs plain) | Apache 2.0 | Hugging Face (GGUF) |
-| openbmb/MiniCPM5-15B-A2.5B-DSpark (BF16 oficial) | no disponible | no disponible | 401,15 tok/s (1,382x vs plain) | Apache 2.0 | Hugging Face (BF16) |
-| dbstraffin/MiniCPM5-DSpark-GGUF (Q4_K_M) | no disponible | no disponible | 429,20 tok/s (1,478x vs plain) | no disponible | Hugging Face (GGUF) |
-| dbstraffin/MiniCPM5-DSpark-GGUF (Q8_0) | no disponible | no disponible | 426,38 tok/s (1,469x vs plain) | no disponible | Hugging Face (GGUF) |
+| Drafter | Tipo | Tok/s (RTX 4090) | VRAM pico | Licencia | Disponibilidad |
+|---|---|---:|---:|---|---|
+| oneiron-dev adapt 130560 | Q4_0+Q8_0 calibrado | 392,10 | 10240 MiB | Apache-2.0 | Hugging Face |
+| oneiron-dev bare4+text94 | Q4_0+Q8_0 compacto | 391,40 | 10196 MiB | Apache-2.0 | Hugging Face |
+| keinebenutzer Q4_K_M | Q4_K_M | 381,69 | 10046 MiB | no disponible | Hugging Face |
+| dbstraffin Q4_K_M | Q4_K_M | 380,08 | 10046 MiB | no disponible | Hugging Face |
+| Soulfate24 Paretrix-Balanced | mixto | 379,05 | 10090 MiB | no disponible | Hugging Face |
+| openbmb BF16 | BF16 original | 348,60 | 10636 MiB | Apache-2.0 | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Es un modelo borrador para decodificacion especulativa; no esta pensado para usarse como modelo generativo independiente sin el modelo objetivo.
-- Solo soporta ingles y chino; no hay datos sobre otros idiomas.
-- No se dispone de informacion sobre sesgos conocidos ni sobre la composicion del dataset de entrenamiento.
-- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad ni de alucinacion en la informacion disponible.
-- La licencia Apache 2.0 permite uso comercial, pero se recomienda revisar las condiciones del modelo base openbmb/MiniCPM5-15B-A2.5B.
-- Requiere una version de llama.cpp con soporte `minicpm5_moe` y `--spec-type draft-dspark`; versiones anteriores no funcionaran.
-- El rendimiento medido corresponde exclusivamente a una RTX 4090 con llama.cpp; no hay datos de otras GPUs ni de otros motores de inferencia.
-- La longitud de contexto no esta especificada en la informacion disponible.
+- Es un drafter, no un modelo autonomo: requiere el objetivo `openbmb/MiniCPM5-15B-A2.5B-GGUF` y una version de llama.cpp con soporte `draft-dspark`.
+- Los resultados de velocidad son de una unica configuracion (RTX 4090, `n=4`, `p=0`, KV q8_0, greedy); no hay datos para otras GPU, otros valores de `n`/`p` ni muestreo no greedy.
+- El companion `bare4+text94` recorta el vocabulario a 94.208 filas y esta sesgado a ingles; puede degradar la aceptacion en chino o en vocabulario fuera de ese subconjunto.
+- Riesgo de alucinacion y sesgos: dependen del modelo objetivo; el drafter no los altera porque el objetivo verifica cada token.
+- Licencia Apache-2.0 en el repo; las licencias de los drafters rivales no estan disponibles en la informacion.
+- La model card no documenta el dataset de calibracion ni el proceso de entrenamiento, por lo que la reproducibilidad del ajuste es limitada.
+- Las cifras provienen del propio autor; no hay evaluacion independiente publicada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/oneiron-dev/MiniCPM5-15B-A2.5B-DSpark-GGUF
+- Repo Hugging Face: https://huggingface.co/oneiron-dev/MiniCPM5-15B-A2.5B-DSpark-GGUF
 - Modelo base: https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B
-- Modelo base DSpark: https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B-DSpark
-- Repositorio GGUF del modelo base: https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B-GGUF
-- Borradores GGUF publicos (dbstraffin): https://huggingface.co/dbstraffin/MiniCPM5-DSpark-GGUF
+- Objetivo GGUF: https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B-GGUF
+- Drafter original DSpark GGUF: https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B-DSpark-GGUF
+- Rival keinebenutzer: https://huggingface.co/keinebenutzer/MiniCPM5-15B-A2.5B-DSpark-Q4_K_M.gguf
+- Rival dbstraffin: https://huggingface.co/dbstraffin/MiniCPM5-DSpark-GGUF
+- Rival Soulfate24: https://huggingface.co/Soulfate24/MiniCPM5-15B-A2.5B-DSpark-Paretrix-GGUF
+- Version v1: https://huggingface.co/oneiron-dev/MiniCPM5-15B-A2.5B-DSpark-GGUF/tree/v1
+- Version v0: https://huggingface.co/oneiron-dev/MiniCPM5-15B-A2.5B-DSpark-GGUF/tree/v0
+- Checksum del fichero principal: https://huggingface.co/oneiron-dev/MiniCPM5-15B-A2.5B-DSpark-GGUF/blob/v1/MiniCPM5-15B-A2.5B-DSpark-adapt-130560.gguf

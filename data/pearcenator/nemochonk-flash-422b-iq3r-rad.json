@@ -1,0 +1,76 @@
+{
+  "schema": 2,
+  "id": "Pearcenator/NemoChonk-Flash-422B-IQ3R-RAD",
+  "slug": "pearcenator-nemochonk-flash-422b-iq3r-rad",
+  "author": "Pearcenator",
+  "url": "https://huggingface.co/Pearcenator/NemoChonk-Flash-422B-IQ3R-RAD",
+  "created_at": "2026-12-19T08:08:40.000Z",
+  "updated_at": "2026-12-20T07:11:39.000Z",
+  "license": "mistral-5-ecosystem-open-weight-license",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": null,
+  "languages": [],
+  "tags": [
+    "radiance",
+    "rocm",
+    "amd",
+    "rdna4",
+    "gfx1201",
+    "mistral",
+    "nemochonk",
+    "moe",
+    "iqr",
+    "iqr-v4",
+    "iq3r",
+    "iq8r",
+    "mtp",
+    "vision",
+    "image-text-to-text",
+    "base_model:mistralai/NemoChonk-Flash-422B-A24B-Preview",
+    "base_model:finetune:mistralai/NemoChonk-Flash-422B-A24B-Preview",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 6,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 189273157632,
+  "storage_human": "189.3 GB",
+  "context_length": null,
+  "base_model": "mistralai/NemoChonk-Flash-422B-A24B-Preview",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Flash Loan Arbitrage 2026: How It Works | EarnifyHub",
+      "url": "https://earnifyhub.com/blog/flash-loan-arbitrage-how-it-works-platforms-diy-feasibility",
+      "snippet": "Complete 2026 guide to flash loan arbitrage: learn how atomic transactions work, compare top DeFi platforms (Aave, dYdX, …Read more"
+    },
+    {
+      "title": "Flash Loan Arbitrage Bot Development: DeFi Technical Guide",
+      "url": "https://www.nadcab.com/blog/flash-loan-with-arbitrage-bots",
+      "snippet": "Jun 3, 2025 · Build flash loan arbitrage bot for DeFi. Technical guide: smart contract architecture, MEV protection, gas optimization & …Read more"
+    },
+    {
+      "title": "Flash Arbitrage in DEX: Strategies for Profit in 2026",
+      "url": "https://www.nadcab.com/blog/flash-arbitrage-in-dex",
+      "snippet": "Jun 3, 2025 · Understanding Flash Arbitrage on DEX Platforms The world of decentralized finance has transformed how traders …Read more"
+    },
+    {
+      "title": "What are Flash Loans: Collateral swaps, DeFi lending - Phemex",
+      "url": "https://phemex.com/academy/what-are-flash-loans",
+      "snippet": "Oct 27, 2020 · Flash loans are a new kind of lending offered by DeFi, including Aave and dYdX. DeFi traders use flash loans for …Read more"
+    }
+  ]
+}

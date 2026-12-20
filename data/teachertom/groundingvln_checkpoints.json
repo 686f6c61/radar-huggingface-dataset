@@ -5,7 +5,7 @@
   "author": "TeacherTom",
   "url": "https://huggingface.co/TeacherTom/GroundingVLN_checkpoints",
   "created_at": "2026-12-19T07:04:30.000Z",
-  "updated_at": "2026-12-19T07:05:22.000Z",
+  "updated_at": "2026-12-19T07:41:08.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -24,7 +24,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 2,
   "trending_score": 0,
   "parameters": 5174964736,
   "parameters_human": "5.17B",
@@ -36,7 +36,7 @@
     "safetensors"
   ],
   "is_conversational": true,
-  "gated": true,
+  "gated": false,
   "disabled": false,
   "removed": false,
   "removed_at": null,

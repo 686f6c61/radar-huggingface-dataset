@@ -5,7 +5,7 @@
   "author": "Qtensor",
   "url": "https://huggingface.co/Qtensor/gemma-4-12b-it-qtensor-GGUF",
   "created_at": "2026-12-16T11:36:37.000Z",
-  "updated_at": "2026-12-19T01:10:46.000Z",
+  "updated_at": "2026-12-19T08:15:22.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -29,7 +29,7 @@
     "conversational"
   ],
   "likes": 2,
-  "downloads_30d": 1109,
+  "downloads_30d": 2546,
   "trending_score": 0,
   "parameters": 11907350576,
   "parameters_human": "11.91B",

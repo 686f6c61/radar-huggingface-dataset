@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "DDGRCF/nlsh-gui-qwen3-0.6b-gguf",
+  "slug": "ddgrcf-nlsh-gui-qwen3-0-6b-gguf",
+  "author": "DDGRCF",
+  "url": "https://huggingface.co/DDGRCF/nlsh-gui-qwen3-0.6b-gguf",
+  "created_at": "2026-12-20T12:05:18.000Z",
+  "updated_at": "2026-12-20T12:06:25.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "zh"
+  ],
+  "tags": [
+    "gguf",
+    "nlsh-gui",
+    "zh",
+    "base_model:Qwen/Qwen3-0.6B",
+    "base_model:quantized:Qwen/Qwen3-0.6B",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 596049920,
+  "parameters_human": "596.0M",
+  "storage_bytes": 396711136,
+  "storage_human": "397 MB",
+  "context_length": 40960,
+  "base_model": "Qwen/Qwen3-0.6B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -5,7 +5,7 @@
   "author": "Ritesh-hf",
   "url": "https://huggingface.co/Ritesh-hf/Grounded-Self-Evolving-Curriculum",
   "created_at": "2026-12-19T03:33:56.000Z",
-  "updated_at": "2026-12-19T03:39:50.000Z",
+  "updated_at": "2026-12-19T04:22:22.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -30,7 +30,7 @@
     "license:apache-2.0",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": null,

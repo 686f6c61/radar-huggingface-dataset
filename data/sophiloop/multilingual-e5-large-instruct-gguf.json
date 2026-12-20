@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "sophiloop/multilingual-e5-large-instruct-GGUF",
+  "slug": "sophiloop-multilingual-e5-large-instruct-gguf",
+  "author": "sophiloop",
+  "url": "https://huggingface.co/sophiloop/multilingual-e5-large-instruct-GGUF",
+  "created_at": "2026-12-20T11:30:53.000Z",
+  "updated_at": "2026-12-20T11:30:57.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "license:mit",
+    "endpoints_compatible",
+    "region:us",
+    "feature-extraction"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 558838784,
+  "parameters_human": "558.8M",
+  "storage_bytes": 603096544,
+  "storage_human": "603 MB",
+  "context_length": 512,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

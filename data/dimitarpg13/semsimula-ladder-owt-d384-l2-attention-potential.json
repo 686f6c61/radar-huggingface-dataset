@@ -5,7 +5,7 @@
   "author": "dimitarpg13",
   "url": "https://huggingface.co/dimitarpg13/semsimula-ladder-owt-d384-l2-attention-potential",
   "created_at": "2026-09-28T02:36:15.000Z",
-  "updated_at": "2026-12-16T11:35:18.000Z",
+  "updated_at": "2026-12-19T13:13:44.000Z",
   "license": "cc-by-4.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -43,7 +43,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 228,
+  "downloads_30d": 229,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

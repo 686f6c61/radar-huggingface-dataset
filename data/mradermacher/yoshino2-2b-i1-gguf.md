@@ -2,99 +2,87 @@
 
 ## Resumen
 
-Yoshino2-2B-i1-GGUF es una colección de cuantizaciones GGUF del modelo base en5yme/Yoshino2-2B, un transformer denso de aproximadamente 1.942 millones de parámetros (1,94 B) orientado a razonamiento y destilado a partir de Nemotron-3.5-Lightning-30B-A3B. Las cuantizaciones las publica mradermacher, un autor habitual en el ecosistema GGUF que genera versiones estáticas e imatrix de modelos populares para su uso con llama.cpp y derivados. El repositorio incluye cuantizaciones con y sin imatrix, desde i1-Q2_K (1,1 GB) hasta i1-Q6_K (1,7 GB), además del fichero imatrix para generar cuantizaciones propias.
+Yoshino2-2B-i1-GGUF es la version cuantizada en formato GGUF del modelo Yoshino2-2B, desarrollado por yoshinoai y publicada por mradermacher. Se trata de un modelo conversacional de aproximadamente 1.940 millones de parametros (1.942.653.248 segun los metadatos del Hub) afinado mediante destilacion a partir del dataset en5yme/Nemotron-3.5-Lightning-30B-A3B-Distill, con enfasis en capacidades de razonamiento. La model card lo etiqueta como modelo de vision ("vision model"), aunque el repositorio cuantizado no incluye los ficheros mmproj, que se alojan en el repositorio de cuantizaciones estaticas.
 
-El interés de esta ficha reside en que permite ejecutar un modelo de razonamiento de menos de 2 B de parámetros en hardware de consumo, con un rango de cuantizaciones que cubre desde entornos con muy poca memoria hasta configuraciones donde prima la calidad. El modelo base declara licencia MIT, lo que facilita su uso comercial, y está etiquetado como modelo de visión, con ficheros mmproj disponibles en el repositorio estático del mismo autor. No obstante, la información pública sobre el modelo base es escasa: no se detallan la longitud de contexto, la composición del dataset de entrenamiento ni resultados de benchmarks.
+El modelo base es yoshinoai/Yoshino2-2B y se distribuye bajo licencia MIT. Esta version concreta ofrece cuantizaciones con imatrix (metodo i1) en un rango que va desde Q2_K (1,1 GB) hasta Q6_K (1,7 GB), lo que permite ejecutar el modelo en hardware de consumo. Su relevancia actual radica en que combina un tamano reducido (2B) con capacidades de razonamiento destiladas, facilitando el despliegue local en entornos con recursos limitados.
 
-La ficha se centra en lo que se puede afirmar con la información disponible: especificaciones de las cuantizaciones, arquitectura inferida del modelo base, capacidades declaradas mediante etiquetas y requisitos de hardware estimados a partir de los tamaños de fichero. Cualquier dato no confirmado se marca explícitamente como no disponible.
+La informacion disponible sobre el modelo base es escasa: no se han publicado detalles sobre arquitectura interna, longitud de contexto, datos de entrenamiento completos ni resultados de benchmarks en la documentacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (inferido del modelo base; no se detalla en la información disponible) |
-| Parametros totales | 1.942.653.248 (1,94 B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | i1-Q2_K, i1-Q3_K_S, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-IQ4_NL, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K (además de fichero imatrix) |
-| Idiomas soportados | Inglés (en) |
+| Arquitectura | no disponible (modelo transformer de tipo conversacional; detalles internos no publicados) |
+| Parametros totales | 1.942.653.248 (~1,94B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF con imatrix (i1): Q2_K, Q3_K_S, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_K_S, IQ4_NL, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K; tambien cuantizaciones estaticas en el repo hermano |
+| Idiomas soportados | en (ingles) |
 | Licencia | MIT |
-| Formato de pesos | GGUF (cuantizaciones); safetensors en el modelo base |
-| Tamano del repo | 18,6 GB (incluye todas las cuantizaciones y el fichero imatrix) |
-| Rango de tamano de las cuantizaciones | 1,1 GB (i1-Q2_K) a 1,7 GB (i1-Q6_K) |
-| Modelo base | en5yme/Yoshino2-2B |
-| Dataset de destilación | en5yme/Nemotron-3.5-Lightning-30B-A3B-Distill |
-| Vision | Sí (etiquetado como modelo de visión; mmproj en el repo estático) |
+| Formato de pesos | GGUF (cuantizado); repo base en transformers/safetensors presumiblemente |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Yoshino2-2B es un transformer denso de 1,94 B de parámetros. Según las etiquetas del repositorio, se ha entrenado mediante destilación a partir de Nemotron-3.5-Lightning-30B-A3B, un modelo MoE de 30 B con 3 B de parámetros activos, y está orientado a tareas de razonamiento. El dataset de destilación se identifica como en5yme/Nemotron-3.5-Lightning-30B-A3B-Distill, aunque no se especifican el número de tokens, la composición del corpus ni si hubo fases de RLHF o DPO.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo base Yoshino2-2B en la documentacion proporcionada. La model card solo indica que el modelo ha sido afinado mediante destilacion ("distillation") a partir del dataset en5yme/Nemotron-3.5-Lightning-30B-A3B-Distill, lo que sugiere un proceso de destilacion de conocimiento desde un modelo mayor (posiblemente de la familia Nemotron) hacia un modelo de 2B de parametros. Tambien aparece la etiqueta "reasoning", lo que indica que el afinado se ha orientado a tareas de razonamiento.
 
-Las cuantizaciones de mradermacher se generan con llama.cpp y siguen su flujo habitual: conversión desde el formato Hugging Face (convert_type: hf) y cuantización con y sin imatrix (quantize_version: 2, output_tensor_quantised: 1). El fichero imatrix incluido permite reproducir o generar cuantizaciones adicionales con la misma matriz de importancia. No se dispone de información sobre innovaciones arquitectónicas específicas (atención lineal, decodificación especulativa, etc.) más allá de lo indicado.
+No se especifican el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se detallan innovaciones tecnicas concretas como decodificacion especulativa o atencion lineal. La model card menciona que es un "vision model", pero no se proporcionan detalles sobre el componente de vision ni sobre los ficheros mmproj, que se encuentran en el repositorio de cuantizaciones estaticas (mradermacher/Yoshino2-2B-GGUF).
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, con etiqueta explícita de "conversational".
-- Razonamiento: el modelo está etiquetado como "reasoning" y destilado de un modelo de razonamiento de mayor tamaño.
-- Capacidades de visión: el repositorio se describe como modelo de visión y los ficheros mmproj están en el repositorio estático del mismo autor.
-- Destilación de conocimiento: entrenado para reproducir el comportamiento de Nemotron-3.5-Lightning-30B-A3B.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no confirmado explícitamente, aunque la etiqueta "reasoning" sugiere cierta capacidad en esta dirección.
-- Capacidades multilingües: limitadas al inglés según la etiqueta de idioma.
-- Modo thinking explícito: no disponible en la información proporcionada.
+- Generacion de texto conversacional (etiqueta "conversational").
+- Razonamiento (etiqueta "reasoning" y origen en un dataset de destilacion orientado a razonamiento).
+- Capacidades de vision segun la model card ("This is a vision model"), aunque los ficheros mmproj no estan incluidos en este repositorio cuantizado.
+- Soporte multilingue limitado al ingles (idioma declarado: en).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Modo de pensamiento (thinking): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente conversacional ligero en local: con cuantizaciones de 1,1 a 1,7 GB, el modelo puede ejecutarse en portátiles y equipos de sobremesa sin GPU dedicada, gestionando conversaciones multi-turno en inglés con un consumo de memoria muy reducido.
-- Razonamiento en dispositivos de borde: su tamaño permite desplegarlo en Raspberry Pi 5, mini-PC o dispositivos con 4-8 GB de RAM, útil para tareas de clasificación, resumen o respuesta a preguntas sin conexión.
-- Prototipado rápido de pipelines de razonamiento: al ser un modelo destilado de un MoE de 30 B, sirve para validar flujos de razonamiento y prompts antes de escalar a modelos mayores, con un coste computacional mínimo.
-- Aplicaciones de visión en local (si se usa el mmproj del repo estático): descripción de imágenes, respuesta a preguntas visuales o extracción de información de capturas, siempre que se valide la calidad real del modelo base.
-- Filtrado y preprocesado de datos: generación de etiquetas, resúmenes o reformulaciones en inglés dentro de pipelines ETL, donde la latencia baja y el reducido footprint son prioritarios frente a la calidad máxima.
-- Educación y experimentación: entorno ideal para estudiar técnicas de destilación y cuantización, comparando el comportamiento del modelo en distintas cuantizaciones (Q2 a Q6) con la matriz imatrix incluida.
-- Integración en aplicaciones de escritorio: mediante llama.cpp u Ollama, se puede embeber en herramientas de escritorio que requieran un asistente local sin depender de APIs externas.
+- Asistente conversacional local en ingles: el modelo puede desplegarse en un portatil o estacion de trabajo con GPU de consumo usando cuantizaciones Q4_K_M (1,4 GB), adecuado para prototipos de chatbot personal sin depender de la nube.
+- Razonamiento de baja latencia en el borde: gracias a su tamano de ~1,94B parametros y cuantizaciones pequenas (1,1-1,7 GB), puede ejecutarse en dispositivos con memoria limitada para tareas de clasificacion o respuesta rapida.
+- Destilacion y experimentacion academica: al estar afinado mediante destilacion desde un modelo mayor, sirve como caso de estudio para investigar tecnicas de destilacion en modelos pequenos.
+- Evaluacion de cuantizaciones: el repositorio ofrece un amplio abanico de cuantizaciones i1 con imatrix, util para comparar calidad y velocidad entre tipos de cuantizacion en un mismo modelo.
+- Integracion en pipelines con llama.cpp u Ollama: el formato GGUF permite su uso directo en herramientas estandar de inferencia local para tareas de generacion de texto en ingles.
+- Prototipado de aplicaciones con vision (si se descargan los mmproj del repo estatico): la model card indica que es un modelo de vision, por lo que podria emplearse en tareas basicas de comprension de imagenes si se dispone de los ficheros correspondientes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia: aproximadamente el tamaño del fichero GGUF más el contexto. Las cuantizaciones van de 1,1 GB (i1-Q2_K) a 1,7 GB (i1-Q6_K); con contexto moderado, un presupuesto de 2-4 GB de RAM/VRAM es suficiente.
-- GPU recomendadas: cualquier GPU con 4 GB o más de VRAM (GTX 1650, RTX 3050, RTX 4060, etc.). En GPUs de gama alta (RTX 4090, A100, H100) el modelo queda sobredimensionado en cuanto a memoria, aunque puede aprovecharse para lotes grandes o baja latencia.
-- Cabe en GPU de consumo: sí, en prácticamente todas las GPU de consumo actuales, e incluso en iGPU y CPUs modernas.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y cualquier runtime compatible con GGUF. Para visión, se requiere el mmproj del repositorio estático.
-- Latencia y throughput estimados: no disponibles. Por el tamaño (1,94 B) se espera una latencia muy baja en CPU y prácticamente interactiva en GPU, pero no se aportan cifras oficiales.
+- VRAM estimada para inferencia: entre ~1,1 GB (Q2_K) y ~1,7 GB (Q6_K) solo para los pesos cuantizados; con overhead de contexto y KV cache, se recomienda al menos 2-4 GB de VRAM para cuantizaciones bajas y 3-5 GB para Q5/Q6.
+- GPU recomendadas: cualquier GPU de consumo moderna (RTX 3060, RTX 4060, RTX 4090) puede ejecutar el modelo con holgura; tambien es viable en CPU.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU con 4 GB o mas de VRAM; incluso en iGPU o CPU con cuantizaciones Q2/Q3.
+- Opciones de despliegue: llama.cpp (formato nativo GGUF), Ollama (importando el GGUF), y otros runners compatibles con GGUF; el repo base es compatible con transformers.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Yoshino2-2B-i1-GGUF | 1,94 B | No disponible | MIT | GGUF | Destilado de Nemotron-3.5-Lightning-30B-A3B; visión |
-| Qwen2.5-1.5B-Instruct (GGUF) | 1,54 B | 32 K (modelo base) | Apache 2.0 | GGUF | Alternativa consolidada en inglés y multilingüe |
-| Llama-3.2-1B-Instruct (GGUF) | 1,24 B | 128 K (modelo base) | Llama 3.2 Community | GGUF | Ecosistema amplio y buen soporte de herramientas |
-| SmolLM2-1.7B-Instruct (GGUF) | 1,71 B | 8 K (modelo base) | Apache 2.0 | GGUF | Enfocado a eficiencia en dispositivo |
+No se dispone de datos de rendimiento ni de especificaciones detalladas de modelos comparables en la informacion proporcionada. Como referencia estructural, se trata de un modelo de ~2B parametros en ingles con licencia MIT, categoria en la que existen alternativas como Qwen2.5-1.5B/3B, Llama-3.2-1B/3B o Gemma-2-2B, pero no se han proporcionado datos que permitan una comparacion rigurosa.
 
-La comparación con estos modelos es orientativa: no se dispone de benchmarks del modelo Yoshino2-2B que permitan una comparación cuantitativa rigurosa. La ventaja principal del modelo es su licencia MIT y su origen destilado de un MoE de razonamiento; la desventaja es la falta de documentación pública sobre contexto, entrenamiento y evaluación.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Yoshino2-2B-i1-GGUF | ~1,94B | no disponible | MIT | GGUF en HF |
+| Alternativas de ~2B | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Idiomas: solo se declara inglés; el rendimiento en castellano u otros idiomas no está garantizado.
-- Contexto: se desconoce la longitud máxima de contexto del modelo base, lo que impide planificar aplicaciones con ventanas largas.
-- Alucinación: al ser un modelo pequeño destilado, es esperable una mayor tasa de alucinación que su modelo profesor; no hay evaluación publicada que lo cuantifique.
-- Sesgos: no se documentan sesgos conocidos ni procesos de alineación (RLHF/DPO) en la información disponible.
-- Visión: aunque se etiqueta como modelo de visión, los ficheros mmproj están en el repositorio estático y no se detalla la calidad ni el alcance de las capacidades visuales.
-- Licencia: MIT permite uso comercial, pero conviene verificar la licencia y condiciones del modelo base y del dataset de destilación por si impusieran restricciones adicionales.
-- Producción: la falta de benchmarks y de documentación sobre contexto y entrenamiento desaconseja su uso en producción sin una evaluación previa específica del caso de uso.
-- Cuantizaciones de baja precisión: las versiones Q2 y Q3 degradan la calidad de forma notable; para uso serio se recomienda i1-Q4_K_M o superior.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; al estar entrenado principalmente en ingles, puede presentar sesgos propios de los datos en ese idioma.
+- Riesgo de alucinacion: no cuantificado en la documentacion; los modelos de 2B parametros suelen tener mayor propension a alucinar que modelos mayores.
+- Limitaciones de contexto o idioma: solo se declara soporte de ingles ("en"); la longitud de contexto no esta publicada.
+- Restricciones de licencia: licencia MIT, permisiva para uso comercial, siempre que se conserve el aviso de copyright y la licencia.
+- Caveats para produccion: la model card indica que es un modelo de vision, pero los ficheros mmproj no estan en este repositorio (estan en mradermacher/Yoshino2-2B-GGUF); para uso multimodal hay que descargarlos aparte. No hay benchmarks publicados que permitan validar su calidad en produccion. El modelo ha sido cuantizado por un tercero (mradermacher), no por el autor original, por lo que la calidad de las cuantizaciones puede variar respecto al modelo base.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/mradermacher/Yoshino2-2B-i1-GGUF
-- Modelo base: https://huggingface.co/en5yme/Yoshino2-2B
-- Dataset de destilación: https://huggingface.co/datasets/en5yme/Nemotron-3.5-Lightning-30B-A3B-Distill
-- Cuantizaciones estáticas (incluye mmproj): https://huggingface.co/mradermacher/Yoshino2-2B-GGUF
-- Página de descargas del autor: https://hf.tst.eu/model#Yoshino2-2B-i1-GGUF
-- FAQ y solicitudes de cuantización: https://huggingface.co/mradermacher/model_requests
-- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Análisis de tipos de cuantización (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Gráfica comparativa de perplejidad por cuantización: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Modelo base: https://huggingface.co/yoshinoai/Yoshino2-2B
+- Cuantizaciones estaticas (incluye mmproj): https://huggingface.co/mradermacher/Yoshino2-2B-GGUF
+- Pagina de resumen del modelo: https://hf.tst.eu/model#Yoshino2-2B-i1-GGUF
+- Dataset de destilacion: https://huggingface.co/datasets/en5yme/Nemotron-3.5-Lightning-30B-A3B-Distill
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Grafica comparativa de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

@@ -5,7 +5,7 @@
   "author": "hletrd",
   "url": "https://huggingface.co/hletrd/Qwen3-8B-Uncensored-GGUF",
   "created_at": "2026-12-01T04:33:14.000Z",
-  "updated_at": "2026-12-18T13:17:52.000Z",
+  "updated_at": "2026-12-20T06:00:58.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -31,7 +31,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 9073,
+  "downloads_30d": 11343,
   "trending_score": 0,
   "parameters": 8190735360,
   "parameters_human": "8.19B",

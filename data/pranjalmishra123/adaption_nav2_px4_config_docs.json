@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "PranjalMishra123/adaption_nav2_px4_config_docs",
+  "slug": "pranjalmishra123-adaption_nav2_px4_config_docs",
+  "author": "PranjalMishra123",
+  "url": "https://huggingface.co/PranjalMishra123/adaption_nav2_px4_config_docs",
+  "created_at": "2026-12-19T14:31:43.000Z",
+  "updated_at": "2026-12-19T14:32:17.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "qwen3",
+    "lora",
+    "adapter",
+    "adaption",
+    "autoscientist",
+    "en",
+    "base_model:Qwen/Qwen3-4B-Base",
+    "base_model:adapter:Qwen/Qwen3-4B-Base",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 19,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 539972906,
+  "storage_human": "540 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-4B-Base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

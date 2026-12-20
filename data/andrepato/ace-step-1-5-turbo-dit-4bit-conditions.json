@@ -5,7 +5,7 @@
   "author": "andrepato",
   "url": "https://huggingface.co/andrepato/ACE-Step-1.5-turbo-dit-4bit-conditions",
   "created_at": "2026-12-17T06:00:50.000Z",
-  "updated_at": "2026-12-17T06:06:16.000Z",
+  "updated_at": "2026-12-19T16:31:43.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-to-audio",
@@ -23,7 +23,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 29,
+  "downloads_30d": 33,
   "trending_score": 0,
   "parameters": 713406022,
   "parameters_human": "713.4M",

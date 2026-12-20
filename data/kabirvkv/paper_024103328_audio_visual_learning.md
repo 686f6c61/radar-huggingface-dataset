@@ -76,56 +76,5 @@ El repositorio `Kabirvkv/paper_024103328_audio_visual_learning` no contiene un m
 
 El repositorio no incluye pesos, arquitectura ni ningún componente técnico de un modelo de IA. Por lo tanto, su relevancia es exclusivamente documental, orientada a la investigación y la revisión bibliográfica. No se dispone de datos sobre parámetros, contexto, cuantización o idiomas, y el repositorio registra cero descargas y cero interacciones, lo que indica un uso prácticamente nulo.
 
-## Especificaciones técnicas
-| Parámetro | Valor |
-|---|---|
-| Arquitectura | no disponible |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | no disponible (el repositorio contiene un archivo Markdown) |
-
-## Arquitectura y entrenamiento
-No aplica. El repositorio no contiene un modelo neuronal ni un sistema de aprendizaje automático. No hay información sobre arquitectura, datos de entrenamiento, tokens, métodos de optimización o cualquier otro componente típico de un modelo de IA. El contenido es exclusivamente un documento de texto que describe un trabajo académico sobre aprendizaje audiovisual. No se dispone de detalles sobre el contenido del paper, sus métodos o resultados más allá de la estructura indicada en la model card.
-
-## Capacidades
-- No es un modelo ejecutable: no realiza generación de texto, razonamiento, codificación, visión, audio ni ninguna otra tarea de IA.
-- El repositorio contiene un documento académico que, por su estructura, podría discutir metodologías, experimentos y análisis relacionados con el aprendizaje audiovisual.
-- No hay soporte de tool calling, funciones, agentes, razonamiento multi-paso ni capacidades multilingües.
-- No se dispone de ninguna capacidad especial (modo de pensamiento, visión, audio, etc.).
-
-## Casos de uso
-- Revisión bibliográfica: los investigadores pueden consultar el documento para obtener una visión estructurada sobre algún aspecto del aprendizaje audiovisual, aunque no se conoce el contenido exacto.
-- Material educativo: el paper podría servir como lectura para estudiantes que estudian el área, siempre que su contenido sea relevante y preciso.
-- Fuente de citación: si el documento tiene valor académico, podría citarse en trabajos posteriores, aunque su autoría y procedencia no están claras.
-- Comparación de enfoques: si el texto describe métodos o experimentos, podría usarse para contrastar con otros trabajos del campo.
-- Inspiración para investigación: las ideas presentadas podrían motivar nuevos estudios, aunque sin acceso al contenido completo no se puede confirmar su utilidad.
-- Referencia de formato: el archivo puede servir como ejemplo de cómo estructurar un paper en LaTeX ACL con estilo autor-año, aunque no es su propósito principal.
-
-## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible. No hay métricas de rendimiento, precisión ni comparaciones numéricas con otros sistemas.
-
-## Requisitos de hardware
-No aplica. No existe un modelo que requiera inferencia, VRAM, GPU o cualquier recurso de cómputo. El único archivo es un Markdown que puede abrirse en cualquier editor de texto.
-
 ## Comparativa con modelos de la misma categoría
 No disponible. Este repositorio no es un modelo de IA, por lo que no existe una categoría de modelos comparable. No hay alternativas con las que compararlo.
-
-## Limitaciones y advertencias
-- No es un modelo funcional: no se puede ejecutar ni integrar en ningún sistema.
-- El contenido del documento no ha sido verificado ni evaluado por la comunidad (cero descargas y cero likes).
-- La licencia MIT permite uso comercial y modificación, pero el contenido es un texto académico, por lo que podría estar sujeto a derechos de autor del autor original si no se ha cedido.
-- No se dispone de información sobre el autor ni el contexto de creación, lo que dificulta evaluar la fiabilidad o calidad del trabajo.
-- El repositorio podría contener errores, plagio o información desactualizada, pero sin acceso al contenido no se puede juzgar.
-
-## Enlaces
-- Repositorio en Hugging Face: https://huggingface.co/Kabirvkv/paper_024103328_audio_visual_learning
-- Artículo sobre Audio-Visual Intelligence en arXiv: https://arxiv.org/abs/2605.04045
-- Repositorio GitHub de recursos audiovisuales: https://github.com/krantiparida/awesome-audio-visual
-- Repositorio GitHub de aprendizaje audiovisual: https://github.com/GeWu-Lab/awesome-audiovisual-learning
-- Artículo sobre un modelo unificado de audio y visión: https://arxiv.org/html/2409.19132v1
-
-Nota: los enlaces externos se han incluido como contexto temático, ya que la búsqueda web los considera relacionados con el tema audiovisual, pero no tienen una relación directa con el contenido del repositorio.

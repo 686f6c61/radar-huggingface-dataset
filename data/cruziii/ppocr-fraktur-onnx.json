@@ -5,7 +5,7 @@
   "author": "cruziii",
   "url": "https://huggingface.co/cruziii/ppocr-fraktur-onnx",
   "created_at": "2026-12-16T07:15:14.000Z",
-  "updated_at": "2026-12-17T07:08:16.000Z",
+  "updated_at": "2026-12-19T16:05:19.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-to-text",
@@ -28,6 +28,7 @@
     "image-to-text",
     "de",
     "dataset:GT4HistOCR",
+    "arxiv:2604.00725",
     "license:apache-2.0",
     "model-index",
     "region:us"
@@ -37,8 +38,8 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 18612417,
-  "storage_human": "19 MB",
+  "storage_bytes": 21074712,
+  "storage_human": "21 MB",
   "context_length": null,
   "base_model": null,
   "formats": [

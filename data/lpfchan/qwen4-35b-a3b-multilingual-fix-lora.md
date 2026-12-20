@@ -2,104 +2,83 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Multilingual-Fix-LoRA es un adaptador LoRA de rango 37 desarrollado por el usuario LPFchan que corrige el problema de filtración multilingüe del modelo base Qwen4-35B-A3B. Concretamente, elimina la aparición de caracteres chinos simplificados no deseados, mezclas de alfabetos y palabras en inglés que se colaban en las respuestas generadas en más de 60 idiomas de Asia, Europa y Oriente Medio. El adaptador no requiere entrenamiento: modifica únicamente la capa de salida final del modelo (`output.weight`) mediante regresión Ridge sobre las activaciones internas del propio modelo.
+Qwen4-35B-A3B-Multilingual-Fix-LoRA es un adaptador LoRA de bajo rango (rank 37, 17,67 MiB en bf16/f16) desarrollado por LPFchan sobre el modelo base Qwen/Qwen4-35B-A3B, un modelo de arquitectura Mixture-of-Experts con 35.000 millones de parametros totales y 3.000 millones activos. El adaptador resuelve un problema concreto de "fuga multilingue": la aparicion de caracteres chinos simplificados, empalmes entre sistemas de escritura y palabras en ingles colandose en las respuestas generadas en mas de 60 idiomas de Asia, Europa y Oriente Medio.
 
-El adaptador es extremadamente compacto (17,67 MiB, rango 37) y se distribuye tanto en formato PEFT (bf16) para transformers y vLLM como en formato GGUF (f16) para llama.cpp. Se aplica como un parche sobre el modelo base Qwen4-35B-A3B, una arquitectura MoE con 35.000 millones de parámetros totales y 3.000 millones activos. La licencia es Apache 2.0, heredada del modelo base.
+La innovacion tecnica clave es que no requiere entrenamiento por descenso de gradiente. El LoRA solo modifica la capa de salida final (`output.weight`) y sus 37 vectores detectores de idioma se calculan directamente mediante regresion de Ridge sobre las activaciones ocultas del propio modelo. Cada detector aplica mascaras de tokens por idioma que reducen suavemente el peso de scripts extranjeros y de ingles no deseado justo antes del muestreo.
 
-Su relevancia radica en que resuelve un problema práctico de producción: los modelos multilingües grandes tienden a filtrar tokens de otros idiomas (especialmente chino simplificado en el caso de Qwen) cuando generan en idiomas de menor representación. Este LoRA ofrece una corrección quirúrgica sin degradar el rendimiento en inglés, código, chino simplificado intencional o los benchmarks del modelo base.
+Su relevancia actual radica en que ofrece una correccion quirurgica y ligera (menos de 18 MiB) para un fallo muy visible en produccion multilingue, sin degradar capacidades generales como MMLU, GSM8K o MMLU-Pro, y con formatos listos para usar tanto en llama.cpp (GGUF) como en transformers/PEFT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (Low-Rank Adaptation) sobre Qwen4-35B-A3B (MoE) |
-| Parametros totales | 9.263.616 (adaptador); modelo base: 35B (no confirmado en la informacion) |
-| Parametros activos | 3B (modelo base, segun nomenclatura A3B) |
+| Arquitectura | LoRA (rank 37) sobre modelo base MoE Qwen4-35B-A3B; solo modifica `output.weight` |
+| Parametros totales | 35.000 millones (modelo base); adaptador LoRA de 17,67 MiB |
+| Parametros activos | 3.000 millones (modelo base, MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | f16 (GGUF), bf16 (PEFT) |
-| Idiomas soportados | 60+ idiomas (36 detectores + 1 rango latin compartido): coreano, japones, chino tradicional, cantonés, vietnamita, tailandés, indonesio, malayo, tagalo, javanés, sundanés, cebuano, birmano, jemer, lao, hindi, nepalí, maratí, bengalí, asamés, tamil, telugu, malabar, kannada, guyaratí, panyabí, oriya, cingalés, urdu, persa, mongol, kazajo, kirguís, tayiko, uzbeko, tibetano, georgiano, armenio, alemán, francés, español, portugués, italiano, neerlandés, polaco, checo, eslovaco, rumano, húngaro, turco, sueco, danés, noruego, finés, ruso, ucraniano, búlgaro, serbio, bielorruso, griego, árabe, hebreo, inglés |
+| Tipos de cuantizacion | GGUF (f16 para el LoRA, compatible con cualquier cuantizacion del modelo base); bf16 en formato PEFT |
+| Idiomas soportados | Mas de 60 idiomas: coreano, japones, chino (tradicional y cantonés), vietnamita, tailandes, indonesio, malayo, tagalo, javanes, sondanes, cebuano, uzbeco, birmano, jemer, lao, hindi, nepalí, maratí, bengalí, asamés, tamil, télugu, malabar, canarés, guyaratí, panyabí, odia, cingalés, urdu, persa, mongol, kazajo, kirguís, tayiko, tibetano, georgiano, armenio, aleman, frances, espanol, portugues, italiano, neerlandes, polaco, checo, eslovaco, rumano, hungaro, turco, sueco, danes, noruego, finlandes, ruso, ucraniano, bulgaro, serbio, bielorruso, griego, arabe, hebreo e ingles |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (PEFT, bf16) y GGUF (f16) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 37 que, de forma atípica, solo modifica la capa de salida final (`output.weight`) del modelo base. No se entrenó con descenso de gradiente ni con datos de fine-tuning: los vectores de cada detector de idioma se resuelven directamente en un solo paso mediante regresión Ridge sobre las activaciones ocultas del propio modelo base. Cada detector aplica máscaras de tokens por idioma que reducen la probabilidad de scripts extranjeros y palabras en inglés no deseadas justo antes del muestreo. Los parámetros alpha y rank son ambos 37, con escala efectiva 1.0, de modo que las versiones PEFT y GGUF son matemáticamente idénticas.
+El adaptador es un LoRA de rango 37 con `alpha = rank = 37` (escala efectiva 1,0) que unicamente modifica la capa de salida (`output.weight`) del modelo base Qwen4-35B-A3B. La construccion de los pesos no emplea entrenamiento tradicional: los 37 vectores detectores de idioma se resuelven en un solo paso mediante regresion de Ridge sobre las activaciones ocultas del propio modelo, sin descenso de gradiente ni datos de ajuste fino. Cada detector aplica mascaras de tokens especificas por idioma que atenuan scripts extranjeros y palabras en ingles sueltas antes del muestreo.
 
-El modelo base Qwen4-35B-A3B es una arquitectura MoE (Mixture of Experts) con 35.000 millones de parámetros totales y 3.000 millones activos, aunque los detalles concretos de su entrenamiento (número de tokens, composición del dataset, uso de RLHF/DPO) no están disponibles en la información proporcionada. La innovación principal del adaptador es el uso de regresión Ridge sobre activaciones internas para construir detectores de idioma sin entrenamiento, junto con máscaras de tokens que preservan vocabulario nativo válido (por ejemplo, caracteres tradicionales aislados como `晒`, `庄`, `么` o `肴` se mantienen intactos, mientras que solo se atenúan los compuestos simplificados).
+La version 3.2 incorpora 36 detectores de idioma mas un rango latino compartido (`pan_latin_en`), cubriendo mas de 60 idiomas. Entre las mejoras destacadas: la correccion de 1.099 tokens de chino simplificado que se colaban en chino tradicional (variantes Big5/HKSCS con codepoints Kangxi arcaicos, atenuados a -4,8125), la supresion reforzada de ingles en ruso, ucraniano, bulgaro, kazajo y griego (-3,2 en minusculas / -2,4 en Titlecase, reduciendo las fugas de ingles en cirilico un 94%), y el bloqueo de los 9 tokens de glifo roto (U+FFFD) en todos los idiomas. Las dos versiones distribuidas (GGUF f16 y PEFT bf16) son matematicamente identicas.
 
 ## Capacidades
 
-- Corrección de filtración multilingüe: elimina caracteres chinos simplificados no deseados, mezclas de alfabetos y palabras en inglés que se cuelan en respuestas en 60+ idiomas.
-- Preservación de inglés y código: el rendimiento en inglés y en generación de código se mantiene intacto.
-- Chino simplificado intencional: se conserva cuando el usuario lo solicita explícitamente.
-- Préstamos lingüísticos y términos técnicos en inglés: se mantienen cuando son intencionales.
-- Capacidades del modelo base: al ser un adaptador, hereda todas las capacidades de Qwen4-35B-A3B, incluyendo pipeline image-text-to-text (visión), razonamiento, matemáticas y generación de texto.
-- Soporte de tool calling y agentes: heredado del modelo base (no detallado en la información del adaptador).
-- Modo thinking: no disponible en la información proporcionada.
-- Idiomas: cobertura de 60+ idiomas con detectores dedicados para asiáticos, indic, europeos latinos, cirílicos, griego, árabe y hebreo.
+- Generacion de texto multilingue en mas de 60 idiomas con supresion de fugas de scripts extranjeros.
+- Razonamiento y conocimiento general preservados (MMLU, GSM8K, MMLU-Pro sin degradacion segun el autor).
+- Generacion de codigo intacta: el ingles tecnico, nombres de marca y terminos tecnicos se mantienen.
+- Procesamiento image-text-to-text (heredado del pipeline del modelo base).
+- Capacidad de interpretabilidad: los detectores de idioma son vectores explicitos derivados de activaciones, auditables.
+- Preservacion de vocabulario nativo: palabras validas en chino tradicional, cantonés, latin con diacriticos y demas scripts se mantienen a delta 0,0.
+- Compatibilidad con llama.cpp via `--lora` y con transformers/PEFT (requiere fusionar en `lm_head` para vLLM).
 
 ## Casos de uso
 
-- Atención al cliente multilingüe: el adaptador permite desplegar Qwen4-35B-A3B en centros de contacto que atienden en coreano, japonés, tailandés, vietnamita o hindi sin que aparezcan caracteres chinos o palabras en inglés no deseadas en las respuestas, lo que mejora la confianza del usuario final.
-- Generación de contenido localizado: para medios o plataformas que publican en múltiples idiomas asiáticos y europeos, el LoRA garantiza que los textos generados en tailandés, birmano, tamil o georgiano no contengan contaminación de otros scripts, reduciendo la necesidad de revisión manual.
-- Traducción automática de calidad: al eliminar las mezclas de alfabetos y las filtraciones de inglés, el modelo produce traducciones más limpias en idiomas de bajos recursos como cebuano, javanés, sundanés, tibetano o armenio.
-- Sistemas de documentación técnica multilingüe: empresas que generan manuales o documentación en 20+ idiomas pueden usar el adaptador para asegurar que las secciones en ruso, ucraniano, griego o árabe no contengan caracteres cirílicos arcaicos ni palabras en inglés accidentales.
-- Chatbots educativos en idiomas indic: el adaptador protege el devanagari, bengalí, tamil, telugu, malabar, kannada, guyaratí, panyabí, oriya y cingalés, lo que lo hace adecuado para plataformas de aprendizaje en India y Sri Lanka.
-- Procesamiento de documentos con visión: dado que el pipeline es image-text-to-text, se puede usar para extraer y generar texto en idiomas asiáticos a partir de imágenes (facturas, formularios, carteles) sin que la salida se contamine con chino simplificado.
-- Despliegue en producción con llama.cpp: al incluir una versión GGUF de 17,67 MiB, se puede aplicar como `--lora` sobre cualquier cuantización GGUF del modelo base, lo que facilita su integración en entornos con recursos limitados.
+- Atencion al cliente multilingue en Asia y Europa: el adaptador elimina la fuga de caracteres chinos simplificados y palabras en ingles en respuestas en coreano, japones, tailandes o aleman, lo que mejora la percepcion de calidad en conversaciones multi-turno con usuarios nativos.
+- Localizacion de contenido editorial: traduccion y redaccion en mas de 60 idiomas sin empalmes de scripts, adecuado para medios que publican en chino tradicional, cantonés, hindi o arabe y necesitan coherencia tipografica.
+- Generacion de codigo en produccion: al preservar el ingles tecnico y el codigo sin alteraciones, el modelo puede integrarse en pipelines de CI/CD para generar documentacion o comentarios en el idioma del desarrollador sin mezclar terminos en ingles no deseados.
+- Asistentes para mercados emergentes: cobertura de idiomas de Asia del Sur (devanagari, bengali, tamil, télugu) y Asia Central (kazajo, kirguís, tibetano) con scripts nativos preservados, util para despliegues en regiones con baja representacion en modelos generales.
+- Sistemas de moderacion y clasificacion multilingue: la supresion de glifos rotos (U+FFFD) y de fugas de ingles reduce el ruido en pipelines de analisis de texto en produccion.
+- Investigacion en interpretabilidad: los 37 vectores detectores derivados de activaciones sirven como caso de estudio para tecnicas de control de salida sin entrenamiento, replicables en otros modelos MoE.
+- Traduccion automatica asistida: el modelo mantiene prestamos linguisticos intencionales y terminos tecnicos mientras elimina ingles accidental, lo que reduce la postedicion necesaria en flujos de traduccion.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado | Notas |
-|---|---|---|
-| MMLU | sin degradación (segun model card) | El adaptador preserva la capacidad del modelo base |
-| GSM8K | sin degradación (segun model card) | El adaptador preserva la capacidad del modelo base |
-| MMLU-Pro | sin degradación (segun model card) | El adaptador preserva la capacidad del modelo base |
-| Filtración de inglés en alemán | 30,2% → 11,9% de respuestas (2,82 → 0,64 por 1k palabras) | Medido en v3.0 |
-| Filtración de inglés en otras lenguas latinas europeas | 26,7% → 0/14 respuestas | Medido en v3.0 |
-| Palabras en inglés en cirílico (ruso, ucraniano, búlgaro, kazajo, griego) | 69 → 4 palabras (-94%) | Medido en v3.1 |
-| Mezclas de scripts en cirílico | 6 → 1 | Medido en v3.1 |
-| Perplejidad en alemán | -0,84% (mejora) | Medido en v3.0 |
-| Tokens simplificados filtrados en chino tradicional | 1.099 tokens atenuados a -4,8125 | Medido en v3.2 |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) con números concretos en la información disponible; la model card solo indica que no hay degradación.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica que las capacidades en MMLU, GSM8K y MMLU-Pro se mantienen intactas, y reporta metricas internas de reduccion de fugas (por ejemplo, fugas de ingles en aleman de 30,2% a 11,9% de respuestas; fugas en cirilico reducidas un 94%, de 69 a 4 palabras), pero no se proporcionan puntuaciones numericas de benchmarks estandar.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: depende del modelo base Qwen4-35B-A3B. Para el adaptador en sí, el uso es despreciable (17,67 MiB). Para el modelo base en bf16 se estiman ~70 GB; en cuantización GGUF Q4, ~20-22 GB.
-- GPU recomendadas: A100 80GB o H100 para bf16; RTX 4090 (24 GB) o RTX 3090 para cuantizaciones GGUF Q4/Q5.
-- Cabe en consumer GPU: sí, en RTX 4090/3090 con cuantización GGUF Q4 o inferior; en RTX 4080/4070 Ti (16 GB) solo con cuantizaciones más agresivas (Q3/Q2) y posible descarga parcial a CPU.
-- Opciones de despliegue: llama.cpp (formato GGUF con `--lora`), transformers + PEFT (bf16), vLLM (adaptador PEFT).
-- Latencia y throughput estimados: no disponibles en la información proporcionada; dependen del hardware y la cuantización del modelo base.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada; depende del modelo base Qwen4-35B-A3B y de su cuantizacion (el adaptador anade solo 17,67 MiB).
+- GPU recomendadas: no disponible en la informacion proporcionada.
+- Cabe en GPU consumer: no disponible en la informacion proporcionada.
+- Opciones de despliegue: llama.cpp con `--lora` y cualquier cuantizacion GGUF del modelo base; transformers con PEFT (fusionar en `lm_head` antes de usar vLLM).
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-Multilingual-Fix-LoRA | 9,26M (adaptador) + 35B (base) | no disponible | Apache 2.0 | safetensors, GGUF | Corrige filtración multilingüe sin entrenamiento |
-| Qwen4-35B-A3B (base) | 35B totales / 3B activos | no disponible | Apache 2.0 | safetensors, GGUF | Modelo base sin corrección de filtración |
-| Otros adaptadores multilingües de Qwen | no disponible | no disponible | no disponible | no disponible | No se dispone de información sobre alternativas comparables |
-
-No se dispone de información sobre otros adaptadores LoRA que resuelvan específicamente el mismo problema de filtración multilingüe en Qwen4-35B-A3B.
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (adaptadores LoRA de correccion multilingue sobre modelos MoE de ~35B).
 
 ## Limitaciones y advertencias
 
-- El adaptador solo corrige la capa de salida; no modifica el comportamiento interno del modelo, por lo que la filtración podría persistir en representaciones internas que afecten a tareas de razonamiento complejo.
-- La atenuación de tokens es heurística: aunque se preservan vocabularios nativos válidos, podrían atenuarse erróneamente algunos términos legítimos en casos límite (por ejemplo, compuestos simplificados usados intencionalmente en contexto tradicional).
-- Riesgo de alucinación: heredado del modelo base; el adaptador no lo mitiga.
-- Sesgos conocidos: heredados del modelo base Qwen4-35B-A3B; no se documentan sesgos específicos del adaptador.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se heredan las restricciones del modelo base (consultar la licencia de Qwen4-35B-A3B).
-- Dependencia del modelo base: el adaptador no funciona de forma autónoma; requiere cargar Qwen4-35B-A3B.
-- Cobertura de idiomas: aunque cubre 60+ idiomas, no se garantiza corrección en idiomas no listados o en variantes dialectales no contempladas.
-- El adaptador fue creado en diciembre de 2026 y ha tenido varias revisiones (v3.0, v3.1, v3.2); versiones anteriores pueden tener fugas corregidas en la última.
-- No se han publicado métricas de latencia ni throughput específicas para el adaptador.
+- El adaptador solo corrige fugas de scripts y de ingles; no mejora la calidad linguistica intrinseca del modelo base en idiomas de baja representacion.
+- La atenuacion de tokens puede afectar, en casos limite, a prestamos linguisticos legitimos o terminos tecnicos en ingles que el usuario desee conservar; el autor indica que el ingles intencional se preserva, pero conviene validar en el dominio concreto.
+- El modelo base Qwen4-35B-A3B puede presentar sesgos y alucinaciones propios de los LLM; el LoRA no los mitiga.
+- La longitud de contexto no esta documentada en la informacion disponible; debe consultarse la model card del modelo base.
+- Licencia Apache 2.0: permite uso comercial, pero deben respetarse las condiciones de la licencia del modelo base Qwen4-35B-A3B.
+- El recuento de parametros del adaptador no esta verificado y no debe inferirse el tamano de pesos ni la VRAM a partir de el.
+- Para vLLM es necesario fusionar el adaptador en `lm_head` antes del despliegue.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Writeup y demo interactiva: https://lost.plus/qwen4-lora?lang=en
-- Writeup en coreano: https://lost.plus/qwen4-lora
-- Discusión sobre la corrección Big5/HKSCS (v3.2): https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA/discussions/7
-- Discusión sobre la corrección cirílica (v3.1): https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA/discussions/4
 - Licencia del modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/main/LICENSE
+- Writeup y demo interactiva: https://lost.plus/qwen4-lora?lang=en
+- Version en coreano del writeup: https://lost.plus/qwen4-lora
+- Discusion PR #7 (auditoria Big5/HKSCS): https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA/discussions/7
+- Discusion #4 (fugas en cirilico): https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA/discussions/4

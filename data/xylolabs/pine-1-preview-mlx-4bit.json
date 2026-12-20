@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/Pine-1-Preview-MLX-4bit",
   "created_at": "2026-12-12T11:48:37.000Z",
-  "updated_at": "2026-12-19T03:13:58.000Z",
+  "updated_at": "2026-12-20T04:17:24.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 69,
+  "downloads_30d": 95,
   "trending_score": 0,
   "parameters": 56823261843,
   "parameters_human": "56.82B",

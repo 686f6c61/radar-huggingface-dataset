@@ -95,6 +95,7 @@ Para las versiones cuantizadas, la desviacion frente a NeMo corresponde a error 
 | Whisper large-v3 (referencia externa) | aproximadamente 1.550 M | mas de 90 idiomas | MIT | safetensors, GGUF via conversiones de terceros | Comparativa de WER frente a Orukeet no disponible en la informacion proporcionada |
 
 No se dispone de comparativas de WER entre estos modelos en la informacion proporcionada.
+
 ## Limitaciones y advertencias
 
 - Contaminacion del conjunto de evaluacion: el ultimo paso de adaptacion entreno con las 2.939 grabaciones de LibriSpeech test-other, que tambien se uso para seleccion de checkpoint y reevaluacion. Cualquier cifra de ese conjunto esta sesgada al alza y no es comparable.

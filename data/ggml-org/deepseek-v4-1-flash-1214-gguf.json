@@ -5,7 +5,7 @@
   "author": "ggml-org",
   "url": "https://huggingface.co/ggml-org/DeepSeek-V4.1-Flash-1214-GGUF",
   "created_at": "2026-12-14T21:24:28.000Z",
-  "updated_at": "2026-12-14T21:26:35.000Z",
+  "updated_at": "2026-12-20T03:07:18.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -22,7 +22,7 @@
     "region:us",
     "conversational"
   ],
-  "likes": 2,
+  "likes": 3,
   "downloads_30d": 8428,
   "trending_score": 0,
   "parameters": 748494643824,
@@ -43,11 +43,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Qwen Flash Next MTP work restarted : r/LocalLLaMA - Reddit",
-      "url": "https://www.reddit.com/r/LocalLLaMA/comments/1wur4lt/qwen_flash_next_mtp_work_restarted/",
-      "snippet": "01.10.2026 ... Do you know what the plans are for https://github.com/ggml-org/llama.cpp/pull/24423 ? ... 1-Flash-1214 have been released. r/LocalLLaMA - DeepSeek ..."
-    }
-  ]
+  "sources": []
 }

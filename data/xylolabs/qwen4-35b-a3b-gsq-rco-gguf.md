@@ -2,104 +2,100 @@
 
 ## Resumen
 
-Xylolabs/Qwen4-35B-A3B-GSQ-RCO-GGUF es una cuantización GGUF de precisión mixta no uniforme del modelo multimodal Qwen/Qwen4-35B-A3B, publicada por Xylolabs para su uso con llama.cpp. El modelo base es un transformer causal con encoder de visión, de arquitectura híbrida (atención lineal combinada con atención dispersa) y diseño MoE con 35B parámetros totales y 3B activos, más 20B de embeddings n-gram y 2B de cabeza MTP. Su contexto nativo alcanza 1.000.000 de tokens.
+Qwen4-35B-A3B-GSQ-RCO-GGUF es una cuantizacion en formato GGUF del modelo Qwen4-35B-A3B, publicada por Xylolabs para su uso con `llama.cpp`. Se trata de una mezcla de expertos (MoE) de 35.896.231.808 parametros totales con aproximadamente 3.000 millones de parametros activos, disenada para inferencia eficiente en entornos con memoria limitada. El repositorio incluye pesos de precision mixta no uniforme (GSQ-RCO), tablas de n-gramas cuantizadas, la cabeza MTP y un proyector de vision en Q8_0.
 
-La relevancia de esta ficha reside en la cuantización: el repositorio ofrece variantes GSQ-RCO (mixed-precision con asignación por tensor) en rangos de 2,75 a 3,50 bits por peso (bpw), pensadas para entornos con memoria limitada, acompañadas de tablas n-gram cuantizadas compartidas y un proyector de visión en Q8_0. El repositorio ocupa 93,9 GB e incluye múltiples archivos GGUF, tablas n-gram y el proyector multimodal.
+El modelo base, Qwen/Qwen4-35B-A3B, emplea una arquitectura hibrida de atencion lineal y atencion dispersa que habilita una ventana de contexto nativa de 1.000.000 de tokens, junto con embeddings de n-gramas que mejoran la calidad sin incrementar el coste computacional ni la memoria del acelerador. La relevancia de esta publicacion reside en que permite ejecutar un modelo de la familia Qwen4 en GPU de consumo o en configuraciones con VRAM reducida, con cuatro niveles de cuantizacion entre 13,386 GB y 16,613 GB de tamano del backbone.
 
-El modelo hereda la licencia Apache-2.0 del modelo base y está etiquetado como image-text-to-text, por lo que cubre tanto generación de texto como entrada de imagen.
+La licencia es Apache-2.0, heredada del modelo base, lo que facilita el uso comercial. El pipeline declarado es image-text-to-text, por lo que el modelo soporta entrada de imagen ademas de texto.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal con encoder de visión; atención híbrida (lineal + dispersa); MoE; embeddings n-gram en capa 2; cabeza MTP |
-| Parámetros totales | 35B (35.896.231.808 según metadatos del Hub), más 20B de embeddings n-gram y 2B de MTP |
-| Parámetros activos | 3B |
-| Longitud de contexto | 1.000.000 tokens (nativo) |
-| Tipos de cuantización | GGUF GSQ-RCO en IQ3_S (3,50 bpw), IQ3_XXS (3,25 bpw), Q2_K_XL (3,00 bpw) e IQ2_S (2,75 bpw); proyector de visión Q8_0; tablas n-gram en Q8_0 e IQ4_NL |
+| Arquitectura | Mezcla de expertos (MoE) con atencion hibrida (lineal + dispersa) y embeddings de n-gramas |
+| Parametros totales | 35.896.231.808 |
+| Parametros activos | A3B (aproximadamente 3.000 millones, segun la denominacion del modelo) |
+| Longitud de contexto | 1.000.000 de tokens (nativa, segun la model card del modelo base) |
+| Tipos de cuantizacion | IQ3_S (3,50 bpw), IQ3_XXS (3,25 bpw), Q2_K_XL (3,00 bpw), IQ2_S (2,75 bpw); tablas n-grama en Q8_0 e IQ4_NL; proyector de vision en Q8_0 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
-| Dimensión oculta | 2048 |
-| Token embedding | 248.320 (con padding) |
-| N-gram embedding | 10.000.000 (bigramas/trigramas en capa 2) |
-| Tamaño del repositorio | 93,9 GB |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer causal con encoder de visión que combina atención lineal y atención dispersa, lo que reduce el coste de caché y acelera la inferencia en secuencias largas, hasta el contexto nativo de 1.000.000 de tokens. Es un MoE de 35B parámetros totales con 3B activos, al que se añaden 20B parámetros de embeddings n-gram (bigramas y trigramas en la capa 2) y 2B de cabeza MTP (multi-token prediction). La dimensión oculta es 2048 y el vocabulario de tokens es de 248.320 entradas con padding. Los embeddings n-gram mejoran la calidad sin coste adicional de cómputo ni memoria de acelerador.
+El modelo base Qwen4-35B-A3B se construye sobre una arquitectura hibrida que combina atencion lineal y atencion dispersa, lo que reduce de forma drastica la huella de cache y acelera la inferencia en secuencias largas, habilitando el contexto nativo de 1.000.000 de tokens. Ademas incorpora embeddings de n-gramas, una innovacion que mejora la calidad del modelo sin anadir computo ni memoria adicional en el acelerador. La cabeza MTP (multi-token prediction) se incluye en este repositorio, lo que permite decodificacion especulativa.
 
-La cuantización GSQ-RCO de Xylolabs aplica precisión mixta no uniforme con asignación por tensor (los archivos de asignación están en `tensor-allocation/`). Según la model card, se midió la precisión en una NVIDIA H200 con llama.cpp (commit `59b7165`, `-ngl 99`) y la tabla n-gram Q8_0 frente a BF16 en WikiText-2, chat y texto reservado. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base.
+La cuantizacion GSQ-RCO de Xylolabs aplica asignaciones de precision mixta no uniformes por tensor, documentadas en el directorio `tensor-allocation/`. Las tablas de n-gramas cuantizadas se distribuyen por separado (`ngram/Qwen4-35B-A3B-ngram-Q8_0.gguf` de 21,76 GB o `ngram/Qwen4-35B-A3B-ngram-IQ4_NL.gguf` de 11,52 GB) y se cargan mediante la opcion `--ple` de `llama.cpp`. El proyector de vision en Q8_0 ocupa 0,61 GB. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento conversacional multi-turno.
-- Entrada de imagen: el pipeline es image-text-to-text y se incluye `mmproj-Qwen4-35B-A3B-Q8_0.gguf` (0,61 GB) para `llama-mtmd-cli`.
-- Contexto largo nativo de 1.000.000 de tokens con caché reducida gracias a la atención híbrida.
-- Capacidades agénticas de largo horizonte, orientadas a flujos de trabajo de conocimiento.
-- Codificación para entregables visuales y creativos: desarrollo frontend, modelado 3D y desarrollo de juegos con herramientas profesionales.
-- Uso eficiente de tokens: menos rondas de interacción y razonamiento más conciso por nivel de esfuerzo.
-- Cuantización de precisión mixta con tablas n-gram cuantizadas compartidas para reducir memoria.
-- No se documenta en la información disponible soporte explícito de tool calling ni function calling.
+- Generacion de texto y conversacion multi-turno, con el tag `conversational` declarado en el repositorio.
+- Razonamiento y modo de pensamiento: la model card del modelo base menciona niveles de esfuerzo de razonamiento mas concisos y mejor separados; las etiquetas think estan presentes en el modelo base.
+- Capacidades multimodales de imagen a texto: el pipeline es image-text-to-text y se incluye un proyector de vision Q8_0 para usar con `llama-mtmd-cli`.
+- Capacidades agenticas de largo horizonte: la model card del modelo base destaca mejoras sustanciales en tareas que requieren entrega sostenida de trabajo a largo plazo.
+- Generacion de codigo, incluido codigo para entregables visuales y creativos (desarrollo frontend, modelado 3D, desarrollo de juegos con herramientas profesionales).
+- Eficiencia de tokens: menos rondas de interaccion y razonamiento mas conciso por ronda.
+- Contexto largo de hasta 1.000.000 de tokens gracias a la atencion hibrida.
+- Soporte de tool calling: no confirmado explicitamente en la informacion disponible, aunque la model card menciona herramientas integradas en la API oficial de Qwen Cloud.
 
 ## Casos de uso
 
-- Atención al cliente automatizada: el contexto de 1.000.000 de tokens permite mantener historiales extensos de conversación y documentación de producto sin truncar; la variante IQ3_XXS (15,5 GB de backbone) hace viable el despliegue en servidores con GPU de gama media.
-- Asistente de desarrollo frontend: el modelo base se describe con mejoras en codificación para entregables visuales (frontend, 3D, juegos), por lo que puede generar componentes UI y código de escena en pipelines de desarrollo asistido.
-- Análisis de documentos con imágenes: al aceptar entrada image-text-to-text con el proyector Q8_0, sirve para extraer información de capturas, diagramas o documentos escaneados en flujos de revisión.
-- Agentes de largo horizonte: las capacidades agénticas y el contexto de un millón de tokens permiten tareas multi-paso con estado persistente, como automatización de procesos de conocimiento.
-- Despliegue local en memoria limitada: las variantes IQ2_S (13,4 GB) e IQ3_XXS (15,5 GB) están diseñadas explícitamente para equipos con poca memoria, con la tabla n-gram IQ4_NL (11,5 GB) como opción adicional.
-- Investigación sobre cuantización: el repositorio incluye `BENCHMARKS.md`, `accuracy-by-size.csv` y asignaciones por tensor, útiles para estudiar el compromiso entre bpw y divergencia KL frente a BF16.
-- Servidor de inferencia con llama.cpp: la integración se documenta con `llama-cli` y `-ngl 99`, lo que permite servir el modelo en infraestructura propia sin depender de la API de Qwen Cloud.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con historiales extensos gracias a su ventana de 1.000.000 de tokens y su naturaleza conversacional, manteniendo el contexto de interacciones previas sin truncar.
+- Analisis de documentos largos en local: con cuantizaciones de 13-16 GB, es posible procesar contratos, informes o bases de codigo completas en una unica pasada de contexto, algo inviable con modelos de contexto estandar.
+- Desarrollo frontend y creativo asistido: la model card del modelo base destaca mejoras en codigo para entregables visuales, lo que lo hace adecuado para generar componentes de interfaz, escenas 3D o logica de videojuegos integrada en flujos con herramientas profesionales.
+- Agentes autonomos de largo horizonte: la arquitectura esta optimizada para tareas agenticas sostenidas, por lo que puede encadenar multiples pasos de razonamiento y uso de herramientas en flujos de trabajo de conocimiento.
+- Procesamiento de imagenes con descripcion textual: gracias al proyector de vision Q8_0 y al pipeline image-text-to-text, puede realizar captioning, respuesta a preguntas sobre imagenes o extraccion de informacion de capturas y diagramas.
+- Despliegue en estaciones de trabajo con VRAM limitada: las cuantizaciones IQ2_S (13,386 GB) e IQ3_XXS (15,537 GB) permiten ejecutar el modelo en GPU de consumo de 16-24 GB mediante `llama.cpp`, con perdidas de calidad medidas y acotadas (KL medio de 0,197 y 0,123 respectivamente).
+- Investigacion sobre cuantizacion de precision mixta: el repositorio incluye asignaciones por tensor y graficas de divergencia KL, lo que lo convierte en una referencia practica para estudiar el impacto de esquemas GSQ-RCO frente a BF16.
 
 ## Benchmarks y rendimiento
 
-Resultados de precisión de la cuantización frente a BF16, medidos en NVIDIA H200 con llama.cpp (`59b7165`, `-ngl 99`) y la tabla n-gram Q8_0:
+La model card proporciona mediciones de divergencia KL frente a BF16 realizadas en NVIDIA H200 con `llama.cpp` (commit `59b7165`, `-ngl 99`) y la tabla de n-gramas Q8_0, sobre WikiText-2, chat y texto reservado:
 
-| Cuantización | Tamaño | bpw | Wiki KL | Chat KL | Held KL | Mean KL | Answers |
+| Cuantizacion | Tamano | bpw | Wiki KL | Chat KL | Held KL | Mean KL | Respuestas |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| GSQ-RCO IQ3_S | 16,613 GB | 3,50 | 0,159812 | 0,085610 | 0,193091 | 0,146171 | 6/7 |
-| GSQ-RCO IQ3_XXS | 15,537 GB | 3,25 | 0,194260 | 0,101319 | 0,229897 | 0,175159 | 6/7 |
-| GSQ-RCO Q2_K_XL | 14,462 GB | 3,00 | 0,238694 | 0,126770 | 0,278258 | 0,214574 | 6/7 |
-| GSQ-RCO IQ2_S | 13,386 GB | 2,75 | 0,283127 | 0,151088 | 0,318827 | 0,251014 | 6/7 |
+| GSQ-RCO IQ3_S | 16,613 GB | 3,50 | 0,110589 | 0,056566 | 0,127860 | 0,098338 | 6/7 |
+| GSQ-RCO IQ3_XXS | 15,537 GB | 3,25 | 0,136445 | 0,069670 | 0,161984 | 0,122700 | 6/7 |
+| GSQ-RCO Q2_K_XL | 14,462 GB | 3,00 | 0,177519 | 0,090303 | 0,202761 | 0,156861 | 6/7 |
+| GSQ-RCO IQ2_S | 13,386 GB | 2,75 | 0,220928 | 0,113916 | 0,257617 | 0,197487 | 6/7 |
 
-El tamaño indicado corresponde solo al backbone GGUF; debe añadirse la tabla n-gram (Q8_0: 21,76 GB; IQ4_NL: 11,52 GB) y, si hay imagen, el proyector Q8_0 (0,61 GB). No se han publicado en la información disponible resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) del modelo base.
+Todas las variantes obtienen 6/7 respuestas correctas en la prueba de respuestas. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para el backbone: 13,4 GB (IQ2_S), 14,5 GB (Q2_K_XL), 15,5 GB (IQ3_XXS) y 16,6 GB (IQ3_S); sumar la tabla n-gram (11,5 GB en IQ4_NL o 21,8 GB en Q8_0) y 0,61 GB del proyector de visión si se usa imagen.
-- GPU recomendadas: la medición de precisión se realizó en NVIDIA H200; para el modelo base en BF16 se requiere hardware de centro de datos (A100/H100/H200). Las variantes cuantizadas de 13-17 GB son aptas para GPU de consumo de 24 GB (RTX 3090, RTX 4090) si se usa la tabla n-gram IQ4_NL.
-- Cabe en GPU de consumo: sí, con las variantes IQ2_S, Q2_K_XL e IQ3_XXS más la tabla n-gram IQ4_NL en tarjetas de 24 GB.
-- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-mtmd-cli`), con `-ngl 99` y `--ple` para la tabla n-gram. El modelo base en formato Transformers es compatible con vLLM, SGLang y TokenSpeed, aunque esta cuantización GGUF está pensada para llama.cpp.
-- Latencia y throughput: no disponible en la información proporcionada.
+- VRAM estimada para inferencia: entre 13,4 GB y 16,6 GB para el backbone segun la cuantizacion, mas la tabla de n-gramas (11,52 GB en IQ4_NL o 21,76 GB en Q8_0) y, si se usa vision, 0,61 GB adicionales del proyector.
+- GPU recomendadas: NVIDIA H200 para las mediciones de referencia; cualquier GPU con al menos 16-24 GB de VRAM puede ejecutar las variantes IQ2_S e IQ3_XXS.
+- Cabe en GPU de consumo: si, en tarjetas de 24 GB (por ejemplo RTX 4090) con las cuantizaciones IQ2_S, Q2_K_XL e IQ3_XXS; en tarjetas de 16 GB solo con IQ2_S y margen reducido.
+- Opciones de despliegue: `llama.cpp` (`llama-cli` para texto, `llama-mtmd-cli` para imagen con `--mmproj`), y descarga mediante `hf download`. El modelo base es compatible con Hugging Face Transformers, vLLM, SGLang y TokenSpeed, pero esta cuantizacion GGUF esta pensada para `llama.cpp`.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Xylolabs/Qwen4-35B-A3B-GSQ-RCO-GGUF | 35B totales, 3B activos | 1.000.000 | Apache-2.0 | GGUF (2,75-3,50 bpw) | Cuantización mixta para llama.cpp; incluye n-gram y proyector de visión |
-| Qwen/Qwen4-35B-A3B (base) | 35B totales, 3B activos | 1.000.000 | Apache-2.0 | Transformers (BF16) | Modelo original; compatible con vLLM, SGLang, TokenSpeed |
-| Qwen4-Max | no disponible | no disponible | no disponible | no disponible | Flagship ultra-sparse de la serie Qwen4 para aplicaciones agénticas de largo horizonte |
+| Qwen4-35B-A3B (base) | 35,9B totales, A3B activos | 1.000.000 tokens | Transformers (BF16) | Apache-2.0 | Hugging Face, API Qwen Cloud |
+| Qwen4-35B-A3B-GSQ-RCO IQ3_S | 35,9B totales, A3B activos | 1.000.000 tokens | GGUF, 16,613 GB | Apache-2.0 | Hugging Face |
+| Qwen4-35B-A3B-GSQ-RCO IQ2_S | 35,9B totales, A3B activos | 1.000.000 tokens | GGUF, 13,386 GB | Apache-2.0 | Hugging Face |
 
-No se dispone en la información proporcionada de datos de otros modelos comparables de la misma categoría (MoE multimodal de ~35B) para ampliar la comparativa.
+No se dispone de datos de benchmarks de terceros ni de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Las cuantizaciones por debajo de 4,5 bpw están destinadas a entornos con memoria limitada; la divergencia KL aumenta de forma monótona al bajar de 3,50 a 2,75 bpw (Mean KL de 0,146 a 0,251).
-- La evaluación de precisión solo cubre WikiText-2, chat y texto reservado; no se han publicado resultados de benchmarks estándar ni evaluaciones de alucinación.
-- Los idiomas soportados no están documentados en la información disponible.
-- El tamaño del repositorio (93,9 GB) incluye múltiples variantes y tablas n-gram; es necesario descargar selectivamente los archivos con `--include`.
-- La cuantización GGUF está orientada a llama.cpp; para vLLM, SGLang o TokenSpeed debe usarse el modelo base en formato Transformers.
-- La licencia Apache-2.0 se hereda del modelo base; no se documentan restricciones adicionales del autor de la cuantización.
-- No se documenta soporte explícito de tool calling o function calling en la información disponible.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria publicada.
+- Las cuantizaciones por debajo de 4,5 bpw estan destinadas a configuraciones con memoria limitada y presentan divergencia KL creciente: el Mean KL pasa de 0,098 en IQ3_S a 0,197 en IQ2_S, lo que implica degradacion de calidad medible frente a BF16.
+- La tabla de n-gramas debe descargarse y cargarse por separado con `--ple`; sin ella, el modelo no funciona segun lo previsto.
+- El uso de vision requiere pasar `--mmproj mmproj-Qwen4-35B-A3B-Q8_0.gguf` a `llama-mtmd-cli`, anadiendo 0,61 GB de memoria.
+- Los idiomas soportados no estan documentados en la informacion disponible, por lo que no se puede garantizar cobertura multilingue.
+- Riesgo de alucinacion: no se han publicado evaluaciones especificas de fidelidad o tasas de alucinacion para esta cuantizacion.
+- La licencia Apache-2.0 permite uso comercial, pero conviene revisar el archivo LICENSE del repositorio y las condiciones del modelo base.
+- El repositorio tiene 0 likes y fue creado en diciembre de 2026, por lo que la validacion de la comunidad es limitada.
+- El tamano total del repositorio (93,9 GB) incluye multiples variantes de cuantizacion; descargar solo los archivos necesarios con `--include`.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Xylolabs/Qwen4-35B-A3B-GSQ-RCO-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Blog de Qwen4-Max: https://qwen.ai/blog?id=qwen4-max
-- Qwen Cloud (servicio gestionado): https://www.qwencloud.com
-- Ficha de Qwen4-35B-A3B en Qwen Cloud: https://www.qwencloud.com/models/qwen4-35b-a3b
-- Repositorio de Xylolabs (assets): https://github.com/XylolabsInc/tensix-bfp-gptq
-- Archivos de referencia dentro del repo: `BENCHMARKS.md`, `accuracy-by-size.csv`, `tensor-allocation/`, `LICENSE`
+- Guia de ejecucion en Model Zoo: https://modelzoo.xylolabs.com/m/qwen4-35b-a3b-gsq-rco-gguf/
+- Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp
+- Repositorio Xylolabs tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Blog Qwen4-Max: https://qwen.ai/blog?id=qwen4-max
+- Qwen Cloud (modelo qwen4-35b-a3b): https://www.qwencloud.com/models/qwen4-35b-a3b

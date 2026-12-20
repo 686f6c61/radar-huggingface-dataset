@@ -2,101 +2,100 @@
 
 ## Resumen
 
-sec-10k-auditor-1.5b es un modelo de 1.500 millones de parámetros derivado de Qwen/Qwen2.5-1.5B-Instruct mediante ajuste fino con LoRA durante 3 épocas sobre 1.010 filas sintéticas sin fuga de datos. Lo publica el usuario heartandkarma y su propósito es auditar extracciones numéricas de extractos de informes financieros SEC (formularios 10-K y 10-Q): recibe un fragmento del documento, un número candidato extraído y una pregunta de auditoría, y devuelve una clasificación en JSON estricto entre cuatro veredictos (exact_grounded, unit_scale_error, unsupported_hallucination y footnote_qualification_omitted).
+`sec-10k-auditor-1.5b-GGUF` es un modelo de 1.5B parametros publicado por el usuario `heartandkarma`, derivado mediante fine-tuning LoRA de `Qwen/Qwen2.5-1.5B-Instruct` y distribuido en formato GGUF para su ejecucion en CPU con `llama.cpp` u Ollama. Su tarea es concreta: recibe un extracto de un filing de la SEC (10-K o 10-Q) junto con una extraccion numerica candidata y devuelve un veredicto en JSON estricto que clasifica el numero como respaldado por el documento, desviado por un factor de escala de unidad, fabricado o carente de una cualificacion material de nota al pie.
 
-Su relevancia radica en que aborda un problema concreto de alucinación numérica en pipelines financieros con un modelo pequeño que se ejecuta íntegramente en CPU mediante llama.cpp u Ollama, con dos cuantizaciones publicadas (Q4_K_M y Q8_0). El autor declara una precisión de veredicto exacto del 82,5% y un macro-F1 de 0,8281 sobre 200 filas reservadas, si bien advierte explícitamente que todos los datos de evaluación son sintéticos y proceden del mismo generador que los datos de entrenamiento, por lo que las cifras reflejan un techo de generador sintético y no precisión en documentos reales.
+El modelo se ofrece como pesos libres bajo licencia Apache-2.0, pero el autor comercializa por separado el corpus etiquetado de evaluacion (`FilingAuditBench`) y los graders deterministas, de modo que los pesos por si solos no permiten puntuar filings propios. El autor advierte explicitamente de que no publica cifras de accuracy para este checkpoint concreto porque sus objetivos de entrenamiento son sinteticos, y remite a su modelo hermano `amber-enterprise-auditor-3b-GGUF` para los resultados de referencia del benchmark.
+
+La relevancia practica reside en el nicho: la verificacion de cifras extraidas de documentos financieros es un problema de alucinacion numerica donde los LLM generalistas fallan con frecuencia, y este modelo propone un clasificador de veredictos pequeno, desplegable en CPU y con salida estructurada.
 
 ## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (base Qwen2.5-1.5B-Instruct, ajuste fino LoRA) |
-| Parámetros totales | 1,5 B (según el nombre del modelo; el recuento de parámetros de la tarjeta no está verificado) |
-| Parámetros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible en la información proporcionada (la evaluación se realizó con 4.096 tokens de contexto; el ejemplo de llama.cpp usa -c 4096) |
-| Tipos de cuantización | Q4_K_M y Q8_0 (formato GGUF) |
-| Idiomas soportados | Inglés (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp); el modelo base se fusionó a bf16 antes de cuantizar |
+| Arquitectura | Transformer decoder-only (derivado de Qwen2.5-1.5B-Instruct) con adaptador LoRA fusionado |
+| Parametros totales | 1.5B (segun el nombre del modelo y el modelo base; recuento no verificado por el autor) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Qwen2.5-1.5B-Instruct soporta hasta 32.768 tokens) |
+| Tipos de cuantizacion | GGUF cuantizado; el autor menciona Q4_K_M para el modelo hermano de 3B, no se detallan las variantes de este checkpoint |
+| Idiomas soportados | ingles (`en`) |
+| Licencia | Apache-2.0 (los pesos; el corpus de evaluacion y los graders se venden aparte) |
+| Formato de pesos | GGUF (libreria `llama.cpp`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen2.5-1.5B-Instruct, un transformer decoder-only denso de 1,5B parámetros con licencia Apache-2.0. Sobre él se aplicó un ajuste fino con LoRA durante 3 épocas sobre 1.010 filas sintéticas con prueba de cero fuga (ids y SHA-256 canónicos incluidos en el repositorio), en 192 pasos de entrenamiento que consumieron 5,0 minutos en una NVIDIA A100, con una pérdida final de 0,1343. Posteriormente, los pesos se fusionaron a bf16 y se cuantizaron a GGUF en dos variantes.
+El modelo parte de `Qwen/Qwen2.5-1.5B-Instruct`, un transformer decoder-only de 1.5B parametros con licencia Apache-2.0. Sobre esa base se aplico un fine-tuning con LoRA durante 3 epocas sobre 1.010 filas descritas por el autor como "zero-leakage", es decir, sin fuga entre entrenamiento y evaluacion. El adaptador se fusiono en bf16 y posteriormente se cuantizo a GGUF para inferencia en CPU.
 
-La tarea de entrenamiento es de clasificación estructurada: dado un extracto sintético de 10-K/10-Q, una extracción numérica candidata y una pregunta de auditoría, el modelo debe emitir un veredicto entre cuatro clases en JSON estricto, con una tasa de JSON válido según esquema del 100,0% en el conjunto reservado. No se menciona en la información disponible el uso de RLHF, DPO ni técnicas de decodificación especulativa.
+Los datos de entrenamiento son sinteticos: el autor indica que los objetivos de entrenamiento se generaron de forma sintetica y que, por tanto, cualquier metrica obtenida refleja el techo del generador y no la precision en documentos reales. No se especifica el numero total de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO adicionales. La innovacion tecnica destacable no esta en la arquitectura sino en la formulacion de la tarea: un clasificador de veredictos de 4 clases con salida JSON estricta, orientado a detectar errores de escala de unidad, cifras fabricadas y omisiones de cualificaciones materiales en notas al pie.
 
 ## Capacidades
 
-- Clasificación de auditoría numérica en cuatro clases: exact_grounded, unit_scale_error, unsupported_hallucination y footnote_qualification_omitted.
-- Salida en JSON estricto conforme al esquema FilingAuditBench v1.0 (JSON Schema 2020-12), con tasa declarada del 100,0% de validez en el conjunto de evaluación.
-- Detección de errores de escala de unidades (por ejemplo, miles frente a millones) y de cualificaciones de nota al pie omitidas.
-- Detección de números no respaldados por el texto fuente (alucinación numérica).
-- Generación de texto conversacional heredada del modelo base Qwen2.5-1.5B-Instruct.
-- Ejecución en CPU mediante llama.cpp y Ollama, sin necesidad de GPU.
-- Capacidad multilingüe: únicamente inglés, según la tarjeta del modelo.
-- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito en la información disponible.
+- Generacion de texto y clasificacion de veredictos en JSON estricto sobre pares (extracto de filing, extraccion numerica candidata).
+- Clasificacion en 4 clases: numero respaldado por el documento, desviado por escala de unidad, fabricado o falto de cualificacion material de nota al pie.
+- Salida estructurada apta para integracion en pipelines automaticos de auditoria.
+- Soporte de conversacion multi-turno heredado del modelo base (tag `conversational`).
+- Capacidad multilingue limitada al ingles, segun la etiqueta de idioma del repositorio.
+- No se documentan capacidades de vision, audio, tool calling ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Auditoría de pipelines de extracción financiera: antes de publicar cifras extraídas de formularios SEC en un sistema contable, el modelo clasifica cada número candidato y marca los que presentan error de escala o carecen de respaldo textual, lo que permite filtrar automáticamente las extracciones dudosas.
-- Validación de reconciliaciones bancarias: el modelo puede revisar pares de importes y detectar discrepancias de escala (por ejemplo, céntimos frente a euros) en extractos sintéticos o preprocesados, tal como muestra el preset de reconciliación de extractos bancarios de la demo pública.
-- Control de facturación en facturas y recibos: la demo incluye presets de sobrefacturación en facturas y de brecha de impuestos en recibos, escenarios en los que el modelo señala importes no respaldados por el documento.
-- Verificación de límites en formularios de seguros: el preset ACORD 25 del espacio de demostración ilustra la detección de límites de cobertura insuficientes o mal extraídos, un caso típico de auditoría documental estructurada.
-- Filtro previo en procesos de revisión humana: al ejecutarse en CPU con la cuantización Q4_K_M (986 MB), el modelo puede desplegarse en servidores sin GPU para preclasificar extracciones y reducir el volumen de revisión manual.
-- Integración en pipelines de CI/CD de calidad de datos: el modelo puede actuar como puerta de validación sobre conjuntos de extracciones financieras antes de su carga en almacenes de datos, dado que devuelve JSON estricto y determinista con temperatura 0.
-- Prototipado de asistentes de cumplimiento normativo: como clasificador de veredictos en inglés, sirve para construir demos y pruebas de concepto de auditoría documental sin coste de infraestructura GPU.
+- Auditoria de extracciones numericas en pipelines de analisis financiero: el modelo recibe el fragmento del 10-K o 10-Q y la cifra extraida por otro sistema, y devuelve un veredicto JSON que permite descartar o marcar automaticamente las extracciones sospechosas antes de que lleguen a un analista.
+- Deteccion de errores de escala de unidad: en filings financieros es habitual confundir miles con millones; el modelo clasifica explicitamente esta clase de error, lo que permite corregir de forma automatica cifras mal escaladas en tablas extraidas.
+- Control de calidad en pipelines de RAG sobre documentos regulatorios: tras recuperar fragmentos de un filing y generar una respuesta con cifras, este auditor actua como verificador intermedio que comprueba si cada numero citado esta respaldado por el texto fuente.
+- Marcado de cifras fabricadas en resumenes automaticos: antes de publicar un resumen generado de un 10-Q, el modelo revisa cada numero candidato y senala los que no aparecen en el documento original.
+- Verificacion de cualificaciones de notas al pie: el modelo detecta cuando una cifra es correcta pero omite una cualificacion material de nota al pie, un caso frecuente en metricas ajustadas o no-GAAP.
+- Despliegue en entornos con recursos limitados: al ejecutarse en CPU mediante `llama.cpp` u Ollama, es adecuado para auditorias por lotes en servidores sin GPU o en entornos de desarrollo local donde se procesan documentos de forma puntual.
+- Filtrado previo en revisiones de cumplimiento: puede actuar como primera pasada sobre lotes de extracciones para priorizar la revision humana en los casos marcados como fabricados o con cualificacion ausente.
 
 ## Benchmarks y rendimiento
 
-Los resultados declarados por el autor (no verificados) sobre el conjunto FilingAuditBench held-out de 200 filas son los siguientes:
+Resultados declarados por el autor en el `model-index` de la model card (no verificados):
 
-| Métrica | sec-10k-auditor-1.5b (3 épocas) | Base Qwen2.5-1.5B-Instruct | 1 época |
+| Tarea | Dataset | Metrica | Valor |
 |---|---|---|---|
-| Precisión de veredicto exacto | 82,5% | 27,5% | 47,5% |
-| Macro-F1 (4 clases) | 0,8281 | 0,1807 | 0,4426 |
-| JSON válido según esquema | 100,0% | No disponible | No disponible |
+| Auditoria de extraccion numerica en filings SEC (veredicto de 4 clases) | FilingAuditBench held-out 200 (`heartandkarma/sec-10k-extraction-eval-200-sample`) | Exact verdict accuracy | 0,825 |
+| Auditoria de extraccion numerica en filings SEC (veredicto de 4 clases) | FilingAuditBench held-out 200 (`heartandkarma/sec-10k-extraction-eval-200-sample`) | Macro F1 (4 clases) | 0,828143 |
 
-El autor advierte que estas cifras se midieron sobre filas sintéticas generadas por el mismo generador que produjo los datos de entrenamiento, sin ruido de OCR, sin páginas escaneadas y sin documentos reales de clientes ni informes SEC reales. Por tanto, la puntuación refleja el aprendizaje de la tarea, el esquema y los patrones de trampa, no la precisión en el mundo real; recomienda reevaluar con datos propios desidentificados antes de citar cualquier número a un cliente.
+El autor advierte en la propia model card de que no publica cifras de accuracy para este checkpoint concreto porque los objetivos de entrenamiento son sinteticos, y que los numeros de referencia del benchmark (90,0 % de exact verdict frente a 42,7 % sin ajuste, macro-F1 88,7, 13/13 dominios sobre 2.600 filas held-out) corresponden a su modelo hermano `amber-enterprise-auditor-3b-GGUF`, no a esta ficha.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; el modelo está diseñado para ejecutarse en CPU y no se publican requisitos de VRAM.
-- Tamaño de los archivos: Q4_K_M ocupa 986 MB y Q8_0 ocupa 1.647 MB, lo que permite ejecución en equipos de consumo sin GPU dedicada.
-- GPU recomendadas: no se especifican; el entrenamiento se realizó en una NVIDIA A100, pero la inferencia está orientada a CPU con llama.cpp u Ollama.
-- Cabida en GPU de consumo: no disponible; por el tamaño de los GGUF (menos de 1 GB en Q4_K_M) es plausible en cualquier GPU de consumo, pero no se documenta.
-- Opciones de despliegue: llama.cpp (llama-cli con -c 4096 -n 200 --temp 0), Ollama (el ecosistema de la familia Amber incluye comandos ollama run hf.co/...), y el repositorio indica compatibilidad con endpoints (endpoints_compatible).
-- Latencia y throughput estimados: no disponibles; solo se documenta el tiempo de entrenamiento (5,0 minutos en una A100 para 192 pasos).
+- VRAM estimada para inferencia: no disponible de forma explicita; con 1.5B parametros, las cuantizaciones GGUF habituales (Q4_K_M, Q5_K_M, Q8_0) ocupan del orden de 1 a 2 GB, aunque el autor no publica el desglose por cuantizacion de este checkpoint.
+- GPU recomendadas: no se especifican; el modelo esta disenado para ejecucion en CPU mediante `llama.cpp` u Ollama, por lo que cualquier GPU consumer con unos pocos GB de VRAM es suficiente en la practica.
+- Cabe en GPU consumer: si, dado el tamano de 1.5B parametros; el autor enfatiza la ejecucion en CPU.
+- Opciones de despliegue: `llama.cpp`, Ollama (etiqueta `ollama` en el repositorio), y cualquier runtime compatible con GGUF; el repositorio declara `endpoints_compatible`.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- Tamano del repositorio: 5,3 GB, lo que sugiere que incluye varias cuantizaciones del mismo checkpoint.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento declarado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| sec-10k-auditor-1.5b-GGUF | 1,5 B | No disponible (evaluado a 4.096) | 82,5% precisión exacta, macro-F1 0,8281 en 200 filas sintéticas | Apache-2.0 | Hugging Face, GGUF para llama.cpp/Ollama |
-| Qwen/Qwen2.5-1.5B-Instruct (base) | 1,5 B | No disponible en esta ficha | 27,5% precisión exacta, macro-F1 0,1807 en la misma tarea | Apache-2.0 | Hugging Face |
-| amber-enterprise-auditor-3b-GGUF (mismo autor) | 3 B | Evaluado a 4.096 | 90,0% precisión exacta frente a 42,7% del base Qwen2.5-3B en 2.600 filas, macro-F1 88,7, 13/13 dominios | Apache-2.0 | Hugging Face, GGUF Q4_K_M de 1,93 GB |
+| `sec-10k-auditor-1.5b-GGUF` | 1.5B | no disponible | 0,825 accuracy / 0,828 macro-F1 (declarado, no verificado) | Apache-2.0 (pesos) | GGUF en Hugging Face |
+| `Qwen/Qwen2.5-1.5B-Instruct` (base) | 1.5B | 32.768 tokens | no disponible para esta tarea concreta | Apache-2.0 | Hugging Face |
+| `amber-enterprise-auditor-3b-GGUF` (modelo hermano del mismo autor) | 3B | 4.096 tokens en evaluacion | 90,0 % exact verdict, macro-F1 88,7 en 2.600 filas held-out (declarado) | Apache-2.0 | GGUF en Hugging Face, 1,93 GB en Q4_K_M |
 
-La comparativa con otros auditores financieros de terceros no está disponible en la información proporcionada.
+No se dispone de datos publicados de otros auditores especializados de extraccion numerica en filings SEC para establecer una comparativa mas amplia.
 
 ## Limitaciones y advertencias
 
-- Techo de generador sintético: todas las métricas proceden de filas sintéticas del mismo generador que los datos de entrenamiento; no hay evaluación con informes SEC reales, documentos escaneados ni ruido de OCR.
-- El propio autor indica que se trata de un clasificador de veredictos, no de una herramienta de redacción ni de extracción.
-- Riesgo de alucinación: el modelo está entrenado para detectar alucinaciones numéricas, pero al ser un modelo de 1,5B puede producir veredictos incorrectos fuera de la distribución de entrenamiento; se recomienda reevaluar con datos propios desidentificados.
-- Idioma: solo inglés; no se documenta soporte de castellano ni de otros idiomas.
-- Contexto: la longitud máxima de contexto no está documentada en la tarjeta; la evaluación se realizó a 4.096 tokens y el ejemplo de llama.cpp usa -c 4096.
-- Licencia Apache-2.0: permite uso comercial, pero el modelo base Qwen2.5-1.5B-Instruct también es Apache-2.0, por lo que no hay restricciones adicionales conocidas.
-- El recuento de parámetros de la tarjeta no está verificado y no debe usarse para inferir tamaño de pesos ni VRAM.
-- El autor recomienda no citar las cifras a clientes sin una reevaluación previa sobre datos propios.
+- Los objetivos de entrenamiento son sinteticos; el propio autor advierte de que cualquier metrica refleja el techo del generador y no la precision en documentos reales, y recomienda re-ejecutar el modelo sobre documentos propios desidentificados antes de confiar en el.
+- Las cifras de benchmark del `model-index` estan marcadas como no verificadas.
+- Los pesos Apache-2.0 no incluyen el corpus etiquetado held-out, los graders deterministas ni el desglose de aciertos por trampa; sin ese material no es posible puntuar filings propios con la misma metodologia.
+- El autor comercializa el paquete de evaluacion (`FilingAuditBench`, 1.210 casos QA-PASS y 200 filas held-out publicadas) por 59 USD en USDC, con una licencia comercial incluida; conviene revisar las condiciones antes de un uso comercial del conjunto de evaluacion.
+- El modelo es un clasificador de veredictos, no una herramienta de redaccion ni de anonimizacion; el autor lo indica explicitamente para su modelo hermano.
+- Soporte limitado al ingles.
+- Riesgo de alucinacion inherente al modelo base de 1.5B, mitigado parcialmente por la salida JSON estricta pero no eliminado.
+- No se documentan sesgos conocidos ni evaluaciones de robustez frente a documentos reales.
+- La model card incluye llamadas a la accion comerciales y enlaces de pago; deben tratarse como material promocional del autor, no como parte tecnica del modelo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/heartandkarma/sec-10k-auditor-1.5b-GGUF
+- Repositorio Hugging Face: https://huggingface.co/heartandkarma/sec-10k-auditor-1.5b-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
-- Demo en vivo (Amber Finance Auditor Live): https://huggingface.co/spaces/heartandkarma/amber-finance-auditor-live
 - Modelo hermano de 3B: https://huggingface.co/heartandkarma/amber-enterprise-auditor-3b-GGUF
-- Arena de benchmarks de 13 modelos: https://heartandkarma-amber-gguf-benchmark-arena.static.hf.space/
-- Servidor MCP de evaluación: https://amberprotocol.org/mcp
-- Paquete de evaluación completo: https://amberprotocol.org/store
-- API de pago por petición: https://x402.amberprotocol.org
+- Demo en vivo (Space): https://huggingface.co/spaces/heartandkarma/amber-finance-auditor-live
+- Arena de benchmarks 13-Model: https://heartandkarma-amber-gguf-benchmark-arena.static.hf.space/
+- Servidor MCP de evaluacion: https://amberprotocol.org/mcp
+- Tienda de paquetes de evaluacion: https://amberprotocol.org/store
+- API de pago por peticion: https://x402.amberprotocol.org
 - Auditor DID Terminal 3: https://t3.amberprotocol.org
-- Conjunto de datos de evaluación: https://huggingface.co/datasets/heartandkarma/sec-10k-extraction-eval-200-sample

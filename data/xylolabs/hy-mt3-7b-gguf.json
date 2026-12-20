@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/Hy-MT3-7B-GGUF",
   "created_at": "2026-11-26T11:33:45.000Z",
-  "updated_at": "2026-12-19T02:14:44.000Z",
+  "updated_at": "2026-12-20T04:14:41.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "translation",
@@ -224,7 +224,7 @@
     "conversational"
   ],
   "likes": 2,
-  "downloads_30d": 21022,
+  "downloads_30d": 22915,
   "trending_score": 0,
   "parameters": 7504568320,
   "parameters_human": "7.50B",

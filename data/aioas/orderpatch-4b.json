@@ -5,7 +5,7 @@
   "author": "aioas",
   "url": "https://huggingface.co/aioas/orderpatch-4b",
   "created_at": "2026-12-19T06:31:28.000Z",
-  "updated_at": "2026-12-19T06:32:40.000Z",
+  "updated_at": "2026-12-19T17:11:32.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

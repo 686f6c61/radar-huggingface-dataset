@@ -2,93 +2,92 @@
 
 ## Resumen
 
-chandra-ocr-2-IQ-GGUF es un repack cuantizado en formato GGUF del modelo Chandra-OCR-2, desarrollado originalmente por Datalab y redistribuido por el usuario prithivMLmods. Se trata de un modelo multimodal de tipo image-text-to-text especializado en OCR de alta precision: convierte imagenes y PDFs en Markdown, HTML o JSON estructurado, preservando la disposicion exacta del documento original (tablas, ecuaciones, formularios, diagramas y texto manuscrito).
+chandra-ocr-2-IQ-GGUF es un repositorio de cuantizaciones GGUF del modelo Chandra-OCR-2, desarrollado originalmente por Datalab y reempaquetado por prithivMLmods para su uso en llama.cpp y entornos de inferencia local. Chandra-OCR-2 es un modelo multimodal de tipo image-text-to-text especializado en OCR de alta precisión: convierte imágenes y PDF en Markdown, HTML o JSON estructurado, preservando el layout original del documento.
 
-El modelo base declara resultados SOTA en la tarea, con un 85,9 % en el benchmark olmocr y un 77,8 % en la puntuacion multilingue (una mejora del 12 % respecto a Chandra 1), segun la model card. Esta variante GGUF incorpora pesos calibrados con importance matrix (imatrix) y soporte de Multi-Token Prediction (MTP) para decodificacion especulativa, lo que acelera la inferencia local sin necesidad de un modelo draft separado.
+El modelo base cuenta con aproximadamente 4.326 millones de parámetros y, según la model card, cubre más de 90 idiomas con resultados SOTA en olmocr (85,9 %) y una puntuación multilingüe de 77,8 %, lo que supone una mejora del 12 % frente a Chandra 1. Destaca en la reconstrucción de tablas complejas (incluidas celdas combinadas), ecuaciones matemáticas, escritura manuscrita, elementos de formulario como casillas de verificación y documentos de layout amplio.
 
-Su relevancia actual radica en que permite desplegar un OCR de nivel produccion en hardware local mediante llama.cpp, sin depender de APIs de pago, y con salida directamente consumible por pipelines de automatizacion documental.
+La relevancia de este repositorio reside en que ofrece variantes cuantizadas desde 2 bits (IQ2) hasta 8 bits (Q8), además de una variante con Multi-Token Prediction (MTP) que integra decodificación especulativa directamente en los pesos, acelerando la inferencia local sin necesidad de un modelo borrador separado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo multimodal image-text-to-text; la model card no detalla la arquitectura interna) |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF con calibracion imatrix (importance matrix); niveles concretos no disponibles |
-| Idiomas soportados | Ingles declarado en metadatos; la model card del modelo base menciona 90+ idiomas para OCR |
-| Licencia | openrail (enlazada a la licencia del modelo base) |
-| Formato de pesos | GGUF (repack para llama.cpp); el modelo base se distribuye en formato compatible con Transformers |
+| Arquitectura | Multimodal image-text-to-text con Multi-Token Prediction (MTP) y decodificación especulativa |
+| Parametros totales | 4.326.350.848 (~4,33 B) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, IQ4_XS, IQ4_NL, Q4_K_XL, Q5_K_XL, Q6_K_XL, Q8_K_XL |
+| Idiomas soportados | Inglés (etiqueta del repo); el modelo base declara más de 90 idiomas |
+| Licencia | openrail |
+| Formato de pesos | GGUF (con archivo mmproj-bf16.gguf para la proyección multimodal) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base (tipo de transformer, numero de capas, dimensiones o datos de entrenamiento). Lo que si se documenta es que Chandra-OCR-2 es un modelo multimodal de imagen a texto disenado especificamente para comprension de documentos, con mejoras destacadas en parseo de ecuaciones matematicas, reconstruccion de tablas complejas (incluidas celdas combinadas), reconocimiento de escritura manuscrita, elementos de formulario como casillas de verificacion, layouts de documentos anchos, captioning de imagenes y extraccion de diagramas.
+La model card describe Chandra-OCR-2 como un modelo multimodal de tipo image-text-to-text que genera texto estructurado a partir de imágenes y PDF. La arquitectura concreta (transformer, híbrida, etc.) no se detalla en la información disponible, aunque el repositorio incluye un archivo de proyección multimodal (`mmproj-bf16.gguf`, 676 MB) que confirma la presencia de un codificador visual conectado a un modelo de lenguaje.
 
-La variante GGUF anade dos innovaciones tecnicas relevantes para inferencia local: por un lado, la calibracion con importance matrix (imatrix), que ajusta la cuantizacion ponderando los pesos segun su importancia para la tarea; por otro, la integracion de Multi-Token Prediction (MTP), que incorpora cabezas de prediccion adicionales en la propia arquitectura del modelo para realizar decodificacion especulativa en una sola pasada hacia adelante, acelerando la generacion sin requerir un modelo draft externo. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+La innovación técnica destacada es MTP (Multi-Token Prediction): las cuantizaciones MTP GGUF incorporan cabezas de salida adicionales dentro del modelo principal que predicen varios tokens futuros en un solo pase, integrando decodificación especulativa sin un modelo borrador externo. Las cuantizaciones IQ se generaron mediante calibración con una importance matrix (`chandra-ocr-2.imatrix.gguf`, 6,28 MB) para reducir la perplejidad. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicó RLHF o DPO.
 
 ## Capacidades
 
-- OCR de imagenes y PDFs con salida en Markdown, HTML o JSON estructurado.
-- Preservacion de layout: tablas complejas con celdas combinadas, ecuaciones matematicas, formularios con casillas, diagramas y documentos de formato ancho.
+- OCR de imágenes y PDF con salida en Markdown, HTML o JSON estructurado.
+- Preservación de layout: reconstrucción de tablas complejas, incluidas celdas combinadas.
 - Reconocimiento de escritura manuscrita.
-- Captioning de imagenes y extraccion de diagramas.
-- Procesamiento multilingue segun la model card del modelo base (90+ idiomas), aunque los metadatos de esta variante solo declaran ingles.
-- Decodificacion especulativa mediante MTP integrada en los pesos.
-- Compatibilidad con llama.cpp (llama-cli) y con transformers / text-generation-inference segun los tags.
-- No se documenta soporte explicito de tool calling, function calling ni modo agente multi-paso.
+- Análisis de ecuaciones matemáticas.
+- Detección de elementos de formulario, como casillas de verificación.
+- Extracción de diagramas y generación de descripciones de imágenes (captioning).
+- Procesamiento de documentos de layout amplio (wide-document layouts).
+- Capacidad multilingüe: el modelo base declara más de 90 idiomas.
+- Decodificación especulativa integrada mediante MTP para acelerar la inferencia local.
+- Compatibilidad con llama.cpp, llama-cli y text-generation-inference.
 
 ## Casos de uso
 
-- Digitalizacion de archivos financieros: el modelo convierte estados de cuenta, informes trimestrales y filings en Markdown o JSON estructurado, preservando tablas con celdas combinadas, lo que facilita su ingestion en bases de datos o pipelines de analisis.
-- Extraccion de datos de articulos cientificos: al soportar parseo de ecuaciones matematicas y tablas complejas, permite transformar PDFs de research papers en HTML o Markdown con formulas intactas para su indexacion en sistemas RAG.
-- Procesamiento de formularios administrativos: la deteccion de elementos como casillas de verificacion y campos de formulario lo hace adecuado para automatizar la lectura de solicitudes, encuestas y documentos oficiales escaneados.
-- Digitalizacion de escaneos historicos: el reconocimiento de escritura manuscrita y su capacidad multilingue permiten recuperar texto de archivos antiguos y convertirlo en datos semanticamente ricos.
-- Automatizacion de facturas y recibos: la salida JSON estructurada se integra directamente en flujos de contabilidad, extrayendo lineas de detalle, totales e impuestos sin post-procesado manual extenso.
-- Despliegue local en entornos con requisitos de privacidad: al estar en formato GGUF y ser ejecutable con llama.cpp, permite procesar documentos sensibles sin enviar datos a APIs externas.
-- Generacion de captions y extraccion de diagramas: util para enriquecer catalogos de imagenes tecnicas o documentacion con descripciones textuales de figuras.
+- Digitalización de expedientes financieros: el modelo convierte informes anuales y estados financieros en PDF a Markdown o JSON estructurado, preservando tablas con celdas combinadas, lo que facilita su carga en pipelines de análisis y bases de datos.
+- Extracción de datos de artículos de investigación: transforma papers con ecuaciones matemáticas y figuras en Markdown limpio, manteniendo la notación matemática y la estructura de secciones para su indexación o revisión.
+- Procesamiento de formularios multilingües: detecta casillas de verificación, campos y texto en documentos administrativos en varios idiomas, generando JSON listo para validación automática.
+- Digitalización de archivos históricos escaneados: reconoce escritura manuscrita y documentos degradados, produciendo transcripciones estructuradas para proyectos de preservación digital.
+- Automatización de flujos documentales en empresa: integrado mediante llama.cpp o TGI, convierte facturas, contratos y albaranes en datos estructurados que alimentan sistemas ERP o RPA.
+- Generación de descripciones de diagramas técnicos: extrae y describe diagramas e imágenes de documentación técnica para bases de conocimiento o asistentes internos.
+- Despliegue en entornos con recursos limitados: las variantes IQ2 e IQ3 (entre 1,68 GB y 2,26 GB) permiten ejecutar OCR de calidad razonable en equipos sin GPU dedicada o con VRAM reducida.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados en la informacion disponible corresponden al modelo base Chandra-OCR-2, no a esta variante cuantizada:
-
 | Benchmark | Resultado | Notas |
 |---|---|---|
-| olmocr | 85,9 % | SOTA declarado en la model card |
-| Puntuacion multilingue | 77,8 % | +12 % respecto a Chandra 1 |
+| olmocr | 85,9 % | Dato declarado en la model card del modelo base |
+| Puntuación multilingüe | 77,8 % | +12 % frente a Chandra 1 |
 
-No se han publicado resultados de benchmarks especificos para la variante GGUF cuantizada en la informacion disponible.
+No se han publicado en la información disponible resultados adicionales de benchmarks (MMLU, HumanEval, GSM8K u otros) ni comparativas numéricas con modelos alternativos.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible (el numero de parametros del modelo no se indica en la informacion proporcionada, por lo que no puede calcularse la huella de memoria por nivel de cuantizacion).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; al ser un GGUF ejecutable con llama.cpp, es probable que pueda correr en GPU de consumo con cuantizaciones bajas, pero no hay datos confirmados.
-- Opciones de despliegue: llama.cpp (llama-cli), transformers y text-generation-inference segun los tags del repositorio.
-- Latencia y throughput: no disponible; la model card indica que MTP acelera significativamente la inferencia local mediante decodificacion especulativa, pero sin cifras concretas.
+- VRAM estimada para inferencia: entre ~2 GB (IQ2_XXS, 1,68 GB de pesos) y ~6 GB (Q8_K_XL, 5,52 GB de pesos), más el archivo de proyección multimodal de 676 MB y el margen de contexto.
+- GPU recomendadas: cualquier GPU consumer con 6-8 GB de VRAM es suficiente para las cuantizaciones de 4 bits; para Q8 se recomienda 8 GB o más. En servidor, A100, H100 o L40S ofrecen margen sobrado.
+- Cabe en GPU consumer: sí, en tarjetas como RTX 3060 (12 GB), RTX 4060 Ti (8/16 GB) o RTX 4090 (24 GB), incluso en las cuantizaciones más grandes.
+- Opciones de despliegue: llama.cpp (llama-cli), text-generation-inference, y según la model card del base, HuggingFace Transformers y vLLM para el modelo sin cuantizar.
+- Latencia y throughput: no disponible; la variante MTP con decodificación especulativa está diseñada para acelerar la inferencia local, pero no se publican cifras concretas.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos suficientes en la informacion proporcionada para establecer una comparativa cuantitativa con alternativas. La model card menciona Chandra 1 como referencia previa (con una mejora del 12 % en puntuacion multilingue), pero no se detallan sus especificaciones ni las de otros modelos OCR comparables.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento OCR | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| chandra-ocr-2-IQ-GGUF | No disponible | No disponible | Basado en Chandra-OCR-2 (85,9 % olmocr) | openrail | Hugging Face (GGUF) |
-| Chandra 1 | No disponible | No disponible | -12 % en multilingue respecto a Chandra-OCR-2 | No disponible | No disponible |
-| Otras alternativas OCR | No disponible | No disponible | No disponible | No disponible | No disponible |
+| chandra-ocr-2-IQ-GGUF | ~4,33 B | no disponible | olmocr 85,9 %; multilingüe 77,8 % | openrail | GGUF en Hugging Face |
+| Chandra 1 | no disponible | no disponible | 12 % inferior en multilingüe según la model card | no disponible | modelo base de Datalab |
+| Alternativas OCR multimodales | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+La información disponible solo permite comparar con Chandra 1, del que se indica una mejora del 12 % en la puntuación multilingüe. No se han proporcionado datos de otros modelos OCR comparables.
 
 ## Limitaciones y advertencias
 
-- Los metadatos de esta variante solo declaran ingles como idioma, aunque la model card del modelo base afirma soporte para 90+ idiomas; conviene verificar el comportamiento multilingue en la practica.
-- Al ser una cuantizacion GGUF, es esperable cierta perdida de precision respecto al modelo base en tareas sensibles como ecuaciones o tablas densas, aunque no se documenta la magnitud.
-- No se dispone de informacion sobre sesgos del modelo, tasas de alucinacion ni limitaciones de contexto.
-- La licencia es openrail, con enlace a la licencia del modelo base; es necesario revisar sus terminos antes de uso comercial, ya que openrail puede imponer restricciones de uso.
-- El modelo esta especializado en OCR y comprension de documentos; no debe asumirse un rendimiento generalista en otras tareas de generacion de texto.
-- La informacion sobre arquitectura, parametros y requisitos de hardware es incompleta, lo que dificulta la planificacion de despliegue en produccion sin pruebas empiricas previas.
+- La etiqueta de idioma del repositorio es únicamente inglés, aunque el modelo base declara más de 90 idiomas; conviene validar el rendimiento en castellano antes de usarlo en producción.
+- Las cuantizaciones IQ2 e IQ3 presentan pérdida de calidad notable, según la propia model card; para producción se recomiendan IQ4_NL, IQ4_XS, Q4_K_XL, Q5_K_XL o Q6_K_XL.
+- Riesgo de alucinación en documentos degradados, manuscritos ambiguos o layouts muy complejos; se recomienda validación humana en flujos críticos.
+- La licencia openrail impone condiciones de uso; es necesario revisar el enlace de licencia del modelo base antes de un uso comercial.
+- No se dispone de información sobre sesgos del modelo ni sobre su comportamiento con documentos no ingleses.
+- El tamaño del repositorio (38,5 GB) incluye todas las variantes; descargar solo el archivo GGUF necesario.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/prithivMLmods/chandra-ocr-2-IQ-GGUF
 - Modelo base: https://huggingface.co/datalab-to/chandra-ocr-2
 - Licencia del modelo base: https://huggingface.co/datalab-to/chandra-ocr-2/blob/main/LICENSE
-- llama.cpp: https://github.com/ggml-org/llama.cpp

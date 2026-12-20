@@ -19,12 +19,12 @@
     "sft",
     "lora",
     "custom_code",
-    "base_model:Shrijanagain/SPEED2-V0-0B7-CPT-SFT-fp8cpt",
-    "base_model:adapter:Shrijanagain/SPEED2-V0-0B7-CPT-SFT-fp8cpt",
+    "base_model:Shrijanagain/Speed-2-Base",
+    "base_model:adapter:Shrijanagain/Speed-2-Base",
     "region:us"
   ],
   "likes": 3,
-  "downloads_30d": 2509,
+  "downloads_30d": 2402,
   "trending_score": 0,
   "parameters": 746280448,
   "parameters_human": "746.3M",
@@ -41,8 +41,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Shrijanagain/Speed-2-SFT",
+  "renamed_at": "2026-12-20T05:46:45.378Z",
   "benchmarks": [],
   "sources": []
 }

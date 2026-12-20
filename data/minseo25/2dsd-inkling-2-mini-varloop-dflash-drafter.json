@@ -5,7 +5,7 @@
   "author": "minseo25",
   "url": "https://huggingface.co/minseo25/2dsd-inkling-2-mini-varloop-dflash-drafter",
   "created_at": "2026-11-29T12:13:17.000Z",
-  "updated_at": "2026-12-14T11:56:02.000Z",
+  "updated_at": "2026-12-19T11:57:44.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -20,7 +20,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 56,
+  "downloads_30d": 70,
   "trending_score": 0,
   "parameters": 439447808,
   "parameters_human": "439.4M",

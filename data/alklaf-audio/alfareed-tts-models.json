@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "alklaf-audio/alfareed-tts-models",
+  "slug": "alklaf-audio-alfareed-tts-models",
+  "author": "alklaf-audio",
+  "url": "https://huggingface.co/alklaf-audio/alfareed-tts-models",
+  "created_at": "2026-12-20T11:14:41.000Z",
+  "updated_at": "2026-12-20T11:25:33.000Z",
+  "license": "coqui-public-model-license",
+  "license_family": "unknown",
+  "pipeline_tag": "text-to-speech",
+  "library": "audio.cpp",
+  "languages": [
+    "ar"
+  ],
+  "tags": [
+    "audio.cpp",
+    "gguf",
+    "tts",
+    "xtts-v2",
+    "text-to-speech",
+    "ar",
+    "base_model:NightPrince/Fasih-TTS-V1",
+    "base_model:quantized:NightPrince/Fasih-TTS-V1",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 434170538,
+  "parameters_human": "434.2M",
+  "storage_bytes": 964672360,
+  "storage_human": "965 MB",
+  "context_length": null,
+  "base_model": "NightPrince/Fasih-TTS-V1",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

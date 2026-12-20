@@ -2,111 +2,106 @@
 
 ## Resumen
 
-Matilda Quokka 1 es un modelo de lenguaje de 39.100 millones de parametros desarrollado por Maincode, publicado en Hugging Face bajo licencia Apache 2.0. Se trata de un transformer denso de 96 capas y 5120 dimensiones ocultas, con una longitud de contexto de 262.144 tokens y pesos en bfloat16 (78,3 GB). Su rasgo diferencial es que no se ha preentrenado desde cero, sino que es un "retrofit transformer": se ha construido ensamblando las capas frontales de un modelo Qwen de 27B con las capas traseras de otro, unidas mediante una nueva capa Relay.
+Matilda Quokka 1 es un modelo de razonamiento multimodal de 40B parámetros publicado por Maincode bajo licencia Apache 2.0. Acepta texto e imágenes como entrada y genera texto, con una ventana de contexto de 262.144 tokens. Su rasgo diferencial es que no se ha preentrenado desde cero: es un "retrofit transformer" ensamblado a partir de las capas preentrenadas de dos modelos Qwen de 27B, unidas mediante una nueva Relay layer intermedia y posteriormente entrenadas como un único modelo.
 
-El modelo esta orientado a razonamiento, matematicas, generacion de codigo y uso de herramientas, con modo de pensamiento activado por defecto y controlable mediante el parametro `reasoning_effort` (valores `low`, `medium` y `xhigh`). Segun la model card, resuelve el 71,2 % de SWE-bench Verified y obtiene una media de 88,1 en 24 benchmarks ejecutados en un mismo arnes de evaluacion.
+El modelo combina 39,10B parámetros de lenguaje con un tower de visión de 0,46B (Quokka) que convierte imágenes en tokens. La arquitectura es un transformer denso de 96 capas con un layout híbrido de atención (Gated DeltaNet y Gated Attention alternadas). Según el autor, el modelo base requirió unas 8.800 GPU-horas en AMD Instinct MI355X, entre 240 y 580 veces menos que preentrenar la misma arquitectura desde cero.
 
-Su relevancia actual reside en el enfoque de construccion: el modelo base se entreno en unas 8.800 GPU-horas sobre AMD Instinct MI355X, lo que el autor estima entre 240 y 580 veces menos que preentrenar la misma arquitectura desde cero. Ademas, el coste de inferencia por token es aproximadamente 1,48 veces el de un modelo de 27B.
+Es relevante ahora porque demuestra una vía de construcción de modelos frontera a bajo coste y porque, según los benchmarks publicados por el autor, obtiene la mejor media en matemáticas (93,8) y en código y herramientas (90,7) entre trece modelos open-weights evaluados en el mismo harness, además de un 73,8% en SWE-bench Verified.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso causal con capa Relay y atencion hibrida (Gated DeltaNet y Gated Attention) |
-| Parametros totales | 39,10B (39.098.816.256) |
+| Arquitectura | Transformer denso causal con encoder de imagen; layout híbrido 24 × (3 × (Gated DeltaNet → FFN) → 1 × (Gated Attention → FFN)) y una Relay layer entre las partes frontal y trasera |
+| Parametros totales | 39,10B (lenguaje) + 0,46B (image tower) = ~39,56B |
 | Parametros activos | No aplica (modelo denso) |
 | Longitud de contexto | 262.144 tokens |
 | Tipos de cuantizacion | No disponible (pesos publicados en bfloat16) |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (formato Hugging Face Transformers, requiere `trust_remote_code=True`) |
+| Formato de pesos | safetensors (bfloat16, 79,2 GB en total: 78,3 GB de lenguaje y 0,9 GB de image tower) |
 
-Datos adicionales de configuracion: dimension oculta de 5120, 96 capas, vocabulario de 248.320 tokens (con padding), layout oculto de 24 bloques del tipo 3 x (Gated DeltaNet -> FFN) seguidos de 1 x (Gated Attention -> FFN). Tamano del repositorio en el Hub: 122,0 GB.
+Otros datos técnicos: dimensión oculta 5120, 96 capas, vocabulario de 248.320 tokens (con padding), image tower de 27 capas ViT con parches de 16×16 donde cada grupo 2×2 de parches se convierte en un token.
 
 ## Arquitectura y entrenamiento
 
-Matilda Quokka 1 es un transformer causal de solo texto. Su arquitectura combina capas de atencion lineal del tipo Gated DeltaNet con capas de atencion clasica (Gated Attention) en una proporcion de 3 a 1 dentro de cada bloque, lo que reduce el coste de atencion en contextos largos. La innovacion estructural principal es la capa Relay, situada entre la parte frontal y la parte trasera del modelo: toma el estado oculto de la parte frontal y lo proyecta al espacio que espera la parte trasera, permitiendo que dos conjuntos de capas ya entrenados funcionen como un unico modelo.
+Matilda Quokka 1 es un transformer causal denso con un encoder de visión acoplado. El lenguaje se procesa con un layout híbrido que alterna bloques de Gated DeltaNet (atención lineal) y Gated Attention en proporción 3:1 dentro de cada uno de los 24 grupos, con FFN tras cada bloque. La construcción es un "retrofit": se toman las capas frontales de un modelo Qwen preentrenado de 27B y las capas traseras de otro, de modo que una etapa de la red se ejecuta dos veces con pesos distintos. Una Relay layer nueva mapea el estado oculto de la parte frontal al espacio esperado por la parte trasera. El image tower Quokka es el encoder de visión del modelo que aporta las capas frontales, mantenido sin cambios.
 
-El entrenamiento se organizo en cuatro fases: primero se ajusto la capa Relay para acoplar ambas partes; despues se realizo preentrenamiento continuado (midtraining) para fusionar el modelo; a continuacion, ajuste supervisado con trazas de razonamiento verificadas; y finalmente aprendizaje por refuerzo con recompensas de verificadores sobre tareas reales, incluyendo codigo agentico en sandbox. Las dos primeras fases consumieron unas 8.800 GPU-horas en AMD Instinct MI355X. No se especifica el numero de tokens de entrenamiento ni la composicion del dataset.
+El entrenamiento tuvo cuatro fases: (1) ajuste de la Relay layer para acoplar ambas partes; (2) midtraining o preentrenamiento continuado para fusionar las dos mitades en un solo modelo; (3) supervised fine-tuning con trazas de razonamiento verificadas para convertirlo en modelo de chat; y (4) reinforcement learning con recompensas de verificadores sobre tareas reales, incluido código agéntico en sandbox. Las dos primeras fases consumieron unas 8.800 GPU-horas en AMD Instinct MI355X. El autor indica que en inferencia la profundidad extra cuesta aproximadamente 1,48 veces el cómputo por token de un modelo de 27B.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-paso con modo de pensamiento activado por defecto.
-- Control del esfuerzo de razonamiento por peticion mediante `reasoning_effort` (`low`, `medium`, `xhigh`) y posibilidad de desactivar el pensamiento.
-- Matematicas de competicion y resolucion de problemas cuantitativos (AIME, HMMT, MATH-500, MGSM, TheoremQA).
-- Generacion y edicion de codigo, incluyendo tareas de ingenieria de software sobre repositorios reales.
-- Uso de herramientas y function calling (BFCL, CRUXEval).
-- Trabajo agentico en terminal y sandbox: edita y ejecuta codigo en tareas de varios pasos.
-- Contexto largo de 262.144 tokens, adecuado para repositorios y documentos extensos.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Vision y audio: no disponibles (modelo de solo texto).
+- Generación de texto con razonamiento explícito: el modo "thinking" está activado por defecto y puede desactivarse por petición; la profundidad de razonamiento se controla con `reasoning_effort` (`low`, `medium`, `xhigh`).
+- Matemáticas avanzadas: resolución de problemas de competición (AIME, HMMT), matemáticas de nivel universitario y teoremas.
+- Generación y edición de código, con resolución de incidencias sobre repositorios reales (SWE-bench Verified y SWE-bench Pro).
+- Tool calling y function calling, con un 85,8 en BFCL en el harness del autor.
+- Trabajo agéntico multi-paso: planifica, llama herramientas y ejecuta tareas de código en sandbox editando y ejecutando código (Terminal-Bench 2.1).
+- Entrada de imágenes junto a texto en conversaciones multi-turno; la salida es siempre texto.
+- Capacidades multilingües: no disponible (la model card no detalla idiomas).
+- Integración con Transformers (requiere `trust_remote_code=True`) y plugin de vLLM para servicio.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: con 262.144 tokens de contexto puede mantener conversaciones multi-turno con historial extenso y documentacion de producto adjunta, y el control de `reasoning_effort` permite rebajar la latencia en consultas simples.
-- Generacion de codigo en produccion: su rendimiento en HumanEval+ (92,7), LiveCodeBench (93,3) y CRUXEval (98,8) lo hace apto para integrarse en pipelines de CI/CD como generador de parches y tests, con tool calling para consultar el repositorio.
-- Agentes de ingenieria de software: con un 71,2 % en SWE-bench Verified y 62,9 % en SWE-bench Pro, puede resolver incidencias sobre repositorios reales editando y ejecutando codigo en un sandbox.
-- Automatizacion de terminal y tareas DevOps: su 71,2 % en Terminal-Bench 2.1 con un presupuesto de 300.000 tokens de salida lo hace adecuado para agentes que operan en entornos de linea de comandos.
-- Tutoria y resolucion de problemas matematicos: con medias de 93,8 en el bloque de matematicas (AIME 2025: 96,7; HMMT 2025: 98,3) sirve para asistencia educativa con explicaciones paso a paso.
-- Analisis de documentacion tecnica extensa: el contexto de 262.144 tokens permite cargar manuales, normativas o bases de codigo completas y hacer preguntas sobre ellas sin troceado.
-- Evaluacion cientifica asistida: GPQA Diamond de 89,0 y SciBench de 85,3 lo hacen util para responder preguntas tecnicas de dominio cientifico con verificacion posterior.
+- Resolución de incidencias en repositorios: integrado en un pipeline de CI/CD, el modelo puede recibir un issue y el contexto del repositorio, razonar sobre la causa y proponer un parche; su 73,8% en SWE-bench Verified y el entrenamiento con RL en sandbox lo hacen adecuado para tareas de ingeniería de software reales.
+- Agentes de terminal autónomos: con un presupuesto de hasta 300.000 tokens de salida, el modelo encadena comandos, edita ficheros y verifica resultados en un entorno aislado, útil para automatizar tareas de mantenimiento y migración de código.
+- Asistentes con entrada de documentos escaneados o capturas: el image tower convierte imágenes en tokens que el modelo lee junto al texto, permitiendo extraer información de diagramas, formularios o interfaces y responder preguntas sobre ellos.
+- Tutoría y verificación matemática: con un modo de razonamiento configurable (`low` a `xhigh`), puede resolver problemas de competición paso a paso y ajustar el coste de cómputo según la dificultad; su media de 93,8 en matemáticas lo respalda.
+- Atención al cliente con contexto largo: la ventana de 262.144 tokens permite mantener conversaciones multi-turno con historiales extensos o documentación completa de producto sin truncar.
+- Automatización de flujos con herramientas: el soporte de function calling (85,8 en BFCL) permite conectarlo a APIs internas para consultas, reservas o gestión de tickets, con el modelo decidiendo qué herramienta invocar y encadenando varias llamadas.
+- Análisis de código y revisión de PRs: puede leer diffs, razonar sobre el impacto de un cambio y generar comentarios técnicos o tests adicionales, aprovechando su rendimiento en CRUXEval (98,8).
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor, ejecutados en un mismo arnes con temperatura 1,0, top-p 0,95, top-k 20, pensamiento activado, hasta 64.000 tokens de salida y extraccion estricta de respuesta sin juez LLM. Porcentajes, mayor es mejor.
+Resultados publicados por el autor, ejecutados en un único harness (temperatura 1.0, top-p 0.95, top-k 20, thinking activado, hasta 64.000 tokens de salida, extracción estricta de respuesta y sin juez LLM). Porcentajes; mayor es mejor.
 
-| Benchmark | Matilda Quokka 1 | Qwen3.8-27B | Qwen3.6-27B | Qwen3.5-397B | Qwen3.5-122B | GLM-4.7 |
-|---|---|---|---|---|---|---|
-| Media matematicas (5) | 93,8 | 91,2 | 91,1 | 84,8 | 90,2 | 91,4 |
-| AIME 2025 | 96,7 | 92,9 | 92,9 | 72,1 | 92,1 | 92,1 |
-| HMMT 2025 | 98,3 | 89,6 | 89,2 | 78,8 | 86,7 | 92,9 |
-| MATH-500 | 96,0 | 97,4 | 97,6 | 95,0 | 96,8 | 97,0 |
-| MGSM | 93,7 | 92,5 | 92,3 | 92,7 | 92,3 | 92,5 |
-| TheoremQA | 84,1 | 83,5 | 83,4 | 85,5 | 83,3 | 82,5 |
-| Media codigo y herramientas (5) | 90,7 | 89,3 | 88,8 | 89,8 | 85,5 | 89,6 |
-| BFCL | 85,8 | 80,6 | 84,7 | 85,0 | 84,6 | 85,2 |
-| CRUXEval | 98,8 | 97,6 | 92,8 | 95,7 | 84,5 | 94,6 |
-| HumanEval+ | 92,7 | 95,7 | 95,7 | 95,1 | 93,9 | 94,5 |
-| LiveCodeBench | 93,3 | 89,2 | 88,4 | 90,7 | 87,3 | 90,0 |
-| MBPP+ | 82,8 | 83,6 | 82,3 | 82,5 | 77,0 | 83,9 |
-| Media ciencia y conocimiento (5) | 82,1 | 81,6 | 80,5 | 84,2 | 81,6 | 78,6 |
-| GPQA Diamond | 89,0 | 88,9 | 84,3 | 86,5 | 85,6 | 82,3 |
-| SciBench | 85,3 | 86,0 | 85,2 | 86,9 | 81,7 | 83,1 |
+| Benchmark | Matilda Quokka 1 | Qwen3.8-27B | Qwen3.6-27B | Qwen3.5-397B | Qwen3.5-122B | GLM-4.7 | Qwen4-35B-A3B | Qwen3-235B | MiMo-V2-Flash | GLM-4.6 | MiniMax-M2.5 | Nemotron-3-Super | gpt-oss-120b |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Media matemáticas (5) | 93,8 | 91,2 | 91,1 | 84,8 | 90,2 | 91,4 | 89,9 | 89,7 | 90,0 | 87,3 | 85,2 | 89,2 | 78,3 |
+| AIME 2025 | 96,7 | 92,9 | 92,9 | 72,1 | 92,1 | 92,1 | 93,3 | 91,2 | 91,7 | 90,4 | 85,8 | 87,5 | 77,9 |
+| HMMT 2025 | 98,3 | 89,6 | 89,2 | 78,8 | 86,7 | 92,9 | 86,7 | 83,3 | 87,5 | 76,7 | 70,4 | 87,1 | 49,2 |
+| MATH-500 | 96,0 | 97,4 | 97,6 | 95,0 | 96,8 | 97,0 | 93,4 | 97,4 | 97,2 | 95,2 | 93,4 | 96,6 | 90,2 |
+| MGSM | 93,7 | 92,5 | 92,3 | 92,7 | 92,3 | 92,5 | 92,8 | 92,6 | 91,7 | 92,4 | 93,0 | 91,5 | 91,4 |
+| TheoremQA | 84,1 | 83,5 | 83,4 | 85,5 | 83,3 | 82,5 | 83,5 | 83,8 | 81,9 | 81,9 | 83,3 | 83,4 | 82,9 |
+| Media código y herramientas (5) | 90,7 | 89,3 | 88,8 | 89,8 | 85,5 | 89,6 | 82,2 | 83,6 | 85,6 | 85,2 | 84,1 | 81,4 | 73,5 |
+| BFCL | 85,8 | 80,6 | 84,7 | 85,0 | 84,6 | 85,2 | 79,6 | 82,3 | 73,7 | 84,7 | 76,7 | 69,7 | 69,5 |
+| CRUXEval | 98,8 | 97,6 | 92,8 | 95,7 | 84,5 | 94,6 | 93,9 | 73,6 | 92,8 | 93,4 | 91,6 | 83,1 | 86,8 |
 
-El autor indica ademas 71,2 % en SWE-bench Verified, 71,2 % en Terminal-Bench 2.1 y 62,9 % en SWE-bench Pro. La comparativa completa del autor incluye trece modelos (entre ellos Qwen4-35B-A3B, Qwen3-235B, MiMo-V2-Flash, GLM-4.6, MiniMax-M2.5, Nemotron-3-Super y gpt-oss-120b), con una media global de 88,1 en 24 benchmarks para Matilda Quokka 1. Todos los resultados son propios del autor y no han sido replicados de forma independiente.
+Datos adicionales de la model card: 73,8% en SWE-bench Verified, 71,2% en Terminal-Bench 2.1 (presupuesto de 300.000 tokens de salida, primero de cinco modelos) y 62,9% en SWE-bench Pro (tercero de cinco). La media sobre 24 benchmarks es de 88,1, la más alta de trece modelos open-weights en el harness del autor. No se han publicado resultados de benchmarks de terceros independientes en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bfloat16: aproximadamente 80 GB solo para pesos, mas memoria para KV cache y activaciones; el repositorio completo ocupa 122,0 GB.
-- GPU recomendadas para bfloat16: H100 de 80 GB, A100 de 80 GB, AMD Instinct MI300X/MI355X. En GPUs de 80 GB puede requerir reparto entre varias unidades segun la longitud de contexto.
-- Cuantizacion: no se publican pesos cuantizados oficiales; con cuantizaciones de la comunidad (por ejemplo 4 bits) el modelo podria acercarse a configuraciones de dos RTX 4090 de 24 GB, pero no hay soporte verificado en la informacion disponible.
-- Opciones de despliegue: Transformers con `trust_remote_code=True` o el plugin de Matilda Quokka para vLLM. No se menciona soporte para llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. El autor solo indica que el coste de computo por token es aproximadamente 1,48 veces el de un modelo de 27B.
+- Pesos en bfloat16: 79,2 GB en total (78,3 GB de lenguaje y 0,9 GB de image tower). Para inferencia en precisión completa se necesita al menos una GPU con ~80 GB (H100 80GB, A100 80GB o MI355X) o repartir el modelo en varias GPU.
+- Con cuantización a 8 bits el modelo rondaría los 40 GB (estimación a partir del tamaño de pesos; no se publican cuantizaciones oficiales), lo que permitiría una única GPU de 48 GB o dos de 24 GB.
+- Con cuantización a 4 bits rondaría los 20-22 GB (estimación), encajando en una RTX 4090 de 24 GB o similar, siempre que exista soporte de cuantización para la arquitectura híbrida (con Gated DeltaNet y Relay layer), que no está confirmado.
+- GPU recomendadas: AMD Instinct MI355X (plataforma de entrenamiento), NVIDIA H100 80GB o A100 80GB para servicio en bfloat16; GPUs consumer solo con cuantización y verificación previa de compatibilidad.
+- Despliegue: Transformers con `trust_remote_code=True` o el plugin de Matilda Quokka para vLLM. No se indica soporte de llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput: no disponibles. El autor señala que la profundidad extra cuesta aproximadamente 1,48 veces el cómputo por token de un modelo de 27B.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Rendimiento relevante |
+| Modelo | Parámetros | Contexto | Licencia | Notas de rendimiento (harness del autor) |
 |---|---|---|---|---|
-| Matilda Quokka 1 | 39,1B denso | 262.144 | Apache 2.0 | Media 88,1 en 24 benchmarks; SWE-bench Verified 71,2 % |
-| Qwen3.8-27B | 27B | No disponible | No disponible | Media matematicas 91,2; codigo y herramientas 89,3 |
-| Qwen3.5-397B | 397B | No disponible | No disponible | Media ciencia 84,2; matematicas 84,8 |
-| GLM-4.7 | No disponible | No disponible | No disponible | Media matematicas 91,4; codigo y herramientas 89,6 |
+| Matilda Quokka 1 | 39,1B + 0,46B visión | 262.144 | Apache 2.0 | Media 24 benchmarks 88,1; matemáticas 93,8; código 90,7; SWE-bench Verified 73,8% |
+| Qwen3.8-27B | 27B | No disponible | No disponible | Matemáticas 91,2; código 89,3; BFCL 80,6 |
+| Qwen3.6-27B | 27B | No disponible | No disponible | Matemáticas 91,1; código 88,8; BFCL 84,7 |
+| GLM-4.7 | No disponible | No disponible | No disponible | Matemáticas 91,4; código 89,6; BFCL 85,2 |
+| Qwen3.5-397B | 397B | No disponible | No disponible | Matemáticas 84,8; código 89,8; BFCL 85,0 |
 
-Frente a los modelos Qwen de 27B, Matilda Quokka 1 ofrece mas profundidad (96 capas frente a la arquitectura de 27B) y un contexto de 262.144 tokens, con ventajas en matematicas y en tareas agenticas, a cambio de un coste de inferencia 1,48 veces mayor. Frente a modelos mucho mas grandes como Qwen3.5-397B, el modelo de Maincode compite en matematicas y codigo con una huella de parametros muy inferior. La comparativa procede integramente del arnes del autor.
+Frente a los modelos de 27B de los que hereda capas, Quokka añade multimodalidad, una ventana de 262.144 tokens y ventajas consistentes en matemáticas y código a cambio de un coste de inferencia ~1,48 veces mayor por token. Frente a modelos mucho mayores como Qwen3.5-397B, obtiene mejores medias en matemáticas y código con una décima parte de los parámetros. La información disponible no detalla contexto ni licencia de los modelos comparados.
 
 ## Limitaciones y advertencias
 
-- Modelo de solo texto: no soporta vision ni audio.
-- Idiomas soportados no documentados; no hay garantia de calidad multilingue fuera del ingles.
-- Todos los benchmarks son del autor, ejecutados en un unico arnes; no hay evaluaciones independientes.
-- Riesgo de alucinacion inherente a los modelos de razonamiento; el modo de pensamiento activado por defecto incrementa el consumo de tokens y la latencia.
-- Requiere `trust_remote_code=True` o un plugin especifico de vLLM, lo que implica ejecutar codigo personalizado del repositorio.
-- No se publican pesos cuantizados oficiales ni soporte documentado para llama.cpp, Ollama o TGI, lo que limita el despliegue en hardware de consumo.
-- El modelo se construye a partir de capas de modelos Qwen preentrenados; la model card no detalla obligaciones adicionales derivadas de ello, aunque la licencia declarada es Apache 2.0.
-- El repositorio tiene solo 2 descargas y 1 like en el momento de la consulta: no existe validacion de la comunidad.
-- La fecha de creacion del repositorio (diciembre de 2026) es posterior a la informacion disponible del resto del ecosistema; conviene verificar la vigencia de los datos antes de usarlo en produccion.
+- Todos los benchmarks son del propio autor, ejecutados en un único harness y sin juez LLM; no hay verificación independiente en la información disponible.
+- La model card no detalla los idiomas soportados, por lo que el rendimiento fuera del inglés (y del multilingüe que implique MGSM) no está documentado.
+- Riesgo de alucinación estándar en modelos de razonamiento; el modo thinking activado por defecto incrementa el coste y la latencia, y conviene desactivarlo o rebajar `reasoning_effort` en tareas simples.
+- Requiere `trust_remote_code=True` o un plugin específico de vLLM: la arquitectura híbrida con Gated DeltaNet y Relay layer puede no funcionar en runtimes estándar ni en herramientas de cuantización habituales.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones de los modelos Qwen de los que proceden las capas, ya que la información disponible no detalla sus licencias.
+- El tamaño en bfloat16 (79,2 GB) exige hardware de gama alta; no hay cuantizaciones oficiales publicadas.
+- La entrada de imagen solo produce salida de texto; no hay generación de imágenes ni de audio.
+- No se publican datos de sesgos, seguridad ni evaluaciones de red-teaming.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Maincode/Matilda-Quokka-1-40B
-- Paper, blog, repositorio de codigo o demo: no disponibles en la informacion proporcionada.
+- Banner de la model card: https://cdn-uploads.huggingface.co/production/uploads/6aa9440959f763ca569102fb/5aCmmva61Lf0UbpQ2dMwe.png
+- No se han encontrado otros enlaces (paper, blog, repositorio o demo) en la información proporcionada.

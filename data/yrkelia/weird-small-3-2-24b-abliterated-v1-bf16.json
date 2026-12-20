@@ -42,8 +42,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Yrkelia/Weird-Small-1.5-3.2-24B-Abliterated-v1-bf16",
+  "renamed_at": "2026-12-20T06:37:43.348Z",
   "benchmarks": [],
   "sources": []
 }

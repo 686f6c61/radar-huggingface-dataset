@@ -5,7 +5,7 @@
   "author": "open-edge-platform",
   "url": "https://huggingface.co/open-edge-platform/qwen3-vl-2B-instruct-int4-ov-dls",
   "created_at": "2026-11-19T08:30:24.000Z",
-  "updated_at": "2026-11-19T11:24:16.000Z",
+  "updated_at": "2026-12-14T21:18:01.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -23,7 +23,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 27,
+  "downloads_30d": 40,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

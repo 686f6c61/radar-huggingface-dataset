@@ -2,103 +2,89 @@
 
 ## Resumen
 
-PulseMind-72B-i1-GGUF es la versión cuantizada en formato GGUF del modelo PulseMind-72B, desarrollado originalmente por AQ-MedAI y convertido por mradermacher. Se trata de un modelo de lenguaje de 72.706.203.648 parámetros (aproximadamente 72,7 mil millones) orientado al dominio médico, con capacidades multimodales (procesamiento de imágenes médicas y generación de informes), razonamiento clínico y diagnóstico asistido. El modelo está afinado mediante aprendizaje por refuerzo y optimización de preferencias, y está diseñado para conversaciones multi-turno en contextos de consulta médica.
+PulseMind-72B-i1-GGUF es la version cuantizada en formato GGUF del modelo PulseMind-72B, desarrollado por AQ-MedAI y cuantizado por mradermacher. Se trata de un modelo multimodal de 72.706.203.648 parametros (aproximadamente 72,7 mil millones) orientado al ambito medico y clinico, con capacidades declaradas de diagnostico clinico, razonamiento clinico, consulta multi-turno, procesamiento de imagenes medicas y generacion de informes. El modelo base esta publicado bajo licencia MIT y soporta unicamente el idioma ingles.
 
-La relevancia de esta ficha radica en que la versión GGUF permite desplegar un modelo médico de gran tamano en hardware de consumo o en servidores con GPU modesta, algo inviable con los pesos originales en safetensors (el repo base ocupa 850,3 GB). mradermacher ofrece un espectro amplio de cuantizaciones (desde IQ1_S de 22,8 GB hasta Q6_K de 64,4 GB), lo que permite ajustar el equilibrio entre calidad y requisitos de memoria.
+La relevancia de esta ficha radica en que ofrece una via practica de despliegue local de un modelo medico de gran tamano mediante cuantizacion GGUF con tecnicas de imatrix (importancia matricial), lo que permite ejecutar el modelo en hardware de consumo o en servidores con VRAM limitada. El repositorio incluye 25 variantes de cuantizacion que abarcan desde IQ1_S (22,8 GB) hasta Q6_K (64,4 GB), lo que facilita adaptar el equilibrio entre calidad y requisitos de memoria.
 
-El modelo está publicado bajo licencia MIT y declara soporte únicamente para inglés. Su pipeline declarado es reinforcement-learning, y entre sus etiquetas figuran medical, multimodal, clinical-diagnosis, clinical-reasoning, multi-turn, consultation, medical-images y report-generation. No se dispone de información pública sobre la longitud de contexto, la composición del dataset de entrenamiento ni resultados de benchmarks en la información proporcionada.
+El pipeline declarado es reinforcement-learning, lo que sugiere que el modelo base fue ajustado mediante tecnicas de aprendizaje por refuerzo y optimizacion de preferencias, aunque la model card no proporciona detalles sobre el proceso de entrenamiento, la arquitectura interna ni los datos utilizados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo transformer de 72,7B parámetros; detalles de arquitectura no publicados en la información disponible) |
-| Parametros totales | 72.706.203.648 (≈72,7B) |
+| Arquitectura | no disponible (el pipeline declarado es reinforcement-learning; no se especifica la arquitectura del transformer) |
+| Parametros totales | 72.706.203.648 (aproximadamente 72,7 mil millones) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K_S, i1-Q2_K, i1-IQ3_XXS, i1-IQ3_XS, i1-IQ3_S, i1-Q3_K_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-Q4_1, i1-Q4_K_M, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K (además de un fichero imatrix) |
-| Idiomas soportados | en (inglés) |
+| Tipos de cuantizacion | GGUF con cuantizaciones i1 (imatrix): IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, IQ3_XS, IQ3_S, Q3_K_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_K_S, Q4_1, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K; versiones estaticas en el repositorio PulseMind-72B-GGUF |
+| Idiomas soportados | ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | GGUF (cuantizaciones i1, generadas con imatrix); el modelo base está en safetensors |
+| Formato de pesos | GGUF (archivos divididos por tipo de cuantizacion); el modelo base esta en formato transformers/safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de detalles publicados sobre la arquitectura interna del modelo base AQ-MedAI/PulseMind-72B en la información proporcionada. Por el tamano (72,7B parámetros) y el pipeline declarado (reinforcement-learning), se trata de un modelo de gran escala afinado con técnicas de aprendizaje por refuerzo y optimización de preferencias (preference-optimization), orientado a tareas médicas. Las etiquetas indican que el modelo es multimodal (procesa imágenes médicas) y que está especializado en razonamiento clínico, diagnóstico y generación de informes.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo base PulseMind-72B. Los metadatos indican que es un modelo multimodal (etiqueta "multimodal" y "medical-images") y que el pipeline es de reinforcement-learning, con etiquetas adicionales de "preference-optimization", lo que apunta a un ajuste mediante RLHF o DPO tras el entrenamiento base. El numero de parametros (72,7 mil millones) es consistente con un transformer denso de gran tamano, aunque no se confirma si emplea atencion estandar o alguna variante.
 
-La versión aquí descrita es una cuantización GGUF realizada por mradermacher utilizando cuantización ponderada con fichero imatrix (i1), lo que mejora la calidad respecto a cuantizaciones estáticas equivalentes en tamano. El autor también publica cuantizaciones estáticas en el repositorio mradermacher/PulseMind-72B-GGUF. No se especifican el número de tokens de entrenamiento, la composición del dataset ni los detalles del proceso de RLHF/DPO en la información disponible.
+La model card del repositorio cuantizado no incluye informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni innovaciones tecnicas como decodificacion especulativa o atencion lineal. La cuantizacion se realizo con tecnicas de imatrix (importancia matricial), que ponderan los tensores segun su relevancia para reducir la perdida de calidad en cuantizaciones agresivas. El repositorio incluye el archivo imatrix (0,1 GB) para que los usuarios puedan generar sus propias cuantizaciones.
 
 ## Capacidades
 
-- Generación de texto y razonamiento clínico en inglés.
-- Procesamiento multimodal de imágenes médicas (etiqueta medical-images).
-- Diagnóstico clínico asistido (clinical-diagnosis).
-- Razonamiento clínico multi-paso (clinical-reasoning).
-- Conversaciones multi-turno en contextos de consulta médica (multi-turn, consultation).
-- Generación de informes médicos (report-generation).
-- Afinado mediante aprendizaje por refuerzo y optimización de preferencias.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y multi-step reasoning: no confirmado explícitamente; el razonamiento clínico multi-paso está etiquetado, pero no se detalla soporte de agentes.
-- Capacidades multilingües: solo inglés declarado.
-- Modo thinking, audio u otras capacidades especiales: no disponible.
+- Generacion de texto en ingles con enfoque en dominio medico y clinico.
+- Razonamiento clinico y diagnostico clinico (segun las etiquetas del modelo).
+- Procesamiento de imagenes medicas (modelo multimodal; los archivos mmproj, si existen, estan en el repositorio estatico PulseMind-72B-GGUF).
+- Generacion de informes clinicos a partir de consultas o imagenes.
+- Conversacion multi-turno para consultas medicas.
+- Ajuste mediante aprendizaje por refuerzo y optimizacion de preferencias (pipeline reinforcement-learning).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: limitadas al ingles segun los metadatos.
+- Modo de razonamiento (thinking): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistencia al diagnóstico por imagen: el modelo puede recibir imágenes médicas y generar descripciones y diagnósticos preliminares, gracias a su naturaleza multimodal y a su afinado específico en clinical-diagnosis.
-- Generación automática de informes radiológicos: a partir de hallazgos e imágenes, el modelo redacta informes estructurados en inglés, aprovechando la etiqueta report-generation.
-- Segunda opinión clínica en consulta: el modelo mantiene conversaciones multi-turno con el profesional sanitario para contrastar hipótesis diagnósticas, apoyándose en su entrenamiento con RL y optimización de preferencias.
-- Triage y anamnesis asistida: puede gestionar diálogos de consulta estructurados para recoger síntomas y antecedentes antes de la revisión humana, gracias a la etiqueta consultation y multi-turn.
-- Formación médica y simulación de casos: sirve como motor de casos clínicos interactivos donde el estudiante practica razonamiento diagnóstico con retroalimentación del modelo.
-- Investigación en NLP clínico: permite experimentar con razonamiento clínico y evaluación de modelos médicos en inglés, desplegable localmente en formato GGUF con llama.cpp u Ollama.
-- Procesamiento por lotes de documentación clínica en servidores con GPU modesta: las cuantizaciones Q4_K_M (47,5 GB) permiten ejecutar el modelo en una sola GPU de 48 GB o en configuraciones multi-GPU consumer.
+- Asistencia al diagnostico clinico: el modelo puede analizar descripciones de sintomas e imagenes medicas para generar hipotesis diagnosticas preliminares, aprovechando sus capacidades multimodales y de razonamiento clinico declaradas. Su uso seria como apoyo a profesionales sanitarios, nunca como sustituto.
+- Generacion automatica de informes medicos: a partir de imagenes (radiografias, resonancias) y notas de consulta, el modelo puede redactar borradores de informes estructurados, reduciendo el tiempo de documentacion del personal clinico.
+- Chatbot de consulta medica multi-turno: gracias a su soporte de conversacion multi-turno, puede gestionar dialogos con pacientes para recopilar sintomas y antecedentes antes de derivar a un profesional, siempre con supervision humana.
+- Formacion medica y simulacion de casos: el modelo puede generar escenarios clinicos realistas y preguntas de evaluacion para estudiantes de medicina, aprovechando su conocimiento del dominio.
+- Investigacion y revision de literatura clinica: puede resumir y extraer informacion de textos medicos en ingles, aunque con las cautelas propias de un modelo de lenguaje.
+- Despliegue local en entornos con requisitos de privacidad: al estar disponible en GGUF, puede ejecutarse en infraestructura propia sin enviar datos de pacientes a servicios en la nube, lo que facilita el cumplimiento de normativas de proteccion de datos.
+- Integracion en pipelines de triaje: el modelo puede clasificar consultas por urgencia y extraer entidades clinicas relevantes para sistemas de gestion hospitalaria.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia según cuantización (tamano de fichero aproximado, más overhead de contexto y KV cache):
-  - i1-IQ1_S: 22,8 GB
-  - i1-IQ2_M: 29,4 GB
-  - i1-IQ3_S: 34,6 GB
-  - i1-IQ4_XS: 39,8 GB
-  - i1-Q4_K_S: 44,0 GB
-  - i1-Q4_K_M: 47,5 GB
-  - i1-Q5_K_M: 54,5 GB
-  - i1-Q6_K: 64,4 GB
-- GPU recomendadas: para Q4_K_M o Q5_K_M se recomienda una A100 80 GB, H100 80 GB o dos RTX 4090 (24 GB cada una) en configuración multi-GPU. Para Q6_K, una A100/H100 de 80 GB o dos GPUs de 48 GB.
-- ¿Cabe en consumer GPU? Las cuantizaciones más bajas (IQ1_S, IQ2_M) caben en una RTX 4090 de 24 GB, aunque con pérdida de calidad notable. Las cuantizaciones Q3 y Q4 requieren 32-48 GB, por lo que necesitan dos RTX 4090 o una RTX A6000 de 48 GB.
-- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF. Para los pesos originales en safetensors se requeriría vLLM o TGI con múltiples GPUs de 80 GB.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia (segun el archivo GGUF elegido): desde aproximadamente 23-30 GB para cuantizaciones IQ1/IQ2, 32-40 GB para IQ3, 40-48 GB para IQ4/Q4, 51-55 GB para Q5 y 64 GB para Q6_K. Hay que anadir memoria adicional para el contexto KV y, en su caso, los archivos mmproj del modelo de vision.
+- GPU recomendadas: para cuantizaciones Q4_K_M (47,5 GB) o superiores se requiere una GPU con 48-80 GB de VRAM (A100 80GB, H100 80GB, A6000 48GB). Para cuantizaciones IQ2/IQ3 (25-40 GB) pueden usarse GPUs de 40-48 GB o configuraciones multi-GPU.
+- Cabe en GPU de consumo: las cuantizaciones mas agresivas (IQ1_S de 22,8 GB, IQ2_XXS de 25,6 GB) pueden caber en configuraciones con 24 GB de VRAM (RTX 3090/4090) solo si se deja margen para el contexto; en la practica, con 24 GB conviene usar cuantizaciones IQ1 o descargar capas a CPU mediante offloading.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y otros runners compatibles con GGUF; el repositorio indica endpoints_compatible. Para el modelo base en transformers puede usarse vLLM o TGI, aunque esta ficha se centra en la version GGUF.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la información proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable. Como referencia cualitativa, este modelo se posiciona en la categoría de modelos médicos de gran escala (≈72B) con capacidades multimodales, un nicho en el que existen alternativas como Med-PaLM 2 (Google, no open source) o Meditron-70B (EPFL, open source), pero no se dispone de datos de rendimiento comparables en esta ficha.
+No se dispone de datos de benchmarks ni de modelos comparables explicitamente referenciados en la informacion proporcionada. Como referencia estructural, el modelo comparte tamano (aproximadamente 72,7 mil millones de parametros) con la familia Llama-2-70B y sus derivados medicos, pero no se han proporcionado metricas que permitan una comparacion rigurosa.
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Multimodal |
+| Modelo | Parametros | Contexto | Licencia | Formato GGUF | Datos de rendimiento |
 |---|---|---|---|---|---|
-| PulseMind-72B (este) | 72,7B | no disponible | MIT | GGUF / safetensors | Sí (etiqueta) |
-| Meditron-70B | 70B | no disponible | Llama 2 (uso restringido) | safetensors / GGUF | No |
-| Med-PaLM 2 | no disponible | no disponible | propietaria | API | Sí |
+| PulseMind-72B-i1-GGUF | 72,7B | no disponible | MIT | Si (i1 imatrix) | no disponible |
+| Modelos comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El modelo solo declara soporte de inglés; no se garantiza un rendimiento adecuado en castellano u otros idiomas.
-- No se han publicado benchmarks ni evaluaciones clínicas en la información disponible, por lo que no hay evidencia cuantitativa de su precisión diagnóstica.
-- Riesgo de alucinación inherente a los modelos de lenguaje; en dominio médico esto es especialmente crítico y requiere supervisión humana obligatoria.
-- Las cuantizaciones de baja precisión (IQ1, IQ2, Q2_K) degradan notablemente la calidad; el propio autor las etiqueta como "for the desperate" o "very low quality".
-- La licencia MIT permite uso comercial, pero el modelo no debe considerarse un dispositivo médico ni sustituir el juicio clínico profesional.
-- Sesgos conocidos: no disponibles en la información proporcionada; cabe esperar sesgos derivados de los datos de entrenamiento médicos, no documentados.
-- Limitaciones de contexto: la longitud de contexto no está publicada, lo que impide planificar despliegues con documentos largos.
-- El repo base ocupa 850,3 GB, lo que dificulta el despliegue sin cuantización; las versiones GGUF son la vía práctica para producción en hardware limitado.
-- No se confirma soporte de tool calling ni de agentes, lo que limita su integración en pipelines automatizados complejos.
+- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible; al ser un modelo entrenado principalmente en ingles y en dominio medico, es previsible un sesgo hacia poblaciones y practicas clinicas occidentales.
+- Riesgo de alucinacion: como todo modelo de lenguaje, puede generar informacion clinica incorrecta o inventada; en un contexto medico esto es especialmente critico y exige supervision profesional.
+- Limitaciones de contexto o idioma: el modelo solo soporta ingles; no se especifica la longitud de contexto, lo que impide planificar aplicaciones con documentos largos.
+- Restricciones de licencia: la licencia MIT permite uso comercial, pero el uso en ambito clinico esta sujeto a normativas sanitarias (por ejemplo, regulacion de dispositivos medicos en la UE) que no cubre la licencia.
+- Caveats para produccion: las cuantizaciones muy agresivas (IQ1, IQ2) degradan la calidad; la model card recomienda Q4_K_M como opcion rapida y recomendada. El modelo es multimodal, pero los archivos mmproj estan en el repositorio estatico, no en el de imatrix. No hay informacion sobre el proceso de entrenamiento ni validacion clinica, por lo que no debe usarse como herramienta diagnostica autonoma.
 
 ## Enlaces
 
-- Repositorio Hugging Face (esta versión GGUF): https://huggingface.co/mradermacher/PulseMind-72B-i1-GGUF
+- Repositorio Hugging Face (cuantizaciones imatrix): https://huggingface.co/mradermacher/PulseMind-72B-i1-GGUF
+- Repositorio de cuantizaciones estaticas: https://huggingface.co/mradermacher/PulseMind-72B-GGUF
 - Modelo base: https://huggingface.co/AQ-MedAI/PulseMind-72B
-- Cuantizaciones estáticas: https://huggingface.co/mradermacher/PulseMind-72B-GGUF
-- Página de descargas del autor: https://hf.tst.eu/model#PulseMind-72B-i1-GGUF
-- FAQ y solicitudes de modelos de mradermacher: https://huggingface.co/mradermacher/model_requests
-- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Análisis de tipos de cuantización (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Pagina de descarga del cuantizador: https://hf.tst.eu/model#PulseMind-72B-i1-GGUF
+- FAQ y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Grafica comparativa de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

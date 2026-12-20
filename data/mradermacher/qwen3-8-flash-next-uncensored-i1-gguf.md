@@ -2,52 +2,51 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-Uncensored-i1-GGUF es una distribucion de cuantizaciones GGUF generadas por mradermacher a partir del modelo orcarouter/Qwen3.8-Flash-Next-Uncensored, una variante "abliterated" (sin las capas de rechazo del alineamiento original) de un modelo de la familia Qwen con arquitectura MoE y capacidades vision-language. El modelo base cuenta con 176.943.899.520 parametros totales, lo que lo situa en la categoria de modelos de gran escala, y esta etiquetado como compatible con function calling, razonamiento, MTP (multi-token prediction) y vision. La licencia declarada es Apache 2.0 y los idiomas soportados son ingles y chino.
+Qwen3.8-Flash-Next-Uncensored-i1-GGUF es una coleccion de cuantizaciones GGUF, generadas por mradermacher con el metodo imatrix, del modelo orcarouter/Qwen3.8-Flash-Next-Uncensored. El modelo base es una variante "abliterated" (sin las capas de rechazo habituales) de la familia Qwen Flash-Next, con arquitectura MoE y capacidad vision-language, orientada a tareas de red teaming, razonamiento, function calling y generacion de codigo.
 
-El interes de esta publicacion reside en que mradermacher ofrece un conjunto amplio de cuantizaciones con imatrix (Q2_K hasta Q6_K, incluyendo variantes IQ), lo que permite ejecutar un modelo de casi 177.000 millones de parametros en hardware de consumo o en servidores con VRAM limitada, a costa de perdida de calidad en los niveles mas agresivos. El repositorio ocupa 1508,1 GB en total y las cuantizaciones de mayor tamano estan divididas en partes (part1of3, part2of3, part3of3) para facilitar la descarga.
+El repositorio ofrece 23 cuantizaciones distintas (desde i1-Q2_K de 80,5 GB hasta i1-Q5_K_M de 127,8 GB, mas el fichero imatrix de 0,7 GB), lo que permite desplegar el modelo en configuraciones de VRAM muy distintas. El modelo completo tiene 176.943.899.520 parametros segun los metadatos del Hub, lo que lo situa en la categoria de modelos MoE de gran escala. Su licencia es qwen-community-1.0 y solo declara soporte para ingles y chino.
 
-Es relevante ahora porque combina tres tendencias: modelos MoE de gran escala con contexto y capacidades multimodales, la practica del "abliteration" para eliminar restricciones de contenido (orientada a red-teaming y evaluacion de seguridad), y el ecosistema GGUF que democratiza el despliegue local. No obstante, la informacion publicada sobre arquitectura interna, datos de entrenamiento y benchmarks es practicamente inexistente en la model card.
+La relevancia actual del modelo radica en su combinacion de tres factores poco frecuentes: una variante sin censura para investigacion de seguridad, soporte multimodal (vision) y cuantizaciones GGUF listas para usar en llama.cpp u Ollama, lo que facilita su evaluacion en entornos locales o de laboratorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture of experts) segun tags; detalles de capas y expertos no disponibles |
-| Parametros totales | 176.943.899.520 |
+| Arquitectura | MoE (mixture of experts), vision-language, con soporte de MTP (multi-token prediction) |
+| Parametros totales | 176.943.899.520 (~176,9 mil millones) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | i1-Q2_K, i1-Q3_K_S, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_1, i1-Q4_K_S, i1-Q4_K_M, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K, i1-IQ2_M, i1-IQ2_S, i1-IQ2_XS, i1-IQ2_XXS, i1-IQ1_M, i1-IQ1_S, i1-IQ3_XS, i1-IQ3_XXS, i1-IQ4_NL, i1-Q2_K_S, i1-Q3_K_S, i1-IQ3_XXS, i1-Q4_K_M, i1-Q5_K_M, i1-Q6_K (lista completa segun tags del repo) |
+| Tipos de cuantizacion | i1-Q2_K, i1-Q3_K_S, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_1, i1-Q4_K_S, i1-Q4_K_M, i1-Q5_K_S, i1-Q5_K_M (mas fichero imatrix) |
 | Idiomas soportados | en, zh |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (cuantizado con imatrix); el modelo base en safetensors/bf16 |
+| Licencia | qwen-community-1.0 (etiquetada como "other" en el Hub) |
+| Formato de pesos | GGUF (cuantizaciones i1/imatrix); modelo base en bf16 segun etiquetas |
 
 ## Arquitectura y entrenamiento
 
-Segun los tags del repositorio, el modelo base emplea una arquitectura MoE (mixture of experts) con capacidades vision-language, function calling, razonamiento y MTP (multi-token prediction). El tag "mtp" sugiere soporte de decodificacion multi-token, una tecnica de aceleracion de inferencia que predice varios tokens por paso. El tag "abliterated" indica que el modelo base fue sometido a un proceso de abliteration, que elimina direcciones de activacion asociadas al rechazo de contenido, produciendo una variante "uncensored" orientada a red-teaming y evaluacion de seguridad (tags ai-red-team, red-teaming).
+El modelo base es un transformer de tipo mixture of experts con capacidad vision-language, segun las etiquetas del repositorio (moe, vision-language, mtp, bf16). La etiqueta mtp indica soporte de multi-token prediction, tecnica de decodificacion especulativa que predice varios tokens por paso para reducir la latencia de generacion. Las etiquetas abliterated y uncensored indican que el modelo ha sido sometido a un proceso de abliteracion (eliminacion de la direccion de rechazo en el espacio de activaciones) para reducir los comportamientos de negativa, y que posteriormente ha recibido post-training y fine-tuning orientado a red teaming.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF, DPO o post-training especificas. Tampoco se detalla el numero de expertos, el tamano de cada experto ni la longitud de contexto nativa. El proceso de cuantizacion realizado por mradermacher utiliza ficheros imatrix (importancia matrix) para mejorar la calidad de las cuantizaciones de baja precision, y las cuantizaciones de mayor tamano se dividen en tres partes.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. Las cuantizaciones de este repositorio se han generado con el metodo imatrix (importancia matricial) de mradermacher, lo que permite obtener cuantizaciones de baja precision con mejor calidad que las cuantizaciones estaticas equivalentes. Existe tambien un repositorio hermano con cuantizaciones estaticas (Qwen3.8-Flash-Next-Uncensored-GGUF) que incluye los ficheros mmproj necesarios para la parte de vision.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles y chino.
-- Razonamiento multi-paso (tag "reasoning").
-- Capacidades vision-language (procesamiento de imagenes junto a texto).
-- Function calling / tool calling (tag "function-calling").
-- Soporte de agentes y razonamiento multi-paso segun los tags del repositorio.
-- MTP (multi-token prediction) como mecanismo de aceleracion de inferencia.
-- Variante "uncensored"/abliterated: responde sin las capas de rechazo del modelo original, lo que la hace util para red-teaming y evaluacion de seguridad.
-- Cuantizaciones disponibles desde ~80 GB (i1-Q2_K) hasta niveles superiores, con opcion de ejecucion en llama.cpp y compatibles.
-- Endpoints compatibles (tag endpoints_compatible).
+- Generacion de texto y razonamiento multi-paso, con soporte de modo de razonamiento (etiquetas think segun la model card del autor).
+- Capacidad vision-language: procesamiento de imagenes junto con texto (los ficheros mmproj se distribuyen en el repositorio de cuantizaciones estaticas).
+- Function calling y tool calling, segun las etiquetas del modelo.
+- Soporte de agentes y razonamiento multi-paso.
+- Generacion de codigo y matematicas (etiquetas reasoning y function-calling).
+- Capacidades multilingues limitadas a ingles y chino.
+- Variante uncensored/abliterated orientada a red teaming y evaluacion de seguridad de IA.
+- Multi-token prediction (MTP) para acelerar la decodificacion.
 
 ## Casos de uso
 
-- Red-teaming y evaluacion de seguridad: el modelo abliterated permite generar respuestas que el modelo original rechazaria, lo que sirve para construir conjuntos de pruebas adversarios y evaluar filtros de seguridad en pipelines de moderacion.
-- Investigacion sobre alineamiento: comparar el comportamiento del modelo base frente a la variante abliterated para estudiar que direcciones de activacion codifican el rechazo y como afecta al rendimiento general.
-- Despliegue local de un modelo de gran escala: las cuantizaciones i1-Q4_K_M (~119,3 GB) e i1-Q5_K_M (~134,2 GB) permiten ejecutar un modelo de ~177.000 millones de parametros en servidores con varias GPUs o en configuraciones con RAM abundante mediante llama.cpp.
-- Procesamiento de documentos con imagenes: gracias a las capacidades vision-language, se puede usar para extraer informacion de capturas, diagramas o PDFs escaneados en flujos de ingestion de datos.
-- Asistentes conversacionales multilingues en ingles y chino: util para productos dirigidos a esos dos mercados, con soporte de function calling para integracion con APIs externas.
-- Generacion asistida en pipelines de CI/CD: el soporte de tool calling y razonamiento permite integrarlo en agentes que consultan repositorios, ejecutan tests o generan parches, siempre con supervision humana.
-- Experimentacion con MTP: evaluar el impacto de la decodificacion multi-token en latencia y throughput sobre hardware concreto.
+- Red teaming y evaluacion de seguridad: el modelo, al estar abliterated, permite generar contenido que los modelos alineados rechazan, lo que lo hace util para construir conjuntos de pruebas adversarios y evaluar filtros de seguridad de otros sistemas.
+- Investigacion academica sobre alineacion: comparar las respuestas de la variante uncensored con las de la variante alineada del mismo modelo base permite aislar el efecto de las capas de rechazo en el comportamiento.
+- Analisis de imagenes con descripcion en ingles o chino: la capacidad vision-language permite tareas de captioning, extraccion de informacion de documentos escaneados y respuesta a preguntas visuales en esos dos idiomas.
+- Asistente de codigo en entornos controlados: con function calling y razonamiento multi-paso, puede integrarse en pipelines de desarrollo para generacion y revision de codigo, siempre que el licenciamiento y la politica de uso lo permitan.
+- Despliegue local en estaciones de trabajo de gama alta: las cuantizaciones i1-Q3_K_M (94,2 GB) o i1-IQ4_XS (97,6 GB) permiten ejecutar el modelo en equipos con 128 GB de RAM o VRAM combinada, usando llama.cpp u Ollama.
+- Experimentacion con arquitecturas MoE y MTP: util para investigadores que quieran medir el impacto de la cuantizacion imatrix en un MoE de ~177 mil millones de parametros y evaluar el rendimiento de la decodificacion especulativa con MTP.
+- Generacion de datos sinteticos multilingues (en/zh) para fine-tuning de modelos mas pequenos en dominios donde se necesita diversidad de respuestas sin restricciones de contenido.
 
 ## Benchmarks y rendimiento
 
@@ -55,37 +54,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada segun cuantizacion: i1-Q2_K ~80,5 GB; i1-IQ3_S ~89,0 GB; i1-Q4_K_S ~111,9 GB; i1-Q4_K_M ~119,3 GB; i1-Q5_K_M ~134,2 GB. Los tamanos superiores requieren agregar overhead de contexto KV cache.
-- No cabe en ninguna GPU de consumo individual (RTX 4090 con 24 GB, RTX 5090 con 32 GB). Requiere multiples GPUs o configuracion con RAM del sistema y offload parcial.
-- GPUs recomendadas: configuraciones multi-GPU con A100 80 GB, H100 80 GB o L40S; para cuantizaciones bajas, 2x A100 80 GB o 4x RTX 4090 podrian ser viables con offload.
-- Opciones de despliegue: llama.cpp (formato nativo GGUF), Ollama (si se importa el GGUF), y servidores compatibles con GGUF. vLLM y TGI no soportan GGUF de forma nativa para este tamano sin conversion.
-- Latencia y throughput: no disponibles. La presencia de MTP podria mejorar el throughput, pero no se han publicado mediciones.
+- VRAM estimada para inferencia: entre 80,5 GB (i1-Q2_K) y 127,8 GB (i1-Q5_K_M) solo para los pesos; hay que anadir el espacio del contexto KV cache y, si se usa vision, los ficheros mmproj.
+- GPU recomendadas: configuraciones multi-GPU con A100 80 GB (2 unidades para Q4_K_M), H100 80 GB (2 unidades) o H200; para las cuantizaciones mas bajas (Q2_K, IQ3_S) puede ser suficiente una unica A100/H100 de 80 GB con contexto corto.
+- No cabe en GPUs de consumo (RTX 4090 de 24 GB, RTX 3090 de 24 GB) de forma completa; seria necesario offloading a RAM del sistema, con la penalizacion de latencia correspondiente.
+- Opciones de despliegue: llama.cpp (soporte nativo de GGUF e imatrix), Ollama (importando el GGUF), y servidores compatibles con la API de OpenAI mediante llama.cpp server; las cuantizaciones estan etiquetadas como endpoints_compatible.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Qwen3.8-Flash-Next-Uncensored-i1-GGUF (este) | 176,9 B | no disponible | Apache 2.0 | GGUF | Abliterated, MoE, vision, MTP |
-| Qwen3.8-Flash-Next-Uncensored (base) | 176,9 B | no disponible | Apache 2.0 | safetensors/bf16 | Version sin cuantizar del mismo modelo |
-| Qwen3.8-Flash-Next-Uncensored-GGUF (static quants) | 176,9 B | no disponible | Apache 2.0 | GGUF | Cuantizaciones estaticas del mismo modelo por mradermacher |
-| Modelos Qwen de gran escala comparables | no disponible | no disponible | no disponible | no disponible | No se dispone de datos de benchmarks para comparar |
+| Qwen3.8-Flash-Next-Uncensored-i1-GGUF (este) | ~176,9 mil millones (MoE) | no disponible | qwen-community-1.0 | GGUF i1 | Variante uncensored, vision-language, MTP |
+| Qwen3.8-Flash-Next-Uncensored-GGUF (estatico) | ~176,9 mil millones (MoE) | no disponible | qwen-community-1.0 | GGUF estatico | Mismo modelo base, cuantizaciones estaticas e incluye mmproj |
+| orcarouter/Qwen3.8-Flash-Next-Uncensored | ~176,9 mil millones (MoE) | no disponible | qwen-community-1.0 | bf16 (transformers) | Modelo base sin cuantizar del que derivan ambas colecciones GGUF |
+
+No se dispone de datos de rendimiento comparado con otros modelos de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta arquitectura interna, contexto, datos de entrenamiento ni benchmarks; la evaluacion tecnica queda muy limitada.
-- El proceso de abliteration puede degradar capacidades generales y aumentar la probabilidad de contenido danino, sesgado o inexacto; no es apto para produccion sin moderacion externa.
-- Riesgo elevado de alucinacion, agravado por la falta de datos de evaluacion publicados.
-- Idiomas limitados a ingles y chino; el rendimiento en castellano no esta documentado y probablemente sea inferior.
-- Aunque la licencia es Apache 2.0, el uso comercial de una variante uncensored conlleva riesgos legales y reputacionales; se recomienda revision legal y de cumplimiento.
-- El repositorio ocupa 1508,1 GB y las descargas de cuantizaciones grandes requieren concatenar multiples partes; error frecuente en el proceso de union.
-- Las cuantizaciones de 2 y 3 bits (i1-Q2_K, i1-IQ2_*, i1-IQ1_*) degradan notablemente la calidad; el autor recomienda IQ3_XXS o superiores.
-- No hay informacion sobre latencia, throughput ni soporte en vLLM/TGI para este formato.
-- El tag "qwen4" y "qwen3.8" no permiten confirmar la version exacta del modelo base; conviene verificar con el autor antes de usarlo en produccion.
+- Sesgos conocidos: al ser una variante abliterated y uncensored, el modelo puede producir contenido ofensivo, peligroso o ilegal sin las salvaguardas habituales; no es adecuado para aplicaciones de cara al publico sin filtros adicionales.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad; como cualquier modelo de gran escala, puede generar informacion falsa con alta confianza.
+- Limitaciones de idioma: solo se declaran ingles y chino; el rendimiento en castellano no esta garantizado ni documentado.
+- Restricciones de licencia: la licencia qwen-community-1.0 puede imponer condiciones al uso comercial y a la redistribucion; es necesario revisar el texto completo de la licencia antes de usarlo en produccion.
+- Caveat de cuantizacion: las cuantizaciones de baja precision (Q2_K, Q3_K_S, IQ3_S) degradan la calidad; el propio autor recomienda IQ3_XXS o IQ3_S frente a Q3_K_S, y Q4_K_M como opcion rapida y recomendada.
+- Vision: los ficheros mmproj no estan en este repositorio sino en el de cuantizaciones estaticas; hay que descargarlos por separado.
+- El tamano del repositorio (1508,1 GB) y los ficheros multiparte (part1of3, part2of3, part3of3) requieren concatenar las partes antes de usar el GGUF.
+- No hay informacion sobre la longitud de contexto soportada, lo que impide planificar despliegues con ventanas largas.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/mradermacher/Qwen3.8-Flash-Next-Uncensored-i1-GGUF
 - Modelo base: https://huggingface.co/orcarouter/Qwen3.8-Flash-Next-Uncensored
 - Cuantizaciones estaticas: https://huggingface.co/mradermacher/Qwen3.8-Flash-Next-Uncensored-GGUF
-- Pagina de descargas del autor: https://hf.tst.eu/model#Qwen3.8-Flash-Next-Uncensored-i1-GGUF
+- Pagina de resumen de descargas: https://hf.tst.eu/model#Qwen3.8-Flash-Next-Uncensored-i1-GGUF
 - Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF

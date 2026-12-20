@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "adrenox12/OrderDesk-v6-Qwen2.5-3B-LoRA",
+  "slug": "adrenox12-orderdesk-v6-qwen2-5-3b-lora",
+  "author": "adrenox12",
+  "url": "https://huggingface.co/adrenox12/OrderDesk-v6-Qwen2.5-3B-LoRA",
+  "created_at": "2026-12-20T10:35:38.000Z",
+  "updated_at": "2026-12-20T10:36:44.000Z",
+  "license": "qwen-research",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "qwen2",
+    "intent-classification",
+    "customer-support",
+    "conversational-ai",
+    "en",
+    "base_model:Qwen/Qwen2.5-3B-Instruct",
+    "base_model:adapter:Qwen/Qwen2.5-3B-Instruct",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1642616,
+  "storage_human": "2 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen2.5-3B-Instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

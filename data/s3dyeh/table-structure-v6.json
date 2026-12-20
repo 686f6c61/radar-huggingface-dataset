@@ -1,0 +1,64 @@
+{
+  "schema": 2,
+  "id": "s3dyeh/table-structure-v6",
+  "slug": "s3dyeh-table-structure-v6",
+  "author": "s3dyeh",
+  "url": "https://huggingface.co/s3dyeh/table-structure-v6",
+  "created_at": "2026-12-20T12:25:22.000Z",
+  "updated_at": "2026-12-20T12:25:42.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "ar",
+    "en"
+  ],
+  "tags": [
+    "onnx",
+    "table-structure-recognition",
+    "document-parsing",
+    "table-transformer",
+    "s3dyeh",
+    "ar",
+    "en",
+    "arxiv:2303.00716",
+    "base_model:microsoft/table-transformer-structure-recognition-v1.1-all",
+    "base_model:quantized:microsoft/table-transformer-structure-recognition-v1.1-all",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 115828334,
+  "storage_human": "116 MB",
+  "context_length": null,
+  "base_model": "microsoft/table-transformer-structure-recognition-v1.1-all",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Comment s'habiller quand on a des hanches larges ? Les coupes et ...",
+      "url": "https://www.journaldesfemmes.fr/mode/conseils-mode/2822223-que-porter-quand-on-a-des-hanches-larges/",
+      "snippet": "Nov 7, 2026 · Symbole de féminité et de glamour, les hanches larges sont un véritable atout, même si elles peuvent parfois être …"
+    },
+    {
+      "title": "Comment s’habiller avec des hanches larges, en équilibre",
+      "url": "https://truekung.com/comment-s-habiller-hanches-larges/",
+      "snippet": "6 days ago · Hanches larges : hauts, jeans et robes qui montrent la taille, équilibrent la silhouette et restent confortables, avec des …"
+    }
+  ]
+}

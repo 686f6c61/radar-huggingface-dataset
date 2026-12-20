@@ -2,51 +2,47 @@
 
 ## Resumen
 
-SwiftCut-Qwen4-35B-A3B-v0.2.1-GGUF es la version cuantizada en formato GGUF del modelo SwiftCut-Qwen4-35B-A3B-v0.2.1, publicado por el usuario mradermacher a partir del modelo base cowWhySo/SwiftCut-Qwen4-35B-A3B-v0.2.1. Se trata de un modelo de tipo mixture-of-experts (MoE) con 35.000 millones de parametros totales y 3.000 millones activos por token (segun la nomenclatura A3B), orientado a investigacion en edicion de pesos (weight editing) sobre la familia Qwen4.
+SwiftCut-Qwen4-35B-A3B-v0.2.1-GGUF es la version cuantizada en formato GGUF del modelo SwiftCut-Qwen4-35B-A3B-v0.2.1, un modelo de tipo mixture-of-experts (MoE) de la familia Qwen4 obtenido mediante tecnicas de edicion de pesos (weight editing) sobre un modelo base. Lo publica el usuario mradermacher, conocido por producir cuantizaciones GGUF de modelos open source para su uso en llama.cpp y entornos de inferencia local. El modelo original pertenece a cowWhySo y esta etiquetado como research, con licencia Apache 2.0.
 
-El modelo base se distribuye bajo licencia Apache 2.0 y esta etiquetado como conversacional y compatible con endpoints. El repositorio GGUF ocupa 62,3 GB e incluye cuantizaciones estaticas en varios niveles de precision, ademas de suplementos multimodales mmproj, lo que sugiere soporte de entrada visual en el modelo original.
-
-Es relevante ahora porque permite ejecutar un modelo MoE de 35B en hardware de consumo mediante cuantizacion GGUF (por ejemplo, la variante Q4_K_S de 35,3 GB), algo inviable con los pesos completos en precision nativa. La ficha se centra en la version cuantizada, ya que no se dispone de informacion detallada del modelo base mas alla de los metadatos.
+El modelo declara 56.376.690.560 parametros totales en los metadatos del Hub, aunque el nombre indica una configuracion MoE de 35B con 3B de parametros activos (A3B). Esta orientacion a investigacion y edicion de pesos lo hace relevante para experimentos de interpretabilidad, poda o modificacion de comportamiento en modelos MoE grandes, mas que para despliegue comercial directo. La disponibilidad de cuantizaciones desde Q2_K hasta Q8_0 y de ficheros mmproj (Q8_0 y f16) sugiere soporte multimodal en el modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-experts (MoE), segun etiquetas del repositorio |
-| Parametros totales | 56.376.690.560 (metadatos del Hub); nomenclatura del nombre: 35B |
-| Parametros activos | 3B (segun nomenclatura A3B) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS, f16 (segun metadatos de la model card) |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Arquitectura | Mixture-of-Experts (MoE), familia Qwen4 |
+| Parametros totales | 56.376.690.560 (segun metadatos del Hub) |
+| Parametros activos | 3B (indicado en el nombre del modelo, A3B) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, mmproj-Q8_0, mmproj-f16 |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (cuantizaciones) y safetensors en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible indica que el modelo es de tipo mixture-of-experts, con 35.000 millones de parametros en la nomenclatura del nombre y 3.000 millones activos por token. Los metadatos del Hub registran 56.376.690.560 parametros de pesos completos, cifra que no coincide con los 35B del nombre; no se dispone de explicacion oficial de esta discrepancia. El modelo esta etiquetado con las categorias qwen4, weight-editing, research y mixture-of-experts, lo que sugiere que se trata de un modelo derivado de la familia Qwen4 con tecnicas de edicion de pesos orientadas a investigacion.
+El modelo sigue una arquitectura mixture-of-experts de la familia Qwen4, con 56.376.690.560 parametros totales y aproximadamente 3B activos por token segun la nomenclatura A3B del nombre. El modelo base es cowWhySo/SwiftCut-Qwen4-35B-A3B-v0.2.1, y la version aqui descrita es una cuantizacion estatica generada por mradermacher con la herramienta de cuantizacion de llama.cpp (quantize_version 2, output_tensor_quantised 1, convert_type hf).
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se documentan innovaciones tecnicas especificas (decodificacion especulativa, atencion lineal, etc.) en la informacion proporcionada. La presencia de ficheros mmproj (suplementos multimodales en Q8_0 y f16) indica que el modelo base incorpora capacidad de entrada multimodal, aunque no se detalla el tipo de modalidad.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La etiqueta weight-editing y la categoria research indican que el modelo se ha obtenido mediante modificaciones sobre los pesos de un modelo Qwen4 base, probablemente con fines de investigacion sobre edicion de pesos en arquitecturas MoE. No se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generacion de texto conversacional (etiqueta conversational en los metadatos).
-- Razonamiento y generacion de codigo: no confirmado explicitamente en la informacion disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: limitadas al ingles segun la etiqueta de idioma.
-- Capacidad multimodal: los ficheros mmproj indican soporte de entrada visual, aunque no se detalla.
-- Compatibilidad con endpoints: el repositorio esta marcado como endpoints_compatible.
-- Modo de razonamiento (thinking mode): no disponible.
+- Generacion de texto conversacional en ingles (etiqueta conversational y pipeline no disponible).
+- Razonamiento y generacion de codigo: capacidades heredadas del modelo Qwen4 base, no verificadas en la model card.
+- Soporte multimodal: la presencia de ficheros mmproj-Q8_0 y mmproj-f16 indica que el modelo base incluye un proyector multimodal, probablemente para vision.
+- Tool calling / function calling: no documentado en la informacion disponible.
+- Soporte de agentes y razonamiento multi-paso: no documentado.
+- Capacidades multilingues: limitadas al ingles segun la etiqueta language: en.
+- Modo thinking: no documentado.
 
 ## Casos de uso
 
-- Investigacion en edicion de pesos: el modelo esta etiquetado como research y weight-editing, por lo que su uso principal es el estudio de tecnicas de modificacion de pesos en modelos MoE de la familia Qwen4, comparando el comportamiento antes y despues de la edicion.
-- Experimentacion academica con modelos MoE cuantizados: la disponibilidad de cuantizaciones desde Q2_K (25,7 GB) hasta Q8_0 permite estudiar el impacto de la cuantizacion en la calidad de salida de un MoE de 35B en entornos con recursos limitados.
-- Despliegue en hardware de consumo: la variante Q4_K_S (35,3 GB) permite ejecutar el modelo en GPUs con 48 GB de VRAM o en configuraciones multi-GPU de consumo, algo imposible con los pesos completos.
-- Evaluacion comparativa de cuantizaciones: el repositorio ofrece multiples niveles (Q2_K a Q8_0, IQ4_XS) para medir la degradacion de perplejidad y calidad entre cuantizaciones, util para decidir el compromiso tamano/calidad en produccion.
-- Prototipado de asistentes conversacionales en ingles: al estar marcado como conversational y compatible con endpoints, puede integrarse en pruebas de concepto de chat en ingles con infraestructura de inferencia GGUF (llama.cpp, Ollama).
-- Analisis multimodal experimental: los suplementos mmproj permiten probar entrada de imagenes en pipelines de investigacion, siempre que el runtime GGUF soporte la modalidad correspondiente.
-- Benchmarking de inferencia MoE: con 3B parametros activos, el modelo es adecuado para medir throughput y latencia de arquitecturas MoE en distintas configuraciones de cuantizacion y hardware.
+- Investigacion sobre edicion de pesos: el modelo permite estudiar como las modificaciones de pesos en un MoE de 35B (3B activos) afectan al comportamiento, comparando con el modelo Qwen4 original. Es adecuado por su etiqueta research y su publicacion como modelo derivado.
+- Experimentos de cuantizacion en MoE: al ofrecer cuantizaciones desde Q2_K hasta Q8_0, permite evaluar el impacto de la precision en un MoE grande con pocos parametros activos, midiendo perplejidad y calidad en cada nivel.
+- Inferencia local en consumer GPU: las cuantizaciones Q4_K_S (35,3 GB) y Q4_K_M (36,7 GB) permiten ejecutar el modelo en GPUs con 48 GB de VRAM (por ejemplo, RTX A6000 o dos RTX 4090) usando llama.cpp, aprovechando los 3B activos para una latencia razonable.
+- Evaluacion de capacidades multimodales: con los ficheros mmproj se puede probar la comprension de imagenes en entornos locales con llama.cpp, si el modelo base efectivamente soporta vision.
+- Base para fine-tuning o destilacion: al ser un MoE de 56B totales con 3B activos, puede servir como punto de partida para investigacion sobre adaptadores LoRA o destilacion hacia modelos mas pequenos.
+- Benchmarking de herramientas de cuantizacion: el repositorio ofrece 11 cuantizaciones distintas, util para comparar la calidad de Q_K frente a IQ y medir el efecto de la cuantizacion en un MoE.
 
 ## Benchmarks y rendimiento
 
@@ -54,35 +50,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 25,7 GB para Q2_K; 35,3 GB para Q4_K_S; el resto de variantes (Q3, Q5, Q6, Q8_0, f16) no tienen tamano desglosado en la informacion, aunque el repositorio completo ocupa 62,3 GB.
-- GPU recomendadas: no disponible en la informacion proporcionada. Por tamano de las cuantizaciones, Q4_K_S (35,3 GB) requiere GPUs con al menos 48 GB de VRAM (A6000, A100 40/80 GB, H100) o configuraciones multi-GPU de consumo; Q2_K (25,7 GB) podria caber en GPUs de 32 GB.
-- Cabe en GPU de consumo: Q2_K (25,7 GB) y Q4_K_S (35,3 GB) exceden la VRAM de una RTX 4090 (24 GB) en su totalidad, por lo que requeririan descarga parcial a RAM o configuraciones multi-GPU. No se confirma compatibilidad con GPUs de consumo individuales.
-- Opciones de despliegue: llama.cpp y Ollama (formato GGUF); el repositorio esta marcado como endpoints_compatible, lo que sugiere compatibilidad con plataformas de inferencia gestionada. vLLM y TGI no se mencionan en la informacion disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: entre 25,7 GB (Q2_K) y 60,4 GB (Q8_0) solo para los pesos; anadir overhead de contexto y KV cache.
+- Cuantizaciones recomendadas por el autor: Q4_K_S (35,3 GB) y Q4_K_M (36,7 GB) como "fast, recommended"; Q8_0 (60,4 GB) como "fast, best quality"; Q6_K (51,8 GB) como "very good quality".
+- GPU recomendadas: para Q4_K_M se necesita al menos 48 GB de VRAM (RTX A6000, A100 80GB, H100); para Q8_0, 80 GB (A100 80GB, H100). En consumer GPU, dos RTX 4090 (48 GB combinados) pueden ejecutar Q4_K_S/Q4_K_M; una sola RTX 4090 (24 GB) no cabe ni en Q2_K (25,7 GB).
+- Opciones de despliegue: llama.cpp (formato nativo GGUF), Ollama, LM Studio, y servidores compatibles con GGUF. El tag endpoints_compatible sugiere compatibilidad con endpoints de inferencia.
+- Latencia y throughput estimados: no disponibles. Al ser un MoE con 3B activos, el throughput deberia ser superior al de un modelo denso de 35B, pero no hay datos publicados.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables en la informacion proporcionada. Como referencia estructural, el modelo pertenece a la categoria de MoE de ~35B con ~3B activos, pero no se han facilitado datos de rendimiento ni de otros modelos de la misma familia para establecer una comparativa rigurosa.
+| Modelo | Parametros totales | Activos | Contexto | Licencia | Formato |
+|---|---|---|---|---|---|
+| SwiftCut-Qwen4-35B-A3B-v0.2.1-GGUF | 56,4B | 3B | no disponible | Apache 2.0 | GGUF |
+| Qwen4-35B-A3B (base, si existe) | no disponible | 3B | no disponible | no disponible | safetensors |
+| Mixtral 8x7B | 46,7B | 12,9B | 32K | Apache 2.0 | GGUF, safetensors |
+| Qwen2.5-MoE-A2.7B | 14,3B | 2,7B | 32K | Apache 2.0 | GGUF, safetensors |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| SwiftCut-Qwen4-35B-A3B-v0.2.1-GGUF | 56,4B totales / 3B activos (metadatos) | No disponible | Apache 2.0 | GGUF en Hugging Face |
-| Alternativas comparables | No disponible | No disponible | No disponible | No disponible |
+La comparativa con modelos de la misma categoria (MoE de ~35B con ~3B activos) no esta disponible en la informacion proporcionada. Los modelos de la tabla son referencias genericas de la categoria MoE; no se dispone de datos de rendimiento del modelo descrito para comparar.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible.
-- Riesgo de alucinacion: no se han publicado evaluaciones; al ser un modelo de investigacion con edicion de pesos, el riesgo de comportamiento impredecible es relevante.
-- Limitaciones de contexto o idioma: el modelo solo declara soporte de ingles; no se especifica la longitud de contexto.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo esta etiquetado como research y su calidad en produccion no esta validada.
-- Caveats para produccion: se trata de una cuantizacion estatica de un modelo base de investigacion con 0 descargas y 0 likes en el momento de la ficha; no hay evidencia de validacion en produccion. La discrepancia entre los 35B del nombre y los 56,4B de los metadatos del Hub debe verificarse antes de dimensionar hardware. Las cuantizaciones de baja precision (Q2_K, Q3_K) degradan la calidad de forma notable segun las referencias graficas incluidas en la model card. Los ficheros mmproj indican multimodalidad, pero no se detalla que runtime la soporta.
+- Modelo etiquetado como research y weight-editing: no hay garantia de calidad ni de comportamiento estable en produccion.
+- Solo soporta ingles segun la etiqueta language: en; el uso en castellano no esta documentado ni garantizado.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad ni benchmarks; el modelo derivado de edicion de pesos puede presentar degradaciones respecto al Qwen4 original.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base y las tecnicas de edicion pueden tener condiciones adicionales no documentadas en esta ficha.
+- El modelo tiene 56,4B parametros totales, lo que exige hardware de gama alta (48-80 GB de VRAM) incluso en cuantizaciones Q4; no cabe en una GPU consumer de 24 GB.
+- La model card no documenta contexto maximo, tool calling ni modo thinking; no asumir estas capacidades sin verificacion.
+- El repo ocupa 413 GB por incluir todas las cuantizaciones; descargar solo el fichero GGUF deseado.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/SwiftCut-Qwen4-35B-A3B-v0.2.1-GGUF
+- Hugging Face (cuantizacion GGUF): https://huggingface.co/mradermacher/SwiftCut-Qwen4-35B-A3B-v0.2.1-GGUF
 - Modelo base: https://huggingface.co/cowWhySo/SwiftCut-Qwen4-35B-A3B-v0.2.1
+- Cuantizaciones weighted/imatrix: https://huggingface.co/mradermacher/SwiftCut-Qwen4-35B-A3B-v0.2.1-i1-GGUF
 - Pagina de descargas del autor: https://hf.tst.eu/model#SwiftCut-Qwen4-35B-A3B-v0.2.1-GGUF
 - Guia de uso de GGUF (referencia TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
 - Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
 - Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- FAQ y solicitudes de modelos de mradermacher: https://huggingface.co/mradermacher/model_requests
+- FAQ y peticiones de modelos de mradermacher: https://huggingface.co/mradermacher/model_requests

@@ -2,47 +2,52 @@
 
 ## Resumen
 
-ambarq-models es un repositorio de modelos publicado por el usuario ambarQ-models en Hugging Face, distribuido en formato GGUF y con licencia Apache 2.0. El repositorio tiene un tamano de 34,7 GB y acumula 3.994 descargas, lo que sugiere un uso orientado a inferencia local o despliegue en entornos con recursos limitados. La model card asociada no contiene informacion tecnica: se limita a declarar la licencia Apache 2.0, sin descripcion del modelo, arquitectura, datos de entrenamiento ni capacidades.
+ambarQ Models es un repositorio agregado de archivos GGUF que alimenta ambarQ, un asistente de IA para Android que ejecuta la inferencia íntegramente en el dispositivo, sin conexión a servidores externos. El repositorio no contiene un modelo propio único, sino una colección de pesos cuantizados derivados de modelos abiertos de terceros (Qwen3.5, Qwen3, Qwen2.5, Qwen2.5-Coder, Gemma 3 y Gemma 4) junto con componentes auxiliares de memoria y búsqueda semántica.
 
-La ficha tecnica disponible es, por tanto, muy escasa. Los metadatos de Hugging Face indican las etiquetas `gguf`, `endpoints_compatible`, `feature-extraction` y `region:us`, pero no se especifica el pipeline, los idiomas soportados ni el numero de parametros. El alcance del recuento de parametros aparece sin verificar, por lo que no es posible inferir el tamano real de los pesos ni los requisitos de VRAM a partir de los datos publicados.
+El proyecto se orienta a inferencia local en telefonos clasificados por capacidad (clases S a D), con archivos que van desde aproximadamente 0,3 GB hasta 5 GB. La propuesta diferencial es privacidad por diseno: chats, memoria y documentos se almacenan cifrados en el dispositivo, sin cuenta de usuario, sin anuncios y sin entrenamiento con conversaciones del usuario. El repositorio tiene 9.878 descargas y 1 like, con un tamano total de 34,7 GB y licencia compuesta por archivo.
 
-Su relevancia actual es limitada desde el punto de vista de evaluacion tecnica: sin model card, sin benchmarks y sin especificaciones de arquitectura, no se puede determinar que problema resuelve ni compararlo de forma rigurosa con alternativas. Cualquier uso en produccion requeriria una inspeccion directa de los archivos GGUF del repositorio.
+La relevancia actual radica en la combinacion de un catalogo curado de modelos pequenos (0,5B a 4B) con una capa de orquestacion en el dispositivo: un modelo de planificacion fine-tuneado por el propio equipo, busqueda de memoria con EmbeddingGemma 300M y reranking con bge-reranker-base. Todo ello pensado para funcionar en modo avion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible (recuento sin verificar) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (niveles de cuantizacion no especificados) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF |
+| Arquitectura | Transformer decoder-only (heredada de los modelos base: Qwen, Gemma) |
+| Parametros totales | No disponible (repositorio agregado; los modelos base van de 270M a 4B) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q4_K_M, Q5_K_M, Q8_0 |
+| Idiomas soportados | Ingles (segun metadatos del autor) |
+| Licencia | other / per-file-see-license-md (los modelos base Qwen y Gemma figuran como Apache-2.0 en la tabla del autor) |
+| Formato de pesos | GGUF (compatible con llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos disponibles. El unico indicio tecnico es la etiqueta `gguf`, que indica que los pesos se distribuyen en el formato GGUF utilizado habitualmente por llama.cpp y motores derivados, pero no permite deducir si se trata de un transformer denso, un modelo MoE, una arquitectura hibrida o un modelo de embeddings.
+El repositorio no entrena un modelo fundacional propio. Agrega archivos GGUF ya convertidos de modelos abiertos de Alibaba Cloud (Qwen) y Google (Gemma), verificados por SHA-256 contra la subida original o por el nombre del conversor registrado dentro del archivo. Las conversiones proceden de Unsloth y de los repositorios oficiales de Qwen.
 
-Tampoco hay datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni innovaciones tecnicas como decodificacion especulativa o atencion lineal. La etiqueta `feature-extraction` sugiere que el repositorio podria incluir un modelo orientado a extraccion de caracteristicas, pero no hay documentacion que lo confirme ni que describa su uso previsto.
+La capa de orquestacion si incluye trabajo propio: **Nomad Core** es un Qwen3 0.6B o Qwen2.5 0.5B fine-tuneado por ambarQ que planifica cada turno, mantiene notas de chat y construye memoria en el dispositivo. Se complementa con EmbeddingGemma 300M para busqueda de memoria y bge-reranker-base para ordenar resultados. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO.
 
 ## Capacidades
 
-- No se han documentado capacidades especificas en la informacion disponible.
-- La etiqueta `feature-extraction` apunta a una posible funcion de extraccion de representaciones, sin detalles sobre dimensiones, capa de salida ni tarea concreta.
-- La etiqueta `endpoints_compatible` indica compatibilidad con endpoints de inferencia, pero no se especifica que API o contrato.
-- No hay informacion sobre generacion de texto, razonamiento, codigo, matematicas, vision, tool calling, agentes o capacidades multilingues.
-- No se menciona modo de razonamiento ni etiquetas think.
+- Generacion de texto y razonamiento general (clases S y A con modelos de 1,7B a 4B).
+- Asistencia de codigo mediante la linea Nirvan, basada en Qwen2.5-Coder 1.5B y 0.5B.
+- Procesamiento de documentos: PDF, Word, presentaciones y fotos de texto.
+- Creacion de recordatorios mediante lenguaje natural.
+- Busqueda web opcional bajo demanda del usuario.
+- Chat privado "Shunya": sin historial, sin memoria, capturas bloqueadas y borrado al cerrar.
+- Gestion explicita de memoria: ver, corregir, olvidar o desactivar.
+- Ejecucion offline completa tras la descarga inicial del modelo.
+- Seleccion automatica de modelo segun la clase de capacidad del telefono (S a D).
 
 ## Casos de uso
 
-- Extraccion de caracteristicas para busqueda semantica: si el modelo implementa realmente la tarea de `feature-extraction`, podria emplearse para generar embeddings de documentos y consultas en un indice vectorial. Requiere validar previamente la dimension del vector y la calidad de las representaciones.
-- Clasificacion de texto por similitud: los embeddings podrian alimentar un clasificador ligero o un sistema de recuperacion por vecinos mas cercanos en entornos con pocos recursos, dado el formato GGUF.
-- Prototipado local con llama.cpp: el formato GGUF permite cargar el modelo en estaciones de trabajo sin GPU dedicada, util para pruebas de concepto y experimentacion academica.
-- Evaluacion comparativa de repositorios GGUF: el modelo puede servir como caso de estudio para analizar como se distribuyen pesos cuantizados de gran tamano (34,7 GB) y que rendimiento ofrecen en hardware consumer.
-- Integracion en pipelines de inferencia compatibles con endpoints: la etiqueta `endpoints_compatible` sugiere que podria desplegarse detras de una API estandar, aunque seria necesario verificar el contrato concreto antes de integrarlo.
-- Analisis forense de artefactos de modelos: investigadores interesados en procedencia y trazabilidad de modelos open source podrian inspeccionar el repositorio para estudiar practicas de publicacion sin documentacion tecnica.
+- Asistente personal offline en Android: el modelo responde consultas generales sin conexion, usando modelos de 0,5B a 4B segun la clase del dispositivo, lo que permite funcionar en modo avion y en zonas sin cobertura.
+- Resumen y consulta de documentos locales: el usuario carga PDF, Word o presentaciones y pregunta sobre su contenido; el procesamiento ocurre en el dispositivo, evitando enviar documentos sensibles a la nube.
+- Extraccion de texto de fotos: las imagenes de texto se procesan localmente para alimentar preguntas o notas, util en entornos con requisitos de privacidad.
+- Gestion de recordatorios por voz o texto: el modelo interpreta la peticion y crea el recordatorio, aprovechando la capa de planificacion Nomad Core.
+- Asistencia de programacion movil: la linea Nirvan (Qwen2.5-Coder 1.5B/0.5B) permite consultas de codigo y explicaciones de fragmentos desde el telefono.
+- Chat sensible sin rastro: el modo Shunya elimina historial y memoria al cerrar, adecuado para consultas medicas, legales o personales que el usuario no quiere persistir.
+- Recuperacion de memoria personal: la combinacion de EmbeddingGemma 300M y bge-reranker-base permite recuperar notas y conversaciones previas relevantes a la pregunta actual.
 
 ## Benchmarks y rendimiento
 
@@ -50,30 +55,50 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El tamano del repositorio (34,7 GB) incluye potencialmente varias cuantizaciones, por lo que no permite estimar la VRAM de una unica instancia sin inspeccionar los archivos.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU consumer: no determinable con los datos publicados.
-- Opciones de despliegue: el formato GGUF es compatible con llama.cpp y motores derivados como Ollama o servidores basados en llama.cpp; la etiqueta `endpoints_compatible` sugiere compatibilidad con endpoints de inferencia, sin especificar cuales.
-- Latencia y throughput estimados: no disponible.
+- Los archivos van desde aproximadamente 0,3 GB (modelos de 270M-0,5B) hasta 4,98 GB (Gemma 4 E4B Q4_K_M).
+- Dispositivo objetivo: telefonos Android, clasificados por el propio sistema en clases S (mas capaz) a D (mas basico).
+- El sistema recomienda modelos segun la capacidad medida del telefono, con un rango de 0,3 GB a 5 GB.
+- Despliegue mediante llama.cpp (formato GGUF); no se mencionan vLLM, TGI ni Ollama en la informacion disponible.
+- VRAM, GPU recomendadas, latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. Sin arquitectura, numero de parametros ni benchmarks publicados, no es posible identificar modelos comparables de forma rigurosa.
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ambarQ Models (agregado) | 270M a 4B | No disponible | GGUF | other / per-file | Hugging Face |
+| Qwen3 4B (base de Lok Max) | 4B | No disponible en esta ficha | GGUF oficial | Apache-2.0 | Hugging Face |
+| Gemma 4 E4B-it (base de Drishti Max) | 4B | No disponible en esta ficha | GGUF (Unsloth) | Apache-2.0 | Hugging Face |
+| Phi-4-mini (base de Anant) | No disponible en esta ficha | No disponible en esta ficha | GGUF | No disponible en esta ficha | Hugging Face |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| ambarq-models | no disponible | no disponible | Apache 2.0 | Hugging Face (GGUF) |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+La comparativa se limita a los modelos base citados por el autor; no se dispone de datos de rendimiento comparativo en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card tecnica: no hay descripcion de arquitectura, datos de entrenamiento ni uso previsto, lo que impide evaluar sesgos, riesgos de alucinacion o adecuacion para tareas concretas.
-- El recuento de parametros aparece sin verificar en los metadatos; no debe usarse para inferir tamano de pesos ni requisitos de VRAM.
-- No se especifican los idiomas soportados, por lo que el rendimiento multilingue es desconocido.
-- La licencia Apache 2.0 permite uso comercial y modificacion, pero no hay garantias del autor sobre el origen de los datos de entrenamiento ni sobre derechos de terceros.
-- El repositorio tiene 0 likes y una model card practicamente vacia; la procedencia y el mantenimiento del proyecto no estan documentados.
-- Antes de cualquier uso en produccion seria imprescindible inspeccionar los archivos GGUF, verificar la integridad de los pesos y realizar evaluaciones propias de calidad y seguridad.
+- El repositorio es un agregado de modelos de terceros, no un modelo unico; cada archivo tiene su propia licencia y procedencia.
+- El autor declara soporte solo de ingles en los metadatos, aunque los modelos base Qwen y Gemma son multilingues: el comportamiento en castellano no esta verificado.
+- La licencia es "other" con enlace a LICENSE.md por archivo; es necesario revisar cada archivo antes de uso comercial.
+- No se publican datos de benchmarks, contexto maximo ni calidad de cuantizacion, lo que dificulta evaluar el rendimiento real.
+- Riesgo de alucinacion inherente a modelos pequenos (0,5B a 4B) en tareas de razonamiento complejo.
+- La aplicacion Android esta en fase de pruebas, no disponible aun en Google Play.
+- El recuento de parametros del repositorio no esta verificado y no debe usarse para inferir tamano de pesos ni VRAM.
+- La busqueda web es opcional y requiere conexion, rompiendo el modo offline cuando se activa.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ambarQ-models/ambarq-models
+- Repositorio en Hugging Face: https://huggingface.co/ambarQ-models/ambarq-models
+- Qwen3.5-4B: https://huggingface.co/Qwen/Qwen3.5-4B
+- Qwen3.5-2B: https://huggingface.co/Qwen/Qwen3.5-2B
+- Qwen3.5-0.8B: https://huggingface.co/Qwen/Qwen3.5-0.8B
+- Qwen3-4B GGUF oficial: https://huggingface.co/Qwen/Qwen3-4B-GGUF
+- Qwen3-1.7B GGUF oficial: https://huggingface.co/Qwen/Qwen3-1.7B-GGUF
+- Qwen3-0.6B GGUF oficial: https://huggingface.co/Qwen/Qwen3-0.6B-GGUF
+- Qwen2.5-1.5B-Instruct GGUF: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF
+- Qwen2.5-0.5B-Instruct GGUF: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF
+- Qwen2.5-Coder-1.5B-Instruct GGUF: https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF
+- Qwen2.5-Coder-0.5B-Instruct GGUF: https://huggingface.co/Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF
+- Gemma 4 E4B-it: https://huggingface.co/google/gemma-4-E4B-it
+- Gemma 4 E4B-it GGUF (Unsloth): https://huggingface.co/unsloth/gemma-4-E4B-it-GGUF
+- Qwen3.5-4B GGUF (Unsloth): https://huggingface.co/unsloth/Qwen3.5-4B-GGUF
+- Qwen3.5-2B GGUF (Unsloth): https://huggingface.co/unsloth/Qwen3.5-2B-GGUF
+- Qwen3.5-0.8B GGUF (Unsloth): https://huggingface.co/unsloth/Qwen3.5-0.8B-GGUF
+- Gemma 4 E2B-it GGUF (Unsloth): https://huggingface.co/unsloth/gemma-4-E2B-it-GGUF

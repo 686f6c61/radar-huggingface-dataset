@@ -1,0 +1,63 @@
+{
+  "schema": 2,
+  "id": "finetunes/cnn_from_scratch_mnist-seed_2",
+  "slug": "finetunes-cnn_from_scratch_mnist-seed_2",
+  "author": "finetunes",
+  "url": "https://huggingface.co/finetunes/cnn_from_scratch_mnist-seed_2",
+  "created_at": "2026-12-20T11:20:55.000Z",
+  "updated_at": "2026-12-20T11:20:59.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "image-classification",
+  "library": "pytorch",
+  "languages": [],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "mnist",
+    "cnn",
+    "from-scratch",
+    "reproducible",
+    "seed-2",
+    "image-classification",
+    "dataset:ylecun/mnist",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1199882,
+  "parameters_human": "1.2M",
+  "storage_bytes": 4800208,
+  "storage_human": "5 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Image Classification",
+      "dataset": "MNIST",
+      "metric": null,
+      "value": 0.992
+    }
+  ],
+  "sources": [
+    {
+      "title": "TV Guide | Freeview",
+      "url": "https://www.freeview.co.uk/tv-guide",
+      "snippet": "Find out what’s on this week and catch up on demand with shows from the last week with the Freeview TV guide."
+    }
+  ]
+}

@@ -1,0 +1,68 @@
+{
+  "schema": 2,
+  "id": "Mohamedzaki007/whisper-large-v3-turbo-arabic-dialectal",
+  "slug": "mohamedzaki007-whisper-large-v3-turbo-arabic-dialectal",
+  "author": "Mohamedzaki007",
+  "url": "https://huggingface.co/Mohamedzaki007/whisper-large-v3-turbo-arabic-dialectal",
+  "created_at": "2026-12-20T03:16:59.000Z",
+  "updated_at": "2026-12-20T03:16:59.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "transformers",
+  "languages": [
+    "ar"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "whisper",
+    "automatic-speech-recognition",
+    "arabic",
+    "dialectal-arabic",
+    "asr",
+    "ar",
+    "dataset:oddadmix/dialectal-arabic-lahgtna-v2-smaller-augmented",
+    "base_model:openai/whisper-large-v3-turbo",
+    "base_model:finetune:openai/whisper-large-v3-turbo",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 9,
+  "trending_score": 0,
+  "parameters": 808878080,
+  "parameters_human": "808.9M",
+  "storage_bytes": 3235581408,
+  "storage_human": "3.2 GB",
+  "context_length": null,
+  "base_model": "openai/whisper-large-v3-turbo",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "dialectal-arabic-lahgtna-v2 (test)",
+      "metric": null,
+      "value": 0.344
+    },
+    {
+      "task": null,
+      "dataset": "dialectal-arabic-lahgtna-v2 (test)",
+      "metric": null,
+      "value": 0.115
+    }
+  ],
+  "sources": []
+}

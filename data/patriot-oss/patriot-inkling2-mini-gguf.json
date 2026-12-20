@@ -5,7 +5,7 @@
   "author": "Patriot-OSS",
   "url": "https://huggingface.co/Patriot-OSS/Patriot-Inkling2-Mini-GGUF",
   "created_at": "2026-12-18T13:39:35.000Z",
-  "updated_at": "2026-12-18T17:22:35.000Z",
+  "updated_at": "2026-12-20T02:03:26.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -31,7 +31,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 877,
   "trending_score": 0,
   "parameters": 26070386048,
   "parameters_human": "26.07B",
@@ -48,8 +48,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "PatriotOSS/Patriot-Inkling2-Mini-GGUF",
+  "renamed_at": "2026-12-20T05:03:31.282Z",
   "benchmarks": [],
   "sources": []
 }

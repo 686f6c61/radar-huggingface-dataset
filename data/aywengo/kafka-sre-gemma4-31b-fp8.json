@@ -5,7 +5,7 @@
   "author": "aywengo",
   "url": "https://huggingface.co/aywengo/kafka-sre-gemma4-31b-fp8",
   "created_at": "2026-12-05T23:08:33.000Z",
-  "updated_at": "2026-12-06T03:15:02.000Z",
+  "updated_at": "2026-12-19T06:08:54.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -39,7 +39,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 22,
+  "downloads_30d": 32,
   "trending_score": 0,
   "parameters": 31273088876,
   "parameters_human": "31.27B",

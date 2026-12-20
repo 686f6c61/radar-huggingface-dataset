@@ -1,6 +1,7 @@
 # sudarshanregmi/timethink-base
 
 ```markdown
+
 ## Resumen
 
 TimeThink Base es un checkpoint inicial sin entrenar desarrollado por sudarshanregmi dentro del proyecto TimeThink. Se compone de un backbone Qwen3-8B al que se le añade un codificador de series temporales (ts_encoder) portado del modelo ChatTS-8B de ByteDance Research. Los únicos pesos tomados de ChatTS-8B son los del ts_encoder; el modelo de lenguaje es el Qwen3-8B base, no el backbone afinado de ChatTS. El modelo no ha sido sometido a ningún fine-tuning: es el punto de partida desde el que entrena el script `scripts/sft.sh`.

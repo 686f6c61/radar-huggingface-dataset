@@ -74,19 +74,6 @@ El repositorio `joh-benn/model_326704439_tiny_transformer_huge` alberga un únic
 
 A pesar del nombre, la arquitectura se describe como "tiny transformer" (un transformer pequeño, típico en proyectos educativos), pero con una escala "huge". La model card indica atención *sparse*, fusión *bilinear*, normalización *GroupNorm*, activación ReLU e inicialización Xavier Uniform. No se proporcionan datos numéricos sobre el número de capas, dimensiones, contexto o parámetros. Tampoco hay información sobre el proceso de entrenamiento, dataset o resultados. El repositorio tiene cero descargas y cero likes, lo que sugiere que no ha sido validado por la comunidad.
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
-|---|---|
-| Arquitectura | Tiny transformer (con atención sparse, fusión bilinear, GroupNorm, ReLU) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (no hay pesos publicados) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no aplica (el repositorio contiene un script `.py`, no archivos de pesos) |
-
 ## Arquitectura y entrenamiento
 
 La descripción del modelo indica que se trata de una implementación de un transformer de tamaño reducido (tiny) pero con una escala "huge", lo que sugiere una ampliación de las dimensiones habituales de este tipo de arquitectura. La atención es *sparse*, lo que reduce la complejidad computacional frente a la atención densa, y se utiliza una estrategia de fusión *bilinear* para combinar representaciones. La normalización se realiza con *GroupNorm* y la activación es ReLU. La inicialización de los pesos se hace mediante *Xavier Uniform*.

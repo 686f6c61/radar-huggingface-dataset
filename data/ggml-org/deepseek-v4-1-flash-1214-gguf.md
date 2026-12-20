@@ -2,48 +2,49 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214 es un modelo multimodal de tipo imagen-texto-a-texto desarrollado por DeepSeek y distribuido en formato GGUF por ggml-org, el equipo detrás de llama.cpp. El repositorio contiene la conversión cuantizada del modelo base `deepseek-ai/DeepSeek-V4.1-Flash-1214`, con un total de 748.494.643.824 parámetros según los metadatos del Hub y un tamaño de repositorio de 531,1 GB, lo que lo sitúa en la categoría de modelos de gran escala.
+DeepSeek-V4.1-Flash-1214-GGUF es una versión cuantizada en formato GGUF del modelo multimodal DeepSeek-V4.1-Flash-1214, publicada por ggml-org, la organización detrás de llama.cpp. El modelo base, propiedad de deepseek-ai, es un modelo de tipo image-text-to-text (procesa imagen y texto como entrada) con aproximadamente 748.494 millones de parámetros totales según los metadatos del Hub. Esta conversión permite ejecutar el modelo con el stack de llama.cpp y la aplicación Llama.
 
-El modelo está pensado para ejecutarse en el ecosistema llama.cpp (por ejemplo, mediante `llama serve -hf ggml-org/DeepSeek-V4.1-Flash-1214-GGUF` o en la aplicación Llama), lo que facilita el despliegue local y en entornos compatibles con endpoints. Incluye un codificador de visión (mmproj en Q8_0) y cuantizaciones específicas para expertos enrutados y tensores KV, lo que indica una arquitectura de mezcla de expertos (MoE) con componentes de atención y tablas auxiliares.
+La relevancia de esta ficha radica en que ofrece pesos cuantizados listos para inferencia local o en servidores con GGUF, incluyendo un encoder de visión en Q8_0 (mmproj) y cuantizaciones agresivas Q2_K y Q2_K_S para reducir el tamaño. El repositorio ocupa 531,1 GB, lo que refleja el gran tamaño del modelo base. La licencia es MIT y el modelo está etiquetado para uso conversacional y compatible con endpoints.
 
-Su relevancia actual radica en que ofrece una versión cuantizada y ejecutable de un modelo multimodal de gran tamaño con licencia MIT, algo poco habitual en modelos de esta escala, y con soporte directo en herramientas de inferencia local ampliamente usadas.
+No obstante, la model card del autor está incompleta (incluye un TODO "add info"), por lo que numerosos datos técnicos como arquitectura detallada, datos de entrenamiento, idiomas o benchmarks no están disponibles en la información proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (los metadatos indican expertos enrutados y tensores KV, compatible con MoE) |
-| Parametros totales | 748.494.643.824 |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q8_0 (mmproj de visión y tensores KV de Engram), Q2_K (expertos down enrutados en MXFP4), Q2_K_S (expertos down enrutados en Q2_K), IQ4_NL (tabla PLE) |
-| Idiomas soportados | No disponible |
+| Arquitectura | no disponible (modelo multimodal image-text-to-text; se infiere transformer con encoder de visión, no confirmado) |
+| Parametros totales | 748.494.643.824 (~748,5 mil millones) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q8_0 (mmproj de visión), Q2_K (expertos down enrutados en MXFP4), Q2_K_S (expertos down enrutados en Q2_K) |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (cuantizado) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura completa del modelo base. Los metadatos y las notas de la model card permiten inferir que se trata de un modelo multimodal con un codificador de visión separado (mmproj en Q8_0) y una arquitectura con expertos enrutados (routed experts), típica de los diseños MoE. También se mencionan tensores KV de "Engram" cuantizados en Q8_0 y una tabla PLE cuantizada en IQ4_NL, lo que sugiere componentes de memoria o atención específicos del diseño.
+La información disponible no detalla la arquitectura interna del modelo base. Los metadatos indican que es un modelo image-text-to-text, es decir, acepta imágenes y texto como entrada, y que la conversión GGUF incorpora un encoder de visión en formato mmproj cuantizado a Q8_0. La mención a "expertos down enrutados" (routed down experts) en las notas de cuantización sugiere que el modelo emplea una arquitectura de mezcla de expertos (MoE), aunque no se confirma de forma explícita ni se indican parámetros activos.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO. Tampoco hay datos sobre innovaciones técnicas como decodificación especulativa o atención lineal. La model card incluye una sección de TODOs con "add info", lo que confirma que la documentación técnica está incompleta en el momento de la consulta.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO u otras. Tampoco se documentan innovaciones técnicas como decodificación especulativa o atención lineal. La model card del autor incluye un TODO pendiente de completar, por lo que estos datos podrían aparecer en futuras actualizaciones.
 
 ## Capacidades
 
-- Generación de texto conversacional (etiqueta `conversational` en el Hub).
-- Procesamiento de imagen y texto como entrada (pipeline `image-text-to-text`), con codificador de visión incluido en el repositorio (mmproj Q8_0).
-- Compatible con endpoints (`endpoints_compatible`), lo que facilita su integración en servicios de inferencia.
-- Ejecución local mediante llama.cpp y la aplicación Llama.
-- Soporte de cuantizaciones agresivas (Q2_K, Q2_K_S) para reducir requisitos de memoria.
-- No se dispone de información sobre soporte de tool calling, agentes, razonamiento multi-paso, modo thinking ni capacidades multilingües específicas.
+- Procesamiento multimodal de imagen y texto (pipeline image-text-to-text), con encoder de visión incluido en el paquete GGUF (mmproj Q8_0).
+- Generación de texto conversacional, según la etiqueta "conversational".
+- Compatibilidad con endpoints (etiqueta endpoints_compatible).
+- Capacidades de razonamiento, código, matemáticas o tool calling: no disponibles en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponibles (idiomas no especificados).
+- Modos especiales (thinking mode, audio, etc.): no disponibles.
 
 ## Casos de uso
 
-- Asistente multimodal local: el modelo puede recibir imágenes y texto para responder preguntas sobre el contenido visual, ejecutándose en local con llama.cpp gracias al mmproj incluido.
-- Despliegue en servidor de inferencia compatible con endpoints: al estar marcado como `endpoints_compatible`, puede integrarse en servicios que expongan una API compatible con el ecosistema llama.cpp.
-- Prototipado de aplicaciones conversacionales: la etiqueta `conversational` y el formato GGUF permiten probar diálogos multi-turno en entornos de desarrollo sin infraestructura de GPU de gran escala.
-- Evaluación de cuantizaciones: el repositorio ofrece variantes Q2_K y Q2_K_S con tratamientos distintos de los expertos enrutados, útil para comparar calidad frente a memoria en pipelines de investigación.
-- Investigación sobre modelos MoE multimodales: los tensores KV de Engram y la tabla PLE cuantizada permiten estudiar el comportamiento de estos componentes en inferencia local.
-- Integración en la aplicación Llama: el modelo se puede lanzar directamente con `llama serve -hf ggml-org/DeepSeek-V4.1-Flash-1214-GGUF`, adecuado para demos y pruebas de concepto en escritorio.
+- Asistente conversacional multimodal: el modelo puede recibir imágenes junto con texto y mantener diálogos, gracias a su encoder de visión y su etiqueta conversacional; adecuado para prototipos de atención al usuario que requieran interpretar capturas o documentos escaneados.
+- Inferencia local con llama.cpp: al estar en formato GGUF, se puede desplegar con `llama serve -hf ggml-org/DeepSeek-V4.1-Flash-1214-GGUF` en entornos con hardware de gran capacidad, útil para equipos que prefieren ejecución sin dependencias de la nube.
+- Evaluación y benchmarking de cuantizaciones: las variantes Q2_K y Q2_K_S permiten comparar el impacto de cuantizaciones agresivas (con expertos en MXFP4 o Q2_K) frente a precisiones mayores en tareas de visión y texto.
+- Integración en pipelines de endpoints compatibles: la etiqueta endpoints_compatible facilita su uso tras una API compatible con OpenAI, útil para pruebas de integración en aplicaciones existentes.
+- Investigación sobre modelos MoE de gran escala: la mención a expertos enrutados permite estudiar el comportamiento de cuantizaciones específicas por tipo de experto en modelos de ~748 mil millones de parámetros.
+- Despliegue en servidores de alta memoria: el tamaño del repo (531,1 GB) y los pesos GGUF permiten servir el modelo en nodos con suficiente VRAM/RAM para tareas de visión y texto en producción interna.
 
 ## Benchmarks y rendimiento
 
@@ -51,32 +52,37 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita. Con 748.494.643.824 parámetros y un repositorio de 531,1 GB, las variantes Q2_K y Q2_K_S reducen el peso, pero el tamaño exacto por cuantización no está documentado.
-- GPU recomendadas: no disponible. Por el tamaño del modelo, se requerirían GPU de gama alta o configuraciones multi-GPU (por ejemplo, A100/H100), aunque no hay datos oficiales.
-- Cabe en GPU de consumo: no disponible; el tamaño del repositorio (531,1 GB) sugiere que no cabe en GPU de consumo individuales en las cuantizaciones documentadas.
-- Opciones de despliegue: llama.cpp (`llama serve -hf ggml-org/DeepSeek-V4.1-Flash-1214-GGUF`) y la aplicación Llama (https://llama.app).
+- VRAM estimada: no disponible de forma explícita; el repositorio completo ocupa 531,1 GB, lo que da una referencia del espacio en disco necesario para todas las cuantizaciones. La cuantización Q2_K/Q2_K_S reduce el peso respecto a precisiones mayores, pero no se indican cifras exactas de VRAM por variante.
+- GPU recomendadas: no disponibles en la información proporcionada. Dado el tamaño (~748,5 mil millones de parámetros), se requerirían GPUs de centro de datos con gran memoria (por ejemplo, A100/H100 en configuraciones multi-GPU), aunque esto no está confirmado por el autor.
+- ¿Cabe en GPU de consumo? No disponible; por el tamaño del modelo, es improbable en una única GPU de consumo, pero no hay dato oficial.
+- Opciones de despliegue: llama.cpp y la aplicación Llama (`llama serve -hf ggml-org/DeepSeek-V4.1-Flash-1214-GGUF`). Otras opciones como vLLM, Ollama o TGI no están confirmadas en la información disponible.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para comparar este modelo con alternativas concretas de la misma categoría. Los resultados de búsqueda mencionan discusiones sobre Qwen Flash Next MTP y un pull request de llama.cpp, pero no aportan datos comparativos de rendimiento, parámetros o contexto de modelos equivalentes.
+No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la información proporcionada. La única referencia directa es el modelo base sin cuantizar:
+
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|
+| DeepSeek-V4.1-Flash-1214-GGUF (este) | ~748,5 mil millones | no disponible | MIT | GGUF cuantizado | Hugging Face (ggml-org) |
+| DeepSeek-V4.1-Flash-1214 (base) | no disponible | no disponible | no disponible | no disponible | Hugging Face (deepseek-ai) |
+
+No se identifican alternativas comparables adicionales en la información disponible.
 
 ## Limitaciones y advertencias
 
-- La model card está incompleta: incluye una sección de TODOs con "add info", por lo que faltan datos clave de arquitectura, entrenamiento y uso.
-- No hay información sobre sesgos conocidos ni sobre riesgo de alucinación.
-- No se especifican los idiomas soportados.
-- No se documenta la longitud de contexto, lo que impide planificar aplicaciones que dependan de ventanas largas.
-- Las cuantizaciones Q2_K y Q2_K_S no usan calibración imatrix, lo que puede afectar a la calidad de la inferencia en comparación con cuantizaciones calibradas.
-- Aunque la licencia es MIT, conviene verificar las condiciones del modelo base `deepseek-ai/DeepSeek-V4.1-Flash-1214` antes de uso comercial.
-- El tamaño del repositorio (531,1 GB) implica requisitos de almacenamiento y ancho de banda considerables para su descarga y despliegue.
-- No hay resultados de benchmarks publicados que permitan validar el rendimiento en producción.
+- La model card está incompleta (TODO "add info"), por lo que faltan datos esenciales de arquitectura, entrenamiento y evaluación.
+- Sesgos conocidos: no disponibles.
+- Riesgo de alucinación: no cuantificado en la información proporcionada.
+- Limitaciones de contexto e idioma: no disponibles.
+- Licencia MIT: permite uso comercial, pero conviene verificar las condiciones del modelo base y de los componentes de visión.
+- Las cuantizaciones Q2_K y Q2_K_S son agresivas y pueden degradar la calidad; además, las variantes Q2 no usan calibración imatrix, según las notas del autor.
+- El tamaño del repositorio (531,1 GB) implica requisitos de almacenamiento y memoria muy elevados.
+- No se especifican requisitos de hardware ni rendimiento medido, lo que dificulta planificar despliegues en producción.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/ggml-org/DeepSeek-V4.1-Flash-1214-GGUF
+- Hugging Face (GGUF): https://huggingface.co/ggml-org/DeepSeek-V4.1-Flash-1214-GGUF
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
 - Aplicación Llama: https://llama.app
 - Herramienta de conversión: https://github.com/ggml-org/convert
-- Discusión en Reddit sobre Qwen Flash Next MTP: https://www.reddit.com/r/LocalLLaMA/comments/1wur4lt/qwen_flash_next_mtp_work_restarted/
-- Pull request de llama.cpp mencionado: https://github.com/ggml-org/llama.cpp/pull/24423

@@ -1,6 +1,7 @@
 # praneetha-anki/hw1-hc3-detector
 
 # praneetha-anki/hw1-hc3-detector
+
 ## Resumen
 
 El modelo `praneetha-anki/hw1-hc3-detector` es un clasificador de texto publicado en Hugging Face por el usuario praneetha-anki, con arquitectura basada en BERT (según la etiqueta `bert` del repositorio) y orientado a la tarea de `text-classification`. Cuenta con 22.713.986 parámetros reales confirmados en el fichero de pesos `safetensors`, y por su nombre (`hw1-hc3-detector`) parece concebido como un detector de texto generado artificialmente, probablemente entrenado o inspirado en el corpus HC3 (Human ChatGPT Comparison Corpus) de Hello-SimpleAI. Sin embargo, esta intención no está documentada en la model card.

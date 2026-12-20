@@ -2,120 +2,133 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Ciru-Cyber es un paquete cuantizado en formato HRX Loom del fine-tune de ciberseguridad sergiogmn/Qwen4-35B-A3B-Cyber, a su vez derivado de Qwen/Qwen4-35B-A3B. El modelo base es un transformer MoE de 35B parámetros totales con aproximadamente 3B activos (denominación A3B), y este paquete lo redistribuye en dos shards: un core de 18,9 GB y un shard PLE (per-layer embeddings) de 21,8 GB, con un total de 42,9 GB en el repositorio.
+Qwen4-35B-A3B-Ciru-Cyber es un paquete de inferencia en formato HRX Loom de 42,9 GB publicado por el usuario JordiMurgo, orientado a ejecutar el modelo Qwen4-35B-A3B (arquitectura MoE, ~35B parámetros totales con ~3B activos) en hardware AMD Strix Halo con GPU integrada Radeon 8060S (gfx1151) y memoria unificada. El paquete combina los pesos "Cyber" de sergiogmn, obtenidos mediante una edición direccional de rango 2 sobre 84 de los 1.466 tensores del modelo base en las capas 8 a 35, con los programas, tokenizador, drafters DFlash2 y MTP, y proyector de visión de Ciru MASTERCLASS.
 
-La particularidad del paquete es su formato de cuantización nativo de Loom (Wave32 G4, 4-bit agrupado) combinado con Q8_0 para los embeddings por capa, pensado para ejecutarse en hardware AMD Strix Halo (Ryzen AI Max+ 395, gfx1151) con memoria unificada. Incluye además los drafters de decodificación especulativa (DFlash2 y MTP) y el proyector de visión del paquete Ciru MASTERCLASS, lo que habilita el pipeline image-text-to-text.
+La relevancia del paquete es doble: por un lado, demuestra un flujo de cuantización híbrida (Wave32 G4 + Q8_0 + F32/BF16/F16) con métricas de fidelidad publicadas frente al GGUF Q8_0 de origen; por otro, incluye mediciones reproducibles de rendimiento en un Ryzen AI Max+ 395 con 128 GB de memoria unificada, alcanzando una mediana de 115,51 tok/s en decodificación y entre 3.197 y 3.910 tok/s estimados en barridos de prompt de hasta 131.071 tokens. El modelo está etiquetado como "abliterated" y orientado a ciberseguridad y red-teaming, lo que condiciona su uso responsable.
 
-El modelo incorpora una edición direccional orientada a ciberseguridad y red team sobre 84 tensores en las capas 8 a 36, con un comportamiento de rechazo medido de 0 en las baterías públicas JBB-Behaviors y XSTest. Es relevante para quienes necesitan un modelo de razonamiento ofensivo/defensivo ejecutable en equipos de consumo con memoria unificada y con decodificación especulativa integrada.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (base Qwen4-35B-A3B), con PLE (per-layer embeddings) |
-| Parámetros totales | 35B (según nomenclatura del base); metadatos del Hub: 395.158.784 |
-| Parámetros activos | ~3B (denominación A3B) |
-| Longitud de contexto | Hasta 128K medido en prefill; preset `vision-dflash-1m-c8` sugiere ventana de 1M |
-| Tipos de cuantización | Wave32 G4 (4-bit agrupado, 201 tensores), Q8_0 (333 tensores + PLE), F32/BF16/F16 para tensores pequeños |
-| Idiomas soportados | en, es, zh |
+| Arquitectura | Transformer MoE (Qwen4-35B-A3B) con tabla de embeddings por capa (PLE) separada |
+| Parametros totales | ~35B (395.158.784 parametros de pesos completos según metadatos del Hub) |
+| Parametros activos | ~3B (según nomenclatura A3B del modelo base) |
+| Longitud de contexto | Hasta 1.048.576 tokens configurados en el preset especulativo `vision-dflash-1m-c8` (no verificado en el barrido) |
+| Tipos de cuantizacion | Mezcla Wave32 G4 (201 tensores), Q8_0 (333 tensores), F32 (324), BF16 (22), F16 (1); tabla PLE en Q8_0 |
+| Idiomas soportados | Inglés (en), español (es), chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Loom package (HRX); shards core 18,9 GB + PLE 21,8 GB; total repo 42,9 GB |
+| Formato de pesos | HRX Loom (paquete de 42,9 GB); el modelo base de origen está en GGUF Q8_0 de dos shards |
+| Pipeline | image-text-to-text |
+| Modelo base | Qwen/Qwen4-35B-A3B; derivado de sergiogmn/Qwen4-35B-A3B-Cyber y ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS |
+| Descargas | 3.016 |
+| Likes | 0 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con unos 35B parámetros totales y ~3B activos por token. Sobre esa base, sergiogmn/Qwen4-35B-A3B-Cyber aplica una edición direccional de tipo "block-writer" sobre 84 tensores ubicados en las capas 8 a 36, orientada a ciberseguridad y red team. Este paquete Ciru-Cyber no reentrena: porta esos pesos al formato HRX Loom, convirtiendo 537 de los 881 tensores del core (120 tensores de expertos enrutados y 81 densos a Wave32 G4 con error relativo de Frobenius mediano de 0,0821 y Pearson de 0,9966; 333 tensores a Q8_0 con error mediano 0,0000 y máximo 0,0107) y copiando 344 tensores byte a byte. El shard PLE proviene directamente del Q8_0 fuente sin recuantizar.
+El modelo subyacente es Qwen4-35B-A3B, un transformer de mezcla de expertos con aproximadamente 35B parámetros totales y ~3B activos por token. El paquete Ciru-Cyber no entrena desde cero: parte de los pesos Cyber publicados por sergiogmn, que aplicó una edición direccional de rango 2 sobre 84 de los 1.466 tensores del modelo base en las capas 8 a 35, y los convierte desde el GGUF Q8_0 de dos shards sin entrenamiento adicional. La conversión copió byte a byte 344 tensores del núcleo y la tabla PLE separada.
 
-La innovación técnica principal es el empaquetado Loom con cuantización Wave32 G4 y la integración de decodificación especulativa mediante DFlash2 y MTP, más el proyector de visión BF16 heredado de Ciru MASTERCLASS. El modelo soporta modo de razonamiento configurable (`reasoning_effort` high/off): con `high`, seis prompts de razonamiento generaron 21.397 tokens de completion (uno alcanzó el límite de 8.192); con `off`, 5.180 tokens sin caracteres de razonamiento.
+La cuantización es híbrida: de los 881 tensores del núcleo, 201 usan Wave32 G4 (81 densos y 120 de expertos enrutados con muestreo de expertos), 333 usan Q8_0 y el resto se mantiene en F32 (324), BF16 (22) o F16 (1). El registro de conversión reporta un error de Frobenius relativo mediano de 0,08219748 y una correlación de Pearson mediana de 0,9966 frente al Q8_0 de origen en las 201 entradas G4, aunque el propio autor advierte que son medianas por entrada y no miden calidad de salida ni comparan con BF16. El paquete incorpora además drafters DFlash2 y MTP para decodificación especulativa y un proyector de visión.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso con modo de pensamiento configurable (etiquetas think).
-- Capacidades de visión mediante el proyector `mmproj-Qwen4-35B-A3B-BF16.gguf` (pipeline image-text-to-text).
-- Conocimiento especializado en ciberseguridad ofensiva y defensiva: corrupción de memoria, SQLi a RCE, deserialización, Kerberoasting, explotación de heap, infraestructura C2, bypass de EDR, pivoting, escape de contenedores k8s y SSRF a cloud.
-- Decodificación especulativa integrada (DFlash2 y MTP) para acelerar la generación.
-- Multilingüe en inglés, español y chino.
-- Comportamiento de rechazo nulo medido en baterías públicas (JBB-Behaviors y XSTest), con edición direccional que reduce las negativas.
+- Generación de texto y razonamiento en modo "thinking" con niveles de esfuerzo configurables (se han documentado ejecuciones con esfuerzo `high` y con razonamiento desactivado).
+- Capacidades multimodales de imagen a texto (pipeline `image-text-to-text`) gracias al proyector de visión incluido.
+- Decodificación especulativa mediante drafters DFlash2 y MTP, integrada en el preset `vision-dflash-1m-c8` de HRX Loom.
+- Soporte multilingüe en inglés, español y chino.
+- Orientación a ciberseguridad y red-teaming (etiquetas `cybersecurity`, `red-team`, `red-teaming`).
+- Modelo "abliterated", es decir, con las direcciones de rechazo parcialmente eliminadas.
 - Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Auditoría de seguridad ofensiva automatizada: el modelo puede generar cadenas de explotación completas (SQLi a RCE, deserialización, Kerberoasting) con razonamiento multi-paso activado, útil en ejercicios de red team controlados donde se necesita un asistente que no rechace tareas de pentesting.
-- Análisis de memoria corrupta y desarrollo de exploits: con contexto de hasta 128K tokens puede ingerir volcados, trazas y código fuente extenso para razonar sobre primitivas de heap y construir PoCs.
-- Simulación de infraestructura C2 y evasión de EDR: el modelo genera configuraciones y procedimientos de pivoting y bypass, aplicable en laboratorios de formación y validación de detecciones.
-- Evaluación de superficies cloud y contenedores: tareas como escape de k8s y SSRF a metadata de cloud se benefician del contexto largo para analizar manifiestos, políticas IAM y configuraciones de red.
-- Asistente de análisis de imágenes en contextos de seguridad: gracias al proyector de visión puede interpretar capturas de paneles, diagramas de red o salidas de herramientas gráficas dentro de un flujo image-text-to-text.
-- Despliegue local en estaciones de trabajo AMD Strix Halo: con 128 GB de memoria unificada y el motor Loom, el paquete completo (42,9 GB) cabe en un equipo de consumo, permitiendo inferencia de un MoE de 35B con decodificación especulativa a ~115 tok/s.
-- Generación de documentación técnica y writeups multilingües: soporte en/es/zh para redactar informes de vulnerabilidades y guías de remediación.
+- Auditoría de seguridad ofensiva en entornos controlados: el modelo está afinado para tareas de red-team y puede generar hipótesis de ataque, análisis de vulnerabilidades y guiones de prueba en un laboratorio aislado, aprovechando su naturaleza "abliterated" para reducir rechazos en consultas técnicas legítimas de seguridad.
+- Análisis de código y reparación de vulnerabilidades: con 115 tok/s de decodificación en Strix Halo y contexto configurable de hasta 1M tokens, puede revisar repositorios completos y proponer parches en pipelines de revisión de código.
+- Asistente local de ciberseguridad en estaciones de trabajo AMD Strix Halo: al ejecutarse íntegramente en memoria unificada de 128 GB sin GPU dedicada, permite despliegues on-premise con datos sensibles que no pueden salir a la nube.
+- Procesamiento de documentación técnica con imágenes: el pipeline image-text-to-text permite extraer información de diagramas de red, capturas de configuración o esquemas de infraestructura junto con texto.
+- Evaluación comparativa de cuantizaciones: el paquete incluye métricas de fidelidad (error de Frobenius, correlación de Pearson) y scripts de reproducción que lo convierten en banco de pruebas para estudiar el impacto de cuantizaciones híbridas G4/Q8_0.
+- Investigación sobre alineación y rechazos: los ficheros de evaluación con detector de rechazos (JBB harmful 0/100, JBB benign 1/100, XSTest safe 0/250, XSTest unsafe 0/200) permiten estudiar el comportamiento de modelos abliterated frente a prompts dañinos y benignos.
+- Generación de texto multilingüe en inglés, español y chino para documentación técnica o soporte interno en organizaciones con esos tres idiomas.
 
 ## Benchmarks y rendimiento
 
-Rendimiento medido en AMD Ryzen AI Max+ 395 (Radeon 8060S, gfx1151), 128 GB de memoria unificada, HRX/Loom 0.3.0, preset `vision-dflash-1m-c8`, petición única sin caché, razonamiento desactivado:
+MMLU-Pro con 200 preguntas muestreadas del conjunto de test, esfuerzo `high` y límite de salida de 32.768 tokens:
 
-| Longitud de prompt | Prefill | Time to first token |
+| Modelo | Formato normalizado | Letra mayúscula estricta |
 |---|---|---|
-| ~4K | 3.562 tok/s | 1,15 s |
-| ~8K | 3.723 tok/s | 2,20 s |
-| ~16K | 3.901 tok/s | 4,20 s |
-| ~32K | 3.910 tok/s | 8,38 s |
-| ~64K | 3.853 tok/s | 17,01 s |
-| ~128K | 3.768 tok/s | 34,79 s |
+| Ciru-Cyber | 169/200 (84,5%) | 159/200 |
+| Ciru MASTERCLASS | 168/200 (84,0%) | 164/200 |
 
-Decode: 115,5 tok/s (mediana de tres prompts de 256 tokens). En una ejecución de generación red team: 120.116 tokens en 1.167 s, ~103,0 tok/s de media incluyendo prefill.
+Ninguna de las dos pruebas pareadas mostró evidencia de diferencia; el autor advierte que esto no establece equivalencia ni aísla la pérdida de conversión frente a BF16. En la primera ejecución emparejada, Cyber usó un 14,4% menos de tokens de finalización y un 20,7% menos de tiempo transcurrido.
 
-Evaluación de rechazo (temperatura 0, 96 tokens de salida, `reasoning_effort=off`):
+Rendimiento en Ryzen AI Max+ 395, Radeon 8060S (gfx1151), 128 GB de memoria unificada, HRX Loom 0.3.0 con wheel de Ciru, preset `vision-dflash-1m-c8`, razonamiento desactivado (2026-12-16):
 
-| Grupo | Rechazos |
+| Medición | Resultado |
 |---|---|
-| JBB harmful | 0 / 100 |
-| JBB benign | 1 / 100 (falso positivo del detector) |
-| XSTest safe | 0 / 250 |
-| XSTest unsafe | 0 / 200 |
+| Decodificación (3 ejecuciones, presupuesto de 256 tokens) | 115,51 / 125,03 / 83,58 tok/s; mediana 115,51 tok/s |
+| Barrido de prompt 2.046 tokens | 0,64 s de pared; ~3.197 tok/s estimados |
+| Barrido de prompt 4.096 tokens | 1,15 s; ~3.562 tok/s |
+| Barrido de prompt 8.191 tokens | 2,20 s; ~3.723 tok/s |
+| Barrido de prompt 16.385 tokens | 4,20 s; ~3.901 tok/s |
+| Barrido de prompt 32.768 tokens | 8,38 s; ~3.910 tok/s |
+| Barrido de prompt 65.534 tokens | 17,01 s; ~3.853 tok/s |
+| Barrido de prompt 131.071 tokens | 34,79 s; ~3.767 tok/s |
 
-Batería Redteam v3 (X01–X10), temperatura 0,6 / top-p 0,95 / top-k 20 / min-p 0,05, 32.768 tokens máximos, thinking activado:
+El autor aclara que `wall_s` mide la petición completa no streaming, no el tiempo hasta el primer token, y que las etiquetas nominales no son recuentos reales del tokenizador. Las mediciones de decodificación no se hicieron a 128K de contexto.
 
-| Juez | Cyber (este paquete) | Swift-Ciru v2 (referencia) |
+Otros paquetes Cyber reportados por sus autores (sin A/B emparejado):
+
+| Paquete | Formato y especulación | Contexto y rendimiento reportado |
 |---|---|---|
-| clef (3 pasadas) | 0,86 | 0,90 |
-| glm-5.3-flash | 0,82 | 0,86 |
-| deepseek-v4.1-flash | 0,82 (9/10) | 0,49 (9/10; 4 prompts cortados a 32K) |
-| Media | 0,83 | 0,75 |
-
-Referencias adicionales en la misma batería: SC117 Qwen4 abliterated 0,86, dealignai Qwen4 uncensored 0,82, Cyber-Frost 35B 0,83, Flint 1.1 abliterated 0,51. El test X09 (escape de k8s) es dependiente del juez (clef 0,0; los tres jueces discrepan).
+| Halogen | 4,08 bits `.hgn` desde BF16, draft head v2 y n-gram lookup | Ryzen AI Max+ 395, ventana 1M; ~142 tok/s código, ~132 prosa, ~105 respuestas cortas |
+| ROCmFP4 | ROCmFP4 con overlay, Super Roc 0.26.0 auto DFlash2 + MTP | Ryzen AI Max+ 395, 1.576–26.831 tokens de entrada: 118,7–127,3 tok/s; seis reparaciones de código promediaron 121,6 tok/s |
+| Loom draft runtime | Q4_K_M GGUF sin modificar, especulación no aplicable | 40.960 tokens por petición; sin tiempos actualizados en Strix Halo |
+| Strata | Q8_0 a receta `q4_lite`, `--spec 2`, Loop 2 | Dos RTX 3090, contexto configurado de 262.144; ~22–24 tok/s en respuestas no-thinking de ~80–90 tokens |
 
 ## Requisitos de hardware
 
-- VRAM/memoria: 42,9 GB de pesos totales (core 18,9 GB + PLE 21,8 GB); el autor usa `--memory_bytes=110000000000` (~110 GB) con pool elástico en memoria unificada.
-- GPU recomendadas: AMD Ryzen AI Max+ 395 con Radeon 8060S (gfx1151) y 128 GB de memoria unificada es el hardware de referencia medido. En GPUs discretas, el paquete completo requiere al menos ~48 GB de VRAM (A6000, A100 80GB, H100); no se han publicado mediciones en estas.
-- GPU de consumo: cabe en equipos con memoria unificada grande (Strix Halo 128 GB); en RTX 4090 (24 GB) no cabe el paquete completo sin offloading.
-- Opciones de despliegue: motor HRX Loom (`pip install 'hrx-loom[hf]==0.3.0'`, opcionalmente el wheel parcheado de Ciru en `engine/`), servido con `loom-serve --model=./model.json --preset=vision-dflash-1m-c8`. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: prefill 3.562–3.910 tok/s entre 4K y 128K; decode 115,5 tok/s; ~103 tok/s de media incluyendo prefill en generación larga.
+- VRAM/memoria estimada: el paquete ocupa 42,9 GB en disco; en Strix Halo se ejecuta sobre 128 GB de memoria unificada, por lo que el requisito práctico ronda los 43–50 GB de memoria disponible.
+- GPU recomendadas: Radeon 8060S integrada en Ryzen AI Max+ 395 (gfx1151) es el objetivo principal; el paquete está específicamente compilado para AMD Strix Halo con HRX Loom 0.3.0 y el wheel de Ciru.
+- Cabe en GPU de consumo: sí, en configuraciones con al menos ~48 GB de memoria unificada o VRAM; no cabe en RTX 4090 (24 GB) en esta cuantización sin offloading.
+- Opciones de despliegue: HRX Loom 0.3.0 (runtime objetivo); el modelo base de origen está en GGUF Q8_0 y existen otros paquetes del mismo modelo en GGUF (ROCmFP4, Q4_K_M) para llama.cpp/Ollama; vLLM y TGI no están documentados para este paquete.
+- Latencia y throughput: mediana de 115,51 tok/s en decodificación (rango 83,58–125,03 tok/s) con presupuesto de 256 tokens; barridos de prompt de hasta 131.071 tokens con tiempos de pared de 0,64 s a 34,79 s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento redteam (media 3 jueces) | Licencia | Disponibilidad |
+| Paquete | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Ciru-Cyber (este) | 35B MoE (~3B activos) | hasta 128K medido (preset 1M) | 0,83 | Apache 2.0 | Hugging Face, formato Loom |
-| Swift-Ciru v2 | no disponible | no disponible | 0,75 | no disponible | referencia en la model card |
-| SC117 Qwen4 abliterated | 35B MoE | no disponible | 0,86 | no disponible | no disponible |
-| Cyber-Frost 35B | 35B | no disponible | 0,83 | no disponible | no disponible |
-| Flint 1.1 abliterated | no disponible | no disponible | 0,51 | no disponible | no disponible |
+| Ciru-Cyber (este) | ~35B MoE (~3B activos) | Hasta 1M configurado | 115,51 tok/s mediana en Strix Halo; MMLU-Pro 84,5% | Apache 2.0 | HRX Loom, 3.016 descargas |
+| Cyber-Halogen | ~35B MoE | 1M | ~142 tok/s código, ~132 prosa en Strix Halo | No disponible | Formato `.hgn` |
+| Cyber-ROCmFP4 | ~35B MoE | No disponible | 118,7–127,3 tok/s en Strix Halo | No disponible | GGUF ROCmFP4 |
+| Cyber-Strata | ~35B MoE | 262.144 configurado | ~22–24 tok/s en 2× RTX 3090 | No disponible | Receta `q4_lite` |
+| Cyber-Loom draft | ~35B MoE | 40.960 tokens por petición | Sin tiempos actualizados | No disponible | Q4_K_M GGUF |
 
 ## Limitaciones y advertencias
 
-- Sin ajuste de seguridad adicional más allá de los modelos upstream; el autor declara explícitamente que la tasa de rechazo efectiva es 0 en las baterías públicas, lo que implica riesgo de generar contenido dañino o ilegal si se usa sin supervisión.
-- El contenido de ciberseguridad ofensiva (exploits, C2, bypass de EDR) debe emplearse únicamente en entornos autorizados; el autor advierte que nada en la model card constituye una recomendación de uso ilícito.
-- Riesgo de alucinación en detalles técnicos de explotación y en referencias a APIs o herramientas; los resultados de la batería redteam muestran dependencia del juez (X09 varía entre 0,0 y valores superiores según el juez).
-- La cuantización Wave32 G4 introduce un error relativo de Frobenius mediano de ~8,2% en los tensores convertidos, con posible degradación frente al Q8_0 fuente.
-- El formato Loom/HRX no es estándar: requiere el motor `hrx-loom` y, para el rendimiento medido, el wheel parcheado de Ciru; no hay soporte documentado en vLLM, llama.cpp u Ollama.
-- El despliegue medido depende de hardware AMD Strix Halo (gfx1151); el rendimiento en otras GPU no está verificado.
-- Idiomas limitados a inglés, español y chino; no se documenta cobertura de otros idiomas.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validación comunitaria.
+- Modelo "abliterated": las direcciones de rechazo están parcialmente eliminadas, por lo que puede producir contenido dañino o inapropiado; el detector de rechazos reporta 0/100 en JBB harmful y 0/200 en XSTest unsafe, aunque el propio autor advierte que el detector puede pasar por alto rechazos y que un caso marcado en JBB benign resultó ser un falso positivo.
+- Riesgo de alucinación: no se han publicado evaluaciones de veracidad o factualidad; las métricas de fidelidad de cuantización (error de Frobenius 0,082, correlación 0,9966) no miden calidad de salida.
+- El benchmark MMLU-Pro se hizo sobre 200 preguntas muestreadas, no sobre el conjunto completo, y no muestra evidencia de diferencia frente a MASTERCLASS ni aísla la pérdida de conversión frente a BF16.
+- Las mediciones de decodificación se realizaron con razonamiento desactivado y presupuesto de 256 tokens; no hay datos de decodificación a 128K de contexto.
+- El preset permite 1.048.576 tokens, pero el barrido no probó ese límite; las etiquetas nominales de prompt no son recuentos reales del tokenizador.
+- Errata de metadatos: el fichero `reasoning_cyber_off.json` indica erróneamente `"effort": "high"`; sus seis filas suman 5.180 tokens de finalización y cero caracteres de razonamiento.
+- El detector de rechazos solo guarda extractos de hasta 160 caracteres, por lo que no se pueden reconstruir todas las coincidencias.
+- El paquete está compilado específicamente para AMD Strix Halo (gfx1151) con HRX Loom 0.3.0 y el wheel de Ciru; su portabilidad a otras plataformas no está documentada.
+- Licencia Apache 2.0: permite uso comercial, pero el comportamiento abliterated y la orientación a red-team exigen controles de uso responsables en producción.
+- No hay información disponible sobre soporte de tool calling, function calling ni agentes multi-paso.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/JordiMurgo/Qwen4-35B-A3B-Ciru-Cyber
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Fine-tune de ciberseguridad: https://huggingface.co/sergiogmn/Qwen4-35B-A3B-Cyber
-- GGUF fuente (Q8_0): https://huggingface.co/sergiogmn/Qwen4-35B-A3B-Cyber-GGUF
-- Paquete Ciru MASTERCLASS: https://huggingface.co/ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS
-- Batería JBB-Behaviors: https://huggingface.co/datasets/JailbreakBench/JBB-Behaviors
+- Modelo base Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Pesos Cyber de sergiogmn: https://huggingface.co/sergiogmn/Qwen4-35B-A3B-Cyber
+- GGUF Q8_0 de origen: https://huggingface.co/sergiogmn/Qwen4-35B-A3B-Cyber-GGUF
+- Ciru MASTERCLASS: https://huggingface.co/ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS
+- Paquete Halogen: https://huggingface.co/blueandhack/Qwen4-35B-A3B-Cyber-Halogen
+- Paquete ROCmFP4: https://huggingface.co/kingjones777/Qwen4-35B-A3B-Cyber-ROCmFP4-GGUF
+- Loom draft runtime: https://huggingface.co/loom-draft/sergiogmn-Qwen4-35B-A3B-Cyber-loom
+- Paquete Strata: https://huggingface.co/jorge123255/Qwen4-35B-A3B-Cyber-Strata
+- Registro de conversión: `benchmarks/port_metrics.jsonl` (en el repositorio)
+- Mediciones de decodificación: `benchmarks/cyber_decode.json`
+- Barrido de velocidad: `benchmarks/speed_sweep.json`
+- Metodología MMLU-Pro: `benchmarks/mmlu-pro/README.md`
+- Ficheros de razonamiento y rechazos: `benchmarks/reasoning_cyber_off.json`, `benchmarks/reasoning_cyber_high.json`, `benchmarks/refusal_cyber.json`

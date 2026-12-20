@@ -38,8 +38,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "ToleranceStack/scara-pusht-act-c50",
+  "renamed_at": "2026-12-20T07:36:14.830Z",
   "benchmarks": [],
   "sources": []
 }

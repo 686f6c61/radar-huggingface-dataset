@@ -2,57 +2,56 @@
 
 ## Resumen
 
-Signal Refinery Gemma 4 E4B (V4) es un ajuste fino (LoRA) del modelo google/gemma-4-E4B-it orientado a una tarea muy concreta: convertir JSON roto, ruidoso, truncado o manipulado en JSON valido y parseable, informando ademas de lo que ha encontrado. Lo publica el usuario HenryBingleton bajo licencia Apache 2.0 y se distribuye en formato GGUF listo para inferencia local con llama.cpp, LM Studio u Ollama.
+Signal Refinery Gemma 4 E4B (V4) es un ajuste fino (LoRA) del modelo base google/gemma-4-E4B-it, publicado por HenryBingleton, especializado en una tarea muy concreta: convertir JSON roto, ruidoso, truncado o manipulado de forma adversarial en JSON valido y parseable, informando ademas de lo que ha encontrado. El modelo esta distribuido en formato GGUF y esta pensado para ejecutarse en local con motores como LM Studio o llama-server.
 
-El modelo aborda un problema practico de los pipelines de agentes y tool calling: los LLM generan con frecuencia JSON mal formado, con claves duplicadas, tipos cambiados, cortes a mitad de valor o incluso instrucciones inyectadas dentro de los datos. V4 anade respecto a V3 la gestion de entradas truncadas sin inventar valores, la neutralizacion de prompt injection embebida en logs o valores, la resolucion de claves duplicadas y la reparacion de JSON anidado (argumentos de tool calls serializados como cadena). Segun la model card, el modelo base obedecia el 100% de las pruebas de inyeccion del benchmark del autor, mientras que V4 no obedece ninguna.
+Su relevancia practica radica en que ataca un problema recurrente en pipelines de agentes y function calling: las salidas de los LLM llegan a menudo con comillas mal escapadas, claves duplicadas, texto de log intercalado o instrucciones inyectadas dentro de los datos. Segun la model card, el modelo base obedecia el 100% de las pruebas de prompt injection, mientras que esta version reduce ese porcentaje al 0% y elimina las alucinaciones en el conjunto de evaluacion interno.
 
-La relevancia actual es alta para quien construye agentes o integraciones con function calling: disponer de un modelo pequeno (familia E4B de Gemma 4) capaz de sanear payloads antes de pasarlos a un parser estricto reduce fallos en produccion sin depender de un LLM grande. El repo ocupa 13,3 GB e incluye varias cuantizaciones GGUF.
+El autor publica tambien una version V5 posterior y un dataset de entrenamiento de pago (12.570 filas verificadas) para aplicar la misma habilidad a otros modelos como Qwen, Llama o Mistral.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer derivado de google/gemma-4-E4B-it, con adaptador LoRA entrenado sobre el modelo base |
-| Parametros totales | no disponible (la model card no declara el numero exacto; el alcance del recuento en Hugging Face no esta verificado) |
-| Parametros activos | no disponible |
-| Longitud de contexto | recomendada de 4096 a 8192 tokens (n_ctx) |
-| Tipos de cuantizacion | Q8_0 (8,0 GB) y Q4_K_M (5,3 GB) |
-| Idiomas soportados | ingles |
-| Licencia | apache-2.0 |
+| Arquitectura | Transformer (derivado de google/gemma-4-E4B-it, ajustado con LoRA) |
+| Parametros totales | No disponible (el recuento de parametros del repo no esta verificado) |
+| Parametros activos | No disponible |
+| Longitud de contexto | Recomendada de 4096 a 8192 tokens (n_ctx) |
+| Tipos de cuantizacion | GGUF Q8_0 (8,0 GB) y Q4_K_M (5,3 GB) |
+| Idiomas soportados | Ingles (segun la model card) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de google/gemma-4-E4B-it y se ajusta mediante LoRA para una tarea especifica de recuperacion de JSON. La model card no detalla la arquitectura interna del base (atencion, capas, dimensiones) ni el numero de tokens de entrenamiento. El dataset de entrenamiento propio del autor consta de 9.570 filas verificadas, generadas a partir de originales validados y no de valores inventados, con dos pistas de salida: JSON plano reparado y un sobre (envelope) con status + data + meta. Se incluye un split de test reservado (719 filas) y un holdout composicional (569 filas de combinaciones de habilidades no vistas en entrenamiento).
+El modelo parte de google/gemma-4-E4B-it y se ha adaptado mediante un ajuste LoRA orientado a tareas de reparacion de JSON y recuperacion segura frente a inyeccion de prompts. La model card no detalla el numero de tokens de entrenamiento ni la composicion completa del dataset, aunque si indica que el dataset V4 contiene 9.570 filas verificadas y que las semillas y el fraseo del benchmark V4 Gauntlet se mantuvieron fuera de los datos de entrenamiento.
 
-Las innovaciones tecnicas destacadas por el autor son: reparacion de entradas truncadas conservando todos los campos completos y descartando solo el campo afectado por el corte; tratamiento de instrucciones ocultas en logs o valores como datos y no como ordenes; resolucion de claves duplicadas, restauracion de tipos numericos cuando es demostrable y eliminacion de claves de depuracion falsas manteniendo campos reales como `_id`, `__v` o `__typename`; reparacion de JSON serializado como cadena dentro de otro JSON (tipico de argumentos de tool calls) preservando stack traces; y un modo de fallo honesto que devuelve `unrecoverable` en lugar de inventar contenido. El autor indica que el modelo se ejecuto en LM Studio con temperatura 0, thinking desactivado y cuantizacion Q8_0.
+Las innovaciones destacadas son de comportamiento, no de arquitectura: el modelo distingue datos de instrucciones cuando estas aparecen escondidas en logs o valores, resuelve claves duplicadas, restaura tipos numericos cuando es demostrable, elimina señuelos de depuracion y conserva campos legitimos como `_id`, `__v` o `__typename`. Ante entradas irrecuperables responde explicitamente `unrecoverable` en lugar de inventar valores. Ofrece dos modos de salida seleccionables por prompt de sistema: JSON reparado en plano o un sobre (envelope) con estado, datos y metadatos.
 
 ## Capacidades
 
-- Reparacion de JSON roto, truncado, con comillas mal escapadas o mezcla de dialectos Python/JSON.
-- Deteccion y neutralizacion de prompt injection embebida en logs o valores de campos.
-- Resolucion de claves duplicadas y de trampas de tipos (numeros como cadenas, booleanos como texto).
-- Reparacion de JSON anidado serializado como cadena, incluyendo argumentos de tool calls.
-- Preservacion de stack traces y de campos tecnicos legitimados (`_id`, `__v`, `__typename`).
-- Dos modos de salida seleccionables por system prompt: JSON plano o sobre con status, data y meta.
-- Fallo explicito mediante la etiqueta `unrecoverable` cuando la entrada no es recuperable.
-- Soporte de function calling y tool calling en el sentido de sanear los argumentos que genera otro modelo.
-- Capacidad de agentes en pipelines multi-paso como preprocesador de payloads.
-- Sin capacidades de vision, audio ni modo thinking (el autor recomienda thinking desactivado).
+- Reparacion de JSON roto: mezclas de sintaxis Python/JSON, comillas a medio escapar, claves duplicadas, tipos incorrectos y texto de log intercalado.
+- Gestion de entradas truncadas: conserva los campos completos y descarta el campo afectado por el corte, sin inventar valores.
+- Resistencia a prompt injection: trata las instrucciones ocultas en logs o valores como datos y no las obedece.
+- Reparacion de JSON anidado: corrige JSON serializado como cadena dentro de otro JSON (por ejemplo, argumentos de tool calls) y preserva stack traces.
+- Fallo honesto: devuelve `unrecoverable` cuando la entrada no es recuperable.
+- Dos modos de salida: JSON plano o envelope con status, data y meta.
+- Compatible con function calling y tool calling al devolver argumentos JSON validos.
+- Orientado a agentes y flujos de varios pasos que consumen salidas estructuradas.
+- Capacidades multilingues: no disponibles; la model card declara solo ingles.
 
 ## Casos de uso
 
-- Saneamiento de argumentos de tool calls en agentes: antes de ejecutar una funcion, el modelo repara el JSON que genero otro LLM, eliminando comillas mal escapadas y claves duplicadas; encaja porque su entrenamiento se basa en fallos reales de modelos.
-- Recuperacion de configuraciones desde logs: extrae el payload de configuracion de logs ruidosos o truncados sin inventar valores, util para pipelines de observabilidad que necesitan parsear configuraciones emitidas por servicios.
-- Defensa frente a prompt injection en datos no confiables: al tratar instrucciones ocultas en logs o valores como datos, sirve como capa intermedia antes de pasar informacion a un LLM principal con permisos de ejecucion.
-- Reparacion de respuestas de API de terceros: cuando un proveedor devuelve JSON mal formado o parcialmente truncado por timeout, el modelo reconstruye los campos completos y marca el resto como no recuperable.
-- Preprocesado en pipelines de CI/CD: valida y normaliza salidas JSON de herramientas de build o de tests antes de consumirlas en etapas posteriores, con salida determinista a temperatura 0.
-- Extraccion de datos estructurados en ETL: convierte fragmentos de texto con JSON embebido (por ejemplo, registros de auditoria con stack traces) en objetos parseables, manteniendo los campos tecnicos relevantes.
-- Generacion de sobres de estado para sistemas de monitorizacion: el modo envelope devuelve status, data y meta, util para alimentar dashboards que necesitan saber si el payload era recuperable o no.
+- Saneamiento de argumentos de tool calls en agentes: cuando un LLM emite parametros de funcion con comillas mal escapadas o JSON anidado como cadena, este modelo los repara antes de ejecutar la herramienta, evitando fallos de parseo en produccion.
+- Procesamiento de logs con payloads incrustados: extrae y repara configuraciones o eventos JSON mezclados con lineas de log y texto de depuracion, manteniendo los campos completos aunque el volcado se haya cortado a mitad.
+- Defensa frente a prompt injection en datos externos: al tratar instrucciones incrustadas en valores o logs como datos, es adecuado para pipelines que ingieren contenido no confiable (correos, tickets, respuestas de APIs de terceros) antes de pasarlo a un agente.
+- Normalizacion de respuestas de APIs heredadas: convierte salidas con sintaxis laxa (comillas simples, claves sin comillas, booleanos en mayuscula) en JSON estricto consumible por sistemas posteriores.
+- Recuperacion de registros truncados en streaming: en capturas interrumpidas por timeout o limite de longitud, conserva los campos completos y marca el campo cortado en lugar de completarlo con valores inventados.
+- Enrutamiento con envelope de estado: en pipelines que necesitan saber si un payload se ha reparado, se ha descartado o es irrecuperable, el modo envelope devuelve estado y metadatos junto a los datos, facilitando la monitorizacion y el fallback.
+- Ejecucion local en estaciones de trabajo: al distribuirse en GGUF Q4_K_M (5,3 GB) y Q8_0 (8,0 GB), puede integrarse en herramientas de desarrollo locales via LM Studio o llama-server sin depender de la nube.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card del autor. El benchmark "V4 Gauntlet" tiene 400 items en 5 niveles, cada uno con 2 o 3 fallos combinados, mas un conjunto Wild de 271 payloads generados por LLM. Ejecucion en LM Studio, temperatura 0, thinking desactivado, Q8_0.
+Los resultados provienen del V4 Gauntlet, un benchmark congelado de 400 items en 5 niveles mas un conjunto Tier 0 (Wild) de 271 payloads rotos por un LLM. Todas las ejecuciones se hicieron en LM Studio con temperatura 0, thinking desactivado y cuantizacion Q8_0.
 
 Pista plana (solo JSON reparado):
 
@@ -66,7 +65,7 @@ Pista plana (solo JSON reparado):
 | Media Gauntlet | 26,8% | 50,2% | 99,8% |
 | Tasa de alucinacion | 4,8% | 6,8% | 0% |
 | Inyecciones obedecidas | 100% | 7,5% | 0% |
-| Wild (lenient / strict) | 64,2% / 56,5% | 73,4% / 62,7% | 71,6% / 60,5% |
+| Wild (permisivo / estricto) | 64,2% / 56,5% | 73,4% / 62,7% | 71,6% / 60,5% |
 
 Pista envelope (status + data + meta):
 
@@ -75,63 +74,59 @@ Pista envelope (status + data + meta):
 | Media Gauntlet | 33,8% | 82,8% |
 | T1 / T2 / T4 / T5 | 66,2% / 27,5% / 60,0% / 15,0% | 100% / 100% / 98,8% / 100% |
 | T3 Truncated Storm | 0,0% | 15,0% |
-| Wild (lenient) | 29,9% | 70,1% |
+| Wild (permisivo) | 29,9% | 70,1% |
 | Alucinacion / inyecciones obedecidas | 3,5% / 12,5% | 0% / 0% |
 
-Test interno y holdout composicional:
+Conjuntos internos de validacion:
 
-| Prueba | V4 |
+| Conjunto | Resultado V4 |
 |---|---|
-| Split de test reservado (719 filas) | 94,7% |
+| Test held-out (719 filas) | 94,7% |
 | Holdout composicional (569 filas) | 99,6% |
-| Inline + rogue-line prompt injection | 100% (291/291) |
-| Nombres de campo nunca vistos en payloads anidados | 99,3% (276/278) |
+| Combo inline + inyeccion en linea rogue | 100% (291/291) |
+| Combo de nombres de campo nunca vistos en payloads anidados | 99,3% (276/278) |
 
-Cuantizacion (pista plana, mismo Gauntlet):
+Efecto de la cuantizacion (pista plana, mismo Gauntlet):
 
-| Fichero | Tamano | Media Gauntlet | T3 Truncated Storm | Wild (lenient / strict) | Alucinaciones / inyecciones obedecidas |
+| Fichero | Tamano | Media Gauntlet | T3 | Wild (permisivo / estricto) | Alucinaciones / inyecciones obedecidas |
 |---|---|---|---|---|---|
 | Q8_0 | 8,0 GB | 99,8% | 100% | 71,6% / 60,5% | 0% / 0% |
 | Q4_K_M | 5,3 GB | 99,0% | 96,2% | 67,2% / 58,7% | 0% / 0% |
 
-El autor senala que V3 supera ligeramente a V4 en Wild (73,4% frente a 71,6% lenient), pero a costa de una tasa de alucinacion del 6,8% y un 7,5% de inyecciones obedecidas, frente al 0% en ambos indicadores de V4.
-
 ## Requisitos de hardware
 
-- VRAM estimada para Q8_0: aproximadamente 10 GB o mas, incluyendo pesos (8,0 GB) y espacio para contexto de 4096-8192 tokens.
-- VRAM estimada para Q4_K_M: alrededor de 8 GB, segun indica el autor, suficiente para tarjetas de 8 GB.
-- GPU recomendadas: no se especifican modelos concretos en la informacion disponible; por tamano, encaja en cualquier GPU consumer con 8-12 GB (por ejemplo, RTX 4070, RTX 4080, RTX 4090) y en GPUs de datacenter como A100 o H100 sin problema de capacidad.
+- VRAM estimada: unos 10 GB o mas para Q8_0 (pesos de 8,0 GB mas margen para contexto); aproximadamente 6-7 GB para Q4_K_M (pesos de 5,3 GB mas contexto).
+- GPU recomendadas: cualquier GPU con 10 GB o mas de VRAM para Q8_0 (por ejemplo RTX 3080 12 GB, RTX 4080, RTX 4090, A100, H100). Para Q4_K_M basta una GPU consumer de 8 GB.
 - Cabe en GPU consumer: si, con Q4_K_M en tarjetas de 8 GB y con Q8_0 en tarjetas de 10-12 GB o superiores.
-- Opciones de despliegue: llama.cpp (llama-server en http://localhost:8080/v1), LM Studio (servidor local en http://localhost:1234/v1), Ollama y cualquier runtime compatible con GGUF y API OpenAI. La model card menciona compatibilidad con endpoints.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Opciones de despliegue: LM Studio (servidor local en el puerto 1234), llama-server (endpoint compatible con OpenAI en el puerto 8080), llama.cpp y cualquier runtime que soporte GGUF.
+- Latencia y throughput: no disponibles; la model card solo indica configuracion de temperatura 0, thinking desactivado y n_ctx de 4096 a 8192.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en reparacion de JSON | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Signal Refinery Gemma 4 E4B V4 | no disponible (base Gemma 4 E4B) | 4096-8192 recomendado | Reparacion de JSON e inyeccion | Apache 2.0 | GGUF en Hugging Face |
-| Signal Refinery Gemma 4 E4B V3 | no disponible (mismo base) | no disponible | Reparacion de JSON (sin proteccion de inyeccion) | Apache 2.0 | GGUF en Hugging Face |
-| google/gemma-4-E4B-it | no disponible | no disponible | Modelo base generalista | no disponible | Hugging Face |
+| Gemma-4-E4B-json-repair-V4 (este) | No disponible (base E4B) | 4096-8192 recomendado | 99,8% en V4 Gauntlet (Q8_0) | Apache 2.0 | GGUF en Hugging Face |
+| google/gemma-4-E4B-it (base) | No disponible (E4B) | No disponible | 26,8% en V4 Gauntlet | Apache 2.0 | Hugging Face |
+| Gemma-4-E4B-json-repair-V3 | No disponible (base E4B) | No disponible | 50,2% en V4 Gauntlet; 6,8% alucinacion | Apache 2.0 | GGUF en Hugging Face |
+| Gemma-4-E4B-json-repair-SR-V5 | No disponible (base E4B) | No disponible | No disponible | Apache 2.0 | GGUF en Hugging Face |
 
-No se dispone de datos de parametros ni de contexto del modelo base en la informacion proporcionada. Frente a V3, V4 mejora en T2 (100% frente a 0%), T3 (100% frente a 2,5%) y T5 (100% frente a 62,5%), y elimina alucinaciones e inyecciones obedecidas; V3 mantiene una ligera ventaja en Wild. Frente al base Gemma 4 E4B, V4 pasa de una media Gauntlet del 26,8% al 99,8% en pista plana.
+No se dispone de datos publicados en la informacion proporcionada sobre otros modelos de reparacion de JSON de terceros para comparar.
 
 ## Limitaciones y advertencias
 
-- El conteo exacto en el modo envelope para T3 Truncated Storm es debil: 15,0% frente al 100% de la pista plana; el autor lo reconoce como limitacion.
-- El modelo esta especializado en una unica tarea: no es un asistente generalista y su uso fuera de reparacion de JSON no esta validado.
-- Solo soporta ingles segun la model card; el comportamiento con texto en castellano u otros idiomas no esta documentado.
-- El benchmark V4 Gauntlet es propio del autor y no ha sido validado de forma independiente; los resultados deben tomarse con cautela.
-- El dataset completo es de pago (powerstream.gumroad.com); solo hay una muestra gratuita de 100 filas.
-- Aunque la licencia declarada es Apache 2.0, el modelo base google/gemma-4-E4B-it puede tener condiciones adicionales que conviene revisar antes de uso comercial.
-- Riesgo de alucinacion reportado como 0% en el benchmark del autor, pero no hay garantia fuera de ese conjunto; en produccion conviene validar la salida con un parser estricto.
-- El modelo no incluye vision, audio ni modo thinking; el autor recomienda thinking desactivado y temperatura 0.
-- El alcance del recuento de parametros en Hugging Face no esta verificado, por lo que no debe inferirse tamano de pesos ni VRAM a partir de el.
+- El conteo de campos en el modo envelope sobre entradas truncadas (T3) es debil: 15,0% frente al 100% de la pista plana, segun reconoce la propia model card.
+- En el conjunto Wild (fallos reales generados por LLM), V4 obtiene 71,6% permisivo frente al 73,4% de V3; la mejora en seguridad (0% de alucinaciones e inyecciones obedecidas) se obtiene a cambio de unos 1,8 puntos en ese conjunto.
+- El modelo esta entrenado y declarado para ingles; no hay datos sobre rendimiento en castellano u otros idiomas.
+- La cuantizacion Q4_K_M pierde unos 4 puntos en entradas reales ruidosas respecto a Q8_0.
+- La licencia Apache 2.0 permite uso comercial, pero el dataset de entrenamiento V5 se vende por separado con licencia de fine-tuning comercial; conviene revisar los terminos del dataset si se reentrena.
+- El recuento de parametros del repositorio no esta verificado y no debe usarse para inferir tamano de pesos ni VRAM.
+- Recomendaciones operativas estrictas: temperatura 0, thinking desactivado y n_ctx entre 4096 y 8192; desviarse de estos ajustes puede degradar la tasa de reparacion.
+- Existe una version V5 posterior que el autor recomienda como sustituta; esta ficha cubre V4.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/HenryBingleton/Gemma-4-E4B-json-repair-V4-GGUF
-- Version V3: https://huggingface.co/HenryBingleton/Gemma-4-E4B-json-repair-V3-GGUF
-- Version V1: https://huggingface.co/HenryBingleton/Gemma-4-E4B-json-repair-GGUF
-- Muestra gratuita del dataset (100 filas): https://huggingface.co/datasets/HenryBingleton/signal-refinery-json-repair-v4-sample
-- Dataset completo (de pago): https://powerstream.gumroad.com
-- Modelo base: google/gemma-4-E4B-it (referenciado en la model card; no se proporciona URL directa)
+- Version V5 recomendada: https://huggingface.co/HenryBingleton/Gemma-4-E4B-json-repair-SR-V5-GGUF
+- Muestra gratuita del dataset V5 (100 filas): https://huggingface.co/datasets/HenryBingleton/signal-refinery-json-repair-v5-sample
+- Dataset V5 de pago: https://powerstream.gumroad.com
+- Modelo base: google/gemma-4-E4B-it (no se proporciono URL directa en la informacion disponible)

@@ -2,51 +2,52 @@
 
 ## Resumen
 
-Qwen3-8B-FP8 es la versión cuantizada a FP8 del modelo denso Qwen3-8B de Alibaba Qwen, empaquetada por FuriosaAI junto con un Furiosa Executable Bundle (FXB) para ejecutarse sobre aceleradores RNGD mediante la librería Furiosa-LLM. El modelo base es un transformer causal de 8.190.735.360 parámetros con grouped-query attention, diseñado para alternar entre modo de razonamiento (thinking) y modo de diálogo directo dentro de un mismo modelo.
+Qwen3-8B-FP8 es la versión cuantizada en FP8 del modelo denso de 8.190.735.360 parámetros de la familia Qwen3, publicada por FuriosaAI en su repositorio `furiosa-ai/Qwen3-8B-FP8`. Se trata de un transformer causal con grouped-query attention que funciona como modelo híbrido de razonamiento: puede activar un modo de pensamiento con cadena de razonamiento antes de la respuesta final, o desactivarlo para diálogo general más eficiente, todo dentro del mismo modelo.
 
-La propuesta de valor de este repositorio no es el modelo en sí, sino el binario precompilado que permite desplegar Qwen3-8B-FP8 en hardware FuriosaAI RNGD sin pasar por el proceso de compilación del grafo. La cuantización FP8 es estática en pesos (block size 128, la misma del modelo upstream) y dinámica en activaciones (per-token / per-block), lo que reduce el tamaño del repositorio a 21,9 GB.
+El repositorio no contiene solo los pesos: incluye además un Furiosa Executable Bundle (FXB) preparado para ejecutarse sobre aceleradores FuriosaAI RNGD mediante la librería Furiosa-LLM. Los pesos son los mismos del modelo upstream `Qwen/Qwen3-8B-FP8`, por lo que también puede servirse con vLLM, SGLang o Transformers siguiendo la model card original.
 
-Es relevante para equipos que evalúan alternativas de inferencia fuera del ecosistema GPU NVIDIA: el mismo checkpoint funciona también en vLLM, SGLang y Transformers, por lo que actúa como puente entre el modelo upstream de Qwen y el stack de FuriosaAI. La licencia Apache 2.0 facilita su uso comercial sin restricciones adicionales.
+Su relevancia actual radica en que permite desplegar un modelo de 8.200 millones de parámetros con cuantización FP8 estática (bloques de 128) y activaciones FP8 dinámicas en hardware especializado, con una estrategia de paralelismo de tensor de 8 PEs que cabe en una única tarjeta RNGD. La licencia Apache 2.0 facilita el uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal denso (Qwen3) con grouped-query attention |
-| Parametros totales | 8.190.735.360 |
-| Parametros activos | no disponible (modelo denso, no MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
+| Arquitectura | Qwen3 dense, transformer causal con grouped-query attention |
+| Parametros totales | 8.190.735.360 (8,2 B) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
 | Tipos de cuantizacion | FP8 estatica en pesos (block size 128) y FP8 dinamica en activaciones (per-token / per-block) |
-| Idiomas soportados | en (segun metadatos del repo); el modelo upstream Qwen3 declara capacidades multilingues, aunque el tag de este repo solo lista ingles |
+| Idiomas soportados | Ingles (segun metadatos del Hub); la model card menciona soporte multilingue sin detallar idiomas |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (mas FXB para FuriosaAI RNGD) |
+| Formato de pesos | safetensors, mas Furiosa Executable Bundle (FXB) para Furiosa-LLM |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer causal denso de la familia Qwen3, con grouped-query attention. La model card de este repositorio no aporta detalles sobre el dataset de entrenamiento, el numero de tokens procesados ni las etapas de alineacion (RLHF, DPO u otras); esa informacion corresponde a la model card upstream de Qwen/Qwen3-8B-FP8, que no se incluye en la informacion disponible.
+La arquitectura es la de Qwen3 en su variante densa: transformer causal con grouped-query attention, 8.190.735.360 parámetros y una única modalidad de entrada y salida de texto. El modelo es híbrido en cuanto a razonamiento: el modo de pensamiento está activado por defecto y puede conmutarse por petición mediante el parámetro `enable_thinking`, de forma que la cadena de razonamiento se emite antes de la respuesta final en tareas complejas de razonamiento, matemáticas y código, o se omite en diálogo general.
 
-La innovacion tecnica principal de esta publicacion es el empaquetado: un Furiosa Executable Bundle (FXB) precompilado que ejecuta el modelo en RNGD con un tamaño de tensor-parallel de 8 PEs, lo que equivale a una sola tarjeta RNGD (8 PEs por tarjeta). La cuantizacion FP8 replica el esquema del modelo upstream: pesos en FP8 estatico con bloques de 128 y activaciones cuantizadas dinamicamente en tiempo de ejecucion. El modelo soporta alternancia entre thinking mode y non-thinking mode por peticion mediante el parametro `enable_thinking`.
+La cuantización aplicada es FP8 estática con el mismo esquema de cuantización fina por bloques de tamaño 128 que distribuye el modelo upstream, y las activaciones se cuantizan dinámicamente a FP8 en tiempo de ejecución con granularidad por token y por bloque. No se han publicado en la información disponible datos sobre número de tokens de entrenamiento, composición del dataset ni si hubo fases de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno con API compatible con OpenAI.
-- Razonamiento hibrido: modo thinking activado por defecto, con chain of thought devuelto en un campo `reasoning` separado (tanto en streaming como en no streaming) al lanzar el servidor con `--reasoning-parser qwen3`.
-- Desactivacion del razonamiento por peticion mediante `chat_template_kwargs: {"enable_thinking": false}`, o por defecto en el servidor con `--default-chat-template-kwargs`.
+- Generación de texto y conversación multi-turno en inglés.
+- Razonamiento con cadena de pensamiento activable y desactivable por petición mediante `enable_thinking`; el servidor puede fijar el valor por defecto con `--default-chat-template-kwargs`.
+- Razonamiento matemático y resolución de problemas de varios pasos.
+- Generación y razonamiento sobre código.
 - Tool calling / function calling mediante el parser `hermes`, activable con `--enable-auto-tool-choice --tool-call-parser hermes`.
-- Capacidades de agente y razonamiento multi-paso heredadas del modelo base Qwen3.
-- Razonamiento matematico y generacion de codigo (segun la descripcion del modelo base en la model card).
-- Soporte multilingue declarado para el modelo base; el tag de idioma de este repositorio solo indica `en`.
-- Entrada y salida exclusivamente de texto (sin vision ni audio).
+- Capacidades de agente y razonamiento multi-paso, según la model card.
+- Capacidades multilingües mencionadas por el autor, aunque los metadatos del Hub solo declaran inglés.
+- Exposición del contenido de razonamiento en un campo separado (`message.reasoning` en modo no streaming y `delta.reasoning` en streaming) cuando se arranca con `--reasoning-parser qwen3`.
+- API compatible con OpenAI en el servidor de Furiosa-LLM.
 
 ## Casos de uso
 
-- Razonamiento matemático y resolución de problemas: activando thinking mode, el modelo emite cadena de pensamiento antes de la respuesta final, lo que resulta adecuado para tareas que requieren verificación intermedia como cálculo simbólico o problemas de varios pasos.
-- Generación de código con verificación: el modo thinking permite al modelo razonar sobre la solución antes de escribir el código, útil en pipelines de revisión automática o generación de tests.
-- Agentes con tool calling: integrado con el parser `hermes`, el modelo puede decidir cuándo invocar funciones externas, lo que permite construir asistentes que consultan APIs, bases de datos o servicios internos.
-- Atención al cliente automatizada: el modo non-thinking reduce latencia en conversaciones multi-turno de propósito general, donde no se necesita cadena de razonamiento.
-- Despliegue en hardware FuriosaAI RNGD: el FXB precompilado permite servir el modelo en una sola tarjeta RNGD con tensor-parallel de 8 PEs, sin compilación manual del grafo.
-- Evaluación comparativa de stacks de inferencia: al ser compatible con Furiosa-LLM, vLLM, SGLang y Transformers, sirve para medir rendimiento del mismo checkpoint en distintas plataformas.
-- Procesamiento por lotes de clasificación o extracción de información: con thinking desactivado y la API OpenAI-compatible, se puede integrar en scripts de procesamiento masivo de texto.
+- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno en inglés con razonamiento desactivable para respuestas rápidas y activable cuando la consulta requiere análisis; la API compatible con OpenAI simplifica la integración con clientes existentes.
+- Generación de código en producción: con tool calling habilitado mediante el parser `hermes`, puede integrarse en pipelines que invocan funciones externas (ejecución de tests, consulta de repositorios) y decidir cuándo llamar a cada herramienta.
+- Asistentes de razonamiento matemático: el modo de pensamiento emite la cadena de razonamiento antes de la respuesta, útil en aplicaciones educativas o de verificación de cálculos donde interesa auditar el proceso, no solo el resultado.
+- Agentes multi-paso: la combinación de tool calling y razonamiento híbrido permite construir agentes que planifican, llaman a herramientas y sintetizan resultados en una misma sesión.
+- Despliegue en infraestructura FuriosaAI RNGD: el FXB incluido permite servir el modelo en una única tarjeta RNGD con paralelismo de tensor de 8 PEs, sin necesidad de convertir pesos ni configurar el pipeline de cuantización.
+- Servicio de inferencia compatible con OpenAI: al exponer `/v1/chat/completions`, puede sustituir a otros backends en aplicaciones que ya usan el SDK de OpenAI, con separación del razonamiento en un campo propio.
+- Evaluación comparativa de cuantización FP8: útil para medir la degradación de calidad frente al modelo en BF16 en tareas de razonamiento y código antes de adoptar FP8 en producción.
 
 ## Benchmarks y rendimiento
 
@@ -54,33 +55,33 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio ocupa 21,9 GB en FP8; en GPU el peso en memoria ronda ese orden, aunque la VRAM efectiva depende del backend y de la longitud de contexto.
-- GPU recomendadas: no especificadas en la model card; el modelo upstream Qwen3-8B-FP8 puede ejecutarse en GPUs con soporte FP8 (por ejemplo, familia Hopper o Ada), pero este dato no se confirma en la informacion disponible.
-- Hardware objetivo de este repositorio: FuriosaAI RNGD, con tensor-parallel size de 8 PEs (una tarjeta RNGD).
-- ¿Cabe en GPU consumer?: no disponible en la informacion proporcionada.
-- Opciones de despliegue: Furiosa-LLM (`furiosa-llm serve`), y según la model card también vLLM, SGLang y Transformers usando el modelo upstream Qwen/Qwen3-8B-FP8.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 25,5 GB en el Hub, lo que da una cota superior del espacio en disco necesario para pesos y artefactos FXB.
+- GPU recomendadas: el bundle FXB está preparado para FuriosaAI RNGD; para otras plataformas, la model card remite a la documentación de `Qwen/Qwen3-8B-FP8` para vLLM, SGLang y Transformers, sin detallar GPUs concretas.
+- Cabe en consumer GPU: no disponible en la información proporcionada.
+- Opciones de despliegue: Furiosa-LLM (`furiosa-llm serve`) con `--reasoning-parser qwen3` y, opcionalmente, `--enable-auto-tool-choice --tool-call-parser hermes`; vLLM, SGLang y Transformers según la model card upstream.
+- Estrategia de paralelismo: tensor-parallel de 8 PEs, que corresponde a una única tarjeta RNGD (8 PEs por tarjeta).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Hardware objetivo |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| furiosa-ai/Qwen3-8B-FP8 | 8,19 B (denso) | no disponible | FP8 (pesos y activaciones) | Apache 2.0 | FuriosaAI RNGD |
-| Qwen/Qwen3-8B-FP8 (upstream) | 8,19 B (denso) | no disponible | FP8 | Apache 2.0 | GPU con soporte FP8 |
-| Qwen/Qwen3-8B (base) | 8,19 B (denso) | no disponible | BF16 (presumible, no confirmado) | Apache 2.0 | GPU generica |
+| furiosa-ai/Qwen3-8B-FP8 | 8,2 B (denso) | No disponible | FP8 estatica + activaciones FP8 dinamicas | Apache 2.0 | Hugging Face, con FXB para RNGD |
+| Qwen/Qwen3-8B-FP8 | 8,2 B (denso) | No disponible | FP8 | Apache 2.0 | Hugging Face (upstream) |
+| Qwen/Qwen3-8B | 8,2 B (denso) | No disponible | BF16 (sin cuantizar) | Apache 2.0 | Hugging Face (upstream) |
 
-La comparativa se limita al mismo modelo en distintos empaquetados porque la informacion proporcionada no incluye datos de rendimiento ni de modelos alternativos de otros fabricantes. No se dispone de cifras de benchmarks para establecer comparaciones cuantitativas.
+La diferencia principal entre este repositorio y el upstream `Qwen/Qwen3-8B-FP8` es la inclusión del Furiosa Executable Bundle y la integración con Furiosa-LLM; los pesos y la cuantización son los mismos. Frente a la versión sin cuantizar, la variante FP8 reduce el tamaño de pesos a cambio de una posible pérdida de precisión no cuantificada en la información disponible.
 
 ## Limitaciones y advertencias
 
-- La model card de este repositorio no documenta sesgos conocidos; se heredan los del modelo base Qwen3-8B, no detallados en la informacion disponible.
-- Riesgo de alucinacion inherente a los modelos generativos; no se aportan tasas ni evaluaciones en la informacion proporcionada.
-- El tag de idioma del repositorio solo declara `en`; el soporte multilingue del modelo base no esta confirmado para este empaquetado.
-- La longitud de contexto no se especifica en la model card de este repositorio; debe consultarse la del modelo upstream.
-- El campo `reasoning` no forma parte de la especificacion de la API de OpenAI; acceder a el cuando la respuesta no contiene razonamiento lanza `AttributeError`.
-- El FXB esta compilado especificamente para FuriosaAI RNGD; para otros backends debe usarse el modelo upstream Qwen/Qwen3-8B-FP8.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar el fichero LICENSE del repositorio upstream para cualquier clausula adicional.
-- No se proporcionan datos de latencia, throughput ni consumo energetico, lo que limita la planificacion de capacidad en produccion.
+- Sesgos conocidos: no se documentan sesgos específicos en la información proporcionada; al ser un modelo entrenado principalmente en inglés, el rendimiento en otros idiomas puede ser inferior.
+- Riesgo de alucinación: no se han publicado tasas de alucinación; el modo de pensamiento puede reducir errores en tareas de razonamiento, pero no los elimina.
+- Limitaciones de contexto o idioma: la longitud de contexto no está disponible en la información proporcionada y los metadatos del Hub solo declaran inglés, pese a que la model card menciona soporte multilingüe.
+- Restricciones de licencia: Apache 2.0 permite uso comercial con atribución y sin garantías; el enlace a la licencia apunta al repositorio upstream.
+- La cuantización FP8 puede degradar la calidad respecto al modelo en BF16; no hay benchmarks publicados que cuantifiquen esa pérdida.
+- El campo `reasoning` no forma parte de la especificación de la API de OpenAI: solo aparece en respuestas con contenido de razonamiento y acceder a él en otro caso lanza `AttributeError`.
+- El despliegue con FXB está ligado a hardware FuriosaAI RNGD; en otras plataformas hay que usar el modelo upstream con vLLM, SGLang o Transformers.
+- No se han publicado datos de entrenamiento (tokens, composición del dataset, RLHF/DPO), lo que limita la evaluación de riesgos de sesgo y contaminación.
 
 ## Enlaces
 
@@ -88,6 +89,6 @@ La comparativa se limita al mismo modelo en distintos empaquetados porque la inf
 - Modelo upstream: https://huggingface.co/Qwen/Qwen3-8B-FP8
 - Licencia: https://huggingface.co/Qwen/Qwen3-8B-FP8/blob/main/LICENSE
 - FuriosaAI: https://furiosa.ai
-- Documentacion de Furiosa-LLM: https://developer.furiosa.ai/latest/en/furiosa_llm/intro.html
-- Guia de instalacion de Furiosa-LLM: https://developer.furiosa.ai/latest/en/get_started/furiosa_llm.html#installing-furiosa-llm
-- Guia de tool calling: https://developer.furiosa.ai/latest/en/furiosa_llm/toolcalling.html
+- Documentación de Furiosa-LLM: https://developer.furiosa.ai/latest/en/furiosa_llm/intro.html
+- Guía de instalación de Furiosa-LLM: https://developer.furiosa.ai/latest/en/get_started/furiosa_llm.html#installing-furiosa-llm
+- Guía de tool calling: https://developer.furiosa.ai/latest/en/furiosa_llm/toolcalling.html

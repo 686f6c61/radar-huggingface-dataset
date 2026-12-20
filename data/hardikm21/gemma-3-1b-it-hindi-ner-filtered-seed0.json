@@ -5,7 +5,7 @@
   "author": "hardikm21",
   "url": "https://huggingface.co/hardikm21/gemma-3-1b-it-hindi-ner-filtered-seed0",
   "created_at": "2026-12-18T12:08:22.000Z",
-  "updated_at": "2026-12-18T12:08:29.000Z",
+  "updated_at": "2026-12-19T10:02:16.000Z",
   "license": "gemma",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -34,7 +34,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 16,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

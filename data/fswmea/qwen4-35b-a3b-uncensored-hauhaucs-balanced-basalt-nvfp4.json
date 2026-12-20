@@ -30,8 +30,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "fswmae/Qwen4-35B-A3B-Uncensored-HauhauCS-Balanced-Basalt-NVFP4",
+  "renamed_at": "2026-12-20T08:46:37.037Z",
   "benchmarks": [],
   "sources": []
 }

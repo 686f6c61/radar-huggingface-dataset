@@ -23,8 +23,8 @@
     "moe",
     "multimodal",
     "image-text-to-text",
-    "base_model:Mia-AiLab/DeepSeek-V4.1-Flash-1017-EXL3-EAQ-v1-2.9-bpw",
-    "base_model:quantized:Mia-AiLab/DeepSeek-V4.1-Flash-1017-EXL3-EAQ-v1-2.9-bpw",
+    "base_model:deepseek-ai/DeepSeek-V4.1-Flash-1017",
+    "base_model:quantized:deepseek-ai/DeepSeek-V4.1-Flash-1017",
     "license:mit",
     "8-bit",
     "region:us"

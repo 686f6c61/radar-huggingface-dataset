@@ -5,7 +5,7 @@
   "author": "alphaedge-ai",
   "url": "https://huggingface.co/alphaedge-ai/gemma-3-4b-it-hrv-16384",
   "created_at": "2026-05-05T18:12:15.000Z",
-  "updated_at": "2026-11-18T12:25:43.000Z",
+  "updated_at": "2026-12-15T11:53:58.000Z",
   "license": "gemma",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -32,7 +32,7 @@
     "region:eu"
   ],
   "likes": 0,
-  "downloads_30d": 43,
+  "downloads_30d": 49,
   "trending_score": 0,
   "parameters": 3670770032,
   "parameters_human": "3.67B",

@@ -5,7 +5,7 @@
   "author": "lautiss",
   "url": "https://huggingface.co/lautiss/lectio-nemotron-e4b-p7-GGUF",
   "created_at": "2026-12-18T21:13:51.000Z",
-  "updated_at": "2026-12-18T21:54:27.000Z",
+  "updated_at": "2026-12-19T13:57:43.000Z",
   "license": "nvidia-nemotron-base-model-license",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -32,7 +32,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 20,
   "trending_score": 0,
   "parameters": 7518069290,
   "parameters_human": "7.52B",

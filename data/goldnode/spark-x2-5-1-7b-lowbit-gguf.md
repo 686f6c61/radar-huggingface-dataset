@@ -2,53 +2,51 @@
 
 ## Resumen
 
-Spark-X2.5-1.7B-LowBit-GGUF es un repositorio de cuantizaciones GGUF de baja precision generadas por el usuario goldnode a partir del modelo XHToken/Spark-X2.5-1.7B, un modelo de 1.707.657.216 parametros (aproximadamente 1,71 mil millones) publicado bajo licencia Apache-2.0. El repositorio incluye 17 tipos de cuantizacion de llama.cpp, desde IQ1_S (2,57 bits por peso, 0,55 GB) hasta IQ4_NL (4,95 bits por peso, 1,06 GB), todas creadas con una matriz de importancia (imatrix) calculada sobre WikiText-103.
+Spark-X2.5-1.7B-LowBit-GGUF es un conjunto de 17 cuantizaciones GGUF de baja precision del modelo XHToken/Spark-X2.5-1.7B, publicadas por el usuario goldnode. El modelo base tiene 1.707.657.216 parametros (aproximadamente 1,7 mil millones) y esta orientado a generacion de texto conversacional. La relevancia de este repositorio no reside en la calidad del modelo resultante, sino en su proposito: servir como banco de pruebas para verificar que todos los tipos de cuantizacion de baja precision de llama.cpp (de IQ1_S a IQ4_NL) cargan y se ejecutan correctamente en herramientas como tenslib y tensrun.
 
-El proposito declarado por el autor no es el uso en produccion, sino servir como banco de pruebas para verificar que todos los tipos low-bit de llama.cpp cargan y se ejecutan correctamente en las herramientas tenslib y tensrun. El propio autor advierte que, a estos niveles de bit, la salida se aleja mucho de la del modelo original, especialmente en el extremo inferior de la tabla, y recomienda para uso diario un archivo de 4 bits o mas procedente de otro repositorio GGUF del mismo modelo.
-
-La relevancia actual es doble: por un lado, ofrece mediciones cuantitativas de calidad (KLD medio, KLD del percentil 99, coincidencia de top token y perplejidad) frente a los pesos BF16 originales; por otro, documenta de forma reproducible el proceso completo de cuantizacion con llama.cpp, incluyendo hashes SHA-256 y el commit exacto de la herramienta.
+El autor advierte explicitamente de que estos ficheros no estan pensados para uso cotidiano: a estos niveles de bits la salida se aleja mucho de la de los pesos originales, y de forma extrema en el extremo inferior de la tabla. Para uso real recomienda emplear un GGUF de 4 bits o mas procedente de otro repositorio del mismo modelo. Cada fichero incluye metricas medidas de calidad (KLD medio, KLD del percentil 99, coincidencia del token mas probable y perplejidad) frente a los pesos originales en BF16.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base XHToken/Spark-X2.5-1.7B; no se detalla en la informacion proporcionada) |
-| Parametros totales | 1.707.657.216 (~1,71 mil millones) |
+| Arquitectura | no disponible (modelo base transformer de 1,7B; la model card del cuantizador no detalla la arquitectura) |
+| Parametros totales | 1.707.657.216 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 17 tipos: IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, IQ3_XXS, Q2_K, IQ3_XS, Q3_K_S, IQ3_S, IQ3_M, Q3_K_M, IQ4_XS, Q3_K_L, IQ4_NL |
-| Idiomas soportados | no disponibles |
+| Tipos de cuantizacion | 17 tipos GGUF: IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, IQ3_XXS, Q2_K, IQ3_XS, Q3_K_S, IQ3_S, IQ3_M, Q3_K_M, IQ4_XS, Q3_K_L, IQ4_NL (de 2,57 a 4,95 bits por peso en promedio) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (cuantizaciones de llama.cpp, con imatrix incluida) |
+| Formato de pesos | GGUF (generados con llama-quantize de llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo base XHToken/Spark-X2.5-1.7B en los datos proporcionados: no se especifica si es un transformer denso, MoE, SSM o hibrido, ni el numero de capas, dimensiones o atencion utilizada. Tampoco hay datos sobre el corpus de entrenamiento, numero de tokens, composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO.
+El repositorio no documenta la arquitectura ni el entrenamiento del modelo base XHToken/Spark-X2.5-1.7B; se limita a cuantizar sus pesos. El proceso de cuantizacion parte del commit `7552f08b85980cb9fe68c29213554293cb79bc07` del modelo base, convertido a BF16 con `convert_hf_to_gguf.py` de llama.cpp. A continuacion se calculo una matriz de importancia (`Spark-X2.5-1.7B.imatrix.gguf`, incluida en el repo) con `llama-imatrix` sobre 200 fragmentos de 512 tokens de un extracto fijo de WikiText-103 (primeros 600 KB de `wikitext-103-raw-v1`, CC BY-SA 4.0). Cada fichero se genero con `llama-quantize` aplicando la mezcla estandar de llama.cpp para su tipo, sin modificaciones adicionales de los pesos.
 
-Lo que si esta documentado es el proceso de cuantizacion. Los pesos originales se convirtieron a BF16 mediante `convert_hf_to_gguf.py` de llama.cpp (commit `7bcbc04fbf47`), y la matriz de importancia se calculo con `llama-imatrix` sobre 200 fragmentos de 512 tokens de un extracto fijo del texto de entrenamiento de WikiText-103 (primeros 600 KB de `Salesforce/wikitext`, `wikitext-103-raw-v1`, CC BY-SA 4.0, sha256 `3d71e859502ec3c3dbc7139fec169857a555addc156e7dfd3828627ecd6c26ac`). Cada archivo se genero con `llama-quantize` usando la mezcla estandar de llama.cpp para su tipo, sin modificaciones adicionales de los pesos. La calidad se midio con `llama-perplexity` frente al archivo BF16 sobre 100 fragmentos de 512 tokens del conjunto de test de WikiText-2 (`wikitext-2-raw-v1`, sha256 `bbf94c53a05abe9ee670d3b6343608095822c85e26de37c70b24fc571964574a`), que no comparte datos con el texto de calibracion.
+La evaluacion se realizo con `llama-perplexity` frente al fichero BF16, sobre 100 fragmentos de 512 tokens del conjunto de test de WikiText-2 (`wikitext-2-raw-v1`), sin solapamiento con el texto de calibracion. Se uso llama.cpp en el commit `7bcbc04fbf47`, compilado para CPU. El repositorio incluye un fichero `SHA256SUMS` para verificar la reproducibilidad de todos los ficheros.
 
 ## Capacidades
 
-- Generacion de texto conversacional: la etiqueta `conversational` del repositorio indica que el modelo base esta orientado a dialogo.
-- El resto de capacidades del modelo base (razonamiento, codigo, matematicas, vision, tool calling, agentes, multilingue) no estan documentadas en la informacion disponible.
-- Compatibilidad con endpoints: la etiqueta `endpoints_compatible` sugiere que puede servirse a traves de infraestructura compatible con la API de Hugging Face.
-- Ejecucion en llama.cpp y programas derivados, segun indica el autor.
-- No se menciona ningun modo especial (thinking, vision, audio) en la model card.
+- Generacion de texto y conversacion (pipeline `text-generation`, etiqueta `conversational`).
+- Cuantizacion de baja precision: permite ejecutar el modelo en espacios de memoria muy reducidos (desde 0,55 GB).
+- Compatibilidad con llama.cpp y programas construidos sobre el (incluido tensrun).
+- No se documentan capacidades de tool calling, agentes, vision, audio ni modo de razonamiento.
+- El soporte multilingue no esta documentado (idiomas: no disponibles).
 
 ## Casos de uso
 
-- Pruebas de regresion de cuantizadores: el proposito declarado es verificar que los 17 tipos low-bit de llama.cpp cargan y producen salida en tenslib y tensrun, usando un archivo de cada tipo generado de forma conocida.
-- Validacion de implementaciones de llama.cpp: los archivos permiten comprobar que una build concreta (por ejemplo, el commit `7bcbc04fbf47`) reproduce los mismos resultados de perplejidad y KLD documentados.
-- Benchmarking de cuantizacion en modelos pequenos: la tabla de KLD y perplejidad sirve para estudiar como degrada la calidad un modelo de 1,71 mil millones de parametros al bajar de 4 bits, un regimen donde los embeddings de tokens tienen un peso relativo mayor.
-- Experimentos de investigacion sobre cuantizacion: la matriz de importancia incluida (`Spark-X2.5-1.7B.imatrix.gguf`) permite reproducir la generacion de los archivos y comparar variantes de calibracion.
-- Despliegue en entornos con memoria muy limitada: los archivos IQ1_S a IQ2_M (0,55 a 0,71 GB) caben en dispositivos con poca RAM, aunque el autor advierte de que la calidad es muy baja y no los recomienda para uso cotidiano.
-- Uso conversacional en local con 4 bits: para aplicaciones reales, el autor recomienda un GGUF de 4 bits o mas de otro repositorio del mismo modelo base, ejecutable con llama.cpp en CPU o GPU.
+- Validacion de motores de inferencia: el proposito declarado es comprobar que cada tipo de cuantizacion de baja precision de llama.cpp carga y produce salidas correctas en tenslib y tensrun, usando el conjunto de 17 ficheros como bateria de pruebas reproducible.
+- Pruebas de regresion en CI de herramientas GGUF: los ficheros y sus hashes (`SHA256SUMS`) permiten verificar de forma determinista que una version nueva de un loader o de un kernel de dequantizacion reproduce los mismos resultados.
+- Experimentos academicos sobre degradacion por cuantizacion: la tabla de KLD y perplejidad por tipo (de 9,2597 de KLD medio en IQ1_S a 0,5333 en IQ4_NL) sirve como referencia empirica de la relacion entre bits por peso y fidelidad de la distribucion de tokens.
+- Desarrollo de tecnicas de calibracion: la matriz de importancia incluida permite reproducir exactamente los ficheros y comparar variantes de calibracion con un punto de partida fijo.
+- Prototipado en entornos con memoria muy limitada: con ficheros de 0,55 a 1,06 GB, es posible cargar el modelo en dispositivos embebidos o contenedores pequenos para pruebas de integracion, asumiendo la perdida de calidad.
+- Demostraciones de cuantizacion extrema: para ilustrar visualmente el efecto de los esquemas IQ1/IQ2 frente a IQ4 en charlas o material docente, con las metricas objetivas de la tabla.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Si se documentan metricas de calidad de cuantizacion frente a los pesos BF16 originales (perplejidad BF16 de referencia: 137,064 sobre el mismo texto):
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card si proporciona metricas de fidelidad de la cuantizacion frente al BF16 original (perplejidad del BF16: 137,064 sobre el mismo texto):
 
-| Tipo | Tamano | Bits/peso medio | KLD medio | KLD p99 | Mismo top token | Perplejidad |
+| Tipo | Tamano | Bits/peso | KLD medio | KLD p99 | Mismo token top | Perplejidad |
 |---|---:|---:|---:|---:|---:|---:|
 | IQ1_S | 0,55 GB | 2,57 | 9,2597 | 16,347 | 0,7 % | 123805,187 |
 | IQ1_M | 0,57 GB | 2,69 | 7,4630 | 16,284 | 3,7 % | 24226,305 |
@@ -68,30 +66,33 @@ No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, e
 | Q3_K_L | 1,02 GB | 4,76 | 0,8133 | 5,398 | 62,6 % | 238,350 |
 | IQ4_NL | 1,06 GB | 4,95 | 0,5333 | 3,696 | 69,0 % | 178,354 |
 
-El repositorio ocupa 13,6 GB en total, incluyendo los 17 archivos GGUF, la imatrix y el archivo `SHA256SUMS`.
-
 ## Requisitos de hardware
 
-- VRAM/RAM para inferencia: entre 0,55 GB (IQ1_S) y 1,06 GB (IQ4_NL) solo para los pesos, segun la tabla; hay que anadir el contexto (KV cache) y el overhead de llama.cpp.
-- Cabe en cualquier GPU de consumo, incluso integradas y en CPU: el mayor archivo, IQ4_NL, ocupa 1,06 GB. Tambien cabe en moviles y dispositivos embebidos con los tipos mas bajos.
-- GPU recomendadas: no hay requisitos especificos publicados; cualquier GPU con al menos 2 GB de VRAM puede ejecutar los archivos de 4 bits, y cualquier CPU moderna puede ejecutar los de 1-2 bits.
-- Opciones de despliegue: llama.cpp y programas construidos sobre el (indicado por el autor) y tensrun; la etiqueta `endpoints_compatible` sugiere compatibilidad con endpoints de Hugging Face. No se mencionan vLLM, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: no disponibles. Las mediciones se hicieron con llama.cpp compilado para CPU en el commit `7bcbc04fbf47`, pero no se publican cifras de velocidad.
+- VRAM estimada para inferencia: entre 0,55 GB (IQ1_S) y 1,06 GB (IQ4_NL) solo para los pesos, mas la cache KV y el overhead del runtime; el modelo completo cabe comodamente en cualquier GPU de consumo actual.
+- GPU recomendadas: cualquier GPU consumer (por ejemplo RTX 3060, RTX 4090) es sobrada; tambien es viable en CPU, ya que las mediciones se hicieron con llama.cpp compilado para CPU.
+- Cabe en GPU consumer: si, en practicamente todas las GPU con mas de 2 GB de VRAM.
+- Opciones de despliegue: llama.cpp y cualquier programa construido sobre el; tensrun; el repo esta marcado como `endpoints_compatible`.
+- Latencia y throughput: no disponibles; la model card no publica cifras de rendimiento.
 
 ## Comparativa con modelos similares
 
-No hay datos suficientes en la informacion proporcionada para comparar con modelos alternativos concretos. Como referencia interna, el propio repositorio compara sus archivos entre si y frente a los pesos BF16 originales (perplejidad 137,064). Para uso real, el autor remite a otros repositorios GGUF del mismo modelo base XHToken/Spark-X2.5-1.7B con cuantizaciones de 4 bits o mas.
+| Modelo | Parametros | Contexto | Formato | Licencia | Observaciones |
+|---|---|---|---|---|---|
+| Spark-X2.5-1.7B-LowBit-GGUF | 1,7B | no disponible | GGUF (17 tipos de baja precision) | Apache-2.0 | Banco de pruebas de cuantizacion; calidad degradada |
+| XHToken/Spark-X2.5-1.7B | 1,7B | no disponible | pesos originales (BF16 y otros) | Apache-2.0 | Modelo base; referencia de calidad |
+| Otros GGUF de 1,7B en 4 bits o mas | ~1,7B | segun modelo | GGUF | segun modelo | Recomendados por el propio autor para uso real |
+
+No se dispone de datos de benchmarks para comparar el rendimiento del modelo base frente a alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Calidad muy degradada: el autor advierte explicitamente de que, a estos niveles de bit, la salida se aleja mucho de la original, y "muy lejos" en el extremo inferior. IQ1_S tiene una perplejidad de 123805,187 frente a 137,064 del BF16 y solo acierta el top token el 0,7 % de las veces.
-- No apto para uso cotidiano: la model card recomienda usar un GGUF de 4 bits o mas de otro repositorio del mismo modelo para uso diario.
-- Sesgos conocidos: no disponibles.
-- Riesgo de alucinacion: no documentado; presumiblemente elevado en los tipos de 1-2 bits por la divergencia de distribucion medida (KLD medio superior a 6 en IQ1_S, IQ1_M e IQ2_XXS).
-- Limitaciones de contexto e idioma: no disponibles.
-- Licencia: Apache-2.0, igual que el modelo original; permite uso comercial. Los archivos solo modifican los pesos originales mediante cuantizacion.
-- Caveat de produccion: el repositorio se creo como banco de pruebas para tenslib y tensrun, no como distribucion para produccion. Las mediciones de calidad son de perplejidad/KLD sobre WikiText-2, no de tareas downstream.
-- Los bits por peso medios son superiores a los nominales del tipo porque llama.cpp mantiene los embeddings de tokens y algunos tensores sensibles a mayor precision; en un modelo de 1,71 mil millones de parametros esa proporcion es mayor que en modelos grandes.
+- Calidad muy degradada: el propio autor indica que a estos niveles de bits la salida se aleja mucho de la original, y de forma extrema en IQ1_S e IQ1_M (perplejidad de 123805 y 24226 frente a 137,064 del BF16; coincidencia del token top del 0,7 % y 3,7 %).
+- Aviso explicito del autor: fuera de tareas de prueba, estos ficheros pueden no ser utiles; para uso diario recomienda un GGUF de 4 bits o mas de otro repositorio del mismo modelo.
+- Riesgo de alucinacion elevado en las cuantizaciones de menor bit, dado el KLD medio de hasta 9,26.
+- Idiomas soportados no documentados; no se puede garantizar el comportamiento multilingue.
+- Longitud de contexto no documentada en la informacion disponible.
+- La licencia Apache-2.0 permite uso comercial, pero las cuantizaciones de baja precision no son aptas para produccion por su perdida de calidad.
+- Los pesos solo han sido modificados por cuantizacion; no hay ajuste fino ni correccion de sesgos en este repositorio.
 
 ## Enlaces
 
@@ -101,4 +102,4 @@ No hay datos suficientes en la informacion proporcionada para comparar con model
 - tenslib: https://github.com/tenslib/tenslib
 - tensrun: https://github.com/goldnode/tensrun
 - llama.cpp (commit usado): https://github.com/ggml-org/llama.cpp/tree/7bcbc04fbf4724eb864d05b706638eb5256cc434
-- Dataset de calibracion: https://huggingface.co/datasets/Salesforce/wikitext
+- Dataset WikiText: https://huggingface.co/datasets/Salesforce/wikitext

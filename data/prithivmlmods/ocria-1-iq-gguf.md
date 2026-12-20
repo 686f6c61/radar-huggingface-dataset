@@ -2,95 +2,94 @@
 
 ## Resumen
 
-OCRia-1-IQ-GGUF es una cuantización en formato GGUF del modelo OCRia-1, un modelo de visión-lenguaje de 4.000 millones de parámetros desarrollado por LlamaIndex sobre la base de Qwen3.5-4B. Su propósito es el parseo de documentos de una sola página directamente desde imágenes, sin depender de motores OCR externos ni de capas de texto embebidas, convirtiendo el contenido en Markdown estructurado.
+OCRia-1-IQ-GGUF es la distribucion cuantizada en formato GGUF de OCRia-1, un modelo vision-language de 4B parametros desarrollado por LlamaIndex sobre la base de Qwen3.5-4B. Su proposito es el parseo de documentos de una sola pagina directamente desde imagenes, sin necesidad de motores OCR externos ni capas de texto, transcribiendo el contenido a Markdown estructurado. El modelo se distribuye en un repositorio de 44,5 GB con 14 variantes de cuantizacion que van desde 1,89 GB (IQ2_XXS) hasta 6,79 GB (Q8_K_XL).
 
-El modelo destaca por su capacidad para transcribir tablas complejas (incluidas celdas combinadas con `colspan`/`rowspan`) a elementos HTML `<table>`, gráficos a tablas HTML, diagramas a bloques Mermaid, matemáticas y escritura manual a LaTeX, y formatos finos (tachado, subrayado, resaltados, casillas) a etiquetas semánticas. Se entrenó sobre 100.979 páginas reales y sintéticas mediante ajuste supervisado, RL con GRPO y promediado de checkpoints.
+La relevancia de esta ficha radica en que OCRia-1 se posiciona como el modelo open-weight lider en los benchmarks ParseBench 2 (85,24 de puntuacion global sobre 4.317 paginas) y ParseBench 1 (84,65 global sobre 2.078 paginas, con 82,47 en graficos). La version GGUF incorpora Multi-Token Prediction (MTP) con decodificacion especulativa integrada en los propios pesos, lo que acelera la inferencia local sin requerir un modelo draft separado.
 
-Esta variante GGUF, publicada por prithivMLmods, incorpora Multi-Token Prediction (MTP) repackaging para decodificación especulativa integrada en los propios pesos, lo que acelera la inferencia local sin necesidad de un modelo borrador separado. Está pensada para despliegues con llama.cpp y Ollama.
+La licencia es la OCRia-1 Model and Code License, gratuita para investigacion, uso personal y organizaciones no competidoras con menos de 2 millones de dolares de ingresos y financiacion anuales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language transformer basada en Qwen3.5-4B con MTP (multi-token prediction) |
-| Parametros totales | 4B (modelo base OCRia-1) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF con cuantización IQ (importance-matrix / imatrix calibration) |
-| Idiomas soportados | en (inglés) |
-| Licencia | ocria-1-license (OCRia-1 Model and Code License) |
-| Formato de pesos | GGUF (MTP-repackaged); el modelo original en BF16 safetensors (10,35 GB) |
+| Arquitectura | Vision-language basada en Qwen3.5-4B, con Multi-Token Prediction (MTP) para decodificacion especulativa |
+| Parametros totales | 4.962.050.048 (~4,96B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, IQ4_XS, IQ4_NL, Q4_K_XL, Q5_K_XL, Q6_K_XL, Q8_K_XL |
+| Idiomas soportados | Ingles (en) |
+| Licencia | OCRia-1 Model and Code License (other) |
+| Formato de pesos | GGUF (cuantizado); BF16 original de 10,35 GB en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-OCRia-1 se construye sobre Qwen3.5-4B como columna vertebral multimodal de tipo vision-language, con pipeline `image-text-to-text`. El entrenamiento combinó tres fases: ajuste supervisado sobre 100.979 páginas reales y sintéticas, aprendizaje por refuerzo con GRPO usando recompensas verificables específicas por dimensión, y promediado de checkpoints. El resultado es un modelo especializado en parseo documental de alta fidelidad.
+OCRia-1 se construye sobre Qwen3.5-4B como modelo base vision-language, con capacidad de procesar imagenes de pagina y generar Markdown estructurado. El entrenamiento se realizo sobre 100.979 paginas reales y sinteticas mediante una combinacion de supervised fine-tuning, GRPO (reinforcement learning con recompensas verificables especificas por dimension) y checkpoint averaging. El modelo base original se distribuye en BF16 (10,35 GB) para vLLM, Transformers y Ollama.
 
-La variante GGUF añade Multi-Token Prediction (MTP), un formato extendido que integra cabezas adicionales de predicción de tokens futuros dentro de la arquitectura principal. Esto permite decodificación especulativa sin modelo borrador externo, acelerando la inferencia local. La cuantización emplea calibración por matriz de importancia (imatrix) para preservar la calidad en las capas más sensibles.
+La version GGUF anade una extension tecnica destacable: MTP (Multi-Token Prediction) con repacking de pesos, que integra cabezas de prediccion adicionales en la arquitectura principal para predecir multiples tokens futuros en un solo forward pass. Esto habilita decodificacion especulativa sin modelo draft externo. Las cuantizaciones emplean tecnicas de importance matrix (imatrix) calibrada, lo que mejora la retencion de calidad en bits bajos respecto a cuantizaciones K-quant estandar. El modelo recomienda ejecutarse con reasoning desactivado (--reasoning off) y con el system message de prompt.txt sin texto adicional del usuario.
 
 ## Capacidades
 
-- Parseo de documentos de una sola página desde imagen a Markdown estructurado.
-- Conversión de tablas multi-nivel y con celdas combinadas (`colspan`/`rowspan`) a HTML `<table>`.
-- Conversión de gráficos y diagramas a tablas HTML y bloques Mermaid.
-- Reconocimiento de matemáticas y escritura manual a LaTeX.
-- Detección de formato fino: tachado, subrayado, resaltados, casillas, elementos de página y marcas de agua, con etiquetas semánticas.
-- Grounding visual opcional mediante `ocria_grounding`.
-- Modo de razonamiento desactivable (`--reasoning off`).
-- Decodificación especulativa integrada vía MTP.
-- Capacidad multimodal imagen-texto a texto.
+- Transcripcion de documentos de una pagina a Markdown estructurado directamente desde imagen.
+- Conversion de tablas complejas (multi-nivel, celdas combinadas con colspan/rowspan) a elementos HTML `<table>`.
+- Conversion de graficos y plots a tablas HTML.
+- Conversion de diagramas a bloques Mermaid.
+- Reconocimiento de matematicas y escritura manuscrita a LaTeX.
+- Deteccion de formato fino: tachado, subrayados, resaltados, checkboxes, elementos de pagina (page furniture) y marcas de agua, con etiquetas semanticas.
+- Grounding visual opcional post-hoc mediante `ocria_grounding`.
+- Soporte multimodal image-text-to-text.
+- Compatibilidad con endpoints y text-generation-inference.
+- Decodificacion especulativa via MTP integrado en los pesos GGUF.
+- Modo de razonamiento desactivable (reasoning-off recomendado).
 
 ## Casos de uso
 
-- Digitalización de facturas y albaranes: el modelo convierte tablas con celdas combinadas a HTML estructurado, facilitando la extracción de campos contables sin OCR previo.
-- Procesamiento de informes financieros con gráficos: los gráficos se transcriben a tablas HTML, permitiendo análisis posteriores de series y comparativas.
-- Extracción de documentación técnica con diagramas: los diagramas se convierten a bloques Mermaid, útiles para reconstruir arquitecturas y flujos en wikis internas.
-- Digitalización de apuntes manuscritos y fórmulas: la transcripción a LaTeX permite reutilizar contenido matemático en entornos de edición científica.
-- Pipeline de ingesta documental en LlamaIndex: integración directa con el ecosistema del autor para indexar PDFs e imágenes en bases vectoriales.
-- Automatización de formularios escaneados: la detección de casillas y formatos finos permite extraer respuestas y marcar campos de forma semántica.
-- Archivado de documentos con marcas de agua y elementos de página: la identificación de estos elementos ayuda a filtrar ruido en procesos de digitalización masiva.
+- Digitalizacion de facturas y documentos financieros: el modelo extrae tablas con celdas combinadas y las convierte a HTML `<table>`, permitiendo alimentar pipelines contables sin OCR externo ni capa de texto.
+- Procesamiento de articulos cientificos con graficos: convierte plots y figuras en tablas HTML y formulas en LaTeX, facilitando la indexacion en bases de conocimiento para investigacion.
+- Extraccion de diagramas tecnicos a Mermaid: transforma diagramas de arquitectura o flujo en bloques Mermaid renderizables, util para documentacion tecnica versionada en Git.
+- Pipeline RAG sobre PDFs escaneados: al generar Markdown limpio con estructura semantica, se puede integrar con LlamaIndex para chunking y embeddings sobre documentos sin capa de texto.
+- Digitalizacion de formularios con checkboxes y anotaciones manuscritas: detecta checkboxes, tachados y resaltados como etiquetas semanticas, util en procesos administrativos y legales.
+- Procesamiento local en entornos con recursos limitados: las variantes IQ2/IQ3 (1,89-2,54 GB) permiten ejecutar el modelo en equipos consumer con poca VRAM, manteniendo calidad aceptable para documentos simples.
+- Aceleracion de inferencia en produccion: el MTP integrado en GGUF acelera la generacion en despliegues locales con llama.cpp u Ollama sin necesidad de gestionar un modelo draft.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado | Notas |
+| Benchmark | Resultado | Detalle |
 |---|---|---|
-| ParseBench 2 | 85,24 overall | Sobre 4.317 páginas; mejor modelo open-weight |
-| ParseBench 1 | 84,65 overall | Sobre 2.078 páginas |
-| ParseBench 1 (charts) | 82,47 | Subconjunto de gráficos |
+| ParseBench 2 | 85,24 (overall) | Sobre 4.317 paginas; top open-weight |
+| ParseBench 1 | 84,65 (overall) | Sobre 2.078 paginas |
+| ParseBench 1 (charts) | 82,47 | Subconjunto de graficos |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. No se dispone de datos comparativos directos con modelos alternativos en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo base en BF16 ocupa 10,35 GB; las cuantizaciones GGUF IQ reducen sustancialmente este requisito (el tamaño exacto por cuantización IQ no está detallado en la información disponible).
-- GPU recomendadas: A100, H100 para despliegues de producción con vLLM; RTX 4090 y GPUs consumer de gama alta para inferencia local con llama.cpp u Ollama.
-- Cabe en GPU consumer: sí, en configuraciones cuantizadas GGUF de gama alta (RTX 3090/4090 o superiores).
-- Opciones de despliegue: llama.cpp, Ollama, vLLM, Transformers y text-generation-inference.
-- Latencia y throughput: no disponibles; la decodificación especulativa vía MTP debe mejorar la velocidad frente a la inferencia estándar.
+- VRAM estimada para inferencia (segun cuantizacion): IQ2_XXS ~1,9 GB, IQ3_M ~2,5 GB, IQ4_XS ~3,0 GB, Q4_K_XL ~3,9 GB, Q5_K_XL ~4,4 GB, Q6_K_XL ~4,5 GB, Q8_K_XL ~6,8 GB. A estos valores hay que sumar el overhead de contexto y del procesador de vision.
+- GPU recomendadas: no disponible de forma explicita en la model card. Por tamano, las variantes Q4-IQ4 caben en GPUs consumer de 8 GB (RTX 3060/4060); Q6/Q8 requieren 8-10 GB (RTX 4070/4080); BF16 original (10,35 GB) requiere 16 GB o mas (RTX 4090, A100, H100).
+- Cabe en GPU consumer: si, en todas las cuantizaciones IQ2 a Q8 con GPUs de 8 GB o superiores; el modelo BF16 original requiere 16 GB.
+- Opciones de despliegue: llama.cpp, Ollama, vLLM (para BF16), Transformers, text-generation-inference.
+- Latencia y throughput: no disponible. El MTP integrado acelera la decodificacion especulativa en despliegues locales, pero no se publican cifras concretas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| OCRia-1 (GGUF) | 4B | no disponible | ParseBench 2: 85,24 | ocria-1-license | Hugging Face |
-| OCRia-1 (BF16) | 4B | no disponible | ParseBench 2: 85,24 | ocria-1-license | Hugging Face |
-| Qwen3.5-4B (base) | 4B | no disponible | no disponible | según Qwen | Hugging Face |
+No se dispone de datos comparativos con modelos alternativos en la informacion proporcionada. Los unicos datos de referencia son los rankings ParseBench 2 y ParseBench 1, donde OCRia-1 se posiciona como el modelo open-weight lider, pero no se detallan los modelos competidores ni sus puntuaciones.
 
-No se dispone de datos comparativos con otros modelos de parseo documental en la información proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| OCRia-1-IQ-GGUF | ~4,96B | no disponible | OCRia-1 License | Hugging Face (GGUF) |
+| Alternativas | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés; no se garantiza rendimiento en otros idiomas.
-- Diseñado para páginas individuales; el parseo multipágina no está confirmado.
-- Riesgo de alucinación en documentos de baja calidad, manuscritos ilegibles o tablas muy densas.
-- La licencia ocria-1-license es gratuita para investigación, uso personal y organizaciones no competidoras con menos de 2 millones de dólares en ingresos y financiación anuales; el uso comercial por encima de ese umbral requiere licencia específica.
-- Se recomienda usar el system message `prompt.txt` sin texto adicional del usuario y con razonamiento desactivado (`--reasoning off`) para obtener el mejor rendimiento.
-- La cuantización GGUF IQ puede introducir degradación en tareas de parseo fino; conviene validar con el conjunto de evaluación propio.
-- El modelo está especializado en parseo documental; no es adecuado para tareas generales de conversación o razonamiento abierto.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Riesgo de alucinacion: inherente a modelos generativos; en tareas de OCR puede producir texto plausible pero incorrecto en documentos de baja calidad o manuscritos complejos.
+- Limitaciones de contexto o idioma: el modelo solo soporta ingles (en); el parseo de documentos en otros idiomas no esta garantizado. La longitud de contexto no esta especificada.
+- Restricciones de licencia: la OCRia-1 Model and Code License es gratuita para investigacion, uso personal y organizaciones no competidoras con menos de 2 millones de dolares de ingresos y financiacion anuales. El uso comercial por encima de ese umbral o por organizaciones competidoras requiere licencia adicional.
+- Caveats para produccion: se recomienda ejecutar con reasoning desactivado (--reasoning off) y usar el system message de prompt.txt sin texto adicional del usuario; desviarse de esta configuracion puede degradar la calidad de salida. Las cuantizaciones IQ2 e IQ3 introducen perdida de calidad notable segun la propia model card.
+- El modelo esta disenado para paginas individuales; el parseo de documentos multipagina requiere orquestacion externa.
 
 ## Enlaces
 
-- Hugging Face (esta variante): https://huggingface.co/prithivMLmods/OCRia-1-IQ-GGUF
-- Modelo original: https://huggingface.co/llamaindex/OCRia-1
+- Repositorio GGUF: https://huggingface.co/prithivMLmods/OCRia-1-IQ-GGUF
+- Modelo base OCRia-1: https://huggingface.co/llamaindex/OCRia-1
 - Licencia: https://huggingface.co/llamaindex/OCRia-1/blob/main/LICENSE
-- Prompt de sistema: https://huggingface.co/llamaindex/OCRia-1/blob/main/prompt.txt
-- llama.cpp: https://github.com/ggml-org/llama.cpp
+- System prompt: https://huggingface.co/llamaindex/OCRia-1/blob/main/prompt.txt

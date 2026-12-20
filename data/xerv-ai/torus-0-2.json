@@ -5,7 +5,7 @@
   "author": "Xerv-AI",
   "url": "https://huggingface.co/Xerv-AI/Torus-0.2",
   "created_at": "2026-12-11T20:19:07.000Z",
-  "updated_at": "2026-12-14T09:37:32.000Z",
+  "updated_at": "2026-12-19T16:34:06.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 213,
+  "downloads_30d": 216,
   "trending_score": 0,
   "parameters": 360445440,
   "parameters_human": "360.4M",

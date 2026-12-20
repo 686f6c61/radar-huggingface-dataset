@@ -2,120 +2,130 @@
 
 ## Resumen
 
-Qwen3.8-27B-AX8860-llama.cpp es una cuantizacion en formato MXFP4 GGUF del modelo Qwen3.8-27B de Qwen, preparada por AXERA-TECH para ejecutarse sobre la NPU del chip Axera AX8860 mediante llama.cpp con el backend ggml-axera. El paquete incluye los pesos cuantizados (14,8 GB), el codificador visual en bf16 (931 MB), binarios estaticos para la placa, kernels de NPU y scripts de ejecucion y benchmark. El modelo base tiene 27.320.697.856 parametros y soporta entradas de texto e imagen con una ventana de contexto de hasta 262.144 tokens.
+AXERA-TECH/Qwen3.8-27B-AX8860-llama.cpp es una cuantización en formato GGUF (MXFP4) del modelo multimodal Qwen3.8-27B de Qwen, publicada por Axera Semiconductor (AXERA-TECH) y optimizada para ejecutarse sobre la NPU de su SoC AX8860 mediante la librería llama.cpp con el backend ggml-axera. El paquete incluye pesos principales, un codificador visual separado (mmproj) y scripts de arranque para inferencia de texto e imagen, servidor compatible con OpenAI y decodificación especulativa opcional (MTP y DFlash2).
 
-La relevancia de esta ficha radica en que demuestra la viabilidad de servir un modelo multimodal de 27B en hardware de borde (edge) con NPU dedicada, alcanzando 13,8 tokens/s en decodificacion simple, hasta 35,1 tokens/s con decodificacion especulativa MTP y 70,9 tokens/s agregados con 8 vias concurrentes. Ademas, expone un servidor compatible con la API de OpenAI, lo que facilita la integracion en pipelines existentes sin cambiar el cliente.
+El modelo base Qwen3.8-27B es un transformer multimodal de 27.000 millones de parámetros con soporte de hasta 256k tokens de contexto (262.144 según la model card). Esta variante cuantizada reduce el peso principal a 14,8 GB y añade mecanismos de aceleración propios del hardware AX8860: MTP (single-lane) y DFlash2 (single y multi-concurrencia), que elevan el throughput de decodificación de ~13,8 tokens/s en modo normal a 35,1 tokens/s con MTP y hasta 44,2 tokens/s (pico 59,8 en código) con DFlash2.
 
-La licencia es Apache 2.0, heredada del modelo base, y el repositorio esta etiquetado con los idiomas chino e ingles, aunque la metadata del Hub no detalla la lista completa de idiomas soportados.
+Su relevancia radica en que demuestra la viabilidad de servir un modelo multimodal de 27B con contexto largo en un SoC de borde con NPU de 4 núcleos y memoria LPDDR5X-7500, con concurrencia de hasta 8 vías y throughput agregado de 157,5 tokens/s (DFlash2, N=8). La licencia Apache 2.0 facilita su uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (texto + vision) con decodificacion especulativa MTP opcional; backend llama.cpp / ggml-axera sobre NPU AX8860 |
-| Parametros totales | 27.320.697.856 (27,3B) |
+| Arquitectura | Transformer multimodal (texto + imagen); backend ggml-axera sobre NPU AX8860 |
+| Parametros totales | 27B (modelo base Qwen3.8-27B); metadatos del Hub: 1.924.404.480 parámetros de pesos completos |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | hasta 262.144 tokens (256k); por defecto 16.384 en servidor, 65.536 con `NP > 1` repartido por via |
-| Tipos de cuantizacion | MXFP4 para pesos (GGUF); KV cache en FP8 (E4M3); codificador visual en BF16 |
-| Idiomas soportados | zh, en (segun tags de la model card); lista completa no disponible |
+| Longitud de contexto | hasta 262.144 tokens (256k); por defecto 16.384 en los scripts |
+| Tipos de cuantizacion | MXFP4 (pesos principales, 14,8 GB); mmproj en BF16 |
+| Idiomas soportados | zh, en (según tags de la model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (`qwen3.8-27b-mxfp4.gguf`, 14,8 GB; `mmproj-qwen3.8-27b-bf16.gguf`, 931 MB) |
+| Formato de pesos | GGUF (llama.cpp), con mmproj GGUF para el codificador visual |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.8-27B es un transformer multimodal que acepta texto e imagen como entrada y genera texto. La variante publicada por AXERA-TECH no modifica la arquitectura: cuantiza los pesos a MXFP4 en formato GGUF y proporciona los kernels de NPU necesarios para ejecutar las operaciones de atencion y proyeccion sobre los 4 nucleos del AX8860. El codificador visual se mantiene en BF16 (931 MB) para preservar la calidad de la representacion de imagen.
+El modelo base Qwen3.8-27B es un transformer multimodal que acepta entradas de texto e imagen (pipeline image-text-to-text). Esta variante no reentrena el modelo: aplica cuantización MXFP4 a los pesos del target y separa el codificador visual en un archivo mmproj en BF16, de modo que la NPU del AX8860 ejecuta el decodificador de texto en precisión MXFP4 mientras el ViT procesa las imágenes.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si el modelo base empleo RLHF, DPO u otras tecnicas de alineacion. La innovacion tecnica destacable de este paquete es la decodificacion especulativa MTP (Multi-Token Prediction) opcional, que acelera la generacion entre 1,46x y 2,52x segun el tipo de contenido, con tasas de aceptacion de hasta 0,785 en codigo. Tambien se emplea KV cache en FP8 (E4M3) y checkpoints rodantes (`-ctxcp 4`) para que el uso de memoria no crezca linealmente con la longitud del contexto.
+Sobre llama.cpp con el backend ggml-axera se añaden dos mecanismos de decodificación especulativa: MTP (multi-token prediction, solo en modo single-lane, NP=1) y DFlash2 (drafting especulativo con `block_size=8` y `--spec-draft-n-max 7`, soportado en single y multi-concurrencia hasta 8 vías). No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si el modelo base empleó RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno con contexto de hasta 256k tokens.
-- Entrada de imagen (image-text-to-text) mediante el codificador visual en BF16.
-- Razonamiento y resolucion de problemas matematicos (el benchmark interno incluye escenarios de matematicas con aceleracion MTP de 2,32x).
-- Generacion de codigo, con tasa de aceptacion MTP de 0,785 y aceleracion de 2,52x.
-- Traduccion chino-ingles (escenario de traduccion con aceleracion de 2,09x).
-- Generacion de tablas Markdown y textos largos en chino e ingles.
-- Servidor compatible con la API de OpenAI, con soporte de multiples vias concurrentes (`-np 1..8`).
-- Soporte de mensajes `system` en mitad de la conversacion, compatible con clientes de agentes como Codex.
-- Modo de pensamiento (thinking) desactivable; por defecto el servidor lo tiene apagado (`--reasoning off`).
-- Decodificacion especulativa MTP opcional (solo con `NP=1`).
-- Soporte de tool calling / function calling implicitamente cubierto por la compatibilidad OpenAI, aunque no se detalla en la model card.
+- Generación de texto y razonamiento conversacional en chino e inglés.
+- Comprensión de imágenes (image-text-to-text) mediante el codificador visual incluido.
+- Generación de código, resolución de matemáticas y formateo de tablas Markdown (los escenarios de benchmark cubren code, maths, table, translation, essay y story).
+- Servidor compatible con la API de OpenAI (`run.sh -s 8080`).
+- Multi-concurrencia de hasta 8 vías (`-np 1..8`) con contexto configurable por vía (por ejemplo, 16.384 celdas con NP=4).
+- Decodificación especulativa opcional: MTP (single-lane) y DFlash2 (single y multi-concurrencia).
+- Contexto largo de hasta 256k tokens (`CTX=131072` y superiores configurables).
+- No se indica soporte de tool calling, function calling ni modo thinking en la información disponible.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada en el borde: el modelo gestiona conversaciones multi-turno con hasta 256k tokens de contexto, lo que permite mantener historiales largos y documentos de referencia sin truncar. Su despliegue en NPU AX8860 lo hace adecuado para entornos sin conexion a la nube.
-- Generacion de codigo en pipelines de CI/CD: con 2,52x de aceleracion MTP en codigo y aceptacion de 0,785, el modelo puede generar parches, tests o documentacion tecnica en un servidor local compatible con OpenAI, integrándose con herramientas que ya hablan ese protocolo.
-- Procesamiento de documentacion con imagenes: la entrada multimodal permite extraer texto de capturas, diagramas o formularios y generar resumenes estructurados en Markdown, con la ventaja de no requerir servicios externos.
-- Traduccion tecnica chino-ingles en produccion: el escenario de traduccion alcanza 28,6 tokens/s con MTP y 2,09x de aceleracion, adecuado para localizacion de documentacion o subtitulado en tiempo casi real.
-- Asistentes de agentes locales: el soporte de mensajes `system` intermedios y la compatibilidad con clientes como Codex permiten ejecutar agentes multi-paso que invocan herramientas y mantienen estado en el propio dispositivo.
-- Servicio multi-usuario en el borde: con `-np 8` el modelo atiende 8 vias concurrentes con 8,9 tokens/s por usuario y 70,9 tokens/s agregados, util para pequenas oficinas o laboratorios que comparten un unico AX8860.
-- Analisis de imagenes en entornos industriales: la combinacion de vision y texto permite describir escenas, inspeccionar componentes o generar informes a partir de fotografias capturadas por camaras locales.
+- Atención al cliente en el borde: con hasta 256k tokens de contexto y hasta 8 vías concurrentes, el modelo puede gestionar conversaciones multi-turno con historial extenso en un SoC local, reduciendo la dependencia de la nube.
+- Asistente multimodal en dispositivos: el pipeline image-text-to-text permite describir imágenes, extraer texto de capturas o responder preguntas sobre fotos; los benchmarks reportan 4 imágenes concurrentes con 0 errores a 25,2 tokens/s E2E.
+- Generación de código asistida en local: en modo DFlash2 alcanza hasta 59,8 tokens/s en tareas de código (Fibonacci) y 38,4 tokens/s de media en el escenario code, adecuado para autocompletado y generación de funciones en entornos sin conexión.
+- Traducción automática chino-inglés: el escenario translation logra 44,2 tokens/s con DFlash2 (3,23x sobre el modo normal), lo que hace viable traducir documentos largos en el dispositivo.
+- Procesamiento de documentos con contexto largo: con `CTX=131072` o 256k tokens puede resumir o consultar documentos extensos en una sola pasada; el prefill de 3.908 tokens tarda 3,10 s (1.262 tokens/s).
+- Servicio de inferencia local compatible con OpenAI: `run.sh -s 8080` expone un endpoint OpenAI-compatible que se integra con clientes y frameworks existentes sin cambios de código.
+- Análisis de matemáticas y tablas: los escenarios maths (42,4 tokens/s con DFlash2) y table (36,2 tokens/s) cubren tareas de cálculo y formateo estructurado.
 
 ## Benchmarks y rendimiento
 
-Los datos de rendimiento publicados en la model card corresponden a inferencia sobre AX8860 con llama.cpp, no a benchmarks academicos estandar (MMLU, HumanEval, GSM8K). No se han publicado resultados de benchmarks de calidad en la informacion disponible.
+Plataforma de prueba: AX8860 (NPU de 4 núcleos, LPDDR5X-7500, SDK V0.11.0_20261211160211). Unidades en tokens/s; hasta 256 tokens generados por prueba, decodificación greedy salvo indicación.
 
-Rendimiento medido (tokens/s, hasta 256 tokens generados, decodificacion voraz salvo indicacion):
-
-| Escenario | Sin MTP | Con MTP | Aceleracion | Aceptacion |
+| Escenario | Normal | MTP | DFlash2 | Aceleración DFlash2 |
 |---|---:|---:|---:|---:|
-| Codigo | 13,9 | 35,1 | 2,52x | 0,785 |
-| Traduccion zh-en | 13,7 | 28,6 | 2,09x | 0,596 |
-| Tabla Markdown | 13,8 | 31,0 | 2,25x | 0,687 |
-| Matematicas | 13,8 | 32,0 | 2,32x | 0,709 |
-| Ensayo en chino | 13,7 | 20,6 | 1,51x | 0,342 |
-| Relato en ingles | 13,7 | 20,4 | 1,49x | 0,338 |
-| Codigo con muestreo | 13,7 | 29,0 | 2,12x | 0,618 |
-| Ensayo con muestreo | 13,7 | 20,0 | 1,46x | 0,322 |
+| Código | 13,9 | 35,1 | 38,4 | 2,76x |
+| Traducción | 13,7 | 28,6 | 44,2 | 3,23x |
+| Tabla Markdown | 13,8 | 31,0 | 36,2 | 2,62x |
+| Matemáticas | 13,8 | 32,0 | 42,4 | 3,07x |
+| Ensayo en chino | 13,7 | 20,6 | 15,7 | 1,15x |
+| Historia en inglés | 13,7 | 20,4 | 21,5 | 1,57x |
+| Código con muestreo | 13,7 | 29,0 | 28,7 | 2,09x |
+| Ensayo en chino con muestreo | 13,7 | 20,0 | 12,4 | 0,91x |
 
-Concurrencia (`-np 8`, voraz, 128 tokens por via):
+| Métrica global | Valor |
+|---|---|
+| Decode normal | 13,8–14,2 tokens/s |
+| Decode con MTP | hasta 35,1 tokens/s (2,52x) |
+| Decode con DFlash2 (media 6 clases greedy) | 33,1 tokens/s; pico 44,2 en translation; 59,8 en código single-lane (4,3x) |
+| Prefill 4k | 1.262 tokens/s (3.908 tokens en 3,10 s) |
+| Prompt 4k con MTP | 13,5 → 20,8 tokens/s (1,54x, accepted 32/90) |
 
-| Concurrencia | Por usuario (tok/s) | Agregado (tok/s) | Paso (ms) |
+| Concurrencia (decode normal, -np 8) | Por usuario | Agregado | Paso |
 |---|---:|---:|---:|
-| N = 1 | 11,2 | 11,2 | 89 |
-| N = 2 | 10,9 | 21,8 | 92 |
-| N = 4 | 10,1 | 40,4 | 99 |
-| N = 8 | 8,9 | 70,9 | 113 |
+| N=1 | 11,2 | 11,2 | 89 ms |
+| N=2 | 10,9 | 21,8 | 92 ms |
+| N=4 | 10,1 | 40,4 | 99 ms |
+| N=8 | 8,9 | 70,9 | 113 ms |
 
-Prefill y contexto: 1.262 tokens/s en prefill de 3.908 tokens (3,10 s); decodificacion de 13,6 tokens/s con `-c 8192` y `-c 16384`.
+| DFlash2 multi-concurrencia | Por usuario | Agregado | E2E |
+|---|---:|---:|---:|
+| N=1 código | 59,8 | 59,8 | 55,0 |
+| N=2 código | 42,1 | 84,2 | 77,2 |
+| N=4 código | 37,4 | 149,5 | 133,6 |
+| N=8 código | 19,7 | 157,5 | 136,9 |
+| N=4 heterogéneo (código/mates/prosa) | — | — | 59,6 |
+| N=8 heterogéneo | 16,9 | 134,9 | 78,2 |
+| N=4 mixto 2IMG+2TXT | — | — | 34,5 |
+| N=4 4 imágenes concurrentes | — | — | 25,2 |
+
+No se han publicado resultados de benchmarks académicos (MMLU, HumanEval, GSM8K) en la información disponible; los datos anteriores miden throughput de inferencia, no calidad de respuesta.
 
 ## Requisitos de hardware
 
-- Hardware obligatorio: NPU Axera AX8860 con SDK V0.5.1 o superior. El runtime ocupa los 4 nucleos de NPU de forma exclusiva.
-- VRAM / memoria: los pesos MXFP4 ocupan 14,8 GB y el codificador visual 931 MB; el prompt cache usa por defecto 4 GB de memoria del host (`NP=1`), configurable a disco con `CACHE_DIR`. El KV cache en FP8 con checkpoints rodantes evita crecimiento lineal con el contexto.
-- GPU recomendadas: no aplica; el despliegue esta disenado para NPU AX8860, no para GPU NVIDIA o AMD. No se documenta compatibilidad con GPUs de consumo.
-- Cabe en GPU de consumo: no disponible (el paquete es especifico de la NPU AX8860).
-- Opciones de despliegue: llama.cpp con backend ggml-axera (binarios estaticos incluidos en `bin/`), servidor compatible con OpenAI (`sh run.sh -s 8080`), modo chat (`sh run.sh -c`), inferencia de texto o imagen (`sh run.sh -i bus.jpg "..."`), y `llama-bench` con `-b 4096 -ub 4096`.
-- Latencia y throughput: 89-113 ms por paso segun concurrencia; 13,8 tokens/s en decodificacion simple, hasta 35,1 tokens/s con MTP, 70,9 tokens/s agregados con 8 vias; 1.262 tokens/s en prefill.
+- Hardware objetivo: SoC Axera AX8860 con NPU de 4 núcleos y LPDDR5X-7500; requiere SDK V0.5.1 o superior (probado con V0.11.0_20261211160211).
+- Peso principal en disco: 14,8 GB (`qwen3.8-27b-mxfp4.gguf`, md5 32f5a603d4f75edb16ccf7ff3a35bdd6); el repositorio completo ocupa 21,9 GB incluyendo mmproj y scripts.
+- No se indica la VRAM o memoria necesaria para inferencia en GPU convencional; el despliegue documentado es exclusivamente sobre NPU AX8860.
+- No es un modelo ejecutable en GPU de consumo (RTX 4090, etc.) según la documentación proporcionada: no se ofrecen pesos alternativos ni instrucciones para CUDA/ROCm.
+- Opciones de despliegue: llama.cpp con backend ggml-axera; servidor OpenAI-compatible integrado (`run.sh -s 8080`); scripts `run.sh` y `bench.sh`.
+- Throughput estimado en AX8860: 13,8–14,2 tokens/s en decode normal; 35,1 con MTP; hasta 59,8 en código con DFlash2; 157,5 tokens/s agregados con DFlash2 y N=8; prefill de 1.262 tokens/s.
 
 ## Comparativa con modelos similares
 
-No se dispone de comparativas publicadas con otros modelos de la misma categoria (27B multimodal cuantizado para NPU) en la informacion proporcionada. Como referencia estructural, el modelo base Qwen/Qwen3.8-27B es la alternativa sin cuantizar, pero no se han facilitado sus metricas de rendimiento ni su huella de memoria para establecer una comparacion cuantitativa.
+| Modelo | Parámetros | Contexto | Multimodal | Licencia | Despliegue |
+|---|---|---|---|---|---|
+| Qwen3.8-27B-AX8860-llama.cpp (esta ficha) | 27B (MXFP4) | hasta 256k | Sí (texto + imagen) | Apache 2.0 | NPU AX8860, llama.cpp |
+| Qwen/Qwen3.8-27B (modelo base) | 27B | hasta 256k (según model card) | Sí | Apache 2.0 | GPU/CPU según soporte del modelo base |
+| Otras cuantizaciones GGUF de Qwen3.8-27B | 27B | hasta 256k | Sí | Apache 2.0 | llama.cpp en CPU/GPU (no verificado en la información disponible) |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Qwen3.8-27B-AX8860-llama.cpp | 27,3B (MXFP4) | 262.144 | Apache 2.0 | GGUF para NPU AX8860 |
-| Qwen/Qwen3.8-27B (base) | 27,3B | no disponible | Apache 2.0 | pesos originales en Hugging Face |
-| Alternativas de 27B multimodal | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de rendimiento comparativo con otras alternativas de la misma categoría (mismo tamaño o misma tarea) en la información proporcionada; la comparativa se limita a parámetros, contexto, licencia y plataforma de despliegue.
 
 ## Limitaciones y advertencias
 
-- Dependencia de hardware: el paquete solo funciona en NPU AX8860 con SDK V0.5.1 o superior; no es portable a GPU ni a CPU sin recompilar kernels.
-- El servidor desactiva el modo de pensamiento por defecto (`--reasoning off`); para tareas que requieran razonamiento explicito hay que activarlo.
-- El presence penalty por defecto es 0 en lugar del 1,5 recomendado por la model card del base, porque 1,5 hace que el modelo evite repetir texto del prompt (nombres de archivo, numeros, codigo) y perjudica a agentes y tool calling. Se puede restaurar con `PRESENCE_PENALTY=1.5`.
-- MTP solo esta disponible con `NP=1`; con `NP > 1` se desactiva y el prompt cache se apaga.
-- Con `NP > 1` el contexto por defecto es 65.536 repartido entre vias, lo que reduce la ventana efectiva por usuario.
-- En algunos entornos se observa un error intermitente `ret = -3` en peticiones consecutivas; la model card indica que basta reintentar.
-- Los scripts descargados de Hugging Face no tienen permisos de ejecucion; deben invocarse con `sh`.
-- Riesgo de alucinacion no cuantificado en la informacion disponible; al ser un modelo de 27B cuantizado a MXFP4, la perdida de precision frente al base no esta medida.
-- Sesgos conocidos: no documentados en la model card.
-- Idiomas: solo se declaran zh y en; el rendimiento en castellano no esta verificado.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen3.8-27B por si impone terminos adicionales.
+- Dependencia de hardware: solo se documenta ejecución en NPU AX8860 con SDK V0.5.1+; no hay instrucciones ni garantías para GPU o CPU convencionales.
+- Los archivos descargados de Hugging Face no tienen permisos de ejecución; deben invocarse con `sh`.
+- MTP solo funciona en modo single-lane (NP=1); DFlash2 en ensayo en chino con muestreo rinde por debajo del modo normal (12,4 frente a 13,7 tokens/s, 0,91x), por lo que la aceleración depende del tipo de contenido.
+- En cargas heterogéneas de 8 vías el throughput por usuario cae a 16,9 tokens/s y el E2E a 78,2 tokens/s, con menor tasa de aceptación en prosa larga.
+- Idiomas soportados limitados a chino e inglés según la model card; no se documenta cobertura de castellano.
+- No se indica soporte de tool calling, function calling ni modo thinking; no asumir estas capacidades en producción.
+- Riesgo de alucinación inherente al modelo base; no se han publicado evaluaciones de calidad (MMLU, HumanEval, GSM8K) para esta cuantización.
+- La cuantización MXFP4 puede degradar la precisión respecto al modelo base en BF16; no se aportan métricas de calidad comparativas.
+- La licencia Apache 2.0 permite uso comercial, pero deben respetarse las condiciones de la licencia del modelo base Qwen3.8-27B.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/AXERA-TECH/Qwen3.8-27B-AX8860-llama.cpp
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Repositorio llama.cpp: no disponible en la informacion proporcionada
-- Paper o blog tecnico: no disponible en la informacion proporcionada
-- Demo: no disponible en la informacion proporcionada
+- Axera Semiconductor (web corporativa): https://axera-tech.com/en
+- Axera Semiconductor (sobre la empresa): https://www.axera-tech.com/en/about
+- llama.cpp (repositorio del runtime): https://github.com/ggml-org/llama.cpp

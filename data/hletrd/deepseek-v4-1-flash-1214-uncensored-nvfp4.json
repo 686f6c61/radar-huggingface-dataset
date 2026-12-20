@@ -5,7 +5,7 @@
   "author": "hletrd",
   "url": "https://huggingface.co/hletrd/DeepSeek-V4.1-Flash-1214-Uncensored-NVFP4",
   "created_at": "2026-12-15T06:08:34.000Z",
-  "updated_at": "2026-12-19T01:58:53.000Z",
+  "updated_at": "2026-12-20T04:51:41.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -31,7 +31,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 191,
+  "downloads_30d": 220,
   "trending_score": 0,
   "parameters": 664898390994,
   "parameters_human": "664.90B",

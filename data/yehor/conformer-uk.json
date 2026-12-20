@@ -1,0 +1,73 @@
+{
+  "schema": 2,
+  "id": "Yehor/conformer-uk",
+  "slug": "yehor-conformer-uk",
+  "author": "Yehor",
+  "url": "https://huggingface.co/Yehor/conformer-uk",
+  "created_at": "2026-12-20T11:04:02.000Z",
+  "updated_at": "2026-12-20T11:34:49.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "onnx",
+  "languages": [
+    "uk",
+    "ru",
+    "en"
+  ],
+  "tags": [
+    "onnx",
+    "safetensors",
+    "ctc",
+    "conformer",
+    "int8",
+    "code-switching",
+    "automatic-speech-recognition",
+    "uk",
+    "ru",
+    "en",
+    "dataset:speech-uk/yodas-tinyasr-50h",
+    "dataset:speech-uk/yodas-tinyasr-650h",
+    "dataset:speech-uk/yodas-tinyasr-820h",
+    "dataset:google/fleurs",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 103133452,
+  "parameters_human": "103.1M",
+  "storage_bytes": 959010397,
+  "storage_human": "959 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "FLEURS (uk_ua) test",
+      "metric": "WER (greedy)",
+      "value": 16.52
+    },
+    {
+      "task": null,
+      "dataset": "FLEURS (uk_ua) test",
+      "metric": "WER (KenLM lm-wiki)",
+      "value": 10.45
+    }
+  ],
+  "sources": []
+}

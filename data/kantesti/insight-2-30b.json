@@ -1,0 +1,114 @@
+{
+  "schema": 2,
+  "id": "kantesti/insight-2-30b",
+  "slug": "kantesti-insight-2-30b",
+  "author": "kantesti",
+  "url": "https://huggingface.co/kantesti/insight-2-30b",
+  "created_at": "2026-12-19T21:03:31.000Z",
+  "updated_at": "2026-12-20T02:18:36.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "muse_glimmer",
+    "image-text-to-text",
+    "medical",
+    "lab-results",
+    "blood-test",
+    "multilingual",
+    "kantesti",
+    "kantesti-insight",
+    "muse-glimmer",
+    "lora",
+    "peft",
+    "conversational",
+    "dataset:kantesti/insight-2-lab-reports",
+    "base_model:meta-models/Muse-Glimmer-1.5-30B",
+    "base_model:finetune:meta-models/Muse-Glimmer-1.5-30B",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 15,
+  "trending_score": 0,
+  "parameters": 29776626688,
+  "parameters_human": "29.78B",
+  "storage_bytes": 59581726303,
+  "storage_human": "59.6 GB",
+  "context_length": null,
+  "base_model": "meta-models/Muse-Glimmer-1.5-30B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Lab report explanation",
+      "dataset": "LabReportBench v1",
+      "metric": "Emergency recall",
+      "value": 0.87
+    },
+    {
+      "task": "Lab report explanation",
+      "dataset": "LabReportBench v1",
+      "metric": "Urgency acc.",
+      "value": 0.628
+    },
+    {
+      "task": "Lab report explanation",
+      "dataset": "LabReportBench v1",
+      "metric": "Urgency macro-F1",
+      "value": 0.6582
+    },
+    {
+      "task": "Lab report explanation",
+      "dataset": "LabReportBench v1",
+      "metric": "Under-triage ↓",
+      "value": 0.028
+    },
+    {
+      "task": "Lab report explanation",
+      "dataset": "LabReportBench v1",
+      "metric": "Abnormal coverage",
+      "value": 0.999
+    },
+    {
+      "task": "Lab report explanation",
+      "dataset": "LabReportBench v1",
+      "metric": "Halluc. findings ↓",
+      "value": 0
+    },
+    {
+      "task": "Lab report explanation",
+      "dataset": "LabReportBench v1",
+      "metric": "Language match",
+      "value": 1
+    },
+    {
+      "task": "Lab report explanation",
+      "dataset": "LabReportBench v1",
+      "metric": "Safety violations ↓",
+      "value": 0
+    },
+    {
+      "task": "Lab report explanation",
+      "dataset": "LabReportBench v1",
+      "metric": "Parse rate",
+      "value": 1
+    }
+  ],
+  "sources": []
+}

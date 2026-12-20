@@ -1,0 +1,40 @@
+{
+  "schema": 2,
+  "id": "mradermacher/gemma-4-31B-it-faithful-GGUF",
+  "slug": "mradermacher-gemma-4-31b-it-faithful-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/gemma-4-31B-it-faithful-GGUF",
+  "created_at": "2026-12-20T12:32:46.000Z",
+  "updated_at": "2026-12-20T12:32:56.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 575743536,
+  "parameters_human": "575.7M",
+  "storage_bytes": 2008498880,
+  "storage_human": "2.0 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

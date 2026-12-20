@@ -5,7 +5,7 @@
   "author": "mradermacher",
   "url": "https://huggingface.co/mradermacher/PulseMind-72B-i1-GGUF",
   "created_at": "2026-01-30T10:48:42.000Z",
-  "updated_at": "2026-11-19T22:31:53.000Z",
+  "updated_at": "2026-12-19T22:37:15.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "reinforcement-learning",
@@ -36,7 +36,7 @@
     "conversational"
   ],
   "likes": 2,
-  "downloads_30d": 4113,
+  "downloads_30d": 5791,
   "trending_score": 0,
   "parameters": 72706203648,
   "parameters_human": "72.71B",

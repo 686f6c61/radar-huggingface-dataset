@@ -5,7 +5,7 @@
   "author": "Walkowicz",
   "url": "https://huggingface.co/Walkowicz/kairos-archeion-1.0-moe-13b-mlx",
   "created_at": "2026-12-15T01:12:11.000Z",
-  "updated_at": "2026-12-15T01:27:47.000Z",
+  "updated_at": "2026-12-19T11:32:27.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

@@ -5,7 +5,7 @@
   "author": "eschatialabs",
   "url": "https://huggingface.co/eschatialabs/Deixis-0.8B-GGUF",
   "created_at": "2026-12-08T21:05:23.000Z",
-  "updated_at": "2026-12-16T00:49:13.000Z",
+  "updated_at": "2026-12-19T22:39:13.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -50,7 +50,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 5903,
+  "downloads_30d": 6017,
   "trending_score": 0,
   "parameters": 752393024,
   "parameters_human": "752.4M",

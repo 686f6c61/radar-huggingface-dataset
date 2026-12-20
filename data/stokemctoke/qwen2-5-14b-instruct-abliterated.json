@@ -49,7 +49,7 @@
   "disabled": false,
   "removed": true,
   "removed_at": "2026-12-17T16:51:39.041Z",
-  "removal_pattern": "reupload",
+  "removal_pattern": "short_lived",
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],

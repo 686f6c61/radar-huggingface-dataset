@@ -1,0 +1,68 @@
+{
+  "schema": 2,
+  "id": "mradermacher/gemma-4-12b-super-i1-GGUF",
+  "slug": "mradermacher-gemma-4-12b-super-i1-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/gemma-4-12b-super-i1-GGUF",
+  "created_at": "2026-12-20T04:47:19.000Z",
+  "updated_at": "2026-12-20T06:05:06.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "gemma4",
+    "continual-learning",
+    "en",
+    "base_model:shareit/gemma-4-12b-super",
+    "base_model:quantized:shareit/gemma-4-12b-super",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "imatrix",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 290,
+  "trending_score": 0,
+  "parameters": 11907350576,
+  "parameters_human": "11.91B",
+  "storage_bytes": 140352311488,
+  "storage_human": "140.4 GB",
+  "context_length": 262144,
+  "base_model": "shareit/gemma-4-12b-super",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Supermarchés et Horaires - Lidl.fr",
+      "url": "https://www.lidl.fr/c/supermarches-et-horaires/s10019824",
+      "snippet": "Sélectionnez votre supermarché Lidl pour bénéficier d'offres spéciales dans votre région"
+    },
+    {
+      "title": "Supermarchés Lidl en France",
+      "url": "https://www.lidl.fr/s/fr-FR/supermarches/",
+      "snippet": "Trouver les offres et prospectus du supermarché Lidl le plus proche."
+    },
+    {
+      "title": "Lidl dans l'Oise - Région Hauts-de-France",
+      "url": "https://commerces.hautsdefrance.fr/annuaire/departement/oise/lidl",
+      "snippet": "Lidl Supermarchés, hypermarchés 4 avis Ouvert jusqu'à 19:30 ... Afficher le n° numéro de téléphone"
+    }
+  ]
+}

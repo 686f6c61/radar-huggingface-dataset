@@ -5,7 +5,7 @@
   "author": "mradermacher",
   "url": "https://huggingface.co/mradermacher/LFM3-VL-2B-Uncensored-GGUF",
   "created_at": "2026-11-08T20:21:47.000Z",
-  "updated_at": "2026-11-09T23:00:06.000Z",
+  "updated_at": "2026-12-20T02:00:16.000Z",
   "license": "lfm1.0",
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -27,14 +27,14 @@
     "conversational"
   ],
   "likes": 5,
-  "downloads_30d": 3676,
+  "downloads_30d": 3994,
   "trending_score": 0,
   "parameters": 1728801600,
   "parameters_human": "1.73B",
   "storage_bytes": 16467928768,
   "storage_human": "16.5 GB",
   "context_length": 128000,
-  "base_model": "GCSA-AiLab/LFM3-VL-2B-Uncensored",
+  "base_model": "GCSA-AiLab/LFM3-VL-2B-Uncensored-Archive",
   "formats": [
     "gguf"
   ],

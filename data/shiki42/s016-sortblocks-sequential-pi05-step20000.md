@@ -7,6 +7,7 @@ Este repositorio contiene un checkpoint de inferencia de robótica publicado por
 El artefacto no es un modelo de lenguaje conversacional, sino una política entrenada para una tarea de manipulación concreta (clasificado/secuenciación de bloques, según el nombre del dataset), sobre el conjunto de datos `Shiki42/ctr-sortblocks-100ep-sequential` en una revisión fijada. El entrenamiento se realizó con 20.000 actualizaciones del optimizador, batch de 16 y semilla 87431. El repositorio incluye únicamente los parámetros de inferencia de OpenPI (`params/`) y los estadísticos de normalización (`assets/`); el estado del optimizador y del cargador de datos se ha excluido deliberadamente.
 
 Su relevancia actual es la de un artefacto reproducible para investigación en robótica: fija identidades de entrenamiento e inferencia mediante ficheros de procedencia y hashes SHA-256, y declara explícitamente que la evaluación está pendiente y que no se reclama ninguna tasa de éxito. El repositorio ocupa 6,3 GB y, en el momento de redactar esta ficha, no registra descargas ni «likes».
+
 ## Especificaciones técnicas
 
 | Parámetro | Valor |

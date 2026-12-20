@@ -5,7 +5,7 @@
   "author": "alphaedge-ai",
   "url": "https://huggingface.co/alphaedge-ai/whisper-base-kat-16384",
   "created_at": "2026-05-29T09:59:35.000Z",
-  "updated_at": "2026-11-18T13:09:02.000Z",
+  "updated_at": "2026-12-14T14:47:37.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",

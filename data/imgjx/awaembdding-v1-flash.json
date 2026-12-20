@@ -5,7 +5,7 @@
   "author": "imgjx",
   "url": "https://huggingface.co/imgjx/awaembdding-v1-flash",
   "created_at": "2026-11-22T06:07:30.000Z",
-  "updated_at": "2026-11-28T00:10:10.000Z",
+  "updated_at": "2026-12-16T14:43:29.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "sentence-similarity",
@@ -19,7 +19,6 @@
     "chinese",
     "lightweight",
     "zh",
-    "multilingual",
     "license:mit",
     "region:us"
   ],

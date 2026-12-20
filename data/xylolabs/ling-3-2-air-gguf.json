@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/Ling-3.2-air-GGUF",
   "created_at": "2026-11-24T12:38:00.000Z",
-  "updated_at": "2026-12-19T02:33:19.000Z",
+  "updated_at": "2026-12-20T05:46:02.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -30,12 +30,12 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 11824,
+  "downloads_30d": 11949,
   "trending_score": 0,
   "parameters": 127486405600,
   "parameters_human": "127.49B",
-  "storage_bytes": 678162502185,
-  "storage_human": "678.2 GB",
+  "storage_bytes": 678760060297,
+  "storage_human": "678.8 GB",
   "context_length": 262144,
   "base_model": "inclusionAI/Ling-3.2-air",
   "formats": [
@@ -50,16 +50,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Blockchain Scaling Unveiled: Layer 1 vs. Layer 2 Solutions",
-      "url": "https://www.investopedia.com/what-are-layer-1-and-layer-2-blockchain-scaling-solutions-7104877",
-      "snippet": "Aug 21, 2026 · Explore Layer 1 and Layer 2 scaling solutions, including the differences between the two, so you can understand how …"
-    },
-    {
-      "title": "Blockchain Layer 1 vs. Layer 2 Scaling Solutions - Binance",
-      "url": "https://www.binance.com/en/academy/articles/blockchain-layer-1-vs-layer-2-scaling-solutions",
-      "snippet": "Jul 20, 2026 · Learn how Layer 1 and Layer 2 scaling solutions work, their key differences, why both are essential for blockchain …"
-    }
-  ]
+  "sources": []
 }

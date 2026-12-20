@@ -46,12 +46,12 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 5,
+  "downloads_30d": 421,
   "trending_score": 0,
   "parameters": 3244373520,
   "parameters_human": "3.24B",
-  "storage_bytes": 19890075264,
-  "storage_human": "19.9 GB",
+  "storage_bytes": 9945037824,
+  "storage_human": "9.9 GB",
   "context_length": 32768,
   "base_model": "PleIAs/testo-3b",
   "formats": [

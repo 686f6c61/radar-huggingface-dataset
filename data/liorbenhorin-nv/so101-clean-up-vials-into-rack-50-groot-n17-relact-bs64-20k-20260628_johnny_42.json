@@ -5,8 +5,8 @@
   "author": "liorbenhorin-nv",
   "url": "https://huggingface.co/liorbenhorin-nv/so101-clean-up-vials-into-rack-50-groot-n17-relact-bs64-20k-20260628_johnny_42",
   "created_at": "2026-12-19T16:49:03.000Z",
-  "updated_at": "2026-12-19T16:50:19.000Z",
-  "license": "apache-2.0",
+  "updated_at": "2026-12-19T17:13:04.000Z",
+  "license": "nvidia-open-model-license",
   "license_family": "oss",
   "pipeline_tag": "robotics",
   "library": "lerobot",
@@ -16,8 +16,10 @@
     "safetensors",
     "robotics",
     "groot",
-    "dataset:sreetz-nv/so101-clean-up-vials-into-rack-50_20260628_131121",
-    "license:apache-2.0",
+    "dataset:liorbenhorin-nv/so101-clean-up-vials-into-rack-50_20260628_131121",
+    "base_model:nvidia/GR00T-N1.7-3B",
+    "base_model:finetune:nvidia/GR00T-N1.7-3B",
+    "license:other",
     "region:us"
   ],
   "likes": 0,
@@ -28,7 +30,7 @@
   "storage_bytes": 12576217288,
   "storage_human": "12.6 GB",
   "context_length": null,
-  "base_model": null,
+  "base_model": "nvidia/GR00T-N1.7-3B",
   "formats": [
     "safetensors"
   ],

@@ -5,7 +5,7 @@
   "author": "rhasspy",
   "url": "https://huggingface.co/rhasspy/piper-voices",
   "created_at": "2023-06-22T19:17:27.000Z",
-  "updated_at": "2026-12-18T19:51:19.000Z",
+  "updated_at": "2026-12-19T15:58:31.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -87,7 +87,7 @@
     "license:mit",
     "region:us"
   ],
-  "likes": 979,
+  "likes": 982,
   "downloads_30d": 0,
   "trending_score": 12,
   "parameters": null,

@@ -5,7 +5,7 @@
   "author": "PureTensorAI",
   "url": "https://huggingface.co/PureTensorAI/Qwen3-30B-A3B-Instruct-2507-NVFP4A16-ExpertsOnly",
   "created_at": "2026-11-21T03:53:00.000Z",
-  "updated_at": "2026-11-22T18:31:36.000Z",
+  "updated_at": "2026-12-19T17:52:14.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -35,6 +35,7 @@
     "base_model:Qwen/Qwen3-30B-A3B-Instruct-2507",
     "base_model:quantized:Qwen/Qwen3-30B-A3B-Instruct-2507",
     "license:apache-2.0",
+    "model-index",
     "endpoints_compatible",
     "8-bit",
     "region:us"

@@ -5,7 +5,7 @@
   "author": "mradermacher",
   "url": "https://huggingface.co/mradermacher/Carangas-0.8B-GGUF",
   "created_at": "2026-12-19T12:11:33.000Z",
-  "updated_at": "2026-12-19T12:23:58.000Z",
+  "updated_at": "2026-12-19T15:37:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -33,7 +33,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 1378,
   "trending_score": 0,
   "parameters": 752393024,
   "parameters_human": "752.4M",

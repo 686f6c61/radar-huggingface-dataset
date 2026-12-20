@@ -5,7 +5,7 @@
   "author": "lhslhslhs",
   "url": "https://huggingface.co/lhslhslhs/Multi-GraspLLM-Pro",
   "created_at": "2026-12-19T04:56:13.000Z",
-  "updated_at": "2026-12-19T04:56:52.000Z",
+  "updated_at": "2026-12-19T05:48:47.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "robotics",
@@ -34,8 +34,8 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 18328037120,
-  "storage_human": "18.3 GB",
+  "storage_bytes": 36858676352,
+  "storage_human": "36.9 GB",
   "context_length": null,
   "base_model": null,
   "formats": [
@@ -47,8 +47,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "RoboMatrix/Multi-GraspLLM-Pro",
+  "renamed_at": "2026-12-20T10:08:15.825Z",
   "benchmarks": [],
   "sources": []
 }

@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "MegaPanchamZ/Matilda-Quokka-1-40B-calibrated-mixed-GGUF",
+  "slug": "megapanchamz-matilda-quokka-1-40b-calibrated-mixed-gguf",
+  "author": "MegaPanchamZ",
+  "url": "https://huggingface.co/MegaPanchamZ/Matilda-Quokka-1-40B-calibrated-mixed-GGUF",
+  "created_at": "2026-12-20T10:38:05.000Z",
+  "updated_at": "2026-12-20T11:12:08.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "quantized",
+    "mixed-precision",
+    "quokka",
+    "text-generation",
+    "en",
+    "base_model:Maincode/Matilda-Quokka-1-40B",
+    "base_model:quantized:Maincode/Matilda-Quokka-1-40B",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 39098816256,
+  "parameters_human": "39.10B",
+  "storage_bytes": 19060965664,
+  "storage_human": "19.1 GB",
+  "context_length": 262144,
+  "base_model": "Maincode/Matilda-Quokka-1-40B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}
